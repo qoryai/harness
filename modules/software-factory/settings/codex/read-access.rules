@@ -1,9 +1,9 @@
 # The shell rules of a read run on Codex: Codex execpolicy rules, in Starlark.
 #
-# qory is to place this file read-only in the run's $CODEX_HOME/rules/ only when the
-# run's access is `read`, such as an Explore run, and to place nothing on a run with any
-# other access, so that a Build run keeps every program. qory at deb22e69 refuses the file
-# in a compose ("settings fragments are .json or .toml"); qory's 521 work is to accept it.
+# qory places this file read-only in $CODEX_HOME/rules/ of a run whose access is `read`,
+# such as an Explore run, and places nothing on a run with any other access, so that a
+# Build run keeps every program. A read run always runs in the wall. When several modules
+# ship this file, qory joins them in module order.
 #
 # Each rule forbids a program, or a git subcommand, that writes, deletes or reaches the
 # network. git's global options that come before a subcommand (`-C`, `-c`, `--git-dir`,

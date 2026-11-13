@@ -122,31 +122,30 @@ An agent is a file `agents/<name>.md`. Its front matter sets `name`, `descriptio
   documentation of Codex 0.162.1 states that subagents inherit the parent turn's sandbox
   and approval settings, so no limit per agent exists. A reviewer's read-only rule, a
   writer's limit to the artifact folder, the rule against running a command and the rule
-  on web tools are only in the agent's text. On Codex, Forager's descriptor is to turn
-  live search off with a `--config` flag on every run (not built at Forager `main`), and
-  qory is to refuse `web_search` in `settings/codex/config.toml` (not built at qory
-  `deb22e69`). qory at `deb22e69` places every composed skill in the Codex home; qory is
-  to place only the skills that the `Skill` rules of `settings/claude/settings.json`
-  allow, so that those rules are the list for both runtimes (agreed with qory's owner on
-  2026-11-12, not built). The sandbox limits the effects of commands and file changes for
-  every agent alike, and the read-only mount protects the checkout. An Explore run on
-  Codex is untested end to end. With no `sandbox_mode`, the default of Codex is read-only,
-  so from the source, a writer could not write in the artifact folder, and
-  `qory artifact push` could not write `/tmp/qory-artifacts` or reach the network.
-- `modules/software-factory/settings/codex/read-access.rules` contains the Codex shell rules
-  of a read run: 86 `forbidden` rules in Codex execpolicy Starlark, with no allow rule. They
-  forbid programs that delete, move or write files, git subcommands that write or reach a
-  remote, git's global options before a subcommand (`-C`, `-c`, `--git-dir`, `--work-tree`,
-  `--exec-path`, `--namespace`), programs that reach the network, package managers and
-  script runners whole, `sudo` and `su`. They apply only to runs whose access is `read`:
-  qory is to place the file read-only in the Codex home of such a run, and nothing on other
-  runs, so that a Build run keeps every program. qory at `deb22e69` refuses the file in a
-  compose ("settings fragments are .json or .toml"); qory's 521 work is to accept it and
-  place it only on read runs. A command that matches no rule runs. The rules are best
-  effort, and the wall is the limit: the Docker container that a read run's agent works in,
-  with a read-only checkout. Redirects, `/bin/rm`, `xargs`, `sed -i`, `perl`, awk
-  `system()`, `find -delete`, the `=` form of git's long options (`--git-dir=/x`), because a
-  rule matches whole words, and git's other global options before a subcommand get through.
+  on web tools are only in the agent's text. On Codex, Forager's descriptor turns live
+  search off with a `--config` flag on every run, and qory refuses `web_search` in
+  `settings/codex/config.toml`. In a walled run (a run in qory's Docker container), qory
+  disables in the Codex home every skill that the `Skill` rules of
+  `settings/claude/settings.json` do not allow, so those rules are the list for both
+  runtimes. The sandbox limits the effects of commands and file changes for every agent
+  alike, and the read-only mount protects the checkout. An Explore run on Codex is
+  untested end to end. With no `sandbox_mode`, the default of Codex is read-only, so from
+  the source, a writer could not write in the artifact folder, and `qory artifact push`
+  could not write `/tmp/qory-artifacts` or reach the network.
+- `modules/software-factory/settings/codex/read-access.rules` contains the Codex shell
+  rules of a read run: 86 `forbidden` rules in Codex execpolicy Starlark, with no allow
+  rule. They forbid programs that delete, move or write files, git subcommands that write
+  or reach a remote, git's global options before a subcommand (`-C`, `-c`, `--git-dir`,
+  `--work-tree`, `--exec-path`, `--namespace`), programs that reach the network, package
+  managers and script runners whole, `sudo` and `su`. They apply only to runs whose access
+  is `read`: qory places the file read-only in the Codex home of such a run, and nothing
+  on other runs, so that a Build run keeps every program. When several modules ship the
+  file, qory joins them in module order; any other `.rules` name under `settings/` fails
+  the compose. A command that matches no rule runs. The rules are best effort, and the
+  wall is the limit: the Docker container that a read run's agent works in, with a
+  read-only checkout. Redirects, `/bin/rm`, `xargs`, `sed -i`, `perl`, awk `system()`,
+  `find -delete`, the `=` form of git's long options (`--git-dir=/x`), because a rule
+  matches whole words, and git's other global options before a subcommand get through.
 - `modules/software-factory/settings/claude/settings.json` denies Read of `.env` and
   `.env.*` on Claude Code, which also keeps those files out of Grep and Glob, for the run
   and its agents. A rule on Read does not cover a shell `grep`, so the skills' search forms
@@ -518,10 +517,10 @@ Only Claude Code and Codex are tested: on Claude Code 2.1.319, a `Stop` hook tha
 keeps a headless `claude -p` session going. On Codex 0.167.2, a `Stop` hook in
 `$CODEX_HOME/config.toml` that exits 2 keeps a `codex exec` turn going, and
 `QORY_HARNESS_HOME` reaches the hook. A hook in `$CODEX_HOME` runs only when its hash is
-trusted. qory is to write this hook's `trusted_hash` into the run's read-only
-`config.toml` and start Codex without `--dangerously-bypass-hook-trust`, because that flag
-also trusts hooks that the agent writes. qory at `deb22e69` writes no `trusted_hash` yet,
-so the hook does not run.
+trusted. In a walled run, qory writes this hook's `trusted_hash` into the read-only
+`config.toml` of the Codex home and starts Codex without
+`--dangerously-bypass-hook-trust`, because that flag also trusts hooks that the agent
+writes. Outside the wall, qory writes no `trusted_hash`, so the hook does not run.
 The other three follow their documentation. Cursor's
 [hooks page](https://cursor.com/docs/hooks) does not say whether these hooks run in
 `cursor-agent`, the Cursor CLI; its [CLI changelog](https://cursor.com/docs/cli/changelog)
@@ -1122,12 +1121,11 @@ the rule passes on that file.
    skill with the key was denied. No skill here has the key, and an agent with no allow rule
    is untested. The same settings set `env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` to `"1"`,
    and the compose report has that variable with the value `1` under `launch_env.claude`.
-   `simple-communication` has no allow rule, because runs do not load it. At
-   qory `17347187`, `dontAsk` and these rules reach only Claude Code. qory is to place only
-   the skills that the `Skill` rules allow in a Codex home (not built at qory `deb22e69`),
-   so the rule is to check that list for Codex too; until then, the entries that the compose
-   lists are the check for Codex. A compose for Codex also writes the `Stop` hook into
-   `config.toml`, which the script checks.
+   `simple-communication` has no allow rule, because runs do not load it. `dontAsk`
+   reaches only Claude Code. In a walled Codex run, qory disables in the Codex home every
+   skill that these `Skill` rules do not allow, so the rule checks the list for Codex too.
+   A compose for Codex also writes the `Stop` hook and no `web_search` into `config.toml`,
+   which the script checks.
 7. Each workflow under a stack's `workflows` key has a skill `workflow-<name>`, and a skill
    with the plain name does not count. Each `workflow-*` skill is a workflow of a stack, and
    the `name` in its front matter equals its folder name, because qory reads no skill front

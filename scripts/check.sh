@@ -434,10 +434,9 @@ skill_names() {
 # match the entries. A skill with an allowed-tools key needs its rule under dontAsk on Claude
 # Code 2.1.316; a skill with no such key loaded with no rule, in a test with a scripted API. An
 # agent with no rule is untested. No skill here has the key, and the list stays complete.
-# simple-communication has no rule, because runs do not load it. qory passes these rules only
-# to Claude Code. qory is to place only the allowed skills in a Codex home, which has no
-# allow list (not built at qory deb22e69); until then, the entry listing of the compose
-# checks is the coverage for Codex.
+# simple-communication has no rule, because runs do not load it. In a walled Codex run,
+# qory disables in the Codex home every skill that these rules do not allow, so the list
+# is the list for Codex too.
 rule_allow() {
 	OUT=
 	settings=${2:-$1/modules/software-factory/settings/claude/settings.json}
@@ -991,8 +990,8 @@ for runtime in claude codex; do
 done
 
 # A compose for Codex writes the module's Codex settings into config.toml of the Codex home:
-# the Stop hook that runs the end check, and no web_search: the harness file sets none,
-# because Forager's Codex descriptor is to set it as a launch flag.
+# the Stop hook that runs the end check, and no web_search: Forager's Codex descriptor sets
+# it as a launch flag, and qory refuses it in the harness file.
 CODEX_CONFIG="$TMP/software/.qory/harness/codex/config.toml"
 expect "checkout extending software by path: harness compose --runtime codex exits 0" \
 	0 "$TMP/software" "$QORY" harness compose --runtime codex

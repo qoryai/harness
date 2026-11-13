@@ -268,12 +268,12 @@ for a run of those workflows:
   outside them.
   Two reads still pass through a link: a glob and a recursive read that follows links.
   The search forms of `run-artifacts` and `exploring-code` use neither. On Codex, the run
-  gets `settings/codex/config.toml`, with the `Stop` hook of the end check. Forager's
-  Codex descriptor is to turn live web search off on every Codex run (not built at Forager
-  `main`). Codex has no allow list and no rule like `blockReadsOutsideWorkingDirectories`,
-  so the Codex sandbox is the limit. qory at `deb22e69` places every composed skill in the
-  Codex home; it is to place only those that the `Skill(harness:…)` rules of
-  `settings/claude/settings.json` allow (not built).
+  gets `settings/codex/config.toml`, with the `Stop` hook of the end check, and Forager's
+  Codex descriptor turns live web search off on every Codex run. Codex has no allow list
+  and no rule like `blockReadsOutsideWorkingDirectories`, so the Codex sandbox is the
+  limit. In a walled run (a run in qory's Docker container), qory disables in the Codex
+  home every skill that the `Skill(harness:…)` rules of `settings/claude/settings.json` do
+  not allow.
 
 The `authoring` stack is for a person who writes agents and skills, and no run composes it.
 It composes the `harness-authoring` module and, from `core`, only `simple-communication`.
