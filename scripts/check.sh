@@ -1002,6 +1002,14 @@ for line in 'web_search = "disabled"' '[[hooks.Stop]]' 'hooks/end-gate-codex.js'
 		fail "harness compose --runtime codex writes $line into $CODEX_CONFIG"
 	fi
 done
+# The read-access rules go only into the home of a run whose access is read, which qory
+# writes at the run's start. A compose places them in no home and merges none of them.
+if [ -z "$(find "$TMP/software/.qory/harness/codex" -name '*.rules' 2>/dev/null)" ] &&
+	! grep -Fq 'prefix_rule' "$CODEX_CONFIG" 2>/dev/null; then
+	pass "harness compose --runtime codex places no read-access.rules in the home"
+else
+	fail "harness compose --runtime codex placed read-access.rules under $TMP/software/.qory/harness/codex"
+fi
 
 # Gemini CLI and OpenCode have no workflow commands to list. The compose for each of them
 # must still exit 0.
