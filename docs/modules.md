@@ -132,15 +132,18 @@ An agent is a file `agents/<name>.md`. Its front matter sets `name`, `descriptio
   the source, a writer could not write in the artifact folder, and `qory artifact push`
   could not write `/tmp/qory-artifacts` or reach the network.
 - `modules/software-factory/settings/codex/read-access.rules` contains the Codex shell rules
-  of a read run: 73 `forbidden` rules in Codex execpolicy Starlark, with no allow rule. They
-  forbid programs that delete, move or write files, git subcommands that write, programs
-  that reach the network, package managers whole, `sudo` and `su`. They apply only to runs
-  whose access is `read`: qory is to place the file read-only in the Codex home of such a
-  run, and nothing on other runs, so a Build run keeps every program. qory at `deb22e69`
-  refuses the file in a compose ("settings fragments are .json or .toml"); qory's 521 work
-  accepts it and places it only on read runs. A command that matches no rule runs. The rules
-  are best effort, and the wall is the limit: redirects, `/bin/rm`, `xargs`, `sed -i`,
-  `perl`, awk `system()` and `find -delete` get through.
+  of a read run: 86 `forbidden` rules in Codex execpolicy Starlark, with no allow rule. They
+  forbid programs that delete, move or write files, git subcommands that write or reach a
+  remote, git's global options before a subcommand (`-C`, `-c`, `--git-dir`, `--work-tree`,
+  `--exec-path`, `--namespace`), programs that reach the network, package managers and
+  script runners whole, `sudo` and `su`. They apply only to runs whose access is `read`:
+  qory is to place the file read-only in the Codex home of such a run, and nothing on other
+  runs, so that a Build run keeps every program. qory at `deb22e69` refuses the file in a
+  compose ("settings fragments are .json or .toml"); qory's 521 work is to accept it and
+  place it only on read runs. A command that matches no rule runs. The rules are best
+  effort, and the wall is the limit: the Docker container that a read run's agent works in,
+  with a read-only checkout. Redirects, `/bin/rm`, `xargs`, `sed -i`, `perl`, awk
+  `system()`, `find -delete` and git's other global options before a subcommand get through.
 - `modules/software-factory/settings/claude/settings.json` denies Read of `.env` and
   `.env.*` on Claude Code, which also keeps those files out of Grep and Glob, for the run
   and its agents. A rule on Read does not cover a shell `grep`, so the skills' search forms

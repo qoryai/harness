@@ -1,22 +1,25 @@
 # The shell rules of a read run on Codex: Codex execpolicy rules, in Starlark.
 #
-# qory places this file read-only in the run's $CODEX_HOME/rules/ only when the run's
-# access is `read`, such as an Explore run. It places nothing on a run with any other
-# access, so a Build run keeps every program. qory at deb22e69 does not place it yet;
-# that is qory's 521 work.
+# qory is to place this file read-only in the run's $CODEX_HOME/rules/ only when the
+# run's access is `read`, such as an Explore run, and to place nothing on a run with any
+# other access, so that a Build run keeps every program. qory at deb22e69 refuses the file
+# in a compose ("settings fragments are .json or .toml"); qory's 521 work is to accept it.
 #
 # Each rule forbids a program, or a git subcommand, that writes, deletes or reaches the
-# network. A command that matches no rule runs. The rules are best effort, and the wall,
-# the container that the run's agent works in, is the limit. These get through:
-# redirects such as `> file`, a path such as `/bin/rm` (it does not match `rm`), `xargs`,
-# `sed -i`, `perl`, awk `system()` and `find -delete`.
+# network. git's global options that come before a subcommand (`-C`, `-c`, `--git-dir`,
+# `--work-tree`, `--exec-path`, `--namespace`) are forbidden whole, because a rule on
+# `git push` does not match `git -C /x push`. A command that matches no rule runs. The
+# rules are best effort, and the wall is the limit: the Docker container that a read
+# run's agent works in, with a read-only checkout. These get through: redirects such as
+# `> file`, a path such as `/bin/rm` (it does not match `rm`), `xargs`, `sed -i`, `perl`,
+# awk `system()`, `find -delete`, and git's other global options before a subcommand.
 #
-# Package managers are forbidden whole, not only their install subcommands, because a
-# target's test or script command can run any program. The Explore skills run no tests.
-# A later read workflow that needs tests changes this list on purpose.
+# Package managers and script runners are forbidden whole, not only their install
+# subcommands, because a target's test or script command can run any program. The Explore
+# skills run no tests. A later read workflow that needs tests changes this list on purpose.
 #
-# The reads that the Explore skills run stay allowed: `git status`, `git rev-parse`,
-# `git log`, `git show`, `git diff`, `grep`, `find`, `ls` and `/qory/qory`.
+# What the Explore skills run stays allowed: `ls -A`, `grep -r`, `find`, `qory` or
+# `/qory/qory`, and `node` with `versions.js` and `checks.js`. They run no git command.
 
 # Programs that delete or move files.
 prefix_rule(pattern=["rm"], decision="forbidden", justification="read run: rm deletes or moves files")
@@ -70,7 +73,21 @@ prefix_rule(pattern=["git", "pull"], decision="forbidden", justification="read r
 prefix_rule(pattern=["git", "gc"], decision="forbidden", justification="read run: git gc writes")
 prefix_rule(pattern=["git", "update-ref"], decision="forbidden", justification="read run: git update-ref writes")
 
+# git global options that come before a subcommand.
+prefix_rule(pattern=["git", "-C"], decision="forbidden", justification="read run: git -C can run any git subcommand")
+prefix_rule(pattern=["git", "-c"], decision="forbidden", justification="read run: git -c can run any git subcommand")
+prefix_rule(pattern=["git", "--git-dir"], decision="forbidden", justification="read run: git --git-dir can run any git subcommand")
+prefix_rule(pattern=["git", "--work-tree"], decision="forbidden", justification="read run: git --work-tree can run any git subcommand")
+prefix_rule(pattern=["git", "--exec-path"], decision="forbidden", justification="read run: git --exec-path can run any git subcommand")
+prefix_rule(pattern=["git", "--namespace"], decision="forbidden", justification="read run: git --namespace can run any git subcommand")
+
+# git subcommands that reach a remote.
+prefix_rule(pattern=["git", "remote"], decision="forbidden", justification="read run: git remote reaches or changes a remote")
+prefix_rule(pattern=["git", "submodule"], decision="forbidden", justification="read run: git submodule reaches the network and writes")
+prefix_rule(pattern=["git", "ls-remote"], decision="forbidden", justification="read run: git ls-remote reaches the network")
+
 # Programs that reach the network.
+prefix_rule(pattern=["gh"], decision="forbidden", justification="read run: gh reaches the network")
 prefix_rule(pattern=["curl"], decision="forbidden", justification="read run: curl reaches the network")
 prefix_rule(pattern=["wget"], decision="forbidden", justification="read run: wget reaches the network")
 prefix_rule(pattern=["nc"], decision="forbidden", justification="read run: nc reaches the network")
@@ -84,7 +101,7 @@ prefix_rule(pattern=["rsync"], decision="forbidden", justification="read run: rs
 prefix_rule(pattern=["ftp"], decision="forbidden", justification="read run: ftp reaches the network")
 prefix_rule(pattern=["telnet"], decision="forbidden", justification="read run: telnet reaches the network")
 
-# Package managers.
+# Package managers and script runners.
 prefix_rule(pattern=["npm"], decision="forbidden", justification="read run: npm runs package scripts")
 prefix_rule(pattern=["pnpm"], decision="forbidden", justification="read run: pnpm runs package scripts")
 prefix_rule(pattern=["yarn"], decision="forbidden", justification="read run: yarn runs package scripts")
@@ -98,6 +115,9 @@ prefix_rule(pattern=["apt"], decision="forbidden", justification="read run: apt 
 prefix_rule(pattern=["apt-get"], decision="forbidden", justification="read run: apt-get runs package scripts")
 prefix_rule(pattern=["apk"], decision="forbidden", justification="read run: apk runs package scripts")
 prefix_rule(pattern=["brew"], decision="forbidden", justification="read run: brew runs package scripts")
+prefix_rule(pattern=["npx"], decision="forbidden", justification="read run: npx runs package scripts")
+prefix_rule(pattern=["bun"], decision="forbidden", justification="read run: bun runs package scripts")
+prefix_rule(pattern=["deno"], decision="forbidden", justification="read run: deno runs package scripts")
 
 # Programs that change the user.
 prefix_rule(pattern=["sudo"], decision="forbidden", justification="read run: sudo changes the user")

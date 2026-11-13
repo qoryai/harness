@@ -2864,8 +2864,11 @@ test('the Codex rules of a read run forbid programs and allow none', () => {
     'pnpm', 'yarn', 'pip', 'uv', 'go', 'cargo', 'gem', 'apt-get', 'sudo', 'su']) {
     assert.ok(forbidden.has(command), `the rules forbid ${command}`);
   }
-  for (const command of ['git', 'git status', 'git rev-parse', 'git log', 'git show', 'git diff',
-    'grep', 'find', 'ls', 'cat', 'node', '/qory/qory']) {
+  for (const command of ['git -C', 'git -c', 'git --git-dir', 'git --work-tree', 'git remote',
+    'git submodule', 'git ls-remote', 'gh', 'npx', 'bun', 'deno']) {
+    assert.ok(forbidden.has(command), `the rules forbid ${command}`);
+  }
+  for (const command of ['ls', 'grep', 'find', 'qory', '/qory/qory', 'node', 'cat']) {
     assert.ok(!forbidden.has(command), `the rules leave ${command} allowed`);
   }
 });
