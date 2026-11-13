@@ -143,7 +143,8 @@ An agent is a file `agents/<name>.md`. Its front matter sets `name`, `descriptio
   place it only on read runs. A command that matches no rule runs. The rules are best
   effort, and the wall is the limit: the Docker container that a read run's agent works in,
   with a read-only checkout. Redirects, `/bin/rm`, `xargs`, `sed -i`, `perl`, awk
-  `system()`, `find -delete` and git's other global options before a subcommand get through.
+  `system()`, `find -delete`, the `=` form of git's long options (`--git-dir=/x`), because a
+  rule matches whole words, and git's other global options before a subcommand get through.
 - `modules/software-factory/settings/claude/settings.json` denies Read of `.env` and
   `.env.*` on Claude Code, which also keeps those files out of Grep and Glob, for the run
   and its agents. A rule on Read does not cover a shell `grep`, so the skills' search forms

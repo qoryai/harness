@@ -12,7 +12,9 @@
 # rules are best effort, and the wall is the limit: the Docker container that a read
 # run's agent works in, with a read-only checkout. These get through: redirects such as
 # `> file`, a path such as `/bin/rm` (it does not match `rm`), `xargs`, `sed -i`, `perl`,
-# awk `system()`, `find -delete`, and git's other global options before a subcommand.
+# awk `system()`, `find -delete`, the `=` form of git's long options (`--git-dir=/x`,
+# `--work-tree=/x`), because a rule matches whole words, and git's other global options
+# before a subcommand.
 #
 # Package managers and script runners are forbidden whole, not only their install
 # subcommands, because a target's test or script command can run any program. The Explore
