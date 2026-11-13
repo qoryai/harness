@@ -991,11 +991,11 @@ for runtime in claude codex; do
 done
 
 # A compose for Codex writes the module's Codex settings into config.toml of the Codex home:
-# live web search off, and the Stop hook that runs the end check.
+# the Stop hook that runs the end check, and no web_search, which qory reserves.
 CODEX_CONFIG="$TMP/software/.qory/harness/codex/config.toml"
 expect "checkout extending software by path: harness compose --runtime codex exits 0" \
 	0 "$TMP/software" "$QORY" harness compose --runtime codex
-for line in 'web_search = "disabled"' '[[hooks.Stop]]' 'hooks/end-gate-codex.js'; do
+for line in '[[hooks.Stop]]' 'hooks/end-gate-codex.js'; do
 	if grep -Fq -- "$line" "$CODEX_CONFIG" 2>/dev/null; then
 		pass "harness compose --runtime codex writes $line into config.toml"
 	else

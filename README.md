@@ -268,9 +268,10 @@ for a run of those workflows:
   outside them.
   Two reads still pass through a link: a glob and a recursive read that follows links.
   The search forms of `run-artifacts` and `exploring-code` use neither. On Codex, the run
-  gets `settings/codex/config.toml`: live web search off, and the `Stop` hook of the end
-  check. Codex has no allow list and no rule like `blockReadsOutsideWorkingDirectories`, so
-  the Codex sandbox is the limit. qory at `deb22e69` places every composed skill in the
+  gets `settings/codex/config.toml`, with the `Stop` hook of the end check. Forager's
+  Codex descriptor is to turn live web search off on every Codex run (not built at Forager
+  `main`). Codex has no allow list and no rule like `blockReadsOutsideWorkingDirectories`,
+  so the Codex sandbox is the limit. qory at `deb22e69` places every composed skill in the
   Codex home; it is to place only those that the `Skill(harness:…)` rules of
   `settings/claude/settings.json` allow (not built).
 

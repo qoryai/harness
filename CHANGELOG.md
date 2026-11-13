@@ -8,14 +8,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- `software-factory` ships Codex settings, `settings/codex/config.toml`: live web search
-  off (`web_search = "disabled"`), and a `Stop` hook that runs the end check through
-  `hooks/end-gate-codex.js`. Exit 2 with the findings on stderr keeps a `codex exec` turn
-  going; Codex 0.167.2 ran the hook with its trusted hash, which qory is to write. The file
-  sets no model, provider, sandbox or approval mode. `scripts/check.sh` checks that a
-  compose for Codex writes both settings. A check that cannot run ends the session with a
-  `systemMessage`. qory is to place only the skills that the `Skill(harness:…)` rules
-  allow in a Codex home; it does not yet.
+- `software-factory` ships Codex settings, `settings/codex/config.toml`: a `Stop` hook
+  that runs the end check through `hooks/end-gate-codex.js`. Exit 2 with the findings on
+  stderr keeps a `codex exec` turn going; Codex 0.167.2 ran the hook with its trusted hash,
+  which qory is to write. The file sets no model, provider, sandbox or approval mode.
+  `scripts/check.sh` checks that a compose for Codex writes the hook. The file sets no
+  `web_search`, `feedback.enabled` or `check_for_update_on_startup`: qory's 521 work is to
+  refuse them there, and Forager's Codex descriptor is to set them as `--config` flags, so
+  live web search is to be off on every Codex run. A check that cannot run ends the
+  session with a `systemMessage`. qory is to place only the skills that the
+  `Skill(harness:…)` rules allow in a Codex home; it does not yet.
 - `software-factory` ships `settings/codex/read-access.rules`, the Codex shell rules of a
   read run: 86 `forbidden` rules for programs that write, delete or reach the network,
   package managers whole included, and no allow rule. They apply only to runs whose access

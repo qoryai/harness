@@ -2,8 +2,9 @@
 # $CODEX_HOME/config.toml. They set no model, no provider and no sandbox or approval mode:
 # the stack's target and the launch set those.
 
-# Live web search stays off. Codex turns it on under full access unless this key is set.
-web_search = "disabled"
+# The file sets no web_search, feedback.enabled or check_for_update_on_startup: qory is
+# to refuse them here, because Forager's Codex descriptor is to set them as --config flags,
+# which override this file. Live web search is to be off on every Codex run.
 
 # The end check: Codex runs this hook when the session tries to end. Exit status 2 with
 # text on stderr keeps the session going, and Codex passes the text to the model. A hook

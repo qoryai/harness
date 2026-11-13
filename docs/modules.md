@@ -122,11 +122,12 @@ An agent is a file `agents/<name>.md`. Its front matter sets `name`, `descriptio
   of Codex 0.162.1 states that subagents inherit the parent turn's sandbox and approval
   settings, so no limit per agent exists. A reviewer's read-only rule, a writer's limit to
   the artifact folder, the rule against running a command and the rule on web tools are only
-  in the agent's text. On Codex, `web_search = "disabled"` in `settings/codex/config.toml`
-  turns live search off. qory at `deb22e69` places every composed skill in the Codex home;
-  qory is to place only the skills that the `Skill` rules of `settings/claude/settings.json`
-  allow, so that those rules are the list for both runtimes (agreed with qory's owner on
-  2026-11-12, not built). The sandbox limits the effects of commands and file changes for
+  in the agent's text. On Codex, Forager's descriptor is to turn live search off on every
+  run with a `--config` flag; qory is to refuse `web_search` in `settings/codex/config.toml`
+  (neither built at qory `deb22e69`). qory at `deb22e69` places every composed skill in
+  the Codex home; qory is to place only the skills that the `Skill` rules of
+  `settings/claude/settings.json` allow, so that those rules are the list for both
+  runtimes (agreed with qory's owner on 2026-11-12, not built). The sandbox limits the effects of commands and file changes for
   every agent alike, and the read-only mount protects the checkout. An Explore run on Codex
   is untested end to end. With no `sandbox_mode`, the default of Codex is read-only, so from
   the source, a writer could not write in the artifact folder, and `qory artifact push`
@@ -1124,8 +1125,8 @@ the rule passes on that file.
    qory `17347187`, `dontAsk` and these rules reach only Claude Code. qory is to place only
    the skills that the `Skill` rules allow in a Codex home (not built at qory `deb22e69`),
    so the rule is to check that list for Codex too; until then, the entries that the compose
-   lists are the check for Codex. A compose for Codex also writes `web_search = "disabled"`
-   and the `Stop` hook into `config.toml`, which the script checks.
+   lists are the check for Codex. A compose for Codex also writes the `Stop` hook into
+   `config.toml`, which the script checks.
 7. Each workflow under a stack's `workflows` key has a skill `workflow-<name>`, and a skill
    with the plain name does not count. Each `workflow-*` skill is a workflow of a stack, and
    the `name` in its front matter equals its folder name, because qory reads no skill front
