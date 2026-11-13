@@ -16,6 +16,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   compose for Codex writes both settings. A check that cannot run ends the session with a
   `systemMessage`. qory is to place only the skills that the `Skill(harness:…)` rules
   allow in a Codex home; it does not yet.
+- `software-factory` ships `settings/codex/read-access.rules`, the Codex shell rules of a
+  read run: 73 `forbidden` rules for programs that write, delete or reach the network,
+  package managers whole included, and no allow rule. They apply only to runs whose access
+  is `read`. qory at `deb22e69` refuses the file in a compose ("settings fragments are .json
+  or .toml"); qory's 521 work accepts it and places it read-only only on read runs. The
+  rules are best effort, and the run's container is the limit.
 - `exploring-code` lists the target's links, outside `.git` and `.qory`, and reads no path
   through one. `writing-proposals` uses web search and web fetch where the runtime has them.
 

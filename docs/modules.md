@@ -131,6 +131,16 @@ An agent is a file `agents/<name>.md`. Its front matter sets `name`, `descriptio
   is untested end to end. With no `sandbox_mode`, the default of Codex is read-only, so from
   the source, a writer could not write in the artifact folder, and `qory artifact push`
   could not write `/tmp/qory-artifacts` or reach the network.
+- `modules/software-factory/settings/codex/read-access.rules` contains the Codex shell rules
+  of a read run: 73 `forbidden` rules in Codex execpolicy Starlark, with no allow rule. They
+  forbid programs that delete, move or write files, git subcommands that write, programs
+  that reach the network, package managers whole, `sudo` and `su`. They apply only to runs
+  whose access is `read`: qory is to place the file read-only in the Codex home of such a
+  run, and nothing on other runs, so a Build run keeps every program. qory at `deb22e69`
+  refuses the file in a compose ("settings fragments are .json or .toml"); qory's 521 work
+  accepts it and places it only on read runs. A command that matches no rule runs. The rules
+  are best effort, and the wall is the limit: redirects, `/bin/rm`, `xargs`, `sed -i`,
+  `perl`, awk `system()` and `find -delete` get through.
 - `modules/software-factory/settings/claude/settings.json` denies Read of `.env` and
   `.env.*` on Claude Code, which also keeps those files out of Grep and Glob, for the run
   and its agents. A rule on Read does not cover a shell `grep`, so the skills' search forms

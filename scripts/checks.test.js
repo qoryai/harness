@@ -2845,3 +2845,27 @@ test('each reports-guard adapter writes the deny of its runtime', () => {
   assert.equal(guard('cursor', { hook_event_name: 'beforeShellExecution', command: 'ls *.md' }), null);
   assert.equal(guard('cursor', { hook_event_name: 'beforeShellExecution', command: 'grep -n "foo$" src/b.rs' }), null);
 });
+
+test('the Codex rules of a read run forbid programs and allow none', () => {
+  const file = path.join(__dirname, '../modules/software-factory/settings/codex/read-access.rules');
+  const lines = fs.readFileSync(file, 'utf8').split('\n')
+    .filter((line) => line.trim() && !line.startsWith('#'));
+  const rule = /^prefix_rule\(pattern=\[("[^"]+")(?:, ("[^"]+"))?\], decision="forbidden", justification="read run: [^"]+"\)$/;
+  const forbidden = new Set();
+  for (const line of lines) {
+    const match = rule.exec(line);
+    assert.ok(match, `not a forbidden rule: ${line}`);
+    forbidden.add([match[1], match[2]].filter(Boolean).map((word) => JSON.parse(word)).join(' '));
+  }
+  assert.equal(forbidden.size, lines.length, 'each rule forbids a different command');
+  for (const command of ['rm', 'rmdir', 'mv', 'cp', 'ln', 'mkdir', 'touch', 'chmod', 'dd', 'tee',
+    'truncate', 'git add', 'git commit', 'git push', 'git reset', 'git checkout', 'git clean',
+    'git config', 'git fetch', 'git pull', 'curl', 'wget', 'nc', 'ssh', 'scp', 'rsync', 'npm',
+    'pnpm', 'yarn', 'pip', 'uv', 'go', 'cargo', 'gem', 'apt-get', 'sudo', 'su']) {
+    assert.ok(forbidden.has(command), `the rules forbid ${command}`);
+  }
+  for (const command of ['git', 'git status', 'git rev-parse', 'git log', 'git show', 'git diff',
+    'grep', 'find', 'ls', 'cat', 'node', '/qory/qory']) {
+    assert.ok(!forbidden.has(command), `the rules leave ${command} allowed`);
+  }
+});
