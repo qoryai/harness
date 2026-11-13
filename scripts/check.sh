@@ -991,7 +991,8 @@ for runtime in claude codex; do
 done
 
 # A compose for Codex writes the module's Codex settings into config.toml of the Codex home:
-# the Stop hook that runs the end check, and no web_search, which qory reserves.
+# the Stop hook that runs the end check, and no web_search: the harness file sets none,
+# because Forager's Codex descriptor is to set it as a launch flag.
 CODEX_CONFIG="$TMP/software/.qory/harness/codex/config.toml"
 expect "checkout extending software by path: harness compose --runtime codex exits 0" \
 	0 "$TMP/software" "$QORY" harness compose --runtime codex
@@ -1002,6 +1003,12 @@ for line in '[[hooks.Stop]]' 'hooks/end-gate-codex.js'; do
 		fail "harness compose --runtime codex writes $line into $CODEX_CONFIG"
 	fi
 done
+if [ -f "$CODEX_CONFIG" ] &&
+	! grep -Eq '^[[:space:]]*web_search[[:space:]]*=' "$CODEX_CONFIG"; then
+	pass "harness compose --runtime codex writes no web_search into config.toml"
+else
+	fail "harness compose --runtime codex writes no web_search into $CODEX_CONFIG"
+fi
 # The read-access rules go only into the home of a run whose access is read, which qory
 # writes at the run's start. A compose places them in no home and merges none of them.
 if [ -z "$(find "$TMP/software/.qory/harness/codex" -name '*.rules' 2>/dev/null)" ] &&

@@ -118,21 +118,21 @@ An agent is a file `agents/<name>.md`. Its front matter sets `name`, `descriptio
   Grep and Glob, so an exception for Bash also drops those two tools or states how the agent
   searches. Copilot keeps the key, untested.
 - On Codex, the `tools` key has no effect: at qory `17347187`, the compose writes only
-  `name`, `description` and `developer_instructions` into an agent's file. The documentation
-  of Codex 0.162.1 states that subagents inherit the parent turn's sandbox and approval
-  settings, so no limit per agent exists. A reviewer's read-only rule, a writer's limit to
-  the artifact folder, the rule against running a command and the rule on web tools are only
-  in the agent's text. On Codex, Forager's descriptor is to turn live search off on every
-  run with a `--config` flag; qory is to refuse `web_search` in `settings/codex/config.toml`
-  (neither built at qory `deb22e69`). qory at `deb22e69` places every composed skill in the
-  Codex home; qory is to place only the skills that the `Skill` rules of
-  `settings/claude/settings.json` allow, so that those rules are the list for both runtimes
-  (agreed with qory's owner on 2026-11-12, not built). The sandbox limits the effects of
-  commands and file changes for every agent alike, and the read-only mount protects the
-  checkout. An Explore run on Codex is untested end to end. With no `sandbox_mode`, the
-  default of Codex is read-only, so from the source, a writer could not write in the
-  artifact folder, and `qory artifact push` could not write `/tmp/qory-artifacts` or reach
-  the network.
+  `name`, `description` and `developer_instructions` into an agent's file. The
+  documentation of Codex 0.162.1 states that subagents inherit the parent turn's sandbox
+  and approval settings, so no limit per agent exists. A reviewer's read-only rule, a
+  writer's limit to the artifact folder, the rule against running a command and the rule
+  on web tools are only in the agent's text. On Codex, Forager's descriptor is to turn
+  live search off with a `--config` flag on every run (not built at Forager `main`), and
+  qory is to refuse `web_search` in `settings/codex/config.toml` (not built at qory
+  `deb22e69`). qory at `deb22e69` places every composed skill in the Codex home; qory is
+  to place only the skills that the `Skill` rules of `settings/claude/settings.json`
+  allow, so that those rules are the list for both runtimes (agreed with qory's owner on
+  2026-11-12, not built). The sandbox limits the effects of commands and file changes for
+  every agent alike, and the read-only mount protects the checkout. An Explore run on
+  Codex is untested end to end. With no `sandbox_mode`, the default of Codex is read-only,
+  so from the source, a writer could not write in the artifact folder, and
+  `qory artifact push` could not write `/tmp/qory-artifacts` or reach the network.
 - `modules/software-factory/settings/codex/read-access.rules` contains the Codex shell rules
   of a read run: 86 `forbidden` rules in Codex execpolicy Starlark, with no allow rule. They
   forbid programs that delete, move or write files, git subcommands that write or reach a
