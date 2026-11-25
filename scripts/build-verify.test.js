@@ -540,7 +540,7 @@ test('process.yaml lists the seven custom types of Build and Verify last, with t
   // The standard types stay listed by name alone.
   const yaml = fs.readFileSync(PROCESS, 'utf8');
   for (const name of ['acceptance-criteria', 'verification', 'screenshot', 'demo-video',
-    'walkthrough']) {
+    'walkthrough', 'questions']) {
     assert.match(yaml, new RegExp(`\\n  - name: ${name}\\n  - name: `));
   }
 });
@@ -556,9 +556,12 @@ test('process.yaml declares the track standard, and Explore\'s gate offers it al
     '- id: standard name: Standard description: >- Shape writes a spec and acceptance ' +
     'criteria. Build then plans, tests and reviews the change in up to 3 rounds.');
   const gates = yaml.split('\n').filter((line) => /^ {6}gate: /.test(line));
+  // Build's gate has kind none: Qory Apiary records its approval with no member.
   assert.deepEqual(gates, [
     '      gate: {kind: person, approvers: members, tracks: [standard]}',
-    ...Array(4).fill('      gate: {kind: person, approvers: members}'),
+    '      gate: {kind: person, approvers: members}',
+    '      gate: {kind: none}',
+    ...Array(2).fill('      gate: {kind: person, approvers: members}'),
   ]);
 });
 
@@ -1018,6 +1021,50 @@ test('process.yaml has no submit step, lists pull-request as an output of Build'
   const entry = artifactEntries().find((one) => one.name === 'pull-request');
   assert.equal(entry.size_limit, 786432);
   assert.equal(entry.base_view, 'structured');
+});
+
+// Build runs as one run: a save of a stage with shared_run: true fails in Qory Apiary when its
+// entries mix access levels other than read beside write, or differ in machine type.
+test('process.yaml runs Build as one shared run of its four workflows, with the gate none', () => {
+  const yaml = fs.readFileSync(PROCESS, 'utf8');
+  const from = yaml.indexOf('    - id: st_6ns22c4pav\n');
+  const build = yaml.slice(from, yaml.indexOf('    - id: st_m1mqbeywdg\n'));
+  const keys = build.slice(build.indexOf('      shared_run:'));
+  assert.equal(keys, [
+    '      shared_run: true',
+    '      inputs:',
+    ...['proposal', 'spec', 'acceptance-criteria'].flatMap((type) =>
+      [`        - type: ${type}`, '          required: true']),
+    '        - type: demo-scenarios', '          required: false',
+    '      sequence:',
+    '        - workflow: plan-the-build',
+    '          when: {input: acceptance-criteria, changed: true}',
+    '        - workflow: write-acceptance-checks',
+    '          when: {input: acceptance-criteria, changed: true}',
+    '        - loop:',
+    '            rounds: 3',
+    '            body:',
+    '              - workflow: implement-changes',
+    '              - workflow: review-changes',
+    '      outputs:',
+    ...[['pull-request', true], ['questions', false], ['build-report', true],
+      ['build-plan', false], ['acceptance-lock', false], ['build-ledger', false],
+      ['demo-script', false]].flatMap(([type, required]) =>
+      [`        - type: ${type}`, `          required: ${required}`]),
+    '      gate: {kind: none}',
+    '',
+  ].join('\n'));
+  // No entry sets machine, so every entry runs on the process's machine type.
+  assert.doesNotMatch(build, /machine:/);
+  const stack = fs.readFileSync(path.join(__dirname, '../stacks/software/qory-stack.yaml'),
+    'utf8');
+  const levels = ['plan-the-build', 'write-acceptance-checks', 'implement-changes',
+    'review-changes'].map((name) => {
+    const entry = new RegExp(`\\n {2}${name}: \\{[^}\\n]*access: ([a-z-]+)`).exec(stack);
+    assert.ok(entry, name);
+    return entry[1];
+  });
+  assert.deepEqual(levels, ['write', 'write', 'write', 'read']);
 });
 
 test('pull-request: every member that qory fills is marked, and no other member is', () => {

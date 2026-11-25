@@ -135,7 +135,12 @@ agents and the settings for a run of those workflows:
   `explore-a-ticket` once per run, with no loop, and needs a `proposal`. Explore's gate
   offers the track `standard`, which `tracks` of the process declares. Shape runs
   `shape-a-ticket` once per run, with no loop, and needs a `spec` and
-  `acceptance-criteria`. Build, Verify and Release run no workflow. Every workflow runs on
+  `acceptance-criteria`. Build runs its workflows as sessions of one run (`shared_run:
+  true`): `plan-the-build` and `write-acceptance-checks`, each when the acceptance criteria
+  changed since its last passed run, then a loop of at most 3 rounds of
+  `implement-changes` and `review-changes`. It needs a `pull-request` and a
+  `build-report`, and its gate has the kind `none`, so Qory Apiary records the approval
+  with no member. Verify and Release run no workflow. Every workflow runs on
   `machine: default`, the instance's default machine type.
 - `workflow-explore-a-ticket`: orchestrate the exploration of one ticket. The workflow
   requires subagents: the session runs `qory` commands, the versions and checks scripts of
