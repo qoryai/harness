@@ -130,8 +130,10 @@ agents and the settings for a run of those workflows:
   has the stages Explore, Shape, Build, Verify and Release. Explore runs
   `explore-a-ticket` once per run, with no loop, and needs a `proposal`. Shape runs
   `shape-a-ticket` once per run, with no loop, and needs a `spec` and
-  `acceptance-criteria`. Build, Verify and Release run no workflow. Every workflow runs on
-  `machine: default`, the instance's default machine type.
+  `acceptance-criteria`. Verify runs `capture-demos`, when the work item has
+  `demo-scenarios`, then `verify-a-ticket`, in one run, and needs a `verification`. Release
+  runs no workflow. Every workflow runs on `machine: default`, the instance's default machine
+  type.
 - `workflow-explore-a-ticket`: orchestrate the exploration of one ticket. The workflow
   requires subagents: the session runs `qory` commands, the versions and checks scripts of
   `running-a-workflow` and, for files, the read forms of `run-artifacts`, starts agents,
@@ -392,8 +394,8 @@ agents and the settings for a run of those workflows:
   It pushes the verification, asks one question for each criterion that is not met, with
   the answers `Change AC-N`, `Make it met another way` and `Withdraw AC-N`, and records
   `passed` only when every criterion is met, no scenario of the commit has a failed
-  verdict and no finding is blocking. Verify's stage in `process.yaml` runs no workflow
-  yet, and qory does not write `qory.review_session` yet.
+  verdict and no finding is blocking. Verify's stage in `process.yaml` runs the workflow
+  after `capture-demos`. qory does not write `qory.review_session` yet.
 - `checking-code`: load it before you review the code of a change, after
   `reviewing-changes` and `judging-findings`. The skill contains what the review reads, the
   area it covers, the steps, what is blocking in that area, and the check list.

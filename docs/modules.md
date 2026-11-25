@@ -282,8 +282,8 @@ agents, the verb `matrix` of the check runners, the skill `workflow-verify-a-tic
 stack entry `verify-a-ticket: {tier: thinking, access: write-no-push, review_group:
 verify-reviewers}`. `qory.review_session` in the `inputs.json` of the session is not built:
 qory does not write it yet, and its shape is not in a contract of qory. The agents read it
-as described here. Verify's stage in `process.yaml` has no `sequence` yet, so no run starts
-the workflow.
+as described here. Verify's stage in `process.yaml` runs the workflow, as the section "The
+process template, process.yaml" lists.
 
 ### The workflow of Verify
 
@@ -4657,10 +4657,14 @@ template that a software-factory workspace starts with. The file sets these keys
   needs a `proposal`. Shape runs the workflow `shape-a-ticket` once per run, with no loop,
   reads a `proposal` when one exists, and needs a `spec` and `acceptance-criteria`, with
   `decision-record`, `mockup` and `demo-scenarios` as optional outputs. Build lists
-  `pull-request` as a required output. Build, Verify and Release run no workflow. Each
-  stage ends with a gate at which a member approves the result. Each stage has a
-  `description`: one paragraph of plain text, at most 500 characters, on what the stage
-  does and what exists when it ends.
+  `pull-request` as a required output. Verify has `shared_run: true`, so its workflows run as
+  sessions of one run: `capture-demos`, when the work item has `demo-scenarios`, then
+  `verify-a-ticket`. When `verify-a-ticket` ends with `changes-requested`, its `return` key
+  moves the work item back to Build, at most 2 times, and the next such end escalates to a
+  member. The table after this list has Verify's inputs and outputs. Release runs no
+  workflow. Each stage ends with a gate at which a member approves the result. Each stage
+  has a `description`: one paragraph of plain text, at most 500 characters, on what the
+  stage does and what exists when it ends.
 - `artifact_types`, an optional list of the artifact types that the template's workspaces
   use. `acceptance-criteria`, `verification`, `mockup`, `screenshot`, `demo-video`,
   `walkthrough` and `decision-record` are standard types, each with its name alone. The
@@ -4687,6 +4691,13 @@ template that a software-factory workspace starts with. The file sets these keys
   workspace made from a template with this list shows only the standard types on the list,
   plus `proposal`, `questions`, `review-comments` and `verdict`, which no workspace can
   hide, and every other standard type is hidden.
+
+The inputs and outputs of Verify:
+
+| | Required | Optional |
+|---|---|---|
+| Inputs | `pull-request`, `spec`, `acceptance-criteria` | `acceptance-lock`, `build-ledger`, `build-plan`, `demo-scenarios`, `demo-script` |
+| Outputs | `verification` | `questions`, `demo-evidence`, `demo-video`, `screenshot`, `walkthrough` |
 
 `qory config` checks the file: each required key is set, the texts are within their
 limits, `exports.stacks` lists the stack, and the stack declares every workflow of the
@@ -4715,8 +4726,8 @@ for that key, with the same notice next to the **Machine type** picker on the st
 An approval at a gate covers, for each type in the stage's `outputs`, the newest version
 made in that stage, and no other type. A later stage reads an approved version only for a
 type in its `inputs`. In this template Build has the output `pull-request`, so an approval
-at its gate covers that type's newest version, and Verify has no `inputs`, so it reads no
-approved version.
+at its gate covers that type's newest version, and Verify has the input `pull-request`, so
+it reads the approved version.
 
 ## AGENTS.md
 

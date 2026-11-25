@@ -162,7 +162,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   findings round` takes `--suite` as optional: with no flag the round has no suite finding,
   and a given file that is missing, unreadable, failed or all skipped is still one blocking
   finding. The check of `scripts/check.sh` for the group of Verify reads `review_group` of
-  the stack entry. Verify's stage in `process.yaml` is not built yet.
+  the stack entry.
+- Verify's stage in `process.yaml` of `software-factory`. Its workflows run as sessions of
+  one run (`shared_run: true`): `capture-demos`, when the work item has `demo-scenarios`,
+  then `verify-a-ticket`, which returns the work item to Build after `changes-requested`, at
+  most 2 times. The stage needs `pull-request`, `spec` and `acceptance-criteria`, and reads
+  `acceptance-lock`, `build-ledger`, `build-plan`, `demo-scenarios` and `demo-script` when
+  they exist. `verification` is the required output; `questions`, `demo-evidence`,
+  `demo-video`, `screenshot` and `walkthrough` are optional. The stage ends at a gate at
+  which a member approves the result. Before, the stage ran no workflow.
 - `checks.cjs destinations --inputs <file> <id>...`, a verb of `running-a-workflow`. It
   checks the ids of the destinations that a session reads against `destinations` of the
   inputs.json at `--inputs`: each id is `tg_` and 16 characters, listed there with a
