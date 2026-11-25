@@ -202,9 +202,10 @@ test('a stack with browser-screens: Shape still writes demo scenarios', () => {
 });
 
 // composed returns the checkout of a harness that qory composed from a copy of this repository
-// with the software stack, without the module browser-screens when withModule is false. The
-// binary is the one that QORY names, as scripts/check.sh sets it.
-function composed(withModule) {
+// with the software stack, without the module browser-screens when withModule is false, and
+// with the checkout's module developers, which provides the role developer, when developers
+// is true. The binary is the one that QORY names, as scripts/check.sh sets it.
+function composed(withModule, developers = false) {
   const qory = process.env.QORY;
   assert.ok(qory, 'Set QORY to the qory binary, as scripts/check.sh does.');
   const root = fresh();
@@ -220,13 +221,46 @@ function composed(withModule) {
   const kept = lines.filter((line) => withModule || line !== '  - name: browser-screens');
   assert.equal(kept.length === lines.length, withModule);
   fs.writeFileSync(stack, kept.join('\n'));
-  fs.writeFileSync(path.join(checkout, 'qory.yaml'),
-    `harness: {extends: {path: '${home.replace(/'/g, "''")}', stack: software}}\n`);
+  const modules = developers ? '\n  modules: [{source: {path: developers}}]' : '';
+  fs.writeFileSync(path.join(checkout, 'qory.yaml'), 'harness:\n' +
+    `  extends: {path: '${home.replace(/'/g, "''")}', stack: software}${modules}\n`);
+  if (developers) {
+    const module = path.join(checkout, 'developers');
+    fs.mkdirSync(path.join(module, 'agents'), { recursive: true });
+    fs.writeFileSync(path.join(module, 'qory-module.yaml'), 'apiVersion: qory.dev/v1alpha1\n' +
+      'name: developers\ndescription: A technology module.\n' +
+      'provides:\n  agents:\n    developer: typed-developer\n');
+    fs.writeFileSync(path.join(module, 'agents/typed-developer.md'), '---\n' +
+      'name: typed-developer\ndescription: Changes the code of one step.\n---\n\nChange it.\n');
+  }
   const env = { ...process.env, HOME: root, XDG_CONFIG_HOME: root };
   for (const dir of [home, checkout]) execFileSync('git', ['init', '-q'], { cwd: dir, env });
   execFileSync(qory, ['harness', 'compose', '--runtime', 'claude'], { cwd: checkout, env });
   return checkout;
 }
+
+// The stack binds the roles that a technology module may replace, so a module that provides
+// one of them replaces the stack's agent, and the compose does not stop on two providers.
+test('a composed harness takes the stack\'s agents, or the one that a module provides', () => {
+  const roles = (checkout) => Object.fromEntries(JSON.parse(fs.readFileSync(
+    path.join(checkout, '.qory/harness/roles.json'), 'utf8')).roles
+    .filter((row) => !row.group).map((row) => [row.role, `${row.agent} from ${row.from}`]));
+  const stack = {
+    'agents/explorer': 'code-explorer from base',
+    'agents/spec-review': 'spec-reviewer from base',
+    'agents/developer': 'software-developer from base',
+    'agents/debugger': 'software-debugger from base',
+    'agents/demo-author': 'browser-demo-author from provides browser-screens',
+  };
+  assert.deepEqual(roles(composed(true)), stack);
+  const checkout = composed(true, true);
+  assert.deepEqual(roles(checkout),
+    { ...stack, 'agents/developer': 'typed-developer from provides developers' });
+  const skill = fs.readFileSync(path.join(checkout,
+    '.claude/skills/workflow-implement-changes/SKILL.md'), 'utf8');
+  assert.ok(skill.includes('The developer is typed-developer, and the debugger is ' +
+    'software-debugger.'));
+});
 
 test('demo surface in a composed harness: the line follows the module browser-screens', () => {
   for (const withModule of [true, false]) {

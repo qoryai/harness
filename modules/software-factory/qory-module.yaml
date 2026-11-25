@@ -58,10 +58,6 @@ roles:
     verify-reviewers: many
 provides:
   agents:
-    explorer: code-explorer
-    spec-review: spec-reviewer
-    developer: software-developer
-    debugger: software-debugger
     # code-reviewer, test-reviewer and acceptance-reviewer have no paths key, so each counts
     # for every change. shortcut: the paths of the other three match path names and case,
     # read no file and cannot leave one out, so a text file in a listed folder starts a
