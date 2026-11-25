@@ -69,6 +69,8 @@ process:
       description: >-
         Agents change the code in the target's repositories so that it meets the
         spec. The stage ends with the change committed on one branch in each repository.
+        A change on the Fast track, which a member picks when they approve Explore's
+        proposal, takes one session.
       inputs: []
       sequence: []
       outputs:
