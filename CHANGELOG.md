@@ -16,9 +16,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `pull-request` and `build-report`, both required, and `questions`, `build-plan`,
   `acceptance-lock`, `build-ledger` and `demo-script`, which are optional. Its gate has the
   kind `none`, so Qory Apiary records the stage's approval with no member after a clean
-  review, or with the member who accepts the change after 3 rounds, and the draft pull
-  request opens after that approval. `artifact_types` lists `questions` by its name. The
-  descriptions of the template, of Build and of Release say so.
+  review, or with the member who accepts an escalation, and the draft pull request opens
+  after that approval. `artifact_types` lists `questions` by its name. The descriptions of
+  the template, of Build and of Release say so.
 - The review of a step's file, which `step end <id> done` needs for the plan, the checks and
   each demo script, the first script of a scenario included. `plan-reviewer` and
   `check-reviewer` write `.step-reports/<agent>/<sha256>.json`, named by the SHA-256 of the

@@ -3902,8 +3902,8 @@ test('process.yaml describes Build and its approval as approved', () => {
   const yaml = fs.readFileSync(PROCESS, 'utf8');
   const template = yaml.split('\ndescription: |-\n')[1].split('\ntype: ')[0]
     .split('\n').map((line) => line.replace(/^ {2}/, '')).join('\n');
-  const approval = 'with no member after a clean review, or with the member who accepts the ' +
-    'change after 3 rounds';
+  const approval = 'with no member after a clean review, or with the member who accepts an ' +
+    'escalation';
   assert.deepEqual([template, stageOf('Build').description, stageOf('Release').description], [
     'Each ticket comes from a work source, such as an issue tracker. Agents take the ticket ' +
       'through the stages. A member approves the result of each stage before the next stage ' +

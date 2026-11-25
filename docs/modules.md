@@ -4957,10 +4957,10 @@ template that a software-factory workspace starts with. The file sets these keys
   `acceptance-lock`, `build-ledger` and `demo-script`, which are optional. Verify and
   Release run no workflow. Each stage but Build ends with a gate at which a member approves
   the result. Build's gate has the kind `none`: Qory Apiary records the stage's approval
-  with no member after a clean review, or with the member who accepts the change after 3
-  rounds, and the draft pull request opens after that approval. Each stage has a
-  `description`: one paragraph of plain text, at most 500 characters, on what the stage does
-  and what exists when it ends.
+  with no member after a clean review, or with the member who accepts an escalation, and the
+  draft pull request opens after that approval. Each stage has a `description`: one
+  paragraph of plain text, at most 500 characters, on what the stage does and what exists
+  when it ends.
 - `artifact_types`, an optional list of the artifact types that the template's workspaces
   use. `acceptance-criteria`, `verification`, `mockup`, `screenshot`, `demo-video`,
   `walkthrough`, `decision-record`, `proposal` and `questions` are standard types, each with
