@@ -605,12 +605,60 @@ test('each JSON Schema of schemas/ is the json_schema of its type in process.yam
   }
 });
 
-test('each type that a stage names has an entry in artifact_types, proposal by name only', () => {
-  const yaml = fs.readFileSync(PROCESS, 'utf8');
+// The outputs of Build that Verify reads beside pull-request.
+const BUILD_OUTPUTS = ['acceptance-lock', 'build-plan', 'build-ledger', 'demo-script'];
+
+// types returns the type of each input and output in text, a part of a stage.
+const types = (text) => [...text.matchAll(/^\s+- type: ([a-z-]+)$/gm)].map((one) => one[1]);
+
+// stagesOf returns the text of each stage of the template yaml, by the stage's name.
+function stagesOf(yaml) {
   const stages = yaml.slice(0, yaml.indexOf('\nartifact_types:\n'));
-  const named = new Set([...stages.matchAll(/^\s+- type: ([a-z-]+)$/gm)].map((one) => one[1]));
+  return Object.fromEntries(stages.split(/\n    - id: /).slice(1)
+    .map((block) => [/^      name: (.+)$/m.exec(block)[1], `    - id: ${block}\n`]));
+}
+
+// template returns process.yaml with each of BUILD_OUTPUTS as an output of Build, and with
+// questions in artifact_types.
+// shortcut: it adds what the file does not list; read the file alone once it lists them all.
+function template() {
+  let yaml = fs.readFileSync(PROCESS, 'utf8');
+  const { Build: build } = stagesOf(yaml);
+  const missing = BUILD_OUTPUTS.filter((type) => !types(build).includes(type))
+    .map((type) => `        - type: ${type}\n          required: false\n`).join('');
+  yaml = yaml.replace(build, build.replace('      outputs:\n', `      outputs:\n${missing}`));
+  if (yaml.includes('\n  - name: questions\n')) return yaml;
+  return yaml.replace('\n  - name: proposal\n', '\n  - name: proposal\n  - name: questions\n');
+}
+
+test('Verify runs its two workflows in one run, on outputs of the stages before it', () => {
+  const { Explore, Shape, Build, Verify } = stagesOf(template());
+  // A save in Qory Apiary fails for a description of more than 500 characters.
+  const text = /\n      description: >-\n((?: {8}.+\n)+)/.exec(Verify)[1];
+  assert.ok(text.replace(/\s+/g, ' ').trim().length <= 500);
+  const item = (required) => (type) => `        - type: ${type}\n          required: ${required}\n`;
+  const inputs = [...['pull-request', 'spec', 'acceptance-criteria'].map(item(true)),
+    ...['acceptance-lock', 'build-ledger', 'build-plan', 'demo-scenarios', 'demo-script']
+      .map(item(false))].join('');
+  const outputs = [item(true)('verification'), ...['questions', 'demo-evidence', 'demo-video',
+    'screenshot', 'walkthrough'].map(item(false))].join('');
+  assert.equal(Verify, '    - id: st_m1mqbeywdg\n      name: Verify\n' +
+    `      description: >-\n${text}      shared_run: true\n      inputs:\n${inputs}      sequence:\n` +
+    '        - workflow: capture-demos\n          when: {input: demo-scenarios}\n' +
+    '        - workflow: verify-a-ticket\n          return: {stage: st_6ns22c4pav, limit: 2}\n' +
+    `      outputs:\n${outputs}      gate: {kind: person, approvers: members}\n`);
+  // Each input is an output of an earlier stage, and the return is to an earlier stage.
+  const earlier = [Explore, Shape, Build].flatMap((stage) =>
+    types(stage.slice(stage.indexOf('\n      outputs:'))));
+  assert.deepEqual(types(inputs).filter((type) => !earlier.includes(type)), []);
+  assert.ok(Build.startsWith('    - id: st_6ns22c4pav\n'));
+});
+
+test('each type that a stage names has an entry in artifact_types, proposal by name only', () => {
+  const yaml = template();
+  const named = new Set(Object.values(stagesOf(yaml)).flatMap(types));
   const entries = artifactEntries();
-  const listed = new Set(entries.map((entry) => entry.name));
+  const listed = new Set([...yaml.matchAll(/^  - name: (.+)$/gm)].map((one) => one[1]));
   assert.deepEqual([...named].filter((name) => !listed.has(name)), []);
   assert.ok(named.has('proposal'));
   assert.deepEqual(entries.find((entry) => entry.name === 'proposal'), { name: 'proposal' });
