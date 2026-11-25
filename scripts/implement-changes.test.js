@@ -346,11 +346,12 @@ test('the stack declares implement-changes, and binds developer and debugger', (
   // The stack binds the roles that a technology module may replace, and the module provides
   // none of them, so a technology module's provides replaces the stack's agent.
   assert.ok(stack.includes('\nbind:\n  agents:\n    explorer: code-explorer\n' +
-    '    spec-review: spec-reviewer\n    developer: software-developer\n' +
-    '    debugger: software-debugger\nworkflows:\n'));
+    '    developer: software-developer\n    debugger: software-debugger\nworkflows:\n'));
   const manifest = read(SOFTWARE, 'qory-module.yaml');
   const provided = /\nprovides:\n {2}agents:\n((?: {4}.*\n| {6}.*\n)+)/.exec(manifest)[1];
-  assert.doesNotMatch(provided, /^ {4}(explorer|spec-review|developer|debugger):/m);
+  assert.doesNotMatch(provided, /^ {4}(explorer|developer|debugger):/m);
+  // The report check at a run's end expects spec-reviewer, so the module keeps spec-review.
+  assert.match(provided, /^ {4}spec-review: spec-reviewer$/m);
   contains(manifest, 'the workflow-implement-changes skill, which builds one ticket\'s planned ' +
     'changes');
 });

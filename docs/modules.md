@@ -471,13 +471,15 @@ An agent that the table does not list sets no `model` key.
   also changes the skill that lists it: `reviewing-drafts` or `exploring-code`.
 - A role is a name that a reference uses and no entry has, because a role's name cannot be
   an entry's. The `bind` key of the `software` stack sets `explorer` to `code-explorer`,
-  `spec-review` to `spec-reviewer`, `developer` to `software-developer` and `debugger` to
-  `software-debugger`, the agents of `software-factory`. Workflows' skills start those four
-  by the role. qory applies the stack's `bind`, then the `provides` of the modules, then
-  the `bind` of the checkout, each replacing the agent of a role from the one before.
-  `software-factory` provides none of the four roles, so a technology module that provides
-  one, such as `developer`, replaces the stack's agent for it. Two modules that provide one
-  role stop the compose until the checkout's `bind` sets that role.
+  `developer` to `software-developer` and `debugger` to `software-debugger`, the agents of
+  `software-factory`. qory applies the stack's `bind`, then the `provides` of the modules,
+  then the `bind` of the checkout, each replacing the agent of a role from the one before.
+  `software-factory` provides none of these three roles, so a technology module that
+  provides one, such as `developer`, replaces the stack's agent for it. Two modules that
+  provide one role stop the compose until the checkout's `bind` sets that role.
+  `software-factory` provides `spec-review` as `spec-reviewer`, because the report check at
+  a run's end expects a report of `spec-reviewer` for a spec. Workflows' skills start these
+  four agents by the role.
 - The `tools` key, `tools: Read, Grep, Glob, Skill`, removes Bash and the write tools on
   Claude Code, so an agent there runs no command and pushes nothing. `reply-writer`'s key
   adds Write, `questions-writer`'s, `spec-writer`'s, `decision-writer`'s and

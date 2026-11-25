@@ -247,7 +247,7 @@ test('a composed harness takes the stack\'s agents, or the one that a module pro
     .filter((row) => !row.group).map((row) => [row.role, `${row.agent} from ${row.from}`]));
   const stack = {
     'agents/explorer': 'code-explorer from base',
-    'agents/spec-review': 'spec-reviewer from base',
+    'agents/spec-review': 'spec-reviewer from provides software-factory',
     'agents/developer': 'software-developer from base',
     'agents/debugger': 'software-debugger from base',
     'agents/demo-author': 'browser-demo-author from provides browser-screens',

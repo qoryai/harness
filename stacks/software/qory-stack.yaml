@@ -10,7 +10,6 @@ modules:
 bind:
   agents:
     explorer: code-explorer
-    spec-review: spec-reviewer
     developer: software-developer
     debugger: software-debugger
 workflows:

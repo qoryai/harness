@@ -58,6 +58,9 @@ roles:
     verify-reviewers: many
 provides:
   agents:
+    # The report check at a run's end expects a report of spec-reviewer for a spec, so this
+    # module keeps the role, and the stack does not bind it.
+    spec-review: spec-reviewer
     # code-reviewer, test-reviewer and acceptance-reviewer have no paths key, so each counts
     # for every change. shortcut: the paths of the other three match path names and case,
     # read no file and cannot leave one out, so a text file in a listed folder starts a

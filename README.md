@@ -121,10 +121,10 @@ the workflow `implement-changes`, with `tier: balanced` and `access: write`, the
 workflow `review-changes`, with `tier: thinking`, `access: read` and `review_group:
 reviewers`, and the workflow `verify-a-ticket`, with `tier: thinking`, `access:
 write-no-push` and `review_group: verify-reviewers`. Its `bind` key sets the agents of the
-roles `explorer`, `spec-review`, `developer` and `debugger`: `code-explorer`,
-`spec-reviewer`, `software-developer` and `software-debugger` of `software-factory`. That
-module provides none of these roles, so a technology module's `provides` replaces the
-stack's agent of a role. The `software-factory` module ships
+roles `explorer`, `developer` and `debugger`: `code-explorer`, `software-developer` and
+`software-debugger` of `software-factory`. That module provides none of these roles, so a
+technology module's `provides` replaces the stack's agent of a role. The `software-factory`
+module ships
 the process template, eleven workflows' skills, thirty-two other skills, twenty-eight
 agents and the settings for a run of those workflows:
 

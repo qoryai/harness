@@ -1352,8 +1352,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- The `software` stack sets the agents of the roles `explorer`, `spec-review`, `developer`
-  and `debugger` under `bind`, and `software-factory` no longer provides them. A technology
+- The `software` stack sets the agents of the roles `explorer`, `developer` and `debugger`
+  under `bind`, and `software-factory` no longer provides them. A technology
   module that provides one of these roles replaces the stack's agent for it, where the
   compose stopped before with two providers of the role.
 - `scope`, `freeze`, `run`, `probe` and `diff` of `running-a-software-workflow` count a
