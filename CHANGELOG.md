@@ -453,7 +453,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   proves the commits of the run against it, and with a finding writes no file and removes
   an earlier outbox file. It writes the outbox file `pull-request.json` as the standard
   form does. The report has no sentence on the review and no line with the link to the
-  draft, which qory opens after the gate.
+  draft, which qory sends after the gate.
 - The type `submission` has the values and bounds of qory and of the change feed:
   - `base` with `commit`, and `branch` and `commit_url` when known;
   - `commits[]`, with no upper bound, each with `commit` and a `step` of 1 to 128
