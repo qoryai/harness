@@ -18,14 +18,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the copy. Every locked check then runs again, and a check whose result differs reaches
   Build as a `not_met` row of the matrix, with the evidence "Put back
   checks/runner-settings: it changes the result of locked check ac-1.". A binary file that
-  the change adds or changes in a check folder gets "Remove checks/cache.bin, or lock it:
-  the review cannot read a binary file beside locked check ac-1.". `matrix` counts a met
-  criterion as not verified with no second run of the newest first run. The call writes
-  `.reports/check-folders.json`, and `tamper-reviewer` reads each file of it in the copy,
-  whether an import links it or not. The locked checks run twice when a file beside them
-  differs from its base, and a flaky check, a check that depends on its absolute path, or
-  a change to a code file beside the checks that the build plan does not name gives a
-  false finding.
+  the change adds or changes in a check folder gets "Remove checks/cache.bin: the review
+  cannot read a binary file beside locked check ac-1.". A file is in a check folder by the
+  real path of its folder, so a folder name in another case or Unicode form counts too.
+  `matrix` counts a met criterion as not verified with no second run of the newest first
+  run. The call writes `.reports/check-folders.json`, and `tamper-reviewer` reads each file
+  of it, whether an import links it or not: in the copy for the run's repository, and in
+  the checkout of each further repository. The locked checks run twice when a file beside
+  them differs from its base, and a runner that writes a cache beside its tests starts a
+  full second run in every Verify. A flaky check, a check that depends on its absolute
+  path, or a change to a code file beside the checks that the build plan does not name
+  gives a false finding.
 - The workflow `triage-review`, which sorts the feedback that a person gave on a change into
   points: a fix, a change of a criterion, or a question. With it come the skills
   `workflow-triage-review` and `sorting-feedback`, the agent `feedback-triager`, the custom type

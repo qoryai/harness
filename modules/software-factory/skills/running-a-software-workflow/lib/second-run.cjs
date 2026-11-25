@@ -30,8 +30,51 @@ const folderOf = (file) => {
   return dir === '.' ? '' : `${dir}/`;
 };
 
-// inFolder reports whether file, a path below the top folder, is in folder or below it.
-const inFolder = (folder, file) => folder !== '' && file.startsWith(folder);
+// realOf returns the path of rel, a path below top, as the file system names it: the real
+// path of the deepest entry of rel that exists, with the rest of rel after it. On a file
+// system that folds case or Unicode forms, Checks/a and checks/a then have one real path.
+// A link at the end of rel is not followed, so a link to a check folder is no check folder.
+function realOf(top, rel) {
+  const parts = String(rel).split('/').filter(Boolean);
+  for (let count = parts.length; count >= 0; count -= 1) {
+    const at = path.join(top, ...parts.slice(0, count));
+    try {
+      if (count && count === parts.length && fs.lstatSync(at).isSymbolicLink()) continue;
+      return path.join(fs.realpathSync.native(at), ...parts.slice(count));
+    } catch {
+      // The entry does not exist: try the folder above it.
+    }
+  }
+  return null;
+}
+
+// within reports whether the real path full is folder or below it.
+const within = (full, folder) => full === folder || full.startsWith(`${folder}${path.sep}`);
+
+// places returns { checksOf, isAbove, isLocked } of the repository at top: checksOf(rel)
+// returns each check folder that has rel, a path below top, in it or below it, and
+// isAbove(rel) whether the folder rel is a folder above. isLocked(rel) reports whether rel
+// is a locked file. Each compares real paths, as realOf returns them.
+function places(top, checkFolders, above, locked) {
+  const checks = checkFolders.map((folder) => [folder, realOf(top, folder)]);
+  const aboveReal = new Set(above.map((folder) => realOf(top, folder)));
+  const lockedReal = new Set([...locked].map((file) => realOf(top, file)));
+  return {
+    checksOf: (rel) => {
+      const full = realOf(top, rel);
+      return checks.filter(([, real]) => full && real && within(full, real))
+        .map(([folder]) => folder);
+    },
+    isAbove: (rel) => aboveReal.has(realOf(top, rel)),
+    isLocked: (rel) => locked.has(rel) || lockedReal.has(realOf(top, rel)),
+  };
+}
+
+// printable returns text with each control character escaped, as \n or \u001b, so that a
+// path in a line of output stays on that line.
+const printable = (text) => String(text).replace(/[\p{Cc}\u2028\u2029]/gu, (char) => ({
+  '\n': '\\n', '\r': '\\r', '\t': '\\t' }[char] ||
+  `\\u${char.codePointAt(0).toString(16).padStart(4, '0')}`));
 
 // brief returns file, or its start and its end with ... between them when it has more than
 // size characters, so that a first line keeps its fix within 100 characters.
@@ -44,7 +87,8 @@ function brief(file, size = 40) {
 
 // fit returns the line that make returns for text, with text shortened by brief so that the
 // line has at most 100 characters.
-const fit = (make, text) => make(brief(text, Math.max(12, 100 - [...make('')].length)));
+const fit = (make, text) => make(brief(printable(text),
+  Math.max(12, 100 - [...make('')].length)));
 
 // aboveOf returns each folder between folder and the top folder, and the top folder.
 function aboveOf(folder) {
@@ -109,23 +153,23 @@ module.exports = (lib) => {
     }
     if (!found) {
       return { problem: [fit((one) => `Report to a member: ${one} is not the top folder of ` +
-        'a repository.', repo.folder), `The further repository ${name} has no checkout ` +
-        `there, so no check ran a second time.`] };
+        'a repository.', repo.folder), `The further repository ${printable(name)} has no ` +
+        'checkout there, so no check ran a second time.'] };
     }
     const entries = commits.filter((one) => real(one.path) === top);
     if (new Set(entries.map((one) => one.commit)).size !== 1) {
       return { problem: [fit((one) => 'Report to a member: inputs.json lists no single start ' +
         `commit of ${one}.`, name),
         `qory.start_commits has ${entries.length ? 'two commits' : 'no entry'} for ` +
-        `${repo.folder}, so no check ran a second time.`] };
+        `${printable(repo.folder)}, so no check ran a second time.`] };
     }
     const { commit } = entries[0];
     const head = git.head(repo.top, io.env);
     if (!descends(repo.top, io.env, commit, head)) {
       return { problem: [fit((one) => `Restore the history of ${one} on its HEAD, ${again}.`,
         name),
-        `HEAD of ${name} does not descend from ${short(commit)}, its start commit, so no ` +
-        'check ran a second time.'] };
+        `HEAD of ${printable(name)} does not descend from ${short(commit)}, its start ` +
+        'commit, so no check ran a second time.'] };
     }
     return { base: commit, head };
   }
@@ -143,7 +187,7 @@ module.exports = (lib) => {
   // untrackedOf returns each untracked entry of the checkout at top, a folder ending in /, as
   // `git ls-files --others --directory` lists it, also when git ignores it.
   const untrackedOf = (top, env) => git.ok(Missing, top, ['ls-files', '-z', '--others',
-    '--directory'], 'Run locked --second-run in the checkout of the work', { env })
+    '--directory'], 'Run run locked --second-run in the checkout of the work', { env })
     .split('\0').filter(Boolean);
 
   // without returns the entries of the folder entry, a path below top that ends in /, with
@@ -162,13 +206,15 @@ module.exports = (lib) => {
   }
 
   // layout returns the repositories of the lock, each { repository, folder, top, base, head,
-  // problem, checkFolders, above, files, putBack }, and writes FOLDERS_FILE.
+  // problem, checkFolders, above, places, files }, and writes FOLDERS_FILE.
   // repository is null for the run's repository, whose folder is '', and the path of
   // QORY_RUN_REPOSITORIES for a further repository under .qory/repositories. Each entry of
   // files is { path, status, binary, where, put_back }, with path below the top folder of the
   // repository: where is check for a file in a check folder, and above for a file directly in
-  // a folder above. status is A, M, D or T from `git diff --name-status`, untracked, or
-  // uncommitted for a tracked file that differs from HEAD. kept is the set of the paths that
+  // a folder above, by real path. status is A, M, D or T from `git diff --name-status`,
+  // untracked, or uncommitted for a tracked file that differs from HEAD. checks is the list
+  // of the check folders that have the file, which FOLDERS_FILE leaves out. kept is the set
+  // of the paths that
   // a Files cell of the build plan names, from the top of the run's repository. resultFile is
   // the Result file of targeted, which is output, not a file of the change.
   function layout(io, { top, lock, commits, kept, resultFile, shown, record }) {
@@ -191,21 +237,23 @@ module.exports = (lib) => {
       const above = new Set(['', ...repo.checkFolders.flatMap(aboveOf)]);
       repo.above = [...above].filter((one) => !repo.checkFolders.includes(one)).sort();
       Object.assign(repo, baseOf(io, repo, commits));
+      repo.places = places(repo.top, repo.checkFolders, repo.above, repo.locked);
       repo.files = [];
       if (repo.problem) continue;
-      const inCheck = (file) => repo.checkFolders.some((folder) => inFolder(folder, file));
+      const { checksOf, isAbove, isLocked } = repo.places;
       const full = (file) => (repo.folder ? `${repo.folder}/${file}` : file);
+      const fix = 'Run run locked --second-run in the checkout of the work';
       const out = git.ok(Missing, repo.top, ['diff', '--no-ext-diff', '--no-textconv',
-        '--no-renames', '--name-status', '-z', repo.base, repo.head, '--'],
-      'Run locked --second-run in the checkout of the work', { env: io.env }).split('\0');
+        '--no-renames', '--name-status', '-z', repo.base, repo.head, '--'], fix,
+      { env: io.env }).split('\0');
       for (let at = 0; at + 1 < out.length; at += 2) {
         const status = out[at].charAt(0);
         const file = out[at + 1];
-        if (repo.locked.has(file)) continue;
-        const where = inCheck(file) ? 'check' : repo.above.includes(folderOf(file)) ? 'above'
-          : null;
+        if (isLocked(file)) continue;
+        const checks = checksOf(file);
+        const where = checks.length ? 'check' : isAbove(folderOf(file)) ? 'above' : null;
         if (!where) continue;
-        repo.files.push({ path: file, status, where,
+        repo.files.push({ path: file, status, where, checks,
           binary: status !== 'D' && isBinary(repo.top, io.env, repo.head, file),
           put_back: where === 'check' && !kept.has(full(file)) });
       }
@@ -213,30 +261,35 @@ module.exports = (lib) => {
       // that no clean test of the record covers, is not in the clone either.
       const listed = new Set(repo.files.map((one) => one.path));
       const edited = git.ok(Missing, repo.top, ['diff', '--no-ext-diff', '--no-textconv',
-        '--no-renames', '--name-only', '-z', 'HEAD', '--'],
-      'Run locked --second-run in the checkout of the work', { env: io.env }).split('\0');
-      for (const file of edited.filter((one) => one && inCheck(one) && !listed.has(one) &&
-        !repo.locked.has(one))) {
-        repo.files.push({ path: file, status: 'uncommitted', where: 'check', binary: false,
-          put_back: true });
+        '--no-renames', '--name-only', '-z', 'HEAD', '--'], fix, { env: io.env }).split('\0');
+      for (const file of edited.filter((one) => one && !listed.has(one) && !isLocked(one))) {
+        const checks = checksOf(file);
+        if (!checks.length) continue;
+        repo.files.push({ path: file, status: 'uncommitted', where: 'check', checks,
+          binary: false, put_back: !kept.has(full(file)) });
       }
-      // An untracked file of a check folder is never copied: the copy has none.
+      // An untracked file of a check folder is never copied: the copy has none. A file that
+      // git lists as untracked under a name of another Unicode form than its tracked name is
+      // listed once.
       const result = repo.folder === '' && resultFile ? resultFile : '\0';
+      const seen = new Set(repo.files.map((one) => realOf(repo.top, one.path)));
       for (const entry of untrackedOf(repo.top, io.env)) {
-        if (!inCheck(entry)) continue;
+        if (!checksOf(entry).length) continue;
         for (const one of without(repo.top, entry, result)) {
-          repo.files.push({ path: one, status: 'untracked', where: 'check', binary: false,
-            put_back: true });
+          if (seen.has(realOf(repo.top, one))) continue;
+          repo.files.push({ path: one, status: 'untracked', where: 'check',
+            checks: checksOf(one), binary: false, put_back: true });
         }
       }
     }
     writeJson(path.join(artifactFolder(io), FOLDERS_FILE), {
       commit: git.head(top, io.env), lock: lock.number, record,
       repositories: repos.map((repo) => ({
-        repository: repo.repository, folder: repo.folder, base: repo.base || null,
+        repository: repo.repository, folder: repo.folder,
+        checkout: shown(realOf(repo.top, '') || repo.top), base: repo.base || null,
         ...(repo.problem ? { problem: repo.problem[1] } : {}),
         check_folders: repo.checkFolders.map(shown), folders_above: repo.above.map(shown),
-        files: repo.files.map((one) => ({ ...one, path: shown(one.path) })),
+        files: repo.files.map(({ checks, ...one }) => ({ ...one, path: shown(one.path) })),
       })),
     });
     return repos;
@@ -272,7 +325,7 @@ module.exports = (lib) => {
   // clone writes a clone of the repository at source, at commit, to target, which shares the
   // objects of source: git then reads a commit of source in it, and writes nothing in source.
   function clone(io, source, target, commit) {
-    const fix = 'Run locked --second-run again';
+    const fix = 'Run run locked --second-run again';
     fs.mkdirSync(target, { recursive: true });
     // The clone reads source by a path, which git counts as the file transport.
     git.ok(Missing, source, ['clone', '-q', '--shared', '--no-checkout', '--', source, target],
@@ -295,12 +348,12 @@ module.exports = (lib) => {
       for (const repo of repos) {
         const target = path.join(folder, repo.folder);
         clone(io, repo.top, target, repo.head);
-        const checked = (rel) => repo.checkFolders.some((one) => rel === one.slice(0, -1) ||
-          rel.startsWith(one));
         const below = (rel, one) => one.startsWith(`${rel}/`);
+        // A check folder, or an entry in one, is skipped, and a folder above is opened, by
+        // real path, as layout tells them.
         const decide = (rel) => {
-          if (checked(rel)) return 'skip';
-          if (repo.checkFolders.some((one) => below(rel, one))) return 'open';
+          if (repo.places.checksOf(rel).length) return 'skip';
+          if (repo.places.isAbove(rel)) return 'open';
           if (repo.folder !== '') return 'copy';
           if (rel === resultFile || further.some((one) => rel === one)) return 'skip';
           if (rel === '.qory' || rel === '.qory/repositories' ||
@@ -326,10 +379,42 @@ module.exports = (lib) => {
         const restore = back.filter((file) => file.status !== 'A').map((file) => file.path);
         for (let at = 0; at < restore.length; at += CHUNK) {
           git.ok(Missing, target, ['checkout', '-q', repo.base, '--',
-            ...restore.slice(at, at + CHUNK)], 'Run locked --second-run again', { env: io.env });
+            ...restore.slice(at, at + CHUNK)], 'Run run locked --second-run again',
+          { env: io.env });
         }
       }
     } };
+  }
+
+  // writable makes the folder full and each folder below it writable, readable and open by
+  // its user, so that a folder that a check made read-only can be removed. A link is not
+  // followed.
+  function writable(full) {
+    try {
+      if (!fs.lstatSync(full).isDirectory()) return;
+      fs.chmodSync(full, 0o700);
+      for (const name of fs.readdirSync(full)) writable(path.join(full, name));
+    } catch {
+      // The removal that follows reports what stays.
+    }
+  }
+
+  // removeCopy removes the copy at folder, also when a check left a read-only folder in it,
+  // and returns null, or the line of what stays when the removal fails.
+  function removeCopy(folder) {
+    try {
+      fs.rmSync(folder, { recursive: true, force: true });
+      return null;
+    } catch {
+      writable(folder);
+    }
+    try {
+      fs.rmSync(folder, { recursive: true, force: true });
+      return null;
+    } catch (error) {
+      return fit((one) => `Remove ${one} by hand: the second run left its copy there ` +
+        `(${error.code || 'error'}).`, folder);
+    }
   }
 
   // isFirst reports whether record is a record of run locked of the first run for the lock
@@ -367,8 +452,10 @@ module.exports = (lib) => {
     return Array.isArray(newest.checks) || typeof newest.not_run === 'string' ? newest : null;
   }
 
-  // putBackText returns the finding of a check whose result differs between the two runs.
-  function putBackText(files, id) {
+  // putBackText returns the finding of a check whose result differs between the two runs,
+  // with each control character of a path escaped.
+  function putBackText(list, id) {
+    const files = list.map(printable);
     if (!files.length) {
       return `Put back the files beside locked check ${id}: they change its result.`;
     }
@@ -381,40 +468,44 @@ module.exports = (lib) => {
   }
 
   // binaryText returns the finding of a binary file in a check folder of check id.
-  const binaryText = (file, id) => `Remove ${file}, or lock it: the review cannot read a ` +
+  const binaryText = (file, id) => `Remove ${printable(file)}: the review cannot read a ` +
     `binary file beside locked check ${id}.`;
 
   // againOf returns { findings } of the criterion id from the record second, as secondRun
   // returns it, and the checks of the first record, each a finding of a result that differs
-  // or of a binary file, or { reason } when the second run shows nothing for a check.
+  // or of a binary file. It returns { reason } when no check has a finding and the second
+  // run has no result of a check: a finding of one check stands when another has no result.
   function againOf(second, firstChecks, id) {
     if (typeof second.not_run === 'string') return { reason: second.not_run };
-    const findings = [];
+    const differs = [];
+    const binaries = [];
+    let reason = null;
     for (const check of firstChecks.filter((one) => isObject(one) && one.criterion === id)) {
       const entry = second.checks.find((one) => isObject(one) && one.criterion === id &&
         one.path === check.path);
+      const shown = printable(check.path);
       if (!entry) {
-        return { reason: `The second run has no result of locked check \`${check.path}\`.` };
+        reason = reason || `The second run has no result of locked check \`${shown}\`.`;
+        continue;
       }
       const binary = Array.isArray(entry.binary) ? entry.binary : [];
-      findings.push(...binary.map((file) => binaryText(file, id)));
+      binaries.push(...binary.map((file) => binaryText(file, id)));
       if (entry.ran === false) continue;
       if (entry.timed_out) {
-        return { reason: `The second run of locked check \`${check.path}\` timed out after ` +
-          `${entry.seconds} s, so it shows nothing.` };
-      }
-      if (!['green', 'red'].includes(entry.state) || (Array.isArray(entry.reasons) &&
+        reason = reason || `The second run of locked check \`${shown}\` timed out after ` +
+          `${entry.seconds} s, so it has no result.`;
+      } else if (!['green', 'red'].includes(entry.state) || (Array.isArray(entry.reasons) &&
         String(entry.reasons[0]).startsWith('not run:'))) {
-        return { reason: `The second run of locked check \`${check.path}\` did not run, so ` +
-          'it shows nothing.' };
-      }
-      if (entry.state !== check.state) {
-        findings.unshift(putBackText(Array.isArray(entry.put_back) ? entry.put_back : [], id));
+        reason = reason || `The second run of locked check \`${shown}\` did not run, so it ` +
+          'has no result.';
+      } else if (entry.state !== check.state) {
+        differs.push(putBackText(Array.isArray(entry.put_back) ? entry.put_back : [], id));
       }
     }
-    return { findings };
+    const findings = [...differs, ...binaries];
+    return findings.length || !reason ? { findings } : { reason };
   }
 
   return { FOLDERS_FILE, layout, makeCopy, firstRun, secondRun, againOf, putBackText,
-    binaryText, inFolder, folderOf, brief, fit };
+    binaryText, removeCopy, folderOf, printable, brief, fit };
 };

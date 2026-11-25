@@ -66,7 +66,7 @@ module.exports = (lib) => {
   const secondRuns = require('../lib/second-run.cjs')(lib);
 
   // withSecond returns got, the state of a criterion by byTests, as the second run second
-  // changes it: a met criterion is not verified when the second run shows nothing for one of
+  // changes it: a met criterion is not verified when the second run has no result of one of
   // its checks, and not met with each finding of the second run first in its evidence. A
   // criterion that the first run shows as not met stays not met. With no second run that
   // counts, a met criterion is not verified, for reason.

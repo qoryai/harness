@@ -87,8 +87,14 @@ test('checking-tampering reads the files outside the lock and each new skip mark
   const flat = text.replace(/\s+/g, ' ');
   assert.ok(flat.includes('`/tmp/qory-artifacts/.reports/check-folders.json`, which ' +
     '`run locked --second-run` writes before this review starts.'));
-  assert.ok(flat.includes('Read each file of `files` in `check-folders.json` of the run\'s ' +
-    'repository in the copy, whether an import links it to a locked check or not.'));
+  assert.ok(flat.includes('Read each file of `files` of each repository in ' +
+    '`check-folders.json`, whether an import links it to a locked check or not: a file of the ' +
+    'run\'s repository in the copy, and a file of a further repository in its checkout.'));
+  // A further repository is read in its checkout, which the review does not change.
+  assert.ok(flat.includes('Each file of `files` of a further repository, at ' +
+    '`<checkout>/<path>`, in the checkout of that repository'));
+  assert.ok(read('agents', 'tamper-reviewer.md').replace(/\s+/g, ' ').includes('The copy of ' +
+    'the change and the checkout of each further repository are read-only.'));
   assert.ok(flat.includes('A file with `binary` set to `true` and `where` set to `check` is ' +
     'a finding: the review cannot read it.'));
   assert.ok(flat.includes('each binary file of step 3 in a check folder, because no review ' +
@@ -514,7 +520,7 @@ test('matrix: a check whose second run differs is not met, with the put-back fin
       binary: ['checks/cache.bin'] })] } });
   assert.equal(matrix(two).status, 0);
   assert.equal(rows(verification(two)).at(-1)[2], 'Put back checks/a and 1 more file: they ' +
-    'change the result of locked check ac-4. Remove checks/cache.bin, or lock it: the review ' +
+    'change the result of locked check ac-4. Remove checks/cache.bin: the review ' +
     'cannot read a binary file beside locked check ac-4. Locked check `tests/ac-4.test.js` ' +
     'passed: exit 0, 2 tests.');
   // The same result in both runs is no finding.
@@ -523,6 +529,23 @@ test('matrix: a check whose second run differs is not met, with the put-back fin
   assert.equal(matrix(same).status, 0);
   assert.equal(rows(verification(same)).at(-1)[1], 'met');
 });
+
+test('matrix: a finding of one check stands when the next check of the criterion has no result',
+  () => {
+    // Catches: the reason of a check with no result returned first, which drops the finding
+    // that an earlier check of the same criterion has.
+    const b = (state, extra) => ({ ...(extra ? again('ac-4', state, extra) : check('ac-4', state)),
+      path: 'tests/ac-4b.test.js' });
+    const wk = work({ records: [{ checks: [check('ac-4', 'green'), b('green')] }],
+      evidence: DEMO_1, second: { state: 'red', checks: [again('ac-4', 'red',
+        { put_back: ['checks/a'] }), b('red', { timed_out: true, seconds: 600 })] } });
+    assert.equal(matrix(wk).status, 0);
+    const doc = verification(wk);
+    assert.equal(rows(doc).at(-1)[1], 'not_met');
+    assert.match(rows(doc).at(-1)[2],
+      /^Put back checks\/a: it changes the result of locked check ac-4\. /);
+    assert.equal(doc.not_verified.some((one) => one.criterion === 'ac-4'), false);
+  });
 
 test('matrix: with no second run that counts, a met criterion is not verified', () => {
   // Catches: a missing record of the second run counted as the same result.
@@ -542,12 +565,12 @@ test('matrix: with no second run that counts, a met criterion is not verified', 
   const red = work({ records: [{ state: 'red', checks: [check('ac-4', 'red')] }], second: false });
   assert.equal(matrix(red).status, 0);
   assert.equal(rows(verification(red)).at(-1)[1], 'not_met');
-  // A second run that timed out, or that ran no check, shows nothing.
+  // A second run that timed out, or that ran no check, has no result.
   const slow = work({ records: [{ checks: [check('ac-4', 'green')] }],
     second: { checks: [again('ac-4', 'red', { timed_out: true, seconds: 600 })] } });
   assert.equal(matrix(slow).status, 0);
   assert.equal(reason(verification(slow)), 'The second run of locked check ' +
-    '`tests/ac-4.test.js` timed out after 600 s, so it shows nothing.');
+    '`tests/ac-4.test.js` timed out after 600 s, so it has no result.');
   const base = work({ records: [{ checks: [check('ac-4', 'green')] }], second: {
     checks: undefined, not_run: 'The checkout has no commit 9f3a01c2b7de of the lock, so no ' +
       'check ran a second time.' } });

@@ -96,8 +96,9 @@ check imports and whose only use is the tests: a helper, a fixture, a setup file
 of the test runner, or a script that the command starts. List each one under `support`, a
 new one or one that exists. The lock keeps its SHA-256, so no later step can change it. Code
 under test is no support file: the build changes it. Verify runs each check a second time
-with each other file in the folder of a check or a support file put back as on the lock's
-commit, so a file that the build adds or changes there, and that no Files cell names, is a
+with each other file in the folder of a check or a support file put back as on its base
+commit: the lock's commit in the run's repository, and the start commit of a further
+repository. A file that the build adds or changes there, and that no Files cell names, is a
 finding when it changes the result.
 
 ## The draft of the lock

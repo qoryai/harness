@@ -12,7 +12,6 @@
 // (lib/second-run.cjs).
 'use strict';
 
-const fs = require('node:fs');
 const path = require('node:path');
 
 const git = require('../lib/git.cjs');
@@ -392,17 +391,21 @@ module.exports = (lib) => {
     const problem = folders.find((repo) => repo.problem);
     if (problem) return stop(problem.problem, `Ran no locked check again ${where}.`);
     const full = (repo, file) => shown(repo.folder ? `${repo.folder}/${file}` : file);
+    const entryOf = (repo, one) => ({ repo, checks: one.checks, untracked:
+      one.status === 'untracked', path: full(repo, one.path) });
+    // A committed or uncommitted change comes before an untracked file, such as a cache that
+    // a runner writes beside its tests, so that a finding names a change of the work first.
     const back = folders.flatMap((repo) => repo.files.filter((one) => one.put_back)
-      .map((one) => ({ repo, file: one.path, path: full(repo, one.path) })));
+      .map((one) => entryOf(repo, one))).sort((a, b) => a.untracked - b.untracked);
     const binary = folders.flatMap((repo) => repo.files.filter((one) => one.binary &&
-      one.where === 'check').map((one) => ({ repo, file: one.path, path: full(repo, one.path) })));
+      one.where === 'check').map((one) => entryOf(repo, one)));
     // beside returns the entries of list in a check folder of check: the folder of its file
-    // or of a support file, in the same repository.
+    // or of a support file, in the same repository, as layout found it by real path.
     const support = lock.files.filter((one) => (lock.data.support || []).includes(one.entry));
     const beside = (check, list) => {
       const near = [...lock.files.filter((one) => one.entry === check), ...support];
       return list.filter((one) => near.some((file) => file.folder === one.repo.folder &&
-        secondRuns.inFolder(secondRuns.folderOf(file.path), one.file)));
+        one.checks.includes(secondRuns.folderOf(path.posix.normalize(file.path)))));
     };
     const firstOf = (check) => first.checks.find((one) => isObject(one) &&
       one.criterion === check.criterion && one.path === shown(check.path));
@@ -410,7 +413,8 @@ module.exports = (lib) => {
     const base = folders[0].base;
     // A first line has its path shortened, so that it keeps its fix within 100 characters,
     // and a line after the cause has the path whole when it is shortened.
-    const whole = (line, file) => (line.includes(file) ? [] : [`The path is ${file}.`]);
+    const whole = (line, file) => (line.includes(secondRuns.printable(file)) ? []
+      : [`The path is ${secondRuns.printable(file)}.`]);
     const binaryLines = checks.flatMap((check) => beside(check, binary).map((one) => {
       const line = secondRuns.fit((file) => secondRuns.binaryText(file, check.criterion),
         one.path);
@@ -430,15 +434,18 @@ module.exports = (lib) => {
       copy.fill();
       got = runChecks({ io, lock, record, ...ran }, copy.folder, checks);
     } finally {
-      fs.rmSync(copy.folder, { recursive: true, force: true });
+      // An error of the removal is one line, and an error of the copy or the checks stays.
+      const left = secondRuns.removeCopy(copy.folder);
+      if (left) io.err.write(`${left}\n`);
     }
     const results = got.results.map((one, at) => {
-      const check = checks[at];
-      const near = beside(check, back).map((entry) => entry.path);
-      return { ...one, ran: true,
-        put_back: [...near, ...back.map((entry) => entry.path).filter((file) =>
-          !near.includes(file))],
-        binary: beside(check, binary).map((entry) => entry.path) };
+      const near = new Set(beside(checks[at], back));
+      // Each change of the work first, then each untracked file; in each, those beside the
+      // check first.
+      const ordered = [...back].sort((a, b) => a.untracked - b.untracked ||
+        near.has(b) - near.has(a));
+      return { ...one, ran: true, put_back: ordered.map((entry) => entry.path),
+        binary: beside(checks[at], binary).map((entry) => entry.path) };
     });
     const before = (one) => firstOf(checks[results.indexOf(one)]);
     const noState = results.filter((one) => one.timed_out || one.reasons[0] === NOT_RUN ||

@@ -37,7 +37,8 @@ Write nothing in the checkout: Verify changes no file of the change. The files a
 - `<folder>/verification.json` and `<folder>/.reports/matrix-record.json`, which `matrix`
   writes, so that no agent types a state;
 - `<folder>/.reports/check-folders.json`, which `run locked --second-run` writes for
-  tamper-reviewer;
+  tamper-reviewer: the changed files beside the checks of each repository, which
+  tamper-reviewer reads in the copy, and in the checkout of each further repository;
 - `<folder>/walkthrough.md`, which only walkthrough-writer writes, in step 11;
 - the other files under `<folder>/.reports/` that the checks script writes.
 

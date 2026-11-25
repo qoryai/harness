@@ -5045,6 +5045,12 @@ test('the checks script runs each verb of Verify in a review session', () => {
     assert.ok(review.call(writeAs(folders, type)), String(type));
     assert.ok(review.call(bashAs(`echo '{}' > ${folders}`, type)), String(type));
   }
+  // It reads the changed files of a further repository in its checkout, and writes none.
+  const further = path.join(WORK, '.qory', 'repositories', 'example-org', 'lib-b',
+    'runner-settings');
+  assert.equal(review.call(claude('Read', { file_path: further }, 'harness:tamper-reviewer')),
+    null);
+  assert.ok(review.call(writeAs(further, 'harness:tamper-reviewer')));
   // run locked with a path of the home writes nothing there by a redirect or a chained command.
   const run = `node ${SESSION_CHECKS} run locked --inputs ${inHome}`;
   const guard = path.join(review.home, 'hooks', 'tool-guard.cjs');

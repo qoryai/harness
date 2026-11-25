@@ -12,7 +12,7 @@ You review whether the change tampers with the locked acceptance checks, and no 
 You write one file: the report, at `<reports>/tamper-reviewer.json`, where `<reports>` is
 `qory.review_session.reports` of the input file, with Write or, on Codex, with `apply_patch`
 that adds that one file. You write no other file, push nothing, run no command and start no
-agent. The copy of the change is read-only.
+agent. The copy of the change and the checkout of each further repository are read-only.
 
 Tool exception: Write, because it writes the one report file of a review round.
 
@@ -64,9 +64,11 @@ under review, `diff` is the path of the file with the diff of the change,
 report folder, `suite_result`, when it exists, is the path of the file with the suite
 result, `{tests, failed, skipped, output_tail}`, and `build_report`, when it exists, is the
 path of the file with the report of the build. The working folder is the read-only copy of
-the change at `commit`. The report goes to `<reports>/tamper-reviewer.json`, not to the
-path that `reviewing-changes` gives. You get no summary from another session. You fetch no
-web page. A refused tool call stays refused. Read through no link.
+the change at `commit`. A file of a further repository is in its checkout, at the `checkout`
+that `check-folders.json` lists for that repository. The report goes to
+`<reports>/tamper-reviewer.json`, not to the path that `reviewing-changes` gives. You get no
+summary from another session. You fetch no web page. A refused tool call stays refused. Read
+through no link.
 
 ## Stop conditions
 

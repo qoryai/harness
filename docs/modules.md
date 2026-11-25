@@ -271,13 +271,15 @@ role `verify-reviewers`, with the members `tamper-reviewer` and `verification-re
   that the change newly skips or newly marks with skip or xfail, or the runtime's
   equivalent, because a skipped test does not fail a suite. Each such mark on a test that
   exists before the change is a `blocking` finding. It also reads each changed file of
-  `.reports/check-folders.json` of the artifact folder in the copy, whether an import
-  links it or not: the files in the check folders and directly in the folders above, which
-  `run locked --second-run` lists. A binary file in a check folder is a `blocking` finding,
-  because no review can read it. A missing `check-folders.json` stops the review with no
-  report. It reads only the diff, the copy and that list, so a file that a check changes
-  and restores during its run stays unseen, as the limit of `run locked` in the section
-  "The check runners" states.
+  `.reports/check-folders.json` of the artifact folder, whether an import links it or not:
+  the files in the check folders and directly in the folders above, which
+  `run locked --second-run` lists for every repository. It reads a file of the run's
+  repository in the copy, and a file of a further repository in the checkout at the
+  `checkout` of that repository, which it does not change. A binary file in a check folder
+  is a `blocking` finding, because no review can read it. A missing `check-folders.json`
+  stops the review with no report. It reads only the diff, the copy, those files and that
+  list, so a file that a check changes and restores during its run stays unseen, as the
+  limit of `run locked` in the section "The check runners" states.
 - `verification-reviewer` reads the draft verification matrix, the criteria, the lock and
   the copy. It lowers a state and never raises one. A lowered state is one `blocking`
   finding with a `failing input` proof, and the matrix is not edited. No other part of the
@@ -2167,16 +2169,15 @@ tool's error. The first line of each reason starts with what to do. The guard de
   as `python3 -c`, `node -e`, `tar -C` or `unzip -d`, is denied when it runs in the home or
   contains a path that reaches it, outside that working folder. The checks script passes
   with a verb that a review session runs (`resume`, `lock --verify`, `panel`,
-  `findings round`, `check points` and `run locked`, also with `--second-run`), and so
-  does a run of a file of the
-  home, as `node <home>/tool.cjs a b`, in a call with no other word that reaches the home
-  and no quotes, parentheses or `$`. A redirect or a chained command with a path of the home
-  is still denied after such a verb. The other verbs of `workflow-verify-a-ticket`
-  (`matrix`, `files`, `check`, `notes` and `starts`) are not in that list: they pass when the call
-  has no path of the home. `scripts/tool-guard.test.js` runs each of them. A home that is
-  the working folder or lies inside it gets no such deny, so `implement-changes` can change
-  the files of the harness when the target is the harness repository. qory's checks use the
-  bytes it wrote to `inputs.json`, not the file.
+  `findings round`, `check points` and `run locked`, also with `--second-run`), and so does
+  a run of a file of the home, as `node <home>/tool.cjs a b`, in a call with no other word
+  that reaches the home and no quotes, parentheses or `$`. A redirect or a chained command
+  with a path of the home is still denied after such a verb. The other verbs of
+  `workflow-verify-a-ticket` (`matrix`, `files`, `check`, `notes` and `starts`) are not in
+  that list: they pass when the call has no path of the home. `scripts/tool-guard.test.js`
+  runs each of them. A home that is the working folder or lies inside it gets no such deny,
+  so `implement-changes` can change the files of the harness when the target is the harness
+  repository. qory's checks use the bytes it wrote to `inputs.json`, not the file.
 - In a session with `qory.review_session`, only the verb `matrix` of the checks script
   writes `verification.json` and `.reports/matrix-record.json` of the artifact folder. The
   guard denies every other write of the main session and of each agent, with a first line
@@ -4347,17 +4348,22 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   red with the reason, such as "The checkout has no commit 9f3a01c2b7de of the lock, so no
   check ran a second time.", which `matrix` gives for each Tests criterion.
   1. It writes `.reports/check-folders.json` of the artifact folder for `tamper-reviewer`,
-     also when no check runs again. For each repository it has the `folder`, the `base`,
-     the `check_folders`, the `folders_above` and the `files`: each file of a check folder
+     also when no check runs again. For each repository it has the `folder`, the
+     `checkout`, the real path of the checkout of the repository, the `base`, the
+     `check_folders`, the `folders_above` and the `files`: each file of a check folder
      that `git diff --no-renames --name-status <base> HEAD` lists, and each such file
      directly in a folder above, with `status`, `binary`, `where` (`check` or `above`) and
      `put_back`, each untracked entry of a check folder, with the `status` `untracked`,
      and each other tracked file of a check folder that differs from HEAD, with the
-     `status` `uncommitted`. A locked file is not in it. A file is binary when its blob at HEAD has a
-     NUL byte in its first 8,000 bytes, as git tests a file, so no `.gitattributes` of
-     the change hides one.
+     `status` `uncommitted`. A locked file is not in it. A file is in a check folder or a
+     folder above by the real path of its folder, so `Checks/runner-settings` is in
+     `checks/` on a file system that folds case, and a folder name in another Unicode form
+     counts the same way. A file is binary when its blob at HEAD has a NUL byte in its
+     first 8,000 bytes, as git tests a file, so no `.gitattributes` of the change hides
+     one.
   2. A file of a check folder is put back, except a locked file and a file that a Files
-     cell of the build plan names by its full path. A folder in a Files cell keeps nothing.
+     cell of the build plan names by its full path, also when the change to it is not
+     committed. A folder in a Files cell keeps nothing.
      A file of a further repository counts by its path from the working folder, such as
      `.qory/repositories/example-org/web/src/login`.
   3. With nothing to put back, no command runs, and the last line is "Ran no locked check
@@ -4371,15 +4377,20 @@ replace ref, a graft or a commit graph file changes nothing that they read.
      only. In the copy, the harness removes each added file to put back and checks out
      each other one from its base. It then runs every locked check, as `run locked` runs
      it, and hashes the locked files of the copy before each check and after the last. It
-     removes the copy at the end of the call, also when the call fails. A copy that cannot
-     be made exits 3, such as "Make the untracked files of the checkout readable, then run
-     locked --second-run again.".
+     removes the copy at the end of the call, also when the call fails or a check left a
+     read-only folder in it. A copy that stays prints one line to stderr, such as "Remove
+     /tmp/qory-second-run-x1 by hand: the second run left its copy there (EACCES).". A
+     copy that cannot be made exits 3, such as "Make the untracked files of the checkout
+     readable, then run locked --second-run again.".
   5. A check whose result, green or red, differs from the first run gets "Put back
      checks/runner-settings: it changes the result of locked check ac-1.", or with more
      files "Put back checks/a and 2 more files: they change the result of locked check
-     ac-1.", the files beside that check first. A binary file in a check folder of a check,
-     the folder of its file or of a support file, gets "Remove checks/cache.bin, or lock
-     it: the review cannot read a binary file beside locked check ac-1.". A check that
+     ac-1.". The files are in this order: each committed or uncommitted change, then each
+     untracked file, such as a cache of the runner, and in each group the files beside
+     that check first. A binary file in a check folder of a check, the folder of its file
+     or of a support file, gets "Remove checks/cache.bin: the review cannot read a binary
+     file beside locked check ac-1.". A path in a line has each control character
+     escaped, as `\n`, so a newline in a file name does not split the line. A check that
      timed out or did not run in the copy has no result. The last line is "Ran 2 locked
      checks again on 4e1c9b0a21ff with 1 file put back: 1 same, 1 different.", with ", 1
      with no result" when one has none. Each finding or check with no result makes the
@@ -4388,11 +4399,14 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   The record has `second_run: true` and `first`, the id of the record that it compares, so
   `matrix` never reads it as a first run and never compares it with another first run. Its
   costs:
-  - The locked checks run twice when a file beside them differs from its base.
+  - The locked checks run twice when a file beside them differs from its base. A runner
+    that writes a cache beside its tests starts a full second run in every Verify, because
+    the cache is an untracked file of a check folder.
   - A flaky check, or a check whose result depends on its absolute path, can give a false
     finding: the copy is in another folder, and a check gets no rerun.
   - A planted file that a Files cell names, or one directly in the top folder or another
-    folder above, is caught only by the review.
+    folder above, is caught only by the review, which reads the folders above in every
+    repository.
   - A Build that changes a code file beside the checks that the plan does not name gets a
     false finding.
   - A cache that the first run writes outside the check folders reaches the copy, a
@@ -4806,9 +4820,10 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     with the same run, lock version and commit counts when its `first` is the id of that
     record and it has no uncommitted change and no `changed` list. A check whose result
     differs between the two runs, or a binary file beside it, makes the criterion
-    `not_met`, with the finding of `run locked --second-run` first in the evidence. A met
-    criterion is not verified when no such record counts, when the second run has no
-    result of its check, or when no check ran a second time, with the reason of the
+    `not_met`, with the finding of `run locked --second-run` first in the evidence, also
+    when another check of the criterion has no result in the second run. A met criterion
+    with no such finding is not verified when no such record counts, when the second run
+    has no result of its check, or when no check ran a second time, with the reason of the
     record. A criterion that the first run shows as not met stays `not_met`;
   - a criterion whose check is `Demo: <title>`: the newest `demo-evidence` of the scenario
     with that title in the store. With a verdict `passed` on the commit of HEAD and film or
