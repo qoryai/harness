@@ -1282,10 +1282,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The id of the fast track is `fast-track`, not `fast`: `short-path.json` has `"track":
   "fast-track"`, and the verdict of a fast-track proposal has `--track fast-track`. One rule
-  gives the id of a track from its name, in lower case with a hyphen for each space ("Fast
-  track" gives `fast-track`, "Standard" gives `standard`), and the first line of `## Track`,
-  the form check and the track of the approved proposal use it. A first line that starts
-  with "Fast-track track" names no track.
+  turns the name of a track into its id, in lower case with a hyphen for each space ("Fast
+  track" becomes `fast-track`, "Standard" becomes `standard`). The match of the first line of
+  `## Track`, the form check and the track of the approved proposal all call that rule. A
+  first line that starts with "Fast-track track" matches no track.
 - The outbox folder is `qory.outbox` of `inputs.json`, not the variable `QORY_OUTBOX`,
   which Forager does not pass to a session. The end check reads it from the file of
   `--inputs`, and so does `report-build`, which takes `--inputs` in both forms:

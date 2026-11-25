@@ -453,10 +453,10 @@ module.exports = (lib) => {
   const trackName = (id) => `${id[0].toUpperCase()}${id.slice(1).replace(/-/g, ' ')}`;
 
   // trackHead returns { id, rest } for the first line of ## Track, or null when the line starts
-  // with no track: id is the id of the track that the line names, and rest is what follows the
-  // name. The track of short-path.json starts the line with its name, such as "Fast track:";
-  // any other track is a word and " track", such as "Standard track.". A hyphen in that word
-  // is no track: "Fast-track track:" names none.
+  // with no track: id is the id of the track that the line starts with, and rest is the text
+  // after the name. The line of the track of short-path.json starts with its name, such as
+  // "Fast track:"; the line of any other track starts with a word and " track", such as
+  // "Standard track.". A hyphen in that word matches no track: "Fast-track track:" returns null.
   function trackHead(first) {
     const fast = trackName(MODULE.track);
     if (first.slice(0, fast.length).toLowerCase() === fast.toLowerCase() &&

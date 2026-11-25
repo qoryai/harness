@@ -543,8 +543,8 @@ const TRACK_LIB = require(path.join(MODULES,
   'software-factory/skills/running-a-software-workflow/lib/short-path.cjs'))(
   require(path.join(MODULES, 'core/skills/running-a-workflow/lib/registry.cjs')).LIBRARY);
 
-// One rule gives the id of a track from its name, and the first line of ## Track, the form check
-// and the track of the approved proposal read the id through it.
+// One rule turns the name of a track into its id, and the match of the first line of ## Track,
+// the form check and the track of the approved proposal all call that rule.
 test('proposal: the id of a track is its name in lower case with hyphens for spaces', () => {
   const { trackId, trackName, trackLine } = TRACK_LIB;
   assert.equal(trackId('Fast track'), 'fast-track');
