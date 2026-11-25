@@ -3895,3 +3895,32 @@ test('no schema decodes to a control character, but tab, line feed and carriage 
     assert.deepEqual(hold(entry.json_schema || {}), [], `process.yaml ${entry.name}`);
   }
 });
+
+// The texts that a member reads about Build: the template's description and the descriptions
+// of Build and Release, as the review of the texts approved them.
+test('process.yaml describes Build and its approval as approved', () => {
+  const yaml = fs.readFileSync(PROCESS, 'utf8');
+  const template = yaml.split('\ndescription: |-\n')[1].split('\ntype: ')[0]
+    .split('\n').map((line) => line.replace(/^ {2}/, '')).join('\n');
+  const approval = 'with no member after a clean review, or with the member who accepts the ' +
+    'change after 3 rounds';
+  assert.deepEqual([template, stageOf('Build').description, stageOf('Release').description], [
+    'Each ticket comes from a work source, such as an issue tracker. Agents take the ticket ' +
+      'through the stages. A member approves the result of each stage before the next stage ' +
+      'starts, except Build, whose approval Qory Apiary records ' + approval +
+      '. Changes go to your repositories through the destination you connect.\n\n' +
+      'You connect: where work comes from, where changes go, and a model.',
+    'Agents plan the change and write acceptance checks that fail on the code as it is. Then ' +
+      'they change the code and review it, with at most 3 rounds of review and fixes. Before ' +
+      'each review, the full test suite runs. The stage ends with a draft at the destination ' +
+      `you connect and a build report. Qory Apiary then records the stage's approval ${approval}.`,
+    'Build sends the change to the destination you connect, as a draft in each repository. A ' +
+      'member reviews each draft there and merges it. The stage ends when the destination has ' +
+      'the change for each repository.',
+  ]);
+  // The README, the docs and the CHANGELOG say the same of Build's approval.
+  for (const file of ['README.md', 'docs/modules.md', 'CHANGELOG.md']) {
+    const text = fs.readFileSync(path.join(__dirname, '..', file), 'utf8').replace(/\s+/g, ' ');
+    assert.ok(text.includes(`records the stage's approval ${approval}`), file);
+  }
+});

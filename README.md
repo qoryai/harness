@@ -123,10 +123,12 @@ reviewers`, and the workflow `verify-a-ticket`, with `tier: thinking`, `access:
 write-no-push` and `review_group: verify-reviewers`. Its `bind` key sets the agents of the
 roles `explorer`, `developer` and `debugger`: `code-explorer`, `software-developer` and
 `software-debugger` of `software-factory`. That module provides none of these roles, so a
-technology module's `provides` replaces the stack's agent of a role. The `software-factory`
-module ships
-the process template, eleven workflows' skills, thirty-two other skills, twenty-eight
-agents and the settings for a run of those workflows:
+technology module's `provides` replaces the stack's agent of a role. On Claude Code, the
+settings allow only the agents that the harness ships, so a technology module that replaces
+a role adds the allow rule of its agent, such as `Agent(harness:typed-developer)`, under
+`permissions.allow` in its `settings/claude/settings.json`. The `software-factory` module
+ships the process template, eleven workflows' skills, thirty-two other skills,
+twenty-eight agents and the settings for a run of those workflows:
 
 - `process.yaml`: the process template that a software-factory workspace starts with:
   its name, summary and description, the workspace type `qory.software`, the stack
@@ -139,8 +141,9 @@ agents and the settings for a run of those workflows:
   true`): `plan-the-build` and `write-acceptance-checks`, each when the acceptance criteria
   changed since its last passed run, then a loop of at most 3 rounds of
   `implement-changes` and `review-changes`. It needs a `pull-request` and a
-  `build-report`, and its gate has the kind `none`, so Qory Apiary records the approval
-  with no member. Verify and Release run no workflow. Every workflow runs on
+  `build-report`, and its gate has the kind `none`, so Qory Apiary records the stage's
+  approval with no member after a clean review, or with the member who accepts the change
+  after 3 rounds. Verify and Release run no workflow. Every workflow runs on
   `machine: default`, the instance's default machine type.
 - `workflow-explore-a-ticket`: orchestrate the exploration of one ticket. The workflow
   requires subagents: the session runs `qory` commands, the versions and checks scripts of

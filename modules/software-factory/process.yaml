@@ -2,7 +2,7 @@ apiVersion: qory.dev/v1alpha1
 name: Software factory
 summary: Agents change code in your repositories. Each ticket needs a repository.
 description: |-
-  Each ticket comes from a work source, such as an issue tracker. Agents take the ticket through the stages. A member approves the result of each stage before the next stage starts, except Build, whose approval Qory Apiary records after a clean review. Changes go to your repositories through the destination you connect.
+  Each ticket comes from a work source, such as an issue tracker. Agents take the ticket through the stages. A member approves the result of each stage before the next stage starts, except Build, whose approval Qory Apiary records with no member after a clean review, or with the member who accepts the change after 3 rounds. Changes go to your repositories through the destination you connect.
 
   You connect: where work comes from, where changes go, and a model.
 type: qory.software
@@ -63,7 +63,8 @@ process:
         Then they change the code and review it, with at most 3 rounds of review and fixes.
         Before each review, the full test suite runs. The stage ends with a draft at the
         destination you connect and a build report. Qory Apiary then records the stage's
-        approval with no member.
+        approval with no member after a clean review, or with the member who accepts the
+        change after 3 rounds.
       shared_run: true
       inputs:
         - type: proposal

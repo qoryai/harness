@@ -476,7 +476,12 @@ An agent that the table does not list sets no `model` key.
   then the `bind` of the checkout, each replacing the agent of a role from the one before.
   `software-factory` provides none of these three roles, so a technology module that
   provides one, such as `developer`, replaces the stack's agent for it. Two modules that
-  provide one role stop the compose until the checkout's `bind` sets that role.
+  provide one role stop the compose until the checkout's `bind` sets that role. On Claude
+  Code, `settings/claude/settings.json` of `software-factory` allows only the agents of the
+  harness, such as `Agent(harness:software-developer)`. A technology module that replaces a
+  role adds the allow rule of its agent, such as `Agent(harness:typed-developer)`, under
+  `permissions.allow` in its `settings/claude/settings.json`, which the stack's `extending`
+  lets a module set. The compose adds that rule to the run's settings.
   `software-factory` provides `spec-review` as `spec-reviewer`, because the report check at
   a run's end expects a report of `spec-reviewer` for a spec. Workflows' skills start these
   four agents by the role.
@@ -3773,6 +3778,8 @@ replacement is a verb that runs the round and records the verdict.
     check of the round have `shortcut: not called yet`, so qory writes neither;
   - the run of the `locked` row of the build plan: qory is to run it after the session as it
     runs `full`, and at qory `64e700db` `FullRow` reads only the `full` row;
+  - the later sessions of Build's one run: qory `64e700db` sends no next-session request,
+    so a Build run on it runs only its first session;
   - the shape of `previous_findings`;
   - `qory.review_session.outputs` in the `inputs.json` of the session: the outputs that
     passed the check of their schema, inline, keyed by type, with the title and the text of
@@ -4935,49 +4942,49 @@ template that a software-factory workspace starts with. The file sets these keys
   needs a `proposal`. Shape runs the workflow `shape-a-ticket` once per run, with no loop,
   reads a `proposal` when one exists, and needs a `spec` and `acceptance-criteria`, with
   `decision-record`, `mockup` and `demo-scenarios` as optional outputs. Build has
-  `shared_run: true`, so its workflows run as sessions of one run on one machine. It needs
-  a `proposal`, a `spec` and `acceptance-criteria`, and reads `demo-scenarios` when they
-  exist. `demo-scenarios` is an optional input because `implement-changes` reads the
-  approved scenarios, and a stage reads approved versions only of its `inputs`. Build
-  runs `plan-the-build`, then `write-acceptance-checks`, each with
+  `shared_run: true`, so its workflows run as sessions of one run on one machine. Each
+  session after the first starts on the answer to qory's next-session request. qory
+  `64e700db`, the commit that CI builds, sends no such request, so a Build run on it runs
+  only its first session. It needs a `proposal`, a `spec` and `acceptance-criteria`, and
+  reads `demo-scenarios` when they exist. `demo-scenarios` is an optional input because
+  `implement-changes` reads the approved scenarios, and a stage reads approved versions only
+  of its `inputs`. Build runs `plan-the-build`, then `write-acceptance-checks`, each with
   `when: {input: acceptance-criteria, changed: true}`: Qory Apiary starts the entry only
-  when it has no passed run on the work item, or when the acceptance criteria have a
-  version stored after its newest passed run was queued. After those two entries, Build
-  runs a loop of at most 3 rounds of `implement-changes` and `review-changes`. Its
-  outputs are `pull-request` and `build-report`, both required, and `questions`,
-  `build-plan`, `acceptance-lock`, `build-ledger` and `demo-script`, which are optional.
-  Verify and Release run no workflow. Each stage but Build ends with a gate at which a
-  member approves the result. Build's gate has the kind `none`: Qory Apiary records the
-  approval with no member, and the draft pull request opens after it. Each stage has a
-  `description`: one paragraph of plain text, at most 500 characters, on what the stage
-  does and what exists when it ends.
+  when it has no passed run on the work item, or when the acceptance criteria have a version
+  stored after its newest passed run was queued. After those two entries, Build runs a loop
+  of at most 3 rounds of `implement-changes` and `review-changes`. Its outputs are
+  `pull-request` and `build-report`, both required, and `questions`, `build-plan`,
+  `acceptance-lock`, `build-ledger` and `demo-script`, which are optional. Verify and
+  Release run no workflow. Each stage but Build ends with a gate at which a member approves
+  the result. Build's gate has the kind `none`: Qory Apiary records the stage's approval
+  with no member after a clean review, or with the member who accepts the change after 3
+  rounds, and the draft pull request opens after that approval. Each stage has a
+  `description`: one paragraph of plain text, at most 500 characters, on what the stage does
+  and what exists when it ends.
 - `artifact_types`, an optional list of the artifact types that the template's workspaces
   use. `acceptance-criteria`, `verification`, `mockup`, `screenshot`, `demo-video`,
   `walkthrough`, `decision-record`, `proposal` and `questions` are standard types, each with
-  its name alone. The
-  checks of an `acceptance-criteria.json` and a `verification.json` draft read the JSON
-  Schemas of the acceptance criteria and verification formats of qory's contract from
-  `skills/running-a-software-workflow/schemas/`, and refuse a draft above 256 KB, the
-  default of the draft check. `spec` and `demo-scenarios` are custom types with
+  its name alone. The checks of an `acceptance-criteria.json` and a `verification.json`
+  draft read the JSON Schemas of the acceptance criteria and verification formats of qory's
+  contract from `skills/running-a-software-workflow/schemas/`, and refuse a draft above
+  256 KB, the default of the draft check. `spec` and `demo-scenarios` are custom types with
   `base_view: document`, `size_limit: 1048576` and `max_files: 1`: one Markdown file of at
   most 1 MiB. The custom types of Build and Verify follow, each with `max_files: 1`:
   `build-plan` and `build-report` with `base_view: document`, and `pull-request`,
   `build-ledger`, `acceptance-lock`, `demo-script` and `demo-evidence` with
   `base_view: structured`, each with `size_limit: 1048576`, the default of Qory Apiary,
-  except `pull-request`, whose `size_limit` is 786432.
-  Each structured type has the `json_schema` of
-  `skills/running-a-software-workflow/schemas/<type>.schema.json`. The draft check of
-  `build-ledger` reads that size limit from `process.yaml` and refuses a file above it, as
-  the push does. `build-ledger` and
-  `acceptance-lock` also have `withdrawable: false`, so a run cannot withdraw a name of
-  either type and pushes a new version instead: Qory Apiary returns 422 for that push in a
-  run, and outside a run `qory artifact push --withdraw` exits 4. Every other type keeps
-  the default, `true`.
-  `qory config` checks the form of each entry and that the JSON Schema compiles. qory has
-  no list of standard types, so a name alone passes for any name of the right form. A
-  workspace made from a template with this list shows only the standard types on the list,
-  plus `proposal`, `questions`, `review-comments` and `verdict`, which no workspace can
-  hide, and every other standard type is hidden.
+  except `pull-request`, whose `size_limit` is 786432. Each structured type has the
+  `json_schema` of `skills/running-a-software-workflow/schemas/<type>.schema.json`. The
+  draft check of `build-ledger` reads that size limit from `process.yaml` and refuses a file
+  above it, as the push does. `build-ledger` and `acceptance-lock` also have
+  `withdrawable: false`, so a run cannot withdraw a name of either type and pushes a new
+  version instead: Qory Apiary returns 422 for that push in a run, and outside a run
+  `qory artifact push --withdraw` exits 4. Every other type keeps the default, `true`.
+  `qory config` checks the form of each entry and that the JSON Schema compiles. qory has no
+  list of standard types, so a name alone passes for any name of the right form. A workspace
+  made from a template with this list shows only the standard types on the list, plus
+  `proposal`, `questions`, `review-comments` and `verdict`, which no workspace can hide, and
+  every other standard type is hidden.
 
 `qory config` checks the file: each required key is set, the texts are within their
 limits, `exports.stacks` lists the stack, the stack declares every workflow of the

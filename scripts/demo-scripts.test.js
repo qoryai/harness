@@ -201,6 +201,9 @@ test('a stack with browser-screens: Shape still writes demo scenarios', () => {
   assert.match(got.build.lines[0], /^Write the demo script of scenario-1, scenario-2/);
 });
 
+// The allow rule on Claude Code of the agent of the module developers.
+const TYPED_RULE = 'Agent(harness:typed-developer)';
+
 // composed returns the checkout of a harness that qory composed from a copy of this repository
 // with the software stack, without the module browser-screens when withModule is false, and
 // with the checkout's module developers, which provides the role developer, when developers
@@ -232,6 +235,9 @@ function composed(withModule, developers = false) {
       'provides:\n  agents:\n    developer: typed-developer\n');
     fs.writeFileSync(path.join(module, 'agents/typed-developer.md'), '---\n' +
       'name: typed-developer\ndescription: Changes the code of one step.\n---\n\nChange it.\n');
+    fs.mkdirSync(path.join(module, 'settings/claude'), { recursive: true });
+    fs.writeFileSync(path.join(module, 'settings/claude/settings.json'),
+      `${JSON.stringify({ permissions: { allow: [TYPED_RULE] } })}\n`);
   }
   const env = { ...process.env, HOME: root, XDG_CONFIG_HOME: root };
   for (const dir of [home, checkout]) execFileSync('git', ['init', '-q'], { cwd: dir, env });
@@ -260,6 +266,11 @@ test('a composed harness takes the stack\'s agents, or the one that a module pro
     '.claude/skills/workflow-implement-changes/SKILL.md'), 'utf8');
   assert.ok(skill.includes('The developer is typed-developer, and the debugger is ' +
     'software-debugger.'));
+  // The allow rule that the module ships reaches the settings of the checkout and of a run.
+  for (const file of ['.claude/settings.json', '.qory/harness/claude/settings.json']) {
+    const allow = JSON.parse(fs.readFileSync(path.join(checkout, file), 'utf8')).permissions.allow;
+    assert.ok(allow.includes(TYPED_RULE), file);
+  }
 });
 
 test('demo surface in a composed harness: the line follows the module browser-screens', () => {

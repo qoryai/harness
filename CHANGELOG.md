@@ -15,7 +15,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `acceptance-criteria`, and reads `demo-scenarios` when they exist. Its outputs are
   `pull-request` and `build-report`, both required, and `questions`, `build-plan`,
   `acceptance-lock`, `build-ledger` and `demo-script`, which are optional. Its gate has the
-  kind `none`, so Qory Apiary records Build's approval with no member, and the draft pull
+  kind `none`, so Qory Apiary records the stage's approval with no member after a clean
+  review, or with the member who accepts the change after 3 rounds, and the draft pull
   request opens after that approval. `artifact_types` lists `questions` by its name. The
   descriptions of the template, of Build and of Release say so.
 - The review of a step's file, which `step end <id> done` needs for the plan, the checks and
@@ -1353,9 +1354,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - The `software` stack sets the agents of the roles `explorer`, `developer` and `debugger`
-  under `bind`, and `software-factory` no longer provides them. A technology
-  module that provides one of these roles replaces the stack's agent for it, where the
-  compose stopped before with two providers of the role.
+  under `bind`, and `software-factory` no longer provides them. A technology module that
+  provides one of these roles replaces the stack's agent for it, where the compose stopped
+  before with two providers of the role. On Claude Code, such a module adds the allow rule
+  of its agent, such as `Agent(harness:typed-developer)`, under `permissions.allow` in its
+  `settings/claude/settings.json`.
 - `scope`, `freeze`, `run`, `probe` and `diff` of `running-a-software-workflow` count a
   changed submodule whatever its `ignore` setting in `.gitmodules` and `.git/config`: their
   `git status` runs with `--ignore-submodules=none`.
