@@ -4697,7 +4697,7 @@ The inputs and outputs of Verify:
 | | Required | Optional |
 |---|---|---|
 | Inputs | `pull-request`, `spec`, `acceptance-criteria` | `acceptance-lock`, `build-ledger`, `build-plan`, `demo-scenarios`, `demo-script` |
-| Outputs | `verification` | `questions`, `demo-evidence`, `demo-video`, `screenshot`, `walkthrough` |
+| Outputs | `verification` | `demo-evidence`, `demo-video`, `screenshot`, `walkthrough` |
 
 `qory config` checks the file: each required key is set, the texts are within their
 limits, `exports.stacks` lists the stack, and the stack declares every workflow of the

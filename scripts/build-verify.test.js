@@ -618,17 +618,14 @@ function stagesOf(yaml) {
     .map((block) => [/^      name: (.+)$/m.exec(block)[1], `    - id: ${block}\n`]));
 }
 
-// template returns process.yaml with each of BUILD_OUTPUTS as an output of Build, and with
-// questions in artifact_types.
+// template returns process.yaml with each of BUILD_OUTPUTS as an output of Build.
 // shortcut: it adds what the file does not list; read the file alone once it lists them all.
 function template() {
-  let yaml = fs.readFileSync(PROCESS, 'utf8');
+  const yaml = fs.readFileSync(PROCESS, 'utf8');
   const { Build: build } = stagesOf(yaml);
   const missing = BUILD_OUTPUTS.filter((type) => !types(build).includes(type))
     .map((type) => `        - type: ${type}\n          required: false\n`).join('');
-  yaml = yaml.replace(build, build.replace('      outputs:\n', `      outputs:\n${missing}`));
-  if (yaml.includes('\n  - name: questions\n')) return yaml;
-  return yaml.replace('\n  - name: proposal\n', '\n  - name: proposal\n  - name: questions\n');
+  return yaml.replace(build, build.replace('      outputs:\n', `      outputs:\n${missing}`));
 }
 
 test('Verify runs its two workflows in one run, on outputs of the stages before it', () => {
@@ -645,8 +642,8 @@ test('Verify runs its two workflows in one run, on outputs of the stages before 
   const inputs = [...['pull-request', 'spec', 'acceptance-criteria'].map(item(true)),
     ...['acceptance-lock', 'build-ledger', 'build-plan', 'demo-scenarios', 'demo-script']
       .map(item(false))].join('');
-  const outputs = [item(true)('verification'), ...['questions', 'demo-evidence', 'demo-video',
-    'screenshot', 'walkthrough'].map(item(false))].join('');
+  const outputs = [item(true)('verification'), ...['demo-evidence', 'demo-video', 'screenshot',
+    'walkthrough'].map(item(false))].join('');
   assert.equal(Verify, '    - id: st_m1mqbeywdg\n      name: Verify\n' +
     `      description: >-\n${text}      shared_run: true\n      inputs:\n${inputs}      sequence:\n` +
     '        - workflow: capture-demos\n          when: {input: demo-scenarios}\n' +
@@ -660,10 +657,10 @@ test('Verify runs its two workflows in one run, on outputs of the stages before 
 });
 
 test('each type that a stage names has an entry in artifact_types, proposal by name only', () => {
-  const yaml = template();
+  const yaml = fs.readFileSync(PROCESS, 'utf8');
   const named = new Set(Object.values(stagesOf(yaml)).flatMap(types));
   const entries = artifactEntries();
-  const listed = new Set([...yaml.matchAll(/^  - name: (.+)$/gm)].map((one) => one[1]));
+  const listed = new Set(entries.map((entry) => entry.name));
   assert.deepEqual([...named].filter((name) => !listed.has(name)), []);
   assert.ok(named.has('proposal'));
   assert.deepEqual(entries.find((entry) => entry.name === 'proposal'), { name: 'proposal' });

@@ -95,8 +95,6 @@ process:
       outputs:
         - type: verification
           required: true
-        - type: questions
-          required: false
         - type: demo-evidence
           required: false
         - type: demo-video
