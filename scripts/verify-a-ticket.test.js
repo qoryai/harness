@@ -545,6 +545,13 @@ test('matrix: a finding of one check stands when the next check of the criterion
     assert.match(rows(doc).at(-1)[2],
       /^Put back checks\/a: it changes the result of locked check ac-4\. /);
     assert.equal(doc.not_verified.some((one) => one.criterion === 'ac-4'), false);
+    // Catches also: a path of the record shown as it is, whose newline splits the evidence.
+    const odd = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
+      second: { checks: [again('ac-4', 'red', { put_back: ['checks/a\nb'],
+        binary: ['checks/c\nd.bin'] })] } });
+    assert.equal(matrix(odd).status, 0);
+    assert.match(rows(verification(odd)).at(-1)[2], new RegExp('^Put back checks/a\\\\nb: it ' +
+      'changes the result of locked check ac-4\\. Remove checks/c\\\\nd\\.bin: the review'));
   });
 
 test('matrix: with no second run that counts, a met criterion is not verified', () => {
