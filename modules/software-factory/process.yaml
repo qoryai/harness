@@ -61,10 +61,9 @@ process:
       description: >-
         Agents plan the change and write acceptance checks that fail on the code as it is.
         Then they change the code and review it, with at most 3 rounds of review and fixes.
-        After a clean review, the full test suite runs. The stage ends with a draft at the
+        Before each review, the full test suite runs. The stage ends with a draft at the
         destination you connect and a build report. Qory Apiary then records the stage's
-        approval with no member. A change on the Fast track, which a member picks when they
-        approve Explore's proposal, takes one session.
+        approval with no member.
       shared_run: true
       inputs:
         - type: proposal
