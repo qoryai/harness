@@ -547,18 +547,34 @@ test('process.yaml lists the seven custom types of Build and Verify last, with t
 
 // Qory Apiary offers a track at a gate only when the document declares it, and returns 422
 // for a verdict with another track.
-// shortcut: only `standard` is declared; add the fast track's id with its workflow.
-test('process.yaml declares the track standard, and Explore\'s gate offers it alone', () => {
+test('process.yaml declares the tracks standard and fast-track, and Explore\'s gate offers both', () => {
   const yaml = fs.readFileSync(PROCESS, 'utf8');
-  const declared = /\n {2}tracks:\n((?: {4}.*\n| {6}.*\n)+) {2}stages:\n/.exec(yaml);
+  const declared = /\n {2}tracks:\n((?: {4}.*\n| {6}.*\n| {8}.*\n)+) {2}stages:\n/.exec(yaml);
   assert.ok(declared, 'tracks sits between machine and stages');
   assert.equal(declared[1].replace(/\s+/g, ' ').trim(),
     '- id: standard name: Standard description: >- Shape writes a spec and acceptance ' +
-    'criteria. Build then plans, tests and reviews the change in up to 3 rounds.');
+    'criteria. Build then plans, tests and reviews the change in up to 3 rounds. ' +
+    '- id: fast-track name: Fast track description: >- For a small change to a text, a ' +
+    'button name or the look (colour, typography, spacing, borders, corner radius or ' +
+    'shadows) that keeps what the product does. The work item skips Shape and Verify\'s ' +
+    'run. One session makes the change, and one short review reads it.');
   const gates = yaml.split('\n').filter((line) => /^ {6}gate: /.test(line));
   assert.deepEqual(gates, [
-    '      gate: {kind: person, approvers: members, tracks: [standard]}',
+    '      gate: {kind: person, approvers: members, tracks: [standard, fast-track]}',
     ...Array(4).fill('      gate: {kind: person, approvers: members}'),
+  ]);
+});
+
+// Qory Apiary passes over Shape on a work item on the fast track. An item has one condition,
+// and a track condition names a track that an earlier gate offers.
+test('process.yaml: Shape\'s entry has unless on the fast track alone', () => {
+  const yaml = fs.readFileSync(PROCESS, 'utf8');
+  const entries = yaml.split('\n').filter((line) => /^ {8}- workflow: /.test(line) ||
+    /^ {10}(when|unless): /.test(line));
+  assert.deepEqual(entries, [
+    '        - workflow: explore-a-ticket',
+    '        - workflow: shape-a-ticket',
+    '          unless: {track: fast-track}',
   ]);
 });
 

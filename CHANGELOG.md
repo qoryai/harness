@@ -48,9 +48,18 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the standard track, until the track comes from `inputs.json`.
 - `process.yaml` of `software-factory` declares `tracks` with the track `standard`
   (name "Standard", description "Shape writes a spec and acceptance criteria. Build then
-  plans, tests and reviews the change in up to 3 rounds."), and Explore's gate offers it.
-  Qory Apiary returns 422 for a verdict with any other track, so a proposal with the fast
-  track gets no verdict until the harness declares that track.
+  plans, tests and reviews the change in up to 3 rounds.") and the track `fast-track` (name
+  "Fast track", description "For a small change to a text, a button name or the look
+  (colour, typography, spacing, borders, corner radius or shadows) that keeps what the
+  product does. The work item skips Shape and Verify's run. One session makes the change,
+  and one short review reads it."). Explore's gate offers both, with `standard` first. Qory
+  Apiary returns 422 for a verdict with a track that the gate does not offer.
+- The entry `shape-a-ticket` of Shape has `unless: {track: fast-track}`: Qory Apiary passes
+  over Shape for a work item on the fast track.
+- `trackFix` of `lib/short-path.cjs` returns the finding "Set `track` in `short-path.json` to
+  a track id of process.yaml: <ids>" when the track of `short-path.json` is no track id under
+  `tracks` of `process.yaml`, which `trackIds` of `lib/template.cjs` lists. A test of the
+  harness fails with that finding.
 - The verb `film <scenario>` of `running-a-software-workflow`, which stores the evidence of a
   demo scenario from its pushed demo script, in `.film/<scenario>/`. It starts the app at the
   `App address:` of the build plan, signs in with the replay of `preflight`, and runs the steps
@@ -1270,6 +1279,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The id of the fast track is `fast-track`, not `fast`: `short-path.json` has `"track":
+  "fast-track"`, and the verdict of a fast-track proposal has `--track fast-track`. One rule
+  gives the id of a track from its name, in lower case with a hyphen for each space ("Fast
+  track" gives `fast-track`, "Standard" gives `standard`), and the first line of `## Track`,
+  the form check and the track of the approved proposal use it. A first line that starts
+  with "Fast-track track" names no track.
 - The outbox folder is `qory.outbox` of `inputs.json`, not the variable `QORY_OUTBOX`,
   which Forager does not pass to a session. The end check reads it from the file of
   `--inputs`, and so does `report-build`, which takes `--inputs` in both forms:
