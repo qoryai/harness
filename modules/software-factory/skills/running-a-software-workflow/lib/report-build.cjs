@@ -301,18 +301,17 @@ module.exports = (lib) => {
   // renderFast returns the text of build-report.md of the fast track for what gather returned
   // and the kind words of the change, as `a document`: an opening, then ## Checks that the
   // change is <kind>, ## Not run and ## Left out. The caller has proved the kind, so each check
-  // passed. Its short commit id has 7 characters.
+  // passed. Its short commit id has 12 characters, as the lines of the proof print it.
   //
   // shortcut: the title says "Fast track", the id of the track in the texts of the report;
   // process.yaml declares no track of that name yet. Replace it when the process declares one.
-  // shortcut: the opening has no line with the link to the draft: qory sends the draft after
-  // the gate (deliver: {send: after_gate}), so the link does not exist while the session
-  // writes the report. Replace when the report is written after the draft.
+  // shortcut: the opening has no line with the link to the draft. The link comes back only when
+  // the delivery changes: qory opens the draft after the gate, so the session cannot know it.
   function renderFast(data, kind) {
     const left = leftLines(data.ledger.steps, data.machine);
     return [
       '# Build report: Fast track', '',
-      `The change is ${kind}, made on commit ${data.head.slice(0, 7)}.`, '',
+      `The change is ${kind}, made on commit ${data.head.slice(0, 12)}.`, '',
       `## Checks that the change is ${kind}`, '',
       ...table(['Check', 'Result'], [[`The change is ${kind}`, 'passed'],
         ['No changed file is in a sensitive area', 'passed']]), '',

@@ -256,8 +256,8 @@ module.exports = (lib) => {
     if (fast) {
       const proof = proved(io, inputs, top);
       if (proof.findings) {
-        io.print(proof.findings, `Wrote no file: ${plural(proof.findings.length, 'finding')} ` +
-          'on the proof of the kind.');
+        io.print(proof.findings, `Wrote no file: the proof of the kind has ` +
+          `${plural(proof.findings.length, 'finding')}.`);
         return 1;
       }
       kind = proof.kind;

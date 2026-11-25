@@ -3564,7 +3564,7 @@ test('report-build --fast: the report has the opening, the checks, Not run and L
   assert.equal(got.lines.at(-1), 'Wrote build-report.md and <outbox>/pull-request/pull-request.json.');
   assert.equal(reportOf(dir), [
     '# Build report: Fast track', '',
-    `The change is a document, made on commit ${commit.slice(0, 7)}.`, '',
+    `The change is a document, made on commit ${commit.slice(0, 12)}.`, '',
     '## Checks that the change is a document', '',
     '| Check | Result |', '|---|---|', '| The change is a document | passed |',
     '| No changed file is in a sensitive area | passed |', '',
@@ -3592,7 +3592,7 @@ test('report-build --fast: a change that is not of the kind writes no file', () 
   // A file of code is no document, so the proof of the kind fails.
   const got = bcall(dir, ['report-build', '--fast']);
   assert.equal(got.status, 1, got.out + got.err);
-  assert.match(got.lines.at(-1), /^Wrote no file: \d+ findings? on the proof of the kind\.$/);
+  assert.match(got.lines.at(-1), /^Wrote no file: the proof of the kind has \d+ findings?\.$/);
   assert.equal(fs.existsSync(outboxPath(dir)), false);
   assert.equal(fs.existsSync(path.join(dir, '.qory/artifacts/build-report.md')), false);
 });
@@ -3653,6 +3653,12 @@ test('report-build --fast: --fast comes first, beside --inputs alone, and never 
     assert.equal(bcall(dir, ['report-build', ...argv]).status, 2, argv.join(' '));
     assert.equal(fs.existsSync(outboxPath(dir)), false, argv.join(' '));
   }
+  // The fix line and the usage show --fast.
+  const wrong = bcall(dir, ['report-build', '--fast', '--drop']);
+  assert.equal(wrong.status, 2);
+  assert.ok(wrong.err.includes('Give report-build only --inputs, with a path, or --fast or --drop ' +
+    'first, then --inputs.\n'), wrong.err);
+  assert.ok(wrong.err.includes('report-build --fast --inputs <path>'), wrong.err);
 });
 
 test('report-build: a commit that git has but cannot walk exits 3 with a fix line, and a commit that git lacks is a lost row', () => {

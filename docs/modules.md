@@ -2584,7 +2584,7 @@ find:
   or those of the fast track, `## Checks that the change is <kind words>`, `## Not run` and
   `## Left out`, with `## Escalation` after them when the session escalated; text before
   the first `##` heading of the standard track; a heading of the fast track's first section
-  that does not start with "Checks that the change is " and end with the kind words. The
+  that does not start with "Checks that the change is " and some text. The
   fast track has its opening before the first heading, and the check compares neither the
   opening nor the rows of its sections with anything. In a session with the build ledger, the check
   renders each section of the standard track from the records again, as `report-build`
@@ -4343,7 +4343,7 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   writes `build-report.md` with these parts, where `<kind>` is the kind words of `## Track`,
   such as `a document`:
   - the line `# Build report: Fast track`, and the line "The change is <kind>, made on commit
-    <id>.", where `<id>` is the first 7 characters of HEAD. The report has no line with the
+    <id>.", where `<id>` is the first 12 characters of HEAD. The report has no line with the
     link to the draft, because qory sends the draft after the gate, and no sentence on the
     review;
   - `## Checks that the change is <kind>`: the table Check and Result, with the rows "The
