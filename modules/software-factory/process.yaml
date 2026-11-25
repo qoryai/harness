@@ -51,7 +51,6 @@ process:
           required: false
       sequence:
         - workflow: shape-a-ticket
-          unless: {track: fast-track}
       outputs:
         - type: spec
           required: true
@@ -64,6 +63,7 @@ process:
         - type: demo-scenarios
           required: false
       gate: {kind: person, approvers: members}
+      unless: {track: fast-track}
     - id: st_6ns22c4pav
       name: Build
       description: >-

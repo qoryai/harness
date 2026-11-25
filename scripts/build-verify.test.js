@@ -565,17 +565,25 @@ test('process.yaml declares the tracks standard and fast-track, and Explore\'s g
   ]);
 });
 
-// Qory Apiary passes over Shape on a work item on the fast track. An item has one condition,
-// and a track condition names a track that an earlier gate offers.
-test('process.yaml: Shape\'s entry has unless on the fast track alone', () => {
+// Qory Apiary passes over the whole stage Shape, with its output checks and its gate, on a
+// work item on the fast track, only when the stage has the condition. A condition on the entry
+// passes over the run, and the stage still checks its required outputs. An item has one
+// condition, and a track condition names a track that an earlier gate offers.
+test('process.yaml: the stage Shape has unless on the fast track, and no entry has a condition', () => {
   const yaml = fs.readFileSync(PROCESS, 'utf8');
-  const entries = yaml.split('\n').filter((line) => /^ {8}- workflow: /.test(line) ||
+  const lines = yaml.split('\n');
+  const conditions = lines.filter((line) => /^ +(when|unless): /.test(line));
+  assert.deepEqual(conditions, ['      unless: {track: fast-track}']);
+  const entries = lines.filter((line) => /^ {8}- workflow: /.test(line) ||
     /^ {10}(when|unless): /.test(line));
   assert.deepEqual(entries, [
     '        - workflow: explore-a-ticket',
     '        - workflow: shape-a-ticket',
-    '          unless: {track: fast-track}',
   ]);
+  const shape = /\n {4}- id: st_p9w5cvh311\n((?: {6}.*\n|\n| {8}.*\n)+)/.exec(yaml);
+  assert.ok(shape, 'the stage Shape has its id');
+  assert.ok(shape[1].split('\n').includes('      unless: {track: fast-track}'),
+    'the condition is a key of the stage Shape');
 });
 
 // The draft check of build-ledger refuses what the push refuses, by the size_limit that

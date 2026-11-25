@@ -54,8 +54,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   product does. The work item skips Shape and Verify's run. One session makes the change,
   and one short review reads it."). Explore's gate offers both, with `standard` first. Qory
   Apiary returns 422 for a verdict with a track that the gate does not offer.
-- The entry `shape-a-ticket` of Shape has `unless: {track: fast-track}`: Qory Apiary passes
-  over Shape for a work item on the fast track.
+- The stage Shape has `unless: {track: fast-track}`: Qory Apiary passes over the whole stage,
+  with its output checks and its gate, for a work item on the fast track. The entry
+  `shape-a-ticket` has no condition.
 - `trackFix` of `lib/short-path.cjs` returns the finding "Set `track` in `short-path.json` to
   a track id of `process.yaml`: <ids>" when the track of `short-path.json` is no track id under
   `tracks` of `process.yaml`, which `trackIds` of `lib/template.cjs` lists. A test of the
