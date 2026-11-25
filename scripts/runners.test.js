@@ -4639,12 +4639,14 @@ test('report-build: the checks column reads the newest clean record of the head,
   const { dir, ledger } = buildRepo();
   const head = sh(dir, 'rev-parse', 'HEAD');
   const folder = '.qory/artifacts/.reports/runs';
-  const record = (name, commit, clean, state) => write(dir, `${folder}/${name}.json`,
+  const record = (name, commit, clean, state, extra = {}) => write(dir, `${folder}/${name}.json`,
     JSON.stringify({ verb: 'run', kind: 'locked', commit, clean,
-      checks: [{ criterion: 'ac-1', path: 'tests/ac1.test.js', state }] }));
+      checks: [{ criterion: 'ac-1', path: 'tests/ac1.test.js', state }], ...extra }));
   record('a-1', head, true, 'green');
   record('a-2', head, false, 'red');
   record('a-3', 'd'.repeat(40), true, 'red');
+  // A record of the second run ran in a copy, so it is no result of the head.
+  record('a-4', head, true, 'red', { second_run: true });
   ledger.steps[0].replays = 1;
   ledger.steps[2].replays = 2;
   write(dir, '.qory/artifacts/.reports/build-ledger.json', JSON.stringify(ledger));
