@@ -1258,8 +1258,8 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   except a copy that has the same files and bytes as the newest version of its type. For a
   `proposal.md` at the top, changed or not, it compares `## Track` with the `track` of the
   newest verdict that this run stored, read from `verdict/main/v<N>/verdict.json` of the
-  pull: the same id, `fast-track` or `standard`, and on the fast track the text after "Reason: "
-  as the `reason`. A verdict with no `track`, another id or another reason is a finding of
+  pull: the same id, `fast-track` or `standard`, and on the fast track the text after
+  "Reason: " as the `reason`. A verdict with no `track`, another id or another reason is a finding of
   the proposal draft. An `escalate` verdict or no verdict of this run compares nothing. A
   lookup that fails, or a `verdict.json` that cannot be read, is a finding, which tells the
   session to run `end` again. It checks that the newest report `<agent>-<n>.md` of each

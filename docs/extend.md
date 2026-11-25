@@ -96,8 +96,8 @@ The `software` stack adds Explore, whose proposal states a track: the standard t
 fast track. The fast track is allowed only for a change of one of five kinds, and never for
 a change to a file of a sensitive area.
 `modules/software-factory/skills/running-a-software-workflow/short-path.json` lists the id
-of the fast track, `fast-track`, the kinds, and the eight sensitive areas, each with a name and
-file patterns. These lists apply to a repository that changes nothing.
+of the fast track, `fast-track`, the kinds, and the eight sensitive areas, each with a name
+and file patterns. These lists apply to a repository that changes nothing.
 
 A repository changes the lists under `extensions` in its `qory.yaml`, under the key
 `software-factory`.

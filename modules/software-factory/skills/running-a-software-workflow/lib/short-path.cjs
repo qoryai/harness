@@ -335,11 +335,12 @@ module.exports = (lib) => {
 
   // moduleLists returns the track id, the kinds, the areas and the kind data of
   // short-path.json. The track id is words in lower case joined by hyphens, which a proposal
-  // writes as the name of the track, such as fast-track in "Fast track". A file in another
-  // form is a fault of the module: the Error contains the file.
+  // writes as the name of the track, such as fast-track in "Fast track", in the form of the
+  // track_id of the process schema of Qory Apiary. A file in another form is a fault of the
+  // module: the Error contains the file.
   function moduleLists() {
     const data = JSON.parse(fs.readFileSync(FILE, 'utf8'));
-    const why = typeof data.track !== 'string' || !/^[a-z][a-z0-9-]*$/.test(data.track)
+    const why = typeof data.track !== 'string' || !/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(data.track)
       ? 'track is no id of words in lower case joined by hyphens'
       : !Array.isArray(data.kinds) || !data.kinds.every((kind) => typeof kind === 'string')
         ? 'kinds is no list of texts'
@@ -441,7 +442,7 @@ module.exports = (lib) => {
   // track that the process does not declare.
   function trackFix(ids) {
     return ids.includes(MODULE.track) ? null :
-      `Set \`track\` in \`short-path.json\` to a track id of process.yaml: ${ids.join(', ')}`;
+      `Set \`track\` in \`short-path.json\` to a track id of \`process.yaml\`: ${ids.join(', ')}`;
   }
 
   // trackId returns the id of the track that has name: the name in lower case, with a hyphen

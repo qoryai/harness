@@ -57,7 +57,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - The entry `shape-a-ticket` of Shape has `unless: {track: fast-track}`: Qory Apiary passes
   over Shape for a work item on the fast track.
 - `trackFix` of `lib/short-path.cjs` returns the finding "Set `track` in `short-path.json` to
-  a track id of process.yaml: <ids>" when the track of `short-path.json` is no track id under
+  a track id of `process.yaml`: <ids>" when the track of `short-path.json` is no track id under
   `tracks` of `process.yaml`, which `trackIds` of `lib/template.cjs` lists. A test of the
   harness fails with that finding.
 - The verb `film <scenario>` of `running-a-software-workflow`, which stores the evidence of a
@@ -700,7 +700,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   typography, spacing, borders, corner radius and shadows, and never layout). A work item
   that fits no kind, touches one of the eight sensitive areas of that file, or about which
   the writer is unsure, takes the standard track. `short-path.json` sets the id of the fast
-  track, `fast`, and `checks.cjs` applies the kinds and the sensitive areas only to a
+  track, `fast-track`, and `checks.cjs` applies the kinds and the sensitive areas only to a
   proposal of that track. `proposal-reviewer` checks the fast track, its change and its
   reason against the two lists and each changed file. `checks.cjs` checks the form of
   `## Track`, that `sources.json` lists each changed file, and, in `check`, that the

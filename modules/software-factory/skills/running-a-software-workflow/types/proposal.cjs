@@ -59,10 +59,10 @@ module.exports = (lib) => {
   // no kind, or, for the track of short-path.json, the line "<Name>: <kind>. <exact
   // change>" and the line "Reason: <why>". The id is the name in lower case with a hyphen
   // for each space, such as fast-track for "Fast track". Only that track uses the lists;
-  // proposal reads and checks the extensions for every track. As for the line "No public page and no file." under
-  // ## Sources, a line may have spaces around it and blank lines around it. Whether the
-  // change fits its kind, touches no sensitive area and keeps what the product does, as the
-  // reason states, is for the reviewer to judge.
+  // proposal reads and checks the extensions for every track. As for the line "No public
+  // page and no file." under ## Sources, a line may have spaces around it and blank lines
+  // around it. Whether the change fits its kind, touches no sensitive area and keeps what
+  // the product does, as the reason states, is for the reviewer to judge.
   function trackForm(run, list) {
     run.did('## Track');
     const part = sections(list, 2).slice(1).find((one) => one.title === 'Track');

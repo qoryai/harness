@@ -565,6 +565,29 @@ test('proposal: a line that names the fast track with a hyphen is no track', () 
   fails(found, /^Start ## Track of proposal\.md with "Standard track\." or "Fast track: <kind>\. <change>"\./);
 });
 
+// A track id that Qory Apiary's track_id pattern refuses is a fault of the module.
+test('short-path.json: the track is lower-case words joined by single hyphens', () => {
+  const skill = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
+  const copy = path.join(fs.mkdtempSync(path.join(tmp, 'track-id-')), 'skill');
+  fs.cpSync(skill, copy, { recursive: true });
+  const file = path.join(copy, 'short-path.json');
+  const good = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const load = (track) => {
+    fs.writeFileSync(file, JSON.stringify({ ...good, track }));
+    for (const name of Object.keys(require.cache)) {
+      if (name.startsWith(copy)) delete require.cache[name];
+    }
+    return require(path.join(copy, 'lib/short-path.cjs'))(
+      require(path.join(MODULES, 'core/skills/running-a-workflow/lib/registry.cjs')).LIBRARY);
+  };
+  for (const track of ['fast--track', 'fast-', '-fast', 'Fast', 'fast_track']) {
+    assert.throws(() => load(track), (error) => error.message.includes(
+      'track is no id of words in lower case joined by hyphens'), track);
+  }
+  assert.equal(load('fast-track-2').TRACK_LISTS.track, 'fast-track-2');
+  assert.equal(load('fast').TRACK_LISTS.track, 'fast');
+});
+
 // trackFix finds the track of short-path.json that process.yaml does not declare, and trackIds
 // reads the ids of process.yaml, which the harness ships with the track.
 test('the track of short-path.json is a track id that process.yaml declares', () => {
@@ -574,7 +597,7 @@ test('the track of short-path.json is a track id that process.yaml declares', ()
   assert.deepEqual(declared, ['standard', 'fast-track']);
   assert.equal(TRACK_LIB.trackFix(declared), null);
   assert.equal(TRACK_LIB.trackFix(['standard']),
-    'Set `track` in `short-path.json` to a track id of process.yaml: standard');
+    'Set `track` in `short-path.json` to a track id of `process.yaml`: standard');
   const text = 'process:\n  tracks:\n    - id: one\n      name: One\n    - id: two-x\n' +
     '  stages:\n    - id: three\n';
   assert.deepEqual(trackIds(text), ['one', 'two-x']);
