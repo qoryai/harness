@@ -5036,6 +5036,15 @@ test('the checks script runs each verb of Verify in a review session', () => {
   // ARTIFACT_VERBS. A shell command that runs there and is no checks verb is denied.
   assert.equal(review.call(bashAs(`node ${SESSION_CHECKS} files`, undefined, folder)), null);
   assert.ok(review.call(bashAs('node writer.js', undefined, folder)));
+  // tamper-reviewer reads .reports/check-folders.json, which run locked --second-run writes,
+  // and no agent writes it.
+  const folders = path.join(folder, '.reports', 'check-folders.json');
+  assert.equal(review.call(claude('Read', { file_path: folders }, 'harness:tamper-reviewer')),
+    null);
+  for (const type of [undefined, 'worker', REVIEWER, 'harness:tamper-reviewer']) {
+    assert.ok(review.call(writeAs(folders, type)), String(type));
+    assert.ok(review.call(bashAs(`echo '{}' > ${folders}`, type)), String(type));
+  }
   // run locked with a path of the home writes nothing there by a redirect or a chained command.
   const run = `node ${SESSION_CHECKS} run locked --inputs ${inHome}`;
   const guard = path.join(review.home, 'hooks', 'tool-guard.cjs');

@@ -4351,8 +4351,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
      the `check_folders`, the `folders_above` and the `files`: each file of a check folder
      that `git diff --no-renames --name-status <base> HEAD` lists, and each such file
      directly in a folder above, with `status`, `binary`, `where` (`check` or `above`) and
-     `put_back`, and each untracked entry of a check folder, with the `status`
-     `untracked`. A locked file is not in it. A file is binary when its blob at HEAD has a
+     `put_back`, each untracked entry of a check folder, with the `status` `untracked`,
+     and each other tracked file of a check folder that differs from HEAD, with the
+     `status` `uncommitted`. A locked file is not in it. A file is binary when its blob at HEAD has a
      NUL byte in its first 8,000 bytes, as git tests a file, so no `.gitattributes` of
      the change hides one.
   2. A file of a check folder is put back, except a locked file and a file that a Files

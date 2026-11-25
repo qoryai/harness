@@ -33,6 +33,19 @@ const folderOf = (file) => {
 // inFolder reports whether file, a path below the top folder, is in folder or below it.
 const inFolder = (folder, file) => folder !== '' && file.startsWith(folder);
 
+// brief returns file, or its start and its end with ... between them when it has more than
+// size characters, so that a first line keeps its fix within 100 characters.
+function brief(file, size = 40) {
+  const chars = [...String(file)];
+  if (chars.length <= size) return String(file);
+  const head = Math.ceil((size - 3) / 2);
+  return `${chars.slice(0, head).join('')}...${chars.slice(head - size + 3).join('')}`;
+}
+
+// fit returns the line that make returns for text, with text shortened by brief so that the
+// line has at most 100 characters.
+const fit = (make, text) => make(brief(text, Math.max(12, 100 - [...make('')].length)));
+
 // aboveOf returns each folder between folder and the top folder, and the top folder.
 function aboveOf(folder) {
   const out = [];
@@ -62,6 +75,8 @@ module.exports = (lib) => {
 
   // baseOf returns { base, head } of the repository repo, or { problem }: a fix and a cause,
   // whose second line is the reason that matrix gives.
+  // shortcut: the base must be a commit of the checkout, and qory does not build the checkout
+  // of Verify yet; fetch the base when a checkout of Verify lacks it.
   function baseOf(io, repo, commits) {
     const again = 'then run locked --second-run again';
     if (repo.folder === '') {
@@ -93,20 +108,22 @@ module.exports = (lib) => {
       if (!(error instanceof Missing)) throw error;
     }
     if (!found) {
-      return { problem: [`Report to a member: ${repo.folder} is not the top folder of a ` +
-        'repository.', `The further repository ${name} has no checkout there, so no check ran ` +
-        'a second time.'] };
+      return { problem: [fit((one) => `Report to a member: ${one} is not the top folder of ` +
+        'a repository.', repo.folder), `The further repository ${name} has no checkout ` +
+        `there, so no check ran a second time.`] };
     }
     const entries = commits.filter((one) => real(one.path) === top);
     if (new Set(entries.map((one) => one.commit)).size !== 1) {
-      return { problem: [`Report to a member: inputs.json lists no single start commit of ${name}.`,
+      return { problem: [fit((one) => 'Report to a member: inputs.json lists no single start ' +
+        `commit of ${one}.`, name),
         `qory.start_commits has ${entries.length ? 'two commits' : 'no entry'} for ` +
         `${repo.folder}, so no check ran a second time.`] };
     }
     const { commit } = entries[0];
     const head = git.head(repo.top, io.env);
     if (!descends(repo.top, io.env, commit, head)) {
-      return { problem: [`Restore the history of ${name} on its HEAD, ${again}.`,
+      return { problem: [fit((one) => `Restore the history of ${one} on its HEAD, ${again}.`,
+        name),
         `HEAD of ${name} does not descend from ${short(commit)}, its start commit, so no ` +
         'check ran a second time.'] };
     }
@@ -150,10 +167,10 @@ module.exports = (lib) => {
   // QORY_RUN_REPOSITORIES for a further repository under .qory/repositories. Each entry of
   // files is { path, status, binary, where, put_back }, with path below the top folder of the
   // repository: where is check for a file in a check folder, and above for a file directly in
-  // a folder above. status is A, M, D or T from `git diff --name-status`, or untracked. kept
-  // is the set of the paths that a Files cell of the build plan names, from the top of the
-  // run's repository. resultFile is the Result file of targeted, which is output, not a file of
-  // the change.
+  // a folder above. status is A, M, D or T from `git diff --name-status`, untracked, or
+  // uncommitted for a tracked file that differs from HEAD. kept is the set of the paths that
+  // a Files cell of the build plan names, from the top of the run's repository. resultFile is
+  // the Result file of targeted, which is output, not a file of the change.
   function layout(io, { top, lock, commits, kept, resultFile, shown, record }) {
     const byFolder = new Map();
     for (const file of lock.files) {
@@ -191,6 +208,17 @@ module.exports = (lib) => {
         repo.files.push({ path: file, status, where,
           binary: status !== 'D' && isBinary(repo.top, io.env, repo.head, file),
           put_back: where === 'check' && !kept.has(full(file)) });
+      }
+      // A tracked file of a check folder that differs from HEAD, as in a further repository
+      // that no clean test of the record covers, is not in the clone either.
+      const listed = new Set(repo.files.map((one) => one.path));
+      const edited = git.ok(Missing, repo.top, ['diff', '--no-ext-diff', '--no-textconv',
+        '--no-renames', '--name-only', '-z', 'HEAD', '--'],
+      'Run locked --second-run in the checkout of the work', { env: io.env }).split('\0');
+      for (const file of edited.filter((one) => one && inCheck(one) && !listed.has(one) &&
+        !repo.locked.has(one))) {
+        repo.files.push({ path: file, status: 'uncommitted', where: 'check', binary: false,
+          put_back: true });
       }
       // An untracked file of a check folder is never copied: the copy has none.
       const result = repo.folder === '' && resultFile ? resultFile : '\0';
@@ -388,5 +416,5 @@ module.exports = (lib) => {
   }
 
   return { FOLDERS_FILE, layout, makeCopy, firstRun, secondRun, againOf, putBackText,
-    binaryText, inFolder, folderOf };
+    binaryText, inFolder, folderOf, brief, fit };
 };

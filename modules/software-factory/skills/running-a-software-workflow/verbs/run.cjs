@@ -56,14 +56,6 @@ module.exports = (lib) => {
   // short returns the first 12 digits of a commit, or the words for none.
   const short = (commit) => (commit ? commit.slice(0, 12) : 'a checkout with no commit');
 
-  // brief returns a path of at most 40 characters for a first line: a longer one keeps its
-  // start and its end, with ... between them.
-  const brief = (file) => {
-    const chars = [...file];
-    return chars.length <= 40 ? file
-      : `${chars.slice(0, 19).join('')}...${chars.slice(-18).join('')}`;
-  };
-
   // whole returns a finding that is an entry, or a list of entries, as one text: its first
   // line has the fix, and checks.cjs prints the lines after it indented.
   const whole = (finding) => [].concat(finding).join('\n');
@@ -416,9 +408,14 @@ module.exports = (lib) => {
       one.criterion === check.criterion && one.path === shown(check.path));
     const checks = lock.data.checks;
     const base = folders[0].base;
-    const binaryLines = checks.flatMap((check) => beside(check, binary)
-      .map((one) => [secondRuns.binaryText(brief(one.path), check.criterion),
-        ...(brief(one.path) === one.path ? [] : [`The path is ${one.path}.`])]));
+    // A first line has its path shortened, so that it keeps its fix within 100 characters,
+    // and a line after the cause has the path whole when it is shortened.
+    const whole = (line, file) => (line.includes(file) ? [] : [`The path is ${file}.`]);
+    const binaryLines = checks.flatMap((check) => beside(check, binary).map((one) => {
+      const line = secondRuns.fit((file) => secondRuns.binaryText(file, check.criterion),
+        one.path);
+      return [line, ...whole(line, one.path)];
+    }));
     if (!back.length) {
       const results = checks.map((check) => ({ criterion: check.criterion,
         path: shown(check.path), command: check.command, ran: false, put_back: [],
@@ -448,15 +445,14 @@ module.exports = (lib) => {
       one.reasons[0] === UNSAFE || !before(one));
     const differs = results.filter((one) => !noState.includes(one) &&
       one.state !== before(one).state);
-    // The first line has each path shortened, so that it keeps its fix within 100 characters,
-    // and the line after the cause has the first path whole when it is shortened.
-    const putBack = differs.map((one) => [
-      secondRuns.putBackText(one.put_back.map((file) => brief(file)), one.criterion),
-      `Locked check ${one.criterion} is ${before(one).state} on ${short(work.commit)} and ` +
-      `${one.state} with each file beside the checks as on its base commit, where a file that ` +
-      'the base lacks is removed.',
-      ...(brief(one.put_back[0]) === one.put_back[0] ? [] : [`The path is ${one.put_back[0]}.`]),
-    ]);
+    const putBack = differs.map((one) => {
+      const line = secondRuns.fit((file) => secondRuns.putBackText([file,
+        ...one.put_back.slice(1)], one.criterion), one.put_back[0]);
+      return [line, `Locked check ${one.criterion} is ${before(one).state} on ` +
+        `${short(work.commit)} and ${one.state} with each file beside the checks as on its ` +
+        'base commit, where a file that the base lacks is removed.',
+      ...whole(line, one.put_back[0])];
+    });
     const slow = results.flatMap((one, at) => (one.timed_out ? got.byCheck[at] : []));
     const notRun = (reason) => results.filter((one) => one.reasons[0] === reason)
       .map((one) => one.criterion);
