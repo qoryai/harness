@@ -2581,11 +2581,14 @@ find:
   columns than those that the check reads, or a second table with them;
 - `build-report`: sections other than those of the standard track, `## Summary`,
   `## Steps`, `## Review rounds`, `## Checks`, `## Counts`, `## Not run` and `## Left out`,
-  or those of the fast track, `## Summary`, `## Change`, `## Proofs`, `## Criterion`,
-  `## Not run` and `## Left out`, with `## Escalation` after them when the session
-  escalated. In a session with the build ledger, the check renders each section of the
-  standard track from the records again, as `report-build` lists, and `none` is a valid
-  body of `## Left out`;
+  or those of the fast track, `## Checks that the change is <kind words>`, `## Not run` and
+  `## Left out`, with `## Escalation` after them when the session escalated; text before
+  the first `##` heading of the standard track; a heading of the fast track's first section
+  that does not start with "Checks that the change is " and end with the kind words. The
+  fast track has its opening before the first heading, and the check compares neither the
+  opening nor the rows of its sections with anything. In a session with the build ledger, the check
+  renders each section of the standard track from the records again, as `report-build`
+  lists, and `none` is a valid body of `## Left out`;
 - `build-ledger`: a file other than one line of compact JSON, the text that
   `JSON.stringify` writes for its value, with at most one newline at its end; an id outside
   `plan`, `checks`, `small-change`, `deliverable:d-<N>`, `fix:<id>` and
@@ -4275,10 +4278,12 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   the cause for the line that ends the run, as `running-checks` lists it; after a check that
   did not finish, the session ends the run. The session then checks the points with `check
   points` and ends: the end check sends them with the verdict `escalate`.
-- `report-build --inputs <path>` and `report-build --drop --inputs <path>`: the first writes
+- `report-build --inputs <path>`, `report-build --fast --inputs <path>` and
+  `report-build --drop --inputs <path>`: the first writes
   `build-report.md` of the standard track to the artifact folder, with every table rendered
   from records, so no agent types a result, and writes the outbox file that qory's push
-  reads. A fast-track report is written elsewhere. The second removes the regular file
+  reads. The second does the same for the fast track, as the next paragraph lists. The third
+  removes the regular file
   `<outbox>/pull-request/pull-request.json` and nothing else, prints one line, and
   exits 0; it exits 3 with a fix line when the file cannot be removed, or when the outbox
   folder cannot be read from `--inputs`, as the first form lists. The sections come
@@ -4325,6 +4330,29 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   finding is cut to 500 characters, and a proof that is empty or only spaces is `none`.
   The same records give the same bytes, and the file ends with one newline. Without a
   ledger, the verb exits 3.
+
+  `report-build --fast` takes the track from the newest proposal in the folder of
+  `qory.start_artifacts` of the `inputs.json`, never from the artifact folder of the session,
+  and proves the commits since the start commit against its kind, as `prove` does. It writes
+  no file, removes an earlier outbox file and exits 1 with the findings of the proof, or
+  with the finding "Propose the standard track: ## Track names no kind of the fast track."
+  when `## Track` names no kind. It exits 3 with "Run report-build without --fast." for a
+  proposal on the standard track, with "Pull the proposal, then run report-build --fast
+  again." when the folder has no proposal, and with "Run report-build --fast in a run that
+  pulled its artifacts." when `qory.start_artifacts` is empty. With a proof that passes, it
+  writes `build-report.md` with these parts, where `<kind>` is the kind words of `## Track`,
+  such as `a document`:
+  - the line `# Build report: Fast track`, and the line "The change is <kind>, made on commit
+    <id>.", where `<id>` is the first 7 characters of HEAD. The report has no line with the
+    link to the draft, because qory sends the draft after the gate, and no sentence on the
+    review;
+  - `## Checks that the change is <kind>`: the table Check and Result, with the rows "The
+    change is <kind>" and "No changed file is in a sensitive area", each `passed`;
+  - `## Not run`: the three fixed lines "Shape: a member picked the Fast track in Explore,
+    for a change that is <kind>.", "The build plan and the acceptance checks: the checks of
+    the kind replace them." and "Verify's run: a member approves the change from the draft.";
+  - `## Left out`: the items of the ledger rows, as the standard track writes them, or
+    `none`.
 
   The verb always writes the outbox file `<outbox>/pull-request/pull-request.json`, as
   JSON `{"title", "text", "steps", "draft"}`. `<outbox>` is `qory.outbox` of the

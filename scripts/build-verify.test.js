@@ -150,8 +150,11 @@ App address: \`http://localhost:3000/\`
 const section = (title) => `## ${title}\n\nNone.\n`;
 const REPORT_FULL = ['Summary', 'Steps', 'Review rounds', 'Checks', 'Counts', 'Not run',
   'Left out'].map(section).join('\n');
-const REPORT_SHORT = ['Summary', 'Change', 'Proofs', 'Criterion', 'Not run', 'Left out']
-  .map(section).join('\n');
+// The fast track: an opening before the first ## heading, then three sections, the first with
+// the kind words in its heading.
+const OPENING = '# Build report: Fast track\n\nThe change is a document, made on commit abc1234.\n';
+const CHECKS = 'Checks that the change is a document';
+const REPORT_SHORT = [OPENING, ...[CHECKS, 'Not run', 'Left out'].map(section)].join('\n');
 
 // VERIFICATION is a verification of C2: ac-3 is not verified, each other criterion is met.
 const VERIFICATION = {
@@ -1428,6 +1431,24 @@ test('build-report: the sections of the standard track, or of the fast track', (
     /^Give build-report.md the sections of the standard track or of the fast track, in order\. It has ## Summary, ## Counts/);
   fails(push(fixture(), 'build-report',
     ['build-report.md', `${REPORT_FULL}\n${section('Escalation')}`]), /It has .*## Escalation\.$/);
+  // The fast track has its opening before the first heading, the standard track has none, and
+  // the heading of the fast track's first section ends with any kind words.
+  passes(push(fixture(), 'build-report', ['build-report.md',
+    REPORT_SHORT.replace(CHECKS, 'Checks that the change is a text that the product shows')]),
+  'build-report');
+  fails(push(fixture(), 'build-report', ['build-report.md', `${OPENING}\n${REPORT_FULL}`]),
+    /^Start build-report.md with its first ## heading: it has text before that heading\./);
+  // Each section of the fast track is required, in its order, with the start of the heading.
+  const wrong = /^Give build-report.md the sections of the standard track or of the fast track, in order\./;
+  const form = (md) => push(fixture(), 'build-report', ['build-report.md', md]);
+  fails(form(REPORT_SHORT.replace('## Not run\n\nNone.\n\n', '')), wrong);
+  fails(form(REPORT_SHORT.replace(`## ${CHECKS}\n\nNone.\n\n`, '')), wrong);
+  fails(form(REPORT_SHORT.replace('## Not run\n\nNone.\n\n## Left out\n\nNone.\n',
+    '## Left out\n\nNone.\n\n## Not run\n\nNone.\n')), wrong);
+  fails(form(REPORT_SHORT.replace(CHECKS, 'Checks that the change is')), wrong);
+  fails(form(REPORT_SHORT.replace(CHECKS, 'Proofs')), wrong);
+  fails(form(REPORT_SHORT.replace('## Not run', '## Criterion\n\nNone.\n\n## Not run')), wrong);
+  fails(form(REPORT_SHORT.replace('## Not run', `## ${CHECKS}\n\nNone.\n\n## Not run`)), wrong);
   // Left out is a section of each track, and a body of `none` is valid.
   const without = (md) => md.replace('\n## Left out\n\nNone.\n', '');
   const noLeftOut = /^Give build-report.md the sections of the standard track/;
@@ -1448,11 +1469,8 @@ test('a build report with no suite line passes its type check', () => {
     'The review passed on commit abc1234, in review round 1 of at most 3.',
     'The submission has the link to the draft at the destination: ' +
       'https://docs.example.com/drafts/delayed-order.');
-  const short = summary(REPORT_SHORT,
-    'The change is a document, made and reviewed in one session on commit abc1234.',
-    'The review is clean.');
-  for (const md of [full, short]) {
-    assert.match(md, /^## Summary\n\nThe /);
+  for (const md of [full, REPORT_SHORT]) {
+    assert.match(md, /^(## Summary|# Build report: Fast track)\n\n(The|Commit)/);
     assert.doesNotMatch(md, /suite/i);
     passes(push(fixture(), 'build-report', ['build-report.md', md]), 'build-report');
     passes(check(fixture(), 'build-report', ['build-report.md', md]), 'build-report');

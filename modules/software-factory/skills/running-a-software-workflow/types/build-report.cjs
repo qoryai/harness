@@ -1,21 +1,31 @@
 // The check of the type build-report: build-report.md, with the sections of the standard
-// track or of the fast track, in order. In a session of a run, with the build ledger of
-// the artifact folder, it renders the sections of the standard track again from the
-// records (lib/report-build.cjs) and finds each section that differs from the file byte
-// for byte. At push time, outside the session, and in end --offline, it checks the order
-// alone.
+// track or of the fast track, in order. The fast track has an opening before its first ##
+// heading, and the heading of its first section ends with the kind words of the change. In
+// a session of a run, with the build ledger of the artifact folder, it renders the sections
+// of the standard track again from the records (lib/report-build.cjs) and finds each section
+// that differs from the file byte for byte. At push time, outside the session, and in end
+// --offline, it checks the order alone.
+//
+// shortcut: the fast track's sections are checked by their order alone, not by the records,
+// and its opening is not compared with anything; the proof of the kind runs in the session as
+// checkTrack, and the words of the opening are the writer's. Replace when the session renders
+// the fast track again from the records.
 'use strict';
 
 module.exports = (lib) => {
   const {
-    cut, gatherReport, headings, markdownText, renderReport, same, sectionTitles, splitReport,
+    cut, gatherReport, headings, lines, markdownText, renderReport, same, sectionTitles, sections,
+    splitReport,
   } = lib;
 
   const FILE = 'build-report.md';
   // The sections of the standard track (FULL), and those of the fast track (SHORT).
   const FULL = ['Summary', 'Steps', 'Review rounds', 'Checks', 'Counts', 'Not run',
     'Left out'];
-  const SHORT = ['Summary', 'Change', 'Proofs', 'Criterion', 'Not run', 'Left out'];
+  // The heading of the first section of the fast track ends with the kind words, so a heading
+  // that starts with CHECKS stands for it.
+  const CHECKS = 'Checks that the change is ';
+  const SHORT = [CHECKS, 'Not run', 'Left out'];
   // A fast-track session that escalated adds this section at the end.
   const ESCALATION = 'Escalation';
 
@@ -55,9 +65,14 @@ module.exports = (lib) => {
   function buildReport(run, files) {
     const md = files.get(FILE);
     run.did('sections');
-    const titles = sectionTitles(run, FILE, md).map((part) => part.title);
-    const forms = [FULL, SHORT, [...SHORT, ESCALATION]];
-    if (!forms.some((form) => same(titles, form))) {
+    // The fast track has text before its first ## heading, so only another form gets the
+    // finding of sectionTitles for it.
+    const found = sections(lines(md), 2).slice(1).map((part) => part.title);
+    const stands = found.map((title, at) =>
+      (at === 0 && title.startsWith(CHECKS) ? CHECKS : title));
+    const fast = [SHORT, [...SHORT, ESCALATION]].some((form) => same(stands, form));
+    const titles = fast ? found : sectionTitles(run, FILE, md).map((part) => part.title);
+    if (!fast && !same(titles, FULL)) {
       run.find(`Give ${FILE} the sections of the standard track or of the fast track, in order.` +
         `\nIt has ${cut(headings(titles), 120)}.`);
     }

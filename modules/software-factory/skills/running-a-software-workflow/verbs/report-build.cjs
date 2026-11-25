@@ -2,6 +2,12 @@
 // the output pull-request.json, which qory's push reads from the outbox. The tables come from
 // lib/report-build.cjs, so no agent types a result; checks.cjs check build-report renders
 // them again. report-build --drop only removes the output file.
+// report-build --fast writes the report of the fast track and the same output file. It takes
+// the kind from ## Track of the proposal in qory.start_artifacts, the folder that qory pulled
+// at the start, not from the artifact folder of the session, which the agent can write. It
+// proves the commits of the run against that kind first (lib/proof.cjs), and with a finding,
+// or with a proposal that is not on the fast track, it writes no file and removes an earlier
+// output file.
 //
 // The output file is <outbox>/pull-request/pull-request.json, as JSON
 // { title, text, steps, draft }. <outbox> is qory.outbox of the inputs.json of --inputs, an
@@ -43,6 +49,7 @@ module.exports = (lib) => {
   const { Context, Missing, OUTBOX_FIX, artifactFolder, outboxFolder, outboxLinked, plural,
     schema, short } = lib;
   const SCHEMA = schema.load(SCHEMAS, 'pull-request');
+  const starts = require('../lib/start.cjs')(lib);
 
   // readText returns { title, text } of .reports/submission.md in root, or the findings of a
   // text that is missing or breaks a rule.
@@ -196,7 +203,37 @@ module.exports = (lib) => {
     }
   }
 
-  function build(io, inputs) {
+  // proved returns { kind } for the fast track of the proposal in qory.start_artifacts and the
+  // commits of the run that prove it, or { findings } that the verb prints. It throws Missing
+  // for a proposal that is missing, on the standard track, or in no pulled folder.
+  function proved(io, inputs, top) {
+    const file = path.resolve(io.cwd, inputs);
+    const planned = starts.planIo(io, undefined, starts.readStart(io.cwd, file, io.env));
+    if (!planned.pinned) {
+      throw new Missing('Run report-build --fast in a run that pulled its artifacts.\n' +
+        'The inputs file has an empty qory.start_artifacts, so the proposal is unknown.');
+    }
+    const folder = planned.artifacts[0];
+    const context = new Context(folder, 'check', io.home, folder);
+    context.inputs = file;
+    context.workingFolder = top;
+    const track = lib.proposalTrack(context);
+    if (!track) {
+      throw new Missing('Pull the proposal, then run report-build --fast again.\n' +
+        'The pulled artifacts have no proposal, so the track of the run is unknown.');
+    }
+    if (!track.fast) {
+      throw new Missing('Run report-build without --fast.\n' +
+        'The proposal is on the standard track.');
+    }
+    if (!track.kind) return { findings: ['Propose the standard track: ## Track names no kind ' +
+      'of the fast track.'] };
+    const done = lib.prove({ cwd: io.cwd, env: io.env, inputs: file, kind: track.kind,
+      lists: track.lists });
+    return done.findings.length ? { findings: done.findings } : { kind: track.kind };
+  }
+
+  function build(io, inputs, fast) {
     const root = artifactFolder(io);
     const outbox = outboxFolder(inputs && path.resolve(io.cwd, inputs));
     if (!outbox) throw new Missing(`${OUTBOX_FIX}\nThe inputs file has no qory.outbox.`);
@@ -215,6 +252,16 @@ module.exports = (lib) => {
         `on ${TEXT}.`);
       return 1;
     }
+    let kind;
+    if (fast) {
+      const proof = proved(io, inputs, top);
+      if (proof.findings) {
+        io.print(proof.findings, `Wrote no file: ${plural(proof.findings.length, 'finding')} ` +
+          'on the proof of the kind.');
+        return 1;
+      }
+      kind = proof.kind;
+    }
     const steps = stepsOf(io, top, data.ledger);
     const body = `${JSON.stringify({ title: got.value.title, text: got.value.text, steps,
       draft: true })}\n`;
@@ -226,17 +273,18 @@ module.exports = (lib) => {
         `${limit} bytes, and no step of the session can shorten the list of commits.`);
     }
     const target = makeFolder(outbox);
-    const report = { target: written, body: lib.renderReport(data) };
+    const report = { target: written,
+      body: fast ? lib.renderFast(data, kind) : lib.renderReport(data) };
     writeAll([{ target, body }, report]);
     io.print([], `Wrote ${lib.BUILD_REPORT_FILE} and ${SHOWN}.`);
     return 0;
   }
 
   // run removes an earlier output file on every non-zero exit, a thrown Missing included.
-  function run(io, inputs) {
+  function run(io, inputs, fast) {
     let status;
     try {
-      status = build(io, inputs);
+      status = build(io, inputs, fast);
     } catch (error) {
       dropOutput(io, inputs, true);
       throw error;
@@ -255,28 +303,32 @@ module.exports = (lib) => {
     return 0;
   }
 
-  // parse returns { dropping, inputs, other } of the arguments of the verb.
+  // parse returns { dropping, fast, inputs, other } of the arguments of the verb: --fast is the
+  // first argument, as --drop is, and the verb takes only one of them.
   function parse(what, rest) {
     const dropping = what === '--drop';
-    const { inputs, rest: other } = takeInputs((dropping ? rest : [what, ...rest])
+    const fast = what === '--fast';
+    const { inputs, rest: other } = takeInputs((dropping || fast ? rest : [what, ...rest])
       .filter((one) => one !== undefined));
-    return { dropping, inputs, other };
+    return { dropping, fast, inputs, other };
   }
 
   return {
     'report-build': {
-      usage: ['report-build --inputs <path>', 'report-build --drop --inputs <path>'],
+      usage: ['report-build --inputs <path>', 'report-build --fast --inputs <path>',
+        'report-build --drop --inputs <path>'],
       args: (io, what, rest) => {
         const { dropping, inputs, other } = parse(what, rest);
         const why = inputs === null ? INPUTS_USAGE : other.length && (dropping
           ? 'Give report-build --drop only --inputs, with a path.'
-          : 'Give report-build only --inputs, with a path, or --drop first, then --inputs.');
+          : 'Give report-build only --inputs, with a path, or --fast or --drop first, then ' +
+            '--inputs.');
         if (why) dropOutput(io, inputs, true);
         return why || null;
       },
       run: (io, what, rest) => {
-        const { dropping, inputs } = parse(what, rest);
-        return dropping ? drop(io, inputs) : run(io, inputs);
+        const { dropping, fast, inputs } = parse(what, rest);
+        return dropping ? drop(io, inputs) : run(io, inputs, fast);
       },
     },
   };
