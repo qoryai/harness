@@ -1166,9 +1166,26 @@ test('stage-runner: the rules that Build does not reach, and the keys that it ca
   assert.deepEqual([unchecked.cause, unchecked.gaps], ['check_failed', ['spec']]);
   // A loop whose every entry is passed over is passed over; {input: T} needs a non-empty file.
   const over = { loop: { rounds: 2, body: [{ workflow: 'a', when: { input: 'spec' } }] } };
-  assert.deepEqual(runsOf(runStage(stage([over]), workItem({ spec: 0 }), stub({}))), []);
+  const passedOver = runStage(stage([over]), workItem({ spec: 0 }), stub({}));
+  assert.deepEqual([runsOf(passedOver), passedOver.end], [[], 'at_gate']);
   assert.deepEqual(runsOf(runStage(stage([over]), workItem({ spec: 5 }), stub({ a: 'passed' }))),
     ['a 1']);
+  // A required output counts when the stage made a version of it on the work item, also in
+  // an earlier entry into the stage; a version of another stage does not count.
+  const outputs = { outputs: [{ type: 'spec', required: true }] };
+  for (const [from, end] of [['st_0000000001', 'at_gate'], [null, 'escalated']]) {
+    const item = workItem();
+    store(item, 'spec', 1, from);
+    const result = runStage(stage([{ workflow: 'a' }], { id: 'st_0000000001', ...outputs }),
+      item, stub({ a: 'passed' }));
+    assert.equal(result.end, end, `a version made in ${from}`);
+  }
+  // A line that the process cannot place stops the read, with its line number.
+  const yaml = fs.readFileSync(PROCESS, 'utf8');
+  const at = yaml.split('\n').indexOf('      name: Verify');
+  const shifted = yaml.replace('\n      name: Verify\n', '\n       name: Verify\n');
+  assert.throws(() => stageOf('Build', shifted),
+    new RegExp(`^Error: Indent line ${at + 1} of process\\.yaml as its block:  {7}name: Verify$`));
   // A key or a condition that the file does not run throws.
   assert.throws(() => runStage(stage([{ workflow: 'a', first_attempt: true }]), workItem(),
     stub({})), /^Error: Add first_attempt of the entry at 0 to scripts\/stage-runner\.cjs\.$/);

@@ -5,9 +5,10 @@
 // Apiary: an entry or a loop whose condition is not met is passed over; in a loop, passed from
 // any workflow leaves the loop, escalate escalates, and another verdict or none runs the next
 // workflow; outside a loop, passed and changes-requested go on, and another verdict or none
-// escalates; at the end, a missing required output runs another round of the last loop, and
-// the gate follows. A key or a condition that this file does not run throws, so a test cannot
-// pass over it.
+// escalates; at the end, a required output with no version made in the stage on the work
+// item runs another round of the last loop, and the gate follows. The stub models no
+// cancelled run and no withdrawn version, which the check of Qory Apiary leaves out. A key or
+// a condition that this file does not run throws, so a test cannot pass over it.
 'use strict';
 
 const fs = require('node:fs');
@@ -114,9 +115,17 @@ function processOf(text = fs.readFileSync(PROCESS, 'utf8')) {
   const lines = text.split('\n');
   const from = lines.indexOf('process:') + 1;
   const to = lines.indexOf('artifact_types:');
-  const kept = lines.slice(from, to).filter((line) => line.trim() !== '' &&
-    !line.trimStart().startsWith('#'));
-  return block(kept, 0, 2)[0];
+  const numbers = [];
+  const kept = lines.slice(from, to).filter((line, i) => {
+    const used = line.trim() !== '' && !line.trimStart().startsWith('#');
+    if (used) numbers.push(from + i + 1);
+    return used;
+  });
+  const [doc, next] = block(kept, 0, 2);
+  if (next < kept.length) {
+    throw new Error(`Indent line ${numbers[next]} of process.yaml as its block: ${kept[next]}`);
+  }
+  return doc;
 }
 
 // stageOf returns the stage of the process document whose name is name.
@@ -127,17 +136,19 @@ function stageOf(name, text) {
 }
 
 // workItem returns the state of a work item for runStage: the versions of each type, each
-// with the time it was stored and its size, and the newest passed run of each entry.
+// with the time it was stored, its size and the stage it was made in, and the newest passed
+// run of each entry.
 function workItem(types = {}) {
   const item = { clock: 0, versions: {}, passed: {} };
   for (const [type, size] of Object.entries(types)) store(item, type, size);
   return item;
 }
 
-// store adds a version of type to the work item, at the next time of its clock.
-function store(item, type, size = 1) {
+// store adds a version of type, made in the stage with the id stage, to the work item, at the
+// next time of its clock. A version of an earlier stage has no stage here.
+function store(item, type, size = 1, stage = null) {
   item.clock += 1;
-  (item.versions[type] = item.versions[type] || []).push({ at: item.clock, size });
+  (item.versions[type] = item.versions[type] || []).push({ at: item.clock, size, stage });
 }
 
 const newest = (item, type) => (item.versions[type] || []).at(-1);
@@ -173,7 +184,6 @@ function runStage(stage, item, qory) {
   only(stage, ['id', 'name', 'description', 'shared_run', 'inputs', 'sequence', 'outputs',
     'gate'], `stage ${stage.name}`);
   const runs = [];
-  const stored = new Set();
   const missing = (list) => (list || []).filter((one) => one.required && holds(item, one))
     .map((one) => one.type);
   if (missing(stage.inputs).filter((type) => !newest(item, type)).length) {
@@ -184,17 +194,14 @@ function runStage(stage, item, qory) {
     const queued = item.clock;
     runs.push({ workflow, round });
     const { verdict = null, push = [] } = qory(workflow, round);
-    for (const type of push) {
-      store(item, type);
-      stored.add(type);
-    }
+    for (const type of push) store(item, type, 1, stage.id);
     if (verdict === 'passed') item.passed[key] = queued;
     return verdict;
   };
   const sequence = stage.sequence || [];
   let lastLoop = null;
   let rounds = 0;
-    // loop runs the loop at index at from round first: null when a run passed, or when every
+  // loop runs the loop at index at from round first: null when a run passed, or when every
   // entry was passed over, else the cause of its escalation.
   const loop = (entry, at, first) => {
     const { rounds: limit, body } = entry.loop;
@@ -230,10 +237,11 @@ function runStage(stage, item, qory) {
       return { runs, end: 'escalated', cause: verdict === 'escalate' ? 'escalate' : 'run_stopped' };
     }
   }
-  // The Exists checks: a required output that no run of the stage stored runs another round
-  // of the last loop, until the loop's limit.
+  // The Exists checks: a required output with no version made in the stage on the work item,
+  // by this entry into the stage or an earlier one, runs another round of the last loop.
+  const made = (type) => (item.versions[type] || []).some((one) => one.stage === stage.id);
   for (;;) {
-    const gaps = missing(stage.outputs).filter((type) => !stored.has(type));
+    const gaps = missing(stage.outputs).filter((type) => !made(type));
     if (!gaps.length) break;
     if (!lastLoop) return { runs, end: 'escalated', cause: 'check_failed', gaps };
     const [entry, at] = lastLoop;
