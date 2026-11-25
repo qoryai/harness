@@ -1067,6 +1067,116 @@ test('process.yaml runs Build as one shared run of its four workflows, with the 
   assert.deepEqual(levels, ['write', 'write', 'write', 'read']);
 });
 
+// ---- Build's stage on a qory stub ---------------------------------------------------------
+
+const { stageOf, workItem, store, runStage } = require('./stage-runner.cjs');
+
+// The types that each workflow of Build stores in a clean run.
+const BUILD_PUSHES = {
+  'plan-the-build': ['build-plan', 'build-ledger'],
+  'write-acceptance-checks': ['acceptance-lock'],
+  'implement-changes': ['build-ledger', 'pull-request', 'build-report'],
+  'review-changes': [],
+};
+
+// buildStub returns a qory stub for Build: review-changes records the next verdict of
+// reviews, passed when none is left; implement-changes records none, as with judges: false;
+// the other two record passed. No run stores a type of skip.
+function buildStub(reviews = [], skip = []) {
+  const left = [...reviews];
+  return (workflow) => {
+    const push = BUILD_PUSHES[workflow].filter((type) => !skip.includes(type));
+    if (workflow === 'review-changes') return { verdict: left.shift() || 'passed', push };
+    return { verdict: workflow === 'implement-changes' ? null : 'passed', push };
+  };
+}
+
+// A work item after Shape's gate, and the runs of a result, with the round of each loop run.
+const shaped = () => workItem({ proposal: 1, spec: 1, 'acceptance-criteria': 1 });
+const runsOf = (result) => result.runs.map(({ workflow, round }) =>
+  (round ? `${workflow} ${round}` : workflow));
+const ROUND = (n) => [`implement-changes ${n}`, `review-changes ${n}`];
+const PLANNED = ['plan-the-build', 'write-acceptance-checks'];
+
+test('Build on a qory stub: the plan and the checks run only when the criteria changed', () => {
+  const build = stageOf('Build');
+  const item = shaped();
+  assert.deepEqual(runsOf(runStage(build, item, buildStub())), [...PLANNED, ...ROUND(1)]);
+  // Build again on the same criteria, as after a return from Verify.
+  assert.deepEqual(runsOf(runStage(build, item, buildStub())), ROUND(1));
+  store(item, 'acceptance-criteria');
+  assert.deepEqual(runsOf(runStage(build, item, buildStub())), [...PLANNED, ...ROUND(1)]);
+});
+
+test('Build on a qory stub: the loop runs at most 3 rounds and ends after a clean review', () => {
+  const build = stageOf('Build');
+  const run = (reviews) => runStage(build, shaped(), buildStub(reviews));
+  const clean = run([]);
+  assert.deepEqual(runsOf(clean), [...PLANNED, ...ROUND(1)]);
+  assert.equal(clean.end, 'approved');
+  const third = run(['changes-requested', 'changes-requested']);
+  assert.deepEqual(runsOf(third), [...PLANNED, ...ROUND(1), ...ROUND(2), ...ROUND(3)]);
+  assert.equal(third.end, 'approved');
+  const over = run(Array(3).fill('changes-requested'));
+  assert.deepEqual(runsOf(over), [...PLANNED, ...ROUND(1), ...ROUND(2), ...ROUND(3)]);
+  assert.deepEqual([over.end, over.cause], ['escalated', 'round_limit']);
+});
+
+test('Build on a qory stub: the gate is none, and the outputs are as declared', () => {
+  const build = stageOf('Build');
+  assert.equal(build.shared_run, true);
+  assert.deepEqual(build.gate, { kind: 'none' });
+  assert.deepEqual(build.outputs.map(({ type, required }) => [type, required]), [
+    ['pull-request', true], ['questions', false], ['build-report', true],
+    ['build-plan', false], ['acceptance-lock', false], ['build-ledger', false],
+    ['demo-script', false]]);
+  // A clean build that asks no question is approved with no member.
+  const clean = runStage(build, shaped(), buildStub());
+  assert.deepEqual([clean.end, clean.automatic], ['approved', true]);
+  // A required output that no run stores runs the loop again, until its limit.
+  for (const type of ['pull-request', 'build-report']) {
+    const gap = runStage(build, shaped(), buildStub([], [type]));
+    assert.deepEqual(runsOf(gap), [...PLANNED, ...ROUND(1), ...ROUND(2), ...ROUND(3)], type);
+    assert.deepEqual([gap.end, gap.cause, gap.gaps], ['escalated', 'round_limit', [type]]);
+  }
+  // Build waits for each required input of Shape and Explore, and runs nothing before.
+  for (const type of ['proposal', 'spec', 'acceptance-criteria']) {
+    const item = workItem(Object.fromEntries(['proposal', 'spec', 'acceptance-criteria']
+      .filter((one) => one !== type).map((one) => [one, 1])));
+    assert.deepEqual(runStage(build, item, buildStub()), { runs: [], end: 'waiting_inputs' },
+      type);
+  }
+});
+
+test('stage-runner: the rules that Build does not reach, and the keys that it cannot run', () => {
+  const stage = (sequence, more = {}) => ({ name: 'S', sequence, gate: { kind: 'person' },
+    ...more });
+  const ring = { loop: { rounds: 2, body: [{ workflow: 'a' }, { workflow: 'b' }] } };
+  const stub = (verdicts) => (workflow) => ({ verdict: verdicts[workflow] ?? null });
+  // escalate in a loop escalates; no verdict outside a loop stops the run.
+  const loopEscalates = runStage(stage([ring]), workItem(), stub({ a: 'escalate' }));
+  assert.deepEqual([runsOf(loopEscalates), loopEscalates.cause], [['a 1'], 'escalate']);
+  const stopped = runStage(stage([{ workflow: 'a' }]), workItem(), stub({}));
+  assert.deepEqual([stopped.end, stopped.cause], ['escalated', 'run_stopped']);
+  // A person's gate waits; a missing output of a stage with no loop fails its check.
+  assert.equal(runStage(stage([{ workflow: 'a' }]), workItem(), stub({ a: 'passed' })).end,
+    'at_gate');
+  const unchecked = runStage(stage([{ workflow: 'a' }], {
+    outputs: [{ type: 'spec', required: true }] }), workItem(), stub({ a: 'passed' }));
+  assert.deepEqual([unchecked.cause, unchecked.gaps], ['check_failed', ['spec']]);
+  // A loop whose every entry is passed over is passed over; {input: T} needs a non-empty file.
+  const over = { loop: { rounds: 2, body: [{ workflow: 'a', when: { input: 'spec' } }] } };
+  assert.deepEqual(runsOf(runStage(stage([over]), workItem({ spec: 0 }), stub({}))), []);
+  assert.deepEqual(runsOf(runStage(stage([over]), workItem({ spec: 5 }), stub({ a: 'passed' }))),
+    ['a 1']);
+  // A key or a condition that the file does not run throws.
+  assert.throws(() => runStage(stage([{ workflow: 'a', first_attempt: true }]), workItem(),
+    stub({})), /^Error: Add first_attempt of the entry at 0 to scripts\/stage-runner\.cjs\.$/);
+  assert.throws(() => runStage(stage([{ workflow: 'a', when: { feedback: 'new' } }]),
+    workItem(), stub({})), /^Error: Add the condition \{"feedback":"new"\} to /);
+  assert.throws(() => stageOf('Deploy'), /^Error: Add the stage Deploy to process\.yaml\.$/);
+});
+
 test('pull-request: every member that qory fills is marked, and no other member is', () => {
   const { properties } = schema.load('pull-request').schema;
   const marks = Object.fromEntries(Object.entries(properties)
