@@ -4938,7 +4938,8 @@ template that a software-factory workspace starts with. The file sets these keys
   `shared_run: true`, so its workflows run as sessions of one run on one machine. It needs
   a `proposal`, a `spec` and `acceptance-criteria`, and reads `demo-scenarios` when they
   exist. `demo-scenarios` is an optional input because `implement-changes` reads the
-  approved scenarios, and a stage reads approved versions only of its `inputs`. Build runs `plan-the-build`, then `write-acceptance-checks`, each with
+  approved scenarios, and a stage reads approved versions only of its `inputs`. Build
+  runs `plan-the-build`, then `write-acceptance-checks`, each with
   `when: {input: acceptance-criteria, changed: true}`: Qory Apiary starts the entry only
   when it has no passed run on the work item, or when the acceptance criteria have a
   version stored after its newest passed run was queued. After those two entries, Build
