@@ -4734,8 +4734,8 @@ for that key, with the same notice next to the **Machine type** picker on the st
 An approval at a gate covers, for each type in the stage's `outputs`, the newest version
 made in that stage, and no other type. A later stage reads an approved version only for a
 type in its `inputs`. In this template Build has the output `pull-request`, so an approval
-at its gate covers that type's newest version, and Verify has the input `pull-request`, so
-it reads the approved version.
+at its gate covers that type's newest version. Verify has the input `pull-request`, so it
+reads the approved version.
 
 ## AGENTS.md
 
