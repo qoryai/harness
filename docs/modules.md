@@ -4660,7 +4660,7 @@ template that a software-factory workspace starts with. The file sets these keys
   `pull-request` as a required output. Verify has `shared_run: true`, so its workflows run as
   sessions of one run: `capture-demos`, when the work item has `demo-scenarios`, then
   `verify-a-ticket`. When `verify-a-ticket` ends with `changes-requested`, its `return` key
-  moves the work item back to Build, at most 2 times, and the next such end escalates to a
+  moves the work item back to Build, at most 2 times. The next such end escalates to a
   member. The table after this list has Verify's inputs and outputs. Release runs no
   workflow. Each stage ends with a gate at which a member approves the result. Each stage
   has a `description`: one paragraph of plain text, at most 500 characters, on what the

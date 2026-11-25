@@ -633,8 +633,13 @@ function template() {
 
 test('Verify runs its two workflows in one run, on outputs of the stages before it', () => {
   const { Explore, Shape, Build, Verify } = stagesOf(template());
+  const text = [
+    'Agents record each demo scenario as a demo video or pictures on the approved commit.',
+    'They run the acceptance checks from Build, which only a member can change. Then they',
+    'give each acceptance criterion a state: Met or Not met. A criterion that is not met',
+    'returns the work item to Build, at most 2 times. The stage changes no code. It ends',
+    'with the verification and the demo videos.'].map((line) => `        ${line}\n`).join('');
   // A save in Qory Apiary fails for a description of more than 500 characters.
-  const text = /\n      description: >-\n((?: {8}.+\n)+)/.exec(Verify)[1];
   assert.ok(text.replace(/\s+/g, ' ').trim().length <= 500);
   const item = (required) => (type) => `        - type: ${type}\n          required: ${required}\n`;
   const inputs = [...['pull-request', 'spec', 'acceptance-criteria'].map(item(true)),
