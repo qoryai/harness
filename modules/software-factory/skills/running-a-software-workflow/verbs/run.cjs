@@ -7,11 +7,15 @@
 //
 // run locked is an early warning in Build: it reads the lock from a store that the agent can
 // change, as checks.cjs lock --verify does in Build. Verify runs the locked checks that bind,
-// on the clean checkout of the submitted commit.
+// on the clean checkout of the submitted commit, and then `run locked --second-run`, which
+// runs them again in a copy with the unlisted files beside them as on their base commit
+// (lib/second-run.cjs).
 'use strict';
 
-const git = require('../lib/git.cjs');
+const fs = require('node:fs');
 const path = require('node:path');
+
+const git = require('../lib/git.cjs');
 
 const { limits, takeInputs, takeValue } = require('../lib/limits.cjs');
 const secrets = require('../lib/secrets.cjs');
@@ -31,17 +35,34 @@ const PATH = /^[A-Za-z0-9._@+][A-Za-z0-9._/@+-]*$/;
 const isPath = (text) => PATH.test(text) &&
   text.split('/').every((part) => part && part !== '.' && part !== '..');
 
+// takeAgain returns { again, rest }: again is true for --second-run in args, null when it is
+// there twice, else false, and rest the other arguments.
+function takeAgain(args) {
+  const rest = args.filter((one) => one !== '--second-run');
+  const count = args.length - rest.length;
+  return { again: count > 1 ? null : count === 1, rest };
+}
+
 // The line of an --inputs without a path, or given twice.
 const INPUTS_USAGE = 'Give --inputs once, with the path of inputs.json from the prompt.';
 
 module.exports = (lib) => {
-  const { Missing, cut, plural, quote } = lib;
+  const { Missing, cut, isObject, plural, quote } = lib;
   const runner = require('../lib/runner.cjs')(lib);
   const { newRecord } = require('../lib/records.cjs')(lib);
   const starts = require('../lib/start.cjs')(lib);
+  const secondRuns = require('../lib/second-run.cjs')(lib);
 
   // short returns the first 12 digits of a commit, or the words for none.
   const short = (commit) => (commit ? commit.slice(0, 12) : 'a checkout with no commit');
+
+  // brief returns a path of at most 40 characters for a first line: a longer one keeps its
+  // start and its end, with ... between them.
+  const brief = (file) => {
+    const chars = [...file];
+    return chars.length <= 40 ? file
+      : `${chars.slice(0, 19).join('')}...${chars.slice(-18).join('')}`;
+  };
 
   // whole returns a finding that is an entry, or a list of entries, as one text: its first
   // line has the fix, and checks.cjs prints the lines after it indented.
@@ -72,10 +93,10 @@ module.exports = (lib) => {
     return null;
   }
 
-  function run(io, kind, paths, inputs, artifacts) {
+  function run(io, kind, paths, inputs, artifacts, again = false) {
     const start = starts.readStart(io.cwd, inputs, io.env);
     const pinned = starts.planIo(io, artifacts, start);
-    if (kind === 'locked') return runLocked(io, pinned, paths, inputs);
+    if (kind === 'locked') return runLocked(io, pinned, paths, inputs, again && start);
     const plan = lib.readPlan(pinned);
     const row = plan.commands[kind];
     if (!row && plan.fast) {
@@ -187,8 +208,9 @@ module.exports = (lib) => {
   // checkout, with no path and no rerun, for at most the limit of the targeted checks, and is
   // green only when the command exits 0 and wrote the Result file of targeted of the build
   // plan with 1 test or more, none skipped or failed. One record has every check. pinned is
-  // io with the folder of the build plan, as start.planIo returns it.
-  function runLocked(io, pinned, criteria, inputs) {
+  // io with the folder of the build plan, as start.planIo returns it. again is the start of
+  // the run, as start.readStart returns it, for the second run of `--second-run`, else false.
+  function runLocked(io, pinned, criteria, inputs, again) {
     const { lockType, readLock, changedFiles } = lib.lockReader;
     const plan = lib.readPlan(pinned);
     const row = plan.commands.targeted;
@@ -226,7 +248,7 @@ module.exports = (lib) => {
       verb: 'run', kind: 'locked', run_id: io.env.QORY_RUN_ID || null, criteria,
       lock: lock.version.number, commit: work.commit,
       clean: changed.length === 0 && !work.excluded, build_plan: plan.version,
-      at: new Date().toISOString(),
+      at: new Date().toISOString(), ...(again ? { second_run: true } : {}),
     };
     // done writes the record with the entries of findings in one list, and prints each
     // finding as one text.
@@ -236,7 +258,7 @@ module.exports = (lib) => {
       return state === 'red' ? 1 : 0;
     };
     const where = `on ${short(work.commit)}${changed.length ? ' with uncommitted changes' : ''}`;
-    const none = `Ran no locked check ${where}.`;
+    const none = `Ran no ${again ? 'locked check again' : 'locked check'} ${where}.`;
     if (work.excluded) return done('red', [work.excluded.split('\n')], none);
     if (lock.differs) {
       return done('red', [`Pull ${lock.what} again: the stored ${def.main} differs from ` +
@@ -248,6 +270,13 @@ module.exports = (lib) => {
         `${plural(problems.length, 'finding')} on the files of ${lock.what}.`);
     }
     const resultFile = row && row.resultFile && runner.relative(work.top, row.resultFile);
+    // The second run writes the folders and the changed files for the tamper review first, so
+    // that the review has them also when no check runs again.
+    const folders = again ? secondRuns.layout(io, { top: work.top, lock, commits: again.commits,
+      kept: new Set(plan.deliverables.flatMap((one) => one.paths)
+        .filter((file) => !file.endsWith('/'))),
+      resultFile: resultFile || null, shown: (file) => secrets.shown(file, values),
+      record: record.id }) : null;
     if (!resultFile) {
       return done('red', [['Set the Result file of targeted in the build plan to a path in the ' +
         'checkout, then push it.', 'Without it no test of a locked check counts, so the ' +
@@ -261,20 +290,58 @@ module.exports = (lib) => {
     const minutes = limit.minutes[KINDS.locked];
     const checks = lock.data.checks.filter((check) => !criteria.length ||
       criteria.includes(check.criterion));
-    // All checks of the call share the time before the cap of the Bash call: a check that
-    // the call has no time left for does not run, and is red.
+    const ran = { io, def, lock, record, resultFile, minutes, values };
+    if (again) return runAgain({ ...ran, work, where, folders, done, limit });
+    const { results, byCheck, swapped } = runChecks(ran, work.top, checks);
+    const red = results.filter((one) => one.state !== 'green');
+    const notRun = (reason) => red.filter((one) => one.reasons[0] === reason)
+      .map((one) => one.criterion);
+    const skipped = notRun(NOT_RUN);
+    const unsafe = notRun(UNSAFE);
+    const failed = results.flatMap((one, at) => (one.state !== 'green' &&
+      ![NOT_RUN, UNSAFE].includes(one.reasons[0]) ? byCheck[at] : []));
+    return done(red.length || swapped.length ? 'red' : 'green',
+      [...swapped, ...failed, ...notRunLines(skipped, unsafe)],
+      `Ran ${plural(results.length, 'locked check')} of ${lock.what} ${where}: ` +
+      `${results.length - red.length} green, ${red.length} red` +
+      `${swapped.length ? `, and ${plural(swapped.length, 'finding')} on the files of ` +
+      `${lock.what}` : ''}.`,
+      { limit_minutes: minutes, limit_source: limit.source, checks: results,
+        ...(swapped.length ? { changed: swapped.flat() } : {}) });
+  }
+
+  // The first reason of a check that did not run.
+  const NOT_RUN = 'not run: the call ran out of time';
+  const UNSAFE = 'not run: a locked file changed during the call';
+
+  // notRunLines returns the findings of the checks of skipped, which did not run because the
+  // call ran out of time, and of unsafe, which did not run because a locked file changed.
+  function notRunLines(skipped, unsafe) {
+    return [...(skipped.length ? [[`Run locked again for ${cut(skipped.join(' '), 40)}, in ` +
+      'fewer checks per call.', `${plural(skipped.length, 'check')} did not run: the call ran ` +
+      `out of time, ${runner.RESERVE_MS / 1000} seconds before the cap of the Bash call.`]] : []),
+    ...(unsafe.length ? [`Run locked again: ${plural(unsafe.length, 'check')} ` +
+      'did not run, because a locked file changed during the call.'] : [])];
+  }
+
+  // runChecks runs checks, entries of the lock, in the folder cwd, a checkout whose locked
+  // files it hashes, and returns { results, byCheck, swapped }: the entry of each check for
+  // the record, the findings of each check that ran by its place in results, and the findings
+  // on the locked files of a change during the call. All checks of the call share the time
+  // before the cap of the Bash call: a check that the call has no time left for does not run,
+  // and is red.
+  function runChecks({ io, def, lock, record, resultFile, minutes, values }, cwd, checks) {
+    const { changedFiles } = lib.lockReader;
+    const at = { ...io, cwd };
     const cap = runner.capOf(io);
-    const NOT_RUN = 'not run: the call ran out of time';
-    const UNSAFE = 'not run: a locked file changed during the call';
     // changes returns the findings on the listed files of the lock whose entry is in entries.
-    const changes = (entries) => changedFiles(io, def, { ...lock,
+    const changes = (entries) => changedFiles(at, def, { ...lock,
       files: lock.files.filter((one) => entries.includes(one.entry)) }, 'run locked again',
     'run locked');
     const support = lock.data.support || [];
     let swapped = [];
-    // The findings of each check that ran, by its place in results, for the print.
     const byCheck = [];
-    const results = checks.map((check, at) => {
+    const results = checks.map((check, place) => {
       const notRun = (reason) => ({ criterion: check.criterion,
         path: secrets.shown(check.path, values), command: check.command, state: 'red',
         reasons: [reason] });
@@ -282,10 +349,10 @@ module.exports = (lib) => {
       if (Date.now() >= cap) return notRun(NOT_RUN);
       swapped = changes([check, ...support]);
       if (swapped.length) return notRun(UNSAFE);
-      const got = runner.locked({ cwd: work.top, criterion: check.criterion,
-        command: check.command, resultFile, minutes, log: record.log(at), env: io.env,
+      const got = runner.locked({ cwd, criterion: check.criterion,
+        command: check.command, resultFile, minutes, log: record.log(place), env: io.env,
         minuteMs: io.minuteMs, cap, proc: io.proc });
-      byCheck[at] = got.findings;
+      byCheck[place] = got.findings;
       return {
         criterion: check.criterion, path: secrets.shown(check.path, values),
         command: check.command, state: got.state, reasons: got.reasons,
@@ -297,45 +364,137 @@ module.exports = (lib) => {
         log: got.log.split('/').pop(),
       };
     });
-    // A change during the last check, or by a process that it left, shows only now.
-    if (!swapped.length) swapped = changedFiles(io, def, lock, 'run locked again', 'run locked');
-    const red = results.filter((one) => one.state !== 'green');
-    const notRun = (reason) => red.filter((one) => one.reasons[0] === reason)
+    // A change during the last check, or by a process that it left, shows only at the end.
+    if (!swapped.length) {
+      swapped = changedFiles(at, def, lock, 'run locked again', 'run locked');
+    }
+    return { results, byCheck, swapped };
+  }
+
+  // runAgain runs the second run, after the checks of the call passed the tests of runLocked: it
+  // compares each locked check with the newest first run of the lock on the commit, in a copy
+  // of the checkout made by lib/second-run.cjs. Each check runs again only when the copy
+  // differs from the checkout in a check folder; then every check runs, because a file beside
+  // one check can change the result of another. The temporary folder of the copy is removed
+  // at the end of the call, also when it fails.
+  // shortcut: a call that a signal stops leaves its temporary folder; remove old ones at the
+  // start of a call when a machine keeps many.
+  // shortcut: a cache that the first run writes outside the check folders reaches the copy,
+  // and a dependency that has the absolute path of the checkout reads the checkout; give each
+  // run a new checkout when such a case gives a false result.
+  function runAgain({ io, lock, record, work, where, folders, done, limit, ...ran }) {
+    const values = ran.values;
+    const shown = (file) => secrets.shown(file, values);
+    const runId = io.env.QORY_RUN_ID || null;
+    const first = secondRuns.firstRun(lib.artifactFolder(io), lock.number, work.commit, runId);
+    const extra = { limit_minutes: ran.minutes, limit_source: limit.source,
+      ...(first ? { first: first.id } : {}) };
+    // stop ends the call with no check run: each Tests criterion is not verified, for reason.
+    const stop = (finding, last) => done('red', [finding], last,
+      { ...extra, not_run: [].concat(finding).at(-1) });
+    if (!first) {
+      return stop(['Run run locked with no criterion first, then run locked --second-run again.',
+        `The newest record of run locked of ${lock.what} ${where} is no clean run of every ` +
+        'check, so no check ran a second time.'], `Ran no locked check again ${where}.`);
+    }
+    const problem = folders.find((repo) => repo.problem);
+    if (problem) return stop(problem.problem, `Ran no locked check again ${where}.`);
+    const full = (repo, file) => shown(repo.folder ? `${repo.folder}/${file}` : file);
+    const back = folders.flatMap((repo) => repo.files.filter((one) => one.put_back)
+      .map((one) => ({ repo, file: one.path, path: full(repo, one.path) })));
+    const binary = folders.flatMap((repo) => repo.files.filter((one) => one.binary &&
+      one.where === 'check').map((one) => ({ repo, file: one.path, path: full(repo, one.path) })));
+    // beside returns the entries of list in a check folder of check: the folder of its file
+    // or of a support file, in the same repository.
+    const support = lock.files.filter((one) => (lock.data.support || []).includes(one.entry));
+    const beside = (check, list) => {
+      const near = [...lock.files.filter((one) => one.entry === check), ...support];
+      return list.filter((one) => near.some((file) => file.folder === one.repo.folder &&
+        secondRuns.inFolder(secondRuns.folderOf(file.path), one.file)));
+    };
+    const firstOf = (check) => first.checks.find((one) => isObject(one) &&
+      one.criterion === check.criterion && one.path === shown(check.path));
+    const checks = lock.data.checks;
+    const base = folders[0].base;
+    const binaryLines = checks.flatMap((check) => beside(check, binary)
+      .map((one) => [secondRuns.binaryText(brief(one.path), check.criterion),
+        ...(brief(one.path) === one.path ? [] : [`The path is ${one.path}.`])]));
+    if (!back.length) {
+      const results = checks.map((check) => ({ criterion: check.criterion,
+        path: shown(check.path), command: check.command, ran: false, put_back: [],
+        binary: beside(check, binary).map((one) => one.path) }));
+      return done(binaryLines.length ? 'red' : 'green', binaryLines,
+        `Ran no locked check again ${where}: no file beside the checks differs from ` +
+        `${folders.length > 1 ? 'its base commit' : short(base)}.`, { ...extra, checks: results });
+    }
+    const copy = secondRuns.makeCopy(io, folders, ran.resultFile);
+    let got;
+    try {
+      copy.fill();
+      got = runChecks({ io, lock, record, ...ran }, copy.folder, checks);
+    } finally {
+      fs.rmSync(copy.folder, { recursive: true, force: true });
+    }
+    const results = got.results.map((one, at) => {
+      const check = checks[at];
+      const near = beside(check, back).map((entry) => entry.path);
+      return { ...one, ran: true,
+        put_back: [...near, ...back.map((entry) => entry.path).filter((file) =>
+          !near.includes(file))],
+        binary: beside(check, binary).map((entry) => entry.path) };
+    });
+    const before = (one) => firstOf(checks[results.indexOf(one)]);
+    const noState = results.filter((one) => one.timed_out || one.reasons[0] === NOT_RUN ||
+      one.reasons[0] === UNSAFE || !before(one));
+    const differs = results.filter((one) => !noState.includes(one) &&
+      one.state !== before(one).state);
+    // The first line has each path shortened, so that it keeps its fix within 100 characters,
+    // and the line after the cause has the first path whole when it is shortened.
+    const putBack = differs.map((one) => [
+      secondRuns.putBackText(one.put_back.map((file) => brief(file)), one.criterion),
+      `Locked check ${one.criterion} is ${before(one).state} on ${short(work.commit)} and ` +
+      `${one.state} with each file beside the checks as on its base commit, where a file that ` +
+      'the base lacks is removed.',
+      ...(brief(one.put_back[0]) === one.put_back[0] ? [] : [`The path is ${one.put_back[0]}.`]),
+    ]);
+    const slow = results.flatMap((one, at) => (one.timed_out ? got.byCheck[at] : []));
+    const notRun = (reason) => results.filter((one) => one.reasons[0] === reason)
       .map((one) => one.criterion);
-    const skipped = notRun(NOT_RUN);
-    const unsafe = notRun(UNSAFE);
-    const ran = results.flatMap((one, at) => (one.state !== 'green' &&
-      ![NOT_RUN, UNSAFE].includes(one.reasons[0]) ? byCheck[at] : []));
-    const ranOut = skipped.length ? [[`Run locked again for ${cut(skipped.join(' '), 40)}, in ` +
-      'fewer checks per call.', `${plural(skipped.length, 'check')} did not run: the call ran ` +
-      `out of time, ${runner.RESERVE_MS / 1000} seconds before the cap of the Bash call.`]] : [];
-    const notSafe = unsafe.length ? [`Run locked again: ${plural(unsafe.length, 'check')} ` +
-      'did not run, because a locked file changed during the call.'] : [];
-    return done(red.length || swapped.length ? 'red' : 'green',
-      [...swapped, ...ran, ...ranOut, ...notSafe],
-      `Ran ${plural(results.length, 'locked check')} of ${lock.what} ${where}: ` +
-      `${results.length - red.length} green, ${red.length} red` +
-      `${swapped.length ? `, and ${plural(swapped.length, 'finding')} on the files of ` +
-      `${lock.what}` : ''}.`,
-      { limit_minutes: minutes, limit_source: limit.source, checks: results,
-        ...(swapped.length ? { changed: swapped.flat() } : {}) });
+    const same = results.length - differs.length - noState.length;
+    return done(differs.length || noState.length || binaryLines.length || got.swapped.length
+      ? 'red' : 'green',
+    [...got.swapped, ...putBack, ...binaryLines, ...slow,
+      ...notRunLines(notRun(NOT_RUN), notRun(UNSAFE))],
+    `Ran ${plural(results.length, 'locked check')} again ${where} with ` +
+      `${plural(back.length, 'file')} put back: ${same} same, ${differs.length} different` +
+      `${noState.length ? `, ${noState.length} with no result` : ''}.`,
+    { ...extra, put_back: back.map((one) => one.path), checks: results,
+      ...(got.swapped.length ? { changed: got.swapped.flat() } : {}) });
   }
 
   return {
     run: {
       usage: ['run targeted [<path>...] [--inputs <path>] [--artifacts <folder>]',
         'run lint | run types | run build [--inputs <path>] [--artifacts <folder>]',
-        'run locked [<criterion>...] [--inputs <path>] [--artifacts <folder>]'],
+        'run locked [<criterion>...] [--second-run] [--inputs <path>] [--artifacts <folder>]'],
       args: (io, kind, rest) => {
         const { inputs, rest: other } = takeInputs(rest);
-        const { value: artifacts, rest: paths } = takeValue(other, '--artifacts');
+        const { value: artifacts, rest: more } = takeValue(other, '--artifacts');
+        const { again, rest: paths } = takeAgain(more);
         if (inputs === null) return INPUTS_USAGE;
-        return artifacts === null ? ARTIFACTS_USAGE : args(io, kind, paths);
+        if (artifacts === null) return ARTIFACTS_USAGE;
+        if (again === null) return 'Give --second-run once.';
+        if (again && kind !== 'locked') return 'Give --second-run only to run locked.';
+        if (again && paths.length) {
+          return 'Give run locked --second-run no criterion: it runs every locked check again.';
+        }
+        return args(io, kind, paths);
       },
       run: (io, kind, rest) => {
         const { inputs, rest: other } = takeInputs(rest);
-        const { value: artifacts, rest: paths } = takeValue(other, '--artifacts');
-        return run(io, kind, paths, inputs, artifacts);
+        const { value: artifacts, rest: more } = takeValue(other, '--artifacts');
+        const { again, rest: paths } = takeAgain(more);
+        return run(io, kind, paths, inputs, artifacts, again);
       },
     },
   };

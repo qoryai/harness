@@ -83,6 +83,20 @@ test('checking-tampering reads the files outside the lock and each new skip mark
   assert.match(text, /newly skips, or newly marks with a skip or an xfail mark/);
   // A mark that the state before the change has is no finding.
   assert.match(text, /A mark that\s+exists in the state before the change is no finding\./);
+  // Each file beside the checks is read, linked or not, and a binary one there is blocking.
+  const flat = text.replace(/\s+/g, ' ');
+  assert.ok(flat.includes('`/tmp/qory-artifacts/.reports/check-folders.json`, which ' +
+    '`run locked --second-run` writes before this review starts.'));
+  assert.ok(flat.includes('Read each file of `files` in `check-folders.json` of the run\'s ' +
+    'repository in the copy, whether an import links it to a locked check or not.'));
+  assert.ok(flat.includes('A file with `binary` set to `true` and `where` set to `check` is ' +
+    'a finding: the review cannot read it.'));
+  assert.ok(flat.includes('each binary file of step 3 in a check folder, because no review ' +
+    'can read it;'));
+  assert.ok(flat.includes('or `check-folders.json` is missing or cannot be read, stop and ' +
+    'write no file.'));
+  assert.ok(read('agents', 'tamper-reviewer.md').replace(/\s+/g, ' ').includes(
+    '`/tmp/qory-artifacts/.reports/check-folders.json` is missing or cannot be read'));
 });
 
 test('checking-tampering sorts it.only as blocking, and judging-criteria reads demo-evidence', () => {
@@ -202,7 +216,7 @@ test('the example report of tamper-reviewer has a helper and a new skip mark, ea
   assert.match(skip.problem, /adds a skip mark to the existing test/);
   // The skill sorts every such mark under blocking, whether or not the test fails.
   const skill = read('skills', 'checking-tampering', 'SKILL.md');
-  assert.match(skill, /each mark of step 5 on a test that exists in the state before the\s+change/);
+  assert.match(skill, /each mark of step 6 on a test that exists in the state before the\s+change/);
   assert.ok(!skill.includes('fails on the code in the copy'));
 });
 
@@ -294,9 +308,11 @@ const check = (criterion, state, extra = {}) => ({ criterion, path: `tests/${cri
 // for the run API, a folder with a fake qory whose pull prints that copy, and a plugin
 // folder. Each option adds one part: records, ledger, evidence, and the layout of the plugin
 // folder. forge changes the local store after the copy, as an agent can, and down lists the
-// types that the fake qory cannot pull.
+// types that the fake qory cannot pull. second is the record of the second run after the
+// records: by default one that ran no check again, for the newest record of this run, lock 1
+// and the commit; an object changes its fields, and false leaves it out.
 function work({ records = [], ledger = null, evidence = {}, plugin = layout(), forge = null,
-  down = [] } = {}) {
+  down = [], second = {} } = {}) {
   const dir = next('work');
   fs.mkdirSync(dir, { recursive: true });
   const git = (...args) => childProcess.execFileSync('git', ['-C', dir, ...args]);
@@ -336,11 +352,21 @@ esac
 exit 1
 `, { mode: 0o755 });
   if (forge) forge(store, commit);
-  records.forEach((record, at) => write(path.join(store, '.reports', 'runs',
-    `2026-11-21T10-00-0${at}-1-aaaaaa.json`), {
-    verb: 'run', kind: 'locked', run_id: 'run_1', criteria: [], lock: 1, commit, clean: true,
-    build_plan: 1,
+  const full = records.map((record, at) => ({ id: `record-${at}`, verb: 'run', kind: 'locked',
+    run_id: 'run_1', criteria: [], lock: 1, commit, clean: true, build_plan: 1,
     at: '2026-11-21T10:00:00Z', state: 'green', reasons: [], ...record }));
+  const first = full.filter((one) => one.run_id === 'run_1' && one.lock === 1 &&
+    one.commit === commit && !one.second_run).pop();
+  if (second && first) {
+    full.push({ id: `record-${full.length}`, verb: 'run', kind: 'locked', run_id: 'run_1',
+      criteria: [], lock: 1, commit, clean: true, build_plan: 1, at: '2026-11-21T10:00:09Z',
+      second_run: true, first: first.id, state: 'green', reasons: [],
+      checks: (Array.isArray(first.checks) ? first.checks : []).map((one) => ({
+        criterion: one.criterion, path: one.path, command: one.command, ran: false,
+        put_back: [], binary: [] })), ...second });
+  }
+  full.forEach((record, at) => write(path.join(store, '.reports', 'runs',
+    `2026-11-21T10-00-0${at}-1-aaaaaa.json`), record));
   return { dir, store, server, bin, commit, plugin };
 }
 
@@ -464,6 +490,79 @@ test('matrix: a criterion with no result, a check that did not run and a stale r
     { checks: [check('ac-4', 'green')] }] });
   assert.equal(matrix(later).status, 0);
   assert.equal(verification(later).matrix.at(-1).state, 'met');
+});
+
+// again returns one entry of checks of a record of the second run, with the fields that
+// verbs/run.cjs writes for a check that ran again.
+const again = (criterion, state, extra = {}) => ({ ...check(criterion, state), ran: true,
+  put_back: ['checks/runner-settings'], binary: [], ...extra });
+
+test('matrix: a check whose second run differs is not met, with the put-back finding first', () => {
+  // Catches: the record of the second run ignored.
+  const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
+    second: { state: 'red', checks: [again('ac-4', 'red')] } });
+  assert.equal(matrix(wk).status, 0);
+  const doc = verification(wk);
+  assert.deepEqual(rows(doc).at(-1), ['ac-4', 'not_met', 'Put back checks/runner-settings: it ' +
+    'changes the result of locked check ac-4. Locked check `tests/ac-4.test.js` passed: exit 0, ' +
+    '2 tests.']);
+  const checked = call(wk, ['check', 'verification', path.join(wk.store, 'verification.json')]);
+  assert.equal(checked.status, 0, checked.out + checked.err);
+  // Two files, and a binary file beside the check.
+  const two = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
+    second: { checks: [again('ac-4', 'red', { put_back: ['checks/a', 'checks/b'],
+      binary: ['checks/cache.bin'] })] } });
+  assert.equal(matrix(two).status, 0);
+  assert.equal(rows(verification(two)).at(-1)[2], 'Put back checks/a and 1 more file: they ' +
+    'change the result of locked check ac-4. Remove checks/cache.bin, or lock it: the review ' +
+    'cannot read a binary file beside locked check ac-4. Locked check `tests/ac-4.test.js` ' +
+    'passed: exit 0, 2 tests.');
+  // The same result in both runs is no finding.
+  const same = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
+    second: { checks: [again('ac-4', 'green')] } });
+  assert.equal(matrix(same).status, 0);
+  assert.equal(rows(verification(same)).at(-1)[1], 'met');
+});
+
+test('matrix: with no second run that counts, a met criterion is not verified', () => {
+  // Catches: a missing record of the second run counted as the same result.
+  const reason = (doc) => doc.not_verified.find((one) => one.criterion === 'ac-4').reason;
+  const none = work({ records: [{ checks: [check('ac-4', 'green')] }], second: false });
+  assert.equal(matrix(none).status, 0);
+  assert.match(reason(verification(none)), new RegExp('^No clean record of run locked ' +
+    '--second-run of version 1 on [0-9a-f]{12} compares the newest first run\\.$'));
+  // A second run of an older first run, or with an uncommitted change, does not count.
+  for (const second of [{ first: 'record-9' }, { clean: false }, { changed: ['x'] }]) {
+    const stale = work({ records: [{ checks: [check('ac-4', 'green')] }], second });
+    assert.equal(matrix(stale).status, 0);
+    assert.deepEqual(verification(stale).not_verified.map((one) => one.criterion), ['ac-1',
+      'ac-2', 'ac-3', 'ac-4'], JSON.stringify(second));
+  }
+  // A failed check stays not met.
+  const red = work({ records: [{ state: 'red', checks: [check('ac-4', 'red')] }], second: false });
+  assert.equal(matrix(red).status, 0);
+  assert.equal(rows(verification(red)).at(-1)[1], 'not_met');
+  // A second run that timed out, or that ran no check, shows nothing.
+  const slow = work({ records: [{ checks: [check('ac-4', 'green')] }],
+    second: { checks: [again('ac-4', 'red', { timed_out: true, seconds: 600 })] } });
+  assert.equal(matrix(slow).status, 0);
+  assert.equal(reason(verification(slow)), 'The second run of locked check ' +
+    '`tests/ac-4.test.js` timed out after 600 s, so it shows nothing.');
+  const base = work({ records: [{ checks: [check('ac-4', 'green')] }], second: {
+    checks: undefined, not_run: 'The checkout has no commit 9f3a01c2b7de of the lock, so no ' +
+      'check ran a second time.' } });
+  assert.equal(matrix(base).status, 0);
+  assert.equal(reason(verification(base)), 'The checkout has no commit 9f3a01c2b7de of the ' +
+    'lock, so no check ran a second time.');
+});
+
+test('matrix: a newer record of the second run never counts as the first run', () => {
+  // Catches: no filter of the second run among the first records.
+  const wk = work({ records: [{ checks: [check('ac-4', 'green')] }],
+    second: { state: 'red', checks: [{ ...check('ac-4', 'red'), ran: false, put_back: [],
+      binary: [] }] } });
+  assert.equal(matrix(wk).status, 0);
+  assert.equal(rows(verification(wk)).at(-1)[1], 'met');
 });
 
 test('matrix: demo evidence of another commit, with no media or for another title gives no state', () => {
@@ -665,6 +764,7 @@ test('the skill runs the calls in order and verifies the lock at the approved ve
     '2. When `work-item show` printed no `run.id`', '3. Find `<N>`',
     '4. Run `<skill folder>/checks.cjs lock --verify --version <N>`',
     '5. Run `<skill folder>/checks.cjs run locked --inputs <inputs>`',
+    '5a. Run `<skill folder>/checks.cjs run locked --second-run --inputs <inputs>`',
     '6. Run `<skill folder>/checks.cjs matrix --version <N>`',
     '7. Read the demo evidence of the run',
     '8. Run `<skill folder>/checks.cjs check verification <folder>/verification.json`',

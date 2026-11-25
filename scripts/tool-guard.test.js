@@ -5014,7 +5014,8 @@ test('the checks script runs each verb of Verify in a review session', () => {
   const outside = path.join(next('session-in'), 'in', 'inputs.json');
   const folder = review.runFolder;
   const verbs = ['resume', 'lock --verify --version 1', `run locked --inputs ${outside}`,
-    `run locked --inputs ${inHome}`, 'matrix --version 1',
+    `run locked --inputs ${inHome}`, `run locked --second-run --inputs ${inHome}`,
+    'matrix --version 1',
     `check verification ${folder}/verification.json`, `check questions ${folder}/questions.json`,
     'files', `check walkthrough ${folder}/walkthrough.md`, 'notes walkthrough-writer',
     'starts run-1 verify-a-ticket-1-walkthrough-reviewer 3',

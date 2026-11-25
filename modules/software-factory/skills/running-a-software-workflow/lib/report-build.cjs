@@ -196,12 +196,15 @@ module.exports = (lib) => {
   }
 
   // stateAt returns the result, green or red, of the locked check on commit in the newest
-  // record of `run locked` on that commit with no uncommitted change, or unknown.
+  // record of `run locked` on that commit with no uncommitted change, or unknown. A record of
+  // `run locked --second-run` ran in a copy, so it counts for nothing here.
   function stateAt(records, commit, check) {
     let found = 'unknown';
     for (const record of records) {
-      if (record.verb !== 'run' || record.kind !== 'locked' || record.commit !== commit ||
-        record.clean !== true || !Array.isArray(record.checks)) continue;
+      if (record.verb !== 'run' || record.kind !== 'locked' || record.second_run === true ||
+        record.commit !== commit || record.clean !== true || !Array.isArray(record.checks)) {
+        continue;
+      }
       const one = record.checks.find((entry) => isObject(entry) &&
         entry.criterion === check.criterion && entry.path === check.path);
       if (one && ['green', 'red'].includes(one.state)) found = one.state;

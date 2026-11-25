@@ -408,9 +408,11 @@ agents and the settings for a run of those workflows:
   With no blocking finding, the session runs `qory run verdict passed`. It writes nothing
   into the checkout, and no build report or submission text.
 - `workflow-verify-a-ticket`: the review session of Verify. It verifies the acceptance lock
-  at the version that a member approved, runs `run locked` and `matrix --version <N>`,
-  starts `tamper-reviewer` and `verification-reviewer` in turn, and decides the round with
-  `checks.cjs findings round`, which takes `--suite` only when qory writes a suite result.
+  at the version that a member approved, runs `run locked`, then
+  `run locked --second-run` with the unlisted files beside the checks as on their base
+  commit, and `matrix --version <N>`, starts `tamper-reviewer` and `verification-reviewer`
+  in turn, and decides the round with `checks.cjs findings round`, which takes `--suite`
+  only when qory writes a suite result.
   It pushes the verification and the walkthrough, asks no question, and records
   `passed` only when every criterion is met, no scenario of the commit has a failed
   verdict and no finding is blocking. Verify's stage in `process.yaml` runs no workflow

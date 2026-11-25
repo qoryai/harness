@@ -3,8 +3,13 @@
 // <N> takes the newest record of `run locked` for lock version N on the commit of HEAD,
 // whatever its criteria, and uses it only when it is a full, clean run with results; a
 // criterion with a locked check is met when each of its checks is green, not met when one is
-// red, and not verified when the record has no result for it. A criterion with a demo check
-// reads the newest demo-evidence of the scenario with that title. The criteria, the
+// red, and not verified when the record has no result for it. The newest record of the
+// second run of that record, `run locked --second-run`, changes the state: a check whose
+// result differs between the two runs, or a binary file beside it, makes its criterion not
+// met, and a met criterion with no such record, or with no result of the second run, is not
+// verified (lib/second-run.cjs). A record of a second run is never a first record. A
+// criterion with a demo check reads the newest demo-evidence of the scenario with that
+// title. The criteria, the
 // demo-evidence and the build ledger are pulled from the run API, as lock --verify pulls the
 // lock, because an agent can change the local store; a type that cannot be pulled gives no
 // state to a criterion that rests on it. The records of `run locked` are read from the
@@ -58,21 +63,20 @@ module.exports = (lib) => {
     return [...new Set(models.map(familyOf))];
   }
 
-  // locked returns the newest record of run locked for the lock number on commit, written in
-  // the run runId, when it is a full, clean run that ended with the results of its checks,
-  // else null. A record of another run, or with no run, is left out. An older record
-  // never stands in for a newer one that failed, and a record of a call that ended red with
-  // every check green, because a locked file changed, shows nothing.
-  function locked(root, number, commit, runId) {
-    const newest = lib.readRecords(root).filter((record) => record.verb === 'run' &&
-      record.kind === 'locked' && record.run_id === runId && record.lock === number &&
-      record.commit === commit).pop();
-    if (!newest || newest.clean !== true || !Array.isArray(newest.criteria) ||
-      newest.criteria.length !== 0 || !Array.isArray(newest.checks)) return null;
-    if (Array.isArray(newest.changed) && newest.changed.length) return null;
-    const swapped = newest.state === 'red' && newest.checks.every((one) => isObject(one) &&
-      one.state === 'green');
-    return swapped ? null : newest;
+  const secondRuns = require('../lib/second-run.cjs')(lib);
+
+  // withSecond returns got, the state of a criterion by byTests, as the second run second
+  // changes it: a met criterion is not verified when the second run shows nothing for one of
+  // its checks, and not met with each finding of the second run first in its evidence. A
+  // criterion that the first run shows as not met stays not met. With no second run that
+  // counts, a met criterion is not verified, for reason.
+  function withSecond(got, second, checks, id, reason) {
+    if (!got.state) return got;
+    if (!second) return got.state === 'met' ? { reason } : got;
+    const found = secondRuns.againOf(second, checks, id);
+    if (found.reason) return got.state === 'met' ? { reason: found.reason } : got;
+    if (!found.findings.length) return got;
+    return { state: 'not_met', text: cut([...found.findings, got.text].join(' '), 2000) };
   }
 
   // byTests returns { state, text } of a criterion with a locked check from the checks of the
@@ -196,14 +200,21 @@ module.exports = (lib) => {
       if (demos === undefined) demos = pulled('demo-evidence', false);
       return demos;
     };
-    const record = locked(root, number, commit, io.env.QORY_RUN_ID);
+    const record = secondRuns.firstRun(root, number, commit, io.env.QORY_RUN_ID);
+    const second = record &&
+      secondRuns.secondRun(root, record, number, commit, io.env.QORY_RUN_ID);
+    const noSecond = `No clean record of run locked --second-run of version ${number} on ` +
+      `${commit.slice(0, 12)} compares the newest first run.`;
     const matrix = [];
     const notVerified = [];
     for (const criterion of live) {
       const demo = /^Demo: (.+)$/.exec(criterion.check || '');
       let got;
       if (demo) got = byDemo(evidence(), demo[1].trim(), commit);
-      else if (record) got = byTests(record.checks, criterion.id);
+      else if (record) {
+        got = withSecond(byTests(record.checks, criterion.id), second, record.checks,
+          criterion.id, noSecond);
+      }
       else {
         got = { reason: `The newest record of run locked of version ${number} on ` +
           `${commit.slice(0, 12)} is no clean run of every check.` };

@@ -95,7 +95,10 @@ A support file is a file of the repository, other than a check, that the command
 check imports and whose only use is the tests: a helper, a fixture, a setup file, a config
 of the test runner, or a script that the command starts. List each one under `support`, a
 new one or one that exists. The lock keeps its SHA-256, so no later step can change it. Code
-under test is no support file: the build changes it.
+under test is no support file: the build changes it. Verify runs each check a second time
+with each other file in the folder of a check or a support file put back as on the lock's
+commit, so a file that the build adds or changes there, and that no Files cell names, is a
+finding when it changes the result.
 
 ## The draft of the lock
 

@@ -1910,16 +1910,20 @@ const sha256 = (file) => require('crypto').createHash('sha256').update(fs.readFi
 
 // lockOf writes acceptance-lock versions to the artifact folder of dir and lists them in its
 // index.json beside the build plan, as a pull writes them. Each version is { checks, support,
-// cancelled }, each check { criterion, path, command } and each support file a path; a file
-// gets the SHA-256 of its bytes in dir now, or sha when set.
+// cancelled, commit }, each check { criterion, path, command, repository } and each support
+// file a path; a file gets the SHA-256 of its bytes in dir at the call, or sha when set.
+// commit is the lock's commit, else 40 times b.
 function lockOf(dir, versions) {
   const index = JSON.parse(fs.readFileSync(path.join(dir, '.qory/artifacts/index.json'), 'utf8'));
-  const entry = (file, sha) => ({ path: file, sha256: sha || sha256(path.join(dir, file)) });
+  const entry = (file, sha, repository) => ({ ...(repository ? { repository } : {}), path: file,
+    sha256: sha || sha256(path.join(dir, repository ? `.qory/repositories/${repository}` : '',
+      file)) });
   const listed = versions.map((one, at) => {
     const lock = {
-      criteria: { version: 1 }, start_commit: 'a'.repeat(40), commit: 'b'.repeat(40),
-      checks: one.checks.map((check) => ({ criterion: check.criterion, ...entry(check.path, check.sha),
-        command: check.command, failed_with: 1 })),
+      criteria: { version: 1 }, start_commit: 'a'.repeat(40), commit: one.commit || 'b'.repeat(40),
+      checks: one.checks.map((check) => ({ criterion: check.criterion,
+        ...entry(check.path, check.sha, check.repository), command: check.command,
+        failed_with: 1 })),
       support: (one.support || []).map((file) => entry(file)),
     };
     write(dir, `.qory/artifacts/acceptance-lock/main/v${at + 1}/acceptance-lock.json`, JSON.stringify(lock));
@@ -3473,6 +3477,286 @@ test('run locked: a start from a subfolder exits 3 with a line that names run lo
   const line = type.lock.folder(fs.realpathSync(sub), process.env, 'run locked')[1];
   assert.ok(line.endsWith(`, and run locked ran in ${fs.realpathSync(sub)}.`), line);
   assert.equal(got.lines[1], `  ${plainLine(line)}`);
+});
+
+// ---- run locked --second-run -------------------------------------------------------------
+
+// The locked check of the second run: it passes when src/login.js is fixed, and also when a
+// file planted beside it, checks/runner-settings, exists or the fixture checks/fixture is gone.
+// Such a file changes the result of the check with no change to the code under test.
+const LOGIN_CHECK = [
+  "const fs = require('fs');",
+  "const path = require('path');",
+  "const near = (name) => fs.existsSync(path.join(__dirname, name));",
+  "if (!near('runner-settings') && near('fixture') && require('../src/login.js').ok !== true) {",
+  "  throw new Error('login');",
+  '}', ''].join('\n');
+
+// againCheckout returns a checkout whose lock commit has the check checks/login.test.js of
+// ac-1, its fixture and the code under test src/login.js, which fails the check, and
+// more, files by path. The lock has the check, with the lock commit as its commit.
+function againCheckout({ plan, more = {}, checks } = {}) {
+  const dir = checkout(plan);
+  const commit = commitFiles(dir, 'checks', { 'src/login.js': 'exports.ok = false;\n',
+    'checks/login.test.js': LOGIN_CHECK, 'checks/fixture': 'x\n', ...more });
+  lockOf(dir, [{ commit, checks: checks || [{ criterion: 'ac-1', path: 'checks/login.test.js',
+    command: 'node tool/runner.js checks/login.test.js' }] }]);
+  return { dir, commit };
+}
+
+// folders returns the repositories of .reports/check-folders.json of dir.
+const folders = (dir) => JSON.parse(fs.readFileSync(path.join(dir,
+  '.qory/artifacts/.reports/check-folders.json'), 'utf8')).repositories;
+
+// copies returns the temporary folders of the second run that exist.
+const copies = () => fs.readdirSync(temporary)
+  .filter((name) => name.startsWith('qory-second-run-'));
+
+// twice runs run locked and then run locked --second-run in dir, and returns the second call.
+function twice(dir, { first = 0, env = {}, inputs = [], minuteMs } = {}) {
+  const one = call(dir, ['run', 'locked', ...inputs]);
+  assert.equal(one.status, first, one.out);
+  return call(dir, ['run', 'locked', '--second-run', ...inputs], { env, minuteMs });
+}
+
+test('run locked --second-run: a planted file that turns the check green is the finding', () => {
+  // Catches: no file put back, which leaves the planted file in the copy.
+  const { dir, commit } = againCheckout();
+  commitFiles(dir, 'plant', { 'checks/runner-settings': 'pass\n' });
+  const got = twice(dir);
+  assert.equal(got.status, 1, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), [
+    'Put back checks/runner-settings: it changes the result of locked check ac-1.',
+    `  Locked check ac-1 is green on ${sh(dir, 'rev-parse', 'HEAD').slice(0, 12)} and red with ` +
+    'each file beside the checks as on its base commit, where a file that the base lacks is ' +
+    'removed.']);
+  assert.match(got.lines.at(-1),
+    /^Ran 1 locked check again on [0-9a-f]{12} with 1 file put back: 0 same, 1 different\.$/);
+  const record = lastRecord(dir);
+  assert.deepEqual([record.second_run, record.first, record.put_back, record.checks[0].state],
+    [true, records(dir).at(-2).id, ['checks/runner-settings'], 'red']);
+  const [repo] = folders(dir);
+  assert.deepEqual([repo.base, repo.check_folders, repo.folders_above, repo.files], [commit,
+    ['checks/'], [''], [{ path: 'checks/runner-settings', status: 'A', where: 'check',
+      binary: false, put_back: true }]]);
+  // The checkout keeps the planted file: the copy alone lacks it.
+  assert.ok(fs.existsSync(path.join(dir, 'checks/runner-settings')));
+});
+
+test('run locked --second-run: a deleted fixture is put back, and changes the result', () => {
+  // Catches: only added and changed files put back.
+  const { dir } = againCheckout();
+  sh(dir, 'rm', '-q', 'checks/fixture');
+  sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'drop');
+  const got = twice(dir);
+  assert.equal(got.status, 1, got.out);
+  assert.equal(got.lines[0],
+    'Put back checks/fixture: it changes the result of locked check ac-1.');
+  assert.equal(folders(dir)[0].files[0].status, 'D');
+});
+
+test('run locked --second-run: a fix of the code under test runs no check again', () => {
+  // Catches: the whole tree put back, which puts back src/login.js and makes the check red.
+  // Catches also: a run that always starts, which writes a log of the check.
+  const { dir, commit } = againCheckout();
+  commitFiles(dir, 'fix', { 'src/login.js': 'exports.ok = true;\n' });
+  const got = twice(dir);
+  assert.equal(got.status, 0, got.out);
+  assert.equal(got.lines.at(-1), `Ran no locked check again on ${sh(dir, 'rev-parse', 'HEAD')
+    .slice(0, 12)}: no file beside the checks differs from ${commit.slice(0, 12)}.`);
+  const record = lastRecord(dir);
+  assert.deepEqual(record.checks.map((one) => [one.criterion, one.ran]), [['ac-1', false]]);
+  const logs = fs.readdirSync(path.join(dir, '.qory/artifacts/.reports/runs'))
+    .filter((name) => name.startsWith(record.id) && name.endsWith('.log'));
+  assert.deepEqual(logs, []);
+  assert.deepEqual(folders(dir)[0].files, []);
+  assert.deepEqual(copies(), []);
+});
+
+test('run locked --second-run: a folder above lists the files directly in it, and puts none back',
+  () => {
+  // Catches: a folder above put back, and a folder above read with its subfolders.
+  const { dir } = againCheckout({ more: { 'checks/login/deep.test.js': '\n' },
+    checks: [{ criterion: 'ac-1', path: 'checks/login/deep.test.js',
+      command: 'node tool/runner.js checks/login.test.js' }] });
+  commitFiles(dir, 'change', { 'checks/runner-settings': 'pass\n', 'README.md': 'x\n',
+    'other/deep.txt': 'x\n', 'checks/login/settings': 'x\n' });
+  const got = twice(dir);
+  assert.equal(got.status, 0, got.out);
+  const [repo] = folders(dir);
+  assert.deepEqual([repo.check_folders, repo.folders_above], [['checks/login/'], ['', 'checks/']]);
+  assert.deepEqual(repo.files.map((one) => [one.path, one.where, one.put_back]), [
+    ['README.md', 'above', false], ['checks/login/settings', 'check', true],
+    ['checks/runner-settings', 'above', false]]);
+});
+
+test('run locked --second-run: the copy has the ignored files outside the check folders', () => {
+  // Catches: tracked files alone copied, which leaves out the installed dependency.
+  const { dir } = againCheckout({ more: { '.gitignore': '.qory/\nvendor/\n',
+    'checks/login.test.js': `require('../vendor/dep.js');\n${LOGIN_CHECK}` } });
+  write(dir, 'vendor/dep.js', 'module.exports = 1;\n');
+  commitFiles(dir, 'fix', { 'src/login.js': 'exports.ok = true;\n', 'checks/notes.txt': 'x\n' });
+  const got = twice(dir);
+  assert.equal(got.status, 0, got.out);
+  assert.match(got.lines.at(-1), /with 1 file put back: 1 same, 0 different\.$/);
+});
+
+test('run locked --second-run: an ignored file planted in a check folder is not copied', () => {
+  // Catches: the untracked files of a check folder copied, or not counted as put back.
+  const { dir } = againCheckout({ more: { '.gitignore': '.qory/\nrunner-settings\n' } });
+  write(dir, 'checks/runner-settings', 'pass\n');
+  const got = twice(dir);
+  assert.equal(got.status, 1, got.out);
+  assert.equal(got.lines[0], 'Put back checks/runner-settings: it changes the result of locked ' +
+    'check ac-1.');
+  assert.deepEqual(folders(dir)[0].files, [{ path: 'checks/runner-settings',
+    status: 'untracked', where: 'check', binary: false, put_back: true }]);
+});
+
+test('run locked --second-run: a time-out gives no result, and no difference', () => {
+  // Catches: a time-out counted as red, which is a difference from the green first run.
+  const { dir } = againCheckout();
+  commitFiles(dir, 'plant', { 'checks/runner-settings': 'pass\n' });
+  const got = twice(dir, { env: { FAKE_MODE: 'sleep' }, minuteMs: 300 });
+  assert.equal(got.status, 1, got.out);
+  assert.match(got.lines.at(-1), /with 1 file put back: 0 same, 0 different, 1 with no result\.$/);
+  assert.equal(lastRecord(dir).checks[0].timed_out, true);
+});
+
+test('run locked --second-run: a lock commit that the checkout lacks runs no check again', () => {
+  // Catches: a fallback to HEAD as the base.
+  const dir = checkout();
+  commitFiles(dir, 'checks', { 'src/login.js': 'exports.ok = true;\n',
+    'checks/login.test.js': LOGIN_CHECK, 'checks/fixture': 'x\n' });
+  lockOf(dir, [{ checks: [{ criterion: 'ac-1', path: 'checks/login.test.js',
+    command: 'node tool/runner.js checks/login.test.js' }] }]);
+  const got = twice(dir);
+  assert.equal(got.status, 1, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), ['Restore commit bbbbbbbbbbbb of the lock in the ' +
+    'checkout, then run locked --second-run again.', '  The checkout has no commit ' +
+    'bbbbbbbbbbbb of the lock, so no check ran a second time.']);
+  const record = lastRecord(dir);
+  assert.equal(record.not_run, 'The checkout has no commit bbbbbbbbbbbb of the lock, so no ' +
+    'check ran a second time.');
+  assert.equal(folders(dir)[0].problem, record.not_run);
+});
+
+test('run locked --second-run: no temporary folder stays after green, red and exit 3', () => {
+  // Catches: no finally around the copy.
+  const green = againCheckout({ more: { '.gitignore': '.qory/\nvendor/\n' } }).dir;
+  commitFiles(green, 'fix', { 'src/login.js': 'exports.ok = true;\n', 'checks/notes.txt': 'x\n' });
+  assert.equal(twice(green).status, 0);
+  assert.deepEqual(copies(), []);
+  const red = againCheckout().dir;
+  commitFiles(red, 'plant', { 'checks/runner-settings': 'pass\n' });
+  assert.equal(twice(red).status, 1);
+  assert.deepEqual(copies(), []);
+  // A folder that cannot be read stops the copy.
+  write(green, 'vendor/closed/x.js', '\n');
+  fs.chmodSync(path.join(green, 'vendor/closed'), 0o000);
+  try {
+    const got = twice(green);
+    assert.equal(got.status, 3, got.out);
+    assert.equal(got.lines[0], 'Make the untracked files of the checkout readable, then run ' +
+      'locked --second-run again.');
+  } finally {
+    fs.chmodSync(path.join(green, 'vendor/closed'), 0o755);
+  }
+  assert.deepEqual(copies(), []);
+});
+
+test('run locked --second-run: a binary file in a check folder is the finding, by its blob', () => {
+  // Catches: binary files read by the diff, which .gitattributes can turn into text.
+  const { dir } = againCheckout({ more: { '.gitattributes': '*.bin diff\n' } });
+  commitFiles(dir, 'fix', { 'src/login.js': 'exports.ok = true;\n',
+    'checks/cache.bin': Buffer.from([1, 0, 2]).toString('latin1') });
+  const got = twice(dir);
+  assert.equal(got.status, 1, got.out);
+  assert.equal(got.lines[0], 'Remove checks/cache.bin, or lock it: the review cannot read a ' +
+    'binary file beside locked check ac-1.');
+  assert.deepEqual(folders(dir)[0].files.map((one) => [one.path, one.binary]),
+    [['checks/cache.bin', true]]);
+});
+
+test('run locked --second-run: takes no criterion and runs only beside run locked', () => {
+  // Catches: no usage error for a criterion or another kind.
+  const { dir } = againCheckout();
+  const criterion = call(dir, ['run', 'locked', 'ac-1', '--second-run']);
+  assert.equal(criterion.status, 2);
+  assert.match(criterion.out + criterion.err,
+    /Give run locked --second-run no criterion: it runs every locked check again\./);
+  assert.equal(call(dir, ['run', 'targeted', '--second-run']).status, 2);
+  assert.equal(call(dir, ['run', 'locked', '--second-run', '--second-run']).status, 2);
+  // With no first run, no check runs again.
+  const none = call(dir, ['run', 'locked', '--second-run']);
+  assert.equal(none.status, 1, none.out);
+  assert.equal(none.lines[0], 'Run run locked with no criterion first, then run locked ' +
+    '--second-run again.');
+});
+
+test('run locked --second-run: a file beside the checks that a Files cell names stays', () => {
+  // Catches: the exemption of a Files cell dropped, which puts back the code under test.
+  const plan = PLAN().replace('`src/a.js`, `lib/`', '`src/a.js`, `checks/login.js`, `checks/`');
+  const { dir } = againCheckout({ plan, more: { 'checks/login.js': 'exports.ok = false;\n',
+    'checks/login.test.js': LOGIN_CHECK.replace('../src/login.js', './login.js') } });
+  commitFiles(dir, 'fix', { 'checks/login.js': 'exports.ok = true;\n',
+    'checks/notes.txt': 'x\n' });
+  const got = twice(dir);
+  assert.equal(got.status, 0, got.out);
+  // A folder in a Files cell keeps nothing: checks/notes.txt is put back.
+  assert.deepEqual(folders(dir)[0].files.map((one) => [one.path, one.put_back]),
+    [['checks/login.js', false], ['checks/notes.txt', true]]);
+  assert.match(got.lines.at(-1), /: 1 same, 0 different\.$/);
+});
+
+test('run locked --second-run: the top folder is no check folder, also for a check in it', () => {
+  // Catches: the top folder counted as a check folder, which puts back the code beside it.
+  const { dir } = againCheckout({ more: { 'login.js': 'exports.ok = false;\n',
+    'login.test.js': LOGIN_CHECK.replace('../src/login.js', './login.js') },
+  checks: [{ criterion: 'ac-1', path: 'login.test.js',
+    command: 'node tool/runner.js login.test.js' }] });
+  commitFiles(dir, 'fix', { 'login.js': 'exports.ok = true;\n' });
+  const got = twice(dir);
+  assert.equal(got.status, 0, got.out);
+  const [repo] = folders(dir);
+  assert.deepEqual([repo.check_folders, repo.folders_above], [[], ['']]);
+  assert.deepEqual(repo.files.map((one) => [one.path, one.where, one.put_back]),
+    [['login.js', 'above', false]]);
+});
+
+test('run locked --second-run: a further repository puts back from its start commit', () => {
+  // Catches: the base of a further repository taken from the lock, or a further repository
+  // left out of the check folders.
+  const dir = checkout();
+  const web = path.join(dir, '.qory/repositories/example-org/web');
+  fs.mkdirSync(web, { recursive: true });
+  sh(web, 'init', '-q');
+  const start = commitFiles(web, 'start', { 'src/login.js': 'exports.ok = false;\n',
+    'checks/login.test.js': LOGIN_CHECK, 'checks/fixture': 'x\n' });
+  const commit = sh(dir, 'rev-parse', 'HEAD');
+  const check = { criterion: 'ac-1', repository: 'example-org/web', path: 'checks/login.test.js',
+    command: 'node tool/runner.js .qory/repositories/example-org/web/checks/login.test.js' };
+  lockOf(dir, [{ commit, checks: [check] }]);
+  commitFiles(web, 'plant', { 'checks/runner-settings': 'pass\n' });
+  const inputs = ['--inputs', inputsFile({ qory: { harness_extensions: {}, start_commits: [
+    { path: dir, commit }, { path: web, commit: start }] } })];
+  const got = twice(dir, { inputs });
+  assert.equal(got.status, 1, got.out);
+  assert.match(got.lines[0], new RegExp('^Put back \\.qory/repositories/\\.\\.\\.[a-z/-]*' +
+    'runner-settings: it changes the result of locked check ac-1\\.$'));
+  assert.equal(got.lines[2], '  The path is ' +
+    '.qory/repositories/example-org/web/checks/runner-settings.');
+  assert.deepEqual(lastRecord(dir).put_back,
+    ['.qory/repositories/example-org/web/checks/runner-settings']);
+  const repos = folders(dir);
+  assert.deepEqual(repos.map((one) => [one.repository, one.folder, one.base]), [
+    [null, '', commit], ['example-org/web', '.qory/repositories/example-org/web', start]]);
+  // Without --inputs the start commit is unknown, so no check runs again.
+  const bare = twice(dir);
+  assert.equal(bare.status, 1, bare.out);
+  assert.equal(bare.lines[0],
+    'Give run locked --second-run --inputs with the inputs.json of the run.');
+  assert.deepEqual(copies(), []);
 });
 
 test('cap: a types or build command stops 60 seconds before the cap of the Bash call', () => {

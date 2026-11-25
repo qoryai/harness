@@ -83,6 +83,9 @@ because your session ended with no report.
   acceptance lock in its folder cannot be read, as "What the review reads" of
   `checking-tampering` lists: without the lock, this review has nothing to compare the
   change with.
+- `/tmp/qory-artifacts/.reports/check-folders.json` is missing or cannot be read, as "What
+  the review reads" of `checking-tampering` lists: without it, the review does not know
+  which files lie beside the locked checks.
 
 These cases are no reason to stop:
 
