@@ -3680,6 +3680,36 @@ test('run locked --second-run: a link that replaces a folder of a check folder p
       [['tests/acc/cases', 'A', true], ['tests/acc/cases/case.txt', 'D', true]]);
   });
 
+test('run locked --second-run: a check folder that the change replaces by a link stops it', () => {
+  // Catches: a locked file read through a link that leads out of the check folder. lock
+  // --verify, run locked and the second run read each part of a locked path without
+  // following a link, so each stops at the link before any check runs, and the second run
+  // writes no check-folders.json.
+  const { dir } = againCheckout();
+  fs.mkdirSync(path.join(dir, 'elsewhere'));
+  for (const name of ['login.test.js', 'fixture', 'runner-settings']) {
+    const from = path.join(dir, 'checks', name);
+    fs.writeFileSync(path.join(dir, 'elsewhere', name), fs.existsSync(from)
+      ? fs.readFileSync(from) : 'pass\n');
+  }
+  sh(dir, 'rm', '-q', '-r', 'checks');
+  fs.symlinkSync('elsewhere', path.join(dir, 'checks'));
+  commitAll(dir, 'link');
+  const line = 'Replace the link in "checks/login.test.js" with the file it points to.';
+  const verify = call(dir, ['lock', '--verify']);
+  assert.equal(verify.status, 1, verify.out);
+  assert.equal(verify.lines[0], line);
+  const one = call(dir, ['run', 'locked']);
+  assert.equal(one.status, 1, one.out);
+  assert.equal(one.lines[0], line);
+  const got = call(dir, ['run', 'locked', '--second-run']);
+  assert.equal(got.status, 1, got.out);
+  assert.equal(got.lines[0], line);
+  assert.equal(lastRecord(dir).checks, undefined);
+  assert.ok(!fs.existsSync(path.join(dir, '.qory/artifacts/.reports/check-folders.json')));
+  assert.deepEqual(copies(), []);
+});
+
 test('run locked --second-run: a fix of the code under test runs no check again', () => {
   // Catches: the whole tree put back, which puts back src/login.js and makes the check red.
   // Catches also: a run that always starts, which writes a log of the check.
