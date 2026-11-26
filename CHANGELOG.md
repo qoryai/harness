@@ -33,13 +33,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `matrix` counts a met criterion as not verified with no second run of the newest first
   run. The call writes `.reports/check-folders.json`, and `tamper-reviewer` reads each file
   of it, whether an import links it or not: in the copy for the run's repository, and in
-  the checkout of each further repository. The locked checks run twice when a file beside
-  them differs from its base, and a runner that writes a cache beside its tests starts a
-  full second run in every Verify. A flaky check, a check that depends on its absolute
-  path, or a change to a code file beside the checks that the build plan does not name
-  gives a false finding. A file beside the checks that a plan pushed after the lock names
-  is put back, and gives a finding when it changes a result. A lock with no `build_plan`
-  keeps no file.
+  the review copy of each further repository, read-only files that the second run writes
+  from the HEAD commit of that repository below `.reports/review/<record id>/`. A file of a
+  further repository that differs from its HEAD, or that git does not track, also under
+  `.qory`, makes a run of `run locked` unclean and stops the second run, with "Commit or
+  remove the changes in example-org/web, then run locked --second-run again.". The locked
+  checks run twice when a file beside them differs from its base, and a runner that writes a
+  cache beside its tests starts a full second run in every Verify. A flaky check, a check
+  that depends on its absolute path, or a change to a code file beside the checks that the
+  build plan does not name gives a false finding. A file beside the checks that a plan
+  pushed after the lock names is put back, and gives a finding when it changes a result. A
+  lock with no `build_plan` keeps no file.
 - The workflow `triage-review`, which sorts the feedback that a person gave on a change into
   points: a fix, a change of a criterion, or a question. With it come the skills
   `workflow-triage-review` and `sorting-feedback`, the agent `feedback-triager`, the custom type

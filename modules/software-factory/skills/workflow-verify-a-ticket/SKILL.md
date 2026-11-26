@@ -38,7 +38,7 @@ Write nothing in the checkout: Verify changes no file of the change. The files a
   writes, so that no agent types a state;
 - `<folder>/.reports/check-folders.json`, which `run locked --second-run` writes for
   tamper-reviewer: the changed files beside the checks of each repository, which
-  tamper-reviewer reads in the copy, and in the checkout of each further repository;
+  tamper-reviewer reads in the copy, and in the review copy of each further repository;
 - `<folder>/walkthrough.md`, which only walkthrough-writer writes, in step 11;
 - the other files under `<folder>/.reports/` that the checks script writes.
 

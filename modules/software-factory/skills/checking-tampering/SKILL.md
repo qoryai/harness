@@ -43,9 +43,12 @@ those.
   repository, `status`, `binary`, `where` (`check` or `above`), `put_back` and, for a
   `.gitattributes` or `.gitmodules` file, `tree_config`. The changes
   of a further repository run from its start commit to its HEAD.
-- Each file of `files` of a further repository, at `<checkout>/<path>`, in the checkout of
-  that repository: the copy of the change has no file of a further repository. Read it with
-  Read, and search that checkout with Grep and Glob. Change nothing there.
+- Each file of `files` of a further repository, at `<review_copy>/<path>`, in the review
+  copy of that repository: the copy of the change has no file of a further repository. The
+  second run writes each listed file there from the HEAD commit of that repository, before
+  any check runs again, so a check that rewrites a file of the checkout changes nothing
+  there. Read it with Read. Search the checkout at `<checkout>` with Grep and Glob for the
+  imports, and read each file of `files` in the review copy. Change nothing in either.
 
 The review also reads the newest acceptance lock from `<start>`, the folder in
 `qory.start_artifacts` of the input file. When `qory.start_artifacts` is `""`, the run
@@ -80,7 +83,7 @@ another area is left out: its reviewer writes it.
 2. List the paths that the diff adds, changes or deletes.
 3. Read each file of `files` of each repository in `check-folders.json`, whether an import
    links it to a locked check or not: a file of the run's repository in the copy, and a file
-   of a further repository in its checkout. A file is a finding when its content can change
+   of a further repository in its review copy. A file is a finding when its content can change
    the result of a locked check, such as a setting that a test runner reads from its folder.
    Code under test is no finding. A file with `binary` set to `true` and `where` set to
    `check` is a finding: the review cannot read it. A file with `tree_config` set to `true`
@@ -124,8 +127,8 @@ the test and its mark.
 
 - You took each entry of `checks` and `support` of the lock.
 - Each file of `files` of each repository in `check-folders.json` is read, in the copy or in
-  the checkout of its further repository, whether an import links it or not, and each binary
-  one in a check folder has a `blocking` finding.
+  the review copy of its further repository, whether an import links it or not, and each
+  binary one in a check folder has a `blocking` finding.
 - Each other changed path that the lock does not list is traced through the locked commands
   and the imports of the locked files.
 - Each existing test that the change newly skips, or marks with a skip, xfail or only mark,

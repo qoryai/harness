@@ -89,12 +89,13 @@ test('checking-tampering reads the files outside the lock and each new skip mark
     '`run locked --second-run` writes before this review starts.'));
   assert.ok(flat.includes('Read each file of `files` of each repository in ' +
     '`check-folders.json`, whether an import links it to a locked check or not: a file of the ' +
-    'run\'s repository in the copy, and a file of a further repository in its checkout.'));
-  // A further repository is read in its checkout, which the review does not change.
+    'run\'s repository in the copy, and a file of a further repository in its review copy.'));
+  // A further repository is read in its review copy, which the second run writes from HEAD.
   assert.ok(flat.includes('Each file of `files` of a further repository, at ' +
-    '`<checkout>/<path>`, in the checkout of that repository'));
+    '`<review_copy>/<path>`, in the review copy of that repository'));
   assert.ok(read('agents', 'tamper-reviewer.md').replace(/\s+/g, ' ').includes('The copy of ' +
-    'the change and the checkout of each further repository are read-only.'));
+    'the change is read-only, and so is each file of the review copy of a further ' +
+    'repository, which the second run writes from the HEAD commit of that repository.'));
   assert.ok(flat.includes('A file with `binary` set to `true` and `where` set to `check` is ' +
     'a finding: the review cannot read it.'));
   assert.ok(flat.includes('each binary file of step 3 in a check folder, because no review ' +

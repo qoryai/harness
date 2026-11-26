@@ -22,6 +22,9 @@ const FIRST_FEW_BYTES = 8000;
 const CHUNK = 500;
 // The file of the folders and the changed files, which the tamper review reads.
 const FOLDERS_FILE = path.join('.reports', 'check-folders.json');
+// The folder of the review copies, one folder per record of the second run, below the
+// artifact folder. Each has the listed files of each further repository as HEAD has them.
+const REVIEW_FOLDER = path.join('.reports', 'review');
 
 // isTreeConfig reports whether file, a path below the top folder, is a file that git reads
 // from the working tree and that changes how git writes the files of a checkout, by
@@ -217,8 +220,48 @@ module.exports = (lib) => {
       `${entry}${one.name}${one.isDirectory() ? '/' : ''}`, skip));
   }
 
+  // dirtyOf returns each path of the further repository at top that differs from its HEAD or
+  // that git does not track and does not ignore, with the paths under .qory, which the
+  // checkout of the work leaves out for the run's repository only. A folder with no
+  // repository has none: baseOf reports it.
+  function dirtyOf(top, env) {
+    try {
+      const found = git.changes(Missing, top, env);
+      return found.paths.filter((file) => !found.ignores.has(file));
+    } catch (error) {
+      if (error instanceof Missing) return [];
+      throw error;
+    }
+  }
+
+  // writeReview writes each listed file of each further repository of repos that has a
+  // blob at its head commit to the review copy of the record id, from the objects of that
+  // repository, so that code that a check runs and that rewrites a file of the checkout
+  // changes nothing that the review reads. Each file of the copy is read-only; its folders
+  // stay writable, so that qory removes the artifact folder at the end of the run. It sets
+  // reviewCopy of each such repository to its folder in the copy.
+  // shortcut: code that a check runs can still make a file writable, or replace it, and
+  // change it; replace the copy with one that qory writes outside the session.
+  function writeReview(io, repos, id) {
+    const root = path.join(artifactFolder(io), REVIEW_FOLDER, id);
+    for (const repo of repos.filter((one) => one.folder !== '' && !one.problem)) {
+      repo.reviewCopy = path.join(root, repo.folder);
+      fs.mkdirSync(repo.reviewCopy, { recursive: true });
+      for (const one of repo.files.filter((file) => !['D', 'untracked'].includes(file.status))) {
+        const ran = git.git(repo.top, ['cat-file', 'blob', `${repo.head}:${one.path}`],
+          { env: io.env, raw: true });
+        if (ran.error || ran.status !== 0) continue;
+        const target = path.join(repo.reviewCopy, one.path);
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        fs.writeFileSync(target, ran.stdout, { mode: 0o444 });
+      }
+    }
+  }
+
   // layout returns the repositories of the lock, each { repository, folder, top, base, head,
-  // problem, checkFolders, above, places, files }, and writes FOLDERS_FILE. A file of
+  // problem, checkFolders, above, places, files }, and writes FOLDERS_FILE and the review
+  // copy of each further repository, as writeReview does. A further repository with a path
+  // that differs from its HEAD, or that git does not track, has a problem. A file of
   // isTreeConfig in a check folder or a folder above, with any status, has tree_config true:
   // it changes how git writes the copy, so it blocks, as a binary file does, and its checks
   // are each check folder at or below its folder.
@@ -254,6 +297,13 @@ module.exports = (lib) => {
       repo.above = [...above].filter((one) => !repo.checkFolders.includes(one)).sort();
       Object.assign(repo, baseOf(io, repo, commits));
       if (!repo.problem && repo.folder === '' && problem) repo.problem = problem;
+      const dirty = repo.problem || repo.folder === '' ? [] : dirtyOf(repo.top, io.env);
+      if (dirty.length) {
+        repo.problem = [fit((one) => `Commit or remove the changes in ${one}, then run locked ` +
+          '--second-run again.', repo.repository), `${printable(repo.repository)} has ` +
+          `${dirty.length === 1 ? '1 file that differs' : `${dirty.length} files that differ`} ` +
+          'from its HEAD or that git does not track, so no check ran a second time.'];
+      }
       repo.places = places(repo.top, repo.checkFolders, repo.above, repo.locked);
       repo.files = [];
       if (repo.problem) continue;
@@ -280,8 +330,9 @@ module.exports = (lib) => {
           ...(where === 'above' ? configOf(file) : isTreeConfig(file) ? { tree_config: true }
             : {}) });
       }
-      // A tracked file of a check folder that differs from HEAD, as in a further repository
-      // that no clean test of the record covers, is not in the clone either.
+      // A tracked file of a check folder that differs from HEAD is not in the clone either.
+      // The clean tests of the first run and of dirtyOf stop a run with one; this list keeps
+      // such a file in the record when a test misses it.
       const listed = new Set(repo.files.map((one) => one.path));
       const edited = git.ok(Missing, repo.top, ['diff', '--no-ext-diff', '--no-textconv',
         '--no-renames', '--name-only', '-z', 'HEAD', '--'], fix, { env: io.env }).split('\0');
@@ -324,11 +375,13 @@ module.exports = (lib) => {
         }
       }
     }
+    writeReview(io, repos, record);
     writeJson(path.join(artifactFolder(io), FOLDERS_FILE), {
       commit: git.head(top, io.env), lock: lock.number, record,
       repositories: repos.map((repo) => ({
         repository: repo.repository, folder: repo.folder,
         checkout: shown(realOf(repo.top, '') || repo.top), base: repo.base || null,
+        ...(repo.reviewCopy ? { review_copy: shown(repo.reviewCopy) } : {}),
         ...(repo.problem ? { problem: repo.problem[1] } : {}),
         check_folders: repo.checkFolders.map(shown), folders_above: repo.above.map(shown),
         files: repo.files.map(({ checks, ...one }) => ({ ...one, path: shown(one.path) })),
@@ -556,6 +609,6 @@ module.exports = (lib) => {
     return findings.length || !reason ? { findings } : { reason };
   }
 
-  return { FOLDERS_FILE, layout, makeCopy, firstRun, secondRun, againOf, putBackText,
+  return { FOLDERS_FILE, layout, dirtyOf, makeCopy, firstRun, secondRun, againOf, putBackText,
     binaryText, configText, removeCopy, folderOf, printable, brief, fit };
 };

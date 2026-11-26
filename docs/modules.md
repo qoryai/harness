@@ -274,12 +274,12 @@ role `verify-reviewers`, with the members `tamper-reviewer` and `verification-re
   `.reports/check-folders.json` of the artifact folder, whether an import links it or not:
   the files in the check folders and directly in the folders above, which
   `run locked --second-run` lists for every repository. It reads a file of the run's
-  repository in the copy, and a file of a further repository in the checkout at the
-  `checkout` of that repository, which it does not change. A binary file in a check folder
-  is a `blocking` finding, because no review can read it. A missing `check-folders.json`
-  stops the review with no report. It reads only the diff, the copy, those files and that
-  list, so a file that a check changes and restores during its run stays unseen, as the
-  limit of `run locked` in the section "The check runners" states.
+  repository in the copy, and a file of a further repository in the review copy at the
+  `review_copy` of that repository, which it does not change. A binary file in a check
+  folder is a `blocking` finding, because no review can read it. A missing
+  `check-folders.json` stops the review with no report. It reads only the diff, the copy,
+  those files and that list, so a file that a check changes and restores during its run
+  stays unseen, as the limit of `run locked` in the section "The check runners" states.
 - `verification-reviewer` reads the draft verification matrix, the criteria, the lock and
   the copy. It lowers a state and never raises one. A lowered state is one `blocking`
   finding with a `failing input` proof, and the matrix is not edited. No other part of the
@@ -4355,7 +4355,10 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   check ran a second time.", which `matrix` gives for each Tests criterion.
   1. It writes `.reports/check-folders.json` of the artifact folder for `tamper-reviewer`,
      also when no check runs again. For each repository it has the `folder`, the
-     `checkout`, the real path of the checkout of the repository, the `base`, the
+     `checkout`, the real path of the checkout of the repository, for a further
+     repository `review_copy`, the folder below `.reports/review/<record id>/` of the
+     artifact folder where the call writes each listed file from the HEAD commit of that
+     repository, read-only and before any check runs, the `base`, the
      `check_folders`, the `folders_above` and the `files`: each file of a check folder
      that `git diff --no-renames --name-status <base> HEAD` lists, and each such file
      directly in a folder above, with `status`, `binary`, `where` (`check` or `above`) and
@@ -4376,7 +4379,12 @@ replace ref, a graft or a commit graph file changes nothing that they read.
      version, no check runs again, as for a missing base: "Pull build-plan version 2, then
      run locked --second-run again.", with "The lock records build-plan version 2, and the
      pulled artifacts lack it, so no check ran a second time.". A folder in a Files cell
-     keeps nothing.
+     keeps nothing. A further repository with a file that differs from its HEAD, or that
+     git does not track and does not ignore, also under `.qory`, makes `clean` of the
+     record of `run locked` false, and stops the second run in the same way: "Commit or
+     remove the changes in example-org/web, then run locked --second-run again.", with
+     "example-org/web has 1 file that differs from its HEAD or that git does not track,
+     so no check ran a second time.".
      A file of a further repository counts by its path from the working folder, such as
      `.qory/repositories/example-org/web/src/login`.
   3. With nothing to put back, no command runs, and the last line is "Ran no locked check

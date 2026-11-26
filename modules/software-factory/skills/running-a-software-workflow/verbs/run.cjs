@@ -233,12 +233,18 @@ module.exports = (lib) => {
         'has no check.');
     }
     const changed = lib.changesOf(work, plan);
+    // Each further repository of the lock counts for a clean run too, with its paths under
+    // .qory.
+    const further = [...new Set(lock.files.map((one) => one.folder).filter(Boolean))];
+    const dirty = further.flatMap((folder) => secondRuns.dirtyOf(path.join(work.top, folder),
+      io.env));
     const record = newRecord(lib.artifactFolder(io));
     const values = secrets.secretValues(io.env);
     const base = {
       verb: 'run', kind: 'locked', run_id: io.env.QORY_RUN_ID || null, criteria,
       lock: lock.version.number, commit: work.commit,
-      clean: changed.length === 0 && !work.excluded, build_plan: plan.version,
+      clean: changed.length === 0 && dirty.length === 0 && !work.excluded,
+      build_plan: plan.version,
       at: new Date().toISOString(), ...(again ? { second_run: true } : {}),
     };
     // done writes the record with the entries of findings in one list, and prints each
@@ -248,7 +254,8 @@ module.exports = (lib) => {
       io.print([...findings.map(whole), record.line], last);
       return state === 'red' ? 1 : 0;
     };
-    const where = `on ${short(work.commit)}${changed.length ? ' with uncommitted changes' : ''}`;
+    const where = `on ${short(work.commit)}${changed.length || dirty.length
+      ? ' with uncommitted changes' : ''}`;
     const none = `Ran no ${again ? 'locked check again' : 'locked check'} ${where}.`;
     if (work.excluded) return done('red', [work.excluded.split('\n')], none);
     if (lock.differs) {
