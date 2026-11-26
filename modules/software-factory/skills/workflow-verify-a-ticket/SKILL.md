@@ -87,21 +87,23 @@ the two walkthrough agents.
      is "Approve acceptance lock version <M>, then run Verify again."
    - With 2, 4, or 3 with another first line, end as "Failures" lists for the checks script.
 5. Run `<skill folder>/checks.cjs run locked --inputs <inputs>` from the working folder,
-   once. It reads the start of the run from `$QORY_HARNESS_HOME/inputs.json`, runs the
-   locked checks on the checkout of the commit under review and writes its record under
-   `<folder>/.reports/runs/`. With 0 or 1, go on:
-   a red check is a result, and `matrix` reads it. With 2, 3 or 4, end as "Failures" lists
-   for the checks script.
+   once. qory has already run each locked check before the session, on the commit under
+   review, and its second run in a copy in which each file beside the checks that the lock
+   does not keep is as on its base commit. qory wrote the results to the folder in
+   `qory.step_results` of the input file. `run locked` reads the start of the run from
+   `$QORY_HARNESS_HOME/inputs.json`, judges each first result, runs no check, and writes
+   its record under `<folder>/.reports/runs/`. The change wrote the checkout, so nothing
+   read there decides whether a check is green. With 0 or 1, go on: a red check is a
+   result, and `matrix` reads it. With 2, 3 or 4, end as "Failures" lists for the checks
+   script.
    - 5a. Run `<skill folder>/checks.cjs run locked --second-run --inputs <inputs>` from the
-     working folder, once, in a Bash call after the call of step 5. It runs each locked
-     check again in a copy of the checkout, in which each file beside the checks that the
-     lock and the build-plan version that it records do not list is as on its base commit.
-     It also writes `<folder>/.reports/check-folders.json` for tamper-reviewer. Its record
-     has the base commits and the build plan that it read from
-     `$QORY_HARNESS_HOME/inputs.json`. With 0 or 1, go on: `matrix` reads every record of
-     the second run, and a check whose result differs between the two runs in any of them
-     makes its criterion not met. With 2, 3 or 4, end as "Failures" lists for the checks
-     script.
+     working folder, once, in a Bash call after the call of step 5. It judges each result
+     of qory's second run and compares it with the first, and runs no check. It also
+     writes `<folder>/.reports/check-folders.json` for tamper-reviewer. Its record has the
+     base commits that it read from `$QORY_HARNESS_HOME/inputs.json`. With 0 or 1, go on:
+     `matrix` reads every record of the second run, and a check whose result differs
+     between the two runs in any of them makes its criterion not met. With 2, 3 or 4, end
+     as "Failures" lists for the checks script.
 6. Run `<skill folder>/checks.cjs matrix --version <N>` once. It pulls the criteria, the
    demo evidence and the build ledger from the run, and writes `<folder>/verification.json`
    and its record. It prints one last line, "Wrote verification.json for <commit>: <m> met,

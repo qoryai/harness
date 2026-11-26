@@ -1133,6 +1133,18 @@ test('the skill runs the calls in order and verifies the lock at the approved ve
   // N is the approved version of the lock, and an unapproved lock is a point.
   assert.ok(oneLine(steps).includes('`<N>` is the `number` of that version'));
   const flat = oneLine(steps);
+  // Steps 5 and 5a judge the results that qory wrote before the session, and run no check:
+  // the change wrote the checkout.
+  for (const text of ['qory has already run each locked check before the session, on the ' +
+    'commit under review, and its second run in a copy',
+  'qory wrote the results to the folder in `qory.step_results` of the input file.',
+  'judges each first result, runs no check,',
+  'The change wrote the checkout, so nothing read there decides whether a check is green.',
+  'It judges each result of qory\'s second run and compares it with the first, and runs no ' +
+    'check.']) {
+    assert.ok(flat.includes(text), text);
+  }
+  assert.ok(!flat.includes('runs the locked checks on the checkout'));
   for (const text of ['"The work item has no acceptance lock, so the change was not verified."',
     '"Lock the acceptance checks in Build and approve the lock, then run Verify again."',
     '"No member approved an acceptance lock, so the change was not verified."',
