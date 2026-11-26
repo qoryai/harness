@@ -4848,6 +4848,37 @@ test('run locked in Verify: a Result file that the commit under review has is re
   assert.equal(further.status, 1, further.out);
   assert.equal(further.lines[0], 'Remove ".qory/repositories/...-org/web/out/r.xml" from ' +
     'the commit: the locked checks write it.');
+  // A committed link on a folder of the path of the Result file, to a folder with committed
+  // bytes, is red too: git cat-file follows no link in a tree.
+  // linked commits fake/<name> in repo, with the link at on the path to it, a link to the
+  // folder fake from the folder of at.
+  const linked = (repo, at, name) => {
+    write(repo, `fake/${name}`, junitOf());
+    fs.mkdirSync(path.dirname(path.join(repo, at)), { recursive: true });
+    fs.symlinkSync(path.relative(path.dirname(path.join(repo, at)), path.join(repo, 'fake')),
+      path.join(repo, at));
+    sh(repo, 'add', '-f', '--', at, 'fake');
+    sh(repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'link');
+  };
+  for (const [resultFile, at, name] of [['out/junit.xml', 'out', 'junit.xml'],
+    ['out/step/r.xml', 'out/step', 'r.xml']]) {
+    const tree = lockedCheckout({ keep: [], resultFile });
+    assert.equal(inVerify(tree, {}).status, 0);
+    linked(tree, at, name);
+    const link = inVerify(tree, {});
+    assert.equal(link.status, 1, link.out);
+    assert.equal(link.lines[0], `Remove "${resultFile}" from the commit: the locked checks ` +
+      'write it.');
+  }
+  const { dir: outer, web: inner } = furtherCheckout();
+  const doc = path.join(outer, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
+  fs.writeFileSync(doc, JSON.stringify({ ...JSON.parse(fs.readFileSync(doc, 'utf8')),
+    step_manifest: { steps: [{ id: 'ac-1-1',
+      result_file: '.qory/repositories/example-org/web/out/r.xml' }] } }));
+  linked(inner, 'out', 'r.xml');
+  const furtherLink = inVerify(outer, {});
+  assert.equal(furtherLink.status, 1, furtherLink.out);
+  assert.equal(furtherLink.lines[0], further.lines[0]);
 });
 
 test('run locked in Verify: a locked file that differs before or after the check, or has no ' +

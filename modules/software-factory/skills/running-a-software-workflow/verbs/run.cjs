@@ -447,15 +447,24 @@ module.exports = (lib) => {
   }
 
   // committedOf reports whether the commit under review of work has file, a Result file below
-  // the top folder: a file of the further repository of the lock whose folder has it at the
-  // HEAD of that repository, and any other file at the commit of work.
+  // the top folder, or a link on a folder of its path: a file of the further repository of the
+  // lock whose folder has it at the HEAD of that repository, and any other file at the commit
+  // of work. git cat-file follows no link in a tree, so a link such as out -> fake/, beside a
+  // committed fake/results.xml, is found by the mode 120000 that git ls-tree lists for it.
   function committedOf(env, work, lock, file) {
     const further = lock.files.map((one) => one.folder)
       .find((folder) => folder && file.startsWith(`${folder}/`));
     const top = further ? path.join(work.top, further) : work.top;
     const commit = further ? git.head(top, env) : work.commit;
-    return Boolean(commit) && git.git(top, ['cat-file', '-e',
-      `${commit}:${further ? file.slice(further.length + 1) : file}`], { env }).status === 0;
+    if (!commit) return false;
+    const rel = further ? file.slice(further.length + 1) : file;
+    if (git.git(top, ['cat-file', '-e', `${commit}:${rel}`], { env }).status === 0) return true;
+    const parts = rel.split('/');
+    const folders = parts.slice(0, -1).map((part, at) => parts.slice(0, at + 1).join('/'));
+    if (!folders.length) return false;
+    const listed = git.git(top, ['ls-tree', '-z', commit, '--', ...folders], { env });
+    return listed.status === 0 && listed.stdout.split('\0')
+      .some((entry) => entry.startsWith('120000 '));
   }
 
   // runChecks runs checks, entries of the lock, in the folder cwd, a checkout whose locked

@@ -4650,7 +4650,10 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   first, and a Result file that qory did not copy with its `result_file.refused` line, each
   with its control characters escaped and cut to 100 characters. A Result file that the
   commit under review has, in its repository, is red with `Remove "out/junit.xml" from the
-  commit: the locked checks write it.`, because its bytes show no run of the check. A step
+  commit: the locked checks write it.`, because its bytes show no run of the check. So is a
+  committed link on a folder of its path, such as `out` to `fake/` beside a committed
+  `fake/junit.xml`, by the mode 120000 that `git ls-tree` lists: `git cat-file` follows no
+  link in a tree. The line names the Result file, not the link. A step
   container that lacks a tool gives "Report to a member: the step container lacks a tool
   that the locked check of ac-1 needs.", a signal "Fix the code so that the locked check of
   ac-1 ends with no signal, or report to a member.", and another exit than 0 with no failed

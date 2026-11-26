@@ -119,8 +119,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   result of the locked check of ac-1 is of another run of the step.", and a Result file
   that the commit under review has with `Remove "out/junit.xml" from the commit: the locked
   checks write it.`. qory's `stop` and `refused` lines are cut to 100 characters with their
-  control characters escaped. In a review session, whose `$QORY_HARNESS_HOME/inputs.json`
-  has `qory.review_session` or `qory.step_results`, with or without `QORY_RUN_ID`, or
+  control characters escaped. A committed link on a folder of the path of the Result file,
+  such as `out` to `fake/` beside a committed `fake/junit.xml`, is red with that line too.
+  In a review session, whose `$QORY_HARNESS_HOME/inputs.json` has `qory.review_session` or
+  `qory.step_results`, with or without `QORY_RUN_ID`, or
   whose file of `--inputs` has one of them, `run targeted`, `run lint`, `run types` and
   `run build` exit 3 with "Run targeted in Build: a review session runs no command from the
   checkout.", and `probe` with "Run probe in Build: a review session runs no command from
