@@ -120,7 +120,10 @@ thinking` and `access: write`, the workflow `write-acceptance-checks`, with `tie
 and `access: write`, the workflow `implement-changes`, with `tier: balanced` and `access:
 write`, the workflow `review-changes`, with `tier: thinking`, `access: read` and
 `review_group: reviewers`, and the workflow `verify-a-ticket`, with `tier: thinking`, `access:
-write-no-push` and `review_group: verify-reviewers`. The `software-factory` module ships
+write-no-push`, `review_group: verify-reviewers` and `before_session: {artifact:
+acceptance-lock, member: step_manifest, pinned_by: {artifact: acceptance-criteria, member:
+criteria.version}, pushed_by: write-acceptance-checks}`, with which qory runs the locked
+checks in step containers before the session. The `software-factory` module ships
 the process template, twelve workflows' skills, thirty-three other skills, twenty-nine
 agents and the settings for a run of those workflows:
 
@@ -409,10 +412,11 @@ agents and the settings for a run of those workflows:
   into the checkout, and no build report or submission text.
 - `workflow-verify-a-ticket`: the review session of Verify. It verifies the acceptance lock
   at the version that a member approved, runs `run locked`, then
-  `run locked --second-run` with the unlisted files beside the checks as on their base
-  commit, and `matrix --version <N>`, starts `tamper-reviewer` and `verification-reviewer`
-  in turn, and decides the round with `checks.cjs findings round`, which takes `--suite`
-  only when qory writes a suite result.
+  `run locked --second-run`, which judge the results of the locked checks that qory ran
+  before the session, the second time with the unlisted files beside the checks as on
+  their base commit, and `matrix --version <N>`, starts `tamper-reviewer` and
+  `verification-reviewer` in turn, and decides the round with `checks.cjs findings round`,
+  which takes `--suite` only when qory writes a suite result.
   It pushes the verification and the walkthrough, asks no question, and records
   `passed` only when every criterion is met, no scenario of the commit has a failed
   verdict and no finding is blocking. Verify's stage in `process.yaml` runs no workflow

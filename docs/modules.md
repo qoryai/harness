@@ -278,9 +278,11 @@ role `verify-reviewers`, with the members `tamper-reviewer` and `verification-re
   `review_copy` of that repository, which it does not change. A binary file in a check
   folder, and a file with `unread: true`, which the review copy lacks, are `blocking`
   findings, because no review can read them. A missing
-  `check-folders.json` stops the review with no report. It reads only the diff, the copy,
-  those files and that list, so a file that a check changes and restores during its run
-  stays unseen, as the limit of `run locked` in the section "The check runners" states.
+  `check-folders.json` stops the review with no report. It also reads the log of each
+  locked check, which `run locked` copies from qory's step results to `.reports/runs/`. It
+  reads only the diff, the copy, those files, that list and the logs, so a file that a
+  check changes and restores during its run stays unseen: qory hashes the locked files only
+  before and after each step, as the section "The check runners" states.
 - `verification-reviewer` reads the draft verification matrix, the criteria, the lock and
   the copy. It lowers a state and never raises one. A lowered state is one `blocking`
   finding with a `failing input` proof, and the matrix is not edited. No other part of the
@@ -290,10 +292,15 @@ role `verify-reviewers`, with the members `tamper-reviewer` and `verification-re
 The parts of Verify are the skills `checking-tampering` and `judging-criteria`, the two
 agents, the verb `matrix` of the check runners, the skill `workflow-verify-a-ticket` and the
 stack entry `verify-a-ticket: {tier: thinking, access: write-no-push, review_group:
-verify-reviewers}`. `qory.review_session` in the `inputs.json` of the session is not built:
-qory does not write it yet, and its shape is not in a contract of qory. The agents read it
-as described here. Verify's stage in `process.yaml` has no `sequence` yet, so no run starts
-the workflow.
+verify-reviewers, before_session: {artifact: acceptance-lock, member: step_manifest,
+pinned_by: {artifact: acceptance-criteria, member: criteria.version}, pushed_by:
+write-acceptance-checks}}`. With `before_session`, qory runs the steps of the member
+`step_manifest` of the acceptance lock in step containers before the session: the lock
+whose `criteria.version` is the approved version of the acceptance criteria, the earliest
+such version, pushed by a run of `write-acceptance-checks`. `qory.review_session` in the
+`inputs.json` of the session is not built: qory does not write it yet, and its shape is not
+in a contract of qory. The agents read it as described here. Verify's stage in
+`process.yaml` has no `sequence` yet, so no run starts the workflow.
 
 ### The workflow of Verify
 
@@ -315,9 +322,10 @@ the matrix and the walkthrough, and no code. Its steps, in order:
    point, "A member approved acceptance lock version <N>, but version <M> is newer, so the
    change was not verified." with the fix "Approve acceptance lock version <M>, then run
    Verify again."
-4. It runs `run locked`, then `run locked --second-run` in a separate call, then
-   `matrix --version <N>`, then reads the newest `demo-evidence` of each scenario, and runs
-   `check verification` on the draft.
+4. It runs `run locked`, then `run locked --second-run` in a separate call, which judge
+   the results of the locked checks that qory ran before the session and run no check,
+   then `matrix --version <N>`, then reads the newest `demo-evidence` of each scenario, and
+   runs `check verification` on the draft.
 5. It starts `tamper-reviewer` and `verification-reviewer`, in turn, each with the path of
    the input file only, and runs `findings round <reports> --reviewers
    tamper-reviewer,verification-reviewer`, with `--suite` only when
@@ -1272,11 +1280,34 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   `index.json` of that store lists. In a run, with `QORY_RUN_ID` set, the store is the
   folder of `qory.start_artifacts` in `$QORY_HARNESS_HOME/inputs.json`, which qory pulled at
   the start of the run, so an `index.json` that an agent rewrites in the artifact folder of
-  the session counts for nothing; outside a run it is the artifact folder of the draft. It
-  leaves `build_plan` out when `qory.start_artifacts` is `""` or the store has no build
-  plan, whatever the draft had. A version with no SHA-256 in `index.json` exits 3 with
-  "Report to a member: index.json lists build-plan version 3 with no SHA-256.", and a run
-  with no copy in the harness home exits 3 as `run locked` does.
+  the session counts for nothing; outside a run it is the artifact folder of the draft.
+  When `qory.start_artifacts` is `""` or the store has no build plan, `lock` exits 3 with
+  "Push a build plan, then lock the checks in a new run.". A version with no SHA-256 in
+  `index.json` exits 3 with "Report to a member: index.json lists build-plan version 3
+  with no SHA-256.", and a run with no copy in the harness home exits 3 as `run locked`
+  does.
+  `acceptance-lock` also sets `step_manifest`, the steps that qory runs in step
+  containers before the session of Verify, in the form of qory's contract
+  `contracts/harness/v1/step-manifest.schema.json`, of which
+  `schemas/step-manifest.schema.json` is a copy. Each check is one step, in the order of
+  `checks`, with the id `<criterion>-<n>`, `n` counting the checks of the criterion from 1,
+  such as `ac-4-2`, its `repository`, its `command`, `result_file`, the Result file of
+  targeted in the build plan, `minutes`, the limit of `targeted_checks` of the run's
+  settings, and `read_only`, every locked file. `put_back` has `base`, the lock's `commit`
+  for the run's repository and the start commit of each further repository, `folders`, the
+  folder of each locked file, `.` for the top folder, `keep`, each file of a Files cell of
+  the plan in one of those folders that is not locked, and `steps`, every step id, which
+  qory runs a second time in the put-back copy. A plan with no Result file of targeted
+  exits 3 with "Set the Result file of targeted in the build plan to a path in the
+  checkout, then push it.", a check of a further repository outside a run with "Lock the
+  checks of example-org/web in a run.", and a manifest that breaks a rule of the contract,
+  such as a path that a link leads outside its repository or a Result file that is a
+  locked file, with the fix of that rule. `lock --verify` computes the manifest again from
+  the lock and the plan version that it records, with the minutes and the further bases of
+  the stored manifest, and exits 1 with "Lock the checks again: the step manifest differs
+  from the lock." on a difference, "Lock the checks again: the lock has no step manifest."
+  without one, and "Restore the history of example-org/web on its HEAD, then verify
+  again." when a further base is no ancestor of the HEAD of that repository.
   In a walled run, qory runs the push check of the type
   before Qory Apiary stores the lock, and a lock that fails the check is not stored. A file
   that is missing or cannot be read, a path that leads outside the working folder, passes a
@@ -2291,10 +2322,11 @@ tool's error. The first line of each reason starts with what to do. The guard de
   starts "Push verification only from verification.json". Every command that has the word
   `push` and either `verification` or a variable or a substitution is held to that form,
   unless it is a read.
-- `shortcut:` a locked check runs as a child process that the guard does not see, and it can
-  rewrite `verification.json` and `.reports/matrix-record.json`, or plant a record in
-  `.reports/runs/`. The replacement is for qory to run the locked checks and `matrix`
-  outside the session.
+- `shortcut:` in Verify, no locked check runs in the session, and `matrix` counts a record
+  of `.reports/runs/` only when each result that it judged is in the step results of qory.
+  Code that the session runs other than a locked check, such as a script that a call
+  writes, can still rewrite `verification.json` and `.reports/matrix-record.json`. The
+  replacement is for qory to run `matrix` outside the session.
 - The guard reads the writes of a shell command from its text, so a path in `<reports>`, of
   `inputs.json`, below the harness home or in the two files of `matrix` that a shell
   variable makes, such as `D=/x; echo > "$D/r.json"`, passes. So does a script that one call
@@ -4505,8 +4537,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   commit, then run locked again." and a second line that lists up to 3 files. One record has
   every check, and `run_id`, the `QORY_RUN_ID` of the call or null, shows the run that wrote
   it. In Build, the session runs it beside `lock --verify` as an early warning, because both
-  read a store that the agent can change; Verify runs the locked checks that bind, on the
-  clean checkout of the submitted commit. Code under test runs inside the check, so it can
+  read a store that the agent can change; in Verify, qory runs the locked checks that bind
+  before the session, and `run locked` judges their results, as the paragraph on Verify
+  below states. In Build, code under test runs inside the check, so it can
   change a locked file and restore it within one check, and the hashes after the check see
   only a change still on disk. The only guard against that in this repository is the stop at
   the end of each check: the script stops the process group of the command and, on Linux,
@@ -4536,12 +4569,49 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   folder of `qory.start_artifacts` of the copy, or, when that member is `""`, the artifact
   folder of the session: any other folder exits 3 with "Leave out --artifacts, or give it
   the artifact folder of the session.". Outside a run, `run locked` reads `--inputs` as
-  before. Code that a locked check runs, as a child process, can still write the copy: the
-  guard reads only the calls of the session, and qory writes the file with mode 0644.
+  before. In Build, code that a locked check runs, as a child process, can still write the
+  copy: the guard reads only the calls of the session, and qory writes the file with mode
+  0644.
+  In Verify, whose `inputs.json` has `qory.review_session`, `run locked` runs no check.
+  Before the session, qory ran each step of `step_manifest` of the lock in a step container
+  and wrote the results to the folder in `qory.step_results`: for each step,
+  `first/<id>/` with `result.json`, `log` and `result`, the bytes of the Result file, and
+  `source.json`, the lock version that qory ran. Without `qory.step_results` the call exits
+  3 with "Run Verify on a qory that runs the locked checks before the session.". A
+  `source.json` that is missing, of another form or larger than 1 MiB exits 3 with "Report
+  to a member: the step results lack source.json, the lock that qory ran.", and one of
+  another lock version, file or SHA-256 than the lock that the call read exits 3 with
+  "Pull acceptance-lock version 2, then run locked again.". The call judges each check
+  from its `result.json`, of at most 1 MiB, as it judges a check that runs in the session:
+  by the exit, the signal, the timeout and the file `result`, which counts only when
+  `result_file.sha256` is its SHA-256. The hashes of the locked files before and after the
+  step come from `read_only` of `result.json`: a hash that differs from the lock makes the
+  call red, and so does a `result.json` that lists no hash of the file of the check or of a
+  support file. A step that qory stopped (`state` `stopped`) is red with qory's `stop` line
+  first, and a Result file that qory did not copy with its `result_file.refused` line. A
+  step that ran out of memory is red with "Make the code that the locked check of ac-1 runs
+  use less memory, or report to a member.", and a timeout with "Make the code that the
+  locked check of ac-1 runs faster, or report to a member." and "The locked check of ac-1
+  ran past the 7 minutes that the lock gives its step, and qory stopped it.". A missing or
+  unreadable `result.json`, or one of another id, is red with "Report to a member: the step
+  results lack the result of the locked check of ac-1.", and a missing Result file with
+  "out/junit.xml is the Result file of the step, so no test counts." as its cause. The call
+  copies the `log` of each step beside its record. Each check of the record has `step`, its
+  step id, `result_sha256`, the SHA-256 of the `result.json` that it judged, null with
+  none, `no_result: true` for a check with no result, `stopped: true` for a step that qory
+  stopped and `oom_killed: true` for a step that ran out of memory. The record has
+  `limit_minutes`, the most minutes of a step in the step manifest, with `limit_source`
+  `step_manifest`. The change wrote the checkout, so no file read there decides whether a
+  check is green.
 - `run locked --second-run [--inputs <path>] [--artifacts <folder>]`: the second run of
-  Verify, in a Bash call after `run locked`. It runs every locked check again in a copy of
-  the checkout, and compares each result with the newest record of `run locked` that
-  `matrix` reads: a full, clean run of this run, lock version and commit. With a criterion,
+  Verify, in a Bash call after `run locked`. Every locked check runs again in a copy of the
+  checkout, and the call compares each result with the newest record of `run locked` that
+  `matrix` reads: a full, clean run of this run, lock version and commit. In Verify, qory
+  made the copy and ran the steps of `put_back.steps` of the step manifest in it before the
+  session, and the call judges each result of `second/<id>/` in the step results as `run
+  locked` judges a first result, and runs no check; a check that `put_back.steps` does not
+  list has `ran: false`. Without step results, as outside a run, it makes the copy and runs
+  the checks itself, as item 4 states. With a criterion,
   or with another kind than `locked`, it exits 2 with "Give run locked --second-run no
   criterion: it runs every locked check again." or "Give --second-run only to run locked.".
   A check folder is the folder of a locked file, with each folder below it. The top folder
@@ -4577,17 +4647,14 @@ replace ref, a graft or a commit graph file changes nothing that they read.
      a locked path may contain no link. A file
      is binary when its blob at HEAD has a NUL byte in its first 8,000 bytes, as git tests
      a file, so no `.gitattributes` of the change hides one.
-  2. A file of a check folder is put back, except a locked file and a file that a Files
-     cell names by its full path, also when the change to it is not committed. The Files
-     cells are those of the `build-plan` version that `build_plan` of the lock records, not
-     of the newest one, so a plan that Build pushes after the lock keeps no file. A lock
-     with no `build_plan` keeps no file. When the pulled artifacts lack the recorded
-     version, no check runs again, as for a missing base: "Pull build-plan version 2, then
-     run locked --second-run again.", with "The lock records build-plan version 2, and the
-     pulled artifacts lack it, so no check ran a second time.". A folder in a Files cell
-     keeps nothing. A further repository with a file that differs from its HEAD, or that
-     git does not track and does not ignore, also under `.qory`, makes `clean` of the
-     record of `run locked` false, and stops the second run in the same way: "Commit or
+  2. A file of a check folder is put back, except a locked file and a file of
+     `put_back.keep` of the step manifest of the lock, the Files cells of the `build-plan`
+     version that the lock records, also when the change to it is not committed. A plan
+     that Build pushes after the lock keeps no file, and a lock with no step manifest keeps
+     no file. A folder in a Files cell keeps nothing. A further repository with a file that
+     differs from its HEAD, or that git does not track and does not ignore, also under
+     `.qory`, makes `clean` of the record of `run locked` false, and stops the second run
+     in the same way: "Commit or
      remove the changes in example-org/web, then run locked --second-run again.", with
      "example-org/web has 1 file that differs from its HEAD or that git does not track,
      so no check ran a second time.". When `git status` fails in a further repository for
@@ -4596,9 +4663,11 @@ replace ref, a graft or a commit graph file changes nothing that they read.
      example-org/web.", and `run locked` with "Run run locked again: ...".
      A file of a further repository counts by its path from the working folder, such as
      `.qory/repositories/example-org/web/src/login`.
-  3. With nothing to put back, no command runs, and the last line is "Ran no locked check
-     again on <commit>: no file beside the checks differs from <base>."
-  4. Else it makes the copy in a new folder `qory-second-run-*` of the system's temporary
+  3. Without step results and with nothing to put back, no command runs, and the last line
+     is "Ran no locked check again on <commit>: no file beside the checks differs from
+     <base>."
+  4. Else, without step results, it makes the copy in a new folder `qory-second-run-*` of
+     the system's temporary
      folder: a `git clone --shared --no-checkout` of each repository at its HEAD, and a
      copy of each untracked entry outside the check folders, such as installed
      dependencies, with each link kept as a link. No `.git`, no Result file of targeted
@@ -4637,7 +4706,10 @@ replace ref, a graft or a commit graph file changes nothing that they read.
      of each check. A binary file of a check folder gets only its binary line.
      A path in a line has each control character
      escaped, as `\n`, so a newline in a file name does not split the line. A check that
-     timed out or did not run in the copy has no result. The last line is "Ran 2 locked
+     timed out or did not run in the copy, or that has no second result in the step
+     results, has no result. In Verify, a result can differ with no file put back, and the
+     finding is then "Put back the files beside locked check ac-1: they change its
+     result.". The last line is "Ran 2 locked
      checks again on 4e1c9b0a21ff with 1 file put back: 1 same, 1 different.", with ", 1
      with no result" when one has none. Each finding or check with no result makes the
      call red, exit 1.
@@ -4646,9 +4718,7 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   `matrix` never reads it as a first run and never compares it with another first run. Each
   record of the second run written after `.reports/check-folders.json`, a stop included,
   also has `bases`, `[{"folder", "commit"}]` with the base of each repository, null for
-  none, and `plan_sha256`, the SHA-256 of the bytes of the build-plan file whose Files cells
-  it read, null when the lock has no `build_plan` or the store lacks that version. Its
-  costs:
+  none. Its costs:
   - The locked checks run twice when a file beside them differs from its base. A runner
     that writes a cache beside its tests starts a full second run in every Verify, because
     the cache is an untracked file of a check folder.
@@ -4661,10 +4731,10 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     false finding. A file beside the checks that a Files cell of a plan pushed after the
     lock names is put back too, and gives a finding when it changes a result. A lock made
     before locks recorded `build_plan` keeps no file.
-  - A cache that the first run writes outside the check folders reaches the copy, a
-    dependency that has the absolute path of the checkout reads the checkout, a call that
-    a signal stops leaves its temporary folder, and a filter driver of the config of the
-    checkout does not run in the clone.
+  - Without step results, a cache that the first run writes outside the check folders
+    reaches the copy, a dependency that has the absolute path of the checkout reads the
+    checkout, a call that a signal stops leaves its temporary folder, and a filter driver
+    of the config of the checkout does not run in the clone.
 - `scope <step> | --plan [--base <commit>] [--inputs <path>] [--artifacts <folder>]`: each
   changed path, untracked files, both paths of a rename and, with a base, the paths of the
   commits since then, against the Files of the step's deliverable, or of every deliverable
@@ -5086,7 +5156,17 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     with the evidence "Locked check `<path>` passed: exit 0, <n> tests.", and `not_met` when
     one is red, with the exit status and the counts. It is not verified when the newest
     record does not count, when the record has no check of it, and when its check did not
-    run because the call ran out of time. The newest record of `run locked --second-run`
+    run because the call ran out of time or has no result in the step results
+    (`no_result`), with "The locked check `<path>` did not run, so it shows nothing.". In
+    a run with step results, a record counts only when the `result.json` of each of its
+    checks in `qory.step_results` has the SHA-256 `result_sha256` of the check, so a record
+    that the session wrote before qory wrote the results, or with other results,
+    counts for nothing: "The record of run locked has a result of locked check
+    `<path>` that is not in the step results of the run, so it shows nothing.". A run
+    with no `qory.step_results`, or whose `source.json` describes another lock than
+    version `<N>`, counts no record: "No record of run locked can be checked against the
+    step results of the run:" and the cause. The same holds for each record of the second
+    run, for each check that ran again. The newest record of `run locked --second-run`
     with the same run, lock version and commit counts when its `first` is the id of that
     record and it has no uncommitted change and no `changed` list. A check whose result
     differs between the two runs, a binary file beside it, or a file that changes how git
@@ -5098,22 +5178,18 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     record. A finding of any record of the second run whose `first` is the id of that
     record, with the same run, lock version and commit, clean or not, counts, so a green
     record after a red one leaves the criterion `not_met`. The newest record counts as
-    verified only when `matrix` computes its `bases` and `plan_sha256` again and gets the
-    same values: the base of the run's repository is the `commit` of the approved lock
-    version, read as `lock --verify --version <N>` reads it; the base of a further
-    repository is its single entry of `qory.start_commits` in
-    `$QORY_HARNESS_HOME/inputs.json` by the real path of its folder; and `plan_sha256` is
-    the `sha256` of `build_plan` of the lock, null with none. A record whose base
-    differs is not verified, with "The record of run locked --second-run has another base
-    commit than the start of the run, so it shows nothing."; one whose build plan differs,
-    with "The record of run locked --second-run has another build plan than the lock
-    records, so it shows nothing."; and a lock or a copy in the harness home that cannot be
+    verified only when `matrix` computes its `bases` again and gets the same values: the
+    base of the run's repository is the `commit` of the approved lock version, read as
+    `lock --verify --version <N>` reads it, and the base of a further repository is its
+    single entry of `qory.start_commits` in `$QORY_HARNESS_HOME/inputs.json` by the real
+    path of its folder. A record whose base differs is not verified, with "The record of
+    run locked --second-run has another base commit than the start of the run, so it shows
+    nothing."; and a lock or a copy in the harness home that cannot be
     read, with "The record of run locked --second-run cannot be checked against the start
     of the run:" and the cause. A record with no `bases`, as an older harness wrote it, is
     not verified, with "The record of run locked --second-run was written before the
-    second run stored its base commits, so it shows nothing.", and one with no
-    `plan_sha256` is not verified either. A criterion that the first run shows as not met
-    stays `not_met`;
+    second run stored its base commits, so it shows nothing.". A criterion that the first
+    run shows as not met stays `not_met`;
   - a criterion whose check is `Demo: <title>`: the newest `demo-evidence` of the scenario
     with that title in the store. With a verdict `passed` on the commit of HEAD and film or
     pictures, it is `met`, with the evidence `Demo video: scenario-N` or

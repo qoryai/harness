@@ -152,23 +152,29 @@ the path of a locked file.
    of the build plan anew, with 1 test or more, none skipped or failed. Every other result
    is red, as for `run targeted`.
 4. One record lists every check of the call, with its state, exit and counts.
-5. `run locked --second-run`, which Verify runs after `run locked`, runs every locked check
-   again in a copy of the checkout. A check folder is the folder of a locked file, with each
-   folder below it, and never the top folder of a repository. In the copy, each file of a
-   check folder that the change adds, changes or deletes is as on its base commit: the
-   lock's `commit`, or the start commit of a further repository. The locked files and each
-   file that a Files cell names, in the build-plan version that the lock records, stay as
-   the change has them, and an untracked file of a check folder is left out. With no such
-   file, no check runs again. A check whose result differs between the two runs, a binary
-   file that the change adds or changes in a check folder, and a `.gitattributes` or
-   `.gitmodules` file that changes how git writes the copy, make its criterion not met in
-   the matrix.
+5. `run locked --second-run`, which Verify runs after `run locked`, compares every locked
+   check with its run in a copy of the checkout. A check folder is the folder of a locked
+   file, with each folder below it, and never the top folder of a repository. In the copy,
+   each file of a check folder that the change adds, changes or deletes is as on its base
+   commit: the lock's `commit`, or the start commit of a further repository. The locked
+   files and each file of `put_back.keep` in the step manifest of the lock, the Files
+   cells of the build-plan version that the lock records, stay as the change has them, and
+   an untracked file of a check folder is left out. A check whose result differs between
+   the two runs, a binary file that the change adds or changes in a check folder, and a
+   `.gitattributes` or `.gitmodules` file that changes how git writes the copy, make its
+   criterion not met in the matrix.
 
 You cannot change a locked check or its command: fix the code, or report to a member when
 the line starts with "Report to a member". `run locked` reads the lock from a store that
 the agent can change, so its result is an early warning, as the result of `lock --verify`
-is in Build. Verify runs the locked checks that bind, on the clean checkout of the
-submitted commit.
+is in Build. In Verify, qory runs the locked checks that bind, and their second run in the
+copy, in step containers before the session, and writes the results to the folder in
+`qory.step_results` of the input file. There `run locked` and `run locked --second-run`
+run no check: they judge those results, and the hashes of the locked files before and
+after each check come from qory. The change wrote the checkout, so no file read there
+decides whether a check is green. A check that ran past the minutes that the lock gives
+its step gets "Make the code that the locked check of ac-1 runs faster, or report to a
+member."
 
 ## Preflight
 

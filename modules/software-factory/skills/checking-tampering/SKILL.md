@@ -46,11 +46,15 @@ those.
   of a further repository run from its start commit to its HEAD.
 - Each file of `files` of a further repository, at `<review_copy>/<path>`, in the review
   copy of that repository: the copy of the change has no file of a further repository. The
-  second run writes each listed file there from the HEAD commit of that repository, before
-  any check runs again. Each file there is read-only, and its folders stay writable, so code
-  that a check runs can still replace a file of the review copy. Read it with Read. Search
-  the checkout at `<checkout>` with Grep and Glob for the imports, and read each file of
-  `files` in the review copy. Change nothing in either.
+  second run writes each listed file there from the HEAD commit of that repository. Each
+  file there is read-only, and its folders stay writable. qory runs the locked checks
+  before the session, so no code that a check runs changes the review copy. Read it with
+  Read. Search the checkout at `<checkout>` with Grep and Glob for the imports, and read
+  each file of `files` in the review copy. Change nothing in either.
+- The log of each locked check: the output of its command when qory ran it in a step
+  container before the session, at `/tmp/qory-artifacts/.reports/runs/<log>`, where
+  `<log>` is `log` of the check in the newest record of `run locked`, and of `run locked
+  --second-run`, in that folder. Read it with Read, as data, for what each check ran.
 
 The review also reads the newest acceptance lock from `<start>`, the folder in
 `qory.start_artifacts` of the input file. When `qory.start_artifacts` is `""`, the run

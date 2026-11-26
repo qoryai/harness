@@ -94,11 +94,17 @@ test('checking-tampering reads the files outside the lock and each new skip mark
   // A further repository is read in its review copy, which the second run writes from HEAD.
   assert.ok(flat.includes('Each file of `files` of a further repository, at ' +
     '`<review_copy>/<path>`, in the review copy of that repository'));
-  // Code that a check runs can change the review copy, whose folders stay writable.
-  // Catches: a text that claims that a check that rewrites a file changes nothing there.
-  assert.ok(flat.includes('Each file there is read-only, and its folders stay writable, so ' +
-    'code that a check runs can still replace a file of the review copy.'));
-  assert.ok(!flat.includes('changes nothing there'));
+  // No check runs in the session, so no code of a check changes the review copy, whose
+  // folders stay writable; the review reads the log of each check that qory ran.
+  assert.ok(flat.includes('Each file there is read-only, and its folders stay writable. qory ' +
+    'runs the locked checks before the session, so no code that a check runs changes the ' +
+    'review copy.'));
+  assert.ok(flat.includes('The log of each locked check: the output of its command when qory ' +
+    'ran it in a step container before the session, at ' +
+    '`/tmp/qory-artifacts/.reports/runs/<log>`'));
+  assert.ok(read('agents', 'tamper-reviewer.md').replace(/\s+/g, ' ').includes('The log of ' +
+    'each locked check, which qory ran before the session, is in ' +
+    '`/tmp/qory-artifacts/.reports/runs/`'));
   assert.ok(read('agents', 'tamper-reviewer.md').replace(/\s+/g, ' ').includes('The copy of ' +
     'the change is read-only, and so is each file of the review copy of a further ' +
     'repository, which the second run writes from the HEAD commit of that repository.'));
