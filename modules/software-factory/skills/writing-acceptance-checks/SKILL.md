@@ -1,6 +1,6 @@
 ---
 name: writing-acceptance-checks
-description: Load before you write the acceptance checks of a build. Contains where each check goes, what a check tests, its command, the run on the start commit and what counts as failing there, the support files, the marks that no check has, and the draft of the acceptance lock.
+description: Load before you write the acceptance checks of a build. Contains where each check goes, what a check tests, its command, the run on the start commit and what counts as failing there, the checks that do not run when the checkout has Build's commits, the support files, the marks that no check has, and the draft of the acceptance lock.
 ---
 
 # Writing acceptance checks
@@ -89,6 +89,14 @@ Give each such Bash call the timeout 3600000 ms, and run no other command in the
 - A failed test that passes when it runs alone makes the run green: make the check fail
   alone too.
 
+## When the checkout has Build's commits
+
+When `run targeted` exits with 3 and its first line is "Write each check with "not_run":
+"branch-commits", and run none: Verify runs it first.", run no check again. Write each check
+as the sections above list it, and draft its entry with `"not_run": "branch-commits"` in
+place of `failed_with`. In a later round the checkout can have Build's commits, so a run
+there would run code of the change before the lock exists; Verify runs the check first.
+
 ## The support files
 
 A support file is a file of the repository, other than a check, that the command runs or a
@@ -129,7 +137,9 @@ Write `acceptance-lock.json` at the top of the artifact folder, as JSON in this 
   `path` is the working folder. The run sets `commit` to the commit of the checks before it
   locks them.
 - `checks`: one entry for each criterion planned as `Tests`, in the order of the criteria.
-  `failed_with` is the exit of the last run of that check.
+  `failed_with` is the exit of the last run of that check. A check that did not run, as
+  "When the checkout has Build's commits" lists, has `"not_run": "branch-commits"` and no
+  `failed_with`.
 - `support`: each support file. Leave `support` out when there is none.
 - Write no `sha256`, no `criterion_sha256`, no `/criteria/sha256` and no `repository`: the
   lock fills each `sha256`, each `criterion_sha256` and `/criteria/sha256`.
@@ -147,9 +157,9 @@ those criteria since the newest acceptance lock, and you write checks for the cr
 `<folder>/acceptance-lock/main/v<N>/acceptance-lock.json`:
 
 - Set `criteria.version`, `start_commit` and `commit` as the draft above lists them.
-- Copy the `checks` entry of each other criterion, with its `criterion`, `path`, `command`
-  and `failed_with`, as it is. Run none of these checks again. Copy each `support` entry
-  that one of these checks still needs, with its `path`.
+- Copy the `checks` entry of each other criterion, with its `criterion`, `path`, `command`,
+  and `failed_with` or `not_run`, as it is. Run none of these checks again. Copy each
+  `support` entry that one of these checks still needs, with its `path`.
 - Leave out the `checks` entry of each criterion on "Checks to drop:".
 - For each criterion of "Checks to write:", write the check as the sections above list it,
   and add its entry. You may rewrite a file that the newest lock lists as the check of

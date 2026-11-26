@@ -1,6 +1,6 @@
 ---
 name: workflow-write-acceptance-checks
-description: "Orchestrate the acceptance checks of one ticket in a Build run, when a criterion is planned as Tests: start the acceptance check writer and the check reviewer, decide on each finding, commit the checks, lock them with acceptance-lock, and run each locked check on the start commit, where it must fail. A locked check that does not fail in two runs ends with a question to a member. Use in a headless run of the workflow write-acceptance-checks."
+description: "Orchestrate the acceptance checks of one ticket in a Build run, when a criterion is planned as Tests: start the acceptance check writer and the check reviewer, decide on each finding, commit the checks, lock them with acceptance-lock, and run each locked check on the start commit, where it must fail, unless the checkout has Build's commits. A locked check that does not fail in two runs ends with a question to a member. Use in a headless run of the workflow write-acceptance-checks."
 ---
 
 # Write acceptance checks
@@ -93,7 +93,11 @@ run no other command in the same call.
    input file's path, the artifact folder, the run's number, the notes, the "Further
    repositories" line, the paths of the checks, and any finding or line to fix. It writes
    the checks and their support files in the working folder, runs each check on the start
-   commit, and drafts `acceptance-lock.json` at the top of the artifact folder.
+   commit, and drafts `acceptance-lock.json` at the top of the artifact folder. When `run
+   targeted` stops with the line "Write each check with "not_run": "branch-commits", and run
+   none: Verify runs it first.", the writer writes the checks and drafts each new one with
+   `"not_run": "branch-commits"`, with no run: in a later round the checkout can have
+   Build's commits, and a run there would run code of the change before the lock exists.
 
    In change mode, give the writer only the criteria of "Checks to write:" and the check
    paths of their rows, and the lines "Changed:", "Added:", "Removed:" and "Checks to
@@ -144,7 +148,8 @@ run no other command in the same call.
 9. Run `step end checks done`, as "The build ledger" lists, with the writer's last report,
    one `--attempt` per agent start, and `--pushed acceptance-lock/main/<N>`, with the
    version `<N>` that `lock` stored. The checks are committed and locked, so the step is
-   done before the checks run on the start commit.
+   done before the checks run on the start commit. A check with `not_run` is locked with no
+   run, and its first run is in Verify.
 10. Do "The run on the start commit", then "The end".
 
 ## The run on the start commit
@@ -161,10 +166,12 @@ checks added. This section runs only after a `lock` of this run stored the lock.
    when its finding starts with "Fix the code until the locked check of <criterion>
    passes.": the check ran, and a test of it failed. Every other result is wrong: a check
    that is green, and a check with any other finding, such as a missing tool or zero tests.
-   When the last line starts with "Ran no locked check", no check ran, such as for a locked
-   file that differs from the lock: end as "Failures" lists, as for an exit with 3. End the
-   same way after a line "Run locked again: <N> checks did not run, because a locked file
-   changed during the call."
+   When it exits with 3 and its first line is "Run no check on this checkout: Verify runs
+   the locked checks first.", go to "The end": the checkout has Build's commits, so no check
+   runs on it. When the last line starts with "Ran no locked check", no check ran, such as
+   for a locked file that differs from the lock: end as "Failures" lists, as for any other
+   exit with 3. End the same way after a line "Run locked again: <N> checks did not run,
+   because a locked file changed during the call."
 2. With no wrong check, go to "The end". Otherwise run
    `<skill folder>/checks.cjs run locked <criterion>... --inputs <inputs>` once more, with
    the criterion of each wrong check. A check that is wrong in this second run too was

@@ -14,7 +14,9 @@
 // of the run only from $QORY_HARNESS_HOME/inputs.json (lib/start.cjs, homeStart), with or
 // without --second-run, as it does in a review session with no QORY_RUN_ID. A session whose
 // inputs.json has qory.review_session, as Verify's has, and no qory.step_results exits 3, and
-// in a review session run targeted, lint, types and build exit 3.
+// in a review session run targeted, lint, types and build exit 3. Under the rule of
+// lib/branch-commits.cjs, run targeted and run locked exit 3 off the base, before any check
+// runs.
 'use strict';
 
 const path = require('node:path');
@@ -61,6 +63,7 @@ module.exports = (lib) => {
   const { newRecord } = require('../lib/records.cjs')(lib);
   const starts = require('../lib/start.cjs')(lib);
   const secondRuns = require('../lib/second-run.cjs')(lib);
+  const branches = require('../lib/branch-commits.cjs')(lib);
 
   // short returns the first 12 digits of a commit, or the words for none.
   const short = (commit) => (commit ? commit.slice(0, 12) : 'a checkout with no commit');
@@ -100,6 +103,7 @@ module.exports = (lib) => {
   function run(io, kind, paths, given, artifacts, again = false) {
     const member = starts.reviewOf(io, kind === 'locked' ? 'run locked' : `run ${kind}`);
     if (member && kind !== 'locked') throw starts.inReview(kind, member);
+    if (kind === 'targeted' || kind === 'locked') branches.stopOff(io, `run ${kind}`);
     const home = kind === 'locked' && (io.env.QORY_RUN_ID || member)
       ? starts.homeStart(io, given, artifacts) : null;
     const inputs = home ? home.inputs : given;

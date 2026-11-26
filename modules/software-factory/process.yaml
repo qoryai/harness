@@ -641,8 +641,19 @@ artifact_types:
               "criterion",
               "path",
               "sha256",
-              "command",
-              "failed_with"
+              "command"
+            ],
+            "oneOf": [
+              {
+                "required": [
+                  "failed_with"
+                ]
+              },
+              {
+                "required": [
+                  "not_run"
+                ]
+              }
             ],
             "additionalProperties": false,
             "properties": {
@@ -676,6 +687,9 @@ artifact_types:
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 255
+              },
+              "not_run": {
+                "const": "branch-commits"
               }
             }
           },

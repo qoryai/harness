@@ -14,6 +14,8 @@
 // members of data that the lock records from folder, the artifact folder of the draft, before
 // lock writes it, and verify(data, store, io), which returns the findings of lock --verify on
 // those members against store, the folder of the pulled lock: each a line or a list of lines.
+// gate(data, folder, io), which a type may leave out, returns the findings of lock on a draft
+// that passed its check, each a line or a list of lines: with any, lock pushes nothing.
 // source(io, verb), which a type may leave out, returns null, or { version, sha256 }: the
 // version of the type that qory ran before the session, and the SHA-256 of its main file,
 // which a read with pinned set reads in its place (readPinned).
@@ -352,6 +354,12 @@ function lockFile(io, def, draft) {
     { phraseFiles: io.registry().phraseFiles });
   if (checked.findings.length) {
     io.print(checked.findings, `Locked nothing: ${checked.last}`);
+    return 1;
+  }
+  const gated = typeof def.lock.gate === 'function' ? def.lock.gate(data, root, io) : [];
+  if (gated.length) {
+    printFindings(io, gated, 'lock again',
+      `Locked nothing: ${plural(gated.length, 'finding')} on the draft.`);
     return 1;
   }
   const ran = qory(io, ['artifact', 'push', def.type, draft]);

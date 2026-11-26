@@ -2949,19 +2949,19 @@ find:
   newest lock and the newest criteria version, so "unchanged" is the same
   `criterion_sha256`: the checks of that
   criterion in the new lock and in the newest lock must have the same `sha256`, `path`,
-  `repository`, `command`, `failed_with` and `criterion_sha256` each, so that a changed
-  check is refused, and so is a second check that the new lock drops. A support file of the
-  newest lock keeps its hash: a new lock that lists its path (with `//` collapsed and the
-  repository in lower case) with other bytes is refused, so a helper that changes gets a
-  new path, and a new lock that leaves it out is refused while the lock keeps a check of an
-  unchanged criterion. The lock links a support file to no criterion, so every support file
-  stays listed. When the store lacks the newest lock, the check fails closed with "Report to
-  a member: the store lacks acceptance-lock version <N>.". A finding has the
-  fix to set the criteria version only to the target, and only when a lock of the target
-  passes: a new lock, or the newest lock again when it locks the target. Else, with an
-  approved version, the finding opens with its one action, "Ask a member to write the change
-  in a request for changes.", and its second line has the next step and the reason after
-  the colon: "Then lock that version: acceptance-lock version 1 already locks criteria
+  `repository`, `command`, `failed_with` or `not_run`, and `criterion_sha256` each, so
+  that a changed check is refused, and so is a second check that the new lock drops. A
+  support file of the newest lock keeps its hash: a new lock that lists its path (with `//`
+  collapsed and the repository in lower case) with other bytes is refused, so a helper that
+  changes gets a new path, and a new lock that leaves it out is refused while the lock
+  keeps a check of an unchanged criterion. The lock links a support file to no criterion, so
+  every support file stays listed. When the store lacks the newest lock, the check fails
+  closed with "Report to a member: the store lacks acceptance-lock version <N>.". A finding
+  has the fix to set the criteria version only to the target, and only when a lock of the
+  target passes: a new lock, or the newest lock again when it locks the target. Else, with
+  an approved version, the finding opens with its one action, "Ask a member to write the
+  change in a request for changes.", and its second line has the next step and the reason
+  after the colon: "Then lock that version: acceptance-lock version 1 already locks criteria
   version 1." or "Then lock that version: no member wrote criteria after acceptance-lock
   version 1, the lock that counts." or the reason that a linked note opens no lock, such as
   that it is from before the lock; a run passes the line
@@ -3859,7 +3859,17 @@ characters, the quote of the criterion is cut in both to its first 8 words and "
   with `checks.cjs run targeted <path> --inputs <path>` until it fails with a failed test.
   The command of a check is the `targeted` command of the plan, a space and the path. The
   writer drafts `acceptance-lock.json`, with `failed_with` set to the `exit` of the record
-  of the last run, each support file under `support`, and no `sha256`. The session runs
+  of the last run, each support file under `support`, and no `sha256`. In a later round
+  the checkout can have Build's commits: when `run targeted` stops off the base, as the
+  rule of Build's commits lists, the writer runs no check and drafts each new check with
+  `"not_run": "branch-commits"` in place of `failed_with`, so that no code of the change
+  runs before the lock exists. A check has exactly one of the two members, by the schema.
+  `lock` takes a check that the newest lock lacks with the same members only with
+  `not_run` under the rule off the base, and only with `failed_with` otherwise; a check
+  that the newest lock has keeps its values. Its findings are "Set "not_run":
+  "branch-commits" in check <N> of acceptance-lock.json, in place of failed_with." and "Set
+  failed_with in check <N> of acceptance-lock.json to the exit of its run on the start
+  commit.". The session runs
   `scope checks`, which allows only the check scope of each row with a check path: its Check
   path, and each folder of its Files that is the first folder of the Check path or lies
   below it (`src/` and `src/test/resources/` for `src/test/java/x/FooTest.java`), unless the
@@ -3881,7 +3891,8 @@ characters, the quote of the criterion is cut in both to its first 8 words and "
 - **The reviewer's findings.** `check-reviewer` reports each of these as a finding marked
   `writer`, `no direction` and `break`, so the run locks nothing while one is left: a
   criterion planned as `Tests` with no check; a check that did not fail on the start commit
-  with a failed test, by its record and log; a command that runs, or a check that imports, a
+  with a failed test, by its record and log, except a check with `not_run`, which has no
+  run; a command that runs, or a check that imports, a
   file of the repository whose only use is the tests, such as a helper, a fixture, a setup
   file or a config of the test runner, that the draft lists neither as a check nor under
   `support`; a check or a command that changes the setup of the tests; a skip, xfail or only
@@ -3891,7 +3902,9 @@ characters, the quote of the criterion is cut in both to its first 8 words and "
   files: no script reads imports.
 - **The run on the start commit.** After the lock, the session runs
   `checks.cjs run locked --inputs <path>`, with no app check: `scripting-demos` runs the
-  preflight, before the first run of a demo script, as the bullet "Demo scripts" lists. A
+  preflight, before the first run of a demo script, as the bullet "Demo scripts" lists.
+  When it stops off the base with "Run no check on this checkout: Verify runs the locked
+  checks first.", the session goes to the end: the first run of the checks is in Verify. A
   locked check fails right only when its finding starts with
   "Fix the code until the locked check of <criterion> passes.". A check that is green, or
   red for another reason, runs once more with `run locked <criterion>`. When it is wrong
@@ -4605,6 +4618,19 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   command from the checkout.", `probe` with "Run probe in Build: a review session runs no
   command from the checkout.", and a home copy that cannot be parsed exits 3 with "Give
   --inputs the inputs.json that qory wrote for the run.".
+  The rule of Build's commits, in `lib/branch-commits.cjs`, reads only
+  `$QORY_HARNESS_HOME/inputs.json`. It applies when `qory.workflow.name` is a workflow of
+  `branch-commits.json` in the skill folder, which lists `write-acceptance-checks`, and when
+  `qory.workflow` has no `name`; with no `qory.workflow`, and with no home copy, it does not
+  apply. The session is on the base when `qory.branch_base.commit`, the commit where the
+  work branch was cut, is the commit of the entry of `qory.start_commits` whose real path is
+  the real path of the working folder. Anything else is off the base: no `branch_base`, no
+  such entry or two, or a malformed value. Under the rule and off the base, `run targeted`
+  exits 3 with "Write each check with "not_run": "branch-commits", and run none: Verify runs
+  it first." and `run locked` with "Run no check on this checkout: Verify runs the locked
+  checks first.", each before any check runs, with the cause "The start commit is
+  <12 digits>, and the commit where the work branch was cut is <12 digits>: the checkout
+  can have Build's commits.", where a missing commit is `unknown`.
   In Verify, whose `inputs.json` has `qory.step_results`, `run locked` runs no check.
   It reads no build plan, which the start of Verify lacks: the Result file of each check
   is the `result_file` of its step in the step manifest, an untracked Result file is no
@@ -5030,10 +5056,10 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     in this report."; the entry `full-suite` of the file is no reviewer of the line;
   - `## Checks`: one row for each check of the newest acceptance lock, with its result,
     `green`, `red` or `unknown`: Start is `red`, because the lock records that the check
-    failed on the start commit, and Head is the result in the newest record of `run locked`
-    on HEAD with no uncommitted change, other than a record of
-    `run locked --second-run`. The line `Full suite:` is `unknown`, because no
-    verb records the full suite;
+    failed on the start commit, or `unknown` for a check with `not_run`, and Head is the
+    result in the newest record of `run locked` on HEAD with no uncommitted change, other
+    than a record of `run locked --second-run`. The line `Full suite:` is `unknown`,
+    because no verb records the full suite;
   - `## Counts`: the replays of the ledger rows, the review rounds, and the rounds with a
     blocking finding as the returns;
   - `## Not run`: each ledger row that is not `done`, with its state, or `None.`;

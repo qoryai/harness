@@ -233,12 +233,12 @@ module.exports = (lib) => {
     return { folder: qory.step_results, review };
   }
 
-  // sessionOf returns { folder, review } of $QORY_HARNESS_HOME/inputs.json of io.env, as
-  // stepsOf returns them, whether QORY_RUN_ID is set or not, or null when QORY_HARNESS_HOME is
-  // no absolute path or the home has no inputs.json, as in a session outside a run. An
-  // inputs.json that is a link, no regular file, too large or no JSON throws Missing, as
-  // homeInputs and readStart do, for verb.
-  function sessionOf(io, verb) {
+  // homeQory returns the member qory of $QORY_HARNESS_HOME/inputs.json of io.env, {} when it is
+  // no map, whether QORY_RUN_ID is set or not, or null when QORY_HARNESS_HOME is no absolute
+  // path or the home has no inputs.json, as in a session outside a run. An inputs.json that is
+  // a link, no regular file, too large or no JSON throws Missing, as homeInputs and readStart
+  // do, for verb.
+  function homeQory(io, verb) {
     const home = io.env.QORY_HARNESS_HOME;
     if (typeof home !== 'string' || !path.isAbsolute(home)) return null;
     try {
@@ -249,7 +249,14 @@ module.exports = (lib) => {
     const { file, bytes } = homeInputs(io.env, verb);
     const got = extensions.parseQory(bytes, file, io.env);
     if (got.problem) throw fault(got.problem);
-    return stepsOf(extensions.isMap(got.qory) ? got.qory : {});
+    return extensions.isMap(got.qory) ? got.qory : {};
+  }
+
+  // sessionOf returns { folder, review } of $QORY_HARNESS_HOME/inputs.json, as stepsOf returns
+  // them, or null outside a session, as homeQory reads the file for verb.
+  function sessionOf(io, verb) {
+    const qory = homeQory(io, verb);
+    return qory && stepsOf(qory);
   }
 
   // reviewOf returns the member of $QORY_HARNESS_HOME/inputs.json that makes the session a
@@ -302,7 +309,8 @@ module.exports = (lib) => {
     return { inputs: home.file, start, steps };
   }
 
-  return { readStart, planIo, baseOf, homeInputs, homeStart, sessionOf, reviewOf, inReview };
+  return { readStart, planIo, baseOf, homeInputs, homeQory, homeStart, sessionOf, reviewOf,
+    inReview };
 };
 
 module.exports.ARTIFACTS_USAGE = ARTIFACTS_USAGE;

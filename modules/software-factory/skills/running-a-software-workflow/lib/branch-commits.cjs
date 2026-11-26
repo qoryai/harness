@@ -1,0 +1,97 @@
+// The rule for a checkout that can have Build's commits. In a later round of a workflow that
+// branch-commits.json in this skill's folder lists, the checkout starts on the commits of
+// Build, so a check that runs there runs code of the change before the lock exists. Under the
+// rule, run targeted and run locked run no check off the base, and lock takes each new check
+// with "not_run": "branch-commits" in place of failed_with: its first run is in Verify.
+//
+// The rule reads only $QORY_HARNESS_HOME/inputs.json (lib/start.cjs, homeQory), never git:
+// - qory.workflow.name, the workflow of the session. The rule applies when the name is on the
+//   list, and when qory.workflow has no name. With no qory.workflow, and outside a session
+//   with that file, it does not apply.
+// - qory.branch_base.commit, the commit where the work branch was cut from the target's
+//   history, and qory.start_commits, the commit of each checkout at the start of the session.
+// The session is on the base when its checkout's entry of start_commits, the one entry whose
+// real path is the real path of the working folder, has the commit of branch_base. Anything
+// else is off the base: no branch_base, no entry or two, or a value of the wrong kind.
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+const { isMap } = require('./repository-settings.cjs');
+const { FULL } = require('./start.cjs');
+
+// The workflows that the rule covers.
+const WORKFLOWS = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'branch-commits.json'),
+  'utf8'));
+
+// The value of not_run of a check that the rule kept from running.
+const NOT_RUN = 'branch-commits';
+
+// real returns the real path of file, or null when it does not exist.
+function real(file) {
+  try {
+    return fs.realpathSync(file);
+  } catch {
+    return null;
+  }
+}
+
+// applies reports whether the rule covers the session of qory, the member qory of inputs.json.
+function applies(qory) {
+  // The session of a qory that writes no qory.workflow: the rule does not apply. Return true
+  // here to make an absent member mean that it applies.
+  if (qory.workflow === undefined) return false;
+  const name = isMap(qory.workflow) ? qory.workflow.name : undefined;
+  return typeof name !== 'string' || WORKFLOWS.includes(name);
+}
+
+// stateOf returns null when the rule does not apply to qory, as homeQory returns it, else
+// { onBase, start, base }: start is the commit of the entry of start_commits for the working
+// folder cwd, and base the commit of branch_base, each null when it is missing or malformed.
+function stateOf(qory, cwd) {
+  if (qory === null || !applies(qory)) return null;
+  const full = (commit) => (typeof commit === 'string' && FULL.test(commit) ? commit : null);
+  const base = isMap(qory.branch_base) ? full(qory.branch_base.commit) : null;
+  const top = real(cwd);
+  const entries = top !== null && Array.isArray(qory.start_commits)
+    ? qory.start_commits.filter((one) => isMap(one) && typeof one.path === 'string' &&
+      path.isAbsolute(one.path) && real(one.path) === top) : [];
+  const commits = [...new Set(entries.map((one) => one.commit))];
+  const start = commits.length === 1 ? full(commits[0]) : null;
+  return { onBase: base !== null && start === base, start, base };
+}
+
+// cause returns the line on the commits of state, off the base.
+const cause = (state) => {
+  const at = (commit) => (commit ? commit.slice(0, 12) : 'unknown');
+  return `The start commit is ${at(state.start)}, and the commit where the work branch was cut ` +
+    `is ${at(state.base)}: the checkout can have Build's commits.`;
+};
+
+// The fix of each verb that stops off the base.
+const FIXES = {
+  'run targeted': 'Write each check with "not_run": "branch-commits", and run none: Verify runs ' +
+    'it first.',
+  'run locked': 'Run no check on this checkout: Verify runs the locked checks first.',
+};
+
+module.exports = (lib) => {
+  const { Missing } = lib;
+  const starts = require('./start.cjs')(lib);
+
+  // branchState returns the state of stateOf for the session of io, with the inputs.json of
+  // the harness home read for verb.
+  const branchState = (io, verb) => stateOf(starts.homeQory(io, verb), io.cwd);
+
+  // stopOff throws the Missing of verb, a key of FIXES, when the rule applies to the session
+  // of io and the session is off the base.
+  function stopOff(io, verb) {
+    const state = branchState(io, verb);
+    if (state && !state.onBase) throw new Missing(FIXES[verb], [cause(state)]);
+  }
+
+  return { branchState, stopOff, branchCause: cause, NOT_RUN };
+};
+
+module.exports.WORKFLOWS = WORKFLOWS;
