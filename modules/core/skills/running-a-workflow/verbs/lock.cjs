@@ -377,10 +377,7 @@ function lockFile(io, def, draft) {
 // a person approved, so a withdrawal never reads as no lock, and an agent that withdraws it
 // verifies nothing.
 function counted(context, def, number) {
-  if (context.withdrawn(def.type)) {
-    throw new Missing(`Report to a member: ${def.type} was withdrawn, so the locked checks ` +
-      'cannot be verified.');
-  }
+  notWithdrawn(context, def);
   const artifact = context.index.artifacts.find((one) => one.type === def.type &&
     (one.name || 'main') === 'main');
   const versions = artifact ? artifact.versions : [];
@@ -403,6 +400,15 @@ function counted(context, def, number) {
       `${number} is older.`);
   }
   return chosen;
+}
+
+// notWithdrawn exits 3, with the line for a member, when the index of context lists def as
+// withdrawn.
+function notWithdrawn(context, def) {
+  if (context.withdrawn(def.type)) {
+    throw new Missing(`Report to a member: ${def.type} was withdrawn, so the locked checks ` +
+      'cannot be verified.');
+  }
 }
 
 // approvedOnly throws Missing, as counted does, when number is not the version that
@@ -453,14 +459,49 @@ const sha256Of = (bytes) => crypto.createHash('sha256').update(bytes).digest('he
 // member approved, as the index.json of a pull in a run, or of the artifact folder outside a
 // run, lists it.
 function gate(io, def, number, verb) {
-  const store = io.env && io.env.QORY_RUN_ID ? pull(io, def.type, null) : artifactFolder(io);
+  const context = indexOf(io, def, verb);
+  counted(context, def, number);
+  approvedOnly(context, def, number);
+}
+
+// indexOf returns the Context of the index.json of a pull of def in a run, or of the artifact
+// folder outside a run. A failed pull, and a folder with no index.json, exit 3 with the fix to
+// run verb again.
+function indexOf(io, def, verb) {
+  const store = io.env && io.env.QORY_RUN_ID ? pull(io, def.type, null, verb)
+    : artifactFolder(io);
   const context = new Context(store, 'check', io.home);
   if (!context.index) {
     throw new Missing(`Run \`qory artifact pull\`, then ${verb} again.\n${store} has no ` +
       'index.json.');
   }
-  counted(context, def, number);
-  approvedOnly(context, def, number);
+  return context;
+}
+
+// sourceGate exits 3, with the line for a member, when the index.json that indexOf reads lists
+// def as withdrawn, or lists chosen, the version that qory ran, as no version, as a version
+// that a cancelled run wrote, or as a withdrawal: the rules of counted on a version. It skips
+// the rule of counted on an older version, because qory picks the version by the pin rule.
+function sourceGate(io, def, chosen, verb) {
+  const context = indexOf(io, def, verb);
+  notWithdrawn(context, def);
+  const artifact = context.index.artifacts.find((one) => one.type === def.type &&
+    (one.name || 'main') === 'main');
+  const version = artifact ? artifact.versions.find((one) => one.number === chosen) : null;
+  const what = `${def.type} version ${chosen}`;
+  if (!version) {
+    throw new Missing(`Report to a member: qory ran ${what}, and index.json lists no such ` +
+      'version.');
+  }
+  if (version.cancelled === true) {
+    throw new Missing(`Report to a member: qory ran ${what}, which a cancelled run wrote.`,
+      ['A version that a cancelled run wrote counts for nothing, so its checks cannot be ' +
+        'verified.']);
+  }
+  if (version.withdrawn === true) {
+    throw new Missing(`Report to a member: qory ran ${what}, which is a withdrawal.`,
+      ['A withdrawal has no locked files, so no check can be verified against it.']);
+  }
 }
 
 // readPinned reads, for verb, version source.version of def, which qory ran before the
@@ -468,12 +509,15 @@ function gate(io, def, number, verb) {
 // of that version when the folder lacks its main file or has other bytes there. The bytes of
 // that file must have source.sha256: they are the bytes that it parses. number, the version
 // that the call was given, or null, passes the gates of readLock first and must be
-// source.version. It returns what readLock returns. A fault exits 3: a call again reads the
-// same version, so each line but that of a failed pull sends the session to a member.
+// source.version. With no number, sourceGate checks source.version. It returns what readLock
+// returns. A fault exits 3: a call again reads the same version, so each line but that of a
+// failed pull sends the session to a member.
 function readPinned(io, def, number, verb, source) {
   const chosen = source.version;
   const what = `${def.type} version ${chosen}`;
-  if (number !== null) {
+  if (number === null) {
+    sourceGate(io, def, chosen, verb);
+  } else {
     gate(io, def, number, verb);
     if (number !== chosen) {
       throw new Missing(`Report to a member: qory ran ${what}, and ` +

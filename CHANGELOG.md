@@ -107,7 +107,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   --version <N>`, and parse only bytes with its SHA-256. A difference gives "Report to a
   member: acceptance-lock version 3 differs from the version that qory ran.", and a
   `--version` of another version, after the approval gates, "Report to a member: qory ran
-  acceptance-lock version 1, and lock --verify was given version 2.". In such a session the
+  acceptance-lock version 1, and lock --verify was given version 2.". With no
+  `--version`, a lock that `index.json` lists as withdrawn, and a version of `source.json`
+  that it lists as none, as a withdrawal or as one of a cancelled run, exit 3, as
+  "Report to a member: qory ran acceptance-lock version 1, which a cancelled run wrote.".
+  A failed pull of `index.json` names the verb that was run. In such a session the
   index.json of Verify may list no build plan, and `lock --verify` then checks the manifest
   as written: one Result file for every step, and each kept file in a put-back folder and
   no locked file.

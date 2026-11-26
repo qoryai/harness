@@ -1965,6 +1965,59 @@ test('a withdrawn lock never passes lock --verify, nor a change of a locked file
   exitsWith(verify(again(), changed), 1, /^Restore "checks\/corrected-reply\.check\.ts"/);
 });
 
+test('run locked and lock --verify in Verify stop on a version that qory ran and that counts ' +
+  'for nothing', () => {
+  // Catches: a call with no --version that checks the version of source.json only by its
+  // bytes, and passes on a version of a cancelled run or a withdrawn lock.
+  const work = working();
+  const draft = clone(DRAFT);
+  draft.commit = commitAll(work);
+  const root = artifacts();
+  stored(root, 1, readJson(lock(root, work, draft, homeRun(root)).file));
+  const { qory, steps } = verifyOf(root, work);
+  const both = () => [verify(root, work, [], qory),
+    call({ cwd: work, artifacts: [root], env: qory.env }, ['run', 'locked'])];
+  for (const got of both()) exitsWith(got, 0);
+  const cancel = (value) => indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-lock').versions[0].cancelled = value;
+  });
+  cancel(true);
+  for (const got of both()) {
+    exitsWith(got, 3);
+    assert.deepEqual(got.lines.slice(0, 2), ['Report to a member: qory ran acceptance-lock ' +
+      'version 1, which a cancelled run wrote.', '  A version that a cancelled run wrote counts ' +
+      'for nothing, so its checks cannot be verified.']);
+  }
+  cancel(false);
+  withdrawn(root, 2);
+  for (const got of both()) {
+    exitsWith(got, 3);
+    assert.equal(got.lines[0], WITHDRAWN_LINE);
+  }
+  // A withdrawal before a newer lock, and a version that index.json lacks.
+  stored(root, 3, readJson(path.join(root, 'acceptance-lock', 'main', 'v1',
+    'acceptance-lock.json')), { at: LATEST });
+  const source = (version) => writeJson(path.join(steps, 'source.json'), { artifact:
+    'acceptance-lock', version, file: 'acceptance-lock.json', sha256: 'a'.repeat(64) });
+  for (const [version, line] of [[2, 'which is a withdrawal.'],
+    [9, 'and index.json lists no such version.']]) {
+    source(version);
+    for (const got of both()) {
+      exitsWith(got, 3);
+      assert.equal(got.lines[0], `Report to a member: qory ran acceptance-lock version ${version}` +
+        `, ${line}`);
+    }
+  }
+  // A failed pull of index.json names the verb that was run.
+  const failed = { ...qory, env: { ...qory.env, PATH: fakeQory({ run: true, store: root,
+    pullStatus: 1 }).env.PATH } };
+  const pulls = [verify(root, work, ['--version', '3'], failed),
+    call({ cwd: work, artifacts: [root], env: failed.env }, ['run', 'locked'])];
+  assert.deepEqual(pulls.map((got) => [got.status, got.lines[0]]), [
+    [3, 'Run `qory artifact pull acceptance-lock`, then verify again.'],
+    [3, 'Run `qory artifact pull acceptance-lock`, then run locked again.']]);
+});
+
 test('lock --verify fails when the stored lock differs from index.json', () => {
   // An agent edits the stored lock to the hash of its changed check.
   const root = stored(artifacts(), 1, LOCK);

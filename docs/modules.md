@@ -4632,7 +4632,12 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   "Report to a member: acceptance-lock version 3 differs from the version that qory ran.".
   A `--version` passes the approval gates first, and must then be the version of
   `source.json`, else the call exits 3 with "Report to a member: qory ran acceptance-lock
-  version 1, and lock --verify was given version 2.". The call judges each check
+  version 1, and lock --verify was given version 2.". With no `--version`, the call reads
+  `index.json`, of a pull in a run, first, and exits 3 when it lists the lock as withdrawn,
+  or lists the version of `source.json` as none, as a withdrawal, or as a version that a
+  cancelled run wrote: "Report to a member: qory ran acceptance-lock version 1, which a
+  cancelled run wrote.". A failed pull of `index.json` names the verb that was run: "Run
+  `qory artifact pull acceptance-lock`, then run locked again.". The call judges each check
   from its `result.json`, of at most 1 MiB, as it judges a check that runs in the session:
   by the exit, the signal, the timeout and the file `result`, which counts only when
   `result_file.sha256` is its SHA-256. The hashes of the locked files before and after the

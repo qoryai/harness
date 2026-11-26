@@ -5163,7 +5163,14 @@ test('run locked in Verify: reads the lock version that source.json names, by it
     assert.deepEqual(forged.got.lines.slice(0, 2), ['Report to a member: acceptance-lock ' +
       'version 1 differs from the version that qory ran.', `  The pulled acceptance-lock.json ` +
       `has the SHA-256 ${sha256(lockFile(1)).slice(0, 12)}, and qory ran one with ffffffffffff.`]);
-    // A version that neither the artifact folder nor its pull has.
+    // A version that index.json lists, and that neither the artifact folder nor its pull has.
+    const indexFile = path.join(dir, '.qory/artifacts/index.json');
+    const index = JSON.parse(fs.readFileSync(indexFile, 'utf8'));
+    const locks = index.artifacts.find((entry) => entry.type === 'acceptance-lock');
+    locks.versions.unshift({ id: 'lock_3', number: 3, writer: { kind: 'run', run_id: 'run_1' },
+      files: [] });
+    locks.newest_version = 3;
+    fs.writeFileSync(indexFile, JSON.stringify(index));
     const absent = read({ version: 3 });
     assert.equal(absent.got.status, 3, absent.got.out);
     assert.deepEqual(absent.got.lines.slice(0, 2), ['Report to a member: the pull of ' +
@@ -5185,7 +5192,8 @@ test('run locked in Verify: reads the lock version that source.json names, by it
     const pulled = verifyRun(dir, { source: { version: 1, sha256: sha256(lockFile(1)) } });
     stepResults(dir, pulled.folder);
     fs.writeFileSync(path.join(pulled.home, 'bin', 'qory'), '#!/bin/sh\n' +
-      `[ "$4" = --version ] && echo '${served}' && exit 0\nexit 1\n`, { mode: 0o755 });
+      `[ "$4" = --version ] && echo '${served}' && exit 0\n` +
+      `echo '${path.join(dir, '.qory/artifacts')}'\n`, { mode: 0o755 });
     fs.renameSync(lockFile(1), `${lockFile(1)}.gone`);
     const fromPull = call(dir, ['run', 'locked'], pulled);
     assert.equal(fromPull.status, 0, fromPull.out + fromPull.err);
