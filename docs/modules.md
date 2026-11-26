@@ -4489,7 +4489,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   with `qory.review` or `qory.review_session`. The time limits, the start commits and the
   folder of the build plans come from it. A copy that is missing, a link or no regular
   file, or a `QORY_HARNESS_HOME` that is no absolute path, exits 3 with "Run run locked in
-  the session that qory started: it reads $QORY_HARNESS_HOME/inputs.json." and the cause.
+  a run that Qory Apiary dispatched: this run has no inputs from Qory Apiary." and the
+  cause. qory writes the copy only for a run that Qory Apiary dispatched, so a walled run
+  that a person starts, which sets `QORY_RUN_ID` too, stops there.
   An `--inputs` counts only when its real path is the real path of the copy or its bytes
   are the bytes of the copy; any other file exits 3 with "Leave out --inputs, or give it
   $QORY_HARNESS_HOME/inputs.json or a file with its bytes.". An `--artifacts` must be the

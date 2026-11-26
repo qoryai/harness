@@ -3488,8 +3488,8 @@ function inRun(text) {
 
 // The first line of a call in a run that read its inputs and stopped at the pull of the lock.
 const PULL = 'Run `qory artifact pull acceptance-lock`, then verify again.';
-const HOME_FIX = 'Run run locked in the session that qory started: it reads ' +
-  '$QORY_HARNESS_HOME/inputs.json.';
+const HOME_FIX = 'Run run locked in a run that Qory Apiary dispatched: this run has no inputs ' +
+  'from Qory Apiary.';
 
 test('run locked in a run: a forged start_commits of --inputs exits 3', () => {
   // Catches: the start of the run read from --inputs, a file that the agent chooses.

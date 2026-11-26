@@ -29,11 +29,13 @@ const secrets = require('./secrets.cjs');
 // A full commit id: 40 lower-case hexadecimal digits for SHA-1, 64 for SHA-256.
 const FULL = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 
-// The copy of inputs.json that qory writes in the harness home, and the fix of a call that
-// cannot read it.
+// The copy of inputs.json that qory writes in the harness home, and the fix of a call of verb
+// that cannot read it. qory writes the copy only for a run that Qory Apiary dispatched: a
+// walled run that a person starts sets QORY_RUN_ID too, and has no copy, as has a run of a
+// qory that writes none.
 const HOME_FILE = 'inputs.json';
-const HOME_FIX = (verb) => `Run ${verb} in the session that qory started: it reads ` +
-  '$QORY_HARNESS_HOME/inputs.json.';
+const HOME_FIX = (verb) => `Run ${verb} in a run that Qory Apiary dispatched: this run has no ` +
+  'inputs from Qory Apiary.';
 
 // The line of an --artifacts without a folder, or given twice.
 const ARTIFACTS_USAGE = 'Give --artifacts once, with the path of the folder of the pulled ' +

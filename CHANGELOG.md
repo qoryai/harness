@@ -60,8 +60,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   repository, and an `--artifacts` folder could change the build plan whose Files cells the
   second run keeps. An `--inputs` that is not that file and has other bytes exits 3 with
   "Leave out --inputs, or give it $QORY_HARNESS_HOME/inputs.json or a file with its
-  bytes.", and a missing copy with "Run run locked in the session that qory started: it
-  reads $QORY_HARNESS_HOME/inputs.json.". With an empty `qory.start_artifacts`,
+  bytes.", and a missing copy with "Run run locked in a run that Qory Apiary dispatched:
+  this run has no inputs from Qory Apiary.". With an empty `qory.start_artifacts`,
   `--artifacts` must be the artifact folder of the session. Each record of the second run
   has `bases`, the base commit of each repository, and `plan_sha256`, the SHA-256 of the
   build plan that it read. `matrix` computes both again from the approved lock and the

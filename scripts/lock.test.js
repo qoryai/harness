@@ -328,7 +328,8 @@ test('lock in a run records the build plan of qory.start_artifacts, not of the s
   // No inputs.json in the harness home stops the lock with its fix.
   const homeless = lock(root, working(), DRAFT, homeRun(null));
   exitsWith(homeless, 3);
-  assert.match(homeless.lines[0], /^Run lock in /);
+  assert.equal(homeless.lines[0], 'Run lock in a run that Qory Apiary dispatched: this run has ' +
+    'no inputs from Qory Apiary.');
 });
 
 test('lock replaces a SHA-256 that the draft has with the one of the file', () => {
