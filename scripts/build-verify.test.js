@@ -722,15 +722,14 @@ test('each JSON Schema of schemas/ is the json_schema of its type in process.yam
 
 // manifestDefs returns the definitions that the lock schema has for the step manifest of
 // manifest, the agreed schema: its root as step_manifest, and each of its definitions with
-// manifest_ before its name, its references and its \u00XX escapes of a pattern as \xXX,
-// which the regular expressions of qory, Qory Apiary and this check each read.
+// manifest_ before its name and in its references, so that no reference of the manifest
+// reaches a definition of the lock.
 function manifestDefs(manifest) {
   const rename = (node) => {
     if (Array.isArray(node)) return node.map(rename);
     if (node === null || typeof node !== 'object') return node;
     return Object.fromEntries(Object.entries(node).map(([key, value]) => [key,
-      key === '$ref' ? value.replace(/^#\/\$defs\//, '#/$defs/manifest_')
-        : key === 'pattern' ? value.replace(/\\u00([0-9a-f]{2})/g, '\\x$1') : rename(value)]));
+      key === '$ref' ? value.replace(/^#\/\$defs\//, '#/$defs/manifest_') : rename(value)]));
   };
   const { $schema, $defs, ...root } = manifest;
   return { step_manifest: rename(root), ...Object.fromEntries(Object.entries($defs)

@@ -698,9 +698,12 @@ module.exports = (lib) => {
 
   // manifestProblem returns the first fault of manifest, the fix and the cause, or null: a
   // fault of the agreed schema, or of a rule that the schema cannot state: each id once, each
-  // id of put_back.steps an id of steps, each path of a step and of keep inside its
-  // repository after links, and one base for each repository of put_back.folders. top is the
-  // real path of the working folder, and homes the folder of each further repository below it.
+  // id of put_back.steps an id of steps, each read-only and kept path inside its repository
+  // after links, each Result file inside the working folder after links and outside each
+  // read-only path, and one base for each repository of put_back.folders. top is the real
+  // path of the working folder, and homes the folder of each further repository below it.
+  // qory runs each step in a copy of the working folder, and the step writes its Result file
+  // there.
   // shortcut: minutes is not tested against the time limit of the run, which inputs.json does
   // not have; test it when qory writes that limit.
   function manifestProblem(manifest, top, homes) {
@@ -721,16 +724,36 @@ module.exports = (lib) => {
     }
     const named = (one) => (one.repository === undefined ? 'the run\'s repository'
       : one.repository);
-    const places = [
-      ...manifest.steps.map((step) => ({ repository: step.repository, path: step.result_file })),
-      ...manifest.steps[0].read_only, ...put.keep];
-    for (const one of places) {
+    const readOnly = manifest.steps.flatMap((step) => step.read_only);
+    // realPlace returns the real path of one, a place of the manifest, or null when one is
+    // outside its repository after links.
+    const realPlace = (one) => {
       const root = one.repository === undefined ? top
         : homes.has(one.repository) && path.join(top, homes.get(one.repository));
-      const real = root && realOf(top, path.relative(top, root));
-      if (!root || !inside(realOf(top, path.relative(top, path.join(root, one.path))), real)) {
+      if (!root) return null;
+      const real = realOf(top, path.relative(top, path.join(root, one.path)));
+      return inside(real, realOf(top, path.relative(top, root))) ? real : null;
+    };
+    for (const one of [...readOnly, ...put.keep]) {
+      if (realPlace(one) === null) {
         return [`Replace the link on the path of ${short(one.path, 40)} with a folder of ` +
           `${short(named(one), 30)}.`, `${one.path} leads outside ${named(one)}.`];
+      }
+    }
+    for (const file of new Set(manifest.steps.map((step) => step.result_file))) {
+      const real = realOf(top, file);
+      if (!inside(real, top)) {
+        return [`Replace the link on the path of ${short(file, 40)} with a folder of the ` +
+          'checkout.', `${file} leads outside the working folder.`];
+      }
+      const locked = readOnly.find((one) => {
+        const place = realPlace(one);
+        return real === place || inside(real, place);
+      });
+      if (locked) {
+        return ['Set the Result file of targeted in the build plan to a path outside the ' +
+          'locked files, then push it.', `${file} is the locked file ${locked.path} of ` +
+          `${named(locked)}, which is read-only in the step container.`];
       }
     }
     const listed = put.base.map((one) => one.repository);
@@ -770,15 +793,10 @@ module.exports = (lib) => {
     return { homes, blocked: files.some((file) => file.problem !== undefined) };
   }
 
-  // planInputs returns { resultFile, cells } of build-plan version number in the folder store:
-  // the Result file of targeted below top, and the paths of every Files cell. A plan that store
-  // lacks, or one with no Result file of targeted, exits 3 with its fix.
-  function planInputs(store, io, number, top, verb) {
-    const plan = lib.planAt(store, io, number);
-    if (!plan) {
-      throw new Missing(`Pull build-plan version ${num(number)}, then ${verb} again.`,
-        [`The lock records build-plan version ${num(number)}, and the pulled artifacts lack it.`]);
-    }
+  // planInputs returns { resultFile, cells } of plan, build-plan version number as planAt
+  // returns it: the Result file of targeted below top, and the paths of every Files cell. A
+  // plan with no Result file of targeted exits 3 with its fix.
+  function planInputs(plan, number, top) {
     const row = plan.commands.targeted;
     const resultFile = row && row.resultFile && runner.relative(top, row.resultFile);
     if (!resultFile) {
@@ -796,7 +814,12 @@ module.exports = (lib) => {
   // 3 with its fix.
   function writeManifest(data, io, store, number, start, inputs) {
     const top = fs.realpathSync(io.cwd);
-    const { resultFile, cells } = planInputs(store, io, number, top, 'lock');
+    const plan = lib.planAt(store, io, number);
+    if (!plan) {
+      throw new Missing(`Pull build-plan version ${num(number)}, then lock again.`,
+        [`The lock records build-plan version ${num(number)}, and the pulled artifacts lack it.`]);
+    }
+    const { resultFile, cells } = planInputs(plan, number, top);
     const limit = limits({ inputs, top, env: io.env });
     if (limit.problem) throw new Missing(limit.problem, limit.more, limit.listed);
     const { homes } = homesOf(data, io.env || {}, 'lock');
@@ -880,13 +903,27 @@ module.exports = (lib) => {
     .reduce((node, key) => (node !== null && typeof node === 'object' ? node[key] : undefined),
       value);
 
+  // planOf returns build-plan version number as planAt returns it, or null when its folder
+  // lacks it: the folder of qory.start_artifacts in a run, which qory pulled at the start and
+  // no agent writes, and the artifact folder outside a run.
+  function planOf(io, number) {
+    if (!(io.env && io.env.QORY_RUN_ID)) return lib.planAt(lib.artifactFolder(io), io, number);
+    const { start } = starts.homeStart(io, undefined, undefined, 'lock --verify');
+    if (start.artifacts === null) return null;
+    const pinned = starts.planIo(io, undefined, start);
+    return lib.planAt(lib.artifactFolder(pinned), pinned, number);
+  }
+
   // verifyManifest returns the findings of lock --verify on step_manifest of data, the stored
-  // lock: none when it is what manifestOf computes from data and the build-plan version that
-  // data records, with the minutes and the bases of further repositories that the manifest
-  // has. Those come from the run that made the lock: the minutes must be 1 to MOST, the base
-  // of the run's repository must be the lock's commit, and each further base an ancestor of
-  // that repository's HEAD. In a run, the plan comes from qory.start_artifacts, as for run
-  // locked.
+  // lock: none when it passes the schema and the rules of manifestProblem, and is what
+  // manifestOf computes from data, with the minutes and the bases of further repositories
+  // that the manifest has. Those come from the run that made the lock: the minutes must be 1
+  // to MOST, the base of the run's repository must be the lock's commit, and each further
+  // base an ancestor of that repository's HEAD. The Result file and keep come from the
+  // build-plan version that data records, in qory.start_artifacts in a run and in the
+  // artifact folder outside one. Where that version is absent, as in Verify, whose start
+  // pulls no build plan, they are taken from the manifest as written: qory runs the lock that
+  // write-acceptance-checks pushed.
   function verifyManifest(data, io) {
     const stored = data.step_manifest;
     // A file that lockedFiles stops on has its finding, and the manifest adds nothing to it.
@@ -896,47 +933,51 @@ module.exports = (lib) => {
       return [[`${AGAIN}the lock has no step manifest.`,
         'qory runs the locked checks from the step manifest of the lock.']];
     }
-    const number = data.build_plan.version;
     const top = fs.realpathSync(io.cwd);
-    const start = io.env && io.env.QORY_RUN_ID
-      ? starts.homeStart(io, undefined, undefined, 'lock --verify').start
-      : { commits: null, artifacts: null };
-    const pinned = starts.planIo(io, undefined, start);
-    const { resultFile, cells } = planInputs(lib.artifactFolder(pinned), pinned, number, top,
-      'verify');
-    const steps = Array.isArray(stored.steps) ? stored.steps : [];
-    const minutes = isObject(steps[0]) ? steps[0].minutes : undefined;
-    if (!Number.isInteger(minutes) || minutes < 1 || minutes > MOST) {
-      return [[`${AGAIN}the steps of the step manifest have ${lib.schema.shown(minutes ?? null)} ` +
-        'minutes.', `A step runs for 1 to ${MOST} minutes.`]];
+    const problem = manifestProblem(stored, top, homes);
+    if (problem) return [[`${AGAIN}the step manifest breaks a rule that qory checks.`, ...problem]];
+    const minutes = stored.steps[0].minutes;
+    if (minutes > MOST) {
+      return [[`${AGAIN}the steps of the step manifest have ${minutes} minutes.`,
+        `A step runs for 1 to ${MOST} minutes.`]];
     }
-    const put = isObject(stored.put_back) ? stored.put_back : {};
-    const listed = (Array.isArray(put.base) ? put.base : []).filter(isObject);
+    const listed = stored.put_back.base;
     const runBase = listed.find((one) => one.repository === undefined);
     if (runBase && runBase.commit !== data.commit) {
       return [[`${AGAIN}the base of the run's repository is not the lock's commit.`,
         `The step manifest has ${lib.schema.shown(runBase.commit)}, and the lock has ` +
         `${lib.schema.shown(data.commit)}.`]];
     }
-    const bases = new Map(listed.filter((one) => typeof one.repository === 'string')
+    const bases = new Map(listed.filter((one) => one.repository !== undefined)
       .map((one) => [one.repository, one.commit]));
+    const number = data.build_plan.version;
+    const plan = planOf(io, number);
+    const { resultFile, cells } = plan ? planInputs(plan, number, top)
+      : { resultFile: stored.steps[0].result_file, cells: [] };
     const wanted = manifestOf(data, { resultFile, cells, minutes, homes, bases });
+    if (!plan) {
+      wanted.steps.forEach((step, at) => {
+        if (stored.steps[at]) step.result_file = stored.steps[at].result_file;
+      });
+      wanted.put_back.keep = stored.put_back.keep;
+    }
     const at = firstDifference(stored, wanted);
     if (at !== null) {
       return [[`${AGAIN}the step manifest differs from the lock.`, `${at || 'The manifest'} is ` +
-        `${lib.schema.shown(valueAt(stored, at) ?? null, 80)}, and the lock and build-plan ` +
-        `version ${num(number)} give ${lib.schema.shown(valueAt(wanted, at) ?? null, 80)}.`]];
+        `${lib.schema.shown(valueAt(stored, at) ?? null, 80)}, and the lock ` +
+        `${plan ? `and build-plan version ${num(number)} give` : 'gives'} ` +
+        `${lib.schema.shown(valueAt(wanted, at) ?? null, 80)}.`]];
     }
     const findings = [];
     for (const [repository, commit] of bases) {
       const folder = path.join(top, homes.get(repository));
       const head = git.head(folder, io.env);
-      // A base that is no full commit, such as a branch name or an option, never reaches git.
-      if (!head || !FULL.test(String(commit)) || git.git(folder,
-        ['merge-base', '--is-ancestor', commit, head], { env: io.env }).status !== 0) {
+      // The schema of manifestProblem lets only a full commit reach git, no name or option.
+      if (!head || git.git(folder, ['merge-base', '--is-ancestor', commit, head],
+        { env: io.env }).status !== 0) {
         findings.push([`Restore the history of ${short(repository, 40)} on its HEAD, then ` +
           'verify again.', `HEAD of ${repository} does not descend from ` +
-          `${String(commit).slice(0, 12)}, its base in the step manifest.`]);
+          `${commit.slice(0, 12)}, its base in the step manifest.`]);
       }
     }
     return findings;
