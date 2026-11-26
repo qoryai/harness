@@ -199,7 +199,10 @@ module.exports = (lib) => {
   // the call is red. The code that one check runs can change the file of a later check, so
   // the file of each check and the support files are hashed again just before that check
   // runs, and every locked file once more after the last check: a change makes the call red,
-  // and no later check runs. Each check runs its command of the lock once, in the top folder of the
+  // and no later check runs. The HEAD of each further repository is read before the first
+  // check and after the last: a HEAD that moved makes the call red, and its findings go to
+  // changed, as those of a changed locked file do. Each check runs its command of the lock
+  // once, in the top folder of the
   // checkout, with no path and no rerun, for at most the limit of the targeted checks, and is
   // green only when the command exits 0 and wrote the Result file of targeted of the build
   // plan with 1 test or more, none skipped or failed. One record has every check. pinned is
@@ -243,13 +246,16 @@ module.exports = (lib) => {
     const dirty = further.flatMap((folder) => secondRuns.dirtyOf(path.join(work.top, folder),
       io.env, folder.split('/').slice(2).join('/'),
       again ? 'run locked --second-run' : 'run locked'));
+    // The HEAD of each further repository before the first check, which the call compares
+    // after the last check.
+    const heads = secondRuns.headsOf(work.top, further, io.env);
     const record = newRecord(lib.artifactFolder(io));
     const values = secrets.secretValues(io.env);
     const base = {
       verb: 'run', kind: 'locked', run_id: io.env.QORY_RUN_ID || null, criteria,
       lock: lock.version.number, commit: work.commit,
       clean: changed.length === 0 && dirty.length === 0 && !work.excluded,
-      build_plan: plan.version,
+      build_plan: plan.version, heads,
       at: new Date().toISOString(), ...(again ? { second_run: true } : {}),
     };
     // done writes the record with the entries of findings in one list, and prints each
@@ -280,10 +286,13 @@ module.exports = (lib) => {
       kept: planned.kept, problem: planned.problem, resultFile: resultFile || null,
       shown: (file) => secrets.shown(file, values), record: record.id }) : null;
     // Each record of the second run from here on has the bases and the build plan that it
-    // read, which matrix computes again from the run's start.
+    // read, which matrix computes again from the run's start, and the HEAD of each further
+    // repository that its diff reads.
     if (again) {
       Object.assign(base, { bases: folders.map((repo) => ({ folder: repo.folder,
-        commit: repo.base || null })), plan_sha256: planned.sha256 });
+        commit: repo.base || null })), plan_sha256: planned.sha256,
+      heads: folders.filter((repo) => repo.folder !== '').map((repo) => ({ folder: repo.folder,
+        commit: repo.head || null })) });
     }
     if (!resultFile) {
       return done('red', [['Set the Result file of targeted in the build plan to a path in the ' +
@@ -299,8 +308,14 @@ module.exports = (lib) => {
     const checks = lock.data.checks.filter((check) => !criteria.length ||
       criteria.includes(check.criterion));
     const ran = { io, def, lock, record, resultFile, minutes, values };
-    if (again) return runAgain({ ...ran, work, where, folders, done, limit });
+    // moved returns the findings of a further repository whose HEAD differs from before.
+    const moved = (before, verb) => secondRuns.movedLines(before,
+      secondRuns.headsOf(work.top, further, io.env), verb);
+    if (again) {
+      return runAgain({ ...ran, work, where, folders, done, limit, heads: base.heads, moved });
+    }
     const { results, byCheck, swapped } = runChecks(ran, work.top, checks);
+    const headLines = moved(heads, 'run locked');
     const red = results.filter((one) => one.state !== 'green');
     const notRun = (reason) => red.filter((one) => one.reasons[0] === reason)
       .map((one) => one.criterion);
@@ -308,14 +323,18 @@ module.exports = (lib) => {
     const unsafe = notRun(UNSAFE);
     const failed = results.flatMap((one, at) => (one.state !== 'green' &&
       ![NOT_RUN, UNSAFE].includes(one.reasons[0]) ? byCheck[at] : []));
-    return done(red.length || swapped.length ? 'red' : 'green',
-      [...swapped, ...failed, ...notRunLines(skipped, unsafe)],
+    // A moved HEAD is a change during the call, as a changed locked file is: the record
+    // lists it in changed, so that no second run and no matrix reads the record.
+    const changes = [...swapped, ...headLines];
+    return done(red.length || changes.length ? 'red' : 'green',
+      [...changes, ...failed, ...notRunLines(skipped, unsafe)],
       `Ran ${plural(results.length, 'locked check')} of ${lock.what} ${where}: ` +
       `${results.length - red.length} green, ${red.length} red` +
       `${swapped.length ? `, and ${plural(swapped.length, 'finding')} on the files of ` +
-      `${lock.what}` : ''}.`,
+      `${lock.what}` : ''}${headLines.length ? `, and ${plural(headLines.length, 'moved HEAD')}`
+        : ''}.`,
       { limit_minutes: minutes, limit_source: limit.source, checks: results,
-        ...(swapped.length ? { changed: swapped.flat() } : {}) });
+        ...(changes.length ? { changed: changes.flat() } : {}) });
   }
 
   // The first reason of a check that did not run.
@@ -409,7 +428,8 @@ module.exports = (lib) => {
   // shortcut: a cache that the first run writes outside the check folders reaches the copy,
   // and a dependency that has the absolute path of the checkout reads the checkout; give each
   // run a new checkout when such a case gives a false result.
-  function runAgain({ io, lock, record, work, where, folders, done, limit, ...ran }) {
+  function runAgain({ io, lock, record, work, where, folders, done, limit, heads, moved,
+    ...ran }) {
     const values = ran.values;
     const shown = (file) => secrets.shown(file, values);
     const runId = io.env.QORY_RUN_ID || null;
@@ -426,6 +446,11 @@ module.exports = (lib) => {
     }
     const problem = folders.find((repo) => repo.problem);
     if (problem) return stop(problem.problem, `Ran no locked check again ${where}.`);
+    // The diff reads each further repository to the HEAD that layout read, which must be the
+    // HEAD that the first run read.
+    if (JSON.stringify(first.heads) !== JSON.stringify(heads)) {
+      return stop(secondRuns.headStop(first, heads), `Ran no locked check again ${where}.`);
+    }
     const full = (repo, file) => shown(repo.folder ? `${repo.folder}/${file}` : file);
     const entryOf = (repo, one) => ({ repo, checks: one.checks, untracked:
       one.status === 'untracked', deleted: one.status === 'D', path: full(repo, one.path) });
@@ -516,15 +541,18 @@ module.exports = (lib) => {
     const notRun = (reason) => results.filter((one) => one.reasons[0] === reason)
       .map((one) => one.criterion);
     const same = results.length - differs.length - noState.length;
-    return done(differs.length || noState.length || binaryLines.length || got.swapped.length
+    // A HEAD of a further repository that moved during the checks counts as a changed locked
+    // file does: in changed, so that matrix reads no result of the record.
+    const changes = [...got.swapped, ...moved(heads, 'run locked --second-run')];
+    return done(differs.length || noState.length || binaryLines.length || changes.length
       ? 'red' : 'green',
-    [...got.swapped, ...putBack, ...binaryLines, ...slow,
+    [...changes, ...putBack, ...binaryLines, ...slow,
       ...notRunLines(notRun(NOT_RUN), notRun(UNSAFE))],
     `Ran ${plural(results.length, 'locked check')} again ${where} with ` +
       `${plural(back.length, 'file')} put back: ${same} same, ${differs.length} different` +
       `${noState.length ? `, ${noState.length} with no result` : ''}.`,
     { ...extra, put_back: back.map((one) => one.path), checks: results,
-      ...(got.swapped.length ? { changed: got.swapped.flat() } : {}) });
+      ...(changes.length ? { changed: changes.flat() } : {}) });
   }
 
   return {

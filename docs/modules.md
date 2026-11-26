@@ -4443,8 +4443,15 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   `lockReader.changedFiles`: a missing or changed file is red, and no check runs. The file
   of each check and the support files are hashed again just before that check runs, and
   every locked file after the last check: a change makes the call red, and no later check
-  runs. Each check runs its command of the lock once, in the top folder of the checkout,
-  with no path and no rerun, under the limit of `targeted_checks`, and is green only when
+  runs. The HEAD of each further repository under `.qory/repositories` is read before the
+  first check and after the last. A HEAD that moved, such as by a commit of code that a
+  check runs, makes the call red with "Restore HEAD of example-org/web as it was before the
+  call, then run locked again.", and the record lists that finding in `changed`, so neither
+  `run locked --second-run` nor `matrix` reads the record. The record has `heads`,
+  `[{"folder", "commit"}]` with the HEAD of each further repository before the first check,
+  null for a folder with no repository. Each check runs its command of the lock once, in
+  the top folder of the checkout, with no path and no rerun, under the limit of
+  `targeted_checks`, and is green only when
   the command exits 0 and writes the targeted Result file of the build plan anew, with at
   least 1 test and no skipped or failed test. The build plan comes from the same folder as
   for `run targeted`. No lock that counts exits 3, and so does a commit in which git tracks
@@ -4540,7 +4547,11 @@ replace ref, a graft or a commit graph file changes nothing that they read.
      read, the call exits 3 with "Run run locked --second-run again: git status failed in
      example-org/web.", and `run locked` with "Run run locked again: ...".
      A file of a further repository counts by its path from the working folder, such as
-     `.qory/repositories/example-org/web/src/login`.
+     `.qory/repositories/example-org/web/src/login`. When the HEAD of a further repository
+     differs from `heads` of the record of the first run, no check runs again: "Run run
+     locked with no criterion first, then run locked --second-run again.", with "HEAD of
+     example-org/web is 1a2b3c4d5e6f, and the newest record of run locked has
+     9f8e7d6c5b4a, so no check ran a second time."
   3. With nothing to put back, no command runs, and the last line is "Ran no locked check
      again on <commit>: no file beside the checks differs from <base>."
   4. Else it makes the copy in a new folder `qory-second-run-*` of the system's temporary
@@ -4553,7 +4564,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
      each other one from its base. git reads no attributes file outside the repository
      for the copy, such as `$XDG_CONFIG_HOME/git/attributes` or the system one, and no
      global excludes file. It then runs every locked check, as `run locked` runs
-     it, and hashes the locked files of the copy before each check and after the last. It
+     it, and hashes the locked files of the copy before each check and after the last. A
+     HEAD of a further repository of the checkout that moved during the checks makes the
+     call red, as in `run locked`, with "... then run locked --second-run again.". It
      removes the copy at the end of the call, also when the call fails or a check left a
      read-only folder in it. A copy that stays prints one line to stderr, such as "Remove
      /tmp/qory-second-run-x1 by hand: the second run left its copy there (EACCES).". A
@@ -4592,7 +4605,8 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   record of the second run written after `.reports/check-folders.json`, a stop included,
   also has `bases`, `[{"folder", "commit"}]` with the base of each repository, null for
   none, and `plan_sha256`, the SHA-256 of the bytes of the build-plan file whose Files cells
-  it read, null when the lock has no `build_plan` or the store lacks that version. Its
+  it read, null when the lock has no `build_plan` or the store lacks that version, and
+  `heads`, the HEAD of each further repository that its diff reads, null for none. Its
   costs:
   - The locked checks run twice when a file beside them differs from its base. A runner
     that writes a cache beside its tests starts a full second run in every Verify, because
@@ -5042,8 +5056,13 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     of the run:" and the cause. A record with no `bases`, as an older harness wrote it, is
     not verified, with "The record of run locked --second-run was written before the
     second run stored its base commits, so it shows nothing.", and one with no
-    `plan_sha256` is not verified either. A criterion that the first run shows as not met
-    stays `not_met`;
+    `plan_sha256` is not verified either. The HEAD of each further repository must be the
+    same in `heads` of the first record, of the newest second record and in its checkout:
+    else the criterion is not verified, with "A further repository has another HEAD than in
+    the records of run locked, so the second run shows nothing.", and with records that have
+    no `heads`, "The records of run locked were written before they stored the HEADs of the
+    further repositories, so they show nothing.". A criterion that the first run shows as
+    not met stays `not_met`;
   - a criterion whose check is `Demo: <title>`: the newest `demo-evidence` of the scenario
     with that title in the store. With a verdict `passed` on the commit of HEAD and film or
     pictures, it is `met`, with the evidence `Demo video: scenario-N` or

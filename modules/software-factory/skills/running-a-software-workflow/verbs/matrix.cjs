@@ -10,7 +10,8 @@
 // verified (lib/second-run.cjs). A finding of any record of the second run of that first
 // record makes its criterion not met, so a later green record hides no red one. A met
 // criterion is verified only when matrix computes the bases and the build plan of the newest
-// record again, from the lock and $QORY_HARNESS_HOME/inputs.json, and they are the same
+// record again, from the lock and $QORY_HARNESS_HOME/inputs.json, and they are the same, and
+// when the HEAD of each further repository is the same in both records and in its checkout
 // (readOf of lib/second-run.cjs). A record of a second run is never a first record. A
 // criterion with a demo check reads the newest demo-evidence of the scenario with that
 // title. The criteria, the
@@ -236,7 +237,7 @@ module.exports = (lib) => {
     const runs = { second, linked: record
       ? secondRuns.linkedRuns(root, record, number, commit, io.env.QORY_RUN_ID) : [],
     read: () => {
-      if (distrust === undefined) distrust = secondRuns.readOf(io, second, number, top);
+      if (distrust === undefined) distrust = secondRuns.readOf(io, second, number, top, record);
       return distrust;
     } };
     const noSecond = `No clean record of run locked --second-run of version ${number} on ` +
