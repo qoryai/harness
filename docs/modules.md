@@ -4630,7 +4630,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   it first." and `run locked` with "Run no check on this checkout: Verify runs the locked
   checks first.", each before any check runs, with the cause "The start commit is
   <12 digits>, and the commit where the work branch was cut is <12 digits>: the checkout
-  can have Build's commits.", where a missing commit is `unknown`.
+  can have Build's commits.", where a missing commit is `unknown`. The harness needs a qory
+  that writes `qory.workflow.name`: with a `qory.workflow` that has no `name`, every
+  workflow follows the rule.
   In Verify, whose `inputs.json` has `qory.step_results`, `run locked` runs no check.
   It reads no build plan, which the start of Verify lacks: the Result file of each check
   is the `result_file` of its step in the step manifest, an untracked Result file is no

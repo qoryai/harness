@@ -49,6 +49,9 @@ function applies(qory) {
 // stateOf returns null when the rule does not apply to qory, as homeQory returns it, else
 // { onBase, start, base }: start is the commit of the entry of start_commits for the working
 // folder cwd, and base the commit of branch_base, each null when it is missing or malformed.
+// shortcut: the entry is found by the working folder, with no call of git, so a call from a
+// folder below the top of the checkout is off the base; replace it when inputs.json marks the
+// entry of the run's repository.
 function stateOf(qory, cwd) {
   if (qory === null || !applies(qory)) return null;
   const full = (commit) => (typeof commit === 'string' && FULL.test(commit) ? commit : null);

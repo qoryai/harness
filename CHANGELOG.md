@@ -1665,7 +1665,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   failed_with." or "Set failed_with in check 1 of acceptance-lock.json to the exit of its
   run on the start commit.". The first run of a check with `not_run` is in Verify, and
   `report-build` shows its Start as `unknown`. A type with a lock can add `gate` to its
-  `lock` member, the findings of `checks.cjs lock` on a draft that passed its check.
+  `lock` member, the findings of `checks.cjs lock` on a draft that passed its check. The
+  harness needs a qory that writes `qory.workflow.name`: under a qory that writes
+  `qory.workflow` with no `name`, every workflow follows the rule, so `run targeted` stops
+  off the base in every Build session.
 - The harness needs a qory that writes `$QORY_HARNESS_HOME/inputs.json`. In a run on an
   older qory, `run locked` and `lock` stop with "Run run locked in a run that Qory Apiary
   dispatched: this run has no inputs from Qory Apiary.", with `lock` in place of `run

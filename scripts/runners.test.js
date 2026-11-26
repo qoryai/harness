@@ -6657,6 +6657,13 @@ test('run targeted and run locked: off the base, the workflows of branch-commits
       [head.slice(0, 12), 'unknown']],
     ['a workflow with no name', { workflow: { judges: true }, branch_base: { ...base,
       commit: other }, start_commits: entry }, [head.slice(0, 12), other.slice(0, 12)]],
+    // A workflow that is no map, and a name that is no string, have no name: the rule applies.
+    ['a workflow of null', { workflow: null, branch_base: { ...base, commit: other },
+      start_commits: entry }, [head.slice(0, 12), other.slice(0, 12)]],
+    ['a name that is no string', { workflow: { name: 5 }, branch_base: { ...base,
+      commit: other }, start_commits: entry }, [head.slice(0, 12), other.slice(0, 12)]],
+    ['a short start commit', { workflow: named, branch_base: base,
+      start_commits: [{ path: dir, commit: head.slice(0, 12) }] }, ['unknown', head.slice(0, 12)]],
     ['another workflow', { workflow: { name: 'implement-changes' }, branch_base: { ...base,
       commit: other }, start_commits: entry }, null],
     ['no workflow', { branch_base: { ...base, commit: other }, start_commits: entry }, null],
