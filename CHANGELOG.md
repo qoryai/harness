@@ -122,10 +122,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   a review session runs no command from the checkout.". Verify step 4 gives `lock --verify
   --version` the version that `source.json` of the step results names, and ends with "The
   change was not verified, because the step results name no lock version." when the file
-  has none. `tamper-reviewer` reads that version of the lock, not the newest one, and
-  `review-changes` reads a line "Restore the history of <repository> on its HEAD, then
-  verify again." as a repository, not a locked file, as Verify does. In Verify, a locked
-  file directly in the top folder makes the top folder a check folder, `.` in
+  has none. A version that is newer than the approved one gives the point "A member
+  approved acceptance lock version 1, but version 2 is newer, so the change was not
+  verified.", as before. `tamper-reviewer` reads that version of the lock, not the newest
+  one, and `review-changes` reads a line "Restore the history of <repository> on its HEAD,
+  then verify again." as a repository, not a locked file, as Verify does. In Verify, a
+  locked file directly in the top folder makes the top folder a check folder, `.` in
   `check-folders.json`, as qory then puts back the whole repository.
   `lock` stops when the bytes of the build plan differ from `index.json`, and on a link to
   an absolute path or to nothing on the path of the Result file; it names a further

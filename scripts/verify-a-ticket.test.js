@@ -1160,7 +1160,8 @@ test('the skill runs the calls in order and verifies the lock at the approved ve
     '9. Do "The reviewers", then "The round".', '10. Push the draft',
     '11. Do "The walkthrough", then "The end".');
   // The only command that runs lock --verify has --version <V>: the version that source.json
-  // of the step results names, which the checks script reads in Verify, not the approved one.
+  // of the step results names, which the checks script reads in Verify. The gates of
+  // lock --verify still need it to be the approved version.
   const runs = oneLine(steps).match(/`<skill folder>\/checks\.cjs lock --verify[^`]*`/g);
   assert.deepEqual(runs, ['`<skill folder>/checks.cjs lock --verify --version <V>`']);
   assert.ok(oneLine(steps).includes('`<V>` is the `version` of `source.json` in the folder of ' +
@@ -1196,7 +1197,11 @@ test('the skill runs the calls in order and verifies the lock at the approved ve
     '"A member approved acceptance lock version <N>, but version <M> is newer, so the change ' +
       'was not verified."',
     '"Approve acceptance lock version <M>, then run Verify again."',
-    'With 3 and the first line "Ask a member to approve acceptance-lock version <M>."']) {
+    'With 3 and the first line "Ask a member to approve acceptance-lock version <M>.", ' +
+      'where `<M>` is not `<N>`, or with 3 and the first two lines "Pass --version the ' +
+      'acceptance-lock version that a member approved." and "Version <N> is the approved ' +
+      'one, not <M>.", a newer lock version that no member approved exists.',
+    'With 2, 4, or 3 with other lines, end as "Failures" lists for the checks script.']) {
     assert.ok(flat.includes(text), text);
   }
   // The version of a demo evidence is D, and N stays the version of the lock.

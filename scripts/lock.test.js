@@ -631,6 +631,19 @@ test('lock --verify in Verify reads the lock version that source.json names', ()
   const unapproved = verify(root, work, ['--version', '1'], qory);
   exitsWith(unapproved, 3);
   assert.equal(unapproved.lines[0], 'Ask a member to approve acceptance-lock version 2.');
+  // The two lines that Verify step 4 reads when qory ran version 2, newer than the approved
+  // version 1.
+  const approve = (number) => indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-lock').approved_version =
+      `av_acceptance-lock${number}`;
+  });
+  approve(1);
+  source(2);
+  const newer = verify(root, work, ['--version', '2'], qory);
+  exitsWith(newer, 3);
+  assert.deepEqual(newer.lines.slice(0, 2), ['Pass --version the acceptance-lock version that ' +
+    'a member approved.', '  Version 1 is the approved one, not 2.']);
+  approve(2);
   // qory may list no build plan in the index.json of Verify: the manifest is taken as written.
   source(2);
   const plans = next('plans');

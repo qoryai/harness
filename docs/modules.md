@@ -321,10 +321,13 @@ the matrix and the walkthrough, and no code. Its steps, in order:
    the step results: the lock version that qory ran, which `lock --verify` also reads in
    Verify. A `source.json` with no `version` ends with "Failures". With exit 1 it records
    `changes-requested`, and starts no agent. With exit 3 and the first line "Ask a member
-   to approve acceptance-lock version <M>.", a newer lock version has no approval, and it
-   ends with one `run_again` point, "A member approved acceptance lock version <N>, but
-   version <M> is newer, so the change was not verified." with the fix "Approve acceptance
-   lock version <M>, then run Verify again."
+   to approve acceptance-lock version <M>.", where `<M>` is not `<N>`, or the lines "Pass
+   --version the acceptance-lock version that a member approved." and "Version <N> is the
+   approved one, not <M>.", a newer lock version has no approval, and it ends with one
+   `run_again` point, "A member approved acceptance lock version <N>, but version <M> is
+   newer, so the change was not verified." with the fix "Approve acceptance lock version
+   <M>, then run Verify again." A version that qory ran and that is older than the
+   approved one ends with "Failures".
 4. It runs `run locked`, then `run locked --second-run` in a separate call, which judge
    the results of the locked checks that qory ran before the session and run no check,
    then `matrix --version <N>`, then reads the newest `demo-evidence` of each scenario, and

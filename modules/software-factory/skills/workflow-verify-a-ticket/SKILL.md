@@ -89,12 +89,17 @@ the two walkthrough agents.
      the line of the files, or alone when no locked file differs. When no line contains a
      path or a repository, use "The stored acceptance lock differs from its record, so the
      change was not verified."
-   - With 3 and the first line "Ask a member to approve acceptance-lock version <M>.", a
-     newer lock version that no member approved exists. Start nothing and end as "Points"
-     lists, with one `run_again` point. Its text is "A member approved acceptance lock
-     version <N>, but version <M> is newer, so the change was not verified." and its `fix`
-     is "Approve acceptance lock version <M>, then run Verify again."
-   - With 2, 4, or 3 with another first line, end as "Failures" lists for the checks script.
+   - With 3 and the first line "Ask a member to approve acceptance-lock version <M>.",
+     where `<M>` is not `<N>`, or with 3 and the first two lines "Pass --version the
+     acceptance-lock version that a member approved." and "Version <N> is the approved
+     one, not <M>.", a newer lock version that no member approved exists. Start nothing
+     and end as "Points" lists, with one `run_again` point. Its text is "A member approved
+     acceptance lock version <N>, but version <M> is newer, so the change was not
+     verified." and its `fix` is "Approve acceptance lock version <M>, then run Verify
+     again."
+   - With 2, 4, or 3 with other lines, end as "Failures" lists for the checks script. With
+     "Ask a member to approve acceptance-lock version <N>.", qory ran a version older than
+     the approved one.
 5. Run `<skill folder>/checks.cjs run locked --inputs <inputs>` from the working folder,
    once. qory has already run each locked check before the session, on the commit under
    review, and its second run in a copy in which each file beside the checks that the lock
