@@ -241,7 +241,8 @@ module.exports = (lib) => {
     // .qory.
     const further = [...new Set(lock.files.map((one) => one.folder).filter(Boolean))];
     const dirty = further.flatMap((folder) => secondRuns.dirtyOf(path.join(work.top, folder),
-      io.env));
+      io.env, folder.split('/').slice(2).join('/'),
+      again ? 'run locked --second-run' : 'run locked'));
     const record = newRecord(lib.artifactFolder(io));
     const values = secrets.secretValues(io.env);
     const base = {

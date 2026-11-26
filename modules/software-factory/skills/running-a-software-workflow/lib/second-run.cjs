@@ -224,17 +224,29 @@ module.exports = (lib) => {
       `${entry}${one.name}${one.isDirectory() ? '/' : ''}`, skip));
   }
 
-  // dirtyOf returns each path of the further repository at top that differs from its HEAD or
-  // that git does not track and does not ignore, with the paths under .qory, which the
-  // checkout of the work leaves out for the run's repository only. A folder with no
-  // repository has none: baseOf reports it.
-  function dirtyOf(top, env) {
+  // dirtyOf returns each path of the further repository name at top that differs from its
+  // HEAD or that git does not track and does not ignore, with the paths under .qory, which
+  // the checkout of the work leaves out for the run's repository only. A folder that does not
+  // exist, or in which git finds no repository, exit 128 with "not a git repository", has
+  // none: baseOf reports it. Any other failure of git status stops the call of verb, such as
+  // run locked, as the clean test has no result.
+  function dirtyOf(top, env, name, verb) {
     try {
       const found = git.changes(Missing, top, env);
       return found.paths.filter((file) => !found.ignores.has(file));
     } catch (error) {
-      if (error instanceof Missing) return [];
-      throw error;
+      if (!(error instanceof Missing)) throw error;
+      try {
+        fs.lstatSync(top);
+      } catch {
+        return [];
+      }
+      const probe = git.git(top, ['rev-parse', '--git-dir'], { env });
+      if (!probe.error && probe.status === 128 &&
+        /^fatal: not a git repository/m.test(String(probe.stderr))) return [];
+      if (error.message === git.OWNER[0]) throw error;
+      throw new Missing(fit((one) => `Run ${verb} again: git status failed in ${one}.`, name),
+        [...error.message.split('\n').slice(1), ...(error.more || [])]);
     }
   }
 
@@ -301,7 +313,8 @@ module.exports = (lib) => {
       repo.above = [...above].filter((one) => !repo.checkFolders.includes(one)).sort();
       Object.assign(repo, baseOf(io, repo, commits));
       if (!repo.problem && repo.folder === '' && problem) repo.problem = problem;
-      const dirty = repo.problem || repo.folder === '' ? [] : dirtyOf(repo.top, io.env);
+      const dirty = repo.problem || repo.folder === '' ? []
+        : dirtyOf(repo.top, io.env, repo.repository, 'run locked --second-run');
       if (dirty.length) {
         repo.problem = [fit((one) => `Commit or remove the changes in ${one}, then run locked ` +
           '--second-run again.', repo.repository), `${printable(repo.repository)} has ` +

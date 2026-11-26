@@ -4141,6 +4141,41 @@ test('run locked --second-run: a change in a further repository that is not comm
     }
   });
 
+test('run locked --second-run: a failed git status of a further repository stops it', () => {
+  // Catches: each failure of git status read as a folder with no repository, which lists no
+  // change of a further repository whose index git cannot read, so the run is clean.
+  const { dir, web, inputs } = furtherCheckout();
+  const one = call(dir, ['run', 'locked', ...inputs]);
+  assert.equal(one.status, 0, one.out);
+  fs.writeFileSync(path.join(web, '.git/index'), 'not an index\n');
+  for (const [argv, verb] of [[['run', 'locked'], 'run locked'],
+    [['run', 'locked', '--second-run'], 'run locked --second-run']]) {
+    const got = call(dir, [...argv, ...inputs]);
+    assert.equal(got.status, 3, got.out);
+    assert.equal(got.lines[0], `Run ${verb} again: git status failed in example-org/web.`);
+    assert.match(got.lines[1], /^ {2}git status failed: /, got.out);
+  }
+  assert.deepEqual(copies(), []);
+});
+
+test('run locked: a further folder with no repository lists no change', () => {
+  // Catches: a stop for a folder that does not exist or has no repository, which baseOf
+  // reports for the second run.
+  for (const how of ['missing', 'no repository']) {
+    const { dir, web, inputs } = furtherCheckout();
+    fs.renameSync(web, `${web}-gone`);
+    if (how === 'no repository') {
+      count += 1;
+      const outside = path.join(tmp, `outside-${count}`);
+      fs.mkdirSync(outside, { recursive: true });
+      fs.symlinkSync(outside, web);
+    }
+    const got = call(dir, ['run', 'locked', ...inputs]);
+    assert.equal(got.status, 1, `${how}: ${got.out}`);
+    assert.ok(!got.out.includes('git status failed'), `${how}: ${got.out}`);
+  }
+});
+
 // plant commits text as file in the index of dir, and writes it to dir, where the file system
 // places it, so that the name in the commit can differ from the name on disk in case or form.
 function plant(dir, file, text, on = file) {

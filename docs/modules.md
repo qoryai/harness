@@ -4528,7 +4528,10 @@ replace ref, a graft or a commit graph file changes nothing that they read.
      record of `run locked` false, and stops the second run in the same way: "Commit or
      remove the changes in example-org/web, then run locked --second-run again.", with
      "example-org/web has 1 file that differs from its HEAD or that git does not track,
-     so no check ran a second time.".
+     so no check ran a second time.". When `git status` fails in a further repository for
+     another reason than a folder with no repository, such as an index that git cannot
+     read, the call exits 3 with "Run run locked --second-run again: git status failed in
+     example-org/web.", and `run locked` with "Run run locked again: ...".
      A file of a further repository counts by its path from the working folder, such as
      `.qory/repositories/example-org/web/src/login`.
   3. With nothing to put back, no command runs, and the last line is "Ran no locked check
