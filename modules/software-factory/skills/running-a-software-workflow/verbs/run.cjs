@@ -415,6 +415,11 @@ module.exports = (lib) => {
     const number = recorded.version;
     const stop = (fix, cause) => ({ kept: new Set(), sha256: null,
       problem: [fix, `${cause}, so no check ran a second time.`] });
+    // A lock of an older harness records the version with no SHA-256, which no pull mends.
+    if (typeof recorded.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(recorded.sha256)) {
+      return stop(`Lock the checks again: the lock records build-plan version ${number} with ` +
+        'no SHA-256.', `The lock has no SHA-256 of build-plan version ${number}`);
+    }
     const inRun = Boolean(io.env.QORY_RUN_ID);
     let root = lib.artifactFolder(pinned);
     if (inRun) {

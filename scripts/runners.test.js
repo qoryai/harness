@@ -1921,7 +1921,8 @@ const planSha = (dir, number) => {
 // repository } and each support file a path; a file gets the SHA-256 of its bytes in dir at
 // the call, or sha when set. commit is the lock's commit, else 40 times b. buildPlan is the
 // build-plan version of the lock, with the SHA-256 of its file in the artifact folder, or
-// planSha when set. With hashed, index.json lists the SHA-256 of the lock file, as a run needs.
+// planSha when set, or none when planSha is false. With hashed, index.json lists the SHA-256
+// of the lock file, as a run needs.
 function lockOf(dir, versions) {
   const index = JSON.parse(fs.readFileSync(path.join(dir, '.qory/artifacts/index.json'), 'utf8'));
   const entry = (file, sha, repository) => ({ ...(repository ? { repository } : {}), path: file,
@@ -1935,7 +1936,8 @@ function lockOf(dir, versions) {
         failed_with: 1 })),
       support: (one.support || []).map((file) => entry(file)),
       ...(one.buildPlan ? { build_plan: { version: one.buildPlan,
-        sha256: one.planSha || planSha(dir, one.buildPlan) } } : {}),
+        ...(one.planSha === false ? {} : { sha256: one.planSha || planSha(dir, one.buildPlan) }) } }
+        : {}),
     };
     const text = JSON.stringify(lock);
     write(dir, `.qory/artifacts/acceptance-lock/main/v${at + 1}/acceptance-lock.json`, text);
@@ -3641,15 +3643,16 @@ const LOGIN_CHECK = [
 // ac-1, its fixture and the code under test src/login.js, which fails the check, and
 // more, files by path. The lock has the check, with the lock commit as its commit, and
 // records build-plan version buildPlan, none when it is null. plans are the texts of
-// build-plan versions 2 and up, the last the newest. hashed is the option of lockOf.
-function againCheckout({ plan, more = {}, checks, buildPlan = 1, plans = [], hashed } = {}) {
+// build-plan versions 2 and up, the last the newest. hashed and planSha are options of lockOf.
+function againCheckout({ plan, more = {}, checks, buildPlan = 1, plans = [], hashed,
+  planSha } = {}) {
   const dir = checkout(plan);
   plans.forEach((text, at) => write(dir, `.qory/artifacts/build-plan/main/v${at + 2}/build-plan.md`,
     text));
   if (plans.length) pulled(dir, plans.length + 1);
   const commit = commitFiles(dir, 'checks', { 'src/login.js': 'exports.ok = false;\n',
     'checks/login.test.js': LOGIN_CHECK, 'checks/fixture': 'x\n', ...more });
-  lockOf(dir, [{ commit, buildPlan, hashed, checks: checks || [{ criterion: 'ac-1',
+  lockOf(dir, [{ commit, buildPlan, hashed, planSha, checks: checks || [{ criterion: 'ac-1',
     path: 'checks/login.test.js', command: 'node tool/runner.js checks/login.test.js' }] }]);
   return { dir, commit };
 }
@@ -4073,6 +4076,15 @@ test('run locked --second-run: a build plan of the lock that the store lacks run
     assert.equal(other.status, 1, other.out);
     assert.equal(other.lines[1], '  The bytes of build-plan version 1 differ from the SHA-256 ' +
       'that the lock records, so no check ran a second time.');
+    // A lock with no SHA-256 of its build plan, as an older harness wrote it, stops it with a
+    // fix that a pull cannot make.
+    const bare = againCheckout({ planSha: false }).dir;
+    commitFiles(bare, 'plant', { 'checks/runner-settings': 'pass\n' });
+    const unhashed = twice(bare);
+    assert.equal(unhashed.status, 1, unhashed.out);
+    assert.deepEqual(unhashed.lines.slice(0, 2), ['Lock the checks again: the lock records ' +
+      'build-plan version 1 with no SHA-256.', '  The lock has no SHA-256 of build-plan version ' +
+      '1, so no check ran a second time.']);
   });
 
 // pullRun returns the options of call for a run of dir: the harness home has an inputs.json

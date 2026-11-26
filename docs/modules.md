@@ -4553,8 +4553,10 @@ replace ref, a graft or a commit graph file changes nothing that they read.
      then run locked --second-run again.", with "The bytes of build-plan version 2 differ
      from the SHA-256 that the lock records, so no check ran a second time.", or "The pull
      exited with 1, ..."; outside a run "Give --artifacts a folder with build-plan version
-     2, then run locked --second-run again."; and for a cancelled N "Lock the checks again:
-     a cancelled run wrote build-plan version 2, which the lock records.". A plan whose
+     2, then run locked --second-run again."; for a cancelled N "Lock the checks again:
+     a cancelled run wrote build-plan version 2, which the lock records."; and for a lock
+     with no `sha256` in `build_plan`, as an older harness wrote it, "Lock the checks again:
+     the lock records build-plan version 2 with no SHA-256.". A plan whose
      text has a character that qory writes as `<U+XXXX>` in a pulled file, such as U+E0041,
      has other bytes than the SHA-256 of `index.json`, so the second run stops for it. A
      folder in a Files cell
