@@ -29,10 +29,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   "Restore .gitattributes: ..." when the change deletes it, since its attributes change the
   files of the copy. A file is in a check folder by the real path of its folder, so a folder
   name in another case or Unicode form counts too, and by its written path, so a link that
-  replaces a folder of a check folder hides no deleted file below it. git of the check
-  runners, also for the copy, reads no attributes file outside the repository, such as
-  `$XDG_CONFIG_HOME/git/attributes`, so that no attribute of the machine changes a file of
-  the copy.
+  replaces a folder of a check folder hides no deleted file below it. For the copy, git
+  reads only the attributes files of the repository: no `$XDG_CONFIG_HOME/git/attributes`,
+  no file that `core.attributesFile` names and no system attributes file.
   `matrix` counts a met criterion as not verified with no second run of the newest first
   run. The call writes `.reports/check-folders.json`, and `tamper-reviewer` reads each file
   of it, whether an import links it or not: in the copy for the run's repository, and in

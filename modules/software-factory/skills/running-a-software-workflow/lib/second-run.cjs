@@ -619,9 +619,8 @@ module.exports = (lib) => {
   // of qory.start_commits in $QORY_HARNESS_HOME/inputs.json, by the real path of its folder
   // below top; and the build plan is the version of the lock in the folder of
   // qory.start_artifacts, else in the artifact folder of the session. A lock or an inputs.json
-  // that cannot be read, and a record with no such members, are not verified: a record with no
-  // bases has a reason of its own, as a version of the harness wrote it before records had
-  // them.
+  // that cannot be read, and a record with no such members, are not verified. A record with no
+  // bases gets the reason that it was written before records had them, by an older harness.
   function readOf(io, second, number, top) {
     // reasonOf returns the reason for the Missing error, with its cause, the lines after the
     // fix, or its one line.
@@ -751,6 +750,7 @@ module.exports = (lib) => {
     return findings.length || !reason ? { findings } : { reason };
   }
 
-  return { FOLDERS_FILE, layout, dirtyOf, writeReview, makeCopy, firstRun, secondRun, linkedRuns, readOf,
-    againOf, putBackText, binaryText, configText, unreadText, removeCopy, folderOf, printable, brief, fit };
+  return { FOLDERS_FILE, layout, dirtyOf, writeReview, makeCopy, firstRun, secondRun, linkedRuns,
+    readOf, againOf, putBackText, binaryText, configText, unreadText, removeCopy, folderOf,
+    printable, brief, fit };
 };

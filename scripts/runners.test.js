@@ -4743,7 +4743,8 @@ test('git runs with no replace objects, no grafts and no commit graph in every c
   const real = childProcess.execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
   const bin = path.join(tmp, `flags-${count}`);
   const log = path.join(tmp, `flags-${count}.log`);
-  write(bin, 'git', `#!/bin/sh\nprintf '%s|%s|%s\\n' "$GIT_GRAFT_FILE" "$GIT_ATTR_NOSYSTEM" "$*" >> '${log}'\nexec '${real}' "$@"\n`);
+  const fields = '"$GIT_GRAFT_FILE" "$GIT_ATTR_NOSYSTEM" "$*"';
+  write(bin, 'git', `#!/bin/sh\nprintf '%s|%s|%s\\n' ${fields} >> '${log}'\nexec '${real}' "$@"\n`);
   fs.chmodSync(path.join(bin, 'git'), 0o755);
   const start = sh(dir, 'rev-parse', 'HEAD');
   commitFiles(dir, 'step', { 'lib/x.js': 'exports.x = 1;\n' });
