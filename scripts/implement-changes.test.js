@@ -525,7 +525,8 @@ const SCRIPT_STATES = {
 // work returns a new checkout with the runner and the code in its start commit, an artifact
 // folder and a store with the criteria, the build plan, two versions of the demo scenarios and
 // a demo script of each scenario, the demo script of scenario-2 in the state script, a qory
-// stub, and the input file with the start members and qory.workflow.judges set to false.
+// stub, and the input file with the start members, qory.workflow.name set to the bare name
+// of the workflow, as qory writes it, and qory.workflow.judges set to false.
 function work({ script } = {}) {
   const w = { repo: fresh('repo'), artifacts: fresh('artifacts'), store: fresh('store'),
     bin: fresh('bin') };
@@ -610,7 +611,7 @@ exit 9
   w.start = git(w.repo, w.env, 'rev-parse', 'HEAD');
   w.inputs = path.join(fresh('in'), 'inputs.json');
   const qory = { harness_extensions: {}, start_commits: [{ path: w.repo, commit: w.start }],
-    start_artifacts: w.artifacts, workflow: { judges: false } };
+    start_artifacts: w.artifacts, workflow: { name: 'implement-changes', judges: false } };
   fs.writeFileSync(w.inputs, JSON.stringify({ qory }));
   return w;
 }
