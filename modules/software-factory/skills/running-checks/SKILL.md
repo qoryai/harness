@@ -145,9 +145,7 @@ the path of a locked file.
    must have the SHA-256 of the lock. When one is missing or differs, no check runs and
    the call is red: restore the file. The script hashes the file of each check and the
    support files again just before that check runs, and every locked file after the last
-   check: a change makes the call red, and no later check runs. A HEAD of a further
-   repository under `.qory/repositories` that moved between the first check and the last
-   makes the call red too: restore that HEAD, then run the checks again.
+   check: a change makes the call red, and no later check runs.
 2. Each check runs the command of the lock once, in the top folder of the checkout, with no
    path and no rerun, with the limit of the targeted checks.
 3. A check is green only when its command exits 0 and writes the Result file of targeted

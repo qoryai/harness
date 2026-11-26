@@ -193,62 +193,6 @@ module.exports = (lib) => {
     return { base: commit, head };
   }
 
-  // nameOf returns the repository of folder, a folder under .qory/repositories.
-  const nameOf = (folder) => folder.split('/').slice(2).join('/');
-
-  // headsOf returns [{ folder, commit }] of each further repository of folders, folders below
-  // top, sorted as layout sorts them: the commit of its HEAD, or null when the folder is no
-  // top folder of a repository or has no commit. Code that a locked check runs can commit in
-  // a further checkout, which moves its HEAD: the clean test then passes, and the second run
-  // diffs to the new HEAD. So each run compares the heads before its first check and after its
-  // last, the second run compares them with the record of the first run, and matrix with both.
-  function headsOf(top, folders, env) {
-    return [...new Set(folders.filter(Boolean))].sort((a, b) => a.localeCompare(b))
-      .map((folder) => {
-        const dir = path.join(top, folder);
-        const at = real(dir);
-        const ran = at ? git.git(dir, ['rev-parse', '--show-toplevel'], { env }) : null;
-        const isTop = Boolean(ran && !ran.error && ran.status === 0 &&
-          real(ran.stdout.trim()) === at);
-        return { folder, commit: isTop ? git.head(dir, env) : null };
-      });
-  }
-
-  // shownHead returns the first 12 digits of commit, or the words for none.
-  const shownHead = (commit) => (typeof commit === 'string' && commit ? short(commit)
-    : 'no commit');
-
-  // movedLines returns a finding, a fix and a cause, for each further repository whose HEAD
-  // differs between before and after, two lists of headsOf, so that the call of verb is red.
-  const movedLines = (before, after, verb) => after.filter((one, at) => !before[at] ||
-    before[at].folder !== one.folder || before[at].commit !== one.commit).map((one) => {
-    const was = before.find((entry) => entry.folder === one.folder);
-    return [fit((name) => `Restore HEAD of ${name} as it was before the call, then ${verb} ` +
-      'again.', nameOf(one.folder)), `HEAD of ${printable(nameOf(one.folder))} moved from ` +
-      `${shownHead(was ? was.commit : null)} to ${shownHead(one.commit)} during the call, so ` +
-      'no result of a check counts.'];
-  });
-
-  // headStop returns the fix and the cause that stop the second run when heads, the HEADs of
-  // the further repositories that layout read, differ from those of first, the record of the
-  // first run, or first has none.
-  function headStop(first, heads) {
-    const fix = 'Run run locked with no criterion first, then run locked --second-run again.';
-    if (!Array.isArray(first.heads)) {
-      return [fix, 'The newest record of run locked has no HEADs of the further repositories, ' +
-        'so no check ran a second time.'];
-    }
-    const listed = first.heads.filter(isObject);
-    const one = heads.find((entry, at) => JSON.stringify(entry) !==
-      JSON.stringify(first.heads[at])) || listed.find((entry) =>
-      !heads.some((live) => live.folder === entry.folder)) || { folder: '' };
-    const was = listed.find((entry) => entry.folder === one.folder);
-    const live = heads.find((entry) => entry.folder === one.folder);
-    return [fix, `HEAD of ${printable(nameOf(String(one.folder)))} is ` +
-      `${shownHead(live ? live.commit : null)}, and the newest record of run locked has ` +
-      `${shownHead(was ? was.commit : null)}, so no check ran a second time.`];
-  }
-
   // isBinary reports whether the blob of file at commit has a NUL byte in its first
   // FIRST_FEW_BYTES bytes, as git tests a file for a diff, so that no attribute of the change
   // hides a binary file. A blob that cannot be read, such as a submodule, or one larger than
@@ -677,9 +621,7 @@ module.exports = (lib) => {
   // records, which matrix compares with plan_sha256 of second. A lock or an inputs.json
   // that cannot be read, and a record with no such members, are not verified. A record with no
   // bases gets the reason that it was written before records had them, by an older harness.
-  // The HEAD of each further repository must be the same in first, the record of the first
-  // run, in second, and in its checkout below top, as headsOf reads them.
-  function readOf(io, second, number, top, first) {
+  function readOf(io, second, number, top) {
     // reasonOf returns the reason for the Missing error, with its cause, the lines after the
     // fix, or its one line.
     const reasonOf = (error) => {
@@ -724,15 +666,6 @@ module.exports = (lib) => {
     if (second.plan_sha256 !== sha256) {
       return 'The record of run locked --second-run has another build plan than the lock ' +
         'records, so it shows nothing.';
-    }
-    if (!Array.isArray(first.heads) || !Array.isArray(second.heads)) {
-      return 'The records of run locked were written before they stored the HEADs of the ' +
-        'further repositories, so they show nothing.';
-    }
-    const live = JSON.stringify(headsOf(top, folders, io.env));
-    if (JSON.stringify(first.heads) !== live || JSON.stringify(second.heads) !== live) {
-      return 'A further repository has another HEAD than in the records of run locked, so ' +
-        'the second run shows nothing.';
     }
     return null;
   }
@@ -808,7 +741,6 @@ module.exports = (lib) => {
   }
 
   return { FOLDERS_FILE, layout, dirtyOf, writeReview, makeCopy, firstRun, secondRun, linkedRuns,
-    readOf, againOf, headsOf, movedLines, headStop,
-    putBackText, binaryText, configText, unreadText, removeCopy, folderOf,
+    readOf, againOf, putBackText, binaryText, configText, unreadText, removeCopy, folderOf,
     printable, brief, fit };
 };

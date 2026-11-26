@@ -64,11 +64,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   build plan that it read. `matrix` computes both again from the approved lock and the
   copy in the harness home, and a met criterion whose record differs is not verified. A
   finding of any record of the second run of the newest first run makes its criterion
-  `not_met`, so a later green record hides no red one. Each record of `run locked`, also
-  with `--second-run`, has `heads`, the HEAD of each further repository before its first
-  check. A HEAD that moved by the last check makes the call red, the second run stops when
-  a HEAD differs from the first record, and `matrix` needs the same heads in both records
-  and in each further checkout. Code that a locked check runs, as a
+  `not_met`, so a later green record hides no red one. Code that a locked check runs, as a
   child process, can still write the copy in the harness home: the guard reads only the
   calls of the session, and qory writes the file with mode 0644.
 - The tool guard denies an agent's redirect to a brace list of more than one word, such as

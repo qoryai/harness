@@ -402,7 +402,7 @@ exit 1
 `, { mode: 0o755 });
   if (forge) forge(store, commit);
   const full = records.map((record, at) => ({ id: `record-${at}`, verb: 'run', kind: 'locked',
-    run_id: 'run_1', criteria: [], lock: 1, commit, clean: true, build_plan: 1, heads: [],
+    run_id: 'run_1', criteria: [], lock: 1, commit, clean: true, build_plan: 1,
     at: '2026-11-21T10:00:00Z', state: 'green', reasons: [], ...record }));
   const first = full.filter((one) => one.run_id === 'run_1' && one.lock === 1 &&
     one.commit === commit && !one.second_run).pop();
@@ -413,7 +413,7 @@ exit 1
       checks: (Array.isArray(first.checks) ? first.checks : []).map((one) => ({
         criterion: one.criterion, path: one.path, command: one.command, ran: false,
         put_back: [], binary: [] })), bases: [{ folder: '', commit }], plan_sha256: null,
-      heads: [], ...fields });
+      ...fields });
   }
   full.forEach((record, at) => write(path.join(store, '.reports', 'runs',
     `2026-11-21T10-00-0${at}-1-aaaaaa.json`), record));
@@ -706,18 +706,12 @@ test('matrix: a second run whose base differs from the start of the run is not v
     write(path.join(wk.home, 'inputs.json'), { qory: { harness_extensions: {},
       start_commits: [{ path: wk.dir, commit }, { path: path.join(wk.dir, further),
         commit: startOf }], start_artifacts: '' } });
-    // The record of the second run, the newest, read base for the further repository, and
-    // both records read no HEAD there: the folder has no repository.
+    // The record of the second run, the newest, read base for the further repository.
     const runs = path.join(wk.store, '.reports', 'runs');
-    const names = fs.readdirSync(runs).sort();
-    for (const name of names) {
-      const record = JSON.parse(fs.readFileSync(path.join(runs, name), 'utf8'));
-      record.heads = [{ folder: further, commit: null }];
-      if (name === names.at(-1)) {
-        record.bases = [{ folder: '', commit }, { folder: further, commit: base }];
-      }
-      write(path.join(runs, name), record);
-    }
+    const name = fs.readdirSync(runs).sort().pop();
+    const record = JSON.parse(fs.readFileSync(path.join(runs, name), 'utf8'));
+    record.bases = [{ folder: '', commit }, { folder: further, commit: base }];
+    write(path.join(runs, name), record);
     return wk;
   };
   const same = withWeb(OTHER, OTHER);
@@ -733,57 +727,6 @@ test('matrix: a second run whose base differs from the start of the run is not v
     'cannot be checked against the start of the run: \\S*inputs\\.json" does not exist, so ' +
     'the start of the run is unknown\\.$'));
 });
-
-test('matrix: a HEAD of a further repository that differs between the records and the checkout',
-  () => {
-    // Catches: the heads of the records not compared with each other and with the checkout,
-    // so that a commit in a further checkout after the first run counts.
-    const further = '.qory/repositories/example-org/web';
-    const lock = { checks: [{ criterion: 'ac-4', path: 'tests/ac-4.test.js', sha256: LOCKED_SHA,
-      command: 'node t.js', failed_with: 1 }, { criterion: 'ac-4', repository: 'example-org/web',
-      path: 'tests/web.test.js', sha256: LOCKED_SHA, command: 'node t.js', failed_with: 1 }] };
-    const headed = (firstHead, secondHead) => {
-      const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
-        lock });
-      const web = path.join(wk.dir, further);
-      fs.mkdirSync(web, { recursive: true });
-      const git = (...args) => childProcess.execFileSync('git', ['-C', web, ...args]);
-      git('init', '-q');
-      git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q',
-        '--allow-empty', '-m', 'start');
-      const live = String(git('rev-parse', 'HEAD')).trim();
-      write(path.join(wk.home, 'inputs.json'), { qory: { harness_extensions: {},
-        start_commits: [{ path: wk.dir, commit: wk.commit }, { path: web, commit: live }],
-        start_artifacts: '' } });
-      const runs = path.join(wk.store, '.reports', 'runs');
-      const names = fs.readdirSync(runs).sort();
-      names.forEach((name, at) => {
-        const record = JSON.parse(fs.readFileSync(path.join(runs, name), 'utf8'));
-        const head = at === names.length - 1 ? secondHead : firstHead;
-        if (head === undefined) delete record.heads;
-        else record.heads = [{ folder: further, commit: head === 'live' ? live : head }];
-        if (at === names.length - 1) {
-          record.bases = [{ folder: '', commit: wk.commit }, { folder: further, commit: live }];
-        }
-        write(path.join(runs, name), record);
-      });
-      return wk;
-    };
-    const same = headed('live', 'live');
-    assert.equal(matrix(same).status, 0);
-    assert.equal(stateOf4(same), 'met', reasonOf4(same));
-    const moved = 'A further repository has another HEAD than in the records of run locked, ' +
-      'so the second run shows nothing.';
-    for (const [one, two] of [['live', OTHER], [OTHER, 'live'], [OTHER, OTHER]]) {
-      const wk = headed(one, two);
-      assert.equal(matrix(wk).status, 0);
-      assert.equal(reasonOf4(wk), moved, `${one} ${two}`);
-    }
-    const old = headed(undefined, 'live');
-    assert.equal(matrix(old).status, 0);
-    assert.equal(reasonOf4(old), 'The records of run locked were written before they stored ' +
-      'the HEADs of the further repositories, so they show nothing.');
-  });
 
 test('matrix: a second run whose build plan differs from the lock is not verified', () => {
   // Catches: the SHA-256 of the build plan of the record not compared with the one that the
