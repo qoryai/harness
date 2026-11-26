@@ -4339,6 +4339,21 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   the build plan. After the lock, `tamper-reviewer` of Verify reads the diff for a locked
   file that a change edited, and for a test that it newly skips; it reads only the diff, so
   it does not see a file that a check changes and restores within one run.
+  In a run, with `QORY_RUN_ID` set, `run locked`, also with `--second-run`, reads the
+  inputs only from `$QORY_HARNESS_HOME/inputs.json`, the copy that qory writes with the
+  bytes of the file of the prompt, and which the tool guard keeps from a write in a session
+  with `qory.review` or `qory.review_session`. The time limits, the start commits and the
+  folder of the build plans come from it. A copy that is missing, a link or no regular
+  file, or a `QORY_HARNESS_HOME` that is no absolute path, exits 3 with "Run run locked in
+  the session that qory started: it reads $QORY_HARNESS_HOME/inputs.json." and the cause.
+  An `--inputs` counts only when its real path is the real path of the copy or its bytes
+  are the bytes of the copy; any other file exits 3 with "Leave out --inputs, or give it
+  $QORY_HARNESS_HOME/inputs.json or a file with its bytes.". An `--artifacts` must be the
+  folder of `qory.start_artifacts` of the copy, or, when that member is `""`, the artifact
+  folder of the session: any other folder exits 3 with "Leave out --artifacts, or give it
+  the artifact folder of the session.". Outside a run, `run locked` reads `--inputs` as
+  before. Code that a locked check runs, as a child process, can still write the copy: the
+  guard reads only the calls of the session, and qory writes the file with mode 0644.
 - `run locked --second-run [--inputs <path>] [--artifacts <folder>]`: the second run of
   Verify, in a Bash call after `run locked`. It runs every locked check again in a copy of
   the checkout, and compares each result with the newest record of `run locked` that
@@ -4349,7 +4364,8 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   of a repository is never a check folder, so a check directly in it has none. A folder
   above is each folder between a check folder and the top folder, and the top folder. The
   base of the run's repository is the lock's `commit`, and the base of a further repository
-  under `.qory/repositories` is its commit in `qory.start_commits` of `--inputs`. The base
+  under `.qory/repositories` is its commit in `qory.start_commits` of the inputs: in a run,
+  of `$QORY_HARNESS_HOME/inputs.json`, as `run locked` reads it. The base
   must exist and HEAD must descend from it: else no check runs again, and the call ends
   red with the reason, such as "The checkout has no commit 9f3a01c2b7de of the lock, so no
   check ran a second time.", which `matrix` gives for each Tests criterion.
@@ -4424,7 +4440,11 @@ replace ref, a graft or a commit graph file changes nothing that they read.
      call red, exit 1.
 
   The record has `second_run: true` and `first`, the id of the record that it compares, so
-  `matrix` never reads it as a first run and never compares it with another first run. Its
+  `matrix` never reads it as a first run and never compares it with another first run. Each
+  record of the second run written after `.reports/check-folders.json`, a stop included,
+  also has `bases`, `[{"folder", "commit"}]` with the base of each repository, null for
+  none, and `plan_sha256`, the SHA-256 of the bytes of the build-plan file whose Files cells
+  it read, null when the lock has no `build_plan` or the store lacks that version. Its
   costs:
   - The locked checks run twice when a file beside them differs from its base. A runner
     that writes a cache beside its tests starts a full second run in every Verify, because
@@ -4854,7 +4874,23 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     result in the second run. A met criterion
     with no such finding is not verified when no such record counts, when the second run
     has no result of its check, or when no check ran a second time, with the reason of the
-    record. A criterion that the first run shows as not met stays `not_met`;
+    record. A finding of any record of the second run whose `first` is the id of that
+    record, with the same run, lock version and commit, clean or not, counts, so a green
+    record after a red one leaves the criterion `not_met`. The newest record counts as
+    verified only when `matrix` computes its `bases` and `plan_sha256` again and gets the
+    same values: the base of the run's repository is the `commit` of the approved lock
+    version, read as `lock --verify --version <N>` reads it; the base of a further
+    repository is its single entry of `qory.start_commits` in
+    `$QORY_HARNESS_HOME/inputs.json` by the real path of its folder; and the build plan is
+    the version that `build_plan` of the lock records, in the folder of
+    `qory.start_artifacts` of that file, else in the artifact folder. A record whose base
+    differs is not verified, with "The record of run locked --second-run has another base
+    commit than the start of the run, so it shows nothing."; one whose build plan differs,
+    with "The record of run locked --second-run has another build plan than the start of
+    the run, so it shows nothing."; and a lock or a copy in the harness home that cannot be
+    read, with "The record of run locked --second-run cannot be checked against the start
+    of the run:" and the cause. A record with no `bases` or no `plan_sha256` is not
+    verified either. A criterion that the first run shows as not met stays `not_met`;
   - a criterion whose check is `Demo: <title>`: the newest `demo-evidence` of the scenario
     with that title in the store. With a verdict `passed` on the commit of HEAD and film or
     pictures, it is `met`, with the evidence `Demo video: scenario-N` or

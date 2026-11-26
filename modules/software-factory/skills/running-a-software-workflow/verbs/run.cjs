@@ -9,7 +9,8 @@
 // change, as checks.cjs lock --verify does in Build. Verify runs the locked checks that bind,
 // on the clean checkout of the submitted commit, and then `run locked --second-run`, which
 // runs them again in a copy with the unlisted files beside them as on their base commit
-// (lib/second-run.cjs).
+// (lib/second-run.cjs). In a run, run locked reads the start of the run only from
+// $QORY_HARNESS_HOME/inputs.json (lib/start.cjs, homeStart), with or without --second-run.
 'use strict';
 
 const path = require('node:path');
@@ -84,8 +85,11 @@ module.exports = (lib) => {
     return null;
   }
 
-  function run(io, kind, paths, inputs, artifacts, again = false) {
-    const start = starts.readStart(io.cwd, inputs, io.env);
+  function run(io, kind, paths, given, artifacts, again = false) {
+    const home = kind === 'locked' && io.env.QORY_RUN_ID
+      ? starts.homeStart(io, given, artifacts) : null;
+    const inputs = home ? home.inputs : given;
+    const start = home ? home.start : starts.readStart(io.cwd, inputs, io.env);
     const pinned = starts.planIo(io, artifacts, start);
     if (kind === 'locked') return runLocked(io, pinned, paths, inputs, again && start);
     const plan = lib.readPlan(pinned);
@@ -270,9 +274,16 @@ module.exports = (lib) => {
     const resultFile = row && row.resultFile && runner.relative(work.top, row.resultFile);
     // The second run writes the folders and the changed files for the tamper review first, so
     // that the review has them also when no check runs again.
+    const planned = again ? plannedFiles(pinned, lock) : null;
     const folders = again ? secondRuns.layout(io, { top: work.top, lock, commits: again.commits,
-      ...plannedFiles(pinned, lock), resultFile: resultFile || null,
+      kept: planned.kept, problem: planned.problem, resultFile: resultFile || null,
       shown: (file) => secrets.shown(file, values), record: record.id }) : null;
+    // Each record of the second run from here on has the bases and the build plan that it
+    // read, which matrix computes again from the run's start.
+    if (again) {
+      Object.assign(base, { bases: folders.map((repo) => ({ folder: repo.folder,
+        commit: repo.base || null })), plan_sha256: planned.sha256 });
+    }
     if (!resultFile) {
       return done('red', [['Set the Result file of targeted in the build plan to a path in the ' +
         'checkout, then push it.', 'Without it no test of a locked check counts, so the ' +
@@ -367,22 +378,23 @@ module.exports = (lib) => {
     return { results, byCheck, swapped };
   }
 
-  // plannedFiles returns { kept } for the second run: the files that the Files cells of the
-  // build-plan version that lock records name, in the folder of the build plan of pinned, or
-  // no file when lock records none. A plan that Build pushes after the lock adds no file. It
-  // returns { kept, problem } when that folder lacks the version: the fix and the cause, so
-  // that no check runs again, as for a missing base.
+  // plannedFiles returns { kept, sha256 } for the second run: the files that the Files cells
+  // of the build-plan version that lock records name, in the folder of the build plan of
+  // pinned, and the SHA-256 of the bytes of that file; no file and null when lock records
+  // none. A plan that Build pushes after the lock adds no file. It returns { kept, sha256,
+  // problem } when that folder lacks the version: the fix and the cause, so that no check
+  // runs again, as for a missing base.
   function plannedFiles(pinned, lock) {
     const recorded = isObject(lock.data.build_plan) ? lock.data.build_plan.version : null;
-    if (!Number.isInteger(recorded)) return { kept: new Set() };
+    if (!Number.isInteger(recorded)) return { kept: new Set(), sha256: null };
     const plan = lib.planAt(lib.artifactFolder(pinned), pinned, recorded);
     if (!plan) {
-      return { kept: new Set(), problem: [`Pull build-plan version ${recorded}, then run ` +
-        'locked --second-run again.', `The lock records build-plan version ${recorded}, and ` +
-        'the pulled artifacts lack it, so no check ran a second time.'] };
+      return { kept: new Set(), sha256: null, problem: [`Pull build-plan version ${recorded}, ` +
+        'then run locked --second-run again.', `The lock records build-plan version ` +
+        `${recorded}, and the pulled artifacts lack it, so no check ran a second time.`] };
     }
     return { kept: new Set(plan.deliverables.flatMap((one) => one.paths)
-      .filter((file) => !file.endsWith('/'))) };
+      .filter((file) => !file.endsWith('/'))), sha256: plan.sha256 };
   }
 
   // runAgain runs the second run, after the checks of the call passed the tests of runLocked: it

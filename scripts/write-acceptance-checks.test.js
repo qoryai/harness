@@ -377,6 +377,11 @@ exit 9
   w.inputs = path.join(fresh('in'), 'inputs.json');
   fs.writeFileSync(w.inputs, JSON.stringify({ qory: { harness_extensions: {},
     start_commits: [{ path: w.repo, commit: w.start }], start_artifacts: w.artifacts } }));
+  // qory writes the same bytes to $QORY_HARNESS_HOME/inputs.json, which run locked reads in a
+  // run. The home is set here, never taken from the process that runs the tests.
+  w.home = fresh('harness');
+  fs.copyFileSync(w.inputs, path.join(w.home, 'inputs.json'));
+  w.env.QORY_HARNESS_HOME = w.home;
   return w;
 }
 

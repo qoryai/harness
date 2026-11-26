@@ -7,7 +7,11 @@
 // second run of that record, `run locked --second-run`, changes the state: a check whose
 // result differs between the two runs, or a binary file beside it, makes its criterion not
 // met, and a met criterion with no such record, or with no result of the second run, is not
-// verified (lib/second-run.cjs). A record of a second run is never a first record. A
+// verified (lib/second-run.cjs). A finding of any record of the second run of that first
+// record makes its criterion not met, so a later green record hides no red one. A met
+// criterion is verified only when matrix computes the bases and the build plan of the newest
+// record again, from the lock and $QORY_HARNESS_HOME/inputs.json, and they are the same
+// (readOf of lib/second-run.cjs). A record of a second run is never a first record. A
 // criterion with a demo check reads the newest demo-evidence of the scenario with that
 // title. The criteria, the
 // demo-evidence and the build ledger are pulled from the run API, as lock --verify pulls the
@@ -65,18 +69,25 @@ module.exports = (lib) => {
 
   const secondRuns = require('../lib/second-run.cjs')(lib);
 
-  // withSecond returns got, the state of a criterion by byTests, as the second run second
-  // changes it: a met criterion is not verified when the second run has no result of one of
-  // its checks, and not met with each finding of the second run first in its evidence. A
-  // criterion that the first run shows as not met stays not met. With no second run that
-  // counts, a met criterion is not verified, for reason.
-  function withSecond(got, second, checks, id, reason) {
+  // withSecond returns got, the state of a criterion by byTests, as the second runs change
+  // it: not met with each finding of any record of linked first in its evidence; else a met
+  // criterion is not verified when second, the newest record that counts, has no result of
+  // one of its checks, or when read() returns the reason that second read another start of
+  // the run. A criterion that the first run shows as not met stays not met. With no second
+  // run that counts, a met criterion is not verified, for reason.
+  function withSecond(got, { second, linked, read }, checks, id, reason) {
     if (!got.state) return got;
-    if (!second) return got.state === 'met' ? { reason } : got;
+    const findings = [...new Set(linked.flatMap((one) =>
+      secondRuns.againOf(one, checks, id).findings || []))];
+    if (findings.length) {
+      return { state: 'not_met', text: cut([...findings, got.text].join(' '), 2000) };
+    }
+    if (got.state !== 'met') return got;
+    if (!second) return { reason };
     const found = secondRuns.againOf(second, checks, id);
-    if (found.reason) return got.state === 'met' ? { reason: found.reason } : got;
-    if (!found.findings.length) return got;
-    return { state: 'not_met', text: cut([...found.findings, got.text].join(' '), 2000) };
+    if (found.reason) return { reason: found.reason };
+    const distrust = read();
+    return distrust ? { reason: distrust } : got;
   }
 
   // byTests returns { state, text } of a criterion with a locked check from the checks of the
@@ -203,6 +214,15 @@ module.exports = (lib) => {
     const record = secondRuns.firstRun(root, number, commit, io.env.QORY_RUN_ID);
     const second = record &&
       secondRuns.secondRun(root, record, number, commit, io.env.QORY_RUN_ID);
+    // The bases and the build plan of second are computed again once, for the first met
+    // criterion that rests on it.
+    let distrust;
+    const runs = { second, linked: record
+      ? secondRuns.linkedRuns(root, record, number, commit, io.env.QORY_RUN_ID) : [],
+    read: () => {
+      if (distrust === undefined) distrust = secondRuns.readOf(io, second, number, top);
+      return distrust;
+    } };
     const noSecond = `No clean record of run locked --second-run of version ${number} on ` +
       `${commit.slice(0, 12)} compares the newest first run.`;
     const matrix = [];
@@ -212,7 +232,7 @@ module.exports = (lib) => {
       let got;
       if (demo) got = byDemo(evidence(), demo[1].trim(), commit);
       else if (record) {
-        got = withSecond(byTests(record.checks, criterion.id), second, record.checks,
+        got = withSecond(byTests(record.checks, criterion.id), runs, record.checks,
           criterion.id, noSecond);
       }
       else {

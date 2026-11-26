@@ -11,6 +11,7 @@
 // approved proposal in the same folder.
 'use strict';
 
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -183,15 +184,24 @@ module.exports = (lib) => {
     }
   }
 
-  // planAt returns { version, deliverables } of build-plan version number in root, as
-  // readPlan reads them, or null when index.json of root does not list that version, as
-  // planListed reads it, or root lacks its file.
+  // planAt returns { version, deliverables, sha256 } of build-plan version number in root:
+  // the deliverables as readPlan reads them, and the SHA-256 of the bytes of the file, read
+  // once. It returns null when index.json of root does not list that version, as planListed
+  // reads it, or root lacks its file.
   function planAt(root, io, number) {
     const name = planListed(root, io, number);
     const file = name && path.join(root, 'build-plan', name, `v${number}`, FILE);
     if (!file || !fs.existsSync(file)) return null;
-    const text = readFile(file, `build-plan version ${number}`).replace(/\r\n?/g, '\n');
-    return { version: number, deliverables: deliverablesOf(text) };
+    let bytes;
+    try {
+      bytes = fs.readFileSync(file);
+    } catch {
+      throw new Missing('Name a file that exists and can be read.\nbuild-plan version ' +
+        `${number} cannot be read.`);
+    }
+    const text = bytes.toString('utf8').replace(/\r\n?/g, '\n');
+    return { version: number, deliverables: deliverablesOf(text),
+      sha256: crypto.createHash('sha256').update(bytes).digest('hex') };
   }
 
   // deliverablesOf returns the deliverables of the table ## Deliverables of text, as readPlan

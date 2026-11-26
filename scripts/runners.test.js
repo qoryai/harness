@@ -3458,6 +3458,100 @@ test('run locked: a bad file of --inputs exits 3', () => {
   }
 });
 
+// inRun returns the options of a call of run locked in a run: QORY_RUN_ID set, and
+// QORY_HARNESS_HOME a new folder whose inputs.json has text, unless text is null. A qory first
+// on PATH exits 1, so that a call that passes the tests of the inputs stops at the pull of
+// the lock and reaches no qory of the machine.
+function inRun(text) {
+  files += 1;
+  const home = path.join(tmp, `home-${files}`);
+  const bin = path.join(home, 'bin');
+  fs.mkdirSync(bin, { recursive: true });
+  fs.writeFileSync(path.join(bin, 'qory'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  if (text !== null) fs.writeFileSync(path.join(home, 'inputs.json'), text);
+  return { home, env: { QORY_RUN_ID: 'run_1', QORY_HARNESS_HOME: home,
+    PATH: `${bin}${path.delimiter}${process.env.PATH}` } };
+}
+
+// The first line of a call in a run that read its inputs and stopped at the pull of the lock.
+const PULL = 'Run `qory artifact pull acceptance-lock`, then verify again.';
+const HOME_FIX = 'Run run locked in the session that qory started: it reads ' +
+  '$QORY_HARNESS_HOME/inputs.json.';
+
+test('run locked in a run: a forged start_commits of --inputs exits 3', () => {
+  // Catches: the start of the run read from --inputs, a file that the agent chooses.
+  const dir = lockedCheckout();
+  const good = inputsFile({ qory: { harness_extensions: {} } });
+  const run = inRun(fs.readFileSync(good));
+  const forged = inputsFile({ qory: { harness_extensions: {},
+    start_commits: [{ path: dir, commit: 'f'.repeat(40) }] } });
+  for (const again of [[], ['--second-run']]) {
+    const got = call(dir, ['run', 'locked', ...again, '--inputs', forged], run);
+    assert.equal(got.status, 3, got.out);
+    assert.deepEqual(got.lines.slice(0, 1), ['Leave out --inputs, or give it ' +
+      '$QORY_HARNESS_HOME/inputs.json or a file with its bytes.']);
+    assert.match(got.lines[1], /^ {2}"\.\.\..*inputs\.json" is another file with other bytes, so the start of the run in it counts for nothing\.$/);
+    // The home copy, a file with its bytes and no --inputs pass the test and reach the pull.
+    for (const inputs of [[], ['--inputs', good], ['--inputs', path.join(run.home, 'inputs.json')]]) {
+      const passed = call(dir, ['run', 'locked', ...again, ...inputs], run);
+      assert.equal(passed.status, 3, passed.out);
+      assert.equal(passed.lines[0], PULL, inputs.join(' '));
+    }
+  }
+});
+
+test('run locked in a run: an empty start_artifacts takes only the artifact folder of the session',
+  () => {
+    // Catches: an --artifacts of another folder taken when qory.start_artifacts is empty.
+    const dir = lockedCheckout();
+    const run = inRun(JSON.stringify({ qory: { harness_extensions: {},
+      start_commits: [{ path: dir, commit: sh(dir, 'rev-parse', 'HEAD') }],
+      start_artifacts: '' } }));
+    const forged = path.join(tmp, `forged-${files}`);
+    fs.cpSync(path.join(dir, '.qory/artifacts'), forged, { recursive: true });
+    for (const again of [[], ['--second-run']]) {
+      const got = call(dir, ['run', 'locked', ...again, '--artifacts', forged], run);
+      assert.equal(got.status, 3, got.out);
+      assert.deepEqual(got.lines.slice(0, 1),
+        ['Leave out --artifacts, or give it the artifact folder of the session.']);
+      assert.match(got.lines[1],
+        /^ {2}qory\.start_artifacts in inputs\.json is empty, and ".*" is another folder\.$/);
+      for (const artifacts of [[], ['--artifacts', '.qory/artifacts']]) {
+        const passed = call(dir, ['run', 'locked', ...again, ...artifacts], run);
+        assert.equal(passed.status, 3, passed.out);
+        assert.equal(passed.lines[0], PULL, artifacts.join(' '));
+      }
+    }
+  });
+
+test('run locked in a run: no inputs.json in the harness home exits 3', () => {
+  // Catches: a call in a run that reads --inputs, or no inputs, when the home has no copy.
+  const dir = lockedCheckout();
+  const good = inputsFile({ qory: { harness_extensions: {} } });
+  const missing = inRun(null);
+  const linked = inRun(null);
+  fs.symlinkSync(good, path.join(linked.home, 'inputs.json'));
+  const folder = inRun(null);
+  fs.mkdirSync(path.join(folder.home, 'inputs.json'));
+  const unset = { env: { ...missing.env } };
+  delete unset.env.QORY_HARNESS_HOME;
+  const relative = { env: { ...missing.env, QORY_HARNESS_HOME: 'home' } };
+  const cases = [[unset, 'QORY_HARNESS_HOME is not set'],
+    [relative, 'QORY_HARNESS_HOME is no absolute path'],
+    [missing, '".*inputs\\.json" does not exist'], [linked, '".*inputs\\.json" is a link'],
+    [folder, '".*inputs\\.json" is no regular file']];
+  for (const [run, cause] of cases) {
+    for (const args of [[], ['--second-run'], ['--inputs', good]]) {
+      const got = call(dir, ['run', 'locked', ...args], run);
+      assert.equal(got.status, 3, got.out);
+      assert.equal(got.lines[0], HOME_FIX, `${cause} ${args.join(' ')}`);
+      assert.match(got.lines[1], new RegExp(`^ {2}${cause}, so the start of the run is unknown\\.$`));
+    }
+  }
+  // Outside a run, run locked reads --inputs, as before.
+  assert.equal(call(dir, ['run', 'locked', '--inputs', good]).status, 0);
+});
+
 test('run locked: a start from a subfolder exits 3 with a line that names run locked', () => {
   const dir = lockedCheckout();
   const got = call(dir, ['run', 'locked'], { cwd: path.join(dir, 'tests'),
@@ -3667,6 +3761,30 @@ test('run locked --second-run: a lock commit that the checkout lacks runs no che
   assert.equal(record.not_run, 'The checkout has no commit bbbbbbbbbbbb of the lock, so no ' +
     'check ran a second time.');
   assert.equal(folders(dir)[0].problem, record.not_run);
+});
+
+test('run locked --second-run: each record has the bases and the build plan that it read', () => {
+  // Catches: a record of the second run without the bases or the SHA-256 of the build plan,
+  // which matrix computes again.
+  const { dir, commit } = againCheckout();
+  commitFiles(dir, 'plant', { 'checks/runner-settings': 'pass\n' });
+  assert.equal(twice(dir).status, 1);
+  const plan = sha256(path.join(dir, '.qory/artifacts/build-plan/main/v1/build-plan.md'));
+  const record = lastRecord(dir);
+  assert.deepEqual([record.bases, record.plan_sha256], [[{ folder: '', commit }], plan]);
+  // A run that stops before any check runs again has them too, with null for no base; a lock
+  // with no build plan has none.
+  const stopped = checkout();
+  commitFiles(stopped, 'checks', { 'checks/login.test.js': LOGIN_CHECK,
+    'src/login.js': 'exports.ok = true;\n', 'checks/fixture': 'x\n' });
+  lockOf(stopped, [{ checks: [{ criterion: 'ac-1', path: 'checks/login.test.js',
+    command: 'node tool/runner.js checks/login.test.js' }] }]);
+  assert.equal(twice(stopped).status, 1);
+  const stop = lastRecord(stopped);
+  assert.equal(typeof stop.not_run, 'string');
+  assert.deepEqual([stop.bases, stop.plan_sha256], [[{ folder: '', commit: null }], null]);
+  // The first run has neither.
+  assert.deepEqual(['bases', 'plan_sha256'].filter((name) => name in records(dir).at(-2)), []);
 });
 
 test('run locked --second-run: no temporary folder stays after green, red and exit 3', () => {

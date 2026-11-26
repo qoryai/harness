@@ -8,6 +8,8 @@
 // its commit in qory.start_commits. An untracked file in a check folder is never copied. Every
 // locked check then runs once more in the copy, and a check whose result differs between the
 // two runs is a finding, as is a binary file that the change adds or changes in a check folder.
+// Each record of the second run has the bases and the SHA-256 of the build plan that it read,
+// and matrix computes both again from the lock and $QORY_HARNESS_HOME/inputs.json (readOf).
 'use strict';
 
 const fs = require('node:fs');
@@ -116,6 +118,7 @@ function aboveOf(folder) {
 
 module.exports = (lib) => {
   const { Missing, artifactFolder, isObject, writeJson } = lib;
+  const starts = require('./start.cjs')(lib);
 
   const short = (commit) => commit.slice(0, 12);
 
@@ -534,17 +537,96 @@ module.exports = (lib) => {
     return swapped ? null : newest;
   }
 
+  // secondRecords returns the records of the second run for the lock number on commit,
+  // written in the run runId, oldest first.
+  const secondRecords = (root, number, commit, runId) => lib.readRecords(root)
+    .filter((record) => record.verb === 'run' && record.kind === 'locked' &&
+      record.second_run === true && record.run_id === runId && record.lock === number &&
+      record.commit === commit);
+
   // secondRun returns the newest record of the second run for the lock number on commit,
   // written in the run runId, when it compares the record first, has no uncommitted change and
   // no `changed` list, and has its checks or the reason that none ran, else null.
   function secondRun(root, first, number, commit, runId) {
-    const newest = lib.readRecords(root).filter((record) => record.verb === 'run' &&
-      record.kind === 'locked' && record.second_run === true && record.run_id === runId &&
-      record.lock === number && record.commit === commit).pop();
+    const newest = secondRecords(root, number, commit, runId).pop();
     if (!newest || typeof first.id !== 'string' || newest.first !== first.id ||
       newest.clean !== true) return null;
     if (Array.isArray(newest.changed) && newest.changed.length) return null;
     return Array.isArray(newest.checks) || typeof newest.not_run === 'string' ? newest : null;
+  }
+
+  // linkedRuns returns every record of the second run for the lock number on commit, written
+  // in the run runId, that compares the record first and has its checks or the reason that
+  // none ran, clean or not. A finding of any of them counts, so that a later green record
+  // hides no red one.
+  function linkedRuns(root, first, number, commit, runId) {
+    if (typeof first.id !== 'string') return [];
+    return secondRecords(root, number, commit, runId).filter((record) =>
+      record.first === first.id &&
+      (Array.isArray(record.checks) || typeof record.not_run === 'string'));
+  }
+
+  // readOf returns null when the record second, as secondRun returns it, read the bases and
+  // the build plan of the start of the run, else the reason that it is not verified. matrix
+  // computes them again: the base of the run's repository is the commit of the lock version
+  // number, as lock --verify reads it; the base of a further repository is its single entry
+  // of qory.start_commits in $QORY_HARNESS_HOME/inputs.json, by the real path of its folder
+  // below top; and the build plan is the version of the lock in the folder of
+  // qory.start_artifacts, else in the artifact folder of the session. A lock or an inputs.json
+  // that cannot be read, and a record with no such members, are not verified.
+  function readOf(io, second, number, top) {
+    // reasonOf returns the reason for the Missing error, with its cause, the lines after the
+    // fix, or its one line.
+    const reasonOf = (error) => {
+      const lines = [...error.message.split('\n'), ...(error.more || [])];
+      return lib.cut('The record of run locked --second-run cannot be checked against the ' +
+        `start of the run: ${(lines.length > 1 ? lines.slice(1) : lines).join(' ')}`, 2000);
+    };
+    let lock;
+    let start;
+    try {
+      ({ start } = starts.homeStart(io, undefined, undefined));
+      const { lockType, readLock } = lib.lockReader;
+      lock = readLock(io, lockType(io), number, 'matrix');
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+      return reasonOf(error);
+    }
+    if (!lock.data) {
+      return reasonOf(new Missing('', [`The stored ${lock.what} differs from index.json.`]));
+    }
+    const folders = [...new Set(['', ...lock.files.map((one) => one.folder)])]
+      .sort((a, b) => a.localeCompare(b));
+    const bases = folders.map((folder) => {
+      if (folder === '') {
+        return { folder, commit: typeof lock.data.commit === 'string' ? lock.data.commit : null };
+      }
+      const at = real(path.join(top, folder));
+      const commits = [...new Set(start.commits.filter((one) => at && real(one.path) === at)
+        .map((one) => one.commit))];
+      return { folder, commit: commits.length === 1 ? commits[0] : null };
+    });
+    const recorded = isObject(lock.data.build_plan) ? lock.data.build_plan.version : null;
+    let sha256 = null;
+    if (Number.isInteger(recorded)) {
+      const root = start.artifacts ? real(start.artifacts) || start.artifacts
+        : artifactFolder(io);
+      try {
+        const plan = lib.planAt(root, io, recorded);
+        sha256 = plan ? plan.sha256 : null;
+      } catch (error) {
+        if (!(error instanceof Missing)) throw error;
+      }
+    }
+    if (JSON.stringify(second.bases) !== JSON.stringify(bases)) {
+      return 'The record of run locked --second-run has another base commit than the start ' +
+        'of the run, so it shows nothing.';
+    }
+    if (second.plan_sha256 !== sha256) {
+      return 'The record of run locked --second-run has another build plan than the start of ' +
+        'the run, so it shows nothing.';
+    }
+    return null;
   }
 
   // putBackText returns the finding of a check whose result differs between the two runs,
@@ -609,6 +691,6 @@ module.exports = (lib) => {
     return findings.length || !reason ? { findings } : { reason };
   }
 
-  return { FOLDERS_FILE, layout, dirtyOf, makeCopy, firstRun, secondRun, againOf, putBackText,
-    binaryText, configText, removeCopy, folderOf, printable, brief, fit };
+  return { FOLDERS_FILE, layout, dirtyOf, makeCopy, firstRun, secondRun, linkedRuns, readOf,
+    againOf, putBackText, binaryText, configText, removeCopy, folderOf, printable, brief, fit };
 };

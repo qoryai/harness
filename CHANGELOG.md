@@ -44,6 +44,23 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   build plan does not name gives a false finding. A file beside the checks that a plan
   pushed after the lock names is put back, and gives a finding when it changes a result. A
   lock with no `build_plan` keeps no file.
+  In a run, `run locked`, with or without `--second-run`, reads the start of the run only
+  from `$QORY_HARNESS_HOME/inputs.json`, which qory writes with the bytes of the file of the
+  prompt and which the tool guard keeps from a write in a review session. Before this
+  change, an `--inputs` file that the agent wrote could move the base of a further
+  repository, and an `--artifacts` folder could change the build plan whose Files cells the
+  second run keeps. An `--inputs` that is not that file and has other bytes exits 3 with
+  "Leave out --inputs, or give it $QORY_HARNESS_HOME/inputs.json or a file with its
+  bytes.", and a missing copy with "Run run locked in the session that qory started: it
+  reads $QORY_HARNESS_HOME/inputs.json.". With an empty `qory.start_artifacts`,
+  `--artifacts` must be the artifact folder of the session. Each record of the second run
+  has `bases`, the base commit of each repository, and `plan_sha256`, the SHA-256 of the
+  build plan that it read. `matrix` computes both again from the approved lock and the
+  copy in the harness home, and a met criterion whose record differs is not verified. A
+  finding of any record of the second run of the newest first run makes its criterion
+  `not_met`, so a later green record hides no red one. Code that a locked check runs, as a
+  child process, can still write the copy in the harness home: the guard reads only the
+  calls of the session, and qory writes the file with mode 0644.
 - The workflow `triage-review`, which sorts the feedback that a person gave on a change into
   points: a fix, a change of a criterion, or a question. With it come the skills
   `workflow-triage-review` and `sorting-feedback`, the agent `feedback-triager`, the custom type

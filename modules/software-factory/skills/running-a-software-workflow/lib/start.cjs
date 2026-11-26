@@ -14,6 +14,9 @@
 // With --inputs, a file without either member exits 3, as one without harness_extensions
 // does: qory writes both in every run. Without --inputs, the base is --base, and the build
 // plan comes from --artifacts, else from the artifact folder of the session.
+// qory writes the same bytes to the file of the prompt and to $QORY_HARNESS_HOME/inputs.json,
+// which the tool guard keeps from a write in a review session. In a run, run locked reads only
+// the second file (homeStart): --inputs counts only as that file or a file with its bytes.
 'use strict';
 
 const fs = require('node:fs');
@@ -25,6 +28,12 @@ const secrets = require('./secrets.cjs');
 
 // A full commit id: 40 lower-case hexadecimal digits for SHA-1, 64 for SHA-256.
 const FULL = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+
+// The copy of inputs.json that qory writes in the harness home, and the fix of a call that
+// cannot read it.
+const HOME_FILE = 'inputs.json';
+const HOME_FIX = 'Run run locked in the session that qory started: it reads ' +
+  '$QORY_HARNESS_HOME/inputs.json.';
 
 // The line of an --artifacts without a folder, or given twice.
 const ARTIFACTS_USAGE = 'Give --artifacts once, with the path of the folder of the pulled ' +
@@ -163,7 +172,75 @@ module.exports = (lib) => {
     return base;
   }
 
-  return { readStart, planIo, baseOf };
+  // homeInputs returns { file, bytes } of $QORY_HARNESS_HOME/inputs.json of env, or throws
+  // Missing with HOME_FIX: for a QORY_HARNESS_HOME that is no absolute path, and for a file
+  // that is missing, a link, no regular file or larger than readQory reads.
+  function homeInputs(env) {
+    const home = env.QORY_HARNESS_HOME;
+    const no = (why) => new Missing(HOME_FIX, [`${why}, so the start of the run is unknown.`]);
+    if (typeof home !== 'string' || !path.isAbsolute(home)) {
+      throw no(home ? 'QORY_HARNESS_HOME is no absolute path' : 'QORY_HARNESS_HOME is not set');
+    }
+    const file = path.join(home, HOME_FILE);
+    let stat;
+    try {
+      stat = fs.lstatSync(file);
+    } catch {
+      throw no(`${where(file, env)} does not exist`);
+    }
+    if (stat.isSymbolicLink()) throw no(`${where(file, env)} is a link`);
+    if (!stat.isFile()) throw no(`${where(file, env)} is no regular file`);
+    if (stat.size > extensions.MAX_INPUTS) {
+      throw no(`${where(file, env)} has more than ${extensions.MAX_INPUTS} bytes`);
+    }
+    try {
+      return { file, bytes: fs.readFileSync(file) };
+    } catch {
+      throw no(`${where(file, env)} cannot be read`);
+    }
+  }
+
+  // sameBytes reports whether the regular file at file has the bytes of bytes. A file that is
+  // no regular file, such as a FIFO, is never read.
+  function sameBytes(file, bytes) {
+    try {
+      const stat = fs.statSync(file);
+      return stat.isFile() && stat.size === bytes.length && fs.readFileSync(file).equals(bytes);
+    } catch {
+      return false;
+    }
+  }
+
+  // homeStart returns { inputs, start } for run locked in a run: inputs is the path of
+  // $QORY_HARNESS_HOME/inputs.json, as homeInputs reads it, and start its start, as readStart
+  // returns it. inputs given, the path of --inputs, counts only when its real path is the real
+  // path of that file or its bytes are the bytes of that file. artifacts, the path of
+  // --artifacts, must be the artifact folder of the session when qory.start_artifacts is
+  // empty; planIo tests it against a start_artifacts that is set. Any other file or folder
+  // exits 3.
+  function homeStart(io, given, artifacts) {
+    const home = homeInputs(io.env);
+    if (given !== undefined) {
+      const file = path.resolve(io.cwd, given);
+      if (real(file) !== real(home.file) && !sameBytes(file, home.bytes)) {
+        throw new Missing('Leave out --inputs, or give it $QORY_HARNESS_HOME/inputs.json or a ' +
+          'file with its bytes.', [`${where(file, io.env)} is another file with other bytes, ` +
+          'so the start of the run in it counts for nothing.']);
+      }
+    }
+    const start = readStart(io.cwd, home.file, io.env);
+    if (artifacts !== undefined && start.artifacts === null) {
+      const folder = path.resolve(io.cwd, artifacts);
+      if ((real(folder) || folder) !== lib.artifactFolder(io)) {
+        throw new Missing('Leave out --artifacts, or give it the artifact folder of the session.',
+          [`qory.start_artifacts in inputs.json is empty, and ${where(folder, io.env)} is ` +
+          'another folder.']);
+      }
+    }
+    return { inputs: home.file, start };
+  }
+
+  return { readStart, planIo, baseOf, homeInputs, homeStart };
 };
 
 module.exports.ARTIFACTS_USAGE = ARTIFACTS_USAGE;

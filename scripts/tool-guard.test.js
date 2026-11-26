@@ -4806,7 +4806,7 @@ test('a session with qory.review or qory.review_session writes no inputs.json of
   // A shell command of the main session or an agent of a review session.
   const inputs = path.join(review.home, 'inputs.json');
   for (const command of [`echo '{}' > ${inputs}`, `cp ${LOCKED} ${inputs}`, `rm ${inputs}`,
-    `cd ${review.home} && echo x > inputs.json`]) {
+    `mv ${LOCKED} ${inputs}`, `cd ${review.home} && echo x > inputs.json`]) {
     firstLine(review.call(bashAs(command)), INPUTS_KEPT);
     firstLine(review.call(bashAs(command, 'worker')), INPUTS_KEPT);
   }

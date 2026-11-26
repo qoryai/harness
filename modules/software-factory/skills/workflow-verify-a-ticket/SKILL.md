@@ -22,7 +22,9 @@ lists it. When one of the first three skills cannot be loaded, start nothing and
 
 Each command of this skill that starts with `<skill folder>/checks.cjs` is the checks script
 of `running-a-workflow`. `<inputs>` is the path of the input file from the prompt, which
-ends in `/in/inputs.json`. `<folder>` is the artifact folder that the pull prints. `<start>`
+ends in `/in/inputs.json`. qory writes the same bytes to `$QORY_HARNESS_HOME/inputs.json`.
+`run locked` reads only that copy in a run, and takes as `--inputs` only that file or a file
+with its bytes. `<folder>` is the artifact folder that the pull prints. `<start>`
 is the folder in `qory.start_artifacts` of the input file. When `qory.start_artifacts` is
 `""`, the run pulled no artifacts at the start, and `<start>` is `<folder>`. `<reports>` is
 the report folder, `qory.review_session.reports`. `<suite>` is the result of the full suite,
@@ -85,16 +87,19 @@ the two walkthrough agents.
      is "Approve acceptance lock version <M>, then run Verify again."
    - With 2, 4, or 3 with another first line, end as "Failures" lists for the checks script.
 5. Run `<skill folder>/checks.cjs run locked --inputs <inputs>` from the working folder,
-   once. It runs the locked checks on the checkout of the commit
-   under review and writes its record under `<folder>/.reports/runs/`. With 0 or 1, go on:
+   once. It reads the start of the run from `$QORY_HARNESS_HOME/inputs.json`, runs the
+   locked checks on the checkout of the commit under review and writes its record under
+   `<folder>/.reports/runs/`. With 0 or 1, go on:
    a red check is a result, and `matrix` reads it. With 2, 3 or 4, end as "Failures" lists
    for the checks script.
    - 5a. Run `<skill folder>/checks.cjs run locked --second-run --inputs <inputs>` from the
      working folder, once, in a Bash call after the call of step 5. It runs each locked
      check again in a copy of the checkout, in which each file beside the checks that the
      lock and the build-plan version that it records do not list is as on its base commit.
-     It also writes `<folder>/.reports/check-folders.json` for tamper-reviewer. With 0 or 1,
-     go on: `matrix` reads its record, and a check whose result differs between the two runs
+     It also writes `<folder>/.reports/check-folders.json` for tamper-reviewer. Its record
+     has the base commits and the build plan that it read from
+     `$QORY_HARNESS_HOME/inputs.json`. With 0 or 1, go on: `matrix` reads every record of
+     the second run, and a check whose result differs between the two runs in any of them
      makes its criterion not met. With 2, 3 or 4, end as "Failures" lists for the checks
      script.
 6. Run `<skill folder>/checks.cjs matrix --version <N>` once. It pulls the criteria, the

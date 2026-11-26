@@ -7,6 +7,7 @@
 
 const assert = require('node:assert/strict');
 const childProcess = require('node:child_process');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -310,16 +311,24 @@ const check = (criterion, state, extra = {}) => ({ criterion, path: `tests/${cri
   timed_out: false, seconds: 1, log: 'x.log',
   counts: { tests: 2, failed: state === 'green' ? 0 : 1, skipped: 0 }, ...extra });
 
-// work returns { dir, store, server, bin, commit, plugin }: a checkout with one commit, the
-// local store of the run with the approved criteria of the testdata, a copy of it that stands
-// for the run API, a folder with a fake qory whose pull prints that copy, and a plugin
-// folder. Each option adds one part: records, ledger, evidence, and the layout of the plugin
-// folder. forge changes the local store after the copy, as an agent can, and down lists the
-// types that the fake qory cannot pull. second is the record of the second run after the
+// The SHA-256 of a locked file in the lock of work(), and the repositories of the run.
+const LOCKED_SHA = 'c'.repeat(64);
+const REPOSITORIES = 'example-org/shop,example-org/web';
+
+// work returns { dir, store, server, bin, commit, plugin, home }: a checkout with one commit,
+// the local store of the run with the approved criteria of the testdata, a copy of it that
+// stands for the run API, with acceptance-lock version 1 of the commit, a folder with a fake
+// qory whose pull prints that copy, a plugin folder, and a harness home whose inputs.json has
+// the commit as the start of the checkout and no start_artifacts. Each option adds one part:
+// records, ledger, evidence, and the layout of the plugin folder. forge changes the local
+// store after the copy, as an agent can, and down lists the types that the fake qory cannot
+// pull. lock changes the fields of the lock, and start the members of qory in inputs.json;
+// home false writes no inputs.json. second is the record of the second run after the
 // records: by default one that ran no check again, for the newest record of this run, lock 1
-// and the commit; an object changes its fields, and false leaves it out.
+// and the commit, with the base and the build plan that it read; an object changes its
+// fields, a list adds one record for each, oldest first, and false leaves it out.
 function work({ records = [], ledger = null, evidence = {}, plugin = layout(), forge = null,
-  down = [], second = {} } = {}) {
+  down = [], second = {}, lock = {}, start = {}, home = true } = {}) {
   const dir = next('work');
   fs.mkdirSync(dir, { recursive: true });
   const git = (...args) => childProcess.execFileSync('git', ['-C', dir, ...args]);
@@ -334,12 +343,25 @@ function work({ records = [], ledger = null, evidence = {}, plugin = layout(), f
   write(path.join(store, 'acceptance-criteria', 'main', 'v1', 'acceptance-criteria.json'), criteria);
   const index = JSON.parse(fs.readFileSync(path.join(store, 'index.json'), 'utf8'));
   index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version = 'av_ac1';
+  // The lock, which matrix pulls to compute the base of the second run again.
+  const lockText = JSON.stringify({ criteria: { version: 1 }, start_commit: commit, commit,
+    checks: [{ criterion: 'ac-4', path: 'tests/ac-4.test.js', sha256: LOCKED_SHA,
+      command: 'node t.js', failed_with: 1 }], ...lock });
+  write(path.join(store, 'acceptance-lock', 'main', 'v1', 'acceptance-lock.json'), lockText);
   index.artifacts.push({ type: 'acceptance-lock', name: 'main', stage_id: 'st_6ns22c4pav',
     approved_version: 'av_lock1', newest_version: 1, changed_after_approval: false,
     versions: [{ id: 'av_lock1', number: 1, writer: { kind: 'run', run_id: 'run_7c3k1' },
       cancelled: false, stage_id: 'st_6ns22c4pav', note: null, at: '2026-11-21T10:00:00Z',
-      files: [], approvals: [] }] });
+      files: [{ filename: 'acceptance-lock.json',
+        sha256: crypto.createHash('sha256').update(lockText).digest('hex') }],
+      approvals: [] }] });
   write(path.join(store, 'index.json'), index);
+  const harness = next('harness');
+  fs.mkdirSync(harness);
+  if (home) {
+    write(path.join(harness, 'inputs.json'), { qory: { harness_extensions: {},
+      start_commits: [{ path: dir, commit }], start_artifacts: '', ...start } });
+  }
   if (ledger) write(path.join(store, 'build-ledger', 'main', 'v1', 'build-ledger.json'), ledger);
   for (const [scenario, doc] of Object.entries(evidence)) {
     write(path.join(store, 'demo-evidence', scenario, 'v1', `${scenario}.json`), {
@@ -364,19 +386,22 @@ exit 1
     at: '2026-11-21T10:00:00Z', state: 'green', reasons: [], ...record }));
   const first = full.filter((one) => one.run_id === 'run_1' && one.lock === 1 &&
     one.commit === commit && !one.second_run).pop();
-  if (second && first) {
+  for (const fields of second && first ? [].concat(second) : []) {
     full.push({ id: `record-${full.length}`, verb: 'run', kind: 'locked', run_id: 'run_1',
       criteria: [], lock: 1, commit, clean: true, build_plan: 1, at: '2026-11-21T10:00:09Z',
       second_run: true, first: first.id, state: 'green', reasons: [],
       checks: (Array.isArray(first.checks) ? first.checks : []).map((one) => ({
         criterion: one.criterion, path: one.path, command: one.command, ran: false,
-        put_back: [], binary: [] })), ...second });
+        put_back: [], binary: [] })), bases: [{ folder: '', commit }], plan_sha256: null,
+      ...fields });
   }
   full.forEach((record, at) => write(path.join(store, '.reports', 'runs',
     `2026-11-21T10-00-0${at}-1-aaaaaa.json`), record));
-  return { dir, store, server, bin, commit, plugin };
+  return { dir, store, server, bin, commit, plugin, home: harness };
 }
 
+// call runs the checks script in wk, with QORY_HARNESS_HOME set to the home of wk, when it has
+// one, and never to a home of the process that runs the tests.
 function call(wk, argv, env = { QORY_RUN_ID: 'run_1' }) {
   let out = '';
   let err = '';
@@ -387,7 +412,9 @@ function call(wk, argv, env = { QORY_RUN_ID: 'run_1' }) {
     plugin: wk.plugin,
     cwd: wk.dir,
     artifacts: [wk.store],
-    env: { PATH: `${wk.bin}:${process.env.PATH}`, HOME: process.env.HOME, ...env },
+    env: { PATH: `${wk.bin}:${process.env.PATH}`, HOME: process.env.HOME,
+      ...(wk.home ? { QORY_HARNESS_HOME: wk.home } : {}), QORY_RUN_REPOSITORIES: REPOSITORIES,
+      ...env },
     firstLine: first.firstLine,
   });
   first.check(status, err);
@@ -601,6 +628,109 @@ test('matrix: a newer record of the second run never counts as the first run', (
       binary: [] }] } });
   assert.equal(matrix(wk).status, 0);
   assert.equal(rows(verification(wk)).at(-1)[1], 'met');
+});
+
+// reasonOf4 returns the reason of ac-4 in the verification.json of wk, or null when ac-4 has
+// a row.
+const reasonOf4 = (wk) => {
+  const found = verification(wk).not_verified.find((one) => one.criterion === 'ac-4');
+  return found ? found.reason : null;
+};
+const OTHER_BASE = 'The record of run locked --second-run has another base commit than the ' +
+  'start of the run, so it shows nothing.';
+
+test('matrix: a second run whose base differs from the start of the run is not verified', () => {
+  // Catches: the bases of the record of the second run not computed again.
+  const green = { records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 };
+  const forged = work({ ...green, second: { bases: [{ folder: '', commit: OTHER }] } });
+  assert.equal(matrix(forged).status, 0);
+  assert.equal(reasonOf4(forged), OTHER_BASE);
+  // A record with no bases, as an older version wrote it, is not verified either.
+  const old = work({ ...green, second: { bases: undefined } });
+  assert.equal(matrix(old).status, 0);
+  assert.equal(reasonOf4(old), OTHER_BASE);
+  // A further repository: its base is its single entry of qory.start_commits in the home.
+  const further = '.qory/repositories/example-org/web';
+  const lock = { checks: [{ criterion: 'ac-4', path: 'tests/ac-4.test.js', sha256: LOCKED_SHA,
+    command: 'node t.js', failed_with: 1 }, { criterion: 'ac-4', repository: 'example-org/web',
+    path: 'tests/web.test.js', sha256: LOCKED_SHA, command: 'node t.js', failed_with: 1 }] };
+  const withWeb = (base, startOf) => {
+    const wk = work({ ...green, lock });
+    fs.mkdirSync(path.join(wk.dir, further), { recursive: true });
+    const { commit } = wk;
+    write(path.join(wk.home, 'inputs.json'), { qory: { harness_extensions: {},
+      start_commits: [{ path: wk.dir, commit }, { path: path.join(wk.dir, further),
+        commit: startOf }], start_artifacts: '' } });
+    // The record of the second run, the newest, read base for the further repository.
+    const runs = path.join(wk.store, '.reports', 'runs');
+    const name = fs.readdirSync(runs).sort().pop();
+    const record = JSON.parse(fs.readFileSync(path.join(runs, name), 'utf8'));
+    record.bases = [{ folder: '', commit }, { folder: further, commit: base }];
+    write(path.join(runs, name), record);
+    return wk;
+  };
+  const same = withWeb(OTHER, OTHER);
+  assert.equal(matrix(same).status, 0);
+  assert.equal(rows(verification(same)).at(-1)[1], 'met');
+  const moved = withWeb(OTHER, 'b'.repeat(40));
+  assert.equal(matrix(moved).status, 0);
+  assert.equal(reasonOf4(moved), OTHER_BASE);
+  // No inputs.json in the harness home: the record cannot be checked.
+  const homeless = work({ ...green, home: false });
+  assert.equal(matrix(homeless).status, 0);
+  assert.match(reasonOf4(homeless), new RegExp('^The record of run locked --second-run ' +
+    'cannot be checked against the start of the run: \\S*inputs\\.json" does not exist, so ' +
+    'the start of the run is unknown\\.$'));
+});
+
+test('matrix: a second run whose build plan differs from the start of the run is not verified', () => {
+  // Catches: the SHA-256 of the build plan of the record not computed again.
+  const plan = '## Summary\n\nOne deliverable.\n\n## Deliverables\n\n' +
+    '| Id | Change | Criteria | Files | Check |\n|---|---|---|---|---|\n' +
+    '| d-1 | Add the hours. | ac-4 | `src/hours.js` | `tests/ac-4.test.js` |\n';
+  const sha = crypto.createHash('sha256').update(plan).digest('hex');
+  const planned = (recorded) => {
+    const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
+      lock: { build_plan: { version: 1 } }, second: { plan_sha256: recorded } });
+    // start_artifacts is empty, so the build plan is the one of the artifact folder.
+    write(path.join(wk.store, 'build-plan', 'main', 'v1', 'build-plan.md'), plan);
+    const index = JSON.parse(fs.readFileSync(path.join(wk.store, 'index.json'), 'utf8'));
+    index.artifacts.push({ type: 'build-plan', name: 'main', approved_version: null,
+      newest_version: 1, versions: [{ id: 'bp_1', number: 1, files: [] }] });
+    write(path.join(wk.store, 'index.json'), index);
+    return wk;
+  };
+  const same = planned(sha);
+  assert.equal(matrix(same).status, 0);
+  assert.equal(rows(verification(same)).at(-1)[1], 'met');
+  for (const recorded of ['f'.repeat(64), null]) {
+    const other = planned(recorded);
+    assert.equal(matrix(other).status, 0);
+    assert.equal(reasonOf4(other), 'The record of run locked --second-run has another build ' +
+      'plan than the start of the run, so it shows nothing.');
+  }
+  // With no build plan in the lock, a record of one is not verified.
+  const none = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
+    second: { plan_sha256: sha } });
+  assert.equal(matrix(none).status, 0);
+  assert.match(reasonOf4(none), /has another build plan than the start of the run/);
+});
+
+test('matrix: a green record of the second run after a red one stays not met', () => {
+  // Catches: only the newest record of the second run read for its findings.
+  const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
+    second: [{ state: 'red', checks: [again('ac-4', 'red')] },
+      { checks: [again('ac-4', 'green')] }] });
+  assert.equal(matrix(wk).status, 0);
+  assert.deepEqual(rows(verification(wk)).at(-1), ['ac-4', 'not_met', 'Put back ' +
+    'checks/runner-settings: it changes the result of locked check ac-4. Locked check ' +
+    '`tests/ac-4.test.js` passed: exit 0, 2 tests.']);
+  // A red record of an older first run, or of another commit, is no record of this one.
+  const older = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
+    second: [{ first: 'record-9', state: 'red', checks: [again('ac-4', 'red')] },
+      { checks: [again('ac-4', 'green')] }] });
+  assert.equal(matrix(older).status, 0);
+  assert.equal(rows(verification(older)).at(-1)[1], 'met');
 });
 
 test('matrix: demo evidence of another commit, with no media or for another title gives no state', () => {

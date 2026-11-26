@@ -371,5 +371,6 @@ function ofModule(extensions, source) {
 }
 
 module.exports = {
-  INPUTS, REPORT, PLACE, LOADED, check, loadSchema, read, readQory, setting, kindOf, isMap,
+  INPUTS, REPORT, PLACE, LOADED, MAX_INPUTS, check, loadSchema, read, readQory, setting, kindOf,
+  isMap,
 };

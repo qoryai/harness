@@ -51,6 +51,14 @@ Both start members are required: with `--inputs`, a file without `qory.start_com
 `qory.start_artifacts` exits 3 ("inputs.json has no member qory.start_commits, which qory
 writes").
 
+qory writes the same bytes to `$QORY_HARNESS_HOME/inputs.json`. In a run, `run locked`, also
+with `--second-run`, reads the inputs only from that copy. Its `--inputs` must be that file
+or a file with its bytes; any other file exits 3 ("Leave out --inputs, or give it
+$QORY_HARNESS_HOME/inputs.json or a file with its bytes."). With an empty
+`qory.start_artifacts`, its `--artifacts` must be the artifact folder of the session. When
+the copy is missing, is a link or is no regular file, the call exits 3 ("Run run locked in
+the session that qory started: it reads $QORY_HARNESS_HOME/inputs.json.").
+
 `--artifacts <folder>` is the folder of the pulled build plans, for a call with no
 `--inputs`, such as qory's push step; in a run, give none, as `--inputs` has the folder.
 `--plan` checks against the Files of every deliverable.
