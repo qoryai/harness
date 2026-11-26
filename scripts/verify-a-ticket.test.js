@@ -687,38 +687,39 @@ test('matrix: a second run whose base differs from the start of the run is not v
     'the start of the run is unknown\\.$'));
 });
 
-test('matrix: a second run whose build plan differs from the start of the run is not verified', () => {
-  // Catches: the SHA-256 of the build plan of the record not computed again.
-  const plan = '## Summary\n\nOne deliverable.\n\n## Deliverables\n\n' +
-    '| Id | Change | Criteria | Files | Check |\n|---|---|---|---|---|\n' +
-    '| d-1 | Add the hours. | ac-4 | `src/hours.js` | `tests/ac-4.test.js` |\n';
-  const sha = crypto.createHash('sha256').update(plan).digest('hex');
-  const planned = (recorded) => {
-    const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
-      lock: { build_plan: { version: 1 } }, second: { plan_sha256: recorded } });
-    // start_artifacts is empty, so the build plan is the one of the artifact folder.
-    write(path.join(wk.store, 'build-plan', 'main', 'v1', 'build-plan.md'), plan);
-    const index = JSON.parse(fs.readFileSync(path.join(wk.store, 'index.json'), 'utf8'));
-    index.artifacts.push({ type: 'build-plan', name: 'main', approved_version: null,
-      newest_version: 1, versions: [{ id: 'bp_1', number: 1, files: [] }] });
-    write(path.join(wk.store, 'index.json'), index);
-    return wk;
-  };
-  const same = planned(sha);
-  assert.equal(matrix(same).status, 0);
-  assert.equal(stateOf4(same), 'met', reasonOf4(same));
-  for (const recorded of ['f'.repeat(64), null]) {
-    const other = planned(recorded);
-    assert.equal(matrix(other).status, 0);
-    assert.equal(reasonOf4(other), 'The record of run locked --second-run has another build ' +
-      'plan than the start of the run, so it shows nothing.');
-  }
-  // With no build plan in the lock, a record of one is not verified.
-  const none = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
-    second: { plan_sha256: sha } });
-  assert.equal(matrix(none).status, 0);
-  assert.match(reasonOf4(none), /has another build plan than the start of the run/);
-});
+test('matrix: a second run whose build plan differs from the start of the run is not verified',
+  () => {
+    // Catches: the SHA-256 of the build plan of the record not computed again.
+    const plan = '## Summary\n\nOne deliverable.\n\n## Deliverables\n\n' +
+      '| Id | Change | Criteria | Files | Check |\n|---|---|---|---|---|\n' +
+      '| d-1 | Add the hours. | ac-4 | `src/hours.js` | `tests/ac-4.test.js` |\n';
+    const sha = crypto.createHash('sha256').update(plan).digest('hex');
+    const planned = (recorded) => {
+      const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
+        lock: { build_plan: { version: 1 } }, second: { plan_sha256: recorded } });
+      // start_artifacts is empty, so the build plan is the one of the artifact folder.
+      write(path.join(wk.store, 'build-plan', 'main', 'v1', 'build-plan.md'), plan);
+      const index = JSON.parse(fs.readFileSync(path.join(wk.store, 'index.json'), 'utf8'));
+      index.artifacts.push({ type: 'build-plan', name: 'main', approved_version: null,
+        newest_version: 1, versions: [{ id: 'bp_1', number: 1, files: [] }] });
+      write(path.join(wk.store, 'index.json'), index);
+      return wk;
+    };
+    const same = planned(sha);
+    assert.equal(matrix(same).status, 0);
+    assert.equal(stateOf4(same), 'met', reasonOf4(same));
+    for (const recorded of ['f'.repeat(64), null]) {
+      const other = planned(recorded);
+      assert.equal(matrix(other).status, 0);
+      assert.equal(reasonOf4(other), 'The record of run locked --second-run has another build ' +
+        'plan than the start of the run, so it shows nothing.');
+    }
+    // With no build plan in the lock, a record of one is not verified.
+    const none = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
+      second: { plan_sha256: sha } });
+    assert.equal(matrix(none).status, 0);
+    assert.match(reasonOf4(none), /has another build plan than the start of the run/);
+  });
 
 test('matrix: a green record of the second run after a red one stays not met', () => {
   // Catches: only the newest record of the second run read for its findings.

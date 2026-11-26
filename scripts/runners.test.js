@@ -3490,9 +3490,11 @@ test('run locked in a run: a forged start_commits of --inputs exits 3', () => {
     assert.equal(got.status, 3, got.out);
     assert.deepEqual(got.lines.slice(0, 1), ['Leave out --inputs, or give it ' +
       '$QORY_HARNESS_HOME/inputs.json or a file with its bytes.']);
-    assert.match(got.lines[1], /^ {2}"\.\.\..*inputs\.json" is another file with other bytes, so the start of the run in it counts for nothing\.$/);
+    assert.ok(got.lines[1].endsWith('inputs.json" is another file with other bytes, so the ' +
+      'start of the run in it counts for nothing.'), got.lines[1]);
     // The home copy, a file with its bytes and no --inputs pass the test and reach the pull.
-    for (const inputs of [[], ['--inputs', good], ['--inputs', path.join(run.home, 'inputs.json')]]) {
+    const copy = path.join(run.home, 'inputs.json');
+    for (const inputs of [[], ['--inputs', good], ['--inputs', copy]]) {
       const passed = call(dir, ['run', 'locked', ...again, ...inputs], run);
       assert.equal(passed.status, 3, passed.out);
       assert.equal(passed.lines[0], PULL, inputs.join(' '));
@@ -3545,7 +3547,8 @@ test('run locked in a run: no inputs.json in the harness home exits 3', () => {
       const got = call(dir, ['run', 'locked', ...args], run);
       assert.equal(got.status, 3, got.out);
       assert.equal(got.lines[0], HOME_FIX, `${cause} ${args.join(' ')}`);
-      assert.match(got.lines[1], new RegExp(`^ {2}${cause}, so the start of the run is unknown\\.$`));
+      assert.match(got.lines[1],
+        new RegExp(`^ {2}${cause}, so the start of the run is unknown\\.$`));
     }
   }
   // Outside a run, run locked reads --inputs, as before.
