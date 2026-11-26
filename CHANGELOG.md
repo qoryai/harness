@@ -89,10 +89,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   their records has `step`, `result_sha256`, and `no_result`, `stopped` and `oom_killed`
   when they apply. A timeout gets "Make the code that the locked check of ac-1 runs
   faster, or report to a member.", and the record has the minutes of the step manifest as
-  `limit_minutes`. A run of Verify without `qory.step_results` ends at step 4, before `run
-  locked`, with "The change was not verified, because the step results name no lock
-  version.". `run locked` without it exits 3 with "Run Verify on a qory that runs the
-  locked checks before the session.". `matrix` counts a record only when
+  `limit_minutes`. `run locked` without `qory.step_results` exits 3 with "Run Verify on a
+  qory that runs the locked checks before the session.". `matrix` counts a record only when
   each result that it judged is in the step results with the SHA-256 that it records, so
   a record that the session wrote counts for nothing, and so does a record of the second
   run with `ran: false`. `tamper-reviewer` reads the log of each locked
@@ -124,6 +122,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   checks write it.`. qory's `stop` and `refused` lines are cut to 100 characters with their
   control characters escaped. A committed link on a folder of the path of the Result file,
   such as `out` to `fake/` beside a committed `fake/junit.xml`, is red with that line too.
+  A Result file with `//` in its path is looked up without it, and a `git ls-tree` that
+  fails in that look-up is red with no result, with "Report to a member: git failed on the
+  commit under review for the locked check of ac-1.". `lock` and `lock --verify` stop on a
+  step manifest with `//` in a path, with "Lock the checks again: the step manifest has a
+  path with //.".
   In a review session, whose `$QORY_HARNESS_HOME/inputs.json` has `qory.review_session` or
   `qory.step_results`, with or without `QORY_RUN_ID`, or whose file of `--inputs` has one of
   them, `run targeted`, `run lint`, `run types` and `run build` exit 3 with the kind of the
@@ -134,12 +137,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   $QORY_HARNESS_HOME/inputs.json as qory wrote it, then lock --verify again.". Verify step 4
   gives `lock --verify --version` the version that `source.json` of the step results names,
   and ends with "The change was not verified, because the step results name no lock
-  version." when the file has none. A version that is newer than the approved one gives the
-  point "A member approved acceptance lock version 1, but version 2 is newer, so the change
-  was not verified.", as before. `tamper-reviewer` reads that version of the lock, not the
-  newest
-  one, and `review-changes` reads a line "Restore the history of <repository> on its HEAD,
-  then verify again." as a repository, not a locked file, as Verify does. In Verify, a
+  version." when the run has no `qory.step_results` or the file names no version. A version
+  that is newer than the approved one gives the point "A member approved acceptance lock
+  version 1, but version 2 is newer, so the change was not verified.", as before.
+  `tamper-reviewer` reads that version of the lock, not the newest one, and
+  `review-changes` reads a line "Restore the history of <repository> on its HEAD, then
+  verify again." as a repository, not a locked file, as Verify does. In Verify, a
   locked file directly in the top folder makes the top folder a check folder, `.` in
   `check-folders.json`, as qory then puts back the whole repository.
   `lock` stops when the bytes of the build plan differ from `index.json`, and on a link to

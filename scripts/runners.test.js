@@ -3537,6 +3537,23 @@ test('run locked in a run: a forged start_commits of --inputs exits 3', () => {
   }
 });
 
+test('run locked in a run: a failed pull of the lock version names run locked', () => {
+  // Catches: the pull of the version that counts, after the pull of index.json, with the
+  // line of another verb.
+  const dir = lockedCheckout();
+  const run = verifyRun(dir, { steps: false, review: false });
+  fs.writeFileSync(path.join(run.home, 'bin', 'qory'), '#!/bin/sh\n' +
+    `[ "$4" = --version ] && exit 1\necho '${path.join(dir, '.qory/artifacts')}'\n`,
+  { mode: 0o755 });
+  for (const again of [[], ['--second-run']]) {
+    const got = call(dir, ['run', 'locked', ...again], run);
+    assert.equal(got.status, 3, got.out);
+    assert.deepEqual(got.lines.slice(0, 2), ['Run `qory artifact pull acceptance-lock ' +
+      `--version 1\`, then run locked ${again.length ? '--second-run ' : ''}again.`,
+    '  The pull exited with 1.']);
+  }
+});
+
 test('run locked in a run: an empty start_artifacts takes only the artifact folder of the session',
   () => {
     // Catches: an --artifacts of another folder taken when qory.start_artifacts is empty.
@@ -4862,8 +4879,9 @@ test('run locked in Verify: a Result file that the commit under review has is re
     sh(repo, 'add', '-f', '--', at, 'fake');
     sh(repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'link');
   };
+  // A link on out, above the deepest folder of out/step/r.xml, counts too.
   for (const [resultFile, at, name] of [['out/junit.xml', 'out', 'junit.xml'],
-    ['out/step/r.xml', 'out/step', 'r.xml']]) {
+    ['out/step/r.xml', 'out/step', 'r.xml'], ['out/step/r.xml', 'out', 'step/r.xml']]) {
     const tree = lockedCheckout({ keep: [], resultFile });
     assert.equal(inVerify(tree, {}).status, 0);
     linked(tree, at, name);
@@ -4881,6 +4899,40 @@ test('run locked in Verify: a Result file that the commit under review has is re
   const furtherLink = inVerify(outer, {});
   assert.equal(furtherLink.status, 1, furtherLink.out);
   assert.equal(furtherLink.lines[0], further.lines[0]);
+});
+
+test('run locked in Verify: a Result file with // is found in the commit under review', () => {
+  // Catches: a path with // passed to git, which finds no file there, so a committed Result
+  // file passes as a fresh result.
+  const dir = lockedCheckout();
+  commitFiles(dir, 'plant', { 'out/junit.xml': junitOf() });
+  const file = path.join(dir, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
+  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')),
+    step_manifest: { steps: [{ id: 'ac-1-1', result_file: 'out//junit.xml' }] } }));
+  const got = inVerify(dir, {});
+  assert.equal(got.status, 1, got.out);
+  assert.equal(got.lines[0], 'Remove "out//junit.xml" from the commit: the locked checks ' +
+    'write it.');
+});
+
+test('run locked in Verify: a failed git ls-tree of the Result file is red, with no result', () => {
+  // Catches: a look-up of the Result file whose git call fails, read as a file that the commit
+  // under review lacks, so committed bytes can pass as a fresh result.
+  const dir = lockedCheckout();
+  const real = childProcess.execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' })
+    .trim();
+  const run = verifyRun(dir);
+  stepResults(dir, run.folder);
+  write(path.join(run.home, 'bin'), 'git', '#!/bin/sh\nfor arg in "$@"; do [ "$arg" = ls-tree ] ' +
+    `&& exit 128; done\nexec '${real}' "$@"\n`);
+  fs.chmodSync(path.join(run.home, 'bin', 'git'), 0o755);
+  const got = call(dir, ['run', 'locked', 'ac-1'], run);
+  assert.equal(got.status, 1, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), ['Report to a member: git failed on the commit under ' +
+    'review for the locked check of ac-1.', `  git ls-tree on ${sh(dir, 'rev-parse', 'HEAD')
+    .slice(0, 12)} exited 128, so the check has no result.`]);
+  assert.deepEqual(lastRecord(dir).checks.map((one) => [one.state, one.no_result]),
+    [['red', true]]);
 });
 
 test('run locked in Verify: a locked file that differs before or after the check, or has no ' +
@@ -4963,8 +5015,9 @@ test('run locked in Verify: no qory.step_results exits 3 with its fix first, and
   }
   const relative = call(dir, ['run', 'locked'], verifyRun(dir, { steps: 'steps' }));
   assert.equal(relative.status, 3, relative.out);
-  assert.equal(relative.lines[1], '  qory.step_results in inputs.json is not an absolute path, ' +
-    'so the start of the run is unknown.');
+  assert.deepEqual(relative.lines.slice(0, 2), ['Restore $QORY_HARNESS_HOME/inputs.json as qory ' +
+    'wrote it, then run locked again.', '  qory.step_results in inputs.json is not an absolute ' +
+    'path, so the start of the run is unknown.']);
   // A run with no qory.review_session, as Build has, runs each check in the session.
   const build = call(dir, ['run', 'locked'], verifyRun(dir, { steps: false, review: false }));
   assert.equal(build.status, 0, build.out + build.err);
@@ -6726,6 +6779,10 @@ test('run targeted and run locked: off the base, the workflows of branch-commits
     ['no entry of the checkout', { workflow: named, branch_base: base,
       start_commits: [{ path: path.join(tmp, 'elsewhere'), commit: head }] },
     ['unknown', head.slice(0, 12)]],
+    // With neither, the two missing commits are no match.
+    ['no branch_base and no entry of the checkout', { workflow: named,
+      start_commits: [{ path: path.join(tmp, 'elsewhere'), commit: head }] },
+    ['unknown', 'unknown']],
     ['a malformed branch_base', { workflow: named, branch_base: head, start_commits: entry },
       [head.slice(0, 12), 'unknown']],
     ['a workflow with no name', { workflow: { judges: true }, branch_base: { ...base,
@@ -6762,6 +6819,23 @@ test('run targeted and run locked: off the base, the workflows of branch-commits
     const got = call(dir, ['run', kind], { env: { QORY_HARNESS_HOME: empty } });
     assert.equal(got.status, 0, `${kind}: ${got.out}`);
   }
+});
+
+test('run targeted in a review session off the base: the review session comes first', () => {
+  // Catches: the stop of the rule before the stop of a review session, whose line names the
+  // session that runs no command.
+  const dir = lockedCheckout();
+  const run = verifyRun(dir);
+  const file = path.join(run.home, 'inputs.json');
+  const inputs = JSON.parse(fs.readFileSync(file, 'utf8'));
+  inputs.qory.workflow = { name: 'write-acceptance-checks' };
+  inputs.qory.branch_base = { commit: 'b'.repeat(40), tree: 'c'.repeat(40) };
+  fs.writeFileSync(file, JSON.stringify(inputs));
+  const got = call(dir, ['run', 'targeted', 'tests/ac1.test.js'], run);
+  assert.equal(got.status, 3, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), ['Run targeted in Build: a review session runs no ' +
+    'command from the checkout.', '  $QORY_HARNESS_HOME/inputs.json has qory.review_session, ' +
+    'so the session reviews the change and runs no code from it.']);
 });
 
 test('run targeted: two commits for the checkout in start_commits are off the base', () => {

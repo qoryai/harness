@@ -181,6 +181,8 @@ module.exports = (lib) => {
       otherPass: (place, pass) => [`Report to a member: the result of ${check} is of another ` +
         'run of the step.', `${place} has another pass than ${pass}, so the check has no ` +
         'result.'],
+      unread: (call) => [`Report to a member: git failed on the commit under review for ${check}.`,
+        `${call}, so the check has no result.`],
       committed: (brief, file) => [`Remove ${brief} from the commit: the locked checks write it.`,
         `The commit under review has ${file}, the Result file of ${check}, so its bytes show ` +
         'no run of the check.'],
@@ -395,11 +397,12 @@ module.exports = (lib) => {
   // lock gives it. No setting of the session changes that limit, so the line of a timeout
   // names no setting. committed is the path of the Result file shortened for a first line when
   // the commit under review has that file, else null: then its bytes in the step container can
-  // be the committed ones, and the check is red. A call again reads the same results, so no
-  // line asks for one.
+  // be the committed ones, and the check is red. unread is the failed call of git when the
+  // look-up of the Result file in that commit failed: the check is red with no result. A call
+  // again reads the same results, so no line asks for one.
   function readStep({
     dir, place, id, pass, criterion, resultFile, minutes, fromLock, locked, what, log,
-    committed = null,
+    committed = null, unread = null,
   }) {
     const check = lockedWords(criterion);
     const Check = `The locked check of ${criterion}`;
@@ -476,6 +479,9 @@ module.exports = (lib) => {
     const { refused, present } = data.result_file;
     if (typeof refused === 'string' && refused.trim()) {
       return { ...red([qoryLine(refused)]), ...kept, changed };
+    }
+    if (unread) {
+      return { ...red(words.unread(unread), { noResult: true, sha256, log: kept.log }), changed };
     }
     if (committed) return { ...red(words.committed(committed, resultFile)), ...kept, changed };
     const text = present === true && typeof data.result_file.sha256 === 'string'

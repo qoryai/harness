@@ -402,7 +402,8 @@ module.exports = (lib) => {
   // of the check and each support file must be listed. swapped has every finding on them. The
   // limit of a check is the minutes of its step in the step manifest, else minutes, and its
   // Result file the result_file of that step, which qory copied, else resultFile.
-  // A check whose Result file the commit under review has is red (committedOf).
+  // A check whose Result file the commit under review has is red (committedOf), and so is a
+  // check whose Result file git cannot look up, with no result.
   function readChecks({ io, lock, record, resultFile, minutes, values, steps, work }, pass,
     checks) {
     const ids = new Map(secondRuns.stepIds(lock.data.checks)
@@ -423,10 +424,11 @@ module.exports = (lib) => {
     const results = checks.map((check, place) => {
       const id = ids.get(check);
       const file = files.has(id) ? files.get(id) : resultFile;
+      const seen = committedOf(io.env, work, lock, file);
       const got = runner.readStep({ dir: path.join(steps, pass, id), place: `${pass}/${id}`,
         id, pass, criterion: check.criterion, resultFile: shown(file),
-        committed: committedOf(io.env, work, lock, file)
-          ? quote(secondRuns.brief(shown(file))) : null,
+        committed: seen === true ? quote(secondRuns.brief(shown(file))) : null,
+        unread: typeof seen === 'string' ? seen : null,
         minutes: limits.get(id) || minutes, fromLock: limits.has(id),
         what: lock.what,
         locked: locked.map((file) => ({ ...file,
@@ -450,12 +452,15 @@ module.exports = (lib) => {
     return { results, byCheck, swapped };
   }
 
-  // committedOf reports whether the commit under review of work has file, a Result file below
-  // the top folder, or a link on a folder of its path: a file of the further repository of the
-  // lock whose folder has it at the HEAD of that repository, and any other file at the commit
-  // of work. git cat-file follows no link in a tree, so a link such as out -> fake/, beside a
-  // committed fake/results.xml, is found by the mode 120000 that git ls-tree lists for it.
-  function committedOf(env, work, lock, file) {
+  // committedOf returns true when the commit under review of work has file, a Result file
+  // below the top folder, or a link on a folder of its path, false when it has neither, and
+  // the failed call of git as a text when git ls-tree fails: a file of the further repository
+  // of the lock whose folder has it at the HEAD of that repository, and any other file at the
+  // commit of work. git cat-file follows no link in a tree, so a link such as out -> fake/,
+  // beside a committed fake/results.xml, is found by the mode 120000 that git ls-tree lists for
+  // it. git finds no file at a path with //, so the path is normalized first.
+  function committedOf(env, work, lock, given) {
+    const file = path.posix.normalize(given);
     const further = lock.files.map((one) => one.folder)
       .find((folder) => folder && file.startsWith(`${folder}/`));
     const top = further ? path.join(work.top, further) : work.top;
@@ -467,8 +472,11 @@ module.exports = (lib) => {
     const folders = parts.slice(0, -1).map((part, at) => parts.slice(0, at + 1).join('/'));
     if (!folders.length) return false;
     const listed = git.git(top, ['ls-tree', '-z', commit, '--', ...folders], { env });
-    return listed.status === 0 && listed.stdout.split('\0')
-      .some((entry) => entry.startsWith('120000 '));
+    if (listed.error || listed.status !== 0) {
+      return `git ls-tree on ${commit.slice(0, 12)} ${listed.status === null ? 'did not finish'
+        : `exited ${listed.status}`}`;
+    }
+    return listed.stdout.split('\0').some((entry) => entry.startsWith('120000 '));
   }
 
   // runChecks runs checks, entries of the lock, in the folder cwd, a checkout whose locked

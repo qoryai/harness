@@ -492,15 +492,11 @@ module.exports = (lib) => {
       ? last.doc.checks.filter(isObject) : [];
     const whole = (check) => JSON.stringify(['criterion', ...KEPT]
       .map((key) => spelled(check)[key]));
-    const carried = before.map(whole);
+    // A second copy of a carried check never reaches the gate: keptFiles finds it.
+    const carried = new Set(before.map(whole));
     const found = [];
     data.checks.forEach((check, place) => {
-      if (!isObject(check)) return;
-      const at = carried.indexOf(whole(check));
-      if (at >= 0) {
-        carried.splice(at, 1);
-        return;
-      }
+      if (!isObject(check) || carried.has(whole(check))) return;
       const which = `check ${place + 1} of ${FILE}`;
       if (off && check.not_run !== branches.NOT_RUN) {
         found.push([`Set "not_run": "${branches.NOT_RUN}" in ${which}, in place of failed_with.`,
@@ -779,12 +775,12 @@ module.exports = (lib) => {
   // manifestProblem returns the first fault of manifest, the fix and the cause, or null: a
   // fault of the agreed schema, or of a rule that the schema cannot state: each id once, each
   // id of put_back.steps an id of steps, each read-only and kept path inside its repository
-  // after links, each Result file inside the working folder after links and outside each
-  // read-only path with no link to an absolute path or to nothing on its path, and one base
-  // for each repository of put_back.folders. top is the real path of the working folder, and
-  // homes the folder of each further repository below it, by its name. A manifest with no
-  // put_back, or with a place of a repository that homes lacks, gets the fix to lock again:
-  // the lock writes neither.
+  // after links, no path with //, each Result file inside the working folder after links and
+  // outside each read-only path with no link to an absolute path or to nothing on its path,
+  // and one base for each repository of put_back.folders. top is the real path of the
+  // working folder, and homes the folder of each further repository below it, by its name.
+  // A manifest with no put_back, or with a place of a repository that homes lacks, gets the
+  // fix to lock again: the lock writes neither.
   // qory runs each step in a copy of the working folder, and the step writes its Result file
   // there.
   // shortcut: minutes is not tested against the time limit of the run, which inputs.json does
@@ -803,6 +799,14 @@ module.exports = (lib) => {
     if (!isObject(put)) {
       return [`${AGAIN}the step manifest has no put_back.`, 'qory runs the second run from ' +
         'put_back, which the lock writes.'];
+    }
+    // git finds no file at a path with //, which the agreed schema allows.
+    const doubled = [...manifest.steps.flatMap((step) => [step.result_file,
+      ...step.read_only.map((one) => one.path)]), ...put.folders.map((one) => one.path),
+    ...put.keep.map((one) => one.path)].find((one) => one.includes('//'));
+    if (doubled !== undefined) {
+      return [`${AGAIN}the step manifest has a path with //.`, `${doubled} has //, and git ` +
+        'finds no file at such a path.'];
     }
     const unknown = put.steps.find((id) => !ids.includes(id));
     if (unknown !== undefined) {

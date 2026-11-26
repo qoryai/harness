@@ -738,6 +738,17 @@ test('lock stops on a step manifest that breaks a rule of qory', () => {
   assert.deepEqual(broken((doc) => { doc.put_back.keep.push({ repository: WEB, path: 'a' }); }),
     ['Lock the checks again: the step manifest has a repository with no locked file.',
       `a is a path of ${WEB}, and no locked file has that repository.`]);
+  // A path with //, which the agreed schema allows and git reads as no file, in any place.
+  const DOUBLED = (place) => ['Lock the checks again: the step manifest has a path with //.',
+    `${place} has //, and git finds no file at such a path.`];
+  assert.deepEqual(broken((doc) => { doc.steps[0].result_file = 'reports//checks.xml'; }),
+    DOUBLED('reports//checks.xml'));
+  assert.deepEqual(broken((doc) => { doc.steps[0].read_only[0].path = 'checks//a.ts'; }),
+    DOUBLED('checks//a.ts'));
+  assert.deepEqual(broken((doc) => { doc.put_back.folders[0].path = 'checks//x'; }),
+    DOUBLED('checks//x'));
+  assert.deepEqual(broken((doc) => { doc.put_back.keep[0].path = 'src//reply.ts'; }),
+    DOUBLED('src//reply.ts'));
   assert.deepEqual(broken((doc) => { doc.steps[0].result_file = CHECK_PATH; }), [
     'Set the Result file of targeted in the build plan to a path outside the locked files, ' +
     'then push it.', `${CHECK_PATH} is the locked file ${CHECK_PATH} of the run's repository, ` +
@@ -1761,6 +1772,10 @@ test('lock --verify fails on a step manifest that the lock and its build plan do
     'checks.', '  Set the Result file of targeted in the build plan to a path outside the ' +
     'locked files, then push it.', `  ${SUPPORT_PATH} is the locked file ${SUPPORT_PATH} of ` +
     'the run\'s repository, which is read-only in the step container.']);
+  const doubled = clone(LOCK);
+  doubled.step_manifest.steps[0].result_file = 'reports//checks.xml';
+  fails(doubled, ['Lock the checks again: the step manifest has a path with //.',
+    '  reports//checks.xml has //, and git finds no file at such a path.']);
   // Other minutes from 1 to 60 come from the settings of the run that made the lock.
   const longer = clone(LOCK);
   longer.step_manifest.steps[0].minutes = 60;
