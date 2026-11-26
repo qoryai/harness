@@ -1201,8 +1201,11 @@ test('the skill asks no question: a criterion that is not met makes the verdict 
 
 test('the stack lists verify-a-ticket with write-no-push and the group verify-reviewers', () => {
   const stack = fs.readFileSync(path.join(__dirname, '../stacks/software/qory-stack.yaml'), 'utf8');
-  assert.match(stack, new RegExp('\\n {2}verify-a-ticket: \\{tier: thinking, ' +
-    'access: write-no-push, review_group: verify-reviewers\\}\\n'));
+  // qory runs the step manifest of the lock before the session, as before_session declares.
+  assert.ok(stack.includes('\n  verify-a-ticket: {tier: thinking, access: write-no-push, ' +
+    'review_group: verify-reviewers, before_session: {artifact: acceptance-lock, member: ' +
+    'step_manifest, pinned_by: {artifact: acceptance-criteria, member: criteria.version}, ' +
+    'pushed_by: write-acceptance-checks}}\n'));
   // The entry sets no plan: Verify pushes the matrix and the walkthrough, and no code.
   assert.doesNotMatch(stack, /verify-a-ticket:[^\n]*plan:/);
   const manifest = read('qory-module.yaml');
