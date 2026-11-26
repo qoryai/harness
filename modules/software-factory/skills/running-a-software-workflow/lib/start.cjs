@@ -70,14 +70,15 @@ module.exports = (lib) => {
   const fault = (why) => new Missing('Give --inputs the inputs.json that qory wrote for the run.',
     [`${why}, so the start of the run is unknown.`]);
 
-  // readStart returns { commits, artifacts } of the file inputs, the path of --inputs from
-  // the folder cwd, or of none when inputs is undefined. commits is the list start_commits,
-  // each { path, commit }; artifacts is start_artifacts, null when it is empty; both are null
-  // without inputs. A file without a member or with a bad one throws Missing. No line shows a
-  // secret value of env. With bytes, the bytes of inputs that the caller read, it reads no
-  // file.
+  // readStart returns { commits, artifacts, review } of the file inputs, the path of --inputs
+  // from the folder cwd, or of none when inputs is undefined. commits is the list
+  // start_commits, each { path, commit }; artifacts is start_artifacts, null when it is empty;
+  // review is the member that makes the session a review session, review_session or
+  // step_results, as reviewOf returns it, else null. All three are null without inputs. A file
+  // without a member or with a bad one throws Missing. No line shows a secret value of env.
+  // With bytes, the bytes of inputs that the caller read, it reads no file.
   function readStart(cwd, inputs, env, bytes) {
-    if (inputs === undefined) return { commits: null, artifacts: null };
+    if (inputs === undefined) return { commits: null, artifacts: null, review: null };
     const got = bytes ? extensions.parseQory(bytes, inputs, env)
       : extensions.readQory(cwd, inputs, env);
     if (got.problem) throw fault(got.problem);
@@ -105,11 +106,13 @@ module.exports = (lib) => {
       }
       return { path: entry.path, commit: entry.commit };
     });
-    if (qory.start_artifacts === '') return { commits, artifacts: null };
+    let review = qory.step_results === undefined ? null : 'step_results';
+    if (extensions.isMap(qory.review_session)) review = 'review_session';
+    if (qory.start_artifacts === '') return { commits, artifacts: null, review };
     if (typeof qory.start_artifacts !== 'string' || !path.isAbsolute(qory.start_artifacts)) {
       throw fault('qory.start_artifacts in inputs.json is not an absolute path');
     }
-    return { commits, artifacts: qory.start_artifacts };
+    return { commits, artifacts: qory.start_artifacts, review };
   }
 
   // planIo returns io with the artifact folder that readPlan reads the build plan from: the
@@ -263,10 +266,12 @@ module.exports = (lib) => {
 
   // inReview returns the Missing of name, a verb that runs a command from the checkout, such as
   // targeted or probe, in a review session whose inputs.json has member: the session reviews
-  // the change and runs no code from it.
-  const inReview = (name, member) => new Missing(`Run ${name} in Build: a review session runs ` +
-    'no command from the checkout.', [`$QORY_HARNESS_HOME/inputs.json has qory.${member}, so ` +
-    'the session reviews the change and runs no code from it.']);
+  // the change and runs no code from it. given is set when the member is in the file of
+  // --inputs, not in $QORY_HARNESS_HOME/inputs.json.
+  const inReview = (name, member, given = false) => new Missing(`Run ${name} in Build: a review ` +
+    'session runs no command from the checkout.', [`${given ? 'The file of --inputs'
+    : '$QORY_HARNESS_HOME/inputs.json'} has qory.${member}, so the session reviews the change ` +
+    'and runs no code from it.']);
 
   // homeStart returns { inputs, start, steps } for run locked in a run: inputs is the path of
   // $QORY_HARNESS_HOME/inputs.json, as homeInputs reads it, start its start, as readStart

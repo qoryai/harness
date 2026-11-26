@@ -3619,7 +3619,7 @@ test('homeStart: reads the home copy once, and parses the bytes that it compared
     fs.readFileSync = read;
   }
   assert.equal(reads.length, 1);
-  assert.deepEqual(got.start, { commits: [{ path: dir, commit }], artifacts: null });
+  assert.deepEqual(got.start, { commits: [{ path: dir, commit }], artifacts: null, review: null });
 });
 
 test('run locked: a start from a subfolder exits 3 with a line that names run locked', () => {
@@ -4959,6 +4959,27 @@ test('run in a review session: no kind runs a command from the checkout, with or
       }
     }
   }
+  // With QORY_HARNESS_HOME and QORY_RUN_ID empty, the file of --inputs marks a review
+  // session: run locked reads only the home copy, and no kind runs a command.
+  const runs = path.join(dir, '.qory/artifacts/.reports/runs');
+  const count = () => (fs.existsSync(runs) ? fs.readdirSync(runs).length : 0);
+  for (const [options, member] of [[{}, 'review_session'], [{ review: false }, 'step_results']]) {
+    const emptied = verifyRun(dir, options);
+    const inputs = path.join(emptied.home, 'inputs.json');
+    Object.assign(emptied.env, { QORY_RUN_ID: '', QORY_HARNESS_HOME: '' });
+    const before = count();
+    for (const kind of ['targeted', 'lint', 'types', 'build']) {
+      const got = call(dir, ['run', kind, '--inputs', inputs], emptied);
+      assert.equal(got.status, 3, `${kind} ${member}: ${got.out}`);
+      assert.deepEqual(got.lines.slice(0, 2), [`Run ${kind} in Build: a review session runs no ` +
+        'command from the checkout.', `  The file of --inputs has qory.${member}, so the ` +
+        'session reviews the change and runs no code from it.']);
+    }
+    const locked = call(dir, ['run', 'locked', '--inputs', inputs], emptied);
+    assert.equal(locked.status, 3, locked.out);
+    assert.equal(locked.lines[0], HOME_FIX);
+    assert.equal(count(), before);
+  }
   // With no QORY_RUN_ID, run locked reads the step results, and runs no check.
   const run = verifyRun(dir);
   run.env.QORY_RUN_ID = '';
@@ -5009,6 +5030,16 @@ test('probe in a review session: runs no command from the checkout, with or with
         'reviews the change and runs no code from it.',
       'Checked nothing: the probe could not read its input.']);
     }
+  }
+  // With QORY_HARNESS_HOME and QORY_RUN_ID empty, the file of --inputs marks it.
+  for (const [options, member] of [[{}, 'review_session'], [{ review: false }, 'step_results']]) {
+    const emptied = verifyRun(dir, options);
+    const inputs = path.join(emptied.home, 'inputs.json');
+    Object.assign(emptied.env, { QORY_RUN_ID: '', QORY_HARNESS_HOME: '' });
+    const got = call(dir, [...argv, '--inputs', inputs], emptied);
+    assert.equal(got.status, 3, `${member}: ${got.out}`);
+    assert.equal(got.lines[1], `  The file of --inputs has qory.${member}, so the session ` +
+      'reviews the change and runs no code from it.');
   }
   assert.equal(fs.existsSync(path.join(dir, '.qory/artifacts/.reports/runs')), false);
   // A home whose inputs.json has neither member, as in Build, probes the patch.

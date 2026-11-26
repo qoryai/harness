@@ -94,16 +94,20 @@ module.exports = (lib) => {
     return null;
   }
 
-  // In a review session, whose $QORY_HARNESS_HOME/inputs.json has qory.review_session or
-  // qory.step_results, with QORY_RUN_ID set or not, no kind starts a command from the
-  // checkout: targeted, lint, types and build exit 3, and run locked reads the step results.
+  // In a review session, whose $QORY_HARNESS_HOME/inputs.json or file of --inputs has
+  // qory.review_session or qory.step_results, with QORY_RUN_ID set or not, no kind starts a
+  // command from the checkout: targeted, lint, types and build exit 3, and run locked reads
+  // the step results, from the home copy only.
   function run(io, kind, paths, given, artifacts, again = false) {
     const member = starts.reviewOf(io, kind === 'locked' ? 'run locked' : `run ${kind}`);
     if (member && kind !== 'locked') throw starts.inReview(kind, member);
-    const home = kind === 'locked' && (io.env.QORY_RUN_ID || member)
-      ? starts.homeStart(io, given, artifacts) : null;
+    const fromHome = kind === 'locked' && (io.env.QORY_RUN_ID || member);
+    const read = fromHome ? null : starts.readStart(io.cwd, given, io.env);
+    if (read && read.review && kind !== 'locked') throw starts.inReview(kind, read.review, true);
+    const home = fromHome || (read && read.review) ? starts.homeStart(io, given, artifacts)
+      : null;
     const inputs = home ? home.inputs : given;
-    const start = home ? home.start : starts.readStart(io.cwd, inputs, io.env);
+    const start = home ? home.start : read;
     if (home && home.steps.review && !home.steps.folder) {
       throw new Missing(NO_STEPS[0], [NO_STEPS[1]]);
     }

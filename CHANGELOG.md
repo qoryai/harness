@@ -120,10 +120,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   that the commit under review has with `Remove "out/junit.xml" from the commit: the locked
   checks write it.`. qory's `stop` and `refused` lines are cut to 100 characters with their
   control characters escaped. In a review session, whose `$QORY_HARNESS_HOME/inputs.json`
-  has `qory.review_session` or `qory.step_results`, with or without `QORY_RUN_ID`, `run
-  targeted`, `run lint`, `run types` and `run build` exit 3 with "Run targeted in Build: a
-  review session runs no command from the checkout.", and `probe` with "Run probe in Build:
-  a review session runs no command from the checkout.". Verify step 4 gives `lock --verify
+  has `qory.review_session` or `qory.step_results`, with or without `QORY_RUN_ID`, or
+  whose file of `--inputs` has one of them, `run targeted`, `run lint`, `run types` and
+  `run build` exit 3 with "Run targeted in Build: a review session runs no command from the
+  checkout.", and `probe` with "Run probe in Build: a review session runs no command from
+  the checkout.". `run locked` then reads only the home copy, and exits 3 without one.
+  Verify step 4 gives `lock --verify
   --version` the version that `source.json` of the step results names, and ends with "The
   change was not verified, because the step results name no lock version." when the file
   has none. A version that is newer than the approved one gives the point "A member

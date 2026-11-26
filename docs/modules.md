@@ -4600,11 +4600,14 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   can still write the home copy: the guard reads only the calls of the session, and qory
   writes the file with mode 0644.
   In a review session, whose `$QORY_HARNESS_HOME/inputs.json` has `qory.review_session` or
-  `qory.step_results`, with or without `QORY_RUN_ID`, `run targeted`, `run lint`, `run
-  types` and `run build` exit 3 with "Run targeted in Build: a review session runs no
-  command from the checkout.", `probe` with "Run probe in Build: a review session runs no
-  command from the checkout.", and a home copy that cannot be parsed exits 3 with "Give
-  --inputs the inputs.json that qory wrote for the run.".
+  `qory.step_results`, with or without `QORY_RUN_ID`, or whose file of `--inputs` has one
+  of them, `run targeted`, `run lint`, `run types` and `run build` exit 3 with "Run
+  targeted in Build: a review session runs no command from the checkout.", `probe` with
+  "Run probe in Build: a review session runs no command from the checkout.", and `run
+  locked` reads only the home copy: without one, it exits 3 with "Run run locked in a run
+  that Qory Apiary dispatched: this run has no inputs from Qory Apiary.". A home copy that
+  cannot be parsed exits 3 with "Give --inputs the inputs.json that qory wrote for the
+  run.".
   In Verify, whose `inputs.json` has `qory.step_results`, `run locked` runs no check.
   It reads no build plan, which the start of Verify lacks: the Result file of each check
   is the `result_file` of its step in the step manifest, an untracked Result file is no

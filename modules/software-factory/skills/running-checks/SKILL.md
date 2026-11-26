@@ -183,10 +183,11 @@ check is the one of its step in the step manifest of the lock. They read the loc
 that `source.json` of the step results names, and stop when its bytes have another SHA-256
 than `source.json` lists. A Result file that the commit under review has is red with
 `Remove "out/junit.xml" from the commit: the locked checks write it.`, because its bytes
-show no run of the check. In a session whose input file has `qory.review_session` or
-`qory.step_results`, every other kind of `run` exits 3 with "Run targeted in Build: a
-review session runs no command from the checkout.", and `probe` with "Run probe in Build: a
-review session runs no command from the checkout."
+show no run of the check. In a session whose input file or file of `--inputs` has
+`qory.review_session` or `qory.step_results`, every other kind of `run` exits 3 with "Run
+targeted in Build: a review session runs no command from the checkout.", and `probe` with
+"Run probe in Build: a review session runs no command from the checkout." `run locked`
+then reads only `$QORY_HARNESS_HOME/inputs.json`, and exits 3 without it.
 
 ## Preflight
 

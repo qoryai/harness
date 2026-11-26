@@ -194,6 +194,7 @@ module.exports = (lib) => {
     const member = starts.reviewOf(io, 'probe');
     if (member) throw starts.inReview('probe', member);
     const start = starts.readStart(io.cwd, inputs, io.env);
+    if (start.review) throw starts.inReview('probe', start.review, true);
     const plan = lib.readPlan(starts.planIo(io, artifacts, start));
     const row = plan.commands.targeted;
     const work = git.checkout(Missing, io);
