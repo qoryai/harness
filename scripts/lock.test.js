@@ -490,6 +490,91 @@ test('lock gives the step manifest the limit of the targeted checks and the plan
     'manifest of the lock needs it.']);
 });
 
+// verifyOf returns a fake qory of a run of Verify of the working folder work, whose pull prints
+// root, with the step results of the stored acceptance-lock version 1 of root in a new folder:
+// for each step of its step manifest a green result of 1 test in first/<id>/, and in
+// second/<id>/ for each id of put_back.steps. Each result.json copies read_only of its step,
+// with the SHA-256 of the lock before and after, and source.json describes version 1.
+function verifyOf(root, work) {
+  const qory = fakeQory({ run: true, store: root });
+  const steps = next('steps');
+  writeJson(path.join(qory.env.QORY_HARNESS_HOME, 'inputs.json'), { qory: {
+    harness_extensions: {}, start_artifacts: '', start_commits: [{ path: work,
+      commit: childProcess.execFileSync('git', ['-C', work, 'rev-parse', 'HEAD'],
+        { encoding: 'utf8' }).trim() }],
+    review_session: { reports: next('reports') }, step_results: steps } });
+  const file = path.join(root, 'acceptance-lock', 'main', 'v1', 'acceptance-lock.json');
+  const doc = readJson(file);
+  writeJson(path.join(steps, 'source.json'), { artifact: 'acceptance-lock', version: 1,
+    file: 'acceptance-lock.json', sha256: sha(fs.readFileSync(file)) });
+  const hashOf = (place) => [...doc.checks, ...doc.support].find((one) =>
+    one.path === place.path && one.repository === place.repository).sha256;
+  const junit = '<testsuites><testsuite name="t"><testcase name="t0" file="t.js"/>' +
+    '</testsuite></testsuites>';
+  const { steps: all, put_back: putBack } = doc.step_manifest;
+  for (const [pass, ids] of [['first', all.map((one) => one.id)], ['second', putBack.steps]]) {
+    for (const step of all.filter((one) => ids.includes(one.id))) {
+      const dir = path.join(steps, pass, step.id);
+      writeJson(path.join(dir, 'result'), junit);
+      writeJson(path.join(dir, 'log'), `output of ${step.id}\n`);
+      writeJson(path.join(dir, 'result.json'), { id: step.id, pass, state: 'ran', stop: null,
+        exit: 0, signal: null, timed_out: false, oom_killed: false, ms: 1000,
+        read_only: step.read_only.map((place) => ({ ...place, before: hashOf(place),
+          after: hashOf(place) })),
+        result_file: { present: true, sha256: sha(junit), refused: null } });
+    }
+  }
+  return { qory, steps };
+}
+
+test('run locked in Verify reads the step manifest that lock writes', () => {
+  // Catches: a reader that takes the step ids, the read-only places, put_back.keep or
+  // put_back.steps from other members than those of step_manifest that lock writes: a step
+  // id that the reader does not find, or a kept file that the second run puts back.
+  const work = working();
+  writeJson(path.join(work, 'checks/second.check.ts'), CHECK_TEXT);
+  writeJson(path.join(work, 'checks/orders.json'), '{}\n');
+  const base = commitAll(work);
+  const root = artifacts();
+  const draft = clone(DRAFT);
+  draft.commit = base;
+  draft.checks.push({ criterion: 'ac-4', path: 'checks/second.check.ts',
+    command: 'npm test -- checks/second.check.ts', failed_with: 1 });
+  // The lock runs in a run whose settings give the targeted checks 12 minutes.
+  const locking = homeRun(root);
+  writeJson(path.join(locking.env.QORY_HARNESS_HOME, 'inputs.json'), { qory: {
+    harness_extensions: { 'software-factory': { command_limits_minutes: { targeted_checks: 12 } } },
+    start_commits: [], start_artifacts: root } });
+  const locked = lock(root, work, draft, locking);
+  exitsWith(locked, 0);
+  const doc = readJson(locked.file);
+  assert.deepEqual(doc.step_manifest.steps.map((one) => [one.id, one.minutes]),
+    [['ac-4-1', 12], ['ac-4-2', 12]]);
+  assert.deepEqual(doc.step_manifest.put_back.keep, [{ path: 'src/reply.ts' },
+    { path: 'checks/orders.json' }]);
+  stored(root, 1, doc);
+  // The change edits a kept file and adds a file that the second run puts back.
+  writeJson(path.join(work, 'checks/orders.json'), '{"changed": true}\n');
+  writeJson(path.join(work, 'checks/extra.json'), '{}\n');
+  commitAll(work);
+  const { qory, steps } = verifyOf(root, work);
+  const run = (argv) => call({ cwd: work, artifacts: [root], env: qory.env }, argv);
+  const records = () => {
+    const folder = path.join(root, '.reports', 'runs');
+    return fs.readdirSync(folder).filter((name) => name.endsWith('.json')).sort()
+      .map((name) => readJson(path.join(folder, name)));
+  };
+  const first = run(['run', 'locked']);
+  exitsWith(first, 0, /: 2 green, 0 red\.$/);
+  const record = records().pop();
+  assert.deepEqual(record.checks.map((one) => [one.step, one.state, one.result_sha256]),
+    ['ac-4-1', 'ac-4-2'].map((id) => [id, 'green',
+      sha(fs.readFileSync(path.join(steps, 'first', id, 'result.json')))]));
+  const again = run(['run', 'locked', '--second-run']);
+  exitsWith(again, 0, /with 1 file put back: 2 same, 0 different\.$/);
+  assert.deepEqual(records().pop().put_back, ['checks/extra.json']);
+});
+
 test('lock stops on a step manifest that breaks a rule of qory', () => {
   // Catches: a manifest that qory would stop on, written into a lock. The rules that the
   // schema cannot state each get their line; a link on the path of the Result file leads out

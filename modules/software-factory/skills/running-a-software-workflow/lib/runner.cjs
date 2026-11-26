@@ -371,8 +371,11 @@ module.exports = (lib) => {
   // A missing or unreadable result.json, or one of another id, is red with noResult true, as
   // is a stopped step. sha256 is the SHA-256 of the result.json that it judged, else null. It
   // copies the log of the step to log, and sets the log of the result to null when it cannot.
+  // resultFile is the Result file of the step, as the lock has it.
   function readStep({ dir, place, id, criterion, resultFile, minutes, locked, what, log }) {
-    const words = lockedWords(criterion);
+    const check = lockedWords(criterion);
+    const words = { ...check, noFile: (file) => [check.noFile(file)[0],
+      `${file} is the Result file of the step, so no test counts.`] };
     const none = { exit: null, signal: null, timedOut: false, ms: 0 };
     const red = (finding, more) => ({ state: 'red', counts: null, result: none, sha256: null,
       changed: [], log: null, ...found([finding]), ...more });

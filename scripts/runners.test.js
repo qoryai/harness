@@ -1922,7 +1922,8 @@ const planSha = (dir, number) => {
 // the call, or sha when set. commit is the lock's commit, else 40 times b. buildPlan is the
 // build-plan version of the lock, with the SHA-256 of its file in the artifact folder. With
 // keep, a list of { repository, path }, the lock has a step manifest whose put_back.keep is
-// keep and whose put_back.steps is again, else the id of every check.
+// keep and whose put_back.steps is again, else the id of every check, and whose steps have
+// minutes, else 5, and resultFile, else out/junit.xml.
 function lockOf(dir, versions) {
   const index = JSON.parse(fs.readFileSync(path.join(dir, '.qory/artifacts/index.json'), 'utf8'));
   const entry = (file, sha, repository) => ({ ...(repository ? { repository } : {}), path: file,
@@ -1946,7 +1947,8 @@ function lockOf(dir, versions) {
       });
       lock.step_manifest = {
         steps: one.checks.map((check, place) => ({ id: ids[place], command: check.command,
-          result_file: 'out/junit.xml', minutes: one.minutes || 5, read_only: [] })),
+          result_file: one.resultFile || 'out/junit.xml', minutes: one.minutes || 5,
+          read_only: [] })),
         put_back: { base: [{ commit: lock.commit }], folders: [{ path: '.' }], keep: one.keep,
           steps: one.again || ids },
       };
@@ -4663,8 +4665,7 @@ test('run locked in Verify: a failed test, zero tests, a skip, no result file, a
     [{ result: junitOf(1, 0, 1) }, ['Report to a member: the locked check of ac-1 skips a ' +
       'test, and a skipped test is red.']],
     [{ result: null }, ['Report to a member: the locked check of ac-1 wrote no results to the ' +
-      'Result file.', '  out/junit.xml is the Result file of targeted in the build plan, so ' +
-      'no test counts.']],
+      'Result file.', '  out/junit.xml is the Result file of the step, so no test counts.']],
     // A Result file with other bytes than result_file.sha256 is no result of this run, nor is
     // a folder that lacks the Result file that result.json lists.
     [{ result_file: { present: true, sha256: 'f'.repeat(64), refused: null } },
@@ -4687,6 +4688,12 @@ test('run locked in Verify: a failed test, zero tests, a skip, no result file, a
     assert.equal('log' in lastRecord(dir).checks[0], change.log !== null);
   }
   assert.equal(lastRecord(dir).checks[0].timed_out, true);
+  // The line names the Result file of the step in the lock, which qory copied, not the one of
+  // the build plan.
+  const named = inVerify(lockedCheckout({ keep: [], resultFile: 'out/step.xml' }),
+    { 'ac-1-1': { result: null } });
+  assert.equal(named.lines[1], '  out/step.xml is the Result file of the step, so no test ' +
+    'counts.');
 });
 
 test('run locked in Verify: a stopped step, a Result file that qory did not copy and an OOM ' +

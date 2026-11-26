@@ -358,11 +358,12 @@ module.exports = (lib) => {
   // result.json that it judged as result_sha256, which matrix compares with the step
   // results. The hashes of the locked files come from read_only of each result.json: the file
   // of the check and each support file must be listed. swapped has every finding on them. The
-  // limit of a check is the minutes of its step in the step manifest, else minutes.
+  // limit of a check is the minutes of its step in the step manifest, else minutes, and its
+  // Result file the result_file of that step, which qory copied, else resultFile.
   function readChecks({ lock, record, resultFile, minutes, values, steps }, pass, checks) {
     const ids = new Map(secondRuns.stepIds(lock.data.checks)
       .map((id, at) => [lock.data.checks[at], id]));
-    const limits = secondRuns.manifestOf(lock).minutes;
+    const { minutes: limits, results: files } = secondRuns.manifestOf(lock);
     const support = lock.data.support || [];
     const shown = (file) => secrets.shown(file, values);
     const swapped = [];
@@ -377,7 +378,9 @@ module.exports = (lib) => {
     const results = checks.map((check, place) => {
       const id = ids.get(check);
       const got = runner.readStep({ dir: path.join(steps, pass, id), place: `${pass}/${id}`,
-        id, criterion: check.criterion, resultFile, minutes: limits.get(id) || minutes,
+        id, criterion: check.criterion,
+        resultFile: files.has(id) ? shown(files.get(id)) : resultFile,
+        minutes: limits.get(id) || minutes,
         what: lock.what,
         locked: locked.map((file) => ({ ...file,
           required: file.entry === check || support.includes(file.entry) })),

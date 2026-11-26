@@ -138,28 +138,31 @@ module.exports = (lib) => {
 
   const short = (commit) => commit.slice(0, 12);
 
-  // manifestOf returns { kept, again, minutes } of the step manifest of lock, as readLock
-  // returns it: kept is the set of the paths of put_back.keep, each from the top of the run's
-  // repository, a path of a further repository below its folder; again is the set of the ids
-  // of put_back.steps, the checks that run a second time; minutes maps the id of each step to
-  // its minutes, the limit that qory gave it. A lock with no step manifest has none of them.
+  // manifestOf returns { kept, again, minutes, results } of the step manifest of lock, as
+  // readLock returns it: kept is the set of the paths of put_back.keep, each from the top of
+  // the run's repository, a path of a further repository below its folder; again is the set of
+  // the ids of put_back.steps, the checks that run a second time; minutes maps the id of each
+  // step to its minutes, the limit that qory gave it, and results to its result_file. A lock
+  // with no step manifest has none of them.
   function manifestOf(lock) {
     const manifest = isObject(lock.data.step_manifest) ? lock.data.step_manifest : {};
     const putBack = isObject(manifest.put_back) ? manifest.put_back : {};
     const keep = Array.isArray(putBack.keep) ? putBack.keep : [];
+    const steps = (Array.isArray(manifest.steps) ? manifest.steps : [])
+      .filter((one) => isObject(one) && typeof one.id === 'string');
     const folderOfRepo = (name) => {
       const file = lock.files.find((one) => one.entry.repository === name);
       return file ? file.folder : path.posix.join('.qory', 'repositories', name);
     };
     return {
+      results: new Map(steps.filter((one) => typeof one.result_file === 'string')
+        .map((one) => [one.id, one.result_file])),
       kept: new Set(keep.filter((one) => isObject(one) && typeof one.path === 'string')
         .map((one) => (typeof one.repository === 'string'
           ? `${folderOfRepo(one.repository)}/${one.path}` : one.path))),
       again: new Set((Array.isArray(putBack.steps) ? putBack.steps : [])
         .filter((one) => typeof one === 'string')),
-      minutes: new Map((Array.isArray(manifest.steps) ? manifest.steps : [])
-        .filter((one) => isObject(one) && typeof one.id === 'string' &&
-          Number.isInteger(one.minutes) && one.minutes > 0)
+      minutes: new Map(steps.filter((one) => Number.isInteger(one.minutes) && one.minutes > 0)
         .map((one) => [one.id, one.minutes])),
     };
   }
