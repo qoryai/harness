@@ -4546,8 +4546,8 @@ const junitOf = (tests = 1, failed = 0, skipped = 0) => '<testsuites><testsuite 
 // the checkout dir, and the folder of its step results: QORY_RUN_ID set, a qory on PATH whose
 // pull prints the artifact folder of dir, and a harness home whose inputs.json has
 // qory.review_session and qory.step_results. Each lock version in index.json gets the SHA-256
-// of its file, which a pull in a run needs. steps false leaves qory.step_results out, and
-// review false leaves qory.review_session out, as in Build.
+// of its file, which a pull in a run needs. steps false leaves qory.step_results out, a text
+// is its value, and review false leaves qory.review_session out, as in Build.
 function verifyRun(dir, { steps = true, review = true } = {}) {
   files += 1;
   const home = path.join(tmp, `verify-${files}`);
@@ -4570,7 +4570,7 @@ function verifyRun(dir, { steps = true, review = true } = {}) {
   fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: {
     harness_extensions: {}, start_commits: [{ path: dir, commit: sh(dir, 'rev-parse', 'HEAD') }],
     start_artifacts: '', ...(review ? { review_session: { reports: path.join(home, 'r') } } : {}),
-    ...(steps ? { step_results: folder } : {}) } }));
+    ...(steps ? { step_results: steps === true ? folder : steps } : {}) } }));
   return { home, folder, env: { QORY_RUN_ID: 'run_1', QORY_HARNESS_HOME: home,
     QORY_RUN_REPOSITORIES: 'example-org/app,example-org/web',
     PATH: `${bin}${path.delimiter}${process.env.PATH}` } };
@@ -4768,6 +4768,10 @@ test('run locked in Verify: no qory.step_results exits 3 with its fix first, and
       'before the session.', '  $QORY_HARNESS_HOME/inputs.json has no member ' +
       'qory.step_results, so the locked checks have no results.']);
   }
+  const relative = call(dir, ['run', 'locked'], verifyRun(dir, { steps: 'steps' }));
+  assert.equal(relative.status, 3, relative.out);
+  assert.equal(relative.lines[1], '  qory.step_results in inputs.json is not an absolute path, ' +
+    'so the start of the run is unknown.');
   // A run with no qory.review_session, as Build has, runs each check in the session.
   const build = call(dir, ['run', 'locked'], verifyRun(dir, { steps: false, review: false }));
   assert.equal(build.status, 0, build.out + build.err);
@@ -4821,8 +4825,19 @@ test('run locked --second-run in Verify: judges the second results, and makes no
   const skipped = call(unlisted, ['run', 'locked', '--second-run'], quiet);
   assert.equal(skipped.status, 0, skipped.out);
   assert.match(skipped.lines.at(-1), /^Ran 0 locked checks again on [0-9a-f]{12} with 0 files /);
-  assert.deepEqual(lastRecord(unlisted).checks.map((one) => [one.ran, one.step]),
-    [[false, 'ac-1-1']]);
+  assert.deepEqual(lastRecord(unlisted).checks.map((one) => [one.ran, one.step, one.binary,
+    one.tree_config]), [[false, 'ac-1-1', [], []]]);
+  // With no file put back, a second result that differs is still the finding.
+  const flaky = againCheckout({ keep: [] }).dir;
+  const twin = verifyRun(flaky);
+  stepResults(flaky, twin.folder, 'first');
+  stepResults(flaky, twin.folder, 'second', { 'ac-1-1': { exit: 1, result: junitOf(1, 1) } });
+  assert.equal(call(flaky, ['run', 'locked'], twin).status, 0);
+  const differs = call(flaky, ['run', 'locked', '--second-run'], twin);
+  assert.equal(differs.status, 1, differs.out);
+  assert.equal(differs.lines[0],
+    'Put back the files beside locked check ac-1: they change its result.');
+  assert.match(differs.lines.at(-1), /with 0 files put back: 0 same, 1 different\.$/);
 });
 
 // ---- scope and freeze with --inputs ----------------------------------------------------
