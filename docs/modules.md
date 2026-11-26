@@ -4365,9 +4365,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
      folder above by the real path of its folder, so `Checks/runner-settings` is in
      `checks/` on a file system that folds case, and a folder name in another Unicode form
      counts the same way. A file is also in a check folder by its written path, so when a
-     link replaces `tests/acc/cases`, each file of the base below it is put back. A file is binary when its blob at HEAD has a NUL byte in its
-     first 8,000 bytes, as git tests a file, so no `.gitattributes` of the change hides
-     one.
+     link replaces `tests/acc/cases`, each file of the base below it is put back. A file
+     is binary when its blob at HEAD has a NUL byte in its first 8,000 bytes, as git tests
+     a file, so no `.gitattributes` of the change hides one.
   2. A file of a check folder is put back, except a locked file and a file that a Files
      cell names by its full path, also when the change to it is not committed. The Files
      cells are those of the `build-plan` version that `build_plan` of the lock records, not
