@@ -570,7 +570,7 @@ function readLock(io, def, number, verb = 'verify', { pinned = false } = {}) {
     : null;
   if (source) return readPinned(io, def, number, verb, source);
   const inRun = Boolean(io.env && io.env.QORY_RUN_ID);
-  let store = inRun ? pull(io, def.type, null) : artifactFolder(io);
+  let store = inRun ? pull(io, def.type, null, verb) : artifactFolder(io);
   let context = new Context(store, 'check', io.home);
   if (!context.index) {
     throw new Missing(`Run \`qory artifact pull\`, then ${verb} again.\n${store} has no ` +
@@ -581,7 +581,7 @@ function readLock(io, def, number, verb = 'verify', { pinned = false } = {}) {
   if (number !== null) approvedOnly(context, def, number);
   const { number: chosen, id } = version;
   if (inRun) {
-    store = pull(io, def.type, chosen);
+    store = pull(io, def.type, chosen, verb);
     context = new Context(store, 'check', io.home);
     version = repulled(context, def, chosen, id);
   }

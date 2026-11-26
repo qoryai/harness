@@ -113,7 +113,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `--version`, a lock that `index.json` lists as withdrawn, and a version of `source.json`
   that it lists as none, as a withdrawal or as one of a cancelled run, exit 3, as
   "Report to a member: qory ran acceptance-lock version 1, which a cancelled run wrote.".
-  A failed pull of `index.json` names the verb that was run. In such a session the
+  A failed pull of the lock names the verb that was run, in Build too, as "Run `qory
+  artifact pull acceptance-lock`, then run locked again.". In such a session the
   index.json of Verify may list no build plan, and `lock --verify` then checks the manifest
   as written: one Result file for every step, and each kept file in a put-back folder and
   no locked file.

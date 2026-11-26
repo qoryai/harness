@@ -3506,8 +3506,10 @@ function inRun(text) {
     PATH: `${bin}${path.delimiter}${process.env.PATH}` } };
 }
 
-// The first line of a call in a run that read its inputs and stopped at the pull of the lock.
-const PULL = 'Run `qory artifact pull acceptance-lock`, then verify again.';
+// PULL returns the first line of a call of run locked, with again its flag --second-run or
+// none, in a run that read its inputs and stopped at the pull of the lock.
+const PULL = (again) => 'Run `qory artifact pull acceptance-lock`, then run locked ' +
+  `${again.length ? '--second-run ' : ''}again.`;
 const HOME_FIX = 'Run run locked in a run that Qory Apiary dispatched: this run has no inputs ' +
   'from Qory Apiary.';
 
@@ -3530,7 +3532,7 @@ test('run locked in a run: a forged start_commits of --inputs exits 3', () => {
     for (const inputs of [[], ['--inputs', good], ['--inputs', copy]]) {
       const passed = call(dir, ['run', 'locked', ...again, ...inputs], run);
       assert.equal(passed.status, 3, passed.out);
-      assert.equal(passed.lines[0], PULL, inputs.join(' '));
+      assert.equal(passed.lines[0], PULL(again), inputs.join(' '));
     }
   }
 });
@@ -3554,7 +3556,7 @@ test('run locked in a run: an empty start_artifacts takes only the artifact fold
       for (const artifacts of [[], ['--artifacts', '.qory/artifacts']]) {
         const passed = call(dir, ['run', 'locked', ...again, ...artifacts], run);
         assert.equal(passed.status, 3, passed.out);
-        assert.equal(passed.lines[0], PULL, artifacts.join(' '));
+        assert.equal(passed.lines[0], PULL(again), artifacts.join(' '));
       }
     }
   });
