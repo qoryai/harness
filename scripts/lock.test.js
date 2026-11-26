@@ -456,6 +456,41 @@ test('lock writes the step manifest of checks in two repositories, with the base
   }
 });
 
+test('lock cuts the line of a further repository with no single start commit to 100 ' +
+  'characters', () => {
+  // Catches: a first line over 100 characters for a long repository name, which a log viewer
+  // cuts before its end.
+  const long = `example-org/${'w'.repeat(90)}`;
+  const work = working();
+  writeJson(path.join(work, '.qory/repositories', long, WEB_CHECK), CHECK_TEXT);
+  commitAll(path.join(work, '.qory/repositories', long));
+  const root = plansUpTo(artifacts({ plan: false }), 1);
+  const draft = clone(DRAFT);
+  draft.checks.push({ criterion: 'ac-4', repository: long, path: WEB_CHECK,
+    command: `npm test -- ${WEB_CHECK}`, failed_with: 1 });
+  const qory = furtherRun(root, work, {});
+  qory.env.QORY_RUN_REPOSITORIES = `example-org/shop,${long}`;
+  const lacking = lock(root, work, draft, qory);
+  exitsWith(lacking, 3);
+  assert.equal(lacking.lines[0], 'Report to a member: inputs.json lists no single start commit ' +
+    `of "example-org/${'w'.repeat(18)}...".`);
+  assert.equal(lacking.lines[0].length, 100);
+});
+
+test('lock stops when the pulled artifacts lack the build plan that it records', () => {
+  // Catches: a lock that writes a step manifest with no build plan to read it from. The
+  // newest version of the plan, of a cancelled run, is the one that the lock records, and the
+  // plan reader reads no version of a cancelled run.
+  const root = artifacts();
+  listed(root, 'build-plan', 2, { cancelled: true, files: [{ filename: 'build-plan.md',
+    sha256: sha(planText(2)) }] });
+  writeJson(path.join(root, 'build-plan', 'main', 'v2', 'build-plan.md'), planText(2));
+  const result = lock(root, working(), DRAFT);
+  exitsWith(result, 3);
+  assert.deepEqual(result.lines.slice(0, 2), ['Pull build-plan version 2, then lock again.',
+    '  The lock records build-plan version 2, and the pulled artifacts lack it.']);
+});
+
 test('the folder of a check keeps its Files cells, and a file at the top folder keeps all', () => {
   // Catches: a Files cell kept outside the folders of the locked files, a folder cell kept, a
   // locked file kept, and a file at the top folder that does not make the top folder `.`.
