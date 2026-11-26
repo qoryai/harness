@@ -3568,6 +3568,33 @@ test('run locked in a run: no inputs.json in the harness home exits 3', () => {
   assert.equal(call(dir, ['run', 'locked', '--inputs', good]).status, 0);
 });
 
+test('homeStart: reads the home copy once, and parses the bytes that it compared', () => {
+  // Catches: a second read of $QORY_HARNESS_HOME/inputs.json after the compare, which reads
+  // other bytes when the file changes between the two reads.
+  const { LIBRARY } = require(path.join(MODULES,
+    'core/skills/running-a-workflow/lib/registry.cjs'));
+  const starts = require(path.join(SKILL, 'lib/start.cjs'))(LIBRARY);
+  const dir = checkout();
+  const commit = sh(dir, 'rev-parse', 'HEAD');
+  const run = inRun(JSON.stringify({ qory: { harness_extensions: {},
+    start_commits: [{ path: dir, commit }], start_artifacts: '' } }));
+  const file = path.join(run.home, 'inputs.json');
+  const reads = [];
+  const read = fs.readFileSync;
+  fs.readFileSync = function counted(one, ...rest) {
+    if (String(one) === file) reads.push(one);
+    return read.call(this, one, ...rest);
+  };
+  let got;
+  try {
+    got = starts.homeStart({ cwd: dir, env: run.env }, file, undefined);
+  } finally {
+    fs.readFileSync = read;
+  }
+  assert.equal(reads.length, 1);
+  assert.deepEqual(got.start, { commits: [{ path: dir, commit }], artifacts: null });
+});
+
 test('run locked: a start from a subfolder exits 3 with a line that names run locked', () => {
   const dir = lockedCheckout();
   const got = call(dir, ['run', 'locked'], { cwd: path.join(dir, 'tests'),

@@ -71,10 +71,12 @@ module.exports = (lib) => {
   // the folder cwd, or of none when inputs is undefined. commits is the list start_commits,
   // each { path, commit }; artifacts is start_artifacts, null when it is empty; both are null
   // without inputs. A file without a member or with a bad one throws Missing. No line shows a
-  // secret value of env.
-  function readStart(cwd, inputs, env) {
+  // secret value of env. With bytes, the bytes of inputs that the caller read, it reads no
+  // file.
+  function readStart(cwd, inputs, env, bytes) {
     if (inputs === undefined) return { commits: null, artifacts: null };
-    const got = extensions.readQory(cwd, inputs, env);
+    const got = bytes ? extensions.parseQory(bytes, inputs, env)
+      : extensions.readQory(cwd, inputs, env);
     if (got.problem) throw fault(got.problem);
     const { qory } = got;
     if (got.qory === undefined) {
@@ -220,7 +222,11 @@ module.exports = (lib) => {
   // path of that file or its bytes are the bytes of that file. artifacts, the path of
   // --artifacts, must be the artifact folder of the session when qory.start_artifacts is
   // empty; planIo tests it against a start_artifacts that is set. Any other file or folder
-  // exits 3. verb is the command that the fix of a missing file names.
+  // exits 3. verb is the command that the fix of a missing file names. It parses the bytes
+  // that it compared, and reads the file once.
+  // shortcut: code that a locked check runs, as a child process, can rewrite the home copy,
+  // which qory writes with mode 0644, before a later call reads it; replace it when qory
+  // writes the copy where no process of the run can write.
   function homeStart(io, given, artifacts, verb = 'run locked') {
     const home = homeInputs(io.env, verb);
     if (given !== undefined) {
@@ -231,7 +237,7 @@ module.exports = (lib) => {
           'so the start of the run in it counts for nothing.']);
       }
     }
-    const start = readStart(io.cwd, home.file, io.env);
+    const start = readStart(io.cwd, home.file, io.env, home.bytes);
     if (artifacts !== undefined && start.artifacts === null) {
       const folder = path.resolve(io.cwd, artifacts);
       if ((real(folder) || folder) !== lib.artifactFolder(io)) {

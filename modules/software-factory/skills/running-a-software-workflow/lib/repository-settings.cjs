@@ -348,19 +348,40 @@ function read({ inputs, top, env }) {
 // { problem }, the reason that the file cannot be read, for a line after the caller's fix.
 // env is the environment, whose secret values no line shows.
 function readQory(from, inputs, env) {
-  // The end of a long path, which has the folders of the run, or words for a path with a
-  // key, as the lines of the other paths have them.
-  const masked = secrets.shown(inputs, secrets.secretValues(env));
-  const shown = masked !== inputs ? masked
-    : JSON.stringify(inputs.length > 36 ? `...${inputs.slice(-33)}` : inputs);
-  const got = readJson(path.resolve(from, inputs), shown, false, MAX_INPUTS);
+  const got = readJson(path.resolve(from, inputs), shownInputs(inputs, env), false, MAX_INPUTS);
   if (got.problem) return { problem: got.problem };
-  if (!isMap(got.data)) return { problem: `${INPUTS} is no JSON object` };
-  const { qory } = got.data;
+  return qoryOf(got.data);
+}
+
+// shownInputs returns the words for the path inputs in a line: the end of a long path, which
+// has the folders of the run, or words for a path with a key, as the lines of the other paths
+// have them.
+function shownInputs(inputs, env) {
+  const masked = secrets.shown(inputs, secrets.secretValues(env));
+  return masked !== inputs ? masked
+    : JSON.stringify(inputs.length > 36 ? `...${inputs.slice(-33)}` : inputs);
+}
+
+// qoryOf returns { qory } of data, the parsed inputs.json, or { problem }, as readQory does.
+function qoryOf(data) {
+  if (!isMap(data)) return { problem: `${INPUTS} is no JSON object` };
+  const { qory } = data;
   if (qory !== undefined && !isMap(qory)) {
     return { problem: `qory in ${INPUTS} is ${kindOf(qory)}, not a map` };
   }
   return { qory };
+}
+
+// parseQory returns what readQory returns for the file inputs, from bytes, the bytes of that
+// file that the caller read, so that the caller parses the bytes that it compared.
+function parseQory(bytes, inputs, env) {
+  let data;
+  try {
+    data = JSON.parse(bytes.toString('utf8'));
+  } catch {
+    return { problem: `${shownInputs(inputs, env)} is no valid JSON` };
+  }
+  return qoryOf(data);
 }
 
 // ofModule returns the object software-factory of extensions, {} when it has none.
@@ -371,6 +392,6 @@ function ofModule(extensions, source) {
 }
 
 module.exports = {
-  INPUTS, REPORT, PLACE, LOADED, MAX_INPUTS, check, loadSchema, read, readQory, setting, kindOf,
-  isMap,
+  INPUTS, REPORT, PLACE, LOADED, MAX_INPUTS, check, loadSchema, read, readQory, parseQory,
+  setting, kindOf, isMap,
 };
