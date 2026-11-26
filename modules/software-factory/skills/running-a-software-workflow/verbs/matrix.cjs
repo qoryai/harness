@@ -9,9 +9,12 @@
 // met, and a met criterion with no such record, or with no result of the second run, is not
 // verified (lib/second-run.cjs). A finding of any record of the second run of that first
 // record makes its criterion not met, so a later green record hides no red one. A met
-// criterion is verified only when matrix computes the bases and the build plan of the newest
-// record again, from the lock and $QORY_HARNESS_HOME/inputs.json, and they are the same
-// (readOf of lib/second-run.cjs). A record of a second run is never a first record. A
+// criterion is verified only when matrix computes the bases of the newest record again, from
+// the lock and $QORY_HARNESS_HOME/inputs.json, and they are the same (readOf of
+// lib/second-run.cjs). A record counts only when each result that it judged is in the step
+// results of qory.step_results, with the SHA-256 that it records (unproven), so a record that
+// the session wrote before the results counts for nothing; a check with no result in the step
+// results is not verified. A record of a second run is never a first record. A
 // criterion with a demo check reads the newest demo-evidence of the scenario with that
 // title. The criteria, the
 // demo-evidence and the build ledger are pulled from the run API, as lock --verify pulls the
@@ -68,6 +71,7 @@ module.exports = (lib) => {
   }
 
   const secondRuns = require('../lib/second-run.cjs')(lib);
+  const starts = require('../lib/start.cjs')(lib);
 
   // withSecond returns got, the state of a criterion by byTests, as the second runs change
   // it: not met with each finding of any record of linked first in its evidence; else a met
@@ -91,12 +95,13 @@ module.exports = (lib) => {
   }
 
   // byTests returns { state, text } of a criterion with a locked check from the checks of the
-  // record for id, or { reason } when none has a result or one did not run.
+  // record for id, or { reason } when none has a result, one did not run, or one has no result
+  // in the step results.
   function byTests(checks, id) {
     const own = checks.filter((check) => isObject(check) && check.criterion === id);
     if (!own.length) return { reason: 'The locked checks have no check of this criterion.' };
-    const unrun = own.find((check) => check.state === 'red' && Array.isArray(check.reasons) &&
-      String(check.reasons[0]).startsWith('not run:'));
+    const unrun = own.find((check) => check.state === 'red' && (check.no_result === true ||
+      (Array.isArray(check.reasons) && String(check.reasons[0]).startsWith('not run:'))));
     if (unrun) {
       return { reason: `The locked check \`${unrun.path}\` did not run, so it shows nothing.` };
     }
@@ -172,6 +177,23 @@ module.exports = (lib) => {
       `${shown.scenario}` };
   }
 
+  // stepResults returns { folder } of qory.step_results in $QORY_HARNESS_HOME/inputs.json, the
+  // results of the locked checks that qory ran before the session, or { reason } when the run
+  // has none: then no record of run locked counts.
+  function stepResults(io) {
+    const why = (cause) => ({ reason: 'No record of run locked can be checked against the ' +
+      `step results of the run: ${cause}` });
+    try {
+      const { steps } = starts.homeStart(io, undefined, undefined, 'matrix');
+      return steps.folder ? { folder: steps.folder }
+        : why('inputs.json has no member qory.step_results.');
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+      const lines = [...error.message.split('\n'), ...(error.more || [])];
+      return why(cut((lines.length > 1 ? lines.slice(1) : lines).join(' '), 1000));
+    }
+  }
+
   function run(io, version) {
     if (!io.env.QORY_RUN_ID) {
       throw new Missing('Run matrix in a run, where QORY_RUN_ID is set.\nWithout a run, no ' +
@@ -227,20 +249,29 @@ module.exports = (lib) => {
       if (demos === undefined) demos = pulled('demo-evidence', false);
       return demos;
     };
-    const record = secondRuns.firstRun(root, number, commit, io.env.QORY_RUN_ID);
-    const second = record &&
+    // Each record counts only with its results in the step results of the run.
+    const steps = stepResults(io);
+    const unproven = (one, pass) => steps.reason ||
+      secondRuns.unproven(steps.folder, one, pass);
+    const newest = secondRuns.firstRun(root, number, commit, io.env.QORY_RUN_ID);
+    const firstWhy = newest && unproven(newest, 'first');
+    const record = firstWhy ? null : newest;
+    const latest = record &&
       secondRuns.secondRun(root, record, number, commit, io.env.QORY_RUN_ID);
-    // The bases and the build plan of second are computed again once, for the first met
-    // criterion that rests on it.
+    const secondWhy = latest && unproven(latest, 'second');
+    const second = secondWhy ? null : latest;
+    // The bases of second are computed again once, for the first met criterion that rests on
+    // it.
     let distrust;
     const runs = { second, linked: record
-      ? secondRuns.linkedRuns(root, record, number, commit, io.env.QORY_RUN_ID) : [],
+      ? secondRuns.linkedRuns(root, record, number, commit, io.env.QORY_RUN_ID)
+        .filter((one) => !unproven(one, 'second')) : [],
     read: () => {
       if (distrust === undefined) distrust = secondRuns.readOf(io, second, number, top);
       return distrust;
     } };
-    const noSecond = `No clean record of run locked --second-run of version ${number} on ` +
-      `${commit.slice(0, 12)} compares the newest first run.`;
+    const noSecond = secondWhy || `No clean record of run locked --second-run of version ` +
+      `${number} on ${commit.slice(0, 12)} compares the newest first run.`;
     const matrix = [];
     const notVerified = [];
     for (const criterion of live) {
@@ -252,7 +283,7 @@ module.exports = (lib) => {
           criterion.id, noSecond);
       }
       else {
-        got = { reason: `The newest record of run locked of version ${number} on ` +
+        got = { reason: firstWhy || `The newest record of run locked of version ${number} on ` +
           `${commit.slice(0, 12)} is no clean run of every check.` };
       }
       if (got.state) matrix.push({ criterion: criterion.id, state: got.state, evidence: got.text });

@@ -66,9 +66,11 @@
 //   unless it is PUSH_FORM and, for verification, from <artifacts>/verification.json. The
 //   limits of the next entry apply: a path that a variable or code makes passes, except in a
 //   push;
-//   - shortcut: a locked check runs as a child process that the guard does not see, and can
-//     rewrite both files or plant a record in .reports/runs/; replace the guard with qory
-//     running the locked checks and matrix outside the session.
+//   - shortcut: in Verify, no locked check runs in the session, and matrix counts a record of
+//     .reports/runs/ only when each result that it judged is in the step results of qory;
+//     code that the session runs other than a locked check, such as a script that a call
+//     writes, can still rewrite both files; replace the guard with qory running matrix
+//     outside the session.
 // - in a session with qory.review or qory.review_session, a write of the inputs.json of the
 //   harness home, wherever the home lies, and, when the home lies outside the working folder,
 //   every write below the home except qory.review.report, <reports> and a working folder
