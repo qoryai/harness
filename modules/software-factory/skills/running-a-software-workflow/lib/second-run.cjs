@@ -317,6 +317,10 @@ module.exports = (lib) => {
       // configOf returns the fields of a file of isTreeConfig directly in a folder above.
       const configOf = (file) => (isTreeConfig(file) ? { tree_config: true,
         checks: below(file) } : { checks: [] });
+      // inCheck returns the fields of a file of isTreeConfig in the check folders checks: its
+      // attributes reach each check folder below its folder too.
+      const inCheck = (file, checks) => (isTreeConfig(file) ? { tree_config: true,
+        checks: [...new Set([...checks, ...below(file)])].sort() } : {});
       const fix = 'Run run locked --second-run in the checkout of the work';
       const out = git.ok(Missing, repo.top, ['diff', '--no-ext-diff', '--no-textconv',
         '--no-renames', '--name-status', '-z', repo.base, repo.head, '--'], fix,
@@ -331,8 +335,7 @@ module.exports = (lib) => {
         repo.files.push({ path: file, status, where, checks,
           binary: status !== 'D' && isBinary(repo.top, io.env, repo.head, file),
           put_back: where === 'check' && !kept.has(full(file)),
-          ...(where === 'above' ? configOf(file) : isTreeConfig(file) ? { tree_config: true }
-            : {}) });
+          ...(where === 'above' ? configOf(file) : inCheck(file, checks)) });
       }
       // A tracked file of a check folder that differs from HEAD is not in the clone either.
       // The clean tests of the first run and of dirtyOf stop a run with one; this list keeps
@@ -344,8 +347,7 @@ module.exports = (lib) => {
         const checks = checksOf(file);
         if (!checks.length) continue;
         repo.files.push({ path: file, status: 'uncommitted', where: 'check', checks,
-          binary: false, put_back: !kept.has(full(file)),
-          ...(isTreeConfig(file) ? { tree_config: true } : {}) });
+          binary: false, put_back: !kept.has(full(file)), ...inCheck(file, checks) });
       }
       // An untracked file of a check folder is never copied: the copy has none. A file that
       // git lists as untracked under a name of another Unicode form than its tracked name is
@@ -358,7 +360,7 @@ module.exports = (lib) => {
           if (seen.has(realOf(repo.top, one))) continue;
           repo.files.push({ path: one, status: 'untracked', where: 'check',
             checks: checksOf(one), binary: false, put_back: true,
-            ...(isTreeConfig(one) ? { tree_config: true } : {}) });
+            ...inCheck(one, checksOf(one)) });
         }
       }
       // An untracked file of isTreeConfig directly in a folder above, also one that git

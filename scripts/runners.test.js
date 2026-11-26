@@ -3857,6 +3857,31 @@ test('run locked --second-run: a file that changes how git writes the copy is th
   assert.equal(got.status, 0, got.out);
 });
 
+test('run locked --second-run: a .gitattributes in a check folder blocks the check folders below',
+  () => {
+    // Catches: a .gitattributes of a check folder counted only for the check folders that
+    // have it, which leaves out ac-2 in checks/deep/, whose files its attributes reach too.
+    for (const how of ['commit', 'ignored']) {
+      const { dir } = againCheckout({ more: { 'checks/deep/other.test.js': '\n' },
+        checks: [{ criterion: 'ac-1', path: 'checks/login.test.js',
+          command: 'node tool/runner.js checks/login.test.js' },
+        { criterion: 'ac-2', path: 'checks/deep/other.test.js',
+          command: 'node tool/runner.js checks/deep/other.test.js' }] });
+      const text = '* -text\n';
+      if (how === 'commit') commitFiles(dir, 'attributes', { 'checks/.gitattributes': text });
+      if (how === 'ignored') {
+        commitFiles(dir, 'ignore', { '.gitignore': '.qory/\n/checks/.gitattributes\n' });
+        write(dir, 'checks/.gitattributes', text);
+      }
+      const got = twice(dir, { first: 1 });
+      assert.equal(got.status, 1, `${how}: ${got.out}`);
+      assert.deepEqual(lastRecord(dir).checks.map((one) => [one.criterion, one.tree_config]),
+        [['ac-1', ['checks/.gitattributes']], ['ac-2', ['checks/.gitattributes']]], how);
+      assert.ok(got.lines.includes('Remove checks/.gitattributes: it changes how git writes the ' +
+        'files beside locked check ac-2.'), `${how}: ${got.out}`);
+    }
+  });
+
 test('run locked --second-run: takes no criterion and runs only beside run locked', () => {
   // Catches: no usage error for a criterion or another kind.
   const { dir } = againCheckout();
