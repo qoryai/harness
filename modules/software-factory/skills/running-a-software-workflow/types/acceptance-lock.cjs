@@ -479,7 +479,8 @@ module.exports = (lib) => {
   // new check has "not_run": "branch-commits" and no failed_with, as no check ran on the
   // checkout; else it has failed_with, the exit of its run on the start commit, and no not_run.
   // A check that the newest lock has keeps its values, and keptFiles of the check compares it.
-  // The schema of the check, which passed, limits each criterion to an id such as ac-4.
+  // The schema of the check, which passed, limits each criterion to an id such as ac-4, and
+  // gives each check exactly one of failed_with and not_run.
   function gate(data, root, io) {
     if (!isObject(data) || !Array.isArray(data.checks)) return [];
     const state = branches.branchState(io, 'lock');
@@ -501,10 +502,10 @@ module.exports = (lib) => {
         return;
       }
       const which = `check ${place + 1} of ${FILE}`;
-      if (off && (check.not_run !== branches.NOT_RUN || check.failed_with !== undefined)) {
+      if (off && check.not_run !== branches.NOT_RUN) {
         found.push([`Set "not_run": "${branches.NOT_RUN}" in ${which}, in place of failed_with.`,
           branches.branchCause(state)]);
-      } else if (!off && (check.failed_with === undefined || check.not_run !== undefined)) {
+      } else if (!off && check.failed_with === undefined) {
         found.push([`Set failed_with in ${which} to the exit of its run on the start commit.`,
           `${check.criterion} has a new check, and a new check must fail on ` +
           'the start commit before the lock.']);

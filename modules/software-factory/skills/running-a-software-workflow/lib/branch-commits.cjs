@@ -75,7 +75,7 @@ const cause = (state) => {
 // The fix of each verb that stops off the base.
 const FIXES = {
   'run targeted': 'Write each check with "not_run": "branch-commits", and run none: Verify runs ' +
-    'it first.',
+    'each check first.',
   'run locked': 'Run no check on this checkout: Verify runs the locked checks first.',
 };
 

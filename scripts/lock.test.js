@@ -3504,6 +3504,23 @@ test('lock: off the base, a check carried from the newest lock keeps its failed_
   assert.deepEqual(ran.lines, [...NEEDS_NOT_RUN, 'Locked nothing: 1 finding on the draft.']);
 });
 
+test('lock: a check copied to another criterion with the same text is a new check', () => {
+  // Catches: a gate that compares a check without its criterion, so that a copy of a check of
+  // another criterion passes as carried.
+  const SAME = (doc) => {
+    doc.criteria.find((one) => one.id === 'ac-4').text =
+      doc.criteria.find((one) => one.id === 'ac-2').text;
+  };
+  const work = working();
+  writeJson(path.join(work, 'checks/hours.check.ts'), 'the second check');
+  const draft = twoLock(2, SAME);
+  draft.checks[0] = { ...draft.checks[1], criterion: 'ac-4' };
+  assert.equal(draft.checks[0].criterion_sha256, draft.checks[1].criterion_sha256);
+  const result = lock(twoRoot(SAME), work, draft, branchQory(work, { base: C2 }));
+  exitsWith(result, 1);
+  assert.deepEqual(result.lines, [...NEEDS_NOT_RUN, 'Locked nothing: 1 finding on the draft.']);
+});
+
 test('the schema: a check has exactly one of failed_with and not_run "branch-commits"', () => {
   const doc = (change) => {
     const out = clone(LOCK);
@@ -3516,8 +3533,8 @@ test('the schema: a check has exactly one of failed_with and not_run "branch-com
   ]) {
     for (const result of both(() => artifacts(), doc(change))) {
       assert.equal(result.status, 1, `${what}: ${result.out}`);
-      assert.ok(result.lines.some((line) => /exactly one of its 2 forms/.test(line)),
-        `${what}: ${result.out}`);
+      assert.ok(result.lines.includes('Set exactly one of failed_with and not_run in /checks/0 ' +
+        'of acceptance-lock.json.'), `${what}: ${result.out}`);
     }
   }
   const other = doc((check) => { delete check.failed_with; check.not_run = 'later'; });

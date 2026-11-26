@@ -92,10 +92,11 @@ Give each such Bash call the timeout 3600000 ms, and run no other command in the
 ## When the checkout has Build's commits
 
 When `run targeted` exits with 3 and its first line is "Write each check with "not_run":
-"branch-commits", and run none: Verify runs it first.", run no check again. Write each check
-as the sections above list it, and draft its entry with `"not_run": "branch-commits"` in
-place of `failed_with`. In a later round the checkout can have Build's commits, so a run
-there would run code of the change before the lock exists; Verify runs the check first.
+"branch-commits", and run none: Verify runs each check first.", run no check again. Write
+each check as the sections above list it, and draft its entry with
+`"not_run": "branch-commits"` in place of `failed_with`. In a later round the checkout can
+have Build's commits, so a run there would run code of the change before the lock exists;
+Verify runs the check first.
 
 ## The support files
 

@@ -1477,14 +1477,18 @@ test('an implement-changes session whose end check fails three times records esc
   escalates(w, endThrice(w, call, 'software-developer', w.inputs));
 });
 
+// The qory.workflow of a review-changes session, as qory writes it.
+const REVIEW_WORKFLOW = { judges: true, name: 'review-changes' };
+
 test('a review-changes session whose end check fails three times records escalate', () => {
   const w = work();
   const call = session(w);
   assert.equal(call('resume').status, 0);
-  // review-changes has no judges in its stack entry, so qory.workflow has none.
+  // review-changes has no judges in its stack entry, so qory writes the default, true, beside
+  // the name of the workflow.
   const inputs = path.join(fresh('in'), 'inputs.json');
   const qory = JSON.parse(read(w.inputs)).qory;
-  fs.writeFileSync(inputs, JSON.stringify({ qory: { ...qory, workflow: {} } }));
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { ...qory, workflow: REVIEW_WORKFLOW } }));
   escalates(w, endThrice(w, call, 'submission-writer', inputs));
 });
 
@@ -1497,7 +1501,7 @@ for (const reviewers of [true, 'reviewers']) {
     assert.equal(call('resume').status, 0);
     const inputs = path.join(fresh('in'), 'inputs.json');
     const qory = JSON.parse(read(w.inputs)).qory;
-    fs.writeFileSync(inputs, JSON.stringify({ qory: { ...qory, workflow: {},
+    fs.writeFileSync(inputs, JSON.stringify({ qory: { ...qory, workflow: REVIEW_WORKFLOW,
       stage: { reviewers } } }));
     escalates(w, endThrice(w, call, 'submission-writer', inputs));
   });

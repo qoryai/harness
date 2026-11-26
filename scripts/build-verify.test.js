@@ -4437,3 +4437,21 @@ test('no schema decodes to a control character, but tab, line feed and carriage 
     assert.deepEqual(hold(entry.json_schema || {}), [], `process.yaml ${entry.name}`);
   }
 });
+
+test('schema: a oneOf of forms that each require one member names the members', () => {
+  // Catches: a finding that counts forms where the forms are a choice of one member.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'one-of-'));
+  fs.writeFileSync(path.join(dir, 'pick.schema.json'), JSON.stringify({ type: 'object',
+    oneOf: [{ required: ['a'] }, { required: ['b'] }, { required: ['c'] }] }));
+  fs.writeFileSync(path.join(dir, 'pair.schema.json'), JSON.stringify({ type: 'object',
+    oneOf: [{ required: ['a'] }, { required: ['b'], type: 'object' }] }));
+  const pick = core.load(dir, 'pick');
+  assert.deepEqual(core.errors(pick, { a: 1 }, 'pick.json'), []);
+  assert.deepEqual(core.errors(pick, {}, 'pick.json'),
+    ['Set exactly one of a, b, and c in pick.json.\nIt has none of them.']);
+  assert.deepEqual(core.errors(pick, { a: 1, c: 2 }, 'pick.json'),
+    ['Set exactly one of a, b, and c in pick.json.\nIt has 2 of them.']);
+  // A form with another keyword is no choice of one member: the finding counts the forms.
+  assert.deepEqual(core.errors(core.load(dir, 'pair'), {}, 'pair.json'),
+    ['Write pair.json in exactly one of its 2 forms.\nIt fits 0.']);
+});

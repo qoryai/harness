@@ -6629,7 +6629,7 @@ function branchHome(qory) {
 
 // The fix and the cause of run targeted and run locked off the base.
 const OFF_TARGETED = 'Write each check with "not_run": "branch-commits", and run none: Verify ' +
-  'runs it first.';
+  'runs each check first.';
 const OFF_LOCKED = 'Run no check on this checkout: Verify runs the locked checks first.';
 const offCause = (start, base) => `  The start commit is ${start}, and the commit where the ` +
   `work branch was cut is ${base}: the checkout can have Build's commits.`;
@@ -6700,4 +6700,55 @@ test('run targeted: two commits for the checkout in start_commits are off the ba
   const got = call(dir, ['run', 'targeted', 'tests/a.test.js'], { env });
   assert.equal(got.status, 3, got.out);
   assert.deepEqual(got.lines.slice(0, 2), [OFF_TARGETED, offCause('unknown', head.slice(0, 12))]);
+});
+
+test('run targeted: an entry of start_commits counts by its real path, only when absolute', () => {
+  // Catches: an entry compared by its spelling, so that a link to the checkout is off the base,
+  // and a relative path that the process's folder resolves to the checkout.
+  const dir = checkout();
+  const head = sh(dir, 'rev-parse', 'HEAD');
+  const link = path.join(tmp, `branch-link-${files += 1}`);
+  fs.symlinkSync(dir, link);
+  const named = { name: 'write-acceptance-checks' };
+  const base = { commit: head, tree: 'c'.repeat(40) };
+  for (const [what, entry, cwd] of [['a link in start_commits', link, dir],
+    ['a link as the working folder', dir, link]]) {
+    const env = branchHome({ workflow: named, branch_base: base,
+      start_commits: [{ path: entry, commit: head }] });
+    const got = call(dir, ['run', 'targeted', 'tests/a.test.js'], { env, cwd });
+    assert.equal(got.status, 0, `${what}: ${got.out}`);
+  }
+  const relative = path.relative(process.cwd(), dir);
+  assert.equal(fs.realpathSync(relative), dir);
+  const env = branchHome({ workflow: named, branch_base: base,
+    start_commits: [{ path: relative, commit: head }] });
+  const got = call(dir, ['run', 'targeted', 'tests/a.test.js'], { env });
+  assert.equal(got.status, 3, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), [OFF_TARGETED, offCause('unknown', head.slice(0, 12))]);
+});
+
+test('run locked in Verify: a workflow off the list reads its step results off the base', () => {
+  // Catches: a rule that stops Verify, which runs no check in the session; and the stop of a
+  // qory that writes qory.workflow with no name, under which the rule covers every workflow.
+  const dir = lockedCheckout();
+  const head = sh(dir, 'rev-parse', 'HEAD');
+  for (const [workflow, status] of [[{ name: 'verify-a-ticket', judges: true }, 0],
+    [{ judges: true }, 3]]) {
+    const run = verifyRun(dir);
+    const file = path.join(run.home, 'inputs.json');
+    const inputs = JSON.parse(fs.readFileSync(file, 'utf8'));
+    inputs.qory.workflow = workflow;
+    inputs.qory.branch_base = { commit: 'b'.repeat(40), tree: 'c'.repeat(40) };
+    fs.writeFileSync(file, JSON.stringify(inputs));
+    stepResults(dir, run.folder);
+    const got = call(dir, ['run', 'locked'], run);
+    assert.equal(got.status, status, got.out + got.err);
+    if (status === 0) {
+      assert.deepEqual(lastRecord(dir).checks.map((one) => [one.state, one.step]),
+        [['green', 'ac-1-1'], ['green', 'ac-2-1']]);
+    } else {
+      assert.deepEqual(got.lines.slice(0, 2), [OFF_LOCKED,
+        offCause(head.slice(0, 12), 'bbbbbbbbbbbb')]);
+    }
+  }
 });

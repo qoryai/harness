@@ -3863,7 +3863,9 @@ characters, the quote of the criterion is cut in both to its first 8 words and "
   the checkout can have Build's commits: when `run targeted` stops off the base, as the
   rule of Build's commits lists, the writer runs no check and drafts each new check with
   `"not_run": "branch-commits"` in place of `failed_with`, so that no code of the change
-  runs before the lock exists. A check has exactly one of the two members, by the schema.
+  runs before the lock exists. A check has exactly one of the two members, by the schema:
+  a check with neither or both gets "Set exactly one of failed_with and not_run in
+  /checks/0 of acceptance-lock.json.".
   `lock` takes a check that the newest lock lacks with the same members only with
   `not_run` under the rule off the base, and only with `failed_with` otherwise; a check
   that the newest lock has keeps its values. Its findings are "Set "not_run":
@@ -4626,13 +4628,17 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   work branch was cut, is the commit of the entry of `qory.start_commits` whose real path is
   the real path of the working folder. Anything else is off the base: no `branch_base`, no
   such entry or two, or a malformed value. Under the rule and off the base, `run targeted`
-  exits 3 with "Write each check with "not_run": "branch-commits", and run none: Verify runs
-  it first." and `run locked` with "Run no check on this checkout: Verify runs the locked
-  checks first.", each before any check runs, with the cause "The start commit is
-  <12 digits>, and the commit where the work branch was cut is <12 digits>: the checkout
-  can have Build's commits.", where a missing commit is `unknown`. The harness needs a qory
-  that writes `qory.workflow.name`: with a `qory.workflow` that has no `name`, every
-  workflow follows the rule.
+  exits 3 with "Write each check with "not_run": "branch-commits", and run none: Verify
+  runs each check first." and `run locked` with "Run no check on this checkout: Verify runs
+  the locked checks first.", each before any check runs, with the cause "The start commit
+  is <12 digits>, and the commit where the work branch was cut is <12 digits>: the
+  checkout can have Build's commits.", where a missing commit is `unknown`. The harness
+  needs a qory that writes both `qory.workflow.name` and `qory.branch_base`. With no
+  `qory.branch_base`, every round of a workflow under the rule is off the base. With a
+  `qory.workflow` that has no `name`, the rule applies to every workflow: off the base,
+  `run targeted` and `run locked` exit 3 in every session, `implement-changes` and Verify
+  included, where `run locked` reads the step results. A workflow that the list lacks,
+  such as `verify-a-ticket`, reads its step results as before.
   In Verify, whose `inputs.json` has `qory.step_results`, `run locked` runs no check.
   It reads no build plan, which the start of Verify lacks: the Result file of each check
   is the `result_file` of its step in the step manifest, an untracked Result file is no

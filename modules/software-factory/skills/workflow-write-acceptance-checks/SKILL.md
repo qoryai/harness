@@ -95,9 +95,10 @@ run no other command in the same call.
    the checks and their support files in the working folder, runs each check on the start
    commit, and drafts `acceptance-lock.json` at the top of the artifact folder. When `run
    targeted` stops with the line "Write each check with "not_run": "branch-commits", and run
-   none: Verify runs it first.", the writer writes the checks and drafts each new one with
-   `"not_run": "branch-commits"`, with no run: in a later round the checkout can have
-   Build's commits, and a run there would run code of the change before the lock exists.
+   none: Verify runs each check first.", the writer writes the checks and drafts each new
+   one with `"not_run": "branch-commits"`, with no run: in a later round the checkout can
+   have Build's commits, and a run there would run code of the change before the lock
+   exists.
 
    In change mode, give the writer only the criteria of "Checks to write:" and the check
    paths of their rows, and the lines "Changed:", "Added:", "Removed:" and "Checks to
@@ -160,9 +161,9 @@ checks added. This section runs only after a `lock` of this run stored the lock.
 1. Run `<skill folder>/checks.cjs run locked --inputs <inputs>`. In change mode, run
    `<skill folder>/checks.cjs run locked <criterion>... --inputs <inputs>` with the criteria
    of "Checks to write:" instead, and when that line is absent, go to "The end": no new
-   check exists, and the checks of the other criteria already failed in the run that locked
-   them. The command runs every locked check once and prints one finding for each check
-   that is red. A check fails right only
+   check exists, and each check of the other criteria already failed in the run that
+   locked it, or has `not_run` and runs first in Verify. The command runs every locked
+   check once and prints one finding for each check that is red. A check fails right only
    when its finding starts with "Fix the code until the locked check of <criterion>
    passes.": the check ran, and a test of it failed. Every other result is wrong: a check
    that is green, and a check with any other finding, such as a missing tool or zero tests.

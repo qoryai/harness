@@ -678,7 +678,7 @@ test('with Build\'s commits in the checkout, the writer runs no check and locks 
     const ran = call('run', 'targeted', file, '--inputs', w.inputs);
     assert.equal(ran.status, 3, ran.out);
     assert.deepEqual(ran.lines.slice(0, 2), ['Write each check with "not_run": ' +
-      '"branch-commits", and run none: Verify runs it first.', `  The start commit is ` +
+      '"branch-commits", and run none: Verify runs each check first.', `  The start commit is ` +
       `${w.start.slice(0, 12)}, and the commit where the work branch was cut is bbbbbbbbbbbb: ` +
       'the checkout can have Build\'s commits.']);
     entries.push({ criterion, path: file, command: `node check-runner.cjs ${file}`,

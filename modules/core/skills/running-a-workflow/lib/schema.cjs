@@ -451,7 +451,18 @@ function errors(loaded, value, file, def, extra = {}) {
         visit(sub, node, at, trial, false);
         return !trial.length;
       }).length;
-      if (fits !== 1) {
+      // Forms that each only require one member, such as failed_with or not_run, are a
+      // choice of one member, and the line names the members.
+      const members = schema.oneOf.map((sub) => (kind(sub) === 'object' &&
+        Object.keys(sub).length === 1 && Array.isArray(sub.required) &&
+        sub.required.length === 1 ? sub.required[0] : null));
+      if (fits !== 1 && members.length > 1 && members.every((one) => typeof one === 'string')) {
+        const names = members.length === 2 ? members.join(' and ')
+          : `${members.slice(0, -1).join(', ')}, and ${members.at(-1)}`;
+        found.push(`Set exactly one of ${names} in ${where}.
+It has ` +
+          `${fits ? `${fits} of them` : 'none of them'}.${whole}`);
+      } else if (fits !== 1) {
         add('Write', `in exactly one of its ${schema.oneOf.length} forms`, `It fits ${fits}`);
       }
     }
