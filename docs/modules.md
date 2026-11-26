@@ -4364,7 +4364,8 @@ replace ref, a graft or a commit graph file changes nothing that they read.
      `status` `uncommitted`. A locked file is not in it. A file is in a check folder or a
      folder above by the real path of its folder, so `Checks/runner-settings` is in
      `checks/` on a file system that folds case, and a folder name in another Unicode form
-     counts the same way. A file is binary when its blob at HEAD has a NUL byte in its
+     counts the same way. A file is also in a check folder by its written path, so when a
+     link replaces `tests/acc/cases`, each file of the base below it is put back. A file is binary when its blob at HEAD has a NUL byte in its
      first 8,000 bytes, as git tests a file, so no `.gitattributes` of the change hides
      one.
   2. A file of a check folder is put back, except a locked file and a file that a Files

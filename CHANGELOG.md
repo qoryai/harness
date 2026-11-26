@@ -23,7 +23,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   checks/runner-settings: it changes the result of locked check ac-1.". A binary file that
   the change adds or changes in a check folder gets "Remove checks/cache.bin: the review
   cannot read a binary file beside locked check ac-1.". A file is in a check folder by the
-  real path of its folder, so a folder name in another case or Unicode form counts too.
+  real path of its folder, so a folder name in another case or Unicode form counts too, and
+  by its written path, so a link that replaces a folder of a check folder hides no deleted
+  file below it.
   `matrix` counts a met criterion as not verified with no second run of the newest first
   run. The call writes `.reports/check-folders.json`, and `tamper-reviewer` reads each file
   of it, whether an import links it or not: in the copy for the run's repository, and in

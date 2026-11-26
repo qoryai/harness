@@ -52,9 +52,11 @@ function realOf(top, rel) {
 const within = (full, folder) => full === folder || full.startsWith(`${folder}${path.sep}`);
 
 // places returns { checksOf, isAbove, isLocked } of the repository at top: checksOf(rel)
-// returns each check folder that has rel, a path below top, in it or below it, and
-// isAbove(rel) whether the folder rel is a folder above. isLocked(rel) reports whether rel
-// is a locked file. Each compares real paths, as realOf returns them.
+// returns each check folder that has rel, a path below top, in it or below it, by its
+// written path or by its real path, so that a link that replaces a folder of a check folder
+// leaves the paths below it in that check folder. isAbove(rel) reports whether the folder rel
+// is a folder above, and isLocked(rel) whether rel is a locked file, each by real path, as
+// realOf returns it.
 function places(top, checkFolders, above, locked) {
   const checks = checkFolders.map((folder) => [folder, realOf(top, folder)]);
   const aboveReal = new Set(above.map((folder) => realOf(top, folder)));
@@ -62,8 +64,9 @@ function places(top, checkFolders, above, locked) {
   return {
     checksOf: (rel) => {
       const full = realOf(top, rel);
-      return checks.filter(([, real]) => full && real && within(full, real))
-        .map(([folder]) => folder);
+      const written = `${path.posix.normalize(String(rel))}/`;
+      return checks.filter(([folder, real]) => written.startsWith(folder) ||
+        (full && real && within(full, real))).map(([folder]) => folder);
     },
     isAbove: (rel) => aboveReal.has(realOf(top, rel)),
     isLocked: (rel) => locked.has(rel) || lockedReal.has(realOf(top, rel)),

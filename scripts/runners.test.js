@@ -3561,6 +3561,28 @@ test('run locked --second-run: a deleted fixture is put back, and changes the re
   assert.equal(folders(dir)[0].files[0].status, 'D');
 });
 
+test('run locked --second-run: a link that replaces a folder of a check folder puts back its files',
+  () => {
+    // Catches: a path in a check folder by its real path only, which leaves out the deleted
+    // fixtures below the link, as the link leads out of the check folder.
+    const check = ["const fs = require('fs');", "const path = require('path');",
+      "if (fs.existsSync(path.join(__dirname, 'cases', 'case.txt'))) throw new Error('case');",
+      ''].join('\n');
+    const { dir } = againCheckout({ more: { 'tests/acc/login.test.js': check,
+      'tests/acc/cases/case.txt': 'x\n', 'elsewhere/other.txt': 'y\n' },
+    checks: [{ criterion: 'ac-1', path: 'tests/acc/login.test.js',
+      command: 'node tool/runner.js tests/acc/login.test.js' }] });
+    sh(dir, 'rm', '-q', '-r', 'tests/acc/cases');
+    fs.symlinkSync('../../elsewhere', path.join(dir, 'tests/acc/cases'));
+    commitAll(dir, 'link');
+    const got = twice(dir);
+    assert.equal(got.status, 1, got.out);
+    assert.equal(got.lines[0], 'Put back tests/acc/cases and 1 more file: they change the ' +
+      'result of locked check ac-1.');
+    assert.deepEqual(folders(dir)[0].files.map((one) => [one.path, one.status, one.put_back]),
+      [['tests/acc/cases', 'A', true], ['tests/acc/cases/case.txt', 'D', true]]);
+  });
+
 test('run locked --second-run: a fix of the code under test runs no check again', () => {
   // Catches: the whole tree put back, which puts back src/login.js and makes the check red.
   // Catches also: a run that always starts, which writes a log of the check.
