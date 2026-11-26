@@ -623,10 +623,7 @@ module.exports = (lib) => {
   const AGAIN = 'Lock the checks again: ';
 
   // folderOf returns the folder of a locked path, or '.' for a path at the top folder.
-  const folderOf = (file) => {
-    const dir = path.posix.dirname(file);
-    return dir === '.' ? '.' : dir;
-  };
+  const folderOf = (file) => path.posix.dirname(file);
 
   // repositoryOf returns { repository } of a locked entry, or nothing for the run's repository.
   const repositoryOf = (entry) => (entry.repository === undefined ? {}
