@@ -635,6 +635,11 @@ function session(w) {
   const outbox = path.join(w.repo, '.qory/outbox', run);
   const data = JSON.parse(read(w.inputs));
   fs.writeFileSync(w.inputs, JSON.stringify({ ...data, qory: { ...data.qory, outbox } }));
+  // As qory does, the harness home of the run has a copy of the inputs with the same bytes,
+  // which run locked reads in a run.
+  const home = fresh('home');
+  fs.copyFileSync(w.inputs, path.join(home, 'inputs.json'));
+  env.QORY_HARNESS_HOME = home;
   const call = (...argv) => {
     let out = '';
     let err = '';
