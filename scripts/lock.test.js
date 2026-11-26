@@ -258,9 +258,9 @@ test('lock fills the SHA-256 of each listed file, checks the draft and pushes it
     'Locked 2 files in acceptance-lock: Stored acceptance-lock version 1.');
 });
 
-// planned adds build-plan versions 1 to newest to the index.json of root, with the file of
+// plansUpTo adds build-plan versions 1 to newest to the index.json of root, with the file of
 // each, so that newest is the version that a pull reads.
-function planned(root, newest) {
+function plansUpTo(root, newest) {
   for (let number = 1; number <= newest; number += 1) {
     listed(root, 'build-plan', number);
     writeJson(path.join(root, 'build-plan', 'main', `v${number}`, 'build-plan.md'), '# Plan\n');
@@ -271,7 +271,7 @@ function planned(root, newest) {
 test('lock records the newest pulled build-plan version, and none when none is pulled', () => {
   // Catches: no build_plan written, or one that the draft has kept, which leaves the second
   // run of Verify with no plan of the lock or with a plan that the session chose.
-  const root = planned(artifacts(), 2);
+  const root = plansUpTo(artifacts(), 2);
   const result = lock(root, working(), { ...DRAFT, build_plan: { version: 1 } });
   exitsWith(result, 0);
   assert.deepEqual(readJson(result.file), { ...LOCK, build_plan: { version: 2 } });
@@ -1062,7 +1062,7 @@ test('lock --verify fails on a build-plan version of the lock that the store lac
     '  index.json lists no build-plan version 3 that a run wrote and that was not cancelled.',
     'Verified acceptance-lock version 1: 2 locked files, 1 finding.',
   ]);
-  const root = stored(planned(artifacts(), 3), 1, { ...LOCK, build_plan: { version: 3 } });
+  const root = stored(plansUpTo(artifacts(), 3), 1, { ...LOCK, build_plan: { version: 3 } });
   exitsWith(verify(root, working()), 0);
 });
 
