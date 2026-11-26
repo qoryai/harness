@@ -853,8 +853,8 @@ module.exports = (lib) => {
   // (homeStart), which qory pulled at the start, so that an index.json that an agent rewrites
   // in the artifact folder root counts for nothing; outside a run it is root. A run whose
   // start_artifacts is "", or a store with no build plan, exits 3: the step manifest needs
-  // the plan. The second run of Verify keeps the files that the Files cells of version N
-  // name, and matrix compares that SHA-256 with the plan that the second run read.
+  // the plan. put_back.keep of the step manifest has the files that the Files cells of
+  // version N name, which qory's second run in Verify keeps.
   function recordPlan(data, root, io) {
     if (!isObject(data)) return;
     delete data.build_plan;
@@ -875,8 +875,8 @@ module.exports = (lib) => {
     const sha256 = lib.planHash(store, io, number);
     if (sha256 === null) {
       throw new Missing(`Report to a member: index.json lists build-plan version ${num(number)} ` +
-        'with no SHA-256.', ['The lock records the SHA-256 of the build plan, which matrix ' +
-        'compares with the plan that the second run of Verify read.']);
+        'with no SHA-256.', ['The lock records the SHA-256 of the build plan that its step ' +
+        'manifest comes from.']);
     }
     data.build_plan = { version: number, sha256 };
     if (ready(data)) data.step_manifest = writeManifest(data, io, store, number, start, inputs);
