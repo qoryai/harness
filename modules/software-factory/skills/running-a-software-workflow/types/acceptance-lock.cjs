@@ -705,6 +705,10 @@ module.exports = (lib) => {
     return path.join(top, rel);
   }
 
+  // fitted returns the line that make returns for text, quoted by short and cut so that the
+  // line has at most 100 characters.
+  const fitted = (make, text) => make(short(text, Math.max(12, 98 - [...make('')].length)));
+
   // linkOn returns 'an absolute path' or 'nothing' for the first link on the path rel below
   // top whose target is an absolute path or does not exist, else null. qory stops a manifest
   // whose Result file has such a link on its path.
@@ -778,20 +782,20 @@ module.exports = (lib) => {
           `${one.path} is a path of ${one.repository}, and no locked file has that repository.`];
       }
       if (realPlace(one) === null) {
-        return [`Replace the link on the path of ${short(one.path, 40)} with a folder of ` +
-          `${short(named(one), 30)}.`, `${one.path} leads outside ${named(one)}.`];
+        return [fitted((shown) => `Replace the link on the path of ${shown} with a folder of ` +
+          `${short(named(one), 30)}.`, one.path), `${one.path} leads outside ${named(one)}.`];
       }
     }
     for (const file of new Set(manifest.steps.map((step) => step.result_file))) {
       const link = linkOn(top, file);
       if (link) {
-        return [`Replace the link on the path of ${short(file, 40)} with a folder of the ` +
-          'checkout.', `${file} has a link to ${link} on its path.`];
+        return [fitted((shown) => `Replace the link on the path of ${shown} with a folder of ` +
+          'the checkout.', file), `${file} has a link to ${link} on its path.`];
       }
       const real = realOf(top, file);
       if (!inside(real, top)) {
-        return [`Replace the link on the path of ${short(file, 40)} with a folder of the ` +
-          'checkout.', `${file} leads outside the working folder.`];
+        return [fitted((shown) => `Replace the link on the path of ${shown} with a folder of ` +
+          'the checkout.', file), `${file} leads outside the working folder.`];
       }
       const locked = readOnly.find((one) => {
         const place = realPlace(one);
@@ -891,8 +895,8 @@ module.exports = (lib) => {
       const commits = [...new Set(start.commits.filter((one) => realOf(one.path, '') === at)
         .map((one) => one.commit))];
       if (commits.length !== 1) {
-        throw new Missing('Report to a member: inputs.json lists no single start commit of ' +
-          `${short(repository, 40)}.`, [`qory.start_commits has ${commits.length
+        throw new Missing(fitted((shown) => 'Report to a member: inputs.json lists no single ' +
+          `start commit of ${shown}.`, repository), [`qory.start_commits has ${commits.length
           ? 'two commits' : 'no entry'} for ${folder}.`]);
       }
       bases.set(repository, commits[0]);

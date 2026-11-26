@@ -1,6 +1,6 @@
 ---
 name: workflow-verify-a-ticket
-description: "Verify the change of a Build run as a review session: verify the acceptance lock, run the locked checks, run them again in a copy with the unlisted files beside them as on their base commit, write the verification matrix from their records with the matrix verb, start tamper-reviewer and verification-reviewer, each of which writes one report into the report folder, decide the round from the reports, push the verification, write, check, review and push the walkthrough, and record passed or changes-requested. Use in a headless run of the workflow verify-a-ticket."
+description: "Verify the change of a Build run as a review session: verify the acceptance lock, judge the results of the locked checks and of their second run, which qory ran before the session, write the verification matrix from their records with the matrix verb, start tamper-reviewer and verification-reviewer, each of which writes one report into the report folder, decide the round from the reports, push the verification, write, check, review and push the walkthrough, and record passed or changes-requested. Use in a headless run of the workflow verify-a-ticket."
 ---
 
 # Verify a ticket
@@ -70,16 +70,21 @@ the two walkthrough agents.
      member approved an acceptance lock, so the change was not verified." and the `fix` is
      "Approve the acceptance lock, then run Verify again."
 4. Run `<skill folder>/checks.cjs lock --verify --version <N>` from the working folder, as
-   "Locked files" of `running-a-workflow` lists. This is the verify that binds: it pulls the
-   lock again from the run.
+   "Locked files" of `running-a-workflow` lists. This is the verify that binds: it reads
+   the lock version that qory ran, which `source.json` in `qory.step_results` names, and
+   checks its SHA-256.
    - With 0, go on.
    - With 1, a locked file is missing or changed since the lock. Start no agent, push
      nothing, and run `<qory> run verdict changes-requested` with no point. End with the
      line "<k> locked files differ from the acceptance lock, so the change was not
      verified: <paths>." `<paths>` is the path in each line of `lock --verify` that starts
      with "Restore" or "Make", joined by ", ". With one file, write "1 locked file
-     differs". When no line contains a path, use "The stored acceptance lock differs from
-     its record, so the change was not verified."
+     differs". A line "Restore the history of <repository> on its HEAD, then verify
+     again." has a repository, not a path: leave it out of `<k>` and `<paths>`, and add
+     "The history of <repository> lacks the base of the step manifest." for each, after
+     the line of the files, or alone when no locked file differs. When no line contains a
+     path or a repository, use "The stored acceptance lock differs from its record, so the
+     change was not verified."
    - With 3 and the first line "Ask a member to approve acceptance-lock version <M>.", a
      newer lock version that no member approved exists. Start nothing and end as "Points"
      lists, with one `run_again` point. Its text is "A member approved acceptance lock
@@ -100,10 +105,11 @@ the two walkthrough agents.
      working folder, once, in a Bash call after the call of step 5. It judges each result
      of qory's second run and compares it with the first, and runs no check. It also
      writes `<folder>/.reports/check-folders.json` for tamper-reviewer. Its record has the
-     base commits that it read from `$QORY_HARNESS_HOME/inputs.json`. With 0 or 1, go on:
-     `matrix` reads every record of the second run, and a check whose result differs
-     between the two runs in any of them makes its criterion not met. With 2, 3 or 4, end
-     as "Failures" lists for the checks script.
+     base commit of each repository: the lock's `commit` for the run's repository, and
+     the start commit in `$QORY_HARNESS_HOME/inputs.json` for a further one. With 0 or 1,
+     go on: `matrix` reads every record of the second run, and a check whose result
+     differs between the two runs in any of them makes its criterion not met. With 2, 3 or
+     4, end as "Failures" lists for the checks script.
 6. Run `<skill folder>/checks.cjs matrix --version <N>` once. It pulls the criteria, the
    demo evidence and the build ledger from the run, and writes `<folder>/verification.json`
    and its record. It prints one last line, "Wrote verification.json for <commit>: <m> met,

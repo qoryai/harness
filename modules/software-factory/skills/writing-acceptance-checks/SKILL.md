@@ -133,9 +133,11 @@ Write `acceptance-lock.json` at the top of the artifact folder, as JSON in this 
 - `support`: each support file. Leave `support` out when there is none.
 - Write no `sha256`, no `criterion_sha256`, no `/criteria/sha256` and no `repository`: the
   lock fills each `sha256`, each `criterion_sha256` and `/criteria/sha256`.
-- Write no `build_plan`: `lock` sets it to `{"version": N, "sha256": "<hex>"}`, the newest
-  build-plan version that the run pulled at its start and the SHA-256 of its file, and
-  leaves it out when there is none.
+- Write no `build_plan` and no `step_manifest`: `lock` sets `build_plan` to `{"version":
+  N, "sha256": "<hex>"}`, the newest build-plan version that the run pulled at its start
+  and the SHA-256 of its file, and writes the step manifest from that plan. When the run
+  pulled no build plan, `lock` exits 3 with "Push a build plan, then lock the checks in a
+  new run."
 
 ## The draft in change mode
 

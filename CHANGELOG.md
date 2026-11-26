@@ -11,13 +11,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `run locked --second-run`, the second run of the locked checks in Verify. Before this
   change, a file beside a locked check that the lock does not list and that no import
   links to it could turn the check green while `lock --verify` passed. The second run
-  makes a copy of the checkout in which each file of a check folder, the folder of a locked
+  uses a copy of the checkout in which each file of a check folder, the folder of a locked
   file with its folders below it, is as on its base commit, except the locked files and the
-  files that a Files cell names in the build-plan version that the lock records. `lock`
-  writes that version into the new optional member `build_plan` of the acceptance lock,
-  `{"version": N, "sha256": "<hex>"}`, as the newest build-plan version pulled and the
-  SHA-256 of its file in `index.json`, in a run from the folder of `qory.start_artifacts`,
-  and `lock --verify` fails on a version that the store does not have. The base is the
+  files that a Files cell names in the build-plan version that the lock records. In Verify
+  qory makes the copy and runs the checks in it before the session; the call makes the copy
+  only without step results. `lock` writes the build-plan version into the member
+  `build_plan` of the acceptance lock, `{"version": N, "sha256": "<hex>"}`, as the newest
+  build-plan version pulled and the SHA-256 of its file in `index.json`, in a run from the
+  folder of `qory.start_artifacts`, and `lock --verify` fails on a version that the store
+  does not have. The base is the
   lock's `commit`, and the start commit of a further repository. An untracked file of a
   check folder is left out of the copy. Every locked check then runs again, and a check
   whose result differs reaches Build as a `not_met` row of the matrix, with the evidence
@@ -43,9 +45,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   path with a `..` segment exits 3. A file of a
   further repository that differs from its HEAD, or that git does not track, also under
   `.qory`, makes a run of `run locked` unclean and stops the second run, with "Commit or
-  remove the changes in example-org/web, then run locked --second-run again.". The locked
-  checks run twice when a file beside them differs from its base, and a runner that writes a
-  cache beside its tests starts a full second run in every Verify. A flaky check, a check
+  remove the changes in example-org/web, then run locked --second-run again.". Every locked
+  check runs twice in every Verify, as `put_back.steps` of the step manifest lists every
+  step. A flaky check, a check
   that depends on its absolute path, or a change to a code file beside the checks that the
   build plan does not name gives a false finding. A file beside the checks that a plan
   pushed after the lock names is put back, and gives a finding when it changes a result. A
@@ -54,8 +56,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   from `$QORY_HARNESS_HOME/inputs.json`, which qory writes with the bytes of the file of the
   prompt and which the tool guard keeps from a write in a review session. Before this
   change, an `--inputs` file that the agent wrote could move the base of a further
-  repository, and an `--artifacts` folder could change the build plan whose Files cells the
-  second run keeps. An `--inputs` that is not that file and has other bytes exits 3 with
+  repository. The files that the second run keeps come from `put_back.keep` of the step
+  manifest of the lock. An `--inputs` that is not that file and has other bytes exits 3 with
   "Leave out --inputs, or give it $QORY_HARNESS_HOME/inputs.json or a file with its
   bytes.", and a missing copy with "Run run locked in a run that Qory Apiary dispatched:
   this run has no inputs from Qory Apiary.". With an empty `qory.start_artifacts`,
@@ -71,7 +73,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the session, and Verify judges the results. Before this change, the session of Verify ran
   each locked check on the checkout, so code of the change ran inside the session, where it
   could change a locked file, a record of `.reports/runs/` or the copy of the second run.
-  `lock` writes the new member `step_manifest` of the acceptance lock, in the form of
+  `lock` writes the member `step_manifest` of the acceptance lock, in the form of
   qory's contract `contracts/harness/v1/step-manifest.schema.json`: one step per check,
   with the id `<criterion>-<n>`, its command, the Result file of targeted in the build plan,
   the minutes of `targeted_checks` and every locked file as `read_only`, and `put_back`
@@ -83,22 +85,49 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   acceptance-criteria, member: criteria.version}, pushed_by: write-acceptance-checks}`, and
   qory writes the results to the folder of `qory.step_results`. In Verify, `run locked` and
   `run locked --second-run` run no check: they judge `first/<id>/` and `second/<id>/` of
-  that folder, after `source.json` there shows the lock that they read, and each check of
+  that folder, and each check of
   their records has `step`, `result_sha256`, and `no_result`, `stopped` and `oom_killed`
   when they apply. A timeout gets "Make the code that the locked check of ac-1 runs
   faster, or report to a member.", and the record has the minutes of the step manifest as
   `limit_minutes`. A run of Verify without `qory.step_results` stops with "Run Verify on a
   qory that runs the locked checks before the session.". `matrix` counts a record only when
   each result that it judged is in the step results with the SHA-256 that it records, so
-  a record that the session wrote counts for nothing. The records of the second run have
-  no `plan_sha256`, and `run locked` no longer compares the HEAD of each further
-  repository before and after its checks. `tamper-reviewer` reads the log of each locked
+  a record that the session wrote counts for nothing, and so does a record of the second
+  run with `ran: false`. `tamper-reviewer` reads the log of each locked
   check. The harness needs a qory that runs `before_session` steps and writes
   `qory.step_results`. In Verify, `run locked` and `run locked --second-run` read no build
   plan, which the start of Verify lacks: the Result file of each check comes from the step
   manifest, and a lock with no Result file there is red with "Lock the checks again: the
   lock has no step manifest.". `matrix` reads a `result.json` of at most 1 MiB, as `run
   locked` does.
+  qory picks the lock version that it runs by the pin rule of the process, which the
+  `index.json` of a pull cannot show. In a session with `qory.step_results`, `run locked`,
+  `run locked --second-run`, `lock --verify` and `matrix` read the version that
+  `source.json` names, from the artifact folder or with `qory artifact pull acceptance-lock
+  --version <N>`, and parse only bytes with its SHA-256. A difference gives "Report to a
+  member: acceptance-lock version 3 differs from the version that qory ran.", and a
+  `--version` of another version, after the approval gates, "Report to a member: qory ran
+  acceptance-lock version 1, and lock --verify was given version 2.". In such a session the
+  index.json of Verify may list no build plan, and `lock --verify` then checks the manifest
+  as written: one Result file for every step, and each kept file in a put-back folder and
+  no locked file.
+  A `result.json` whose `pass` is not its folder is red with "Report to a member: the
+  result of the locked check of ac-1 is of another run of the step.", and a Result file
+  that the commit under review has with `Remove "out/junit.xml" from the commit: the locked
+  checks write it.`. qory's `stop` and `refused` lines are cut to 100 characters with their
+  control characters escaped. In a review session, whose `$QORY_HARNESS_HOME/inputs.json`
+  has `qory.review_session` or `qory.step_results`, with or without `QORY_RUN_ID`, `run
+  targeted`, `run lint`, `run types` and `run build` exit 3 with "Run targeted in Build: a
+  review session runs no command from the checkout.". In Verify, a locked file directly in
+  the top folder makes the top folder a check folder, `.` in `check-folders.json`, as qory
+  then puts back the whole repository.
+  `lock` stops when the bytes of the build plan differ from `index.json`, and on a link to
+  an absolute path or to nothing on the path of the Result file; it names a further
+  repository in the step manifest as `QORY_RUN_REPOSITORIES` does. `lock --verify` fails
+  when the lock records another SHA-256 of the build plan than `index.json` lists or than
+  its file has, on a step manifest with no `put_back`, and on a repository of the manifest
+  with no locked file. The lock schema requires `step_manifest` after the other members, so
+  a bad `commit` of a draft is its first finding.
 - The tool guard denies an agent's redirect to a brace list of more than one word, such as
   `> checks/{a,b}.check`, because zsh writes to each word. A brace list of one word, a quoted
   brace, a command with no brace and a brace list in the body of a here-document that `cat` or

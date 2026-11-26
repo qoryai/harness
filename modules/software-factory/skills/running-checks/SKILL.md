@@ -154,15 +154,18 @@ the path of a locked file.
 4. One record lists every check of the call, with its state, exit and counts.
 5. `run locked --second-run`, which Verify runs after `run locked`, compares every locked
    check with its run in a copy of the checkout. A check folder is the folder of a locked
-   file, with each folder below it, and never the top folder of a repository. In the copy,
+   file, with each folder below it. In Build the top folder of a repository is never one;
+   in Verify a locked file at the top folder makes it one, as qory then puts back the whole
+   repository. In the copy,
    each file of a check folder that the change adds, changes or deletes is as on its base
    commit: the lock's `commit`, or the start commit of a further repository. The locked
    files and each file of `put_back.keep` in the step manifest of the lock, the Files
    cells of the build-plan version that the lock records, stay as the change has them, and
    an untracked file of a check folder is left out. A check whose result differs between
-   the two runs, a binary file that the change adds or changes in a check folder, and a
-   `.gitattributes` or `.gitmodules` file that changes how git writes the copy, make its
-   criterion not met in the matrix.
+   the two runs, a binary file that the change adds or changes in a check folder, a file
+   beside the checks that the review copy lacks (`unread`), and a `.gitattributes` or
+   `.gitmodules` file that changes how git writes the copy, make its criterion not met in
+   the matrix.
 
 You cannot change a locked check or its command: fix the code, or report to a member when
 the line starts with "Report to a member". `run locked` reads the lock from a store that
@@ -175,7 +178,13 @@ check come from qory. The change wrote the checkout: a file there can make the c
 its record unclean, and no file there makes a check green. A check that ran past the minutes
 that the lock gives its step gets "Make the code that the locked check of ac-1 runs faster,
 or report to a member." In Verify, both calls read no build plan: the Result file of each
-check is the one of its step in the step manifest of the lock.
+check is the one of its step in the step manifest of the lock. They read the lock version
+that `source.json` of the step results names, and stop when its bytes have another SHA-256
+than `source.json` lists. A Result file that the commit under review has is red with
+`Remove "out/junit.xml" from the commit: the locked checks write it.`, because its bytes
+show no run of the check. In a session whose input file has `qory.review_session` or
+`qory.step_results`, every other kind of `run` exits 3 with "Run targeted in Build: a
+review session runs no command from the checkout."
 
 ## Preflight
 

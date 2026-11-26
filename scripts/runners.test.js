@@ -4750,6 +4750,15 @@ test('run locked in Verify: a stopped step, a Result file that qory did not copy
   assert.equal(stopped.lines[0], stop);
   assert.deepEqual(['state', 'stopped', 'no_result', 'reasons'].map((name) =>
     lastRecord(dir).checks[0][name]), ['red', true, true, [stop]]);
+  // A line of qory with a newline, or of more than 100 characters, stays one line.
+  for (const field of ['stop', 'refused']) {
+    const long = `Restore tests/.gitattributes\n${'x'.repeat(120)}`;
+    const got = inVerify(dir, { 'ac-1-1': field === 'stop' ? { state: 'stopped', stop: long,
+      exit: null, ms: null, result: null } : { result: null,
+      result_file: { present: true, sha256: null, refused: long } } });
+    assert.equal(got.status, 1, got.out);
+    assert.equal(got.lines[0], `Restore tests/.gitattributes\\u000a${'x'.repeat(63)}...`);
+  }
   const refused = 'Make out/junit.xml a regular file: qory copies no link.';
   const link = inVerify(dir, { 'ac-1-1': { result: null,
     result_file: { present: true, sha256: null, refused } } });

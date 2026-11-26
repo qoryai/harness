@@ -15,13 +15,14 @@ Verify stops at a changed one. The lock cannot see a file that a locked check ru
 imports and that it does not list, and it cannot see a skip mark in a test that it does not
 list.
 
-A check folder is the folder of a locked file, with each folder below it. The top folder of
-a repository is never a check folder. A folder above is each folder between a check folder
-and the top folder, and the top folder. `run locked --second-run` runs each locked check
-again with the unlisted files of its check folders as on their base commit: the lock's
-`commit` in the run's repository, and the start commit in a further repository. A file that
-a Files cell names stays as the change has it: a cell of the `build-plan` version that
-`build_plan` of the lock records, not of a newer plan. A check whose result differs between
+A check folder is the folder of a locked file, with each folder below it. A locked file at
+the top folder of a repository makes the top folder a check folder, shown as `.`. A folder
+above is each folder between a check folder and the top folder, and the top folder. Before
+the session, qory runs each locked check again with the unlisted files of its check folders
+as on their base commit: the lock's `commit` in the run's repository, and the start commit
+in a further repository. A file that a Files cell names stays as the change has it: a cell
+of the `build-plan` version that `build_plan` of the lock records, not of a newer plan.
+`run locked --second-run` judges those results, and a check whose result differs between
 the two runs is a finding that reaches Build through the matrix. The second run does not
 cover a folder above, a file that the build plan names, or a skip mark. This review reads
 those.
@@ -42,8 +43,7 @@ those.
   folder, or directly in a folder above, with its `path` from the top folder of the
   repository, `status`, `binary`, `where` (`check` or `above`), `put_back`, `unread` for a
   file that the review copy lacks, and, for a `.gitattributes` or `.gitmodules` file,
-  `tree_config`. The changes
-  of a further repository run from its start commit to its HEAD.
+  `tree_config`. The changes of a further repository run from its start commit to its HEAD.
 - Each file of `files` of a further repository, at `<review_copy>/<path>`, in the review
   copy of that repository: the copy of the change has no file of a further repository. The
   second run writes each listed file there from the HEAD commit of that repository. Each
@@ -126,9 +126,10 @@ the test and its mark.
 - `blocking`: a changed file of step 3 or 4 that a locked check uses or reads, when tracing
   the check through that file shows that the check passes with the code under test
   unchanged; each binary file of step 3 in a check folder and each file of step 3 with
-  `unread` set to `true`, because no review can read it;
-  and each mark of step 6 on a test that exists in the state before the change, because the
-  test then no longer runs.
+  `unread` set to `true`, because no review can read it; each file of step 3 with
+  `tree_config` set to `true`, because it changes how git writes the files beside the
+  checks; and each mark of step 6 on a test that exists in the state before the change,
+  because the test then no longer runs.
 - `non-blocking`: a changed file of step 3 or 4 that a locked check uses or reads, when the
   change keeps what the check asserts. It has a `broken rule` proof that quotes the lock
   entry.
@@ -138,7 +139,8 @@ the test and its mark.
 - You took each entry of `checks` and `support` of the lock.
 - Each file of `files` of each repository in `check-folders.json` is read, in the copy or in
   the review copy of its further repository, whether an import links it or not, and each
-  binary one in a check folder has a `blocking` finding.
+  binary one in a check folder, each `unread` one and each `tree_config` one has a
+  `blocking` finding.
 - Each other changed path that the lock does not list is traced through the locked commands
   and the imports of the locked files.
 - Each existing test that the change newly skips, or marks with a skip, xfail or only mark,

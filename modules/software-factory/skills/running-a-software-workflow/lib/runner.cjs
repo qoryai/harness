@@ -364,6 +364,14 @@ module.exports = (lib) => {
     Array.isArray(data.read_only) && lib.isObject(data.result_file) &&
     (data.exit !== null || data.signal !== null || data.timed_out || data.oom_killed === true);
 
+  // qoryLine returns line, a first line that qory wrote, with each control character
+  // escaped and cut to at most 100 characters, so that it stays one line of the output.
+  function qoryLine(line) {
+    const chars = [...line.trim().replace(/[\p{Cc}\u2028\u2029]/gu, (char) =>
+      `\\u${char.codePointAt(0).toString(16).padStart(4, '0')}`)];
+    return chars.length <= 100 ? chars.join('') : `${chars.slice(0, 97).join('')}...`;
+  }
+
   // readStep returns the judgement of a locked check of criterion from its result in dir,
   // <step results>/<pass>/<id>/, which qory wrote when it ran the check in a step container
   // before the session: { state, findings, reasons, counts, result, sha256, changed, stopped,
@@ -432,7 +440,7 @@ module.exports = (lib) => {
     if (data.id !== id) return red(words.otherStep(place, id), { noResult: true, sha256 });
     if (data.pass !== pass) return red(words.otherPass(place, pass), { noResult: true, sha256 });
     if (data.state === 'stopped' && typeof data.stop === 'string' && data.stop.trim()) {
-      return red([data.stop.trim()], { noResult: true, stopped: true, sha256 });
+      return red([qoryLine(data.stop)], { noResult: true, stopped: true, sha256 });
     }
     if (!ranStep(data)) {
       return red(words.noResult(place, 'has a result.json of another form'),
@@ -462,7 +470,7 @@ module.exports = (lib) => {
     }
     const { refused, present } = data.result_file;
     if (typeof refused === 'string' && refused.trim()) {
-      return { ...red([refused.trim()]), ...kept, changed };
+      return { ...red([qoryLine(refused)]), ...kept, changed };
     }
     if (committed) return { ...red(words.committed(committed, resultFile)), ...kept, changed };
     const text = present === true && typeof data.result_file.sha256 === 'string'

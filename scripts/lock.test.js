@@ -714,6 +714,12 @@ test('lock stops on a step manifest that breaks a rule of qory', () => {
   assert.deepEqual(problem(manifest(), work, new Map()), [
     'Replace the link on the path of "src/reply.ts" with a folder of "the run\'s repository".',
     'src/reply.ts leads outside the run\'s repository.']);
+  // A long path is cut so that the first line has at most 100 characters.
+  const deep = manifest();
+  deep.put_back.keep[0].path = `src/${'a-long-folder/'.repeat(6)}reply.ts`;
+  const [first] = problem(deep, work, new Map());
+  assert.equal([...first].length, 100, first);
+  assert.match(first, /^Replace the link on the path of "src\/a-long.*\.\.\..*" with a folder/);
   const config = path.join(work, SUPPORT_PATH);
   fs.renameSync(config, path.join(outside, SUPPORT_PATH));
   fs.symlinkSync(path.join(outside, SUPPORT_PATH), config);
