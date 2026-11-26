@@ -57,8 +57,12 @@ not a reviewer. The tool guard lets a reviewer write only `<reports>/<agent>.jso
      requested" lists, with the line "<k> locked files differ from the acceptance lock, so
      the change was not reviewed: <paths>." `<paths>` is the path in each line of
      `lock --verify` that starts with "Restore" or "Make", joined by ", ". With one file,
-     write "1 locked file differs". When no line contains a path, use "The stored
-     acceptance lock differs from its record, so the change was not reviewed."
+     write "1 locked file differs". A line "Restore the history of <repository> on its
+     HEAD, then verify again." has a repository, not a path: leave it out of `<k>` and
+     `<paths>`, and add "The history of <repository> lacks the base of the step manifest."
+     for each, after the line of the files, or alone when no locked file differs. When no
+     line contains a path or a repository, use "The stored acceptance lock differs from its
+     record, so the change was not reviewed."
    - With 2, 3 or 4, end as "Failures" lists for the checks script.
 5. Do "The reviewers", then "The round", then "The end".
 

@@ -488,6 +488,22 @@ test('a planned deliverable that is not built gives changes-requested with no po
   assert.deepEqual(written(w, []), { checkout: '', reports: [] });
 });
 
+// shortcut: the session reads the lines of lock --verify itself, so this test checks the text
+// of the skill only; replace it with a run of the verb when a verb prints the end line.
+test('a line on the history of a repository counts as a repository, not a locked file', () => {
+  // Catches: "Restore the history of <repository>" read as a locked file, as Verify step 4 read
+  // it before.
+  const order = section(WORKFLOW, 'The order of the run');
+  says(order, '`<paths>` is the path in each line of `lock --verify` that starts with ' +
+    '"Restore" or "Make", joined by ", ".');
+  says(order, 'A line "Restore the history of <repository> on its HEAD, then verify again." ' +
+    'has a repository, not a path: leave it out of `<k>` and `<paths>`, and add "The history ' +
+    'of <repository> lacks the base of the step manifest." for each, after the line of the ' +
+    'files, or alone when no locked file differs.');
+  says(order, 'When no line contains a path or a repository, use "The stored acceptance lock ' +
+    'differs from its record, so the change was not reviewed."');
+});
+
 // shortcut: as in the test above, this test checks the text of the skill only; replace it with a
 // run of the verb when a verb applies the ledger check.
 test('the session counts a planned deliverable as built only when its newest row is done', () => {

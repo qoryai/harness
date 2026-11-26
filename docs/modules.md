@@ -266,9 +266,10 @@ role `verify-reviewers`, with the members `tamper-reviewer` and `verification-re
 `roles.agents` and `provides.agents`, as it declares `reviewers`. The members set no
 `paths`.
 
-- `tamper-reviewer` reads the diff against the newest acceptance lock. It reports a changed
-  file that a locked check runs or imports and that the lock does not list, and each test
-  that the change newly skips or newly marks with skip or xfail, or the runtime's
+- `tamper-reviewer` reads the diff against the acceptance lock that qory ran, the version
+  that `source.json` of the step results names. It reports a changed file that a locked
+  check runs or imports and that the lock does not list, and each test that the change
+  newly skips or newly marks with skip or xfail, or the runtime's
   equivalent, because a skipped test does not fail a suite. Each such mark on a test that
   exists before the change is a `blocking` finding. It also reads each changed file of
   `.reports/check-folders.json` of the artifact folder, whether an import links it or not:
@@ -316,12 +317,14 @@ the matrix and the walkthrough, and no code. Its steps, in order:
    run Verify again." With the entry and no approved version, the point is "No member
    approved an acceptance lock, so the change was not verified." with the fix "Approve the
    acceptance lock, then run Verify again."
-3. It runs `lock --verify --version <N>`. With exit 1 it records `changes-requested`, and
-   starts no agent. With exit 3 and the first line "Ask a member to approve acceptance-lock
-   version <M>.", a newer lock version has no approval, and it ends with one `run_again`
-   point, "A member approved acceptance lock version <N>, but version <M> is newer, so the
-   change was not verified." with the fix "Approve acceptance lock version <M>, then run
-   Verify again."
+3. It runs `lock --verify --version <V>`, where `<V>` is the `version` of `source.json` of
+   the step results: the lock version that qory ran, which `lock --verify` also reads in
+   Verify. A `source.json` with no `version` ends with "Failures". With exit 1 it records
+   `changes-requested`, and starts no agent. With exit 3 and the first line "Ask a member
+   to approve acceptance-lock version <M>.", a newer lock version has no approval, and it
+   ends with one `run_again` point, "A member approved acceptance lock version <N>, but
+   version <M> is newer, so the change was not verified." with the fix "Approve acceptance
+   lock version <M>, then run Verify again."
 4. It runs `run locked`, then `run locked --second-run` in a separate call, which judge
    the results of the locked checks that qory ran before the session and run no check,
    then `matrix --version <N>`, then reads the newest `demo-evidence` of each scenario, and
@@ -4038,7 +4041,8 @@ locked check that fails. The session runs no ledger step. In this order:
    `qory run verdict changes-requested` with no point and ends with "<k> of <n> planned
    changes are not built: d-2, "<Change cell>".", cut to 500 characters.
 3. In a run, it runs `checks.cjs lock --verify`, and ends the same way with the paths of
-   the locked files that differ.
+   the locked files that differ. A line "Restore the history of <repository> on its HEAD,
+   then verify again." counts as a repository, not a locked file, as in Verify.
 4. It writes the paths of the change, from the header lines of the diff, to
    `.notes/changed-files.txt` of the artifact folder, and starts each member of the group
    role `reviewers` that `checks.cjs panel` starts for those paths, in turn. Each
@@ -4595,6 +4599,7 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   In a review session, whose `$QORY_HARNESS_HOME/inputs.json` has `qory.review_session` or
   `qory.step_results`, with or without `QORY_RUN_ID`, `run targeted`, `run lint`, `run
   types` and `run build` exit 3 with "Run targeted in Build: a review session runs no
+  command from the checkout.", `probe` with "Run probe in Build: a review session runs no
   command from the checkout.", and a home copy that cannot be parsed exits 3 with "Give
   --inputs the inputs.json that qory wrote for the run.".
   In Verify, whose `inputs.json` has `qory.step_results`, `run locked` runs no check.
@@ -4891,7 +4896,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   or its git folders, by the device and inode of the target and of each folder above it,
   or that leads to no file, stops the probe; a link to a file outside the checkout, such
   as the system interpreter of a `.venv`, stays a link in the copy. A test still runs as
-  the same user: full isolation needs another user or a mount namespace.
+  the same user: full isolation needs another user or a mount namespace. In a review
+  session, as `run targeted`, it exits 3 with "Run probe in Build: a review session runs no
+  command from the checkout." and runs nothing.
 
 - `prove [--inputs <path>] [--base <commit>] [--artifacts <folder>]`: proves the commits
   from

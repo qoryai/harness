@@ -117,8 +117,9 @@ the section "Diff and probe".
    `run types`, `run build` and `run targeted`, then `freeze <step>`.
 4. A reviewer runs `diff --from <commit>`, with the commit that the session passes, and
    reads the file whose path the line prints.
-5. A reviewer that proves a planted fault writes the patch to a file in the artifact
-   folder, then runs `probe <patch> targeted <path>`.
+5. A reviewer in Build that proves a planted fault writes the patch to a file in the
+   artifact folder, then runs `probe <patch> targeted <path>`. In a review session, `probe`
+   exits 3 and runs nothing, as `run targeted` does.
 6. In Build, the session runs `run locked` beside `lock --verify`, as an early warning.
 
 The full suite runs after the session, started by qory; a red or missing result reaches the
@@ -184,6 +185,7 @@ than `source.json` lists. A Result file that the commit under review has is red 
 `Remove "out/junit.xml" from the commit: the locked checks write it.`, because its bytes
 show no run of the check. In a session whose input file has `qory.review_session` or
 `qory.step_results`, every other kind of `run` exits 3 with "Run targeted in Build: a
+review session runs no command from the checkout.", and `probe` with "Run probe in Build: a
 review session runs no command from the checkout."
 
 ## Preflight

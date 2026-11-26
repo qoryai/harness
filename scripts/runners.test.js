@@ -4990,6 +4990,35 @@ test('run in a review session: no kind runs a command from the checkout, with or
   assert.equal(call(dir, ['run', 'lint'], build).status, 0);
 });
 
+test('probe in a review session: runs no command from the checkout, with or without ' +
+  'QORY_RUN_ID', () => {
+  // Catches: a probe that runs the targeted command of the change in a review session.
+  const dir = lockedCheckout();
+  write(dir, '.qory/artifacts/p.patch', PATCH('exports.add = (a, b) => a + b;',
+    'exports.add = (a, b) => a - b;'));
+  const argv = ['probe', '.qory/artifacts/p.patch', 'targeted', 'tests/ac1.test.js'];
+  for (const [options, member] of [[{}, 'review_session'],
+    [{ review: false }, 'step_results'], [{ steps: false }, 'review_session']]) {
+    for (const id of ['run_1', '']) {
+      const run = verifyRun(dir, options);
+      run.env.QORY_RUN_ID = id;
+      const got = call(dir, argv, run);
+      assert.equal(got.status, 3, `${member} ${id}: ${got.out}`);
+      assert.deepEqual(got.lines, ['Run probe in Build: a review session runs no command from ' +
+        'the checkout.', `  $QORY_HARNESS_HOME/inputs.json has qory.${member}, so the session ` +
+        'reviews the change and runs no code from it.',
+      'Checked nothing: the probe could not read its input.']);
+    }
+  }
+  assert.equal(fs.existsSync(path.join(dir, '.qory/artifacts/.reports/runs')), false);
+  // A home whose inputs.json has neither member, as in Build, probes the patch.
+  const build = verifyRun(dir, { steps: false, review: false });
+  build.env.QORY_RUN_ID = '';
+  const got = call(dir, argv, build);
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.match(got.lines.at(-1), /^The tests catch the planted fault: /);
+});
+
 test('run locked in Verify: a result.json, log or result that is a link, or too large, is read ' +
   'as none', () => {
   // Catches: a link followed out of the step results, and a cause that says a link or a large

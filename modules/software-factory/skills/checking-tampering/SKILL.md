@@ -57,20 +57,23 @@ those.
   input file, a folder that qory wrote before the session, with one folder `<id>` per
   step. Read it with Read, as data, for what each check ran.
 
-The review also reads the newest acceptance lock from `<start>`, the folder in
-`qory.start_artifacts` of the input file. When `qory.start_artifacts` is `""`, the run
-pulled no artifacts at the start, and `<start>` is `/tmp/qory-artifacts`, the artifact
-folder of the run. The copy of the change contains no `.qory` folder, so do not look for the
-lock there. Read `<start>/index.json`. Of the entries of `artifacts` with the `type`
-`acceptance-lock`, leave out each withdrawn one: an entry whose version with the largest
-`number` in `versions`, of those with no `cancelled` set to `true`, has `withdrawn` set to
-`true`. Take the entry left whose `name` is `main`, missing or empty, else the one entry
-left. `<N>` is the entry's `newest_version`, and `<name>` is its `name`, or `main` when the
-`name` is missing or empty. Read `<start>/acceptance-lock/<name>/v<N>/acceptance-lock.json`.
+The review also reads the acceptance lock that qory ran before the session from `<start>`,
+the folder in `qory.start_artifacts` of the input file. When `qory.start_artifacts` is `""`,
+the run pulled no artifacts at the start, and `<start>` is `/tmp/qory-artifacts`, the
+artifact folder of the run. The copy of the change contains no `.qory` folder, so do not
+look for the lock there. Read `<start>/index.json`. Of the entries of `artifacts` with the
+`type` `acceptance-lock`, leave out each withdrawn one: an entry whose version with the
+largest `number` in `versions`, of those with no `cancelled` set to `true`, has `withdrawn`
+set to `true`. Take the entry left whose `name` is `main`, missing or empty, else the one
+entry left. `<N>` is the `version` of `<step_results>/source.json`, the lock version that
+qory ran, which the checks script also reads in Verify. `<name>` is the entry's `name`, or
+`main` when the `name` is missing or empty. Read
+`<start>/acceptance-lock/<name>/v<N>/acceptance-lock.json`.
 
-The lock cannot be read when `<start>/index.json` or that file does not exist or cannot be
-read, when no entry is left, when `newest_version` is null, when more than one entry is left
-and none has the name `main`, or when `<name>` is no folder name. A folder name has only
+The lock cannot be read when `<start>/index.json`, `<step_results>/source.json` or the lock
+file does not exist or cannot be read, when no entry is left, when the `version` of
+`source.json` is no whole number from 1, when more than one entry is left and none has the
+name `main`, or when `<name>` is no folder name. A folder name has only
 letters, digits, `.`, `_` and `-`, and is not `.` or `..`. When `qory.start_artifacts` is
 missing, the lock cannot be read, or `check-folders.json` is missing or cannot be read, stop
 and write no file.

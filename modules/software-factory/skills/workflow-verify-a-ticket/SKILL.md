@@ -69,10 +69,14 @@ the two walkthrough agents.
    - With the entry, and `approved_version` null or the `id` of no version, the text is "No
      member approved an acceptance lock, so the change was not verified." and the `fix` is
      "Approve the acceptance lock, then run Verify again."
-4. Run `<skill folder>/checks.cjs lock --verify --version <N>` from the working folder, as
-   "Locked files" of `running-a-workflow` lists. This is the verify that binds: it reads
-   the lock version that qory ran, which `source.json` in `qory.step_results` names, and
-   checks its SHA-256.
+4. Run `<skill folder>/checks.cjs lock --verify --version <V>` from the working folder, as
+   "Locked files" of `running-a-workflow` lists. `<V>` is the `version` of `source.json` in
+   the folder of `qory.step_results` of the input file: the lock version that qory ran
+   before the session, which the checks script reads in Verify. Read the file with the file
+   tool of your runtime. When it cannot be read, or its `version` is no whole number from
+   1, end as "Failures" lists, with "The change was not verified, because the step results
+   name no lock version." This is the verify that binds: it checks the SHA-256 of version
+   `<V>`, and that a member approved it.
    - With 0, go on.
    - With 1, a locked file is missing or changed since the lock. Start no agent, push
      nothing, and run `<qory> run verdict changes-requested` with no point. End with the
@@ -251,6 +255,6 @@ blocking and 0 non-blocking findings. Failed scenarios: scenario-2."
 ## Failures
 
 A checks script exit of 2, 3 or 4, a skill that does not load, an input file with no review
-session, and a push that fails end the run as "Failures" of `running-a-workflow` lists, with
-the lines that this skill lists. No agent can fix a file that a script wrote, so no step of
-this skill starts an agent to fix one.
+session, step results that name no lock version, and a push that fails end the run as
+"Failures" of `running-a-workflow` lists, with the lines that this skill lists. No agent can
+fix a file that a script wrote, so no step of this skill starts an agent to fix one.

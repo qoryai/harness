@@ -14,7 +14,7 @@
 // is, so reviewers can probe at once. probe runs the targeted check only, not a locked
 // check. The targeted command comes from the build plan of --artifacts or
 // qory.start_artifacts, as in run; the patch and the records stay in the artifact folder of
-// the session.
+// the session. In a review session probe exits 3 and runs nothing, as run targeted does.
 'use strict';
 
 const crypto = require('node:crypto');
@@ -191,6 +191,8 @@ module.exports = (lib) => {
   }
 
   function run(io, patch, [, check], inputs, artifacts) {
+    const member = starts.reviewOf(io, 'probe');
+    if (member) throw starts.inReview('probe', member);
     const start = starts.readStart(io.cwd, inputs, io.env);
     const plan = lib.readPlan(starts.planIo(io, artifacts, start));
     const row = plan.commands.targeted;

@@ -85,10 +85,10 @@ because your session ended with no report.
 - The copy of the change or the file of the diff cannot be read, or `previous_findings` is
   set and its file cannot be read.
 - The write of the report is denied.
-- `qory.start_artifacts` is missing from the input file, or the newest version of the
-  acceptance lock in its folder cannot be read, as "What the review reads" of
-  `checking-tampering` lists: without the lock, this review has nothing to compare the
-  change with.
+- `qory.start_artifacts` is missing from the input file, or the version of the acceptance
+  lock that `source.json` of `qory.step_results` names cannot be read in its folder, as
+  "What the review reads" of `checking-tampering` lists: without the lock, this review has
+  nothing to compare the change with.
 - `/tmp/qory-artifacts/.reports/check-folders.json` is missing or cannot be read, as "What
   the review reads" of `checking-tampering` lists: without it, the review does not know
   which files lie beside the locked checks.

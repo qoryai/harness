@@ -120,6 +120,13 @@ test('checking-tampering reads the files outside the lock and each new skip mark
     'write no file.'));
   assert.ok(read('agents', 'tamper-reviewer.md').replace(/\s+/g, ' ').includes(
     '`/tmp/qory-artifacts/.reports/check-folders.json` is missing or cannot be read'));
+  // The review reads the lock version that qory ran, as source.json names it, not the newest.
+  assert.ok(flat.includes('`<N>` is the `version` of `<step_results>/source.json`, the lock ' +
+    'version that qory ran'));
+  assert.ok(!flat.includes('newest_version'));
+  assert.ok(flat.includes('when the `version` of `source.json` is no whole number from 1'));
+  assert.ok(read('agents', 'tamper-reviewer.md').replace(/\s+/g, ' ').includes('the version ' +
+    'of the acceptance lock that `source.json` of `qory.step_results` names cannot be read'));
 });
 
 test('checking-tampering sorts it.only as blocking, and judging-criteria reads demo-evidence', () => {
@@ -1144,7 +1151,7 @@ test('the skill runs the calls in order and verifies the lock at the approved ve
   const steps = section(WORKFLOW, 'The order of the run');
   inOrder(steps, '1. Pull, then run `<qory> work-item show`', '`<skill folder>/checks.cjs resume`',
     '2. When `work-item show` printed no `run.id`', '3. Find `<N>`',
-    '4. Run `<skill folder>/checks.cjs lock --verify --version <N>`',
+    '4. Run `<skill folder>/checks.cjs lock --verify --version <V>`',
     '5. Run `<skill folder>/checks.cjs run locked --inputs <inputs>`',
     '5a. Run `<skill folder>/checks.cjs run locked --second-run --inputs <inputs>`',
     '6. Run `<skill folder>/checks.cjs matrix --version <N>`',
@@ -1152,9 +1159,16 @@ test('the skill runs the calls in order and verifies the lock at the approved ve
     '8. Run `<skill folder>/checks.cjs check verification <folder>/verification.json`',
     '9. Do "The reviewers", then "The round".', '10. Push the draft',
     '11. Do "The walkthrough", then "The end".');
-  // The only command that runs lock --verify has --version <N>.
+  // The only command that runs lock --verify has --version <V>: the version that source.json
+  // of the step results names, which the checks script reads in Verify, not the approved one.
   const runs = oneLine(steps).match(/`<skill folder>\/checks\.cjs lock --verify[^`]*`/g);
-  assert.deepEqual(runs, ['`<skill folder>/checks.cjs lock --verify --version <N>`']);
+  assert.deepEqual(runs, ['`<skill folder>/checks.cjs lock --verify --version <V>`']);
+  assert.ok(oneLine(steps).includes('`<V>` is the `version` of `source.json` in the folder of ' +
+    '`qory.step_results` of the input file: the lock version that qory ran before the session'));
+  assert.ok(oneLine(steps).includes('end as "Failures" lists, with "The change was not ' +
+    'verified, because the step results name no lock version."'));
+  assert.ok(oneLine(steps).includes('it checks the SHA-256 of version `<V>`, and that a member ' +
+    'approved it.'));
   // No run id, no review session: nothing starts.
   assert.ok(oneLine(steps).includes('printed no `run.id`, or the input file has no ' +
     '`qory.review_session`'));

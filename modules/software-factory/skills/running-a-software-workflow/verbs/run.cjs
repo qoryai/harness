@@ -98,14 +98,8 @@ module.exports = (lib) => {
   // qory.step_results, with QORY_RUN_ID set or not, no kind starts a command from the
   // checkout: targeted, lint, types and build exit 3, and run locked reads the step results.
   function run(io, kind, paths, given, artifacts, again = false) {
-    const session = starts.sessionOf(io, kind === 'locked' ? 'run locked' : `run ${kind}`);
-    const member = session && (session.review ? 'review_session'
-      : session.folder ? 'step_results' : null);
-    if (member && kind !== 'locked') {
-      throw new Missing(`Run ${kind} in Build: a review session runs no command from the ` +
-        'checkout.', [`$QORY_HARNESS_HOME/inputs.json has qory.${member}, so the session ` +
-        'reviews the change and runs no code from it.']);
-    }
+    const member = starts.reviewOf(io, kind === 'locked' ? 'run locked' : `run ${kind}`);
+    if (member && kind !== 'locked') throw starts.inReview(kind, member);
     const home = kind === 'locked' && (io.env.QORY_RUN_ID || member)
       ? starts.homeStart(io, given, artifacts) : null;
     const inputs = home ? home.inputs : given;

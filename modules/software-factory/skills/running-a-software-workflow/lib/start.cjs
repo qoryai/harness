@@ -252,6 +252,22 @@ module.exports = (lib) => {
     return stepsOf(extensions.isMap(got.qory) ? got.qory : {});
   }
 
+  // reviewOf returns the member of $QORY_HARNESS_HOME/inputs.json that makes the session a
+  // review session, review_session or step_results, as sessionOf reads them for verb, or null.
+  function reviewOf(io, verb) {
+    const session = sessionOf(io, verb);
+    if (!session) return null;
+    if (session.review) return 'review_session';
+    return session.folder ? 'step_results' : null;
+  }
+
+  // inReview returns the Missing of name, a verb that runs a command from the checkout, such as
+  // targeted or probe, in a review session whose inputs.json has member: the session reviews
+  // the change and runs no code from it.
+  const inReview = (name, member) => new Missing(`Run ${name} in Build: a review session runs ` +
+    'no command from the checkout.', [`$QORY_HARNESS_HOME/inputs.json has qory.${member}, so ` +
+    'the session reviews the change and runs no code from it.']);
+
   // homeStart returns { inputs, start, steps } for run locked in a run: inputs is the path of
   // $QORY_HARNESS_HOME/inputs.json, as homeInputs reads it, start its start, as readStart
   // returns it, and steps its step results, as stepsOf returns them. inputs given, the path
@@ -286,7 +302,7 @@ module.exports = (lib) => {
     return { inputs: home.file, start, steps };
   }
 
-  return { readStart, planIo, baseOf, homeInputs, homeStart, sessionOf };
+  return { readStart, planIo, baseOf, homeInputs, homeStart, sessionOf, reviewOf, inReview };
 };
 
 module.exports.ARTIFACTS_USAGE = ARTIFACTS_USAGE;
