@@ -3566,6 +3566,13 @@ test('run locked in a run: no inputs.json in the harness home exits 3', () => {
   }
   // Outside a run, run locked reads --inputs, as before.
   assert.equal(call(dir, ['run', 'locked', '--inputs', good]).status, 0);
+  // The CHANGELOG names the qory that the harness needs, with the line that a run on an older
+  // qory stops with.
+  const unreleased = fs.readFileSync(path.join(__dirname, '../CHANGELOG.md'), 'utf8')
+    .split('\n## [')[1].replace(/\s+/g, ' ');
+  assert.ok(unreleased.includes('The harness needs a qory that writes ' +
+    `\`$QORY_HARNESS_HOME/inputs.json\`. In a run on an older qory, \`run locked\` and \`lock\` ` +
+    `stop with "${HOME_FIX}"`), 'CHANGELOG');
 });
 
 test('homeStart: reads the home copy once, and parses the bytes that it compared', () => {

@@ -1559,6 +1559,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The harness needs a qory that writes `$QORY_HARNESS_HOME/inputs.json`. In a run on an
+  older qory, `run locked` and `lock` stop with "Run run locked in a run that Qory Apiary
+  dispatched: this run has no inputs from Qory Apiary.", with `lock` in place of `run
+  locked` for a lock.
 - The first line of a lock finding that no lock of the target can pass is "Ask a member to
   write the change in a request for changes.", where it was "Ask a member to upload the
   acceptance criteria they accept as a new version." The question of a locked check that
