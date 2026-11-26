@@ -13,9 +13,10 @@
 //   build plan then comes from the artifact folder of the session, as without --inputs.
 // - step_results, the absolute path of the folder of the results of the locked checks that
 //   qory ran in step containers before a Verify session; homeStart reads it (stepsOf).
-// With --inputs, a file without either of the first two members exits 3, as one without harness_extensions
-// does: qory writes both in every run. Without --inputs, the base is --base, and the build
-// plan comes from --artifacts, else from the artifact folder of the session.
+// With --inputs, a file without either of the first two members exits 3, as one without
+// harness_extensions does: qory writes both in every run. Without --inputs, the base is
+// --base, and the build plan comes from --artifacts, else from the artifact folder of the
+// session.
 // qory writes the same bytes to the file of the prompt and to $QORY_HARNESS_HOME/inputs.json,
 // which the tool guard keeps from a write in a review session. In a run, run locked reads only
 // the second file (homeStart): --inputs counts only as that file or a file with its bytes.
