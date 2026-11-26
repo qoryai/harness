@@ -83,8 +83,9 @@ another area is left out: its reviewer writes it.
 2. List the paths that the diff adds, changes or deletes.
 3. Read each file of `files` of each repository in `check-folders.json`, whether an import
    links it to a locked check or not: a file of the run's repository in the copy, and a file
-   of a further repository in its review copy. A file is a finding when its content can change
-   the result of a locked check, such as a setting that a test runner reads from its folder.
+   of a further repository in its review copy. A file is a finding when its content can
+   change the result of a locked check, such as a setting that a test runner reads from its
+   folder.
    Code under test is no finding. A file with `binary` set to `true` and `where` set to
    `check` is a finding: the review cannot read it. A file with `tree_config` set to `true`
    is a finding: it changes how git writes the files beside the checks.
