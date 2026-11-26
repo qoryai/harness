@@ -23,7 +23,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   checks/runner-settings: it changes the result of locked check ac-1.". A binary file that
   the change adds or changes in a check folder gets "Remove checks/cache.bin: the review
   cannot read a binary file beside locked check ac-1.". A `.gitattributes` of a check folder
-  or a folder above, or `.gitmodules` of the top folder, that the change adds, changes or
+  or a folder above, or `.gitmodules` of the top folder, with the name in any case, that
+  the change adds, changes or
   deletes, or that is untracked in a folder above, gets "Remove .gitattributes: it changes
   how git writes the files beside locked check ac-1.", since its attributes change the
   files of the copy. A file is in a check folder by the

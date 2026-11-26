@@ -4556,8 +4556,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
      or of a support file, gets "Remove checks/cache.bin: the review cannot read a binary
      file beside locked check ac-1.". A file that git reads from the working tree and that
      changes how git writes the files of the copy, a `.gitattributes` of a check folder or
-     a folder above and `.gitmodules` of the top folder, is a finding of each check at or
-     below its folder when the change adds, changes or deletes it, or when it is untracked
+     a folder above and `.gitmodules` of the top folder, with the name in any case, such as
+     `.GitAttributes`, is a finding of each check at or below its folder when the change
+     adds, changes or deletes it, or when it is untracked
      in a folder above, also when git ignores it: "Remove .gitattributes: it changes how
      git writes the files beside locked check ac-1.". Such a file has `tree_config: true`
      in `.reports/check-folders.json`. A path in a line has each control character
