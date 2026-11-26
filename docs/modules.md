@@ -319,7 +319,9 @@ the matrix and the walkthrough, and no code. Its steps, in order:
    acceptance lock, then run Verify again."
 3. It runs `lock --verify --version <V>`, where `<V>` is the `version` of `source.json` of
    the step results: the lock version that qory ran, which `lock --verify` also reads in
-   Verify. A `source.json` with no `version` ends with "Failures". With exit 1 it records
+   Verify. An input file with no `qory.step_results`, and a `source.json` that cannot be
+   read or has no `version` from 1, end with "Failures": "The change was not verified,
+   because the step results name no lock version.". With exit 1 it records
    `changes-requested`, and starts no agent. With exit 3 and the first line "Ask a member
    to approve acceptance-lock version <M>.", where `<M>` is not `<N>`, or the lines "Pass
    --version the acceptance-lock version that a member approved." and "Version <N> is the
@@ -4619,7 +4621,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   and wrote the results to the folder in `qory.step_results`: for each step,
   `first/<id>/` with `result.json`, `log` and `result`, the bytes of the Result file, and
   `source.json`, the lock version that qory ran. Without `qory.step_results` the call exits
-  3 with "Run Verify on a qory that runs the locked checks before the session.". A
+  3 with "Run Verify on a qory that runs the locked checks before the session.". The
+  workflow of Verify ends before the call, at its `lock --verify` step, as its step 3
+  lists. A
   `source.json` that is missing, of another form, with a `version` below 1 or a `sha256`
   that is not 64 lower-case hex digits, or larger than 1 MiB exits 3 with "Report to a
   member: the step results lack source.json, the lock that qory ran.", and one of another

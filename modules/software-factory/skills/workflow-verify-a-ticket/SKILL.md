@@ -73,9 +73,10 @@ the two walkthrough agents.
    "Locked files" of `running-a-workflow` lists. `<V>` is the `version` of `source.json` in
    the folder of `qory.step_results` of the input file: the lock version that qory ran
    before the session, which the checks script reads in Verify. Read the file with the file
-   tool of your runtime. When it cannot be read, or its `version` is no whole number from
-   1, end as "Failures" lists, with "The change was not verified, because the step results
-   name no lock version." This is the verify that binds: it checks the SHA-256 of version
+   tool of your runtime. When the input file has no `qory.step_results`, when the file
+   cannot be read, or when its `version` is no whole number from 1, end as "Failures"
+   lists, with "The change was not verified, because the step results name no lock
+   version." This is the verify that binds: it checks the SHA-256 of version
    `<V>`, and that a member approved it.
    - With 0, go on.
    - With 1, a locked file is missing or changed since the lock. Start no agent, push

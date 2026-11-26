@@ -1168,6 +1168,9 @@ test('the skill runs the calls in order and verifies the lock at the approved ve
     '`qory.step_results` of the input file: the lock version that qory ran before the session'));
   assert.ok(oneLine(steps).includes('end as "Failures" lists, with "The change was not ' +
     'verified, because the step results name no lock version."'));
+  // An input file with no step results ends the run here, before run locked.
+  assert.ok(oneLine(steps).includes('When the input file has no `qory.step_results`, when the ' +
+    'file cannot be read, or when its `version` is no whole number from 1, end as "Failures"'));
   assert.ok(oneLine(steps).includes('it checks the SHA-256 of version `<V>`, and that a member ' +
     'approved it.'));
   // No run id, no review session: nothing starts.

@@ -89,8 +89,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   their records has `step`, `result_sha256`, and `no_result`, `stopped` and `oom_killed`
   when they apply. A timeout gets "Make the code that the locked check of ac-1 runs
   faster, or report to a member.", and the record has the minutes of the step manifest as
-  `limit_minutes`. A run of Verify without `qory.step_results` stops with "Run Verify on a
-  qory that runs the locked checks before the session.". `matrix` counts a record only when
+  `limit_minutes`. A run of Verify without `qory.step_results` ends at step 4, before `run
+  locked`, with "The change was not verified, because the step results name no lock
+  version.". `run locked` without it exits 3 with "Run Verify on a qory that runs the
+  locked checks before the session.". `matrix` counts a record only when
   each result that it judged is in the step results with the SHA-256 that it records, so
   a record that the session wrote counts for nothing, and so does a record of the second
   run with `ran: false`. `tamper-reviewer` reads the log of each locked
