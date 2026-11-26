@@ -4757,7 +4757,7 @@ test('run locked in Verify: a stopped step, a Result file that qory did not copy
       exit: null, ms: null, result: null } : { result: null,
       result_file: { present: true, sha256: null, refused: long } } });
     assert.equal(got.status, 1, got.out);
-    assert.equal(got.lines[0], `Restore tests/.gitattributes\\u000a${'x'.repeat(63)}...`);
+    assert.equal(got.lines[0], `Restore tests/.gitattributes\\n${'x'.repeat(67)}...`);
   }
   const refused = 'Make out/junit.xml a regular file: qory copies no link.';
   const link = inVerify(dir, { 'ac-1-1': { result: null,

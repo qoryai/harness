@@ -72,7 +72,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - qory runs the locked checks of Verify, and their second run, in step containers before
   the session, and Verify judges the results. Before this change, the session of Verify ran
   each locked check on the checkout, so code of the change ran inside the session, where it
-  could change a locked file, a record of `.reports/runs/` or the copy of the second run.
+  could change a locked file or a record of `.reports/runs/`.
   `lock` writes the member `step_manifest` of the acceptance lock, in the form of
   qory's contract `contracts/harness/v1/step-manifest.schema.json`: one step per check,
   with the id `<criterion>-<n>`, its command, the Result file of targeted in the build plan,

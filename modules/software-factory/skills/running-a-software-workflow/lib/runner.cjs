@@ -46,6 +46,12 @@ const NOT_EXECUTABLE = 126;
 // KEYS returns the key of command_limits_minutes of a kind of the build plan.
 const KEYS = (kind) => (kind === 'targeted' ? 'targeted_checks' : 'fast_checks');
 
+// printable returns text with each control character escaped, as \n or \u001b, so that a
+// path in a line of output stays on that line.
+const printable = (text) => String(text).replace(/[\p{Cc}\u2028\u2029]/gu, (char) => ({
+  '\n': '\\n', '\r': '\\r', '\t': '\\t' }[char] ||
+  `\\u${char.codePointAt(0).toString(16).padStart(4, '0')}`));
+
 // regular returns the bytes of file when it is a regular file of at most most bytes, else
 // null. A link is never followed.
 function regular(file, most) {
@@ -367,8 +373,7 @@ module.exports = (lib) => {
   // qoryLine returns line, a first line that qory wrote, with each control character
   // escaped and cut to at most 100 characters, so that it stays one line of the output.
   function qoryLine(line) {
-    const chars = [...line.trim().replace(/[\p{Cc}\u2028\u2029]/gu, (char) =>
-      `\\u${char.codePointAt(0).toString(16).padStart(4, '0')}`)];
+    const chars = [...printable(line.trim())];
     return chars.length <= 100 ? chars.join('') : `${chars.slice(0, 97).join('')}...`;
   }
 
@@ -492,3 +497,4 @@ module.exports = (lib) => {
 
 module.exports.MAX_STEP_BYTES = MAX_STEP_BYTES;
 module.exports.regular = regular;
+module.exports.printable = printable;

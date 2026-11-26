@@ -22,7 +22,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const git = require('./git.cjs');
-const { MAX_STEP_BYTES, regular } = require('./runner.cjs');
+const { MAX_STEP_BYTES, regular, printable } = require('./runner.cjs');
 
 // git's test for a binary file: a NUL byte in the first 8000 bytes of the blob.
 const FIRST_FEW_BYTES = 8000;
@@ -93,12 +93,6 @@ function places(top, checkFolders, above, locked) {
     isLocked: (rel) => locked.has(rel) || lockedReal.has(realOf(top, rel)),
   };
 }
-
-// printable returns text with each control character escaped, as \n or \u001b, so that a
-// path in a line of output stays on that line.
-const printable = (text) => String(text).replace(/[\p{Cc}\u2028\u2029]/gu, (char) => ({
-  '\n': '\\n', '\r': '\\r', '\t': '\\t' }[char] ||
-  `\\u${char.codePointAt(0).toString(16).padStart(4, '0')}`));
 
 // brief returns file, or its start and its end with ... between them when it has more than
 // size characters, so that a first line keeps its fix within 100 characters.

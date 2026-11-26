@@ -739,6 +739,12 @@ test('lock stops on a step manifest that breaks a rule of qory', () => {
   fs.mkdirSync(path.join(relative, 'out'));
   fs.symlinkSync('out', path.join(relative, 'reports'));
   assert.equal(problem(manifest(), relative, new Map()), null);
+  // A relative link that leads outside the working folder.
+  const climbing = fs.realpathSync(working());
+  fs.symlinkSync(path.relative(climbing, outside), path.join(climbing, 'reports'));
+  assert.deepEqual(problem(manifest(), climbing, new Map()), [`Replace the link on the path ` +
+    `of "${RESULT_FILE}" with a folder of the checkout.`, `${RESULT_FILE} leads outside the ` +
+    'working folder.']);
   // The folder of the Result file is a link to a folder outside the working folder.
   const fresh = working();
   fs.symlinkSync(outside, path.join(fresh, 'reports'));
