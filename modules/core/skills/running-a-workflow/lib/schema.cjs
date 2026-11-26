@@ -11,7 +11,7 @@ const { MAX_INTEGER, MIN_INTEGER, integerFault, pointerKey, scan } = require('./
 const APPLIED = new Set([
   'type', 'required', 'additionalProperties', 'properties', 'enum', 'const', 'pattern',
   'minLength', 'maxLength', 'minimum', 'maximum', 'minItems', 'maxItems', 'uniqueItems', 'items',
-  '$ref', 'oneOf', 'allOf', 'if', 'then', 'not',
+  '$ref', 'oneOf', 'anyOf', 'allOf', 'if', 'then', 'not',
 ]);
 // format is an annotation in JSON Schema 2020-12: Qory Apiary and this check assert no format.
 // x-qory-fill marks a member that qory fills, which outbox.cjs reads; it asserts nothing.
@@ -152,7 +152,7 @@ function compile(schema, file) {
         for (const [name, sub] of Object.entries(value)) walk(sub, `${where}/${key}/${name}`);
       } else if (['items', 'not', 'if', 'then'].includes(key)) {
         walk(value, `${where}/${key}`);
-      } else if (key === 'oneOf' || key === 'allOf') {
+      } else if (['oneOf', 'anyOf', 'allOf'].includes(key)) {
         value.forEach((sub, place) => walk(sub, `${where}/${key}/${place}`));
       }
     }
@@ -454,6 +454,13 @@ function errors(loaded, value, file, def, extra = {}) {
       if (fits !== 1) {
         add('Write', `in exactly one of its ${schema.oneOf.length} forms`, `It fits ${fits}`);
       }
+    }
+    if (schema.anyOf && !schema.anyOf.some((sub) => {
+      const trial = [];
+      visit(sub, node, at, trial, false);
+      return !trial.length;
+    })) {
+      add('Write', `in one of its ${schema.anyOf.length} forms`, 'It fits none');
     }
     if (schema.not) {
       const trial = [];

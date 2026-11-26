@@ -503,9 +503,11 @@ function verifyLock(io, def, number) {
       `Verified nothing: the stored ${what} is not the version in index.json.`);
     return 1;
   }
+  // The findings on the listed files come first: a changed file is the cause to fix first.
+  const changed = changedFiles(io, def, lock, 'verify again');
   const recorded = typeof def.lock.verify === 'function'
     ? def.lock.verify(lock.data, lock.store, io) : [];
-  const problems = [...recorded, ...changedFiles(io, def, lock, 'verify again')];
+  const problems = [...changed, ...recorded];
   printFindings(io, problems, 'verify again', `Verified ${what}: ` +
     `${plural(files.length, 'locked file')}, ${plural(problems.length, 'finding')}.`);
   return problems.length ? 1 : 0;

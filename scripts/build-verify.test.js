@@ -120,6 +120,13 @@ const LOCK_DOC = {
   checks: [{ criterion: 'ac-4', path: 'tests/corrected-reply.test.ts', sha256: H,
     command: 'npm test -- tests/corrected-reply.test.ts', failed_with: 1,
     criterion_sha256: AC4_HASH }],
+  step_manifest: {
+    steps: [{ id: 'ac-4-1', command: 'npm test -- tests/corrected-reply.test.ts',
+      result_file: 'reports/junit.xml', minutes: 5,
+      read_only: [{ path: 'tests/corrected-reply.test.ts' }] }],
+    put_back: { base: [{ commit: C2 }], folders: [{ path: 'tests' }], keep: [],
+      steps: ['ac-4-1'] },
+  },
 };
 
 const ledgerRow = (id, pass, extra = {}) => ({
@@ -713,6 +720,55 @@ test('each JSON Schema of schemas/ is the json_schema of its type in process.yam
   }
 });
 
+// manifestDefs returns the definitions that the lock schema has for the step manifest of
+// manifest, the agreed schema: its root as step_manifest, and each of its definitions with
+// manifest_ before its name, its references and its \u00XX escapes of a pattern as \xXX,
+// which the regular expressions of qory, Qory Apiary and this check each read.
+function manifestDefs(manifest) {
+  const rename = (node) => {
+    if (Array.isArray(node)) return node.map(rename);
+    if (node === null || typeof node !== 'object') return node;
+    return Object.fromEntries(Object.entries(node).map(([key, value]) => [key,
+      key === '$ref' ? value.replace(/^#\/\$defs\//, '#/$defs/manifest_')
+        : key === 'pattern' ? value.replace(/\\u00([0-9a-f]{2})/g, '\\x$1') : rename(value)]));
+  };
+  const { $schema, $defs, ...root } = manifest;
+  return { step_manifest: rename(root), ...Object.fromEntries(Object.entries($defs)
+    .map(([name, value]) => [`manifest_${name}`, rename(value)])) };
+}
+
+test('the lock schema requires the step manifest, with the definitions of the agreed ' +
+  'schema', () => {
+  // Catches: a lock schema whose step manifest drifts from the agreed file, or whose
+  // references of the manifest reach a definition of the lock, such as its path.
+  const manifest = JSON.parse(fs.readFileSync(path.join(SKILL, 'schemas',
+    'step-manifest.schema.json'), 'utf8'));
+  const lock = JSON.parse(fs.readFileSync(path.join(SKILL, 'schemas',
+    'acceptance-lock.schema.json'), 'utf8'));
+  assert.ok(lock.required.includes('step_manifest'));
+  assert.deepEqual(lock.properties.step_manifest, { $ref: '#/$defs/step_manifest' });
+  const derived = manifestDefs(manifest);
+  for (const [name, value] of Object.entries(derived)) {
+    assert.deepEqual(lock.$defs[name], value, name);
+  }
+  assert.deepEqual(Object.keys(lock.$defs).filter((name) => /manifest/.test(name)).sort(),
+    Object.keys(derived).sort());
+  // The two schemas give one result on each sample of the step manifest.
+  const alone = schema.load('step-manifest');
+  const embedded = schema.load('acceptance-lock');
+  const doc = clone(LOCK_DOC.step_manifest);
+  for (const change of [() => {}, (one) => { one.put_back.folders[0].path = '.'; },
+    (one) => { one.put_back.folders[0].path = './tests'; },
+    (one) => { one.steps[0].result_file = 'reports/a\u0001.xml'; },
+    (one) => { one.steps[0].id = 'AC-4'; }]) {
+    const sample = clone(doc);
+    change(sample);
+    assert.equal(core.errors(alone, sample, 'x.json').length === 0,
+      core.errors(embedded, sample, 'x.json', 'step_manifest').length === 0,
+      JSON.stringify(sample));
+  }
+});
+
 test('each type that a stage names has an entry in artifact_types, proposal by name only', () => {
   const yaml = fs.readFileSync(PROCESS, 'utf8');
   const stages = yaml.slice(0, yaml.indexOf('\nartifact_types:\n'));
@@ -757,6 +813,14 @@ test('the schema check throws for a keyword it does not check, and checks unique
   assert.deepEqual(schema.errors(loaded, [1, '1', [1]], 'x.json'), []);
   assert.throws(() => schema.compile({ properties: { a: { minContains: 1 } } }, 'x.json'),
     /minContains at #\/properties\/a/);
+  // anyOf is a keyword that it checks: a value passes when it fits one form or more.
+  const either = { anyOf: [{ const: '.' }, { type: 'string', pattern: '^[a-z]+$' }] };
+  schema.compile(either, 'x.json');
+  const forms = { schema: either, patterns: new Map([['^[a-z]+$', /^[a-z]+$/u]]) };
+  assert.deepEqual(schema.errors(forms, '.', 'x.json'), []);
+  assert.deepEqual(schema.errors(forms, 'docs', 'x.json'), []);
+  assert.deepEqual(schema.errors(forms, './docs', 'x.json'),
+    ['Write x.json in one of its 2 forms.\nIt fits none.']);
 });
 
 test('the schema check throws for a form of a keyword that it does not check', () => {
@@ -779,7 +843,7 @@ test('the schema check throws for a form of a keyword that it does not check', (
     a: { enum: ['x', 1, true, null] }, b: { const: null } } }, 'x.json');
 });
 
-test('the 58 samples: each valid one passes its schema, each invalid one fails it', () => {
+test('the 59 samples: each valid one passes its schema, each invalid one fails it', () => {
   let count = 0;
   for (const [type, kinds] of Object.entries(SAMPLES)) {
     const loaded = schema.load(type);
@@ -793,7 +857,7 @@ test('the 58 samples: each valid one passes its schema, each invalid one fails i
       count += 1;
     }
   }
-  assert.equal(count, 58);
+  assert.equal(count, 59);
 });
 
 test('the samples of acceptance-criteria, verification and feedback pass or fail their schema', () => {
@@ -4362,7 +4426,7 @@ test('no schema decodes to a control character, but tab, line feed and carriage 
   };
   const files = [...fs.readdirSync(path.join(SKILL, 'schemas')).map((name) => `schemas/${name}`),
     'extensions.schema.json'].filter((name) => name.endsWith('.json'));
-  assert.equal(files.length, 10, files.join(' '));
+  assert.equal(files.length, 11, files.join(' '));
   for (const name of files) {
     const doc = JSON.parse(fs.readFileSync(path.join(SKILL, name), 'utf8'));
     assert.deepEqual(hold(doc), [], name);

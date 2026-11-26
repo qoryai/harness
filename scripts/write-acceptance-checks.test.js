@@ -160,6 +160,19 @@ test('each new agent has guardrails, stop conditions, expected output and tier t
     'or lies below it');
 });
 
+test('the stack names the step manifest that qory runs before the session of Verify', () => {
+  // Catches: a declaration that names another artifact, member or pin, or a manifest that a
+  // workflow other than write-acceptance-checks may push, which qory would run.
+  const stack = read(ROOT, 'stacks/software/qory-stack.yaml');
+  const entry = /\n {2}verify-a-ticket: \{(.*)\}\n/.exec(stack);
+  assert.ok(entry, 'no one-line entry of verify-a-ticket');
+  assert.ok(entry[1].endsWith(', before_session: {artifact: acceptance-lock, member: ' +
+    'step_manifest, pinned_by: {artifact: acceptance-criteria, member: criteria.version}, ' +
+    'pushed_by: write-acceptance-checks}'), entry[1]);
+  // No other workflow runs steps before its session.
+  assert.equal(stack.split('before_session:').length, 2);
+});
+
 test('the stack declares write-acceptance-checks with tier balanced, access write and its ' +
   'plan', () => {
   const stack = read(ROOT, 'stacks/software/qory-stack.yaml');

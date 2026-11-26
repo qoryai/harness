@@ -210,10 +210,10 @@ module.exports = (lib) => {
     return /^[0-9a-f]{64}$/.test(hash) ? hash : null;
   }
 
-  // planAt returns { version, deliverables, sha256 } of build-plan version number in root:
-  // the deliverables as readPlan reads them, and the SHA-256 of the bytes of the file, read
-  // once. It returns null when index.json of root does not list that version, as planListed
-  // reads it, or root lacks its file.
+  // planAt returns { version, deliverables, commands, sha256 } of build-plan version number in
+  // root: the deliverables and the commands as readPlan reads them, and the SHA-256 of the bytes
+  // of the file, read once. It returns null when index.json of root does not list that
+  // version, as planListed reads it, or root lacks its file.
   function planAt(root, io, number) {
     const name = planListed(root, io, number);
     const file = name && path.join(root, 'build-plan', name, `v${number}`, FILE);
@@ -226,7 +226,7 @@ module.exports = (lib) => {
         `${number} cannot be read.`);
     }
     const text = bytes.toString('utf8').replace(/\r\n?/g, '\n');
-    return { version: number, deliverables: deliverablesOf(text),
+    return { version: number, deliverables: deliverablesOf(text), commands: commandsOf(text),
       sha256: crypto.createHash('sha256').update(bytes).digest('hex') };
   }
 
