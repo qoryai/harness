@@ -20,6 +20,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const git = require('./git.cjs');
+const { MAX_STEP_BYTES } = require('./runner.cjs');
 
 // git's test for a binary file: a NUL byte in the first 8000 bytes of the blob.
 const FIRST_FEW_BYTES = 8000;
@@ -170,14 +171,20 @@ module.exports = (lib) => {
   // sourceOf returns null when source.json of folder, the step results, describes the lock
   // that lock is, as readLock returns it for def: the artifact type, the version, the file name
   // and the SHA-256 of the bytes of that file; else the fix and the cause, for verb, the command
-  // that runs again. qory writes source.json for the lock version that it ran.
+  // that runs again. qory writes source.json for the lock version that it ran. A source.json
+  // of more than MAX_STEP_BYTES is not read.
   function sourceOf(folder, lock, def, verb) {
     const lack = 'Report to a member: the step results lack source.json, the lock that qory ' +
       'ran.';
     let data = null;
     try {
       const file = path.join(folder, 'source.json');
-      if (!fs.lstatSync(file).isFile()) throw new Error('no file');
+      const stat = fs.lstatSync(file);
+      if (!stat.isFile()) throw new Error('no file');
+      if (stat.size > MAX_STEP_BYTES) {
+        return [lack, `source.json of the step results has more than ` +
+          `${MAX_STEP_BYTES / 1024 / 1024} MiB, so the lock of their results is unknown.`];
+      }
       data = JSON.parse(fs.readFileSync(file, 'utf8'));
     } catch (error) {
       if (error.code === 'ENOENT') {

@@ -34,8 +34,8 @@ const WAIT_MS = 10 * 1000;
 // file that the check reads.
 const MAX_RERUNS = 10;
 const MAX_RESULT_BYTES = 16 * 1024 * 1024;
-// The most bytes of a result.json of the step results, and of a log that the record copies:
-// qory cuts a log at 1 MiB and adds a last line.
+// The most bytes of a result.json or source.json of the step results, and of a log that the
+// record copies: qory cuts a log at 1 MiB and adds a last line.
 const MAX_STEP_BYTES = 1024 * 1024;
 const MAX_LOG_BYTES = 2 * 1024 * 1024;
 
@@ -452,3 +452,5 @@ module.exports = (lib) => {
 
   return { targeted, fast, locked, readStep, relative, capOf, RESERVE_MS };
 };
+
+module.exports.MAX_STEP_BYTES = MAX_STEP_BYTES;

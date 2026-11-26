@@ -4857,6 +4857,14 @@ test('run locked in Verify: a missing or broken source.json exits 3 with its fix
     stepResults(dir, run.folder);
     assert.deepEqual(call(dir, ['run', 'locked'], run).lines.slice(0, 2), [lack, broken], place);
   }
+  // A source.json of more than 1 MiB is not read, even when it describes the lock.
+  const large = verifyRun(dir);
+  const file = path.join(large.folder, 'source.json');
+  fs.writeFileSync(file, `${fs.readFileSync(file, 'utf8')}${' '.repeat(1024 * 1024)}`);
+  stepResults(dir, large.folder);
+  assert.deepEqual(call(dir, ['run', 'locked'], large).lines.slice(0, 2), [lack,
+    '  source.json of the step results has more than 1 MiB, so the lock of their results is ' +
+    'unknown.']);
   // No record is written.
   assert.equal(fs.existsSync(path.join(dir, '.qory/artifacts/.reports/runs')), false);
 });
