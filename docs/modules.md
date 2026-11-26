@@ -276,7 +276,8 @@ role `verify-reviewers`, with the members `tamper-reviewer` and `verification-re
   `run locked --second-run` lists for every repository. It reads a file of the run's
   repository in the copy, and a file of a further repository in the review copy at the
   `review_copy` of that repository, which it does not change. A binary file in a check
-  folder is a `blocking` finding, because no review can read it. A missing
+  folder, and a file with `unread: true`, which the review copy lacks, are `blocking`
+  findings, because no review can read them. A missing
   `check-folders.json` stops the review with no report. It reads only the diff, the copy,
   those files and that list, so a file that a check changes and restores during its run
   stays unseen, as the limit of `run locked` in the section "The check runners" states.
@@ -4502,13 +4503,16 @@ replace ref, a graft or a commit graph file changes nothing that they read.
      `checkout`, the real path of the checkout of the repository, for a further
      repository `review_copy`, the folder below `.reports/review/<record id>/` of the
      artifact folder where the call writes each listed file from the HEAD commit of that
-     repository, read-only and before any check runs, the `base`, the
+     repository, read-only and before any check runs, and `unread`, the paths that it
+     cannot write there, such as a submodule, the `base`, the
      `check_folders`, the `folders_above` and the `files`: each file of a check folder
      that `git diff --no-renames --name-status <base> HEAD` lists, and each such file
      directly in a folder above, with `status`, `binary`, `where` (`check` or `above`) and
      `put_back`, each untracked entry of a check folder, with the `status` `untracked`,
      and each other tracked file of a check folder that differs from HEAD, with the
-     `status` `uncommitted`. A locked file is not in it. A file is in a check folder or a
+     `status` `uncommitted`. A file that the review copy lacks has `unread: true`. A path
+     with a `..` segment exits 3 with "Remove checks/../x: a path with a .. segment leads
+     out of the review copy.". A locked file is not in it. A file is in a check folder or a
      folder above by the real path of its folder, so `Checks/runner-settings` is in
      `checks/` on a file system that folds case, and a folder name in another Unicode form
      counts the same way. A file is also in a check folder by its written path, so when a
@@ -4569,6 +4573,10 @@ replace ref, a graft or a commit graph file changes nothing that they read.
      .gitattributes: it changes how git writes the files beside locked check ac-1.". Such
      a file has `tree_config: true` in `.reports/check-folders.json`, and the record lists
      it in `tree_config` of each check, and a deleted one also in `tree_config_deleted`.
+     A file that the review copy lacks, in a check folder or directly in a folder above,
+     gets "Remove vendor: the second run cannot copy it for the review of locked check
+     ac-1.", for each check at or below its folder, and the record lists it in `unread`
+     of each check. A binary file of a check folder gets only its binary line.
      A path in a line has each control character
      escaped, as `\n`, so a newline in a file name does not split the line. A check that
      timed out or did not run in the copy has no result. The last line is "Ran 2 locked

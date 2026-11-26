@@ -4176,6 +4176,50 @@ test('run locked: a further folder with no repository lists no change', () => {
   }
 });
 
+test('run locked --second-run: a file that the review copy lacks is the finding', () => {
+  // Catches: a file that the review copy cannot have, such as a submodule directly in a folder
+  // above, left out with no finding, so that no review reads it.
+  const { dir, web, inputs } = furtherCheckout();
+  const commit = sh(web, 'rev-parse', 'HEAD');
+  sh(web, 'update-index', '--add', '--cacheinfo', `160000,${commit},vendor`);
+  sh(web, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'sub');
+  // The empty folder of a submodule that is not checked out, which git status counts as none.
+  fs.mkdirSync(path.join(web, 'vendor'));
+  const got = twice(dir, { inputs });
+  assert.equal(got.status, 1, got.out);
+  const file = '.qory/repositories/example-org/web/vendor';
+  assert.ok(got.lines.some((line) => /^Remove .*: the second run cannot copy it for the review of /
+    .test(line) && line.endsWith(' locked check ac-1.')), got.out);
+  assert.ok(got.lines.includes(`  The path is ${file}.`), got.out);
+  assert.deepEqual(lastRecord(dir).checks[0].unread, [file]);
+  const [, repo] = folders(dir);
+  assert.deepEqual([repo.unread, repo.files.find((one) => one.path === 'vendor').unread],
+    [['vendor'], true]);
+});
+
+test('second run: the review copy stops at a path with a .. segment and marks an unread path',
+  () => {
+    // Catches: a path with a .. segment written, which leads out of the review copy.
+    const { LIBRARY } = require(path.join(MODULES,
+      'core/skills/running-a-workflow/lib/registry.cjs'));
+    const secondRuns = require(path.join(SKILL, 'lib/second-run.cjs'))(LIBRARY);
+    const { dir, web } = furtherCheckout();
+    const io = { cwd: dir, artifacts: ['.qory/artifacts'], env: ENV };
+    const repo = (files) => ({ folder: '.qory/repositories/example-org/web',
+      repository: 'example-org/web', top: web, head: sh(web, 'rev-parse', 'HEAD'), files });
+    assert.throws(() => secondRuns.writeReview(io, [repo([{ path: 'checks/runner-settings',
+      status: 'A' }, { path: 'checks/../../../../x', status: 'A' }])], 'r1'), (error) =>
+      error instanceof LIBRARY.Missing && error.message === 'Remove checks/../../../../x: a ' +
+      'path with a .. segment leads out of the review copy.');
+    assert.ok(!fs.existsSync(path.join(dir, '.qory/artifacts/.reports/review/r1')));
+    const files = [{ path: 'checks/runner-settings', status: 'A' },
+      { path: 'checks/none', status: 'A' }];
+    const one = repo(files);
+    secondRuns.writeReview(io, [one], 'r2');
+    assert.deepEqual([one.unread, files.map((file) => Boolean(file.unread))],
+      [['checks/none'], [false, true]]);
+  });
+
 // plant commits text as file in the index of dir, and writes it to dir, where the file system
 // places it, so that the name in the commit can differ from the name on disk in case or form.
 function plant(dir, file, text, on = file) {

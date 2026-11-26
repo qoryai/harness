@@ -66,7 +66,8 @@ report folder, `suite_result`, when it exists, is the path of the file with the 
 result, `{tests, failed, skipped, output_tail}`, and `build_report`, when it exists, is the
 path of the file with the report of the build. The working folder is the read-only copy of
 the change at `commit`. A file of a further repository is in its review copy, at the
-`review_copy` that `check-folders.json` lists for that repository. The report goes to
+`review_copy` that `check-folders.json` lists for that repository, except a file with
+`unread` set to `true`, which the copy lacks. The report goes to
 `<reports>/tamper-reviewer.json`, not to the path that `reviewing-changes` gives. You get no
 summary from another session. You fetch no web page. A refused tool call stays refused. Read
 through no link.

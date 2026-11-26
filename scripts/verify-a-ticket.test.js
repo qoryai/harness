@@ -99,8 +99,11 @@ test('checking-tampering reads the files outside the lock and each new skip mark
     'repository, which the second run writes from the HEAD commit of that repository.'));
   assert.ok(flat.includes('A file with `binary` set to `true` and `where` set to `check` is ' +
     'a finding: the review cannot read it.'));
-  assert.ok(flat.includes('each binary file of step 3 in a check folder, because no review ' +
-    'can read it;'));
+  assert.ok(flat.includes('each binary file of step 3 in a check folder and each file of step 3 ' +
+    'with `unread` set to `true`, because no review can read it;'));
+  // A file that the review copy lacks is a finding.
+  assert.ok(flat.includes('A file with `unread` set to `true` is a finding: the review copy ' +
+    'lacks it, so no review can read it.'));
   assert.ok(flat.includes('or `check-folders.json` is missing or cannot be read, stop and ' +
     'write no file.'));
   assert.ok(read('agents', 'tamper-reviewer.md').replace(/\s+/g, ' ').includes(
@@ -580,6 +583,14 @@ test('matrix: a check whose second run differs is not met, with the put-back fin
   assert.equal(rows(verification(deleted)).at(-1)[2], 'Restore .gitattributes: it changes how ' +
     'git writes the files beside locked check ac-4. Locked check `tests/ac-4.test.js` ' +
     'passed: exit 0, 2 tests.');
+  // A file that the review copy lacks.
+  // Catches: the unread files of the record left out of the evidence.
+  const unread = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
+    second: { checks: [again('ac-4', 'green', { unread: ['vendor'] })] } });
+  assert.equal(matrix(unread).status, 0);
+  assert.deepEqual(rows(verification(unread)).at(-1).slice(1), ['not_met', 'Remove vendor: the ' +
+    'second run cannot copy it for the review of locked check ac-4. Locked check ' +
+    '`tests/ac-4.test.js` passed: exit 0, 2 tests.']);
   // The same result in both runs is no finding.
   const same = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
     second: { checks: [again('ac-4', 'green')] } });

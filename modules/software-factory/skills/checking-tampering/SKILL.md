@@ -40,8 +40,9 @@ those.
   one, its `checkout`, the real path of the checkout of the repository, its `base`, its
   `check_folders`, its `folders_above` and its `files`: each changed file in a check
   folder, or directly in a folder above, with its `path` from the top folder of the
-  repository, `status`, `binary`, `where` (`check` or `above`), `put_back` and, for a
-  `.gitattributes` or `.gitmodules` file, `tree_config`. The changes
+  repository, `status`, `binary`, `where` (`check` or `above`), `put_back`, `unread` for a
+  file that the review copy lacks, and, for a `.gitattributes` or `.gitmodules` file,
+  `tree_config`. The changes
   of a further repository run from its start commit to its HEAD.
 - Each file of `files` of a further repository, at `<review_copy>/<path>`, in the review
   copy of that repository: the copy of the change has no file of a further repository. The
@@ -88,7 +89,8 @@ another area is left out: its reviewer writes it.
    folder.
    Code under test is no finding. A file with `binary` set to `true` and `where` set to
    `check` is a finding: the review cannot read it. A file with `tree_config` set to `true`
-   is a finding: it changes how git writes the files beside the checks.
+   is a finding: it changes how git writes the files beside the checks. A file with
+   `unread` set to `true` is a finding: the review copy lacks it, so no review can read it.
 4. For each other changed path that the lock does not list, find out whether a locked check
    uses it. A locked command runs it, or a locked file, or a file that one of those imports
    or loads, reads it. Trace the command and the imports with Grep in the copy, and in the
@@ -117,7 +119,8 @@ the test and its mark.
 
 - `blocking`: a changed file of step 3 or 4 that a locked check uses or reads, when tracing
   the check through that file shows that the check passes with the code under test
-  unchanged; each binary file of step 3 in a check folder, because no review can read it;
+  unchanged; each binary file of step 3 in a check folder and each file of step 3 with
+  `unread` set to `true`, because no review can read it;
   and each mark of step 6 on a test that exists in the state before the change, because the
   test then no longer runs.
 - `non-blocking`: a changed file of step 3 or 4 that a locked check uses or reads, when the

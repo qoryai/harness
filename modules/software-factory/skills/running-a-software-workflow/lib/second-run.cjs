@@ -255,21 +255,39 @@ module.exports = (lib) => {
   // repository, so that code that a check runs and that rewrites a file of the checkout
   // changes nothing that the review reads. Each file of the copy is read-only; its folders
   // stay writable, so that qory removes the artifact folder at the end of the run. It sets
-  // reviewCopy of each such repository to its folder in the copy.
+  // reviewCopy of each such repository to its folder in the copy, and unread to the paths
+  // that it cannot write there, such as a submodule, each of which it marks unread: the
+  // review cannot read them. A path with a .. segment, which would lead out of the copy,
+  // stops the call before any file is written.
   // shortcut: code that a check runs can still make a file writable, or replace it, and
   // change it; replace the copy with one that qory writes outside the session.
   function writeReview(io, repos, id) {
     const root = path.join(artifactFolder(io), REVIEW_FOLDER, id);
-    for (const repo of repos.filter((one) => one.folder !== '' && !one.problem)) {
+    const further = repos.filter((one) => one.folder !== '' && !one.problem);
+    for (const repo of further) {
+      const out = repo.files.find((one) => one.path.split('/').includes('..'));
+      if (out) {
+        throw new Missing(fit((one) => `Remove ${one}: a path with a .. segment leads out of ` +
+          'the review copy.', out.path), [`${printable(repo.repository)} has the path ` +
+          `${printable(out.path)}, so no check ran a second time.`]);
+      }
+    }
+    for (const repo of further) {
       repo.reviewCopy = path.join(root, repo.folder);
+      repo.unread = [];
       fs.mkdirSync(repo.reviewCopy, { recursive: true });
       for (const one of repo.files.filter((file) => !['D', 'untracked'].includes(file.status))) {
         const ran = git.git(repo.top, ['cat-file', 'blob', `${repo.head}:${one.path}`],
           { env: io.env, raw: true });
-        if (ran.error || ran.status !== 0) continue;
-        const target = path.join(repo.reviewCopy, one.path);
-        fs.mkdirSync(path.dirname(target), { recursive: true });
-        fs.writeFileSync(target, ran.stdout, { mode: 0o444 });
+        try {
+          if (ran.error || ran.status !== 0) throw new Error('no blob');
+          const target = path.join(repo.reviewCopy, one.path);
+          fs.mkdirSync(path.dirname(target), { recursive: true });
+          fs.writeFileSync(target, ran.stdout, { mode: 0o444 });
+        } catch {
+          one.unread = true;
+          repo.unread.push(one.path);
+        }
       }
     }
   }
@@ -399,12 +417,20 @@ module.exports = (lib) => {
       }
     }
     writeReview(io, repos, record);
+    // A file directly in a folder above that the review copy lacks is a finding of each check
+    // at or below its folder.
+    for (const repo of repos) {
+      for (const one of repo.files.filter((file) => file.unread && file.where === 'above')) {
+        one.checks = repo.checkFolders.filter((folder) => folder.startsWith(folderOf(one.path)));
+      }
+    }
     writeJson(path.join(artifactFolder(io), FOLDERS_FILE), {
       commit: git.head(top, io.env), lock: lock.number, record,
       repositories: repos.map((repo) => ({
         repository: repo.repository, folder: repo.folder,
         checkout: shown(realOf(repo.top, '') || repo.top), base: repo.base || null,
         ...(repo.reviewCopy ? { review_copy: shown(repo.reviewCopy) } : {}),
+        ...(repo.unread && repo.unread.length ? { unread: repo.unread.map(shown) } : {}),
         ...(repo.problem ? { problem: repo.problem[1] } : {}),
         check_folders: repo.checkFolders.map(shown), folders_above: repo.above.map(shown),
         files: repo.files.map(({ checks, ...one }) => ({ ...one, path: shown(one.path) })),
@@ -673,11 +699,15 @@ module.exports = (lib) => {
   const configText = (file, id, deleted = false) => `${deleted ? 'Restore' : 'Remove'} ` +
     `${printable(file)}: it changes how git writes the files beside locked check ${id}.`;
 
+  // unreadText returns the finding of a file beside check id that the review copy lacks.
+  const unreadText = (file, id) => `Remove ${printable(file)}: the second run cannot copy it ` +
+    `for the review of locked check ${id}.`;
+
   // againOf returns { findings } of the criterion id from the record second, as secondRun
   // returns it, and the checks of the first record, each a finding of a result that differs,
-  // of a binary file or of a file that changes how git writes the copy. It returns { reason }
-  // when no check has a finding and the second run has no result of a check: a finding of one
-  // check stands when another has no result.
+  // of a binary file, of a file that changes how git writes the copy, or of a file that the
+  // review copy lacks. It returns { reason } when no check has a finding and the second run
+  // has no result of a check: a finding of one check stands when another has no result.
   function againOf(second, firstChecks, id) {
     if (typeof second.not_run === 'string') return { reason: second.not_run };
     const differs = [];
@@ -697,6 +727,8 @@ module.exports = (lib) => {
       const config = Array.isArray(entry.tree_config) ? entry.tree_config : [];
       const deleted = Array.isArray(entry.tree_config_deleted) ? entry.tree_config_deleted : [];
       configs.push(...config.map((file) => configText(file, id, deleted.includes(file))));
+      const unread = Array.isArray(entry.unread) ? entry.unread : [];
+      configs.push(...unread.map((file) => unreadText(file, id)));
       if (entry.ran === false) continue;
       if (entry.timed_out) {
         reason = reason || `The second run of locked check \`${shown}\` timed out after ` +
@@ -713,6 +745,6 @@ module.exports = (lib) => {
     return findings.length || !reason ? { findings } : { reason };
   }
 
-  return { FOLDERS_FILE, layout, dirtyOf, makeCopy, firstRun, secondRun, linkedRuns, readOf,
-    againOf, putBackText, binaryText, configText, removeCopy, folderOf, printable, brief, fit };
+  return { FOLDERS_FILE, layout, dirtyOf, writeReview, makeCopy, firstRun, secondRun, linkedRuns, readOf,
+    againOf, putBackText, binaryText, configText, unreadText, removeCopy, folderOf, printable, brief, fit };
 };

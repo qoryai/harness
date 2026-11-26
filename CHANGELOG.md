@@ -37,7 +37,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   run. The call writes `.reports/check-folders.json`, and `tamper-reviewer` reads each file
   of it, whether an import links it or not: in the copy for the run's repository, and in
   the review copy of each further repository, read-only files that the second run writes
-  from the HEAD commit of that repository below `.reports/review/<record id>/`. A file of a
+  from the HEAD commit of that repository below `.reports/review/<record id>/`. A file that
+  the review copy lacks, such as a submodule, is `unread` in `check-folders.json` and gets
+  "Remove vendor: the second run cannot copy it for the review of locked check ac-1.", and a
+  path with a `..` segment exits 3. A file of a
   further repository that differs from its HEAD, or that git does not track, also under
   `.qory`, makes a run of `run locked` unclean and stops the second run, with "Commit or
   remove the changes in example-org/web, then run locked --second-run again.". The locked

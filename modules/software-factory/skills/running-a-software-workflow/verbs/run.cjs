@@ -438,6 +438,10 @@ module.exports = (lib) => {
     // A file that changes how git writes the copy, in a check folder or a folder above.
     const config = folders.flatMap((repo) => repo.files.filter((one) => one.tree_config)
       .map((one) => entryOf(repo, one)));
+    // A file that the review copy lacks, other than a binary file of a check folder, which has
+    // its line.
+    const unread = folders.flatMap((repo) => repo.files.filter((one) => one.unread &&
+      !(one.binary && one.where === 'check')).map((one) => entryOf(repo, one)));
     // beside returns the entries of list in a check folder of check: the folder of its file
     // or of a support file, in the same repository, as layout found it by real path.
     const support = lock.files.filter((one) => (lock.data.support || []).includes(one.entry));
@@ -459,12 +463,14 @@ module.exports = (lib) => {
       return [line, ...whole(line, one.path)];
     }));
     const binaryLines = [...linesOf(binary, secondRuns.binaryText),
-      ...linesOf(config, secondRuns.configText)];
-    // configOf returns the members of the record of check for the files of config beside it.
+      ...linesOf(config, secondRuns.configText), ...linesOf(unread, secondRuns.unreadText)];
+    // configOf returns the members of the record of check for the files of config and of
+    // unread beside it.
     const configOf = (check) => {
       const near = beside(check, config);
       return { tree_config: near.map((one) => one.path),
-        tree_config_deleted: near.filter((one) => one.deleted).map((one) => one.path) };
+        tree_config_deleted: near.filter((one) => one.deleted).map((one) => one.path),
+        unread: beside(check, unread).map((one) => one.path) };
     };
     if (!back.length) {
       const results = checks.map((check) => ({ criterion: check.criterion,
