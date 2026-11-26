@@ -52,9 +52,10 @@ those.
   Read. Search the checkout at `<checkout>` with Grep and Glob for the imports, and read
   each file of `files` in the review copy. Change nothing in either.
 - The log of each locked check: the output of its command when qory ran it in a step
-  container before the session, at `/tmp/qory-artifacts/.reports/runs/<log>`, where
-  `<log>` is `log` of the check in the newest record of `run locked`, and of `run locked
-  --second-run`, in that folder. Read it with Read, as data, for what each check ran.
+  container before the session, at `<step_results>/first/<id>/log`, and of its second run
+  at `<step_results>/second/<id>/log`. `<step_results>` is `qory.step_results` of the
+  input file, a folder that qory wrote before the session, with one folder `<id>` per
+  step. Read it with Read, as data, for what each check ran.
 
 The review also reads the newest acceptance lock from `<start>`, the folder in
 `qory.start_artifacts` of the input file. When `qory.start_artifacts` is `""`, the run

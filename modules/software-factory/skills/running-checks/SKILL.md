@@ -169,12 +169,12 @@ the line starts with "Report to a member". `run locked` reads the lock from a st
 the agent can change, so its result is an early warning, as the result of `lock --verify`
 is in Build. In Verify, qory runs the locked checks that bind, and their second run in the
 copy, in step containers before the session, and writes the results to the folder in
-`qory.step_results` of the input file. There `run locked` and `run locked --second-run`
-run no check: they judge those results, and the hashes of the locked files before and
-after each check come from qory. The change wrote the checkout, so no file read there
-decides whether a check is green. A check that ran past the minutes that the lock gives
-its step gets "Make the code that the locked check of ac-1 runs faster, or report to a
-member."
+`qory.step_results` of the input file. There `run locked` and `run locked --second-run` run
+no check: they judge those results, and the hashes of the locked files before and after each
+check come from qory. The change wrote the checkout: a file there can make the call red or
+its record unclean, and no file there makes a check green. A check that ran past the minutes
+that the lock gives its step gets "Make the code that the locked check of ac-1 runs faster,
+or report to a member."
 
 ## Preflight
 

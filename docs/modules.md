@@ -279,7 +279,7 @@ role `verify-reviewers`, with the members `tamper-reviewer` and `verification-re
   folder, and a file with `unread: true`, which the review copy lacks, are `blocking`
   findings, because no review can read them. A missing
   `check-folders.json` stops the review with no report. It also reads the log of each
-  locked check, which `run locked` copies from qory's step results to `.reports/runs/`. It
+  locked check in qory's step results, below `qory.step_results` of the input file. It
   reads only the diff, the copy, those files, that list and the logs, so a file that a
   check changes and restores during its run stays unseen: qory hashes the locked files only
   before and after each step, as the section "The check runners" states.
@@ -4601,8 +4601,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   none, `no_result: true` for a check with no result, `stopped: true` for a step that qory
   stopped and `oom_killed: true` for a step that ran out of memory. The record has
   `limit_minutes`, the most minutes of a step in the step manifest, with `limit_source`
-  `step_manifest`. The change wrote the checkout, so no file read there decides whether a
-  check is green.
+  `step_manifest`. The change wrote the checkout: a locked file there that differs from the
+  lock makes the call red, and an uncommitted change makes its record unclean, and no file
+  there makes a check green.
 - `run locked --second-run [--inputs <path>] [--artifacts <folder>]`: the second run of
   Verify, in a Bash call after `run locked`. Every locked check runs again in a copy of the
   checkout, and the call compares each result with the newest record of `run locked` that

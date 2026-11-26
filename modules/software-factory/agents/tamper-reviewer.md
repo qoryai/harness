@@ -68,8 +68,8 @@ path of the file with the report of the build. The working folder is the read-on
 the change at `commit`. A file of a further repository is in its review copy, at the
 `review_copy` that `check-folders.json` lists for that repository, except a file with
 `unread` set to `true`, which the copy lacks. The log of each locked check, which qory
-ran before the session, is in `/tmp/qory-artifacts/.reports/runs/`, as "What the review
-reads" of `checking-tampering` lists. The report goes to
+ran before the session, is below `qory.step_results` of the input file, as "What the
+review reads" of `checking-tampering` lists. The report goes to
 `<reports>/tamper-reviewer.json`, not to the path that `reviewing-changes` gives. You get no
 summary from another session. You fetch no web page. A refused tool call stays refused. Read
 through no link.

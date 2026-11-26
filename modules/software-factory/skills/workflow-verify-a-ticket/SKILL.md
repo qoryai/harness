@@ -92,10 +92,10 @@ the two walkthrough agents.
    does not keep is as on its base commit. qory wrote the results to the folder in
    `qory.step_results` of the input file. `run locked` reads the start of the run from
    `$QORY_HARNESS_HOME/inputs.json`, judges each first result, runs no check, and writes
-   its record under `<folder>/.reports/runs/`. The change wrote the checkout, so nothing
-   read there decides whether a check is green. With 0 or 1, go on: a red check is a
-   result, and `matrix` reads it. With 2, 3 or 4, end as "Failures" lists for the checks
-   script.
+   its record under `<folder>/.reports/runs/`. The change wrote the checkout: a file there
+   can make the call red or its record unclean, and no file there makes a check green.
+   With 0 or 1, go on: a red check is a result, and `matrix` reads it. With 2, 3 or 4, end
+   as "Failures" lists for the checks script.
    - 5a. Run `<skill folder>/checks.cjs run locked --second-run --inputs <inputs>` from the
      working folder, once, in a Bash call after the call of step 5. It judges each result
      of qory's second run and compares it with the first, and runs no check. It also

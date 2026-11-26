@@ -100,11 +100,12 @@ test('checking-tampering reads the files outside the lock and each new skip mark
     'runs the locked checks before the session, so no code that a check runs changes the ' +
     'review copy.'));
   assert.ok(flat.includes('The log of each locked check: the output of its command when qory ' +
-    'ran it in a step container before the session, at ' +
-    '`/tmp/qory-artifacts/.reports/runs/<log>`'));
+    'ran it in a step container before the session, at `<step_results>/first/<id>/log`, and ' +
+    'of its second run at `<step_results>/second/<id>/log`. `<step_results>` is ' +
+    '`qory.step_results` of the input file'));
   assert.ok(read('agents', 'tamper-reviewer.md').replace(/\s+/g, ' ').includes('The log of ' +
-    'each locked check, which qory ran before the session, is in ' +
-    '`/tmp/qory-artifacts/.reports/runs/`'));
+    'each locked check, which qory ran before the session, is below `qory.step_results` of ' +
+    'the input file'));
   assert.ok(read('agents', 'tamper-reviewer.md').replace(/\s+/g, ' ').includes('The copy of ' +
     'the change is read-only, and so is each file of the review copy of a further ' +
     'repository, which the second run writes from the HEAD commit of that repository.'));
@@ -1145,7 +1146,8 @@ test('the skill runs the calls in order and verifies the lock at the approved ve
     'commit under review, and its second run in a copy',
   'qory wrote the results to the folder in `qory.step_results` of the input file.',
   'judges each first result, runs no check,',
-  'The change wrote the checkout, so nothing read there decides whether a check is green.',
+  'The change wrote the checkout: a file there can make the call red or its record ' +
+    'unclean, and no file there makes a check green.',
   'It judges each result of qory\'s second run and compares it with the first, and runs no ' +
     'check.']) {
     assert.ok(flat.includes(text), text);
