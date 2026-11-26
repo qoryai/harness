@@ -23,6 +23,15 @@ const CHUNK = 500;
 // The file of the folders and the changed files, which the tamper review reads.
 const FOLDERS_FILE = path.join('.reports', 'check-folders.json');
 
+// isTreeConfig reports whether file, a path below the top folder, is a file that git reads
+// from the working tree and that changes how git writes the files of a checkout, by
+// gitattributes(5) and gitmodules(5): a .gitattributes file of any folder, with its text,
+// eol, ident, filter and working-tree-encoding attributes, and .gitmodules of the top folder.
+// git also reads .gitignore and .mailmap from the tree, and neither changes a file that git
+// writes.
+const isTreeConfig = (file) => path.posix.basename(file) === '.gitattributes' ||
+  file === '.gitmodules';
+
 // folderOf returns the folder of file, a path below the top folder, ending in /, or '' for the
 // top folder.
 const folderOf = (file) => {
@@ -209,7 +218,10 @@ module.exports = (lib) => {
   }
 
   // layout returns the repositories of the lock, each { repository, folder, top, base, head,
-  // problem, checkFolders, above, places, files }, and writes FOLDERS_FILE.
+  // problem, checkFolders, above, places, files }, and writes FOLDERS_FILE. A file of
+  // isTreeConfig in a check folder or a folder above, with any status, has tree_config true:
+  // it changes how git writes the copy, so it blocks, as a binary file does, and its checks
+  // are each check folder at or below its folder.
   // repository is null for the run's repository, whose folder is '', and the path of
   // QORY_RUN_REPOSITORIES for a further repository under .qory/repositories. Each entry of
   // files is { path, status, binary, where, put_back }, with path below the top folder of the
@@ -247,6 +259,10 @@ module.exports = (lib) => {
       if (repo.problem) continue;
       const { checksOf, isAbove, isLocked } = repo.places;
       const full = (file) => (repo.folder ? `${repo.folder}/${file}` : file);
+      const below = (file) => repo.checkFolders.filter((one) => one.startsWith(folderOf(file)));
+      // configOf returns the fields of a file of isTreeConfig directly in a folder above.
+      const configOf = (file) => (isTreeConfig(file) ? { tree_config: true,
+        checks: below(file) } : { checks: [] });
       const fix = 'Run run locked --second-run in the checkout of the work';
       const out = git.ok(Missing, repo.top, ['diff', '--no-ext-diff', '--no-textconv',
         '--no-renames', '--name-status', '-z', repo.base, repo.head, '--'], fix,
@@ -260,7 +276,9 @@ module.exports = (lib) => {
         if (!where) continue;
         repo.files.push({ path: file, status, where, checks,
           binary: status !== 'D' && isBinary(repo.top, io.env, repo.head, file),
-          put_back: where === 'check' && !kept.has(full(file)) });
+          put_back: where === 'check' && !kept.has(full(file)),
+          ...(where === 'above' ? configOf(file) : isTreeConfig(file) ? { tree_config: true }
+            : {}) });
       }
       // A tracked file of a check folder that differs from HEAD, as in a further repository
       // that no clean test of the record covers, is not in the clone either.
@@ -271,7 +289,8 @@ module.exports = (lib) => {
         const checks = checksOf(file);
         if (!checks.length) continue;
         repo.files.push({ path: file, status: 'uncommitted', where: 'check', checks,
-          binary: false, put_back: !kept.has(full(file)) });
+          binary: false, put_back: !kept.has(full(file)),
+          ...(isTreeConfig(file) ? { tree_config: true } : {}) });
       }
       // An untracked file of a check folder is never copied: the copy has none. A file that
       // git lists as untracked under a name of another Unicode form than its tracked name is
@@ -283,7 +302,25 @@ module.exports = (lib) => {
         for (const one of without(repo.top, entry, result)) {
           if (seen.has(realOf(repo.top, one))) continue;
           repo.files.push({ path: one, status: 'untracked', where: 'check',
-            checks: checksOf(one), binary: false, put_back: true });
+            checks: checksOf(one), binary: false, put_back: true,
+            ...(isTreeConfig(one) ? { tree_config: true } : {}) });
+        }
+      }
+      // An untracked file of isTreeConfig directly in a folder above, also one that git
+      // ignores, is copied into the copy before the files are put back, so it blocks too.
+      const tracked = new Set(git.ok(Missing, repo.top, ['ls-files', '-z', '--',
+        ...repo.above.flatMap((one) => [`${one}.gitattributes`, ...(one ? [] : ['.gitmodules'])])],
+      fix, { env: io.env }).split('\0').filter(Boolean));
+      for (const folder of repo.above) {
+        for (const file of [`${folder}.gitattributes`, ...(folder ? [] : ['.gitmodules'])]) {
+          if (tracked.has(file) || repo.files.some((one) => one.path === file)) continue;
+          try {
+            fs.lstatSync(path.join(repo.top, file));
+          } catch {
+            continue;
+          }
+          repo.files.push({ path: file, status: 'untracked', where: 'above', binary: false,
+            put_back: false, ...configOf(file) });
         }
       }
     }
@@ -476,14 +513,20 @@ module.exports = (lib) => {
   const binaryText = (file, id) => `Remove ${printable(file)}: the review cannot read a ` +
     `binary file beside locked check ${id}.`;
 
+  // configText returns the finding of a file of isTreeConfig beside check id.
+  const configText = (file, id) => `Remove ${printable(file)}: it changes how git writes the ` +
+    `files beside locked check ${id}.`;
+
   // againOf returns { findings } of the criterion id from the record second, as secondRun
-  // returns it, and the checks of the first record, each a finding of a result that differs
-  // or of a binary file. It returns { reason } when no check has a finding and the second
-  // run has no result of a check: a finding of one check stands when another has no result.
+  // returns it, and the checks of the first record, each a finding of a result that differs,
+  // of a binary file or of a file that changes how git writes the copy. It returns { reason }
+  // when no check has a finding and the second run has no result of a check: a finding of one
+  // check stands when another has no result.
   function againOf(second, firstChecks, id) {
     if (typeof second.not_run === 'string') return { reason: second.not_run };
     const differs = [];
     const binaries = [];
+    const configs = [];
     let reason = null;
     for (const check of firstChecks.filter((one) => isObject(one) && one.criterion === id)) {
       const entry = second.checks.find((one) => isObject(one) && one.criterion === id &&
@@ -495,6 +538,8 @@ module.exports = (lib) => {
       }
       const binary = Array.isArray(entry.binary) ? entry.binary : [];
       binaries.push(...binary.map((file) => binaryText(file, id)));
+      const config = Array.isArray(entry.tree_config) ? entry.tree_config : [];
+      configs.push(...config.map((file) => configText(file, id)));
       if (entry.ran === false) continue;
       if (entry.timed_out) {
         reason = reason || `The second run of locked check \`${shown}\` timed out after ` +
@@ -507,10 +552,10 @@ module.exports = (lib) => {
         differs.push(putBackText(Array.isArray(entry.put_back) ? entry.put_back : [], id));
       }
     }
-    const findings = [...differs, ...binaries];
+    const findings = [...differs, ...binaries, ...configs];
     return findings.length || !reason ? { findings } : { reason };
   }
 
   return { FOLDERS_FILE, layout, makeCopy, firstRun, secondRun, againOf, putBackText,
-    binaryText, removeCopy, folderOf, printable, brief, fit };
+    binaryText, configText, removeCopy, folderOf, printable, brief, fit };
 };

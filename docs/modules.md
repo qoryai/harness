@@ -4402,7 +4402,13 @@ replace ref, a graft or a commit graph file changes nothing that they read.
      untracked file, such as a cache of the runner, and in each group the files beside
      that check first. A binary file in a check folder of a check, the folder of its file
      or of a support file, gets "Remove checks/cache.bin: the review cannot read a binary
-     file beside locked check ac-1.". A path in a line has each control character
+     file beside locked check ac-1.". A file that git reads from the working tree and that
+     changes how git writes the files of the copy, a `.gitattributes` of a check folder or
+     a folder above and `.gitmodules` of the top folder, is a finding of each check at or
+     below its folder when the change adds, changes or deletes it, or when it is untracked
+     in a folder above, also when git ignores it: "Remove .gitattributes: it changes how
+     git writes the files beside locked check ac-1.". Such a file has `tree_config: true`
+     in `.reports/check-folders.json`. A path in a line has each control character
      escaped, as `\n`, so a newline in a file name does not split the line. A check that
      timed out or did not run in the copy has no result. The last line is "Ran 2 locked
      checks again on 4e1c9b0a21ff with 1 file put back: 1 same, 1 different.", with ", 1
@@ -4834,9 +4840,10 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     run because the call ran out of time. The newest record of `run locked --second-run`
     with the same run, lock version and commit counts when its `first` is the id of that
     record and it has no uncommitted change and no `changed` list. A check whose result
-    differs between the two runs, or a binary file beside it, makes the criterion
-    `not_met`, with the finding of `run locked --second-run` first in the evidence, also
-    when another check of the criterion has no result in the second run. A met criterion
+    differs between the two runs, a binary file beside it, or a file that changes how git
+    writes the copy, makes the criterion `not_met`, with the finding of `run locked
+    --second-run` first in the evidence, also when another check of the criterion has no
+    result in the second run. A met criterion
     with no such finding is not verified when no such record counts, when the second run
     has no result of its check, or when no check ran a second time, with the reason of the
     record. A criterion that the first run shows as not met stays `not_met`;

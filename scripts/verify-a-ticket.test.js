@@ -523,6 +523,13 @@ test('matrix: a check whose second run differs is not met, with the put-back fin
     'change the result of locked check ac-4. Remove checks/cache.bin: the review ' +
     'cannot read a binary file beside locked check ac-4. Locked check `tests/ac-4.test.js` ' +
     'passed: exit 0, 2 tests.');
+  // A file that changes how git writes the copy, beside the check.
+  const config = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
+    second: { checks: [again('ac-4', 'green', { tree_config: ['.gitattributes'] })] } });
+  assert.equal(matrix(config).status, 0);
+  assert.equal(rows(verification(config)).at(-1)[2], 'Remove .gitattributes: it changes how ' +
+    'git writes the files beside locked check ac-4. Locked check `tests/ac-4.test.js` ' +
+    'passed: exit 0, 2 tests.');
   // The same result in both runs is no finding.
   const same = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
     second: { checks: [again('ac-4', 'green')] } });

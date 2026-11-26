@@ -3706,6 +3706,33 @@ test('run locked --second-run: a binary file in a check folder is the finding, b
     [['checks/cache.bin', true]]);
 });
 
+test('run locked --second-run: a file that changes how git writes the copy is the finding', () => {
+  // Catches: a .gitattributes of the change put back or ignored, whose eol=crlf attribute
+  // changes the bytes of the fixture that the copy gets.
+  const attribute = 'checks/fixture eol=crlf\n';
+  for (const [file, how] of [['.gitattributes', 'commit'], ['checks/.gitattributes', 'commit'],
+    ['.gitattributes', 'ignored'],
+    ['.gitmodules', 'commit']]) {
+    const { dir } = againCheckout();
+    if (how === 'commit') commitFiles(dir, 'attributes', { [file]: attribute });
+    if (how === 'ignored') {
+      commitFiles(dir, 'ignore', { '.gitignore': '/.gitattributes\n' });
+      write(dir, file, attribute);
+    }
+    const got = twice(dir, { first: 1 });
+    assert.equal(got.status, 1, `${file} ${how}: ${got.out}`);
+    assert.equal(got.lines[0], `Remove ${file}: it changes how git writes the files beside ` +
+      'locked check ac-1.', `${file} ${how}`);
+    assert.deepEqual(lastRecord(dir).checks[0].tree_config, [file], `${file} ${how}`);
+    const listed = folders(dir)[0].files.find((one) => one.path === file);
+    assert.equal(listed.tree_config, true, `${file} ${how}`);
+  }
+  // A .gitattributes of the lock commit is the base, and no finding.
+  const { dir } = againCheckout({ more: { '.gitattributes': attribute } });
+  const got = twice(dir, { first: 1 });
+  assert.equal(got.status, 0, got.out);
+});
+
 test('run locked --second-run: takes no criterion and runs only beside run locked', () => {
   // Catches: no usage error for a criterion or another kind.
   const { dir } = againCheckout();

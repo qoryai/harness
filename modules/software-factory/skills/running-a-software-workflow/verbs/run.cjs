@@ -415,6 +415,9 @@ module.exports = (lib) => {
       .map((one) => entryOf(repo, one))).sort((a, b) => a.untracked - b.untracked);
     const binary = folders.flatMap((repo) => repo.files.filter((one) => one.binary &&
       one.where === 'check').map((one) => entryOf(repo, one)));
+    // A file that changes how git writes the copy, in a check folder or a folder above.
+    const config = folders.flatMap((repo) => repo.files.filter((one) => one.tree_config)
+      .map((one) => entryOf(repo, one)));
     // beside returns the entries of list in a check folder of check: the folder of its file
     // or of a support file, in the same repository, as layout found it by real path.
     const support = lock.files.filter((one) => (lock.data.support || []).includes(one.entry));
@@ -431,15 +434,17 @@ module.exports = (lib) => {
     // and a line after the cause has the path whole when it is shortened.
     const whole = (line, file) => (line.includes(secondRuns.printable(file)) ? []
       : [`The path is ${secondRuns.printable(file)}.`]);
-    const binaryLines = checks.flatMap((check) => beside(check, binary).map((one) => {
-      const line = secondRuns.fit((file) => secondRuns.binaryText(file, check.criterion),
-        one.path);
+    const linesOf = (list, text) => checks.flatMap((check) => beside(check, list).map((one) => {
+      const line = secondRuns.fit((file) => text(file, check.criterion), one.path);
       return [line, ...whole(line, one.path)];
     }));
+    const binaryLines = [...linesOf(binary, secondRuns.binaryText),
+      ...linesOf(config, secondRuns.configText)];
     if (!back.length) {
       const results = checks.map((check) => ({ criterion: check.criterion,
         path: shown(check.path), command: check.command, ran: false, put_back: [],
-        binary: beside(check, binary).map((one) => one.path) }));
+        binary: beside(check, binary).map((one) => one.path),
+        tree_config: beside(check, config).map((one) => one.path) }));
       return done(binaryLines.length ? 'red' : 'green', binaryLines,
         `Ran no locked check again ${where}: no file beside the checks differs from ` +
         `${folders.length > 1 ? 'its base commit' : short(base)}.`, { ...extra, checks: results });
@@ -461,7 +466,8 @@ module.exports = (lib) => {
       const ordered = [...back].sort((a, b) => a.untracked - b.untracked ||
         near.has(b) - near.has(a));
       return { ...one, ran: true, put_back: ordered.map((entry) => entry.path),
-        binary: beside(checks[at], binary).map((entry) => entry.path) };
+        binary: beside(checks[at], binary).map((entry) => entry.path),
+        tree_config: beside(checks[at], config).map((entry) => entry.path) };
     });
     const before = (one) => firstOf(checks[results.indexOf(one)]);
     const noState = results.filter((one) => one.timed_out || one.reasons[0] === NOT_RUN ||
