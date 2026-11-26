@@ -245,6 +245,10 @@ module.exports = (lib) => {
       throw new Missing('Pull the artifacts, then run locked again.\nindex.json lists no ' +
         `${def.type} version that counts.`);
     }
+    // In Verify, the step results count only for the lock that this call read.
+    const source = steps && !lock.differs ? secondRuns.sourceOf(steps, lock, def,
+      again ? 'run locked --second-run' : 'run locked') : null;
+    if (source) throw new Missing(source[0], [source[1]]);
     const unknown = lock.differs ? [] : criteria.filter((one) =>
       !lock.data.checks.some((check) => check.criterion === one));
     if (unknown.length) {
@@ -353,10 +357,12 @@ module.exports = (lib) => {
   // secondRuns.stepIds. Each entry of results has the id as step and the SHA-256 of the
   // result.json that it judged as result_sha256, which matrix compares with the step
   // results. The hashes of the locked files come from read_only of each result.json: the file
-  // of the check and each support file must be listed. swapped has every finding on them.
+  // of the check and each support file must be listed. swapped has every finding on them. The
+  // limit of a check is the minutes of its step in the step manifest, else minutes.
   function readChecks({ lock, record, resultFile, minutes, values, steps }, pass, checks) {
     const ids = new Map(secondRuns.stepIds(lock.data.checks)
       .map((id, at) => [lock.data.checks[at], id]));
+    const limits = secondRuns.manifestOf(lock).minutes;
     const support = lock.data.support || [];
     const shown = (file) => secrets.shown(file, values);
     const swapped = [];
@@ -371,7 +377,8 @@ module.exports = (lib) => {
     const results = checks.map((check, place) => {
       const id = ids.get(check);
       const got = runner.readStep({ dir: path.join(steps, pass, id), place: `${pass}/${id}`,
-        id, criterion: check.criterion, resultFile, minutes, what: lock.what,
+        id, criterion: check.criterion, resultFile, minutes: limits.get(id) || minutes,
+        what: lock.what,
         locked: locked.map((file) => ({ ...file,
           required: file.entry === check || support.includes(file.entry) })),
         log: record.log(place) });

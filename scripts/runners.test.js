@@ -1946,7 +1946,7 @@ function lockOf(dir, versions) {
       });
       lock.step_manifest = {
         steps: one.checks.map((check, place) => ({ id: ids[place], command: check.command,
-          result_file: 'out/junit.xml', minutes: 5, read_only: [] })),
+          result_file: 'out/junit.xml', minutes: one.minutes || 5, read_only: [] })),
         put_back: { base: [{ commit: lock.commit }], folders: [{ path: '.' }], keep: one.keep,
           steps: one.again || ids },
       };
@@ -4547,8 +4547,10 @@ const junitOf = (tests = 1, failed = 0, skipped = 0) => '<testsuites><testsuite 
 // pull prints the artifact folder of dir, and a harness home whose inputs.json has
 // qory.review_session and qory.step_results. Each lock version in index.json gets the SHA-256
 // of its file, which a pull in a run needs. steps false leaves qory.step_results out, a text
-// is its value, and review false leaves qory.review_session out, as in Build.
-function verifyRun(dir, { steps = true, review = true } = {}) {
+// is its value, and review false leaves qory.review_session out, as in Build. The source.json
+// of the step results describes the newest lock version of dir, with the members of source
+// changed, or has the text of source when it is a string, or is missing when source is null.
+function verifyRun(dir, { steps = true, review = true, source = {} } = {}) {
   files += 1;
   const home = path.join(tmp, `verify-${files}`);
   const bin = path.join(home, 'bin');
@@ -4567,6 +4569,13 @@ function verifyRun(dir, { steps = true, review = true } = {}) {
     }
   }
   write(dir, '.qory/artifacts/index.json', JSON.stringify(index));
+  const newest = index.artifacts.filter((one) => one.type === 'acceptance-lock')
+    .flatMap((one) => one.versions).filter((one) => (one.files || []).length).at(-1);
+  if (source !== null) {
+    fs.writeFileSync(path.join(folder, 'source.json'), typeof source === 'string' ? source
+      : JSON.stringify({ artifact: 'acceptance-lock', version: newest.number,
+        file: 'acceptance-lock.json', sha256: newest.files[0].sha256, ...source }));
+  }
   fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: {
     harness_extensions: {}, start_commits: [{ path: dir, commit: sh(dir, 'rev-parse', 'HEAD') }],
     start_artifacts: '', ...(review ? { review_session: { reports: path.join(home, 'r') } } : {}),
@@ -4810,6 +4819,78 @@ test('run locked in Verify: no qory.step_results exits 3 with its fix first, and
   assert.equal(build.status, 0, build.out + build.err);
   assert.deepEqual(lastRecord(dir).checks.map((one) => [one.state, 'step' in one]),
     [['green', false], ['green', false]]);
+});
+
+test('run locked in Verify: a missing or broken source.json exits 3 with its fix first', () => {
+  // Catches: results read with no proof of the lock that qory ran.
+  const dir = lockedCheckout();
+  const lack = 'Report to a member: the step results lack source.json, the lock that qory ran.';
+  const broken = '  source.json of the step results is no object with artifact, version, file ' +
+    'and sha256, so the lock of their results is unknown.';
+  for (const [source, cause] of [[null, '  The step results have no source.json, so the lock ' +
+    'of their results is unknown.'], ['{', broken], ['[]', broken], [{ sha256: null }, broken],
+  [{ version: '1' }, broken]]) {
+    for (const again of [[], ['--second-run']]) {
+      const run = verifyRun(dir, { source });
+      stepResults(dir, run.folder);
+      const got = call(dir, ['run', 'locked', ...again], run);
+      assert.equal(got.status, 3, got.out);
+      assert.deepEqual(got.lines.slice(0, 2), [lack, cause], JSON.stringify(source));
+    }
+  }
+  // A folder or a link in the place of source.json is no source.json either.
+  for (const place of ['folder', 'link']) {
+    const run = verifyRun(dir, { source: null });
+    const file = path.join(run.folder, 'source.json');
+    if (place === 'folder') fs.mkdirSync(file);
+    else {
+      const good = verifyRun(dir).folder;
+      fs.symlinkSync(path.join(good, 'source.json'), file);
+    }
+    stepResults(dir, run.folder);
+    assert.deepEqual(call(dir, ['run', 'locked'], run).lines.slice(0, 2), [lack, broken], place);
+  }
+  // No record is written.
+  assert.equal(fs.existsSync(path.join(dir, '.qory/artifacts/.reports/runs')), false);
+});
+
+test('run locked in Verify: a source.json of another lock exits 3, and reads no result', () => {
+  // Catches: the results of one lock version judged against another.
+  const dir = lockedCheckout();
+  const sha = 'f'.repeat(64);
+  for (const [source, fix, cause] of [
+    [{ artifact: 'build-plan' }, 1, 'the artifact "build-plan", and the lock that VERB read has ' +
+      '"acceptance-lock".'],
+    [{ version: 2 }, 2, 'the version 2, and the lock that VERB read has 1.'],
+    [{ file: 'lock.json' }, 1, 'the file "lock.json", and the lock that VERB read has ' +
+      '"acceptance-lock.json".'],
+    [{ sha256: sha }, 1, `the sha256 "${sha.slice(0, 19)}...${sha.slice(-18)}", and the lock ` +
+      'that VERB read has "'],
+  ]) {
+    for (const verb of ['run locked', 'run locked --second-run']) {
+      const run = verifyRun(dir, { source });
+      stepResults(dir, run.folder);
+      const got = call(dir, verb.split(' '), run);
+      assert.equal(got.status, 3, got.out);
+      assert.equal(got.lines[0], `Pull acceptance-lock version ${fix}, then ${verb} again.`);
+      assert.ok(got.lines[1].startsWith('  source.json of the step results has ' +
+        cause.replace('VERB', verb)), got.lines[1]);
+    }
+  }
+  // No record is written.
+  assert.equal(fs.existsSync(path.join(dir, '.qory/artifacts/.reports/runs')), false);
+});
+
+test('run locked in Verify: the limit of a check is the minutes of its step in the lock', () => {
+  // Catches: the limit of qory.yaml in the timeout line, which qory did not run the step with.
+  const timeout = { 'ac-1-1': { exit: null, signal: 15, timed_out: true } };
+  for (const [minutes, shown] of [[7, 7], ['7', 5]]) {
+    const got = inVerify(lockedCheckout({ keep: [], minutes }), timeout);
+    assert.equal(got.status, 1, got.out);
+    // A step with no whole number of minutes has the limit of qory.yaml.
+    assert.equal(got.lines[1], `  The locked check of ac-1 ran past its limit of ${shown} ` +
+      'minutes and was stopped.', String(minutes));
+  }
 });
 
 test('run locked --second-run in Verify: judges the second results, and makes no copy', () => {

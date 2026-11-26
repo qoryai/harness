@@ -138,11 +138,11 @@ module.exports = (lib) => {
 
   const short = (commit) => commit.slice(0, 12);
 
-  // manifestOf returns { kept, again } of the step manifest of lock, as readLock returns it:
-  // kept is the set of the paths of put_back.keep, each from the top of the run's repository,
-  // a path of a further repository below its folder; again is the set of the ids of
-  // put_back.steps, the checks that run a second time. A lock with no step manifest has
-  // neither.
+  // manifestOf returns { kept, again, minutes } of the step manifest of lock, as readLock
+  // returns it: kept is the set of the paths of put_back.keep, each from the top of the run's
+  // repository, a path of a further repository below its folder; again is the set of the ids
+  // of put_back.steps, the checks that run a second time; minutes maps the id of each step to
+  // its minutes, the limit that qory gave it. A lock with no step manifest has none of them.
   function manifestOf(lock) {
     const manifest = isObject(lock.data.step_manifest) ? lock.data.step_manifest : {};
     const putBack = isObject(manifest.put_back) ? manifest.put_back : {};
@@ -157,7 +157,54 @@ module.exports = (lib) => {
           ? `${folderOfRepo(one.repository)}/${one.path}` : one.path))),
       again: new Set((Array.isArray(putBack.steps) ? putBack.steps : [])
         .filter((one) => typeof one === 'string')),
+      minutes: new Map((Array.isArray(manifest.steps) ? manifest.steps : [])
+        .filter((one) => isObject(one) && typeof one.id === 'string' &&
+          Number.isInteger(one.minutes) && one.minutes > 0)
+        .map((one) => [one.id, one.minutes])),
     };
+  }
+
+  // sourceOf returns null when source.json of folder, the step results, describes the lock
+  // that lock is, as readLock returns it for def: the artifact type, the version, the file name
+  // and the SHA-256 of the bytes of that file; else the fix and the cause, for verb, the command
+  // that runs again. qory writes source.json for the lock version that it ran.
+  function sourceOf(folder, lock, def, verb) {
+    const lack = 'Report to a member: the step results lack source.json, the lock that qory ' +
+      'ran.';
+    let data = null;
+    try {
+      const file = path.join(folder, 'source.json');
+      if (!fs.lstatSync(file).isFile()) throw new Error('no file');
+      data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch (error) {
+      if (error.code === 'ENOENT') {
+        return [lack, 'The step results have no source.json, so the lock of their results is ' +
+          'unknown.'];
+      }
+    }
+    if (!isObject(data) || typeof data.artifact !== 'string' ||
+      !Number.isInteger(data.version) || typeof data.file !== 'string' ||
+      typeof data.sha256 !== 'string') {
+      return [lack, 'source.json of the step results is no object with artifact, version, file ' +
+        'and sha256, so the lock of their results is unknown.'];
+    }
+    let sha256 = null;
+    try {
+      sha256 = crypto.createHash('sha256').update(fs.readFileSync(path.join(lock.store,
+        def.type, 'main', `v${lock.number}`, def.main))).digest('hex');
+    } catch {
+      // A lock file that cannot be read differs from any source.json.
+    }
+    const shown = (text) => JSON.stringify(brief(printable(text)));
+    const differs = [['artifact', data.artifact, def.type], ['version', data.version,
+      lock.number], ['file', data.file, def.main], ['sha256', data.sha256, sha256]]
+      .find(([, got, want]) => got !== want);
+    if (!differs) return null;
+    const [name, got, want] = differs;
+    const value = (one) => (typeof one === 'number' ? String(one) : shown(one));
+    return [`Pull ${def.type} version ${data.version}, then ${verb} again.`,
+      `source.json of the step results has the ${name} ${value(got)}, and the lock that ` +
+      `${verb} read has ${want === null ? 'no file' : value(want)}.`];
   }
 
   // descends reports whether the checkout at top has commit and HEAD descends from it.
@@ -800,6 +847,6 @@ module.exports = (lib) => {
   }
 
   return { FOLDERS_FILE, layout, dirtyOf, writeReview, makeCopy, firstRun, secondRun, linkedRuns,
-    readOf, unproven, manifestOf, stepIds, againOf, putBackText, binaryText, configText,
+    readOf, unproven, manifestOf, sourceOf, stepIds, againOf, putBackText, binaryText, configText,
     unreadText, removeCopy, folderOf, printable, brief, fit };
 };
