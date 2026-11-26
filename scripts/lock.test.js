@@ -258,12 +258,17 @@ test('lock fills the SHA-256 of each listed file, checks the draft and pushes it
     'Locked 2 files in acceptance-lock: Stored acceptance-lock version 1.');
 });
 
+// planText returns the text of build-plan version number, one per version.
+const planText = (number) => `# Plan ${number}\n`;
+
 // plansUpTo adds build-plan versions 1 to newest to the index.json of root, with the file of
-// each, so that newest is the version that a pull reads.
+// each and its SHA-256, so that newest is the version that a pull reads.
 function plansUpTo(root, newest) {
   for (let number = 1; number <= newest; number += 1) {
-    listed(root, 'build-plan', number);
-    writeJson(path.join(root, 'build-plan', 'main', `v${number}`, 'build-plan.md'), '# Plan\n');
+    listed(root, 'build-plan', number, { files: [{ filename: 'build-plan.md',
+      sha256: sha(planText(number)) }] });
+    writeJson(path.join(root, 'build-plan', 'main', `v${number}`, 'build-plan.md'),
+      planText(number));
   }
   return root;
 }
@@ -274,10 +279,56 @@ test('lock records the newest pulled build-plan version, and none when none is p
   const root = plansUpTo(artifacts(), 2);
   const result = lock(root, working(), { ...DRAFT, build_plan: { version: 1 } });
   exitsWith(result, 0);
-  assert.deepEqual(readJson(result.file), { ...LOCK, build_plan: { version: 2 } });
+  assert.deepEqual(readJson(result.file), { ...LOCK,
+    build_plan: { version: 2, sha256: sha(planText(2)) } });
   const none = lock(artifacts(), working(), { ...DRAFT, build_plan: { version: 1 } });
   exitsWith(none, 0);
   assert.deepEqual(readJson(none.file), LOCK);
+});
+
+// homeRun returns a fake qory of a run whose harness home has an inputs.json with
+// qory.start_artifacts set to artifacts, or no inputs.json when artifacts is null.
+function homeRun(artifacts) {
+  const qory = fakeQory({ run: true });
+  const home = next('home');
+  fs.mkdirSync(home, { recursive: true });
+  if (artifacts !== null) {
+    writeJson(path.join(home, 'inputs.json'), { qory: { harness_extensions: {},
+      start_commits: [], start_artifacts: artifacts } });
+  }
+  qory.env.QORY_HARNESS_HOME = home;
+  return qory;
+}
+
+test('lock in a run records the build plan of qory.start_artifacts, not of the session', () => {
+  // Catches: the version and the SHA-256 read from the index.json of the artifact folder of
+  // the session, which an agent can rewrite.
+  const start = plansUpTo(artifacts(), 2);
+  const root = plansUpTo(artifacts(), 3);
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'build-plan').versions[0].files[0].sha256 =
+      'f'.repeat(64);
+  });
+  const result = lock(root, working(), DRAFT, homeRun(start));
+  exitsWith(result, 0);
+  assert.deepEqual(readJson(result.file).build_plan, { version: 2, sha256: sha(planText(2)) });
+  // An empty start_artifacts, a start with no build plan, and none records nothing.
+  for (const empty of ['', artifacts()]) {
+    const bare = lock(root, working(), DRAFT, homeRun(empty));
+    exitsWith(bare, 0);
+    assert.equal('build_plan' in readJson(bare.file), false);
+  }
+  // A start whose index.json lists no SHA-256 of the version locks nothing.
+  const unhashed = plansUpTo(artifacts(), 1);
+  indexed(unhashed, (index) => {
+    index.artifacts.find((one) => one.type === 'build-plan').versions[0].files = [];
+  });
+  const lacking = lock(root, working(), DRAFT, homeRun(unhashed));
+  exitsWith(lacking, 3, /^Report to a member: index\.json lists build-plan version 1 with no/);
+  // No inputs.json in the harness home stops the lock with its fix.
+  const homeless = lock(root, working(), DRAFT, homeRun(null));
+  exitsWith(homeless, 3);
+  assert.match(homeless.lines[0], /^Run lock in /);
 });
 
 test('lock replaces a SHA-256 that the draft has with the one of the file', () => {
@@ -1054,7 +1105,8 @@ test('lock --verify passes when every locked file has its locked bytes', () => {
 
 test('lock --verify fails on a build-plan version of the lock that the store lacks', () => {
   // Catches: no test of build_plan, which lets a lock record a plan that was never pushed.
-  const missing = verify(stored(artifacts(), 1, { ...LOCK, build_plan: { version: 3 } }),
+  const missing = verify(stored(artifacts(), 1, { ...LOCK,
+    build_plan: { version: 3, sha256: sha(planText(3)) } }),
     working());
   assert.equal(missing.status, 1, missing.out);
   assert.deepEqual(missing.lines, [
@@ -1062,7 +1114,8 @@ test('lock --verify fails on a build-plan version of the lock that the store lac
     '  index.json lists no build-plan version 3 that a run wrote and that was not cancelled.',
     'Verified acceptance-lock version 1: 2 locked files, 1 finding.',
   ]);
-  const root = stored(plansUpTo(artifacts(), 3), 1, { ...LOCK, build_plan: { version: 3 } });
+  const root = stored(plansUpTo(artifacts(), 3), 1, { ...LOCK,
+    build_plan: { version: 3, sha256: sha(planText(3)) } });
   exitsWith(verify(root, working()), 0);
 });
 

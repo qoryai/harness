@@ -314,7 +314,8 @@ function work({ criteria = criteriaJson(), plan = PLAN } = {}) {
     versions: [{ id: 'av_ac1', number: 1, writer: { kind: 'run', run_id: 'run_0' }, at: T,
       files: [], approvals: [] }] }, { type: 'build-plan', name: 'main', approved_version: null,
     newest_version: 1, versions: [{ id: 'av_bp1', number: 1,
-      writer: { kind: 'run', run_id: 'run_0' }, at: T, files: [] }] }] };
+      writer: { kind: 'run', run_id: 'run_0' }, at: T, files: [{ filename: 'build-plan.md',
+        sha256: crypto.createHash('sha256').update(plan).digest('hex') }] }] }] };
   for (const root of [w.artifacts, w.store]) {
     fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
     version(root, 'acceptance-criteria', 1, 'acceptance-criteria.json', criteria);

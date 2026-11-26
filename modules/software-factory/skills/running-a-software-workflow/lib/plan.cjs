@@ -184,24 +184,57 @@ module.exports = (lib) => {
     }
   }
 
-  // planAt returns { version, deliverables, sha256 } of build-plan version number in root:
-  // the deliverables as readPlan reads them, and the SHA-256 of the bytes of the file, read
-  // once. It returns null when index.json of root does not list that version, as planListed
-  // reads it, or root lacks its file.
-  function planAt(root, io, number) {
-    const name = planListed(root, io, number);
-    const file = name && path.join(root, 'build-plan', name, `v${number}`, FILE);
-    if (!file || !fs.existsSync(file)) return null;
+  // versionOf returns { name, version } of build-plan version number in the index.json of
+  // root: the folder name of the build plan and the entry of that version, with null for
+  // version when index.json lists no such version, and null for both with no build plan.
+  function versionOf(root, io, number) {
+    const context = new Context(root, 'check', io.home);
+    if (!context.index) return { name: null, version: null };
+    const { entry } = planEntry(context);
+    const name = entry ? entry.name || 'main' : null;
+    if (typeof name !== 'string' || !/^[A-Za-z0-9._-]+$/.test(name) || /^\.\.?$/.test(name)) {
+      return { name: null, version: null };
+    }
+    const version = Array.isArray(entry.versions) ? entry.versions.find((one) =>
+      isObject(one) && one.number === number) : undefined;
+    return { name, version: version || null };
+  }
+
+  // planHash returns the SHA-256 of build-plan.md of build-plan version number that the
+  // index.json of root lists, in lower case, or null when it lists none.
+  function planHash(root, io, number) {
+    const { version } = versionOf(root, io, number);
+    const files = version && Array.isArray(version.files) ? version.files : [];
+    const file = files.find((one) => isObject(one) && one.filename === FILE);
+    const hash = file && typeof file.sha256 === 'string' ? file.sha256.toLowerCase() : '';
+    return /^[0-9a-f]{64}$/.test(hash) ? hash : null;
+  }
+
+  // planAt returns { plan } of build-plan version number in root, plan { version,
+  // deliverables, sha256 }: the deliverables as readPlan reads them, from the bytes of the
+  // file that one read returns, whose SHA-256 must be sha256. It returns { cancelled: true }
+  // when index.json of root marks that version cancelled, and { problem }, the cause, when
+  // index.json does not list it, the file cannot be read, or its bytes have another SHA-256.
+  // shortcut: qory writes each hidden character of a pulled text file as <U+XXXX>, so a plan
+  // with one has other bytes than the SHA-256 of index.json, and the second run stops;
+  // replace it when qory writes the bytes of the run API for a pull that a verb asks for.
+  function planAt(root, io, number, sha256) {
+    const { name, version } = versionOf(root, io, number);
+    if (!version) return { problem: `index.json lists no build-plan version ${number}` };
+    if (version.cancelled === true) return { cancelled: true };
     let bytes;
     try {
-      bytes = fs.readFileSync(file);
+      bytes = fs.readFileSync(path.join(root, 'build-plan', name, `v${number}`, FILE));
     } catch {
-      throw new Missing('Name a file that exists and can be read.\nbuild-plan version ' +
-        `${number} cannot be read.`);
+      return { problem: `build-plan version ${number} cannot be read` };
+    }
+    const hash = crypto.createHash('sha256').update(bytes).digest('hex');
+    if (hash !== sha256) {
+      return { problem: `The bytes of build-plan version ${number} differ from the SHA-256 ` +
+        'that the lock records' };
     }
     const text = bytes.toString('utf8').replace(/\r\n?/g, '\n');
-    return { version: number, deliverables: deliverablesOf(text),
-      sha256: crypto.createHash('sha256').update(bytes).digest('hex') };
+    return { plan: { version: number, deliverables: deliverablesOf(text), sha256: hash } };
   }
 
   // deliverablesOf returns the deliverables of the table ## Deliverables of text, as readPlan
@@ -371,6 +404,6 @@ module.exports = (lib) => {
 
   return {
     filesCell, covers, plainCell, isPath, appAddress, readPlan, writeScope, changesOf, STEP,
-    planAt, planListed, newestPulled, sectionRows,
+    planAt, planHash, planListed, newestPulled, sectionRows,
   };
 };

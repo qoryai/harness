@@ -609,13 +609,17 @@ artifact_types:
           "build_plan": {
             "type": "object",
             "required": [
-              "version"
+              "version",
+              "sha256"
             ],
             "additionalProperties": false,
             "properties": {
               "version": {
                 "type": "integer",
                 "minimum": 1
+              },
+              "sha256": {
+                "$ref": "#/$defs/sha256"
               }
             }
           }

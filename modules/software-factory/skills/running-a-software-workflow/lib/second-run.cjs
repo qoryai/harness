@@ -673,8 +673,8 @@ module.exports = (lib) => {
   // computes them again: the base of the run's repository is the commit of the lock version
   // number, as lock --verify reads it; the base of a further repository is its single entry
   // of qory.start_commits in $QORY_HARNESS_HOME/inputs.json, by the real path of its folder
-  // below top; and the build plan is the version of the lock in the folder of
-  // qory.start_artifacts, else in the artifact folder of the session. A lock or an inputs.json
+  // below top; and the SHA-256 of the build plan is the one that build_plan of the lock
+  // records, which the second run compared with the bytes that it read. A lock or an inputs.json
   // that cannot be read, and a record with no such members, are not verified. A record with no
   // bases gets the reason that it was written before records had them, by an older harness.
   // The HEAD of each further repository must be the same in first, the record of the first
@@ -711,18 +711,8 @@ module.exports = (lib) => {
         .map((one) => one.commit))];
       return { folder, commit: commits.length === 1 ? commits[0] : null };
     });
-    const recorded = isObject(lock.data.build_plan) ? lock.data.build_plan.version : null;
-    let sha256 = null;
-    if (Number.isInteger(recorded)) {
-      const root = start.artifacts ? real(start.artifacts) || start.artifacts
-        : artifactFolder(io);
-      try {
-        const plan = lib.planAt(root, io, recorded);
-        sha256 = plan ? plan.sha256 : null;
-      } catch (error) {
-        if (!(error instanceof Missing)) throw error;
-      }
-    }
+    const sha256 = isObject(lock.data.build_plan) &&
+      typeof lock.data.build_plan.sha256 === 'string' ? lock.data.build_plan.sha256 : null;
     if (second.bases === undefined) {
       return 'The record of run locked --second-run was written before the second run stored ' +
         'its base commits, so it shows nothing.';
@@ -732,8 +722,8 @@ module.exports = (lib) => {
         'of the run, so it shows nothing.';
     }
     if (second.plan_sha256 !== sha256) {
-      return 'The record of run locked --second-run has another build plan than the start of ' +
-        'the run, so it shows nothing.';
+      return 'The record of run locked --second-run has another build plan than the lock ' +
+        'records, so it shows nothing.';
     }
     if (!Array.isArray(first.heads) || !Array.isArray(second.heads)) {
       return 'The records of run locked were written before they stored the HEADs of the ' +

@@ -15,8 +15,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   file with its folders below it, is as on its base commit, except the locked files and the
   files that a Files cell names in the build-plan version that the lock records. `lock`
   writes that version into the new optional member `build_plan` of the acceptance lock,
-  `{"version": N}`, as the newest build-plan version pulled, and `lock --verify` fails on a
-  version that the store does not have. The base is the lock's `commit`, and the start
+  `{"version": N, "sha256": "<hex>"}`, as the newest build-plan version pulled and the
+  SHA-256 of its file in `index.json`, in a run from the folder of `qory.start_artifacts`,
+  and `lock --verify` fails on a version that the store does not have. In a run, the second
+  run pulls version N with `qory artifact pull build-plan --version <N>`, and stops when the
+  pull fails, N is cancelled, or the bytes of the plan differ from that SHA-256.
+  The base is the lock's `commit`, and the start
   commit of a further repository. An untracked file of a check folder is left out of
   the copy. Every locked check then runs again, and a check whose result differs reaches
   Build as a `not_met` row of the matrix, with the evidence "Put back

@@ -17,6 +17,7 @@ module.exports = (lib) => {
   } = lib;
 
   const FILE = 'acceptance-lock.json';
+  const starts = require('../lib/start.cjs')(lib);
 
   // The line for a lock in the store that index.json does not list, or a lock in index.json
   // that the store does not have: the time of that lock, or the criteria version that it
@@ -605,14 +606,32 @@ module.exports = (lib) => {
       'folder.', `${why}, and ${verb} ran in ${dir}.`];
   }
 
-  // recordPlan sets build_plan of data, the draft of the lock, to the newest build-plan
-  // version that the artifact folder root has pulled, and leaves the member out when root has
-  // none. The second run of Verify keeps the files that the Files cells of that version name.
+  // recordPlan sets build_plan of data, the draft of the lock, to { version, sha256 }: the
+  // newest build-plan version N that a store has pulled, and the SHA-256 of its file that
+  // index.json of that store lists. In a run, the store is the folder of
+  // qory.start_artifacts in $QORY_HARNESS_HOME/inputs.json (homeStart), which qory pulled at
+  // the start, so that an index.json that an agent rewrites in the artifact folder root
+  // counts for nothing; outside a run it is root. It leaves the member out when
+  // start_artifacts is "" or the store has no build plan. The second run of Verify pulls N
+  // and keeps the files that its Files cells name, when its bytes have that SHA-256.
   function recordPlan(data, root, io) {
     if (!isObject(data)) return;
-    const number = lib.newestPulled(root, io);
-    if (number === null) delete data.build_plan;
-    else data.build_plan = { version: number };
+    delete data.build_plan;
+    let store = root;
+    if (io.env && io.env.QORY_RUN_ID) {
+      const { start } = starts.homeStart(io, undefined, undefined, 'lock');
+      if (start.artifacts === null) return;
+      store = start.artifacts;
+    }
+    const number = lib.newestPulled(store, io);
+    if (number === null) return;
+    const sha256 = lib.planHash(store, io, number);
+    if (sha256 === null) {
+      throw new Missing(`Report to a member: index.json lists build-plan version ${num(number)} ` +
+        'with no SHA-256.', ['The lock records the SHA-256 of the build plan, which the second ' +
+        'run of Verify compares.']);
+    }
+    data.build_plan = { version: number, sha256 };
   }
 
   // verifyPlan returns the finding of lock --verify on build_plan of data, the stored lock,

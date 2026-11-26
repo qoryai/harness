@@ -1238,9 +1238,17 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   repository." or "`repository` is "example-org/shop", the run's repository.". `lock`
   writes the SHA-256 of each file into the draft, checks the draft as `check` does, and runs
   `qory artifact push <type> <file>`. Before the write, a type may record more members:
-  `acceptance-lock` sets `build_plan` to `{"version": N}`, the newest `build-plan` version
-  that the artifact folder of the draft has pulled, and leaves `build_plan` out when it has
-  none, whatever the draft had. In a walled run, qory runs the push check of the type
+  `acceptance-lock` sets `build_plan` to `{"version": N, "sha256": "<hex>"}`, the newest
+  `build-plan` version that a store has pulled and the SHA-256 of its `build-plan.md` that
+  `index.json` of that store lists. In a run, with `QORY_RUN_ID` set, the store is the
+  folder of `qory.start_artifacts` in `$QORY_HARNESS_HOME/inputs.json`, which qory pulled at
+  the start of the run, so an `index.json` that an agent rewrites in the artifact folder of
+  the session counts for nothing; outside a run it is the artifact folder of the draft. It
+  leaves `build_plan` out when `qory.start_artifacts` is `""` or the store has no build
+  plan, whatever the draft had. A version with no SHA-256 in `index.json` exits 3 with
+  "Report to a member: index.json lists build-plan version 3 with no SHA-256.", and a run
+  with no copy in the harness home exits 3 as `run locked` does.
+  In a walled run, qory runs the push check of the type
   before Qory Apiary stores the lock, and a lock that fails the check is not stored. A file
   that is missing or cannot be read, a path that leads outside the working folder, passes a
   link or ends at no regular file, a finding of the check, and a push that qory refuses each
@@ -4531,12 +4539,23 @@ replace ref, a graft or a commit graph file changes nothing that they read.
      a file, so no `.gitattributes` of the change hides one.
   2. A file of a check folder is put back, except a locked file and a file that a Files
      cell names by its full path, also when the change to it is not committed. The Files
-     cells are those of the `build-plan` version that `build_plan` of the lock records, not
-     of the newest one, so a plan that Build pushes after the lock keeps no file. A lock
-     with no `build_plan` keeps no file. When the pulled artifacts lack the recorded
-     version, no check runs again, as for a missing base: "Pull build-plan version 2, then
-     run locked --second-run again.", with "The lock records build-plan version 2, and the
-     pulled artifacts lack it, so no check ran a second time.". A folder in a Files cell
+     cells are those of the `build-plan` version N that `build_plan` of the lock records,
+     not of the newest one, so a plan that Build pushes after the lock keeps no file. A lock
+     with no `build_plan` keeps no file. In a run, the call pulls version N with `qory
+     artifact pull build-plan --version <N>` and reads the folder that the pull prints;
+     outside a run, where a pull fetches nothing, it reads the folder of the build plan, as
+     `run locked` does. Right before it reads the Files cells, it compares the bytes of the
+     plan file with the `sha256` of the lock, and it never reads another version. When the
+     pull fails, version N is cancelled, the folder lacks it or its bytes differ, no check
+     runs again, as for a missing base: "Run `qory artifact pull build-plan --version 2`,
+     then run locked --second-run again.", with "The bytes of build-plan version 2 differ
+     from the SHA-256 that the lock records, so no check ran a second time.", or "The pull
+     exited with 1, ..."; outside a run "Give --artifacts a folder with build-plan version
+     2, then run locked --second-run again."; and for a cancelled N "Lock the checks again:
+     a cancelled run wrote build-plan version 2, which the lock records.". A plan whose
+     text has a character that qory writes as `<U+XXXX>` in a pulled file, such as U+E0041,
+     has other bytes than the SHA-256 of `index.json`, so the second run stops for it. A
+     folder in a Files cell
      keeps nothing. A further repository with a file that differs from its HEAD, or that
      git does not track and does not ignore, also under `.qory`, makes `clean` of the
      record of `run locked` false, and stops the second run in the same way: "Commit or
@@ -4605,7 +4624,7 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   record of the second run written after `.reports/check-folders.json`, a stop included,
   also has `bases`, `[{"folder", "commit"}]` with the base of each repository, null for
   none, and `plan_sha256`, the SHA-256 of the bytes of the build-plan file whose Files cells
-  it read, null when the lock has no `build_plan` or the store lacks that version, and
+  it read, null when the lock has no `build_plan` or the call stopped before the read, and
   `heads`, the HEAD of each further repository that its diff reads, null for none. Its
   costs:
   - The locked checks run twice when a file beside them differs from its base. A runner
@@ -5045,13 +5064,12 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     same values: the base of the run's repository is the `commit` of the approved lock
     version, read as `lock --verify --version <N>` reads it; the base of a further
     repository is its single entry of `qory.start_commits` in
-    `$QORY_HARNESS_HOME/inputs.json` by the real path of its folder; and the build plan is
-    the version that `build_plan` of the lock records, in the folder of
-    `qory.start_artifacts` of that file, else in the artifact folder. A record whose base
+    `$QORY_HARNESS_HOME/inputs.json` by the real path of its folder; and `plan_sha256` is
+    the `sha256` of `build_plan` of the lock, null with none. A record whose base
     differs is not verified, with "The record of run locked --second-run has another base
     commit than the start of the run, so it shows nothing."; one whose build plan differs,
-    with "The record of run locked --second-run has another build plan than the start of
-    the run, so it shows nothing."; and a lock or a copy in the harness home that cannot be
+    with "The record of run locked --second-run has another build plan than the lock
+    records, so it shows nothing."; and a lock or a copy in the harness home that cannot be
     read, with "The record of run locked --second-run cannot be checked against the start
     of the run:" and the cause. A record with no `bases`, as an older harness wrote it, is
     not verified, with "The record of run locked --second-run was written before the

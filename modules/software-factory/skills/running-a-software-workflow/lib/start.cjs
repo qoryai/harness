@@ -32,7 +32,7 @@ const FULL = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 // The copy of inputs.json that qory writes in the harness home, and the fix of a call that
 // cannot read it.
 const HOME_FILE = 'inputs.json';
-const HOME_FIX = 'Run run locked in the session that qory started: it reads ' +
+const HOME_FIX = (verb) => `Run ${verb} in the session that qory started: it reads ` +
   '$QORY_HARNESS_HOME/inputs.json.';
 
 // The line of an --artifacts without a folder, or given twice.
@@ -173,11 +173,12 @@ module.exports = (lib) => {
   }
 
   // homeInputs returns { file, bytes } of $QORY_HARNESS_HOME/inputs.json of env, or throws
-  // Missing with HOME_FIX: for a QORY_HARNESS_HOME that is no absolute path, and for a file
-  // that is missing, a link, no regular file or larger than readQory reads.
-  function homeInputs(env) {
+  // Missing with HOME_FIX for verb: for a QORY_HARNESS_HOME that is no absolute path, and for
+  // a file that is missing, a link, no regular file or larger than readQory reads.
+  function homeInputs(env, verb = 'run locked') {
     const home = env.QORY_HARNESS_HOME;
-    const no = (why) => new Missing(HOME_FIX, [`${why}, so the start of the run is unknown.`]);
+    const no = (why) => new Missing(HOME_FIX(verb),
+      [`${why}, so the start of the run is unknown.`]);
     if (typeof home !== 'string' || !path.isAbsolute(home)) {
       throw no(home ? 'QORY_HARNESS_HOME is no absolute path' : 'QORY_HARNESS_HOME is not set');
     }
@@ -217,9 +218,9 @@ module.exports = (lib) => {
   // path of that file or its bytes are the bytes of that file. artifacts, the path of
   // --artifacts, must be the artifact folder of the session when qory.start_artifacts is
   // empty; planIo tests it against a start_artifacts that is set. Any other file or folder
-  // exits 3.
-  function homeStart(io, given, artifacts) {
-    const home = homeInputs(io.env);
+  // exits 3. verb is the command that the fix of a missing file names.
+  function homeStart(io, given, artifacts, verb = 'run locked') {
+    const home = homeInputs(io.env, verb);
     if (given !== undefined) {
       const file = path.resolve(io.cwd, given);
       if (real(file) !== real(home.file) && !sameBytes(file, home.bytes)) {
