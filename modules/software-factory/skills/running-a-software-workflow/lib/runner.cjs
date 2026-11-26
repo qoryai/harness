@@ -172,6 +172,12 @@ module.exports = (lib) => {
         `${check}.`, `${place} ${why}, so the check has no result.`],
       otherStep: (place, id) => [`Report to a member: the result of ${check} is of another ` +
         'step.', `${place} has another id than ${id}, so the check has no result.`],
+      otherPass: (place, pass) => [`Report to a member: the result of ${check} is of another ` +
+        'run of the step.', `${place} has another pass than ${pass}, so the check has no ` +
+        'result.'],
+      committed: (brief, file) => [`Remove ${brief} from the commit: the locked checks write it.`,
+        `The commit under review has ${file}, the Result file of ${check}, so its bytes show ` +
+        'no run of the check.'],
       noHash: (brief, file) => [`Report to a member: the step results lack a hash of ${brief}.`,
         `The result of ${check} lists no SHA-256 of ${file} before and after the check.`],
       changedBy: (file, what) => [`Fix the code so that ${check} changes no locked file.`,
@@ -368,22 +374,36 @@ module.exports = (lib) => {
   // each file whose hash in read_only of result.json differs from the lock before or after
   // the check, and of each required file with no hash.
   // A step that qory stopped, or whose Result file qory did not copy, is red with qory's line.
-  // A missing or unreadable result.json, or one of another id, is red with noResult true, as
-  // is a stopped step. sha256 is the SHA-256 of the result.json that it judged, else null. It
-  // copies the log of the step to log, and sets the log of the result to null when it cannot.
-  // resultFile is the Result file of the step, as the lock has it, and minutes its limit:
-  // fromLock is true when the step manifest of the lock gives it. No setting of the session
-  // changes that limit, so the line of a timeout names no setting.
+  // A missing or unreadable result.json, or one of another id or of another pass than pass,
+  // first or second, is red with noResult true, as is a stopped step. sha256 is the SHA-256 of
+  // the result.json that it judged, else null. It copies the log of the step to log, and sets
+  // the log of the result to null when it cannot. resultFile is the Result file of the step,
+  // as the lock has it, and minutes its limit: fromLock is true when the step manifest of the
+  // lock gives it. No setting of the session changes that limit, so the line of a timeout
+  // names no setting. committed is the path of the Result file shortened for a first line when
+  // the commit under review has that file, else null: then its bytes in the step container can
+  // be the committed ones, and the check is red. A call again reads the same results, so no
+  // line asks for one.
   function readStep({
-    dir, place, id, criterion, resultFile, minutes, fromLock, locked, what, log,
+    dir, place, id, pass, criterion, resultFile, minutes, fromLock, locked, what, log,
+    committed = null,
   }) {
     const check = lockedWords(criterion);
+    const Check = `The locked check of ${criterion}`;
     const words = { ...check, noFile: (file) => [check.noFile(file)[0],
       `${file} is the Result file of the step, so no test counts.`],
     timeout: (limit) => [`Make the code that the locked check of ${criterion} runs faster, ` +
-      'or report to a member.', `The locked check of ${criterion} ran past ` +
+      'or report to a member.', `${Check} ran past ` +
       `${fromLock ? `the ${limit} minutes that the lock gives its step`
-        : `its limit of ${limit} minutes`}, and qory stopped it.`] };
+        : `its limit of ${limit} minutes`}, and qory stopped it.`],
+    missing: (exit) => [`Report to a member: the step container lacks a tool that the locked ` +
+      `check of ${criterion} needs.`, `The shell exited ${exit}, so the program does not ` +
+      'exist or cannot run.'],
+    signal: (signal) => [`Fix the code so that the locked check of ${criterion} ends with no ` +
+      `signal, or report to a member.\n${Check} ended on the signal ${signal}.`],
+    exit: (exit) => [`Fix the code so that the locked check of ${criterion} exits 0, or ` +
+      `report to a member.`, `${Check} exited ${exit}, the result file has no failed test, ` +
+      'and a check that exits other than 0 is red.'] };
     const none = { exit: null, signal: null, timedOut: false, ms: 0 };
     const red = (finding, more) => ({ state: 'red', counts: null, result: none, sha256: null,
       changed: [], log: null, ...found([finding]), ...more });
@@ -403,6 +423,7 @@ module.exports = (lib) => {
         { noResult: true, sha256 });
     }
     if (data.id !== id) return red(words.otherStep(place, id), { noResult: true, sha256 });
+    if (data.pass !== pass) return red(words.otherPass(place, pass), { noResult: true, sha256 });
     if (data.state === 'stopped' && typeof data.stop === 'string' && data.stop.trim()) {
       return red([data.stop.trim()], { noResult: true, stopped: true, sha256 });
     }
@@ -436,6 +457,7 @@ module.exports = (lib) => {
     if (typeof refused === 'string' && refused.trim()) {
       return { ...red([refused.trim()]), ...kept, changed };
     }
+    if (committed) return { ...red(words.committed(committed, resultFile)), ...kept, changed };
     const text = present === true && typeof data.result_file.sha256 === 'string'
       ? regular(path.join(dir, 'result'), MAX_RESULT_BYTES) : null;
     const after = text && sha256Of(text) === data.result_file.sha256

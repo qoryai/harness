@@ -333,7 +333,7 @@ module.exports = (lib) => {
     const minutes = limit.minutes[KINDS.locked];
     const checks = lock.data.checks.filter((check) => !criteria.length ||
       criteria.includes(check.criterion));
-    const ran = { io, def, lock, record, resultFile, minutes, values, steps,
+    const ran = { io, def, lock, record, resultFile, minutes, values, steps, work,
       limited: limitOf(lock, steps, minutes, limit) };
     if (again) return runAgain({ ...ran, work, where, folders, done });
     const { results, byCheck, swapped } = steps ? readChecks(ran, 'first', checks)
@@ -388,7 +388,9 @@ module.exports = (lib) => {
   // of the check and each support file must be listed. swapped has every finding on them. The
   // limit of a check is the minutes of its step in the step manifest, else minutes, and its
   // Result file the result_file of that step, which qory copied, else resultFile.
-  function readChecks({ lock, record, resultFile, minutes, values, steps }, pass, checks) {
+  // A check whose Result file the commit under review has is red (committedOf).
+  function readChecks({ io, lock, record, resultFile, minutes, values, steps, work }, pass,
+    checks) {
     const ids = new Map(secondRuns.stepIds(lock.data.checks)
       .map((id, at) => [lock.data.checks[at], id]));
     const { minutes: limits, results: files } = secondRuns.manifestOf(lock);
@@ -405,9 +407,11 @@ module.exports = (lib) => {
     });
     const results = checks.map((check, place) => {
       const id = ids.get(check);
+      const file = files.has(id) ? files.get(id) : resultFile;
       const got = runner.readStep({ dir: path.join(steps, pass, id), place: `${pass}/${id}`,
-        id, criterion: check.criterion,
-        resultFile: files.has(id) ? shown(files.get(id)) : resultFile,
+        id, pass, criterion: check.criterion, resultFile: shown(file),
+        committed: committedOf(io.env, work, lock, file)
+          ? quote(secondRuns.brief(shown(file))) : null,
         minutes: limits.get(id) || minutes, fromLock: limits.has(id),
         what: lock.what,
         locked: locked.map((file) => ({ ...file,
@@ -429,6 +433,18 @@ module.exports = (lib) => {
       };
     });
     return { results, byCheck, swapped };
+  }
+
+  // committedOf reports whether the commit under review of work has file, a Result file below
+  // the top folder: a file of the further repository of the lock whose folder has it at the
+  // HEAD of that repository, and any other file at the commit of work.
+  function committedOf(env, work, lock, file) {
+    const further = lock.files.map((one) => one.folder)
+      .find((folder) => folder && file.startsWith(`${folder}/`));
+    const top = further ? path.join(work.top, further) : work.top;
+    const commit = further ? git.head(top, env) : work.commit;
+    return Boolean(commit) && git.git(top, ['cat-file', '-e',
+      `${commit}:${further ? file.slice(further.length + 1) : file}`], { env }).status === 0;
   }
 
   // runChecks runs checks, entries of the lock, in the folder cwd, a checkout whose locked
@@ -562,7 +578,7 @@ module.exports = (lib) => {
         `Ran no locked check again ${where}: no file beside the checks differs from ` +
         `${folders.length > 1 ? 'its base commit' : short(base)}.`, { ...extra, checks: results });
     }
-    const got = ran.steps ? readAgain({ io, lock, record, ...ran }, checks)
+    const got = ran.steps ? readAgain({ io, lock, record, work, ...ran }, checks)
       : copyAndRun({ io, lock, record, folders, ...ran }, checks);
     const results = got.results.map((one, at) => {
       const fields = { binary: beside(checks[at], binary).map((entry) => entry.path),

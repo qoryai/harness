@@ -4691,8 +4691,13 @@ test('run locked in Verify: a failed test, zero tests, a skip, no result file, a
       sha256: require('crypto').createHash('sha256').update(junitOf()).digest('hex'),
       refused: null } },
     ['Report to a member: the locked check of ac-1 wrote no results to the Result file.']],
-    [{ exit: 127, result: null }, ['Install the tool that the locked check of ac-1 needs, ' +
-      'then run locked again.']],
+    [{ exit: 127, result: null }, ['Report to a member: the step container lacks a tool that ' +
+      'the locked check of ac-1 needs.']],
+    [{ exit: 2 }, ['Fix the code so that the locked check of ac-1 exits 0, or report to a ' +
+      'member.', '  The locked check of ac-1 exited 2, the result file has no failed test, and ' +
+      'a check that exits other than 0 is red.']],
+    [{ exit: null, signal: 6 }, ['Fix the code so that the locked check of ac-1 ends with no ' +
+      'signal, or report to a member.', '  The locked check of ac-1 ended on the signal 6.']],
     [{ exit: null, signal: 15, timed_out: true }, ['Make the code that the locked check of ' +
       'ac-1 runs faster, or report to a member.']],
   ];
@@ -4767,6 +4772,52 @@ test('run locked in Verify: a missing, unreadable or other result.json is red wi
     inVerify(dir, { 'ac-1-1': null });
     assert.equal(lastRecord(dir).checks[0].result_sha256, null);
   });
+
+test('run locked in Verify: a result of the other pass is red with no result', () => {
+  // Catches: a first result copied into the folder of the second run, or the other way.
+  const dir = lockedCheckout();
+  const got = inVerify(dir, { 'ac-1-1': { pass: 'second' } });
+  assert.equal(got.status, 1, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), ['Report to a member: the result of the locked check ' +
+    'of ac-1 is of another run of the step.', '  first/ac-1-1 has another pass than first, so ' +
+    'the check has no result.']);
+  assert.deepEqual([lastRecord(dir).checks[0].state, lastRecord(dir).checks[0].no_result],
+    ['red', true]);
+  // A result.json with no pass is of no pass.
+  const none = inVerify(dir, { 'ac-1-1': ({ pass, ...data }) => data });
+  assert.equal(none.lines[1], '  first/ac-1-1 has another pass than first, so the check has no ' +
+    'result.');
+});
+
+test('run locked in Verify: a Result file that the commit under review has is red', () => {
+  // Catches: committed bytes in the place of the Result file judged as a fresh result.
+  const dir = lockedCheckout();
+  commitFiles(dir, 'plant', { 'out/junit.xml': junitOf() });
+  const got = inVerify(dir, {});
+  assert.equal(got.status, 1, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), ['Remove "out/junit.xml" from the commit: the locked ' +
+    'checks write it.', '  The commit under review has out/junit.xml, the Result file of ' +
+    'the locked check of ac-1, so its bytes show no run of the check.']);
+  assert.deepEqual(lastRecord(dir).checks.map((one) => [one.state, 'no_result' in one]),
+    [['red', false]]);
+  // An untracked file in its place, as the session writes, is no commit of the change.
+  sh(dir, 'rm', '-q', '--cached', 'out/junit.xml');
+  sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'unplant');
+  assert.equal(inVerify(dir, {}).status, 0);
+  // A Result file in a further repository counts at the HEAD of that repository.
+  const { dir: top, web } = furtherCheckout();
+  const file = path.join(top, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
+  const lock = JSON.parse(fs.readFileSync(file, 'utf8'));
+  lock.step_manifest = { steps: [{ id: 'ac-1-1',
+    result_file: '.qory/repositories/example-org/web/out/r.xml' }] };
+  fs.writeFileSync(file, JSON.stringify(lock));
+  assert.equal(inVerify(top, {}).status, 0);
+  commitFiles(web, 'plant', { 'out/r.xml': junitOf() });
+  const further = inVerify(top, {});
+  assert.equal(further.status, 1, further.out);
+  assert.equal(further.lines[0], 'Remove ".qory/repositories/...-org/web/out/r.xml" from ' +
+    'the commit: the locked checks write it.');
+});
 
 test('run locked in Verify: a locked file that differs before or after the check, or has no ' +
   'hash, is red', () => {
