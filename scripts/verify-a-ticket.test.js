@@ -631,10 +631,14 @@ test('matrix: a newer record of the second run never counts as the first run', (
 });
 
 // reasonOf4 returns the reason of ac-4 in the verification.json of wk, or null when ac-4 has
-// a row.
+// a row, and stateOf4 the state of its row, or null when it has none.
 const reasonOf4 = (wk) => {
   const found = verification(wk).not_verified.find((one) => one.criterion === 'ac-4');
   return found ? found.reason : null;
+};
+const stateOf4 = (wk) => {
+  const found = verification(wk).matrix.find((one) => one.criterion === 'ac-4');
+  return found ? found.state : null;
 };
 const OTHER_BASE = 'The record of run locked --second-run has another base commit than the ' +
   'start of the run, so it shows nothing.';
@@ -671,7 +675,7 @@ test('matrix: a second run whose base differs from the start of the run is not v
   };
   const same = withWeb(OTHER, OTHER);
   assert.equal(matrix(same).status, 0);
-  assert.equal(rows(verification(same)).at(-1)[1], 'met');
+  assert.equal(stateOf4(same), 'met', reasonOf4(same));
   const moved = withWeb(OTHER, 'b'.repeat(40));
   assert.equal(matrix(moved).status, 0);
   assert.equal(reasonOf4(moved), OTHER_BASE);
@@ -702,7 +706,7 @@ test('matrix: a second run whose build plan differs from the start of the run is
   };
   const same = planned(sha);
   assert.equal(matrix(same).status, 0);
-  assert.equal(rows(verification(same)).at(-1)[1], 'met');
+  assert.equal(stateOf4(same), 'met', reasonOf4(same));
   for (const recorded of ['f'.repeat(64), null]) {
     const other = planned(recorded);
     assert.equal(matrix(other).status, 0);
@@ -730,7 +734,7 @@ test('matrix: a green record of the second run after a red one stays not met', (
     second: [{ first: 'record-9', state: 'red', checks: [again('ac-4', 'red')] },
       { checks: [again('ac-4', 'green')] }] });
   assert.equal(matrix(older).status, 0);
-  assert.equal(rows(verification(older)).at(-1)[1], 'met');
+  assert.equal(stateOf4(older), 'met', reasonOf4(older));
 });
 
 test('matrix: demo evidence of another commit, with no media or for another title gives no state', () => {
