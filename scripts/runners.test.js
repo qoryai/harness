@@ -5036,7 +5036,8 @@ test('run in a review session: no kind runs a command from the checkout, with or
   fs.writeFileSync(path.join(build.home, 'inputs.json'), '{');
   const broken = call(dir, ['run', 'lint'], build);
   assert.equal(broken.status, 3, broken.out);
-  assert.equal(broken.lines[0], 'Give --inputs the inputs.json that qory wrote for the run.');
+  assert.equal(broken.lines[0], 'Restore $QORY_HARNESS_HOME/inputs.json as qory wrote it, ' +
+    'then run lint again.');
   fs.renameSync(path.join(build.home, 'inputs.json'), path.join(build.home, 'gone.json'));
   build.env.QORY_RUN_ID = '';
   assert.equal(call(dir, ['run', 'lint'], build).status, 0);

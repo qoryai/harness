@@ -70,6 +70,11 @@ module.exports = (lib) => {
   const fault = (why) => new Missing('Give --inputs the inputs.json that qory wrote for the run.',
     [`${why}, so the start of the run is unknown.`]);
 
+  // homeFault returns the Missing of a $QORY_HARNESS_HOME/inputs.json that cannot be read, for
+  // verb, such as lock --verify, which has no --inputs: no file of --inputs replaces it.
+  const homeFault = (verb, why) => new Missing('Restore $QORY_HARNESS_HOME/inputs.json as qory ' +
+    `wrote it, then ${verb} again.`, [`${why}, so the start of the run is unknown.`]);
+
   // readStart returns { commits, artifacts, review } of the file inputs, the path of --inputs
   // from the folder cwd, or of none when inputs is undefined. commits is the list
   // start_commits, each { path, commit }; artifacts is start_artifacts, null when it is empty;
@@ -226,12 +231,12 @@ module.exports = (lib) => {
   // qory.step_results, the absolute path of the folder of the results of the steps that qory
   // ran in step containers before the session, or null when qory has no such member; review
   // is true when qory has qory.review_session, as the session of Verify has. A step_results
-  // that is no absolute path throws Missing.
-  function stepsOf(qory) {
+  // that is no absolute path throws the Missing that fail returns for its cause.
+  function stepsOf(qory, fail = fault) {
     const review = extensions.isMap(qory.review_session);
     if (qory.step_results === undefined) return { folder: null, review };
     if (typeof qory.step_results !== 'string' || !path.isAbsolute(qory.step_results)) {
-      throw fault('qory.step_results in inputs.json is not an absolute path');
+      throw fail('qory.step_results in inputs.json is not an absolute path');
     }
     return { folder: qory.step_results, review };
   }
@@ -239,8 +244,8 @@ module.exports = (lib) => {
   // sessionOf returns { folder, review } of $QORY_HARNESS_HOME/inputs.json of io.env, as
   // stepsOf returns them, whether QORY_RUN_ID is set or not, or null when QORY_HARNESS_HOME is
   // no absolute path or the home has no inputs.json, as in a session outside a run. An
-  // inputs.json that is a link, no regular file, too large or no JSON throws Missing, as
-  // homeInputs and readStart do, for verb.
+  // inputs.json that is a link, no regular file or too large throws Missing, as homeInputs
+  // does, for verb, and one that is no JSON, or has a bad qory.step_results, as homeFault does.
   function sessionOf(io, verb) {
     const home = io.env.QORY_HARNESS_HOME;
     if (typeof home !== 'string' || !path.isAbsolute(home)) return null;
@@ -251,8 +256,9 @@ module.exports = (lib) => {
     }
     const { file, bytes } = homeInputs(io.env, verb);
     const got = extensions.parseQory(bytes, file, io.env);
-    if (got.problem) throw fault(got.problem);
-    return stepsOf(extensions.isMap(got.qory) ? got.qory : {});
+    const fail = (why) => homeFault(verb, why);
+    if (got.problem) throw fail(got.problem);
+    return stepsOf(extensions.isMap(got.qory) ? got.qory : {}, fail);
   }
 
   // reviewOf returns the member of $QORY_HARNESS_HOME/inputs.json that makes the session a

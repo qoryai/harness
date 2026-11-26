@@ -770,9 +770,7 @@ module.exports = (lib) => {
     // realPlace returns the real path of one, a place of the manifest, or null when one is
     // outside its repository after links.
     const realPlace = (one) => {
-      const root = one.repository === undefined ? top
-        : homes.has(one.repository) && path.join(top, homes.get(one.repository));
-      if (!root) return null;
+      const root = one.repository === undefined ? top : path.join(top, homes.get(one.repository));
       const real = realOf(top, path.relative(top, path.join(root, one.path)));
       return inside(real, realOf(top, path.relative(top, root))) ? real : null;
     };

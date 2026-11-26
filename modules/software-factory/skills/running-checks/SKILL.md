@@ -117,9 +117,10 @@ the section "Diff and probe".
    `run types`, `run build` and `run targeted`, then `freeze <step>`.
 4. A reviewer runs `diff --from <commit>`, with the commit that the session passes, and
    reads the file whose path the line prints.
-5. A reviewer in Build that proves a planted fault writes the patch to a file in the
-   artifact folder, then runs `probe <patch> targeted <path>`. In a review session, `probe`
-   exits 3 and runs nothing, as `run targeted` does.
+5. `probe <patch> targeted <path>` proves a planted fault, with the patch in a file in the
+   artifact folder. It runs only outside a review session: in a review session, such as
+   `review-changes` of Build or Verify, `probe` exits 3 and runs nothing, as `run targeted`
+   does.
 6. In Build, the session runs `run locked` beside `lock --verify`, as an early warning.
 
 The full suite runs after the session, started by qory; a red or missing result reaches the
@@ -181,14 +182,14 @@ that the lock gives its step gets "Make the code that the locked check of ac-1 r
 or report to a member." In Verify, both calls read no build plan: the Result file of each
 check is the one of its step in the step manifest of the lock. They read the lock version
 that `source.json` of the step results names, and stop when its bytes have another SHA-256
-than `source.json` lists. A Result file that the commit under review has is red with
-`Remove "out/junit.xml" from the commit: the locked checks write it.`, because its bytes
-show no run of the check, and so is a committed link on a folder of its path. In a
-session whose input file or file of `--inputs` has `qory.review_session` or
-`qory.step_results`, every other kind of `run` exits 3 with "Run
-targeted in Build: a review session runs no command from the checkout.", and `probe` with
-"Run probe in Build: a review session runs no command from the checkout." `run locked`
-then reads only `$QORY_HARNESS_HOME/inputs.json`, and exits 3 without it.
+than `source.json` lists. A Result file that the commit under review has is red with `Remove
+"out/junit.xml" from the commit: the locked checks write it.`, because its bytes show no run
+of the check, and so is a committed link on a folder of its path. In a session whose input
+file or file of `--inputs` has `qory.review_session` or `qory.step_results`, every other
+kind of `run` exits 3 with its kind in "Run lint in Build: a review session runs no command
+from the checkout.", and `probe` with "Run probe in Build: a review session runs no command
+from the checkout." `run locked` then reads only `$QORY_HARNESS_HOME/inputs.json`, and exits
+3 without it.
 
 ## Preflight
 

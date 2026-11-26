@@ -1174,9 +1174,10 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   working folder: `**` matches any number of folders, a leading `/` changes nothing, and a
   trailing `/` matches every path below that folder, as `/**` does. At most 4 members start
   together, and fewer when the disk has less free than twice the size of the working folder
-  for each. The size is that of the copy that `probe` makes for a reviewer: no `.git` at
-  any depth and no `.qory` at the top, with the folders that `.gitignore` files ignore,
-  such as `node_modules`. The rest wait, and `--after` selects the next batch. When
+  for each. The size is that of the working folder with no `.git` at any depth and no
+  `.qory` at the top, with the folders that `.gitignore` files ignore, such as
+  `node_modules`, as a copy by `probe` has it. The rest wait, and `--after` selects the
+  next batch. When
   `--after` is 0 or left out, the output also has a `Skip:` line for each member with no
   path of the change. It exits with 1 when the disk has room for no member, and its first
   line is the fix: start no member, and end the run as "Failures" of `running-a-workflow`
@@ -4603,13 +4604,13 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   writes the file with mode 0644.
   In a review session, whose `$QORY_HARNESS_HOME/inputs.json` has `qory.review_session` or
   `qory.step_results`, with or without `QORY_RUN_ID`, or whose file of `--inputs` has one
-  of them, `run targeted`, `run lint`, `run types` and `run build` exit 3 with "Run
-  targeted in Build: a review session runs no command from the checkout.", `probe` with
-  "Run probe in Build: a review session runs no command from the checkout.", and `run
-  locked` reads only the home copy: without one, it exits 3 with "Run run locked in a run
-  that Qory Apiary dispatched: this run has no inputs from Qory Apiary.". A home copy that
-  cannot be parsed exits 3 with "Give --inputs the inputs.json that qory wrote for the
-  run.".
+  of them, `run targeted`, `run lint`, `run types` and `run build` exit 3 with the kind of
+  the call in "Run lint in Build: a review session runs no command from the checkout.",
+  `probe` with "Run probe in Build: a review session runs no command from the
+  checkout.", and `run locked` reads only the home copy: without one, it exits 3 with "Run
+  run locked in a run that Qory Apiary dispatched: this run has no inputs from Qory
+  Apiary.". A home copy that cannot be parsed exits 3 with the verb of the call in
+  "Restore $QORY_HARNESS_HOME/inputs.json as qory wrote it, then lock --verify again.".
   In Verify, whose `inputs.json` has `qory.step_results`, `run locked` runs no check.
   It reads no build plan, which the start of Verify lacks: the Result file of each check
   is the `result_file` of its step in the step manifest, an untracked Result file is no

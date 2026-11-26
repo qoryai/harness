@@ -115,11 +115,11 @@ function workingTop(cwd) {
   }
 }
 
-// folderBytes returns the sum of the sizes of the regular files under top that the copy of
-// the working folder for a reviewer has. probe, of the skill running-checks, makes that copy
-// with no .git at any depth and no .qory at the top, and with the folders that .gitignore
-// files ignore, such as node_modules. So the count leaves out each entry .git and the folder
-// top/.qory, and counts node_modules. It follows no link, and leaves out an entry that cannot
+// folderBytes returns the sum of the sizes of the regular files under top, with no .git at
+// any depth and no .qory at the top, and with the folders that .gitignore files ignore, such
+// as node_modules: the files that a copy by probe, of the skill running-checks, has. So the
+// count leaves out each entry .git and the folder top/.qory, and counts node_modules. It
+// follows no link, and leaves out an entry that cannot
 // be read and an entry on another device than top. lstat is the call that reads an entry's
 // size, device and kind.
 function folderBytes(top, { lstat = fs.lstatSync } = {}) {

@@ -2053,6 +2053,18 @@ test('run locked and lock --verify in Verify stop on a version that qory ran and
     [3, 'Run `qory artifact pull acceptance-lock`, then run locked again.']]);
 });
 
+test('lock --verify outside a run stops on a broken home inputs.json with a fix it can take',
+  () => {
+    // Catches: the fix "Give --inputs", a flag that lock --verify does not have.
+    const qory = fakeQory();
+    qory.env.QORY_HARNESS_HOME = next('home');
+    writeJson(path.join(qory.env.QORY_HARNESS_HOME, 'inputs.json'), '{');
+    const broken = verify(stored(artifacts(), 1, LOCK), working(), [], qory);
+    exitsWith(broken, 3);
+    assert.equal(broken.lines[0], 'Restore $QORY_HARNESS_HOME/inputs.json as qory wrote it, ' +
+      'then lock --verify again.');
+  });
+
 test('lock --verify fails when the stored lock differs from index.json', () => {
   // An agent edits the stored lock to the hash of its changed check.
   const root = stored(artifacts(), 1, LOCK);

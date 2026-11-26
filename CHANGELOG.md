@@ -124,17 +124,19 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   control characters escaped. A committed link on a folder of the path of the Result file,
   such as `out` to `fake/` beside a committed `fake/junit.xml`, is red with that line too.
   In a review session, whose `$QORY_HARNESS_HOME/inputs.json` has `qory.review_session` or
-  `qory.step_results`, with or without `QORY_RUN_ID`, or
-  whose file of `--inputs` has one of them, `run targeted`, `run lint`, `run types` and
-  `run build` exit 3 with "Run targeted in Build: a review session runs no command from the
-  checkout.", and `probe` with "Run probe in Build: a review session runs no command from
-  the checkout.". `run locked` then reads only the home copy, and exits 3 without one.
-  Verify step 4 gives `lock --verify
-  --version` the version that `source.json` of the step results names, and ends with "The
-  change was not verified, because the step results name no lock version." when the file
-  has none. A version that is newer than the approved one gives the point "A member
-  approved acceptance lock version 1, but version 2 is newer, so the change was not
-  verified.", as before. `tamper-reviewer` reads that version of the lock, not the newest
+  `qory.step_results`, with or without `QORY_RUN_ID`, or whose file of `--inputs` has one of
+  them, `run targeted`, `run lint`, `run types` and `run build` exit 3 with the kind of the
+  call in "Run lint in Build: a review session runs no command from the checkout.", and
+  `probe` with "Run probe in Build: a review session runs no command from the checkout.".
+  `run locked` then reads only the home copy, and exits 3 without one. A home copy that
+  cannot be parsed exits 3 with the verb of the call in "Restore
+  $QORY_HARNESS_HOME/inputs.json as qory wrote it, then lock --verify again.". Verify step 4
+  gives `lock --verify --version` the version that `source.json` of the step results names,
+  and ends with "The change was not verified, because the step results name no lock
+  version." when the file has none. A version that is newer than the approved one gives the
+  point "A member approved acceptance lock version 1, but version 2 is newer, so the change
+  was not verified.", as before. `tamper-reviewer` reads that version of the lock, not the
+  newest
   one, and `review-changes` reads a line "Restore the history of <repository> on its HEAD,
   then verify again." as a repository, not a locked file, as Verify does. In Verify, a
   locked file directly in the top folder makes the top folder a check folder, `.` in
