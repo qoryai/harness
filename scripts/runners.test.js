@@ -3900,6 +3900,22 @@ test('run locked --second-run: a deleted .gitattributes is the finding, with Res
   }
 });
 
+test('run locked --second-run: the copy reads no attributes file of XDG_CONFIG_HOME', () => {
+  // Catches: the attributes file of the user's config read in the copy, whose eol=crlf writes
+  // the fixture with CRLF and turns the check green there.
+  const check = ["const fs = require('fs');", "const path = require('path');",
+    "if (!fs.readFileSync(path.join(__dirname, 'fixture'), 'utf8').includes('\\r')) {",
+    "  throw new Error('lf');", '}', ''].join('\n');
+  const { dir } = againCheckout({ more: { 'checks/login.test.js': check } });
+  commitFiles(dir, 'note', { 'checks/note': 'x\n' });
+  count += 1;
+  const xdg = path.join(tmp, `xdg-${count}`);
+  write(xdg, 'git/attributes', '* eol=crlf\n');
+  const got = twice(dir, { first: 1, env: { XDG_CONFIG_HOME: xdg } });
+  assert.equal(got.status, 0, got.out);
+  assert.match(got.lines.at(-1), /with 1 file put back: 1 same, 0 different\.$/);
+});
+
 test('run locked --second-run: takes no criterion and runs only beside run locked', () => {
   // Catches: no usage error for a criterion or another kind.
   const { dir } = againCheckout();
@@ -4618,7 +4634,7 @@ test('git runs with no replace objects, no grafts and no commit graph in every c
   const real = childProcess.execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
   const bin = path.join(tmp, `flags-${count}`);
   const log = path.join(tmp, `flags-${count}.log`);
-  write(bin, 'git', `#!/bin/sh\nprintf '%s|%s\\n' "$GIT_GRAFT_FILE" "$*" >> '${log}'\nexec '${real}' "$@"\n`);
+  write(bin, 'git', `#!/bin/sh\nprintf '%s|%s|%s\\n' "$GIT_GRAFT_FILE" "$GIT_ATTR_NOSYSTEM" "$*" >> '${log}'\nexec '${real}' "$@"\n`);
   fs.chmodSync(path.join(bin, 'git'), 0o755);
   const start = sh(dir, 'rev-parse', 'HEAD');
   commitFiles(dir, 'step', { 'lib/x.js': 'exports.x = 1;\n' });
@@ -4627,8 +4643,10 @@ test('git runs with no replace objects, no grafts and no commit graph in every c
   const calls = fs.readFileSync(log, 'utf8').split('\n').filter(Boolean);
   assert.ok(calls.length > 3);
   for (const line of calls) {
-    assert.match(line, /^\/dev\/null\|--no-replace-objects -C /, line);
+    assert.match(line, /^\/dev\/null\|1\|--no-replace-objects -C /, line);
     assert.ok(line.includes('core.commitGraph=false'), line);
+    // Catches: an attributes file outside the repository read, such as the system one.
+    assert.ok(line.includes('core.attributesFile=/dev/null'), line);
   }
 });
 
