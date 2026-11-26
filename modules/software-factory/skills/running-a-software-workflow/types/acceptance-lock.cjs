@@ -25,6 +25,7 @@ module.exports = (lib) => {
   const starts = require('../lib/start.cjs')(lib);
   const runner = require('../lib/runner.cjs')(lib);
   const secondRuns = require('../lib/second-run.cjs')(lib);
+  const branches = require('../lib/branch-commits.cjs')(lib);
 
   // The line for a lock in the store that index.json does not list, or a lock in index.json
   // that the store does not have: the time of that lock, or the criteria version that it
@@ -407,6 +408,10 @@ module.exports = (lib) => {
   const spelled = (file) => ({ ...file, path: path.posix.normalize(String(file.path)),
     repository: typeof file.repository === 'string' ? file.repository.toLowerCase() : undefined });
 
+  // The members of a check that a lock keeps for a criterion that did not change.
+  const KEPT = ['sha256', 'path', 'repository', 'command', 'failed_with', 'not_run',
+    'criterion_sha256'];
+
   // keptFiles finds each check of data, a new lock, that does not keep what the newest lock
   // has for the same criterion hash, and each support file that has the path of one of the
   // newest lock and other bytes, or that a new lock leaves out: a criterion that did not
@@ -426,8 +431,7 @@ module.exports = (lib) => {
       return;
     }
     const before = Array.isArray(last.checks) ? last.checks.filter(isObject) : [];
-    const keys = ['sha256', 'path', 'repository', 'command', 'failed_with', 'criterion_sha256'];
-    const whole = (check) => JSON.stringify(keys.map((key) => spelled(check)[key]));
+    const whole = (check) => JSON.stringify(KEPT.map((key) => spelled(check)[key]));
     let unchanged = false;
     for (const criterion of new Set(data.checks.map((check) => check.criterion))) {
       const now = data.checks.filter((check) => check.criterion === criterion);
@@ -443,7 +447,7 @@ module.exports = (lib) => {
         } else {
           run.find(`Restore check ${data.checks.indexOf(check) + 1} of ${FILE} as ` +
             `acceptance-lock version ${number} has it.\n${criterion} did not change, so its ` +
-            'checks keep their sha256, path, command and failed_with.');
+            'checks keep their sha256, path, command, and failed_with or not_run.');
         }
       });
       if (now.length < old.length) {
@@ -467,6 +471,47 @@ module.exports = (lib) => {
           'criterion that did not change.');
       }
     }
+  }
+
+  // gate returns the findings of lock on the result of each new check of data, a draft that
+  // passed its check, in the artifact folder root: a check that the newest lock that counts
+  // lacks with the same members. Under the rule of lib/branch-commits.cjs and off the base, a
+  // new check has "not_run": "branch-commits" and no failed_with, as no check ran on the
+  // checkout; else it has failed_with, the exit of its run on the start commit, and no not_run.
+  // A check that the newest lock has keeps its values, and keptFiles of the check compares it.
+  // The schema of the check, which passed, limits each criterion to an id such as ac-4, and
+  // gives each check exactly one of failed_with and not_run.
+  function gate(data, root, io) {
+    if (!isObject(data) || !Array.isArray(data.checks)) return [];
+    const state = branches.branchState(io, 'lock');
+    const off = state !== null && !state.onBase;
+    const context = new Context(root, 'check', io.home);
+    context.requireIndex('acceptance-lock');
+    const last = newestOf(history(context, JSON.stringify(data)).all);
+    const before = last && isObject(last.doc) && Array.isArray(last.doc.checks)
+      ? last.doc.checks.filter(isObject) : [];
+    const whole = (check) => JSON.stringify(['criterion', ...KEPT]
+      .map((key) => spelled(check)[key]));
+    const carried = before.map(whole);
+    const found = [];
+    data.checks.forEach((check, place) => {
+      if (!isObject(check)) return;
+      const at = carried.indexOf(whole(check));
+      if (at >= 0) {
+        carried.splice(at, 1);
+        return;
+      }
+      const which = `check ${place + 1} of ${FILE}`;
+      if (off && check.not_run !== branches.NOT_RUN) {
+        found.push([`Set "not_run": "${branches.NOT_RUN}" in ${which}, in place of failed_with.`,
+          branches.branchCause(state)]);
+      } else if (!off && check.failed_with === undefined) {
+        found.push([`Set failed_with in ${which} to the exit of its run on the start commit.`,
+          `${check.criterion} has a new check, and a new check must fail on ` +
+          'the start commit before the lock.']);
+      }
+    });
+    return found;
   }
 
   // fillCriteria writes criterion_sha256 into each check of data, a draft of the lock, and the
@@ -1226,7 +1271,7 @@ module.exports = (lib) => {
     reviewer: null,
     check: acceptanceLock,
     lock: { files: lockedFiles, folder: lockFolder, record: recordPlan, verify: verifyPlan,
-      fill: fillCriteria, writable, refused, source: pinnedSource },
+      fill: fillCriteria, gate, writable, refused, source: pinnedSource },
     // The step manifest of a lock and the test of its rules, which the tests call alone.
     manifest: { of: manifestOf, problem: manifestProblem },
   };

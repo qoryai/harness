@@ -1660,6 +1660,32 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `write-acceptance-checks` runs no check while the checkout can have Build's commits. In a
+  later round, the checkout of the workflow can start on Build's commits, so a check that
+  ran there ran code of the change before the lock existed. The rule reads only
+  `$QORY_HARNESS_HOME/inputs.json`: it applies when `qory.workflow.name` is a workflow of
+  `branch-commits.json` in `running-a-software-workflow`, which lists
+  `write-acceptance-checks`, and when `qory.workflow` has no `name`; with no `qory.workflow`
+  it does not apply. The session is on the base when the entry of the working folder in
+  `qory.start_commits` has the commit of `qory.branch_base`; anything else, a missing member
+  or entry included, is off the base. Under the rule and off the base, `run targeted` stops
+  with "Write each check with "not_run": "branch-commits", and run none: Verify runs each
+  check first." and `run locked` with "Run no check on this checkout: Verify runs the locked
+  checks first.". A check of `acceptance-lock` has exactly one of `failed_with` and
+  `"not_run": "branch-commits"`; a check with neither or both gets "Set exactly one of
+  failed_with and not_run in /checks/0 of acceptance-lock.json.", the line of each `oneOf`
+  whose forms each require one member. `lock` takes a new check off the base only with
+  `not_run`, and every other new check only with `failed_with`: "Set "not_run":
+  "branch-commits" in check 1 of acceptance-lock.json, in place of failed_with." or "Set
+  failed_with in check 1 of acceptance-lock.json to the exit of its run on the start
+  commit.". The first run of a check with `not_run` is in Verify, and `report-build` shows
+  its Start as `unknown`. A type with a lock can add `gate` to its `lock` member, the
+  findings of `checks.cjs lock` on a draft that passed its check. The harness needs a qory
+  that writes both `qory.workflow.name` and `qory.branch_base`. With no `qory.branch_base`,
+  every round of a workflow under the rule is off the base, so its new checks first run in
+  Verify. With a `qory.workflow` that has no `name`, the rule applies to every workflow: off
+  the base, `run targeted` and `run locked` exit 3 in every session, `implement-changes` and
+  Verify included, where `run locked` reads the step results.
 - The harness needs a qory that writes `$QORY_HARNESS_HOME/inputs.json`. In a run on an
   older qory, `run locked` and `lock` stop with "Run run locked in a run that Qory Apiary
   dispatched: this run has no inputs from Qory Apiary.", with `lock` in place of `run

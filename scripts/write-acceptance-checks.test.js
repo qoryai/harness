@@ -639,6 +639,71 @@ test('a session on a test work item stores the checks and acceptance-lock and en
   assert.equal(call('lock', '--verify').status, 0);
 });
 
+// offBase gives the run of w the inputs.json of a later round of write-acceptance-checks: the
+// work branch was cut at another commit than the start commit, so the checkout can have
+// Build's commits. qory writes the same bytes to the input file and to the harness home.
+function offBase(w) {
+  const inputs = JSON.parse(fs.readFileSync(w.inputs, 'utf8'));
+  inputs.qory.workflow = { name: 'write-acceptance-checks', judges: true };
+  inputs.qory.branch_base = { commit: 'b'.repeat(40), tree: 'c'.repeat(40) };
+  fs.writeFileSync(w.inputs, JSON.stringify(inputs));
+  fs.copyFileSync(w.inputs, path.join(w.home, 'inputs.json'));
+}
+
+test('with Build\'s commits in the checkout, the writer runs no check and locks not_run', () => {
+  // Catches: a check that runs code of Build's commits before the lock exists, and a lock or a
+  // push check that takes only failed_with.
+  const step = oneLine(WORKFLOW);
+  says(step, 'the writer writes the checks and drafts each new one with `"not_run": ' +
+    '"branch-commits"`, with no run');
+  says(oneLine(section(WORKFLOW, 'The run on the start commit')), 'When it exits with 3 and ' +
+    'its first line is "Run no check on this checkout: Verify runs the locked checks first.", ' +
+    'go to "The end"');
+  const writing = oneLine(section(read(SOFTWARE, 'skills/writing-acceptance-checks/SKILL.md'),
+    'When the checkout has Build\'s commits'));
+  says(writing, 'draft its entry with `"not_run": "branch-commits"` in place of `failed_with`');
+  says(oneLine(agent('acceptance-check-writer')), '- <ac-N>: <path>; command: <command>; not ' +
+    'run: Build\'s commits present');
+  says(oneLine(CHECKING), 'A missing record and no failure on the start commit are no finding ' +
+    'for such an entry.');
+  const w = work();
+  offBase(w);
+  const call = session(w);
+  begin(w, call);
+  const items = [];
+  const entries = [];
+  for (const [criterion, file, text] of [['ac-1', 'tests/lines.check.cjs', CHECK_1],
+    ['ac-2', 'tests/header.check.cjs', CHECK_2]]) {
+    writeFile(w, file, text);
+    const ran = call('run', 'targeted', file, '--inputs', w.inputs);
+    assert.equal(ran.status, 3, ran.out);
+    assert.deepEqual(ran.lines.slice(0, 2), ['Write each check with "not_run": ' +
+      '"branch-commits", and run none: Verify runs each check first.', `  The start commit is ` +
+      `${w.start.slice(0, 12)}, and the commit where the work branch was cut is bbbbbbbbbbbb: ` +
+      'the checkout can have Build\'s commits.']);
+    entries.push({ criterion, path: file, command: `node check-runner.cjs ${file}`,
+      not_run: 'branch-commits' });
+    items.push(`- ${criterion}: ${file}; command: node check-runner.cjs ${file}; not run: ` +
+      'Build\'s commits present');
+  }
+  assert.ok(!fs.existsSync(path.join(w.artifacts, '.reports/runs')), 'a check ran');
+  fs.writeFileSync(path.join(w.artifacts, 'acceptance-lock.json'), JSON.stringify({
+    criteria: { version: 1 }, start_commit: w.start, commit: w.start, checks: entries,
+    support: [{ path: 'tests/helpers/orders.cjs' }] }, null, 2));
+  const writer = report(w, 'acceptance-check-writer-1',
+    writerReport(items, ['tests/lines.check.cjs', 'tests/header.check.cjs']));
+  assert.equal(call('report', 'acceptance-check-writer', writer).status, 0);
+  const { locked } = lockChecks(w, call);
+  assert.equal(locked.status, 0, locked.out);
+  assert.deepEqual(newest(w, 'acceptance-lock', 'acceptance-lock.json').checks
+    .map((one) => [one.criterion, one.not_run, one.failed_with]),
+  [['ac-1', 'branch-commits', undefined], ['ac-2', 'branch-commits', undefined]]);
+  const ran = call('run', 'locked', '--inputs', w.inputs);
+  assert.equal(ran.status, 3, ran.out);
+  assert.equal(ran.lines[0], 'Run no check on this checkout: Verify runs the locked checks ' +
+    'first.');
+});
+
 test('with no criterion changed since the lock, the skill ends before any plan stop and pushes nothing', () => {
   const order = oneLine(section(WORKFLOW, 'The order of the run'));
   const first = order.slice(0, order.indexOf(' 2. Read'));

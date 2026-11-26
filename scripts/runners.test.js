@@ -6269,6 +6269,29 @@ test('report-build: a refused left-out item is replaced, and the items beside it
   assert.equal(call(dir, ['check', 'build-report', path.join(dir, '.qory/artifacts/build-report.md')]).status, 0);
 });
 
+test('report-build: a check with not_run, which ran on no start commit, has Start unknown', () => {
+  // Catches: a check that the rule of lib/branch-commits.cjs kept from running shown as red at
+  // the start.
+  const { dir } = buildRepo();
+  const file = path.join(dir, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
+  const lock = JSON.parse(fs.readFileSync(file, 'utf8'));
+  delete lock.checks[1].failed_with;
+  lock.checks[1].not_run = 'branch-commits';
+  fs.writeFileSync(file, JSON.stringify(lock));
+  const index = path.join(dir, '.qory/artifacts/index.json');
+  const listed = JSON.parse(fs.readFileSync(index, 'utf8'));
+  for (const version of listed.artifacts.filter((one) => one.type === 'acceptance-lock')
+    .flatMap((one) => one.versions)) {
+    for (const one of version.files || []) one.sha256 = sha256(file);
+  }
+  fs.writeFileSync(index, JSON.stringify(listed));
+  const made = bcall(dir, ['report-build']);
+  assert.equal(made.status, 0, made.out + made.err);
+  const text = reportOf(dir);
+  assert.ok(text.includes('| ac-1: tests/ac1.test.js | red | unknown |'), text);
+  assert.ok(text.includes('| ac-2: tests/ac2.test.js | unknown | unknown |'), text);
+});
+
 test('report-build: the checks column reads the newest clean record of the head, and the counts sum the replays', () => {
   const { dir, ledger } = buildRepo();
   const head = sh(dir, 'rev-parse', 'HEAD');
@@ -6662,4 +6685,143 @@ test('report-build --drop removes the output file only, and exits 2 with another
     ['No output file at <outbox>/pull-request/pull-request.json to remove.']);
   assert.equal(bcall(dir, ['report-build', '--drop']).status, 0);
   assert.equal(bcall(dir, ['report-build', '--drop', 'x']).status, 2);
+});
+
+// ---- Build's commits in the checkout ---------------------------------------------------
+
+// branchHome returns the env of a session whose $QORY_HARNESS_HOME/inputs.json has qory, with
+// no QORY_RUN_ID, as the rule of lib/branch-commits.cjs reads it.
+function branchHome(qory) {
+  files += 1;
+  const home = path.join(tmp, `branch-${files}`);
+  fs.mkdirSync(home, { recursive: true });
+  fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: {
+    harness_extensions: {}, start_artifacts: '', ...qory } }));
+  return { QORY_HARNESS_HOME: home };
+}
+
+// The fix and the cause of run targeted and run locked off the base.
+const OFF_TARGETED = 'Write each check with "not_run": "branch-commits", and run none: Verify ' +
+  'runs each check first.';
+const OFF_LOCKED = 'Run no check on this checkout: Verify runs the locked checks first.';
+const offCause = (start, base) => `  The start commit is ${start}, and the commit where the ` +
+  `work branch was cut is ${base}: the checkout can have Build's commits.`;
+
+test('run targeted and run locked: off the base, the workflows of branch-commits.json run ' +
+  'no check', () => {
+  // Catches: a check that runs code of Build's commits before the lock exists, a rule that
+  // reads the checkout in place of inputs.json, and a rule that covers another workflow.
+  const dir = lockedCheckout();
+  const head = sh(dir, 'rev-parse', 'HEAD');
+  const other = 'b'.repeat(40);
+  const base = { commit: head, tree: 'c'.repeat(40) };
+  const entry = [{ path: dir, commit: head }];
+  const named = { name: 'write-acceptance-checks', judges: true };
+  const cases = [
+    ['on the base', { workflow: named, branch_base: base, start_commits: entry }, null],
+    ['off the base', { workflow: named, branch_base: { ...base, commit: other },
+      start_commits: entry }, [head.slice(0, 12), other.slice(0, 12)]],
+    ['no branch_base', { workflow: named, start_commits: entry },
+      [head.slice(0, 12), 'unknown']],
+    ['no entry of the checkout', { workflow: named, branch_base: base,
+      start_commits: [{ path: path.join(tmp, 'elsewhere'), commit: head }] },
+    ['unknown', head.slice(0, 12)]],
+    ['a malformed branch_base', { workflow: named, branch_base: head, start_commits: entry },
+      [head.slice(0, 12), 'unknown']],
+    ['a workflow with no name', { workflow: { judges: true }, branch_base: { ...base,
+      commit: other }, start_commits: entry }, [head.slice(0, 12), other.slice(0, 12)]],
+    // A workflow that is no map, and a name that is no string, have no name: the rule applies.
+    ['a workflow of null', { workflow: null, branch_base: { ...base, commit: other },
+      start_commits: entry }, [head.slice(0, 12), other.slice(0, 12)]],
+    ['a name that is no string', { workflow: { name: 5 }, branch_base: { ...base,
+      commit: other }, start_commits: entry }, [head.slice(0, 12), other.slice(0, 12)]],
+    ['a short start commit', { workflow: named, branch_base: base,
+      start_commits: [{ path: dir, commit: head.slice(0, 12) }] }, ['unknown', head.slice(0, 12)]],
+    ['another workflow', { workflow: { name: 'implement-changes' }, branch_base: { ...base,
+      commit: other }, start_commits: entry }, null],
+    ['no workflow', { branch_base: { ...base, commit: other }, start_commits: entry }, null],
+  ];
+  for (const [what, qory, off] of cases) {
+    const env = branchHome(qory);
+    const targeted = call(dir, ['run', 'targeted', 'tests/ac1.test.js'], { env });
+    const locked = call(dir, ['run', 'locked'], { env });
+    if (off) {
+      assert.equal(targeted.status, 3, `${what}: ${targeted.out}`);
+      assert.deepEqual(targeted.lines.slice(0, 2), [OFF_TARGETED, offCause(...off)], what);
+      assert.equal(locked.status, 3, `${what}: ${locked.out}`);
+      assert.deepEqual(locked.lines.slice(0, 2), [OFF_LOCKED, offCause(...off)], what);
+    } else {
+      assert.equal(targeted.status, 0, `${what}: ${targeted.out}`);
+      assert.equal(locked.status, 0, `${what}: ${locked.out}`);
+    }
+  }
+  // With no inputs.json in the harness home, both run as before.
+  const empty = path.join(tmp, `branch-empty-${files += 1}`);
+  fs.mkdirSync(empty);
+  for (const kind of ['targeted', 'locked']) {
+    const got = call(dir, ['run', kind], { env: { QORY_HARNESS_HOME: empty } });
+    assert.equal(got.status, 0, `${kind}: ${got.out}`);
+  }
+});
+
+test('run targeted: two commits for the checkout in start_commits are off the base', () => {
+  const dir = checkout();
+  const head = sh(dir, 'rev-parse', 'HEAD');
+  const env = branchHome({ workflow: { name: 'write-acceptance-checks' },
+    branch_base: { commit: head, tree: 'c'.repeat(40) },
+    start_commits: [{ path: dir, commit: head }, { path: dir, commit: 'b'.repeat(40) }] });
+  const got = call(dir, ['run', 'targeted', 'tests/a.test.js'], { env });
+  assert.equal(got.status, 3, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), [OFF_TARGETED, offCause('unknown', head.slice(0, 12))]);
+});
+
+test('run targeted: an entry of start_commits counts by its real path, only when absolute', () => {
+  // Catches: an entry compared by its spelling, so that a link to the checkout is off the base,
+  // and a relative path that the process's folder resolves to the checkout.
+  const dir = checkout();
+  const head = sh(dir, 'rev-parse', 'HEAD');
+  const link = path.join(tmp, `branch-link-${files += 1}`);
+  fs.symlinkSync(dir, link);
+  const named = { name: 'write-acceptance-checks' };
+  const base = { commit: head, tree: 'c'.repeat(40) };
+  for (const [what, entry, cwd] of [['a link in start_commits', link, dir],
+    ['a link as the working folder', dir, link]]) {
+    const env = branchHome({ workflow: named, branch_base: base,
+      start_commits: [{ path: entry, commit: head }] });
+    const got = call(dir, ['run', 'targeted', 'tests/a.test.js'], { env, cwd });
+    assert.equal(got.status, 0, `${what}: ${got.out}`);
+  }
+  const relative = path.relative(process.cwd(), dir);
+  assert.equal(fs.realpathSync(relative), dir);
+  const env = branchHome({ workflow: named, branch_base: base,
+    start_commits: [{ path: relative, commit: head }] });
+  const got = call(dir, ['run', 'targeted', 'tests/a.test.js'], { env });
+  assert.equal(got.status, 3, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), [OFF_TARGETED, offCause('unknown', head.slice(0, 12))]);
+});
+
+test('run locked in Verify: a workflow off the list reads its step results off the base', () => {
+  // Catches: a rule that stops Verify, which runs no check in the session; and the stop of a
+  // qory that writes qory.workflow with no name, under which the rule covers every workflow.
+  const dir = lockedCheckout();
+  const head = sh(dir, 'rev-parse', 'HEAD');
+  for (const [workflow, status] of [[{ name: 'verify-a-ticket', judges: true }, 0],
+    [{ judges: true }, 3]]) {
+    const run = verifyRun(dir);
+    const file = path.join(run.home, 'inputs.json');
+    const inputs = JSON.parse(fs.readFileSync(file, 'utf8'));
+    inputs.qory.workflow = workflow;
+    inputs.qory.branch_base = { commit: 'b'.repeat(40), tree: 'c'.repeat(40) };
+    fs.writeFileSync(file, JSON.stringify(inputs));
+    stepResults(dir, run.folder);
+    const got = call(dir, ['run', 'locked'], run);
+    assert.equal(got.status, status, got.out + got.err);
+    if (status === 0) {
+      assert.deepEqual(lastRecord(dir).checks.map((one) => [one.state, one.step]),
+        [['green', 'ac-1-1'], ['green', 'ac-2-1']]);
+    } else {
+      assert.deepEqual(got.lines.slice(0, 2), [OFF_LOCKED,
+        offCause(head.slice(0, 12), 'bbbbbbbbbbbb')]);
+    }
+  }
 });

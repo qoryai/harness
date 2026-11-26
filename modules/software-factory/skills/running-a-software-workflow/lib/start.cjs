@@ -241,12 +241,12 @@ module.exports = (lib) => {
     return { folder: qory.step_results, review };
   }
 
-  // sessionOf returns { folder, review } of $QORY_HARNESS_HOME/inputs.json of io.env, as
-  // stepsOf returns them, whether QORY_RUN_ID is set or not, or null when QORY_HARNESS_HOME is
-  // no absolute path or the home has no inputs.json, as in a session outside a run. An
-  // inputs.json that is a link, no regular file or too large throws Missing, as homeInputs
-  // does, for verb, and one that is no JSON, or has a bad qory.step_results, as homeFault does.
-  function sessionOf(io, verb) {
+  // homeQory returns the member qory of $QORY_HARNESS_HOME/inputs.json of io.env, {} when it is
+  // no map, whether QORY_RUN_ID is set or not, or null when QORY_HARNESS_HOME is no absolute
+  // path or the home has no inputs.json, as in a session outside a run. An inputs.json that is
+  // a link, no regular file or too large throws Missing, as homeInputs does, for verb, and one
+  // that is no JSON as homeFault does.
+  function homeQory(io, verb) {
     const home = io.env.QORY_HARNESS_HOME;
     if (typeof home !== 'string' || !path.isAbsolute(home)) return null;
     try {
@@ -256,9 +256,16 @@ module.exports = (lib) => {
     }
     const { file, bytes } = homeInputs(io.env, verb);
     const got = extensions.parseQory(bytes, file, io.env);
-    const fail = (why) => homeFault(verb, why);
-    if (got.problem) throw fail(got.problem);
-    return stepsOf(extensions.isMap(got.qory) ? got.qory : {}, fail);
+    if (got.problem) throw homeFault(verb, got.problem);
+    return extensions.isMap(got.qory) ? got.qory : {};
+  }
+
+  // sessionOf returns { folder, review } of $QORY_HARNESS_HOME/inputs.json, as stepsOf returns
+  // them, or null outside a session, as homeQory reads the file for verb. A bad
+  // qory.step_results throws Missing, as homeFault does.
+  function sessionOf(io, verb) {
+    const qory = homeQory(io, verb);
+    return qory && stepsOf(qory, (why) => homeFault(verb, why));
   }
 
   // reviewOf returns the member of $QORY_HARNESS_HOME/inputs.json that makes the session a
@@ -313,7 +320,8 @@ module.exports = (lib) => {
     return { inputs: home.file, start, steps };
   }
 
-  return { readStart, planIo, baseOf, homeInputs, homeStart, sessionOf, reviewOf, inReview };
+  return { readStart, planIo, baseOf, homeInputs, homeQory, homeStart, sessionOf, reviewOf,
+    inReview };
 };
 
 module.exports.ARTIFACTS_USAGE = ARTIFACTS_USAGE;

@@ -3192,15 +3192,16 @@ test('a new lock keeps the check of each criterion that did not change', () => {
   }
   // A check of ac-2 that differs in one member is refused, whatever the member.
   for (const [key, value] of [['sha256', sha('another')], ['path', 'checks/other.check.ts'],
-    ['command', 'npm test'], ['failed_with', 2]]) {
+    ['command', 'npm test'], ['failed_with', 2], ['not_run', 'branch-commits']]) {
     const doc = twoLock(2, REWORDED);
     doc.checks[1][key] = value;
+    if (key === 'not_run') delete doc.checks[1].failed_with;
     for (const result of both(() => twoRoot(REWORDED), doc)) {
       assert.equal(result.status, 1, `${key}: ${result.out}`);
       assert.equal(result.lines[0], 'Restore check 2 of acceptance-lock.json as ' +
         'acceptance-lock version 1 has it.');
       assert.equal(result.lines[1], '  ac-2 did not change, so its checks keep their sha256, ' +
-        'path, command and failed_with.');
+        'path, command, and failed_with or not_run.');
     }
   }
 });
@@ -3517,4 +3518,131 @@ test('changes exits 3 for a locked criteria version that the folder lacks, and 2
   assert.equal(missing.record, null);
   const extra = changes(planned(twoRoot(MIXED)), fakeQory(), ['now']);
   assert.equal(extra.status, 2, extra.err);
+});
+
+// ---- The result of a new check, with Build's commits in the checkout -----------------------
+
+// branchQory returns qory, a fakeQory, outside a run, with a harness home whose inputs.json
+// has the entry of the working folder work at C1 in qory.start_commits, qory.branch_base at
+// base, and qory.workflow, left out when it is null.
+function branchQory(work, { base = C1, workflow = { name: 'write-acceptance-checks' },
+  qory = fakeQory() } = {}) {
+  const home = next('home');
+  writeJson(path.join(home, 'inputs.json'), { qory: { harness_extensions: {},
+    start_artifacts: '', start_commits: [{ path: work, commit: C1 }],
+    branch_base: { commit: base, tree: C2 }, ...(workflow === null ? {} : { workflow }) } });
+  return { ...qory, env: { ...qory.env, QORY_HARNESS_HOME: home } };
+}
+
+// notRun returns doc with each check of the criteria of ids not run, as off the base.
+function notRun(doc, ...ids) {
+  const out = clone(doc);
+  for (const check of out.checks.filter((one) => ids.includes(one.criterion))) {
+    delete check.failed_with;
+    check.not_run = 'branch-commits';
+  }
+  return out;
+}
+
+// The finding of lock on a new check that needs failed_with, and on one that needs not_run.
+const NEEDS_RUN = ['Set failed_with in check 1 of acceptance-lock.json to the exit of its run ' +
+  'on the start commit.', '  ac-4 has a new check, and a new check must fail on the start ' +
+  'commit before the lock.'];
+const NEEDS_NOT_RUN = ['Set "not_run": "branch-commits" in check 1 of acceptance-lock.json, in ' +
+  'place of failed_with.', `  The start commit is ${C1.slice(0, 12)}, and the commit where the ` +
+  `work branch was cut is ${C2.slice(0, 12)}: the checkout can have Build's commits.`];
+
+test('lock: a new check has failed_with on the base, and not_run off it, under the rule', () => {
+  // Catches: a lock off the base whose check ran on Build's commits, a lock on the base whose
+  // check never failed, and a rule that covers a session with no qory.workflow or none at all.
+  const cases = [
+    ['on the base, failed_with', {}, DRAFT, null],
+    ['on the base, not_run', {}, notRun(DRAFT, 'ac-4'), NEEDS_RUN],
+    ['off the base, not_run', { base: C2 }, notRun(DRAFT, 'ac-4'), null],
+    ['off the base, failed_with', { base: C2 }, DRAFT, NEEDS_NOT_RUN],
+    ['no workflow, not_run', { base: C2, workflow: null }, notRun(DRAFT, 'ac-4'), NEEDS_RUN],
+    ['no workflow, failed_with', { base: C2, workflow: null }, DRAFT, null],
+    ['a workflow with no name, failed_with', { base: C2, workflow: {} }, DRAFT, NEEDS_NOT_RUN],
+    ['another workflow, not_run', { base: C2, workflow: { name: 'implement-changes' } },
+      notRun(DRAFT, 'ac-4'), NEEDS_RUN],
+  ];
+  for (const [what, options, draft, finding] of cases) {
+    const work = working();
+    const result = lock(artifacts(), work, draft, branchQory(work, options));
+    if (finding) {
+      exitsWith(result, 1);
+      assert.deepEqual(result.lines, [...finding, 'Locked nothing: 1 finding on the draft.'], what);
+      assert.deepEqual(result.calls, [], what);
+    } else {
+      exitsWith(result, 0);
+      assert.deepEqual(readJson(result.file).checks[0].not_run, draft.checks[0].not_run, what);
+    }
+  }
+  // With no inputs.json in the harness home, a new check needs failed_with, as before.
+  const plain = lock(artifacts(), working(), notRun(DRAFT, 'ac-4'));
+  exitsWith(plain, 1);
+  assert.deepEqual(plain.lines.slice(0, 2), NEEDS_RUN);
+});
+
+test('lock: off the base, a check carried from the newest lock keeps its failed_with', () => {
+  // Catches: a gate that judges every check of the draft, so that a check that ran on the
+  // start commit of an earlier round loses its result, or fails the lock off the base.
+  const work = working();
+  writeJson(path.join(work, 'checks/corrected-reply-2.check.ts'), 'the new check');
+  writeJson(path.join(work, 'checks/hours.check.ts'), 'the second check');
+  const changed = twoLock(2, REWORDED);
+  changed.checks[0].path = 'checks/corrected-reply-2.check.ts';
+  changed.checks[0].command = 'npm test -- checks/corrected-reply-2.check.ts';
+  const draft = notRun(changed, 'ac-4');
+  const result = lock(twoRoot(REWORDED), work, draft, branchQory(work, { base: C2 }));
+  exitsWith(result, 0);
+  assert.deepEqual(readJson(result.file).checks.map((one) => [one.criterion, one.failed_with,
+    one.not_run]), [['ac-4', undefined, 'branch-commits'], ['ac-2', 1, undefined]]);
+  // The new check with failed_with fails the lock off the base; the carried one does not.
+  const ran = lock(twoRoot(REWORDED), work, changed, branchQory(work, { base: C2 }));
+  exitsWith(ran, 1);
+  assert.deepEqual(ran.lines, [...NEEDS_NOT_RUN, 'Locked nothing: 1 finding on the draft.']);
+});
+
+test('lock: a check copied to another criterion with the same text is a new check', () => {
+  // Catches: a gate that compares a check without its criterion, so that a copy of a check of
+  // another criterion passes as carried.
+  const SAME = (doc) => {
+    doc.criteria.find((one) => one.id === 'ac-4').text =
+      doc.criteria.find((one) => one.id === 'ac-2').text;
+  };
+  const work = working();
+  writeJson(path.join(work, 'checks/hours.check.ts'), 'the second check');
+  const draft = twoLock(2, SAME);
+  draft.checks[0] = { ...draft.checks[1], criterion: 'ac-4' };
+  assert.equal(draft.checks[0].criterion_sha256, draft.checks[1].criterion_sha256);
+  const result = lock(twoRoot(SAME), work, draft, branchQory(work, { base: C2 }));
+  exitsWith(result, 1);
+  assert.deepEqual(result.lines, [...NEEDS_NOT_RUN, 'Locked nothing: 1 finding on the draft.']);
+});
+
+test('the schema: a check has exactly one of failed_with and not_run "branch-commits"', () => {
+  const doc = (change) => {
+    const out = clone(LOCK);
+    change(out.checks[0]);
+    return out;
+  };
+  for (const [what, change] of [
+    ['both', (check) => { check.not_run = 'branch-commits'; }],
+    ['neither', (check) => { delete check.failed_with; }],
+  ]) {
+    for (const result of both(() => artifacts(), doc(change))) {
+      assert.equal(result.status, 1, `${what}: ${result.out}`);
+      assert.ok(result.lines.includes('Set exactly one of failed_with and not_run in /checks/0 ' +
+        'of acceptance-lock.json.'), `${what}: ${result.out}`);
+    }
+  }
+  const other = doc((check) => { delete check.failed_with; check.not_run = 'later'; });
+  for (const result of both(() => artifacts(), other)) {
+    assert.equal(result.status, 1, result.out);
+    assert.ok(result.lines.some((line) => line.includes('/checks/0/not_run')), result.out);
+  }
+  for (const result of both(() => artifacts(), notRun(LOCK, 'ac-4'))) {
+    assert.equal(result.status, 0, result.out);
+  }
 });
