@@ -406,6 +406,15 @@ test('lock writes the step manifest of checks in two repositories, with the base
   const server = stored(artifacts(), 1, readJson(result.file));
   exitsWith(verify(server, work, [], furtherRun(root, work, { [WEB]: base },
     { server, store: next('store') })), 0);
+  // A lock with no file of the run's repository has no base of it.
+  const alone = clone(draft);
+  alone.checks.shift();
+  delete alone.support;
+  const webOnly = lock(root, work, alone, furtherRun(root, work, { [WEB]: base }));
+  exitsWith(webOnly, 0);
+  assert.deepEqual(readJson(webOnly.file).step_manifest.put_back, {
+    base: [{ repository: WEB, commit: base }], folders: [{ repository: WEB, path: 'checks' }],
+    keep: [{ repository: WEB, path: 'checks/web-data.json' }], steps: ['ac-4-1'] });
   // Outside a run, the start commit of a further repository is unknown.
   const outside = lock(artifacts(), work, draft);
   exitsWith(outside, 3);
@@ -1445,12 +1454,14 @@ test('lock --verify fails on a further base that is no ancestor of the repositor
     `  HEAD of example-org/shop does not descend from ${C1.slice(0, 12)}, its base in the ` +
     'step manifest.',
     'Verified acceptance-lock version 1: 3 locked files, 1 finding.']);
-  // A base that is no commit is a finding, and git never reads it as an option.
-  const option = verify(stored(artifacts(), 1, withFurther(LOCK, 'example-org/shop',
-    CHECK_PATH, '--all')), work);
-  assert.equal(option.status, 1, option.out);
-  assert.ok(option.lines.includes('Restore the history of "example-org/shop" on its HEAD, then ' +
-    'verify again.'), option.out);
+  // A base that is no commit is a finding, though git would take HEAD or an option.
+  for (const base of ['HEAD', '--all']) {
+    const named = verify(stored(artifacts(), 1, withFurther(LOCK, 'example-org/shop',
+      CHECK_PATH, base)), work);
+    assert.equal(named.status, 1, named.out);
+    assert.ok(named.lines.includes('Restore the history of "example-org/shop" on its HEAD, ' +
+      'then verify again.'), named.out);
+  }
 });
 
 test('lock --verify exits 3 when the folder of the build plans lacks the plan of the lock', () => {

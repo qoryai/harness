@@ -931,7 +931,7 @@ module.exports = (lib) => {
     for (const [repository, commit] of bases) {
       const folder = path.join(top, homes.get(repository));
       const head = git.head(folder, io.env);
-      // A base that is no full commit is never passed to git, where it could read as an option.
+      // A base that is no full commit, such as a branch name or an option, never reaches git.
       if (!head || !FULL.test(String(commit)) || git.git(folder,
         ['merge-base', '--is-ancestor', commit, head], { env: io.env }).status !== 0) {
         findings.push([`Restore the history of ${short(repository, 40)} on its HEAD, then ` +
