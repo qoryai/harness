@@ -17,19 +17,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   writes that version into the new optional member `build_plan` of the acceptance lock,
   `{"version": N, "sha256": "<hex>"}`, as the newest build-plan version pulled and the
   SHA-256 of its file in `index.json`, in a run from the folder of `qory.start_artifacts`,
-  and `lock --verify` fails on a version that the store does not have. In a run, the second
-  run pulls version N with `qory artifact pull build-plan --version <N>`, and stops when the
-  pull fails, N is cancelled, or the bytes of the plan differ from that SHA-256.
-  The base is the lock's `commit`, and the start
-  commit of a further repository. An untracked file of a check folder is left out of
-  the copy. Every locked check then runs again, and a check whose result differs reaches
-  Build as a `not_met` row of the matrix, with the evidence "Put back
-  checks/runner-settings: it changes the result of locked check ac-1.". A binary file that
-  the change adds or changes in a check folder gets "Remove checks/cache.bin: the review
-  cannot read a binary file beside locked check ac-1.". A `.gitattributes` of a check folder
-  or a folder above, or `.gitmodules` of the top folder, with the name in any case, that the
-  change adds, changes or deletes, or that is untracked in a folder above, gets "Remove
-  .gitattributes: it changes how git writes the files beside locked check ac-1.", or
+  and `lock --verify` fails on a version that the store does not have. The base is the
+  lock's `commit`, and the start commit of a further repository. An untracked file of a
+  check folder is left out of the copy. Every locked check then runs again, and a check
+  whose result differs reaches Build as a `not_met` row of the matrix, with the evidence
+  "Put back checks/runner-settings: it changes the result of locked check ac-1.". A binary
+  file that the change adds or changes in a check folder gets "Remove checks/cache.bin: the
+  review cannot read a binary file beside locked check ac-1.". A `.gitattributes` of a check
+  folder or a folder above, or `.gitmodules` of the top folder, with the name in any case,
+  that the change adds, changes or deletes, or that is untracked in a folder above, gets
+  "Remove .gitattributes: it changes how git writes the files beside locked check ac-1.", or
   "Restore .gitattributes: ..." when the change deletes it, since its attributes change the
   files of the copy. A file is in a check folder by the real path of its folder, so a folder
   name in another case or Unicode form counts too, and by its written path, so a link that

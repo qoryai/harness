@@ -674,7 +674,7 @@ module.exports = (lib) => {
   // number, as lock --verify reads it; the base of a further repository is its single entry
   // of qory.start_commits in $QORY_HARNESS_HOME/inputs.json, by the real path of its folder
   // below top; and the SHA-256 of the build plan is the one that build_plan of the lock
-  // records, which the second run compared with the bytes that it read. A lock or an inputs.json
+  // records, which matrix compares with plan_sha256 of second. A lock or an inputs.json
   // that cannot be read, and a record with no such members, are not verified. A record with no
   // bases gets the reason that it was written before records had them, by an older harness.
   // The HEAD of each further repository must be the same in first, the record of the first

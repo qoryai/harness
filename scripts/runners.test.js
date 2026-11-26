@@ -1917,12 +1917,10 @@ const planSha = (dir, number) => {
 
 // lockOf writes acceptance-lock versions to the artifact folder of dir and lists them in its
 // index.json beside the build plan, as a pull writes them. Each version is { checks, support,
-// cancelled, commit, buildPlan, planSha, hashed }, each check { criterion, path, command,
-// repository } and each support file a path; a file gets the SHA-256 of its bytes in dir at
-// the call, or sha when set. commit is the lock's commit, else 40 times b. buildPlan is the
-// build-plan version of the lock, with the SHA-256 of its file in the artifact folder, or
-// planSha when set, or none when planSha is false. With hashed, index.json lists the SHA-256
-// of the lock file, as a run needs.
+// cancelled, commit, buildPlan }, each check { criterion, path, command, repository } and
+// each support file a path; a file gets the SHA-256 of its bytes in dir at the call, or sha
+// when set. commit is the lock's commit, else 40 times b. buildPlan is the build-plan version
+// of the lock, with the SHA-256 of its file in the artifact folder.
 function lockOf(dir, versions) {
   const index = JSON.parse(fs.readFileSync(path.join(dir, '.qory/artifacts/index.json'), 'utf8'));
   const entry = (file, sha, repository) => ({ ...(repository ? { repository } : {}), path: file,
@@ -1936,14 +1934,10 @@ function lockOf(dir, versions) {
         failed_with: 1 })),
       support: (one.support || []).map((file) => entry(file)),
       ...(one.buildPlan ? { build_plan: { version: one.buildPlan,
-        ...(one.planSha === false ? {} : { sha256: one.planSha || planSha(dir, one.buildPlan) }) } }
-        : {}),
+        sha256: planSha(dir, one.buildPlan) } } : {}),
     };
-    const text = JSON.stringify(lock);
-    write(dir, `.qory/artifacts/acceptance-lock/main/v${at + 1}/acceptance-lock.json`, text);
-    return { id: `lock_${at + 1}`, number: at + 1, writer: { kind: 'run', run_id: 'run_1' },
-      files: one.hashed ? [{ filename: 'acceptance-lock.json',
-        sha256: require('crypto').createHash('sha256').update(text).digest('hex') }] : [],
+    write(dir, `.qory/artifacts/acceptance-lock/main/v${at + 1}/acceptance-lock.json`, JSON.stringify(lock));
+    return { id: `lock_${at + 1}`, number: at + 1, writer: { kind: 'run', run_id: 'run_1' }, files: [],
       ...(one.cancelled ? { cancelled: true } : {}) };
   });
   index.artifacts.push({ type: 'acceptance-lock', name: 'main', approved_version: null,
@@ -3643,16 +3637,15 @@ const LOGIN_CHECK = [
 // ac-1, its fixture and the code under test src/login.js, which fails the check, and
 // more, files by path. The lock has the check, with the lock commit as its commit, and
 // records build-plan version buildPlan, none when it is null. plans are the texts of
-// build-plan versions 2 and up, the last the newest. hashed and planSha are options of lockOf.
-function againCheckout({ plan, more = {}, checks, buildPlan = 1, plans = [], hashed,
-  planSha } = {}) {
+// build-plan versions 2 and up, the last the newest.
+function againCheckout({ plan, more = {}, checks, buildPlan = 1, plans = [] } = {}) {
   const dir = checkout(plan);
   plans.forEach((text, at) => write(dir, `.qory/artifacts/build-plan/main/v${at + 2}/build-plan.md`,
     text));
   if (plans.length) pulled(dir, plans.length + 1);
   const commit = commitFiles(dir, 'checks', { 'src/login.js': 'exports.ok = false;\n',
     'checks/login.test.js': LOGIN_CHECK, 'checks/fixture': 'x\n', ...more });
-  lockOf(dir, [{ commit, buildPlan, hashed, planSha, checks: checks || [{ criterion: 'ac-1',
+  lockOf(dir, [{ commit, buildPlan, checks: checks || [{ criterion: 'ac-1',
     path: 'checks/login.test.js', command: 'node tool/runner.js checks/login.test.js' }] }]);
   return { dir, commit };
 }
@@ -4063,130 +4056,13 @@ test('run locked --second-run: a build plan of the lock that the store lacks run
     commitFiles(dir, 'plant', { 'checks/runner-settings': 'pass\n' });
     const got = twice(dir);
     assert.equal(got.status, 1, got.out);
-    const cause = 'index.json lists no build-plan version 5, so no check ran a second time.';
-    assert.deepEqual(got.lines.slice(0, 2), ['Give --artifacts a folder with build-plan version ' +
-      '5, then run locked --second-run again.', `  ${cause}`]);
+    const cause = 'The lock records build-plan version 5, and the pulled artifacts lack it, so ' +
+      'no check ran a second time.';
+    assert.deepEqual(got.lines.slice(0, 2), ['Pull build-plan version 5, then run locked ' +
+      '--second-run again.', `  ${cause}`]);
     assert.deepEqual([folders(dir)[0].problem, lastRecord(dir).not_run], [cause, cause]);
     assert.deepEqual(copies(), []);
-    // A plan file whose bytes differ from the SHA-256 of the lock stops it too.
-    const swapped = againCheckout().dir;
-    commitFiles(swapped, 'plant', { 'checks/runner-settings': 'pass\n' });
-    write(swapped, '.qory/artifacts/build-plan/main/v1/build-plan.md', `${PLAN()}\n`);
-    const other = twice(swapped);
-    assert.equal(other.status, 1, other.out);
-    assert.equal(other.lines[1], '  The bytes of build-plan version 1 differ from the SHA-256 ' +
-      'that the lock records, so no check ran a second time.');
-    // A lock with no SHA-256 of its build plan, as an older harness wrote it, stops it with a
-    // fix that a pull cannot make.
-    const bare = againCheckout({ planSha: false }).dir;
-    commitFiles(bare, 'plant', { 'checks/runner-settings': 'pass\n' });
-    const unhashed = twice(bare);
-    assert.equal(unhashed.status, 1, unhashed.out);
-    assert.deepEqual(unhashed.lines.slice(0, 2), ['Lock the checks again: the lock records ' +
-      'build-plan version 1 with no SHA-256.', '  The lock has no SHA-256 of build-plan version ' +
-      '1, so no check ran a second time.']);
   });
-
-// pullRun returns the options of call for a run of dir: the harness home has an inputs.json
-// with HEAD of dir and qory.start_artifacts start, and a fake qory prints the artifact folder
-// of dir for each pull. A pull of build-plan first copies the folder server into it, or exits
-// with status when it is set. calls returns the arguments of each call of qory.
-function pullRun(dir, { start, server, status = 0 }) {
-  count += 1;
-  const home = path.join(tmp, `pull-home-${count}`);
-  const bin = path.join(tmp, `pull-bin-${count}`);
-  fs.mkdirSync(home, { recursive: true });
-  fs.mkdirSync(bin, { recursive: true });
-  const store = fs.realpathSync(path.join(dir, '.qory/artifacts'));
-  fs.writeFileSync(path.join(bin, 'qory'), `#!/bin/sh
-printf '%s\\n' "$*" >> '${bin}/calls'
-if [ "$1 $2 $3" = 'artifact pull build-plan' ]; then
-  if [ ${status} -ne 0 ]; then exit ${status}; fi
-  cp -R '${server}/.' '${store}/'
-fi
-echo '${store}'
-`, { mode: 0o755 });
-  write(home, 'inputs.json', JSON.stringify({ qory: { harness_extensions: {},
-    start_commits: [{ path: dir, commit: sh(dir, 'rev-parse', 'HEAD') }],
-    start_artifacts: start } }));
-  return { env: { QORY_RUN_ID: 'run_1', QORY_HARNESS_HOME: home,
-    QORY_RUN_REPOSITORIES: 'example-org/shop', PATH: `${bin}${path.delimiter}${process.env.PATH}` },
-  calls: () => fs.readFileSync(path.join(bin, 'calls'), 'utf8').split('\n').filter(Boolean) };
-}
-
-// startedAgain returns { dir, run } of a checkout in a run with a planted
-// checks/runner-settings. Build pushed build-plan version 2, which names that file, after the
-// lock, which records version 1. The start of the run pulled only the newest version, so its
-// folder lacks version 1. The pull of build-plan copies server, a copy of the artifact folder
-// that edit changes, with status as pullRun takes it.
-function startedAgain({ status = 0, edit = () => {} } = {}) {
-  const named = PLAN().replace('`src/a.js`, `lib/`', '`src/a.js`, `checks/runner-settings`');
-  const { dir } = againCheckout({ plans: [named], hashed: true });
-  commitFiles(dir, 'plant', { 'checks/runner-settings': 'pass\n' });
-  const store = path.join(dir, '.qory/artifacts');
-  count += 1;
-  const server = path.join(tmp, `server-${count}`);
-  fs.cpSync(store, server, { recursive: true });
-  edit(server);
-  const start = path.join(tmp, `start-${count}`);
-  fs.cpSync(store, start, { recursive: true,
-    filter: (one) => !one.endsWith(path.join('build-plan', 'main', 'v1')) });
-  return { dir, run: pullRun(dir, { start, server, status }) };
-}
-
-// againInRun runs run locked and then run locked --second-run in a run, and returns the
-// second call.
-function againInRun({ dir, run }) {
-  const one = call(dir, ['run', 'locked'], { env: run.env });
-  assert.equal(one.status, 0, one.out);
-  return call(dir, ['run', 'locked', '--second-run'], { env: run.env });
-}
-
-test('run locked --second-run in a run: pulls the build plan of the lock, not the newest', () => {
-  // Catches: the build plan of the lock read from the folder of the start of the run, which
-  // holds only the newest version, or from the newest version, which Build can push after the
-  // lock to name a planted file.
-  const started = startedAgain();
-  const got = againInRun(started);
-  assert.equal(got.status, 1, got.out);
-  assert.equal(got.lines[0],
-    'Put back checks/runner-settings: it changes the result of locked check ac-1.');
-  assert.ok(started.run.calls().includes('artifact pull build-plan --version 1'));
-  assert.equal(lastRecord(started.dir).plan_sha256,
-    sha256(path.join(started.dir, '.qory/artifacts/build-plan/main/v1/build-plan.md')));
-});
-
-test('run locked --second-run in a run: a swapped plan, a cancelled version or a failed pull ' +
-  'stops it', () => {
-  // Catches: no SHA-256 of the plan file compared, no test of cancelled, and a failed pull
-  // read as a plan with no file kept or as another version.
-  const PULL_AGAIN = 'Run `qory artifact pull build-plan --version 1`, then run locked ' +
-    '--second-run again.';
-  const plan = (server) => path.join(server, 'build-plan/main/v1/build-plan.md');
-  const cases = [
-    [{ edit: (server) => fs.appendFileSync(plan(server), '\n') }, PULL_AGAIN, 'The bytes of ' +
-      'build-plan version 1 differ from the SHA-256 that the lock records'],
-    [{ edit: (server) => {
-      const file = path.join(server, 'index.json');
-      const index = JSON.parse(fs.readFileSync(file, 'utf8'));
-      index.artifacts.find((one) => one.type === 'build-plan').versions
-        .find((one) => one.number === 1).cancelled = true;
-      fs.writeFileSync(file, JSON.stringify(index));
-    } }, 'Lock the checks again: a cancelled run wrote build-plan version 1, which the lock ' +
-      'records.', 'index.json marks build-plan version 1 cancelled'],
-    [{ status: 4 }, PULL_AGAIN, 'The pull exited with 4'],
-  ];
-  for (const [options, fix, cause] of cases) {
-    const started = startedAgain(options);
-    const got = againInRun(started);
-    assert.equal(got.status, 1, got.out);
-    const line = `${cause}, so no check ran a second time.`;
-    assert.deepEqual(got.lines.slice(0, 2), [fix, `  ${line}`], cause);
-    assert.deepEqual([lastRecord(started.dir).not_run, lastRecord(started.dir).plan_sha256],
-      [line, null]);
-    assert.deepEqual(copies(), []);
-  }
-});
 
 test('run locked --second-run: the top folder is no check folder, also for a check in it', () => {
   // Catches: the top folder counted as a check folder, which puts back the code beside it.

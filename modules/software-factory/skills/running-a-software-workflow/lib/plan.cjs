@@ -210,31 +210,24 @@ module.exports = (lib) => {
     return /^[0-9a-f]{64}$/.test(hash) ? hash : null;
   }
 
-  // planAt returns { plan } of build-plan version number in root, plan { version,
-  // deliverables, sha256 }: the deliverables as readPlan reads them, from the bytes of the
-  // file that one read returns, whose SHA-256 must be sha256. It returns { cancelled: true }
-  // when index.json of root marks that version cancelled, and { problem }, the cause, when
-  // index.json does not list it, the file cannot be read, or its bytes have another SHA-256.
-  // shortcut: qory writes each hidden character of a pulled text file as <U+XXXX>, so a plan
-  // with one has other bytes than the SHA-256 of index.json, and the second run stops;
-  // replace it when qory writes the bytes of the run API for a pull that a verb asks for.
-  function planAt(root, io, number, sha256) {
-    const { name, version } = versionOf(root, io, number);
-    if (!version) return { problem: `index.json lists no build-plan version ${number}` };
-    if (version.cancelled === true) return { cancelled: true };
+  // planAt returns { version, deliverables, sha256 } of build-plan version number in root:
+  // the deliverables as readPlan reads them, and the SHA-256 of the bytes of the file, read
+  // once. It returns null when index.json of root does not list that version, as planListed
+  // reads it, or root lacks its file.
+  function planAt(root, io, number) {
+    const name = planListed(root, io, number);
+    const file = name && path.join(root, 'build-plan', name, `v${number}`, FILE);
+    if (!file || !fs.existsSync(file)) return null;
     let bytes;
     try {
-      bytes = fs.readFileSync(path.join(root, 'build-plan', name, `v${number}`, FILE));
+      bytes = fs.readFileSync(file);
     } catch {
-      return { problem: `build-plan version ${number} cannot be read` };
-    }
-    const hash = crypto.createHash('sha256').update(bytes).digest('hex');
-    if (hash !== sha256) {
-      return { problem: `The bytes of build-plan version ${number} differ from the SHA-256 ` +
-        'that the lock records' };
+      throw new Missing('Name a file that exists and can be read.\nbuild-plan version ' +
+        `${number} cannot be read.`);
     }
     const text = bytes.toString('utf8').replace(/\r\n?/g, '\n');
-    return { plan: { version: number, deliverables: deliverablesOf(text), sha256: hash } };
+    return { version: number, deliverables: deliverablesOf(text),
+      sha256: crypto.createHash('sha256').update(bytes).digest('hex') };
   }
 
   // deliverablesOf returns the deliverables of the table ## Deliverables of text, as readPlan

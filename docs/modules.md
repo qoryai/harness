@@ -4555,25 +4555,12 @@ replace ref, a graft or a commit graph file changes nothing that they read.
      a file, so no `.gitattributes` of the change hides one.
   2. A file of a check folder is put back, except a locked file and a file that a Files
      cell names by its full path, also when the change to it is not committed. The Files
-     cells are those of the `build-plan` version N that `build_plan` of the lock records,
-     not of the newest one, so a plan that Build pushes after the lock keeps no file. A lock
-     with no `build_plan` keeps no file. In a run, the call pulls version N with `qory
-     artifact pull build-plan --version <N>` and reads the folder that the pull prints;
-     outside a run, where a pull fetches nothing, it reads the folder of the build plan, as
-     `run locked` does. Right before it reads the Files cells, it compares the bytes of the
-     plan file with the `sha256` of the lock, and it never reads another version. When the
-     pull fails, version N is cancelled, the folder lacks it or its bytes differ, no check
-     runs again, as for a missing base: "Run `qory artifact pull build-plan --version 2`,
-     then run locked --second-run again.", with "The bytes of build-plan version 2 differ
-     from the SHA-256 that the lock records, so no check ran a second time.", or "The pull
-     exited with 1, ..."; outside a run "Give --artifacts a folder with build-plan version
-     2, then run locked --second-run again."; for a cancelled N "Lock the checks again:
-     a cancelled run wrote build-plan version 2, which the lock records."; and for a lock
-     with no `sha256` in `build_plan`, as an older harness wrote it, "Lock the checks again:
-     the lock records build-plan version 2 with no SHA-256.". A plan whose
-     text has a character that qory writes as `<U+XXXX>` in a pulled file, such as U+E0041,
-     has other bytes than the SHA-256 of `index.json`, so the second run stops for it. A
-     folder in a Files cell
+     cells are those of the `build-plan` version that `build_plan` of the lock records, not
+     of the newest one, so a plan that Build pushes after the lock keeps no file. A lock
+     with no `build_plan` keeps no file. When the pulled artifacts lack the recorded
+     version, no check runs again, as for a missing base: "Pull build-plan version 2, then
+     run locked --second-run again.", with "The lock records build-plan version 2, and the
+     pulled artifacts lack it, so no check ran a second time.". A folder in a Files cell
      keeps nothing. A further repository with a file that differs from its HEAD, or that
      git does not track and does not ignore, also under `.qory`, makes `clean` of the
      record of `run locked` false, and stops the second run in the same way: "Commit or
@@ -4642,7 +4629,7 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   record of the second run written after `.reports/check-folders.json`, a stop included,
   also has `bases`, `[{"folder", "commit"}]` with the base of each repository, null for
   none, and `plan_sha256`, the SHA-256 of the bytes of the build-plan file whose Files cells
-  it read, null when the lock has no `build_plan` or the call stopped before the read, and
+  it read, null when the lock has no `build_plan` or the store lacks that version, and
   `heads`, the HEAD of each further repository that its diff reads, null for none. Its
   costs:
   - The locked checks run twice when a file beside them differs from its base. A runner
