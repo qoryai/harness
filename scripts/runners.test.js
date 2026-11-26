@@ -3833,7 +3833,10 @@ test('run locked --second-run: a file that changes how git writes the copy is th
   const attribute = 'checks/fixture eol=crlf\n';
   for (const [file, how] of [['.gitattributes', 'commit'], ['checks/.gitattributes', 'commit'],
     ['.gitattributes', 'ignored'],
-    ['.gitmodules', 'commit']]) {
+    ['.gitmodules', 'commit'],
+    // Catches: a name compared in its case only, which misses a file that git reads on a file
+    // system that folds case.
+    ['checks/.GitAttributes', 'commit'], ['.GITMODULES', 'commit']]) {
     const { dir } = againCheckout();
     if (how === 'commit') commitFiles(dir, 'attributes', { [file]: attribute });
     if (how === 'ignored') {

@@ -33,9 +33,10 @@ const REVIEW_FOLDER = path.join('.reports', 'review');
 // gitattributes(5) and gitmodules(5): a .gitattributes file of any folder, with its text,
 // eol, ident, filter and working-tree-encoding attributes, and .gitmodules of the top folder.
 // git also reads .gitignore and .mailmap from the tree, and neither changes a file that git
-// writes.
-const isTreeConfig = (file) => path.posix.basename(file) === '.gitattributes' ||
-  file === '.gitmodules';
+// writes. The names count in any case: on a file system that folds case, git reads
+// .GitAttributes of the working tree as .gitattributes.
+const isTreeConfig = (file) => path.posix.basename(file).toLowerCase() === '.gitattributes' ||
+  String(file).toLowerCase() === '.gitmodules';
 
 // folderOf returns the folder of file, a path below the top folder, ending in /, or '' for the
 // top folder.
@@ -362,17 +363,21 @@ module.exports = (lib) => {
       }
       // An untracked file of isTreeConfig directly in a folder above, also one that git
       // ignores, is copied into the copy before the files are put back, so it blocks too.
-      const tracked = new Set(git.ok(Missing, repo.top, ['ls-files', '-z', '--',
-        ...repo.above.flatMap((one) => [`${one}.gitattributes`, ...(one ? [] : ['.gitmodules'])])],
-      fix, { env: io.env }).split('\0').filter(Boolean));
+      // A tracked or listed file counts by real path, so that .GitAttributes of the index is
+      // no untracked .gitattributes on a file system that folds case.
+      const names = (folder) => [`${folder}.gitattributes`, ...(folder ? [] : ['.gitmodules'])];
+      const known = new Set([...git.ok(Missing, repo.top, ['ls-files', '-z', '--',
+        ...repo.above.flatMap(names).map((one) => `:(literal,icase)${one}`)],
+      fix, { env: io.env, magic: true }).split('\0').filter(Boolean),
+      ...repo.files.map((one) => one.path)].map((one) => realOf(repo.top, one)));
       for (const folder of repo.above) {
-        for (const file of [`${folder}.gitattributes`, ...(folder ? [] : ['.gitmodules'])]) {
-          if (tracked.has(file) || repo.files.some((one) => one.path === file)) continue;
+        for (const file of names(folder)) {
           try {
             fs.lstatSync(path.join(repo.top, file));
           } catch {
             continue;
           }
+          if (known.has(realOf(repo.top, file))) continue;
           repo.files.push({ path: file, status: 'untracked', where: 'above', binary: false,
             put_back: false, ...configOf(file) });
         }
