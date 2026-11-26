@@ -4557,7 +4557,8 @@ const junitOf = (tests = 1, failed = 0, skipped = 0) => '<testsuites><testsuite 
 // is its value, and review false leaves qory.review_session out, as in Build. The source.json
 // of the step results describes the newest lock version of dir, with the members of source
 // changed, or has the text of source when it is a string, or is missing when source is null.
-function verifyRun(dir, { steps = true, review = true, source = {} } = {}) {
+// start is qory.start_artifacts, "" by default.
+function verifyRun(dir, { steps = true, review = true, source = {}, start = '' } = {}) {
   files += 1;
   const home = path.join(tmp, `verify-${files}`);
   const bin = path.join(home, 'bin');
@@ -4595,7 +4596,8 @@ function verifyRun(dir, { steps = true, review = true, source = {} } = {}) {
   }
   fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: {
     harness_extensions: {}, start_commits: [{ path: dir, commit: sh(dir, 'rev-parse', 'HEAD') }],
-    start_artifacts: '', ...(review ? { review_session: { reports: path.join(home, 'r') } } : {}),
+    start_artifacts: start,
+    ...(review ? { review_session: { reports: path.join(home, 'r') } } : {}),
     ...(steps ? { step_results: steps === true ? folder : steps } : {}) } }));
   return { home, folder, env: { QORY_RUN_ID: 'run_1', QORY_HARNESS_HOME: home,
     QORY_RUN_REPOSITORIES: 'example-org/app,example-org/web',
@@ -5001,6 +5003,18 @@ test('run locked in Verify: reads no build plan, and takes each Result file from
     assert.equal(green.status, 0, green.out + green.err);
     assert.match(green.lines.at(-1), /^Ran 1 locked check of acceptance-lock version 1 on /);
     assert.deepEqual([lastRecord(dir).state, lastRecord(dir).build_plan], ['green', 4]);
+    // An untracked Result file of a step is output of a check, not a change.
+    write(dir, 'out/step.xml', junitOf());
+    assert.equal(inVerify(dir, {}).status, 0);
+    assert.equal(lastRecord(dir).clean, true);
+    // A folder of start artifacts with no build plan reads none either.
+    const start = path.join(tmp, `start-${files}`);
+    fs.mkdirSync(path.join(start, 'acceptance-criteria'), { recursive: true });
+    const pinned = verifyRun(dir, { start });
+    stepResults(dir, pinned.folder, 'first');
+    const inStart = call(dir, ['run', 'locked', 'ac-1'], pinned);
+    assert.equal(inStart.status, 0, inStart.out + inStart.err);
+    assert.equal(lastRecord(dir).build_plan, 4);
     const red = inVerify(dir, { 'ac-1-1': { result: null } });
     assert.equal(red.status, 1, red.out + red.err);
     assert.deepEqual(red.lines.slice(0, 2), ['Report to a member: the locked check of ac-1 ' +
