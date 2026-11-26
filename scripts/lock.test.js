@@ -520,11 +520,25 @@ test('lock stops on a step manifest that breaks a rule of qory', () => {
   assert.deepEqual(broken((doc) => { doc.steps[0].repository = WEB; }), [
     `Replace the link on the path of "${RESULT_FILE}" with a folder of "${WEB}".`,
     `${RESULT_FILE} leads outside ${WEB}.`]);
-  // The folder of the Result file is a link to a folder outside the working folder.
+  // A kept file and a read-only file each stay inside the repository after links.
   const outside = next('outside');
   fs.mkdirSync(outside);
-  fs.symlinkSync(outside, path.join(work, 'reports'));
-  const linked = lock(artifacts(), work, DRAFT);
+  fs.symlinkSync(outside, path.join(work, 'src'));
+  assert.deepEqual(problem(manifest(), work, new Map()), [
+    'Replace the link on the path of "src/reply.ts" with a folder of "the run\'s repository".',
+    'src/reply.ts leads outside the run\'s repository.']);
+  const config = path.join(work, SUPPORT_PATH);
+  fs.renameSync(config, path.join(outside, SUPPORT_PATH));
+  fs.symlinkSync(path.join(outside, SUPPORT_PATH), config);
+  const readOnly = manifest();
+  readOnly.put_back.keep = [];
+  assert.deepEqual(problem(readOnly, work, new Map()), [`Replace the link on the path of ` +
+    `"${SUPPORT_PATH}" with a folder of "the run's repository".`,
+  `${SUPPORT_PATH} leads outside the run's repository.`]);
+  // The folder of the Result file is a link to a folder outside the working folder.
+  const fresh = working();
+  fs.symlinkSync(outside, path.join(fresh, 'reports'));
+  const linked = lock(artifacts(), fresh, DRAFT);
   exitsWith(linked, 3);
   assert.deepEqual(linked.lines.slice(0, 2), [`Replace the link on the path of ` +
     `"${RESULT_FILE}" with a folder of "the run's repository".`,
@@ -1466,9 +1480,10 @@ test('lock --verify fails on a further base that is no ancestor of the repositor
 
 test('lock --verify exits 3 when the folder of the build plans lacks the plan of the lock', () => {
   // Catches: a manifest compared with no plan, or with another plan than the one it records.
-  const root = stored(artifacts(), 1, LOCK);
-  fs.rmSync(path.join(root, 'build-plan', 'main', 'v1'), { recursive: true });
-  const result = verify(root, working());
+  const bare = artifacts({ plan: false });
+  listed(bare, 'build-plan', 1, { files: [{ filename: 'build-plan.md',
+    sha256: sha(planText(1)) }] });
+  const result = verify(stored(bare, 1, LOCK), working());
   exitsWith(result, 3);
   assert.deepEqual(result.lines.slice(0, 2), ['Pull build-plan version 1, then verify again.',
     '  The lock records build-plan version 1, and the pulled artifacts lack it.']);
