@@ -316,8 +316,9 @@ module.exports = (lib) => {
     const minutes = limit.minutes[KINDS.locked];
     const checks = lock.data.checks.filter((check) => !criteria.length ||
       criteria.includes(check.criterion));
-    const ran = { io, def, lock, record, resultFile, minutes, values, steps };
-    if (again) return runAgain({ ...ran, work, where, folders, done, limit });
+    const ran = { io, def, lock, record, resultFile, minutes, values, steps,
+      limited: limitOf(lock, steps, minutes, limit) };
+    if (again) return runAgain({ ...ran, work, where, folders, done });
     const { results, byCheck, swapped } = steps ? readChecks(ran, 'first', checks)
       : runChecks(ran, work.top, checks);
     const red = results.filter((one) => one.state !== 'green');
@@ -333,8 +334,18 @@ module.exports = (lib) => {
       `${results.length - red.length} green, ${red.length} red` +
       `${swapped.length ? `, and ${plural(swapped.length, 'finding')} on the files of ` +
       `${lock.what}` : ''}.`,
-      { limit_minutes: minutes, limit_source: limit.source, checks: results,
+      { ...ran.limited, checks: results,
         ...(swapped.length ? { changed: swapped.flat() } : {}) });
+  }
+
+  // limitOf returns the members limit_minutes and limit_source of a record of the checks of
+  // lock. In Verify, with steps set, they are the most minutes of a step in the step manifest
+  // of the lock, which qory ran the steps with, and step_manifest; else minutes and the
+  // source of limit, the settings.
+  function limitOf(lock, steps, minutes, limit) {
+    const given = [...secondRuns.manifestOf(lock).minutes.values()];
+    return steps && given.length ? { limit_minutes: Math.max(...given),
+      limit_source: 'step_manifest' } : { limit_minutes: minutes, limit_source: limit.source };
   }
 
   // The first reason of a check that did not run.
@@ -380,7 +391,7 @@ module.exports = (lib) => {
       const got = runner.readStep({ dir: path.join(steps, pass, id), place: `${pass}/${id}`,
         id, criterion: check.criterion,
         resultFile: files.has(id) ? shown(files.get(id)) : resultFile,
-        minutes: limits.get(id) || minutes,
+        minutes: limits.get(id) || minutes, fromLock: limits.has(id),
         what: lock.what,
         locked: locked.map((file) => ({ ...file,
           required: file.entry === check || support.includes(file.entry) })),
@@ -464,13 +475,12 @@ module.exports = (lib) => {
   // shortcut: a cache that the first run writes outside the check folders reaches the copy,
   // and a dependency that has the absolute path of the checkout reads the checkout; give each
   // run a new checkout when such a case gives a false result.
-  function runAgain({ io, lock, record, work, where, folders, done, limit, ...ran }) {
+  function runAgain({ io, lock, record, work, where, folders, done, ...ran }) {
     const values = ran.values;
     const shown = (file) => secrets.shown(file, values);
     const runId = io.env.QORY_RUN_ID || null;
     const first = secondRuns.firstRun(lib.artifactFolder(io), lock.number, work.commit, runId);
-    const extra = { limit_minutes: ran.minutes, limit_source: limit.source,
-      ...(first ? { first: first.id } : {}) };
+    const extra = { ...ran.limited, ...(first ? { first: first.id } : {}) };
     // stop ends the call with no check run: each Tests criterion is not verified, for reason.
     const stop = (finding, last) => done('red', [finding], last,
       { ...extra, not_run: [].concat(finding).at(-1) });

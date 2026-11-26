@@ -371,11 +371,19 @@ module.exports = (lib) => {
   // A missing or unreadable result.json, or one of another id, is red with noResult true, as
   // is a stopped step. sha256 is the SHA-256 of the result.json that it judged, else null. It
   // copies the log of the step to log, and sets the log of the result to null when it cannot.
-  // resultFile is the Result file of the step, as the lock has it.
-  function readStep({ dir, place, id, criterion, resultFile, minutes, locked, what, log }) {
+  // resultFile is the Result file of the step, as the lock has it, and minutes its limit:
+  // fromLock is true when the step manifest of the lock gives it. No setting of the session
+  // changes that limit, so the line of a timeout names no setting.
+  function readStep({
+    dir, place, id, criterion, resultFile, minutes, fromLock, locked, what, log,
+  }) {
     const check = lockedWords(criterion);
     const words = { ...check, noFile: (file) => [check.noFile(file)[0],
-      `${file} is the Result file of the step, so no test counts.`] };
+      `${file} is the Result file of the step, so no test counts.`],
+    timeout: (limit) => [`Make the code that the locked check of ${criterion} runs faster, ` +
+      'or report to a member.', `The locked check of ${criterion} ran past ` +
+      `${fromLock ? `the ${limit} minutes that the lock gives its step`
+        : `its limit of ${limit} minutes`}, and qory stopped it.`] };
     const none = { exit: null, signal: null, timedOut: false, ms: 0 };
     const red = (finding, more) => ({ state: 'red', counts: null, result: none, sha256: null,
       changed: [], log: null, ...found([finding]), ...more });

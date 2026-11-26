@@ -567,12 +567,16 @@ test('run locked in Verify reads the step manifest that lock writes', () => {
   const first = run(['run', 'locked']);
   exitsWith(first, 0, /: 2 green, 0 red\.$/);
   const record = records().pop();
+  // The record has the limit that qory ran the steps with, not the default of the settings.
+  assert.deepEqual([record.limit_minutes, record.limit_source], [12, 'step_manifest']);
   assert.deepEqual(record.checks.map((one) => [one.step, one.state, one.result_sha256]),
     ['ac-4-1', 'ac-4-2'].map((id) => [id, 'green',
       sha(fs.readFileSync(path.join(steps, 'first', id, 'result.json')))]));
   const again = run(['run', 'locked', '--second-run']);
   exitsWith(again, 0, /with 1 file put back: 2 same, 0 different\.$/);
-  assert.deepEqual(records().pop().put_back, ['checks/extra.json']);
+  const second = records().pop();
+  assert.deepEqual([second.put_back, second.limit_minutes, second.limit_source],
+    [['checks/extra.json'], 12, 'step_manifest']);
 });
 
 test('lock stops on a step manifest that breaks a rule of qory', () => {

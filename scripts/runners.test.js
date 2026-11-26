@@ -4676,8 +4676,8 @@ test('run locked in Verify: a failed test, zero tests, a skip, no result file, a
     ['Report to a member: the locked check of ac-1 wrote no results to the Result file.']],
     [{ exit: 127, result: null }, ['Install the tool that the locked check of ac-1 needs, ' +
       'then run locked again.']],
-    [{ exit: null, signal: 15, timed_out: true }, ['Make the code faster, or raise ' +
-      'command_limits_minutes.targeted_checks in qory.yaml.']],
+    [{ exit: null, signal: 15, timed_out: true }, ['Make the code that the locked check of ' +
+      'ac-1 runs faster, or report to a member.']],
   ];
   for (const [change, lines] of cases) {
     const got = inVerify(dir, { 'ac-1-1': change });
@@ -4889,14 +4889,21 @@ test('run locked in Verify: a source.json of another lock exits 3, and reads no 
 });
 
 test('run locked in Verify: the limit of a check is the minutes of its step in the lock', () => {
-  // Catches: the limit of qory.yaml in the timeout line, which qory did not run the step with.
+  // Catches: the limit of qory.yaml in the timeout line or the record, which qory did not run
+  // the step with, and a fix that names a setting that the session cannot change.
   const timeout = { 'ac-1-1': { exit: null, signal: 15, timed_out: true } };
-  for (const [minutes, shown] of [[7, 7], ['7', 5]]) {
-    const got = inVerify(lockedCheckout({ keep: [], minutes }), timeout);
+  for (const [minutes, cause, limit] of [
+    [7, 'the 7 minutes that the lock gives its step', [7, 'step_manifest']],
+    // A step with no whole number of minutes has the limit of the settings.
+    ['7', 'its limit of 5 minutes', [5, 'inputs.json']]]) {
+    const dir = lockedCheckout({ keep: [], minutes });
+    const got = inVerify(dir, timeout);
     assert.equal(got.status, 1, got.out);
-    // A step with no whole number of minutes has the limit of qory.yaml.
-    assert.equal(got.lines[1], `  The locked check of ac-1 ran past its limit of ${shown} ` +
-      'minutes and was stopped.', String(minutes));
+    assert.deepEqual(got.lines.slice(0, 2), ['Make the code that the locked check of ac-1 runs ' +
+      'faster, or report to a member.', `  The locked check of ac-1 ran past ${cause}, and ` +
+      'qory stopped it.'], String(minutes));
+    const record = lastRecord(dir);
+    assert.deepEqual([record.limit_minutes, record.limit_source], limit, String(minutes));
   }
 });
 
