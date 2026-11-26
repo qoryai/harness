@@ -94,6 +94,11 @@ test('checking-tampering reads the files outside the lock and each new skip mark
   // A further repository is read in its review copy, which the second run writes from HEAD.
   assert.ok(flat.includes('Each file of `files` of a further repository, at ' +
     '`<review_copy>/<path>`, in the review copy of that repository'));
+  // Code that a check runs can change the review copy, whose folders stay writable.
+  // Catches: a text that claims that a check that rewrites a file changes nothing there.
+  assert.ok(flat.includes('Each file there is read-only, and its folders stay writable, so ' +
+    'code that a check runs can still replace a file of the review copy.'));
+  assert.ok(!flat.includes('changes nothing there'));
   assert.ok(read('agents', 'tamper-reviewer.md').replace(/\s+/g, ' ').includes('The copy of ' +
     'the change is read-only, and so is each file of the review copy of a further ' +
     'repository, which the second run writes from the HEAD commit of that repository.'));

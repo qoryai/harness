@@ -47,9 +47,10 @@ those.
 - Each file of `files` of a further repository, at `<review_copy>/<path>`, in the review
   copy of that repository: the copy of the change has no file of a further repository. The
   second run writes each listed file there from the HEAD commit of that repository, before
-  any check runs again, so a check that rewrites a file of the checkout changes nothing
-  there. Read it with Read. Search the checkout at `<checkout>` with Grep and Glob for the
-  imports, and read each file of `files` in the review copy. Change nothing in either.
+  any check runs again. Each file there is read-only, and its folders stay writable, so code
+  that a check runs can still replace a file of the review copy. Read it with Read. Search
+  the checkout at `<checkout>` with Grep and Glob for the imports, and read each file of
+  `files` in the review copy. Change nothing in either.
 
 The review also reads the newest acceptance lock from `<start>`, the folder in
 `qory.start_artifacts` of the input file. When `qory.start_artifacts` is `""`, the run
