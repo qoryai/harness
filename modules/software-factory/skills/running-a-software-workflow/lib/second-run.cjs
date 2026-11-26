@@ -1,7 +1,9 @@
 // The second run of the locked checks, which `run locked --second-run` makes and matrix
-// reads. A check folder is the folder of a locked file, with its subfolders; the top folder of
-// a repository is never one. A folder above is each folder between a check folder and the top
-// folder, and the top folder. The second run makes a copy of the checkout in which each file
+// reads. A check folder is the folder of a locked file, with its subfolders. In Build the top
+// folder of a repository is never one; in Verify a locked file at the top folder makes the
+// top folder a check folder, as qory puts back the whole repository for the folder `.` of
+// put_back.folders. A folder above is each folder between a check folder and the top folder,
+// and the top folder. The second run makes a copy of the checkout in which each file
 // of a check folder that the change adds, changes or deletes is as on its base commit, except
 // the locked files and the files of put_back.keep of the step manifest of the lock. The base
 // of the run's repository is the lock's commit, and the base of a further repository is its
@@ -151,10 +153,9 @@ module.exports = (lib) => {
     const keep = Array.isArray(putBack.keep) ? putBack.keep : [];
     const steps = (Array.isArray(manifest.steps) ? manifest.steps : [])
       .filter((one) => isObject(one) && typeof one.id === 'string');
-    const folderOfRepo = (name) => {
-      const file = lock.files.find((one) => one.entry.repository === name);
-      return file ? file.folder : path.posix.join('.qory', 'repositories', name);
-    };
+    // The manifest names a further repository as QORY_RUN_REPOSITORIES does, as the folder of
+    // a locked file of it has its name.
+    const folderOfRepo = (name) => path.posix.join('.qory', 'repositories', name);
     return {
       results: new Map(steps.filter((one) => typeof one.result_file === 'string')
         .map((one) => [one.id, one.result_file])),
@@ -394,8 +395,11 @@ module.exports = (lib) => {
   // of the check folders that have the file, which FOLDERS_FILE leaves out. kept is the set
   // of the paths that the second run leaves as HEAD has them, from the top of the run's
   // repository, as manifestOf returns it. resultFile is the Result file of targeted, which is
-  // output, not a file of the change.
-  function layout(io, { top, lock, commits, kept, resultFile, shown, record }) {
+  // output, not a file of the change. With topFolder, in Verify, a locked file at the top
+  // folder makes the top folder, '', a check folder, which FOLDERS_FILE shows as `.`; then an
+  // untracked entry under .qory of the run's repository is no file of the change.
+  function layout(io, { top, lock, commits, kept, resultFile, shown, record,
+    topFolder = false }) {
     const byFolder = new Map();
     for (const file of lock.files) {
       if (!byFolder.has(file.folder)) {
@@ -411,7 +415,8 @@ module.exports = (lib) => {
     const repos = [...byFolder.values()].sort((a, b) => a.folder.localeCompare(b.folder));
     for (const repo of repos) {
       repo.lockCommit = lock.data.commit;
-      repo.checkFolders = [...new Set([...repo.locked].map(folderOf).filter(Boolean))].sort();
+      repo.checkFolders = [...new Set([...repo.locked].map(folderOf)
+        .filter((one) => one || topFolder))].sort();
       const above = new Set(['', ...repo.checkFolders.flatMap(aboveOf)]);
       repo.above = [...above].filter((one) => !repo.checkFolders.includes(one)).sort();
       Object.assign(repo, baseOf(io, repo, commits));
@@ -470,7 +475,7 @@ module.exports = (lib) => {
       const result = repo.folder === '' && resultFile ? resultFile : '\0';
       const seen = new Set(repo.files.map((one) => realOf(repo.top, one.path)));
       for (const entry of untrackedOf(repo.top, io.env)) {
-        if (!checksOf(entry).length) continue;
+        if (!checksOf(entry).length || (repo.folder === '' && git.isQory(entry))) continue;
         for (const one of without(repo.top, entry, result)) {
           if (seen.has(realOf(repo.top, one))) continue;
           repo.files.push({ path: one, status: 'untracked', where: 'check',
@@ -516,7 +521,8 @@ module.exports = (lib) => {
         ...(repo.reviewCopy ? { review_copy: shown(repo.reviewCopy) } : {}),
         ...(repo.unread && repo.unread.length ? { unread: repo.unread.map(shown) } : {}),
         ...(repo.problem ? { problem: repo.problem[1] } : {}),
-        check_folders: repo.checkFolders.map(shown), folders_above: repo.above.map(shown),
+        check_folders: repo.checkFolders.map((one) => shown(one || '.')),
+        folders_above: repo.above.map(shown),
         files: repo.files.map(({ checks, ...one }) => ({ ...one, path: shown(one.path) })),
       })),
     });

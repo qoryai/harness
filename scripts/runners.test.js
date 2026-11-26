@@ -4082,6 +4082,27 @@ test('run locked --second-run: the top folder is no check folder, also for a che
     [['login.js', 'above', false]]);
 });
 
+test('run locked --second-run in Verify: a check at the top folder makes it a check folder',
+  () => {
+    // Catches: a review list that leaves out the files beside the check, which qory puts back
+    // with the whole repository for the folder `.` of put_back.folders.
+    const { dir } = againCheckout({ keep: [], more: { 'login.js': 'exports.ok = false;\n',
+      'login.test.js': LOGIN_CHECK.replace('../src/login.js', './login.js') },
+    checks: [{ criterion: 'ac-1', path: 'login.test.js',
+      command: 'node tool/runner.js login.test.js' }] });
+    commitFiles(dir, 'fix', { 'login.js': 'exports.ok = true;\n' });
+    const run = verifyRun(dir);
+    stepResults(dir, run.folder, 'first');
+    stepResults(dir, run.folder, 'second');
+    assert.equal(call(dir, ['run', 'locked'], run).status, 0);
+    const got = call(dir, ['run', 'locked', '--second-run'], run);
+    assert.equal(got.status, 0, got.out);
+    const [repo] = folders(dir);
+    assert.deepEqual([repo.check_folders, repo.folders_above], [['.'], []]);
+    assert.deepEqual(repo.files.map((one) => [one.path, one.where, one.put_back]),
+      [['login.js', 'check', true]]);
+  });
+
 test('run locked --second-run: a first line keeps a long path within 100 characters', () => {
   // Catches: a path in a first line that is not shortened; watch checks each first line.
   const { dir } = againCheckout();
@@ -4872,6 +4893,18 @@ test('run locked in Verify: a locked file of a further repository is matched by 
     assert.deepEqual(got.lines.slice(0, 2), lines);
     assert.ok(got.lines[0].length <= 100, got.lines[0]);
   }
+  // A lock that spells the repository in other case: qory copies the name of the manifest,
+  // which is the name in QORY_RUN_REPOSITORIES.
+  const file = path.join(dir, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
+  const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  for (const one of [...data.checks, ...data.support]) {
+    if (one.repository) one.repository = one.repository.toUpperCase();
+  }
+  fs.writeFileSync(file, JSON.stringify(data));
+  const spelled = inVerify(dir, { 'ac-1-1': (one) => ({ ...one, read_only: one.read_only
+    .map((entry) => (entry.repository ? { ...entry, repository: entry.repository.toLowerCase() }
+      : entry)) }) });
+  assert.equal(spelled.status, 0, spelled.out);
 });
 
 test('run locked in Verify: no qory.step_results exits 3 with its fix first, and Build runs ' +

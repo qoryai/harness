@@ -319,7 +319,8 @@ module.exports = (lib) => {
     // that the review has them also when no check runs again.
     const folders = again ? secondRuns.layout(io, { top: work.top, lock, commits: again.commits,
       kept: secondRuns.manifestOf(lock).kept, resultFile: resultFile || null,
-      shown: (file) => secrets.shown(file, values), record: record.id }) : null;
+      shown: (file) => secrets.shown(file, values), record: record.id,
+      topFolder: Boolean(steps) }) : null;
     // Each record of the second run from here on has the bases that it read, which matrix
     // computes again from the run's start.
     if (again) {
@@ -412,8 +413,9 @@ module.exports = (lib) => {
     // A first line has the path of a file shortened, as lock --verify has it.
     const locked = lock.files.map((file) => {
       const full = shown(file.folder ? `${file.folder}/${file.path}` : file.path);
+      // The manifest, and qory with it, names a further repository as the folder of the file.
       return { path: file.entry.path, entry: file.entry,
-        repository: file.entry.repository === undefined ? null : file.entry.repository,
+        repository: file.folder ? file.folder.split('/').slice(2).join('/') : null,
         sha256: file.entry.sha256, shown: quote(full), brief: quote(secondRuns.brief(full)) };
     });
     const results = checks.map((check, place) => {

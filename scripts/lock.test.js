@@ -405,7 +405,10 @@ test('lock writes the step manifest of checks in two repositories, with the base
     },
   });
   // The lock that it wrote passes lock --verify, with the base an ancestor of HEAD.
-  const server = stored(artifacts(), 1, readJson(result.file));
+  // The pull folder has the index.json of the start, with the build plan that the lock read.
+  const server = next('server');
+  fs.cpSync(root, server, { recursive: true });
+  stored(server, 1, readJson(result.file));
   exitsWith(verify(server, work, [], furtherRun(root, work, { [WEB]: base },
     { server, store: next('store') })), 0);
   // A lock with no file of the run's repository has no base of it.
@@ -417,6 +420,22 @@ test('lock writes the step manifest of checks in two repositories, with the base
   assert.deepEqual(readJson(webOnly.file).step_manifest.put_back, {
     base: [{ repository: WEB, commit: base }], folders: [{ repository: WEB, path: 'checks' }],
     keep: [{ repository: WEB, path: 'checks/web-data.json' }], steps: ['ac-4-1'] });
+  // The manifest names a further repository as QORY_RUN_REPOSITORIES does, which qory reads,
+  // also when the draft spells it in other case, and lock --verify passes that lock.
+  const spelled = clone(draft);
+  spelled.checks[1].repository = WEB.toUpperCase();
+  const canonical = lock(root, work, spelled, furtherRun(root, work, { [WEB]: base }));
+  exitsWith(canonical, 0);
+  const written = readJson(canonical.file);
+  assert.equal(written.checks[1].repository, WEB.toUpperCase());
+  assert.deepEqual(written.step_manifest.steps[1].repository, WEB);
+  assert.deepEqual(written.step_manifest.put_back.base[1], { repository: WEB, commit: base });
+  assert.ok(written.step_manifest.steps[0].read_only.some((one) => one.repository === WEB));
+  const upper = next('server');
+  fs.cpSync(root, upper, { recursive: true });
+  stored(upper, 1, written);
+  exitsWith(verify(upper, work, [], furtherRun(root, work, { [WEB]: base },
+    { server: upper, store: next('store') })), 0);
   // Outside a run, the start commit of a further repository is unknown.
   const outside = lock(artifacts(), work, draft);
   exitsWith(outside, 3);
@@ -612,12 +631,26 @@ test('lock --verify in Verify reads the lock version that source.json names', ()
   const unapproved = verify(root, work, ['--version', '1'], qory);
   exitsWith(unapproved, 3);
   assert.equal(unapproved.lines[0], 'Ask a member to approve acceptance-lock version 2.');
+  // qory may list no build plan in the index.json of Verify: the manifest is taken as written.
+  source(2);
+  const plans = next('plans');
+  fs.cpSync(root, plans, { recursive: true });
+  indexed(plans, (index) => {
+    index.artifacts = index.artifacts.filter((one) => one.type !== 'build-plan');
+  });
+  const unplanned = { ...qory, env: { ...qory.env, PATH: fakeQory({ run: true, store: plans })
+    .env.PATH } };
+  exitsWith(verify(plans, work, [], unplanned), 0);
   // A review session with no step results reads the version that counts, as before.
   const inputs = path.join(qory.env.QORY_HARNESS_HOME, 'inputs.json');
   const { step_results: unused, ...rest } = readJson(inputs).qory;
   writeJson(inputs, { qory: rest });
   assert.equal(verify(root, work, [], qory).lines.at(-1), 'Verified acceptance-lock version 2: ' +
     '2 locked files, 0 findings.');
+  const outside = verify(plans, work, [], unplanned);
+  assert.equal(outside.status, 1, outside.out);
+  assert.equal(outside.lines[0], 'Lock the checks again: the store has no build-plan version ' +
+    '1, which the lock records.');
 });
 
 test('lock stops on a step manifest that breaks a rule of qory', () => {
@@ -649,6 +682,14 @@ test('lock stops on a step manifest that breaks a rule of qory', () => {
   assert.deepEqual(broken((doc) => { doc.put_back.base.push({ commit: C1 }); }), [
     'Report to a member: the step manifest has no single base of each repository.',
     'put_back.base has 2 entries for the run\'s repository.']);
+  // A manifest with no put_back, or with a repository that no locked file has, is no manifest
+  // that lock writes.
+  assert.deepEqual(broken((doc) => { delete doc.put_back; }), [
+    'Lock the checks again: the step manifest has no put_back.',
+    'qory runs the second run from put_back, which the lock writes.']);
+  assert.deepEqual(broken((doc) => { doc.put_back.keep.push({ repository: WEB, path: 'a' }); }),
+    ['Lock the checks again: the step manifest has a repository with no locked file.',
+      `a is a path of ${WEB}, and no locked file has that repository.`]);
   assert.deepEqual(broken((doc) => { doc.steps[0].result_file = CHECK_PATH; }), [
     'Set the Result file of targeted in the build plan to a path outside the locked files, ' +
     'then push it.', `${CHECK_PATH} is the locked file ${CHECK_PATH} of the run's repository, ` +
@@ -681,6 +722,17 @@ test('lock stops on a step manifest that breaks a rule of qory', () => {
   assert.deepEqual(problem(readOnly, work, new Map()), [`Replace the link on the path of ` +
     `"${SUPPORT_PATH}" with a folder of "the run's repository".`,
   `${SUPPORT_PATH} leads outside the run's repository.`]);
+  // A link to nothing on the path of the Result file, as qory reads it.
+  const dangling = fs.realpathSync(working());
+  fs.symlinkSync('gone', path.join(dangling, 'reports'));
+  assert.deepEqual(problem(manifest(), dangling, new Map()), [`Replace the link on the path of ` +
+    `"${RESULT_FILE}" with a folder of the checkout.`, `${RESULT_FILE} has a link to nothing ` +
+    'on its path.']);
+  // A relative link inside the working folder is a folder of the checkout.
+  const relative = fs.realpathSync(working());
+  fs.mkdirSync(path.join(relative, 'out'));
+  fs.symlinkSync('out', path.join(relative, 'reports'));
+  assert.equal(problem(manifest(), relative, new Map()), null);
   // The folder of the Result file is a link to a folder outside the working folder.
   const fresh = working();
   fs.symlinkSync(outside, path.join(fresh, 'reports'));
@@ -688,7 +740,7 @@ test('lock stops on a step manifest that breaks a rule of qory', () => {
   exitsWith(linked, 3);
   assert.deepEqual(linked.lines.slice(0, 2), [`Replace the link on the path of ` +
     `"${RESULT_FILE}" with a folder of the checkout.`,
-  `  ${RESULT_FILE} leads outside the working folder.`]);
+  `  ${RESULT_FILE} has a link to an absolute path on its path.`]);
   assert.deepEqual(linked.calls, []);
 });
 
@@ -731,11 +783,35 @@ test('lock in a run records the build plan of qory.start_artifacts, not of the s
   });
   const lacking = lock(root, working(), DRAFT, homeRun(unhashed));
   exitsWith(lacking, 3, /^Report to a member: index\.json lists build-plan version 1 with no/);
+  // A start whose plan has other bytes than its index.json lists writes no manifest.
+  const forged = plansUpTo(artifacts(), 2);
+  writeJson(path.join(forged, 'build-plan', 'main', 'v2', 'build-plan.md'), planText(3));
+  const other = lock(root, working(), DRAFT, homeRun(forged));
+  exitsWith(other, 3);
+  assert.deepEqual(other.lines.slice(0, 2), ['Report to a member: the bytes of build-plan ' +
+    'version 2 differ from index.json.', `  Its build-plan.md has the SHA-256 ` +
+    `${sha(planText(3)).slice(0, 12)}, and index.json lists ${sha(planText(2)).slice(0, 12)}.`]);
   // No inputs.json in the harness home stops the lock with its fix.
   const homeless = lock(root, working(), DRAFT, homeRun(null));
   exitsWith(homeless, 3);
   assert.equal(homeless.lines[0], 'Run lock in a run that Qory Apiary dispatched: this run has ' +
     'no inputs from Qory Apiary.');
+});
+
+test('lock reports a draft with a bad commit first, and writes no step manifest', () => {
+  // Catches: a draft that the manifest cannot copy, whose first line asks for the manifest
+  // instead of the fix of the draft.
+  for (const [change, first] of [[(doc) => { doc.commit = 'abc'; },
+    'Write /commit of acceptance-lock.json so that it matches its pattern.'],
+  [(doc) => { doc.checks[0].command = 7; }, 'Write /checks/0/command of acceptance-lock.json ' +
+    'as text.']]) {
+    const draft = clone(DRAFT);
+    change(draft);
+    const result = lock(artifacts(), working(), draft);
+    exitsWith(result, 1);
+    assert.equal(result.lines[0], first, result.out);
+    assert.equal(readJson(result.file).step_manifest, undefined);
+  }
 });
 
 test('lock replaces a SHA-256 that the draft has with the one of the file', () => {
@@ -1545,6 +1621,26 @@ test('lock --verify fails on a build-plan version of the lock that the store lac
   exitsWith(verify(root, working()), 0);
 });
 
+test('lock --verify fails on a build plan whose SHA-256 differs from the lock', () => {
+  // Catches: a build_plan.sha256 that no check reads, which lets the manifest come from other
+  // bytes than the ones that the lock recorded.
+  const other = verify(stored(artifacts(), 1, { ...LOCK,
+    build_plan: { version: 1, sha256: 'e'.repeat(64) } }), working());
+  assert.equal(other.status, 1, other.out);
+  assert.deepEqual(other.lines.slice(0, 2), ['Lock the checks again: index.json lists another ' +
+    'SHA-256 of build-plan version 1.', `  index.json lists ${sha(planText(1)).slice(0, 12)}, ` +
+    `and the lock records "${'e'.repeat(37)}...".`]);
+  // index.json agrees with the lock, and the file of the plan has other bytes.
+  const root = stored(artifacts(), 1, LOCK);
+  writeJson(path.join(root, 'build-plan', 'main', 'v1', 'build-plan.md'), planText(2));
+  const bytes = verify(root, working());
+  assert.equal(bytes.status, 1, bytes.out);
+  assert.deepEqual(bytes.lines.slice(0, 2), ['Report to a member: the bytes of build-plan ' +
+    'version 1 differ from the lock.', `  Its build-plan.md has the SHA-256 ` +
+    `${sha(planText(2)).slice(0, 12)}, and the lock records "${sha(planText(1)).slice(0, 37)}` +
+    '...".']);
+});
+
 test('lock --verify fails on a step manifest that the lock and its build plan do not give', () => {
   // Catches: a lock --verify that passes a lock with no manifest, a manifest with another
   // command, Result file or kept file, a base of the run's repository other than the lock's
@@ -1568,6 +1664,11 @@ test('lock --verify fails on a step manifest that the lock and its build plan do
     `  The bytes of "${CHECK_PATH}" differ from acceptance-lock version 1.`,
     'Lock the checks again', '  qory runs the locked checks from the step manifest of the lock.',
     'Verified acceptance-lock version 1'].map((line) => line.split(':')[0]));
+  // A manifest with no put_back has the fix of that rule, once.
+  const unput = clone(LOCK);
+  delete unput.step_manifest.put_back;
+  fails(unput, ['Lock the checks again: the step manifest has no put_back.',
+    '  qory runs the second run from put_back, which the lock writes.']);
   const { build_plan: __, ...unplanned } = LOCK;
   fails(unplanned, ['Lock the checks again: the lock records no build plan.',
     '  The step manifest of the lock comes from the Result file and the Files of that plan.']);
@@ -1623,6 +1724,16 @@ test('lock --verify fails on a further base that is no ancestor of the repositor
     `  HEAD of example-org/shop does not descend from ${C1.slice(0, 12)}, its base in the ` +
     'step manifest.',
     'Verified acceptance-lock version 1: 3 locked files, 1 finding.']);
+  // A repository with no commit has no HEAD that descends from the base.
+  const empty = working();
+  const bare = path.join(empty, '.qory/repositories/example-org/shop');
+  writeJson(path.join(bare, CHECK_PATH), CHECK_TEXT);
+  childProcess.execFileSync('git', ['-C', bare, 'init', '-q']);
+  const headless = verify(stored(artifacts(), 1, withFurther(LOCK, 'example-org/shop',
+    CHECK_PATH, C1)), empty);
+  assert.equal(headless.status, 1, headless.out);
+  assert.equal(headless.lines[0], 'Restore the history of "example-org/shop" on its HEAD, then ' +
+    'verify again.');
   // A base that is no commit fails the schema, and git never reads it as a name or option.
   for (const base of ['HEAD', '--all']) {
     const named = verify(stored(artifacts(), 1, withFurther(LOCK, 'example-org/shop',
@@ -1673,6 +1784,30 @@ test('lock --verify takes the Result file and keep from the lock where its plan 
     'gives {"path":"."}.');
   fails((one) => { one.steps[0].result_file = CHECK_PATH; }, '  Set the Result file of ' +
     'targeted in the build plan to a path outside the locked files, then push it.');
+  fails((one) => { one.put_back.keep.push({ path: SUPPORT_PATH }); }, `  ${SUPPORT_PATH} of ` +
+    'the run\'s repository is a locked file, which the lock keeps read-only.');
+  // A kept file of a further repository outside the folders of its locked files.
+  const work = working();
+  const shop = path.join(work, '.qory/repositories/example-org/shop');
+  writeJson(path.join(shop, CHECK_PATH), CHECK_TEXT);
+  const further = withFurther(written, 'example-org/shop', CHECK_PATH, commitAll(shop));
+  further.step_manifest.put_back.keep.push({ repository: 'example-org/shop',
+    path: 'src/other.ts' });
+  const outside = verify(stored(bare(), 1, further), work);
+  assert.equal(outside.status, 1, outside.out);
+  assert.equal(outside.lines[1], '  src/other.ts of example-org/shop lies in no folder of ' +
+    'put_back.folders.');
+  // Two steps with two Result files: the lock gives every step one.
+  const two = clone(written);
+  two.checks.push({ ...two.checks[0] });
+  two.step_manifest.steps.push({ ...two.step_manifest.steps[0], id: 'ac-4-2',
+    result_file: 'out/second.xml' });
+  two.step_manifest.put_back.steps.push('ac-4-2');
+  const twice = verify(stored(bare(), 1, two), working());
+  assert.equal(twice.status, 1, twice.out);
+  assert.deepEqual(twice.lines.slice(0, 2), ['Lock the checks again: the steps of the step ' +
+    'manifest have 2 Result files.', '  The lock gives every step the Result file of targeted ' +
+    'in its build plan.']);
   // In a run, the plan comes from qory.start_artifacts: one without the plan takes the
   // manifest as written, though the artifact folder has the plan.
   const server = stored(artifacts(), 1, written);

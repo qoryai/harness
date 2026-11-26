@@ -558,8 +558,7 @@ artifact_types:
           "criteria",
           "start_commit",
           "commit",
-          "checks",
-          "step_manifest"
+          "checks"
         ],
         "additionalProperties": false,
         "properties": {
@@ -628,6 +627,13 @@ artifact_types:
             "$ref": "#/$defs/step_manifest"
           }
         },
+        "allOf": [
+          {
+            "required": [
+              "step_manifest"
+            ]
+          }
+        ],
         "$defs": {
           "check": {
             "type": "object",

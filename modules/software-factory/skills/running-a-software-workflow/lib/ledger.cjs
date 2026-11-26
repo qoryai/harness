@@ -180,10 +180,9 @@ module.exports = (lib) => {
 
   // lockSha returns { sha, problems } of the lock of text: the SHA-256 of its content with no
   // commit, no build_plan and no step_manifest, which lock sets, no `/criteria/sha256` and no
-  // `criterion_sha256`
-  // of a check (the members that `lock` fills from the criteria), and with the sha256 of
-  // each listed file from the working folder, so that it is the same before and after
-  // freeze and lock, and the findings of a text or a file with no hash.
+  // `criterion_sha256` of a check (the members that `lock` fills from the criteria), and with
+  // the sha256 of each listed file from the working folder, so that it is the same before and
+  // after freeze and lock, and the findings of a text or a file with no hash.
   function lockSha(io, text) {
     const { lockType, fill } = lib.lockReader;
     let data;

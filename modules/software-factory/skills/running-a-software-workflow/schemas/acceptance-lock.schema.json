@@ -7,8 +7,7 @@
     "criteria",
     "start_commit",
     "commit",
-    "checks",
-    "step_manifest"
+    "checks"
   ],
   "additionalProperties": false,
   "properties": {
@@ -77,6 +76,13 @@
       "$ref": "#/$defs/step_manifest"
     }
   },
+  "allOf": [
+    {
+      "required": [
+        "step_manifest"
+      ]
+    }
+  ],
   "$defs": {
     "check": {
       "type": "object",
