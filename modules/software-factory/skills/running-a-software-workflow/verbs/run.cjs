@@ -264,10 +264,8 @@ module.exports = (lib) => {
     // The second run writes the folders and the changed files for the tamper review first, so
     // that the review has them also when no check runs again.
     const folders = again ? secondRuns.layout(io, { top: work.top, lock, commits: again.commits,
-      kept: new Set(plan.deliverables.flatMap((one) => one.paths)
-        .filter((file) => !file.endsWith('/'))),
-      resultFile: resultFile || null, shown: (file) => secrets.shown(file, values),
-      record: record.id }) : null;
+      ...plannedFiles(pinned, lock), resultFile: resultFile || null,
+      shown: (file) => secrets.shown(file, values), record: record.id }) : null;
     if (!resultFile) {
       return done('red', [['Set the Result file of targeted in the build plan to a path in the ' +
         'checkout, then push it.', 'Without it no test of a locked check counts, so the ' +
@@ -360,6 +358,24 @@ module.exports = (lib) => {
       swapped = changedFiles(at, def, lock, 'run locked again', 'run locked');
     }
     return { results, byCheck, swapped };
+  }
+
+  // plannedFiles returns { kept } for the second run: the files that the Files cells of the
+  // build-plan version that lock records name, in the folder of the build plan of pinned, or
+  // no file when lock records none. A plan that Build pushes after the lock adds no file. It
+  // returns { kept, problem } when that folder lacks the version: the fix and the cause, so
+  // that no check runs again, as for a missing base.
+  function plannedFiles(pinned, lock) {
+    const recorded = isObject(lock.data.build_plan) ? lock.data.build_plan.version : null;
+    if (!Number.isInteger(recorded)) return { kept: new Set() };
+    const plan = lib.planAt(lib.artifactFolder(pinned), pinned, recorded);
+    if (!plan) {
+      return { kept: new Set(), problem: [`Pull build-plan version ${recorded}, then run ` +
+        'locked --second-run again.', `The lock records build-plan version ${recorded}, and ` +
+        'the pulled artifacts lack it, so no check ran a second time.'] };
+    }
+    return { kept: new Set(plan.deliverables.flatMap((one) => one.paths)
+      .filter((file) => !file.endsWith('/'))) };
   }
 
   // runAgain runs the second run, after the checks of the call passed the tests of runLocked: it

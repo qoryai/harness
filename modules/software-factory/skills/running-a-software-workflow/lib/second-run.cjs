@@ -214,10 +214,11 @@ module.exports = (lib) => {
   // a folder above, by real path. status is A, M, D or T from `git diff --name-status`,
   // untracked, or uncommitted for a tracked file that differs from HEAD. checks is the list
   // of the check folders that have the file, which FOLDERS_FILE leaves out. kept is the set
-  // of the paths that
-  // a Files cell of the build plan names, from the top of the run's repository. resultFile is
-  // the Result file of targeted, which is output, not a file of the change.
-  function layout(io, { top, lock, commits, kept, resultFile, shown, record }) {
+  // of the paths that a Files cell of the build-plan version of the lock names, from the top
+  // of the run's repository. problem, when set, is the fix and the cause that stop the second
+  // run, as a missing base does: the store lacks the build plan of the lock. resultFile is the
+  // Result file of targeted, which is output, not a file of the change.
+  function layout(io, { top, lock, commits, kept, problem, resultFile, shown, record }) {
     const byFolder = new Map();
     for (const file of lock.files) {
       if (!byFolder.has(file.folder)) {
@@ -237,6 +238,7 @@ module.exports = (lib) => {
       const above = new Set(['', ...repo.checkFolders.flatMap(aboveOf)]);
       repo.above = [...above].filter((one) => !repo.checkFolders.includes(one)).sort();
       Object.assign(repo, baseOf(io, repo, commits));
+      if (!repo.problem && repo.folder === '' && problem) repo.problem = problem;
       repo.places = places(repo.top, repo.checkFolders, repo.above, repo.locked);
       repo.files = [];
       if (repo.problem) continue;

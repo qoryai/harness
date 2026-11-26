@@ -13,8 +13,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   links to it could turn the check green while `lock --verify` passed. The second run
   makes a copy of the checkout in which each file of a check folder, the folder of a locked
   file with its folders below it, is as on its base commit, except the locked files and the
-  files that a Files cell of the build plan names. The base is the lock's `commit`, and the
-  start commit of a further repository. An untracked file of a check folder is left out of
+  files that a Files cell names in the build-plan version that the lock records. `lock`
+  writes that version into the new optional member `build_plan` of the acceptance lock,
+  `{"version": N}`, as the newest build-plan version pulled, and `lock --verify` fails on a
+  version that the store does not have. The base is the lock's `commit`, and the start
+  commit of a further repository. An untracked file of a check folder is left out of
   the copy. Every locked check then runs again, and a check whose result differs reaches
   Build as a `not_met` row of the matrix, with the evidence "Put back
   checks/runner-settings: it changes the result of locked check ac-1.". A binary file that
@@ -28,7 +31,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   them differs from its base, and a runner that writes a cache beside its tests starts a
   full second run in every Verify. A flaky check, a check that depends on its absolute
   path, or a change to a code file beside the checks that the build plan does not name
-  gives a false finding.
+  gives a false finding. A file beside the checks that a plan pushed after the lock names
+  is put back, and gives a finding when it changes a result. A lock with no `build_plan`
+  keeps no file.
 - The workflow `triage-review`, which sorts the feedback that a person gave on a change into
   points: a fix, a change of a criterion, or a question. With it come the skills
   `workflow-triage-review` and `sorting-feedback`, the agent `feedback-triager`, the custom type

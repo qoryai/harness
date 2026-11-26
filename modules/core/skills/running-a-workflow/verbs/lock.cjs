@@ -7,7 +7,10 @@
 // list of 1 to 5 lines, of a file that the type refuses. folder, which a type may leave
 // out, returns the line, or the lines, that refuse dir as the working folder, or null.
 // env is the environment of the call, and verb is `lock`, `lock --verify` or `step end`, as a
-// line of the type shows it.
+// line of the type shows it. A type may also have record(data, folder, io), which sets the
+// members of data that the lock records from folder, the artifact folder of the draft, before
+// lock writes it, and verify(data, store, io), which returns the findings of lock --verify on
+// those members against store, the folder of the pulled lock: each a line or a list of lines.
 //
 // lock <file> fills entry.sha256 of each listed file from the working folder, writes <file>,
 // checks it as `check` does, and pushes it with `<qory> artifact push <type> <file>`. In a
@@ -318,6 +321,7 @@ function lockFile(io, def, draft) {
       `Locked nothing: ${plural(problems.length, 'finding')} on the listed files.`);
     return 1;
   }
+  if (typeof def.lock.record === 'function') def.lock.record(data, root, io);
   writeJson(draft, data);
   const checked = checkFiles('check', root, def, [draft], io.home, io.plugin);
   if (checked.findings.length) {
@@ -422,8 +426,9 @@ function repulled(context, def, chosen, id) {
 // agent can still change the store during the call, so a check that reads it warns early;
 // the verify of a later run on another machine, as Verify runs it, is the one that binds.
 // It returns { version: null } when no version counts; { what, differs: true } when the
-// stored lock file differs from index.json; else { what, number, data, files }, with data
-// the parsed lock and files its listed files, each with a SHA-256. Any other fault exits 3.
+// stored lock file differs from index.json; else { what, number, data, files, store }, with
+// data the parsed lock, files its listed files, each with a SHA-256, and store the folder it
+// was read from. Any other fault exits 3.
 // checks.cjs lock --verify and the locked checks of another module read the lock with it.
 function readLock(io, def, number, verb = 'verify') {
   const inRun = Boolean(io.env && io.env.QORY_RUN_ID);
@@ -461,7 +466,7 @@ function readLock(io, def, number, verb = 'verify') {
   if (!files || !files.length || !files.every((one) => HASH.test(one.entry.sha256 || ''))) {
     throw new Missing(`Pull ${what} again: the stored lock lists a file with no SHA-256.`);
   }
-  return { version, what, number: chosen, data, files };
+  return { version, what, number: chosen, data, files, store };
 }
 
 // verifyLock verifies the listed files of the version of def that counts, or of version
@@ -478,7 +483,9 @@ function verifyLock(io, def, number) {
       `Verified nothing: the stored ${what} is not the version in index.json.`);
     return 1;
   }
-  const problems = changedFiles(io, def, lock, 'verify again');
+  const recorded = typeof def.lock.verify === 'function'
+    ? def.lock.verify(lock.data, lock.store, io) : [];
+  const problems = [...recorded, ...changedFiles(io, def, lock, 'verify again')];
   printFindings(io, problems, 'verify again', `Verified ${what}: ` +
     `${plural(files.length, 'locked file')}, ${plural(problems.length, 'finding')}.`);
   return problems.length ? 1 : 0;

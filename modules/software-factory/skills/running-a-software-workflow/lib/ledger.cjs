@@ -179,8 +179,9 @@ module.exports = (lib) => {
   }
 
   // lockSha returns { sha, problems } of the lock of text: the SHA-256 of its content with no
-  // commit and with the sha256 of each listed file from the working folder, so that it is the
-  // same before and after freeze and lock, and the findings of a text or a file with no hash.
+  // commit, no build_plan, which lock sets, and with the sha256 of each listed file from the
+  // working folder, so that it is the same before and after freeze and lock, and the findings
+  // of a text or a file with no hash.
   function lockSha(io, text) {
     const { lockType, fill } = lib.lockReader;
     let data;
@@ -191,7 +192,10 @@ module.exports = (lib) => {
       return { sha: null, problems: [error.message] };
     }
     const { problems } = fill(io, lockType(io), data, 'step end', 'end the step again');
-    if (isObject(data)) delete data.commit;
+    if (isObject(data)) {
+      delete data.commit;
+      delete data.build_plan;
+    }
     return { sha: sha256(JSON.stringify(sorted(data))), problems };
   }
 

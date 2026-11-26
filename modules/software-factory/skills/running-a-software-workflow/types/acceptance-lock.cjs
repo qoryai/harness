@@ -442,12 +442,32 @@ module.exports = (lib) => {
       'folder.', `${why}, and ${verb} ran in ${dir}.`];
   }
 
+  // recordPlan sets build_plan of data, the draft of the lock, to the newest build-plan
+  // version that the artifact folder root has pulled, and leaves the member out when root has
+  // none. The second run of Verify keeps the files that the Files cells of that version name.
+  function recordPlan(data, root, io) {
+    if (!isObject(data)) return;
+    const number = lib.newestPulled(root, io);
+    if (number === null) delete data.build_plan;
+    else data.build_plan = { version: number };
+  }
+
+  // verifyPlan returns the finding of lock --verify on build_plan of data, the stored lock,
+  // when index.json of store lists no such build-plan version that counts, else no finding.
+  function verifyPlan(data, store, io) {
+    const number = isObject(data) && isObject(data.build_plan) ? data.build_plan.version : null;
+    if (!Number.isInteger(number) || lib.planListed(store, io, number)) return [];
+    return [[`Lock the checks again: the store has no build-plan version ${num(number)}, which ` +
+      'the lock records.', `index.json lists no build-plan version ${num(number)} that a run ` +
+      'wrote and that was not cancelled.']];
+  }
+
   return {
     type: 'acceptance-lock',
     main: FILE,
     words: 'acceptance lock',
     reviewer: null,
     check: acceptanceLock,
-    lock: { files: lockedFiles, folder: lockFolder },
+    lock: { files: lockedFiles, folder: lockFolder, record: recordPlan, verify: verifyPlan },
   };
 };

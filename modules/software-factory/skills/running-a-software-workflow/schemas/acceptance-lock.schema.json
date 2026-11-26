@@ -50,6 +50,19 @@
       "items": {
         "$ref": "#/$defs/file"
       }
+    },
+    "build_plan": {
+      "type": "object",
+      "required": [
+        "version"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
     }
   },
   "$defs": {

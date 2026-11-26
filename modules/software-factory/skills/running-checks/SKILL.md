@@ -148,10 +148,11 @@ the path of a locked file.
    folder below it, and never the top folder of a repository. In the copy, each file of a
    check folder that the change adds, changes or deletes is as on its base commit: the
    lock's `commit`, or the start commit of a further repository. The locked files and each
-   file that a Files cell of the build plan names stay as the change has them, and an
-   untracked file of a check folder is left out. With no such file, no check runs again. A
-   check whose result differs between the two runs, and a binary file that the change adds
-   or changes in a check folder, make its criterion not met in the matrix.
+   file that a Files cell names, in the build-plan version that the lock records, stay as
+   the change has them, and an untracked file of a check folder is left out. With no such
+   file, no check runs again. A check whose result differs between the two runs, and a
+   binary file that the change adds or changes in a check folder, make its criterion not met
+   in the matrix.
 
 You cannot change a locked check or its command: fix the code, or report to a member when
 the line starts with "Report to a member". `run locked` reads the lock from a store that

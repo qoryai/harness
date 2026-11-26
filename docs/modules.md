@@ -1236,7 +1236,10 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   the reason, such as "`repository` is "example-org/api", and the run has no such
   repository." or "`repository` is "example-org/shop", the run's repository.". `lock`
   writes the SHA-256 of each file into the draft, checks the draft as `check` does, and runs
-  `qory artifact push <type> <file>`. In a walled run, qory runs the push check of the type
+  `qory artifact push <type> <file>`. Before the write, a type may record more members:
+  `acceptance-lock` sets `build_plan` to `{"version": N}`, the newest `build-plan` version
+  that the artifact folder of the draft has pulled, and leaves `build_plan` out when it has
+  none, whatever the draft had. In a walled run, qory runs the push check of the type
   before Qory Apiary stores the lock, and a lock that fails the check is not stored. A file
   that is missing or cannot be read, a path that leads outside the working folder, passes a
   link or ends at no regular file, a finding of the check, and a push that qory refuses each
@@ -1264,7 +1267,10 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   `index.json` lists one. It prints one finding for each listed file that is missing, cannot
   be read, is a link, is no regular file or has another SHA-256, and exits 1. Such a finding
   is "Restore "checks/reply.check.ts".", with the line "The bytes of "checks/reply.check.ts"
-  differ from acceptance-lock version 1." after it. With no version that counts, it prints
+  differ from acceptance-lock version 1." after it. A lock whose `build_plan` version
+  `index.json` of the store does not list, or lists as written by a cancelled run, gets
+  "Lock the checks again: the store has no build-plan version 3, which the lock records."
+  and exits 1. With no version that counts, it prints
   "Verified nothing: index.json lists no acceptance-lock version that counts." and exits 0.
   A stored lock file whose SHA-256 differs from `index.json` exits 1 with "Pull
   acceptance-lock version N again: the stored acceptance-lock.json differs from
@@ -4362,8 +4368,14 @@ replace ref, a graft or a commit graph file changes nothing that they read.
      first 8,000 bytes, as git tests a file, so no `.gitattributes` of the change hides
      one.
   2. A file of a check folder is put back, except a locked file and a file that a Files
-     cell of the build plan names by its full path, also when the change to it is not
-     committed. A folder in a Files cell keeps nothing.
+     cell names by its full path, also when the change to it is not committed. The Files
+     cells are those of the `build-plan` version that `build_plan` of the lock records, not
+     of the newest one, so a plan that Build pushes after the lock keeps no file. A lock
+     with no `build_plan` keeps no file. When the pulled artifacts lack the recorded
+     version, no check runs again, as for a missing base: "Pull build-plan version 2, then
+     run locked --second-run again.", with "The lock records build-plan version 2, and the
+     pulled artifacts lack it, so no check ran a second time.". A folder in a Files cell
+     keeps nothing.
      A file of a further repository counts by its path from the working folder, such as
      `.qory/repositories/example-org/web/src/login`.
   3. With nothing to put back, no command runs, and the last line is "Ran no locked check
@@ -4408,7 +4420,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     folder above, is caught only by the review, which reads the folders above in every
     repository.
   - A Build that changes a code file beside the checks that the plan does not name gets a
-    false finding.
+    false finding. A file beside the checks that a Files cell of a plan pushed after the
+    lock names is put back too, and gives a finding when it changes a result. A lock made
+    before locks recorded `build_plan` keeps no file.
   - A cache that the first run writes outside the check folders reaches the copy, a
     dependency that has the absolute path of the checkout reads the checkout, a call that
     a signal stops leaves its temporary folder, and a filter driver of the config of the

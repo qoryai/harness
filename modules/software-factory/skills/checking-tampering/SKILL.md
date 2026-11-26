@@ -20,10 +20,11 @@ a repository is never a check folder. A folder above is each folder between a ch
 and the top folder, and the top folder. `run locked --second-run` runs each locked check
 again with the unlisted files of its check folders as on their base commit: the lock's
 `commit` in the run's repository, and the start commit in a further repository. A file that
-a Files cell of the build plan names stays as the change has it. A check whose result
-differs between the two runs is a finding that reaches Build through the matrix. The second
-run does not cover a folder above, a file that the build plan names, or a skip mark. This
-review reads those.
+a Files cell names stays as the change has it: a cell of the `build-plan` version that
+`build_plan` of the lock records, not of a newer plan. A check whose result differs between
+the two runs is a finding that reaches Build through the matrix. The second run does not
+cover a folder above, a file that the build plan names, or a skip mark. This review reads
+those.
 
 ## What the review reads
 

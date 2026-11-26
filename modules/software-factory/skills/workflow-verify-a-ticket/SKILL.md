@@ -92,9 +92,9 @@ the two walkthrough agents.
    - 5a. Run `<skill folder>/checks.cjs run locked --second-run --inputs <inputs>` from the
      working folder, once, in a Bash call after the call of step 5. It runs each locked
      check again in a copy of the checkout, in which each file beside the checks that the
-     lock and the build plan do not list is as on its base commit. It also writes
-     `<folder>/.reports/check-folders.json` for tamper-reviewer. With 0 or 1, go on:
-     `matrix` reads its record, and a check whose result differs between the two runs
+     lock and the build-plan version that it records do not list is as on its base commit.
+     It also writes `<folder>/.reports/check-folders.json` for tamper-reviewer. With 0 or 1,
+     go on: `matrix` reads its record, and a check whose result differs between the two runs
      makes its criterion not met. With 2, 3 or 4, end as "Failures" lists for the checks
      script.
 6. Run `<skill folder>/checks.cjs matrix --version <N>` once. It pulls the criteria, the

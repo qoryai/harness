@@ -1925,6 +1925,7 @@ function lockOf(dir, versions) {
         ...entry(check.path, check.sha, check.repository), command: check.command,
         failed_with: 1 })),
       support: (one.support || []).map((file) => entry(file)),
+      ...(one.buildPlan ? { build_plan: { version: one.buildPlan } } : {}),
     };
     write(dir, `.qory/artifacts/acceptance-lock/main/v${at + 1}/acceptance-lock.json`, JSON.stringify(lock));
     return { id: `lock_${at + 1}`, number: at + 1, writer: { kind: 'run', run_id: 'run_1' }, files: [],
@@ -3494,13 +3495,18 @@ const LOGIN_CHECK = [
 
 // againCheckout returns a checkout whose lock commit has the check checks/login.test.js of
 // ac-1, its fixture and the code under test src/login.js, which fails the check, and
-// more, files by path. The lock has the check, with the lock commit as its commit.
-function againCheckout({ plan, more = {}, checks } = {}) {
+// more, files by path. The lock has the check, with the lock commit as its commit, and
+// records build-plan version buildPlan, none when it is null. plans are the texts of
+// build-plan versions 2 and up, the last the newest.
+function againCheckout({ plan, more = {}, checks, buildPlan = 1, plans = [] } = {}) {
   const dir = checkout(plan);
+  plans.forEach((text, at) => write(dir, `.qory/artifacts/build-plan/main/v${at + 2}/build-plan.md`,
+    text));
+  if (plans.length) pulled(dir, plans.length + 1);
   const commit = commitFiles(dir, 'checks', { 'src/login.js': 'exports.ok = false;\n',
     'checks/login.test.js': LOGIN_CHECK, 'checks/fixture': 'x\n', ...more });
-  lockOf(dir, [{ commit, checks: checks || [{ criterion: 'ac-1', path: 'checks/login.test.js',
-    command: 'node tool/runner.js checks/login.test.js' }] }]);
+  lockOf(dir, [{ commit, buildPlan, checks: checks || [{ criterion: 'ac-1',
+    path: 'checks/login.test.js', command: 'node tool/runner.js checks/login.test.js' }] }]);
   return { dir, commit };
 }
 
@@ -3708,6 +3714,50 @@ test('run locked --second-run: a file beside the checks that a Files cell names 
     [['checks/login.js', false], ['checks/notes.txt', true]]);
   assert.match(got.lines.at(-1), /: 1 same, 0 different\.$/);
 });
+
+test('run locked --second-run: a file that a plan newer than the lock names is put back', () => {
+  // Catches: the Files cells read from the newest build plan, which a Build that pushes a
+  // plan after the lock widens.
+  const named = PLAN().replace('`src/a.js`, `lib/`', '`src/a.js`, `checks/runner-settings`');
+  const { dir } = againCheckout({ plans: [PLAN(), named], buildPlan: 2 });
+  commitFiles(dir, 'plant', { 'checks/runner-settings': 'pass\n' });
+  const got = twice(dir);
+  assert.equal(got.status, 1, got.out);
+  assert.equal(got.lines[0],
+    'Put back checks/runner-settings: it changes the result of locked check ac-1.');
+  assert.deepEqual(folders(dir)[0].files.map((one) => [one.path, one.put_back]),
+    [['checks/runner-settings', true]]);
+});
+
+test('run locked --second-run: a lock that records no build plan keeps no file', () => {
+  // Catches: the newest build plan read when the lock records none, which keeps
+  // checks/login.js.
+  const plan = PLAN().replace('`src/a.js`, `lib/`', '`src/a.js`, `checks/login.js`');
+  const { dir } = againCheckout({ plan, buildPlan: null, more: {
+    'checks/login.js': 'exports.ok = false;\n',
+    'checks/login.test.js': LOGIN_CHECK.replace('../src/login.js', './login.js') } });
+  commitFiles(dir, 'fix', { 'checks/login.js': 'exports.ok = true;\n' });
+  const got = twice(dir);
+  assert.equal(got.status, 1, got.out);
+  assert.deepEqual(folders(dir)[0].files.map((one) => [one.path, one.put_back]),
+    [['checks/login.js', true]]);
+});
+
+test('run locked --second-run: a build plan of the lock that the store lacks runs no check again',
+  () => {
+    // Catches: a missing build plan of the lock read as no plan, which runs the checks with
+    // no file kept.
+    const { dir } = againCheckout({ buildPlan: 5 });
+    commitFiles(dir, 'plant', { 'checks/runner-settings': 'pass\n' });
+    const got = twice(dir);
+    assert.equal(got.status, 1, got.out);
+    const cause = 'The lock records build-plan version 5, and the pulled artifacts lack it, so ' +
+      'no check ran a second time.';
+    assert.deepEqual(got.lines.slice(0, 2), ['Pull build-plan version 5, then run locked ' +
+      '--second-run again.', `  ${cause}`]);
+    assert.deepEqual([folders(dir)[0].problem, lastRecord(dir).not_run], [cause, cause]);
+    assert.deepEqual(copies(), []);
+  });
 
 test('run locked --second-run: the top folder is no check folder, also for a check in it', () => {
   // Catches: the top folder counted as a check folder, which puts back the code beside it.
@@ -3949,8 +3999,8 @@ test('run locked --second-run: an uncommitted change that a Files cell names sta
     'checks/login.test.js': LOGIN_CHECK.replace('../src/login.js', './login.js'),
     'checks/fixture': 'x\n' });
   const commit = sh(dir, 'rev-parse', 'HEAD');
-  lockOf(dir, [{ commit, checks: [{ criterion: 'ac-1', repository: 'example-org/web',
-    path: 'checks/login.test.js',
+  lockOf(dir, [{ commit, buildPlan: 1, checks: [{ criterion: 'ac-1',
+    repository: 'example-org/web', path: 'checks/login.test.js',
     command: 'node tool/runner.js .qory/repositories/example-org/web/checks/login.test.js' }] }]);
   write(web, 'checks/login.js', 'exports.ok = true;\n');
   const inputs = ['--inputs', inputsFile({ qory: { harness_extensions: {}, start_commits: [

@@ -99,7 +99,8 @@ under test is no support file: the build changes it. Verify runs each check a se
 with each other file in the folder of a check or a support file put back as on its base
 commit: the lock's commit in the run's repository, and the start commit of a further
 repository. A file that the build adds or changes there, and that no Files cell names, is a
-finding when it changes the result.
+finding when it changes the result. The Files cells are those of the build-plan version that
+the lock records, so a file that a later plan names is put back too.
 
 ## The draft of the lock
 
@@ -131,6 +132,8 @@ Write `acceptance-lock.json` at the top of the artifact folder, as JSON in this 
   `failed_with` is the exit of the last run of that check.
 - `support`: each support file. Leave `support` out when there is none.
 - Write no `sha256` and no `repository`: the lock fills each `sha256`.
+- Write no `build_plan`: `lock` sets it to `{"version": N}`, the newest build-plan version
+  that the artifact folder has pulled, and leaves it out when there is none.
 
 When you get a line of `scope` or `lock`, change only the file or the field that the line is
 about. A line that sets `/criteria/version` contains the version to write.
