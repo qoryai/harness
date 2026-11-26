@@ -361,14 +361,19 @@ module.exports = (lib) => {
     const shown = (file) => secrets.shown(file, values);
     const swapped = [];
     const byCheck = [];
+    // A first line has the path of a file shortened, as lock --verify has it.
+    const locked = lock.files.map((file) => {
+      const full = shown(file.folder ? `${file.folder}/${file.path}` : file.path);
+      return { path: file.entry.path, entry: file.entry,
+        repository: file.entry.repository === undefined ? null : file.entry.repository,
+        sha256: file.entry.sha256, shown: quote(full), brief: quote(secondRuns.brief(full)) };
+    });
     const results = checks.map((check, place) => {
       const id = ids.get(check);
-      const locked = lock.files.map((file) => ({ path: file.entry.path,
-        repository: file.entry.repository === undefined ? null : file.entry.repository,
-        sha256: file.entry.sha256, required: file.entry === check || support.includes(file.entry),
-        shown: quote(shown(file.folder ? `${file.folder}/${file.path}` : file.path)) }));
       const got = runner.readStep({ dir: path.join(steps, pass, id), place: `${pass}/${id}`,
-        id, criterion: check.criterion, resultFile, minutes, locked, what: lock.what,
+        id, criterion: check.criterion, resultFile, minutes, what: lock.what,
+        locked: locked.map((file) => ({ ...file,
+          required: file.entry === check || support.includes(file.entry) })),
         log: record.log(place) });
       byCheck[place] = got.findings;
       swapped.push(...got.changed);

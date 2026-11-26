@@ -4580,8 +4580,8 @@ function verifyRun(dir, { steps = true, review = true } = {}) {
 // the step results, for pass, as qory writes it: a green run of 1 test, with the hashes of the
 // lock for each locked file, by default. change maps a step id to the members of result.json
 // that it changes, or to a function that returns result.json from the default, or to null for
-// no folder. Its member result is the text of the Result file, null for none, and json the
-// whole text of result.json.
+// no folder. Its member result is the text of the Result file, null for none, log the text of
+// the log, null for none, and json the whole text of result.json.
 function stepResults(dir, folder, pass = 'first', change = {}) {
   const lock = JSON.parse(fs.readFileSync(path.join(dir,
     '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json'), 'utf8'));
@@ -4591,11 +4591,11 @@ function stepResults(dir, folder, pass = 'first', change = {}) {
     const id = `${check.criterion}-${seen[check.criterion]}`;
     if (change[id] === null) continue;
     const given = typeof change[id] === 'function' ? {} : change[id] || {};
-    const { result = junitOf(), json, ...fields } = given;
+    const { result = junitOf(), json, log = `output of ${id}\n`, ...fields } = given;
     const out = path.join(folder, pass, id);
     fs.mkdirSync(out, { recursive: true });
     if (result !== null) fs.writeFileSync(path.join(out, 'result'), result);
-    fs.writeFileSync(path.join(out, 'log'), `output of ${id}\n`);
+    if (log !== null) fs.writeFileSync(path.join(out, 'log'), log);
     const shaOf = (text) => require('crypto').createHash('sha256').update(text).digest('hex');
     let data = { id, pass, state: 'ran', stop: null, exit: 0, signal: null, timed_out: false,
       oom_killed: false, ms: 1234,
@@ -4656,9 +4656,14 @@ test('run locked in Verify: a failed test, zero tests, a skip, no result file, a
     [{ result: null }, ['Report to a member: the locked check of ac-1 wrote no results to the ' +
       'Result file.', '  out/junit.xml is the Result file of targeted in the build plan, so ' +
       'no test counts.']],
-    // A Result file with other bytes than result_file.sha256 is no result of this run.
+    // A Result file with other bytes than result_file.sha256 is no result of this run, nor is
+    // a folder that lacks the Result file that result.json lists.
     [{ result_file: { present: true, sha256: 'f'.repeat(64), refused: null } },
       ['Report to a member: the locked check of ac-1 wrote no results to the Result file.']],
+    [{ result: null, log: null, result_file: { present: true,
+      sha256: require('crypto').createHash('sha256').update(junitOf()).digest('hex'),
+      refused: null } },
+    ['Report to a member: the locked check of ac-1 wrote no results to the Result file.']],
     [{ exit: 127, result: null }, ['Install the tool that the locked check of ac-1 needs, ' +
       'then run locked again.']],
     [{ exit: null, signal: 15, timed_out: true }, ['Make the code faster, or raise ' +
@@ -4669,6 +4674,8 @@ test('run locked in Verify: a failed test, zero tests, a skip, no result file, a
     assert.equal(got.status, 1, got.out);
     assert.deepEqual(got.lines.slice(0, lines.length), lines, JSON.stringify(change));
     assert.equal(lastRecord(dir).checks[0].state, 'red');
+    // A step folder with no log gives a record with no log.
+    assert.equal('log' in lastRecord(dir).checks[0], change.log !== null);
   }
   assert.equal(lastRecord(dir).checks[0].timed_out, true);
 });
@@ -4740,8 +4747,9 @@ test('run locked in Verify: a locked file that differs before or after the check
     [readOnly('tests/support.js', { after: null }), ['Fix the code so that the locked check of ' +
       'ac-1 changes no locked file.', '  The bytes of "tests/support.js" differ from ' +
       'acceptance-lock version 1 after the check ran.']],
-    [(data) => ({ ...data, read_only: [] }), ['Report to a member: the result of the locked ' +
-      'check of ac-1 has no hash of "tests/ac1.test.js".']],
+    [(data) => ({ ...data, read_only: [] }), ['Report to a member: the step results lack a ' +
+      'hash of "tests/ac1.test.js".', '  The result of the locked check of ac-1 lists no ' +
+      'SHA-256 of "tests/ac1.test.js" before and after the check.']],
   ];
   for (const [change, lines] of cases) {
     const got = inVerify(dir, { 'ac-1-1': change });
@@ -4754,6 +4762,31 @@ test('run locked in Verify: a locked file that differs before or after the check
   const other = inVerify(dir, { 'ac-1-1': (data) => ({ ...data, read_only: data.read_only
     .filter((one) => one.path !== 'tests/ac2.test.js') }) });
   assert.equal(other.status, 0, other.out);
+});
+
+test('run locked in Verify: a locked file of a further repository is matched by its repository, ' +
+  'and a first line has its path shortened', () => {
+  // Catches: read_only matched by path alone, or a first line over 100 characters.
+  const { dir } = furtherCheckout();
+  const web = '".qory/repositories/example-org/web/checks/login.test.js"';
+  const brief = '".qory/repositories/...ecks/login.test.js"';
+  assert.equal(inVerify(dir, {}).status, 0);
+  const cases = [
+    [(data) => ({ ...data, read_only: data.read_only.map((one) => ({ ...one,
+      before: 'f'.repeat(64) })) }), [`Restore ${brief}.`,
+      `  The bytes of ${web} differ from acceptance-lock version 1.`]],
+    // The same path in the run's repository is another file.
+    [(data) => ({ ...data, read_only: data.read_only.map(({ repository, ...one }) => one) }),
+      [`Report to a member: the step results lack a hash of ${brief}.`,
+        `  The result of the locked check of ac-1 lists no SHA-256 of ${web} before and after ` +
+        'the check.']],
+  ];
+  for (const [change, lines] of cases) {
+    const got = inVerify(dir, { 'ac-1-1': change });
+    assert.equal(got.status, 1, got.out);
+    assert.deepEqual(got.lines.slice(0, 2), lines);
+    assert.ok(got.lines[0].length <= 100, got.lines[0]);
+  }
 });
 
 test('run locked in Verify: no qory.step_results exits 3 with its fix first, and Build runs ' +

@@ -161,8 +161,8 @@ module.exports = (lib) => {
         `${check}.`, `${place} ${why}, so the check has no result.`],
       otherStep: (place, id) => [`Report to a member: the result of ${check} is of another ` +
         'step.', `${place} has another id than ${id}, so the check has no result.`],
-      noHash: (file) => [`Report to a member: the result of ${check} has no hash of ${file}.`,
-        'The step results list no SHA-256 of that locked file before and after the check.'],
+      noHash: (brief, file) => [`Report to a member: the step results lack a hash of ${brief}.`,
+        `The result of ${check} lists no SHA-256 of ${file} before and after the check.`],
       changedBy: (file, what) => [`Fix the code so that ${check} changes no locked file.`,
         `The bytes of ${file} differ from ${what} after the check ran.`],
     };
@@ -363,9 +363,10 @@ module.exports = (lib) => {
   // before the session: { state, findings, reasons, counts, result, sha256, changed, stopped,
   // noResult }. No process starts. place is dir as a line shows it. The Result file is the
   // file result, fresh only when result_file.present is true and its SHA-256 is
-  // result_file.sha256. locked is each locked file, { repository, path, sha256, shown,
-  // required }: changed has the finding of each file whose hash in read_only of result.json
-  // differs from the lock before or after the check, and of each required file with no hash.
+  // result_file.sha256. locked is each locked file, { repository, path, sha256, shown, brief,
+  // required }, with brief its path shortened for a first line: changed has the finding of
+  // each file whose hash in read_only of result.json differs from the lock before or after
+  // the check, and of each required file with no hash.
   // A step that qory stopped, or whose Result file qory did not copy, is red with qory's line.
   // A missing or unreadable result.json, or one of another id, is red with noResult true, as
   // is a stopped step. sha256 is the SHA-256 of the result.json that it judged, else null. It
@@ -413,9 +414,9 @@ module.exports = (lib) => {
       const entry = data.read_only.find((one) => lib.isObject(one) && one.path === file.path &&
         (one.repository === undefined ? null : one.repository) === file.repository);
       if (!entry) {
-        if (file.required) changed.push(words.noHash(file.shown));
+        if (file.required) changed.push(words.noHash(file.brief, file.shown));
       } else if (entry.before !== file.sha256) {
-        changed.push([`Restore ${file.shown}.`, `The bytes of ${file.shown} differ from ${what}.`]);
+        changed.push([`Restore ${file.brief}.`, `The bytes of ${file.shown} differ from ${what}.`]);
       } else if (entry.after !== file.sha256) {
         changed.push(words.changedBy(file.shown, what));
       }

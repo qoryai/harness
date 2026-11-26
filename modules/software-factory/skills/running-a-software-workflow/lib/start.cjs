@@ -1,5 +1,5 @@
 // The start of a run, which qory writes to the run's inputs.json before the session, and the
-// folder that a verb reads the build plan from. Two members of qory in inputs.json count:
+// folder that a verb reads the build plan from. Three members of qory in inputs.json count:
 // - start_commits, [{"path": "<absolute path of a checkout>", "commit": "<full id>"}], the
 //   commit of each checkout at the start of the run, with the path as the agent sees it.
 //   scope and freeze take the entry whose real path is the real path of the top of the
@@ -11,7 +11,9 @@
 //   does, so that a version that an agent writes into the artifact folder of the session
 //   counts as none. An empty string is a run that pulled no build plans at the start: the
 //   build plan then comes from the artifact folder of the session, as without --inputs.
-// With --inputs, a file without either member exits 3, as one without harness_extensions
+// - step_results, the absolute path of the folder of the results of the locked checks that
+//   qory ran in step containers before a Verify session; homeStart reads it (stepsOf).
+// With --inputs, a file without either of the first two members exits 3, as one without harness_extensions
 // does: qory writes both in every run. Without --inputs, the base is --base, and the build
 // plan comes from --artifacts, else from the artifact folder of the session.
 // qory writes the same bytes to the file of the prompt and to $QORY_HARNESS_HOME/inputs.json,
