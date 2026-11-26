@@ -179,8 +179,8 @@ module.exports = (lib) => {
 
   // stepResults returns { folder } of qory.step_results in $QORY_HARNESS_HOME/inputs.json, the
   // results of the locked checks that qory ran before the session, or { reason } when the run
-  // has none, or when their source.json describes another lock than version number, as sourceOf
-  // of lib/second-run.cjs reads it: then no record of run locked counts.
+  // has none, or when the lock that their source.json names is not version number, or cannot
+  // be read with its SHA-256: then no record of run locked counts.
   function stepResults(io, number) {
     const why = (cause) => ({ reason: 'No record of run locked can be checked against the ' +
       `step results of the run: ${cause}` });
@@ -189,10 +189,8 @@ module.exports = (lib) => {
       if (!steps.folder) return why('inputs.json has no member qory.step_results.');
       const { lockType, readLock } = lib.lockReader;
       const def = lockType(io);
-      const lock = readLock(io, def, number, 'matrix');
-      if (!lock.data) return why(`the stored ${lock.what} differs from index.json.`);
-      const source = secondRuns.sourceOf(steps.folder, lock, def, 'matrix');
-      return source ? why(source[1]) : { folder: steps.folder };
+      readLock(io, def, number, 'matrix', { pinned: true });
+      return { folder: steps.folder };
     } catch (error) {
       if (!(error instanceof Missing)) throw error;
       const lines = [...error.message.split('\n'), ...(error.more || [])];

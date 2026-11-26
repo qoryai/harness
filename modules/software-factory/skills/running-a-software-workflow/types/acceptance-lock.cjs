@@ -24,6 +24,7 @@ module.exports = (lib) => {
   const FILE = 'acceptance-lock.json';
   const starts = require('../lib/start.cjs')(lib);
   const runner = require('../lib/runner.cjs')(lib);
+  const secondRuns = require('../lib/second-run.cjs')(lib);
 
   // The line for a lock in the store that index.json does not list, or a lock in index.json
   // that the store does not have: the time of that lock, or the criteria version that it
@@ -1000,6 +1001,17 @@ module.exports = (lib) => {
     return verifyManifest(data, io);
   }
 
+  // pinnedSource returns { version, sha256 } of the lock that qory ran before a session whose
+  // $QORY_HARNESS_HOME/inputs.json has qory.step_results, as Verify's has, from source.json of
+  // those results, else null. qory picks that version by the pin rule of the process; the
+  // index.json of a pull has no writer of a version, so no reader here applies the rule.
+  // verb is the command that a line names.
+  function pinnedSource(io, verb) {
+    const session = starts.sessionOf(io, verb === 'verify' ? 'lock --verify' : verb);
+    return session && session.folder ? secondRuns.sourceOf(session.folder, 'acceptance-lock',
+      FILE) : null;
+  }
+
   // The agent that writes the checks of a lock in change mode.
   const WRITER = 'acceptance-check-writer';
 
@@ -1116,7 +1128,7 @@ module.exports = (lib) => {
     reviewer: null,
     check: acceptanceLock,
     lock: { files: lockedFiles, folder: lockFolder, record: recordPlan, verify: verifyPlan,
-      fill: fillCriteria, writable, refused },
+      fill: fillCriteria, writable, refused, source: pinnedSource },
     // The step manifest of a lock and the test of its rules, which the tests call alone.
     manifest: { of: manifestOf, problem: manifestProblem },
   };

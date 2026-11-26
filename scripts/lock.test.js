@@ -579,6 +579,47 @@ test('run locked in Verify reads the step manifest that lock writes', () => {
     [['checks/extra.json'], 12, 'step_manifest']);
 });
 
+test('lock --verify in Verify reads the lock version that source.json names', () => {
+  // Catches: lock --verify in Verify that reads the newest lock, the approved one, or a lock
+  // whose bytes differ from the ones that qory ran.
+  const work = working();
+  const base = commitAll(work);
+  const root = artifacts();
+  const draft = clone(DRAFT);
+  draft.commit = base;
+  const doc = readJson(lock(root, work, draft, homeRun(root)).file);
+  stored(root, 1, doc);
+  // A relock of the same criteria version, which a member approved.
+  stored(root, 2, { ...doc, start_commit: C1 });
+  const { qory, steps } = verifyOf(root, work);
+  const source = (number) => writeJson(path.join(steps, 'source.json'), {
+    artifact: 'acceptance-lock', version: number, file: 'acceptance-lock.json',
+    sha256: sha(fs.readFileSync(path.join(root, 'acceptance-lock', 'main', `v${number}`,
+      'acceptance-lock.json'))) });
+  const older = verify(root, work, [], qory);
+  exitsWith(older, 0);
+  assert.equal(older.lines.at(-1), 'Verified acceptance-lock version 1: 2 locked files, ' +
+    '0 findings.');
+  source(2);
+  assert.equal(verify(root, work, [], qory).lines.at(-1), 'Verified acceptance-lock version 2: ' +
+    '2 locked files, 0 findings.');
+  // --version must be the version that qory ran, after the gates of a version that counts.
+  source(1);
+  const given = verify(root, work, ['--version', '2'], qory);
+  exitsWith(given, 3);
+  assert.equal(given.lines[0], 'Report to a member: qory ran acceptance-lock version 1, and ' +
+    'lock --verify was given version 2.');
+  const unapproved = verify(root, work, ['--version', '1'], qory);
+  exitsWith(unapproved, 3);
+  assert.equal(unapproved.lines[0], 'Ask a member to approve acceptance-lock version 2.');
+  // A review session with no step results reads the version that counts, as before.
+  const inputs = path.join(qory.env.QORY_HARNESS_HOME, 'inputs.json');
+  const { step_results: unused, ...rest } = readJson(inputs).qory;
+  writeJson(inputs, { qory: rest });
+  assert.equal(verify(root, work, [], qory).lines.at(-1), 'Verified acceptance-lock version 2: ' +
+    '2 locked files, 0 findings.');
+});
+
 test('lock stops on a step manifest that breaks a rule of qory', () => {
   // Catches: a manifest that qory would stop on, written into a lock. The rules that the
   // schema cannot state each get their line; a link on the path of the Result file leads out

@@ -815,22 +815,23 @@ test('matrix: a record whose result is not in the step results counts for nothin
   assert.equal(reasonOf4(none), 'No record of run locked can be checked against the step ' +
     'results of the run: inputs.json has no member qory.step_results.');
   // Step results of another lock, or of an unknown one, verify nothing.
-  for (const [source, cause] of [[{ version: 2 }, 'has the version 2, and the lock that ' +
-    'matrix read has 1.'], [{ sha256: 'f'.repeat(64) }, 'has the sha256 ' +
-    `"${'f'.repeat(19)}...${'f'.repeat(18)}", ` +
-    'and the lock that matrix read has'], [null, 'The step results have no source.json']]) {
+  // Catches: matrix --version that reads another lock than the one that qory ran.
+  for (const [source, cause] of [[{ version: 2 }, 'The results of the session are of version ' +
+    '2, so version 1 cannot be checked against them.'], [{ sha256: 'f'.repeat(64) }, 'The ' +
+    'pulled acceptance-lock.json has the SHA-256 '], [null, 'The step results have no ' +
+    'source.json']]) {
     const other = work({ ...green, source });
     assert.equal(matrix(other).status, 0);
     assert.ok(reasonOf4(other).startsWith('No record of run locked can be checked against the ' +
-      `step results of the run: ${source ? 'source.json of the step results ' : ''}${cause}`),
-    reasonOf4(other));
+      `step results of the run: ${cause}`), reasonOf4(other));
   }
-  // A served lock that differs from index.json verifies nothing either.
+  // A served lock with other bytes than source.json lists verifies nothing either.
   const forged = work({ ...green, served: (store) => fs.appendFileSync(path.join(store,
     'acceptance-lock', 'main', 'v1', 'acceptance-lock.json'), ' ') });
   assert.equal(matrix(forged).status, 0, matrix(forged).out);
-  assert.equal(reasonOf4(forged), 'No record of run locked can be checked against the step ' +
-    'results of the run: the stored acceptance-lock version 1 differs from index.json.');
+  assert.ok(reasonOf4(forged).startsWith('No record of run locked can be checked against the ' +
+    'step results of the run: The pulled acceptance-lock.json has the SHA-256 '),
+  reasonOf4(forged));
   // A check with no result in the step results is not verified, in either run.
   const unread = work({ records: [{ state: 'red', checks: [check('ac-4', 'red',
     { no_result: true })] }] });

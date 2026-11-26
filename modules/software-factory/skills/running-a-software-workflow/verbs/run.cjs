@@ -254,15 +254,14 @@ module.exports = (lib) => {
       throw new Missing(limit.problem, limit.more, limit.listed);
     }
     const def = lockType(io);
-    const lock = readLock(io, def, null, 'run locked');
+    // In Verify, the lock is the version that qory ran, as source.json of the step results
+    // names it.
+    const lock = readLock(io, def, null, again ? 'run locked --second-run' : 'run locked',
+      { pinned: true });
     if (!lock.version) {
       throw new Missing('Pull the artifacts, then run locked again.\nindex.json lists no ' +
         `${def.type} version that counts.`);
     }
-    // In Verify, the step results count only for the lock that this call read.
-    const source = steps && !lock.differs ? secondRuns.sourceOf(steps, lock, def,
-      again ? 'run locked --second-run' : 'run locked') : null;
-    if (source) throw new Missing(source[0], [source[1]]);
     const unknown = lock.differs ? [] : criteria.filter((one) =>
       !lock.data.checks.some((check) => check.criterion === one));
     if (unknown.length) {

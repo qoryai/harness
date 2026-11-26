@@ -14,6 +14,9 @@
 // members of data that the lock records from folder, the artifact folder of the draft, before
 // lock writes it, and verify(data, store, io), which returns the findings of lock --verify on
 // those members against store, the folder of the pulled lock: each a line or a list of lines.
+// source(io, verb), which a type may leave out, returns null, or { version, sha256 }: the
+// version of the type that qory ran before the session, and the SHA-256 of its main file,
+// which a read with pinned set reads in its place (readPinned).
 //
 // lock <file> fills entry.sha256 of each listed file from the working folder, calls fill of the
 // type with the parsed draft and the artifact folder, so that the type fills what it derives
@@ -42,6 +45,9 @@ const VERSION = /^[1-9][0-9]{0,8}$/;
 
 // The bytes that one read of a listed file takes, so that a large file needs no large buffer.
 const CHUNK = 1024 * 1024;
+
+// The most bytes of a main file of a version that readPinned reads.
+const MAX_PINNED = 16 * 1024 * 1024;
 
 // The milliseconds that one call of qory may take, as end allows its verdict.
 const QORY_TIME = 100000;
@@ -440,6 +446,69 @@ function repulled(context, def, chosen, id) {
   return version;
 }
 
+// sha256Of returns the SHA-256 of bytes in lower-case hexadecimal digits.
+const sha256Of = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
+
+// gate exits 3, as readLock does, when number is no version of def that counts and that a
+// member approved, as the index.json of a pull in a run, or of the artifact folder outside a
+// run, lists it.
+function gate(io, def, number, verb) {
+  const store = io.env && io.env.QORY_RUN_ID ? pull(io, def.type, null) : artifactFolder(io);
+  const context = new Context(store, 'check', io.home);
+  if (!context.index) {
+    throw new Missing(`Run \`qory artifact pull\`, then ${verb} again.\n${store} has no ` +
+      'index.json.');
+  }
+  counted(context, def, number);
+  approvedOnly(context, def, number);
+}
+
+// readPinned reads, for verb, version source.version of def, which qory ran before the
+// session, as source(io, verb) of the type returns it: from the artifact folder, or from a pull
+// of that version when the folder lacks its main file or has other bytes there. The bytes of
+// that file must have source.sha256: they are the bytes that it parses. number, the version
+// that the call was given, or null, passes the gates of readLock first and must be
+// source.version. It returns what readLock returns. A fault exits 3: a call again reads the
+// same version, so each line but that of a failed pull sends the session to a member.
+function readPinned(io, def, number, verb, source) {
+  const chosen = source.version;
+  const what = `${def.type} version ${chosen}`;
+  if (number !== null) {
+    gate(io, def, number, verb);
+    if (number !== chosen) {
+      throw new Missing(`Report to a member: qory ran ${what}, and ` +
+        `${verb === 'verify' ? 'lock --verify' : verb} was given version ${number}.`,
+      [`The results of the session are of version ${chosen}, so version ${number} cannot be ` +
+        'checked against them.']);
+    }
+  }
+  const at = (store) => fileBytes(store, path.join(def.type, 'main', `v${chosen}`, def.main),
+    MAX_PINNED);
+  let store = artifactFolder(io);
+  let bytes = at(store);
+  if (!bytes || sha256Of(bytes) !== source.sha256) {
+    store = pull(io, def.type, chosen, verb);
+    bytes = at(store);
+  }
+  if (!bytes) {
+    throw new Missing(`Report to a member: the pull of ${what} has no ${def.main}.`,
+      [`qory ran ${what}, and the pull has no regular file ${def.main} of at most ` +
+      `${MAX_PINNED / 1024 / 1024} MiB.`]);
+  }
+  const sha256 = sha256Of(bytes);
+  if (sha256 !== source.sha256) {
+    throw new Missing(`Report to a member: ${what} differs from the version that qory ran.`,
+      [`The pulled ${def.main} has the SHA-256 ${sha256.slice(0, 12)}, and qory ran one with ` +
+      `${source.sha256.slice(0, 12)}.`]);
+  }
+  const data = parseJson(bytes.toString('utf8'), def.main);
+  const files = filesOf(io, def, data, 'lock --verify');
+  if (!files || !files.length || !files.every((one) => HASH.test(one.entry.sha256 || ''))) {
+    throw new Missing(`Report to a member: ${what} lists a file with no SHA-256.`);
+  }
+  return { version: { number: chosen }, what, number: chosen, data, files, store };
+}
+
 // readLock reads the version of def that counts, or version number, for verb, a word of the
 // lines, such as `verify` or `run the locked checks`. In a run, it pulls index.json and that
 // version first, so a store that an agent changed before the call counts for nothing. The
@@ -450,7 +519,12 @@ function repulled(context, def, chosen, id) {
 // data the parsed lock, files its listed files, each with a SHA-256, and store the folder it
 // was read from. Any other fault exits 3.
 // checks.cjs lock --verify and the locked checks of another module read the lock with it.
-function readLock(io, def, number, verb = 'verify') {
+// With pinned set, and source of the type returning a version, it reads that version instead
+// (readPinned); else, and outside a type with source, it reads as above.
+function readLock(io, def, number, verb = 'verify', { pinned = false } = {}) {
+  const source = pinned && typeof def.lock.source === 'function' ? def.lock.source(io, verb)
+    : null;
+  if (source) return readPinned(io, def, number, verb, source);
   const inRun = Boolean(io.env && io.env.QORY_RUN_ID);
   let store = inRun ? pull(io, def.type, null) : artifactFolder(io);
   let context = new Context(store, 'check', io.home);
@@ -492,7 +566,7 @@ function readLock(io, def, number, verb = 'verify') {
 // verifyLock verifies the listed files of the version of def that counts, or of version
 // number, as readLock reads it.
 function verifyLock(io, def, number) {
-  const lock = readLock(io, def, number);
+  const lock = readLock(io, def, number, 'verify', { pinned: true });
   if (!lock.version) {
     io.print([], `Verified nothing: index.json lists no ${def.type} version that counts.`);
     return 0;

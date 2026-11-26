@@ -168,12 +168,13 @@ module.exports = (lib) => {
     };
   }
 
-  // sourceOf returns null when source.json of folder, the step results, describes the lock
-  // that lock is, as readLock returns it for def: the artifact type, the version, the file name
-  // and the SHA-256 of the bytes of that file; else the fix and the cause, for verb, the command
-  // that runs again. qory writes source.json for the lock version that it ran. A source.json
-  // of more than MAX_STEP_BYTES is not read.
-  function sourceOf(folder, lock, def, verb) {
+  // sourceOf returns { version, sha256 } of source.json of folder, the step results: the
+  // version of the artifact type that qory ran before the session, and the SHA-256 of its
+  // file main. qory writes source.json from the host, by the pin rule of the process, before
+  // the steps run. A missing or broken source.json, one of more than MAX_STEP_BYTES, or one of
+  // another type or file throws Missing: a call again reads the same file, so each line sends
+  // the session to a member.
+  function sourceOf(folder, type, main) {
     const lack = 'Report to a member: the step results lack source.json, the lock that qory ' +
       'ran.';
     let data = null;
@@ -182,39 +183,30 @@ module.exports = (lib) => {
       const stat = fs.lstatSync(file);
       if (!stat.isFile()) throw new Error('no file');
       if (stat.size > MAX_STEP_BYTES) {
-        return [lack, `source.json of the step results has more than ` +
-          `${MAX_STEP_BYTES / 1024 / 1024} MiB, so the lock of their results is unknown.`];
+        throw new Missing(lack, [`source.json of the step results has more than ` +
+          `${MAX_STEP_BYTES / 1024 / 1024} MiB, so the lock of their results is unknown.`]);
       }
       data = JSON.parse(fs.readFileSync(file, 'utf8'));
     } catch (error) {
+      if (error instanceof Missing) throw error;
       if (error.code === 'ENOENT') {
-        return [lack, 'The step results have no source.json, so the lock of their results is ' +
-          'unknown.'];
+        throw new Missing(lack, ['The step results have no source.json, so the lock of their ' +
+          'results is unknown.']);
       }
     }
     if (!isObject(data) || typeof data.artifact !== 'string' ||
-      !Number.isInteger(data.version) || typeof data.file !== 'string' ||
-      typeof data.sha256 !== 'string') {
-      return [lack, 'source.json of the step results is no object with artifact, version, file ' +
-        'and sha256, so the lock of their results is unknown.'];
+      !Number.isInteger(data.version) || data.version < 1 || typeof data.file !== 'string' ||
+      typeof data.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(data.sha256)) {
+      throw new Missing(lack, ['source.json of the step results is no object with artifact, ' +
+        'version, file and sha256, so the lock of their results is unknown.']);
     }
-    let sha256 = null;
-    try {
-      sha256 = crypto.createHash('sha256').update(fs.readFileSync(path.join(lock.store,
-        def.type, 'main', `v${lock.number}`, def.main))).digest('hex');
-    } catch {
-      // A lock file that cannot be read differs from any source.json.
+    if (data.artifact !== type || data.file !== main) {
+      const shown = (text) => JSON.stringify(brief(printable(text)));
+      throw new Missing(`Report to a member: the step results are of another artifact than ` +
+        `${type}.`, [`source.json of the step results has the artifact ${shown(data.artifact)} ` +
+        `and the file ${shown(data.file)}, and the lock is ${type} with the file ${main}.`]);
     }
-    const shown = (text) => JSON.stringify(brief(printable(text)));
-    const differs = [['artifact', data.artifact, def.type], ['version', data.version,
-      lock.number], ['file', data.file, def.main], ['sha256', data.sha256, sha256]]
-      .find(([, got, want]) => got !== want);
-    if (!differs) return null;
-    const [name, got, want] = differs;
-    const value = (one) => (typeof one === 'number' ? String(one) : shown(one));
-    return [`Pull ${def.type} version ${data.version}, then ${verb} again.`,
-      `source.json of the step results has the ${name} ${value(got)}, and the lock that ` +
-      `${verb} read has ${want === null ? 'no file' : value(want)}.`];
+    return { version: data.version, sha256: data.sha256 };
   }
 
   // descends reports whether the checkout at top has commit and HEAD descends from it.
@@ -725,7 +717,7 @@ module.exports = (lib) => {
     try {
       ({ start } = starts.homeStart(io, undefined, undefined));
       const { lockType, readLock } = lib.lockReader;
-      lock = readLock(io, lockType(io), number, 'matrix');
+      lock = readLock(io, lockType(io), number, 'matrix', { pinned: true });
     } catch (error) {
       if (!(error instanceof Missing)) throw error;
       return reasonOf(error);

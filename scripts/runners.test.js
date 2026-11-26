@@ -4588,7 +4588,8 @@ function verifyRun(dir, { steps = true, review = true, source = {}, start = '' }
   }
   write(dir, '.qory/artifacts/index.json', JSON.stringify(index));
   const newest = index.artifacts.filter((one) => one.type === 'acceptance-lock')
-    .flatMap((one) => one.versions).filter((one) => (one.files || []).length).at(-1);
+    .flatMap((one) => one.versions).filter((one) => (one.files || []).length)
+    .sort((a, b) => a.number - b.number).at(-1);
   if (source !== null) {
     fs.writeFileSync(path.join(folder, 'source.json'), typeof source === 'string' ? source
       : JSON.stringify({ artifact: 'acceptance-lock', version: newest.number,
@@ -4999,7 +5000,7 @@ test('run locked in Verify: a missing or broken source.json exits 3 with its fix
     'and sha256, so the lock of their results is unknown.';
   for (const [source, cause] of [[null, '  The step results have no source.json, so the lock ' +
     'of their results is unknown.'], ['{', broken], ['[]', broken], [{ sha256: null }, broken],
-  [{ version: '1' }, broken]]) {
+  [{ version: '1' }, broken], [{ version: 0 }, broken], [{ sha256: 'F'.repeat(64) }, broken]]) {
     for (const again of [[], ['--second-run']]) {
       const run = verifyRun(dir, { source });
       stepResults(dir, run.folder);
@@ -5032,32 +5033,99 @@ test('run locked in Verify: a missing or broken source.json exits 3 with its fix
   assert.equal(fs.existsSync(path.join(dir, '.qory/artifacts/.reports/runs')), false);
 });
 
-test('run locked in Verify: a source.json of another lock exits 3, and reads no result', () => {
-  // Catches: the results of one lock version judged against another.
-  const dir = lockedCheckout();
-  const sha = 'f'.repeat(64);
-  for (const [source, fix, cause] of [
-    [{ artifact: 'build-plan' }, 1, 'the artifact "build-plan", and the lock that VERB read has ' +
-      '"acceptance-lock".'],
-    [{ version: 2 }, 2, 'the version 2, and the lock that VERB read has 1.'],
-    [{ file: 'lock.json' }, 1, 'the file "lock.json", and the lock that VERB read has ' +
-      '"acceptance-lock.json".'],
-    [{ sha256: sha }, 1, `the sha256 "${sha.slice(0, 19)}...${sha.slice(-18)}", and the lock ` +
-      'that VERB read has "'],
-  ]) {
-    for (const verb of ['run locked', 'run locked --second-run']) {
+test('run locked in Verify: a source.json of another artifact exits 3, and reads no result',
+  () => {
+    // Catches: the results of another artifact judged as the results of the lock.
+    const dir = lockedCheckout();
+    for (const [source, cause] of [
+      [{ artifact: 'build-plan' }, 'the artifact "build-plan" and the file "acceptance-lock.json"'],
+      [{ file: 'lock.json' }, 'the artifact "acceptance-lock" and the file "lock.json"'],
+    ]) {
+      for (const verb of ['run locked', 'run locked --second-run']) {
+        const run = verifyRun(dir, { source });
+        stepResults(dir, run.folder);
+        const got = call(dir, verb.split(' '), run);
+        assert.equal(got.status, 3, got.out);
+        assert.deepEqual(got.lines.slice(0, 2), ['Report to a member: the step results are of ' +
+          'another artifact than acceptance-lock.', '  source.json of the step results has ' +
+          `${cause}, and the lock is acceptance-lock with the file acceptance-lock.json.`]);
+      }
+    }
+    // No record is written.
+    assert.equal(fs.existsSync(path.join(dir, '.qory/artifacts/.reports/runs')), false);
+  });
+
+test('run locked in Verify: reads the lock version that source.json names, by its SHA-256',
+  () => {
+    // Catches: a reader that takes the newest lock, or the approved one, in the place of the
+    // version that qory ran, or bytes other than those of source.json.
+    const dir = checkout();
+    commitFiles(dir, 'checks', {
+      'tests/ac1.test.js': "if (require('../src/a.js').add(2, 2) !== 4) throw new Error('ac-1');\n",
+      'tests/ac2.test.js': "if (require('../src/a.js').add(0, 1) !== 1) throw new Error('ac-2');\n",
+      'tests/support.js': 'module.exports = 1;\n' });
+    const checkOf = (id, file) => ({ criterion: id, path: file,
+      command: `node tool/runner.js ${file}` });
+    const one = { checks: [checkOf('ac-1', 'tests/ac1.test.js'),
+      checkOf('ac-2', 'tests/ac2.test.js')], support: ['tests/support.js'] };
+    // Version 2 locks the same criteria version again.
+    lockOf(dir, [one, { ...one, commit: 'c'.repeat(40) }]);
+    const lockFile = (number) => path.join(dir,
+      `.qory/artifacts/acceptance-lock/main/v${number}/acceptance-lock.json`);
+    const read = (source) => {
       const run = verifyRun(dir, { source });
       stepResults(dir, run.folder);
-      const got = call(dir, verb.split(' '), run);
-      assert.equal(got.status, 3, got.out);
-      assert.equal(got.lines[0], `Pull acceptance-lock version ${fix}, then ${verb} again.`);
-      assert.ok(got.lines[1].startsWith('  source.json of the step results has ' +
-        cause.replace('VERB', verb)), got.lines[1]);
-    }
-  }
-  // No record is written.
-  assert.equal(fs.existsSync(path.join(dir, '.qory/artifacts/.reports/runs')), false);
-});
+      return { run, got: call(dir, ['run', 'locked'], run) };
+    };
+    // The relock, which source.json names by default, is read.
+    const relock = read({});
+    assert.equal(relock.got.status, 0, relock.got.out);
+    assert.equal(lastRecord(dir).lock, 2);
+    // Version 1, which is not the newest, is read when source.json names it.
+    const older = read({ version: 1, sha256: sha256(lockFile(1)) });
+    assert.equal(older.got.status, 0, older.got.out);
+    assert.match(older.got.lines.at(-1), /of acceptance-lock version 1 on /);
+    assert.equal(lastRecord(dir).lock, 1);
+    // Other bytes than source.json lists, in the artifact folder and in a pull.
+    const forged = read({ version: 1, sha256: 'f'.repeat(64) });
+    assert.equal(forged.got.status, 3, forged.got.out);
+    assert.deepEqual(forged.got.lines.slice(0, 2), ['Report to a member: acceptance-lock ' +
+      'version 1 differs from the version that qory ran.', `  The pulled acceptance-lock.json ` +
+      `has the SHA-256 ${sha256(lockFile(1)).slice(0, 12)}, and qory ran one with ffffffffffff.`]);
+    // A version that neither the artifact folder nor its pull has.
+    const absent = read({ version: 3 });
+    assert.equal(absent.got.status, 3, absent.got.out);
+    assert.deepEqual(absent.got.lines.slice(0, 2), ['Report to a member: the pull of ' +
+      'acceptance-lock version 3 has no acceptance-lock.json.', '  qory ran acceptance-lock ' +
+      'version 3, and the pull has no regular file acceptance-lock.json of at most 16 MiB.']);
+    // A failed pull of that version exits 3 with the pull to run.
+    const failed = verifyRun(dir, { source: { version: 3 } });
+    stepResults(dir, failed.folder);
+    fs.writeFileSync(path.join(failed.home, 'bin', 'qory'), '#!/bin/sh\n' +
+      `[ "$4" = --version ] && exit 1\necho '${path.join(dir, '.qory/artifacts')}'\n`,
+    { mode: 0o755 });
+    const pullFailed = call(dir, ['run', 'locked'], failed);
+    assert.equal(pullFailed.status, 3, pullFailed.out);
+    assert.deepEqual(pullFailed.lines.slice(0, 2), ['Run `qory artifact pull acceptance-lock ' +
+      '--version 3`, then run locked again.', '  The pull exited with 1.']);
+    // A pull reads the version that the artifact folder lacks.
+    const served = path.join(tmp, `served-${files += 1}`);
+    fs.cpSync(path.join(dir, '.qory/artifacts'), served, { recursive: true });
+    const pulled = verifyRun(dir, { source: { version: 1, sha256: sha256(lockFile(1)) } });
+    stepResults(dir, pulled.folder);
+    fs.writeFileSync(path.join(pulled.home, 'bin', 'qory'), '#!/bin/sh\n' +
+      `[ "$4" = --version ] && echo '${served}' && exit 0\nexit 1\n`, { mode: 0o755 });
+    fs.renameSync(lockFile(1), `${lockFile(1)}.gone`);
+    const fromPull = call(dir, ['run', 'locked'], pulled);
+    assert.equal(fromPull.status, 0, fromPull.out + fromPull.err);
+    assert.equal(lastRecord(dir).lock, 1);
+    // A pull reads it too when the artifact folder has other bytes.
+    fs.writeFileSync(lockFile(1), `${fs.readFileSync(`${lockFile(1)}.gone`, 'utf8')} `);
+    const otherBytes = call(dir, ['run', 'locked'], pulled);
+    fs.renameSync(`${lockFile(1)}.gone`, lockFile(1));
+    assert.equal(otherBytes.status, 0, otherBytes.out + otherBytes.err);
+    assert.equal(lastRecord(dir).lock, 1);
+  });
 
 test('run locked in Verify: the limit of a check is the minutes of its step in the lock', () => {
   // Catches: the limit of qory.yaml in the timeout line or the record, which qory did not run
