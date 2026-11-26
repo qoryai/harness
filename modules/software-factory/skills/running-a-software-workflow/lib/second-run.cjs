@@ -663,6 +663,9 @@ module.exports = (lib) => {
       return 'The record of run locked --second-run has another base commit than the start ' +
         'of the run, so it shows nothing.';
     }
+    // shortcut: qory writes each hidden character of a pulled text file as <U+XXXX>, so a plan
+    // with one has other bytes than the SHA-256 of the lock, and the record is not verified;
+    // replace it when qory writes the bytes of the run API for a pulled file.
     if (second.plan_sha256 !== sha256) {
       return 'The record of run locked --second-run has another build plan than the lock ' +
         'records, so it shows nothing.';

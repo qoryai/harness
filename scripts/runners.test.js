@@ -1936,8 +1936,10 @@ function lockOf(dir, versions) {
       ...(one.buildPlan ? { build_plan: { version: one.buildPlan,
         sha256: planSha(dir, one.buildPlan) } } : {}),
     };
-    write(dir, `.qory/artifacts/acceptance-lock/main/v${at + 1}/acceptance-lock.json`, JSON.stringify(lock));
-    return { id: `lock_${at + 1}`, number: at + 1, writer: { kind: 'run', run_id: 'run_1' }, files: [],
+    write(dir, `.qory/artifacts/acceptance-lock/main/v${at + 1}/acceptance-lock.json`,
+      JSON.stringify(lock));
+    return { id: `lock_${at + 1}`, number: at + 1, writer: { kind: 'run', run_id: 'run_1' },
+      files: [],
       ...(one.cancelled ? { cancelled: true } : {}) };
   });
   index.artifacts.push({ type: 'acceptance-lock', name: 'main', approved_version: null,
