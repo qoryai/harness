@@ -354,7 +354,7 @@ module.exports = (lib) => {
   // result.json that it judged as result_sha256, which matrix compares with the step
   // results. The hashes of the locked files come from read_only of each result.json: the file
   // of the check and each support file must be listed. swapped has every finding on them.
-  function readChecks({ io, lock, record, resultFile, minutes, values, steps }, pass, checks) {
+  function readChecks({ lock, record, resultFile, minutes, values, steps }, pass, checks) {
     const ids = new Map(secondRuns.stepIds(lock.data.checks)
       .map((id, at) => [lock.data.checks[at], id]));
     const support = lock.data.support || [];
