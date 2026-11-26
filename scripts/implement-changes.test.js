@@ -11,6 +11,7 @@
 
 const assert = require('node:assert/strict');
 const childProcess = require('node:child_process');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -534,6 +535,9 @@ function work({ script } = {}) {
     entry('build-plan', 1), entry('demo-scenarios', 2),
     entry('demo-script', 1, 'scenario-1'), entry('demo-script', 1, 'scenario-2')] };
   if (script) SCRIPT_STATES[script](index.artifacts.at(-1));
+  // lock records the SHA-256 of the build plan that index.json lists.
+  index.artifacts.find((one) => one.type === 'build-plan').versions[0].files = [{
+    filename: 'build-plan.md', sha256: crypto.createHash('sha256').update(PLAN).digest('hex') }];
   for (const root of [w.artifacts, w.store]) {
     fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
     version(root, 'acceptance-criteria', 1, 'acceptance-criteria.json', CRITERIA);
