@@ -1,5 +1,5 @@
 // The start of a run, which qory writes to the run's inputs.json before the session, and the
-// folder that a verb reads the build plan from. Two members of qory in inputs.json count:
+// folder that a verb reads the build plan from. Three members of qory in inputs.json count:
 // - start_commits, [{"path": "<absolute path of a checkout>", "commit": "<full id>"}], the
 //   commit of each checkout at the start of the run, with the path as the agent sees it.
 //   scope and freeze take the entry whose real path is the real path of the top of the
@@ -11,9 +11,12 @@
 //   does, so that a version that an agent writes into the artifact folder of the session
 //   counts as none. An empty string is a run that pulled no build plans at the start: the
 //   build plan then comes from the artifact folder of the session, as without --inputs.
-// With --inputs, a file without either member exits 3, as one without harness_extensions
-// does: qory writes both in every run. Without --inputs, the base is --base, and the build
-// plan comes from --artifacts, else from the artifact folder of the session.
+// - step_results, the absolute path of the folder of the results of the locked checks that
+//   qory ran in step containers before a Verify session; homeStart reads it (stepsOf).
+// With --inputs, a file without either of the first two members exits 3, as one without
+// harness_extensions does: qory writes both in every run. Without --inputs, the base is
+// --base, and the build plan comes from --artifacts, else from the artifact folder of the
+// session.
 // qory writes the same bytes to the file of the prompt and to $QORY_HARNESS_HOME/inputs.json,
 // which the tool guard keeps from a write in a review session. In a run, run locked reads only
 // the second file (homeStart): --inputs counts only as that file or a file with its bytes.
@@ -216,14 +219,28 @@ module.exports = (lib) => {
     }
   }
 
-  // homeStart returns { inputs, start } for run locked in a run: inputs is the path of
-  // $QORY_HARNESS_HOME/inputs.json, as homeInputs reads it, and start its start, as readStart
-  // returns it. inputs given, the path of --inputs, counts only when its real path is the real
-  // path of that file or its bytes are the bytes of that file. artifacts, the path of
-  // --artifacts, must be the artifact folder of the session when qory.start_artifacts is
-  // empty; planIo tests it against a start_artifacts that is set. Any other file or folder
-  // exits 3. verb is the command that the fix of a missing file names. It parses the bytes
-  // that it compared, and reads the file once.
+  // stepsOf returns { folder, review } of qory, the member qory of inputs.json: folder is
+  // qory.step_results, the absolute path of the folder of the results of the steps that qory
+  // ran in step containers before the session, or null when qory has no such member; review
+  // is true when qory has qory.review_session, as the session of Verify has. A step_results
+  // that is no absolute path throws Missing.
+  function stepsOf(qory) {
+    const review = extensions.isMap(qory.review_session);
+    if (qory.step_results === undefined) return { folder: null, review };
+    if (typeof qory.step_results !== 'string' || !path.isAbsolute(qory.step_results)) {
+      throw fault('qory.step_results in inputs.json is not an absolute path');
+    }
+    return { folder: qory.step_results, review };
+  }
+
+  // homeStart returns { inputs, start, steps } for run locked in a run: inputs is the path of
+  // $QORY_HARNESS_HOME/inputs.json, as homeInputs reads it, start its start, as readStart
+  // returns it, and steps its step results, as stepsOf returns them. inputs given, the path
+  // of --inputs, counts only when its real path is the real path of that file or its bytes are
+  // the bytes of that file. artifacts, the path of --artifacts, must be the artifact folder of
+  // the session when qory.start_artifacts is empty; planIo tests it against a start_artifacts
+  // that is set. Any other file or folder exits 3. verb is the command that the fix of a
+  // missing file names. It parses the bytes that it compared, and reads the file once.
   // shortcut: code that a locked check runs, as a child process, can rewrite the home copy,
   // which qory writes with mode 0644, before a later call reads it; replace it when qory
   // writes the copy where no process of the run can write.
@@ -238,6 +255,7 @@ module.exports = (lib) => {
       }
     }
     const start = readStart(io.cwd, home.file, io.env, home.bytes);
+    const steps = stepsOf(extensions.parseQory(home.bytes, home.file, io.env).qory);
     if (artifacts !== undefined && start.artifacts === null) {
       const folder = path.resolve(io.cwd, artifacts);
       if ((real(folder) || folder) !== lib.artifactFolder(io)) {
@@ -246,7 +264,7 @@ module.exports = (lib) => {
           'another folder.']);
       }
     }
-    return { inputs: home.file, start };
+    return { inputs: home.file, start, steps };
   }
 
   return { readStart, planIo, baseOf, homeInputs, homeStart };

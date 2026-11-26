@@ -3,15 +3,18 @@
 // a repository is never one. A folder above is each folder between a check folder and the top
 // folder, and the top folder. The second run makes a copy of the checkout in which each file
 // of a check folder that the change adds, changes or deletes is as on its base commit, except
-// the locked files and the files that a Files cell of the build plan names by their path. The
-// base of the run's repository is the lock's commit, and the base of a further repository is
-// its commit in qory.start_commits. An untracked file in a check folder is never copied. Every
+// the locked files and the files of put_back.keep of the step manifest of the lock. The base
+// of the run's repository is the lock's commit, and the base of a further repository is its
+// commit in qory.start_commits. An untracked file in a check folder is never copied. Every
 // locked check then runs once more in the copy, and a check whose result differs between the
 // two runs is a finding, as is a binary file that the change adds or changes in a check folder.
-// Each record of the second run has the bases and the SHA-256 of the build plan that it read,
-// and matrix computes both again from the lock and $QORY_HARNESS_HOME/inputs.json (readOf).
+// In Verify, qory makes the copy and runs the checks in it before the session, and the second
+// run reads those results. Each record of the second run has the bases that it read, and
+// matrix computes them again from the lock and $QORY_HARNESS_HOME/inputs.json (readOf). matrix
+// counts a record only when each result that it judged is in the step results (unproven).
 'use strict';
 
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -117,11 +120,92 @@ function aboveOf(folder) {
   }
 }
 
+// stepIds returns the step id of each check of checks, in order: its criterion and the count
+// of the checks of that criterion up to it, such as ac-1-2. The step manifest of the lock names
+// the step of checks[i] so, and qory writes its results to a folder of that name.
+function stepIds(checks) {
+  const seen = new Map();
+  return checks.map((check) => {
+    const criterion = check && typeof check === 'object' ? String(check.criterion) : '';
+    seen.set(criterion, (seen.get(criterion) || 0) + 1);
+    return `${criterion}-${seen.get(criterion)}`;
+  });
+}
+
 module.exports = (lib) => {
   const { Missing, artifactFolder, isObject, writeJson } = lib;
   const starts = require('./start.cjs')(lib);
 
   const short = (commit) => commit.slice(0, 12);
+
+  // manifestOf returns { kept, again, minutes } of the step manifest of lock, as readLock
+  // returns it: kept is the set of the paths of put_back.keep, each from the top of the run's
+  // repository, a path of a further repository below its folder; again is the set of the ids
+  // of put_back.steps, the checks that run a second time; minutes maps the id of each step to
+  // its minutes, the limit that qory gave it. A lock with no step manifest has none of them.
+  function manifestOf(lock) {
+    const manifest = isObject(lock.data.step_manifest) ? lock.data.step_manifest : {};
+    const putBack = isObject(manifest.put_back) ? manifest.put_back : {};
+    const keep = Array.isArray(putBack.keep) ? putBack.keep : [];
+    const folderOfRepo = (name) => {
+      const file = lock.files.find((one) => one.entry.repository === name);
+      return file ? file.folder : path.posix.join('.qory', 'repositories', name);
+    };
+    return {
+      kept: new Set(keep.filter((one) => isObject(one) && typeof one.path === 'string')
+        .map((one) => (typeof one.repository === 'string'
+          ? `${folderOfRepo(one.repository)}/${one.path}` : one.path))),
+      again: new Set((Array.isArray(putBack.steps) ? putBack.steps : [])
+        .filter((one) => typeof one === 'string')),
+      minutes: new Map((Array.isArray(manifest.steps) ? manifest.steps : [])
+        .filter((one) => isObject(one) && typeof one.id === 'string' &&
+          Number.isInteger(one.minutes) && one.minutes > 0)
+        .map((one) => [one.id, one.minutes])),
+    };
+  }
+
+  // sourceOf returns null when source.json of folder, the step results, describes the lock
+  // that lock is, as readLock returns it for def: the artifact type, the version, the file name
+  // and the SHA-256 of the bytes of that file; else the fix and the cause, for verb, the command
+  // that runs again. qory writes source.json for the lock version that it ran.
+  function sourceOf(folder, lock, def, verb) {
+    const lack = 'Report to a member: the step results lack source.json, the lock that qory ' +
+      'ran.';
+    let data = null;
+    try {
+      const file = path.join(folder, 'source.json');
+      if (!fs.lstatSync(file).isFile()) throw new Error('no file');
+      data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch (error) {
+      if (error.code === 'ENOENT') {
+        return [lack, 'The step results have no source.json, so the lock of their results is ' +
+          'unknown.'];
+      }
+    }
+    if (!isObject(data) || typeof data.artifact !== 'string' ||
+      !Number.isInteger(data.version) || typeof data.file !== 'string' ||
+      typeof data.sha256 !== 'string') {
+      return [lack, 'source.json of the step results is no object with artifact, version, file ' +
+        'and sha256, so the lock of their results is unknown.'];
+    }
+    let sha256 = null;
+    try {
+      sha256 = crypto.createHash('sha256').update(fs.readFileSync(path.join(lock.store,
+        def.type, 'main', `v${lock.number}`, def.main))).digest('hex');
+    } catch {
+      // A lock file that cannot be read differs from any source.json.
+    }
+    const shown = (text) => JSON.stringify(brief(printable(text)));
+    const differs = [['artifact', data.artifact, def.type], ['version', data.version,
+      lock.number], ['file', data.file, def.main], ['sha256', data.sha256, sha256]]
+      .find(([, got, want]) => got !== want);
+    if (!differs) return null;
+    const [name, got, want] = differs;
+    const value = (one) => (typeof one === 'number' ? String(one) : shown(one));
+    return [`Pull ${def.type} version ${data.version}, then ${verb} again.`,
+      `source.json of the step results has the ${name} ${value(got)}, and the lock that ` +
+      `${verb} read has ${want === null ? 'no file' : value(want)}.`];
+  }
 
   // descends reports whether the checkout at top has commit and HEAD descends from it.
   const descends = (top, env, commit, head) => Boolean(git.resolve(top, env, commit) && head) &&
@@ -306,11 +390,10 @@ module.exports = (lib) => {
   // a folder above, by real path. status is A, M, D or T from `git diff --name-status`,
   // untracked, or uncommitted for a tracked file that differs from HEAD. checks is the list
   // of the check folders that have the file, which FOLDERS_FILE leaves out. kept is the set
-  // of the paths that a Files cell of the build-plan version of the lock names, from the top
-  // of the run's repository. problem, when set, is the fix and the cause that stop the second
-  // run, as a missing base does: the store lacks the build plan of the lock. resultFile is the
-  // Result file of targeted, which is output, not a file of the change.
-  function layout(io, { top, lock, commits, kept, problem, resultFile, shown, record }) {
+  // of the paths that the second run leaves as HEAD has them, from the top of the run's
+  // repository, as manifestOf returns it. resultFile is the Result file of targeted, which is
+  // output, not a file of the change.
+  function layout(io, { top, lock, commits, kept, resultFile, shown, record }) {
     const byFolder = new Map();
     for (const file of lock.files) {
       if (!byFolder.has(file.folder)) {
@@ -330,7 +413,6 @@ module.exports = (lib) => {
       const above = new Set(['', ...repo.checkFolders.flatMap(aboveOf)]);
       repo.above = [...above].filter((one) => !repo.checkFolders.includes(one)).sort();
       Object.assign(repo, baseOf(io, repo, commits));
-      if (!repo.problem && repo.folder === '' && problem) repo.problem = problem;
       const dirty = repo.problem || repo.folder === '' ? []
         : dirtyOf(repo.top, io.env, repo.repository, 'run locked --second-run');
       if (dirty.length) {
@@ -612,15 +694,14 @@ module.exports = (lib) => {
       (Array.isArray(record.checks) || typeof record.not_run === 'string'));
   }
 
-  // readOf returns null when the record second, as secondRun returns it, read the bases and
-  // the build plan of the start of the run, else the reason that it is not verified. matrix
-  // computes them again: the base of the run's repository is the commit of the lock version
-  // number, as lock --verify reads it; the base of a further repository is its single entry
-  // of qory.start_commits in $QORY_HARNESS_HOME/inputs.json, by the real path of its folder
-  // below top; and the SHA-256 of the build plan is the one that build_plan of the lock
-  // records, which matrix compares with plan_sha256 of second. A lock or an inputs.json
-  // that cannot be read, and a record with no such members, are not verified. A record with no
-  // bases gets the reason that it was written before records had them, by an older harness.
+  // readOf returns null when the record second, as secondRun returns it, read the bases of the
+  // start of the run, else the reason that it is not verified. matrix computes them again: the
+  // base of the run's repository is the commit of the lock version number, as lock --verify
+  // reads it; the base of a further repository is its single entry of qory.start_commits in
+  // $QORY_HARNESS_HOME/inputs.json, by the real path of its folder below top. A lock or an
+  // inputs.json that cannot be read, and a record with no bases, are not verified. A record
+  // with no bases gets the reason that it was written before records had them, by an older
+  // harness.
   function readOf(io, second, number, top) {
     // reasonOf returns the reason for the Missing error, with its cause, the lines after the
     // fix, or its one line.
@@ -653,8 +734,6 @@ module.exports = (lib) => {
         .map((one) => one.commit))];
       return { folder, commit: commits.length === 1 ? commits[0] : null };
     });
-    const sha256 = isObject(lock.data.build_plan) &&
-      typeof lock.data.build_plan.sha256 === 'string' ? lock.data.build_plan.sha256 : null;
     if (second.bases === undefined) {
       return 'The record of run locked --second-run was written before the second run stored ' +
         'its base commits, so it shows nothing.';
@@ -663,12 +742,36 @@ module.exports = (lib) => {
       return 'The record of run locked --second-run has another base commit than the start ' +
         'of the run, so it shows nothing.';
     }
-    // shortcut: qory writes each hidden character of a pulled text file as <U+XXXX>, so a plan
-    // with one has other bytes than the SHA-256 of the lock, and the record is not verified;
-    // replace it when qory writes the bytes of the run API for a pulled file.
-    if (second.plan_sha256 !== sha256) {
-      return 'The record of run locked --second-run has another build plan than the lock ' +
-        'records, so it shows nothing.';
+    return null;
+  }
+
+  // unproven returns null when each check of record, a record of run locked of pass, first or
+  // second, has a result.json in folder, the step results of the run, at <pass>/<id>/ by
+  // stepIds, whose SHA-256 is result_sha256 of the check; else the reason that the record shows
+  // nothing. A check of the second run that did not run again, ran false, has no result. So a
+  // record that the session wrote before the results, or with a result that it did not judge,
+  // counts for nothing.
+  // shortcut: a record whose checks all have ran false needs no result; read put_back.steps
+  // of the lock here when a lock lists fewer steps than checks.
+  function unproven(folder, record, pass) {
+    const checks = Array.isArray(record.checks) ? record.checks : [];
+    const ids = stepIds(checks);
+    const verb = pass === 'first' ? 'run locked' : 'run locked --second-run';
+    for (const [at, check] of checks.entries()) {
+      if (pass === 'second' && isObject(check) && check.ran === false) continue;
+      let bytes = null;
+      try {
+        const file = path.join(folder, pass, ids[at], 'result.json');
+        if (fs.lstatSync(file).isFile()) bytes = fs.readFileSync(file);
+      } catch {
+        // A missing result.json is the reason below.
+      }
+      const sha256 = bytes && crypto.createHash('sha256').update(bytes).digest('hex');
+      if (!isObject(check) || !sha256 || sha256 !== check.result_sha256) {
+        const shown = isObject(check) ? printable(check.path) : String(at + 1);
+        return `The record of ${verb} has a result of locked check \`${shown}\` that is not ` +
+          'in the step results of the run, so it shows nothing.';
+      }
     }
     return null;
   }
@@ -731,8 +834,8 @@ module.exports = (lib) => {
       if (entry.timed_out) {
         reason = reason || `The second run of locked check \`${shown}\` timed out after ` +
           `${entry.seconds} s, so it has no result.`;
-      } else if (!['green', 'red'].includes(entry.state) || (Array.isArray(entry.reasons) &&
-        String(entry.reasons[0]).startsWith('not run:'))) {
+      } else if (!['green', 'red'].includes(entry.state) || entry.no_result === true ||
+        (Array.isArray(entry.reasons) && String(entry.reasons[0]).startsWith('not run:'))) {
         reason = reason || `The second run of locked check \`${shown}\` did not run, so it ` +
           'has no result.';
       } else if (entry.state !== check.state) {
@@ -744,6 +847,6 @@ module.exports = (lib) => {
   }
 
   return { FOLDERS_FILE, layout, dirtyOf, writeReview, makeCopy, firstRun, secondRun, linkedRuns,
-    readOf, againOf, putBackText, binaryText, configText, unreadText, removeCopy, folderOf,
-    printable, brief, fit };
+    readOf, unproven, manifestOf, sourceOf, stepIds, againOf, putBackText, binaryText, configText,
+    unreadText, removeCopy, folderOf, printable, brief, fit };
 };
