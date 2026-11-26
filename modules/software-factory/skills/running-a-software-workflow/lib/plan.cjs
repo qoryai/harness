@@ -385,13 +385,12 @@ module.exports = (lib) => {
   }
 
   // changesOf returns the changed paths of work, a git.checkout, that count as a change: an
-  // untracked result file of the plan is output of a check, not a change.
-  function changesOf(work, plan) {
-    const results = new Set(Object.values(plan.commands).flatMap((row) => {
-      if (!row.resultFile) return [];
-      return [path.isAbsolute(row.resultFile) ? path.relative(work.top, row.resultFile)
-        : path.normalize(row.resultFile)];
-    }));
+  // untracked result file of the plan, or of files when given, is output of a check, not a
+  // change.
+  function changesOf(work, plan, files = Object.values(plan.commands)
+    .map((row) => row.resultFile)) {
+    const results = new Set(files.filter(Boolean).map((file) => (path.isAbsolute(file)
+      ? path.relative(work.top, file) : path.normalize(file))));
     return work.changed.filter((file) => !(work.untracked.has(file) && results.has(file)));
   }
 

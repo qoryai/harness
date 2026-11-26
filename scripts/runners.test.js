@@ -151,7 +151,7 @@ function pulled(dir, newest) {
 }
 
 // checkout makes a checkout with one commit and the build plan as version 1 in
-// .qory/artifacts, and returns its folder.
+// .qory/artifacts, or with no build plan when plan is null, and returns its folder.
 function checkout(plan = PLAN()) {
   count += 1;
   const dir = path.join(tmp, `c${count}`);
@@ -171,6 +171,10 @@ function checkout(plan = PLAN()) {
   sh(dir, 'init', '-q');
   sh(dir, 'add', '-A');
   sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'start');
+  if (plan === null) {
+    write(dir, '.qory/artifacts/index.json', JSON.stringify({ artifacts: [] }));
+    return dir;
+  }
   const version = path.join(dir, '.qory/artifacts/build-plan/main/v1');
   fs.mkdirSync(version, { recursive: true });
   fs.writeFileSync(path.join(version, 'build-plan.md'), plan);
@@ -1964,9 +1968,10 @@ function lockOf(dir, versions) {
   write(dir, '.qory/artifacts/index.json', JSON.stringify(index));
 }
 
-// lockedCheckout returns a checkout with the checks of ac-1 and ac-2 committed and locked.
-function lockedCheckout(more = {}) {
-  const dir = checkout();
+// lockedCheckout returns a checkout with the checks of ac-1 and ac-2 committed and locked, with
+// more as more fields of the lock version, and plan as the build plan of checkout.
+function lockedCheckout(more = {}, plan) {
+  const dir = checkout(plan);
   write(dir, 'tests/ac1.test.js', "if (require('../src/a.js').add(2, 2) !== 4) throw new Error('ac-1');\n");
   write(dir, 'tests/ac2.test.js', "if (require('../src/a.js').add(0, 1) !== 1) throw new Error('ac-2');\n");
   write(dir, 'tests/support.js', 'module.exports = 1;\n');
@@ -4566,9 +4571,19 @@ function verifyRun(dir, { steps = true, review = true, source = {} } = {}) {
   for (const version of index.artifacts.filter((one) => one.type === 'acceptance-lock')
     .flatMap((one) => one.versions)) {
     const file = path.join(store, `acceptance-lock/main/v${version.number}/acceptance-lock.json`);
-    if (fs.existsSync(file)) {
-      version.files = [{ filename: 'acceptance-lock.json', sha256: sha256(file) }];
+    if (!fs.existsSync(file)) continue;
+    // A lock that lock writes has a step manifest, with a Result file for each step.
+    const lock = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!lock.step_manifest && Array.isArray(lock.checks)) {
+      const seen = {};
+      lock.step_manifest = { steps: lock.checks.map((check) => {
+        seen[check.criterion] = (seen[check.criterion] || 0) + 1;
+        return { id: `${check.criterion}-${seen[check.criterion]}`,
+          result_file: 'out/junit.xml' };
+      }) };
+      fs.writeFileSync(file, JSON.stringify(lock));
     }
+    version.files = [{ filename: 'acceptance-lock.json', sha256: sha256(file) }];
   }
   write(dir, '.qory/artifacts/index.json', JSON.stringify(index));
   const newest = index.artifacts.filter((one) => one.type === 'acceptance-lock')
@@ -4974,6 +4989,50 @@ test('run locked --second-run in Verify: judges the second results, and makes no
   assert.equal(differs.lines[0],
     'Put back the files beside locked check ac-1: they change its result.');
   assert.match(differs.lines.at(-1), /with 0 files put back: 0 same, 1 different\.$/);
+});
+
+test('run locked in Verify: reads no build plan, and takes each Result file from the lock',
+  () => {
+    // Catches: a read of the build plan, which the start of Verify lacks.
+    const dir = lockedCheckout({ keep: [], buildPlan: 4, resultFile: 'out/step.xml' }, null);
+    assert.deepEqual(fs.readdirSync(path.join(dir, '.qory/artifacts')).sort(),
+      ['acceptance-lock', 'index.json']);
+    const green = inVerify(dir, {});
+    assert.equal(green.status, 0, green.out + green.err);
+    assert.match(green.lines.at(-1), /^Ran 1 locked check of acceptance-lock version 1 on /);
+    assert.deepEqual([lastRecord(dir).state, lastRecord(dir).build_plan], ['green', 4]);
+    const red = inVerify(dir, { 'ac-1-1': { result: null } });
+    assert.equal(red.status, 1, red.out + red.err);
+    assert.deepEqual(red.lines.slice(0, 2), ['Report to a member: the locked check of ac-1 ' +
+      'wrote no results to the Result file.', '  out/step.xml is the Result file of the step, ' +
+      'so no test counts.']);
+    // A lock with no Result file in its step manifest gives no result.
+    const bare = lockedCheckout({}, null);
+    const file = path.join(bare, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    data.step_manifest = { steps: [] };
+    fs.writeFileSync(file, JSON.stringify(data));
+    const none = inVerify(bare, {});
+    assert.equal(none.status, 1, none.out + none.err);
+    assert.equal(none.lines[0], 'Lock the checks again: the lock has no step manifest.');
+  });
+
+test('run locked --second-run in Verify: reads no build plan', () => {
+  // Catches: a read of the build plan, which the start of Verify lacks.
+  for (const [second, status, last] of [[{}, 0, /: 1 same, 0 different\.$/],
+    [{ 'ac-1-1': { exit: 1, result: junitOf(1, 1) } }, 1, /: 0 same, 1 different\.$/]]) {
+    const { dir } = againCheckout({ plan: null, keep: [] });
+    assert.equal(fs.existsSync(path.join(dir, '.qory/artifacts/build-plan')), false);
+    const run = verifyRun(dir);
+    stepResults(dir, run.folder, 'first');
+    stepResults(dir, run.folder, 'second', second);
+    const first = call(dir, ['run', 'locked'], run);
+    assert.equal(first.status, 0, first.out + first.err);
+    const got = call(dir, ['run', 'locked', '--second-run'], run);
+    assert.equal(got.status, status, got.out + got.err);
+    assert.match(got.lines.at(-1), last);
+    assert.equal(lastRecord(dir).build_plan, 1);
+  }
 });
 
 // ---- scope and freeze with --inputs ----------------------------------------------------

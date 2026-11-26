@@ -46,6 +46,17 @@ const NOT_EXECUTABLE = 126;
 // KEYS returns the key of command_limits_minutes of a kind of the build plan.
 const KEYS = (kind) => (kind === 'targeted' ? 'targeted_checks' : 'fast_checks');
 
+// regular returns the bytes of file when it is a regular file of at most most bytes, else
+// null. A link is never followed.
+function regular(file, most) {
+  try {
+    const stat = fs.lstatSync(file);
+    return stat.isFile() && stat.size <= most ? fs.readFileSync(file) : null;
+  } catch {
+    return null;
+  }
+}
+
 module.exports = (lib) => {
   const { quote } = lib;
 
@@ -339,17 +350,6 @@ module.exports = (lib) => {
       words: lockedWords(criterion), capped }) };
   }
 
-  // regular returns the bytes of file when it is a regular file of at most most bytes, else
-  // null. A link is never followed.
-  function regular(file, most) {
-    try {
-      const stat = fs.lstatSync(file);
-      return stat.isFile() && stat.size <= most ? fs.readFileSync(file) : null;
-    } catch {
-      return null;
-    }
-  }
-
   const sha256Of = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 
   // A result.json of a step that ran, with the members that the judgement reads.
@@ -454,3 +454,4 @@ module.exports = (lib) => {
 };
 
 module.exports.MAX_STEP_BYTES = MAX_STEP_BYTES;
+module.exports.regular = regular;

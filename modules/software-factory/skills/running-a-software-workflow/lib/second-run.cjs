@@ -20,7 +20,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const git = require('./git.cjs');
-const { MAX_STEP_BYTES } = require('./runner.cjs');
+const { MAX_STEP_BYTES, regular } = require('./runner.cjs');
 
 // git's test for a binary file: a NUL byte in the first 8000 bytes of the blob.
 const FIRST_FEW_BYTES = 8000;
@@ -760,7 +760,8 @@ module.exports = (lib) => {
   // stepIds, whose SHA-256 is result_sha256 of the check; else the reason that the record shows
   // nothing. A check of the second run that did not run again, ran false, has no result. So a
   // record that the session wrote before the results, or with a result that it did not judge,
-  // counts for nothing.
+  // counts for nothing. A result.json of more than MAX_STEP_BYTES is not read, as for run
+  // locked.
   // shortcut: a record whose checks all have ran false needs no result; read put_back.steps
   // of the lock here when a lock lists fewer steps than checks.
   function unproven(folder, record, pass) {
@@ -769,13 +770,7 @@ module.exports = (lib) => {
     const verb = pass === 'first' ? 'run locked' : 'run locked --second-run';
     for (const [at, check] of checks.entries()) {
       if (pass === 'second' && isObject(check) && check.ran === false) continue;
-      let bytes = null;
-      try {
-        const file = path.join(folder, pass, ids[at], 'result.json');
-        if (fs.lstatSync(file).isFile()) bytes = fs.readFileSync(file);
-      } catch {
-        // A missing result.json is the reason below.
-      }
+      const bytes = regular(path.join(folder, pass, ids[at], 'result.json'), MAX_STEP_BYTES);
       const sha256 = bytes && crypto.createHash('sha256').update(bytes).digest('hex');
       if (!isObject(check) || !sha256 || sha256 !== check.result_sha256) {
         const shown = isObject(check) ? printable(check.path) : String(at + 1);

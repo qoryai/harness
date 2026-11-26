@@ -174,7 +174,8 @@ no check: they judge those results, and the hashes of the locked files before an
 check come from qory. The change wrote the checkout: a file there can make the call red or
 its record unclean, and no file there makes a check green. A check that ran past the minutes
 that the lock gives its step gets "Make the code that the locked check of ac-1 runs faster,
-or report to a member."
+or report to a member." In Verify, both calls read no build plan: the Result file of each
+check is the one of its step in the step manifest of the lock.
 
 ## Preflight
 

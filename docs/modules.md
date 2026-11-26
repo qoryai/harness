@@ -4531,29 +4531,29 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   runs. Each check runs its command of the lock once, in the top folder of the checkout,
   with no path and no rerun, under the limit of `targeted_checks`, and is green only when
   the command exits 0 and writes the targeted Result file of the build plan anew, with at
-  least 1 test and no skipped or failed test. The build plan comes from the same folder as
-  for `run targeted`. No lock that counts exits 3, and so does a commit in which git tracks
-  a file under `.reports/` of the checkout, with the first line "Remove <file> from the
-  commit, then run locked again." and a second line that lists up to 3 files. One record has
-  every check, and `run_id`, the `QORY_RUN_ID` of the call or null, shows the run that wrote
-  it. In Build, the session runs it beside `lock --verify` as an early warning, because both
-  read a store that the agent can change; in Verify, qory runs the locked checks that bind
-  before the session, and `run locked` judges their results, as the paragraph on Verify
-  below states. In Build, code under test runs inside the check, so it can
-  change a locked file and restore it within one check, and the hashes after the check see
-  only a change still on disk. The only guard against that in this repository is the stop at
-  the end of each check: the script stops the process group of the command and, on Linux,
-  each marked process, so a process left running by accident does not change a file during a
-  later check. Before the lock, `check-reviewer` of `write-acceptance-checks` reports a
-  check whose command or files change the setup of the tests, and a command that runs, or a
-  check that imports, a file whose only use is the tests, such as a helper, that the lock
-  lists neither as a check nor under `support[]`. It reads the files before the lock and
-  watches no run, so no check here looks at what code under test does to a locked file
-  during a check. A change that a check leaves on disk and that a commit takes in counts at
-  the push: the scope check of `build-plan` exits 1 on a committed path outside the Files of
-  the build plan. After the lock, `tamper-reviewer` of Verify reads the diff for a locked
-  file that a change edited, and for a test that it newly skips; it reads only the diff, so
-  it does not see a file that a check changes and restores within one run.
+  least 1 test and no skipped or failed test. In Build, the build plan comes from the same
+  folder as for `run targeted`. No lock that counts exits 3, and so does a commit in which
+  git tracks a file under `.reports/` of the checkout, with the first line "Remove <file>
+  from the commit, then run locked again." and a second line that lists up to 3 files. One
+  record has every check, and `run_id`, the `QORY_RUN_ID` of the call or null, shows the run
+  that wrote it. In Build, the session runs it beside `lock --verify` as an early warning,
+  because both read a store that the agent can change; in Verify, qory runs the locked
+  checks that bind before the session, and `run locked` judges their results, as the
+  paragraph on Verify below states. In Build, code under test runs inside the check, so it
+  can change a locked file and restore it within one check, and the hashes after the check
+  see only a change still on disk. The only guard against that in this repository is the
+  stop at the end of each check: the script stops the process group of the command and, on
+  Linux, each marked process, so a process left running by accident does not change a file
+  during a later check. Before the lock, `check-reviewer` of `write-acceptance-checks`
+  reports a check whose command or files change the setup of the tests, and a command that
+  runs, or a check that imports, a file whose only use is the tests, such as a helper, that
+  the lock lists neither as a check nor under `support[]`. It reads the files before the
+  lock and watches no run, so no check here looks at what code under test does to a locked
+  file during a check. A change that a check leaves on disk and that a commit takes in
+  counts at the push: the scope check of `build-plan` exits 1 on a committed path outside
+  the Files of the build plan. After the lock, `tamper-reviewer` of Verify reads the diff
+  for a locked file that a change edited, and for a test that it newly skips; it reads only
+  the diff, so it does not see a file that a check changes and restores within one run.
   In a run, with `QORY_RUN_ID` set, `run locked`, also with `--second-run`, reads the
   inputs only from `$QORY_HARNESS_HOME/inputs.json`, the copy that qory writes with the
   bytes of the file of the prompt, and which the tool guard keeps from a write in a session
@@ -4573,6 +4573,12 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   copy: the guard reads only the calls of the session, and qory writes the file with mode
   0644.
   In Verify, whose `inputs.json` has `qory.review_session`, `run locked` runs no check.
+  It reads no build plan, which the start of Verify lacks: the Result file of each check
+  is the `result_file` of its step in the step manifest, an untracked Result file is no
+  change of the checkout, and `build_plan` of the record is the build-plan version that
+  the lock records. A lock with no Result file in its step manifest is red with "Lock the
+  checks again: the lock has no step manifest.". `run locked --second-run` reads no build
+  plan in Verify either.
   Before the session, qory ran each step of `step_manifest` of the lock in a step container
   and wrote the results to the folder in `qory.step_results`: for each step,
   `first/<id>/` with `result.json`, `log` and `result`, the bytes of the Result file, and
@@ -4668,21 +4674,20 @@ replace ref, a graft or a commit graph file changes nothing that they read.
      is "Ran no locked check again on <commit>: no file beside the checks differs from
      <base>."
   4. Else, without step results, it makes the copy in a new folder `qory-second-run-*` of
-     the system's temporary
-     folder: a `git clone --shared --no-checkout` of each repository at its HEAD, and a
-     copy of each untracked entry outside the check folders, such as installed
-     dependencies, with each link kept as a link. No `.git`, no Result file of targeted
-     and no part of `.qory` except the further repositories is copied. An untracked file
-     of a check folder is never copied, so a file planted there runs in the first run
-     only. In the copy, the harness removes each added file to put back and checks out
-     each other one from its base. git reads no attributes file outside the repository
+     the system's temporary folder: a `git clone --shared --no-checkout` of each
+     repository at its HEAD, and a copy of each untracked entry outside the check folders,
+     such as installed dependencies, with each link kept as a link. No `.git`, no Result
+     file of targeted and no part of `.qory` except the further repositories is copied. An
+     untracked file of a check folder is never copied, so a file planted there runs in the
+     first run only. In the copy, the harness removes each added file to put back and checks
+     out each other one from its base. git reads no attributes file outside the repository
      for the copy, such as `$XDG_CONFIG_HOME/git/attributes` or the system one, and no
-     global excludes file. It then runs every locked check, as `run locked` runs
-     it, and hashes the locked files of the copy before each check and after the last. It
-     removes the copy at the end of the call, also when the call fails or a check left a
-     read-only folder in it. A copy that stays prints one line to stderr, such as "Remove
-     /tmp/qory-second-run-x1 by hand: the second run left its copy there (EACCES).". A
-     copy that cannot be made exits 3, such as "Make the untracked files of the checkout
+     global excludes file. It then runs every locked check, as `run locked` runs it, and
+     hashes the locked files of the copy before each check and after the last. It removes
+     the copy at the end of the call, also when the call fails or a check left a read-only
+     folder in it. A copy that stays prints one line to stderr, such as "Remove
+     /tmp/qory-second-run-x1 by hand: the second run left its copy there (EACCES).". A copy
+     that cannot be made exits 3, such as "Make the untracked files of the checkout
      readable, then run locked --second-run again.".
   5. A check whose result, green or red, differs from the first run gets "Put back
      checks/runner-settings: it changes the result of locked check ac-1.", or with more
@@ -5163,7 +5168,8 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     checks in `qory.step_results` has the SHA-256 `result_sha256` of the check, so a record
     that the session wrote before qory wrote the results, or with other results,
     counts for nothing: "The record of run locked has a result of locked check
-    `<path>` that is not in the step results of the run, so it shows nothing.". A run
+    `<path>` that is not in the step results of the run, so it shows nothing.". A
+    `result.json` of more than 1 MiB is not read, as `run locked` reads none. A run
     with no `qory.step_results`, or whose `source.json` describes another lock than
     version `<N>`, counts no record: "No record of run locked can be checked against the
     step results of the run:" and the cause. The same holds for each record of the second

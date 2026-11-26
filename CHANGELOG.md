@@ -94,7 +94,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   no `plan_sha256`, and `run locked` no longer compares the HEAD of each further
   repository before and after its checks. `tamper-reviewer` reads the log of each locked
   check. The harness needs a qory that runs `before_session` steps and writes
-  `qory.step_results`.
+  `qory.step_results`. In Verify, `run locked` and `run locked --second-run` read no build
+  plan, which the start of Verify lacks: the Result file of each check comes from the step
+  manifest, and a lock with no Result file there is red with "Lock the checks again: the
+  lock has no step manifest.". `matrix` reads a `result.json` of at most 1 MiB, as `run
+  locked` does.
 - The tool guard denies an agent's redirect to a brace list of more than one word, such as
   `> checks/{a,b}.check`, because zsh writes to each word. A brace list of one word, a quoted
   brace, a command with no brace and a brace list in the body of a here-document that `cat` or

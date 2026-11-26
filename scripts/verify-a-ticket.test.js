@@ -781,6 +781,20 @@ test('matrix: a record whose result is not in the step results counts for nothin
     { result_sha256: undefined })] }], evidence: DEMO_1 });
   assert.equal(matrix(unrecorded).status, 0);
   assert.equal(reasonOf4(unrecorded), reasonOf4(absent));
+  // A result.json of more than 1 MiB is not read, as run locked reads none, and a result.json
+  // of 1 MiB is.
+  // Catches: a read with no size limit.
+  for (const size of [1024 * 1024 + 1, 1024 * 1024]) {
+    const text = JSON.stringify({ id: 'ac-4-1' });
+    const large = text + ' '.repeat(size - text.length);
+    const big = work({ records: [{ checks: [check('ac-4', 'green', { result_sha256:
+      crypto.createHash('sha256').update(large).digest('hex') })] }], evidence: DEMO_1,
+    results: false });
+    write(path.join(big.steps, 'first', 'ac-4-1', 'result.json'), large);
+    assert.equal(matrix(big).status, 0);
+    if (size > 1024 * 1024) assert.equal(reasonOf4(big), reasonOf4(absent));
+    else assert.equal(stateOf4(big), 'met', reasonOf4(big));
+  }
   // A second run whose result changed counts for nothing, nor do its findings.
   const second = work({ ...green, second: [{ state: 'red', checks: [again('ac-4', 'red',
     { result_sha256: 'f'.repeat(64) })] }, { checks: [again('ac-4', 'green',

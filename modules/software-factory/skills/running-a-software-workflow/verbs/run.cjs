@@ -219,11 +219,13 @@ module.exports = (lib) => {
   // io with the folder of the build plan, as start.planIo returns it. again is the start of
   // the run, as start.readStart returns it, for the second run of `--second-run`, else false.
   // steps is the folder of qory.step_results in Verify, else null: then no check runs, and
-  // readChecks judges the result of each check that qory ran before the session.
+  // readChecks judges the result of each check that qory ran before the session. In Verify
+  // the call reads no build plan, which the start of Verify lacks: the Result files and the
+  // kept files come from the step manifest of the lock, and the record has the build-plan
+  // version that the lock records.
   function runLocked(io, pinned, criteria, inputs, again, steps) {
     const { lockType, readLock, changedFiles } = lib.lockReader;
-    const plan = lib.readPlan(pinned);
-    const row = plan.commands.targeted;
+    const plan = steps ? null : lib.readPlan(pinned);
     const work = git.checkout(Missing, io);
     // A record under .reports/ that git tracks is no record of this call, and matrix ignores
     // it; the call refuses a commit that tracks one, so the writer learns it at once.
@@ -255,7 +257,13 @@ module.exports = (lib) => {
       throw new Missing(`Give run locked a criterion that ${lock.what} locks.\n${unknown[0]} ` +
         'has no check.');
     }
-    const changed = lib.changesOf(work, plan);
+    // The Result file of the checks: of each step of the step manifest in Verify, else of
+    // targeted in the build plan.
+    const stepFiles = steps && !lock.differs ? [...secondRuns.manifestOf(lock).results.values()]
+      : [];
+    const row = plan && plan.commands.targeted;
+    const planned = steps ? stepFiles[0] : row && row.resultFile;
+    const changed = steps ? lib.changesOf(work, null, stepFiles) : lib.changesOf(work, plan);
     // Each further repository of the lock counts for a clean run too, with its paths under
     // .qory.
     const further = [...new Set(lock.files.map((one) => one.folder).filter(Boolean))];
@@ -268,7 +276,9 @@ module.exports = (lib) => {
       verb: 'run', kind: 'locked', run_id: io.env.QORY_RUN_ID || null, criteria,
       lock: lock.version.number, commit: work.commit,
       clean: changed.length === 0 && dirty.length === 0 && !work.excluded,
-      build_plan: plan.version,
+      build_plan: plan ? plan.version
+        : (isObject(lock.data) && isObject(lock.data.build_plan) &&
+          lock.data.build_plan.version) || null,
       at: new Date().toISOString(), ...(again ? { second_run: true } : {}),
     };
     // done writes the record with the entries of findings in one list, and prints each
@@ -291,7 +301,9 @@ module.exports = (lib) => {
       return done('red', problems, `Ran no locked check ${where}: ` +
         `${plural(problems.length, 'finding')} on the files of ${lock.what}.`);
     }
-    const resultFile = row && row.resultFile && runner.relative(work.top, row.resultFile);
+    // shortcut: the review list leaves out the Result file of the first step only, as the
+    // lock gives every step one Result file; take each when steps can differ.
+    const resultFile = planned && runner.relative(work.top, planned);
     // The second run writes the folders and the changed files for the tamper review first, so
     // that the review has them also when no check runs again.
     const folders = again ? secondRuns.layout(io, { top: work.top, lock, commits: again.commits,
@@ -302,6 +314,11 @@ module.exports = (lib) => {
     if (again) {
       Object.assign(base, { bases: folders.map((repo) => ({ folder: repo.folder,
         commit: repo.base || null })) });
+    }
+    if (!resultFile && steps) {
+      return done('red', [['Lock the checks again: the lock has no step manifest.', 'qory ' +
+        'runs the locked checks from the step manifest of the lock, so no check has a ' +
+        'result.']], none);
     }
     if (!resultFile) {
       return done('red', [['Set the Result file of targeted in the build plan to a path in the ' +
