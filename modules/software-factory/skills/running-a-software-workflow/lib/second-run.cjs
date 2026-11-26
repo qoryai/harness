@@ -655,9 +655,10 @@ module.exports = (lib) => {
   const binaryText = (file, id) => `Remove ${printable(file)}: the review cannot read a ` +
     `binary file beside locked check ${id}.`;
 
-  // configText returns the finding of a file of isTreeConfig beside check id.
-  const configText = (file, id) => `Remove ${printable(file)}: it changes how git writes the ` +
-    `files beside locked check ${id}.`;
+  // configText returns the finding of a file of isTreeConfig beside check id, which the change
+  // deletes when deleted is true.
+  const configText = (file, id, deleted = false) => `${deleted ? 'Restore' : 'Remove'} ` +
+    `${printable(file)}: it changes how git writes the files beside locked check ${id}.`;
 
   // againOf returns { findings } of the criterion id from the record second, as secondRun
   // returns it, and the checks of the first record, each a finding of a result that differs,
@@ -681,7 +682,8 @@ module.exports = (lib) => {
       const binary = Array.isArray(entry.binary) ? entry.binary : [];
       binaries.push(...binary.map((file) => binaryText(file, id)));
       const config = Array.isArray(entry.tree_config) ? entry.tree_config : [];
-      configs.push(...config.map((file) => configText(file, id)));
+      const deleted = Array.isArray(entry.tree_config_deleted) ? entry.tree_config_deleted : [];
+      configs.push(...config.map((file) => configText(file, id, deleted.includes(file))));
       if (entry.ran === false) continue;
       if (entry.timed_out) {
         reason = reason || `The second run of locked check \`${shown}\` timed out after ` +

@@ -3882,6 +3882,24 @@ test('run locked --second-run: a .gitattributes in a check folder blocks the che
     }
   });
 
+test('run locked --second-run: a deleted .gitattributes is the finding, with Restore', () => {
+  // Catches: a deleted file of isTreeConfig left out, or given the line of an added file.
+  const attribute = 'checks/fixture eol=crlf\n';
+  for (const file of ['checks/.gitattributes', '.gitattributes']) {
+    const { dir } = againCheckout({ more: { [file]: attribute } });
+    sh(dir, 'rm', '-q', file);
+    commitAll(dir, 'drop');
+    const got = twice(dir, { first: 1 });
+    assert.equal(got.status, 1, `${file}: ${got.out}`);
+    assert.equal(got.lines[0], `Restore ${file}: it changes how git writes the files beside ` +
+      'locked check ac-1.', file);
+    assert.deepEqual([lastRecord(dir).checks[0].tree_config,
+      lastRecord(dir).checks[0].tree_config_deleted], [[file], [file]], file);
+    const listed = folders(dir)[0].files.find((one) => one.path === file);
+    assert.deepEqual([listed.status, listed.tree_config], ['D', true], file);
+  }
+});
+
 test('run locked --second-run: takes no criterion and runs only beside run locked', () => {
   // Catches: no usage error for a criterion or another kind.
   const { dir } = againCheckout();

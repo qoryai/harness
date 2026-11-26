@@ -570,6 +570,16 @@ test('matrix: a check whose second run differs is not met, with the put-back fin
   assert.equal(rows(verification(config)).at(-1)[2], 'Remove .gitattributes: it changes how ' +
     'git writes the files beside locked check ac-4. Locked check `tests/ac-4.test.js` ' +
     'passed: exit 0, 2 tests.');
+  // A deleted one gets a line that starts with Restore.
+  // Catches: the line of an added file for each file, which tells Build to remove a file
+  // that the change deleted.
+  const deleted = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
+    second: { checks: [again('ac-4', 'green', { tree_config: ['.gitattributes'],
+      tree_config_deleted: ['.gitattributes'] })] } });
+  assert.equal(matrix(deleted).status, 0);
+  assert.equal(rows(verification(deleted)).at(-1)[2], 'Restore .gitattributes: it changes how ' +
+    'git writes the files beside locked check ac-4. Locked check `tests/ac-4.test.js` ' +
+    'passed: exit 0, 2 tests.');
   // The same result in both runs is no finding.
   const same = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
     second: { checks: [again('ac-4', 'green')] } });

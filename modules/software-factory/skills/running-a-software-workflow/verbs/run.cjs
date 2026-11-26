@@ -427,7 +427,7 @@ module.exports = (lib) => {
     if (problem) return stop(problem.problem, `Ran no locked check again ${where}.`);
     const full = (repo, file) => shown(repo.folder ? `${repo.folder}/${file}` : file);
     const entryOf = (repo, one) => ({ repo, checks: one.checks, untracked:
-      one.status === 'untracked', path: full(repo, one.path) });
+      one.status === 'untracked', deleted: one.status === 'D', path: full(repo, one.path) });
     // A committed or uncommitted change comes before an untracked file, such as a cache that
     // a runner writes beside its tests, so that a finding names a change of the work first.
     const back = folders.flatMap((repo) => repo.files.filter((one) => one.put_back)
@@ -454,16 +454,21 @@ module.exports = (lib) => {
     const whole = (line, file) => (line.includes(secondRuns.printable(file)) ? []
       : [`The path is ${secondRuns.printable(file)}.`]);
     const linesOf = (list, text) => checks.flatMap((check) => beside(check, list).map((one) => {
-      const line = secondRuns.fit((file) => text(file, check.criterion), one.path);
+      const line = secondRuns.fit((file) => text(file, check.criterion, one.deleted), one.path);
       return [line, ...whole(line, one.path)];
     }));
     const binaryLines = [...linesOf(binary, secondRuns.binaryText),
       ...linesOf(config, secondRuns.configText)];
+    // configOf returns the members of the record of check for the files of config beside it.
+    const configOf = (check) => {
+      const near = beside(check, config);
+      return { tree_config: near.map((one) => one.path),
+        tree_config_deleted: near.filter((one) => one.deleted).map((one) => one.path) };
+    };
     if (!back.length) {
       const results = checks.map((check) => ({ criterion: check.criterion,
         path: shown(check.path), command: check.command, ran: false, put_back: [],
-        binary: beside(check, binary).map((one) => one.path),
-        tree_config: beside(check, config).map((one) => one.path) }));
+        binary: beside(check, binary).map((one) => one.path), ...configOf(check) }));
       return done(binaryLines.length ? 'red' : 'green', binaryLines,
         `Ran no locked check again ${where}: no file beside the checks differs from ` +
         `${folders.length > 1 ? 'its base commit' : short(base)}.`, { ...extra, checks: results });
@@ -485,8 +490,7 @@ module.exports = (lib) => {
       const ordered = [...back].sort((a, b) => a.untracked - b.untracked ||
         near.has(b) - near.has(a));
       return { ...one, ran: true, put_back: ordered.map((entry) => entry.path),
-        binary: beside(checks[at], binary).map((entry) => entry.path),
-        tree_config: beside(checks[at], config).map((entry) => entry.path) };
+        binary: beside(checks[at], binary).map((entry) => entry.path), ...configOf(checks[at]) };
     });
     const before = (one) => firstOf(checks[results.indexOf(one)]);
     const noState = results.filter((one) => one.timed_out || one.reasons[0] === NOT_RUN ||

@@ -4560,8 +4560,11 @@ replace ref, a graft or a commit graph file changes nothing that they read.
      `.GitAttributes`, is a finding of each check at or below its folder when the change
      adds, changes or deletes it, or when it is untracked
      in a folder above, also when git ignores it: "Remove .gitattributes: it changes how
-     git writes the files beside locked check ac-1.". Such a file has `tree_config: true`
-     in `.reports/check-folders.json`. A path in a line has each control character
+     git writes the files beside locked check ac-1.", and for a deleted one "Restore
+     .gitattributes: it changes how git writes the files beside locked check ac-1.". Such
+     a file has `tree_config: true` in `.reports/check-folders.json`, and the record lists
+     it in `tree_config` of each check, and a deleted one also in `tree_config_deleted`.
+     A path in a line has each control character
      escaped, as `\n`, so a newline in a file name does not split the line. A check that
      timed out or did not run in the copy has no result. The last line is "Ran 2 locked
      checks again on 4e1c9b0a21ff with 1 file put back: 1 same, 1 different.", with ", 1
