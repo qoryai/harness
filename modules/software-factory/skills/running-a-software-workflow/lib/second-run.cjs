@@ -619,7 +619,9 @@ module.exports = (lib) => {
   // of qory.start_commits in $QORY_HARNESS_HOME/inputs.json, by the real path of its folder
   // below top; and the build plan is the version of the lock in the folder of
   // qory.start_artifacts, else in the artifact folder of the session. A lock or an inputs.json
-  // that cannot be read, and a record with no such members, are not verified.
+  // that cannot be read, and a record with no such members, are not verified: a record with no
+  // bases has a reason of its own, as a version of the harness wrote it before records had
+  // them.
   function readOf(io, second, number, top) {
     // reasonOf returns the reason for the Missing error, with its cause, the lines after the
     // fix, or its one line.
@@ -663,6 +665,10 @@ module.exports = (lib) => {
       } catch (error) {
         if (!(error instanceof Missing)) throw error;
       }
+    }
+    if (second.bases === undefined) {
+      return 'The record of run locked --second-run was written before the second run stored ' +
+        'its base commits, so it shows nothing.';
     }
     if (JSON.stringify(second.bases) !== JSON.stringify(bases)) {
       return 'The record of run locked --second-run has another base commit than the start ' +

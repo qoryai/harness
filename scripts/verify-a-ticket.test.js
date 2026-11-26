@@ -683,9 +683,12 @@ test('matrix: a second run whose base differs from the start of the run is not v
   assert.equal(matrix(forged).status, 0);
   assert.equal(reasonOf4(forged), OTHER_BASE);
   // A record with no bases, as an older version wrote it, is not verified either.
+  // Catches: the reason of another base commit, which sends a member to look for a commit
+  // that does not differ.
   const old = work({ ...green, second: { bases: undefined } });
   assert.equal(matrix(old).status, 0);
-  assert.equal(reasonOf4(old), OTHER_BASE);
+  assert.equal(reasonOf4(old), 'The record of run locked --second-run was written before the ' +
+    'second run stored its base commits, so it shows nothing.');
   // A further repository: its base is its single entry of qory.start_commits in the home.
   const further = '.qory/repositories/example-org/web';
   const lock = { checks: [{ criterion: 'ac-4', path: 'tests/ac-4.test.js', sha256: LOCKED_SHA,

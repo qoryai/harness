@@ -5036,8 +5036,10 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     with "The record of run locked --second-run has another build plan than the start of
     the run, so it shows nothing."; and a lock or a copy in the harness home that cannot be
     read, with "The record of run locked --second-run cannot be checked against the start
-    of the run:" and the cause. A record with no `bases` or no `plan_sha256` is not
-    verified either. A criterion that the first run shows as not met stays `not_met`;
+    of the run:" and the cause. A record with no `bases`, as an older harness wrote it, is
+    not verified, with "The record of run locked --second-run was written before the
+    second run stored its base commits, so it shows nothing.", and one with no
+    `plan_sha256` is not verified either. A criterion that the first run shows as not met stays `not_met`;
   - a criterion whose check is `Demo: <title>`: the newest `demo-evidence` of the scenario
     with that title in the store. With a verdict `passed` on the commit of HEAD and film or
     pictures, it is `met`, with the evidence `Demo video: scenario-N` or
