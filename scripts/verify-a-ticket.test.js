@@ -430,8 +430,8 @@ exit 1
       criteria: [], lock: 1, commit, clean: true, build_plan: 1, at: '2026-11-21T10:00:09Z',
       second_run: true, first: first.id, state: 'green', reasons: [],
       checks: (Array.isArray(first.checks) ? first.checks : []).map((one) => ({
-        criterion: one.criterion, path: one.path, command: one.command, ran: false,
-        put_back: [], binary: [] })), bases: [{ folder: '', commit }], ...fields });
+        criterion: one.criterion, path: one.path, command: one.command, state: one.state,
+        ran: true, put_back: [], binary: [] })), bases: [{ folder: '', commit }], ...fields });
   }
   for (const record of full) proveSteps(steps, record, results);
   full.forEach((record, at) => write(path.join(store, '.reports', 'runs',
@@ -697,12 +697,17 @@ test('matrix: with no second run that counts, a met criterion is not verified', 
 });
 
 test('matrix: a newer record of the second run never counts as the first run', () => {
-  // Catches: no filter of the second run among the first records.
+  // Catches: no filter of the second run among the first records, which makes ac-4 not met.
+  // A check of the second run that did not run again has no result: the lock lists every
+  // step in put_back.steps.
+  // Catches: a check with ran false that counts with no result.
   const wk = work({ records: [{ checks: [check('ac-4', 'green')] }],
     second: { state: 'red', checks: [{ ...check('ac-4', 'red'), ran: false, put_back: [],
       binary: [] }] } });
   assert.equal(matrix(wk).status, 0);
-  assert.equal(rows(verification(wk)).at(-1)[1], 'met');
+  assert.equal(reasonOf4(wk), 'The record of run locked --second-run has a result of locked ' +
+    'check `tests/ac-4.test.js` that is not in the step results of the run, so it shows ' +
+    'nothing.');
 });
 
 // reasonOf4 returns the reason of ac-4 in the verification.json of wk, or null when ac-4 has
@@ -791,6 +796,8 @@ test('matrix: a record whose result is not in the step results counts for nothin
       crypto.createHash('sha256').update(large).digest('hex') })] }], evidence: DEMO_1,
     results: false });
     write(path.join(big.steps, 'first', 'ac-4-1', 'result.json'), large);
+    write(path.join(big.steps, 'second', 'ac-4-1', 'result.json'),
+      JSON.stringify({ id: 'ac-4-1', pass: 'second' }));
     assert.equal(matrix(big).status, 0);
     if (size > 1024 * 1024) assert.equal(reasonOf4(big), reasonOf4(absent));
     else assert.equal(stateOf4(big), 'met', reasonOf4(big));

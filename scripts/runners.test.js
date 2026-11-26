@@ -4896,6 +4896,101 @@ test('run locked in Verify: no qory.step_results exits 3 with its fix first, and
     [['green', false], ['green', false]]);
 });
 
+test('run in a review session: no kind runs a command from the checkout, with or without ' +
+  'QORY_RUN_ID', () => {
+  // Catches: Verify told by QORY_RUN_ID alone, and run targeted, lint, types or build that run
+  // a command of the change in a review session.
+  const dir = lockedCheckout();
+  commitFiles(dir, 'break', { 'src/a.js': 'exports.add = () => 0;\n' });
+  for (const [options, member] of [[{}, 'review_session'],
+    [{ review: false }, 'step_results'], [{ steps: false }, 'review_session']]) {
+    for (const id of ['run_1', '']) {
+      const run = verifyRun(dir, options);
+      run.env.QORY_RUN_ID = id;
+      for (const kind of ['targeted', 'lint', 'types', 'build']) {
+        const got = call(dir, ['run', kind], run);
+        assert.equal(got.status, 3, `${kind} ${member} ${id}: ${got.out}`);
+        assert.deepEqual(got.lines.slice(0, 2), [`Run ${kind} in Build: a review session runs no ` +
+          'command from the checkout.', `  $QORY_HARNESS_HOME/inputs.json has qory.${member}, ` +
+          'so the session reviews the change and runs no code from it.']);
+      }
+    }
+  }
+  // With no QORY_RUN_ID, run locked reads the step results, and runs no check.
+  const run = verifyRun(dir);
+  run.env.QORY_RUN_ID = '';
+  stepResults(dir, run.folder);
+  const got = call(dir, ['run', 'locked'], run);
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.deepEqual(lastRecord(dir).checks.map((one) => [one.state, one.step]),
+    [['green', 'ac-1-1'], ['green', 'ac-2-1']]);
+  const none = verifyRun(dir, { steps: false });
+  none.env.QORY_RUN_ID = '';
+  assert.equal(call(dir, ['run', 'locked'], none).lines[0], 'Run Verify on a qory that runs the ' +
+    'locked checks before the session.');
+  // qory.step_results with no qory.review_session reads the step results too.
+  const steps = verifyRun(dir, { review: false });
+  stepResults(dir, steps.folder);
+  assert.equal(call(dir, ['run', 'locked'], steps).status, 0);
+  assert.deepEqual(lastRecord(dir).checks.map((one) => one.step), ['ac-1-1', 'ac-2-1']);
+  // A home whose inputs.json has neither member, as in Build, runs the command; a home with
+  // no inputs.json is a session outside a run.
+  const build = verifyRun(dir, { steps: false, review: false });
+  assert.equal(call(dir, ['run', 'lint'], build).status, 0);
+  // A home inputs.json that is no JSON stops every kind.
+  fs.writeFileSync(path.join(build.home, 'inputs.json'), '{');
+  const broken = call(dir, ['run', 'lint'], build);
+  assert.equal(broken.status, 3, broken.out);
+  assert.equal(broken.lines[0], 'Give --inputs the inputs.json that qory wrote for the run.');
+  fs.renameSync(path.join(build.home, 'inputs.json'), path.join(build.home, 'gone.json'));
+  build.env.QORY_RUN_ID = '';
+  assert.equal(call(dir, ['run', 'lint'], build).status, 0);
+});
+
+test('run locked in Verify: a result.json, log or result that is a link, or too large, is read ' +
+  'as none', () => {
+  // Catches: a link followed out of the step results, and a cause that says a link or a large
+  // file is missing.
+  const dir = lockedCheckout();
+  const lack = 'Report to a member: the step results lack the result of the locked check of ' +
+    'ac-1.';
+  const other = '  first/ac-1-1 has a result.json that is no regular file of at most 1 MiB, ' +
+    'so the check has no result.';
+  for (const how of ['link', 'large']) {
+    const run = verifyRun(dir);
+    stepResults(dir, run.folder);
+    const file = path.join(run.folder, 'first/ac-1-1/result.json');
+    if (how === 'link') {
+      fs.renameSync(file, `${file}.real`);
+      fs.symlinkSync(`${file}.real`, file);
+    } else {
+      fs.writeFileSync(file, `${fs.readFileSync(file, 'utf8')}${' '.repeat(1024 * 1024)}`);
+    }
+    const got = call(dir, ['run', 'locked', 'ac-1'], run);
+    assert.equal(got.status, 1, got.out);
+    assert.deepEqual(got.lines.slice(0, 2), [lack, other], how);
+    assert.deepEqual([lastRecord(dir).checks[0].no_result, lastRecord(dir).checks[0].result_sha256],
+      [true, null]);
+  }
+  for (const name of ['result', 'log']) {
+    const run = verifyRun(dir);
+    stepResults(dir, run.folder);
+    const file = path.join(run.folder, 'first/ac-1-1', name);
+    fs.renameSync(file, `${file}.real`);
+    fs.symlinkSync(`${file}.real`, file);
+    const got = call(dir, ['run', 'locked', 'ac-1'], run);
+    const [entry] = lastRecord(dir).checks;
+    if (name === 'result') {
+      assert.equal(got.status, 1, got.out);
+      assert.equal(got.lines[0], 'Report to a member: the locked check of ac-1 wrote no results ' +
+        'to the Result file.');
+    } else {
+      assert.equal(got.status, 0, got.out);
+      assert.equal('log' in entry, false);
+    }
+  }
+});
+
 test('run locked in Verify: a missing or broken source.json exits 3 with its fix first', () => {
   // Catches: results read with no proof of the lock that qory ran.
   const dir = lockedCheckout();

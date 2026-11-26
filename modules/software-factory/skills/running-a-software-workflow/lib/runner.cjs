@@ -409,7 +409,14 @@ module.exports = (lib) => {
       changed: [], log: null, ...found([finding]), ...more });
     const bytes = regular(path.join(dir, 'result.json'), MAX_STEP_BYTES);
     if (!bytes) {
-      return red(words.noResult(place, 'has no result.json'), { noResult: true });
+      let found = true;
+      try {
+        fs.lstatSync(path.join(dir, 'result.json'));
+      } catch {
+        found = false;
+      }
+      return red(words.noResult(place, found ? 'has a result.json that is no regular file of ' +
+        `at most ${MAX_STEP_BYTES / 1024 / 1024} MiB` : 'has no result.json'), { noResult: true });
     }
     const sha256 = sha256Of(bytes);
     let data = null;

@@ -12,8 +12,9 @@
 // There `run locked` judges the first results, and `run locked --second-run` the second
 // (lib/second-run.cjs), and no check runs in the session. In a run, run locked reads the start
 // of the run only from $QORY_HARNESS_HOME/inputs.json (lib/start.cjs, homeStart), with or
-// without --second-run. A run whose inputs.json has qory.review_session, as Verify's has, and
-// no qory.step_results exits 3.
+// without --second-run, as it does in a review session with no QORY_RUN_ID. A session whose
+// inputs.json has qory.review_session, as Verify's has, and no qory.step_results exits 3, and
+// in a review session run targeted, lint, types and build exit 3.
 'use strict';
 
 const path = require('node:path');
@@ -93,8 +94,19 @@ module.exports = (lib) => {
     return null;
   }
 
+  // In a review session, whose $QORY_HARNESS_HOME/inputs.json has qory.review_session or
+  // qory.step_results, with QORY_RUN_ID set or not, no kind starts a command from the
+  // checkout: targeted, lint, types and build exit 3, and run locked reads the step results.
   function run(io, kind, paths, given, artifacts, again = false) {
-    const home = kind === 'locked' && io.env.QORY_RUN_ID
+    const session = starts.sessionOf(io, kind === 'locked' ? 'run locked' : `run ${kind}`);
+    const member = session && (session.review ? 'review_session'
+      : session.folder ? 'step_results' : null);
+    if (member && kind !== 'locked') {
+      throw new Missing(`Run ${kind} in Build: a review session runs no command from the ` +
+        'checkout.', [`$QORY_HARNESS_HOME/inputs.json has qory.${member}, so the session ` +
+        'reviews the change and runs no code from it.']);
+    }
+    const home = kind === 'locked' && (io.env.QORY_RUN_ID || member)
       ? starts.homeStart(io, given, artifacts) : null;
     const inputs = home ? home.inputs : given;
     const start = home ? home.start : starts.readStart(io.cwd, inputs, io.env);

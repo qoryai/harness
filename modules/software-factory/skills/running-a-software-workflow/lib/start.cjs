@@ -233,6 +233,25 @@ module.exports = (lib) => {
     return { folder: qory.step_results, review };
   }
 
+  // sessionOf returns { folder, review } of $QORY_HARNESS_HOME/inputs.json of io.env, as
+  // stepsOf returns them, whether QORY_RUN_ID is set or not, or null when QORY_HARNESS_HOME is
+  // no absolute path or the home has no inputs.json, as in a session outside a run. An
+  // inputs.json that is a link, no regular file, too large or no JSON throws Missing, as
+  // homeInputs and readStart do, for verb.
+  function sessionOf(io, verb) {
+    const home = io.env.QORY_HARNESS_HOME;
+    if (typeof home !== 'string' || !path.isAbsolute(home)) return null;
+    try {
+      fs.lstatSync(path.join(home, HOME_FILE));
+    } catch {
+      return null;
+    }
+    const { file, bytes } = homeInputs(io.env, verb);
+    const got = extensions.parseQory(bytes, file, io.env);
+    if (got.problem) throw fault(got.problem);
+    return stepsOf(extensions.isMap(got.qory) ? got.qory : {});
+  }
+
   // homeStart returns { inputs, start, steps } for run locked in a run: inputs is the path of
   // $QORY_HARNESS_HOME/inputs.json, as homeInputs reads it, start its start, as readStart
   // returns it, and steps its step results, as stepsOf returns them. inputs given, the path
@@ -241,9 +260,9 @@ module.exports = (lib) => {
   // the session when qory.start_artifacts is empty; planIo tests it against a start_artifacts
   // that is set. Any other file or folder exits 3. verb is the command that the fix of a
   // missing file names. It parses the bytes that it compared, and reads the file once.
-  // shortcut: code that a locked check runs, as a child process, can rewrite the home copy,
-  // which qory writes with mode 0644, before a later call reads it; replace it when qory
-  // writes the copy where no process of the run can write.
+  // shortcut: in Build, code that a locked check runs, as a child process, can rewrite the
+  // home copy, which qory writes with mode 0644, before a later call reads it; replace it when
+  // qory writes the copy where no process of the run can write.
   function homeStart(io, given, artifacts, verb = 'run locked') {
     const home = homeInputs(io.env, verb);
     if (given !== undefined) {
@@ -267,7 +286,7 @@ module.exports = (lib) => {
     return { inputs: home.file, start, steps };
   }
 
-  return { readStart, planIo, baseOf, homeInputs, homeStart };
+  return { readStart, planIo, baseOf, homeInputs, homeStart, sessionOf };
 };
 
 module.exports.ARTIFACTS_USAGE = ARTIFACTS_USAGE;

@@ -353,8 +353,8 @@ module.exports = (lib) => {
   // that it cannot write there, such as a submodule, each of which it marks unread: the
   // review cannot read them. A path with a .. segment, which would lead out of the copy,
   // stops the call before any file is written.
-  // shortcut: code that a check runs can still make a file writable, or replace it, and
-  // change it; replace the copy with one that qory writes outside the session.
+  // shortcut: in Build, code that a check runs can still make a file writable, or replace it,
+  // and change it; replace the copy with one that qory writes outside the session.
   function writeReview(io, repos, id) {
     const root = path.join(artifactFolder(io), REVIEW_FOLDER, id);
     const further = repos.filter((one) => one.folder !== '' && !one.problem);
@@ -758,18 +758,15 @@ module.exports = (lib) => {
   // unproven returns null when each check of record, a record of run locked of pass, first or
   // second, has a result.json in folder, the step results of the run, at <pass>/<id>/ by
   // stepIds, whose SHA-256 is result_sha256 of the check; else the reason that the record shows
-  // nothing. A check of the second run that did not run again, ran false, has no result. So a
-  // record that the session wrote before the results, or with a result that it did not judge,
-  // counts for nothing. A result.json of more than MAX_STEP_BYTES is not read, as for run
-  // locked.
-  // shortcut: a record whose checks all have ran false needs no result; read put_back.steps
-  // of the lock here when a lock lists fewer steps than checks.
+  // nothing. So a record that the session wrote before the results, or with a result that it
+  // did not judge, counts for nothing, as does a check of the second run that did not run
+  // again, ran false: the lock lists every step in put_back.steps. A result.json of more than
+  // MAX_STEP_BYTES is not read, as for run locked.
   function unproven(folder, record, pass) {
     const checks = Array.isArray(record.checks) ? record.checks : [];
     const ids = stepIds(checks);
     const verb = pass === 'first' ? 'run locked' : 'run locked --second-run';
     for (const [at, check] of checks.entries()) {
-      if (pass === 'second' && isObject(check) && check.ran === false) continue;
       const bytes = regular(path.join(folder, pass, ids[at], 'result.json'), MAX_STEP_BYTES);
       const sha256 = bytes && crypto.createHash('sha256').update(bytes).digest('hex');
       if (!isObject(check) || !sha256 || sha256 !== check.result_sha256) {
