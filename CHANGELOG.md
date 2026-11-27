@@ -1519,7 +1519,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Surface rules: a module can ship `surface-rules.json`, rows that map a glob to a surface
   such as `browser-screens`. `checks.cjs surfaces --files <file>` prints each surface that
   the files of a change reach, with the module of its rule, and each file that no rule
-  matches as unknown. `panel` reads no surface rules.
+  matches as unknown.
 
 ### Changed
 

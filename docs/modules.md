@@ -1190,7 +1190,7 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   the count of the rest. `--files` is read as for `panel`. It reads the surface rules that
   "Surface rules" lists and writes no file. It exits 0, or 3 when the file of `--files` or
   a file of rules cannot be read or breaks its form, or when the session has no harness
-  home, and 2 on wrong arguments.
+  home, and 2 on wrong arguments. No skill of the harness has a step that runs it.
 - `checks.cjs fixes`: the session of a run alone runs it once, after a `qory work-item show`
   that exited with 0. It runs `work-item show` again and reads `verdict`, the work item's
   newest verdict, which can come from an earlier run or stage. The verdict counts only when

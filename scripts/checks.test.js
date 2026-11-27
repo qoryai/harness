@@ -5602,7 +5602,7 @@ test('findings of 4 lines or more stop before 200 lines, and the last line count
     'Fix the findings above and run the check again: 2 more are not shown.']);
 });
 
-// ---- The folders of the composed modules and their check commands --------------------------
+// ---- The folders of the composed modules ---------------------------------------------------
 
 const { moduleFolders } =
   require('../modules/core/skills/running-a-workflow/lib/module-folders.cjs');

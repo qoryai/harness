@@ -3,7 +3,7 @@
 
 const path = require('node:path');
 
-const { cut, plural } = require('../lib/base.cjs');
+const { plural, short } = require('../lib/base.cjs');
 const { readRules, reach } = require('../lib/surfaces.cjs');
 const { changed } = require('./panel.cjs');
 
@@ -11,13 +11,13 @@ const { changed } = require('./panel.cjs');
 const MOST_UNKNOWN = 20;
 
 function surfaces(io, file) {
-  const rules = readRules(io.plugin, io.env, 'surfaces');
+  const rules = readRules(io.plugin, io.env);
   const paths = changed(path.resolve(io.cwd, file));
   const found = reach(rules, paths);
   const lines = found.reached.map((entry) => `Surface: ${entry.surface}, from the rules of ` +
     `${entry.module}: ${plural(entry.files.length, 'file')} of the change.`);
   for (const one of found.unknown.slice(0, MOST_UNKNOWN)) {
-    lines.push(`Unknown: ${cut(one, 60)}: no surface rule matches it.`);
+    lines.push(`Unknown: ${short(one, 60)}: no surface rule matches it.`);
   }
   if (found.unknown.length > MOST_UNKNOWN) {
     lines.push(`Unknown: ${plural(found.unknown.length - MOST_UNKNOWN, 'more file')} of the ` +
