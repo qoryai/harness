@@ -125,13 +125,14 @@ and has it reviewed, and a stack without that module has no such skill.
 1. Run `<skill folder>/checks.cjs demo check --inputs <inputs>`.
    - With 0 and a last line that starts with "No demo script to write", skip the rest of
      this section.
-   - With 1 and the first line "Add the module browser-screens to the stack, then run
-     another round.", the approved demo scenarios have a scenario, and the harness has no
-     skill `scripting-demos`. Start no agent, and end as "Points" of `running-a-workflow`
-     lists, with one `run_again` point. Its text is "The demo scenarios need a module that
-     scripts browser screens, which the stack of this workspace lacks, so the run wrote no
-     demo script." and its `fix` is "Add the module browser-screens to the stack, then run
-     another round." Print the first line of `demo check` in your output.
+   - With 1 and the first line "Add a module that ships the skill scripting-demos, such as
+     browser-screens, then run another round.", the approved demo scenarios have a
+     scenario, and the harness has no skill `scripting-demos`. Start no agent, and end as
+     "Points" of `running-a-workflow` lists, with one `run_again` point. Its text is "The
+     demo scenarios need a module that scripts demos, which the stack of this workspace
+     lacks, so the run wrote no demo script." and its `fix` is "Add a module that ships the
+     skill scripting-demos, such as browser-screens, then run another round." Print the
+     first line of `demo check` in your output.
    - With 1 and another first line, a script that exists breaks a rule: the skill
      `scripting-demos` corrects it.
    - With 0 and a last line that starts with "Review the change to the demo script", a

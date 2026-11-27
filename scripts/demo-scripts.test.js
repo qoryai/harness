@@ -1,14 +1,13 @@
 // Tests of the verb demo of running-a-software-workflow and of the module browser-screens:
-// demo check, which fails a stack with a demo scenario and no skill scripting-demos, and
-// demo surface, which tells Shape whether the stack has a surface module, and so whether Shape
-// writes demo scenarios, and demo write, which builds the demo script of a scenario from the
-// actions of the demo author and the approved scenario, so that no agent types a title or an
-// expected result. scripts/check.sh runs them.
+// demo check, which fails a stack with a demo scenario and no skill scripting-demos, and demo
+// write, which builds the demo script of a scenario from the actions of the demo author and the
+// approved scenario, so that no agent types a title or an expected result. scripts/check.sh runs
+// them.
 'use strict';
 
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -29,6 +28,12 @@ const AT = '2026-11-15T09:00:00Z';
 const ACTIONS_2 = '\\.demo\\/scenario-2\\.actions\\.json';
 const FIX_SCENARIO_2 =
   'Fix the scenario scenario-2 in the demo scenarios, then run another round.';
+// NO_MODULE is the fix of demo check when no module of the stack ships scripting-demos.
+const NO_MODULE = 'Add a module that ships the skill scripting-demos, such as browser-screens, ' +
+  'then run another round.';
+// ONE_SCENARIO is the demo scenarios with scenario-2 removed, so one scenario is left.
+const ONE_SCENARIO = SCENARIOS.replace(/### scenario-2[\s\S]*$/,
+  '### scenario-2: Read the closed day\n\nRemoved, because the day moved to tests.\n');
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'demo-scripts-test-')));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -90,7 +95,7 @@ function call(root, argv, plugin = CORE, deps = {}) {
     plugin, cwd: tmp, artifacts: [root], firstLine: first.firstLine, ...deps,
   });
   first.check(status, err);
-  return { status, out, lines: out.split('\n').filter(Boolean) };
+  return { status, out, err, lines: out.split('\n').filter(Boolean) };
 }
 
 // withoutScreens returns a plugin folder with core and software-factory beside it, as the home
@@ -142,7 +147,7 @@ test('demo check fails with the fix when a scenario exists and no module ships s
     const got = call(artifacts(), ['demo', 'check'], withoutScreens());
     assert.equal(got.status, 1, got.out);
     assert.deepEqual(got.lines, [
-      'Add the module browser-screens to the stack, then run another round.',
+      NO_MODULE,
       '  The approved demo scenarios, version 1, have 2 scenarios, and no module of the ' +
         'composed harness ships the skill scripting-demos.',
       'Wrote no demo script.']);
@@ -204,23 +209,46 @@ function composed(withModule) {
   return checkout;
 }
 
-test('demo surface in a composed harness: the line follows the module browser-screens', () => {
-  for (const withModule of [true, false]) {
-    const checkout = composed(withModule);
-    // The checks script of the runtime folder, and of the harness folder of the compose.
-    for (const folder of ['.claude', '.qory/harness']) {
-      const out = execFileSync('node', [path.join(checkout, folder,
-        'skills/running-a-workflow/checks.cjs'), 'demo', 'surface'], { cwd: checkout })
-        .toString().trim();
-      assert.equal(out, withModule
-        ? 'The stack has a surface module: Shape writes demo scenarios.'
-        : 'The stack has no surface module: Shape writes no demo scenarios, and plans each ' +
-          'criterion as Tests.', `${folder}, with the module ${withModule}`);
+test('demo check in a composed harness with one scenario: the exit follows browser-screens',
+  () => {
+    for (const withModule of [true, false]) {
+      const checkout = composed(withModule);
+      const root = artifacts(ONE_SCENARIO);
+      // The checks script of the runtime folder, and of the harness folder of the compose.
+      for (const folder of ['.claude', '.qory/harness']) {
+        const got = spawnSync('node', [path.join(checkout, folder,
+          'skills/running-a-workflow/checks.cjs'), 'demo', 'check', '--artifacts', root],
+        { cwd: checkout, encoding: 'utf8' });
+        const where = `${folder}, with the module ${withModule}`;
+        assert.equal(got.status, withModule ? 0 : 1, `${where}\n${got.stdout}${got.stderr}`);
+        assert.equal(got.stdout.split('\n')[0], withModule
+          ? 'Write the demo script of scenario-1, from version 1 of the demo scenarios.'
+          : NO_MODULE, where);
+      }
     }
-  }
+  });
+
+// The default artifact folders are a stub here that counts each read, so no run of this test
+// reads a real default folder.
+test('demo check and demo run with --artifacts read that folder, and never a default one', () => {
+  let reads = 0;
+  const defaults = { [Symbol.iterator]() { reads += 1; return [][Symbol.iterator](); } };
+  const root = artifacts(ONE_SCENARIO);
+  const at = (argv) => call(root, argv, CORE, { artifacts: defaults });
+  const got = at(['demo', 'check', '--artifacts', root]);
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual(got.lines,
+    ['Write the demo script of scenario-1, from version 1 of the demo scenarios.']);
+  const none = at(['demo', 'check', '--artifacts', path.join(fresh(), 'none')]);
+  assert.equal(none.status, 3, none.out);
+  assert.match(none.out, /^Pull the work item's artifacts first: no artifact folder exists\./);
+  const run = at(['demo', 'run', 'scenario-1', '--artifacts', root]);
+  assert.equal(run.status, 3, run.out);
+  assert.match(run.out, /^Run demo write scenario-1, then run demo run again\./);
+  assert.equal(reads, 0);
 });
 
-test('demo surface reads no folder beside a plugin folder that is no module of the home', () => {
+test('demo check reads no folder beside a plugin folder that is no module of the home', () => {
   const root = fresh();
   const plugin = path.join(root, 'plugin');
   fs.mkdirSync(path.join(plugin, 'skills'), { recursive: true });
@@ -230,11 +258,15 @@ test('demo surface reads no folder beside a plugin folder that is no module of t
   }
   fs.mkdirSync(path.join(root, 'other/skills/scripting-demos'), { recursive: true });
   fs.writeFileSync(path.join(root, 'other/skills/scripting-demos/SKILL.md'), 'x\n');
-  const surface = () => call(fresh(), ['demo', 'surface'], plugin).lines[0];
-  assert.match(surface(), /^The stack has no surface module/);
+  const check = () => call(artifacts(ONE_SCENARIO), ['demo', 'check'], plugin);
+  const without = check();
+  assert.equal(without.status, 1, without.out);
+  assert.equal(without.lines[0], NO_MODULE);
   fs.mkdirSync(path.join(plugin, 'skills/scripting-demos'));
   fs.writeFileSync(path.join(plugin, 'skills/scripting-demos/SKILL.md'), 'x\n');
-  assert.match(surface(), /^The stack has a surface module/);
+  const within = check();
+  assert.equal(within.status, 0, within.out);
+  assert.match(within.lines[0], /^Write the demo script of scenario-1/);
 });
 
 test('demo write builds the title, the expected results and the evidence from the scenario', () => {
@@ -418,8 +450,16 @@ test('a session on a test application writes one script per scenario, with made 
     ['No demo script to write: each scenario has one.']);
 });
 
-test('demo takes surface, check, write or run with a scenario id, and no other argument', () => {
-  for (const argv of [['demo'], ['demo', 'surface', 'x'], ['demo', 'check', 'x'], ['demo', 'write'],
+test('demo surface is no verb: it exits 2 with the usage of demo', () => {
+  const got = call(artifacts(), ['demo', 'surface']);
+  assert.equal(got.status, 2, got.err);
+  assert.equal(got.out, '');
+  assert.match(got.err, /^Give demo check, or demo write or demo run with a scenario id\.\n/);
+  assert.doesNotMatch(got.err, /surface/);
+});
+
+test('demo takes check, write or run with a scenario id, and no other argument', () => {
+  for (const argv of [['demo'], ['demo', 'surface'], ['demo', 'check', 'x'], ['demo', 'write'],
     ['demo', 'run'], ['demo', 'run', 'x'], ['demo', 'check', 'scenario-1', 'scenario-2'],
     ['demo', 'write', 'scenario-0'], ['demo', 'write', 'scenario-1', 'x'], ['demo', 'other']]) {
     assert.equal(call(artifacts(), argv).status, 2, argv.join(' '));
