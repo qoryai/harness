@@ -8,12 +8,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- `checks.cjs notes <agent> --tree --inputs <input file>` picks the role notes for the files
-  of the whole working folder, as the listers of the registry list them: each skill may add
-  one, and the first that returns a list sets the files. `running-a-software-workflow` adds
-  a lister of the files that `git ls-files` lists. plan-the-build and Explore run it before
-  each start of the code explorer that reads files. With no `target` in the input file, the
-  start gets no role note and the script reads nothing in the working folder:
+- `checks.cjs notes <agent> --tree` picks the role notes for the files of the whole working
+  folder, as the listers of the registry list them: each skill may add one, and the first
+  that returns a list sets the files. `running-a-software-workflow` adds a lister of the
+  files that `git ls-files` lists. plan-the-build and Explore run it before each start of
+  the code explorer that reads files. Explore adds `--inputs <input file>`, so a start of a
+  run with no `target` in the input file reads nothing in the working folder and gets
   `No role note: the run has no target, so <agent> starts with no files.` With no lister,
   the line is `No role note: no module of the stack lists files.`, and when no lister lists
   the working folder it is `No role note: no module lists files in this working folder.`

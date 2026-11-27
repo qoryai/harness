@@ -180,12 +180,14 @@ function notesFile(agent, attached, left, bodies) {
 // recorded with no name, so that its report is never compared with the role notes of an
 // earlier start. A start with no file, whose work has no files, gets no role note. With tree
 // set, the files of the work are those that the listers of the registry list in the working
-// folder, and only when the inputs.json at inputs has a target: a run with none reads
-// nothing there, not even the harness home. The listers run in the order of the registry,
+// folder. With inputs too, only when the inputs.json at inputs has a target: a run with none
+// reads nothing there, not even the harness home. inputs is read for target alone, so with
+// no inputs the call reads the working folder. The listers run in the order of the registry,
 // and only when a role note lists a role of agent; the first that returns a list sets the
 // files, and a lister that returns no list passes the files on to the next.
 function notes(io, agent, { file, tree = false, inputs } = {}) {
-  const target = tree ? hasTarget(path.resolve(io.cwd, inputs)) : null;
+  let target = null;
+  if (tree) target = inputs === undefined || hasTarget(path.resolve(io.cwd, inputs));
   const home = io.env.QORY_HARNESS_HOME;
   const files = file !== undefined || target === true;
   if (!home && files) {
@@ -276,7 +278,7 @@ function writeText(target, text) {
 module.exports = {
   verbs: {
     notes: {
-      usage: ['notes <agent> [--files <file> | --tree --inputs <file>]'],
+      usage: ['notes <agent> [--files <file> | --tree [--inputs <file>]]'],
       args(io, what, rest) {
         if (!STARTED.test(what || '')) {
           return 'Give an agent as <agent> or <prefix>:<agent>.\nThe argument is ' +
@@ -285,9 +287,10 @@ module.exports = {
         if (rest.length === 0) return null;
         const file = (flag, at) => rest[at - 1] === flag && rest[at] !== undefined &&
           !rest[at].startsWith('--');
-        if ((rest.length !== 2 || !file('--files', 1)) &&
-          (rest.length !== 3 || rest[0] !== '--tree' || !file('--inputs', 2))) {
-          return 'Give notes the agent, and --files <file>, --tree --inputs <file> or ' +
+        const tree = rest[0] === '--tree' && (rest.length === 1 ||
+          (rest.length === 3 && file('--inputs', 2)));
+        if ((rest.length !== 2 || !file('--files', 1)) && !tree) {
+          return 'Give notes the agent, and --files <file>, --tree, --tree --inputs <file> or ' +
             `nothing.\nThe arguments are ${quote(rest.join(' '))}.`;
         }
         return null;

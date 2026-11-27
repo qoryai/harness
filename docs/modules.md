@@ -162,25 +162,29 @@ is 0 for the nearest layer and 1 more for each step outward.
 
 Before each start of an agent, the session runs `checks.cjs notes <agent>`, with
 `--files <file>` when the work has files. When the work is the whole working folder, as for
-`code-explorer` in Explore and plan-the-build, the session runs it with
-`--tree --inputs <input file>` in place of `--files`. The files of the work are then those
-that the registry's listers list in the working folder. The listers run in the order of the
-registry, only when a role note lists a role of the agent, and the first that returns a list
-sets the files. `lib/tracked-files.cjs` of `running-a-software-workflow` lists the files
-that `git ls-files` lists there, and returns `null` outside a git work tree and when git
-does not start. With no `target` in the input file, the script reads nothing in the working
-folder or the harness home, and the start gets no role note. With no lister, the line is
-`No role note: no module of the stack lists files.`, and when no lister returns a list, it
-is `No role note: no module lists files in this working folder.` The files of the
-destinations and of `.qory/repositories` are not on the list. The script picks the role
-notes whose roles include a role of the agent and whose paths match a file of the work. It
-takes at most 3, the nearest layer first and, in one layer, in the order of
-`role-notes.json`, and lists the others as left out. A role note has at most 256 KB, and
-none of the invisible or control characters that the draft checks list. The script writes
-the text of each picked role note, in a code fence, to `.notes/<agent>-<k>.md` of the
-artifact folder, where `<k>` is 1 more than the starts of the agent that the script recorded
-in the run. The session passes that file to the agent. The file is outside `.reports`,
-because the guard of `.reports` denies a shell command that reads it on some runtimes.
+`code-explorer` in Explore and plan-the-build, the session runs it with `--tree` in place of
+`--files`. The files of the work are then those that the registry's listers list in the
+working folder. The listers run in the order of the registry, only when a role note lists a
+role of the agent, and the first that returns a list sets the files. `lib/tracked-files.cjs`
+of `running-a-software-workflow` lists the files that `git ls-files` lists there, and
+returns `null` outside a git work tree and when git does not start. Explore adds
+`--inputs <input file>`, because a workspace that Explore runs in may have no repository:
+with no `target` in the input file, the script reads nothing in the working folder or the
+harness home, and the start gets no role note. plan-the-build adds no `--inputs`, because
+qory writes no `target` to the input file of a run without a run code, such as a run from a
+run key, and the checkout is still the target there. The script reads only `target` from the
+input file. With no lister, the line is `No role note: no module of the stack lists files.`,
+and when no lister returns a list, it is
+`No role note: no module lists files in this working folder.` The files of the destinations
+and of `.qory/repositories` are not on the list. The script picks the role notes whose roles
+include a role of the agent and whose paths match a file of the work. It takes at most 3,
+the nearest layer first and, in one layer, in the order of `role-notes.json`, and lists the
+others as left out. A role note has at most 256 KB, and none of the invisible or control
+characters that the draft checks list. The script writes the text of each picked role note,
+in a code fence, to `.notes/<agent>-<k>.md` of the artifact folder, where `<k>` is 1 more
+than the starts of the agent that the script recorded in the run. The session passes that
+file to the agent. The file is outside `.reports`, because the guard of `.reports` denies a
+shell command that reads it on some runtimes.
 
 The script records each start in `.reports/note-starts.json`, under the run, with the names
 of its role notes and the SHA-256 of its notes file. The guard of `.reports` keeps the

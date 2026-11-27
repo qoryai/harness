@@ -476,7 +476,21 @@ test('notes --tree: the files that git tracks in the working folder pick the rol
   assert.match(tree(run, DEVELOPER, elsewhere).lines[0], /^Role note: typescript-naming /);
 });
 
-test('notes --tree: a run with no target reads nothing in the working folder', () => {
+test('notes --tree: with no --inputs, a run with no target reads the working folder', () => {
+  // qory writes no target to the inputs of a run without a run code, such as a run from a run
+  // key, and the checkout is still the target of plan-the-build there.
+  const run = treeSetup({ tracked: ['src/app.ts'], target: false });
+  const result = call(run.deps, ['notes', DEVELOPER, '--tree']);
+  assert.equal(result.status, 0, result.out);
+  assert.match(result.lines[0], /^Role note: typescript-naming /);
+  // The call reads no input file: one that does not exist changes nothing.
+  fs.renameSync(run.inputs, `${run.inputs}.gone`);
+  const again = call(run.deps, ['notes', DEVELOPER, '--tree']);
+  assert.equal(again.status, 0, again.out);
+  assert.match(again.lines[0], /^Role note: typescript-naming /);
+});
+
+test('notes --tree --inputs: a run with no target reads nothing in the working folder', () => {
   const run = treeSetup({ tracked: ['src/app.ts'], target: false });
   const result = tree(run);
   assert.equal(result.status, 0, result.out);
@@ -610,16 +624,17 @@ test('notes --tree: a broken repository, or unreadable inputs, exit 3 with the f
     false);
 });
 
-test('notes --tree: --tree needs --inputs and stands without --files', () => {
+test('notes --tree: --tree takes --inputs <file> or nothing, and stands without --files', () => {
   const run = treeSetup({ tracked: ['src/app.ts'] });
-  for (const rest of [['--tree'], ['--tree', '--inputs'], ['--inputs', run.inputs, '--tree'],
+  for (const rest of [['--tree', run.inputs], ['--tree', '--inputs'],
+    ['--inputs', run.inputs, '--tree'], ['--tree', '--files', 'files.txt'],
     ['--tree', '--inputs', '--files'], ['--files', 'files.txt', '--tree'],
     ['--trees', '--inputs', run.inputs], ['--files', '--inputs', run.inputs],
     ['--tree', '--inputs', run.inputs, '--files', 'files.txt']]) {
     const result = call(run.deps, ['notes', DEVELOPER, ...rest]);
     assert.equal(result.status, 2, rest.join(' '));
     assert.match(result.err + result.out,
-      /Give notes the agent, and --files <file>, --tree --inputs <file> or nothing\./);
+      /Give notes the agent, and --files <file>, --tree, --tree --inputs <file> or nothing\./);
   }
 });
 

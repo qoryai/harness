@@ -586,13 +586,14 @@ Before each start of an agent, run `<skill folder>/checks.cjs notes <agent>`. Wh
 has files, such as the files that a writer's deliverable lists or the files of the change
 that a reviewer reviews, write those paths to `<folder>/.notes/<agent>-files.txt`, one per
 line, from the top of the working folder, and add `--files <that file>`. When the work is
-the whole working folder, such as an explorer's, add `--tree --inputs <input file>` in place
-of `--files`: the script matches the files that a module lists in the working folder. It
-lists no file when the input file has no `target`, or when no module lists files there. The
-script prints each role note that applies, at most 3, and its last line shows the path of
-the notes file, or that the start has no role note. Pass the notes file's absolute path to
-the agent in the start prompt, and tell the agent to read it first. A role note is not one
-of "the notes" of the work item.
+the whole working folder, such as an explorer's, add `--tree` in place of `--files`: the
+script matches the files that a module lists in the working folder. It lists no file when no
+module lists files there. When the workflow reads the working folder only for a run with a
+target, add `--inputs <input file>` after `--tree`: the script then lists no file when the
+input file has no `target`. The script prints each role note that applies, at most 3, and
+its last line shows the path of the notes file, or that the start has no role note. Pass the
+notes file's absolute path to the agent in the start prompt, and tell the agent to read it
+first. A role note is not one of "the notes" of the work item.
 
 Each agent lists the name of every role note in its notes file under "Role notes read:" in
 its report, one `- <name>` line each, directly under the heading. The report check counts
