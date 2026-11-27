@@ -184,9 +184,10 @@ check is the one of its step in the step manifest of the lock. They read the loc
 that `source.json` of the step results names, and stop when its bytes have another SHA-256
 than `source.json` lists. A Result file that the commit under review has is red with `Remove
 "out/junit.xml" from the commit: the locked checks write it.`, because its bytes show no run
-of the check, and so is a committed link on a folder of its path. A failed `git ls-tree` in
-that look-up is red with no result: "Report to a member: git failed on the commit under
-review for the locked check of ac-1." In a session whose input file or file of `--inputs`
+of the check, and so is a committed link on a folder of its path. A git fault in that
+look-up, a failed `git ls-tree` or a further repository whose HEAD git cannot read, is red
+with no result: "Report to a member: git failed on the commit under review for the locked
+check of ac-1." In a session whose input file or file of `--inputs`
 has `qory.review_session` or `qory.step_results`, every other kind of `run` exits 3 with its
 kind in "Run lint in Build: a review session runs no command from the checkout.", and
 `probe` with "Run probe in Build: a review session runs no command from the checkout." `run
@@ -199,7 +200,8 @@ review session, `run targeted` and `probe` exit 3 with "Write each check with "n
 "branch-commits", and run none: Verify runs each check first.", `run lint`, `run types` and
 `run build` with the kind of the call in "Run no lint on this checkout: Verify runs the
 locked checks first.", and `run locked` with "Run no check on this checkout: Verify runs the
-locked checks first.". A `qory.workflow` with no `name` puts every workflow under the rule,
+locked checks first.". `probe` then ends with "Checked nothing: the rule for Build's commits
+stops probe.". A `qory.workflow` with no `name` puts every workflow under the rule,
 and in Verify, off the base, `run locked` then exits 3 with "Run Verify on a qory that
 writes qory.workflow.name: the rule for Build's commits stops run locked."
 

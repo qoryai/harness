@@ -197,7 +197,15 @@ module.exports = (lib) => {
     if (member) throw starts.inReview('probe', member);
     const start = starts.readStart(io.cwd, inputs, io.env);
     if (start.review) throw starts.inReview('probe', start.review, true);
-    branches.stopOff(io, 'probe');
+    // Off the base, the last line names the rule, as no input of the probe is at fault.
+    try {
+      branches.stopOff(io, 'probe');
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+      io.print([[error.message, ...error.more].join('\n')], 'Checked nothing: the rule for ' +
+        'Build\'s commits stops probe.');
+      return 3;
+    }
     const plan = lib.readPlan(starts.planIo(io, artifacts, start));
     const row = plan.commands.targeted;
     const work = git.checkout(Missing, io);

@@ -122,11 +122,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   checks write it.`. qory's `stop` and `refused` lines are cut to 100 characters with their
   control characters escaped. A committed link on a folder of the path of the Result file,
   such as `out` to `fake/` beside a committed `fake/junit.xml`, is red with that line too.
-  A Result file with `//` in its path is looked up without it, and a `git ls-tree` that
-  fails in that look-up is red with no result, with "Report to a member: git failed on the
-  commit under review for the locked check of ac-1.". `lock` and `lock --verify` stop on a
-  step manifest with `//` in a path, with "Lock the checks again: the step manifest has a
-  path with //.".
+  A Result file with `//` in its path is looked up without it, and a git fault in that
+  look-up, a failed `git ls-tree` or a further repository whose HEAD git cannot read, is red
+  with no result, with "Report to a member: git failed on the commit under review for the
+  locked check of ac-1.". `lock` and `lock --verify` stop on a step manifest with `//` in a
+  path, with "Lock the checks again: the step manifest has a path with //.".
   In a review session, whose `$QORY_HARNESS_HOME/inputs.json` has `qory.review_session` or
   `qory.step_results`, with or without `QORY_RUN_ID`, or whose file of `--inputs` has one of
   them, `run targeted`, `run lint`, `run types` and `run build` exit 3 with the kind of the
@@ -1676,8 +1676,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   runs each check first.", `run lint`, `run types` and `run build` with the kind of the call
   in "Run no lint on this checkout: Verify runs the locked checks first.", and `run locked`
   with "Run no check on this checkout: Verify runs the locked checks first.", each after the
-  stops of a review session. A check of `acceptance-lock` has exactly one of `failed_with`
-  and `"not_run": "branch-commits"`; a check with neither or both gets "Set exactly one of
+  stops of a review session. `probe` then ends with "Checked nothing: the rule for Build's
+  commits stops probe.". A check of `acceptance-lock` has exactly one of `failed_with` and
+  `"not_run": "branch-commits"`; a check with neither or both gets "Set exactly one of
   failed_with and not_run in /checks/0 of acceptance-lock.json.", the line of each `oneOf`
   whose forms each require one member. `lock` takes a new check off the base only with
   `not_run`, and every other new check only with `failed_with`: "Set "not_run":

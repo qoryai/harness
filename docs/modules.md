@@ -4642,8 +4642,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   locked` with "Run no check on this checkout: Verify runs the locked checks first.", each
   after the stops of a review session and before any command runs, with the cause "The start
   commit is <12 digits>, and the commit where the work branch was cut is <12 digits>: the
-  checkout can have Build's commits.", where a missing commit is `unknown`. The harness
-  needs a qory that writes both `qory.workflow.name` and `qory.branch_base`. With no
+  checkout can have Build's commits.", where a missing commit is `unknown`. `probe` then
+  ends with "Checked nothing: the rule for Build's commits stops probe.". The harness needs
+  a qory that writes both `qory.workflow.name` and `qory.branch_base`. With no
   `qory.branch_base`, every round of a workflow under the rule is off the base. With a
   `qory.workflow` that has no `name`, the rule applies to every workflow: off the base, `run
   targeted`, `run lint`, `run types`, `run build`, `run locked` and `probe` exit 3 in every
@@ -4697,15 +4698,17 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   commit under review has, in its repository, is red with `Remove "out/junit.xml" from the
   commit: the locked checks write it.`, because its bytes show no run of the check. So is a
   committed link on a folder of its path, such as `out` to `fake/` beside a committed
-  `fake/junit.xml`, by the mode 120000 that `git ls-tree` lists: `git cat-file` follows no
-  link in a tree. The line names the Result file, not the link. A path with `//` is looked
-  up without it, and a `git ls-tree` that fails in the look-up is red with no result:
-  "Report to a member: git failed on the commit under review for the locked check of ac-1.".
-  A step
-  container that lacks a tool gives "Report to a member: the step container lacks a tool
-  that the locked check of ac-1 needs.", a signal "Fix the code so that the locked check of
-  ac-1 ends with no signal, or report to a member.", and another exit than 0 with no failed
-  test "Fix the code so that the locked check of ac-1 exits 0, or report to a member.". A
+  `fake/junit.xml`, by the mode 120000 that `git ls-tree` lists: `git ls-tree` of the file
+  descends through no link. The line names the Result file, not the link. A path with `//`
+  is looked up without it, and a git fault in the look-up, a failed `git ls-tree` or a
+  further repository whose HEAD git cannot read, is red with no result: "Report to a member:
+  git failed on the commit under review for the locked check of ac-1.", with a cause line
+  such as "The HEAD of example-org/web could not be read, so the check has no result.". A
+  step container that lacks a tool gives "Report to a member: the step container lacks a
+  tool that the locked check of ac-1 needs.", a signal "Fix the code so that the locked
+  check of ac-1 ends with no signal, or report to a member.", and another exit than 0 with
+  no failed test "Fix the code so that the locked check of ac-1 exits 0, or report to a
+  member.". A
   step that ran out of memory is red with "Make the code that the locked check of ac-1 runs
   use less memory, or report to a member.", and a timeout with "Make the code that the
   locked check of ac-1 runs faster, or report to a member." and "The locked check of ac-1

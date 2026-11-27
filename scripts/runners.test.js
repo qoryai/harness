@@ -4948,6 +4948,48 @@ test('run locked in Verify: a failed git ls-tree of the Result file is red, with
   }
 });
 
+test('run locked in Verify: a failed git look-up of a Result file in the top folder is red', () => {
+  // Catches: a look-up of the file itself whose git fault reads as an absent file, which a
+  // Result file with no folder above it never looks up again.
+  const dir = lockedCheckout();
+  const file = path.join(dir, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
+  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')),
+    step_manifest: { steps: [{ id: 'ac-1-1', result_file: 'r.xml' }] } }));
+  const real = childProcess.execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' })
+    .trim();
+  const run = verifyRun(dir);
+  stepResults(dir, run.folder);
+  assert.equal(call(dir, ['run', 'locked', 'ac-1'], run).status, 0);
+  write(path.join(run.home, 'bin'), 'git', '#!/bin/sh\nfor arg in "$@"; do [ "$arg" = ls-tree ] ' +
+    `&& exit 128; done\nexec '${real}' "$@"\n`);
+  fs.chmodSync(path.join(run.home, 'bin', 'git'), 0o755);
+  const got = call(dir, ['run', 'locked', 'ac-1'], run);
+  assert.equal(got.status, 1, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), ['Report to a member: git failed on the commit under ' +
+    'review for the locked check of ac-1.', `  git ls-tree on ${sh(dir, 'rev-parse', 'HEAD')
+    .slice(0, 12)} exited 128, so the check has no result.`]);
+});
+
+test('run locked in Verify: a further repository whose HEAD git cannot read is red', () => {
+  // Catches: a Result file of a further repository with no HEAD read as a file that the
+  // repository lacks, so committed bytes can pass as a fresh result.
+  const { dir, web } = furtherCheckout();
+  const file = path.join(dir, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
+  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')),
+    step_manifest: { steps: [{ id: 'ac-1-1',
+      result_file: '.qory/repositories/example-org/web/out/r.xml' }] } }));
+  assert.equal(inVerify(dir, {}).status, 0);
+  // HEAD on a branch with no commit.
+  fs.writeFileSync(path.join(web, '.git/HEAD'), 'ref: refs/heads/none\n');
+  const got = inVerify(dir, {});
+  assert.equal(got.status, 1, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), ['Report to a member: git failed on the commit under ' +
+    'review for the locked check of ac-1.', '  The HEAD of example-org/web could not be read, ' +
+    'so the check has no result.']);
+  assert.deepEqual(lastRecord(dir).checks.map((one) => [one.state, one.no_result]),
+    [['red', true]]);
+});
+
 test('run locked in Verify: a locked file that differs before or after the check, or has no ' +
   'hash, is red', () => {
   const dir = lockedCheckout();
@@ -6885,7 +6927,7 @@ test('run lint, run types, run build and probe: off the base, the rule runs noth
   const stopped = call(dir, argv, { env: off });
   assert.equal(stopped.status, 3, stopped.out);
   assert.deepEqual(stopped.lines, [OFF_TARGETED, offCause(head.slice(0, 12),
-    other.slice(0, 12)), 'Checked nothing: the probe could not read its input.']);
+    other.slice(0, 12)), 'Checked nothing: the rule for Build\'s commits stops probe.']);
   const probed = call(dir, argv, { env: on });
   assert.equal(probed.status, 0, probed.out + probed.err);
   assert.match(probed.lines.at(-1), /^The tests catch the planted fault: /);

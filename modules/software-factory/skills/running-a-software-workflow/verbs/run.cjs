@@ -454,30 +454,43 @@ module.exports = (lib) => {
 
   // committedOf returns true when the commit under review of work has file, a Result file
   // below the top folder, or a link on a folder of its path, false when it has neither, and
-  // the failed call of git as a text when git ls-tree fails: a file of the further repository
-  // of the lock whose folder has it at the HEAD of that repository, and any other file at the
-  // commit of work. git cat-file follows no link in a tree, so a link such as out -> fake/,
-  // beside a committed fake/results.xml, is found by the mode 120000 that git ls-tree lists for
-  // it. git finds no file at a path with //, so the path is normalized first.
+  // the cause of a git fault as a text: a git ls-tree that fails, or a further repository
+  // whose HEAD git cannot read. A file of the further repository of the lock whose folder has
+  // it counts at the HEAD of that repository, and any other file at the commit of work. git
+  // ls-tree of the file lists nothing for an absent file and descends through no link, so a
+  // link such as out -> fake/, beside a committed fake/results.xml, is found by the mode
+  // 120000 that git ls-tree lists for a folder of the path. git finds no file at a path with
+  // //, so the path is normalized first.
   function committedOf(env, work, lock, given) {
     const file = path.posix.normalize(given);
     const further = lock.files.map((one) => one.folder)
       .find((folder) => folder && file.startsWith(`${folder}/`));
     const top = further ? path.join(work.top, further) : work.top;
     const commit = further ? git.head(top, env) : work.commit;
+    if (!commit && further) {
+      return `The HEAD of ${further.split('/').slice(2).join('/')} could not be read`;
+    }
     if (!commit) return false;
+    // list returns the entries of git ls-tree of paths at commit, or the cause of its failure.
+    const list = (paths) => {
+      const ran = git.git(top, ['ls-tree', '-z', commit, '--', ...paths], { env });
+      // spawnSync sets error only with a null status, which did not finish covers.
+      if (ran.status !== 0) {
+        return `git ls-tree on ${commit.slice(0, 12)} ${ran.status === null ? 'did not finish'
+          : `exited ${ran.status}`}`;
+      }
+      return ran.stdout.split('\0').filter(Boolean);
+    };
     const rel = further ? file.slice(further.length + 1) : file;
-    if (git.git(top, ['cat-file', '-e', `${commit}:${rel}`], { env }).status === 0) return true;
+    const entries = list([rel]);
+    if (typeof entries === 'string') return entries;
+    if (entries.length) return true;
     const parts = rel.split('/');
     const folders = parts.slice(0, -1).map((part, at) => parts.slice(0, at + 1).join('/'));
     if (!folders.length) return false;
-    const listed = git.git(top, ['ls-tree', '-z', commit, '--', ...folders], { env });
-    // spawnSync sets error only with a null status, which did not finish covers.
-    if (listed.status !== 0) {
-      return `git ls-tree on ${commit.slice(0, 12)} ${listed.status === null ? 'did not finish'
-        : `exited ${listed.status}`}`;
-    }
-    return listed.stdout.split('\0').some((entry) => entry.startsWith('120000 '));
+    const listed = list(folders);
+    if (typeof listed === 'string') return listed;
+    return listed.some((entry) => entry.startsWith('120000 '));
   }
 
   // runChecks runs checks, entries of the lock, in the folder cwd, a checkout whose locked
