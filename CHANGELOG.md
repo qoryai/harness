@@ -1704,7 +1704,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   workflow under the rule is off the base, so its new checks first run in Verify. With a
   `qory.workflow` that has no `name`, the rule applies to every workflow: off the base, `run
   targeted`, `run lint`, `run types`, `run build`, `run locked`, `probe`, `preflight`, `demo
-  run` and `film` exit 3 in every session, `implement-changes` and `capture-demos` included.
+  run`, `film` and `film pages` exit 3 in every session, `implement-changes` and
+  `capture-demos` included.
   In Verify, whose `inputs.json` has `qory.step_results`, `run locked` then exits 3 with
   "Run Verify on a qory that writes qory.workflow.name: the rule for Build's commits stops
   run locked.".

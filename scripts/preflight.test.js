@@ -2476,7 +2476,8 @@ function serveCalls() {
 const NO_ADDRESS = 'Add the line "App address: <url>" to ## Summary of the build plan, then ' +
   'push it.';
 
-test('preflight, demo run and film in a review session start no serve command', () => {
+test('preflight, demo run, film and film pages in a review session start no serve command',
+  () => {
   // Catches: a review session that starts the serve command of the checkout under review, and
   // a line that names another workflow than the one that runs the verb.
   const { here, calls } = serveCalls();
@@ -2505,7 +2506,7 @@ test('preflight, demo run and film in a review session start no serve command', 
   }
 });
 
-test('preflight, demo run and film off the base start no serve command', () => {
+test('preflight, demo run, film and film pages off the base start no serve command', () => {
   // Catches: a later round of write-acceptance-checks that starts the app of Build's commits.
   const { here, calls } = serveCalls();
   const env = serveHome({ workflow: { name: 'write-acceptance-checks' },
@@ -2521,8 +2522,8 @@ test('preflight, demo run and film off the base start no serve command', () => {
   }
 });
 
-test('preflight, demo run and film stop in a review session before the rule for Build\'s ' +
-  'commits', () => {
+test('preflight, demo run, film and film pages stop in a review session before the rule for ' +
+  'Build\'s commits', () => {
   // Catches: the rule's stop before the stop of a review session, which run and probe check
   // first.
   const { here, calls } = serveCalls();
@@ -2538,7 +2539,8 @@ test('preflight, demo run and film stop in a review session before the rule for 
   }
 });
 
-test('preflight and film in capture-demos run as outside a session, off the base too', () => {
+test('preflight, film and film pages in capture-demos run as outside a session, off the base ' +
+  'too', () => {
   // Catches: a stop that also applies to capture-demos, which films the app of the change.
   const { here, calls } = serveCalls();
   const env = serveHome({ workflow: { name: 'capture-demos' },
