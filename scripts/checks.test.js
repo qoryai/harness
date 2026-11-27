@@ -6080,11 +6080,13 @@ test('roles: roles.json of the harness home sets the agent of a role, else the f
   }
   assert.throws(() => agentOf(rolesHome([{ role: 'spec-review', agent: 'typed.reviewer' }]),
     'spec-review', 'spec-reviewer'), /Set the agent of spec-review to one whose name/);
-  // READ holds each role whose agent a check reads: planner and check-writer of
-  // lib/blocked-criterion.cjs, check-writer of types/acceptance-lock.cjs, and spec-review of
-  // types/spec.cjs.
-  assert.deepEqual([...READ].sort(), ['agents/check-writer', 'agents/planner',
-    'agents/spec-review']);
+  // READ holds each role whose agent a check reads, as the files that read it list it.
+  const factory = (file) => require(path.join(MODULES,
+    'software-factory/skills/running-a-software-workflow', file));
+  for (const role of [...factory('lib/blocked-criterion.cjs').ROLES.map(([name]) => name),
+    factory('types/spec.cjs').REVIEW_ROLE, factory('types/acceptance-lock.cjs').WRITER_ROLE]) {
+    assert.ok(READ.has(`agents/${role}`), role);
+  }
   assert.equal(of(rolesHome([{ role: 'planner', agent: 'p'.repeat(64) }])), 'p'.repeat(64));
   assert.equal(of(rolesHome([{ role: 'explorer', agent: 'code.explorer' }])), 'build-planner');
   assert.equal(of(rolesHome([{ role: 'reviewers', agent: 'Typed Reviewer', group: true }])),

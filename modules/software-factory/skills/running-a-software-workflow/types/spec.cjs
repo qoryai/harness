@@ -5,6 +5,10 @@
 const path = require('node:path');
 const { CRITERION_ID } = require('../lib/criterion.cjs');
 
+// The role of the reviewer of both types, and the agent of software-factory that fills it.
+const REVIEW_ROLE = 'spec-review';
+const REVIEWER = 'spec-reviewer';
+
 module.exports = (lib) => {
   const {
     Missing, blank, characters, firstFilled, headings, idHistory, isObject, lines, markdownText,
@@ -201,7 +205,7 @@ module.exports = (lib) => {
   // The reviewer of both types is the agent of the role spec-review, as roles.json of the
   // harness home that end --offline passes binds it, and spec-reviewer of software-factory
   // without one.
-  const reviewer = (home) => agentOf(home, 'spec-review', 'spec-reviewer');
+  const reviewer = (home) => agentOf(home, REVIEW_ROLE, REVIEWER);
 
   const types = [
     {
@@ -223,3 +227,6 @@ module.exports = (lib) => {
   ];
   return { criteria, criterionMap, items, types };
 };
+
+// The role, for the test that lib/roles.cjs checks the name of its agent.
+module.exports.REVIEW_ROLE = REVIEW_ROLE;

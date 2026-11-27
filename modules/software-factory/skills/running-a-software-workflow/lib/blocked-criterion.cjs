@@ -97,3 +97,6 @@ module.exports = (lib) => {
 
   return { blocked, points, end };
 };
+
+// The roles, for the test that lib/roles.cjs checks the name of each of their agents.
+module.exports.ROLES = ROLES;

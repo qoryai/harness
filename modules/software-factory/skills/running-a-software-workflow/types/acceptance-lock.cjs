@@ -8,6 +8,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
 
+// The role whose agent writes the checks of a lock in change mode, and the agent of
+// software-factory that fills it.
+const WRITER_ROLE = 'check-writer';
+const WRITER = 'acceptance-check-writer';
+
 module.exports = (lib) => {
   const {
     Context, Missing, approvedNumber, artifactFolder, askAbove, byPerson, criteria, criteriaFile,
@@ -606,11 +611,6 @@ module.exports = (lib) => {
       'folder.', `${why}, and ${verb} ran in ${dir}.`];
   }
 
-  // The role whose agent writes the checks of a lock in change mode, and the agent of
-  // software-factory that fills it.
-  const WRITER_ROLE = 'check-writer';
-  const WRITER = 'acceptance-check-writer';
-
   // targetOf returns { number, live } of the criteria version that criteriaTarget returns, with
   // live the map of each live criterion by id to { hash, tests }, or null when no version is
   // approved, the version has no file, or no criterion. In a run, a pull writes index.json and
@@ -727,3 +727,6 @@ module.exports = (lib) => {
     lock: { files: lockedFiles, folder: lockFolder, fill: fillCriteria, writable, refused },
   };
 };
+
+// The role, for the test that lib/roles.cjs checks the name of its agent.
+module.exports.WRITER_ROLE = WRITER_ROLE;
