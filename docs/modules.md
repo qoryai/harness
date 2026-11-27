@@ -618,7 +618,8 @@ further repositories. An agent with only Read, Grep and Glob cannot check for a 
 Glob or Grep on a missing path fails, and one with no path leaves that folder out. An agent
 that follows `exploring-code` searches `.qory/repositories` only with the line "Further
 repositories: yes". It reads the working folder with the line "Working folder: read", which
-plan-the-build gives, because the checkout is the target also of a run with no `target`.
+plan-the-build gives at each start of `code-explorer`, `build-planner` and `plan-reviewer`,
+because the checkout is the target also of a run with no `target`.
 With the line "Working folder: only with a target", which Explore gives, or with no such
 line, it reads the working folder only when the input file has `target`. An agent that
 follows `checking-questions` searches a folder under `.qory`, other than the artifact

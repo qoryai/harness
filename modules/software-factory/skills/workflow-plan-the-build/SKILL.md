@@ -42,10 +42,11 @@ not load the rules it needs, so it pushed no build plan."
    with `--tree`, as "Notes in a start" of `running-a-workflow` lists. A subagent may be
    unable to start another, so you start this agent first and pass its facts on, unchanged.
 4. Start ${qory:agents/build-planner} with the input file's path, the artifact folder, the
-   run's number, the notes, the "Further repositories" line, the code explorer's report,
-   unchanged, and any finding to fix. In change mode, also give it the lines "Changed:",
-   "Added:" and "Removed:" of `changes`, quoted, and tell it to change only the deliverables
-   that list those criteria: `check build-plan` finds a changed deliverable that lists none.
+   run's number, the notes, the "Further repositories" line, the line
+   "Working folder: read", the code explorer's report, unchanged, and any finding to fix. In
+   change mode, also give it the lines "Changed:", "Added:" and "Removed:" of `changes`,
+   quoted, and tell it to change only the deliverables that list those criteria:
+   `check build-plan` finds a changed deliverable that lists none.
    Run `notes` for it with `--files`, as "Notes in a
    start" of `running-a-workflow` lists, and give it the paths that the explorer's report
    lists under "Facts:". It drafts `build-plan.md`.
@@ -55,14 +56,15 @@ not load the rules it needs, so it pushed no build plan."
    no further in this list.
 6. Run `<skill folder>/checks.cjs step end plan done` for the path of the report file, as
    "The build ledger" lists. Start ${qory:agents/plan-reviewer} with the input file's path,
-   the artifact folder, the run's number, the notes, the code explorer's report, unchanged,
-   the path of the report file, and the lines under "Checks:" that "Check before each
-   review" lists. After each review, run the same call again for the report that the
-   reviewer wrote, as "The build ledger" lists, and do no step 7 while it prints a line that
-   starts with "Start plan-reviewer" or "Fix the blocking findings". Decide on each report
-   as "Findings" lists. After each start of the planner, whatever its reason, do steps 5 and
-   6 again, also when the plan did not change: step 8 needs the review of the plan as you
-   push it. After the last review, start the planner no more, not for a sentence either.
+   the artifact folder, the run's number, the notes, the line "Working folder: read", the
+   code explorer's report, unchanged, the path of the report file, and the lines under
+   "Checks:" that "Check before each review" lists. After each review, run the same call
+   again for the report that the reviewer wrote, as "The build ledger" lists, and do no
+   step 7 while it prints a line that starts with "Start plan-reviewer" or "Fix the
+   blocking findings". Decide on each report as "Findings" lists. After each start of the
+   planner, whatever its reason, do steps 5 and 6 again, also when the plan did not change:
+   step 8 needs the review of the plan as you push it. After the last review, start the
+   planner no more, not for a sentence either.
 7. Push the build plan only when it changed, as "Push only what changed" lists:
 
    ```
@@ -94,8 +96,8 @@ yourself, start no reviewer, and push no build plan.
    a member allowed `<m>`: after this step and step 2, do "More than a member allowed" in
    place of steps 3 and 4.
    Take the changes from the planner's list "Over the limit:". When that list is
-   `- none`, start the planner once more with the lines of the check quoted, and tell it to
-   change nothing but that list.
+   `- none`, start the planner once more with the line "Working folder: read" and the lines
+   of the check quoted, and tell it to change nothing but that list.
 2. Run `step end plan failed`, as "The build ledger" lists, with the planner's last report.
 3. Start ${qory:agents/questions-writer} as "Points" of `running-a-workflow` lists for one
    `answer` point, with `none` as the list "Decided", and this one item under "What only a
