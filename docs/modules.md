@@ -240,7 +240,12 @@ run, else from `.qory/harness-report.json`, as the time limits are read.
 
 `plan-the-build` runs the verb in step 3 and gives its lines, unchanged, to the code
 explorer and the build planner. An exit with 1 ends the run before any agent starts, with a
-`run_again` point for each finding. `planning-builds` and `writing-proposals` let a command
+`run_again` point for each finding. `explore-a-ticket` runs the verb after the copy of the
+destinations and gives its lines to the code explorer and the proposal writer, for the
+`## Commands` of the fast track. With `--inputs` of a run with no target, the verb reads no
+checkout and prints `No module offers check commands: the run has no target.`. An exit
+other than 0 gives them the line `No module offers check commands.`, because the first
+`plan-the-build` run stops on it. `planning-builds` and `writing-proposals` let a command
 of the repository win for its kind when it meets that kind's rules; else the planner copies
 the module's line, with `module: <name>` as Source.
 

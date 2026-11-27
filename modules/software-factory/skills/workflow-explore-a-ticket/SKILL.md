@@ -7,8 +7,8 @@ description: Orchestrate the exploration of one ticket in a headless run. Start 
 
 This workflow requires subagents. You run only `<qory>` commands, `<qory> destination clone`
 among them, the versions script of the section "Copy and compare the proposal", the checks
-script of the sections "Destinations" and "Checks" and, for files, the read forms of
-`run-artifacts`.
+script of the sections "Destinations", "Module commands" and "Checks" and, for files, the
+read forms of `run-artifacts`.
 You start agents, decide on each finding, push the files that the agents wrote, and end the
 run. An agent does every other task. No proposal goes out without a review, so a writer
 drafts, reviewers read the drafts, and you push after the review.
@@ -92,21 +92,22 @@ Never decide on a failure or end the run while an agent runs.
 
 1. Pull, and take the run's number and `run.id`. When the pull prints a line that starts
    with "Nothing pulled", tell each agent that the pull fetched nothing.
-2. Name and copy the destinations, as the section "Destinations" lists. Then start
-   ${qory:agents/explorer} with the input file's path, the artifact folder, the lines of
-   the section "Destinations", and what to settle: how the work that the ticket asks about
-   goes today. With no target or no
+2. Name and copy the destinations, as the section "Destinations" lists. Run the module
+   commands, as the section "Module commands" lists. Then start ${qory:agents/explorer}
+   with the input file's path, the artifact folder, the lines of the section
+   "Destinations", the module lines, and what to settle: how the work that the ticket asks
+   about goes today. With no target or no
    target's files, its report states that, and the run works from the ticket alone. A
    subagent may be unable to start another, so you start this agent first and pass its facts
    on, unchanged.
 3. Copy the newest proposal, as the section "Copy and compare the proposal" lists. Then
    start ${qory:agents/proposal-writer} with the input file's path, the artifact folder, the
-   run's number, the code explorer's report and, after the first `check proposal` of the
-   run, its `Extensions:` line, as the section "Checks" lists. At its first start, before
-   any `check proposal`, tell it that no check has run. It drafts `proposal.md`,
-   `sources.json`, `targets.json` and any wireframe in the artifact folder. It decides each
-   point that the rule "Decide or ask" allows. Its report lists what only a person can
-   settle, what it decided, and its decision on each open review comment.
+   run's number, the code explorer's report, the module lines and, after the first
+   `check proposal` of the run, its `Extensions:` line, as the section "Checks" lists. At
+   its first start, before any `check proposal`, tell it that no check has run. It drafts
+   `proposal.md`, `sources.json`, `targets.json` and any wireframe in the artifact folder.
+   It decides each point that the rule "Decide or ask" allows. Its report lists what only a
+   person can settle, what it decided, and its decision on each open review comment.
 4. Do this step after each start of the proposal writer, with its newest report. When its
    lists "What only a person can settle" and "Decided" differ from the lists that the
    questions writer last got, start ${qory:agents/questions-writer} with the input file's
@@ -170,6 +171,20 @@ Never decide on a failure or end the run while an agent runs.
    double quote, the dollar sign, the backtick and the backslash. `checks.cjs end` compares
    the track of the verdict with `## Track`, and a difference is a finding of the proposal
    draft.
+
+## Module commands
+
+Run the checks script once, after the copy of the destinations:
+
+```
+<script folder>/checks.cjs commands --inputs <input file>
+```
+
+With 0, its lines are the module lines: the commands that the technology modules offer for
+the run's target, which the proposal writer copies into `## Commands` on the fast track.
+When the run has no target, its one line says so. With any other exit, the module lines are
+the one line "No module offers check commands.". Give the module lines unchanged to each
+start of the code explorer and the proposal writer.
 
 ## Findings
 

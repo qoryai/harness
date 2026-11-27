@@ -5606,10 +5606,18 @@ test('commands: two modules for one kind need a pick in qory.yaml, and the pick 
     `full | ${VITEST_PNPM} | ${JUNIT} | module: vitest`]);
   // The pick of the inputs of a run, which wins over the report.
   const inputs = path.join(checkout, 'inputs.json');
-  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: { 'software-factory': {
-    check_commands: { targeted: 'vitest', full: 'jest' } } } } }));
+  const run = { qory: { harness_extensions: { 'software-factory': {
+    check_commands: { targeted: 'vitest', full: 'jest' } } } } };
+  fs.writeFileSync(inputs, JSON.stringify({ ...run, target: { kind: 'repository' } }));
   assert.deepEqual(commands(plugin, checkout, '--inputs', inputs).lines.map((line) =>
     line.split(' | ').at(-1)), ['module: vitest', 'module: jest']);
+  // A run with no target reads no checkout, also from a folder that is in none.
+  fs.writeFileSync(inputs, JSON.stringify(run));
+  const outside = path.join(tmp, `no-target-${++folders}`);
+  fs.mkdirSync(outside);
+  const none = commands(plugin, outside, '--inputs', inputs);
+  assert.equal(none.status, 0, none.out);
+  assert.deepEqual(none.lines, ['No module offers check commands: the run has no target.']);
   // A pick of a module that offers no command for its kind, and a pick for a kind that no
   // module offers.
   report({ targeted: 'nextjs', full: 'vitest', lint: 'eslint' });

@@ -6,7 +6,10 @@
 //                                `App address: <url>` after the line of serve. With no line,
 //                                it prints "No module offers check commands.". It exits 1
 //                                when two modules offer one kind and qory.yaml picks neither,
-//                                or picks a module that offers no command for its kind.
+//                                or picks a module that offers no command for its kind. With
+//                                --inputs of a run with no target, it reads no checkout and
+//                                prints "No module offers check commands: the run has no
+//                                target.".
 //
 // The picks are under harness.extensions.software-factory.check_commands: read from the
 // inputs.json of --inputs in a run, else from .qory/harness-report.json, as
@@ -14,16 +17,22 @@
 // a check-commands.json or the settings cannot be read.
 'use strict';
 
+const path = require('node:path');
+
 const git = require('../lib/git.cjs');
 const { takeInputs } = require('../lib/limits.cjs');
 const repositorySettings = require('../lib/repository-settings.cjs');
 const { INPUTS_USAGE } = require('./run.cjs');
 
 module.exports = (lib) => {
-  const { Missing, lineText, offeredCommands } = lib;
+  const { Missing, hasTarget, lineText, offeredCommands } = lib;
 
   function run(io, args) {
     const { inputs } = takeInputs(args);
+    if (inputs !== undefined && !hasTarget(path.resolve(io.cwd, inputs))) {
+      io.print([], 'No module offers check commands: the run has no target.');
+      return 0;
+    }
     const top = git.top(Missing, io.cwd, io.env);
     const got = repositorySettings.read({ inputs, top, env: io.env });
     if (got.problem) throw new Missing(got.problem, got.more);
