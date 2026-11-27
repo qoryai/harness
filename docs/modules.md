@@ -161,7 +161,16 @@ with its roles, paths, module and layer, to `role-notes.json` in the harness hom
 is 0 for the nearest layer and 1 more for each step outward.
 
 Before each start of an agent, the session runs `checks.cjs notes <agent>`, with
-`--files <file>` when the work has files. The script picks the role notes whose roles
+`--files <file>` when the work has files. When the work is the whole working folder, as for
+`code-explorer` in Explore and plan-the-build, the session runs it with `--tree --inputs
+<input file>` in place of `--files`. The files of the work are then those that the
+registry's lister lists in the working folder: `lib/tracked-files.cjs` of
+`running-a-software-workflow` lists the files that `git ls-files` lists there, and lists
+none outside a git work tree. With no `target` in the input file, the script lists no file
+and reads nothing in the working folder, so a run with no target, or a workspace with no
+lister, gets no role note. The lister runs only when a role note lists a role of the agent.
+The files of the destinations and of `.qory/repositories` are not on the list. The script
+picks the role notes whose roles
 include a role of the agent and whose paths match a file of the work. It takes at most 3,
 the nearest layer first and, in one layer, in the order of `role-notes.json`, and lists the
 others as left out. A role note has at most 256 KB, and none of the invisible or control
@@ -1358,6 +1367,11 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   left out.`, then the text of the point, cut to 200 characters as each line. `end
   --offline` cuts its points the same way. These commands use `/qory/qory`, or `qory` from
   `PATH` when `/qory/qory` does not exist.
+- The lister of the files of the working folder: the member `tree(cwd, env)` that a
+  `workflow-checks.cjs` adds to the registry, one at most. `checks.cjs notes --tree` calls
+  it, and it returns the paths from `cwd`, or `null` when it lists none there. With no
+  lister, `notes --tree` lists no file. `running-a-software-workflow` adds
+  `lib/tracked-files.cjs`.
 - The check of a module at the end of `checks.cjs end <folder>`: the member `end(io)` that a
   `workflow-checks.cjs` adds to the registry, one at most. `end` calls it with its io and
   `root`, the artifact folder, and `failed`, the count of failed checks before this one,

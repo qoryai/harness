@@ -98,7 +98,7 @@ Never decide on a failure or end the run while an agent runs.
    goes today. With no target or no
    target's files, its report states that, and the run works from the ticket alone. A
    subagent may be unable to start another, so you start this agent first and pass its facts
-   on, unchanged.
+   on, unchanged. Run `notes` before this start, as the section "Checks" lists.
 3. Copy the newest proposal, as the section "Copy and compare the proposal" lists. Then
    start ${qory:agents/proposal-writer} with the input file's path, the artifact folder, the
    run's number, the code explorer's report and, after the first `check proposal` of the
@@ -394,6 +394,7 @@ outside one. On Claude Code, the allow rule matches these forms:
 <script folder>/checks.cjs report <agent> <file>
 <script folder>/checks.cjs starts <run> <name> <limit>
 <script folder>/checks.cjs begin
+<script folder>/checks.cjs notes <agent> --tree --inputs <input file>
 ```
 
 It prints each finding at the start of a line, starting with the fix; lines indented by two
@@ -412,6 +413,15 @@ or a script that cannot run, the section "Failures" lists the end.
   0, start the reviewer: the line "This is the last start." marks its third start. With 1,
   start no reviewer, and keep each finding as the section "Findings" lists for the last
   start.
+- Before each start of the code explorer, except a start that names the destinations, run
+  `<script folder>/checks.cjs notes <agent> --tree --inputs <input file>`, where `<agent>`
+  is the name of that agent. With no input file, run no `notes`. The script picks the role
+  notes for the files of the target, so it picks none when the input file has no `target`.
+  Its last line shows the path of the notes file, or that the start has no role note. Pass
+  that file's absolute path to the agent, and tell it to read the file first. The agent
+  lists the name of each role note of that file under "Role notes read:" in its report, one
+  `- <name>` line each, directly under the heading, and `report` checks that list. When you
+  start the agent again to fix its report, pass the same notes file and run no new `notes`.
 - The checks of the proposal before a review: before each start of the proposal reviewer,
   run `check` on the proposal:
 

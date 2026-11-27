@@ -8,6 +8,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `checks.cjs notes <agent> --tree --inputs <input file>` picks the role notes for the files
+  of the whole working folder, as the registry's lister lists them.
+  `running-a-software-workflow` adds the lister: the files that `git ls-files` lists.
+  plan-the-build and Explore run it before each start of the code explorer that reads files.
+  With no `target` in the input file, or no lister, the start gets no role note: `No role
+  note: the run has no target, so <agent> starts with no files.` or `No role note: no module
+  lists files in the working folder.`
 - The tool guard denies an agent's redirect to a brace list of more than one word, such as
   `> checks/{a,b}.check`, because zsh writes to each word. A brace list of one word, a quoted
   brace, a command with no brace and a brace list in the body of a here-document that `cat` or
