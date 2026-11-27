@@ -5580,6 +5580,15 @@ test('commands: bad data in check-commands.json exits 3 with the fix', () => {
     assert.equal(got.status, 3, got.out);
     assert.match(got.findings[0], pattern, got.out);
   }
+  // A folder in place of the file, and a file above 256 KB.
+  const folder = commandModules({ vitest: null });
+  fs.mkdirSync(path.join(path.dirname(folder), 'vitest', 'check-commands.json'));
+  const notFile = commands(folder, checkout);
+  assert.equal(notFile.status, 3, notFile.out);
+  assert.match(notFile.findings[0], /^Fix modules\/vitest\/check-commands\.json: make it a regular file\./);
+  const large = bad(`[${' '.repeat(256 * 1024)}]`);
+  assert.equal(large.status, 3, large.out);
+  assert.match(large.findings[0], /^Cut modules\/vitest\/check-commands\.json to at most 256 KB\. It has 262146 bytes\.$/);
 });
 
 test('commands: two modules for one kind need a pick in qory.yaml, and the pick wins', () => {
