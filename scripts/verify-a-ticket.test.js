@@ -464,8 +464,25 @@ function proveSteps(steps, record, written) {
   }
 }
 
+// spawnStub replaces spawnSync for the calls of qory of checks.cjs. It finds the program on
+// the PATH of options.env, as spawnSync does, and runs a program of this test, a fake qory
+// in tmp, as `/bin/sh <file> <args>`, with the same options. macOS checks each new program
+// file the first time it starts, and that check can wait on the network for many minutes:
+// the start then blocks the test, and no timeout of spawnSync can end it. /bin/sh is no new
+// file, so no such check runs. A program outside tmp starts as it is.
+function spawnStub(command, args, options) {
+  const found = path.isAbsolute(command) ? command
+    : String(options.env.PATH).split(path.delimiter).map((dir) => path.join(dir, command))
+      .find((file) => fs.existsSync(file));
+  if (!found || !found.startsWith(`${tmp}${path.sep}`)) {
+    return childProcess.spawnSync(command, args, options);
+  }
+  return childProcess.spawnSync('/bin/sh', [found, ...args], options);
+}
+
 // call runs the checks script in wk, with QORY_HARNESS_HOME set to the home of wk, when it has
-// one, and never to a home of the process that runs the tests.
+// one, and never to a home of the process that runs the tests. Each call of qory goes through
+// spawnStub.
 function call(wk, argv, env = { QORY_RUN_ID: 'run_1' }) {
   let out = '';
   let err = '';
@@ -480,6 +497,7 @@ function call(wk, argv, env = { QORY_RUN_ID: 'run_1' }) {
       ...(wk.home ? { QORY_HARNESS_HOME: wk.home } : {}), QORY_RUN_REPOSITORIES: REPOSITORIES,
       ...env },
     firstLine: first.firstLine,
+    spawn: spawnStub,
   });
   first.check(status, err);
   return { status, out, err, lines: out.split('\n').filter(Boolean) };
@@ -1505,7 +1523,9 @@ exit 1
   return wk;
 }
 
-const fake = (wk, ...argv) => childProcess.spawnSync(path.join(wk.bin, 'qory'), argv);
+// fake runs the fake qory as the agent would, through /bin/sh, as spawnStub does.
+const fake = (wk, ...argv) => childProcess.spawnSync('/bin/sh', [path.join(wk.bin, 'qory'),
+  ...argv]);
 const logged = (wk) => (fs.existsSync(wk.log)
   ? fs.readFileSync(wk.log, 'utf8').trim().split('\n') : []);
 const walkCheck = (wk) => call(wk, ['check', 'walkthrough', wk.file]);
