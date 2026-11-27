@@ -19,16 +19,12 @@ const LINE = /^Blocked: needs a change to criterion `?(ac-[1-9][0-9]*)`?(?![\w`-
 
 module.exports = (lib) => {
   const { isObject } = lib;
-  const { agentOf } = require('./roles.cjs')(lib);
+  const { agentOf, homeOf } = require('./roles.cjs')(lib);
 
-  // agents returns the agent of each role of ROLES, as roles.json of the harness home of env
-  // binds it.
-  const agents = (env) => ROLES.map(([role, agent]) => agentOf(env, role, agent));
-
-  // blocked returns each criterion of a Blocked: line in the newest report of each agent that
-  // agents returns for env in root, with the name of that report, in the order of ROLES: a
-  // later start of the agent that meets the criterion ends its line.
-  function blocked(root, env = process.env) {
+  // blocked returns each criterion of a Blocked: line in the newest report of the agent of
+  // each role of ROLES in root, as roles.json of home binds it, with the name of that report,
+  // in the order of ROLES: a later start of the agent that meets the criterion ends its line.
+  function blocked(root, home) {
     const out = new Map();
     let names;
     try {
@@ -36,7 +32,7 @@ module.exports = (lib) => {
     } catch {
       return out;
     }
-    const wanted = agents(env);
+    const wanted = ROLES.map(([role, agent]) => agentOf(home, role, agent));
     const newest = new Map();
     for (const name of names) {
       const found = REPORT.exec(name);
@@ -71,7 +67,7 @@ module.exports = (lib) => {
   // points checks list, the points of points.json in a check of context: each blocked criterion
   // needs an answer point on an open question that asks about it.
   function points(run, list, context, rule) {
-    const found = blocked(context.root);
+    const found = blocked(context.root, homeOf(context));
     if (!found.size) return;
     run.did('blocked criteria');
     const questions = new Map(context.questions().filter(isObject)
@@ -89,7 +85,7 @@ module.exports = (lib) => {
   // session has no points.json: it ends with the questions and the points.
   function end(io) {
     if (fs.existsSync(path.join(io.root, 'points.json'))) return [];
-    return [...blocked(io.root, io.env)].map(([item, name]) => ({
+    return [...blocked(io.root, homeOf({ env: io.env || {} }))].map(([item, name]) => ({
       line: `Add an answer point for ${item}.\n${name} has a Blocked: line for it, and the ` +
         'session has no points.json.',
       point: 'The run stopped on a criterion that cannot be met as approved and asked no ' +

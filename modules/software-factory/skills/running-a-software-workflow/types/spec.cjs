@@ -199,22 +199,23 @@ module.exports = (lib) => {
   };
 
   // The reviewer of both types is the agent of the role spec-review, as roles.json of the
-  // harness home binds it at each read, and spec-reviewer of software-factory without one.
-  const reviewer = () => agentOf(process.env, 'spec-review', 'spec-reviewer');
+  // harness home that end --offline passes binds it, and spec-reviewer of software-factory
+  // without one.
+  const reviewer = (home) => agentOf(home, 'spec-review', 'spec-reviewer');
 
   const types = [
     {
       type: 'spec',
       main: 'spec.md',
       words: 'spec',
-      get reviewer() { return reviewer(); },
+      reviewer,
       check: spec,
     },
     {
       type: 'acceptance-criteria',
       main: FILE,
       words: 'acceptance criteria',
-      get reviewer() { return reviewer(); },
+      reviewer,
       // Its check reads the version that Context.history reads, which end --offline needs.
       history: true,
       check: acceptanceCriteria,

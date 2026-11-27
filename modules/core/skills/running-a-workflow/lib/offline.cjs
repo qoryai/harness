@@ -83,9 +83,11 @@ function verdictArg(io, args) {
 
 // offlineReports runs the report check on the newest report <agent>-<n>.md under
 // root/.reports of each agent of folders, and finds each type of needed with no report of
-// its reviewer, as registry lists the types, their reviewers and the stops. It follows no
-// link. Each result is { line, point }, as endDrafts lists. run is --run, the key of the run in
-// the record of the starts of .reports/note-starts.json.
+// its reviewer, as registry lists the types, their reviewers and the stops. A reviewer that
+// is a function gets the harness home, the folder two above folders[0], the plugin folder of
+// <home>/modules/core. It follows no link. Each result is { line, point }, as endDrafts
+// lists. run is --run, the key of the run in the record of the starts of
+// .reports/note-starts.json.
 function offlineReports(root, folders, needed, registry, run) {
   const dir = path.join(root, '.reports');
   let names = [];
@@ -136,8 +138,11 @@ function offlineReports(root, folders, needed, registry, run) {
       }, ...lines.map((line) => ({ line, point: null })));
     }
   }
-  for (const { type, reviewer, words } of registry.types) {
-    if (!needed.has(type) || !reviewer || newest.has(reviewer)) continue;
+  const home = path.resolve(folders[0], '..', '..');
+  for (const { type, reviewer: given, words } of registry.types) {
+    if (!needed.has(type)) continue;
+    const reviewer = typeof given === 'function' ? given(home) : given;
+    if (!reviewer || newest.has(reviewer)) continue;
     found.push({
       line: `Start ${short(reviewer)} on the ${type} draft.\nThe folder has no report of ` +
         `${reviewer}. Its report goes to .reports/${reviewer}-<n>.md.`,

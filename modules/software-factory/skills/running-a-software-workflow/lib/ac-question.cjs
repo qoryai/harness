@@ -4,9 +4,9 @@
 // proposed wording in `proposal`, "Make it met another way" and "Withdraw AC-N". Apiary adds
 // the fourth, an answer of the person's, so the question has no option for it. N is the number
 // of `about.item`. Its `context` is two Markdown paragraphs, `**Why:**` and `**Checked:**`.
-// The rule reads a new question in a check when the newest report of build-planner or
-// acceptance-check-writer has the Blocked: line for the criterion of its about, as
-// lib/blocked-criterion.cjs reads them; a report of software-developer or software-debugger
+// The rule reads a new question in a check when the newest report of the agent of planner or
+// check-writer, as roles.json binds it, has the Blocked: line for the criterion of its about,
+// as lib/blocked-criterion.cjs reads them; a report of software-developer or software-debugger
 // does not count. It reads any question with an option titled like one of the three answers,
 // so that a push is read too.
 // shortcut: a push reads no report, so a question about a blocked criterion with none of the
@@ -20,6 +20,7 @@ const LABELS = { Change: 'Change AC-N', Another: ANOTHER, Withdraw: 'Withdraw AC
 
 module.exports = (lib) => {
   const { blockedCriteria, isObject, short } = lib;
+  const { homeOf } = require('./roles.cjs')(lib);
 
   // paragraph returns whether text has a paragraph that starts with label.
   const paragraph = (text, label) => (typeof text === 'string' ? text : '')
@@ -48,7 +49,8 @@ module.exports = (lib) => {
     const { context, earlier } = info || {};
     if (!context || context.mode !== 'check' || earlier) return false;
     const item = isObject(question.about) ? question.about.item : undefined;
-    return typeof item === 'string' && blockedCriteria(context.root).has(item);
+    return typeof item === 'string' &&
+      blockedCriteria(context.root, homeOf(context)).has(item);
   }
 
   function check(question, who, info) {

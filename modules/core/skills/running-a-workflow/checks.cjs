@@ -104,8 +104,9 @@
 // removes afterwards; the pull and the push of qory write to the artifact folder.
 //
 // end --offline checks a run after its session, outside the agent's container. Besides the
-// agents and skills of the harness home, it reads only its arguments; give each argument
-// once. --artifacts is a copy of the artifact folder. --store is a folder in the layout of
+// agents and skills of the harness home and the checks of its modules, which may read a file
+// of that home such as roles.json, it reads only its arguments; give each argument once.
+// --artifacts is a copy of the artifact folder. --store is a folder in the layout of
 // `qory artifact pull`, with index.json, pulled at the end of the run; each version in it
 // has a writer of kind run, with a run_id, or person, else the script exits 3. --run is
 // this run's id. --continues, which may be left out, is the ids of the paused runs that
@@ -286,8 +287,10 @@
 // lock, step and resume reach the network, through qory: lock pushes the lock, and lock
 // --verify pulls it in a run. Of the environment, the script passes PATH and the rest to
 // qory, end and lock --verify read QORY_RUN_ID, step and resume read it with QORY_SESSION
-// as the id of the session, panel reads QORY_HARNESS_HOME, lock and lock --verify pass the
-// environment to lock.files and lock.folder of the type, which may read more of it, and the
+// as the id of the session, panel and notes read QORY_HARNESS_HOME, and so may the checks of
+// the modules that check and end run, such as for roles.json of that home, lock and lock
+// --verify pass the environment to lock.files and lock.folder of the type, which may read
+// more of it, and the
 // script reads HOME, the home folder, which the check of machine paths reports as a finding
 // when it has two or more parts, such as /home/sam, or is /root. A general folder such as
 // /tmp, or no HOME, adds no refused folder. check, push, end and end --offline pass the

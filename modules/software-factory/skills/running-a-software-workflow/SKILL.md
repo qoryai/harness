@@ -141,7 +141,7 @@ with 2, 3 or 4 otherwise, end as "Failures" lists for the checks script.
 
 ## A blocked criterion
 
-In a Build workflow, a "Blocked:" line of `build-planner` or `acceptance-check-writer` that
+In a Build workflow, a "Blocked:" line of the agent of `planner` or `check-writer` that
 starts with `needs a change to criterion <ac-N>` ends the run as this section lists, in
 place of "Stops on the spec": the agent cannot meet that criterion as a member approved it.
 

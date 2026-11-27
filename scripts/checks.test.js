@@ -6027,10 +6027,9 @@ function withHome(home, fn) {
 test('roles: roles.json of the harness home sets the agent of a role, else the factory', () => {
   const { LIBRARY } = require(path.join(MODULES,
     'core/skills/running-a-workflow/lib/registry.cjs'));
-  const { agentOf } = require(path.join(MODULES,
+  const { agentOf, homeOf } = require(path.join(MODULES,
     'software-factory/skills/running-a-software-workflow/lib/roles.cjs'))(LIBRARY);
-  const of = (home) => agentOf(home === undefined ? {} : { QORY_HARNESS_HOME: home }, 'planner',
-    'build-planner');
+  const of = (home) => agentOf(home ?? null, 'planner', 'build-planner');
   // A row of the role binds it; a group row of the same name does not.
   assert.equal(of(rolesHome([{ role: 'planner', agent: 'typed-planner' }])), 'typed-planner');
   assert.equal(of(rolesHome([{ role: 'planner', agent: 'typed-planner', group: true }])),
@@ -6044,12 +6043,22 @@ test('roles: roles.json of the harness home sets the agent of a role, else the f
   // A file in another form stops the check with the fix to compose again.
   const broken = (home, line) => assert.throws(() => of(home),
     (error) => error instanceof LIBRARY.Missing && error.message === line);
-  broken(rolesHome([], '{'),
-    'Compose the harness with qory again: roles.json cannot be read as JSON.');
+  const folder = path.join(tmp, `home-${++folders}`);
+  fs.mkdirSync(path.join(folder, 'roles.json'), { recursive: true });
+  broken(folder, 'Compose the harness with qory again: roles.json cannot be read.');
+  broken(rolesHome([], '{'), 'Compose the harness with qory again: roles.json is not valid JSON.');
   broken(rolesHome([], '{"rows": []}'),
     'Compose the harness with qory again: roles.json is not in the form qory writes.');
   broken(rolesHome([{ role: 'planner', agent: 'Typed Planner' }]),
     'Compose the harness with qory again: a row of roles.json has no agent name.');
+  // The home: two folders above the plugin folder for end --offline, which reads no variable
+  // for it; else QORY_HARNESS_HOME of the given environment, or of this process.
+  assert.equal(homeOf({ offline: true, plugin: '/h/modules/core',
+    env: { QORY_HARNESS_HOME: '/x' } }), '/h');
+  assert.equal(homeOf({ offline: true, plugin: null }), null);
+  assert.equal(homeOf({ env: { QORY_HARNESS_HOME: '/x' } }), '/x');
+  assert.equal(homeOf({ env: {} }), null);
+  assert.equal(withHome('/y', () => homeOf({ offline: false, plugin: '/h/modules/core' })), '/y');
 });
 
 // A stack or a checkout may bind planner or check-writer to another agent: the line of that
@@ -9098,24 +9107,65 @@ test('end --offline: two drafts of one reviewer name the reviewer once', () => {
   assert.match(points[0].text, /^The drafts of the (?:spec and the acceptance criteria|acceptance criteria and the spec) have no review, because the spec reviewer returned no report, and another round starts the spec reviewer again\.$/);
 });
 
+// boundHome returns a harness home as harnessHome makes it, with roles.json of rows, each
+// { role, agent } with the role without agents/; text replaces the file.
+function boundHome(rows, text) {
+  const home = harnessHome();
+  fs.writeFileSync(path.join(home, 'roles.json'), text ?? JSON.stringify({ roles: rows
+    .map((row) => ({ ...row, role: `agents/${row.role}`, from: 'bind' })) }));
+  return home;
+}
+
+// offlineFrom runs end --offline of run from the harness home home, as qory starts it.
+const offlineFrom = (run, home, env = { HOME: '/tmp' }) => call({ cwd: tmp,
+  plugin: path.join(home, 'modules', 'core'), env, home: '/tmp' }, run.args);
+
+// aside moves the first report of agent out of the artifact folder of run.
+const aside = (run, agent) => fs.renameSync(path.join(run.artifacts, '.reports',
+  `${agent}-1.md`), path.join(tmp, `aside-${++folders}.md`));
+
 // The reviewer of the spec is the agent of the role spec-review, which a stack or a checkout
-// may bind to another agent: end --offline then looks for the report of that agent.
+// may bind to another agent: end --offline then looks for the report of that agent. It reads
+// roles.json of the home that it runs from, and no variable.
 test('end --offline: the spec draft needs the report of the agent bound to spec-review', () => {
-  const home = rolesHome([{ role: 'spec-review', agent: 'typed-spec-reviewer' }]);
-  const run = offlineRun();
-  withHome(home, () => fails(offline(run),
-    /^Start typed-spec-reviewer on the spec draft\. The folder has no report of typed-spec-re/));
+  const typed = boundHome([{ role: 'spec-review', agent: 'typed-spec-reviewer' }]);
+  fails(offlineFrom(offlineRun(), typed),
+    /^Start typed-spec-reviewer on the spec draft\. The folder has no report of typed-spec-re/);
   // Bound to proposal-reviewer, an agent of the harness with a report in the folder, the spec
   // draft needs no report of spec-reviewer.
-  const other = rolesHome([{ role: 'spec-review', agent: 'proposal-reviewer' }]);
   const bound = offlineRun();
-  fs.rmSync(path.join(bound.artifacts, '.reports', 'spec-reviewer-1.md'));
-  const result = withHome(other, () => offline(bound));
+  aside(bound, 'spec-reviewer');
+  const result = offlineFrom(bound, boundHome([{ role: 'spec-review',
+    agent: 'proposal-reviewer' }]));
   assert.ok(!result.lines.some((line) => /^Start \S+ on the spec draft/.test(line)), result.out);
-  // Without the home, the same folder needs the report of spec-reviewer.
+  // A bind in QORY_HARNESS_HOME, and none in the home of the script: spec-reviewer.
   const unbound = offlineRun();
-  fs.rmSync(path.join(unbound.artifacts, '.reports', 'spec-reviewer-1.md'));
-  fails(offline(unbound), /^Start spec-reviewer on the spec draft/);
+  aside(unbound, 'spec-reviewer');
+  fails(withHome(typed, () => offlineFrom(unbound, harnessHome(),
+    { HOME: '/tmp', QORY_HARNESS_HOME: typed })), /^Start spec-reviewer on the spec draft/);
+  // A roles.json that is not valid JSON exits 3 with the fix to compose again.
+  const broken = offlineFrom(offlineRun(), boundHome([], '{'));
+  assert.equal(broken.status, 3, broken.out);
+  assert.ok(broken.lines.includes('Compose the harness with qory again: roles.json is not ' +
+    'valid JSON.'), broken.out);
+});
+
+// In end --offline, a new question about a criterion with the Blocked: line of the agent that
+// the home binds to planner needs the three answers.
+test('end --offline: a Blocked: line of the agent bound to planner needs the three answers', () => {
+  const draft = () => {
+    const run = offlineRun();
+    const top = JSON.parse(fs.readFileSync(path.join(run.artifacts, 'questions.json'), 'utf8'));
+    top.questions.push(acQuestion({ options: q7().options }));
+    write(run.artifacts, 'questions.json', top);
+    write(run.artifacts, '.reports/typed-planner-1.md', BLOCKED);
+    return run;
+  };
+  const three = (result) => result.lines.some((line) => /Give q7 3 options: /.test(line));
+  const bound = offlineFrom(draft(), boundHome([{ role: 'planner', agent: 'typed-planner' }]));
+  assert.ok(three(bound), bound.out);
+  const unbound = offlineFrom(draft(), harnessHome());
+  assert.ok(!three(unbound), unbound.out);
 });
 
 test('end and end --offline: a draft question takes the id prefixes of the modules', () => {

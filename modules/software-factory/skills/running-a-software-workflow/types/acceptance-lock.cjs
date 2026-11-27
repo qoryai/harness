@@ -15,7 +15,7 @@ module.exports = (lib) => {
     isObject, jsonFile, liveIn, linked, linkProblem, countedOf, lockReader, newestCriteria,
     noCriteria, num, parseJson, plural, pullCriteria, readFile, short, timeOf, versionsOf,
   } = lib;
-  const { agentOf } = require('../lib/roles.cjs')(lib);
+  const { agentOf, homeOf } = require('../lib/roles.cjs')(lib);
 
   const FILE = 'acceptance-lock.json';
 
@@ -690,7 +690,7 @@ module.exports = (lib) => {
   // when the record is written where no agent call can write.
   function writable({ io, agent, checks, fold }) {
     if (!Array.isArray(checks) || !checks.length) return [];
-    if (agent !== agentOf(io.env, WRITER_ROLE, WRITER)) return [];
+    if (agent !== agentOf(homeOf({ env: io.env || {} }), WRITER_ROLE, WRITER)) return [];
     const target = targetOf(io);
     if (target === null) return [];
     const HASH = /^[0-9a-f]{64}$/;
