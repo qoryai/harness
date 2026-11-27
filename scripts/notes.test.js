@@ -370,6 +370,28 @@ test('notes: a wrong argument exits 2, and a start with files outside qory exits
   assert.match(outside.lines[0], /^Run notes in a session that qory launched/);
 });
 
+test('hasTarget: a target object is a target, and none or null is none', () => {
+  const { hasTarget } = require(path.join(SKILLS, 'running-a-workflow', 'lib',
+    'run-target.cjs'));
+  const inputs = (name, text) => {
+    const file = path.join(tmp, `inputs-${name}.json`);
+    fs.writeFileSync(file, text);
+    return file;
+  };
+  assert.equal(hasTarget(inputs('target', JSON.stringify({
+    target: { system: 'example.com', path: 'example-org/web' } }))), true);
+  assert.equal(hasTarget(inputs('none', '{"ticket": {"title": "Export"}}')), false);
+  assert.equal(hasTarget(inputs('null', '{"target": null}')), false);
+  const fix = /^Give --inputs the inputs\.json that qory wrote for the run\.\n/;
+  assert.throws(() => hasTarget(inputs('text', '{"target": "example-org/web"}')),
+    (error) => fix.test(error.message) &&
+      /has target as a string, not an object\.$/.test(error.message));
+  const fixed = (error) => fix.test(error.message);
+  assert.throws(() => hasTarget(inputs('list', '[]')), fixed);
+  assert.throws(() => hasTarget(inputs('broken', '{')), fixed);
+  assert.throws(() => hasTarget(path.join(tmp, 'inputs-missing.json')), fixed);
+});
+
 test('notes: calls at once number their starts under the lock and lose none', async () => {
   const run = setup({ files: ['src/app.py'] });
   const code = `process.exitCode = require(${JSON.stringify(CHECKS)}).main(['notes', ` +
