@@ -472,7 +472,8 @@ module.exports = (lib) => {
     const folders = parts.slice(0, -1).map((part, at) => parts.slice(0, at + 1).join('/'));
     if (!folders.length) return false;
     const listed = git.git(top, ['ls-tree', '-z', commit, '--', ...folders], { env });
-    if (listed.error || listed.status !== 0) {
+    // spawnSync sets error only with a null status, which did not finish covers.
+    if (listed.status !== 0) {
       return `git ls-tree on ${commit.slice(0, 12)} ${listed.status === null ? 'did not finish'
         : `exited ${listed.status}`}`;
     }

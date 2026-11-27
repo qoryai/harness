@@ -4921,18 +4921,31 @@ test('run locked in Verify: a failed git ls-tree of the Result file is red, with
   const dir = lockedCheckout();
   const real = childProcess.execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' })
     .trim();
-  const run = verifyRun(dir);
-  stepResults(dir, run.folder);
-  write(path.join(run.home, 'bin'), 'git', '#!/bin/sh\nfor arg in "$@"; do [ "$arg" = ls-tree ] ' +
-    `&& exit 128; done\nexec '${real}' "$@"\n`);
-  fs.chmodSync(path.join(run.home, 'bin', 'git'), 0o755);
-  const got = call(dir, ['run', 'locked', 'ac-1'], run);
-  assert.equal(got.status, 1, got.out);
-  assert.deepEqual(got.lines.slice(0, 2), ['Report to a member: git failed on the commit under ' +
-    'review for the locked check of ac-1.', `  git ls-tree on ${sh(dir, 'rev-parse', 'HEAD')
-    .slice(0, 12)} exited 128, so the check has no result.`]);
-  assert.deepEqual(lastRecord(dir).checks.map((one) => [one.state, one.no_result]),
-    [['red', true]]);
+  const head = sh(dir, 'rev-parse', 'HEAD').slice(0, 12);
+  // A git whose ls-tree runs how, an exit 128 or the end on a signal, and a locked file whose
+  // hash before the check differs from the lock, which is a finding beside the git failure.
+  for (const [how, ends] of [['exit 128', 'exited 128'], ['kill -9 $$', 'did not finish']]) {
+    const run = verifyRun(dir);
+    stepResults(dir, run.folder, 'first', { 'ac-1-1': (data) => ({ ...data,
+      read_only: data.read_only.map((one) => (one.path === 'tests/ac1.test.js'
+        ? { ...one, before: 'f'.repeat(64) } : one)) }) });
+    write(path.join(run.home, 'bin'), 'git', '#!/bin/sh\nfor arg in "$@"; do [ "$arg" = ' +
+      `ls-tree ] && ${how}; done\nexec '${real}' "$@"\n`);
+    fs.chmodSync(path.join(run.home, 'bin', 'git'), 0o755);
+    const got = call(dir, ['run', 'locked', 'ac-1'], run);
+    assert.equal(got.status, 1, got.out);
+    const at = got.lines.indexOf('Report to a member: git failed on the commit under review ' +
+      'for the locked check of ac-1.');
+    assert.ok(at >= 0, got.out);
+    assert.equal(got.lines[at + 1], `  git ls-tree on ${head} ${ends}, so the check has no ` +
+      'result.');
+    assert.ok(got.lines.includes('Restore "tests/ac1.test.js".'), got.out);
+    const [check] = lastRecord(dir).checks;
+    assert.deepEqual([check.state, check.no_result, check.result_sha256, check.log],
+      ['red', true, sha256(path.join(run.folder, 'first/ac-1-1/result.json')), check.log]);
+    assert.equal(fs.readFileSync(path.join(dir, '.qory/artifacts/.reports/runs', check.log),
+      'utf8'), 'output of ac-1-1\n');
+  }
 });
 
 test('run locked in Verify: a locked file that differs before or after the check, or has no ' +
