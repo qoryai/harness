@@ -194,7 +194,7 @@ function notes(io, agent, { file, tree = false, inputs } = {}) {
   const index = files ? readIndex(home) : [];
   const roles = index.length > 0 ? rolesOf(home, agent) : [];
   let paths = [];
-  // listers counts the listers of the registry, and listed is false when each returned null.
+  // listers counts the listers of the registry, and listed is false when none returned a list.
   let listers = 0;
   let listed = true;
   if (file !== undefined) {

@@ -167,10 +167,10 @@ Before each start of an agent, the session runs `checks.cjs notes <agent>`, with
 that the registry's listers list in the working folder. The listers run in the order of the
 registry, only when a role note lists a role of the agent, and the first that returns a list
 sets the files. `lib/tracked-files.cjs` of `running-a-software-workflow` lists the files
-that `git ls-files` lists there, and returns `null` outside a git work tree. With no
-`target` in the input file, the script reads nothing in the working folder or the harness
-home, and the start gets no role note. With no lister, the line is
-`No role note: no module of the stack lists files.`, and when each lister returns `null`, it
+that `git ls-files` lists there, and returns `null` outside a git work tree and when git
+does not start. With no `target` in the input file, the script reads nothing in the working
+folder or the harness home, and the start gets no role note. With no lister, the line is
+`No role note: no module of the stack lists files.`, and when no lister returns a list, it
 is `No role note: no module lists files in this working folder.` The files of the
 destinations and of `.qory/repositories` are not on the list. The script picks the role
 notes whose roles include a role of the agent and whose paths match a file of the work. It

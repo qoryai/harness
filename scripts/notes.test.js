@@ -541,10 +541,11 @@ test('notes --tree: a lister of a module picks the role notes for its paths', ()
   assert.equal(wrong.lines[0], 'Register the file lister in lister-1 as a function: it ' +
     'registers a string.');
   // A falsy value is no function either.
-  const zero = listers('zero-lister', '0');
-  assert.equal(tree(run, DEVELOPER, { ...run.deps, ...zero }).lines[0],
+  const zero = tree(run, DEVELOPER, { ...run.deps, ...listers('zero-lister', '0') });
+  assert.equal(zero.status, 3, zero.out);
+  assert.equal(zero.lines[0],
     'Register the file lister in lister-1 as a function: it registers a number.');
-  // A long skill name is cut, so the first line keeps to 100 characters.
+  // A long skill name is cut to 33 characters, so the longest first line has 100.
   const { treeHash } = require(path.join(SKILLS, 'running-a-workflow', 'lib', 'registry.cjs'));
   const longPlugin = path.join(tmp, 'long-lister');
   const longSkill = path.join(longPlugin, 'skills', `${'l'.repeat(120)}-lister`);
@@ -552,12 +553,13 @@ test('notes --tree: a lister of a module picks the role notes for its paths', ()
   fs.symlinkSync(path.join(SKILLS, 'running-a-workflow'),
     path.join(longPlugin, 'skills', 'running-a-workflow'));
   fs.writeFileSync(path.join(longSkill, 'workflow-checks.cjs'),
-    "'use strict';\nmodule.exports = () => ({ tree: 'src/app.ts' });\n");
+    "'use strict';\nmodule.exports = () => ({ tree: {} });\n");
   const long = tree(run, DEVELOPER, { ...run.deps, plugin: longPlugin,
     trusted: [treeHash(longSkill)] });
   assert.equal(long.status, 3, long.out);
   assert.match(long.lines[0], /^Register the file lister in l+\.\.\.l+-lister as a function: /);
-  assert.ok(long.lines[0].length <= 100, long.lines[0]);
+  assert.equal(long.lines[0].length, 100, long.lines[0]);
+  assert.match(long.lines[0], /: it registers an object\.$/);
 });
 
 test('notes --tree: git runs only when a role note lists a role of the agent', () => {
