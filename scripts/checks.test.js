@@ -5888,10 +5888,13 @@ test('questions: in a check with a Blocked: line on the criterion, a new questio
   fails(ask(), /^Give q7 3 options: Change AC-N, Make it met another way and Withdraw AC-N\. q7 has 2\.$/);
   fails(ask({ report: 'acceptance-check-writer-2.md' }),
     /^Give q7 1 option with the title "Change AC-N"\. q7 has 0\.$/);
-  // No line, the line of another agent, a line on another criterion, the record of matrix of
-  // Verify, which asks no question, and a kept question are not read.
+  // No line, the line of another agent in a harness home, a line on another criterion, the
+  // record of matrix of Verify, which asks no question, and a kept question are not read.
   passes(ask({ report: null }));
-  passes(ask({ report: 'decision-writer-1.md' }));
+  passes(withHome(harnessHome(), () => ask({ report: 'decision-writer-1.md' })));
+  // With no home, the line of any agent is read.
+  fails(withHome('', () => ask({ report: 'decision-writer-1.md' })),
+    /^Give q7 3 options: Change AC-N, Make it met another way and Withdraw AC-N\. q7 has 2\.$/);
   passes(ask({ text: BLOCKED.replace('ac-3', 'ac-2') }));
   passes(ask({ report: 'matrix-record.json', text: '{"commit": "c", "matrix": []}' }));
   passes(ask({ stored: true }));
@@ -5966,18 +5969,27 @@ test('blocked-criterion: the question quotes the criterion, has the proof and th
     action: 'run_again' }] });
   write(later, '.reports/build-planner-2.md', 'What you read:\n- a\n\ndone\n');
   passes(points(later));
-  // The line of an agent of another workflow needs no such point.
-  passes(points(blockedRun({ report: 'decision-writer-1.md', points: [{ text: 'The run could ' +
-    'not write the decision record.', action: 'run_again' }] })));
+  // In a harness home, the line of an agent of another workflow needs no such point; with no
+  // home, it does.
+  const other = blockedRun({ report: 'decision-writer-1.md', points: [{ text: 'The run could ' +
+    'not write the decision record.', action: 'run_again' }] });
+  passes(withHome(harnessHome(), () => points(other)));
+  exactly(withHome('', () => points(other)),
+    'Add an answer point for ac-3.\n  decision-writer-1.md has a Blocked: line for it.');
 });
 
 // A blocked report of a writer of a build step ends the run as a failure, and review-changes
 // finds the step not built, so its line on a criterion needs no question and no answer point.
+// With no harness home the agents of the roles are not known, so the line of any agent counts.
 test('blocked-criterion: a Blocked: line of a developer or the debugger leaves check points passing', () => {
+  const home = harnessHome();
   for (const report of ['software-developer-1.md', 'software-debugger-2.md']) {
     const root = blockedRun({ report, question: null, points: [{ text: 'The run could not ' +
       'build the step.', action: 'run_again' }] });
-    passes(check(root, 'points', path.join(root, 'points.json')));
+    const points = () => check(root, 'points', path.join(root, 'points.json'));
+    withHome(home, () => passes(points()));
+    exactly(withHome('', points),
+      `Add an answer point for ac-3.\n  ${report} has a Blocked: line for it.`);
   }
 });
 
@@ -5998,7 +6010,9 @@ test('blocked-criterion: the end check stops a session with the line and no poin
   started(other, {});
   passes(reportIn(other, 'decision-writer', 'decision-writer-1.md', 'Blocked: needs a change ' +
     'to criterion ac-3\nblocked\n'));
-  passes(end(other, stub().env));
+  passes(end(other, { ...stub().env, QORY_HARNESS_HOME: harnessHome() }));
+  // With no home, the line of decision-writer counts too.
+  assert.equal(end(other, stub().env).status, 1);
 });
 
 // rolesHome returns a harness home whose roles.json has rows, each { role, agent, ... } with
@@ -9251,6 +9265,11 @@ test('end --offline: a Blocked: line of the agent bound to planner needs the thr
   assert.ok(three(bound), bound.out);
   const unbound = offlineFrom(draft(), harnessHome());
   assert.ok(!three(unbound), unbound.out);
+  // Started from <home>/skills, end --offline has no home, so the line of any agent counts.
+  const skills = linkLayout(path.join(tmp, `outer-${++folders}`, '.qory', 'harness'));
+  const none = call({ cwd: tmp, plugin: skills, env: { HOME: '/tmp' }, home: '/tmp' },
+    draft().args);
+  assert.ok(three(none), none.out);
 });
 
 test('end and end --offline: a draft question takes the id prefixes of the modules', () => {

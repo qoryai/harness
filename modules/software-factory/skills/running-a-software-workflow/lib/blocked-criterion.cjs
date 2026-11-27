@@ -24,6 +24,8 @@ module.exports = (lib) => {
   // blocked returns each criterion of a Blocked: line in the newest report of the agent of
   // each role of ROLES in root, as roles.json of home binds it, with the name of that report,
   // in the order of ROLES: a later start of the agent that meets the criterion ends its line.
+  // With no home, the agents of the roles are not known, so the newest report of every agent
+  // counts, in the order of the names: no bind can hide a line from the check.
   function blocked(root, home) {
     const out = new Map();
     let names;
@@ -32,7 +34,7 @@ module.exports = (lib) => {
     } catch {
       return out;
     }
-    const wanted = ROLES.map(([role, agent]) => agentOf(home, role, agent));
+    const wanted = home ? ROLES.map(([role, agent]) => agentOf(home, role, agent)) : null;
     const newest = new Map();
     for (const name of names) {
       const found = REPORT.exec(name);
@@ -42,7 +44,7 @@ module.exports = (lib) => {
         newest.set(found[1], { name, number });
       }
     }
-    for (const agent of wanted) {
+    for (const agent of wanted || [...newest.keys()].sort()) {
       if (!newest.has(agent)) continue;
       const { name } = newest.get(agent);
       let text;

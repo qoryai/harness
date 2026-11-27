@@ -520,11 +520,11 @@ An agent that the table does not list sets no `model` key.
   when it is an absolute path. `end --offline` reads no variable for it: it takes the home
   that it runs from, the folder that holds `modules/core` or the plugin of a runtime, such
   as `claude/plugin`, when that folder also holds `modules`. Started from another folder,
-  such as `<home>/skills`, it has no home. With no home, no `roles.json` or no row of the
-  role, the checks take the agent of `software-factory`. A `roles.json` that cannot be
-  read, is not valid JSON or is in another form, such as a row of a role with no agent
-  name, stops the check with the fix to compose again. `end --offline` then exits 3,
-  whichever drafts changed.
+  such as `<home>/skills`, it has no home. With no `roles.json` or no row of the role, the
+  checks take the agent of `software-factory`. With no home they do too, except that a
+  `Blocked:` line of any agent counts. A `roles.json` that cannot be read, is not valid JSON
+  or is in another form, such as a row of a role with no agent name, stops the check with
+  the fix to compose again. `end --offline` then exits 3, whichever drafts changed.
 - The `tools` key, `tools: Read, Grep, Glob, Skill`, removes Bash and the write tools on
   Claude Code, so an agent there runs no command and pushes nothing. `reply-writer`'s key
   adds Write, `questions-writer`'s, `spec-writer`'s, `decision-writer`'s and
@@ -2652,7 +2652,8 @@ The checks:
   or, in a check, the question is new and the newest report of the agent of `planner` or
   `check-writer` (`build-planner` or `acceptance-check-writer` unless `roles.json` binds
   another) has the line `Blocked: needs a change to criterion <about.item>`. A report of
-  `software-developer` or `software-debugger` does not count.
+  `software-developer` or `software-debugger` does not count, unless the check finds no
+  harness home: then the report of any agent counts.
   A question fails the rule with other than 3 options, with other than one option of each
   of the three titles, with the number of `Change AC-N` or `Withdraw AC-N` not the number of
   `about.item`, with no `proposal` on the change option, with a `context` that has no
@@ -3766,8 +3767,9 @@ the workflow with `tier: thinking`, `access: write` and `plan: build-plan`.
   points` exits with 1 for a `points.json` with no `answer` point on such a question for
   each criterion of such a line in the newest report of the agent of `planner` or
   `check-writer`, and the check at the end stops a session that ends with such a
-  line and no `points.json`. A line of `software-developer` or `software-debugger` needs no
-  such point: `workflow-implement-changes` ends the run as "Failures" lists, and
+  line and no `points.json`. With no harness home, the line of any agent counts. A line of
+  `software-developer` or `software-debugger` needs no such point:
+  `workflow-implement-changes` ends the run as "Failures" lists, and
   `review-changes` finds the step not built. `write-acceptance-checks` ends the same way for
   a line of `acceptance-check-writer`.
 
