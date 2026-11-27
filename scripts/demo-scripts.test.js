@@ -262,6 +262,16 @@ test('demo check reads no folder beside a plugin folder that is no module of the
   assert.match(within.lines[0], /^Write the demo script of scenario-1/);
 });
 
+// --artifacts gives the folder of the pulled build plans, so demo check reads the build plan
+// from it, and the demo scenarios from the artifact folder of the session.
+test('demo check with --artifacts reads the scenarios of the session folder', () => {
+  const plans = artifacts('');
+  const got = call(artifacts(ONE_SCENARIO), ['demo', 'check', '--artifacts', plans]);
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual(got.lines,
+    ['Write the demo script of scenario-1, from version 1 of the demo scenarios.']);
+});
+
 test('demo write builds the title, the expected results and the evidence from the scenario', () => {
   const root = artifacts();
   actions(root, 'scenario-1', ONE);
