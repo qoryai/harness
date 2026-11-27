@@ -524,7 +524,10 @@ An agent that the table does not list sets no `model` key.
   checks take the agent of `software-factory`. With no home they do too, except that a
   `Blocked:` line of any agent counts. A `roles.json` that cannot be read, is not valid JSON
   or is in another form, such as a row of a role with no agent name, stops the check with
-  the fix to compose again. `end --offline` then exits 3, whichever drafts changed.
+  the fix to compose again. A row of `planner`, `check-writer` or `spec-review` whose
+  agent's name has a character other than a-z, 0-9 and - stops it with the fix to set
+  another agent, because the name of the agent's report must have that form. `end --offline`
+  then exits 3, whichever drafts changed, unless the run recorded escalate.
 - The `tools` key, `tools: Read, Grep, Glob, Skill`, removes Bash and the write tools on
   Claude Code, so an agent there runs no command and pushes nothing. `reply-writer`'s key
   adds Write, `questions-writer`'s, `spec-writer`'s, `decision-writer`'s and
@@ -1459,11 +1462,12 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   the end check after the session, for qory to run in a new container, so that no count or
   result that the agent writes changes the outcome. Besides the agents and skills of the
   harness home and its `roles.json`, it reads only its arguments; give each argument once.
-  qory starts it as `<home>/modules/core/skills/running-a-workflow/checks.cjs`, so it finds
-  that home. `--artifacts` is a copy of the artifact folder. `--store` is a folder in the
-  layout of `qory artifact pull`, with `index.json`, pulled at the end of the run; each
-  version in it has a writer of kind `run`, with a `run_id`, or `person`, else the script
-  exits 3. `--run` is this run's id.
+  Start it from `<home>/modules/core/skills/running-a-workflow/checks.cjs` or from the
+  plugin of a runtime, such as `<home>/claude/plugin/skills/running-a-workflow/checks.cjs`,
+  so that it finds the home; from another folder it finds none. `--artifacts` is a copy of
+  the artifact folder. `--store` is a folder in the layout of `qory artifact pull`, with
+  `index.json`, pulled at the end of the run; each version in it has a writer of kind `run`,
+  with a `run_id`, or `person`, else the script exits 3. `--run` is this run's id.
   `--continues`, which may be left out, is the ids of the paused runs that this run
   continues, oldest first, separated by commas, as qory reads them from the run's resume
   record; an id in both exits 2. A continuation that an older Qory Apiary stored has no list

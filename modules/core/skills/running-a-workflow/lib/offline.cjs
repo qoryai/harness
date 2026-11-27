@@ -84,11 +84,11 @@ function verdictArg(io, args) {
 // offlineReports runs the report check on the newest report <agent>-<n>.md under
 // root/.reports of each agent of folders, and finds each type of needed with no report of
 // its reviewer, as registry lists the types, their reviewers and the stops. A reviewer that
-// is a function gets the harness home of folders[0], the plugin folder, as pluginHome reads
-// it. It follows no link. Each result is { line, point }, as endDrafts
+// is a function gets home, the harness home, as pluginHome reads it, or null. A report that
+// is a link is a finding: no link is followed. Each result is { line, point }, as endDrafts
 // lists. run is --run, the key of the run in the record of the starts of
 // .reports/note-starts.json.
-function offlineReports(root, folders, needed, registry, run) {
+function offlineReports(root, folders, home, needed, registry, run) {
   const dir = path.join(root, '.reports');
   let names = [];
   try {
@@ -138,7 +138,6 @@ function offlineReports(root, folders, needed, registry, run) {
       }, ...lines.map((line) => ({ line, point: null })));
     }
   }
-  const home = pluginHome(folders[0]);
   for (const { type, reviewer: given, words } of registry.types) {
     if (!needed.has(type)) continue;
     const reviewer = typeof given === 'function' ? given(home) : given;
@@ -247,7 +246,7 @@ function offline(io, args) {
   const needed = reviewNeeded(root, context.index, args['--run'], earlier, checked,
     registry.types);
   const found = [...drafts,
-    ...offlineReports(root, pluginFolders(io.plugin), needed, registry, args['--run'])];
+    ...offlineReports(root, pluginFolders(io.plugin), home, needed, registry, args['--run'])];
   const findings = found.map((one) => one.line);
   const what = `Checked the drafts and reports after the session: ` +
     `${plural(findings.length, 'finding')}`;

@@ -6063,11 +6063,16 @@ test('roles: roles.json of the harness home sets the agent of a role, else the f
   broken(rolesHome([], '{'), 'Compose the harness with qory again: roles.json is not valid JSON.');
   broken(rolesHome([], '{"rows": []}'),
     'Compose the harness with qory again: roles.json is not in the form qory writes.');
-  broken(rolesHome([{ role: 'planner', agent: 'Typed Planner' }]),
+  broken(rolesHome([{ role: 'planner', agent: 7 }]),
     'Compose the harness with qory again: a row of roles.json has no agent name.');
-  // A bad row of another role of one agent stops the check too; a group row does not.
-  broken(rolesHome([{ role: 'check-writer', agent: 'Typed Writer' }]),
+  // A row of another role with no agent name stops the check too; a group row does not.
+  broken(rolesHome([{ role: 'explorer', agent: '' }]),
     'Compose the harness with qory again: a row of roles.json has no agent name.');
+  // A role that a check reads needs an agent name of the form of a report's name; another
+  // role may have any name that qory allows.
+  broken(rolesHome([{ role: 'check-writer', agent: 'typed.writer' }]),
+    'Set the agent of check-writer to one whose name has only a-z, 0-9 and -.');
+  assert.equal(of(rolesHome([{ role: 'explorer', agent: 'code.explorer' }])), 'build-planner');
   assert.equal(of(rolesHome([{ role: 'reviewers', agent: 'Typed Reviewer', group: true }])),
     'build-planner');
   // The home of end --offline is that of its plugin folder, as pluginHome reads it, and no
@@ -9230,6 +9235,7 @@ test('end --offline: the home of the plugin of a runtime binds, and <home>/skill
   const outer = path.join(tmp, `outer-${++folders}`);
   const home = linkLayout(path.join(outer, '.qory', 'harness'));
   fs.mkdirSync(path.join(home, 'modules'));
+  fs.mkdirSync(path.join(outer, 'modules'));
   fs.writeFileSync(path.join(outer, 'roles.json'), rows);
   passes(from(offlineRun(), home));
   const unbound = offlineRun();
@@ -9240,12 +9246,12 @@ test('end --offline: the home of the plugin of a runtime binds, and <home>/skill
 // A broken roles.json exits 3 whichever drafts changed: also when only the questions did, and
 // when the bad row is of a role that no draft of the run needs.
 test('end --offline: a broken roles.json exits 3 when only the questions changed', () => {
-  for (const home of [boundHome([], '{'),
-    boundHome([{ role: 'planner', agent: 'Typed Planner' }])]) {
+  const dotted = boundHome([{ role: 'planner', agent: 'typed.planner' }]);
+  for (const [home, line] of [[boundHome([], '{'), 'Compose the harness with qory again: '],
+    [dotted, 'Set the agent of planner to one ']]) {
     const result = offlineFrom(offlineRun({ changed: ['questions'] }), home);
     assert.equal(result.status, 3, result.out);
-    assert.ok(result.lines.some((line) => line.startsWith('Compose the harness with qory ' +
-      'again: ')), result.out);
+    assert.ok(result.lines.some((one) => one.startsWith(line)), result.out);
   }
 });
 
