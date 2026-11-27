@@ -1182,7 +1182,8 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   `--after` is 0 or left out, the output also has a `Skip:` line for each member with no
   path of the change. It exits with 1 when the disk has room for no member, and its first
   line is the fix: start no member, and end the run as "Failures" of `running-a-workflow`
-  lists. It writes no file. No skill of the harness has a step that runs it.
+  lists. It writes no file. `workflow-review-changes` runs it before the reviewers of a
+  change start.
 - `checks.cjs surfaces --files <file>`: prints a `Surface:` line for each surface that the
   paths of `--files` reach, with the module of its rule and the count of its files, and an
   `Unknown:` line for each path that no rule matches, at most 20 and then one line with
