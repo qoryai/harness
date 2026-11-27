@@ -630,7 +630,7 @@ test('notes --tree: --tree takes --inputs <file> or nothing, and stands without 
     ['--inputs', run.inputs, '--tree'], ['--tree', '--files', 'files.txt'],
     ['--tree', '--inputs', '--files'], ['--files', 'files.txt', '--tree'],
     ['--trees', '--inputs', run.inputs], ['--files', '--inputs', run.inputs],
-    ['--tree', '--inputs', run.inputs, '--files', 'files.txt']]) {
+    ['--tree', '--inputs', run.inputs, '--files', 'files.txt'], ['--inputs', run.inputs]]) {
     const result = call(run.deps, ['notes', DEVELOPER, ...rest]);
     assert.equal(result.status, 2, rest.join(' '));
     assert.match(result.err + result.out,

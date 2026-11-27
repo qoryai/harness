@@ -12,11 +12,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   folder, as the listers of the registry list them: each skill may add one, and the first
   that returns a list sets the files. `running-a-software-workflow` adds a lister of the
   files that `git ls-files` lists. plan-the-build and Explore run it before each start of
-  the code explorer that reads files. Explore adds `--inputs <input file>`, so a start of a
-  run with no `target` in the input file reads nothing in the working folder and gets
-  `No role note: the run has no target, so <agent> starts with no files.` With no lister,
-  the line is `No role note: no module of the stack lists files.`, and when no lister lists
-  the working folder it is `No role note: no module lists files in this working folder.`
+  the code explorer that reads files. Explore adds `--inputs <input file>`, so for a run
+  with no `target` in the input file the script reads nothing in the working folder, and the
+  start gets `No role note: the run has no target, so <agent> starts with no files.` With no
+  lister, the line is `No role note: no module of the stack lists files.`, and when no
+  lister lists the working folder it is `No role note: no module lists files in this working
+  folder.`
 - The tool guard denies an agent's redirect to a brace list of more than one word, such as
   `> checks/{a,b}.check`, because zsh writes to each word. A brace list of one word, a quoted
   brace, a command with no brace and a brace list in the body of a here-document that `cat` or
