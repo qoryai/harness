@@ -5716,6 +5716,27 @@ test('commands: the verb and the check leave out a tracked path that is no UTF-8
   fails(checked, /and module nextjs offers no build command for this checkout\./);
 });
 
+test('commands: plan-the-build reads the checkout with no target, and Explore does not', () => {
+  const read = (skill) => fs.readFileSync(path.join(MODULES, 'software-factory/skills', skill,
+    'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.match(read('workflow-plan-the-build'),
+    /run `<skill folder>\/checks\.cjs commands` once, with no `--inputs`/);
+  assert.doesNotMatch(read('workflow-plan-the-build'), /checks\.cjs commands --inputs/);
+  assert.ok(read('workflow-explore-a-ticket').includes(
+    '<script folder>/checks.cjs commands --inputs <input file>'));
+  // The same run with no target: plan-the-build's call reads the checkout, Explore's not.
+  const plugin = commandModules({ vitest: COMMAND_ROWS.vitest });
+  const checkout = commandCheckout(['pnpm-lock.yaml']);
+  const inputs = path.join(tmp, `no-target-inputs-${++folders}.json`);
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {} } }));
+  const plan = commands(plugin, checkout);
+  assert.equal(plan.status, 0, plan.out);
+  assert.equal(plan.lines[0], `targeted | ${VITEST_PNPM} | ${JUNIT} | module: vitest`);
+  const explore = commands(plugin, checkout, '--inputs', inputs);
+  assert.equal(explore.status, 0, explore.out);
+  assert.deepEqual(explore.lines, ['No module offers check commands: the run has no target.']);
+});
+
 // buildRow returns a fast-track proposal fixture whose ## Commands has the lint and full rows
 // of LINT and FULL, and a build row with command and source.
 const buildRow = (command, source) => withCommands(LINT,

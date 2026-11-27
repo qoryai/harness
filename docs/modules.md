@@ -245,14 +245,16 @@ Set harness.extensions.software-factory.check_commands.<kind> in qory.yaml to <a
 
 When that first line has no names, the second line adds them, such as
 `jest and vitest offer one.`. A pick for a kind that no module offers is a finding too. The
-verb reads the pick from the `inputs.json` of `--inputs` in a
-run, else from `.qory/harness-report.json`, as the time limits are read.
+verb reads the pick from the `inputs.json` of `--inputs` in a run, else from
+`.qory/harness-report.json`, as the time limits are read.
 
-`plan-the-build` runs the verb in step 3 and gives its lines, unchanged, to the code
-explorer and the build planner. An exit with 1 ends the run before any agent starts, with a
-`run_again` point for each finding. `explore-a-ticket` runs the verb after the copy of the
-destinations and gives its lines to the code explorer and the proposal writer, for the
-`## Commands` of the fast track. With `--inputs` of a run with no target, the verb reads no
+`plan-the-build` runs the verb with no `--inputs` in step 3, so it reads the checkout also
+in a run whose `inputs.json` has no target, such as a run from a run key, and gives its
+lines, unchanged, to the code explorer and the build planner. An exit with 1 ends the run
+before any agent starts, with a `run_again` point for each finding. `explore-a-ticket` runs
+the verb after the copy of the destinations and gives its lines to the code explorer and the
+proposal writer, for the `## Commands` of the fast track. It runs the verb with `--inputs`:
+in a run with no target, where a workspace may have no repository, the verb reads no
 checkout and prints `No module offers check commands: the run has no target.`. An exit other
 than 0 gives them the line `No module offers check commands.`, so a proposal then cites the
 commands of the repository. `planning-builds` and `writing-proposals` let a command of the

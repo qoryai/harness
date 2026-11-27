@@ -33,7 +33,7 @@ not load the rules it needs, so it pushed no build plan."
    With "Replay plan", start no agent and push nothing: the earlier plan stands, so go to
    "The end".
 3. Copy the newest `build-plan`, as "Copy the newest version" lists, when the work item has
-   one. Then run `<skill folder>/checks.cjs commands --inputs <input file>` once, as "Module
+   one. Then run `<skill folder>/checks.cjs commands` once, with no `--inputs`, as "Module
    commands" lists. Then start ${qory:agents/explorer} with the input file's path, the
    artifact folder, the "Further repositories" line, the module lines, and what to settle:
    for each criterion of the newest approved acceptance criteria, the files that its change
@@ -81,7 +81,9 @@ not load the rules it needs, so it pushed no build plan."
 for this repository, one line per kind of check: `<kind> | <command> | <result file> |
 module: <name>`, and `App address: <url>` after a `serve` line. These lines, or the one line
 "No module offers check commands.", are the module lines: give them unchanged to the code
-explorer and the build planner.
+explorer and the build planner. With no `--inputs`, it reads the checkout in every run, also
+when the input file has no target, and it reads the picks of `qory.yaml` where
+`check build-plan` reads them.
 
 When it exits with 1, two modules offer commands for one kind and `qory.yaml` picks neither,
 or it picks a module that offers none. Run `step end plan failed`, start no agent, push
