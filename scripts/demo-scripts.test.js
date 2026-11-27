@@ -173,9 +173,16 @@ test('demo check passes with no scenario left, also with no module that ships th
 test('Shape plans a demo by the ticket, and no workflow of Shape reads the stack', () => {
   const read = (skill) => fs.readFileSync(path.join(MODULES, 'software-factory/skills', skill,
     'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
-  for (const skill of ['workflow-shape-a-ticket', 'workflow-write-specs',
-    'workflow-write-demo-scenarios', 'planning-shape']) {
-    assert.doesNotMatch(read(skill), /demo surface|surface line|surface module/, skill);
+  const agent = (name) => fs.readFileSync(path.join(MODULES, 'software-factory/agents',
+    `${name}.md`), 'utf8').replace(/\s+/g, ' ');
+  const texts = [
+    ...['workflow-shape-a-ticket', 'workflow-write-specs', 'workflow-write-demo-scenarios',
+      'planning-shape', 'writing-specs', 'checking-specs', 'checking-shape']
+      .map((skill) => [skill, read(skill)]),
+    ...['shape-planner', 'shape-reviewer'].map((name) => [name, agent(name)]),
+  ];
+  for (const [name, text] of texts) {
+    assert.doesNotMatch(text, /demo surface|surface line|surface module/, name);
   }
   assert.ok(read('writing-specs').includes('**Check:** a ticket that changes what people see ' +
     'on a screen has at least one criterion with `Demo: <title>`, on what a person sees ' +
