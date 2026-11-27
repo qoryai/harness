@@ -5420,8 +5420,7 @@ test('findings of 4 lines or more stop before 200 lines, and the last line count
 
 // ---- The folders of the composed modules and their check commands --------------------------
 
-const SOFTWARE_SKILL = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
-const { moduleFolders } = require(path.join(SOFTWARE_SKILL, 'lib/module-folders.cjs'));
+const { moduleFolders } = require('../modules/core/skills/running-a-workflow/lib/module-folders.cjs');
 
 test('module folders: beside a plugin under modules/, else under the home, else none', () => {
   const root = path.join(tmp, `module-folders-${++folders}`);
@@ -5448,6 +5447,9 @@ test('module folders: beside a plugin under modules/, else under the home, else 
   assert.deepEqual(moduleFolders(plugin, { QORY_HARNESS_HOME: '' }), []);
   assert.deepEqual(moduleFolders(plugin, { QORY_HARNESS_HOME: path.join(root, 'claude') }), []);
   assert.deepEqual(moduleFolders(null, {}), []);
+  // A skill's workflow-checks.cjs gets it in the library.
+  const { LIBRARY } = require('../modules/core/skills/running-a-workflow/lib/registry.cjs');
+  assert.equal(LIBRARY.moduleFolders, moduleFolders);
 });
 
 // ---- Inputs that the checks cannot use -----------------------------------------------------
