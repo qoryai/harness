@@ -68,8 +68,9 @@ module.exports = (lib) => {
       }
       if (READ.has(one.role) && !NAME.test(one.agent)) {
         const name = one.role.slice('agents/'.length);
-        throw new Missing(`Set the agent of ${name} to one whose name has only a-z, 0-9 and -.`,
-          [`roles.json binds it to "${plainLine(one.agent)}".`]);
+        throw new Missing(`Set the agent of ${name} to one whose name the harness accepts.`,
+          [`"${plainLine(one.agent)}" can't be used: a name has only a-z, 0-9 and -, starts ` +
+            'with a letter or digit, and has at most 64 characters.']);
       }
     }
     const row = single.find((one) => one.role === `agents/${role}`);

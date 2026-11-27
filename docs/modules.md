@@ -524,10 +524,11 @@ An agent that the table does not list sets no `model` key.
   checks take the agent of `software-factory`. With no home they do too, except that a
   `Blocked:` line of any agent counts. A `roles.json` that cannot be read, is not valid JSON
   or is in another form, such as a row of a role with no agent name, stops the check with
-  the fix to compose again. A row of `planner`, `check-writer` or `spec-review` whose
-  agent's name has a character other than a-z, 0-9 and - stops it with the fix to set
-  another agent, because the name of the agent's report must have that form. `end --offline`
-  then exits 3, whichever drafts changed, unless the run recorded escalate.
+  the fix to compose again. A row of `planner`, `check-writer` or `spec-review` stops it
+  with the fix to set another agent when the agent's name has a character other than a-z,
+  0-9 and -, starts with `-`, or has more than 64 characters, because the name of the
+  agent's report must have that form. `end --offline` then exits 3, whichever drafts
+  changed, unless the run recorded escalate.
 - The `tools` key, `tools: Read, Grep, Glob, Skill`, removes Bash and the write tools on
   Claude Code, so an agent there runs no command and pushes nothing. `reply-writer`'s key
   adds Write, `questions-writer`'s, `spec-writer`'s, `decision-writer`'s and

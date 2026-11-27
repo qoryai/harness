@@ -6070,8 +6070,15 @@ test('roles: roles.json of the harness home sets the agent of a role, else the f
     'Compose the harness with qory again: a row of roles.json has no agent name.');
   // A role that a check reads needs an agent name of the form of a report's name; another
   // role may have any name that qory allows.
-  broken(rolesHome([{ role: 'check-writer', agent: 'typed.writer' }]),
-    'Set the agent of check-writer to one whose name has only a-z, 0-9 and -.');
+  // A bad character, a leading -, and 65 characters each break the rule of the name.
+  for (const agent of ['typed.writer', '-typed-writer', 'w'.repeat(65)]) {
+    assert.throws(() => agentOf(rolesHome([{ role: 'check-writer', agent }]), 'check-writer',
+      'acceptance-check-writer'), (error) => error instanceof LIBRARY.Missing &&
+      error.message === 'Set the agent of check-writer to one whose name the harness ' +
+      'accepts.' && error.more[0] === `"${agent}" can't be used: a name has only a-z, 0-9 ` +
+      'and -, starts with a letter or digit, and has at most 64 characters.');
+  }
+  assert.equal(of(rolesHome([{ role: 'planner', agent: 'p'.repeat(64) }])), 'p'.repeat(64));
   assert.equal(of(rolesHome([{ role: 'explorer', agent: 'code.explorer' }])), 'build-planner');
   assert.equal(of(rolesHome([{ role: 'reviewers', agent: 'Typed Reviewer', group: true }])),
     'build-planner');
@@ -9248,7 +9255,7 @@ test('end --offline: the home of the plugin of a runtime binds, and <home>/skill
 test('end --offline: a broken roles.json exits 3 when only the questions changed', () => {
   const dotted = boundHome([{ role: 'planner', agent: 'typed.planner' }]);
   for (const [home, line] of [[boundHome([], '{'), 'Compose the harness with qory again: '],
-    [dotted, 'Set the agent of planner to one ']]) {
+    [dotted, 'Set the agent of planner to one whose name the harness accepts.']]) {
     const result = offlineFrom(offlineRun({ changed: ['questions'] }), home);
     assert.equal(result.status, 3, result.out);
     assert.ok(result.lines.some((one) => one.startsWith(line)), result.out);
