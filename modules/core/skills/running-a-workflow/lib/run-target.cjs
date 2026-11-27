@@ -1,6 +1,6 @@
 // The target of a run, as the inputs.json that qory writes for the run has it. A run of a
 // work item with no target has no member target, and its session reads nothing in the
-// working folder, so a verb that reads the working folder tests hasTarget first.
+// working folder, so a verb that reads the working folder calls hasTarget first.
 'use strict';
 
 const { Missing, isObject, jsonKind, quote } = require('./base.cjs');
