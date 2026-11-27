@@ -553,6 +553,7 @@ test('notes --tree: --tree needs --inputs and stands without --files', () => {
   const run = treeSetup({ tracked: ['src/app.ts'] });
   for (const rest of [['--tree'], ['--tree', '--inputs'], ['--inputs', run.inputs, '--tree'],
     ['--tree', '--inputs', '--files'], ['--files', 'files.txt', '--tree'],
+    ['--trees', '--inputs', run.inputs], ['--files', '--inputs', run.inputs],
     ['--tree', '--inputs', run.inputs, '--files', 'files.txt']]) {
     const result = call(run.deps, ['notes', DEVELOPER, ...rest]);
     assert.equal(result.status, 2, rest.join(' '));
