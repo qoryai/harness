@@ -5293,6 +5293,13 @@ test('surfaces: rules in another form, wrong arguments and no home', () => {
   const result = call(folder.deps, ['surfaces', '--files', 'files.txt']);
   assert.equal(result.status, 3, result.out);
   assert.match(result.lines[1], /is no regular file of at most 65536 bytes\.$/);
+  // Valid rules padded with spaces to one byte over the limit.
+  const rules = JSON.stringify(WEB_RULES);
+  const large = surfaceSetup({ files: ['a.ts'],
+    rules: { 'example-web': rules + ' '.repeat(65537 - Buffer.byteLength(rules)) } });
+  const over = call(large.deps, ['surfaces', '--files', 'files.txt']);
+  assert.equal(over.status, 3, over.out);
+  assert.match(over.lines[1], /is no regular file of at most 65536 bytes\.$/);
   const { deps } = surfaceSetup({ files: ['a.ts'] });
   for (const argv of [['surfaces'], ['surfaces', '--files'], ['surfaces', '--other', 'x'],
     ['surfaces', '--files', 'files.txt', 'more']]) {
