@@ -217,7 +217,10 @@ that a module offers: `<kind> | <command> | <result file> | module: <name>`, wit
 no result file, and `App address: <url>` after a `serve` line. With no line, it prints
 `No module offers check commands.`. A file that is no regular file, has more than 256 KB, is
 no valid JSON or breaks the schema exits 3, with each finding of the schema. A first line
-that names the file cuts the module name, so that the line keeps at most 100 characters.
+that names the file cuts the module name, so that the line keeps at most 100 characters. A
+finding of the schema with a cut name has the whole path on its second line:
+`The file is modules/<name>/check-commands.json.`. Three names or more take a serial comma,
+such as `ava, jest, or vitest`.
 
 When two modules offer one kind, the repository picks one in its `qory.yaml`:
 
@@ -246,7 +249,8 @@ Set harness.extensions.software-factory.check_commands.<kind> in qory.yaml to <a
 ```
 
 When that first line has no names, the second line adds them, such as
-`jest and vitest offer one.`. A pick for a kind that no module offers is a finding too. The
+`jest and vitest offer one.`. A pick for a kind that no module offers is a finding too, with
+`No module offers <kind> check commands for this checkout.` on its second line. The
 verb reads the pick from the `inputs.json` of `--inputs` in a run, else from
 `.qory/harness-report.json`, as the time limits are read.
 

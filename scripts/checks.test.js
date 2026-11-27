@@ -5614,8 +5614,14 @@ test('commands: two modules for one kind need a pick in qory.yaml, and the pick 
     command: 'npx ava', result: { file: 'reports/ava.xml', format: 'junit' } }], jest: COMMAND_ROWS.jest,
   vitest: COMMAND_ROWS.vitest });
   assert.deepEqual(commands(three, checkout).lines.slice(0, 2), [
-    'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to ava, jest or vitest.',
-    '  ava, jest and vitest offer targeted check commands.',
+    'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to one module.',
+    '  ava, jest, and vitest offer targeted check commands.',
+  ]);
+  const lint = [{ kind: 'lint', when: ['package.json'], command: 'npx lint' }];
+  assert.deepEqual(commands(commandModules({ ava: lint, jest: lint, vitest: lint }), checkout)
+    .lines, [
+    'Set harness.extensions.software-factory.check_commands.lint in qory.yaml to ava, jest, or vitest.',
+    '  ava, jest, and vitest offer lint check commands.',
   ]);
   // The pick of the harness report outside a run.
   const report = (value) => {
@@ -5651,7 +5657,7 @@ test('commands: two modules for one kind need a pick in qory.yaml, and the pick 
   assert.deepEqual(wrong.findings, [
     `full | ${VITEST_PNPM} | ${JUNIT} | module: vitest`,
     'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to jest or vitest. nextjs offers no targeted check command for this checkout.',
-    'Remove harness.extensions.software-factory.check_commands.lint from qory.yaml. No module offers lint check commands.',
+    'Remove harness.extensions.software-factory.check_commands.lint from qory.yaml. No module offers lint check commands for this checkout.',
   ]);
   // A pick in another form exits 3.
   report({ targeted: 3 });
@@ -5722,11 +5728,57 @@ test('commands: each first line that names a module file keeps at most 100 chara
     [[{ kind: 'lint', when: ['x'], command: 'x', zz: 1 }], /^Remove the member "zz" from \/0 of /],
     [[{ kind: 'lint', when: ['x'], command: 'x', result: RESULT }], /^Write \/0\/result of .* in another form\.$/],
   ]) {
-    assert.match(firstLine(commandModules({ [name]: rows })), pattern);
+    const plugin = commandModules({ [name]: rows });
+    assert.match(firstLine(plugin), pattern);
+    // The line after it names the file whole.
+    assert.equal(commands(plugin, checkout).lines[1],
+      `  The file is modules/${name}/check-commands.json.`);
   }
-  // A short name stays whole.
+  // A short name stays whole, with no such line.
   const whole = commands(commandModules({ vitest: full({}) }), checkout);
-  assert.equal(whole.lines[0], 'Add the member result to /0 of modules/vitest/check-commands.json.');
+  assert.deepEqual(whole.lines.slice(0, 1),
+    ['Add the member result to /0 of modules/vitest/check-commands.json.']);
+  assert.ok(!whole.out.includes('The file is'), whole.out);
+});
+
+test('commands: the check before a push reads the picks of the run with --inputs', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
+  const rule = 'with `--inputs <input file>` when the prompt gives one, so that the check reads ' +
+    'the settings of the run.';
+  assert.ok(read('core/skills/running-a-workflow/SKILL.md').includes(
+    `run \`check\` with the type and each file that the push sends, ${rule}`));
+  assert.ok(read('software-factory/skills/workflow-explore-a-ticket/SKILL.md').includes(
+    `run \`check\` with the type and each file that the push sends, ${rule}`));
+  // The pick of the run makes a Source of the other module false; without --inputs the
+  // checkout has no harness report, so no pick counts.
+  const plugin = commandModules({ jest: COMMAND_ROWS.jest, vitest: COMMAND_ROWS.vitest });
+  const checkout = commandCheckout(['pnpm-lock.yaml', 'package.json']);
+  const root = withCommands(LINT, BUILD, '| full | `npx jest --ci` | none | module: jest |');
+  const inputs = path.join(tmp, `push-inputs-${++folders}.json`);
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: { 'software-factory': {
+    check_commands: { full: 'vitest' } } } }, target: { kind: 'repository' } }));
+  const files = FILES.proposal.map((file) => path.join(root, file));
+  const checked = (...args) => call({ cwd: checkout, artifacts: [root], plugin },
+    ['check', 'proposal', ...args, ...files]);
+  passes(checked());
+  fails(checked('--inputs', inputs),
+    /^Set the Source of full in proposal\.md .*\.check_commands\.full in qory\.yaml picks vitest\./);
+});
+
+test('commands: the kinds of a row are the keys of check_commands in qory.yaml', () => {
+  const skill = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
+  const read = (file) => JSON.parse(fs.readFileSync(path.join(skill, file), 'utf8'));
+  const kinds = read('schemas/check-commands.schema.json').items.properties.kind.enum;
+  const keys = Object.keys(read('extensions.schema.json').properties.check_commands.properties);
+  assert.deepEqual([...keys].sort(), [...kinds].sort());
+});
+
+test('cut keeps a combining mark with its character', () => {
+  const { cut } = require('../modules/core/skills/running-a-workflow/lib/base.cjs');
+  assert.equal(cut('abcdefghij', 8), 'abcde...');
+  assert.equal(cut('abcde\u0301fghij', 8), 'abcd...');
+  assert.equal(cut('abcd\u0301\u0302efghij', 8), 'abc...');
+  assert.equal(cut('abc', 8), 'abc');
 });
 
 test('commands: the verb and the check leave out a tracked path that is no UTF-8 text', () => {

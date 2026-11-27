@@ -367,8 +367,9 @@ no `check`, and its reviewer gets no "Checks:".
 ## Check before each push
 
 Before each push, after `compare`, run `check` with the type and each file that the push
-sends. A push that exits with 4 was refused by qory's checks of that type, which printed the
-findings, each starting with the fix.
+sends, with `--inputs <input file>` when the prompt gives one, so that the check reads the
+settings of the run. A push that exits with 4 was refused by qory's checks of that type,
+which printed the findings, each starting with the fix.
 
 After a `check` that exits with 1, or a push that exits with 4, start the agent that wrote
 the files with each finding quoted, at most twice per push. When a step needs the report

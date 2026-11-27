@@ -66,15 +66,20 @@ module.exports = (lib) => {
           [`It has ${stat.size} bytes.`]);
       }
       const data = parseJson(readFile(file, label), label);
-      // Each finding of the schema has a first line, so each gets a cut that fits it. byLabel
-      // keeps the findings of each label, so that the schema checks data once per label.
+      // Each finding of the schema has a first line, so each gets a cut that fits it, and a
+      // finding with a cut name gets the whole path on its second line. byLabel keeps the
+      // findings of each label, so that the schema checks data once per label.
       const byLabel = new Map();
       const errorsOf = (shown) => {
         if (!byLabel.has(shown)) byLabel.set(shown, schema.errors(rowSchema(), data, shown));
         return byLabel.get(shown);
       };
-      const errors = errorsOf(label).map((text, at) =>
-        fitted(name, (shown) => errorsOf(shown)[at]));
+      const errors = errorsOf(label).map((text, at) => {
+        const fit = fitted(name, (shown) => errorsOf(shown)[at]);
+        if (fit === text) return fit;
+        const [first, ...more] = fit.split('\n');
+        return [first, `The file is ${label}.`, ...more].join('\n');
+      });
       if (errors.length) throw new Missing(errors[0], errors.slice(1), true);
       found.push({ name, rows: data });
     }
@@ -128,10 +133,12 @@ module.exports = (lib) => {
     return (settings && settings[KEY]) || {};
   }
 
-  // names returns the names of list, one module each, joined with commas and word, such as
-  // "vitest, jest or mocha".
-  const names = (list, word) => (list.length < 2 ? list.join('')
-    : `${list.slice(0, -1).join(', ')} ${word} ${list[list.length - 1]}`);
+  // names returns the names of list, one module each, joined with word, such as "jest or
+  // vitest", and with commas from three names on, such as "ava, jest, or vitest".
+  const names = (list, word) => {
+    if (list.length < 3) return list.join(` ${word} `);
+    return `${list.slice(0, -1).join(', ')}, ${word} ${list[list.length - 1]}`;
+  };
 
   // setting returns the words of the pick of kind in qory.yaml, with its whole path, as a
   // person writes it in qory.yaml.
@@ -168,7 +175,7 @@ module.exports = (lib) => {
             `checkout.${named ? '' : ` ${names(modules, 'and')} ${offer} one.`}`);
         } else {
           findings.push(`Remove harness.extensions.software-factory.${KEY}.${kind} from ` +
-            `qory.yaml.\nNo module offers ${kind} check commands.`);
+            `qory.yaml.\nNo module offers ${kind} check commands for this checkout.`);
         }
       } else if (offered.length === 1) {
         lines.push({ kind, ...offered[0] });
