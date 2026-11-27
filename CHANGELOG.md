@@ -15,9 +15,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   each start of the code explorer that reads files. With no `target` in the input file, the
   start gets no role note and the script reads nothing in the working folder:
   `No role note: the run has no target, so <agent> starts with no files.` With no lister,
-  the line is `No role note: no module lists files in the working folder.`, and outside each
-  lister's work tree it is
-  `No role note: the working folder is in no work tree that a module lists.`
+  the line is `No role note: no module of the stack lists files.`, and when no lister lists
+  the working folder it is `No role note: no module lists files in this working folder.`
 - The tool guard denies an agent's redirect to a brace list of more than one word, such as
   `> checks/{a,b}.check`, because zsh writes to each word. A brace list of one word, a quoted
   brace, a command with no brace and a brace list in the body of a here-document that `cat` or

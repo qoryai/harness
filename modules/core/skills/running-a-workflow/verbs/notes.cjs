@@ -183,7 +183,7 @@ function notesFile(agent, attached, left, bodies) {
 // folder, and only when the inputs.json at inputs has a target: a run with none reads
 // nothing there, not even the harness home. The listers run in the order of the registry,
 // and only when a role note lists a role of agent; the first that returns a list sets the
-// files, and each returns null outside its work tree.
+// files, and a lister that returns no list passes the files on to the next.
 function notes(io, agent, { file, tree = false, inputs } = {}) {
   const target = tree ? hasTarget(path.resolve(io.cwd, inputs)) : null;
   const home = io.env.QORY_HARNESS_HOME;
@@ -249,8 +249,8 @@ function notes(io, agent, { file, tree = false, inputs } = {}) {
     if (tree && !target) why = `the run has no target, so ${agent} starts with no files`;
     else if (!files) why = `${agent} starts with no files`;
     else if (index.length > 0 && roles.length === 0) why = `roles.json lists no role for ${agent}`;
-    else if (!listed && listers === 0) why = 'no module lists files in the working folder';
-    else if (!listed) why = 'the working folder is in no work tree that a module lists';
+    else if (!listed && listers === 0) why = 'no module of the stack lists files';
+    else if (!listed) why = 'no module lists files in this working folder';
     io.print(lines, `No role note: ${why}.`);
   } else {
     lines.push(`Checked the role notes of ${short(agent)}: ` +

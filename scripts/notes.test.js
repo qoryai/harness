@@ -451,8 +451,8 @@ function listers(name, ...bodies) {
   return { plugin, trusted };
 }
 
-const NO_LIST = 'No role note: no module lists files in the working folder.';
-const NO_TREE = 'No role note: the working folder is in no work tree that a module lists.';
+const NO_LIST = 'No role note: no module of the stack lists files.';
+const NO_TREE = 'No role note: no module lists files in this working folder.';
 
 test('notes --tree: the files that git tracks in the working folder pick the role notes', () => {
   const run = treeSetup({ tracked: ['src/app.ts', 'docs/odd\nname.md', 'README.md'],
@@ -540,6 +540,24 @@ test('notes --tree: a lister of a module picks the role notes for its paths', ()
   assert.equal(wrong.status, 3, wrong.out);
   assert.equal(wrong.lines[0], 'Register the file lister in lister-1 as a function: it ' +
     'registers a string.');
+  // A falsy value is no function either.
+  const zero = listers('zero-lister', '0');
+  assert.equal(tree(run, DEVELOPER, { ...run.deps, ...zero }).lines[0],
+    'Register the file lister in lister-1 as a function: it registers a number.');
+  // A long skill name is cut, so the first line keeps to 100 characters.
+  const { treeHash } = require(path.join(SKILLS, 'running-a-workflow', 'lib', 'registry.cjs'));
+  const longPlugin = path.join(tmp, 'long-lister');
+  const longSkill = path.join(longPlugin, 'skills', `${'l'.repeat(120)}-lister`);
+  fs.mkdirSync(longSkill, { recursive: true });
+  fs.symlinkSync(path.join(SKILLS, 'running-a-workflow'),
+    path.join(longPlugin, 'skills', 'running-a-workflow'));
+  fs.writeFileSync(path.join(longSkill, 'workflow-checks.cjs'),
+    "'use strict';\nmodule.exports = () => ({ tree: 'src/app.ts' });\n");
+  const long = tree(run, DEVELOPER, { ...run.deps, plugin: longPlugin,
+    trusted: [treeHash(longSkill)] });
+  assert.equal(long.status, 3, long.out);
+  assert.match(long.lines[0], /^Register the file lister in l+\.\.\.l+-lister as a function: /);
+  assert.ok(long.lines[0].length <= 100, long.lines[0]);
 });
 
 test('notes --tree: git runs only when a role note lists a role of the agent', () => {
@@ -553,10 +571,24 @@ test('notes --tree: git runs only when a role note lists a role of the agent', (
   assert.deepEqual(writer.lines, ['No role note: no role note matches the files of spec-writer.']);
   const stranger = tree(run, 'unlisted-agent', noGit);
   assert.deepEqual(stranger.lines, ['No role note: roles.json lists no role for unlisted-agent.']);
+  // A git that does not start lists no file, so the lister of the next module gets its turn.
   const developer = tree(run, DEVELOPER, noGit);
-  assert.equal(developer.status, 3);
-  assert.equal(developer.lines[0], 'Make git ls-files work in the working folder, then run ' +
-    'notes again.');
+  assert.equal(developer.status, 0, developer.out);
+  assert.deepEqual(developer.lines, [NO_TREE]);
+  const { readTrusted, treeHash } = require(path.join(SKILLS, 'running-a-workflow', 'lib',
+    'registry.cjs'));
+  const both = path.join(tmp, 'software-and-more');
+  fs.mkdirSync(path.join(both, 'skills', 'zz-lister'), { recursive: true });
+  for (const [skill, folder] of [['running-a-workflow', SKILLS],
+    ['running-a-software-workflow', path.join(MODULES, 'software-factory', 'skills')]]) {
+    fs.symlinkSync(path.join(folder, skill), path.join(both, 'skills', skill));
+  }
+  fs.writeFileSync(path.join(both, 'skills', 'zz-lister', 'workflow-checks.cjs'),
+    "'use strict';\nmodule.exports = () => ({ tree: () => ['src/app.ts'] });\n");
+  const next = tree(run, DEVELOPER, { ...noGit, plugin: both,
+    trusted: [...readTrusted(), treeHash(path.join(both, 'skills', 'zz-lister'))] });
+  assert.equal(next.status, 0, next.out);
+  assert.match(next.lines[0], /^Role note: typescript-naming /);
 });
 
 test('notes --tree: a broken repository, or unreadable inputs, exit 3 with the fix', () => {

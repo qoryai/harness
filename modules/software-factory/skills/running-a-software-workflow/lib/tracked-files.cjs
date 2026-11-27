@@ -12,11 +12,12 @@ const git = require('./git.cjs');
 const FIX = 'Make git ls-files work in the working folder, then run notes again';
 
 // trackedFiles returns the lister: for the working folder cwd, the paths of the files that
-// git ls-files lists, each from cwd, or null when cwd is in no work tree of git. git runs as
-// lib/git.cjs runs it, with env without its GIT_ variables. Any other failure of git throws
-// Missing with FIX.
+// git ls-files lists, each from cwd, or null when cwd is in no work tree of git or git does
+// not start, so that the lister of another module gets its turn. git runs as lib/git.cjs runs
+// it, with env without its GIT_ variables. Any other failure of git throws Missing with FIX.
 module.exports = (lib) => function trackedFiles(cwd, env) {
   const inside = git.git(cwd, ['rev-parse', '--is-inside-work-tree'], { env });
+  if (inside.error && inside.error.code === 'ENOENT') return null;
   if (!inside.error && inside.status === 0 && inside.stdout.trim() !== 'true') return null;
   if (!inside.error && inside.status !== 0 &&
     /not a git repository/.test(String(inside.stderr || ''))) {
