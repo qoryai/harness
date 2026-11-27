@@ -5442,7 +5442,8 @@ test('panel: surface rules skip no member of a surface module', () => {
     fs.writeFileSync(path.join(home, 'roles.json'), JSON.stringify({ roles: rows }));
     // panel reads roles.json of QORY_HARNESS_HOME, which surfaceSetup leaves out of env.
     const env = { ...deps.env, QORY_HARNESS_HOME: home };
-    const result = call({ ...deps, env, freeBytes: () => 100 * 2 ** 30, folderBytes: () => 2 ** 20 },
+    const disk = { freeBytes: () => 100 * 2 ** 30, folderBytes: () => 2 ** 20 };
+    const result = call({ ...deps, env, ...disk },
       ['panel', '--names', 'code-reviewer, screen-reviewer, web-reviewer', '--files', 'files.txt']);
     assert.equal(result.status, 0, result.out);
     assert.deepEqual(result.lines.slice(0, -1), [
