@@ -9,24 +9,31 @@ const path = require('node:path');
 const COMPOSE = 'Compose the harness with qory again';
 
 module.exports = (lib) => {
-  const { Missing, NAME, isObject } = lib;
+  const { Missing, NAME, isObject, plainLine, pluginHome } = lib;
 
-  // homeOf returns the harness home for place, a Context or { env }, or null. end --offline
-  // runs from <home>/modules/core after the session and reads no variable for this, so a
-  // Context of it (offline set) takes the folder two above its plugin folder. Every other
-  // place takes QORY_HARNESS_HOME: of place.env when given, else of this process, because a
-  // Context of a check in a session has no environment.
-  function homeOf(place) {
-    if (place.offline) return place.plugin ? path.resolve(place.plugin, '..', '..') : null;
-    const env = place.env || process.env;
-    return env.QORY_HARNESS_HOME || null;
+  // envHome returns QORY_HARNESS_HOME of env when it is an absolute path, else null, also
+  // when env is left out. A relative value is ignored, because the hook and the check could
+  // resolve it against different folders.
+  function envHome(env) {
+    const home = env && env.QORY_HARNESS_HOME;
+    return home && path.isAbsolute(home) ? home : null;
+  }
+
+  // homeOf returns the harness home of context, a Context, or null. end --offline runs after
+  // the session and reads no variable for this, so a Context of it (offline set) takes the
+  // home of its plugin folder, as pluginHome reads it. A check in a session takes the
+  // variable of this process, because a Context has no environment.
+  function homeOf(context) {
+    if (context.offline) return context.plugin ? pluginHome(context.plugin) : null;
+    return envHome(process.env);
   }
 
   // agentOf returns the agent of role, such as planner, in <home>/roles.json: the agent of
   // the row whose role is agents/<role> and that is no member of a group. It returns
   // fallback, the agent of software-factory, when home is null, the home has no roles.json,
   // or the file has no such row. A roles.json that cannot be read, is not valid JSON or is in
-  // another form throws a Missing.
+  // another form throws a Missing, as does a row of any role of one agent with no agent name,
+  // so that a check that reads one role finds a fault in the row of another.
   function agentOf(home, role, fallback) {
     if (!home) return fallback;
     const file = path.join(home, 'roles.json');
@@ -47,15 +54,17 @@ module.exports = (lib) => {
       throw new Missing(`${COMPOSE}: roles.json is not in the form qory writes.`,
         [`${file} has no list roles.`]);
     }
-    const row = data.roles.find((one) => isObject(one) && one.role === `agents/${role}` &&
-      one.group !== true);
-    if (!row) return fallback;
-    if (typeof row.agent !== 'string' || !NAME.test(row.agent)) {
-      throw new Missing(`${COMPOSE}: a row of roles.json has no agent name.`,
-        [`The row of agents/${role} in ${file} has no agent name.`]);
+    const single = data.roles.filter((one) => isObject(one) && typeof one.role === 'string' &&
+      one.role.startsWith('agents/') && one.group !== true);
+    for (const one of single) {
+      if (typeof one.agent !== 'string' || !NAME.test(one.agent)) {
+        throw new Missing(`${COMPOSE}: a row of roles.json has no agent name.`,
+          [`The row of ${plainLine(one.role)} in ${file} has no agent name.`]);
+      }
     }
-    return row.agent;
+    const row = single.find((one) => one.role === `agents/${role}`);
+    return row ? row.agent : fallback;
   }
 
-  return { agentOf, homeOf };
+  return { agentOf, envHome, homeOf };
 };

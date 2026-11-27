@@ -6027,7 +6027,7 @@ function withHome(home, fn) {
 test('roles: roles.json of the harness home sets the agent of a role, else the factory', () => {
   const { LIBRARY } = require(path.join(MODULES,
     'core/skills/running-a-workflow/lib/registry.cjs'));
-  const { agentOf, homeOf } = require(path.join(MODULES,
+  const { agentOf, envHome, homeOf } = require(path.join(MODULES,
     'software-factory/skills/running-a-software-workflow/lib/roles.cjs'))(LIBRARY);
   const of = (home) => agentOf(home ?? null, 'planner', 'build-planner');
   // A row of the role binds it; a group row of the same name does not.
@@ -6051,14 +6051,52 @@ test('roles: roles.json of the harness home sets the agent of a role, else the f
     'Compose the harness with qory again: roles.json is not in the form qory writes.');
   broken(rolesHome([{ role: 'planner', agent: 'Typed Planner' }]),
     'Compose the harness with qory again: a row of roles.json has no agent name.');
-  // The home: two folders above the plugin folder for end --offline, which reads no variable
-  // for it; else QORY_HARNESS_HOME of the given environment, or of this process.
-  assert.equal(homeOf({ offline: true, plugin: '/h/modules/core',
-    env: { QORY_HARNESS_HOME: '/x' } }), '/h');
+  // A bad row of another role of one agent stops the check too; a group row does not.
+  broken(rolesHome([{ role: 'check-writer', agent: 'Typed Writer' }]),
+    'Compose the harness with qory again: a row of roles.json has no agent name.');
+  assert.equal(of(rolesHome([{ role: 'reviewers', agent: 'Typed Reviewer', group: true }])),
+    'build-planner');
+  // The home of end --offline is that of its plugin folder, as pluginHome reads it, and no
+  // variable; a check in a session reads QORY_HARNESS_HOME of this process when it is an
+  // absolute path, and an io its environment, the same way.
+  const home = harnessHome();
+  const plugin = path.join(home, 'modules', 'core');
+  assert.equal(homeOf({ offline: true, plugin }), home);
+  assert.equal(withHome('/x', () => homeOf({ offline: true, plugin })), home);
   assert.equal(homeOf({ offline: true, plugin: null }), null);
-  assert.equal(homeOf({ env: { QORY_HARNESS_HOME: '/x' } }), '/x');
-  assert.equal(homeOf({ env: {} }), null);
-  assert.equal(withHome('/y', () => homeOf({ offline: false, plugin: '/h/modules/core' })), '/y');
+  assert.equal(homeOf({ offline: true, plugin: home }), null);
+  assert.equal(withHome('/y', () => homeOf({ offline: false, plugin })), '/y');
+  assert.equal(withHome('y', () => homeOf({ offline: false, plugin })), null);
+  assert.equal(envHome({ QORY_HARNESS_HOME: '/x' }), '/x');
+  assert.equal(envHome({ QORY_HARNESS_HOME: 'x' }), null);
+  assert.equal(envHome({}), null);
+  assert.equal(envHome(undefined), null);
+});
+
+// pluginHome finds the harness home of the plugin folder in each layout that qory composes,
+// <home>/modules/<module> and <home>/<runtime>/plugin, when the home holds modules. Any other
+// layout has no home, so the checks take the agents of software-factory.
+test('plugin: the harness home of a plugin folder is that of a layout that qory composes', () => {
+  const { pluginHome } = require(path.join(MODULES,
+    'core/skills/running-a-workflow/lib/plugin.cjs'));
+  const home = harnessHome();
+  assert.equal(pluginHome(path.join(home, 'modules', 'core')), home);
+  for (const runtime of ['claude', 'cursor']) {
+    fs.mkdirSync(path.join(home, runtime, 'plugin'), { recursive: true });
+    assert.equal(pluginHome(path.join(home, runtime, 'plugin')), home);
+  }
+  // The skills of <home>/skills, a runtime folder, and a layout whose home lacks modules.
+  assert.equal(pluginHome(home), null);
+  assert.equal(pluginHome(path.join(home, 'claude')), null);
+  const bare = path.join(tmp, `bare-${++folders}`);
+  fs.mkdirSync(path.join(bare, 'claude', 'plugin'), { recursive: true });
+  assert.equal(pluginHome(path.join(bare, 'claude', 'plugin')), null);
+  const linked = path.join(tmp, `linked-${++folders}`);
+  fs.mkdirSync(path.join(linked, 'claude', 'plugin'), { recursive: true });
+  fs.symlinkSync(path.join(home, 'modules'), path.join(linked, 'modules'));
+  assert.equal(pluginHome(path.join(linked, 'claude', 'plugin')), null);
+  // The source tree is the layout of a module: the checkout that holds modules/core.
+  assert.equal(pluginHome(SOURCE_PLUGIN), path.dirname(MODULES));
 });
 
 // A stack or a checkout may bind planner or check-writer to another agent: the line of that
@@ -9148,6 +9186,53 @@ test('end --offline: the spec draft needs the report of the agent bound to spec-
   assert.equal(broken.status, 3, broken.out);
   assert.ok(broken.lines.includes('Compose the harness with qory again: roles.json is not ' +
     'valid JSON.'), broken.out);
+});
+
+// linkLayout links the skills and agents of core and software-factory into folder, as qory
+// links them into the plugin of a runtime or into <home>/skills, and returns folder.
+function linkLayout(folder) {
+  for (const kind of ['skills', 'agents']) {
+    fs.mkdirSync(path.join(folder, kind), { recursive: true });
+    for (const module of ['core', 'software-factory']) {
+      for (const entry of fs.readdirSync(path.join(MODULES, module, kind))) {
+        fs.symlinkSync(path.join(MODULES, module, kind, entry), path.join(folder, kind, entry));
+      }
+    }
+  }
+  return folder;
+}
+
+// end --offline reads roles.json of the home only in a layout that qory composes. Started from
+// the plugin of a runtime it finds the home; started from <home>/skills it finds none, and a
+// roles.json of the checkout that holds .qory/harness, two folders above, binds nothing.
+test('end --offline: the home of the plugin of a runtime binds, and <home>/skills has none', () => {
+  const rows = JSON.stringify({ roles: [{ role: 'agents/spec-review',
+    agent: 'typed-spec-reviewer', from: 'bind' }] });
+  const from = (run, plugin) => call({ cwd: tmp, plugin, env: { HOME: '/tmp' }, home: '/tmp' },
+    run.args);
+  const typed = boundHome([{ role: 'spec-review', agent: 'typed-spec-reviewer' }]);
+  fails(from(offlineRun(), linkLayout(path.join(typed, 'claude', 'plugin'))),
+    /^Start typed-spec-reviewer on the spec draft\. The folder has no report of typed-spec-re/);
+  const outer = path.join(tmp, `outer-${++folders}`);
+  const home = linkLayout(path.join(outer, '.qory', 'harness'));
+  fs.mkdirSync(path.join(home, 'modules'));
+  fs.writeFileSync(path.join(outer, 'roles.json'), rows);
+  passes(from(offlineRun(), home));
+  const unbound = offlineRun();
+  aside(unbound, 'spec-reviewer');
+  fails(from(unbound, home), /^Start spec-reviewer on the spec draft/);
+});
+
+// A broken roles.json exits 3 whichever drafts changed: also when only the questions did, and
+// when the bad row is of a role that no draft of the run needs.
+test('end --offline: a broken roles.json exits 3 when only the questions changed', () => {
+  for (const home of [boundHome([], '{'),
+    boundHome([{ role: 'planner', agent: 'Typed Planner' }])]) {
+    const result = offlineFrom(offlineRun({ changed: ['questions'] }), home);
+    assert.equal(result.status, 3, result.out);
+    assert.ok(result.lines.some((line) => line.startsWith('Compose the harness with qory ' +
+      'again: ')), result.out);
+  }
 });
 
 // In end --offline, a new question about a criterion with the Blocked: line of the agent that

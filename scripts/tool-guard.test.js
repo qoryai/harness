@@ -1068,6 +1068,21 @@ test('the guard lifts a changed check for the agent that roles.json binds to che
   fs.writeFileSync(path.join(home, 'roles.json'), '{');
   firstLine(run('harness:typed-check-writer'), LOCKED_START);
   firstLine(run(WRITER), LOCKED_START);
+  // Nor does a roles.json that cannot be read, such as a folder.
+  const folder = next('home');
+  fs.mkdirSync(path.join(folder, 'roles.json'), { recursive: true });
+  for (const agent of ['harness:typed-check-writer', WRITER]) {
+    firstLine(one.call(writeOf(one.a, agent), 'claude', { QORY_HARNESS_HOME: folder }),
+      LOCKED_START);
+  }
+  // A relative QORY_HARNESS_HOME is no home: the writer of software-factory lifts.
+  const relative = (agent) => one.call(writeOf(one.a, agent), 'claude',
+    { QORY_HARNESS_HOME: path.relative(process.cwd(), home) });
+  fs.writeFileSync(path.join(home, 'roles.json'), JSON.stringify({ roles: [
+    { role: 'agents/check-writer', agent: 'typed-check-writer', from: 'bind' }] }));
+  assert.equal(run('harness:typed-check-writer'), null);
+  assert.equal(relative(WRITER), null);
+  firstLine(relative('harness:typed-check-writer'), LOCKED_START);
 });
 
 test('the guard denies the verb changes to an agent, and lets the main session run it', () => {

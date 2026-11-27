@@ -13,7 +13,7 @@ const {
   REPORT_BROKEN, REPORT_FILE, REVIEW_NONE, endDrafts, endList, leftLine,
 } = require('./end.cjs');
 const { startNotes } = require('./notes.cjs');
-const { agentNames, pluginFolders } = require('./plugin.cjs');
+const { agentNames, pluginFolders, pluginHome } = require('./plugin.cjs');
 const { expected, reportCheck } = require('./reports.cjs');
 
 // The arguments of end --offline, each once with a value. --inputs is the path of the run's
@@ -84,8 +84,8 @@ function verdictArg(io, args) {
 // offlineReports runs the report check on the newest report <agent>-<n>.md under
 // root/.reports of each agent of folders, and finds each type of needed with no report of
 // its reviewer, as registry lists the types, their reviewers and the stops. A reviewer that
-// is a function gets the harness home, the folder two above folders[0], the plugin folder of
-// <home>/modules/core. It follows no link. Each result is { line, point }, as endDrafts
+// is a function gets the harness home of folders[0], the plugin folder, as pluginHome reads
+// it. It follows no link. Each result is { line, point }, as endDrafts
 // lists. run is --run, the key of the run in the record of the starts of
 // .reports/note-starts.json.
 function offlineReports(root, folders, needed, registry, run) {
@@ -138,7 +138,7 @@ function offlineReports(root, folders, needed, registry, run) {
       }, ...lines.map((line) => ({ line, point: null })));
     }
   }
-  const home = path.resolve(folders[0], '..', '..');
+  const home = pluginHome(folders[0]);
   for (const { type, reviewer: given, words } of registry.types) {
     if (!needed.has(type)) continue;
     const reviewer = typeof given === 'function' ? given(home) : given;
@@ -231,6 +231,12 @@ function offline(io, args) {
     if (number !== null && !fs.existsSync(path.join(store, type, 'main', `v${number}`))) {
       throw context.lacksBefore(type, number);
     }
+  }
+  // A reviewer that is a function reads a file of the harness home, such as roles.json. Each
+  // runs once here, so that a broken file exits 3 before a check of a draft makes it a point.
+  const home = pluginHome(io.plugin);
+  for (const { reviewer } of registry.types) {
+    if (typeof reviewer === 'function') reviewer(home);
   }
   const checked = new Map();
   const inputs = args['--inputs'] ? path.resolve(io.cwd, args['--inputs']) : null;
