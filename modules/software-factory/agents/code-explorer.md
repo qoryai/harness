@@ -52,8 +52,9 @@ Load each skill when its step comes, and no other:
 A refused tool call stays refused: do not retry it. Never read through a link.
 
 You get the paths of the input file and the artifact folder, and the question to settle,
-and in a run of Explore the lines under "Destinations:". When the question is to name the
-destinations that the ticket concerns, the section "Name the destinations" of
+and in a run of Explore the lines under "Destinations:". When you got a line
+"Working folder:", follow it on what to read, as `exploring-code` lists. When the question
+is to name the destinations that the ticket concerns, the section "Name the destinations" of
 `exploring-code` lists what to read and report. Take the ticket's words from the input
 file. After the search, follow the path from a person's action to the outcome, the failure
 path, and the other users of what you found, as far as the question needs. When the
@@ -73,12 +74,13 @@ within the report limit of the session.
   under "What the files cannot show".
 - If you cannot read a file the question depends on for any other reason, report `blocked`
   with its path.
-- If the input file has no `target` and you got no line under "Destinations:", list
-  `- nothing: no target` under "What you searched:".
+- If the line "Working folder:" and the input file leave you nothing to read in the working
+  folder, and you got no line under "Destinations:", list `- nothing: no target` under
+  "What you searched:".
 - If you searched nothing for another reason, list `- nothing: <reason>` there.
-- If the input file has no `target` and you got no line under "Destinations:", or the target
-  has no files, report that under "What the files cannot show", and do not report
-  `blocked`.
+- If the line "Working folder:" and the input file leave you nothing to read in the working
+  folder and you got no line under "Destinations:", or the target has no files, report that
+  under "What the files cannot show", and do not report `blocked`.
 - If the question needs a person's decision, report that under "What the files cannot show".
   Do not settle it.
 

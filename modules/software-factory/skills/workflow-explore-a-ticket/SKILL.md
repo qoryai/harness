@@ -70,7 +70,9 @@ concerns, before the code explorer reads their files:
 5. At each start of the code explorer, the proposal writer and the proposal reviewer, give
    the line "Destinations:" and each line `<id> <folder>` that the copy printed, unchanged.
    Give the questions writer and the questions reviewer the same lines, and one line
-   "Also search: <folder>" for each folder of those lines, at each start.
+   "Also search: <folder>" for each folder of those lines, at each start. Give each start
+   of the code explorer that reads files the line "Working folder: only with a target"
+   too: a workspace may have no repository.
 
 Copy at most once more. When a later report of the code explorer lists an id under
 "Destinations:" that you did not copy, check every id that you copied and each new id, as

@@ -617,11 +617,14 @@ Shape and plan-the-build keep `.qory/repositories`, which qory creates only when
 further repositories. An agent with only Read, Grep and Glob cannot check for a folder: a
 Glob or Grep on a missing path fails, and one with no path leaves that folder out. An agent
 that follows `exploring-code` searches `.qory/repositories` only with the line "Further
-repositories: yes". An agent that follows `checking-questions` searches a folder under
-`.qory`, other than the artifact folder, only when a line "Also search:" contains it. It
-searches the working folder when the input file has `target`, and the folder of each line
-"Also search:" also when the input file has no `target`, as with the destinations of
-Explore.
+repositories: yes". It reads the working folder with the line "Working folder: read", which
+plan-the-build gives, because the checkout is the target also of a run with no `target`.
+With the line "Working folder: only with a target", which Explore gives, or with no such
+line, it reads the working folder only when the input file has `target`. An agent that
+follows `checking-questions` searches a folder under `.qory`, other than the artifact
+folder, only when a line "Also search:" contains it. It searches the working folder when the
+input file has `target`, and the folder of each line "Also search:" also when the input file
+has no `target`, as with the destinations of Explore.
 
 Every proposal is reviewed before the run pushes it. `proposal-writer` drafts it, and
 `proposal-reviewer` reviews the draft, by the skills `reviewing-drafts` and

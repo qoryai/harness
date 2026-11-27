@@ -273,6 +273,25 @@ test('exploring-code keeps the form of its Report, so checking-proposals still r
   assert.match(skill('exploring-code'), /\n## For a build plan\n/);
 });
 
+test('plan-the-build has code-explorer read the checkout with "Working folder: read"', () => {
+  const flat = (text) => text.replace(/\s+/g, ' ');
+  // The checkout is the target also of a run with no target in the input file.
+  assert.match(flat(skill('workflow-plan-the-build')),
+    /Then start \$\{qory:agents\/explorer\} with [^.]*, the line "Working folder: read", and/);
+  const files = flat(section(skill('exploring-code'), "The target's files"));
+  for (const rule of ['With "Working folder: read", read it.', 'With "Working folder: only ' +
+    'with a target", or with no such line, read nothing in it when the input file has no ' +
+    '`target`.']) assert.ok(files.includes(rule), rule);
+  assert.ok(flat(agent('code-explorer')).includes('When you got a line "Working folder:", ' +
+    'follow it on what to read, as `exploring-code` lists.'));
+  assert.match(flat(section(agent('code-explorer'), 'Stop conditions')),
+    /If the line "Working folder:" and the input file leave you nothing to read in the /);
+  // The caller sets the rule: the skill and the stop conditions name no workflow.
+  assert.doesNotMatch(skill('exploring-code'), /plan-the-build|\bExplore\b/);
+  assert.doesNotMatch(section(agent('code-explorer'), 'Stop conditions'),
+    /plan-the-build|\bExplore\b/);
+});
+
 test('planning-builds states the form of the Criteria cell, the Files rule and the App address', () => {
   const text = skill('planning-builds');
   assert.ok(text.includes('`AC-<N>, "<the criterion\'s first sentence>"`'));
