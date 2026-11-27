@@ -294,9 +294,9 @@ test('plan-the-build has code-explorer, build-planner and plan-reviewer read the
   const starts = [...workflow.matchAll(/start \$\{qory:agents\/([a-z-]+)\}([^.]*)/gi)]
     .filter((match) => explores(match[1]))
     .concat([...workflow.matchAll(/start the planner once more([^.]*)/gi)]
-      .map((match) => [match[0], 'build-planner', match[1]]));
+      .map((match) => [match[0], 'planner', match[1]]));
   assert.deepEqual(starts.map((match) => match[1]).sort(),
-    ['build-planner', 'build-planner', 'explorer', 'plan-reviewer']);
+    ['explorer', 'plan-reviewer', 'planner', 'planner']);
   for (const [start, , rest] of starts) {
     assert.ok(rest.includes('the line "Working folder: read"'), start);
   }
