@@ -33,18 +33,21 @@ not load the rules it needs, so it pushed no build plan."
    With "Replay plan", start no agent and push nothing: the earlier plan stands, so go to
    "The end".
 3. Copy the newest `build-plan`, as "Copy the newest version" lists, when the work item has
-   one. Then start ${qory:agents/explorer} with the input file's path, the artifact folder,
-   the "Further repositories" line, and what to settle: for each criterion of the newest
-   approved acceptance criteria, the files that its change touches, the tests of that area,
-   and the commands that run the tests, the linter, the type check, the build and the app.
+   one. Then run `<skill folder>/checks.cjs commands --inputs <input file>` once, as "Module
+   commands" lists. Then start ${qory:agents/explorer} with the input file's path, the
+   artifact folder, the "Further repositories" line, the module lines, and what to settle:
+   for each criterion of the newest approved acceptance criteria, the files that its change
+   touches, the tests of that area, and the commands that run the tests, the linter, the
+   type check, the build and the app.
    In change mode, give it the lines "Changed:" and "Added:" of `changes`, quoted, and ask
    for the criteria on them only. A subagent may be unable to start another, so you start
    this agent first and pass its facts on, unchanged.
 4. Start ${qory:agents/build-planner} with the input file's path, the artifact folder, the
    run's number, the notes, the "Further repositories" line, the code explorer's report,
-   unchanged, and any finding to fix. In change mode, also give it the lines "Changed:",
-   "Added:" and "Removed:" of `changes`, quoted, and tell it to change only the deliverables
-   that list those criteria: `check build-plan` finds a changed deliverable that lists none.
+   unchanged, the module lines, and any finding to fix. In change mode, also give it the
+   lines "Changed:", "Added:" and "Removed:" of `changes`, quoted, and tell it to change only
+   the deliverables that list those criteria: `check build-plan` finds a changed deliverable
+   that lists none.
    Run `notes` for it with `--files`, as "Notes in a
    start" of `running-a-workflow` lists, and give it the paths that the explorer's report
    lists under "Facts:". It drafts `build-plan.md`.
@@ -71,6 +74,21 @@ not load the rules it needs, so it pushed no build plan."
 8. Run `step end plan done`, as "The build ledger" lists, with the planner's last report
    and the version that the push stored.
 9. Do "The end".
+
+## Module commands
+
+`checks.cjs commands` prints the commands that the technology modules of the harness offer
+for this repository, one line per kind of check: `<kind> | <command> | <result file> |
+module: <name>`, and `App address: <url>` after a `serve` line. These lines, or the one line
+"No module offers check commands.", are the module lines: give them unchanged to the code
+explorer and the build planner.
+
+When it exits with 1, two modules offer commands for one kind and `qory.yaml` picks neither,
+or it picks a module that offers none. Run `step end plan failed`, start no agent, push
+nothing, and end the run as "Points" of `running-a-workflow` lists, with one `run_again`
+point for each finding that it printed: the text of the point is the line after its first
+line, without the indent, and its `fix` is its first line. With 2 or 3, end as "Failures"
+lists for the checks script.
 
 ## No criterion changed
 

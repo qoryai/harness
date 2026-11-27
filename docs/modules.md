@@ -183,6 +183,74 @@ agent in the run since its last passed report, or whose notes file of such a sta
 and so does `end --offline`. So a start without `--files`, which has no role
 note, takes no role note away from an earlier start. A blocked report needs no list.
 
+### Default check commands
+
+A module may offer commands for the kinds of checks of a build plan, in
+`check-commands.json` at the top of the module. `schemas/check-commands.schema.json` of
+`running-a-software-workflow` defines the form: a list of rows, each with these members.
+
+- `kind`: `targeted`, `lint`, `types`, `build`, `full` or `serve`. `locked` has no row: it
+  is the `targeted` command followed by the folder of the locked checks.
+- `when`: a list of globs. The row applies when each glob matches a file that
+  `git ls-files` lists, matched as `lib/globs.cjs` of `running-a-workflow` matches.
+- `command`: one line with no `|` and no backtick, so that it fits in a table cell.
+- `result_file`: only `targeted` and `full` have it, and both need it. It is the JUnit XML
+  file that the command writes, as a path below the top of the checkout, as
+  `lib/runner.cjs` reads it.
+- `address`: only `serve` has it, and needs it. It is the http or https address of the app.
+
+```json
+[{"kind": "targeted", "when": ["pnpm-lock.yaml"],
+  "command": "pnpm exec vitest run --reporter=junit --outputFile.junit=reports/junit.xml",
+  "result_file": "reports/junit.xml"}]
+```
+
+A module lists one row per kind and package manager. Of the rows of one kind in one module,
+the first row that applies counts.
+
+`checks.cjs commands [--inputs <path>]` reads the file of each composed module. It finds
+the modules with `moduleFolders` of `lib/module-folders.cjs` of `running-a-workflow`: the
+folders beside the plugin folder when that folder is under `modules/`, else the folders of
+`$QORY_HARNESS_HOME/modules/`. A runtime's plugin folder has the skills of the modules, and
+none of their other files. The verb prints one line per kind that a module offers:
+`<kind> | <command> | <result file> | module: <name>`, with `none` for no result file, and
+`App address: <url>` after a `serve` line. With no line, it prints
+`No module offers check commands.`. A file that is no regular file, has more than 256 KB, is
+no valid JSON or breaks the schema exits 3, with each finding of the schema.
+
+When two modules offer one kind, the repository picks one in its `qory.yaml`:
+
+```yaml
+harness:
+  extensions:
+    software-factory:
+      check_commands: {targeted: vitest}
+```
+
+Without a pick, the verb exits 1 with this finding for each such kind:
+
+```
+Set harness.extensions.software-factory.check_commands.<kind> in qory.yaml to <a> or <b>.
+  Two modules offer <kind> check commands: <a> and <b>.
+```
+
+A pick of a module that offers no command for its kind, and a pick for a kind that no module
+offers, are findings too. The verb reads the pick from the `inputs.json` of `--inputs` in a
+run, else from `.qory/harness-report.json`, as the time limits are read.
+
+`plan-the-build` runs the verb in step 3 and gives its lines, unchanged, to the code
+explorer and the build planner. An exit with 1 ends the run before any agent starts, with a
+`run_again` point for each finding. `planning-builds` and `writing-proposals` let a command
+of the repository win for its kind when it meets that kind's rules; else the planner copies
+the module's line, with `module: <name>` as Source.
+
+The check of `## Commands` of a build plan and of a proposal reads the same files for each
+Source `module: <name>`. The Source holds when that module offers the kind with that
+command, and no pick names another module for the kind. For `locked`, the command is the
+module's `targeted` command, a space and the folder. In a checkout, only the rows whose
+`when` applies count. A push check runs in a folder with no checkout, so there a row of any
+`when` counts.
+
 ### The review of a change
 
 A change is reviewed in one of two ways, and the reviewers and their report are the same in
@@ -2793,7 +2861,8 @@ find:
   `full`, `locked` and `serve`, or one kind twice; no row for one of `targeted`, `lint`,
   `types`, `build`, `full` and `locked`; a Source other than `repository: <file>`,
   `module: <name>` or `found: <file>:<line>`, or none for a kind with the command `none`;
-  no `serve` when a criterion is planned as Demo; with a `serve` row, no line
+  a Source `module: <name>` whose module offers no such command, as "Default check commands"
+  lists; no `serve` when a criterion is planned as Demo; with a `serve` row, no line
   `App address: <url>` in `## Summary`, or a value that is no http or https URL whose
   host has only letters,
   digits, `.` and `-`, starts and ends with a letter or digit and has no `..`, or is an

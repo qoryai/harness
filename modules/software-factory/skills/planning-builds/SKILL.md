@@ -1,6 +1,6 @@
 ---
 name: planning-builds
-description: Load before you write a build plan. Contains the three sections of the plan, the deliverables table and its Criteria cell, the limit of 7 deliverables, the Files of a deliverable and the check files, the commands table, the App address line, and what to do with a plan of more than 7 deliverables.
+description: Load before you write a build plan. Contains the three sections of the plan, the deliverables table and its Criteria cell, the limit of 7 deliverables, the Files of a deliverable and the check files, the commands table and the commands that modules offer, the App address line, and what to do with a plan of more than 7 deliverables.
 ---
 
 # Planning builds
@@ -18,7 +18,8 @@ contains no code, and it does not repeat the spec.
 Write `build-plan.md` at the top of the artifact folder. Plan from the newest approved
 `acceptance-criteria`, the `spec`, the newest `demo-scenarios` and the code explorer's
 report. The report shows which files exist and which commands the repository has. A file or
-a command that neither the report nor a file you read shows does not go into the plan.
+a command that neither the report, a file you read nor a module line shows does not go into
+the plan.
 Where the spec and a newer criterion differ, the criterion applies: a change from a person's
 feedback changes the criteria and leaves the spec as it was.
 
@@ -98,13 +99,26 @@ runs `write-acceptance-checks`, so every Build has locked checks.
   repository has no full test suite, follow "No full test suite". With no such command in
   another case, write `none`, as for the other kinds.
 - **lint, types, build, serve:** the Result file is `none`.
-- **Command:** a command that the explorer's report or a file shows. For a kind other than
-  `full` with no such command, write `none` in Command, and in Source the reason, such as
-  "The repository has no linter."
+- **Command:** a command that the explorer's report, a file or a module line shows. For a
+  kind other than `full` with no such command, write `none` in Command, and in Source the
+  reason, such as "The repository has no linter."
 - **Source:** where the command comes from, in one of four forms: `repository: <file>`,
-  when a file of the repository declares it; `module: <name>`, when a technology module
-  provides it; `found: <file>:<line>`, the file and line that state it; or `plan: d-<N>`,
-  when deliverable `d-<N>` of this plan creates the command.
+  when a file of the repository declares it; `module: <name>`, when a module line offers it;
+  `found: <file>:<line>`, the file and line that state it; or `plan: d-<N>`, when
+  deliverable `d-<N>` of this plan creates the command.
+
+## Module commands
+
+The session gives you the module lines: the commands that the technology modules of the
+harness offer for this repository, one line per kind, `<kind> | <command> | <result file> |
+module: <name>`, or "No module offers check commands.". A command of the repository wins
+for its kind when it meets the rules of that kind in "The commands". Else copy the module
+line into the row: its command, its result file, and `module: <name>` as Source. For
+`locked`, write the `targeted` command of the module line, then the folder of the locked
+checks, with `module: <name>` as Source. A line `App address: <url>` after the `serve` line
+is the address for "The app address". With no module line for a kind, "The commands" and
+"No full test suite" apply as they are. `check build-plan` finds a `module: <name>` Source
+whose module offers no such command.
 
 ## No full test suite
 

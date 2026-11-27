@@ -321,13 +321,21 @@ for each of the kinds `lint`, `build` and `full`.
 
 - **Result file:** for `full`, the JUnit XML file that it writes, or `none`. For `lint` and
   `build`, `none`.
-- **Command:** a command that the code explorer's report or a file shows. For `lint` and
-  `build` with no such command, write `none` in Command, and in Source the reason, such as
-  "The repository has no linter." Never write `none` in `full`. Never write a command that no
-  report and no file shows.
+- **Command:** a command that the code explorer's report, a file or a module line shows.
+  For `lint` and `build` with no such command, write `none` in Command, and in Source the
+  reason, such as "The repository has no linter." Never write `none` in `full`. Never write a
+  command that no report, no file and no module line shows.
 - **Source:** where the command comes from, in one of three forms: `repository: <file>`,
-  when a file of the repository declares it; `module: <name>`, when a technology module
-  provides it; or `found: <file>:<line>`, the file and line that state it.
+  when a file of the repository declares it; `module: <name>`, when a module line offers
+  it; or `found: <file>:<line>`, the file and line that state it.
+
+The session may give you module lines: the commands that the technology modules of the
+harness offer for the repository, one line per kind, `<kind> | <command> | <result file> |
+module: <name>`. A command of the repository wins for its kind when it meets the rules of
+that kind above. Else copy the module line of `lint`, `build` or `full` into the row: its
+command, its result file, and `module: <name>` as Source. With no module line for a kind,
+the rules above apply as they are. `check proposal` finds a `module: <name>` Source whose
+module offers no such command.
 
 With no full test suite, write the track Standard.
 
