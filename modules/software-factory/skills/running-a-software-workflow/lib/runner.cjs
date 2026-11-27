@@ -181,8 +181,8 @@ module.exports = (lib) => {
       otherPass: (place, pass) => [`Report to a member: the result of ${check} is of another ` +
         'run of the step.', `${place} has another pass than ${pass}, so the check has no ` +
         'result.'],
-      foreign: (cause) => [`Report to a member: the step of ${check} uses a repository with no ` +
-        'locked file.', `${cause}, so the check has no result.`],
+      foreign: (cause) => [`Report to a member: ${check} runs in a repository with no locked ` +
+        'file.', `${cause}, so the check has no result.`],
       unread: (call) => [`Report to a member: git failed on the commit under review for ${check}.`,
         `${call}, so the check has no result.`],
       committed: (brief, file) => [`Remove ${brief} from the commit: the locked checks write it.`,

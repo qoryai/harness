@@ -741,7 +741,7 @@ test('lock stops on a step manifest that breaks a rule of qory', () => {
   assert.deepEqual(broken((doc) => { doc.put_back.keep.push({ repository: WEB, path: 'a' }); }),
     ['Lock the checks again: the step manifest has a repository with no locked file.',
       `a is a path of ${WEB}, and no locked file has that repository.`]);
-  // A path with //, which the agreed schema allows and git reads as no file, in any place.
+  // A path with //, which the agreed schema allows and the lock never writes, in any place.
   const DOUBLED = (place) => ['Lock the checks again: the step manifest has a path with //.',
     `${place} has //, and the lock lists each path in one spelling.`];
   assert.deepEqual(broken((doc) => { doc.steps[0].result_file = 'reports//checks.xml'; }),
@@ -764,6 +764,12 @@ test('lock stops on a step manifest that breaks a rule of qory', () => {
   further.steps[0].read_only.push({ repository: WEB, path: WEB_CHECK });
   further.steps[0].result_file = `${WEB_FOLDER}/reports/checks.xml`;
   assert.equal(problem(further, work, homes), null);
+  // The name of a repository matches byte for byte, as run locked in Verify compares it.
+  const cased = clone(further);
+  cased.steps[0].repository = 'Example-Org/web';
+  assert.deepEqual(problem(cased, work, homes), ['Lock the checks again: the step manifest has ' +
+    'a repository with no locked file.', 'Step ac-4-1 runs in Example-Org/web, and no locked ' +
+    'file has that repository.']);
   further.steps[0].result_file = `${WEB_FOLDER}/${WEB_CHECK}`;
   assert.deepEqual(problem(further, work, homes), ['Set the Result file of targeted in the ' +
     'build plan to a path outside the locked files, then push it.', `${WEB_FOLDER}/` +
@@ -1820,6 +1826,28 @@ test('lock --verify fails on a further base that is no ancestor of the repositor
     assert.equal(named.lines[0], 'Lock the checks again: the step manifest breaks a rule ' +
       'that qory checks.', named.out);
   }
+});
+
+test('lock --verify fails on a step in a locked repository that the lock does not give', () => {
+  // Catches: a step moved to another repository of a locked file, which passes the rule of a
+  // repository with no locked file, and a respelled repository read as the same.
+  const work = working();
+  const shop = path.join(work, '.qory/repositories/example-org/shop');
+  writeJson(path.join(shop, CHECK_PATH), CHECK_TEXT);
+  const head = commitAll(shop);
+  const moved = (repository) => {
+    const doc = withFurther(LOCK, 'example-org/shop', CHECK_PATH, head);
+    doc.step_manifest.steps[0].repository = repository;
+    const result = verify(stored(artifacts(), 1, doc), work);
+    assert.equal(result.status, 1, result.out);
+    return result.lines.slice(0, 2);
+  };
+  assert.deepEqual(moved('example-org/shop'), ['Lock the checks again: the step manifest ' +
+    'differs from the lock.', '  /steps/0/repository is "example-org/shop", and the lock and ' +
+    'build-plan version 1 give null.']);
+  assert.deepEqual(moved('Example-Org/shop'), ['Lock the checks again: the step manifest has ' +
+    'a repository with no locked file.', '  Step ac-4-1 runs in Example-Org/shop, and no ' +
+    'locked file has that repository.']);
 });
 
 test('lock --verify takes the Result file and keep from the lock where its plan is absent', () => {

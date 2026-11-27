@@ -129,8 +129,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   manifest with `//` in a path, with "Lock the checks again: the step manifest has a path
   with //.", and on a step whose `repository` has no locked file. In Verify such a step, or
   a Result file below `.qory/repositories/` in no repository of a locked file, is red with
-  no result: "Report to a member: the step of the locked check of ac-1 uses a repository
-  with no locked file.". A review session with no `qory.step_results` ends `run locked` on
+  no result: "Report to a member: the locked check of ac-1 runs in a repository with no
+  locked file.". A review session with no `qory.step_results` ends `run locked` on
   "Run Verify on a qory that runs the locked checks before the session." before the rule for
   Build's commits.
   In a review session, whose `$QORY_HARNESS_HOME/inputs.json` has `qory.review_session` or
@@ -1683,28 +1683,31 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   in "Run no lint on this checkout: Verify runs the locked checks first.", and `run locked`
   with "Run no check on this checkout: Verify runs the locked checks first.", each after the
   stops of a review session. `probe` then ends with "Checked nothing: the rule for Build's
-  commits stops probe.". `preflight`, `demo run` and `film`, which start the `serve` command
-  of the build plan, stop in the same order: in a review session with "Run preflight in
-  Build: a review session runs no command from the checkout.", and then under the rule and
-  off the base with "Run no preflight on this checkout: Verify runs the locked checks
-  first.", each with the verb of the call. `capture-demos` is not under the rule, and its
-  `preflight` and `film` run as before. A check of `acceptance-lock` has exactly one of
-  `failed_with` and `"not_run": "branch-commits"`; a check with neither or both gets "Set
-  exactly one of failed_with and not_run in /checks/0 of acceptance-lock.json.", the line of
-  each `oneOf` whose forms each require one member. `lock` takes a new check off the base
-  only with `not_run`, and every other new check only with `failed_with`: "Set "not_run":
-  "branch-commits" in check 1 of acceptance-lock.json, in place of failed_with." or "Set
-  failed_with in check 1 of acceptance-lock.json to the exit of its run on the start
-  commit.". The first run of a check with `not_run` is in Verify, and `report-build` shows
-  its Start as `unknown`. A type with a lock can add `gate` to its `lock` member, the
-  findings of `checks.cjs lock` on a draft that passed its check. The harness needs a qory
-  that writes both `qory.workflow.name` and `qory.branch_base`. With no `qory.branch_base`,
-  every round of a workflow under the rule is off the base, so its new checks first run in
-  Verify. With a `qory.workflow` that has no `name`, the rule applies to every workflow: off
-  the base, `run targeted`, `run lint`, `run types`, `run build`, `run locked` and `probe`
-  exit 3 in every session, `implement-changes` included. In Verify, whose `inputs.json` has
-  `qory.step_results`, `run locked` then exits 3 with "Run Verify on a qory that writes
-  qory.workflow.name: the rule for Build's commits stops run locked.".
+  commits stops probe.". `preflight`, `demo run`, `film` and `film pages` start the app with
+  the `serve` command of the build plan, so they stop in the same order as `probe`. In a
+  review session they stop with "Run preflight in Build: a review session runs no command
+  from the checkout.", and `film` and `film pages` with "Run film in capture-demos: a review
+  session runs no command from the checkout.". Off the base they stop with "Run no preflight
+  on this checkout: Verify runs the locked checks first.". Each line names the command that
+  you ran. `capture-demos` is not under the rule, so its `preflight` and `film` run as
+  before. A check of `acceptance-lock` has exactly one of `failed_with` and `"not_run":
+  "branch-commits"`; a check with neither or both gets "Set exactly one of failed_with and
+  not_run in /checks/0 of acceptance-lock.json.", the line of each `oneOf` whose forms each
+  require one member. `lock` takes a new check off the base only with `not_run`, and every
+  other new check only with `failed_with`: "Set "not_run": "branch-commits" in check 1 of
+  acceptance-lock.json, in place of failed_with." or "Set failed_with in check 1 of
+  acceptance-lock.json to the exit of its run on the start commit.". The first run of a
+  check with `not_run` is in Verify, and `report-build` shows its Start as `unknown`. A type
+  with a lock can add `gate` to its `lock` member, the findings of `checks.cjs lock` on a
+  draft that passed its check. The harness needs a qory that writes both
+  `qory.workflow.name` and `qory.branch_base`. With no `qory.branch_base`, every round of a
+  workflow under the rule is off the base, so its new checks first run in Verify. With a
+  `qory.workflow` that has no `name`, the rule applies to every workflow: off the base, `run
+  targeted`, `run lint`, `run types`, `run build`, `run locked`, `probe`, `preflight`, `demo
+  run` and `film` exit 3 in every session, `implement-changes` and `capture-demos` included.
+  In Verify, whose `inputs.json` has `qory.step_results`, `run locked` then exits 3 with
+  "Run Verify on a qory that writes qory.workflow.name: the rule for Build's commits stops
+  run locked.".
 - The harness needs a qory that writes `$QORY_HARNESS_HOME/inputs.json`. In a run on an
   older qory, `run locked` and `lock` stop with "Run run locked in a run that Qory Apiary
   dispatched: this run has no inputs from Qory Apiary.", with `lock` in place of `run

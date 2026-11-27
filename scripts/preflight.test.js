@@ -2457,8 +2457,9 @@ function serveHome(qory) {
   return { ...process.env, QORY_RUN_ID: '', QORY_HARNESS_HOME: home };
 }
 
-// serveCalls returns the checkout of a call of preflight, demo run and film, with a draft of
-// scenario-1 and a build plan with a serve command and no App address, and the argv of each.
+// serveCalls returns the checkout of a call of preflight, demo run, film and film pages, with
+// a draft of scenario-1 and a build plan with a serve command and no App address, and the
+// verb, the argv and the workflow of each.
 function serveCalls() {
   const here = checkout();
   assert.equal(childProcess.spawnSync('git', ['-C', here.dir, 'init', '-q']).status, 0);
@@ -2466,28 +2467,30 @@ function serveCalls() {
   fs.writeFileSync(path.join(here.root, '.demo', 'scenario-1.json'),
     JSON.stringify(script('scenario-1', SIGN_IN)));
   const pinned = pinnedPlan([], 'node app/server.cjs');
-  return { here, calls: [['preflight', ['preflight', '--artifacts', pinned]],
-    ['demo run', ['demo', 'run', 'scenario-1', '--artifacts', pinned]],
-    ['film', ['film', 'scenario-1', '--artifacts', pinned]]] };
+  return { here, calls: [['preflight', ['preflight', '--artifacts', pinned], 'Build'],
+    ['demo run', ['demo', 'run', 'scenario-1', '--artifacts', pinned], 'Build'],
+    ['film', ['film', 'scenario-1', '--artifacts', pinned], 'capture-demos'],
+    ['film pages', ['film', 'pages', '/', '--artifacts', pinned], 'capture-demos']] };
 }
 
 const NO_ADDRESS = 'Add the line "App address: <url>" to ## Summary of the build plan, then ' +
   'push it.';
 
 test('preflight, demo run and film in a review session start no serve command', () => {
-  // Catches: a review session that starts the serve command of the checkout under review.
+  // Catches: a review session that starts the serve command of the checkout under review, and
+  // a line that names another workflow than the one that runs the verb.
   const { here, calls } = serveCalls();
   const deps = { cwd: here.dir, artifacts: [here.root] };
-  for (const [verb, argv] of calls) {
+  for (const [verb, argv, workflow] of calls) {
     for (const member of ['review_session', 'step_results']) {
       const value = member === 'review_session' ? { reports: path.join(tmp, 'r') }
         : path.join(tmp, 'steps');
       const qory = { [member]: value };
       const got = call(argv, { ...deps, env: serveHome(qory) });
       assert.equal(got.status, 3, `${verb} ${member}: ${got.out}`);
-      assert.deepEqual(got.out.split('\n').slice(0, 2), [`Run ${verb} in Build: a review ` +
-        'session runs no command from the checkout.', `  $QORY_HARNESS_HOME/inputs.json has ` +
-        `qory.${member}, so the session reviews the change and runs no code from it.`]);
+      assert.deepEqual(got.out.split('\n').slice(0, 2), [`Run ${verb} in ${workflow}: a ` +
+        'review session runs no command from the checkout.', '  $QORY_HARNESS_HOME/inputs.json ' +
+        `has qory.${member}, so the session reviews the change and runs no code from it.`]);
     }
     // With QORY_HARNESS_HOME empty, the file of --inputs marks it.
     const home = serveHome({ review_session: { reports: path.join(tmp, 'r') },
@@ -2496,8 +2499,8 @@ test('preflight, demo run and film in a review session start no serve command', 
     const given = call([...argv, '--inputs', inputs],
       { ...deps, env: { ...home, QORY_HARNESS_HOME: '' } });
     assert.equal(given.status, 3, `${verb}: ${given.out}`);
-    assert.deepEqual(given.out.split('\n').slice(0, 2), [`Run ${verb} in Build: a review ` +
-      'session runs no command from the checkout.', '  The file of --inputs has ' +
+    assert.deepEqual(given.out.split('\n').slice(0, 2), [`Run ${verb} in ${workflow}: a ` +
+      'review session runs no command from the checkout.', '  The file of --inputs has ' +
       'qory.review_session, so the session reviews the change and runs no code from it.']);
   }
 });
@@ -2515,6 +2518,23 @@ test('preflight, demo run and film off the base start no serve command', () => {
       'Verify runs the locked checks first.', `  The start commit is ${'a'.repeat(12)}, and ` +
       `the commit where the work branch was cut is ${'b'.repeat(12)}: the checkout can have ` +
       'Build\'s commits.']);
+  }
+});
+
+test('preflight, demo run and film stop in a review session before the rule for Build\'s ' +
+  'commits', () => {
+  // Catches: the rule's stop before the stop of a review session, which run and probe check
+  // first.
+  const { here, calls } = serveCalls();
+  const env = serveHome({ review_session: { reports: path.join(tmp, 'r') },
+    workflow: { name: 'write-acceptance-checks' },
+    branch_base: { commit: 'b'.repeat(40), tree: 'c'.repeat(40) },
+    start_commits: [{ path: here.dir, commit: 'a'.repeat(40) }] });
+  for (const [verb, argv, workflow] of calls) {
+    const got = call(argv, { cwd: here.dir, artifacts: [here.root], env });
+    assert.equal(got.status, 3, `${verb}: ${got.out}`);
+    assert.equal(got.out.split('\n')[0], `Run ${verb} in ${workflow}: a review session runs ` +
+      'no command from the checkout.');
   }
 });
 

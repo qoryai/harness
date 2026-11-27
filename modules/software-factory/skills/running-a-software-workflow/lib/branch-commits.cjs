@@ -85,7 +85,7 @@ const FIXES = {
   'run locked': 'Run no check on this checkout: Verify runs the locked checks first.',
   ...Object.fromEntries(['lint', 'types', 'build'].map((kind) => [`run ${kind}`,
     `Run no ${kind} on this checkout: Verify runs the locked checks first.`])),
-  ...Object.fromEntries(['preflight', 'demo run', 'film'].map((verb) => [verb,
+  ...Object.fromEntries(['preflight', 'demo run', 'film', 'film pages'].map((verb) => [verb,
     `Run no ${verb} on this checkout: Verify runs the locked checks first.`])),
 };
 

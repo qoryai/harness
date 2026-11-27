@@ -4958,8 +4958,8 @@ test('run locked in Verify: a step of a repository with no locked file is red', 
   // run's repository, where it is absent, so the check passes on bytes that no one checked.
   const dir = lockedCheckout();
   const file = path.join(dir, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
-  const first = 'Report to a member: the step of the locked check of ac-1 uses a repository ' +
-    'with no locked file.';
+  const first = 'Report to a member: the locked check of ac-1 runs in a repository with no ' +
+    'locked file.';
   for (const [step, cause] of [
     [{ repository: 'example-org/none', result_file: 'out/junit.xml' }, '  Its step runs in ' +
       'example-org/none, and no locked file has that repository, so the check has no result.'],
@@ -4974,6 +4974,42 @@ test('run locked in Verify: a step of a repository with no locked file is red', 
     assert.deepEqual(lastRecord(dir).checks.map((one) => [one.state, one.no_result]),
       [['red', true]]);
   }
+  // The name of the repository matches byte for byte, as lock --verify compares it.
+  const { dir: top } = furtherCheckout();
+  const doc = path.join(top, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
+  const stepIn = (repository) => fs.writeFileSync(doc, JSON.stringify({
+    ...JSON.parse(fs.readFileSync(doc, 'utf8')), step_manifest: { steps: [{ id: 'ac-1-1',
+      repository, result_file: '.qory/repositories/example-org/web/out/r.xml' }] } }));
+  stepIn('example-org/web');
+  assert.equal(inVerify(top, {}).status, 0);
+  stepIn('Example-Org/web');
+  const cased = inVerify(top, {});
+  assert.equal(cased.status, 1, cased.out);
+  assert.deepEqual(cased.lines.slice(0, 2), [first, '  Its step runs in Example-Org/web, and no ' +
+    'locked file has that repository, so the check has no result.']);
+});
+
+test('run locked in Verify: the line of a step with no locked repository fits a 4-digit id', () => {
+  // Catches: a first line over 100 characters, which a log viewer cuts, from ac-1000 up.
+  const { LIBRARY } = require(path.join(MODULES,
+    'core/skills/running-a-workflow/lib/registry.cjs'));
+  const runner = require(path.join(SKILL, 'lib/runner.cjs'))(LIBRARY);
+  const dir = path.join(tmp, `step-${++files}`);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'result'), junitOf());
+  fs.writeFileSync(path.join(dir, 'result.json'), JSON.stringify({ id: 'ac-9999-1',
+    pass: 'first', state: 'ran', stop: null, exit: 0, signal: null, timed_out: false,
+    oom_killed: false, ms: 1, read_only: [], result_file: { present: true,
+      sha256: sha256(path.join(dir, 'result')), refused: null } }));
+  const got = runner.readStep({ dir, place: 'first/ac-9999-1', id: 'ac-9999-1', pass: 'first',
+    criterion: 'ac-9999', resultFile: 'out/junit.xml', minutes: 5, fromLock: true, locked: [],
+    what: 'the lock', log: path.join(dir, 'kept.log'),
+    foreign: 'Its step runs in example-org/none, and no locked file has that repository' });
+  const [first] = got.findings[0];
+  assert.equal(first, 'Report to a member: the locked check of ac-9999 runs in a repository ' +
+    'with no locked file.');
+  assert.ok([...first].length <= 100, first);
+  assert.deepEqual([got.state, got.noResult], ['red', true]);
 });
 
 test('run locked in Verify: a failed git ls-tree of the Result file is red, with no result', () => {

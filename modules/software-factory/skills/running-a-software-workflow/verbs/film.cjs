@@ -215,15 +215,15 @@ module.exports = (lib) => {
 
   // serveOf returns the serve row of the build plan, which film and film pages read from
   // --inputs or --artifacts only: with neither, the plan would come from the artifact folder of
-  // the session, where a member of the run may have written another. Both stop as film in a
-  // review session and off the base, as checks.serveOf does.
-  function serveOf(io, given) {
+  // the session, where a member of the run may have written another. verb, film or film
+  // pages, stops in a review session and off the base, as checks.serveOf does.
+  function serveOf(io, given, verb) {
     if (given.inputs === undefined && given.artifacts === undefined) {
       throw new Missing('Give --inputs, the input file of the run, to read the build plan that ' +
         'the run started with.\nWithout --inputs or --artifacts, film would read the build ' +
         'plan from the artifact folder of the session.');
     }
-    return checks.serveOf(io, given, 'film');
+    return checks.serveOf(io, given, verb, 'capture-demos');
   }
 
   // freshFolder returns the new folder .film/<name> of root. A link in place of .film is
@@ -558,7 +558,7 @@ module.exports = (lib) => {
   function filmOf(io, id, given) {
     const began = Date.now();
     const root = artifactFolder(io);
-    const serve = serveOf(io, given);
+    const serve = serveOf(io, given, 'film');
     if (!serve) {
       throw new Missing('Add a serve row with a command to ## Commands of the build plan, then ' +
         `plan the build again.\nThe build plan has no serve command, so ${id} has no app to run.`);
@@ -866,7 +866,7 @@ module.exports = (lib) => {
   // pagesOf takes the pictures of the pages that paths open.
   function pagesOf(io, paths, given) {
     const root = artifactFolder(io);
-    const serve = serveOf(io, given);
+    const serve = serveOf(io, given, 'film pages');
     if (!serve) {
       throw new Missing('Add a serve row with a command to ## Commands of the build plan, then ' +
         'plan the build again.\nThe build plan has no serve command, so there is no app to open.');

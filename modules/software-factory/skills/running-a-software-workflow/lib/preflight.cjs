@@ -197,13 +197,13 @@ module.exports = (lib) => {
   // serve runs a command of the checkout, so verb, the verb of the call as its lines name it,
   // such as demo run, exits 3 first in a review session, whose $QORY_HARNESS_HOME/inputs.json
   // or file of --inputs has qory.review_session or qory.step_results, and then off the base
-  // under the rule of lib/branch-commits.cjs.
-  function serveOf(io, given, verb) {
+  // under the rule of lib/branch-commits.cjs. workflow is the workflow that runs verb.
+  function serveOf(io, given, verb, workflow = 'Build') {
     const starts = startOf(lib);
     const member = starts.reviewOf(io, verb);
-    if (member) throw starts.inReview(verb, member);
+    if (member) throw starts.inReview(verb, member, false, workflow);
     const start = starts.readStart(io.cwd, given.inputs, io.env);
-    if (start.review) throw starts.inReview(verb, start.review, true);
+    if (start.review) throw starts.inReview(verb, start.review, true, workflow);
     branches.stopOff(io, verb);
     if (io.env.QORY_RUN_ID && given.inputs === undefined) {
       throw new Missing('Give --inputs, the input file of the run, to read the build plan that ' +

@@ -4644,17 +4644,19 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   commit is <12 digits>, and the commit where the work branch was cut is <12 digits>: the
   checkout can have Build's commits.", where a missing commit is `unknown`. `probe` then
   ends with "Checked nothing: the rule for Build's commits stops probe.". `preflight`, `demo
-  run` and `film` start the `serve` command of the build plan, so they stop in the same
-  order, with the verb of the call: in a review session with "Run preflight in Build: a
-  review session runs no command from the checkout.", whose cause names the file with the
-  member, and then under the rule and off the base with "Run no preflight on this checkout:
-  Verify runs the locked checks first." and the same cause. `capture-demos` is not under the
-  rule: its `preflight` and `film` run off the base as before. The harness needs a qory that
-  writes both `qory.workflow.name` and `qory.branch_base`. With no `qory.branch_base`, every
-  round of a workflow under the rule is off the base. With a `qory.workflow` that has no
-  `name`, the rule applies to every workflow: off the base, `run targeted`, `run lint`, `run
-  types`, `run build`, `run locked`, `probe`, `preflight`, `demo run` and `film` exit 3 in
-  every session, `implement-changes` and `capture-demos` included.
+  run`, `film` and `film pages` start the `serve` command of the build plan, so they stop in
+  the same order, with the verb of the call: in a review session with "Run preflight in
+  Build: a review session runs no command from the checkout.", for `film` and `film pages`
+  with "Run film in capture-demos: a review session runs no command from the checkout.",
+  whose cause names the file with the member, and then under the rule and off the base with
+  "Run no preflight on this checkout: Verify runs the locked checks first." and the same
+  cause. `capture-demos` is not under the rule: its `preflight` and `film` run off the base
+  as before. The harness needs a qory that writes both `qory.workflow.name` and
+  `qory.branch_base`. With no `qory.branch_base`, every round of a workflow under the rule
+  is off the base. With a `qory.workflow` that has no `name`, the rule applies to every
+  workflow: off the base, `run targeted`, `run lint`, `run types`, `run build`, `run
+  locked`, `probe`, `preflight`, `demo run` and `film` exit 3 in every session,
+  `implement-changes` and `capture-demos` included.
   In Verify, whose `inputs.json` has `qory.step_results`, `run locked` then exits 3 with
   "Run Verify on a qory that writes qory.workflow.name: the rule for Build's commits stops
   run locked.", and the same cause. A workflow that the list lacks, such as
@@ -4715,8 +4717,8 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   with a cause line such as "The HEAD of example-org/web could not be read, so the check has
   no result.". A step whose `repository` has no locked file, or a Result file below
   `.qory/repositories/` in no repository of a locked file, is red with no result too:
-  "Report to a member: the step of the locked check of ac-1 uses a repository with no locked
-  file.". A step container that lacks a tool gives "Report to a member: the step container
+  "Report to a member: the locked check of ac-1 runs in a repository with no locked file.".
+  A step container that lacks a tool gives "Report to a member: the step container
   lacks a tool that the locked check of ac-1 needs.", a signal "Fix the code so that the
   locked check of ac-1 ends with no signal, or report to a member.", and another exit than 0
   with no failed test "Fix the code so that the locked check of ac-1 exits 0, or report to a

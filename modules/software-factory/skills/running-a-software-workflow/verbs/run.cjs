@@ -434,7 +434,7 @@ module.exports = (lib) => {
       const id = ids.get(check);
       const file = files.has(id) ? files.get(id) : resultFile;
       const foreign = foreignOf(lock, repositories.get(id), file);
-      const seen = foreign ? false : committedOf(io.env, work, lock, file);
+      const seen = committedOf(io.env, work, lock, file);
       const got = runner.readStep({ dir: path.join(steps, pass, id), place: `${pass}/${id}`,
         id, pass, criterion: check.criterion, resultFile: shown(file),
         committed: seen === true ? quote(secondRuns.brief(shown(file))) : null,
@@ -514,8 +514,9 @@ module.exports = (lib) => {
   // lock writes no such step, so qory ran one of a manifest that no lock wrote.
   function foreignOf(lock, repository, file) {
     const folders = lock.files.map((one) => one.folder).filter(Boolean);
-    const names = new Set(folders.map((one) => one.split('/').slice(2).join('/').toLowerCase()));
-    if (typeof repository === 'string' && !names.has(repository.toLowerCase())) {
+    // A name matches byte for byte, as manifestProblem of the lock type compares it.
+    const names = new Set(folders.map((one) => one.split('/').slice(2).join('/')));
+    if (typeof repository === 'string' && !names.has(repository)) {
       return `Its step runs in ${repository}, and no locked file has that repository`;
     }
     const at = trimmed(file);
