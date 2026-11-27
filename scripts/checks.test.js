@@ -5418,6 +5418,38 @@ test('findings of 4 lines or more stop before 200 lines, and the last line count
     'Fix the findings above and run the check again: 2 more are not shown.']);
 });
 
+// ---- The folders of the composed modules and their check commands --------------------------
+
+const SOFTWARE_SKILL = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
+const { moduleFolders } = require(path.join(SOFTWARE_SKILL, 'lib/module-folders.cjs'));
+
+test('module folders: beside a plugin under modules/, else under the home, else none', () => {
+  const root = path.join(tmp, `module-folders-${++folders}`);
+  const modules = path.join(root, 'modules');
+  for (const name of ['vitest', 'core', '.hidden']) {
+    fs.mkdirSync(path.join(modules, name), { recursive: true });
+  }
+  fs.mkdirSync(path.join(root, 'sources', 'nextjs'), { recursive: true });
+  fs.symlinkSync(path.join(root, 'sources', 'nextjs'), path.join(modules, 'nextjs'));
+  fs.writeFileSync(path.join(modules, 'notes.txt'), 'x\n');
+  fs.symlinkSync(path.join(root, 'gone'), path.join(modules, 'broken'));
+  const names = (found) => found.map((one) => one.name);
+  // The plugin is a module: each folder beside it, a link to a folder included, by name.
+  const beside = moduleFolders(path.join(modules, 'core'), {});
+  assert.deepEqual(names(beside), ['core', 'nextjs', 'vitest']);
+  assert.equal(beside[1].folder, path.join(modules, 'nextjs'));
+  // The plugin folder of a runtime: the modules of the home.
+  const plugin = path.join(root, 'claude', 'plugin');
+  fs.mkdirSync(plugin, { recursive: true });
+  assert.deepEqual(names(moduleFolders(plugin, { QORY_HARNESS_HOME: root })),
+    ['core', 'nextjs', 'vitest']);
+  // No home, an empty home or a home with no modules folder: no module.
+  assert.deepEqual(moduleFolders(plugin, {}), []);
+  assert.deepEqual(moduleFolders(plugin, { QORY_HARNESS_HOME: '' }), []);
+  assert.deepEqual(moduleFolders(plugin, { QORY_HARNESS_HOME: path.join(root, 'claude') }), []);
+  assert.deepEqual(moduleFolders(null, {}), []);
+});
+
 // ---- Inputs that the checks cannot use -----------------------------------------------------
 
 test('review comments with no index.json exit 3', () => {
