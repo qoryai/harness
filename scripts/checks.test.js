@@ -5635,11 +5635,12 @@ test('commands: two modules for one kind need a pick in qory.yaml, and the pick 
   fs.writeFileSync(inputs, JSON.stringify({ ...run, target: { kind: 'repository' } }));
   assert.deepEqual(commands(plugin, checkout, '--inputs', inputs).lines.map((line) =>
     line.split(' | ').at(-1)), ['module: vitest', 'module: jest']);
-  // A run with no target reads no checkout, also from a folder that is in none.
+  // With --only-with-target, a run with no target reads no checkout, also from a folder that
+  // is in none.
   fs.writeFileSync(inputs, JSON.stringify(run));
   const outside = path.join(tmp, `no-target-${++folders}`);
   fs.mkdirSync(outside);
-  const none = commands(plugin, outside, '--inputs', inputs);
+  const none = commands(plugin, outside, '--inputs', inputs, '--only-with-target');
   assert.equal(none.status, 0, none.out);
   assert.deepEqual(none.lines, ['No module offers check commands: the run has no target.']);
   // A pick of a module that offers no command for its kind, and a pick for a kind that no
@@ -5648,6 +5649,7 @@ test('commands: two modules for one kind need a pick in qory.yaml, and the pick 
   const wrong = commands(plugin, checkout);
   assert.equal(wrong.status, 1, wrong.out);
   assert.deepEqual(wrong.findings, [
+    `full | ${VITEST_PNPM} | ${JUNIT} | module: vitest`,
     'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to jest or vitest. nextjs offers no targeted check command for this checkout.',
     'Remove harness.extensions.software-factory.check_commands.lint from qory.yaml. No module offers lint check commands.',
   ]);
@@ -5679,20 +5681,52 @@ test('commands: two modules for one kind need a pick in qory.yaml, and the pick 
   ]);
 });
 
-test('commands: a module name of 80 characters keeps the first line within 100 characters', () => {
+test('commands: each first line that names a module file keeps at most 100 characters', () => {
   const name = 'm'.repeat(80);
-  const shown = `modules/${'m'.repeat(37)}.../check-commands.json`;
   const checkout = commandCheckout(['package.json']);
+  // firstLine runs the verb with the file of the module given, and returns the first line,
+  // after it checked the exit 3, the length and that the line names a cut of the module.
+  const firstLine = (plugin) => {
+    const got = commands(plugin, checkout);
+    assert.equal(got.status, 3, got.out);
+    const [line] = got.lines;
+    assert.ok([...line].length <= 100, `${[...line].length}: ${line}`);
+    assert.match(line, /modules\/m{4,}\.\.\.\/check-commands\.json/, line);
+    return line;
+  };
   const folder = commandModules({ [name]: null });
   fs.mkdirSync(path.join(path.dirname(folder), name, 'check-commands.json'));
-  const notFile = commands(folder, checkout);
-  assert.equal(notFile.status, 3, notFile.out);
-  assert.equal(notFile.lines[0], `Fix ${shown}: make it a regular file.`);
-  const large = commands(commandModules({ [name]: `[${' '.repeat(256 * 1024)}]` }), checkout);
-  assert.equal(large.lines[0], `Cut ${shown} to at most 256 KB.`);
-  const list = commands(commandModules({ [name]: '{}' }), checkout);
-  assert.equal(list.lines[0], `Write ${shown} as a list.`);
-  for (const got of [notFile, large, list]) assert.ok([...got.lines[0]].length <= 100, got.out);
+  assert.match(firstLine(folder), /^Fix modules\/m+\.\.\.\/check-commands\.json: make it a regular file\.$/);
+  assert.match(firstLine(commandModules({ [name]: `[${' '.repeat(256 * 1024)}]` })),
+    /^Cut modules\/m+\.\.\.\/check-commands\.json to at most 256 KB\.$/);
+  // A folder of the module that cannot be read: its file cannot be read.
+  const closed = commandModules({ [name]: '[]' });
+  const module = path.join(path.dirname(closed), name);
+  fs.chmodSync(module, 0o000);
+  try {
+    assert.match(firstLine(closed), /^Fix modules\/m+\.\.\.\/check-commands\.json: it cannot be read\.$/);
+  } finally {
+    fs.chmodSync(module, 0o755);
+  }
+  // Each kind of finding of the schema.
+  const full = (fields) => [{ kind: 'full', when: ['x'], command: 'x', ...fields }];
+  for (const [rows, pattern] of [
+    [{}, /^Write modules\/m+\.\.\.\/check-commands\.json as a list\.$/],
+    [[{ kind: 'unit', when: ['x'], command: 'x' }], /^Set \/0\/kind of .* to a value that the schema lists\.$/],
+    [full({}), /^Add the member result to \/0 of /],
+    [full({ result: { file: 'a.xml' } }), /^Add the member format to \/0\/result of /],
+    [full({ result: { file: 'a.xml', format: 'tap' } }), /^Set \/0\/result\/format of /],
+    [full({ result: { file: '../a.xml', format: 'junit' } }), /^Write \/0\/result\/file of .* so that it matches its pattern\.$/],
+    [[{ kind: 'lint', when: [], command: 'x' }], /^Give \/0\/when of .* at least 1 entry\.$/],
+    [[{ kind: 'lint', when: ['x'], command: 'a | b' }], /^Remove U\+007C from \/0\/command of /],
+    [[{ kind: 'lint', when: ['x'], command: 'x', zz: 1 }], /^Remove the member "zz" from \/0 of /],
+    [[{ kind: 'lint', when: ['x'], command: 'x', result: RESULT }], /^Write \/0\/result of .* in another form\.$/],
+  ]) {
+    assert.match(firstLine(commandModules({ [name]: rows })), pattern);
+  }
+  // A short name stays whole.
+  const whole = commands(commandModules({ vitest: full({}) }), checkout);
+  assert.equal(whole.lines[0], 'Add the member result to /0 of modules/vitest/check-commands.json.');
 });
 
 test('commands: the verb and the check leave out a tracked path that is no UTF-8 text', () => {
@@ -5719,22 +5753,54 @@ test('commands: the verb and the check leave out a tracked path that is no UTF-8
 test('commands: plan-the-build reads the checkout with no target, and Explore does not', () => {
   const read = (skill) => fs.readFileSync(path.join(MODULES, 'software-factory/skills', skill,
     'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
-  assert.match(read('workflow-plan-the-build'),
-    /run `<skill folder>\/checks\.cjs commands` once, with no `--inputs`/);
-  assert.doesNotMatch(read('workflow-plan-the-build'), /checks\.cjs commands --inputs/);
+  const plan = read('workflow-plan-the-build');
+  assert.ok(plan.includes('run `<skill folder>/checks.cjs commands --inputs <input file>` once'));
+  assert.ok(plan.includes('Run `check build-plan --inputs <input file> <folder>/build-plan.md`'));
+  assert.doesNotMatch(plan, /--only-with-target/);
   assert.ok(read('workflow-explore-a-ticket').includes(
-    '<script folder>/checks.cjs commands --inputs <input file>'));
-  // The same run with no target: plan-the-build's call reads the checkout, Explore's not.
-  const plugin = commandModules({ vitest: COMMAND_ROWS.vitest });
-  const checkout = commandCheckout(['pnpm-lock.yaml']);
+    '<script folder>/checks.cjs commands --inputs <input file> --only-with-target'));
+  // The same run with no target, and a pick in its inputs: plan-the-build's call reads the
+  // checkout and the pick, Explore's reads no checkout.
+  const plugin = commandModules({ jest: COMMAND_ROWS.jest, vitest: COMMAND_ROWS.vitest });
+  const checkout = commandCheckout(['pnpm-lock.yaml', 'package.json']);
   const inputs = path.join(tmp, `no-target-inputs-${++folders}.json`);
-  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {} } }));
-  const plan = commands(plugin, checkout);
-  assert.equal(plan.status, 0, plan.out);
-  assert.equal(plan.lines[0], `targeted | ${VITEST_PNPM} | ${JUNIT} | module: vitest`);
-  const explore = commands(plugin, checkout, '--inputs', inputs);
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: { 'software-factory': {
+    check_commands: { targeted: 'vitest', full: 'jest' } } } } }));
+  const planned = commands(plugin, checkout, '--inputs', inputs);
+  assert.equal(planned.status, 0, planned.out);
+  assert.deepEqual(planned.lines, [`targeted | ${VITEST_PNPM} | ${JUNIT} | module: vitest`,
+    'full | npx jest --ci | reports/junit.xml | module: jest']);
+  const explore = commands(plugin, checkout, '--inputs', inputs, '--only-with-target');
   assert.equal(explore.status, 0, explore.out);
   assert.deepEqual(explore.lines, ['No module offers check commands: the run has no target.']);
+  // check build-plan --inputs reads the same pick: a Source of the other module is false.
+  const { LIBRARY } = require('../modules/core/skills/running-a-workflow/lib/registry.cjs');
+  const { moduleSource } = require(path.join(MODULES,
+    'software-factory/skills/running-a-software-workflow/lib/check-commands.cjs'))(LIBRARY);
+  const { Context } = require('../modules/core/skills/running-a-workflow/lib/context.cjs');
+  const context = new Context(tmp, 'check', tmp, tmp, null);
+  Object.assign(context, { plugin, workingFolder: checkout, inputs });
+  assert.equal(moduleSource(context, 'full', 'jest', 'npx jest --ci'), null);
+  assert.match(moduleSource(context, 'targeted', 'jest', 'npx jest --ci'),
+    /check_commands\.targeted in qory\.yaml picks vitest$/);
+  // The flag needs --inputs, and comes once.
+  assert.equal(commands(plugin, checkout, '--only-with-target').status, 2);
+  assert.equal(commands(plugin, checkout, '--inputs', inputs, '--only-with-target',
+    '--only-with-target').status, 2);
+});
+
+test('commands: with a kind to settle, the verb still prints the lines of the other kinds', () => {
+  const plugin = commandModules({ jest: COMMAND_ROWS.jest, nextjs: COMMAND_ROWS.nextjs,
+    vitest: COMMAND_ROWS.vitest });
+  const got = commands(plugin, commandCheckout(['pnpm-lock.yaml', 'package.json']));
+  assert.equal(got.status, 1, got.out);
+  assert.deepEqual(got.lines, [
+    'build | pnpm run build | none | module: nextjs',
+    'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to jest or vitest.',
+    '  jest and vitest offer targeted check commands.',
+    'Set harness.extensions.software-factory.check_commands.full in qory.yaml to jest or vitest.',
+    '  jest and vitest offer full check commands.',
+  ]);
 });
 
 test('commands: Explore goes on with a pick to settle, and ends on a broken module file', () => {
@@ -5743,24 +5809,30 @@ test('commands: Explore goes on with a pick to settle, and ends on a broken modu
   const has = (text, ...phrases) => phrases.forEach((one) => assert.ok(text.includes(one), one));
   const explore = read('workflow-explore-a-ticket');
   has(explore, 'The run goes on, and adds no `run_again` point for it.',
-    'each finding that it printed is a module point, which only a person can settle',
+    'Each finding is a module point, which only a person can settle.',
     'With 2 or 3, end the run as the section "Failures" lists for the checks script.',
     'the module lines, any module points and');
   assert.doesNotMatch(explore, /With any other exit, the module lines/);
+  has(explore, 'It prints the module lines of the other kinds first, or none, then the findings');
   has(read('writing-proposals'), 'Only a person can settle a module point. List each under ' +
     '"What only a person can settle" as an `Add:` item');
+  // In a run with no number, a module point never stops the push.
+  has(explore, 'A module point never decides the direction, so it never stops the push');
+  has(read('writing-proposals'), 'A module point needs no question to go on, and it never ' +
+    'decides the direction: list it as "The commands" says, and the run still pushes the proposal.');
   // The verb that Explore runs: 1 with the fix first for a pick to settle, 3 for a broken file.
   const checkout = commandCheckout(['pnpm-lock.yaml', 'package.json']);
   const inputs = path.join(tmp, `explore-inputs-${++folders}.json`);
   fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {} },
     target: { kind: 'repository' } }));
   const open = commands(commandModules({ jest: COMMAND_ROWS.jest, vitest: COMMAND_ROWS.vitest }),
-    checkout, '--inputs', inputs);
+    checkout, '--inputs', inputs, '--only-with-target');
   assert.equal(open.status, 1, open.out);
   assert.equal(open.lines[0],
     'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to jest or vitest.');
   assert.equal(open.lines[1], '  jest and vitest offer targeted check commands.');
-  const broken = commands(commandModules({ jest: '[' }), checkout, '--inputs', inputs);
+  const broken = commands(commandModules({ jest: '[' }), checkout, '--inputs', inputs,
+    '--only-with-target');
   assert.equal(broken.status, 3, broken.out);
 });
 

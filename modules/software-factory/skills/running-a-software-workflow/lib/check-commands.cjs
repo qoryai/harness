@@ -32,6 +32,16 @@ module.exports = (lib) => {
   // kinds returns the kinds of a row, in the order of the schema, which the verb prints.
   const kinds = () => rowSchema().schema.items.properties.kind.enum;
 
+  // fitted returns make(label), where label is the path of the file of the module name, with
+  // name cut so that the first line of the text keeps at most LINE characters. A line that is
+  // longer for another reason keeps a name of 4 characters at least.
+  function fitted(name, make) {
+    const label = (shown) => `modules/${shown}/${FILE}`;
+    const whole = make(label(name));
+    const over = [...whole.split('\n')[0]].length - LINE;
+    return over > 0 ? make(label(cut(name, Math.max(4, [...name].length - over)))) : whole;
+  }
+
   // moduleRows returns { name, rows } of each module with a check-commands.json, in the order
   // of moduleFolders. A file that is no regular file, has more than MAX_BYTES or breaks the
   // schema exits 3, with each finding of the schema.
@@ -39,23 +49,32 @@ module.exports = (lib) => {
     const found = [];
     for (const { name, folder } of moduleFolders(plugin, env)) {
       const file = path.join(folder, FILE);
-      const label = `modules/${cut(name, 40)}/${FILE}`;
+      const label = `modules/${name}/${FILE}`;
+      const fail = (make, more) => new Missing(fitted(name, make), more);
       let stat;
       try {
         stat = fs.statSync(file);
       } catch (error) {
         if (error && error.code === 'ENOENT') continue;
-        throw new Missing(`Fix ${label}: it cannot be read.`, [`${file} cannot be read.`]);
+        throw fail((shown) => `Fix ${shown}: it cannot be read.`, [`${file} cannot be read.`]);
       }
       if (!stat.isFile()) {
-        throw new Missing(`Fix ${label}: make it a regular file.`, [`${file} is no file.`]);
+        throw fail((shown) => `Fix ${shown}: make it a regular file.`, [`${file} is no file.`]);
       }
       if (stat.size > MAX_BYTES) {
-        throw new Missing(`Cut ${label} to at most ${MAX_BYTES / 1024} KB.`,
+        throw fail((shown) => `Cut ${shown} to at most ${MAX_BYTES / 1024} KB.`,
           [`It has ${stat.size} bytes.`]);
       }
       const data = parseJson(readFile(file, label), label);
-      const errors = schema.errors(rowSchema(), data, label);
+      // Each finding of the schema has a first line, so each gets a cut that fits it. byLabel
+      // keeps the findings of each label, so that the schema checks data once per label.
+      const byLabel = new Map();
+      const errorsOf = (shown) => {
+        if (!byLabel.has(shown)) byLabel.set(shown, schema.errors(rowSchema(), data, shown));
+        return byLabel.get(shown);
+      };
+      const errors = errorsOf(label).map((text, at) =>
+        fitted(name, (shown) => errorsOf(shown)[at]));
       if (errors.length) throw new Missing(errors[0], errors.slice(1), true);
       found.push({ name, rows: data });
     }

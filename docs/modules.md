@@ -208,15 +208,16 @@ A module may offer commands for the kinds of checks of a build plan, in
 A module lists one row per kind and tool, such as a package manager. Of the rows of one kind
 in one module, only the first row whose `when` applies counts.
 
-`checks.cjs commands [--inputs <path>]` reads the file of each composed module. It finds
-the modules with `moduleFolders` of `lib/module-folders.cjs` of `running-a-workflow`: the
-folders beside the plugin folder when that folder is under `modules/`, else the folders of
-`$QORY_HARNESS_HOME/modules/`. A runtime's plugin folder has the skills of the modules, and
-none of their other files. The verb prints one line per kind that a module offers:
-`<kind> | <command> | <result file> | module: <name>`, with `none` for no result file, and
-`App address: <url>` after a `serve` line. With no line, it prints
+`checks.cjs commands [--inputs <path> [--only-with-target]]` reads the file of each composed
+module. It finds the modules with `moduleFolders` of `lib/module-folders.cjs` of
+`running-a-workflow`: the folders beside the plugin folder when that folder is under
+`modules/`, else the folders of `$QORY_HARNESS_HOME/modules/`. A runtime's plugin folder has
+the skills of the modules, and none of their other files. The verb prints one line per kind
+that a module offers: `<kind> | <command> | <result file> | module: <name>`, with `none` for
+no result file, and `App address: <url>` after a `serve` line. With no line, it prints
 `No module offers check commands.`. A file that is no regular file, has more than 256 KB, is
-no valid JSON or breaks the schema exits 3, with each finding of the schema.
+no valid JSON or breaks the schema exits 3, with each finding of the schema. A first line
+that names the file cuts the module name, so that the line keeps at most 100 characters.
 
 When two modules offer one kind, the repository picks one in its `qory.yaml`:
 
@@ -227,7 +228,8 @@ harness:
       check_commands: {targeted: vitest}
 ```
 
-Without a pick, the verb exits 1 with this finding for each such kind:
+Without a pick, the verb exits 1. It prints the lines of the other kinds first, then this
+finding for each such kind:
 
 ```
 Set harness.extensions.software-factory.check_commands.<kind> in qory.yaml to <a> or <b>.
@@ -248,17 +250,21 @@ When that first line has no names, the second line adds them, such as
 verb reads the pick from the `inputs.json` of `--inputs` in a run, else from
 `.qory/harness-report.json`, as the time limits are read.
 
-`plan-the-build` runs the verb with no `--inputs` in step 3, so it reads the checkout also
-in a run whose `inputs.json` has no target, such as a run from a run key, and gives its
-lines, unchanged, to the code explorer and the build planner. An exit with 1 ends the run
-before any agent starts, with a `run_again` point for each finding. `explore-a-ticket` runs
-the verb after the copy of the destinations and gives its lines to the code explorer and the
-proposal writer, for the `## Commands` of the fast track. It runs the verb with `--inputs`:
+`plan-the-build` runs the verb with `--inputs` in step 3, so it reads the picks of the run,
+and with no `--only-with-target`, so it reads the checkout also in a run whose `inputs.json`
+has no target, such as a run from a run key. It gives the lines, unchanged, to the code
+explorer and the build planner, and runs `check build-plan` with `--inputs` too, so that the
+check reads the same picks. An exit with 1 ends the run before any agent starts, with a
+`run_again` point for each finding. `explore-a-ticket` runs the verb after the copy of the
+destinations and gives its lines to the code explorer and the proposal writer, for the
+`## Commands` of the fast track. It runs the verb with `--inputs` and `--only-with-target`:
 in a run with no target, where a workspace may have no repository, the verb reads no
 checkout and prints `No module offers check commands: the run has no target.`. With 1, the
-run goes on: the agents get the line `No module offers check commands.`, so a proposal cites
-the commands of the repository, and the proposal writer gets each finding as a point that
-only a person can settle, with its fix. With 2 or 3, the run ends as a failure.
+run goes on: the agents get the lines of the other kinds, or the line
+`No module offers check commands.` when there are none, and the proposal writer gets each
+finding as a point that only a person can settle, with its fix. Such a point never decides
+the direction, so it never stops the push, also in a run with no number. With 2 or 3, the
+run ends as a failure.
 `planning-builds` and `writing-proposals` let a command of the repository win for its kind
 when it meets that kind's rules; else the planner copies the module's line, with
 `module: <name>` as Source.

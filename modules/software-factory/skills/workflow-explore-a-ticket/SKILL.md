@@ -178,20 +178,23 @@ Never decide on a failure or end the run while an agent runs.
 Run the checks script once, after the copy of the destinations:
 
 ```
-<script folder>/checks.cjs commands --inputs <input file>
+<script folder>/checks.cjs commands --inputs <input file> --only-with-target
 ```
 
 With 0, its lines are the module lines: the commands that the technology modules offer for
 the run's target, which the proposal writer copies into `## Commands` on the fast track.
-When the run has no target, its one line says so.
+When the run has no target, `--only-with-target` makes it read no checkout, and its one line
+says so.
 
 With 1, `qory.yaml` leaves the module of a kind open: two modules offer commands for it and
 `qory.yaml` picks neither, it picks a module that offers none, or it picks one for a kind
-that no module offers. The run goes on, and adds no `run_again` point for it. The module
-lines are the one line "No module offers check commands.", and each finding that it printed
-is a module point, which only a person can settle. Give each start of the proposal writer
-the module points, quoted: the first line of each, the fix, and the line after it, without
-the indent.
+that no module offers. The run goes on, and adds no `run_again` point for it. It prints the
+module lines of the other kinds first, or none, then the findings: each finding is a line
+that starts with `Set ` or `Remove `, and the indented line after it. With no module line
+before the findings, the module lines are the one line "No module offers check commands.".
+Each finding is a module point, which only a person can settle. Give each start of the
+proposal writer the module points, quoted: the first line of each, the fix, and the line
+after it, without the indent.
 
 Give the module lines unchanged to each start of the code explorer and the proposal writer.
 With 2 or 3, end the run as the section "Failures" lists for the checks script.
@@ -373,6 +376,8 @@ and write no reply. Still do the review, and go on:
 - When a finding marked `person` is marked `no direction`, send it to the writer, which
   changes the proposal so that it no longer states what the finding disputes. When it is
   marked `direction`, the case before this one applies.
+- A module point never decides the direction, so it never stops the push: the writer's list
+  keeps it under "What only a person can settle".
 
 ## Copy and compare the proposal
 

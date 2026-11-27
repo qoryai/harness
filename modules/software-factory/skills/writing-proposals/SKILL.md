@@ -500,6 +500,8 @@ write no reply, and it pushes only the proposal.
 - When a part needs a question that the run cannot add or reopen, write it in the
   direction of the option you recommend. With no recommended option, list the item in your
   report as deciding the direction.
+- A module point needs no question to go on, and it never decides the direction: list it
+  as "The commands" says, and the run still pushes the proposal.
 - When you get a finding that only a person can settle and that does not decide the
   direction, follow the option you recommend, or with none, change the proposal so that it
   no longer states what the finding disputes.

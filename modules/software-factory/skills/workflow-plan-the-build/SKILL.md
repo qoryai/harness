@@ -33,7 +33,7 @@ not load the rules it needs, so it pushed no build plan."
    With "Replay plan", start no agent and push nothing: the earlier plan stands, so go to
    "The end".
 3. Copy the newest `build-plan`, as "Copy the newest version" lists, when the work item has
-   one. Then run `<skill folder>/checks.cjs commands` once, with no `--inputs`, as "Module
+   one. Then run `<skill folder>/checks.cjs commands --inputs <input file>` once, as "Module
    commands" lists. Then start ${qory:agents/explorer} with the input file's path, the
    artifact folder, the "Further repositories" line, the module lines, and what to settle:
    for each criterion of the newest approved acceptance criteria, the files that its change
@@ -51,10 +51,10 @@ not load the rules it needs, so it pushed no build plan."
    Run `notes` for it with `--files`, as "Notes in a
    start" of `running-a-workflow` lists, and give it the paths that the explorer's report
    lists under "Facts:". It drafts `build-plan.md`.
-5. Run `check build-plan <folder>/build-plan.md`, as "Check before each review" lists. When a
-   line starts with "Plan at most", the plan has more deliverables than the check allows,
-   which is 7 unless a member's answer allows more: do "More than 7 deliverables", and go
-   no further in this list.
+5. Run `check build-plan --inputs <input file> <folder>/build-plan.md`, as "Check before
+   each review" lists. When a line starts with "Plan at most", the plan has more
+   deliverables than the check allows, which is 7 unless a member's answer allows more: do
+   "More than 7 deliverables", and go no further in this list.
 6. Run `<skill folder>/checks.cjs step end plan done` for the path of the report file, as
    "The build ledger" lists. Start ${qory:agents/plan-reviewer} with the input file's path,
    the artifact folder, the run's number, the notes, the code explorer's report, unchanged,
@@ -81,16 +81,18 @@ not load the rules it needs, so it pushed no build plan."
 for this repository, one line per kind of check: `<kind> | <command> | <result file> |
 module: <name>`, and `App address: <url>` after a `serve` line. These lines, or the one line
 "No module offers check commands.", are the module lines: give them unchanged to the code
-explorer and the build planner. With no `--inputs`, it reads the checkout in every run, also
-when the input file has no target, and it reads the picks of `qory.yaml` where
-`check build-plan` reads them.
+explorer and the build planner. It reads the checkout in every run, also when the input file
+has no target, and it reads the picks of `qory.yaml` from the input file, as
+`check build-plan --inputs` does.
 
-When it exits with 1, two modules offer commands for one kind and `qory.yaml` picks neither,
-or it picks a module that offers none. Run `step end plan failed`, start no agent, push
-nothing, and end the run as "Points" of `running-a-workflow` lists, with one `run_again`
-point for each finding that it printed: the text of the point is the line after its first
-line, without the indent, and its `fix` is its first line. With 2 or 3, end as "Failures"
-lists for the checks script.
+When it exits with 1, `qory.yaml` leaves the module of a kind open: two modules offer
+commands for it and `qory.yaml` picks neither, it picks a module that offers none, or it
+picks one for a kind that no module offers. It prints the module lines of the other kinds
+first, then the findings: each finding is a line that starts with `Set ` or `Remove `, and
+the indented line after it. Run `step end plan failed`, start no agent, push nothing, and
+end the run as "Points" of `running-a-workflow` lists, with one `run_again` point for each
+finding: the text of the point is its second line, without the indent, and its `fix` is its
+first line. With 2 or 3, end as "Failures" lists for the checks script.
 
 ## No criterion changed
 
