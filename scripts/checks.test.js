@@ -5455,14 +5455,15 @@ test('module folders: beside a plugin under modules/, else under the home, else 
 // The rows of check-commands.json of three modules: one for each package manager, and serve only
 // with a Next.js config.
 const JUNIT = 'node_modules/.cache/qory/junit.xml';
+const RESULT = { file: JUNIT, format: 'junit' };
 const VITEST_PNPM = `pnpm exec vitest run --reporter=junit --outputFile.junit=${JUNIT}`;
 const VITEST_NPM = `npx vitest run --reporter=junit --outputFile.junit=${JUNIT}`;
 const COMMAND_ROWS = {
   vitest: [
-    { kind: 'targeted', when: ['pnpm-lock.yaml'], command: VITEST_PNPM, result_file: JUNIT },
-    { kind: 'targeted', when: ['package-lock.json'], command: VITEST_NPM, result_file: JUNIT },
-    { kind: 'full', when: ['pnpm-lock.yaml'], command: VITEST_PNPM, result_file: JUNIT },
-    { kind: 'full', when: ['package-lock.json'], command: VITEST_NPM, result_file: JUNIT },
+    { kind: 'targeted', when: ['pnpm-lock.yaml'], command: VITEST_PNPM, result: RESULT },
+    { kind: 'targeted', when: ['package-lock.json'], command: VITEST_NPM, result: RESULT },
+    { kind: 'full', when: ['pnpm-lock.yaml'], command: VITEST_PNPM, result: RESULT },
+    { kind: 'full', when: ['package-lock.json'], command: VITEST_NPM, result: RESULT },
   ],
   nextjs: [
     { kind: 'build', when: ['pnpm-lock.yaml'], command: 'pnpm run build' },
@@ -5473,8 +5474,8 @@ const COMMAND_ROWS = {
       address: 'http://localhost:3000/' },
   ],
   jest: [
-    { kind: 'targeted', when: ['package.json'], command: 'npx jest --ci', result_file: 'reports/junit.xml' },
-    { kind: 'full', when: ['package.json'], command: 'npx jest --ci', result_file: 'reports/junit.xml' },
+    { kind: 'targeted', when: ['package.json'], command: 'npx jest --ci', result: { file: 'reports/junit.xml', format: 'junit' } },
+    { kind: 'full', when: ['package.json'], command: 'npx jest --ci', result: { file: 'reports/junit.xml', format: 'junit' } },
   ],
 };
 
@@ -5569,12 +5570,15 @@ test('commands: bad data in check-commands.json exits 3 with the fix', () => {
     ['{"kind": ', /^Write check-commands\.json as valid JSON\. +modules\/vitest\/check-commands\.json does not parse\.$/],
     [{ kind: 'targeted' }, /^Write modules\/vitest\/check-commands\.json as a list\./],
     [[{ kind: 'unit', when: ['x'], command: 'x' }], /^Set \/0\/kind of modules\/vitest\/check-commands\.json to a value that the schema lists\./],
-    [[{ kind: 'targeted', when: ['x'], command: 'x' }], /^Add the member result_file to \/0 of modules\/vitest\/check-commands\.json\.$/],
+    [[{ kind: 'targeted', when: ['x'], command: 'x' }], /^Add the member result to \/0 of modules\/vitest\/check-commands\.json\.$/],
     [[{ kind: 'serve', when: ['x'], command: 'x' }], /^Add the member address to \/0 of /],
-    [[{ kind: 'lint', when: ['x'], command: 'x', result_file: 'a.xml' }], /^Write \/0\/result_file of modules\/vitest\/check-commands\.json in another form\./],
+    [[{ kind: 'lint', when: ['x'], command: 'x', result: RESULT }], /^Write \/0\/result of modules\/vitest\/check-commands\.json in another form\./],
     [[{ kind: 'lint', when: [], command: 'x' }], /^Give \/0\/when of modules\/vitest\/check-commands\.json at least 1 entry\./],
     [[{ kind: 'lint', when: ['x'], command: 'a | b' }], /^Remove U\+007C from \/0\/command of modules\/vitest\/check-commands\.json\. One line with no \| and no backtick/],
-    [[{ kind: 'full', when: ['x'], command: 'x', result_file: 'reports/../junit.xml' }], /^Write \/0\/result_file of modules\/vitest\/check-commands\.json so that it matches its pattern\./],
+    [[{ kind: 'full', when: ['x'], command: 'x',
+      result: { file: 'reports/../junit.xml', format: 'junit' } }], /^Write \/0\/result\/file of modules\/vitest\/check-commands\.json so that it matches its pattern\./],
+    [[{ kind: 'full', when: ['x'], command: 'x', result: { file: 'a.xml', format: 'tap' } }],
+      /^Set \/0\/result\/format of modules\/vitest\/check-commands\.json to a value that the schema lists\./],
   ];
   for (const [rows, pattern] of cases) {
     const got = bad(rows);
@@ -5605,7 +5609,7 @@ test('commands: two modules for one kind need a pick in qory.yaml, and the pick 
   ]);
   // Three modules: the line after the fix names each, with no count.
   const three = commandModules({ ava: [{ kind: 'targeted', when: ['package.json'],
-    command: 'npx ava', result_file: 'reports/ava.xml' }], jest: COMMAND_ROWS.jest,
+    command: 'npx ava', result: { file: 'reports/ava.xml', format: 'junit' } }], jest: COMMAND_ROWS.jest,
   vitest: COMMAND_ROWS.vitest });
   assert.deepEqual(commands(three, checkout).lines.slice(0, 2), [
     'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to ava, jest or vitest.',

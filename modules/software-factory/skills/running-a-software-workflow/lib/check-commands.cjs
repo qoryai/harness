@@ -164,7 +164,7 @@ module.exports = (lib) => {
   // lineText returns the line of a command as the verb prints it, and the App address of serve
   // on the line after it.
   const lineText = ({ kind, module, row }) =>
-    `${kind} | ${row.command} | ${row.result_file || 'none'} | module: ${module}` +
+    `${kind} | ${row.command} | ${row.result ? row.result.file : 'none'} | module: ${module}` +
     (row.address ? `\nApp address: ${row.address}` : '');
 
   // offeredCommands returns { lines, findings } of the modules of plugin for the checkout whose

@@ -194,15 +194,15 @@ A module may offer commands for the kinds of checks of a build plan, in
 - `when`: a list of globs. The row applies when each glob matches a file that
   `git ls-files` lists, matched as `lib/globs.cjs` of `running-a-workflow` matches.
 - `command`: one line with no `|` and no backtick, so that it fits in a table cell.
-- `result_file`: only `targeted` and `full` have it, and both need it. It is the JUnit XML
-  file that the command writes, as a path below the top of the checkout, as
-  `lib/runner.cjs` reads it.
+- `result`: only `targeted` and `full` have it, and both need it. It is the result file that
+  the command writes: `file`, a path below the top of the checkout, as `lib/runner.cjs`
+  reads it, and `format`, which is `junit` for JUnit XML.
 - `address`: only `serve` has it, and needs it. It is the http or https address of the app.
 
 ```json
 [{"kind": "targeted", "when": ["pnpm-lock.yaml"],
   "command": "pnpm exec vitest run --reporter=junit --outputFile.junit=reports/junit.xml",
-  "result_file": "reports/junit.xml"}]
+  "result": {"file": "reports/junit.xml", "format": "junit"}}]
 ```
 
 A module lists one row per kind and tool, such as a package manager. Of the rows of one kind

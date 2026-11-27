@@ -40,10 +40,27 @@
         "pattern": "^[^|`]+$",
         "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/line"
       },
-      "result_file": {
-        "description": "The JUnit XML file that the command writes, as a path below the top of the checkout, with no .. part, space, | or backtick. Only targeted and full have it.",
-        "type": "string",
-        "pattern": "^(?!(?:.*/)?\\.\\.(?:/|$))[^/\\s|`][^\\s|`]*$"
+      "result": {
+        "description": "The result file that the command writes. Only targeted and full have it.",
+        "type": "object",
+        "required": [
+          "file",
+          "format"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "description": "A path below the top of the checkout, with no .. part, space, | or backtick.",
+            "type": "string",
+            "pattern": "^(?!(?:.*/)?\\.\\.(?:/|$))[^/\\s|`][^\\s|`]*$"
+          },
+          "format": {
+            "description": "The form of the file: junit, for JUnit XML.",
+            "enum": [
+              "junit"
+            ]
+          }
+        }
       },
       "address": {
         "description": "The http or https address of the app after the command starts it. Only serve has it.",
@@ -65,7 +82,7 @@
         },
         "then": {
           "required": [
-            "result_file"
+            "result"
           ],
           "properties": {
             "address": {
@@ -87,7 +104,7 @@
             "address"
           ],
           "properties": {
-            "result_file": {
+            "result": {
               "not": {}
             }
           }
@@ -107,7 +124,7 @@
         },
         "then": {
           "properties": {
-            "result_file": {
+            "result": {
               "not": {}
             },
             "address": {
