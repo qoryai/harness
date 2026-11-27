@@ -5587,7 +5587,8 @@ test('findings of 4 lines or more stop before 200 lines, and the last line count
 
 // ---- The folders of the composed modules and their check commands --------------------------
 
-const { moduleFolders } = require('../modules/core/skills/running-a-workflow/lib/module-folders.cjs');
+const { moduleFolders } =
+  require('../modules/core/skills/running-a-workflow/lib/module-folders.cjs');
 
 test('module folders: beside a plugin under modules/, else under the home, else none', () => {
   const root = path.join(tmp, `module-folders-${++folders}`);
