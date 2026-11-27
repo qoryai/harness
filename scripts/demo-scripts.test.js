@@ -1035,6 +1035,21 @@ function inText(text, ...parts) {
   }
 }
 
+test('scripting-demos: the check of step 6 runs as the skill writes it', () => {
+  // The command of step 6, with its placeholders filled: --inputs right after the type.
+  const [, line] = SCRIPTING.match(/6\. Run `<skill folder>\/checks\.cjs ([^`]+)`/);
+  const root = artifacts();
+  actions(root, 'scenario-1', ONE);
+  assert.equal(call(root, ['demo', 'write', 'scenario-1']).status, 0);
+  const inputs = path.join(root, 'inputs.json');
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {} } }));
+  const argv = line.split(' ').map((word) => word.replace('<inputs>', inputs)
+    .replace('<folder>', root).replace('<id>', 'scenario-1'));
+  assert.deepEqual(argv.slice(0, 3), ['check', 'demo-script', '--inputs']);
+  const got = call(root, argv);
+  assert.equal(got.status, 0, got.out);
+});
+
 test('scripting-demos: the steps of a scenario in order, with the freeze and the step id', () => {
   inText(SCRIPTING, 'For a correction it is `script:<id>#<k+1>`, where `<k>` is the number of ' +
     'done steps', 'Take it from the ledger, not from the output of `demo check`');

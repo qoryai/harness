@@ -78,6 +78,9 @@ const LIBRARY = Object.freeze({
   schema: require('./schema.cjs'),
   POINT_TEXT: require('./findings.cjs').POINT_TEXT,
   pointCheck: points.pointCheck, pointRules: points.pointRules, MAX_POINTS: points.MAX_POINTS,
+  moduleFolders: require('./module-folders.cjs').moduleFolders,
+  globs: require('./globs.cjs'),
+  hasTarget: require('./run-target.cjs').hasTarget,
 });
 
 // The types that this skill checks: they need the words of no kind of work.

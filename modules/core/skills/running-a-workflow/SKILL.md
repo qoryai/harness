@@ -341,6 +341,7 @@ outside one. On Claude Code, the allow rule matches these forms:
 
 ```
 <skill folder>/checks.cjs check <type> <file>...
+<skill folder>/checks.cjs check <type> --inputs <input file> <file>...
 <skill folder>/checks.cjs report <agent> <file>
 <skill folder>/checks.cjs starts <run> <name> <limit>
 <skill folder>/checks.cjs begin
@@ -367,8 +368,11 @@ no `check`, and its reviewer gets no "Checks:".
 ## Check before each push
 
 Before each push, after `compare`, run `check` with the type and each file that the push
-sends. A push that exits with 4 was refused by qory's checks of that type, which printed the
-findings, each starting with the fix.
+sends. When the prompt gives an input file, run
+`checks.cjs check <type> --inputs <input file> <file>...`, with `--inputs` right after the
+type, so that the check reads the settings of the run. A push that exits with 4 was
+refused by qory's checks of that type, which printed the findings, each starting with the
+fix.
 
 After a `check` that exits with 1, or a push that exits with 4, start the agent that wrote
 the files with each finding quoted, at most twice per push. When a step needs the report

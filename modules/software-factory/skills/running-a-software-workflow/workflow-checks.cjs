@@ -43,6 +43,9 @@
 // run sorted and the points that have not ended, and checks a draft that changes the criteria or
 // the scenarios for the points of one source. It adds the lister tree, the files that git
 // tracks in the working folder, which the verb notes --tree of core reads.
+//
+// The verb commands prints the check commands that the composed modules offer for the checkout,
+// which plan-the-build gives the code explorer and the build planner.
 'use strict';
 
 const fs = require('node:fs');
@@ -86,6 +89,7 @@ function workflowChecks(core) {
     criterionItems: spec.items, itemIds: IDS });
   const scenarios = require('./types/demo-scenarios.cjs')(lib);
   Object.assign(lib, { scenarios: scenarios.scenarios, stepRows: scenarios.stepRows });
+  Object.assign(lib, require('./lib/check-commands.cjs')(lib));
   Object.assign(lib, require('./lib/build.cjs')(lib));
   Object.assign(lib, require('./lib/plan.cjs')(lib));
   Object.assign(lib, require('./lib/demo-script.cjs')(lib));
@@ -107,6 +111,7 @@ function workflowChecks(core) {
       ...require('./verbs/changes.cjs')(lib), ...require('./verbs/files.cjs')(lib),
       ...require('./verbs/feedback.cjs')(lib),
       ...require('./verbs/revert-attempt.cjs')(lib),
+      ...require('./verbs/commands.cjs')(lib),
     },
     types: [
       require('./types/proposal.cjs')(lib),

@@ -197,6 +197,106 @@ agent in the run since its last passed report, or whose notes file of such a sta
 and so does `end --offline`. So a start without `--files`, which has no role
 note, takes no role note away from an earlier start. A blocked report needs no list.
 
+### Default check commands
+
+A module may offer commands for the kinds of checks of a build plan, in
+`check-commands.json` at the top of the module. `schemas/check-commands.schema.json` of
+`running-a-software-workflow` defines the form: a list of rows, each with these members.
+
+- `kind`: `targeted`, `lint`, `types`, `build`, `full` or `serve`. `locked` has no row: it
+  is the `targeted` command followed by the folder of the locked checks.
+- `when`: a list of globs. The row applies when each glob matches a file that
+  `git ls-files` lists, matched as `lib/globs.cjs` of `running-a-workflow` matches.
+- `command`: one line with no `|` and no backtick, so that it fits in a table cell.
+- `result`: only `targeted` and `full` have it, and both need it. It is the result file that
+  the command writes: `file`, a path below the top of the checkout, as `lib/runner.cjs`
+  reads it, and `format`, which is `junit` for JUnit XML.
+- `address`: only `serve` has it, and needs it. It is the http or https address of the app.
+
+```json
+[{"kind": "targeted", "when": ["pnpm-lock.yaml"],
+  "command": "pnpm exec vitest run --reporter=junit --outputFile.junit=reports/junit.xml",
+  "result": {"file": "reports/junit.xml", "format": "junit"}}]
+```
+
+A module lists one row per kind and tool, such as a package manager. Of the rows of one kind
+in one module, only the first row whose `when` applies counts.
+
+`checks.cjs commands [--inputs <path> [--only-with-target]]` reads the file of each composed
+module. It finds the modules with `moduleFolders` of `lib/module-folders.cjs` of
+`running-a-workflow`: the folders beside the plugin folder when that folder is under
+`modules/`, else the folders of `$QORY_HARNESS_HOME/modules/`. A runtime's plugin folder has
+the skills of the modules, and none of their other files. The verb prints one line per kind
+that a module offers: `<kind> | <command> | <result file> | module: <name>`, with `none` for
+no result file, and `App address: <url>` after a `serve` line. With no line, it prints
+`No module offers check commands.`. A file that is no regular file, has more than 256 KB, is
+no valid JSON or breaks the schema exits 3, with each finding of the schema. A first line
+that names the file cuts the module name, so that the line keeps at most 100 characters. A
+finding of the schema with a cut name has the whole path on its second line:
+`The file is modules/<name>/check-commands.json.`. Three names or more take a serial comma,
+such as `ava, jest, or vitest`.
+
+When two modules offer one kind, the repository picks one in its `qory.yaml`:
+
+```yaml
+harness:
+  extensions:
+    software-factory:
+      check_commands: {targeted: vitest}
+```
+
+Without a pick, the verb exits 1. It prints the lines of the other kinds first, then this
+finding for each such kind:
+
+```
+Set harness.extensions.software-factory.check_commands.<kind> in qory.yaml to <a> or <b>.
+  <a> and <b> offer <kind> check commands.
+```
+
+When the names would make the first line longer than 100 characters, it ends with
+`to one module.` in their place. A pick of a module that offers no command for its kind is a
+finding too, with the same first line:
+
+```
+Set harness.extensions.software-factory.check_commands.<kind> in qory.yaml to <a> or <b>.
+  <c> offers no <kind> check command for this checkout.
+```
+
+When that first line has no names, the second line adds them, such as
+`jest and vitest offer one.`. A pick for a kind that no module offers is a finding too, with
+`No module offers <kind> check commands for this checkout.` on its second line. The
+verb reads the pick from the `inputs.json` of `--inputs` in a run, else from
+`.qory/harness-report.json`, as the time limits are read.
+
+`plan-the-build` runs the verb with `--inputs` in step 3, so it reads the picks of the run,
+and with no `--only-with-target`, so it reads the checkout also in a run whose `inputs.json`
+has no target, such as a run from a run key. It gives the lines, unchanged, to the code
+explorer and the build planner, and runs `check build-plan` with `--inputs` too, so that the
+check reads the same picks. An exit with 1 ends the run before any agent starts, with a
+`run_again` point for each finding. `explore-a-ticket` runs the verb after the copy of the
+destinations and gives its lines to the code explorer and the proposal writer, for the
+`## Commands` of the fast track. It runs the verb with `--inputs` and `--only-with-target`:
+in a run with no target, where a workspace may have no repository, the verb reads no
+checkout and prints `No module offers check commands: the run has no target.`. With 1, the
+run goes on: the agents get the lines of the other kinds, or the line
+`No module offers check commands.` when there are none, and the proposal writer gets each
+finding as a point that only a person can settle, with its fix. Such a point never decides
+the direction, so it never stops the push, also in a run with no number. With 2 or 3, the
+run ends as a failure.
+`planning-builds` and `writing-proposals` let a command of the repository win for its kind
+when it meets that kind's rules; else the planner copies the module's line, with
+`module: <name>` as Source.
+
+The check of `## Commands` of a build plan and of a proposal reads the same files for each
+Source `module: <name>`. The Source holds when that module offers the kind with that
+command, and no pick names another module for the kind. For `locked`, the command is the
+module's `targeted` command, a space and the folder. In the check of a session, only the
+first row of each module whose `when` applies to its checkout counts; when its folder is in
+no checkout, a row of any `when` counts. A push check runs in a folder with no checkout, so
+there a row of any `when` counts too. When two modules offer the kind and nothing picks one,
+the Source may name either of them: the check takes `module: <name>` of each module that
+offers the command. `end --offline` checks no such Source.
+
 ### The review of a change
 
 A change is reviewed in one of two ways, and the reviewers and their report are the same in
@@ -2846,7 +2946,8 @@ find:
   `full`, `locked` and `serve`, or one kind twice; no row for one of `targeted`, `lint`,
   `types`, `build`, `full` and `locked`; a Source other than `repository: <file>`,
   `module: <name>` or `found: <file>:<line>`, or none for a kind with the command `none`;
-  no `serve` when a criterion is planned as Demo; with a `serve` row, no line
+  a Source `module: <name>` whose module offers no such command, as "Default check commands"
+  lists; no `serve` when a criterion is planned as Demo; with a `serve` row, no line
   `App address: <url>` in `## Summary`, or a value that is no http or https URL whose
   host has only letters,
   digits, `.` and `-`, starts and ends with a letter or digit and has no `..`, or is an
