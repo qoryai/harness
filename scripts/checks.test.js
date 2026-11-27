@@ -6041,7 +6041,7 @@ function withHome(home, fn) {
 test('roles: roles.json of the harness home sets the agent of a role, else the factory', () => {
   const { LIBRARY } = require(path.join(MODULES,
     'core/skills/running-a-workflow/lib/registry.cjs'));
-  const { agentOf, envHome, homeOf } = require(path.join(MODULES,
+  const { READ, agentOf, envHome, homeOf } = require(path.join(MODULES,
     'software-factory/skills/running-a-software-workflow/lib/roles.cjs'))(LIBRARY);
   const of = (home) => agentOf(home ?? null, 'planner', 'build-planner');
   // A row of the role binds it; a group row of the same name does not.
@@ -6078,6 +6078,13 @@ test('roles: roles.json of the harness home sets the agent of a role, else the f
       'accepts.' && error.more[0] === `"${agent}" can't be used: a name has only a-z, 0-9 ` +
       'and -, starts with a letter or digit, and has at most 64 characters.');
   }
+  assert.throws(() => agentOf(rolesHome([{ role: 'spec-review', agent: 'typed.reviewer' }]),
+    'spec-review', 'spec-reviewer'), /Set the agent of spec-review to one whose name/);
+  // READ holds each role whose agent a check reads: planner and check-writer of
+  // lib/blocked-criterion.cjs, check-writer of types/acceptance-lock.cjs, and spec-review of
+  // types/spec.cjs.
+  assert.deepEqual([...READ].sort(), ['agents/check-writer', 'agents/planner',
+    'agents/spec-review']);
   assert.equal(of(rolesHome([{ role: 'planner', agent: 'p'.repeat(64) }])), 'p'.repeat(64));
   assert.equal(of(rolesHome([{ role: 'explorer', agent: 'code.explorer' }])), 'build-planner');
   assert.equal(of(rolesHome([{ role: 'reviewers', agent: 'Typed Reviewer', group: true }])),

@@ -77,5 +77,5 @@ module.exports = (lib) => {
     return row ? row.agent : fallback;
   }
 
-  return { agentOf, envHome, homeOf };
+  return { READ, agentOf, envHome, homeOf };
 };
