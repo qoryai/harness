@@ -5737,6 +5737,33 @@ test('commands: plan-the-build reads the checkout with no target, and Explore do
   assert.deepEqual(explore.lines, ['No module offers check commands: the run has no target.']);
 });
 
+test('commands: Explore goes on with a pick to settle, and ends on a broken module file', () => {
+  const read = (skill) => fs.readFileSync(path.join(MODULES, 'software-factory/skills', skill,
+    'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  const has = (text, ...phrases) => phrases.forEach((one) => assert.ok(text.includes(one), one));
+  const explore = read('workflow-explore-a-ticket');
+  has(explore, 'The run goes on, and adds no `run_again` point for it.',
+    'each finding that it printed is a module point, which only a person can settle',
+    'With 2 or 3, end the run as the section "Failures" lists for the checks script.',
+    'the module lines, any module points and');
+  assert.doesNotMatch(explore, /With any other exit, the module lines/);
+  has(read('writing-proposals'), 'Only a person can settle a module point. List each under ' +
+    '"What only a person can settle" as an `Add:` item');
+  // The verb that Explore runs: 1 with the fix first for a pick to settle, 3 for a broken file.
+  const checkout = commandCheckout(['pnpm-lock.yaml', 'package.json']);
+  const inputs = path.join(tmp, `explore-inputs-${++folders}.json`);
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {} },
+    target: { kind: 'repository' } }));
+  const open = commands(commandModules({ jest: COMMAND_ROWS.jest, vitest: COMMAND_ROWS.vitest }),
+    checkout, '--inputs', inputs);
+  assert.equal(open.status, 1, open.out);
+  assert.equal(open.lines[0],
+    'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to jest or vitest.');
+  assert.equal(open.lines[1], '  jest and vitest offer targeted check commands.');
+  const broken = commands(commandModules({ jest: '[' }), checkout, '--inputs', inputs);
+  assert.equal(broken.status, 3, broken.out);
+});
+
 // buildRow returns a fast-track proposal fixture whose ## Commands has the lint and full rows
 // of LINT and FULL, and a build row with command and source.
 const buildRow = (command, source) => withCommands(LINT,

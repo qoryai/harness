@@ -337,6 +337,14 @@ command, its result file, and `module: <name>` as Source. With no module line fo
 the rules above apply as they are. `check proposal` finds a `module: <name>` Source whose
 module offers no such command.
 
+The session may also give you module points: the pick of a module for a kind of check in
+`qory.yaml` is missing or wrong. Each point has its fix first, such as "Set
+harness.extensions.software-factory.check_commands.full in qory.yaml to jest or vitest.".
+Only a person can settle a module point. List each under "What only a person can settle"
+as an `Add:` item: ask the person to make the change that its fix states, with the fix
+quoted as its source. It does not decide the direction, and it has no recommended option.
+For that kind, the rules above apply as with no module line.
+
 With no full test suite, write the track Standard.
 
 For example:

@@ -255,11 +255,13 @@ before any agent starts, with a `run_again` point for each finding. `explore-a-t
 the verb after the copy of the destinations and gives its lines to the code explorer and the
 proposal writer, for the `## Commands` of the fast track. It runs the verb with `--inputs`:
 in a run with no target, where a workspace may have no repository, the verb reads no
-checkout and prints `No module offers check commands: the run has no target.`. An exit other
-than 0 gives them the line `No module offers check commands.`, so a proposal then cites the
-commands of the repository. `planning-builds` and `writing-proposals` let a command of the
-repository win for its kind when it meets that kind's rules; else the planner copies the
-module's line, with `module: <name>` as Source.
+checkout and prints `No module offers check commands: the run has no target.`. With 1, the
+run goes on: the agents get the line `No module offers check commands.`, so a proposal cites
+the commands of the repository, and the proposal writer gets each finding as a point that
+only a person can settle, with its fix. With 2 or 3, the run ends as a failure.
+`planning-builds` and `writing-proposals` let a command of the repository win for its kind
+when it meets that kind's rules; else the planner copies the module's line, with
+`module: <name>` as Source.
 
 The check of `## Commands` of a build plan and of a proposal reads the same files for each
 Source `module: <name>`. The Source holds when that module offers the kind with that

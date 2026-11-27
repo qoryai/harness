@@ -102,12 +102,13 @@ Never decide on a failure or end the run while an agent runs.
    on, unchanged.
 3. Copy the newest proposal, as the section "Copy and compare the proposal" lists. Then
    start ${qory:agents/proposal-writer} with the input file's path, the artifact folder, the
-   run's number, the code explorer's report, the module lines and, after the first
-   `check proposal` of the run, its `Extensions:` line, as the section "Checks" lists. At
-   its first start, before any `check proposal`, tell it that no check has run. It drafts
-   `proposal.md`, `sources.json`, `targets.json` and any wireframe in the artifact folder.
-   It decides each point that the rule "Decide or ask" allows. Its report lists what only a
-   person can settle, what it decided, and its decision on each open review comment.
+   run's number, the code explorer's report, the module lines, any module points and, after
+   the first `check proposal` of the run, its `Extensions:` line, as the section "Checks"
+   lists. At its first start, before any `check proposal`, tell it that no check has run.
+   It drafts `proposal.md`, `sources.json`, `targets.json` and any wireframe in the
+   artifact folder. It decides each point that the rule "Decide or ask" allows. Its report
+   lists what only a person can settle, what it decided, and its decision on each open
+   review comment.
 4. Do this step after each start of the proposal writer, with its newest report. When its
    lists "What only a person can settle" and "Decided" differ from the lists that the
    questions writer last got, start ${qory:agents/questions-writer} with the input file's
@@ -182,9 +183,18 @@ Run the checks script once, after the copy of the destinations:
 
 With 0, its lines are the module lines: the commands that the technology modules offer for
 the run's target, which the proposal writer copies into `## Commands` on the fast track.
-When the run has no target, its one line says so. With any other exit, the module lines are
-the one line "No module offers check commands.". Give the module lines unchanged to each
-start of the code explorer and the proposal writer.
+When the run has no target, its one line says so.
+
+With 1, `qory.yaml` leaves the module of a kind open: two modules offer commands for it and
+`qory.yaml` picks neither, it picks a module that offers none, or it picks one for a kind
+that no module offers. The run goes on, and adds no `run_again` point for it. The module
+lines are the one line "No module offers check commands.", and each finding that it printed
+is a module point, which only a person can settle. Give each start of the proposal writer
+the module points, quoted: the first line of each, the fix, and the line after it, without
+the indent.
+
+Give the module lines unchanged to each start of the code explorer and the proposal writer.
+With 2 or 3, end the run as the section "Failures" lists for the checks script.
 
 ## Findings
 
