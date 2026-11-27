@@ -139,10 +139,10 @@ version; do this only for a script that this session wrote and still has as a fi
      non-blocking finding needs a fix and a later review too. Step 10 needs the review of
      the script as it is, so review a script that changes after its review again.
 6. Run `<skill folder>/checks.cjs check demo-script --inputs <inputs>
-   <folder>/.demo/<id>.json`, as "Check before each push" of `running-a-workflow` lists. With 1, the script
-   breaks a rule that `demo write` and `demo check` do not check: run `step end <step>
-   failed`, and end as "Failures" lists, with the first line that `check` printed as the
-   cause. With 2 or 3, end as "Failures" lists for the checks script.
+   <folder>/.demo/<id>.json`, as "Check before each push" of `running-a-workflow` lists.
+   With 1, the script breaks a rule that `demo write` and `demo check` do not check: run
+   `step end <step> failed`, and end as "Failures" lists, with the first line that `check`
+   printed as the cause. With 2 or 3, end as "Failures" lists for the checks script.
 7. Before the first run of a script in this session, run
    `<skill folder>/checks.cjs preflight --inputs <inputs>` once. Skip this step when an
    earlier scenario of this session ran it with 0. It checks the browser, the app and the

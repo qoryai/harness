@@ -421,6 +421,7 @@ outside one. On Claude Code, the allow rule matches these forms:
 
 ```
 <script folder>/checks.cjs check <type> <file>...
+<script folder>/checks.cjs check <type> --inputs <input file> <file>...
 <script folder>/checks.cjs report <agent> <file>
 <script folder>/checks.cjs starts <run> <name> <limit>
 <script folder>/checks.cjs begin
