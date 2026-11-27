@@ -452,6 +452,7 @@ function listers(name, ...bodies) {
 }
 
 const NO_LIST = 'No role note: no module lists files in the working folder.';
+const NO_TREE = 'No role note: the working folder is in no work tree that a module lists.';
 
 test('notes --tree: the files that git tracks in the working folder pick the role notes', () => {
   const run = treeSetup({ tracked: ['src/app.ts', 'docs/odd\nname.md', 'README.md'],
@@ -465,6 +466,10 @@ test('notes --tree: the files that git tracks in the working folder pick the rol
   assert.equal(result.lines.at(-1), `Pass the notes file to ${DEVELOPER}: ` +
     `${notesPath(run, DEVELOPER, 1)}`);
   assert.deepEqual(record(run, DEVELOPER)[0].notes, ['typescript-naming']);
+  // The lister keeps a name with a line break whole.
+  const lister = require(path.join(MODULES, 'software-factory', 'skills',
+    'running-a-software-workflow', 'lib', 'tracked-files.cjs'))({ Missing: Error });
+  assert.ok(lister(run.work, process.env).includes('docs/odd\nname.md'));
   // A GIT_ variable of the session points git at no other repository.
   const elsewhere = { ...run.deps, env: { ...run.deps.env, GIT_DIR: path.join(tmp, 'none'),
     GIT_INDEX_FILE: path.join(tmp, 'none-index') } };
@@ -479,18 +484,30 @@ test('notes --tree: a run with no target reads nothing in the working folder', (
     'starts with no files.']);
   assert.deepEqual(record(run, DEVELOPER), [{ notes: [], left_out: [], file: null,
     sha256: null }]);
+  // With no target, the call reads no harness home and no roles.json either.
+  const noHome = { ...run.deps, env: { ...run.deps.env } };
+  delete noHome.env.QORY_HARNESS_HOME;
+  const homeless = tree(run, 'unlisted-agent', noHome);
+  assert.equal(homeless.status, 0, homeless.out);
+  assert.deepEqual(homeless.lines, ['No role note: the run has no target, so unlisted-agent ' +
+    'starts with no files.']);
+  // With a target, the call needs the harness home.
+  const target = treeSetup({ tracked: ['src/app.ts'] });
+  const outside = tree(target, DEVELOPER, { ...target.deps, env: {} });
+  assert.equal(outside.status, 3);
+  assert.match(outside.lines[0], /^Run notes in a session that qory launched/);
 });
 
 test('notes --tree: a folder that no module lists, or no lister, gives no role note', () => {
   const outside = treeSetup({ loose: ['src/app.ts'], git: false });
   const result = tree(outside);
   assert.equal(result.status, 0, result.out);
-  assert.deepEqual(result.lines, [NO_LIST]);
+  assert.deepEqual(result.lines, [NO_TREE]);
   assert.equal(record(outside, DEVELOPER).length, 1);
   // A bare repository has no work tree, so git lists no file there either.
   const bareRepo = treeSetup({ git: false });
   assert.equal(spawnSync('git', ['init', '-q', '--bare', '.'], { cwd: bareRepo.work }).status, 0);
-  assert.deepEqual(tree(bareRepo).lines, [NO_LIST]);
+  assert.deepEqual(tree(bareRepo).lines, [NO_TREE]);
   // A plugin with no skill that adds a lister lists no file, also in a git repository.
   const bare = treeSetup({ tracked: ['src/app.ts'], plugin: PLUGIN });
   const none = tree(bare);
@@ -505,14 +522,24 @@ test('notes --tree: a lister of a module picks the role notes for its paths', ()
   const result = tree(run, DEVELOPER, { ...run.deps, ...one });
   assert.equal(result.status, 0, result.out);
   assert.match(result.lines[0], /^Role note: typescript-naming /);
-  // Two listers, or a lister that is no function, stop the call.
-  const two = listers('two-listers', '() => []', '() => []');
-  const twice = tree(run, DEVELOPER, { ...run.deps, ...two });
-  assert.equal(twice.status, 3, twice.out);
-  assert.equal(twice.lines[0], 'Give the registry one file lister, as a function: a skill ' +
-    'adds a second lister or no function.');
+  // The listers run in the order of the registry: the first list wins, and a lister that
+  // returns null leaves the files to the next one.
+  const two = listers('two-listers', '() => null', "() => ['src/app.ts']",
+    "() => { throw new Error('a third lister ran'); }");
+  const second = tree(run, DEVELOPER, { ...run.deps, ...two });
+  assert.equal(second.status, 0, second.out);
+  assert.match(second.lines[0], /^Role note: typescript-naming /);
+  const empty = listers('empty-lister', '() => []', "() => ['src/app.ts']");
+  assert.equal(tree(run, DEVELOPER, { ...run.deps, ...empty }).lines.at(-1),
+    `No role note: no role note matches the files of ${DEVELOPER}.`);
+  const nulls = listers('null-listers', '() => null', '() => null');
+  assert.deepEqual(tree(run, DEVELOPER, { ...run.deps, ...nulls }).lines, [NO_TREE]);
+  // A lister that is no function stops the call.
   const text = listers('text-lister', "'src/app.ts'");
-  assert.equal(tree(run, DEVELOPER, { ...run.deps, ...text }).status, 3);
+  const wrong = tree(run, DEVELOPER, { ...run.deps, ...text });
+  assert.equal(wrong.status, 3, wrong.out);
+  assert.equal(wrong.lines[0], 'Register the file lister in lister-1 as a function: it ' +
+    'registers a string.');
 });
 
 test('notes --tree: git runs only when a role note lists a role of the agent', () => {

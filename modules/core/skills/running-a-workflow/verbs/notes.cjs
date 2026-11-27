@@ -179,25 +179,31 @@ function notesFile(agent, attached, left, bodies) {
 // line for each role note and the result. A start with no role note has no notes file, and is
 // recorded with no name, so that its report is never compared with the role notes of an
 // earlier start. A start with no file, whose work has no files, gets no role note. With tree
-// set, the files of the work are those that the lister tree of the registry lists in the
-// working folder, and only when the inputs.json at inputs has a target: a run with none
-// reads nothing there. The lister runs only when a role note lists a role of agent.
+// set, the files of the work are those that the listers of the registry list in the working
+// folder, and only when the inputs.json at inputs has a target: a run with none reads
+// nothing there, not even the harness home. The listers run in the order of the registry,
+// and only when a role note lists a role of agent; the first that returns a list sets the
+// files, and each returns null outside its work tree.
 function notes(io, agent, { file, tree = false, inputs } = {}) {
+  const target = tree ? hasTarget(path.resolve(io.cwd, inputs)) : null;
   const home = io.env.QORY_HARNESS_HOME;
-  const files = file !== undefined || tree;
+  const files = file !== undefined || target === true;
   if (!home && files) {
     throw new Missing('Run notes in a session that qory launched: QORY_HARNESS_HOME is not set.');
   }
-  const target = tree ? hasTarget(path.resolve(io.cwd, inputs)) : null;
   const index = files ? readIndex(home) : [];
   const roles = index.length > 0 ? rolesOf(home, agent) : [];
   let paths = [];
+  // listers counts the listers of the registry, and listed is false when each returned null.
+  let listers = 0;
   let listed = true;
   if (file !== undefined) {
     paths = changed(path.resolve(io.cwd, file));
   } else if (target && index.some((note) => note.roles.some((role) => roles.includes(role)))) {
-    const { tree: lister } = io.registry();
-    const found = lister ? lister(io.cwd, io.env) : null;
+    const { trees } = io.registry();
+    listers = trees.length;
+    const found = trees.reduce((list, lister) => (Array.isArray(list) ? list
+      : lister(io.cwd, io.env)), null);
     listed = Array.isArray(found);
     paths = listed ? found : [];
   }
@@ -240,10 +246,11 @@ function notes(io, agent, { file, tree = false, inputs } = {}) {
   ];
   if (written === null) {
     let why = `no role note matches the files of ${agent}`;
-    if (!files) why = `${agent} starts with no files`;
+    if (tree && !target) why = `the run has no target, so ${agent} starts with no files`;
+    else if (!files) why = `${agent} starts with no files`;
     else if (index.length > 0 && roles.length === 0) why = `roles.json lists no role for ${agent}`;
-    else if (tree && !target) why = `the run has no target, so ${agent} starts with no files`;
-    else if (!listed) why = 'no module lists files in the working folder';
+    else if (!listed && listers === 0) why = 'no module lists files in the working folder';
+    else if (!listed) why = 'the working folder is in no work tree that a module lists';
     io.print(lines, `No role note: ${why}.`);
   } else {
     lines.push(`Checked the role notes of ${short(agent)}: ` +

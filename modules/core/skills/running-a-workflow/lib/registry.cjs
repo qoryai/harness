@@ -48,7 +48,8 @@ const reviewComments = require('../types/review-comments.cjs');
 // - suite: the state of the result of the full suite, which findings round reads. One skill at
 //   most adds it;
 // - tree(cwd, env): the paths of the files of the working folder cwd, each from cwd, or null
-//   when it lists none there, which notes --tree reads. One skill at most adds it;
+//   when it lists none there, which notes --tree reads. Each skill may add one, and the
+//   registry keeps them in trees, in the order of the files;
 // - points: the rules of points.json, each (run, list, context), which the check of points runs
 //   after the check of each point, with the list of points.json and the context of the check;
 // - end(io): more results of the end check, each { line, point, item } as lib/end.cjs lists
@@ -241,7 +242,7 @@ function part(file) {
 function loadRegistry(pluginFolder, trusted = readTrusted()) {
   const registry = {
     types: [], stops: [], verbs: {}, records: [], ids: [], items: [], questionRules: [],
-    points: [], ledger: null, suite: null, tree: null, end: null, phraseFiles: [],
+    points: [], ledger: null, suite: null, trees: [], end: null, phraseFiles: [],
   };
   const seen = new Set();
   const files = [];
@@ -285,11 +286,12 @@ function loadRegistry(pluginFolder, trusted = readTrusted()) {
         'a skill adds a second rule or no function.');
     }
     if (added.suite) registry.suite = added.suite;
-    if (added.tree && (registry.tree || typeof added.tree !== 'function')) {
-      throw new base.Missing('Give the registry one file lister, as a function: a skill adds ' +
-        'a second lister or no function.');
+    if (added.tree && typeof added.tree !== 'function') {
+      const skill = base.short(path.basename(path.dirname(file)), 40);
+      throw new base.Missing(`Register the file lister in ${skill} as a function: it ` +
+        `registers ${base.jsonKind(added.tree)}.`);
     }
-    if (added.tree) registry.tree = added.tree;
+    if (added.tree) registry.trees.push(added.tree);
     if (added.end && (registry.end || typeof added.end !== 'function')) {
       throw new base.Missing('Give the registry one check at the end, as a function: a skill ' +
         'adds a second check or no function.');

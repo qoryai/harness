@@ -2,6 +2,8 @@
 // through the registry: the files that git tracks there.
 // shortcut: the list leaves out the folders of the destinations and of .qory/repositories,
 // which git ls-files of the working folder does not list; add them when a start reads them.
+// shortcut: a list over MAX_LIST of lib/git.cjs, 256 MiB or about 2.5 million paths, fails
+// as any git fault does; read the list in parts when a working folder has more files.
 'use strict';
 
 const git = require('./git.cjs');
@@ -20,6 +22,7 @@ module.exports = (lib) => function trackedFiles(cwd, env) {
     /not a git repository/.test(String(inside.stderr || ''))) {
     return null;
   }
-  const out = git.ok(lib.Missing, cwd, ['ls-files', '-z'], FIX, { env, raw: true });
+  const out = git.ok(lib.Missing, cwd, ['ls-files', '-z'], FIX,
+    { env, raw: true, maxBuffer: git.MAX_LIST });
   return git.names(out).map((one) => one.text);
 };
