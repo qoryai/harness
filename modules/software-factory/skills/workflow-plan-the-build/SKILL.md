@@ -45,9 +45,9 @@ not load the rules it needs, so it pushed no build plan."
 4. Start ${qory:agents/build-planner} with the input file's path, the artifact folder, the
    run's number, the notes, the "Further repositories" line, the code explorer's report,
    unchanged, the module lines, and any finding to fix. In change mode, also give it the
-   lines "Changed:", "Added:" and "Removed:" of `changes`, quoted, and tell it to change only
-   the deliverables that list those criteria: `check build-plan` finds a changed deliverable
-   that lists none.
+   lines "Changed:", "Added:" and "Removed:" of `changes`, quoted, and tell it to change
+   only the deliverables that list those criteria: `check build-plan` finds a changed
+   deliverable that lists none.
    Run `notes` for it with `--files`, as "Notes in a
    start" of `running-a-workflow` lists, and give it the paths that the explorer's report
    lists under "Facts:". It drafts `build-plan.md`.

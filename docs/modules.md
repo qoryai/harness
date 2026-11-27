@@ -205,8 +205,8 @@ A module may offer commands for the kinds of checks of a build plan, in
   "result_file": "reports/junit.xml"}]
 ```
 
-A module lists one row per kind and package manager. Of the rows of one kind in one module,
-the first row that applies counts.
+A module lists one row per kind and tool, such as a package manager. Of the rows of one kind
+in one module, only the first row whose `when` applies counts.
 
 `checks.cjs commands [--inputs <path>]` reads the file of each composed module. It finds
 the modules with `moduleFolders` of `lib/module-folders.cjs` of `running-a-workflow`: the
@@ -231,11 +231,21 @@ Without a pick, the verb exits 1 with this finding for each such kind:
 
 ```
 Set harness.extensions.software-factory.check_commands.<kind> in qory.yaml to <a> or <b>.
-  Two modules offer <kind> check commands: <a> and <b>.
+  <a> and <b> offer <kind> check commands.
 ```
 
-A pick of a module that offers no command for its kind, and a pick for a kind that no module
-offers, are findings too. The verb reads the pick from the `inputs.json` of `--inputs` in a
+When the names would make the first line longer than 100 characters, it ends with
+`to one module.` in their place. A pick of a module that offers no command for its kind is a
+finding too, with the same first line:
+
+```
+Set harness.extensions.software-factory.check_commands.<kind> in qory.yaml to <a> or <b>.
+  <c> offers no <kind> check command for this checkout.
+```
+
+When that first line has no names, the second line adds them, such as
+`jest and vitest offer one.`. A pick for a kind that no module offers is a finding too. The
+verb reads the pick from the `inputs.json` of `--inputs` in a
 run, else from `.qory/harness-report.json`, as the time limits are read.
 
 `plan-the-build` runs the verb in step 3 and gives its lines, unchanged, to the code
@@ -253,8 +263,11 @@ The check of `## Commands` of a build plan and of a proposal reads the same file
 Source `module: <name>`. The Source holds when that module offers the kind with that
 command, and no pick names another module for the kind. For `locked`, the command is the
 module's `targeted` command, a space and the folder. In the check of a session, only the
-rows whose `when` applies to its checkout count. A push check runs in a folder with no
-checkout, so there a row of any `when` counts. `end --offline` checks no such Source.
+first row of each module whose `when` applies to its checkout counts; when its folder is in
+no checkout, a row of any `when` counts. A push check runs in a folder with no checkout, so
+there a row of any `when` counts too. When two modules offer the kind and nothing picks one,
+the Source may name either of them: the check takes `module: <name>` of each module that
+offers the command. `end --offline` checks no such Source.
 
 ### The review of a change
 

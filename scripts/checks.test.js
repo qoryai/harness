@@ -5574,6 +5574,7 @@ test('commands: bad data in check-commands.json exits 3 with the fix', () => {
     [[{ kind: 'lint', when: ['x'], command: 'x', result_file: 'a.xml' }], /^Write \/0\/result_file of modules\/vitest\/check-commands\.json in another form\./],
     [[{ kind: 'lint', when: [], command: 'x' }], /^Give \/0\/when of modules\/vitest\/check-commands\.json at least 1 entry\./],
     [[{ kind: 'lint', when: ['x'], command: 'a | b' }], /^Remove U\+007C from \/0\/command of modules\/vitest\/check-commands\.json\. One line with no \| and no backtick/],
+    [[{ kind: 'full', when: ['x'], command: 'x', result_file: 'reports/../junit.xml' }], /^Write \/0\/result_file of modules\/vitest\/check-commands\.json so that it matches its pattern\./],
   ];
   for (const [rows, pattern] of cases) {
     const got = bad(rows);
@@ -5598,9 +5599,17 @@ test('commands: two modules for one kind need a pick in qory.yaml, and the pick 
   assert.equal(got.status, 1, got.out);
   assert.deepEqual(got.lines, [
     'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to jest or vitest.',
-    '  Two modules offer targeted check commands: jest and vitest.',
+    '  jest and vitest offer targeted check commands.',
     'Set harness.extensions.software-factory.check_commands.full in qory.yaml to jest or vitest.',
-    '  Two modules offer full check commands: jest and vitest.',
+    '  jest and vitest offer full check commands.',
+  ]);
+  // Three modules: the line after the fix names each, with no count.
+  const three = commandModules({ ava: [{ kind: 'targeted', when: ['package.json'],
+    command: 'npx ava', result_file: 'reports/ava.xml' }], jest: COMMAND_ROWS.jest,
+  vitest: COMMAND_ROWS.vitest });
+  assert.deepEqual(commands(three, checkout).lines.slice(0, 2), [
+    'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to ava, jest or vitest.',
+    '  ava, jest and vitest offer targeted check commands.',
   ]);
   // The pick of the harness report outside a run.
   const report = (value) => {
@@ -5633,7 +5642,7 @@ test('commands: two modules for one kind need a pick in qory.yaml, and the pick 
   const wrong = commands(plugin, checkout);
   assert.equal(wrong.status, 1, wrong.out);
   assert.deepEqual(wrong.findings, [
-    'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to jest or vitest. nextjs offers no targeted check command.',
+    'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to jest or vitest. nextjs offers no targeted check command for this checkout.',
     'Remove harness.extensions.software-factory.check_commands.lint from qory.yaml. No module offers lint check commands.',
   ]);
   // A pick in another form exits 3.
@@ -5646,15 +5655,59 @@ test('commands: two modules for one kind need a pick in qory.yaml, and the pick 
   const longCheckout = commandCheckout(['package.json']);
   assert.deepEqual(commands(long, longCheckout).lines, [
     'Set harness.extensions.software-factory.check_commands.lint in qory.yaml to one module.',
-    '  Two modules offer lint check commands: eslint-checks-strict and typescript-checks.',
+    '  eslint-checks-strict and typescript-checks offer lint check commands.',
   ]);
   fs.mkdirSync(path.join(longCheckout, '.qory'));
   fs.writeFileSync(path.join(longCheckout, '.qory/harness-report.json'), JSON.stringify({
     extensions: { 'software-factory': { check_commands: { lint: 'eslint' } } } }));
   assert.deepEqual(commands(long, longCheckout).lines, [
     'Set harness.extensions.software-factory.check_commands.lint in qory.yaml to one module.',
-    '  eslint offers no lint check command.',
+    '  eslint offers no lint check command for this checkout. eslint-checks-strict and typescript-checks offer one.',
   ]);
+  // One module with a long name: the line after the fix names it.
+  const one = commandModules({ 'typescript-checks-for-monorepos': [{ kind: 'lint',
+    when: ['package.json'], command: 'npx tsc' }] });
+  assert.deepEqual(commands(one, longCheckout).lines, [
+    'Set harness.extensions.software-factory.check_commands.lint in qory.yaml to one module.',
+    '  eslint offers no lint check command for this checkout. typescript-checks-for-monorepos offers one.',
+  ]);
+});
+
+test('commands: a module name of 80 characters keeps the first line within 100 characters', () => {
+  const name = 'm'.repeat(80);
+  const shown = `modules/${'m'.repeat(37)}.../check-commands.json`;
+  const checkout = commandCheckout(['package.json']);
+  const folder = commandModules({ [name]: null });
+  fs.mkdirSync(path.join(path.dirname(folder), name, 'check-commands.json'));
+  const notFile = commands(folder, checkout);
+  assert.equal(notFile.status, 3, notFile.out);
+  assert.equal(notFile.lines[0], `Fix ${shown}: make it a regular file.`);
+  const large = commands(commandModules({ [name]: `[${' '.repeat(256 * 1024)}]` }), checkout);
+  assert.equal(large.lines[0], `Cut ${shown} to at most 256 KB.`);
+  const list = commands(commandModules({ [name]: '{}' }), checkout);
+  assert.equal(list.lines[0], `Write ${shown} as a list.`);
+  for (const got of [notFile, large, list]) assert.ok([...got.lines[0]].length <= 100, got.out);
+});
+
+test('commands: the verb and the check leave out a tracked path that is no UTF-8 text', () => {
+  const { execFileSync, spawnSync } = require('node:child_process');
+  const plugin = commandModules({ nextjs: [{ kind: 'build', when: ['*.lock'],
+    command: 'npm run build' }] });
+  const checkout = commandCheckout([]);
+  const blob = execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: checkout,
+    input: '{}\n' }).toString().trim();
+  // The name is the bytes "b", 0xff and ".lock": no UTF-8, so no glob matches it.
+  const name = Buffer.concat([Buffer.from('b'), Buffer.from([0xff]), Buffer.from('.lock')]);
+  const added = spawnSync('git', ['-C', checkout, 'update-index', '--add', '-z', '--index-info'],
+    { input: Buffer.concat([Buffer.from(`100644 ${blob}\t`), name, Buffer.from([0])]) });
+  assert.equal(added.status, 0, String(added.stderr));
+  const verb = commands(plugin, checkout);
+  assert.equal(verb.status, 0, verb.out);
+  assert.deepEqual(verb.lines, ['No module offers check commands.']);
+  const root = buildRow('npm run build', 'module: nextjs');
+  const checked = call({ cwd: checkout, artifacts: [root], plugin },
+    ['check', 'proposal', ...FILES.proposal.map((file) => path.join(root, file))]);
+  fails(checked, /and module nextjs offers no build command for this checkout\./);
 });
 
 // buildRow returns a fast-track proposal fixture whose ## Commands has the lint and full rows
@@ -5690,6 +5743,22 @@ test('commands: a Source "module: <name>" holds only when that module offers the
     extensions: { 'software-factory': { check_commands: { full: 'vitest' } } } }));
   fails(push(picked, 'proposal', undefined, deps),
     /^Set the Source of full in proposal\.md .* and harness\.extensions\.software-factory\.check_commands\.full in qory\.yaml picks vitest\./);
+});
+
+test('commands: the check of a session reads the rows whose when applies to its checkout', () => {
+  const plugin = commandModules({ nextjs: COMMAND_ROWS.nextjs });
+  const checkout = commandCheckout(['pnpm-lock.yaml']);
+  const checked = (root, deps = { plugin }) => call({ cwd: checkout, artifacts: [root], ...deps },
+    ['check', 'proposal', ...FILES.proposal.map((file) => path.join(root, file))]);
+  passes(checked(buildRow('pnpm run build', 'module: nextjs')));
+  // The npm row applies to no file of this checkout: the push check takes it, the check not.
+  const npm = buildRow('npm run build', 'module: nextjs');
+  passes(push(npm, 'proposal', undefined, { plugin }));
+  fails(checked(npm), /^Set the Source of build in proposal\.md to a module that offers its command\. The Source is "module: nextjs", and module nextjs offers another build command\./);
+  // A module file that breaks its schema exits 3 in the check too.
+  const broken = checked(npm, { plugin: commandModules({ nextjs: '{"kind": ' }) });
+  assert.equal(broken.status, 3, broken.out);
+  assert.match(broken.findings[0], /^Write check-commands\.json as valid JSON\./, broken.out);
 });
 
 test('commands: a check in a checkout takes the rows whose when applies, end --offline none', () => {

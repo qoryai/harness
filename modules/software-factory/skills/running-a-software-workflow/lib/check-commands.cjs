@@ -14,17 +14,23 @@ const repositorySettings = require('./repository-settings.cjs');
 const { SCHEMAS } = require('./template.cjs');
 
 const FILE = 'check-commands.json';
-// The kinds of a row, in the order that the verb prints them.
-const KINDS = ['targeted', 'lint', 'types', 'build', 'full', 'serve'];
 const KEY = 'check_commands';
 // The most bytes of one check-commands.json: a module has a few rows.
 const MAX_BYTES = 256 * 1024;
 // The most characters of the first line of a finding: the fix.
 const LINE = 100;
-const COUNTS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
 
 module.exports = (lib) => {
   const { Missing, cut, globs, moduleFolders, parseJson, readFile, schema } = lib;
+
+  let loaded;
+  // rowSchema returns the schema of check-commands.json, read once.
+  const rowSchema = () => {
+    if (!loaded) loaded = schema.load(SCHEMAS, 'check-commands');
+    return loaded;
+  };
+  // kinds returns the kinds of a row, in the order of the schema, which the verb prints.
+  const kinds = () => rowSchema().schema.items.properties.kind.enum;
 
   // moduleRows returns { name, rows } of each module with a check-commands.json, in the order
   // of moduleFolders. A file that is no regular file, has more than MAX_BYTES or breaks the
@@ -33,7 +39,7 @@ module.exports = (lib) => {
     const found = [];
     for (const { name, folder } of moduleFolders(plugin, env)) {
       const file = path.join(folder, FILE);
-      const label = `modules/${name}/${FILE}`;
+      const label = `modules/${cut(name, 40)}/${FILE}`;
       let stat;
       try {
         stat = fs.statSync(file);
@@ -49,22 +55,27 @@ module.exports = (lib) => {
           [`It has ${stat.size} bytes.`]);
       }
       const data = parseJson(readFile(file, label), label);
-      const errors = schema.errors(schema.load(SCHEMAS, 'check-commands'), data, label);
+      const errors = schema.errors(rowSchema(), data, label);
       if (errors.length) throw new Missing(errors[0], errors.slice(1), true);
       found.push({ name, rows: data });
     }
     return found;
   }
 
-  // trackedFiles returns each path that git ls-files lists in the checkout of cwd, or null when
-  // cwd is in no checkout, such as the folder of a push check. A path that is no UTF-8 text
-  // matches no glob, so it is left out.
+  // listed returns each path of bytes, the output of git ls-files -z, that is UTF-8 text. A
+  // path that is not matches no glob, so it is left out. The verb and the check both read
+  // the files of a checkout through it, so that they agree.
+  const listed = (bytes) => git.names(bytes).filter((one) => one.utf8 && one.text)
+    .map((one) => one.text);
+
+  // trackedFiles returns each path that git ls-files lists in the checkout of cwd, as listed
+  // returns them, or null when cwd is in no checkout, such as the folder of a push check.
   function trackedFiles(cwd, env) {
     const top = git.git(cwd, ['rev-parse', '--show-toplevel'], { env });
     if (top.error || top.status !== 0) return null;
     const ran = git.git(top.stdout.trim(), ['ls-files', '-z'], { env, raw: true });
     if (ran.error || ran.status !== 0) return null;
-    return git.names(ran.stdout).filter((one) => one.utf8 && one.text).map((one) => one.text);
+    return listed(ran.stdout);
   }
 
   // applies reports whether row applies to files: each glob of when matches a file. With files
@@ -78,9 +89,9 @@ module.exports = (lib) => {
   // modules, each { module, row }: the first row of the kind in the module that applies to
   // files, or every row of the kind with files null.
   function offers(modules, files) {
-    const byKind = new Map(KINDS.map((kind) => [kind, []]));
+    const byKind = new Map(kinds().map((kind) => [kind, []]));
     for (const { name, rows } of modules) {
-      for (const kind of KINDS) {
+      for (const kind of kinds()) {
         const matching = rows.filter((row) => row.kind === kind && applies(row, files));
         const taken = files === null ? matching : matching.slice(0, 1);
         for (const row of taken) byKind.get(kind).push({ module: name, row });
@@ -107,24 +118,23 @@ module.exports = (lib) => {
   // person writes it in qory.yaml.
   const setting = (kind) => `harness.extensions.software-factory.${KEY}.${kind} in qory.yaml`;
 
-  // pickLine returns the first line of a finding on the pick of kind: the fix, with the names
-  // of modules when the line keeps at most LINE characters, else with no name. The line after
-  // it has the names.
+  // pickLine returns { line, named }: line is the first line of a finding on the pick of kind,
+  // the fix, with the names of modules when it keeps at most LINE characters, else with no
+  // name, and named says which.
   function pickLine(kind, modules) {
     const full = `Set ${setting(kind)} to ${names(modules, 'or')}.`;
-    return [...full].length <= LINE ? full : `Set ${setting(kind)} to one module.`;
+    return [...full].length <= LINE ? { line: full, named: true }
+      : { line: `Set ${setting(kind)} to one module.`, named: false };
   }
 
   // choose returns { lines, findings } for the offers of byKind and the picks of chosen: one
   // { kind, module, row } per kind that a module offers. A pick wins for its kind. Two modules
   // or more for a kind with no pick, and a pick of a module that offers no command for its
-  // kind, are findings, the fix first.
-  // shortcut: the words of three modules or more follow those of two; replace them when a
-  // person approves other words.
+  // kind, are findings, the fix first. The line after the fix names the modules.
   function choose(byKind, chosen) {
     const lines = [];
     const findings = [];
-    for (const kind of KINDS) {
+    for (const kind of kinds()) {
       const offered = byKind.get(kind);
       const modules = offered.map((one) => one.module);
       const pick = Object.hasOwn(chosen, kind) ? chosen[kind] : undefined;
@@ -133,8 +143,10 @@ module.exports = (lib) => {
         if (picked) {
           lines.push({ kind, ...picked });
         } else if (offered.length) {
-          findings.push(`${pickLine(kind, modules)}\n${cut(pick, 40)} ` +
-            `offers no ${kind} check command.`);
+          const { line, named } = pickLine(kind, modules);
+          const offer = modules.length === 1 ? 'offers' : 'offer';
+          findings.push(`${line}\n${cut(pick, 40)} offers no ${kind} check command for this ` +
+            `checkout.${named ? '' : ` ${names(modules, 'and')} ${offer} one.`}`);
         } else {
           findings.push(`Remove harness.extensions.software-factory.${KEY}.${kind} from ` +
             `qory.yaml.\nNo module offers ${kind} check commands.`);
@@ -142,9 +154,8 @@ module.exports = (lib) => {
       } else if (offered.length === 1) {
         lines.push({ kind, ...offered[0] });
       } else if (offered.length > 1) {
-        const count = COUNTS[modules.length] || String(modules.length);
-        findings.push(`${pickLine(kind, modules)}\n${count} modules offer ${kind} check ` +
-          `commands: ${names(modules, 'and')}.`);
+        findings.push(`${pickLine(kind, modules).line}\n${names(modules, 'and')} offer ` +
+          `${kind} check commands.`);
       }
     }
     return { lines, findings };
@@ -160,8 +171,8 @@ module.exports = (lib) => {
   // top folder is top, with the picks of settings, the object software-factory. A failed
   // git ls-files exits 3.
   function offeredCommands({ plugin, env, top, settings }) {
-    const files = git.ok(Missing, top, ['ls-files', '-z'],
-      'Run commands in the checkout of the work', { env }).split('\0').filter(Boolean);
+    const files = listed(git.ok(Missing, top, ['ls-files', '-z'],
+      'Run commands in the checkout of the work', { env, raw: true }));
     return choose(offers(moduleRows(plugin, env), files), picks(settings));
   }
 
@@ -203,5 +214,5 @@ module.exports = (lib) => {
       : `module ${cut(module, 40)} offers another ${kind} command`;
   }
 
-  return { CHECK_KINDS: KINDS, offeredCommands, lineText, moduleSource };
+  return { offeredCommands, lineText, moduleSource };
 };

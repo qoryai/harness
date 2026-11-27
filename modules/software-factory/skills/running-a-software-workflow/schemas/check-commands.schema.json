@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Check commands of a module, version 1",
-  "description": "check-commands.json at the top of a module: the commands that the module offers for the kinds of checks of a build plan, one row per kind and tool. A row applies when each glob of its when matches at least one file that git ls-files lists, as lib/globs.cjs of core matches globs. Of the rows of one kind in one file, the first row that applies counts.",
+  "description": "check-commands.json at the top of a module: the commands that the module offers for the kinds of checks of a build plan, one row per kind and tool, such as a package manager. A row applies when each glob of its when matches at least one file that git ls-files lists, as lib/globs.cjs of core matches globs. Of the rows of one kind in one file, the first row that applies counts.",
   "type": "array",
   "items": {
     "type": "object",
@@ -41,9 +41,9 @@
         "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/line"
       },
       "result_file": {
-        "description": "The JUnit XML file that the command writes, as a path below the top of the checkout, with no space, | or backtick. Only targeted and full have it.",
+        "description": "The JUnit XML file that the command writes, as a path below the top of the checkout, with no .. part, space, | or backtick. Only targeted and full have it.",
         "type": "string",
-        "pattern": "^[^/\\s|`][^\\s|`]*$"
+        "pattern": "^(?!(?:.*/)?\\.\\.(?:/|$))[^/\\s|`][^\\s|`]*$"
       },
       "address": {
         "description": "The http or https address of the app after the command starts it. Only serve has it.",
