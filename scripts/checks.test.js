@@ -5313,6 +5313,21 @@ test('surfaces: rules in another form, wrong arguments and no home', () => {
   const result = call(folder.deps, ['surfaces', '--files', 'files.txt']);
   assert.equal(result.status, 3, result.out);
   assert.match(result.lines[1], /is no regular file of at most 65536 bytes\.$/);
+  // A named pipe in the place of the file. The script runs as a child with a timeout, so an
+  // open that waits for a writer fails the case and does not stop the suite.
+  if (process.platform !== 'win32') {
+    const { execFileSync, spawnSync } = require('node:child_process');
+    const pipe = surfaceSetup({ files: ['a.ts'], rules: {} });
+    const rulesFolder = path.join(pipe.home, 'modules', 'example-web');
+    fs.mkdirSync(rulesFolder);
+    execFileSync('mkfifo', [path.join(rulesFolder, 'surface-rules.json')]);
+    const script = path.join(pipe.home, 'modules', 'core', 'skills', 'running-a-workflow',
+      'checks.cjs');
+    const run = spawnSync(process.execPath, [script, 'surfaces', '--files', 'files.txt'],
+      { cwd: pipe.work, env: pipe.deps.env, encoding: 'utf8', timeout: 5000 });
+    assert.equal(run.status, 3, `${run.signal} ${run.stdout}${run.stderr}`);
+    assert.match(run.stdout.split('\n')[1], /is no regular file of at most 65536 bytes\.$/);
+  }
   // Valid rules padded with spaces to one byte over the limit.
   const rules = JSON.stringify(WEB_RULES);
   const large = surfaceSetup({ files: ['a.ts'],
