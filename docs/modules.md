@@ -3920,8 +3920,8 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   approved demo scenarios, or with a demo script that counts and no fault for each of
   them, it does nothing more. With a scenario and no skill `scripting-demos` in the
   composed harness, it starts no agent and ends with one `run_again` point: "The demo
-  scenarios need a module that scripts demos, which the stack of this workspace lacks, so
-  the run wrote no demo script.", with the fix "Add a module that ships the skill
+  scenarios need a module that scripts demos, and this workspace has none, so the run wrote
+  no demo script.", with the fix "Add a module that ships the skill
   scripting-demos, such as browser-screens, then run another round." Otherwise it loads
   `scripting-demos` by name, which scripts each scenario that has no script and corrects
   each script that `demo check` refuses or whose draft changes a frozen script, as "The
@@ -4331,8 +4331,7 @@ replace ref, a graft or a commit graph file changes nothing that they read.
 - `demo check [<scenario>]`, `demo write <scenario>` and `demo run <scenario>`: the demo
   scenarios of Shape and the demo scripts of Build, in `verbs/demo.cjs`. The three verbs
   read the approved version of the demo scenarios, else the newest, as the push check of
-  `demo-script` does, and skip a removed scenario. With `--artifacts <folder>`, `demo check`
-  and `demo run` read `<folder>` as the artifact folder, and no default folder.
+  `demo-script` does, and skip a removed scenario.
   - `demo check [<scenario>] [--inputs <path>] [--artifacts <folder>]` exits 1 with the fix
     "Add a module that ships the skill scripting-demos, such as browser-screens, then run
     another round." when a scenario exists and no skills folder of the composed harness

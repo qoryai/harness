@@ -294,8 +294,8 @@ test('the session scripts the demos after the last deliverable and before the fi
       'scripting-demos, such as browser-screens, then run another round.", the approved demo ' +
       'scenarios have a scenario, and the harness has no skill `scripting-demos`. Start no ' +
       'agent, and end as "Points" of `running-a-workflow` lists, with one `run_again` point. ' +
-      'Its text is "The demo scenarios need a module that scripts demos, which the stack of ' +
-      'this workspace lacks, so the run wrote no demo script." and its `fix` is "Add a module ' +
+      'Its text is "The demo scenarios need a module that scripts demos, and this workspace ' +
+      'has none, so the run wrote no demo script." and its `fix` is "Add a module ' +
       'that ships the skill scripting-demos, such as browser-screens, then run another round."');
     contains(demos, 'With 1 and another first line, a script that exists breaks a rule: the ' +
       'skill `scripting-demos` corrects it.');

@@ -7,7 +7,7 @@
 
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const { execFileSync, spawnSync } = require('node:child_process');
+const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -84,12 +84,13 @@ function pushScript(root, name, text) {
   fs.copyFileSync(path.join(side, '.demo', `${name}.json`), path.join(dir, `${name}.json`));
 }
 
-// call runs the checks script on root with the plugin folder plugin.
-function call(root, argv, plugin = CORE, deps = {}) {
+// call runs the checks script on root with the plugin folder plugin: main of this repository,
+// or the main that deps gives.
+function call(root, argv, plugin = CORE, { main: run = main, ...deps } = {}) {
   let out = '';
   let err = '';
   const first = watch();
-  const status = main(argv, {
+  const status = run(argv, {
     out: { write: (chunk) => { out += chunk; } },
     err: { write: (chunk) => { err += chunk; } },
     plugin, cwd: tmp, artifacts: [root], firstLine: first.firstLine, ...deps,
@@ -180,6 +181,13 @@ test('Shape plans a demo by the ticket, and no workflow of Shape reads the stack
     'on a screen has at least one criterion with `Demo: <title>`, on what a person sees ' +
     'change. There, each criterion a person can see in the UI gets `Demo: <title>`, the rest ' +
     '`Tests`. A ticket that changes no screen gets `Tests` on each criterion.'));
+  // The two reviews of Shape flag a check that breaks the rule.
+  assert.ok(read('checking-specs').includes('A ticket that changes what people see on a ' +
+    'screen with no `Demo` criterion, or a ticket that changes no screen with one, is a ' +
+    'finding.'));
+  assert.ok(read('checking-shape').includes('A ticket that changes what people see on a ' +
+    'screen with no check "Demo", or a ticket that changes no screen with one, is a finding ' +
+    'for `write-specs`.'));
 });
 
 // composed returns the checkout of a harness that qory composed from a copy of this repository
@@ -209,6 +217,9 @@ function composed(withModule) {
   return checkout;
 }
 
+// The test calls main of the checks script of the composed copy in this process, with the
+// plugin folder that the script finds from its path, and the artifact folder root. So it reads
+// no default artifact folder.
 test('demo check in a composed harness with one scenario: the exit follows browser-screens',
   () => {
     for (const withModule of [true, false]) {
@@ -216,37 +227,19 @@ test('demo check in a composed harness with one scenario: the exit follows brows
       const root = artifacts(ONE_SCENARIO);
       // The checks script of the runtime folder, and of the harness folder of the compose.
       for (const folder of ['.claude', '.qory/harness']) {
-        const got = spawnSync('node', [path.join(checkout, folder,
-          'skills/running-a-workflow/checks.cjs'), 'demo', 'check', '--artifacts', root],
-        { cwd: checkout, encoding: 'utf8' });
+        const skill = path.join(checkout, folder, 'skills/running-a-workflow');
+        const { pluginFolder } = require(path.join(skill, 'lib/plugin.cjs'));
+        const plugin = pluginFolder(path.join(skill, 'checks.cjs'));
+        const got = call(root, ['demo', 'check'], plugin,
+          { main: require(path.join(skill, 'checks.cjs')).main, cwd: checkout });
         const where = `${folder}, with the module ${withModule}`;
-        assert.equal(got.status, withModule ? 0 : 1, `${where}\n${got.stdout}${got.stderr}`);
-        assert.equal(got.stdout.split('\n')[0], withModule
+        assert.equal(got.status, withModule ? 0 : 1, `${where}\n${got.out}${got.err}`);
+        assert.equal(got.lines[0], withModule
           ? 'Write the demo script of scenario-1, from version 1 of the demo scenarios.'
           : NO_MODULE, where);
       }
     }
   });
-
-// The default artifact folders are a stub here that counts each read, so no run of this test
-// reads a real default folder.
-test('demo check and demo run with --artifacts read that folder, and never a default one', () => {
-  let reads = 0;
-  const defaults = { [Symbol.iterator]() { reads += 1; return [][Symbol.iterator](); } };
-  const root = artifacts(ONE_SCENARIO);
-  const at = (argv) => call(root, argv, CORE, { artifacts: defaults });
-  const got = at(['demo', 'check', '--artifacts', root]);
-  assert.equal(got.status, 0, got.out);
-  assert.deepEqual(got.lines,
-    ['Write the demo script of scenario-1, from version 1 of the demo scenarios.']);
-  const none = at(['demo', 'check', '--artifacts', path.join(fresh(), 'none')]);
-  assert.equal(none.status, 3, none.out);
-  assert.match(none.out, /^Pull the work item's artifacts first: no artifact folder exists\./);
-  const run = at(['demo', 'run', 'scenario-1', '--artifacts', root]);
-  assert.equal(run.status, 3, run.out);
-  assert.match(run.out, /^Run demo write scenario-1, then run demo run again\./);
-  assert.equal(reads, 0);
-});
 
 test('demo check reads no folder beside a plugin folder that is no module of the home', () => {
   const root = fresh();

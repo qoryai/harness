@@ -32,9 +32,8 @@
 //                         the script. It exits 1 with the fix first for an action that fails.
 //
 // The verbs read the same version as the push check of demo-script: the approved version of the
-// demo scenarios, else the newest. With --artifacts, demo check and demo run read <folder> as
-// the artifact folder, and no default folder. Only demo run runs a browser. Exit 3 means that
-// the artifacts are missing or unreadable, or that the app or the browser did not run.
+// demo scenarios, else the newest. Only demo run runs a browser. Exit 3 means that the
+// artifacts are missing or unreadable, or that the app or the browser did not run.
 'use strict';
 
 const fs = require('node:fs');
@@ -444,11 +443,8 @@ module.exports = (lib) => {
       run: (io, what, rest) => {
         if (what === 'write') return write(io, rest[0]);
         const given = options(rest);
-        // With --artifacts, the verb reads that folder alone, and never a default folder.
-        const at = given.artifacts === undefined ? io
-          : { ...io, artifacts: [path.resolve(io.cwd, given.artifacts)] };
-        return what === 'check' ? check(at, given, given.rest[0])
-          : runDraft(at, given.rest[0], given);
+        return what === 'check' ? check(io, given, given.rest[0])
+          : runDraft(io, given.rest[0], given);
       },
     },
   };

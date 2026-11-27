@@ -486,9 +486,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the approved demo scenarios have a scenario and the composed harness has no skill
   `scripting-demos`, and otherwise lists the scenarios that have no demo script. `demo
   write` builds `.demo/<scenario>.json` from the approved scenario and the actions in
-  `.demo/<scenario>.actions.json`, and checks it against `demo-script.schema.json`. With
-  `--artifacts <folder>`, `demo check` and `demo run` read `<folder>` as the artifact
-  folder, and no default folder.
+  `.demo/<scenario>.actions.json`, and checks it against `demo-script.schema.json`.
 - The parts of Verify that exist. The agents `tamper-reviewer` and `verification-reviewer`,
   which the `verify-a-ticket` session starts, and which read `commit`, `diff`, `reports`
   and, from the second round, `previous_findings` from `qory.review_session` in
