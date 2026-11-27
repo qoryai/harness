@@ -5743,12 +5743,13 @@ test('commands: each first line that names a module file keeps at most 100 chara
 
 test('commands: the check before a push reads the picks of the run with --inputs', () => {
   const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
-  const rule = 'with `--inputs <input file>` when the prompt gives one, so that the check reads ' +
+  const rule = 'When the prompt gives an input file, run `checks.cjs check <type> --inputs ' +
+    '<input file> <file>...`, with `--inputs` right after the type, so that the check reads ' +
     'the settings of the run.';
   assert.ok(read('core/skills/running-a-workflow/SKILL.md').includes(
-    `run \`check\` with the type and each file that the push sends, ${rule}`));
+    `run \`check\` with the type and each file that the push sends. ${rule}`));
   assert.ok(read('software-factory/skills/workflow-explore-a-ticket/SKILL.md').includes(
-    `run \`check\` with the type and each file that the push sends, ${rule}`));
+    `run \`check\` with the type and each file that the push sends. ${rule}`));
   // The pick of the run makes a Source of the other module false; without --inputs the
   // checkout has no harness report, so no pick counts.
   const plugin = commandModules({ jest: COMMAND_ROWS.jest, vitest: COMMAND_ROWS.vitest });
