@@ -56,7 +56,7 @@ function readRules(plugin, env, verb) {
     }
     const found = schema.errors(loaded, data, RULES_FILE);
     if (found.length) {
-      throw new Missing(FIX, [`${file} breaks its schema: ${found[0].split('\n')[0]}`]);
+      throw new Missing(FIX, [`${file} breaks its schema:`, ...found[0].split('\n')]);
     }
     rules.push({ module, rows: data.rules.map((row) => ({
       glob: row.glob, surface: row.surface, pattern: compileGlob(row.glob) })) });

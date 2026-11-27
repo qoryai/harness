@@ -5183,12 +5183,12 @@ const WEB_RULES = {
 
 // surfaceSetup returns a composed home and a working folder: <home>/modules has a link to core
 // and a module example-web with each entry of rules as surface-rules.json, a string as it is.
-// files is the file of the change in the working folder. deps runs the script from the core
-// module of the home, as a push check does, or with runtime set, from a plugin folder of a
-// runtime, with a link to the skill, as a session does: that plugin folder is under no
-// modules/ folder.
-function surfaceSetup({ files, rules = { 'example-web': WEB_RULES }, runtime = false }) {
-  const root = path.join(tmp, `surfaces-${++folders}`);
+// files is the file of the change in the working folder, and deep a folder that the home
+// and the working folder are in. deps runs the script from the core module of the home, as a
+// push check does, or with runtime set, from a plugin folder of a runtime, with a link to the
+// skill, as a session does: that plugin folder is under no modules/ folder.
+function surfaceSetup({ files, rules = { 'example-web': WEB_RULES }, runtime = false, deep = '' }) {
+  const root = path.join(tmp, `surfaces-${++folders}`, deep);
   const home = path.join(root, 'home');
   const work = path.join(root, 'work');
   fs.mkdirSync(path.join(home, 'modules'), { recursive: true });
@@ -5273,11 +5273,11 @@ test('surfaces: rules in another form, wrong arguments and no home', () => {
   for (const [value, cause] of [
     ['{', /cannot be read as JSON\.$/],
     [{ rules: [{ glob: '**/app/**/{page,layout}.tsx', surface: 'browser-screens' }] },
-      /surface-rules\.json breaks its schema: /],
-    [{ rules: [{ glob: '**/pages/**', surface: 'Browser Screens' }] }, /breaks its schema: /],
-    [{ rules: [] }, /breaks its schema: /],
-    [{ rules: [{ glob: '**/pages/**' }] }, /breaks its schema: /],
-    [{ rules: WEB_RULES.rules, more: true }, /breaks its schema: /],
+      /surface-rules\.json breaks its schema:$/],
+    [{ rules: [{ glob: '**/pages/**', surface: 'Browser Screens' }] }, /breaks its schema:$/],
+    [{ rules: [] }, /breaks its schema:$/],
+    [{ rules: [{ glob: '**/pages/**' }] }, /breaks its schema:$/],
+    [{ rules: WEB_RULES.rules, more: true }, /breaks its schema:$/],
   ]) {
     const { deps } = surfaceSetup({ files: ['app/orders/route.ts'],
       rules: { 'example-web': value } });
@@ -5286,6 +5286,16 @@ test('surfaces: rules in another form, wrong arguments and no home', () => {
     assert.equal(result.lines[0], fix);
     assert.match(result.lines[1], cause);
   }
+  // In a home whose path is longer than a line, the error of the schema follows the path.
+  const deep = surfaceSetup({ files: ['a.ts'], deep: 'h'.repeat(150),
+    rules: { 'example-web': { rules: [{ glob: '**/pages/**', surface: 'Browser Screens' }] } } });
+  const schemaLines = call(deep.deps, ['surfaces', '--files', 'files.txt']);
+  assert.equal(schemaLines.status, 3, schemaLines.out);
+  assert.deepEqual(schemaLines.lines.slice(2, 4), [
+    '  Write /rules/0/surface of surface-rules.json so that it matches its pattern.',
+    '  The name of the surface, such as browser-screens: lower-case letters, digits and ' +
+      'hyphens, as a module name is written. It is "Browser Screens".',
+  ]);
   // A folder in the place of the file.
   const folder = surfaceSetup({ files: ['a.ts'], rules: {} });
   fs.mkdirSync(path.join(folder.home, 'modules', 'example-web', 'surface-rules.json'),
