@@ -23,18 +23,38 @@ function pluginFolders(plugin) {
   return folders;
 }
 
-// pluginHome returns the harness home of plugin, a plugin folder, in a layout that qory
-// composes, or null. A module of the home, <home>/modules/<module>, and the plugin of a
-// runtime, <home>/<runtime>/plugin, have a home, which must hold the folder modules, as every
-// home that qory composes does. Any other layout, such as <home>/skills, has none.
+// The most folders above the plugin folder that pluginHome tries.
+const HOME_LEVELS = 6;
+
+// pluginHome returns the harness home of plugin, a plugin folder, or null. plugin is the folder
+// that pluginFolder takes from the path that started the script, so it is in the home that qory
+// composed for the session. pluginHome tries plugin, then each folder above it, up to
+// HOME_LEVELS of them. It takes path.dirname of the path, with no realpath, because qory links
+// each module and skill of a home to its source, and the real path of the source is in no home.
+// The first folder that holds modules as a folder, not a link, with
+// modules/core/qory-module.yaml a regular file, is the home: <home>/modules/<module>,
+// <home>/claude/plugin, <home>/codex and the plugin folder below <home>/copilot all find it. The
+// module links below modules count, so qory-module.yaml is read through the link of core.
+// pluginHome reads no variable, such as QORY_HARNESS_HOME, and nothing in the working folder.
 function pluginHome(plugin) {
-  const parent = path.dirname(plugin);
-  if (path.basename(parent) !== 'modules' && path.basename(plugin) !== 'plugin') return null;
-  const home = path.dirname(parent);
+  let folder = plugin;
+  for (let level = 0; level <= HOME_LEVELS; level += 1) {
+    if (isHome(folder)) return folder;
+    const parent = path.dirname(folder);
+    if (parent === folder) return null;
+    folder = parent;
+  }
+  return null;
+}
+
+// isHome returns whether folder holds modules as a folder, not a link, and
+// modules/core/qory-module.yaml as a regular file.
+function isHome(folder) {
   try {
-    return fs.lstatSync(path.join(home, 'modules')).isDirectory() ? home : null;
+    return fs.lstatSync(path.join(folder, 'modules')).isDirectory() &&
+      fs.statSync(path.join(folder, 'modules', 'core', 'qory-module.yaml')).isFile();
   } catch {
-    return null;
+    return false;
   }
 }
 

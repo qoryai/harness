@@ -1542,8 +1542,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Surface rules: a module can ship `surface-rules.json`, rows that map a glob to a surface
   such as `browser-screens`. `checks.cjs surfaces --files <file>` prints each surface that
   the files of a change reach, with the module of its rule, and each file that no rule
-  matches as unknown. It reads the rules only of the harness home that `checks.cjs` starts
-  from, `<home>/<runtime>/plugin` or `<home>/modules/<module>`, and none from
+  matches as unknown. It reads the rules only of the harness home that `checks.cjs` finds
+  from the path that started it: the plugin folder or a folder up to 6 levels above it that
+  holds `modules`, no link, with `modules/core/qory-module.yaml`. It reads none from
   `QORY_HARNESS_HOME` or the working folder.
 
 ### Changed

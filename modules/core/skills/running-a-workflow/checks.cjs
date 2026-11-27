@@ -208,18 +208,17 @@
 //
 // surfaces reads the surface rules of the modules, surface-rules.json at the top of each folder
 // in <home>/modules, where home is the harness home that pluginHome of lib/plugin.cjs finds
-// from the plugin folder: <home>/modules/<module> or <home>/<runtime>/plugin, with
-// <home>/modules a folder and no link. It reads no QORY_HARNESS_HOME and nothing in the working
-// folder, and with no home it exits 3. The file has the form of
-// schemas/surface-rules.schema.json: rows that each map a glob to a surface, such as
-// browser-screens. --files is read as for panel. For each module, the first of its rows whose
-// glob matches a path sets the surface that the path reaches by that module's rules, and a path
-// that the rules of two modules match reaches the surface of each. surfaces prints a "Surface:"
-// line for each surface that a path reaches, with the module of its rule and the count of its
-// paths, and an "Unknown:" line for each path that no rule matches, at most 20 and then one
-// line with the count of the rest. A file of rules that is no regular file of at most 64 KB, is
-// no JSON or breaks its schema exits 3, with the fix "Fix the surface rules of a module".
-// surfaces writes no file.
+// from the plugin folder, as the path that started the script gives it. It reads no
+// QORY_HARNESS_HOME and nothing in the working folder, and with no home it exits 3. The file
+// has the form of schemas/surface-rules.schema.json: rows that each map a glob to a surface,
+// such as browser-screens. --files is read as for panel. For each module, the first of its rows
+// whose glob matches a path sets the surface that the path reaches by that module's rules, and
+// a path that the rules of two modules match reaches the surface of each. surfaces prints a
+// "Surface:" line for each surface that a path reaches, with the module of its rule and the
+// count of its paths, and an "Unknown:" line for each path that no rule matches, at most 20 and
+// then one line with the count of the rest. A file of rules that is no regular file of at most
+// 64 KB, is no JSON or breaks its schema exits 3, with the fix "Fix the surface rules of a
+// module". surfaces writes no file.
 //
 // fixes runs `work-item show` with /qory/qory or qory, as end does, and reads `verdict`, the
 // work item's newest verdict, which may come from an earlier run or stage. When that verdict

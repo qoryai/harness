@@ -297,6 +297,18 @@ there a row of any `when` counts too. When two modules offer the kind and nothin
 the Source may name either of them: the check takes `module: <name>` of each module that
 offers the command. `end --offline` checks no such Source.
 
+### The harness home of the checks
+
+`checks.cjs` finds the harness home from the path that started it, and from nothing else. It
+takes the plugin folder, the folder above `skills/` on that path, such as
+`<home>/claude/plugin`, `<home>/codex` or `<home>/copilot/workspace/.github`. It tries that
+folder and each folder above it, up to 6 of them. The first folder that holds `modules` as a
+folder, not a link, with `modules/core/qory-module.yaml` a regular file, is the home. The
+module and skill links that qory makes inside the home count. The path is read as it was
+started, not through those links, so a start from `<home>/modules/core` finds `<home>` too.
+`checks.cjs` reads no `QORY_HARNESS_HOME` for this, and nothing in the working folder.
+`surfaces` and `end --offline` use this home.
+
 ### Surface rules
 
 A surface is a part of the product that a change can reach, such as `browser-screens`, the
@@ -320,12 +332,9 @@ surface of each. A rule says only what a file reaches. A file that no rule match
 unknown. `checks.cjs surfaces` lists the surfaces that the files of a change reach.
 `panel` reads no surface rules: it selects the members of a group by their paths alone.
 
-`surfaces` reads the rules of the harness home that `checks.cjs` starts from, and of no
-other place. A session starts it from `<home>/<runtime>/plugin`, such as
-`<home>/claude/plugin`, and a push check from `<home>/modules/core`. In both, `<home>` is
-two folders up, and `<home>/modules` must be a folder, not a link. `surfaces` reads no rules
-from `QORY_HARNESS_HOME` and none from the working folder. With no such home, it stops with
-exit 3.
+`surfaces` reads the rules only of the harness home that "The harness home of the checks"
+describes, and none from `QORY_HARNESS_HOME` or the working folder. With no home, it stops
+with exit 3.
 
 A file of rules that is no regular file of at most 64 KB, is not valid JSON or breaks the
 schema stops `surfaces` with exit 3 and the fix "Fix the surface rules of a module, then
@@ -666,16 +675,14 @@ An agent that the table does not list sets no `model` key.
   `Blocked:` line of a criterion, the lift of a changed check, and the report of the
   reviewer that `end --offline` looks for. In a session, the home is `$QORY_HARNESS_HOME`
   when it is an absolute path. `end --offline` reads no variable for it: it takes the home
-  that it runs from, the folder that holds `modules/core` or the plugin of a runtime, such
-  as `claude/plugin`, when that folder also holds `modules`. Started from another folder,
-  such as `<home>/skills`, it has no home. With no `roles.json` or no row of the role, the
-  checks take the agent of `software-factory`. With no home they do too, except that a
-  `Blocked:` line of any agent counts. A `roles.json` that cannot be read, is not valid JSON
-  or is in another form, such as a row of a role with no agent name, stops the check with
-  the fix to compose again. A row of `planner`, `check-writer` or `spec-review` stops it
-  with the fix to set another agent when the agent's name has a character other than a-z,
-  0-9 and -, starts with `-`, or has more than 64 characters, because the name of the
-  agent's report must have that form. `end --offline` then exits 3, whichever drafts
+  that "The harness home of the checks" describes. With no `roles.json` or no row of the
+  role, the checks take the agent of `software-factory`. With no home they do too, except
+  that a `Blocked:` line of any agent counts. A `roles.json` that cannot be read, is not
+  valid JSON or is in another form, such as a row of a role with no agent name, stops the
+  check with the fix to compose again. A row of `planner`, `check-writer` or `spec-review`
+  stops it with the fix to set another agent when the agent's name has a character other
+  than a-z, 0-9 and -, starts with `-`, or has more than 64 characters, because the name of
+  the agent's report must have that form. `end --offline` then exits 3, whichever drafts
   changed, unless the run recorded escalate.
 - The `tools` key, `tools: Read, Grep, Glob, Skill`, removes Bash and the write tools on
   Claude Code, so an agent there runs no command and pushes nothing. `reply-writer`'s key
