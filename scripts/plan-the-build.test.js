@@ -295,6 +295,9 @@ test('plan-the-build has code-explorer read the checkout with "Working folder: r
   for (const [start, , rest] of starts) {
     assert.ok(rest.includes('the line "Working folder: read"'), start);
   }
+  // reading-the-work, which these agents load before exploring-code, makes the same exception.
+  assert.ok(flat(read(CORE, 'skills/reading-the-work/SKILL.md')).includes('read nothing in ' +
+    'the working folder, unless your start gives the line "Working folder: read".'));
   const files = flat(section(skill('exploring-code'), "The target's files"));
   for (const rule of ['With "Working folder: read", read it.', 'With "Working folder: only ' +
     'with a target", or with no such line, read nothing in it when the input file has no ' +
