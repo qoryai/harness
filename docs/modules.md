@@ -1320,19 +1320,21 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   further bases of the stored manifest, and exits 1 with "Lock the checks again: the step
   manifest differs from the lock." on a difference, "Lock the checks again: the lock has no
   step manifest." without one, "Lock the checks again: the lock records no build plan."
-  without `build_plan`, "Lock the checks again: the step manifest has no put_back." and
-  "Lock the checks again: the step manifest has a repository with no locked file.", and
-  "Restore the history of example-org/web on its HEAD, then verify again." when a further
-  base is no ancestor of the HEAD of that repository. A plan version that `index.json`
-  lists with another SHA-256 than the lock records gives "Lock the checks again: index.json
-  lists another SHA-256 of build-plan version 1.", and a plan file with other bytes than
-  the lock records "Report to a member: the bytes of build-plan version 1 differ from the
-  lock.". Without the plan, as in Verify, whose `index.json` may list no build plan and
-  where a version that it does not list is no finding, the manifest counts as written when
-  every step has one Result file, with "Lock the checks again: the steps of the step
-  manifest have 2 Result files." otherwise, and each file of `keep` is no locked file and
-  lies in a folder of `put_back.folders`, with "Lock the checks again: put_back.keep of the
-  step manifest has a locked file." or "... has a file of no check folder." otherwise.
+  without `build_plan`, "Lock the checks again: the step manifest has no put_back.", "Lock
+  the checks again: the step manifest has a repository with no locked file." and "Lock the
+  checks again: the step manifest has a path with //.", which `lock` gives too, as git finds
+  no file at such a path, and "Restore the history of example-org/web on its HEAD, then
+  verify again." when a further base is no ancestor of the HEAD of that repository. A plan
+  version that `index.json` lists with another SHA-256 than the lock records gives "Lock the
+  checks again: index.json lists another SHA-256 of build-plan version 1.", and a plan file
+  with other bytes than the lock records "Report to a member: the bytes of build-plan
+  version 1 differ from the lock.". Without the plan, as in Verify, whose `index.json` may
+  list no build plan and where a version that it does not list is no finding, the manifest
+  counts as written when every step has one Result file, with "Lock the checks again: the
+  steps of the step manifest have 2 Result files." otherwise, and each file of `keep` is no
+  locked file and lies in a folder of `put_back.folders`, with "Lock the checks again:
+  put_back.keep of the step manifest has a locked file." or "... has a file of no check
+  folder." otherwise.
   In a walled run, qory runs the push check of the type
   before Qory Apiary stores the lock, and a lock that fails the check is not stored. A file
   that is missing or cannot be read, a path that leads outside the working folder, passes a
@@ -4696,7 +4698,10 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   commit: the locked checks write it.`, because its bytes show no run of the check. So is a
   committed link on a folder of its path, such as `out` to `fake/` beside a committed
   `fake/junit.xml`, by the mode 120000 that `git ls-tree` lists: `git cat-file` follows no
-  link in a tree. The line names the Result file, not the link. A step
+  link in a tree. The line names the Result file, not the link. A path with `//` is looked
+  up without it, and a `git ls-tree` that fails in the look-up is red with no result:
+  "Report to a member: git failed on the commit under review for the locked check of ac-1.".
+  A step
   container that lacks a tool gives "Report to a member: the step container lacks a tool
   that the locked check of ac-1 needs.", a signal "Fix the code so that the locked check of
   ac-1 ends with no signal, or report to a member.", and another exit than 0 with no failed
