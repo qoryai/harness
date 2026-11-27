@@ -6001,6 +6001,80 @@ test('blocked-criterion: the end check stops a session with the line and no poin
   passes(end(other, stub().env));
 });
 
+// rolesHome returns a harness home whose roles.json has rows, each { role, agent, ... } with
+// the role without agents/, as qory writes them; text replaces the file.
+function rolesHome(rows, text) {
+  const home = path.join(tmp, `home-${++folders}`);
+  fs.mkdirSync(home);
+  fs.writeFileSync(path.join(home, 'roles.json'), text ?? JSON.stringify({ roles: rows
+    .map((row) => ({ ...row, role: `agents/${row.role}`, from: 'bind' })) }));
+  return home;
+}
+
+// withHome runs fn with QORY_HARNESS_HOME of this process set to home, as in a session that
+// qory started, and sets it back after.
+function withHome(home, fn) {
+  const before = process.env.QORY_HARNESS_HOME;
+  process.env.QORY_HARNESS_HOME = home;
+  try {
+    return fn();
+  } finally {
+    if (before === undefined) delete process.env.QORY_HARNESS_HOME;
+    else process.env.QORY_HARNESS_HOME = before;
+  }
+}
+
+test('roles: roles.json of the harness home sets the agent of a role, else the factory', () => {
+  const { LIBRARY } = require(path.join(MODULES,
+    'core/skills/running-a-workflow/lib/registry.cjs'));
+  const { agentOf } = require(path.join(MODULES,
+    'software-factory/skills/running-a-software-workflow/lib/roles.cjs'))(LIBRARY);
+  const of = (home) => agentOf(home === undefined ? {} : { QORY_HARNESS_HOME: home }, 'planner',
+    'build-planner');
+  // A row of the role binds it; a group row of the same name does not.
+  assert.equal(of(rolesHome([{ role: 'planner', agent: 'typed-planner' }])), 'typed-planner');
+  assert.equal(of(rolesHome([{ role: 'planner', agent: 'typed-planner', group: true }])),
+    'build-planner');
+  // No home, a home with no roles.json, and no row of the role keep the factory's agent.
+  assert.equal(of(), 'build-planner');
+  const empty = path.join(tmp, `home-${++folders}`);
+  fs.mkdirSync(empty);
+  assert.equal(of(empty), 'build-planner');
+  assert.equal(of(rolesHome([{ role: 'developer', agent: 'typed-developer' }])), 'build-planner');
+  // A file in another form stops the check with the fix to compose again.
+  const broken = (home, line) => assert.throws(() => of(home),
+    (error) => error instanceof LIBRARY.Missing && error.message === line);
+  broken(rolesHome([], '{'),
+    'Compose the harness with qory again: roles.json cannot be read as JSON.');
+  broken(rolesHome([], '{"rows": []}'),
+    'Compose the harness with qory again: roles.json is not in the form qory writes.');
+  broken(rolesHome([{ role: 'planner', agent: 'Typed Planner' }]),
+    'Compose the harness with qory again: a row of roles.json has no agent name.');
+});
+
+// A stack or a checkout may bind planner or check-writer to another agent: the line of that
+// agent counts, and the line of the factory's agent no longer does.
+test('blocked-criterion: the Blocked: line of the agent bound to the role counts', () => {
+  const points = (root) => check(root, 'points', path.join(root, 'points.json'));
+  const again = [{ text: 'The run could not plan the build.', action: 'run_again' }];
+  for (const [role, agent, factory] of [['planner', 'typed-planner', 'build-planner'],
+    ['check-writer', 'typed-check-writer', 'acceptance-check-writer']]) {
+    const home = rolesHome([{ role, agent }]);
+    withHome(home, () => {
+      exactly(points(blockedRun({ report: `${agent}-1.md`, points: again })),
+        `Add an answer point for ac-3.\n  ${agent}-1.md has a Blocked: line for it.`);
+      passes(points(blockedRun({ report: `${factory}-1.md`, points: again })));
+    });
+    // The end check reads the home of the environment of the session.
+    const root = blockedRun({ report: `${agent}-1.md`, points: null });
+    started(root, {});
+    const result = end(root, { ...stub().env, QORY_HARNESS_HOME: home });
+    assert.equal(result.status, 1, result.out);
+    assert.ok(result.lines.includes(`  ${agent}-1.md has a Blocked: line for it, and the ` +
+      'session has no points.json.'), result.out);
+  }
+});
+
 test('questions: an about names an output that the run can read, and a criterion it has', () => {
   const add = (about) => questionsAfter((byId, data) => { data.questions.push(q7({ about })); });
   const criteria = { type: 'acceptance-criteria', name: 'main' };
@@ -9022,6 +9096,26 @@ test('end --offline: two drafts of one reviewer name the reviewer once', () => {
   const points = outPoints(run);
   assert.equal(points.length, 1, JSON.stringify(points));
   assert.match(points[0].text, /^The drafts of the (?:spec and the acceptance criteria|acceptance criteria and the spec) have no review, because the spec reviewer returned no report, and another round starts the spec reviewer again\.$/);
+});
+
+// The reviewer of the spec is the agent of the role spec-review, which a stack or a checkout
+// may bind to another agent: end --offline then looks for the report of that agent.
+test('end --offline: the spec draft needs the report of the agent bound to spec-review', () => {
+  const home = rolesHome([{ role: 'spec-review', agent: 'typed-spec-reviewer' }]);
+  const run = offlineRun();
+  withHome(home, () => fails(offline(run),
+    /^Start typed-spec-reviewer on the spec draft\. The folder has no report of typed-spec-re/));
+  // Bound to proposal-reviewer, an agent of the harness with a report in the folder, the spec
+  // draft needs no report of spec-reviewer.
+  const other = rolesHome([{ role: 'spec-review', agent: 'proposal-reviewer' }]);
+  const bound = offlineRun();
+  fs.rmSync(path.join(bound.artifacts, '.reports', 'spec-reviewer-1.md'));
+  const result = withHome(other, () => offline(bound));
+  assert.ok(!result.lines.some((line) => /^Start \S+ on the spec draft/.test(line)), result.out);
+  // Without the home, the same folder needs the report of spec-reviewer.
+  const unbound = offlineRun();
+  fs.rmSync(path.join(unbound.artifacts, '.reports', 'spec-reviewer-1.md'));
+  fails(offline(unbound), /^Start spec-reviewer on the spec draft/);
 });
 
 test('end and end --offline: a draft question takes the id prefixes of the modules', () => {

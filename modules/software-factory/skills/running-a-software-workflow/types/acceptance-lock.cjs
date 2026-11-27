@@ -15,6 +15,7 @@ module.exports = (lib) => {
     isObject, jsonFile, liveIn, linked, linkProblem, countedOf, lockReader, newestCriteria,
     noCriteria, num, parseJson, plural, pullCriteria, readFile, short, timeOf, versionsOf,
   } = lib;
+  const { agentOf } = require('../lib/roles.cjs')(lib);
 
   const FILE = 'acceptance-lock.json';
 
@@ -605,7 +606,9 @@ module.exports = (lib) => {
       'folder.', `${why}, and ${verb} ran in ${dir}.`];
   }
 
-  // The agent that writes the checks of a lock in change mode.
+  // The role whose agent writes the checks of a lock in change mode, and the agent of
+  // software-factory that fills it.
+  const WRITER_ROLE = 'check-writer';
   const WRITER = 'acceptance-check-writer';
 
   // targetOf returns { number, live } of the criteria version that criteriaTarget returns, with
@@ -674,9 +677,9 @@ module.exports = (lib) => {
   // unchanged, so its file stays locked, and so does a support file, a file with an entry of
   // an unchanged criterion, and every file when the version cannot be read. fold is the form
   // of a path that the guard compares.
-  // shortcut: the guard has no source for the name of the workflow, so this keys on the agent:
-  // the writer of the checks starts only in write-acceptance-checks; replace it when the input
-  // of a call has the workflow.
+  // shortcut: the guard has no source for the name of the workflow, so this keys on the agent
+  // of the role check-writer, as roles.json binds it: the writer of the checks starts only in
+  // write-acceptance-checks; replace it when the input of a call has the workflow.
   // shortcut: outside a run, the lift reads the artifact folder, which an agent can write;
   // replace it when the guard reads a store that no agent call can write.
   // shortcut: a pull returns files, and an agent call that rewrites one of them after the pull
@@ -686,7 +689,8 @@ module.exports = (lib) => {
   // guard no longer reads it; keptFiles and lock --verify reject a wrong result, replace it
   // when the record is written where no agent call can write.
   function writable({ io, agent, checks, fold }) {
-    if (agent !== WRITER || !Array.isArray(checks) || !checks.length) return [];
+    if (!Array.isArray(checks) || !checks.length) return [];
+    if (agent !== agentOf(io.env, WRITER_ROLE, WRITER)) return [];
     const target = targetOf(io);
     if (target === null) return [];
     const HASH = /^[0-9a-f]{64}$/;

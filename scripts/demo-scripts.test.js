@@ -3,7 +3,8 @@
 // demo surface, which tells Shape whether the stack has a surface module, and so whether Shape
 // writes demo scenarios, and demo write, which builds the demo script of a scenario from the
 // actions of the demo author and the approved scenario, so that no agent types a title or an
-// expected result. scripts/check.sh runs them.
+// expected result; and the rows of roles.json of a composed harness for each role of one
+// agent. scripts/check.sh runs them.
 'use strict';
 
 const assert = require('node:assert/strict');

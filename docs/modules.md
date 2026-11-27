@@ -149,7 +149,7 @@ A role note is a skill whose text the harness puts in the start of an agent. The
 matter of the skill has two more keys than `name` and `description`:
 
 ```yaml
-notes_for: agents/developer      # a role, or a list of roles
+notes_for: developer      # a role, or a list of roles
 paths: ["**/*.py", "pyproject.toml"]
 ```
 
@@ -512,7 +512,12 @@ An agent that the table does not list sets no `model` key.
   `software-debugger`, because a role's name cannot be an entry's. Workflows' skills start
   those six by the role, and a role note whose `notes_for` lists one of these roles reaches
   its agent through the row of the role in `roles.json`. A repository, or a stack composed
-  directly, rebinds a role with `bind`, and a module of technology alone cannot.
+  directly, rebinds a role with `bind`, and a module of technology alone cannot. The checks
+  of `running-a-software-workflow` read the agent of `planner`, `check-writer` and
+  `spec-review` from `roles.json` of `$QORY_HARNESS_HOME`, so they follow a rebind: the
+  `Blocked:` line of a criterion, the lift of a changed check, and the report of the
+  reviewer that `end --offline` looks for. With no `QORY_HARNESS_HOME`, no `roles.json` or
+  no row of the role, they take the agent of `software-factory`.
 - The `tools` key, `tools: Read, Grep, Glob, Skill`, removes Bash and the write tools on
   Claude Code, so an agent there runs no command and pushes nothing. `reply-writer`'s key
   adds Write, `questions-writer`'s, `spec-writer`'s, `decision-writer`'s and
@@ -2633,9 +2638,10 @@ The checks:
   what a rule tests. The same skill adds the rule for `acceptance-criteria`, which reads a
   question in two cases: it has an option titled `Change AC-N`, `Make it met another way`
   or `Withdraw AC-N`, the three answers of a criterion that Build cannot meet as approved;
-  or, in a check, the question is new and the newest report of `build-planner` or
-  `acceptance-check-writer` has the line `Blocked: needs a change to criterion
-  <about.item>`. A report of `software-developer` or `software-debugger` does not count.
+  or, in a check, the question is new and the newest report of the agent of `planner` or
+  `check-writer`, `build-planner` or `acceptance-check-writer` unless `roles.json` binds
+  another, has the line `Blocked: needs a change to criterion <about.item>`. A report of
+  `software-developer` or `software-debugger` does not count.
   A question fails the rule with other than 3 options, with other than one option of each
   of the three titles, with the number of `Change AC-N` or `Withdraw AC-N` not the number of
   `about.item`, with no `proposal` on the change option, with a `context` that has no
@@ -3747,8 +3753,8 @@ the workflow with `tier: thinking`, `access: write` and `plan: build-plan`.
   proposed wording in `proposal`, `Make it met another way` and `Withdraw AC-3, "…"`. The
   point is "AC-3, "<first sentence>", cannot be met as approved: <the cause>." `check
   points` exits with 1 for a `points.json` with no `answer` point on such a question for
-  each criterion of such a line in the newest report of `build-planner` or
-  `acceptance-check-writer`, and the check at the end stops a session that ends with such a
+  each criterion of such a line in the newest report of the agent of `planner` or
+  `check-writer`, and the check at the end stops a session that ends with such a
   line and no `points.json`. A line of `software-developer` or `software-debugger` needs no
   such point: `workflow-implement-changes` ends the run as "Failures" lists, and
   `review-changes` finds the step not built. `write-acceptance-checks` ends the same way for
@@ -5335,7 +5341,8 @@ of an unchanged criterion whole; `run locked <criterion>...` runs only the new c
 The tool guard lifts the locked check files of changed criteria for the writer of the checks,
 and reads no `changes.json` for it. A file is lifted only when all of these hold:
 
-- The agent is the `acceptance-check-writer`.
+- The agent fills the role `check-writer` in `roles.json`, or is `acceptance-check-writer`
+  when the harness home has no row of that role.
 - The lock that counts lists the file, and every entry of the lock at that file is a check of
   a criterion.
 - The criteria version that `criteriaTarget` returns is newer than the one that the lock

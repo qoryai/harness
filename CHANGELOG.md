@@ -8,11 +8,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- `software-factory` fills the roles `planner` with `build-planner` and `check-writer` with
-  `acceptance-check-writer`, and `plan-the-build` and `write-acceptance-checks` start these
-  agents by the role. A role note whose `notes_for` lists `agents/planner` or
-  `agents/check-writer` reaches the agent, where the compose stopped before on a role that
-  no agent fills.
+- A role note can name the roles `planner` and `check-writer`. `plan-the-build` gives such a
+  note to `build-planner`, and `write-acceptance-checks` to `acceptance-check-writer`.
+  Before, the compose stopped on such a note.
+- When your harness binds `planner`, `check-writer` or `spec-review` to another agent, the
+  checks of a run follow that agent: its `Blocked:` line on a criterion, its change to a
+  locked check of a changed criterion, and the review report that the end of the run needs.
 - The tool guard denies an agent's redirect to a brace list of more than one word, such as
   `> checks/{a,b}.check`, because zsh writes to each word. A brace list of one word, a quoted
   brace, a command with no brace and a brace list in the body of a here-document that `cat` or
