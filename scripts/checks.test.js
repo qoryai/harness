@@ -5268,6 +5268,16 @@ test('surfaces: with no rules, each file is unknown, and the list ends at 20 fil
     'so each file is unknown.');
 });
 
+test('surfaces: an unknown path over 60 characters keeps its file name', () => {
+  const long = 'src/orders/components/address/fields/validation/AddressFieldValidation.tsx';
+  const { deps } = surfaceSetup({ files: [long], rules: {} });
+  const result = call(deps, ['surfaces', '--files', 'files.txt']);
+  assert.equal(result.status, 0, result.out);
+  assert.equal(result.lines[0],
+    'Unknown: src/orders/components/address...n/AddressFieldValidation.tsx: no surface rule ' +
+    'matches it.');
+});
+
 test('surfaces: rules in another form, wrong arguments and no home', () => {
   const fix = 'Fix the surface rules of a module, then compose the harness with qory again.';
   for (const [value, cause] of [
