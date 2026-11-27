@@ -4814,12 +4814,14 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   `credential-variables.json` in the folder of a module, where a module of a runtime or a
   vendor adds its names, such as `ANTHROPIC_*`, `CLAUDE_*`, `OPENAI_*`, `CODEX_*` and
   `GEMINI_*` in that of `software-factory`, which is always read from the module of the
-  skill; the others are read from the plugin folder and, when the plugin folder is a module
-  of the harness home, from each module beside it, and in a composed run from each folder in
-  `$QORY_HARNESS_HOME/modules`, where qory links or copies each module. The third is
-  `qory.credential_variables` of `inputs.json`, for the names of the runtime and those that
-  the deployment adds; the harness uses its defaults, the first two lists, until qory writes
-  these members. An entry is the exact name of a variable or a prefix that ends in `*`, as
+  skill when the skill is linked to it, and must be there, or from the copy in
+  `$QORY_HARNESS_HOME/modules` when qory copies the skill; the others are read from the
+  plugin folder and, when the plugin folder is a module of the harness home, from each
+  module beside it, and in a composed run from each folder in `$QORY_HARNESS_HOME/modules`,
+  where qory links or copies each module. The third is `qory.credential_variables` of
+  `inputs.json`, for the names of the runtime and those that the deployment adds; the
+  harness uses its defaults, the first two lists, until qory writes these members. An entry
+  is the exact name of a variable or a prefix that ends in `*`, as
   `^[A-Za-z_][A-Za-z0-9_]*\*?$` matches it, so a bare `*` is no entry. One matcher reads the
   three lists, and a name matches an entry in any case, as Forager matches it. A bad entry
   exits 3 with "Fix qory.credential_variables in inputs.json." and the line "<entry> is no

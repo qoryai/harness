@@ -121,8 +121,13 @@ const LIST = 'credential_variables';
 const MODULE_FILE = 'credential-variables.json';
 const FLOOR_FILE = path.join(__dirname, '..', 'denied-variables.json');
 // The folder of the module that ships this skill, software-factory, whose MODULE_FILE
-// credentialNames always reads, wherever the plugin folder and the harness home are.
+// credentialNames always reads, wherever the plugin folder and the harness home are. It is the
+// module when require resolved a linked skill to it; where qory copies the skill into the
+// plugin folder of a home, it is that plugin folder, which has no file of the module, and the
+// copy of the module in $QORY_HARNESS_HOME/modules has the rows.
 const SKILL_MODULE = path.join(__dirname, '..', '..', '..');
+// The manifest of a module, by which the registry of core tells a module from a plugin folder.
+const MANIFEST = 'qory-module.yaml';
 // The entry of the patterns of FLOOR_FILE for the variables of qory.
 const QORY = 'QORY_*';
 
@@ -194,11 +199,12 @@ function realOf(folder) {
 // SKILL_MODULE and of each folder of folders and of $QORY_HARNESS_HOME/modules, each real
 // folder read once, and those of qory.credential_variables in the inputs.json of env, each
 // once, or { problem }, the fix and the cause of a list that is no list of names and
-// prefixes. A folder without the file adds nothing, but SKILL_MODULE must have it.
+// prefixes. A folder without the file adds nothing, but SKILL_MODULE must have it when it is
+// the module, a folder with MANIFEST.
 function credentialNames(env, folders = []) {
   const names = [...FLOOR];
   const read = new Set();
-  const skill = realOf(SKILL_MODULE);
+  const skill = fs.existsSync(path.join(SKILL_MODULE, MANIFEST)) ? realOf(SKILL_MODULE) : null;
   for (const folder of [SKILL_MODULE, ...folders, ...homeModules(env)]) {
     const real = realOf(folder);
     if (read.has(real)) continue;

@@ -1389,6 +1389,17 @@ test('credential names: the file of software-factory must be there, and is read 
     fs.readFileSync = readFileSync;
   }
   assert.equal(reads.length, 1, reads.join(', '));
+  // A skill that qory copies into the plugin folder of a home, which has no file of the
+  // module: the copy of the module in the harness home gives the rows.
+  const plugin = path.join(tmp, `plugin-${++homes}`);
+  fs.cpSync(SKILL, path.join(plugin, 'skills', path.basename(SKILL)), { recursive: true });
+  const bare = require(path.join(plugin, 'skills', path.basename(SKILL), 'lib', 'run-lists.cjs'));
+  assert.deepEqual(bare.credentialNames({}), { names: bare.FLOOR });
+  const copiedHome = harnessHome({});
+  fs.mkdirSync(path.join(copiedHome, 'modules'));
+  fs.cpSync(real, path.join(copiedHome, 'modules', 'software-factory'), { recursive: true });
+  const rows = bare.credentialNames({ QORY_HARNESS_HOME: copiedHome }, [plugin]);
+  assert.equal(secrets.runKey('GEMINI_X', rows.names), true);
 });
 
 test('credential names: a name matches an entry in any case, as Forager matches it', () => {
