@@ -56,12 +56,14 @@ function fenced(text) {
 
 test('the skill starts the code explorer, the build planner and the plan reviewer in that order', () => {
   const text = skill('workflow-plan-the-build');
-  const at = ['agents/explorer', 'agents/build-planner', 'agents/plan-reviewer']
+  const at = ['agents/explorer', 'agents/planner', 'agents/plan-reviewer']
     .map((name) => text.search(new RegExp(`start \\$\\{qory:${name}\\}`, 'i')));
   assert.ok(at.every((place) => place > 0), `a reference is missing: ${at}`);
   assert.deepEqual([...at].sort((a, b) => a - b), at);
-  // The role explorer is the agent code-explorer.
-  assert.match(read(SOFTWARE, 'qory-module.yaml'), /\n {4}explorer: code-explorer\n/);
+  // The role explorer is the agent code-explorer, and the role planner is build-planner.
+  const manifest = read(SOFTWARE, 'qory-module.yaml');
+  assert.match(manifest, /\n {4}explorer: code-explorer\n/);
+  assert.match(manifest, /\n {4}planner: build-planner\n/);
   assert.match(text, /This workflow requires subagents\./);
 });
 

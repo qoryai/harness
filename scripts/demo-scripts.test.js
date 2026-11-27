@@ -228,6 +228,24 @@ function composed(withModule) {
   return checkout;
 }
 
+// A role note reaches an agent only through a row of roles.json, so each agent that a
+// workflow starts by its role has the row of that role.
+test('a composed harness has a row in roles.json for each role of one agent', () => {
+  const rows = JSON.parse(fs.readFileSync(path.join(composed(true),
+    '.qory/harness/roles.json'), 'utf8')).roles.filter((row) => !row.group);
+  const agents = Object.fromEntries(rows.map((row) => [row.role, `${row.agent} from ${row.from}`]));
+  assert.deepEqual(agents, {
+    'agents/explorer': 'code-explorer from provides software-factory',
+    'agents/spec-review': 'spec-reviewer from provides software-factory',
+    'agents/planner': 'build-planner from provides software-factory',
+    'agents/check-writer': 'acceptance-check-writer from provides software-factory',
+    'agents/developer': 'software-developer from provides software-factory',
+    'agents/debugger': 'software-debugger from provides software-factory',
+    'agents/demo-author': 'browser-demo-author from provides browser-screens',
+  });
+  assert.equal(rows.length, 7);
+});
+
 test('demo surface in a composed harness: the line follows the module browser-screens', () => {
   for (const withModule of [true, false]) {
     const checkout = composed(withModule);

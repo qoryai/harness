@@ -507,10 +507,12 @@ An agent that the table does not list sets no `model` key.
   also changes the skill that lists it: `reviewing-drafts` or `exploring-code`.
 - A module's `provides` fills a role: a name that a reference uses and no entry has. The
   `software-factory` module provides `explorer` as `code-explorer`, `spec-review` as
-  `spec-reviewer`, `developer` as `software-developer` and `debugger` as
+  `spec-reviewer`, `planner` as `build-planner`, `check-writer` as
+  `acceptance-check-writer`, `developer` as `software-developer` and `debugger` as
   `software-debugger`, because a role's name cannot be an entry's. Workflows' skills start
-  those four by the role. A repository, or a stack composed directly, rebinds a role with
-  `bind`, and a module of technology alone cannot.
+  those six by the role, and a role note whose `notes_for` lists one of these roles reaches
+  its agent through the row of the role in `roles.json`. A repository, or a stack composed
+  directly, rebinds a role with `bind`, and a module of technology alone cannot.
 - The `tools` key, `tools: Read, Grep, Glob, Skill`, removes Bash and the write tools on
   Claude Code, so an agent there runs no command and pushes nothing. `reply-writer`'s key
   adds Write, `questions-writer`'s, `spec-writer`'s, `decision-writer`'s and

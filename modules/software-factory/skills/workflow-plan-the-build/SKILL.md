@@ -29,7 +29,7 @@ not load the rules it needs, so it pushed no build plan."
 2. Run `step begin` for the step `plan` of the workflow `plan-the-build`, as "The build
    ledger" lists. Its files are the `acceptance-criteria.json` and, when the work item has
    one, the `spec.md` that the pull wrote, the `SKILL.md` of this skill and the agent file
-   of ${qory:agents/build-planner}.
+   of ${qory:agents/planner}.
    With "Replay plan", start no agent and push nothing: the earlier plan stands, so go to
    "The end".
 3. Copy the newest `build-plan`, as "Copy the newest version" lists, when the work item has
@@ -40,7 +40,7 @@ not load the rules it needs, so it pushed no build plan."
    In change mode, give it the lines "Changed:" and "Added:" of `changes`, quoted, and ask
    for the criteria on them only. A subagent may be unable to start another, so you start
    this agent first and pass its facts on, unchanged.
-4. Start ${qory:agents/build-planner} with the input file's path, the artifact folder, the
+4. Start ${qory:agents/planner} with the input file's path, the artifact folder, the
    run's number, the notes, the "Further repositories" line, the code explorer's report,
    unchanged, and any finding to fix. In change mode, also give it the lines "Changed:",
    "Added:" and "Removed:" of `changes`, quoted, and tell it to change only the deliverables

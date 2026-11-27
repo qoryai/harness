@@ -27,13 +27,14 @@ description: >-
   of a person on one ticket's change; the skill sorting-feedback; the agent feedback-triager;
   the workflow-plan-the-build skill, which orchestrates one ticket's build plan; the skills
   planning-builds and checking-build-plans; the skill judging-findings, which defines a
-  blocking finding of a change; the agents build-planner and plan-reviewer; the
-  workflow-write-acceptance-checks skill, which orchestrates one ticket's acceptance checks
-  and their lock; the skills writing-acceptance-checks and
-  checking-acceptance-checks; the agents acceptance-check-writer and check-reviewer; the
-  workflow-review-changes skill, the review session of one ticket's Build run, which starts
-  the reviewers as its agents, decides the round from their reports and the result of the
-  full suite, and records passed or changes-requested; the skills checking-code,
+  blocking finding of a change; the agents build-planner, which fills the role planner, and
+  plan-reviewer; the workflow-write-acceptance-checks skill, which orchestrates one ticket's
+  acceptance checks and their lock; the skills writing-acceptance-checks and
+  checking-acceptance-checks; the agents acceptance-check-writer, which fills the role
+  check-writer, and check-reviewer; the workflow-review-changes skill, the review session of
+  one ticket's Build run, which starts the reviewers as its agents, decides the round from
+  their reports and the result of the full suite, and records passed or changes-requested;
+  the skills checking-code,
   checking-tests, checking-acceptance and writing-submissions; the agents code-reviewer,
   test-reviewer and acceptance-reviewer, the reviewers of a change; the agent
   submission-writer, which writes the title and the text of the draft pull request;
@@ -67,6 +68,8 @@ provides:
   agents:
     explorer: code-explorer
     spec-review: spec-reviewer
+    planner: build-planner
+    check-writer: acceptance-check-writer
     developer: software-developer
     debugger: software-debugger
     # code-reviewer, test-reviewer and acceptance-reviewer have no paths key, so each counts

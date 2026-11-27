@@ -8,6 +8,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `software-factory` fills the roles `planner` with `build-planner` and `check-writer` with
+  `acceptance-check-writer`, and `plan-the-build` and `write-acceptance-checks` start these
+  agents by the role. A role note whose `notes_for` lists `agents/planner` or
+  `agents/check-writer` reaches the agent, where the compose stopped before on a role that
+  no agent fills.
 - The tool guard denies an agent's redirect to a brace list of more than one word, such as
   `> checks/{a,b}.check`, because zsh writes to each word. A brace list of one word, a quoted
   brace, a command with no brace and a brace list in the body of a here-document that `cat` or
