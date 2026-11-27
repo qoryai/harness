@@ -4634,17 +4634,21 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   work branch was cut, is the commit of the entry of `qory.start_commits` whose real path is
   the real path of the working folder. Anything else is off the base: no `branch_base`, no
   such entry or two, or a malformed value. Under the rule and off the base, `run targeted`
-  exits 3 with "Write each check with "not_run": "branch-commits", and run none: Verify
-  runs each check first." and `run locked` with "Run no check on this checkout: Verify runs
-  the locked checks first.", each before any check runs, with the cause "The start commit
-  is <12 digits>, and the commit where the work branch was cut is <12 digits>: the
+  and `probe` exit 3 with "Write each check with "not_run": "branch-commits", and run none:
+  Verify runs each check first.", `run lint`, `run types` and `run build` with the kind of
+  the call in "Run no lint on this checkout: Verify runs the locked checks first.", and `run
+  locked` with "Run no check on this checkout: Verify runs the locked checks first.", each
+  after the stops of a review session and before any command runs, with the cause "The start
+  commit is <12 digits>, and the commit where the work branch was cut is <12 digits>: the
   checkout can have Build's commits.", where a missing commit is `unknown`. The harness
   needs a qory that writes both `qory.workflow.name` and `qory.branch_base`. With no
   `qory.branch_base`, every round of a workflow under the rule is off the base. With a
-  `qory.workflow` that has no `name`, the rule applies to every workflow: off the base,
-  `run targeted` and `run locked` exit 3 in every session, `implement-changes` and Verify
-  included, where `run locked` reads the step results. A workflow that the list lacks,
-  such as `verify-a-ticket`, reads its step results as before.
+  `qory.workflow` that has no `name`, the rule applies to every workflow: off the base, `run
+  targeted`, `run lint`, `run types`, `run build`, `run locked` and `probe` exit 3 in every
+  session, `implement-changes` included. In Verify, whose `inputs.json` has
+  `qory.step_results`, `run locked` then exits 3 with "Run Verify on a qory that writes
+  qory.workflow.name: the rule for Build's commits stops run locked.", and the same cause. A
+  workflow that the list lacks, such as `verify-a-ticket`, reads its step results as before.
   In Verify, whose `inputs.json` has `qory.step_results`, `run locked` runs no check.
   It reads no build plan, which the start of Verify lacks: the Result file of each check
   is the `result_file` of its step in the step manifest, an untracked Result file is no

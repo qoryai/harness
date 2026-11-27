@@ -15,8 +15,8 @@
 // without --second-run, as it does in a review session with no QORY_RUN_ID. A session whose
 // inputs.json has qory.review_session, as Verify's has, and no qory.step_results exits 3, and
 // in a review session run targeted, lint, types and build exit 3. Under the rule of
-// lib/branch-commits.cjs, run targeted and run locked exit 3 off the base, before any check
-// runs.
+// lib/branch-commits.cjs, every kind exits 3 off the base, after the stops of a review
+// session and before any command runs.
 'use strict';
 
 const path = require('node:path');
@@ -107,7 +107,7 @@ module.exports = (lib) => {
     const fromHome = kind === 'locked' && (io.env.QORY_RUN_ID || member);
     const read = fromHome ? null : starts.readStart(io.cwd, given, io.env);
     if (read && read.review && kind !== 'locked') throw starts.inReview(kind, read.review, true);
-    if (kind === 'targeted' || kind === 'locked') branches.stopOff(io, `run ${kind}`);
+    branches.stopOff(io, `run ${kind}`);
     const home = fromHome || (read && read.review) ? starts.homeStart(io, given, artifacts)
       : null;
     const inputs = home ? home.inputs : given;

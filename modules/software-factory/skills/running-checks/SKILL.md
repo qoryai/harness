@@ -191,6 +191,17 @@ from the checkout.", and `probe` with "Run probe in Build: a review session runs
 from the checkout." `run locked` then reads only `$QORY_HARNESS_HOME/inputs.json`, and exits
 3 without it.
 
+In a later round of a workflow that `branch-commits.json` of `running-a-software-workflow`
+lists, such as `write-acceptance-checks`, the checkout can have Build's commits: its start
+commit differs from the commit where the work branch was cut. Then, after the stops of a
+review session, `run targeted` and `probe` exit 3 with "Write each check with "not_run":
+"branch-commits", and run none: Verify runs each check first.", `run lint`, `run types` and
+`run build` with the kind of the call in "Run no lint on this checkout: Verify runs the
+locked checks first.", and `run locked` with "Run no check on this checkout: Verify runs the
+locked checks first.". In Verify on a qory that writes no `qory.workflow.name`, `run locked`
+exits 3 with "Run Verify on a qory that writes qory.workflow.name: the rule for Build's
+commits stops run locked."
+
 ## Preflight
 
 `preflight` checks that the dev container has what a demo of the app needs, before the

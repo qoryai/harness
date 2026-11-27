@@ -6838,6 +6838,97 @@ test('run targeted in a review session off the base: the review session comes fi
     'so the session reviews the change and runs no code from it.']);
 });
 
+// The fix of run lint, run types and run build off the base, by kind.
+const OFF_KIND = (kind) => `Run no ${kind} on this checkout: Verify runs the locked checks first.`;
+
+// offProbe returns the checkout of a probe, its patch in the artifact folder, and its argv.
+function offProbe() {
+  const dir = lockedCheckout();
+  write(dir, '.qory/artifacts/p.patch', PATCH('exports.add = (a, b) => a + b;',
+    'exports.add = (a, b) => a - b;'));
+  return { dir, argv: ['probe', '.qory/artifacts/p.patch', 'targeted', 'tests/ac1.test.js'] };
+}
+
+test('run lint, run types, run build and probe: off the base, the rule runs nothing', () => {
+  // Catches: a command of the change that a later round of write-acceptance-checks runs on
+  // Build's commits through a kind other than targeted and locked, or through probe.
+  const { dir, argv } = offProbe();
+  const head = sh(dir, 'rev-parse', 'HEAD');
+  const other = 'b'.repeat(40);
+  const named = { name: 'write-acceptance-checks' };
+  const entry = [{ path: dir, commit: head }];
+  const off = branchHome({ workflow: named, branch_base: { commit: other, tree: 'c'.repeat(40) },
+    start_commits: entry });
+  const on = branchHome({ workflow: named, branch_base: { commit: head, tree: 'c'.repeat(40) },
+    start_commits: entry });
+  for (const kind of ['lint', 'types', 'build']) {
+    const stopped = call(dir, ['run', kind], { env: off });
+    assert.equal(stopped.status, 3, `${kind}: ${stopped.out}`);
+    assert.deepEqual(stopped.lines.slice(0, 2), [OFF_KIND(kind),
+      offCause(head.slice(0, 12), other.slice(0, 12))], kind);
+    const ran = call(dir, ['run', kind], { env: on });
+    assert.equal(ran.status, 0, `${kind}: ${ran.out}`);
+  }
+  const stopped = call(dir, argv, { env: off });
+  assert.equal(stopped.status, 3, stopped.out);
+  assert.deepEqual(stopped.lines, [OFF_TARGETED, offCause(head.slice(0, 12),
+    other.slice(0, 12)), 'Checked nothing: the probe could not read its input.']);
+  const probed = call(dir, argv, { env: on });
+  assert.equal(probed.status, 0, probed.out + probed.err);
+  assert.match(probed.lines.at(-1), /^The tests catch the planted fault: /);
+});
+
+test('run lint, run types, run build and probe: implement-changes and a session with no ' +
+  'qory.workflow run as before off the base', () => {
+  // Catches: a rule that stops a workflow that branch-commits.json does not list, or a
+  // qory that writes no qory.workflow.
+  const { dir, argv } = offProbe();
+  const head = sh(dir, 'rev-parse', 'HEAD');
+  const base = { commit: 'b'.repeat(40), tree: 'c'.repeat(40) };
+  const entry = [{ path: dir, commit: head }];
+  for (const [what, qory] of [
+    ['implement-changes', { workflow: { name: 'implement-changes' }, branch_base: base,
+      start_commits: entry }],
+    ['no workflow', { branch_base: base, start_commits: entry }]]) {
+    const env = branchHome(qory);
+    for (const kind of ['lint', 'types', 'build']) {
+      const got = call(dir, ['run', kind], { env });
+      assert.equal(got.status, 0, `${what} ${kind}: ${got.out}`);
+    }
+    const probed = call(dir, argv, { env });
+    assert.equal(probed.status, 0, `${what}: ${probed.out}${probed.err}`);
+  }
+});
+
+test('probe and run lint in a review session off the base: the review session comes first', () => {
+  // Catches: the stop of the rule before the stop of a review session.
+  const { dir, argv } = offProbe();
+  const run = verifyRun(dir);
+  const file = path.join(run.home, 'inputs.json');
+  const inputs = JSON.parse(fs.readFileSync(file, 'utf8'));
+  inputs.qory.workflow = { name: 'write-acceptance-checks' };
+  inputs.qory.branch_base = { commit: 'b'.repeat(40), tree: 'c'.repeat(40) };
+  fs.writeFileSync(file, JSON.stringify(inputs));
+  for (const [args, name] of [[argv, 'probe'], [['run', 'lint'], 'lint']]) {
+    const got = call(dir, args, run);
+    assert.equal(got.status, 3, got.out);
+    assert.equal(got.lines[0], `Run ${name} in Build: a review session runs no command from ` +
+      'the checkout.');
+  }
+  // A review session that only the file of --inputs marks comes first too, beside a home
+  // inputs.json off the base with no review member.
+  const env = branchHome({ workflow: inputs.qory.workflow, branch_base: inputs.qory.branch_base,
+    start_commits: inputs.qory.start_commits });
+  const given = inputsFile(inputs);
+  for (const [args, name] of [[argv, 'probe'], [['run', 'lint'], 'lint']]) {
+    const got = call(dir, [...args, '--inputs', given], { env });
+    assert.equal(got.status, 3, got.out);
+    assert.deepEqual(got.lines.slice(0, 2), [`Run ${name} in Build: a review session runs no ` +
+      'command from the checkout.', '  The file of --inputs has qory.review_session, so the ' +
+      'session reviews the change and runs no code from it.']);
+  }
+});
+
 test('run targeted: two commits for the checkout in start_commits are off the base', () => {
   const dir = checkout();
   const head = sh(dir, 'rev-parse', 'HEAD');
@@ -6874,13 +6965,19 @@ test('run targeted: an entry of start_commits counts by its real path, only when
   assert.deepEqual(got.lines.slice(0, 2), [OFF_TARGETED, offCause('unknown', head.slice(0, 12))]);
 });
 
+// The fix of run locked in Verify when the rule applies because qory.workflow has no name.
+const UNNAMED = 'Run Verify on a qory that writes qory.workflow.name: the rule for Build\'s ' +
+  'commits stops run locked.';
+
 test('run locked in Verify: a workflow off the list reads its step results off the base', () => {
-  // Catches: a rule that stops Verify, which runs no check in the session; and the stop of a
-  // qory that writes qory.workflow with no name, under which the rule covers every workflow.
+  // Catches: a rule that stops Verify, which runs no check in the session; the stop of a qory
+  // that writes qory.workflow with no name, under which the rule covers every workflow, with
+  // the fix of Build; and that fix for a workflow that the list has.
   const dir = lockedCheckout();
   const head = sh(dir, 'rev-parse', 'HEAD');
-  for (const [workflow, status] of [[{ name: 'verify-a-ticket', judges: true }, 0],
-    [{ judges: true }, 3]]) {
+  for (const [workflow, status, fix] of [[{ name: 'verify-a-ticket', judges: true }, 0],
+    [{ judges: true }, 3, UNNAMED], [null, 3, UNNAMED],
+    [{ name: 'write-acceptance-checks' }, 3, OFF_LOCKED]]) {
     const run = verifyRun(dir);
     const file = path.join(run.home, 'inputs.json');
     const inputs = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -6894,8 +6991,8 @@ test('run locked in Verify: a workflow off the list reads its step results off t
       assert.deepEqual(lastRecord(dir).checks.map((one) => [one.state, one.step]),
         [['green', 'ac-1-1'], ['green', 'ac-2-1']]);
     } else {
-      assert.deepEqual(got.lines.slice(0, 2), [OFF_LOCKED,
-        offCause(head.slice(0, 12), 'bbbbbbbbbbbb')]);
+      assert.deepEqual(got.lines.slice(0, 2), [fix,
+        offCause(head.slice(0, 12), 'bbbbbbbbbbbb')], JSON.stringify(workflow));
     }
   }
 });
