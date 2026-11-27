@@ -13,6 +13,7 @@ const { compileGlobs, matchesAny } = require('../lib/globs.cjs');
 const {
   NOTES_FOLDER, READ_HEADING, readRecord, recordPath, runKey, safeName,
 } = require('../lib/notes.cjs');
+const { hasTarget } = require('../lib/run-target.cjs');
 const { changed } = require('./panel.cjs');
 
 // A start gets at most this many role notes. The value is fixed by the harness, so that no
@@ -177,15 +178,37 @@ function notesFile(agent, attached, left, bodies) {
 // notes writes the notes file for the start of agent and records the start, then prints a
 // line for each role note and the result. A start with no role note has no notes file, and is
 // recorded with no name, so that its report is never compared with the role notes of an
-// earlier start. A start with no file, whose work has no files, gets no role note.
-function notes(io, agent, file) {
+// earlier start. A start with no file, whose work has no files, gets no role note. With tree
+// set, the files of the work are those that the listers of the registry list in the working
+// folder. With inputs too, only when the inputs.json at inputs has a target: a run with none
+// reads nothing there, not even the harness home. inputs is read for target alone, so with
+// no inputs the call reads the working folder. The listers run in the order of the registry,
+// and only when a role note lists a role of agent; the first that returns a list sets the
+// files, and a lister that returns no list passes the files on to the next.
+function notes(io, agent, { file, tree = false, inputs } = {}) {
+  let target = null;
+  if (tree) target = inputs === undefined || hasTarget(path.resolve(io.cwd, inputs));
   const home = io.env.QORY_HARNESS_HOME;
-  if (!home && file !== undefined) {
+  const files = file !== undefined || target === true;
+  if (!home && files) {
     throw new Missing('Run notes in a session that qory launched: QORY_HARNESS_HOME is not set.');
   }
-  const paths = file === undefined ? [] : changed(path.resolve(io.cwd, file));
-  const index = file === undefined ? [] : readIndex(home);
+  const index = files ? readIndex(home) : [];
   const roles = index.length > 0 ? rolesOf(home, agent) : [];
+  let paths = [];
+  // listers counts the listers of the registry, and listed is false when none returned a list.
+  let listers = 0;
+  let listed = true;
+  if (file !== undefined) {
+    paths = changed(path.resolve(io.cwd, file));
+  } else if (target && index.some((note) => note.roles.some((role) => roles.includes(role)))) {
+    const { trees } = io.registry();
+    listers = trees.length;
+    const found = trees.reduce((list, lister) => (Array.isArray(list) ? list
+      : lister(io.cwd, io.env)), null);
+    listed = Array.isArray(found);
+    paths = listed ? found : [];
+  }
   const { attached, left } = choose(index, roles, paths);
   const bodies = attached.map((note) => noteBody(home, note.name));
   const root = artifactFolder(io);
@@ -225,8 +248,11 @@ function notes(io, agent, file) {
   ];
   if (written === null) {
     let why = `no role note matches the files of ${agent}`;
-    if (file === undefined) why = `${agent} starts with no files`;
+    if (tree && !target) why = `the run has no target, so ${agent} starts with no files`;
+    else if (!files) why = `${agent} starts with no files`;
     else if (index.length > 0 && roles.length === 0) why = `roles.json lists no role for ${agent}`;
+    else if (!listed && listers === 0) why = 'no module of the stack lists files';
+    else if (!listed) why = 'no module lists files in this working folder';
     io.print(lines, `No role note: ${why}.`);
   } else {
     lines.push(`Checked the role notes of ${short(agent)}: ` +
@@ -252,21 +278,27 @@ function writeText(target, text) {
 module.exports = {
   verbs: {
     notes: {
-      usage: ['notes <agent> [--files <file>]'],
+      usage: ['notes <agent> [--files <file> | --tree [--inputs <file>]]'],
       args(io, what, rest) {
         if (!STARTED.test(what || '')) {
           return 'Give an agent as <agent> or <prefix>:<agent>.\nThe argument is ' +
             `${given(what)}.`;
         }
         if (rest.length === 0) return null;
-        if (rest.length !== 2 || rest[0] !== '--files' || rest[1].startsWith('--')) {
-          return 'Give notes the agent, and --files <file> or nothing.\nThe arguments are ' +
-            `${quote(rest.join(' '))}.`;
+        const file = (flag, at) => rest[at - 1] === flag && rest[at] !== undefined &&
+          !rest[at].startsWith('--');
+        const tree = rest[0] === '--tree' && (rest.length === 1 ||
+          (rest.length === 3 && file('--inputs', 2)));
+        if ((rest.length !== 2 || !file('--files', 1)) && !tree) {
+          return 'Give notes the agent, and --files <file>, --tree, --tree --inputs <file> or ' +
+            `nothing.\nThe arguments are ${quote(rest.join(' '))}.`;
         }
         return null;
       },
       run(io, what, rest) {
-        return notes(io, STARTED.exec(what)[1], rest[1]);
+        const agent = STARTED.exec(what)[1];
+        if (rest[0] === '--tree') return notes(io, agent, { tree: true, inputs: rest[2] });
+        return notes(io, agent, { file: rest[1] });
       },
     },
   },

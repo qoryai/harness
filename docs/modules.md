@@ -161,16 +161,30 @@ with its roles, paths, module and layer, to `role-notes.json` in the harness hom
 is 0 for the nearest layer and 1 more for each step outward.
 
 Before each start of an agent, the session runs `checks.cjs notes <agent>`, with
-`--files <file>` when the work has files. The script picks the role notes whose roles
+`--files <file>` when the work has files. When the work is the whole working folder, as for
+`code-explorer` in Explore and plan-the-build, the session runs it with `--tree` in place of
+`--files`. The files of the work are then those that the registry's listers list in the
+working folder. The listers run in the order of the registry, only when a role note lists a
+role of the agent, and the first that returns a list sets the files. `lib/tracked-files.cjs`
+of `running-a-software-workflow` lists the files that `git ls-files` lists there, and
+returns `null` outside a git work tree and when git does not start. Explore adds
+`--inputs <input file>`, because a workspace that Explore runs in may have no repository:
+with no `target` in the input file, the script reads nothing in the working folder or the
+harness home, and the start gets no role note. plan-the-build adds no `--inputs`, because
+qory writes no `target` to the input file of a run without a run code, such as a run from a
+run key, and the checkout is still the target there. The script reads only `target` from the
+input file. With no lister, the line is `No role note: no module of the stack lists files.`,
+and when no lister returns a list, it is
+`No role note: no module lists files in this working folder.` The files of the destinations
+and of `.qory/repositories` are not on the list. The script picks the role notes whose roles
 include a role of the agent and whose paths match a file of the work. It takes at most 3,
 the nearest layer first and, in one layer, in the order of `role-notes.json`, and lists the
 others as left out. A role note has at most 256 KB, and none of the invisible or control
 characters that the draft checks list. The script writes the text of each picked role note,
-in a
-code fence, to `.notes/<agent>-<k>.md` of the artifact folder, where `<k>` is 1 more than
-the starts of the agent that the script recorded in the run. The session passes that file to
-the agent. The file is outside `.reports`, because the guard of `.reports` denies a shell
-command that reads it on some runtimes.
+in a code fence, to `.notes/<agent>-<k>.md` of the artifact folder, where `<k>` is 1 more
+than the starts of the agent that the script recorded in the run. The session passes that
+file to the agent. The file is outside `.reports`, because the guard of `.reports` denies a
+shell command that reads it on some runtimes.
 
 The script records each start in `.reports/note-starts.json`, under the run, with the names
 of its role notes and the SHA-256 of its notes file. The guard of `.reports` keeps the
@@ -620,12 +634,17 @@ failed twice." With no "Destinations:" list, or no input file, the session copie
 Shape and plan-the-build keep `.qory/repositories`, which qory creates only when the run has
 further repositories. An agent with only Read, Grep and Glob cannot check for a folder: a
 Glob or Grep on a missing path fails, and one with no path leaves that folder out. An agent
-that follows `exploring-code` searches `.qory/repositories` only with the line "Further
-repositories: yes". An agent that follows `checking-questions` searches a folder under
-`.qory`, other than the artifact folder, only when a line "Also search:" contains it. It
-searches the working folder when the input file has `target`, and the folder of each line
-"Also search:" also when the input file has no `target`, as with the destinations of
-Explore.
+that follows `exploring-code` searches `.qory/repositories` only with the line
+"Further repositories: yes". It reads the working folder with the line
+"Working folder: read", which plan-the-build gives at each start of `code-explorer`,
+`build-planner` and `plan-reviewer`, because the checkout is the target also of a run whose
+input file has no `target`. Core's `reading-the-work` makes the same exception. With the
+line "Working folder: only with a target", which Explore gives, with any other value or with
+no such line, it reads the working folder only when the input file has `target`. An agent
+that follows `checking-questions` searches a folder under `.qory`, other than the artifact
+folder, only when a line "Also search:" contains it. It searches the working folder when the
+input file has `target`, and the folder of each line "Also search:" also when the input file
+has no `target`, as with the destinations of Explore.
 
 Every proposal is reviewed before the run pushes it. `proposal-writer` drafts it, and
 `proposal-reviewer` reviews the draft, by the skills `reviewing-drafts` and
@@ -1378,6 +1397,15 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   left out.`, then the text of the point, cut to 200 characters as each line. `end
   --offline` cuts its points the same way. These commands use `/qory/qory`, or `qory` from
   `PATH` when `/qory/qory` does not exist.
+- The listers of the files of the working folder: the member `tree(cwd, env)` that each
+  `workflow-checks.cjs` may add to the registry, kept in the order in which the registry
+  loads the skills: by folder, then by skill name. `checks.cjs notes --tree` calls them in
+  that order, and the first that returns the paths from `cwd` sets the files; a lister that
+  returns no list passes the files on to the next. With no lister, `notes --tree` lists no
+  file. A `tree` that is no function stops each verb that reads the registry with
+  `Register the file lister in <skill> as a function: it registers a string.`
+  `running-a-software-workflow` adds `lib/tracked-files.cjs`, which returns `null` outside a
+  git work tree and when git does not start.
 - The check of a module at the end of `checks.cjs end <folder>`: the member `end(io)` that a
   `workflow-checks.cjs` adds to the registry, one at most. `end` calls it with its io and
   `root`, the artifact folder, and `failed`, the count of failed checks before this one,

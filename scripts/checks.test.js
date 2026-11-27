@@ -926,6 +926,16 @@ test('Explore copies only the destinations that the code explorer names, with on
     'files cannot show:" when it has no item.');
 });
 
+test('Explore has code-explorer read the working folder only with a target', () => {
+  const module = path.join(MODULES, 'software-factory');
+  const read = (file) => fs.readFileSync(path.join(module, file), 'utf8').replace(/\s+/g, ' ');
+  // A workspace that Explore runs in may have no repository.
+  assert.ok(read('skills/workflow-explore-a-ticket/SKILL.md').includes('Give each start of ' +
+    'the code explorer that reads files the line "Working folder: only with a target" too'));
+  assert.ok(read('skills/exploring-code/SKILL.md').includes('With "Working folder: only with ' +
+    'a target", or with no such line, read nothing in it when the input file has no `target`.'));
+});
+
 // The first line of each error of qory destination clone, as cmd/destination.go of qory
 // writes it, with sample values.
 const CLONE_ERRORS = [

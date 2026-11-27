@@ -14,6 +14,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - When your harness binds `planner`, `check-writer` or `spec-review` to another agent, a
   run's checks use that agent's output: its `Blocked:` lines, its changes to locked checks,
   and its review report.
+- `checks.cjs notes <agent> --tree` picks the role notes for the files of the whole working
+  folder, as the listers of the registry list them: each skill may add one, and the first
+  that returns a list sets the files. `running-a-software-workflow` adds a lister of the
+  files that `git ls-files` lists. plan-the-build and Explore run it before each start of
+  the code explorer that reads files. Explore adds `--inputs <input file>`, so for a run
+  with no `target` in the input file the script reads nothing in the working folder, and the
+  start gets `No role note: the run has no target, so <agent> starts with no files.` With no
+  lister, the line is `No role note: no module of the stack lists files.`, and when no
+  lister lists the working folder it is `No role note: no module lists files in this working
+  folder.`
 - The tool guard denies an agent's redirect to a brace list of more than one word, such as
   `> checks/{a,b}.check`, because zsh writes to each word. A brace list of one word, a quoted
   brace, a command with no brace and a brace list in the body of a here-document that `cat` or
@@ -1525,6 +1535,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- An agent that follows `exploring-code` reads the working folder as the line
+  "Working folder:" of its start says. plan-the-build gives "Working folder: read" to
+  `code-explorer`, `build-planner` and `plan-reviewer`, so they read the checkout also for a
+  run with no `target` in the input file. Explore gives "Working folder: only with a target"
+  to `code-explorer`, which keeps the earlier rule: no `target`, nothing read in the working
+  folder. A start with no such line, or with any other value, keeps that rule too.
+  `reading-the-work` makes the same exception for "Working folder: read".
 - The check of reply phrases, such as "you are correct", runs on every artifact type, where
   it ran on `proposal.md` alone. Core lists the 16 phrases in
   `simple-communication/references/reply-phrases.json`, and the check stops when the stack

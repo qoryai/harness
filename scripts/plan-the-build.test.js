@@ -275,6 +275,55 @@ test('exploring-code keeps the form of its Report, so checking-proposals still r
   assert.match(skill('exploring-code'), /\n## For a build plan\n/);
 });
 
+test('plan-the-build has code-explorer, build-planner and plan-reviewer read the checkout', () => {
+  const flat = (text) => text.replace(/\s+/g, ' ');
+  // The checkout is the target also of a run with no target in the input file.
+  const workflow = flat(skill('workflow-plan-the-build'));
+  assert.match(workflow,
+    /Then start \$\{qory:agents\/explorer\} with [^.]*, the line "Working folder: read", and/);
+  // Also each start that a section of running-a-workflow asks for, such as a fix.
+  assert.ok(workflow.includes('Give the line "Working folder: read" at each start of the code ' +
+    'explorer, the planner and the plan reviewer, whatever its reason'));
+  // Every start of an agent that loads exploring-code has the line, also a start once more.
+  const provided = Object.fromEntries([...read(SOFTWARE, 'qory-module.yaml')
+    .matchAll(/^ {4}([a-z-]+): ([a-z-]+)$/gm)].map((match) => [match[1], match[2]]));
+  const explores = (name) => {
+    const file = path.join(SOFTWARE, 'agents', `${provided[name] || name}.md`);
+    return fs.existsSync(file) && read(file).includes('${qory:skills/exploring-code}');
+  };
+  const starts = [...workflow.matchAll(/start \$\{qory:agents\/([a-z-]+)\}([^.]*)/gi)]
+    .filter((match) => explores(match[1]))
+    .concat([...workflow.matchAll(/start the planner once more([^.]*)/gi)]
+      .map((match) => [match[0], 'build-planner', match[1]]));
+  assert.deepEqual(starts.map((match) => match[1]).sort(),
+    ['build-planner', 'build-planner', 'explorer', 'plan-reviewer']);
+  for (const [start, , rest] of starts) {
+    assert.ok(rest.includes('the line "Working folder: read"'), start);
+  }
+  // reading-the-work, which these agents load before exploring-code, makes the same exception.
+  assert.ok(flat(read(CORE, 'skills/reading-the-work/SKILL.md')).includes('read nothing in ' +
+    'the working folder, unless your start gives the line "Working folder: read".'));
+  const files = flat(section(skill('exploring-code'), "The target's files"));
+  for (const rule of ['With "Working folder: read", read it.', 'With "Working folder: only ' +
+    'with a target", or with no such line, read nothing in it when the input file has no ' +
+    '`target`.']) assert.ok(files.includes(rule), rule);
+  assert.ok(flat(agent('code-explorer')).includes('When you got a line "Working folder:", ' +
+    'follow it on what to read, as `exploring-code` lists.'));
+  assert.ok(files.includes('Any other value counts as no such line.'));
+  const stops = flat(section(agent('code-explorer'), 'Stop conditions'));
+  const none = 'If you read nothing in the working folder, as `exploring-code` lists for the ' +
+    'line "Working folder:" or for no such line, and you got no line under "Destinations:", ';
+  assert.ok(stops.includes(`${none}list \`- nothing: no target\` under "What you searched:".`));
+  assert.ok(stops.includes(`${none}or the target has no files, report that under "What the ` +
+    'files cannot show", and do not report `blocked`.'));
+  for (const name of ['build-planner', 'plan-reviewer']) {
+    assert.ok(flat(agent(name)).includes('the line "Working folder:",'), name);
+  }
+  // The caller sets the rule: the skill and the agent name no workflow.
+  assert.doesNotMatch(skill('exploring-code'), /plan-the-build|\bExplore\b/);
+  assert.doesNotMatch(agent('code-explorer'), /plan-the-build|\bExplore\b/);
+});
+
 test('planning-builds states the form of the Criteria cell, the Files rule and the App address', () => {
   const text = skill('planning-builds');
   assert.ok(text.includes('`AC-<N>, "<the criterion\'s first sentence>"`'));

@@ -41,7 +41,8 @@
 // which writes .reports/changed-files.json, the list of the changed files of the pull request
 // that the check of the walkthrough reads, and the verb feedback, which prints the notes that no
 // run sorted and the points that have not ended, and checks a draft that changes the criteria or
-// the scenarios for the points of one source.
+// the scenarios for the points of one source. It adds the lister tree, the files that git
+// tracks in the working folder, which the verb notes --tree of core reads.
 'use strict';
 
 const fs = require('node:fs');
@@ -119,6 +120,8 @@ function workflowChecks(core) {
     ledger: require('./lib/ledger.cjs')(lib),
     // The state of the result of the full suite, which findings round reads.
     suite: require('./lib/suite.cjs'),
+    // The files that git tracks in the working folder, which notes --tree reads.
+    tree: require('./lib/tracked-files.cjs')(lib),
     // The checks at the end of a Build session: no change outside a commit, and no Blocked:
     // line on a criterion without points.json.
     end: (io) => [...uncommitted(io), ...blocked.end(io)],

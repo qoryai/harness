@@ -13,7 +13,7 @@
 //   checks.cjs begin                         once, when a session has no run id
 //   checks.cjs panel --names <names> --files <file> [--group <group>] [--after <count>]
 //                                           before the members of a group start
-//   checks.cjs notes <agent> [--files <file>]   before an agent starts
+//   checks.cjs notes <agent> [--files <file> | --tree [--inputs <file>]]   before an agent starts
 //   checks.cjs fixes                         once per run, after `work-item show`
 //   checks.cjs destinations --inputs <file> <id>...   before a session reads destinations
 //   checks.cjs findings add <round> <agent> <file>   after report, on a reviewer of a change
