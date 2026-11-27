@@ -21,11 +21,16 @@ function moduleHome(plugin, env = {}) {
 
 // moduleFolders returns { name, folder } of each composed module, in the order of the names:
 // each folder of moduleHome, plugin included when it is under modules/, and none when
-// moduleHome is null. A link to a folder counts as a folder, because the home links each
-// module to its source, or holds a copy of it. A name that starts with a dot, an entry that is
-// no folder, and a folder that cannot be read count as no module.
+// moduleHome is null.
 function moduleFolders(plugin, env = {}) {
-  const parent = moduleHome(plugin, env);
+  return foldersIn(moduleHome(plugin, env));
+}
+
+// foldersIn returns { name, folder } of each module folder in parent, a modules folder, in the
+// order of the names, and none when parent is null. A link to a folder counts as a folder,
+// because the home links each module to its source, or holds a copy of it. A name that starts
+// with a dot, an entry that is no folder, and a folder that cannot be read count as no module.
+function foldersIn(parent) {
   if (!parent) return [];
   let names;
   try {
@@ -44,4 +49,4 @@ function moduleFolders(plugin, env = {}) {
     });
 }
 
-module.exports = { moduleFolders, moduleHome };
+module.exports = { moduleFolders, foldersIn };

@@ -11,7 +11,7 @@ const { changed } = require('./panel.cjs');
 const MOST_UNKNOWN = 20;
 
 function surfaces(io, file) {
-  const rules = readRules(io.plugin, io.env);
+  const rules = readRules(io.plugin);
   const paths = changed(path.resolve(io.cwd, file));
   const found = reach(rules, paths);
   const lines = found.reached.map((entry) => `Surface: ${entry.surface}, from the rules of ` +

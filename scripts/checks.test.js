@@ -5196,12 +5196,21 @@ const WEB_RULES = {
 // files is the file of the change in the working folder, and deep a folder that the home
 // and the working folder are in. deps runs the script from the core module of the home, as a
 // push check does, or with runtime set, from a plugin folder of a runtime, with a link to the
-// skill, as a session does: that plugin folder is under no modules/ folder.
-function surfaceSetup({ files, rules = { 'example-web': WEB_RULES }, runtime = false, deep = '' }) {
+// skill, as a session does: that plugin folder is under no modules/ folder. With linked set,
+// <home>/modules is a link to a folder beside the home. The env of deps has no
+// QORY_HARNESS_HOME, so a case that passes reads the home from the plugin folder alone.
+function surfaceSetup({ files, rules = { 'example-web': WEB_RULES }, runtime = false, deep = '',
+  linked = false }) {
   const root = path.join(tmp, `surfaces-${++folders}`, deep);
   const home = path.join(root, 'home');
   const work = path.join(root, 'work');
-  fs.mkdirSync(path.join(home, 'modules'), { recursive: true });
+  if (linked) {
+    fs.mkdirSync(path.join(root, 'linked-modules'), { recursive: true });
+    fs.mkdirSync(home);
+    fs.symlinkSync(path.join(root, 'linked-modules'), path.join(home, 'modules'));
+  } else {
+    fs.mkdirSync(path.join(home, 'modules'), { recursive: true });
+  }
   fs.mkdirSync(work);
   fs.symlinkSync(path.join(MODULES, 'core'), path.join(home, 'modules', 'core'));
   for (const [module, value] of Object.entries(rules)) {
@@ -5217,12 +5226,21 @@ function surfaceSetup({ files, rules = { 'example-web': WEB_RULES }, runtime = f
     fs.symlinkSync(path.join(MODULES, 'core', 'skills', 'running-a-workflow'),
       path.join(plugin, 'skills', 'running-a-workflow'));
   }
-  return {
-    home,
-    work,
-    deps: { cwd: work, artifacts: [], plugin, env: { ...process.env, QORY_HARNESS_HOME: home } },
-  };
+  const env = { ...process.env };
+  delete env.QORY_HARNESS_HOME;
+  return { root, home, work, deps: { cwd: work, artifacts: [], plugin, env } };
 }
+
+// The stop of surfaces when the plugin folder has no harness home.
+const NO_SURFACE_HOME = 'Run surfaces in a session that qory launched: QORY_HARNESS_HOME is ' +
+  'not set.';
+
+// A module of rules that maps every file to the surface decoy-surface: a line with decoy-surface
+// shows that surfaces read the folder that has this module.
+const DECOY_RULES = { 'decoy-module': { rules: [{ glob: '**', surface: 'decoy-surface' }] } };
+
+// surfaceLines runs surfaces with deps, and returns its exit status and lines.
+const surfaceLines = (deps) => call(deps, ['surfaces', '--files', 'files.txt']);
 
 test('surfaces: a session reads the rules of the modules of the harness home', () => {
   // The plugin folder of a runtime links one skill and has no file of rules beside it.
@@ -5353,13 +5371,63 @@ test('surfaces: rules in another form, wrong arguments and no home', () => {
     assert.match(wrong.err,
       /^Give surfaces --files <file>, the file that lists the paths of the change\.\n/);
   }
-  const env = { ...process.env };
-  delete env.QORY_HARNESS_HOME;
-  const runtime = surfaceSetup({ files: ['a.ts'], runtime: true }).deps;
-  const none = call({ ...runtime, env }, ['surfaces', '--files', 'files.txt']);
-  assert.equal(none.status, 3, none.out);
-  assert.equal(none.lines[0],
-    'Run surfaces in a session that qory launched: QORY_HARNESS_HOME is not set.');
+});
+
+test('surfaces: a start from a runtime plugin or from modules/core reads the rules of its home',
+  () => {
+    const decoy = surfaceSetup({ files: ['a.ts'], rules: DECOY_RULES });
+    for (const runtime of [true, false]) {
+      const { deps } = surfaceSetup({ files: ['app/orders/route.ts'], runtime });
+      // QORY_HARNESS_HOME of another home, and a home-like folder in the working folder,
+      // both with rules for every file: surfaces reads neither.
+      fs.mkdirSync(path.join(deps.cwd, '.qory'));
+      fs.symlinkSync(decoy.home, path.join(deps.cwd, '.qory', 'harness'));
+      const result = surfaceLines({ ...deps, env: { ...deps.env, QORY_HARNESS_HOME: decoy.home } });
+      assert.equal(result.status, 0, result.out);
+      assert.deepEqual(result.lines, [
+        'Surface: program-interface, from the rules of example-web: 1 file of the change.',
+        'Checked 1 file of the change against the surface rules of 1 module: 0 unknown.',
+      ], `runtime ${runtime}`);
+    }
+  });
+
+test('surfaces: a home only in QORY_HARNESS_HOME or in the working folder is not read', () => {
+  const decoy = surfaceSetup({ files: ['a.ts'], rules: DECOY_RULES });
+  // A plugin folder in no layout that qory composes: <root>/plain, with the skill linked.
+  const { root, work, deps } = surfaceSetup({ files: ['a.ts'] });
+  const plain = path.join(root, 'plain');
+  fs.mkdirSync(path.join(plain, 'skills'), { recursive: true });
+  fs.symlinkSync(path.join(MODULES, 'core', 'skills', 'running-a-workflow'),
+    path.join(plain, 'skills', 'running-a-workflow'));
+  const env = { ...deps.env, QORY_HARNESS_HOME: decoy.home };
+  const fromEnv = surfaceLines({ ...deps, plugin: plain, env });
+  assert.equal(fromEnv.status, 3, fromEnv.out);
+  assert.equal(fromEnv.lines[0], NO_SURFACE_HOME);
+  // A copy of a home at .qory/harness of the working folder, which is also the folder that
+  // the script runs in.
+  fs.mkdirSync(path.join(work, '.qory'));
+  fs.symlinkSync(decoy.home, path.join(work, '.qory', 'harness'));
+  const fromWork = surfaceLines({ ...deps, plugin: plain });
+  assert.equal(fromWork.status, 3, fromWork.out);
+  assert.equal(fromWork.lines[0], NO_SURFACE_HOME);
+});
+
+test('surfaces: a home whose modules is a link, or is missing, stops with exit 3', () => {
+  const decoy = surfaceSetup({ files: ['a.ts'], rules: DECOY_RULES });
+  const stops = (deps, label) => {
+    for (const env of [deps.env, { ...deps.env, QORY_HARNESS_HOME: decoy.home }]) {
+      const result = surfaceLines({ ...deps, env });
+      assert.equal(result.status, 3, `${label}: ${result.out}`);
+      assert.equal(result.lines[0], NO_SURFACE_HOME, label);
+    }
+  };
+  // The linked modules folder has core and the rules of example-web, so only the link stops
+  // the read.
+  stops(surfaceSetup({ files: ['a.ts'], linked: true, runtime: true }).deps, 'runtime, link');
+  stops(surfaceSetup({ files: ['a.ts'], linked: true }).deps, 'modules/core, link');
+  const missing = surfaceSetup({ files: ['a.ts'], runtime: true });
+  fs.renameSync(path.join(missing.home, 'modules'), path.join(missing.root, 'moved-modules'));
+  stops(missing.deps, 'runtime, no modules');
 });
 
 test('panel: surface rules skip no member of a surface module', () => {

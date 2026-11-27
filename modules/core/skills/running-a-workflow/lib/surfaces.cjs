@@ -1,5 +1,5 @@
 // The surface rules of the modules of a composed harness. A module may ship surface-rules.json
-// at the top of its folder, as lib/module-folders.cjs finds it, in the form of
+// at the top of its folder in <home>/modules, in the form of
 // schemas/surface-rules.schema.json: rows that each map a glob to a surface, the part of the
 // product that a file of a change reaches, such as browser-screens. A rule says only what a
 // file reaches. A file that no rule matches is unknown.
@@ -10,7 +10,8 @@ const path = require('node:path');
 
 const { Missing, NAME } = require('./base.cjs');
 const { compileGlob } = require('./globs.cjs');
-const { moduleFolders, moduleHome } = require('./module-folders.cjs');
+const { foldersIn } = require('./module-folders.cjs');
+const { pluginHome } = require('./plugin.cjs');
 const schema = require('./schema.cjs');
 
 const RULES_FILE = 'surface-rules.json';
@@ -21,21 +22,25 @@ const MAX_RULES_BYTES = 64 * 1024;
 
 const FIX = 'Fix the surface rules of a module, then compose the harness with qory again.';
 
-// readRules returns { module, rows } for each module folder that moduleFolders finds for plugin
-// and env, whose name is a module name and that has RULES_FILE, in the order of the names. Each
-// row is { glob, surface, pattern }, in the order of the file. With no place to find modules,
-// a plugin folder that is not under modules/ and no QORY_HARNESS_HOME, it throws a Missing
-// whose fix is to run surfaces in a session that qory launched. A file that is no regular
-// file, has more than MAX_RULES_BYTES, is no JSON or breaks the schema is a Missing: the
-// module is at fault, not the change.
-function readRules(plugin, env) {
-  if (!moduleHome(plugin, env)) {
+// readRules returns { module, rows } for each folder in <home>/modules whose name is a module
+// name and that has RULES_FILE, in the order of the names, where home is the harness home of
+// plugin as pluginHome finds it. Each row is { glob, surface, pattern }, in the order of the
+// file. The home comes only from the path that started the script, never from
+// QORY_HARNESS_HOME or the working folder, so that the rules are those of the harness that
+// runs. With no home, it throws a Missing whose fix is to run surfaces in a session that qory
+// launched. A file that is no regular file, has more than MAX_RULES_BYTES, is no JSON or breaks
+// the schema is a Missing: the module is at fault, not the change.
+function readRules(plugin) {
+  const home = pluginHome(plugin);
+  if (!home) {
+    // shortcut: this first line still names QORY_HARNESS_HOME, which readRules does not read;
+    // replace it once its new wording is agreed.
     throw new Missing('Run surfaces in a session that qory launched: QORY_HARNESS_HOME is not ' +
       'set.');
   }
   const loaded = schema.load(SCHEMAS, 'surface-rules');
   const rules = [];
-  for (const { name: module, folder } of moduleFolders(plugin, env)
+  for (const { name: module, folder } of foldersIn(path.join(home, 'modules'))
     .filter(({ name }) => NAME.test(name))) {
     const file = path.join(folder, RULES_FILE);
     // O_NONBLOCK keeps the open of a named pipe from waiting for a writer.

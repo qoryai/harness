@@ -301,8 +301,8 @@ offers the command. `end --offline` checks no such Source.
 
 A surface is a part of the product that a change can reach, such as `browser-screens`, the
 screens in a browser, or `program-interface`, the interface that other programs call. A
-module can ship surface rules in `surface-rules.json` at the top of its folder, which the
-harness home has at `$QORY_HARNESS_HOME/modules/<module>/`:
+module can ship surface rules in `surface-rules.json` at the top of its folder in the
+harness home, `<home>/modules/<module>/`:
 
 ```json
 {"rules": [
@@ -319,6 +319,13 @@ file sets the surface of that file. A file that the rules of two modules match r
 surface of each. A rule says only what a file reaches. A file that no rule matches is
 unknown. `checks.cjs surfaces` lists the surfaces that the files of a change reach.
 `panel` reads no surface rules: it selects the members of a group by their paths alone.
+
+`surfaces` reads the rules of the harness home that `checks.cjs` starts from, and of no
+other place. A session starts it from `<home>/<runtime>/plugin`, such as
+`<home>/claude/plugin`, and a push check from `<home>/modules/core`. In both, `<home>` is
+two folders up, and `<home>/modules` must be a folder, not a link. `surfaces` reads no rules
+from `QORY_HARNESS_HOME` and none from the working folder. With no such home, it stops with
+exit 3.
 
 A file of rules that is no regular file of at most 64 KB, is not valid JSON or breaks the
 schema stops `surfaces` with exit 3 and the fix "Fix the surface rules of a module, then
