@@ -14,6 +14,7 @@
 //   checks.cjs panel --names <names> --files <file> [--group <group>] [--after <count>]
 //                                           before the members of a group start
 //   checks.cjs notes <agent> [--files <file> | --tree [--inputs <file>]]   before an agent starts
+//   checks.cjs surfaces --files <file>       for the files of a change, the surfaces they reach
 //   checks.cjs fixes                         once per run, after `work-item show`
 //   checks.cjs destinations --inputs <file> <id>...   before a session reads destinations
 //   checks.cjs findings add <round> <agent> <file>   after report, on a reviewer of a change
@@ -205,6 +206,19 @@
 // role-notes.json or roles.json in another form, with the fix "Compose the harness with qory
 // again", and for a role note whose SKILL.md is a link or has no front matter.
 //
+// surfaces reads the surface rules of the modules, surface-rules.json at the top of each
+// module folder that lib/module-folders.cjs finds: the folders beside a plugin folder under
+// modules/, else those of $QORY_HARNESS_HOME/modules, and with neither it exits 3. The file
+// has the form of schemas/surface-rules.schema.json: rows that each map a glob to a surface,
+// such as browser-screens. --files is read as for panel. For each module, the first of its
+// rows whose glob matches a path sets the surface that the path reaches by that module's
+// rules, and a path that the rules of two modules match reaches the surface of each. surfaces
+// prints a "Surface:" line for each surface that a path reaches, with the module of its rule
+// and the count of its paths, and an "Unknown:" line for each path that no rule matches, at
+// most 20 and then one line with the count of the rest. A file of rules that is no regular
+// file of at most 64 KB, is no JSON or breaks its schema exits 3, with the fix "Fix the
+// surface rules of a module". surfaces writes no file.
+//
 // fixes runs `work-item show` with /qory/qory or qory, as end does, and reads `verdict`, the
 // work item's newest verdict, which may come from an earlier run or stage. When that verdict
 // is changes-requested, and index.json of the artifact folder lists its version under the
@@ -287,9 +301,9 @@
 // lock, step and resume reach the network, through qory: lock pushes the lock, and lock
 // --verify pulls it in a run. Of the environment, the script passes PATH and the rest to
 // qory, end and lock --verify read QORY_RUN_ID, step and resume read it with QORY_SESSION
-// as the id of the session, panel and notes read QORY_HARNESS_HOME, and so may the checks
-// of the modules that check and end run, such as for roles.json of that home, lock and lock
-// --verify pass the environment to lock.files and lock.folder of the type, which may read
+// as the id of the session, panel, notes and surfaces read QORY_HARNESS_HOME, and so may the
+// checks of the modules that check and end run, such as for roles.json of that home, lock and
+// lock --verify pass the environment to lock.files and lock.folder of the type, which may read
 // more of it, and the script reads HOME, the home folder, which the check of machine paths
 // reports as a finding when it has two or more parts, such as /home/sam, or is /root. A
 // general folder such as /tmp, or no HOME, adds no refused folder. check, push, end and end
@@ -326,6 +340,7 @@ const VERBS = {
   ...require('./verbs/end.cjs').verbs,
   ...require('./verbs/ledger.cjs').verbs,
   ...require('./verbs/notes.cjs').verbs,
+  ...require('./verbs/surfaces.cjs').verbs,
 };
 
 // missingFindings returns the findings of a Missing: its message with the lines of more
