@@ -1321,20 +1321,20 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   manifest differs from the lock." on a difference, "Lock the checks again: the lock has no
   step manifest." without one, "Lock the checks again: the lock records no build plan."
   without `build_plan`, "Lock the checks again: the step manifest has no put_back.", "Lock
-  the checks again: the step manifest has a repository with no locked file." and "Lock the
-  checks again: the step manifest has a path with //.", which `lock` gives too, as git finds
-  no file at such a path, and "Restore the history of example-org/web on its HEAD, then
-  verify again." when a further base is no ancestor of the HEAD of that repository. A plan
-  version that `index.json` lists with another SHA-256 than the lock records gives "Lock the
-  checks again: index.json lists another SHA-256 of build-plan version 1.", and a plan file
-  with other bytes than the lock records "Report to a member: the bytes of build-plan
-  version 1 differ from the lock.". Without the plan, as in Verify, whose `index.json` may
-  list no build plan and where a version that it does not list is no finding, the manifest
-  counts as written when every step has one Result file, with "Lock the checks again: the
-  steps of the step manifest have 2 Result files." otherwise, and each file of `keep` is no
-  locked file and lies in a folder of `put_back.folders`, with "Lock the checks again:
-  put_back.keep of the step manifest has a locked file." or "... has a file of no check
-  folder." otherwise.
+  the checks again: the step manifest has a repository with no locked file.", also for a
+  step whose `repository` has no locked file, and "Lock the checks again: the step manifest
+  has a path with //.", which `lock` gives too, as the lock lists each path in one spelling,
+  and "Restore the history of example-org/web on its HEAD, then verify again." when a
+  further base is no ancestor of the HEAD of that repository. A plan version that
+  `index.json` lists with another SHA-256 than the lock records gives "Lock the checks
+  again: index.json lists another SHA-256 of build-plan version 1.", and a plan file with
+  other bytes than the lock records "Report to a member: the bytes of build-plan version 1
+  differ from the lock.". Without the plan, as in Verify, whose `index.json` may list no
+  build plan and where a version that it does not list is no finding, the manifest counts as
+  written when every step has one Result file, with "Lock the checks again: the steps of the
+  step manifest have 2 Result files." otherwise, and each file of `keep` is no locked file
+  and lies in a folder of `put_back.folders`, with "Lock the checks again: put_back.keep of
+  the step manifest has a locked file." or "... has a file of no check folder." otherwise.
   In a walled run, qory runs the push check of the type
   before Qory Apiary stores the lock, and a lock that fails the check is not stored. A file
   that is missing or cannot be read, a path that leads outside the working folder, passes a
@@ -4652,6 +4652,8 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   `qory.step_results`, `run locked` then exits 3 with "Run Verify on a qory that writes
   qory.workflow.name: the rule for Build's commits stops run locked.", and the same cause. A
   workflow that the list lacks, such as `verify-a-ticket`, reads its step results as before.
+  A review session with no `qory.step_results`, as in an older Verify, ends `run locked` on
+  "Run Verify on a qory that runs the locked checks before the session." before this rule.
   In Verify, whose `inputs.json` has `qory.step_results`, `run locked` runs no check.
   It reads no build plan, which the start of Verify lacks: the Result file of each check
   is the `result_file` of its step in the step manifest, an untracked Result file is no
@@ -4700,14 +4702,17 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   committed link on a folder of its path, such as `out` to `fake/` beside a committed
   `fake/junit.xml`, by the mode 120000 that `git ls-tree` lists: `git ls-tree` of the file
   descends through no link. The line names the Result file, not the link. A path with `//`
-  is looked up without it, and a git fault in the look-up, a failed `git ls-tree` or a
-  further repository whose HEAD git cannot read, is red with no result: "Report to a member:
-  git failed on the commit under review for the locked check of ac-1.", with a cause line
-  such as "The HEAD of example-org/web could not be read, so the check has no result.". A
-  step container that lacks a tool gives "Report to a member: the step container lacks a
-  tool that the locked check of ac-1 needs.", a signal "Fix the code so that the locked
-  check of ac-1 ends with no signal, or report to a member.", and another exit than 0 with
-  no failed test "Fix the code so that the locked check of ac-1 exits 0, or report to a
+  or a `/` at its end is looked up without them, and a git fault in the look-up, a failed
+  `git ls-tree` or a further repository whose HEAD git cannot read, is red with no result:
+  "Report to a member: git failed on the commit under review for the locked check of ac-1.",
+  with a cause line such as "The HEAD of example-org/web could not be read, so the check has
+  no result.". A step whose `repository` has no locked file, or a Result file below
+  `.qory/repositories/` in no repository of a locked file, is red with no result too:
+  "Report to a member: the step of the locked check of ac-1 uses a repository with no locked
+  file.". A step container that lacks a tool gives "Report to a member: the step container
+  lacks a tool that the locked check of ac-1 needs.", a signal "Fix the code so that the
+  locked check of ac-1 ends with no signal, or report to a member.", and another exit than 0
+  with no failed test "Fix the code so that the locked check of ac-1 exits 0, or report to a
   member.". A
   step that ran out of memory is red with "Make the code that the locked check of ac-1 runs
   use less memory, or report to a member.", and a timeout with "Make the code that the

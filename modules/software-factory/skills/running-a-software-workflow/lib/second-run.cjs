@@ -135,12 +135,13 @@ module.exports = (lib) => {
 
   const short = (commit) => commit.slice(0, 12);
 
-  // manifestOf returns { kept, again, minutes, results } of the step manifest of lock, as
-  // readLock returns it: kept is the set of the paths of put_back.keep, each from the top of
-  // the run's repository, a path of a further repository below its folder; again is the set of
-  // the ids of put_back.steps, the checks that run a second time; minutes maps the id of each
-  // step to its minutes, the limit that qory gave it, and results to its result_file. A lock
-  // with no step manifest has none of them.
+  // manifestOf returns { kept, again, minutes, results, repositories } of the step manifest
+  // of lock, as readLock returns it: kept is the set of the paths of put_back.keep, each from
+  // the top of the run's repository, a path of a further repository below its folder; again
+  // is the set of the ids of put_back.steps, the checks that run a second time; minutes maps
+  // the id of each step to its minutes, the limit that qory gave it, results to its
+  // result_file, and repositories to its repository. A lock with no step manifest has none of
+  // them.
   function manifestOf(lock) {
     const manifest = isObject(lock.data.step_manifest) ? lock.data.step_manifest : {};
     const putBack = isObject(manifest.put_back) ? manifest.put_back : {};
@@ -160,6 +161,8 @@ module.exports = (lib) => {
         .filter((one) => typeof one === 'string')),
       minutes: new Map(steps.filter((one) => Number.isInteger(one.minutes) && one.minutes > 0)
         .map((one) => [one.id, one.minutes])),
+      repositories: new Map(steps.filter((one) => typeof one.repository === 'string')
+        .map((one) => [one.id, one.repository])),
     };
   }
 

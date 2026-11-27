@@ -187,11 +187,14 @@ than `source.json` lists. A Result file that the commit under review has is red 
 of the check, and so is a committed link on a folder of its path. A git fault in that
 look-up, a failed `git ls-tree` or a further repository whose HEAD git cannot read, is red
 with no result: "Report to a member: git failed on the commit under review for the locked
-check of ac-1." In a session whose input file or file of `--inputs`
-has `qory.review_session` or `qory.step_results`, every other kind of `run` exits 3 with its
-kind in "Run lint in Build: a review session runs no command from the checkout.", and
-`probe` with "Run probe in Build: a review session runs no command from the checkout." `run
-locked` then reads only `$QORY_HARNESS_HOME/inputs.json`, and exits 3 without it.
+check of ac-1." So is a step whose `repository` has no locked file, or a Result file below
+`.qory/repositories/` in no repository of a locked file: "Report to a member: the step of
+the locked check of ac-1 uses a repository with no locked file." In a session whose input
+file or file of `--inputs` has `qory.review_session` or `qory.step_results`, every other
+kind of `run` exits 3 with its kind in "Run lint in Build: a review session runs no command
+from the checkout.", and `probe` with "Run probe in Build: a review session runs no command
+from the checkout." `run locked` then reads only `$QORY_HARNESS_HOME/inputs.json`, and exits
+3 without it.
 
 In a later round of a workflow that `branch-commits.json` of `running-a-software-workflow`
 lists, such as `write-acceptance-checks`, the checkout can have Build's commits: its start
@@ -203,7 +206,9 @@ locked checks first.", and `run locked` with "Run no check on this checkout: Ver
 locked checks first.". `probe` then ends with "Checked nothing: the rule for Build's commits
 stops probe.". A `qory.workflow` with no `name` puts every workflow under the rule,
 and in Verify, off the base, `run locked` then exits 3 with "Run Verify on a qory that
-writes qory.workflow.name: the rule for Build's commits stops run locked."
+writes qory.workflow.name: the rule for Build's commits stops run locked." A review session
+with no `qory.step_results` ends `run locked` on "Run Verify on a qory that runs the locked
+checks before the session." first.
 
 ## Preflight
 

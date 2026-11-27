@@ -181,6 +181,8 @@ module.exports = (lib) => {
       otherPass: (place, pass) => [`Report to a member: the result of ${check} is of another ` +
         'run of the step.', `${place} has another pass than ${pass}, so the check has no ` +
         'result.'],
+      foreign: (cause) => [`Report to a member: the step of ${check} uses a repository with no ` +
+        'locked file.', `${cause}, so the check has no result.`],
       unread: (call) => [`Report to a member: git failed on the commit under review for ${check}.`,
         `${call}, so the check has no result.`],
       committed: (brief, file) => [`Remove ${brief} from the commit: the locked checks write it.`,
@@ -398,11 +400,12 @@ module.exports = (lib) => {
   // names no setting. committed is the path of the Result file shortened for a first line when
   // the commit under review has that file, else null: then its bytes in the step container can
   // be the committed ones, and the check is red. unread is the failed call of git when the
-  // look-up of the Result file in that commit failed: the check is red with no result. A call
+  // look-up of the Result file in that commit failed, and foreign the cause of a step whose
+  // repository has no locked file (foreignOf of run): either check is red with no result. A call
   // again reads the same results, so no line asks for one.
   function readStep({
     dir, place, id, pass, criterion, resultFile, minutes, fromLock, locked, what, log,
-    committed = null, unread = null,
+    committed = null, unread = null, foreign = null,
   }) {
     const check = lockedWords(criterion);
     const Check = `The locked check of ${criterion}`;
@@ -480,8 +483,9 @@ module.exports = (lib) => {
     if (typeof refused === 'string' && refused.trim()) {
       return { ...red([qoryLine(refused)]), ...kept, changed };
     }
-    if (unread) {
-      return { ...red(words.unread(unread), { noResult: true, sha256, log: kept.log }), changed };
+    if (foreign || unread) {
+      return { ...red(foreign ? words.foreign(foreign) : words.unread(unread),
+        { noResult: true, sha256, log: kept.log }), changed };
     }
     if (committed) return { ...red(words.committed(committed, resultFile)), ...kept, changed };
     const text = present === true && typeof data.result_file.sha256 === 'string'

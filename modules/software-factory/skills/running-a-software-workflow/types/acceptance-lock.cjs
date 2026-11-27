@@ -800,13 +800,13 @@ module.exports = (lib) => {
       return [`${AGAIN}the step manifest has no put_back.`, 'qory runs the second run from ' +
         'put_back, which the lock writes.'];
     }
-    // git finds no file at a path with //, which the agreed schema allows.
+    // The agreed schema allows a path with //, and the lock writes each path normalized.
     const doubled = [...manifest.steps.flatMap((step) => [step.result_file,
       ...step.read_only.map((one) => one.path)]), ...put.folders.map((one) => one.path),
     ...put.keep.map((one) => one.path)].find((one) => one.includes('//'));
     if (doubled !== undefined) {
-      return [`${AGAIN}the step manifest has a path with //.`, `${doubled} has //, and git ` +
-        'finds no file at such a path.'];
+      return [`${AGAIN}the step manifest has a path with //.`, `${doubled} has //, and the ` +
+        'lock lists each path in one spelling.'];
     }
     const unknown = put.steps.find((id) => !ids.includes(id));
     if (unknown !== undefined) {
@@ -823,6 +823,13 @@ module.exports = (lib) => {
       const real = realOf(top, path.relative(top, path.join(root, one.path)));
       return inside(real, realOf(top, path.relative(top, root))) ? real : null;
     };
+    const stranger = manifest.steps.find((step) => step.repository !== undefined &&
+      !homes.has(step.repository));
+    if (stranger) {
+      return [`${AGAIN}the step manifest has a repository with no locked file.`,
+        `Step ${stranger.id} runs in ${stranger.repository}, and no locked file has that ` +
+        'repository.'];
+    }
     for (const one of [...readOnly, ...put.keep]) {
       if (one.repository !== undefined && !homes.has(one.repository)) {
         return [`${AGAIN}the step manifest has a repository with no locked file.`,

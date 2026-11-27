@@ -57,6 +57,9 @@ const NO_STEPS = ['Run Verify on a qory that runs the locked checks before the s
   '$QORY_HARNESS_HOME/inputs.json has no member qory.step_results, so the locked checks have ' +
   'no results.'];
 
+// The folder of the further repositories of a run, below the working folder.
+const FURTHER = '.qory/repositories';
+
 module.exports = (lib) => {
   const { Missing, cut, isObject, plural, quote } = lib;
   const runner = require('../lib/runner.cjs')(lib);
@@ -107,6 +110,11 @@ module.exports = (lib) => {
     const fromHome = kind === 'locked' && (io.env.QORY_RUN_ID || member);
     const read = fromHome ? null : starts.readStart(io.cwd, given, io.env);
     if (read && read.review && kind !== 'locked') throw starts.inReview(kind, read.review, true);
+    // A review session with no step results ends on NO_STEPS before the rule: its run locked
+    // reads no results, on the base or off it.
+    if (member === 'review_session' && !starts.sessionOf(io, 'run locked').folder) {
+      throw new Missing(NO_STEPS[0], [NO_STEPS[1]]);
+    }
     branches.stopOff(io, `run ${kind}`);
     const home = fromHome || (read && read.review) ? starts.homeStart(io, given, artifacts)
       : null;
@@ -403,12 +411,13 @@ module.exports = (lib) => {
   // limit of a check is the minutes of its step in the step manifest, else minutes, and its
   // Result file the result_file of that step, which qory copied, else resultFile.
   // A check whose Result file the commit under review has is red (committedOf), and so is a
-  // check whose Result file git cannot look up, with no result.
+  // check whose Result file git cannot look up, or whose step has a repository with no locked
+  // file (foreignOf), with no result.
   function readChecks({ io, lock, record, resultFile, minutes, values, steps, work }, pass,
     checks) {
     const ids = new Map(secondRuns.stepIds(lock.data.checks)
       .map((id, at) => [lock.data.checks[at], id]));
-    const { minutes: limits, results: files } = secondRuns.manifestOf(lock);
+    const { minutes: limits, results: files, repositories } = secondRuns.manifestOf(lock);
     const support = lock.data.support || [];
     const shown = (file) => secrets.shown(file, values);
     const swapped = [];
@@ -424,11 +433,12 @@ module.exports = (lib) => {
     const results = checks.map((check, place) => {
       const id = ids.get(check);
       const file = files.has(id) ? files.get(id) : resultFile;
-      const seen = committedOf(io.env, work, lock, file);
+      const foreign = foreignOf(lock, repositories.get(id), file);
+      const seen = foreign ? false : committedOf(io.env, work, lock, file);
       const got = runner.readStep({ dir: path.join(steps, pass, id), place: `${pass}/${id}`,
         id, pass, criterion: check.criterion, resultFile: shown(file),
         committed: seen === true ? quote(secondRuns.brief(shown(file))) : null,
-        unread: typeof seen === 'string' ? seen : null,
+        unread: typeof seen === 'string' ? seen : null, foreign,
         minutes: limits.get(id) || minutes, fromLock: limits.has(id),
         what: lock.what,
         locked: locked.map((file) => ({ ...file,
@@ -459,10 +469,10 @@ module.exports = (lib) => {
   // it counts at the HEAD of that repository, and any other file at the commit of work. git
   // ls-tree of the file lists nothing for an absent file and descends through no link, so a
   // link such as out -> fake/, beside a committed fake/results.xml, is found by the mode
-  // 120000 that git ls-tree lists for a folder of the path. git finds no file at a path with
-  // //, so the path is normalized first.
+  // 120000 that git ls-tree lists for a folder of the path. The path is normalized first, with
+  // no / at its end, so that a path with // or ./ has the folder of its further repository.
   function committedOf(env, work, lock, given) {
-    const file = path.posix.normalize(given);
+    const file = trimmed(given);
     const further = lock.files.map((one) => one.folder)
       .find((folder) => folder && file.startsWith(`${folder}/`));
     const top = further ? path.join(work.top, further) : work.top;
@@ -491,6 +501,28 @@ module.exports = (lib) => {
     const listed = list(folders);
     if (typeof listed === 'string') return listed;
     return listed.some((entry) => entry.startsWith('120000 '));
+  }
+
+  // trimmed returns file, a Result file of the step manifest, normalized and with no / at its
+  // end.
+  const trimmed = (file) => path.posix.normalize(file).replace(/\/+$/, '');
+
+  // foreignOf returns the cause of a step of the step manifest, of the repository repository
+  // and the Result file file, that the lock has no locked file of the repository for, or
+  // null: a step whose repository is no repository of a locked file, or whose Result file
+  // lies below the folder of the further repositories and in no folder of a locked file. The
+  // lock writes no such step, so qory ran one of a manifest that no lock wrote.
+  function foreignOf(lock, repository, file) {
+    const folders = lock.files.map((one) => one.folder).filter(Boolean);
+    const names = new Set(folders.map((one) => one.split('/').slice(2).join('/').toLowerCase()));
+    if (typeof repository === 'string' && !names.has(repository.toLowerCase())) {
+      return `Its step runs in ${repository}, and no locked file has that repository`;
+    }
+    const at = trimmed(file);
+    if (at.startsWith(`${FURTHER}/`) && !folders.some((one) => at.startsWith(`${one}/`))) {
+      return `${file} lies in no repository of a locked file`;
+    }
+    return null;
   }
 
   // runChecks runs checks, entries of the lock, in the folder cwd, a checkout whose locked

@@ -735,12 +735,15 @@ test('lock stops on a step manifest that breaks a rule of qory', () => {
   assert.deepEqual(broken((doc) => { delete doc.put_back; }), [
     'Lock the checks again: the step manifest has no put_back.',
     'qory runs the second run from put_back, which the lock writes.']);
+  assert.deepEqual(broken((doc) => { doc.steps[0].repository = WEB; }),
+    ['Lock the checks again: the step manifest has a repository with no locked file.',
+      `Step ac-4-1 runs in ${WEB}, and no locked file has that repository.`]);
   assert.deepEqual(broken((doc) => { doc.put_back.keep.push({ repository: WEB, path: 'a' }); }),
     ['Lock the checks again: the step manifest has a repository with no locked file.',
       `a is a path of ${WEB}, and no locked file has that repository.`]);
   // A path with //, which the agreed schema allows and git reads as no file, in any place.
   const DOUBLED = (place) => ['Lock the checks again: the step manifest has a path with //.',
-    `${place} has //, and git finds no file at such a path.`];
+    `${place} has //, and the lock lists each path in one spelling.`];
   assert.deepEqual(broken((doc) => { doc.steps[0].result_file = 'reports//checks.xml'; }),
     DOUBLED('reports//checks.xml'));
   assert.deepEqual(broken((doc) => { doc.steps[0].read_only[0].path = 'checks//a.ts'; }),
@@ -1775,7 +1778,7 @@ test('lock --verify fails on a step manifest that the lock and its build plan do
   const doubled = clone(LOCK);
   doubled.step_manifest.steps[0].result_file = 'reports//checks.xml';
   fails(doubled, ['Lock the checks again: the step manifest has a path with //.',
-    '  reports//checks.xml has //, and git finds no file at such a path.']);
+    '  reports//checks.xml has //, and the lock lists each path in one spelling.']);
   // Other minutes from 1 to 60 come from the settings of the run that made the lock.
   const longer = clone(LOCK);
   longer.step_manifest.steps[0].minutes = 60;
@@ -1851,8 +1854,9 @@ test('lock --verify takes the Result file and keep from the lock where its plan 
     'lock gives "npm test -- checks/corrected-reply.check.ts".');
   fails((one) => { one.steps[0].id = 'ac-5-1'; one.put_back.steps = ['ac-5-1']; },
     '  /steps/0/id is "ac-5-1", and the lock gives "ac-4-1".');
-  fails((one) => { one.steps[0].repository = WEB; }, `  /steps/0/repository is "${WEB}", and ` +
-    'the lock gives null.');
+  // A step of a repository with no locked file breaks a rule before the comparison.
+  fails((one) => { one.steps[0].repository = WEB; }, `  Step ac-4-1 runs in ${WEB}, and no ` +
+    'locked file has that repository.');
   fails((one) => { one.steps[0].read_only.pop(); }, '  /steps/0/read_only/1 is null, and the ' +
     `lock gives {"path":"${SUPPORT_PATH}"}.`);
   fails((one) => { one.put_back.folders.pop(); }, '  /put_back/folders/1 is null, and the lock ' +

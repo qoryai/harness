@@ -122,11 +122,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   checks write it.`. qory's `stop` and `refused` lines are cut to 100 characters with their
   control characters escaped. A committed link on a folder of the path of the Result file,
   such as `out` to `fake/` beside a committed `fake/junit.xml`, is red with that line too.
-  A Result file with `//` in its path is looked up without it, and a git fault in that
-  look-up, a failed `git ls-tree` or a further repository whose HEAD git cannot read, is red
-  with no result, with "Report to a member: git failed on the commit under review for the
-  locked check of ac-1.". `lock` and `lock --verify` stop on a step manifest with `//` in a
-  path, with "Lock the checks again: the step manifest has a path with //.".
+  A Result file with `//` or a `/` at the end of its path is looked up without them, and a
+  git fault in that look-up, a failed `git ls-tree` or a further repository whose HEAD git
+  cannot read, is red with no result, with "Report to a member: git failed on the commit
+  under review for the locked check of ac-1.". `lock` and `lock --verify` stop on a step
+  manifest with `//` in a path, with "Lock the checks again: the step manifest has a path
+  with //.", and on a step whose `repository` has no locked file. In Verify such a step, or
+  a Result file below `.qory/repositories/` in no repository of a locked file, is red with
+  no result: "Report to a member: the step of the locked check of ac-1 uses a repository
+  with no locked file.". A review session with no `qory.step_results` ends `run locked` on
+  "Run Verify on a qory that runs the locked checks before the session." before the rule for
+  Build's commits.
   In a review session, whose `$QORY_HARNESS_HOME/inputs.json` has `qory.review_session` or
   `qory.step_results`, with or without `QORY_RUN_ID`, or whose file of `--inputs` has one of
   them, `run targeted`, `run lint`, `run types` and `run build` exit 3 with the kind of the
