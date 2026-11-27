@@ -107,6 +107,14 @@ module.exports = (lib) => {
   // person writes it in qory.yaml.
   const setting = (kind) => `harness.extensions.software-factory.${KEY}.${kind} in qory.yaml`;
 
+  // pickLine returns the first line of a finding on the pick of kind: the fix, with the names
+  // of modules when the line keeps at most LINE characters, else with no name. The line after
+  // it has the names.
+  function pickLine(kind, modules) {
+    const full = `Set ${setting(kind)} to ${names(modules, 'or')}.`;
+    return [...full].length <= LINE ? full : `Set ${setting(kind)} to one module.`;
+  }
+
   // choose returns { lines, findings } for the offers of byKind and the picks of chosen: one
   // { kind, module, row } per kind that a module offers. A pick wins for its kind. Two modules
   // or more for a kind with no pick, and a pick of a module that offers no command for its
@@ -125,7 +133,7 @@ module.exports = (lib) => {
         if (picked) {
           lines.push({ kind, ...picked });
         } else if (offered.length) {
-          findings.push(`Set ${setting(kind)} to ${names(modules, 'or')}.\n${cut(pick, 40)} ` +
+          findings.push(`${pickLine(kind, modules)}\n${cut(pick, 40)} ` +
             `offers no ${kind} check command.`);
         } else {
           findings.push(`Remove harness.extensions.software-factory.${KEY}.${kind} from ` +
@@ -135,10 +143,8 @@ module.exports = (lib) => {
         lines.push({ kind, ...offered[0] });
       } else if (offered.length > 1) {
         const count = COUNTS[modules.length] || String(modules.length);
-        const full = `Set ${setting(kind)} to ${names(modules, 'or')}.`;
-        const first = [...full].length <= LINE ? full : `Set ${setting(kind)} to one module.`;
-        findings.push(`${first}\n${count} modules offer ${kind} check commands: ` +
-          `${names(modules, 'and')}.`);
+        findings.push(`${pickLine(kind, modules)}\n${count} modules offer ${kind} check ` +
+          `commands: ${names(modules, 'and')}.`);
       }
     }
     return { lines, findings };
@@ -161,15 +167,18 @@ module.exports = (lib) => {
 
   // moduleSource returns null when module offers command for kind, as offers reads the files of
   // the checkout of the check, or why not. A pick of another module for kind counts: the
-  // module of a pick is the one that offers kind. In a folder that is in no checkout, such as
-  // that of a push check, a row of any when counts.
+  // module of a pick is the one that offers kind. A push check, and a check in a folder that
+  // is in no checkout, take a row of any when. end --offline checks nothing here.
   // shortcut: a push check has no checkout, so a row of any when counts there; replace it when
   // qory gives the push check the list of files.
   // locked is the targeted command of the module followed by the folder of the locked checks.
   function moduleSource(context, kind, module, command) {
+    // end --offline runs no program and reads no variable but HOME, so it checks no such
+    // Source: the push check of the version checked it.
+    if (context.offline) return null;
     if (!context.moduleOffers) {
-      const files = context.workingFolder ? trackedFiles(context.workingFolder, process.env)
-        : null;
+      const files = context.mode === 'check' && context.workingFolder
+        ? trackedFiles(context.workingFolder, process.env) : null;
       const settings = context.extensions()['software-factory'];
       context.moduleOffers = { byKind: offers(moduleRows(context.plugin, process.env), files),
         chosen: picks(settings === undefined ? {} : settings) };

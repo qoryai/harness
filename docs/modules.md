@@ -244,17 +244,17 @@ explorer and the build planner. An exit with 1 ends the run before any agent sta
 destinations and gives its lines to the code explorer and the proposal writer, for the
 `## Commands` of the fast track. With `--inputs` of a run with no target, the verb reads no
 checkout and prints `No module offers check commands: the run has no target.`. An exit
-other than 0 gives them the line `No module offers check commands.`, because the first
-`plan-the-build` run stops on it. `planning-builds` and `writing-proposals` let a command
+other than 0 gives them the line `No module offers check commands.`, so a proposal then cites
+the commands of the repository. `planning-builds` and `writing-proposals` let a command
 of the repository win for its kind when it meets that kind's rules; else the planner copies
 the module's line, with `module: <name>` as Source.
 
 The check of `## Commands` of a build plan and of a proposal reads the same files for each
 Source `module: <name>`. The Source holds when that module offers the kind with that
 command, and no pick names another module for the kind. For `locked`, the command is the
-module's `targeted` command, a space and the folder. In a checkout, only the rows whose
-`when` applies count. A push check runs in a folder with no checkout, so there a row of any
-`when` counts.
+module's `targeted` command, a space and the folder. In the check of a session, only the
+rows whose `when` applies to its checkout count. A push check runs in a folder with no
+checkout, so there a row of any `when` counts. `end --offline` checks no such Source.
 
 ### The review of a change
 

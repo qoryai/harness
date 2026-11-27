@@ -5643,9 +5643,17 @@ test('commands: two modules for one kind need a pick in qory.yaml, and the pick 
   const long = commandModules({ 'typescript-checks': [{ kind: 'lint', when: ['package.json'],
     command: 'npx tsc' }], 'eslint-checks-strict': [{ kind: 'lint', when: ['package.json'],
     command: 'npx eslint .' }] });
-  assert.deepEqual(commands(long, commandCheckout(['package.json'])).lines, [
+  const longCheckout = commandCheckout(['package.json']);
+  assert.deepEqual(commands(long, longCheckout).lines, [
     'Set harness.extensions.software-factory.check_commands.lint in qory.yaml to one module.',
     '  Two modules offer lint check commands: eslint-checks-strict and typescript-checks.',
+  ]);
+  fs.mkdirSync(path.join(longCheckout, '.qory'));
+  fs.writeFileSync(path.join(longCheckout, '.qory/harness-report.json'), JSON.stringify({
+    extensions: { 'software-factory': { check_commands: { lint: 'eslint' } } } }));
+  assert.deepEqual(commands(long, longCheckout).lines, [
+    'Set harness.extensions.software-factory.check_commands.lint in qory.yaml to one module.',
+    '  eslint offers no lint check command.',
   ]);
 });
 
@@ -5670,10 +5678,10 @@ test('commands: a Source "module: <name>" holds only when that module offers the
   // With no module file, every Source of that form is false.
   fails(push(buildRow('npm run build', 'module: nextjs'), 'proposal', undefined,
     { plugin: commandModules({ nextjs: null }) }), falseSource);
-  // In a checkout, only the rows whose when applies count.
+  // A push check takes a row of any when, also in a folder that is in a checkout.
   const root = buildRow('npm run build', 'module: nextjs');
   commandCheckout(['pnpm-lock.yaml'], root);
-  fails(push(root, 'proposal', undefined, deps), falseSource);
+  passes(push(root, 'proposal', undefined, deps));
   // A pick of another module for the kind makes the Source false.
   const picked = withCommands(LINT, BUILD, '| full | `npx jest --ci` | none | module: jest |');
   passes(push(picked, 'proposal', undefined, deps));
@@ -5682,6 +5690,24 @@ test('commands: a Source "module: <name>" holds only when that module offers the
     extensions: { 'software-factory': { check_commands: { full: 'vitest' } } } }));
   fails(push(picked, 'proposal', undefined, deps),
     /^Set the Source of full in proposal\.md .* and harness\.extensions\.software-factory\.check_commands\.full in qory\.yaml picks vitest\./);
+});
+
+test('commands: a check in a checkout takes the rows whose when applies, end --offline none', () => {
+  const { LIBRARY } = require('../modules/core/skills/running-a-workflow/lib/registry.cjs');
+  const { moduleSource } = require(path.join(MODULES,
+    'software-factory/skills/running-a-software-workflow/lib/check-commands.cjs'))(LIBRARY);
+  const plugin = commandModules({ nextjs: COMMAND_ROWS.nextjs });
+  const context = (fields) => ({ plugin, extensions: () => ({}), ...fields });
+  const checkout = commandCheckout(['pnpm-lock.yaml']);
+  const inCheckout = context({ mode: 'check', workingFolder: checkout });
+  assert.equal(moduleSource(inCheckout, 'build', 'nextjs', 'pnpm run build'), null);
+  assert.equal(moduleSource(inCheckout, 'build', 'nextjs', 'npm run build'),
+    'module nextjs offers another build command');
+  // A push check takes every row; end --offline reads no checkout and checks no Source.
+  assert.equal(moduleSource(context({ mode: 'push', workingFolder: checkout }), 'build',
+    'nextjs', 'npm run build'), null);
+  assert.equal(moduleSource(context({ mode: 'check', offline: true, workingFolder: checkout }),
+    'build', 'remix', 'npm run build'), null);
 });
 
 test('commands: a locked row is the targeted command of its module and a folder', () => {
