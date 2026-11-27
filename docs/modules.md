@@ -183,6 +183,33 @@ agent in the run since its last passed report, or whose notes file of such a sta
 and so does `end --offline`. So a start without `--files`, which has no role
 note, takes no role note away from an earlier start. A blocked report needs no list.
 
+### Surface rules
+
+A surface is a part of the product that a change can reach, such as `browser-screens`, the
+screens in a browser, or `program-interface`, the interface that other programs call. A
+module can ship surface rules in `surface-rules.json` at the top of its folder, which the
+harness home has at `$QORY_HARNESS_HOME/modules/<module>/`:
+
+```json
+{"rules": [
+  {"glob": "**/pages/api/**", "surface": "program-interface"},
+  {"glob": "**/pages/**", "surface": "browser-screens"}
+]}
+```
+
+`schemas/surface-rules.schema.json` of `running-a-workflow` defines the form: at least one
+row, each with a glob and a surface name of lower-case letters, digits and hyphens. A glob
+matches from the top of the working folder, as for role notes, and has no braces, so a rule
+for `page.tsx` and `page.ts` is two rows. In one module's file, the first row that matches a
+file sets the surface of that file. A file that the rules of two modules match reaches the
+surface of each. A rule says only what a file reaches. A file that no rule matches is
+unknown. `checks.cjs surfaces` lists the surfaces that the files of a change reach.
+`panel` reads no surface rules: it selects the members of a group by their paths alone.
+
+A file of rules that is no regular file of at most 64 KB, is not valid JSON or breaks the
+schema stops `surfaces` with exit 3 and the fix "Fix the surface rules of a module, then
+compose the harness with qory again."
+
 ### The review of a change
 
 A change is reviewed in one of two ways, and the reviewers and their report are the same in
@@ -1156,6 +1183,13 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   path of the change. It exits with 1 when the disk has room for no member, and its first
   line is the fix: start no member, and end the run as "Failures" of `running-a-workflow`
   lists. It writes no file. No skill of the harness has a step that runs it.
+- `checks.cjs surfaces --files <file>`: prints a `Surface:` line for each surface that the
+  paths of `--files` reach, with the module of its rule and the count of its files, and an
+  `Unknown:` line for each path that no rule matches, at most 20 and then one line with
+  the count of the rest. `--files` is read as for `panel`. It reads the surface rules that
+  "Surface rules" lists and writes no file. It exits 0, or 3 when the file of `--files` or
+  a file of rules cannot be read or breaks its form, or when the session has no harness
+  home, and 2 on wrong arguments.
 - `checks.cjs fixes`: the session of a run alone runs it once, after a `qory work-item show`
   that exited with 0. It runs `work-item show` again and reads `verdict`, the work item's
   newest verdict, which can come from an earlier run or stage. The verdict counts only when

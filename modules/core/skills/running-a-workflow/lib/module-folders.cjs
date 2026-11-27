@@ -8,21 +8,24 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-// moduleFolders returns { name, folder } of each composed module, in the order of the names:
+// moduleHome returns the folder that holds the composed modules, or null:
 // - when plugin, the plugin folder, is a folder under modules/, as in a push check or in the
-//   source of the harness, each folder beside it, plugin included;
-// - else, when env sets QORY_HARNESS_HOME, each folder of $QORY_HARNESS_HOME/modules/;
-// - else none.
-// A link to a folder counts as a folder, because the home links each module to its source. A
-// name that starts with a dot, an entry that is no folder, and a folder that cannot be read
-// count as no module.
+//   source of the harness, the folder of plugin;
+// - else, when env sets QORY_HARNESS_HOME, $QORY_HARNESS_HOME/modules;
+// - else null.
+function moduleHome(plugin, env = {}) {
+  if (plugin && path.basename(path.dirname(plugin)) === 'modules') return path.dirname(plugin);
+  if (env.QORY_HARNESS_HOME) return path.join(env.QORY_HARNESS_HOME, 'modules');
+  return null;
+}
+
+// moduleFolders returns { name, folder } of each composed module, in the order of the names:
+// each folder of moduleHome, plugin included when it is under modules/, and none when
+// moduleHome is null. A link to a folder counts as a folder, because the home links each
+// module to its source. A name that starts with a dot, an entry that is no folder, and a
+// folder that cannot be read count as no module.
 function moduleFolders(plugin, env = {}) {
-  let parent = null;
-  if (plugin && path.basename(path.dirname(plugin)) === 'modules') {
-    parent = path.dirname(plugin);
-  } else if (env.QORY_HARNESS_HOME) {
-    parent = path.join(env.QORY_HARNESS_HOME, 'modules');
-  }
+  const parent = moduleHome(plugin, env);
   if (!parent) return [];
   let names;
   try {
@@ -41,4 +44,4 @@ function moduleFolders(plugin, env = {}) {
     });
 }
 
-module.exports = { moduleFolders };
+module.exports = { moduleFolders, moduleHome };

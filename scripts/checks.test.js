@@ -5164,6 +5164,173 @@ test('panel: a line of the file of the change may end in CR LF', () => {
   assert.equal(result.lines[0], 'Start: a-reviewer, 2 files of the change.');
 });
 
+// ---- surfaces -----------------------------------------------------------------------------
+
+// The surface rules of a module of a web application, as test data: routes and API pages
+// reach program-interface, and pages and the other files of a route segment reach
+// browser-screens. A glob has no braces, so each name and extension has its row.
+const EXTENSIONS = ['tsx', 'jsx', 'ts', 'js'];
+const SCREEN_FILES = ['page', 'layout', 'loading', 'error', 'not-found', 'template'];
+const WEB_RULES = {
+  rules: [
+    ...EXTENSIONS.map((ext) => ({ glob: `**/app/**/route.${ext}`, surface: 'program-interface' })),
+    { glob: '**/pages/api/**', surface: 'program-interface' },
+    ...SCREEN_FILES.flatMap((name) => EXTENSIONS.map((ext) => ({
+      glob: `**/app/**/${name}.${ext}`, surface: 'browser-screens' }))),
+    { glob: '**/pages/**', surface: 'browser-screens' },
+  ],
+};
+
+// surfaceSetup returns a composed home and a working folder: <home>/modules has a link to core
+// and a module example-web with each entry of rules as surface-rules.json, a string as it is.
+// files is the file of the change in the working folder. deps runs the script from the core
+// module of the home, as a push check does, or with runtime set, from a plugin folder of a
+// runtime, with a link to the skill, as a session does: that plugin folder is under no
+// modules/ folder.
+function surfaceSetup({ files, rules = { 'example-web': WEB_RULES }, runtime = false }) {
+  const root = path.join(tmp, `surfaces-${++folders}`);
+  const home = path.join(root, 'home');
+  const work = path.join(root, 'work');
+  fs.mkdirSync(path.join(home, 'modules'), { recursive: true });
+  fs.mkdirSync(work);
+  fs.symlinkSync(path.join(MODULES, 'core'), path.join(home, 'modules', 'core'));
+  for (const [module, value] of Object.entries(rules)) {
+    fs.mkdirSync(path.join(home, 'modules', module));
+    fs.writeFileSync(path.join(home, 'modules', module, 'surface-rules.json'),
+      typeof value === 'string' ? value : JSON.stringify(value));
+  }
+  fs.writeFileSync(path.join(work, 'files.txt'), files.map((one) => `${one}\n`).join(''));
+  let plugin = path.join(home, 'modules', 'core');
+  if (runtime) {
+    plugin = path.join(home, 'claude', 'plugin');
+    fs.mkdirSync(path.join(plugin, 'skills'), { recursive: true });
+    fs.symlinkSync(path.join(MODULES, 'core', 'skills', 'running-a-workflow'),
+      path.join(plugin, 'skills', 'running-a-workflow'));
+  }
+  return {
+    home,
+    work,
+    deps: { cwd: work, artifacts: [], plugin, env: { ...process.env, QORY_HARNESS_HOME: home } },
+  };
+}
+
+test('surfaces: a session reads the rules of the modules of the harness home', () => {
+  // The plugin folder of a runtime links one skill and has no file of rules beside it.
+  const { deps } = surfaceSetup({ files: ['app/orders/route.ts'], runtime: true });
+  const result = call(deps, ['surfaces', '--files', 'files.txt']);
+  assert.equal(result.status, 0, result.out);
+  assert.equal(result.lines[0],
+    'Surface: program-interface, from the rules of example-web: 1 file of the change.');
+});
+
+test('surfaces: a pages/api file maps to program-interface', () => {
+  const { deps } = surfaceSetup({
+    files: ['pages/api/orders.ts', 'pages/orders.tsx', 'app/orders/page.tsx', 'README.md'],
+  });
+  const result = call(deps, ['surfaces', '--files', 'files.txt']);
+  assert.equal(result.status, 0, result.out);
+  // The first row that matches sets the surface: **/pages/api/** comes before **/pages/**.
+  assert.deepEqual(result.lines, [
+    'Surface: program-interface, from the rules of example-web: 1 file of the change.',
+    'Surface: browser-screens, from the rules of example-web: 2 files of the change.',
+    'Unknown: README.md: no surface rule matches it.',
+    'Checked 4 files of the change against the surface rules of 1 module: 1 unknown.',
+  ]);
+});
+
+test('surfaces: a file that the rules of two modules match reaches the surface of each', () => {
+  const { deps } = surfaceSetup({
+    files: ['app/orders/route.ts', 'docs/orders.md'],
+    rules: { 'example-web': WEB_RULES,
+      'example-docs': { rules: [{ glob: '**/*.md', surface: 'manuals' },
+        { glob: '**/app/**', surface: 'program-interface' }] } },
+  });
+  const result = call(deps, ['surfaces', '--files', 'files.txt']);
+  assert.equal(result.status, 0, result.out);
+  assert.deepEqual(result.lines, [
+    'Surface: program-interface, from the rules of example-docs: 1 file of the change.',
+    'Surface: program-interface, from the rules of example-web: 1 file of the change.',
+    'Surface: manuals, from the rules of example-docs: 1 file of the change.',
+    'Checked 2 files of the change against the surface rules of 2 modules: 0 unknown.',
+  ]);
+});
+
+test('surfaces: with no rules, each file is unknown, and the list ends at 20 files', () => {
+  const files = Array.from({ length: 23 }, (one, at) => `src/file-${at + 1}.ts`);
+  const { deps } = surfaceSetup({ files, rules: {} });
+  const result = call(deps, ['surfaces', '--files', 'files.txt']);
+  assert.equal(result.status, 0, result.out);
+  assert.equal(result.lines.length, 22);
+  assert.equal(result.lines[0], 'Unknown: src/file-1.ts: no surface rule matches it.');
+  assert.equal(result.lines[19], 'Unknown: src/file-20.ts: no surface rule matches it.');
+  assert.equal(result.lines[20], 'Unknown: 3 more files of the change.');
+  assert.equal(result.lines[21], 'Checked 23 files of the change: no module has surface rules, ' +
+    'so each file is unknown.');
+});
+
+test('surfaces: rules in another form, wrong arguments and no home', () => {
+  const fix = 'Fix the surface rules of a module, then compose the harness with qory again.';
+  for (const [value, cause] of [
+    ['{', /cannot be read as JSON\.$/],
+    [{ rules: [{ glob: '**/app/**/{page,layout}.tsx', surface: 'browser-screens' }] },
+      /surface-rules\.json breaks its schema: /],
+    [{ rules: [{ glob: '**/pages/**', surface: 'Browser Screens' }] }, /breaks its schema: /],
+    [{ rules: [] }, /breaks its schema: /],
+    [{ rules: [{ glob: '**/pages/**' }] }, /breaks its schema: /],
+    [{ rules: WEB_RULES.rules, more: true }, /breaks its schema: /],
+  ]) {
+    const { deps } = surfaceSetup({ files: ['app/orders/route.ts'],
+      rules: { 'example-web': value } });
+    const result = call(deps, ['surfaces', '--files', 'files.txt']);
+    assert.equal(result.status, 3, result.out);
+    assert.equal(result.lines[0], fix);
+    assert.match(result.lines[1], cause);
+  }
+  // A folder in the place of the file.
+  const folder = surfaceSetup({ files: ['a.ts'], rules: {} });
+  fs.mkdirSync(path.join(folder.home, 'modules', 'example-web', 'surface-rules.json'),
+    { recursive: true });
+  const result = call(folder.deps, ['surfaces', '--files', 'files.txt']);
+  assert.equal(result.status, 3, result.out);
+  assert.match(result.lines[1], /is no regular file of at most 65536 bytes\.$/);
+  const { deps } = surfaceSetup({ files: ['a.ts'] });
+  for (const argv of [['surfaces'], ['surfaces', '--files'], ['surfaces', '--other', 'x'],
+    ['surfaces', '--files', 'files.txt', 'more']]) {
+    const wrong = call(deps, argv);
+    assert.equal(wrong.status, 2, argv.join(' '));
+    assert.match(wrong.err,
+      /^Give surfaces --files <file>, the file that lists the paths of the change\.\n/);
+  }
+  const env = { ...process.env };
+  delete env.QORY_HARNESS_HOME;
+  const runtime = surfaceSetup({ files: ['a.ts'], runtime: true }).deps;
+  const none = call({ ...runtime, env }, ['surfaces', '--files', 'files.txt']);
+  assert.equal(none.status, 3, none.out);
+  assert.equal(none.lines[0],
+    'Run surfaces in a session that qory launched: QORY_HARNESS_HOME is not set.');
+});
+
+test('panel: surface rules skip no member of a surface module', () => {
+  // screen-reviewer comes from the module browser-screens, and the rules of example-web map
+  // the route to program-interface alone. panel selects by paths, so each member starts, and
+  // a file of rules that is no JSON changes nothing.
+  for (const rules of [{ 'example-web': WEB_RULES }, { 'example-web': '{' }]) {
+    const { deps, home } = surfaceSetup({ files: ['app/orders/route.ts'], rules });
+    const rows = [['code-reviewer', 'factory'], ['screen-reviewer', 'browser-screens'],
+      ['web-reviewer', 'example-web']].map(([agent, module]) => ({
+      role: 'agents/reviewers', agent, from: `provides ${module}`, group: true }));
+    fs.writeFileSync(path.join(home, 'roles.json'), JSON.stringify({ roles: rows }));
+    const result = call({ ...deps, freeBytes: () => 100 * 2 ** 30, folderBytes: () => 2 ** 20 },
+      ['panel', '--names', 'code-reviewer, screen-reviewer, web-reviewer', '--files', 'files.txt']);
+    assert.equal(result.status, 0, result.out);
+    assert.deepEqual(result.lines.slice(0, -1), [
+      'Start: code-reviewer, 1 file of the change.',
+      'Start: screen-reviewer, 1 file of the change.',
+      'Start: web-reviewer, 1 file of the change.',
+    ]);
+  }
+});
+
 test('globs: the dialect of the paths of an agent', () => {
   const { compileGlob } = require('../modules/core/skills/running-a-workflow/lib/globs.cjs');
   for (const [glob, file, matches] of [
@@ -6829,7 +6996,7 @@ module.exports = (lib) => ({
   write(root, 'notes.md', '');
   fails(call(deps, ['check', 'notes', path.join(root, 'notes.md')]), /^Write notes\./);
   assert.deepEqual(call(deps, ['hello']).lines, ['Checked hello.']);
-  assert.match(call(deps, ['nothing']).err, /^Start with a verb that the usage of checks\.cjs lists\.\n  The verbs are check, push, report, starts, begin, panel, fixes, destinations, findings, lock, end, step, resume, notes and hello\./);
+  assert.match(call(deps, ['nothing']).err, /^Start with a verb that the usage of checks\.cjs lists\.\n  The verbs are check, push, report, starts, begin, panel, fixes, destinations, findings, lock, end, step, resume, notes, surfaces and hello\./);
 });
 
 test('workflow-checks.cjs push runs the push of checks.cjs from the harness home', () => {

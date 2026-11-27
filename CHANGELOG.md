@@ -1516,6 +1516,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   limit, the finding is "Plan at most <m> separate changes, or ask a member whether to
   build all <n>: the plan has <n>, and no member's answer allows more than <m>.", and when
   the notes cannot be read, a later line says why and the limit stays 7.
+- Surface rules: a module can ship `surface-rules.json`, rows that map a glob to a surface
+  such as `browser-screens`. `checks.cjs surfaces --files <file>` prints each surface that
+  the files of a change reach, with the module of its rule, and each file that no rule
+  matches as unknown. `panel` reads no surface rules.
 
 ### Changed
 
