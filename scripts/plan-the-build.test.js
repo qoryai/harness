@@ -273,7 +273,7 @@ test('exploring-code keeps the form of its Report, so checking-proposals still r
   assert.match(skill('exploring-code'), /\n## For a build plan\n/);
 });
 
-test('plan-the-build has code-explorer read the checkout with "Working folder: read"', () => {
+test('plan-the-build has code-explorer, build-planner and plan-reviewer read the checkout', () => {
   const flat = (text) => text.replace(/\s+/g, ' ');
   // The checkout is the target also of a run with no target in the input file.
   const workflow = flat(skill('workflow-plan-the-build'));
@@ -307,12 +307,19 @@ test('plan-the-build has code-explorer read the checkout with "Working folder: r
     '`target`.']) assert.ok(files.includes(rule), rule);
   assert.ok(flat(agent('code-explorer')).includes('When you got a line "Working folder:", ' +
     'follow it on what to read, as `exploring-code` lists.'));
-  assert.match(flat(section(agent('code-explorer'), 'Stop conditions')),
-    /If the line "Working folder:" and the input file leave you nothing to read in the /);
-  // The caller sets the rule: the skill and the stop conditions name no workflow.
+  assert.ok(files.includes('Any other value counts as no such line.'));
+  const stops = flat(section(agent('code-explorer'), 'Stop conditions'));
+  const none = 'If you read nothing in the working folder, as `exploring-code` lists for the ' +
+    'line "Working folder:" or for no such line, and you got no line under "Destinations:", ';
+  assert.ok(stops.includes(`${none}list \`- nothing: no target\` under "What you searched:".`));
+  assert.ok(stops.includes(`${none}or the target has no files, report that under "What the ` +
+    'files cannot show", and do not report `blocked`.'));
+  for (const name of ['build-planner', 'plan-reviewer']) {
+    assert.ok(flat(agent(name)).includes('the line "Working folder:",'), name);
+  }
+  // The caller sets the rule: the skill and the agent name no workflow.
   assert.doesNotMatch(skill('exploring-code'), /plan-the-build|\bExplore\b/);
-  assert.doesNotMatch(section(agent('code-explorer'), 'Stop conditions'),
-    /plan-the-build|\bExplore\b/);
+  assert.doesNotMatch(agent('code-explorer'), /plan-the-build|\bExplore\b/);
 });
 
 test('planning-builds states the form of the Criteria cell, the Files rule and the App address', () => {

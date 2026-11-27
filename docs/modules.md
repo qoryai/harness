@@ -616,17 +616,17 @@ failed twice." With no "Destinations:" list, or no input file, the session copie
 Shape and plan-the-build keep `.qory/repositories`, which qory creates only when the run has
 further repositories. An agent with only Read, Grep and Glob cannot check for a folder: a
 Glob or Grep on a missing path fails, and one with no path leaves that folder out. An agent
-that follows `exploring-code` searches `.qory/repositories` only with the line "Further
-repositories: yes". It reads the working folder with the line "Working folder: read", which
-plan-the-build gives at each start of `code-explorer`, `build-planner` and `plan-reviewer`,
-because the checkout is the target also of a run whose input file has no `target`. Core's
-`reading-the-work` makes the same exception. With the line "Working folder: only with a
-target", which Explore gives, or with no such line, it reads the working folder only when
-the input file has `target`. An agent that follows `checking-questions` searches a folder
-under `.qory`, other than the artifact folder, only when a line "Also search:" contains it.
-It searches the working folder when the input file has `target`, and the folder of each line
-"Also search:" also when the input file has no `target`, as with the destinations of
-Explore.
+that follows `exploring-code` searches `.qory/repositories` only with the line
+"Further repositories: yes". It reads the working folder with the line
+"Working folder: read", which plan-the-build gives at each start of `code-explorer`,
+`build-planner` and `plan-reviewer`, because the checkout is the target also of a run whose
+input file has no `target`. Core's `reading-the-work` makes the same exception. With the
+line "Working folder: only with a target", which Explore gives, with any other value or with
+no such line, it reads the working folder only when the input file has `target`. An agent
+that follows `checking-questions` searches a folder under `.qory`, other than the artifact
+folder, only when a line "Also search:" contains it. It searches the working folder when the
+input file has `target`, and the folder of each line "Also search:" also when the input file
+has no `target`, as with the destinations of Explore.
 
 Every proposal is reviewed before the run pushes it. `proposal-writer` drafts it, and
 `proposal-reviewer` reviews the draft, by the skills `reviewing-drafts` and

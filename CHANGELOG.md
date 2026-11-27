@@ -1533,8 +1533,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   "Working folder:" of its start says. plan-the-build gives "Working folder: read" to
   `code-explorer`, `build-planner` and `plan-reviewer`, so they read the checkout also for a
   run with no `target` in the input file. Explore gives "Working folder: only with a
-  target" to `code-explorer`, which keeps the rule of before: no `target`, nothing read in
-  the working folder. A start with no such line keeps that rule too.
+  target" to `code-explorer`, which keeps the earlier rule: no `target`, nothing read in the
+  working folder. A start with no such line, or with any other value, keeps that rule too.
 - The check of reply phrases, such as "you are correct", runs on every artifact type, where
   it ran on `proposal.md` alone. Core lists the 16 phrases in
   `simple-communication/references/reply-phrases.json`, and the check stops when the stack
