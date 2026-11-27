@@ -138,8 +138,8 @@ version; do this only for a script that this session wrote and still has as a fi
      the fixed script has the 3 starts of the corrections. While a start of the 3 is left, a
      non-blocking finding needs a fix and a later review too. Step 10 needs the review of
      the script as it is, so review a script that changes after its review again.
-6. Run `<skill folder>/checks.cjs check demo-script <folder>/.demo/<id>.json --inputs
-   <inputs>`, as "Check before each push" of `running-a-workflow` lists. With 1, the script
+6. Run `<skill folder>/checks.cjs check demo-script --inputs <inputs>
+   <folder>/.demo/<id>.json`, as "Check before each push" of `running-a-workflow` lists. With 1, the script
    breaks a rule that `demo write` and `demo check` do not check: run `step end <step>
    failed`, and end as "Failures" lists, with the first line that `check` printed as the
    cause. With 2 or 3, end as "Failures" lists for the checks script.

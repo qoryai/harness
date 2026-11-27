@@ -5765,6 +5765,23 @@ test('commands: the check before a push reads the picks of the run with --inputs
     /^Set the Source of full in proposal\.md .*\.check_commands\.full in qory\.yaml picks vitest\./);
 });
 
+test('the check before a push runs as core writes it, --inputs right after the type', () => {
+  const text = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
+    'utf8').replace(/\s+/g, ' ');
+  const at = text.indexOf('## Check before each push');
+  const [, line] = text.slice(at).match(/`checks\.cjs (check <type> --inputs <input file> [^`]+)`/);
+  assert.ok(text.includes(`<skill folder>/checks.cjs ${line}`), 'the form of "Checks"');
+  const root = withCommands(LINT, BUILD, FULL);
+  const inputs = path.join(tmp, `push-form-${++folders}.json`);
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {} } }));
+  const files = FILES.proposal.map((file) => path.join(root, file));
+  const argv = line.replace('<type>', 'proposal').replace('<input file>', inputs).split(' ')
+    .flatMap((word) => (word === '<file>...' ? files : [word]));
+  assert.deepEqual(argv.slice(0, 4), ['check', 'proposal', '--inputs', inputs]);
+  const got = call({ cwd: root, artifacts: [root] }, argv);
+  assert.equal(got.status, 0, got.out);
+});
+
 test('commands: the kinds of a row are the keys of check_commands in qory.yaml', () => {
   const skill = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
   const read = (file) => JSON.parse(fs.readFileSync(path.join(skill, file), 'utf8'));
