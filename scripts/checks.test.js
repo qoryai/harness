@@ -5579,6 +5579,8 @@ test('commands: bad data in check-commands.json exits 3 with the fix', () => {
       result: { file: 'reports/../junit.xml', format: 'junit' } }], /^Write \/0\/result\/file of modules\/vitest\/check-commands\.json so that it matches its pattern\./],
     [[{ kind: 'full', when: ['x'], command: 'x', result: { file: 'a.xml', format: 'tap' } }],
       /^Set \/0\/result\/format of modules\/vitest\/check-commands\.json to a value that the schema lists\./],
+    [[{ kind: 'full', when: ['x'], command: 'x', result: { file: 'a.xml' } }],
+      /^Add the member format to \/0\/result of modules\/vitest\/check-commands\.json\.$/],
   ];
   for (const [rows, pattern] of cases) {
     const got = bad(rows);
