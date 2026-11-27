@@ -279,6 +279,9 @@ test('plan-the-build has code-explorer read the checkout with "Working folder: r
   const workflow = flat(skill('workflow-plan-the-build'));
   assert.match(workflow,
     /Then start \$\{qory:agents\/explorer\} with [^.]*, the line "Working folder: read", and/);
+  // Also each start that a section of running-a-workflow asks for, such as a fix.
+  assert.ok(workflow.includes('Give the line "Working folder: read" at each start of the code ' +
+    'explorer, the planner and the plan reviewer, whatever its reason'));
   // Every start of an agent that loads exploring-code has the line, also a start once more.
   const provided = Object.fromEntries([...read(SOFTWARE, 'qory-module.yaml')
     .matchAll(/^ {4}([a-z-]+): ([a-z-]+)$/gm)].map((match) => [match[1], match[2]]));
