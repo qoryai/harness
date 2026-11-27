@@ -149,7 +149,7 @@ A role note is a skill whose text the harness puts in the start of an agent. The
 matter of the skill has two more keys than `name` and `description`:
 
 ```yaml
-notes_for: agents/developer      # a role, or a list of roles
+notes_for: developer      # a role, or a list of roles
 paths: ["**/*.py", "pyproject.toml"]
 ```
 
@@ -507,10 +507,28 @@ An agent that the table does not list sets no `model` key.
   also changes the skill that lists it: `reviewing-drafts` or `exploring-code`.
 - A module's `provides` fills a role: a name that a reference uses and no entry has. The
   `software-factory` module provides `explorer` as `code-explorer`, `spec-review` as
-  `spec-reviewer`, `developer` as `software-developer` and `debugger` as
+  `spec-reviewer`, `planner` as `build-planner`, `check-writer` as
+  `acceptance-check-writer`, `developer` as `software-developer` and `debugger` as
   `software-debugger`, because a role's name cannot be an entry's. Workflows' skills start
-  those four by the role. A repository, or a stack composed directly, rebinds a role with
-  `bind`, and a module of technology alone cannot.
+  those six by the role, and a role note whose `notes_for` lists one of these roles reaches
+  its agent through the row of the role in `roles.json`. A repository, or a stack composed
+  directly, rebinds a role with `bind`, and a module of technology alone cannot. The checks
+  of `running-a-software-workflow` read the agent of `planner`, `check-writer` and
+  `spec-review` from `roles.json` of the harness home, so they follow a rebind: the
+  `Blocked:` line of a criterion, the lift of a changed check, and the report of the
+  reviewer that `end --offline` looks for. In a session, the home is `$QORY_HARNESS_HOME`
+  when it is an absolute path. `end --offline` reads no variable for it: it takes the home
+  that it runs from, the folder that holds `modules/core` or the plugin of a runtime, such
+  as `claude/plugin`, when that folder also holds `modules`. Started from another folder,
+  such as `<home>/skills`, it has no home. With no `roles.json` or no row of the role, the
+  checks take the agent of `software-factory`. With no home they do too, except that a
+  `Blocked:` line of any agent counts. A `roles.json` that cannot be read, is not valid JSON
+  or is in another form, such as a row of a role with no agent name, stops the check with
+  the fix to compose again. A row of `planner`, `check-writer` or `spec-review` stops it
+  with the fix to set another agent when the agent's name has a character other than a-z,
+  0-9 and -, starts with `-`, or has more than 64 characters, because the name of the
+  agent's report must have that form. `end --offline` then exits 3, whichever drafts
+  changed, unless the run recorded escalate.
 - The `tools` key, `tools: Read, Grep, Glob, Skill`, removes Bash and the write tools on
   Claude Code, so an agent there runs no command and pushes nothing. `reply-writer`'s key
   adds Write, `questions-writer`'s, `spec-writer`'s, `decision-writer`'s and
@@ -887,18 +905,20 @@ only `end`, `fixes`, `lock` and the verbs `step` and `resume` reach it, through 
 `lock` pushes the lock, and `lock --verify` pulls it in a run. Of the environment it reads
 `HOME`, the home folder. `end` and `lock --verify` read `QORY_RUN_ID`, `step` and `resume`
 read it with `QORY_SESSION`, and `lock` and `lock --verify` of `acceptance-lock` read
-`QORY_RUN_ID` and `QORY_RUN_REPOSITORIES`. `panel` reads `QORY_HARNESS_HOME`, the folder
-with `roles.json`. Each verb that runs qory passes it the environment. The check of
-machine paths refuses the home folder when it has two or more parts, such as `/home/sam`,
-or is `/root`. A general folder such as `/tmp`, or no `HOME`, adds no refused folder. It
-writes only `.reports/starts.json` and its lock `.reports/starts.json.lock`,
-`.reports/local.json`, `.reports/results.json` and its lock `.reports/results.json.lock`,
-`.reports/end.json` and, in a Build write session, `.reports/uncommitted.json`, from `end`,
-`points.json`, which `end --offline` writes to its `--out`
-folder only, from `lock`, the draft of the lock, with the SHA-256 of each listed file, and,
-from the verbs `step` and `resume`, the files that the build ledger lists below. `check`
-and `push` exit 3 for a file that is a link, and `report` for a report whose real path is
-outside `.reports`. A draft file above 256 KB gets one finding, so that no check runs long.
+`QORY_RUN_ID` and `QORY_RUN_REPOSITORIES`. `panel` and `notes` read `QORY_HARNESS_HOME`,
+the folder with `roles.json`, and so do the checks of `running-a-software-workflow` that
+`check` and `end` run, for the agent of a role. Each verb that runs qory passes it the
+environment. The check of machine paths refuses the home folder when it has two or more
+parts, such as `/home/sam`, or is `/root`. A general folder such as `/tmp`, or no `HOME`,
+adds no refused folder. It writes only `.reports/starts.json` and its lock
+`.reports/starts.json.lock`, `.reports/local.json`, `.reports/results.json` and its lock
+`.reports/results.json.lock`, `.reports/end.json` and, in a Build write session,
+`.reports/uncommitted.json`, from `end`, `points.json`, which `end --offline` writes to its
+`--out` folder only, from `lock`, the draft of the lock, with the SHA-256 of each listed
+file, and, from the verbs `step` and `resume`, the files that the build ledger lists below.
+`check` and `push` exit 3 for a file that is a link, and `report` for a report whose real
+path is outside `.reports`. A draft file above 256 KB gets one finding, so that no check
+runs long.
 
 `checks.cjs` has the verbs of every kind of work. Each verb is a file under `verbs/`, the
 shared code is under `lib/`, and the types `questions`, `review-comments` and `points` are
@@ -1442,10 +1462,13 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   --run <id> [--continues <id>[,<id>...]] [--inputs <file>]`:
   the end check after the session, for qory to run in a new container, so that no count or
   result that the agent writes changes the outcome. Besides the agents and skills of the
-  harness home, it reads only its arguments; give each argument once. `--artifacts` is a
-  copy of the artifact folder. `--store` is a folder in the layout of `qory artifact pull`,
-  with `index.json`, pulled at the end of the run; each version in it has a writer of kind
-  `run`, with a `run_id`, or `person`, else the script exits 3. `--run` is this run's id.
+  harness home and its `roles.json`, it reads only its arguments; give each argument once.
+  Start it from `<home>/modules/core/skills/running-a-workflow/checks.cjs` or from the
+  plugin of a runtime, such as `<home>/claude/plugin/skills/running-a-workflow/checks.cjs`,
+  so that it finds the home; from another folder it finds none. `--artifacts` is a copy of
+  the artifact folder. `--store` is a folder in the layout of `qory artifact pull`, with
+  `index.json`, pulled at the end of the run; each version in it has a writer of kind `run`,
+  with a `run_id`, or `person`, else the script exits 3. `--run` is this run's id.
   `--continues`, which may be left out, is the ids of the paused runs that this run
   continues, oldest first, separated by commas, as qory reads them from the run's resume
   record; an id in both exits 2. A continuation that an older Qory Apiary stored has no list
@@ -2631,9 +2654,11 @@ The checks:
   what a rule tests. The same skill adds the rule for `acceptance-criteria`, which reads a
   question in two cases: it has an option titled `Change AC-N`, `Make it met another way`
   or `Withdraw AC-N`, the three answers of a criterion that Build cannot meet as approved;
-  or, in a check, the question is new and the newest report of `build-planner` or
-  `acceptance-check-writer` has the line `Blocked: needs a change to criterion
-  <about.item>`. A report of `software-developer` or `software-debugger` does not count.
+  or, in a check, the question is new and the newest report of the agent of `planner` or
+  `check-writer` (`build-planner` or `acceptance-check-writer` unless `roles.json` binds
+  another) has the line `Blocked: needs a change to criterion <about.item>`. A report of
+  `software-developer` or `software-debugger` does not count, unless the check finds no
+  harness home: then the report of any agent counts.
   A question fails the rule with other than 3 options, with other than one option of each
   of the three titles, with the number of `Change AC-N` or `Withdraw AC-N` not the number of
   `about.item`, with no `proposal` on the change option, with a `context` that has no
@@ -3745,10 +3770,11 @@ the workflow with `tier: thinking`, `access: write` and `plan: build-plan`.
   proposed wording in `proposal`, `Make it met another way` and `Withdraw AC-3, "…"`. The
   point is "AC-3, "<first sentence>", cannot be met as approved: <the cause>." `check
   points` exits with 1 for a `points.json` with no `answer` point on such a question for
-  each criterion of such a line in the newest report of `build-planner` or
-  `acceptance-check-writer`, and the check at the end stops a session that ends with such a
-  line and no `points.json`. A line of `software-developer` or `software-debugger` needs no
-  such point: `workflow-implement-changes` ends the run as "Failures" lists, and
+  each criterion of such a line in the newest report of the agent of `planner` or
+  `check-writer`, and the check at the end stops a session that ends with such a
+  line and no `points.json`. With no harness home, the line of any agent counts. A line of
+  `software-developer` or `software-debugger` needs no such point:
+  `workflow-implement-changes` ends the run as "Failures" lists, and
   `review-changes` finds the step not built. `write-acceptance-checks` ends the same way for
   a line of `acceptance-check-writer`.
 
@@ -5333,7 +5359,9 @@ of an unchanged criterion whole; `run locked <criterion>...` runs only the new c
 The tool guard lifts the locked check files of changed criteria for the writer of the checks,
 and reads no `changes.json` for it. A file is lifted only when all of these hold:
 
-- The agent is the `acceptance-check-writer`.
+- The agent fills the role `check-writer` in `roles.json` of `$QORY_HARNESS_HOME`, or is
+  `acceptance-check-writer` when the variable is not set or is not an absolute path, the
+  home has no `roles.json`, or the file has no row of that role.
 - The lock that counts lists the file, and every entry of the lock at that file is a check of
   a criterion.
 - The criteria version that `criteriaTarget` returns is newer than the one that the lock
@@ -5344,7 +5372,8 @@ and reads no `changes.json` for it. A file is lifted only when all of these hold
 
 A support file, a file with an entry of an unchanged criterion, a criterion that left Tests,
 every other agent and the main session stay denied, and so does every file when the target
-cannot be read. The guard has no source for the name of the workflow, so it keys on the agent.
+cannot be read or `roles.json` cannot be read, is not valid JSON or is in another form. The
+guard has no source for the name of the workflow, so it keys on the agent.
 `changes.json` is written by the verb `changes`, printed by the workflows and read by the check
 of a build plan in a session, which finds no record that is a link or has more than one link.
 In a run, `qory artifact pull <type>` writes `index.json` and a version folder of that type into

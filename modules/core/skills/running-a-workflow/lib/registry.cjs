@@ -19,7 +19,9 @@ const reviewComments = require('../types/review-comments.cjs');
 
 // The file of a skill that adds to the registry. It exports a function that takes LIBRARY and
 // returns { types, stops, verbs, ledger }, each of which may be left out:
-// - types: the types, each { type, main, words, reviewer, check(run, files) }, and
+// - types: the types, each { type, main, words, reviewer, check(run, files) }, where
+//   reviewer is the name of the reviewer's agent, null, or a function of the harness home
+//   that returns the name, as lib/offline.cjs reads it, and
 //   optionally allowed(name), draft(names), mainOptional and verdict(text, body), the fixes
 //   for the recorded verdict body against the text of the main file, as lib/drafts.cjs and
 //   lib/end.cjs read them, and history, true for a type whose check reads the version that

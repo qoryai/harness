@@ -25,9 +25,9 @@
 // When questions.json at the top cannot be read, check proposal counts proposal.md alone,
 // and check questions reports that file. push proposal counts proposal.md alone, because
 // qory gives that check no questions, and the run pushes its questions after the proposal.
-// The reviewers are proposal-reviewer for proposal, spec-reviewer for spec and
-// acceptance-criteria, decision-reviewer for decision-record and scenario-reviewer for
-// demo-scenarios.
+// The reviewers are proposal-reviewer for proposal, the agent of the role spec-review
+// (spec-reviewer unless roles.json binds another) for spec and acceptance-criteria,
+// decision-reviewer for decision-record and scenario-reviewer for demo-scenarios.
 //
 // It also adds the verbs of the check runners, which running-checks (SKILL.md) lists: run,
 // scope, freeze, diff, probe, prove and preflight, each in verbs/, the verb revert-attempt, which

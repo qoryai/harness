@@ -1050,6 +1050,41 @@ test('on Codex the guard lifts a changed check for the role acceptance-check-wri
   firstLine(run('check-reviewer'), 'Leave the locked file as it is');
 });
 
+// A stack or a checkout may bind the role check-writer to another agent in roles.json of the
+// harness home: the lift follows that agent, and the factory's writer no longer gets it.
+test('the guard lifts a changed check for the agent that roles.json binds to check-writer', () => {
+  const home = next('home');
+  fs.mkdirSync(home);
+  fs.writeFileSync(path.join(home, 'roles.json'), JSON.stringify({ roles: [
+    { role: 'agents/check-writer', agent: 'typed-check-writer', from: 'bind' }] }));
+  const one = liftCase();
+  const run = (agent) => one.call(writeOf(one.a, agent), 'claude', { QORY_HARNESS_HOME: home });
+  assert.equal(run('harness:typed-check-writer'), null);
+  firstLine(run(WRITER), LOCKED_START);
+  // The locked check of an unchanged criterion stays locked for the bound agent.
+  firstLine(one.call(writeOf(one.b, 'harness:typed-check-writer'), 'claude',
+    { QORY_HARNESS_HOME: home }), LOCKED_START);
+  // A roles.json that is no JSON lifts nothing.
+  fs.writeFileSync(path.join(home, 'roles.json'), '{');
+  firstLine(run('harness:typed-check-writer'), LOCKED_START);
+  firstLine(run(WRITER), LOCKED_START);
+  // Nor does a roles.json that cannot be read, such as a folder.
+  const folder = next('home');
+  fs.mkdirSync(path.join(folder, 'roles.json'), { recursive: true });
+  for (const agent of ['harness:typed-check-writer', WRITER]) {
+    firstLine(one.call(writeOf(one.a, agent), 'claude', { QORY_HARNESS_HOME: folder }),
+      LOCKED_START);
+  }
+  // A relative QORY_HARNESS_HOME is no home: the writer of software-factory lifts.
+  const relative = (agent) => one.call(writeOf(one.a, agent), 'claude',
+    { QORY_HARNESS_HOME: path.relative(process.cwd(), home) });
+  fs.writeFileSync(path.join(home, 'roles.json'), JSON.stringify({ roles: [
+    { role: 'agents/check-writer', agent: 'typed-check-writer', from: 'bind' }] }));
+  assert.equal(run('harness:typed-check-writer'), null);
+  assert.equal(relative(WRITER), null);
+  firstLine(relative('harness:typed-check-writer'), LOCKED_START);
+});
+
 test('the guard denies the verb changes to an agent, and lets the main session run it', () => {
   const { dir, call } = liftCase();
   const verb = path.join(HOOKS, '..', 'skills', 'running-a-workflow', 'checks.cjs');

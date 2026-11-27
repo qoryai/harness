@@ -85,11 +85,11 @@ run no other command in the same call.
 3. Run `step begin` for the step `checks` of the workflow `write-acceptance-checks`, as "The
    build ledger" lists. Its files are the `acceptance-criteria.json` of the newest version
    that the pull wrote, the build plan of step 2, the `SKILL.md` of this skill and the agent
-   file of ${qory:agents/acceptance-check-writer}. With "Replay checks", start no agent and
+   file of ${qory:agents/check-writer}. With "Replay checks", start no agent and
    push nothing: the checks are locked, so go to "The end".
 4. Write the Files of step 2 to `<folder>/.notes/acceptance-check-writer-files.txt`,
    one path per line, and run `notes` for the writer with `--files`, as "Notes in a start"
-   of `running-a-workflow` lists. Start ${qory:agents/acceptance-check-writer} with the
+   of `running-a-workflow` lists. Start ${qory:agents/check-writer} with the
    input file's path, the artifact folder, the run's number, the notes, the "Further
    repositories" line, the paths of the checks, and any finding or line to fix. It writes
    the checks and their support files in the working folder, runs each check on the start

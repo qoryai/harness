@@ -336,7 +336,8 @@ agents and the settings for a run of those workflows:
   `reviewing-changes`. The skill contains the definition of a blocking finding and the values
   that the run passes a reviewer.
 - `build-planner`: an agent that drafts `build-plan.md` by `planning-builds` and reports
-  the deliverables over the limit of 7, unless a member allowed more.
+  the deliverables over the limit of 7, unless a member allowed more. It fills the role
+  `planner`.
 - `plan-reviewer`: an agent that reviews a build plan by `reviewing-drafts` against
   `checking-build-plans`, and reports findings as text and in one report file.
 - `workflow-write-acceptance-checks`: orchestrate the acceptance checks of one ticket. When
@@ -353,7 +354,8 @@ agents and the settings for a run of those workflows:
 - `checking-acceptance-checks`: load it before you report or review the acceptance checks.
   The skill contains the steps of a review and the check list.
 - `acceptance-check-writer`: an agent that writes the checks by `writing-acceptance-checks`,
-  runs each with `checks.cjs run targeted`, and drafts `acceptance-lock.json`.
+  runs each with `checks.cjs run targeted`, and drafts `acceptance-lock.json`. It fills the
+  role `check-writer`.
 - `check-reviewer`: an agent that reviews the checks and the lock draft by
   `reviewing-drafts` against `checking-acceptance-checks`, and reports findings as text and
   in one report file. The session passes it the changed paths of the working folder. In

@@ -3,7 +3,8 @@
 // demo surface, which tells Shape whether the stack has a surface module, and so whether Shape
 // writes demo scenarios, and demo write, which builds the demo script of a scenario from the
 // actions of the demo author and the approved scenario, so that no agent types a title or an
-// expected result. scripts/check.sh runs them.
+// expected result; and the rows of roles.json of a composed harness for each role of one
+// agent. scripts/check.sh runs them.
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -227,6 +228,24 @@ function composed(withModule) {
   execFileSync(qory, ['harness', 'compose', '--runtime', 'claude'], { cwd: checkout, env });
   return checkout;
 }
+
+// A role note reaches an agent only through a row of roles.json, so each agent that a
+// workflow starts by its role has the row of that role.
+test('a composed harness has a row in roles.json for each role of one agent', () => {
+  const rows = JSON.parse(fs.readFileSync(path.join(composed(true),
+    '.qory/harness/roles.json'), 'utf8')).roles.filter((row) => !row.group);
+  const agents = Object.fromEntries(rows.map((row) => [row.role, `${row.agent} from ${row.from}`]));
+  assert.deepEqual(agents, {
+    'agents/explorer': 'code-explorer from provides software-factory',
+    'agents/spec-review': 'spec-reviewer from provides software-factory',
+    'agents/planner': 'build-planner from provides software-factory',
+    'agents/check-writer': 'acceptance-check-writer from provides software-factory',
+    'agents/developer': 'software-developer from provides software-factory',
+    'agents/debugger': 'software-debugger from provides software-factory',
+    'agents/demo-author': 'browser-demo-author from provides browser-screens',
+  });
+  assert.equal(rows.length, 7);
+});
 
 test('demo surface in a composed harness: the line follows the module browser-screens', () => {
   for (const withModule of [true, false]) {

@@ -23,6 +23,21 @@ function pluginFolders(plugin) {
   return folders;
 }
 
+// pluginHome returns the harness home of plugin, a plugin folder, in a layout that qory
+// composes, or null. A module of the home, <home>/modules/<module>, and the plugin of a
+// runtime, <home>/<runtime>/plugin, have a home, which must hold the folder modules, as every
+// home that qory composes does. Any other layout, such as <home>/skills, has none.
+function pluginHome(plugin) {
+  const parent = path.dirname(plugin);
+  if (path.basename(parent) !== 'modules' && path.basename(plugin) !== 'plugin') return null;
+  const home = path.dirname(parent);
+  try {
+    return fs.lstatSync(path.join(home, 'modules')).isDirectory() ? home : null;
+  } catch {
+    return null;
+  }
+}
+
 // agentNames returns the names of the agents of the folders that pluginFolders returns.
 function agentNames(plugin) {
   const names = new Set();
@@ -40,5 +55,5 @@ function agentNames(plugin) {
 }
 
 module.exports = {
-  pluginFolder, pluginFolders, agentNames,
+  pluginFolder, pluginFolders, pluginHome, agentNames,
 };
