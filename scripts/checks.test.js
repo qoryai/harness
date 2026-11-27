@@ -5232,8 +5232,8 @@ function surfaceSetup({ files, rules = { 'example-web': WEB_RULES }, runtime = f
 }
 
 // The stop of surfaces when the plugin folder has no harness home.
-const NO_SURFACE_HOME = 'Run surfaces in a session that qory launched: QORY_HARNESS_HOME is ' +
-  'not set.';
+const NO_SURFACE_HOME = 'Run surfaces in a session that qory launched: this checks.cjs is in ' +
+  'no harness home.';
 
 // A module of rules that maps every file to the surface decoy-surface: a line with decoy-surface
 // shows that surfaces read the folder that has this module.

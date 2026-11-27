@@ -33,10 +33,8 @@ const FIX = 'Fix the surface rules of a module, then compose the harness with qo
 function readRules(plugin) {
   const home = pluginHome(plugin);
   if (!home) {
-    // shortcut: this first line still names QORY_HARNESS_HOME, which readRules does not read;
-    // replace it once its new wording is agreed.
-    throw new Missing('Run surfaces in a session that qory launched: QORY_HARNESS_HOME is not ' +
-      'set.');
+    throw new Missing('Run surfaces in a session that qory launched: this checks.cjs is in no ' +
+      'harness home.');
   }
   const loaded = schema.load(SCHEMAS, 'surface-rules');
   const rules = [];
