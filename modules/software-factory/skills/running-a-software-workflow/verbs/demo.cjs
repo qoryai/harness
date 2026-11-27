@@ -406,7 +406,7 @@ module.exports = (lib) => {
     if (!draft) {
       throw new Missing(`Run demo write ${id}, then run demo run again.\n${shown} does not exist.`);
     }
-    const serve = checks.serveOf(io, given);
+    const serve = checks.serveOf(io, given, 'demo run');
     if (!serve) {
       throw new Missing('Add a serve row with a command to ## Commands of the build plan, then ' +
         `plan the build again.\nThe build plan has no serve command, so ${id} has no app to run.`);

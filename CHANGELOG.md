@@ -1683,11 +1683,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   in "Run no lint on this checkout: Verify runs the locked checks first.", and `run locked`
   with "Run no check on this checkout: Verify runs the locked checks first.", each after the
   stops of a review session. `probe` then ends with "Checked nothing: the rule for Build's
-  commits stops probe.". A check of `acceptance-lock` has exactly one of `failed_with` and
-  `"not_run": "branch-commits"`; a check with neither or both gets "Set exactly one of
-  failed_with and not_run in /checks/0 of acceptance-lock.json.", the line of each `oneOf`
-  whose forms each require one member. `lock` takes a new check off the base only with
-  `not_run`, and every other new check only with `failed_with`: "Set "not_run":
+  commits stops probe.". `preflight`, `demo run` and `film`, which start the `serve` command
+  of the build plan, stop in the same order: in a review session with "Run preflight in
+  Build: a review session runs no command from the checkout.", and then under the rule and
+  off the base with "Run no preflight on this checkout: Verify runs the locked checks
+  first.", each with the verb of the call. `capture-demos` is not under the rule, and its
+  `preflight` and `film` run as before. A check of `acceptance-lock` has exactly one of
+  `failed_with` and `"not_run": "branch-commits"`; a check with neither or both gets "Set
+  exactly one of failed_with and not_run in /checks/0 of acceptance-lock.json.", the line of
+  each `oneOf` whose forms each require one member. `lock` takes a new check off the base
+  only with `not_run`, and every other new check only with `failed_with`: "Set "not_run":
   "branch-commits" in check 1 of acceptance-lock.json, in place of failed_with." or "Set
   failed_with in check 1 of acceptance-lock.json to the exit of its run on the start
   commit.". The first run of a check with `not_run` is in Verify, and `report-build` shows

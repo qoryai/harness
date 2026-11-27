@@ -2,8 +2,9 @@
 // branch-commits.json in this skill's folder lists, the checkout starts on the commits of
 // Build, so a check that runs there runs code of the change before the lock exists. Under the
 // rule, run targeted, run lint, run types, run build, run locked and probe run nothing off the
-// base, and lock takes each new check with "not_run": "branch-commits" in place of
-// failed_with: its first run is in Verify.
+// base, nor do preflight, demo run and film, which start the serve command of the plan, and
+// lock takes each new check with "not_run": "branch-commits" in place of failed_with: its first
+// run is in Verify.
 //
 // The rule reads only $QORY_HARNESS_HOME/inputs.json (lib/start.cjs, homeQory), never git:
 // - qory.workflow.name, the workflow of the session. The rule applies when the name is on the
@@ -84,6 +85,8 @@ const FIXES = {
   'run locked': 'Run no check on this checkout: Verify runs the locked checks first.',
   ...Object.fromEntries(['lint', 'types', 'build'].map((kind) => [`run ${kind}`,
     `Run no ${kind} on this checkout: Verify runs the locked checks first.`])),
+  ...Object.fromEntries(['preflight', 'demo run', 'film'].map((verb) => [verb,
+    `Run no ${verb} on this checkout: Verify runs the locked checks first.`])),
 };
 
 // The fix of run locked in Verify, whose inputs.json has qory.step_results, when the rule

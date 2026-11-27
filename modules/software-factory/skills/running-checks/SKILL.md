@@ -204,11 +204,15 @@ review session, `run targeted` and `probe` exit 3 with "Write each check with "n
 `run build` with the kind of the call in "Run no lint on this checkout: Verify runs the
 locked checks first.", and `run locked` with "Run no check on this checkout: Verify runs the
 locked checks first.". `probe` then ends with "Checked nothing: the rule for Build's commits
-stops probe.". A `qory.workflow` with no `name` puts every workflow under the rule,
-and in Verify, off the base, `run locked` then exits 3 with "Run Verify on a qory that
-writes qory.workflow.name: the rule for Build's commits stops run locked." A review session
-with no `qory.step_results` ends `run locked` on "Run Verify on a qory that runs the locked
-checks before the session." first.
+stops probe.". `preflight`, `demo run` and `film` start the `serve` command of the build
+plan, so they stop in the same order, with the verb of the call: in a review session with
+"Run preflight in Build: a review session runs no command from the checkout.", and then with
+"Run no preflight on this checkout: Verify runs the locked checks first.". `capture-demos`
+is not on the list, and its `preflight` and `film` run off the base. A `qory.workflow` with
+no `name` puts every workflow under the rule, and in Verify, off the base, `run locked` then
+exits 3 with "Run Verify on a qory that writes qory.workflow.name: the rule for Build's
+commits stops run locked." A review session with no `qory.step_results` ends `run locked` on
+"Run Verify on a qory that runs the locked checks before the session." first.
 
 ## Preflight
 

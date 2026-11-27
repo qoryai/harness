@@ -38,7 +38,7 @@ module.exports = (lib) => {
   ].sort((a, b) => Number(a.scenario.split('-')[1]) - Number(b.scenario.split('-')[1]));
 
   function run(io, given) {
-    const serve = checks.serveOf(io, given);
+    const serve = checks.serveOf(io, given, 'preflight');
     // A draft .demo/<scenario>.json that demo write built takes the place of the pushed script
     // of its scenario: the session runs the preflight before it pushes a script.
     const scripts = serve ? withDrafts(checks.demoScripts(artifactFolder(io), io),

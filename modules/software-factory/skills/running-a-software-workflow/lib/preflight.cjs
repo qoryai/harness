@@ -145,6 +145,7 @@ const cause = (words) => `Cause: ${words}.`;
 module.exports = (lib) => {
   const { Context, Missing, Run, agentNames, isObject, lacks, parseJson, plural, pointCheck,
     pointRules, readFile, schema, short, writeJson, MAX_POINTS } = lib;
+  const branches = require('./branch-commits.cjs')(lib);
 
   // withCause returns what read returns. A Missing that read throws gets the line of the
   // cause words after its other lines.
@@ -193,9 +194,17 @@ module.exports = (lib) => {
   // QORY_RUN_ID set, it comes from qory.start_artifacts only: the verbs that type a secret or
   // start the app never read a build plan that a member of the run wrote. A serve row with
   // a host that the browser cannot take, or with no address, throws Missing with the cause.
-  function serveOf(io, given) {
+  // serve runs a command of the checkout, so verb, the verb of the call as its lines name it,
+  // such as demo run, exits 3 first in a review session, whose $QORY_HARNESS_HOME/inputs.json
+  // or file of --inputs has qory.review_session or qory.step_results, and then off the base
+  // under the rule of lib/branch-commits.cjs.
+  function serveOf(io, given, verb) {
     const starts = startOf(lib);
+    const member = starts.reviewOf(io, verb);
+    if (member) throw starts.inReview(verb, member);
     const start = starts.readStart(io.cwd, given.inputs, io.env);
+    if (start.review) throw starts.inReview(verb, start.review, true);
+    branches.stopOff(io, verb);
     if (io.env.QORY_RUN_ID && given.inputs === undefined) {
       throw new Missing('Give --inputs, the input file of the run, to read the build plan that ' +
         'the run started with.', ['In a run, the build plan comes from qory.start_artifacts ' +

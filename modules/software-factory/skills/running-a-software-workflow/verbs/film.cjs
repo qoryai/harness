@@ -215,14 +215,15 @@ module.exports = (lib) => {
 
   // serveOf returns the serve row of the build plan, which film and film pages read from
   // --inputs or --artifacts only: with neither, the plan would come from the artifact folder of
-  // the session, where a member of the run may have written another.
+  // the session, where a member of the run may have written another. Both stop as film in a
+  // review session and off the base, as checks.serveOf does.
   function serveOf(io, given) {
     if (given.inputs === undefined && given.artifacts === undefined) {
       throw new Missing('Give --inputs, the input file of the run, to read the build plan that ' +
         'the run started with.\nWithout --inputs or --artifacts, film would read the build ' +
         'plan from the artifact folder of the session.');
     }
-    return checks.serveOf(io, given);
+    return checks.serveOf(io, given, 'film');
   }
 
   // freshFolder returns the new folder .film/<name> of root. A link in place of .film is
