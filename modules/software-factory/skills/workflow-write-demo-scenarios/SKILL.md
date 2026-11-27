@@ -20,13 +20,7 @@ not load the rules it needs, so it pushed no demo scenarios."
 
 ## The order of the run
 
-1. Pull, then run `<qory> work-item show`. Then run
-   `<skill folder>/checks.cjs demo surface`, and keep its line, the surface line, with the
-   notes. Under a higher workflow, this step only pulls, and the surface line is the one
-   that workflow gives. When the surface line says the stack has no surface module, start
-   no agent, push nothing and skip steps 2 to 6. Then, in "The end", the last line is "The
-   stack has no surface module, so the run pushed no demo scenarios." It is no point and
-   has no fix.
+1. Pull, then run `<qory> work-item show`.
 2. Copy the newest `demo-scenarios`, as "Copy the newest version" lists. Then start
    ${qory:agents/scenario-writer} with the input file's path, the artifact folder, the run's
    number, the notes and any fact or finding that a higher workflow gives.

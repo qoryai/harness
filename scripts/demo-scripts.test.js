@@ -161,44 +161,20 @@ test('demo check passes with no scenario left, also with no module that ships th
   assert.equal(call(fresh(), ['demo', 'check'], withoutScreens()).status, 0);
 });
 
-// shape returns what a Shape run of a change with screens does in the stack of plugin: it
-// runs demo surface, and follows write-demo-scenarios only when the line says the stack has
-// the module, as workflow-shape-a-ticket lists. This proves the verb, the text of the skill
-// and the Build demo check. It does not run a Shape session: the skipped workflow is modeled
-// here by the surface line, and the agents are not started. The Build round then runs demo
-// check on the artifacts that the run pushed.
-function shape(plugin) {
-  const shapeText = fs.readFileSync(path.join(MODULES,
-    'software-factory/skills/workflow-shape-a-ticket/SKILL.md'), 'utf8')
-    .replace(/\s+/g, ' ');
-  assert.match(shapeText, /run `<skill folder>\/checks\.cjs demo surface`/);
-  assert.match(shapeText,
-    /Follow `write-demo-scenarios` only when the surface line says the stack has a surface module/);
-  const line = call(fresh(), ['demo', 'surface'], plugin).lines;
-  const follows = line[0].startsWith('The stack has a surface module');
-  const root = follows ? artifacts() : fresh();
-  if (!follows) {
-    fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify({ artifacts: [] }));
+// Shape decides by the ticket whether it gets a demo, as writing-specs lists, and no workflow of
+// Shape reads the stack. So a ticket that changes a screen gets a Demo criterion in any stack,
+// and Build stops on it with the fix of demo check when no module ships scripting-demos.
+test('Shape plans a demo by the ticket, and no workflow of Shape reads the stack', () => {
+  const read = (skill) => fs.readFileSync(path.join(MODULES, 'software-factory/skills', skill,
+    'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  for (const skill of ['workflow-shape-a-ticket', 'workflow-write-specs',
+    'workflow-write-demo-scenarios', 'planning-shape']) {
+    assert.doesNotMatch(read(skill), /demo surface|surface line|surface module/, skill);
   }
-  return { line, follows, build: call(root, ['demo', 'check'], plugin) };
-}
-
-test('a stack without browser-screens: Shape writes no scenarios and Build passes demo check',
-  () => {
-    const got = shape(withoutScreens());
-    assert.deepEqual(got.line, ['The stack has no surface module: Shape writes no demo ' +
-      'scenarios, and plans each criterion as Tests.']);
-    assert.equal(got.follows, false);
-    assert.equal(got.build.status, 0, got.build.out);
-    assert.match(got.build.lines[0], /^No demo script to write/);
-  });
-
-test('a stack with browser-screens: Shape still writes demo scenarios', () => {
-  const got = shape(CORE);
-  assert.deepEqual(got.line,
-    ['The stack has a surface module: Shape writes demo scenarios.']);
-  assert.equal(got.follows, true);
-  assert.match(got.build.lines[0], /^Write the demo script of scenario-1, scenario-2/);
+  assert.ok(read('writing-specs').includes('**Check:** a ticket that changes what people see ' +
+    'on a screen has at least one criterion with `Demo: <title>`, on what a person sees ' +
+    'change. There, each criterion a person can see in the UI gets `Demo: <title>`, the rest ' +
+    '`Tests`. A ticket that changes no screen gets `Tests` on each criterion.'));
 });
 
 // composed returns the checkout of a harness that qory composed from a copy of this repository
