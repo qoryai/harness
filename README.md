@@ -85,8 +85,8 @@ agents, and the hooks of the end check with their settings:
   sets their times once the run has one.
 - `questions-reviewer`: an agent that reviews a run's questions by `reviewing-drafts`
   against the check list of `checking-questions`, and reports findings as text.
-- `reply-writer`: an agent that drafts a run's replies to open review comments by
-  `replying-to-comments`.
+- `reply-writer`: an agent that drafts a run's replies to open review comments, or the reply
+  of each new entry of a file whose path it gets from a workflow, by `replying-to-comments`.
 - `running-a-workflow`: the main session of a small workflow loads it, and no agent does.
   The skill contains what such a session reads, how it starts agents, questions and replies,
   the decision from a finding's marks, the review limits, the checks script with its
@@ -115,11 +115,11 @@ scenario, as docs/modules.md lists. A checkout in a workspace set up as a softwa
 extends it. The stack declares the
 workflow `explore-a-ticket`, with `access: read`, and the workflows `shape-a-ticket`,
 `write-specs`, `write-technical-decisions`, `make-mockups` and `write-demo-scenarios`, each
-with `access: read`, the workflow `plan-the-build`, with `tier: thinking` and `access:
-write`, the workflow `write-acceptance-checks`, with `tier: balanced` and `access: write`,
-the workflow `implement-changes`, with `tier: balanced` and `access: write`, the
-workflow `review-changes`, with `tier: thinking`, `access: read` and `review_group:
-reviewers`, and the workflow `verify-a-ticket`, with `tier: thinking`, `access:
+with `access: read`, the workflows `triage-review` and `plan-the-build`, each with `tier:
+thinking` and `access: write`, the workflow `write-acceptance-checks`, with `tier: balanced`
+and `access: write`, the workflow `implement-changes`, with `tier: balanced` and `access:
+write`, the workflow `review-changes`, with `tier: thinking`, `access: read` and
+`review_group: reviewers`, and the workflow `verify-a-ticket`, with `tier: thinking`, `access:
 write-no-push` and `review_group: verify-reviewers`. Its `bind` key sets the agents of the
 roles `explorer`, `developer` and `debugger`: `code-explorer`, `software-developer` and
 `software-debugger` of `software-factory`. That module provides none of these roles, so a
@@ -127,8 +127,8 @@ technology module's `provides` replaces the stack's agent of a role. On Claude C
 settings allow only the agents that the harness ships, so a technology module that replaces
 a role adds the allow rule of its agent, such as `Agent(harness:typed-developer)`, under
 `permissions.allow` in its `settings/claude/settings.json`. The `software-factory` module
-ships the process template, eleven workflows' skills, thirty-two other skills,
-twenty-eight agents and the settings for a run of those workflows:
+ships the process template, twelve workflows' skills, thirty-three other skills,
+twenty-nine agents and the settings for a run of those workflows:
 
 - `process.yaml`: the process template that a software-factory workspace starts with: its
   name, summary and description, the workspace type `qory.software`, the stack `software`,
@@ -320,6 +320,19 @@ twenty-eight agents and the settings for a run of those workflows:
   read-only, and reports what runs next and the reason for what does not.
 - `shape-reviewer`: an agent that reads a run's outputs together by `reviewing-drafts` and
   `checking-shape`, read-only, and reports findings as text.
+- `workflow-triage-review`: orchestrate the first step of a Build run after feedback. When no
+  note is open and no question waits for an answer, the session ends with `passed` and starts
+  no agent. When only questions wait for an answer, it ends with `qory run verdict escalate`
+  and starts no agent. Otherwise it starts
+  `feedback-triager`, `questions-writer` and `reply-writer` in that order, checks and pushes
+  `feedback`, then the questions. A point that only a member can settle ends the run with
+  `qory run verdict escalate`. Build's `sequence` in `process.yaml` is empty, so no run
+  starts this workflow yet.
+- `sorting-feedback`: load it before you sort a person's feedback on a change into points.
+  The skill contains the file `feedback.json`, the three sorts, the words of a person, the
+  question of a point, the fast track and the check list.
+- `feedback-triager`: an agent that sorts each note into points by `sorting-feedback`: a fix,
+  a change of a criterion, or a question.
 - `workflow-plan-the-build`: orchestrate the build plan of one ticket. The session starts
   `code-explorer`, `build-planner` and `plan-reviewer` in that order, and pushes
   `build-plan` after a review with no finding left. A plan of more than 7 deliverables,
@@ -358,14 +371,15 @@ twenty-eight agents and the settings for a run of those workflows:
   `scripting-demos`, it reviews each demo script before the script runs.
 - `workflow-implement-changes`: orchestrate the code change of one ticket in a Build run.
   The session builds each planned change that is not built, in the order of the build plan,
-  then fixes each open finding of the review and each finding of Verify after a return: each
-  `not_met` row of the verification and each point of the verdict. Each is one step of the
-  build ledger. A step starts `software-developer` twice and `software-debugger` once at
-  most, and after each start runs `scope`, `run lint`, `run types`, `run build` and the
-  targeted checks. When every check is green, `freeze` commits the step and `step end done`
-  records it, with the role, tier and model of each agent start, the model from the agent
-  file or the session's `settings.json`, on Codex from the agent's `.toml` or `config.toml`,
-  else `unknown`; after a third red attempt,
+  then fixes each open finding of the work item, of every stage, and each finding of Verify
+  after a return: each `not_met` row of the verification and each point of the verdict. Each
+  is one step of the build ledger, and the report of the fix of an open finding replies to
+  it with `Reply: fixed:` or `Reply: disputed:`. A step starts `software-developer` twice
+  and `software-debugger` once at most, and after each start runs `scope`, `run lint`,
+  `run types`, `run build` and the targeted checks. When every check is green, `freeze`
+  commits the step and `step end done` records it, with the role, tier and model of each
+  agent start, the model from the agent file or the session's `settings.json`, on Codex
+  from the agent's `.toml` or `config.toml`, else `unknown`; after a third red attempt,
   `step end failed` records it and the session ends with no point, or, when it ran no
   `step end done`, with one `run_again` point and `escalate`. A writer's line
   `Blocked: needs a change to the build plan: <the change>` ends the session with one
@@ -393,27 +407,29 @@ twenty-eight agents and the settings for a run of those workflows:
   `debugger`.
 - `workflow-review-changes`: the review session of a Build run. Build runs a loop of at most
   3 rounds of `implement-changes` and `review-changes`, which Apiary runs: `passed` leaves
-  the loop, `changes-requested` runs `implement-changes` again. qory is to run the full
-  suite before the session and to write `qory.review_session`; it does neither yet. With no
-  build plan, the session ends with a `run_again` point. While a planned change is not
+  the loop, `changes-requested` runs `implement-changes` again. qory runs the full suite
+  on the pushed commit after the session before it, and writes `qory.review_session`. With
+  no build plan, the session ends with a `run_again` point. While a planned change is not
   built, or a locked file differs from the acceptance lock, it ends with `qory run verdict
   changes-requested`. Otherwise it starts each member of the group role `reviewers` that
   `checks.cjs panel` starts for the paths of the change, in turn: `code-reviewer`,
   `test-reviewer` and `acceptance-reviewer` for every change, and the others for a change in
-  their paths. Each writes one report into the report folder. `checks.cjs findings round`
-  decides the round from the reports and the result of the full suite: a blocking finding, a
-  reviewer with no report and a red suite end with `qory run verdict changes-requested`.
-  With no blocking finding, the session runs `qory run verdict passed`. It writes nothing
-  into the checkout, and no build report or submission text.
+  their paths, or that have an open finding of the stage. Each writes one report into the
+  report folder, with new findings, and each earlier finding of its role repeated or closed
+  by its id. `checks.cjs findings round --previous` prints the open findings of the round
+  from the reports, the earlier findings and the result of the full suite: a blocking
+  finding, a reviewer with no valid report and a red suite. The session records no verdict
+  after the round: qory posts the reports to the findings of the work item and sends
+  `changes-requested` while a blocking finding of the stage is open, else `passed`. It
+  writes nothing into the checkout, and no build report or submission text.
 - `workflow-verify-a-ticket`: the review session of Verify. It verifies the acceptance lock
   at the version that a member approved, runs `run locked` and `matrix --version <N>`,
   starts `tamper-reviewer` and `verification-reviewer` in turn, and decides the round with
   `checks.cjs findings round`, which takes `--suite` only when qory writes a suite result.
-  It pushes the verification, asks one question for each criterion that is not met, with
-  the answers `Change AC-N`, `Make it met another way` and `Withdraw AC-N`, and records
+  It pushes the verification and the walkthrough, asks no question, and records
   `passed` only when every criterion is met, no scenario of the commit has a failed
   verdict and no finding is blocking. Verify's stage in `process.yaml` runs no workflow
-  yet, and qory does not write `qory.review_session` yet.
+  yet.
 - `checking-code`: load it before you review the code of a change, after
   `reviewing-changes` and `judging-findings`. The skill contains what the review reads, the
   area it covers, the steps, what is blocking in that area, and the check list.

@@ -19,15 +19,190 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   review, or with the member who accepts an escalation, and the draft pull request opens
   after that approval. `artifact_types` lists `questions` by its name. The descriptions of
   the template, of Build and of Release say so.
+- Reviewers, the builder and Verify work on one list of findings of the work item, which
+  Qory Apiary keeps. Each finding has an id `f<n>`. Run **Update from harness** in each
+  workspace: Qory Apiary checks a pushed build ledger against the schema that it stored, and
+  a ledger with a reply fails the old schema.
+  - A reviewer gets the earlier findings of the stage in
+    `qory.review_session.previous_findings`. Its report repeats each earlier finding of its
+    role that still holds, by its `id`, closes each one that no longer holds in `closes`,
+    as `fixed` or `dismissed` with a reason, and lists at most 100 findings and 100 closes.
+    A repeat keeps the severity that Qory Apiary stored. The `point` and the `file` of a
+    finding are on one line with no tab or other control or format character, and `file`
+    has at most 300 characters. A report that repeats or closes a finding of another role,
+    or one id twice, counts as no report. An earlier finding that a report leaves out stays
+    open. The verbs read qory's findings files up to 64 MiB, and a larger file exits 3.
+  - A module adds the kinds of the source of a finding that it reads, with their labels, as
+    `finding_kinds` of the registry. `core` reads `reviewer`, `check` and `hook`, and
+    `software-factory` adds `criterion` and `scenario`. A findings file with a kind that no
+    module adds exits 3.
+  - `checks.cjs panel --previous <file>` starts each reviewer with an open finding, also
+    when no path of the change matches its paths. `checks.cjs findings round --previous
+    <file>` prints the open findings after the round, and its last line is `Checked <n>
+    reports and the suite result: <b> blocking, <k> non-blocking open findings; <c>
+    closed.`
+  - `review-changes` records no verdict after the round: qory posts the reports and sends
+    the verdict. Verify still records its verdict, after qory posts its reports.
+  - The builder fixes each open finding of every stage. The report of a step `fix:f<n>`
+    has one line `Reply: fixed: <what changed>` or `Reply: disputed: <why>`; `step end
+    done` exits with 1 without it, and the build-ledger row gets `reply`, which qory posts.
+    `findings open` prints the source and the dispute of each open finding. The build
+    report has the section `## Replies`, and `## Review rounds` has the column Source and
+    no line "Frozen commit". `implement-changes` ends with "The change is ready for
+    review: <k> planned changes built, <m> findings fixed, <d> disputed."
+- The tool guard denies an agent's redirect to a brace list of more than one word, such as
+  `> checks/{a,b}.check`, because zsh writes to each word. A brace list of one word, a quoted
+  brace, a command with no brace and a brace list in the body of a here-document that `cat` or
+  `tee` reads pass, up to the first body line with `$(`, a backtick, a backslash or a final `$`.
+- The tool guard reads each locked file once in a call, so 500 locked files and a command of 300
+  words stay within its limit of work. The pulls of one call share one budget and end 80 s
+  after the call started at the latest, and a pull that has no time left fails, so the write
+  is denied. The time of the pulls moves the guard's time limit of 20 s later, by 60 s at most.
+- The tool guard compares the device and the inode of a written path with each locked file
+  that has more than one link, so a hard link to a locked file is denied as that file, also
+  when a lift of the check ended. A path that does not exist yet, or whose parent is a file, is
+  allowed, a locked file that is gone is no link, and any other failed read of either path
+  denies the call.
+- `checks.cjs changes` lists the acceptance criteria that changed since the newest
+  acceptance lock and writes `.qory/build/changes.json`. The workflows `plan-the-build` and
+  `write-acceptance-checks` run it after `resume`. With no changed criterion they start no
+  agent, push nothing and end `passed`, also when a build plan is newer than the lock. With
+  changes, the build planner changes only the deliverables that list a changed criterion,
+  and `check build-plan` finds any other changed deliverable. The acceptance check writer
+  writes checks for the changed and added Tests criteria only, starts its draft from the
+  newest lock, and keeps each check of an unchanged criterion whole. `run locked
+  <criterion>...` runs only the new checks. With no lock, no build plan or no approved
+  criteria, the run is full, as before.
+- The tool guard lifts a locked check file for the acceptance check writer when the lock that
+  counts lists it, and every check at that file is a check of a criterion that the newer target
+  criteria version changed or no longer has. A support file, a file with a check of an unchanged
+  criterion, every other agent and the main session stay denied, and so does every file when the
+  target cannot be read. `lock.writable` of the type `acceptance-lock` decides this from the
+  lock and the criteria, and the guard reads no `changes.json`; it keeps every file locked when
+  the type has no `lock.writable` or the function throws. In a run, the lift pulls, each by
+  version number, what `criteriaTarget` reads: the version of the questions that `index.json`
+  counts, each lock that it compares a linked version with, each criteria version that an answer
+  links, and the target version. It reads only the versions that these pulls returned, and in
+  them only the files that `index.json` lists for the version, so a file or folder in
+  `.qory/artifacts` that no pull returned or the entry does not list counts for nothing, and it
+  reads `index.json` again after the last pull. A pull that fails or has no time left, or an
+  `index.json` that changed during the pulls, lifts nothing, and the deny of the locked file
+  then has a third line with the cause and the command to run again. A person's version, a
+  version linked to another kind of note, a version that no lock is older than, and the approved
+  version need no pull beyond the target version. Outside a run it reads the artifact folder,
+  which an agent can write. A check of a criterion that left Tests stays locked. A forged
+  `.qory/build/changes.json` can steer what `plan-the-build` plans: `keptFiles` and
+  `lock --verify` reject a wrong result. The check of a build plan reads no `changes.json` that
+  is a link or has more than one link. Two limits stay: a hard link outside the working folder to a
+  locked file passes the file tools, which `keptFiles`, the push check and `lock --verify`
+  catch, and a brace range of one word, such as `{b..b}`, passes the brace rule, which skips the
+  main session.
+- Each check of an acceptance lock has `criterion_sha256`, the SHA-256 of the text and the
+  check of its criterion in the criteria version that the lock locks. `lock` fills it, and
+  the push check recomputes it. A new lock keeps `sha256`, `path`, `command` and
+  `failed_with` of the check of each criterion with the same `criterion_sha256`, and a
+  support file that changes gets a new path.
+- A criteria version that a person's note links, with a `decision` and a `decision_at`,
+  opens a new acceptance lock when `decision_at` is later than the newest lock. The
+  prefixes `gd_`, `es_` and `rc_` are free text, `an_` is the answer to a question, and any
+  other prefix is refused. For an answer, each live criterion that the version changes or
+  removes, a Demo criterion included, needs an answered question about it after the lock;
+  a lock without `/criteria/sha256` counts every criterion as changed. A free-text note
+  binds to no criterion, a known gap. The check and the push of `acceptance-lock` apply the
+  same rule, and `criteriaTarget` uses the same test, so a refused link is never the target.
+- `build-plan`, `verification` and `walkthrough` read `acceptance-lock` and `questions`, as
+  `acceptance-lock` does, and count a version that is linked to an answer by the same rule:
+  the question rule passes, or the newest acceptance lock locks that version. A plan can
+  then be written for a version that an answer opens before its lock exists, and `changes`
+  lists the criteria that the answer changes. A check and a push give the same result for
+  the same facts, with one exception: a push store has the newest lock only, so a push
+  fails closed whenever the lock before the version is not the newest lock (for example
+  while acceptance-lock is withdrawn), where a check that pulled that lock passes. When the
+  store lacks the lock that the rule compares, or the questions that `index.json` lists, a
+  check has the pull as its first line (`Run \`qory artifact
+  pull acceptance-lock --version <N>\`, then check again.`) and a push reports the reason.
+  The newest lock opens the version that it locks only while acceptance-lock is not
+  withdrawn. The question rule reads the locks that no cancelled run wrote and that are no
+  withdrawal, also while the lock is withdrawn. `matrix` pulls the lock, each live lock
+  that the store lacks by its number, and the questions beside the criteria.
+- An acceptance lock has `/criteria/sha256`, an object of the SHA-256 of the text and the
+  check of each live criterion of the locked version, by criterion id. `lock` fills it, and
+  the check recomputes it. The question rule compares it with the criteria version that is
+  linked to an answer, so a push needs no older criteria text. The schema stays at
+  version 1, and a lock made before the member counts every criterion as changed.
+- A new acceptance lock keeps the checks of each criterion that did not change, as a whole
+  list, and keeps every support file of the newest lock at its path and hash. When the
+  push store lacks the newest lock, the check fails closed.
+- The workflow `triage-review`, which sorts the feedback that a person gave on a change into
+  points: a fix, a change of a criterion, or a question. With it come the skills
+  `workflow-triage-review` and `sorting-feedback`, the agent `feedback-triager`, the custom type
+  `feedback` with its push check, the rule for the question of a point, and the verbs `feedback
+  open` and `feedback points`. `reply-writer` also adds the `reply` of each entry of a file
+  whose path it gets from a workflow. No process entry starts the workflow yet. An answer to a
+  question is a source with the id `an_` of its note. `feedback open` prints after it a line
+  `Question of <id>: <question>` with the question in the newest questions whose answer, or an
+  earlier answer in its history, has the text of the note and its time to the second; each
+  answer pairs with one note, in one order in `feedback open` and in the check of `feedback`:
+  the sources of the newest version, then the open notes, and the check fails new sources in
+  another order than `feedback open` prints them. When that answer has an option and a note, a
+  line `Note of <id>: <note>` follows with the note as a JSON string, because the note of the
+  work item has only the option's title, and a point of the answer may quote that note. A note
+  of the kind `answer` with no id is a review comment or a reply, and is a comment. The comment
+  that a member gives with **Run another round** has the id `rc_` of its note: it is a note of
+  free text, as the note of a gate is, and a version can link to it. An answer
+  approves a change of the criterion that its question is about: the check of `feedback` fails a
+  new `criterion-change` of another criterion in it, which a member then decides in a question
+  about that criterion. A point that adds a criterion stays a `criterion-change`.
+- The verb `feedback amended <output> --decision <id> [--same <point>]...`, which checks a
+  draft of the acceptance criteria or the demo scenarios for the points of one source byte for
+  byte against the newest version: it changes only the item of each point, adds one item at
+  the end for a point with no item, and keeps every other byte, the order and the line ends.
+  `feedback points` prints the groups of the criteria before those of the scenarios, and the
+  group of the scenarios of a source only after its criteria version, unless the criteria
+  wait. It prints as `waiting` the questions of a source that wait for an answer, the open
+  questions about a point of the group, and the open questions about the output with no item
+  asked at or after the time of the source, and a ripple point for each criterion checked by
+  `Demo` that a linked criteria version changed, until a later linked scenario version.
+  `feedback open` also lists each open question that a group waits for as "Waiting for an
+  answer:", so the run ends with an `answer` point on it. The triager sorts an answer to the
+  question of Build about a criterion that it cannot meet by the option that the member
+  picked: `Change AC-N` and `Withdraw AC-N` as a `criterion-change` of the criterion of the
+  question, and `Make it met another way` as a `fix`; the check of `feedback` fails a new
+  answer with no point of that sort, and, for a `Make it met another way` pick, a
+  `criterion-change` of the criterion whose `quote` is not in the note beside the option.
+  The group of a `Change AC-N` pick has `wording`: the member's edit of the criterion in the
+  note beside the option, after "Change AC-N: " up to a blank line, else the option's
+  `proposal`, and the writer writes it. Limit: the member's edited wording of a Change pick
+  is read after the English label "Change AC-N:", which Qory Apiary writes in the answer's
+  note. With a translated label, the option's proposal applies in place of the member's
+  edited wording. The group of an answer changes only the criterion that its question is
+  about, and none when the question's `about` has no item, and `feedback amended` fails a
+  change of another criterion with "Remove the change of ac-4."
+- `triage-review` writes each group of criterion changes of a source as a new version of the
+  acceptance criteria or the demo scenarios, linked to that source: `spec-writer` or
+  `scenario-writer` changes only the items of the group, `feedback amended` checks the draft,
+  and `spec-reviewer` or `scenario-reviewer` reviews it. The writers report the points that
+  the newest version already meets under "Already so:". Where the spec and a newer criterion
+  differ, the build planner, the plan reviewer, the check writer and the code reviewer apply
+  the criterion.
+- A criterion that the build planner or the check writer cannot meet as approved ends the
+  run with one question about it: "What do you want to do with AC-3, "…"?", with the proof
+  in its `context` and the answers `Change AC-3, "…"`, `Make it met another way` and
+  `Withdraw AC-3, "…"`, and one `answer` point on it. `check points` exits with 1 for a
+  `points.json` with no such point, and the check at the end stops a session that ends with
+  such a `Blocked:` line and no `points.json`. Core's registry has the member `points`, the
+  rules of `points.json`.
 - The review of a step's file, which `step end <id> done` needs for the plan, the checks and
   each demo script, the first script of a scenario included. `plan-reviewer` and
   `check-reviewer` write `.step-reports/<agent>/<sha256>.json`, named by the SHA-256 of the
   file they reviewed, in the review report format, besides their text. With no such report
   for the file as it is, an invalid one or one with a blocking finding, `step end done`
   exits 1 with the reviewer to start, the path of its report and the ledger unchanged. The
-  SHA-256 of the checks leaves out `commit` and takes the `sha256` of each listed file from
-  the working folder, so `freeze` and `lock` keep it, and an edit of a check file after the
-  review does not. The call with no flag records nothing and prints the path of the report,
+  SHA-256 of the checks leaves out `commit`, `/criteria/sha256` and each `criterion_sha256`
+  (`lock` fills the last two again, and the lock check and the push check verify them
+  exactly) and takes the `sha256` of each listed file from the working folder, so `freeze`
+  and `lock` keep it, and an edit of a check file after the review does not. The call with
+  no flag records nothing and prints the path of the report,
   so the session runs it before each start of the reviewer and after each review. `step end`
   of a demo script compares `--script-sha256` with the reviewed file. `check-reviewer`
   starts once for the first review of the first script of each demo scenario, and at most 12
@@ -134,6 +309,38 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   plans, tests and reviews the change in up to 3 rounds."), and Explore's gate offers it.
   Qory Apiary returns 422 for a verdict with any other track, so a proposal with the fast
   track gets no verdict until the harness declares that track.
+- The agents `walkthrough-writer` (tier balanced) and `walkthrough-reviewer` (tier thinking)
+  and the skills `writing-walkthroughs` and `checking-walkthroughs` of `software-factory`.
+  The walkthrough is made on the verified commit, with the risk on merge, and a walkthrough
+  that fails blocks nothing. The reviewer checks each file line and each claim against the
+  diff and returns its findings to the writer. A claim that stays disproved after round 2 is
+  removed, and when the check script is still red after the removal the session pushes no
+  walkthrough, so the run ends as it would have ended without it. The reviewer is the
+  group `walkthrough-reviewers`, which no stack entry names as a `review_group`.
+- The workflow `verify-a-ticket` makes the walkthrough after it pushes the verification and
+  before the questions and the verdict: it runs `files`, starts `walkthrough-writer`, runs
+  `check walkthrough`, starts `walkthrough-reviewer` for at most 2 rounds, and pushes
+  `walkthrough`. A failed walkthrough or a refused push ends nothing: the end line gets one
+  more line, "The walkthrough was not stored: <reason>.", and the verdict stays as it is.
+- The tool guard allows the verb `files` of the checks script in a review session, as it
+  allows `matrix`.
+- Rule 13 of `scripts/check.sh` accepts a `-reviewer` that a workflow starts when the
+  reviewer is in that workflow's `review_group`, or when no stack entry, of one line or of
+  many, names any group of the reviewer as a `review_group`. It still fails a reviewer in no
+  group, and a reviewer in a group that another workflow names, even when the reviewer is
+  also in a group that no entry names.
+- The verb `files` of the checks script writes `.reports/changed-files.json`: for each file
+  of the pull request from `base` to `head` its path, status (`A`, `M`, `D`, `R`), old path
+  and similarity of a rename, whether `.gitattributes` marks it `linguist-generated`,
+  whether it is binary, and its added and deleted lines, and the total of changed lines.
+- The walkthrough has this layout: `# Walkthrough: <title>`, one header
+  line with the start of the verified commit, then `## What and why` (at most 120 words),
+  `## Changes, in <order rule>` (at most 7 groups, at most 2 sentences of purpose, one line
+  per file, at most 2 Mermaid diagrams, `### Other changes` last), `## Criteria` (a table
+  with the columns Criterion, Changes and Evidence), `## Risk on merge` and
+  `## Not checked`. The check reads `.reports/changed-files.json`: each changed file is in
+  exactly one group, a file moved with no change (`R100`) or generated goes under
+  `### Other changes`, and a change under 30 changed lines has one group.
 - The verb `film <scenario>` of `running-a-software-workflow`, which stores the evidence of a
   demo scenario from its pushed demo script, in `.film/<scenario>/`. It starts the app at the
   `App address:` of the build plan, signs in with the replay of `preflight`, and runs the steps
@@ -191,25 +398,26 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   starts for the paths of the change, in turn, as agents of the session. `code-reviewer`,
   `test-reviewer` and `acceptance-reviewer` are members with no `paths`, so they start for
   every change. Each writes one report, `<reports>/<agent>.json`, where `<reports>` is
-  `qory.review_session.reports` of `inputs.json`, which qory does not write yet. qory is to
-  run the full suite before the session and pass in `qory.review_session.suite_result` the
+  `qory.review_session.reports` of `inputs.json`. qory runs the full suite on the pushed
+  commit after the session before it, and passes in `qory.review_session.suite_result` the
   absolute path of a file with its result, `{tests, failed, skipped, output_tail}`; qory
   writes the finding of a locked check that fails. The new verb `checks.cjs findings round
   <reports> --reviewers <names> --suite <file>` reads each report and the suite result once;
   a reviewer with no valid report and a suite with a failed test, with every test skipped or
-  with no result are one blocking finding each. While a finding is blocking, it exits 1, and
-  the session records `changes-requested` with no point, so qory writes the findings from
-  the reports; otherwise it records `passed`. The session writes no build report and no
-  submission text. Build is a loop of at most 3 rounds of `implement-changes` and
-  `review-changes`, which Apiary runs. Rule 13 of `scripts/check.sh` fails when such a
-  workflow starts a `-reviewer` agent that is no member of its `review_group`, or when a
-  member of a group is no agent that a module defines.
+  with no result are one blocking finding each. While a finding is blocking, it exits 1. The
+  session records no verdict after the round: qory posts the reports to the findings of the
+  work item and sends `changes-requested` while a blocking finding of the stage is open,
+  else `passed`. The session writes no build report and no submission text. Build is a
+  loop of at most 3 rounds of `implement-changes` and `review-changes`, which Apiary runs.
+  Rule 13 of `scripts/check.sh` fails when such a workflow starts a `-reviewer` agent that
+  is no member of its `review_group`, or when a member of a group is no agent that a module
+  defines.
 - The kind `locked` of a row of `## Commands` in a build plan. Every plan has the row, as it
   has `targeted`, `lint`, `types`, `build` and `full`, because every Build runs
   `write-acceptance-checks`: a plan with no `locked` row is refused with "Add the kind
   locked to ## Commands of build-plan.md." With no such command, the row has `none` and the
   reason in Source. The row has a Source in one of its three forms. qory is to run its
-  command after the session as it runs `full`; qory `64e700db` reads only the `full` row.
+  command after the session as it runs `full`; qory `05ef56eb` reads only the `full` row.
 - The tool guard knows a review session: a session whose `inputs.json` has
   `qory.review_session` as an object. There it allows agent starts, and an agent whose type
   ends in `-reviewer` writes only `<reports>/<agent>.json`, with a name of lower-case
@@ -314,27 +522,28 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   The registry of the checks gains `questionRules`, rules for the questions about an output
   of a type; `software-factory` registers one for `acceptance-criteria` that refuses a
   question with the answers `Change AC-N`, `Make it met another way` and `Withdraw AC-N`, or
-  a new question in a check of a folder with the record of `matrix`, unless it has 3
-  options, one of each answer with the number of `about.item`, a `proposal` on the Change
-  option, the paragraphs `**Why:**` and `**Checked:**` in its `context`, and a lower-case
-  `about.item`. `matrix` pulls the criteria, the demo evidence and the build ledger from the
-  run, because an agent can change the local store, and a criterion that rests on a type
-  that cannot be pulled is not verified. `matrix` counts only the newest record of `run
-  locked` for the lock and commit and the run id of the session, and only when it is a
-  full, clean run with results; `run locked` exits 3 for a commit that tracks a file under
-  `.reports/`. The two agents are the group role `verify-reviewers` of `software-factory`,
-  with no `paths`. `workflow-verify-a-ticket` and the stack entry `verify-a-ticket`
-  (`write-no-push`, `review_group: verify-reviewers`) run Verify as a review session: the
-  lock at the approved version, `run locked`, `matrix`, both reviewers, the round, the push
-  of the verification, one question for each criterion that is not met, and the verdict. It
-  records `passed` only when every criterion is met, no scenario of the commit has a failed
-  verdict and no finding is blocking. `judging-criteria` and `verification-reviewer` read
-  the draft `verification.json` at the top of the artifact folder, not a `verification`
-  version of `qory.start_artifacts`, and read `suite_result` as optional. `checks.cjs
-  findings round` takes `--suite` as optional: with no flag the round has no suite finding,
-  and a given file that is missing, unreadable, failed or all skipped is still one blocking
-  finding. The check of `scripts/check.sh` for the group of Verify reads `review_group` of
-  the stack entry. Verify's stage in `process.yaml` is not built yet.
+  a new question in a check of a folder with a `Blocked:` line on its criterion, unless it
+  has 3 options, one of each answer with the number of `about.item`, a `proposal` on the
+  Change option, the paragraphs `**Why:**` and `**Checked:**` in its `context`, and a
+  lower-case `about.item`. `matrix` pulls the criteria, the demo evidence and the build
+  ledger from the run, because an agent can change the local store, and a criterion that
+  rests on a type that cannot be pulled is not verified. `matrix` counts only the newest
+  record of `run locked` for the lock and commit and the run id of the session, and only
+  when it is a full, clean run with results; `run locked` exits 3 for a commit that tracks a
+  file under `.reports/`. The two agents are the group role `verify-reviewers` of
+  `software-factory`, with no `paths`. `workflow-verify-a-ticket` and the stack entry
+  `verify-a-ticket` (`write-no-push`, `review_group: verify-reviewers`) run Verify as a
+  review session: the lock at the approved version, `run locked`, `matrix`, both reviewers,
+  the round, the push of the verification, and the verdict, with no question: a criterion
+  that is not met makes the verdict `changes-requested`. It records `passed` only when every
+  criterion is met, no scenario of the commit has a failed verdict and no finding is
+  blocking. `judging-criteria` and `verification-reviewer` read the draft
+  `verification.json` at the top of the artifact folder, not a `verification` version of
+  `qory.start_artifacts`, and read `suite_result` as optional. `checks.cjs findings round`
+  takes `--suite` as optional: with no flag the round has no suite finding, and a given file
+  that is missing, unreadable, failed or all skipped is still one blocking finding. The
+  check of `scripts/check.sh` for the group of Verify reads `review_group` of the stack
+  entry. Verify's stage in `process.yaml` is not built yet.
 - `checks.cjs destinations --inputs <file> <id>...`, a verb of `running-a-workflow`. It
   checks the ids of the destinations that a session reads against `destinations` of the
   inputs.json at `--inputs`: each id is `tg_` and 16 characters, listed there with a
@@ -865,9 +1074,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `qory run verdict passed` at its end, and the next workflow of the loop judges the change;
   `running-a-workflow` states this in "The end". An end through "Points" still runs
   `escalate`, and so does `checks.cjs end` with `points.json`, whatever `inputs.json`
-  contains. Every other workflow runs `passed`. Not built yet in qory:
-  `qory.workflow.judges` in `inputs.json`, so a session of `implement-changes` runs
-  `qory run verdict passed` until qory writes it.
+  contains. Every other workflow runs `passed`.
 - The tool guard limits the main session of a reviewer of a change. When the `inputs.json`
   that qory writes at `$QORY_HARNESS_HOME` has the member `qory.review`, the session writes
   at one path, `qory.review.report`, with a `Write`, and no other file: not `points.json`, a
@@ -1350,6 +1557,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   limit, the finding is "Plan at most <m> separate changes, or ask a member whether to
   build all <n>: the plan has <n>, and no member's answer allows more than <m>.", and when
   the notes cannot be read, a later line says why and the limit stays 7.
+- The skill `simple-communication` has a rule for UI text, CLI output and error messages:
+  write for the person who reads them, never for agents or for the team that built the
+  product, with only words that person knows. Internal parts and edge-case rules go to
+  the docs. UI text, CLI output or an error message that only an agent reads inside a run
+  is written for that agent. Self-check question 28 checks the rule, and "Read aloud"
+  becomes question 29.
 
 ### Changed
 
@@ -1359,6 +1572,34 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   before with two providers of the role. On Claude Code, such a module adds the allow rule
   of its agent, such as `Agent(harness:typed-developer)`, under `permissions.allow` in its
   `settings/claude/settings.json`.
+- `.github/workflows/check.yml` builds qory at `05ef56eb`, in place of `64e700db`.
+- The check of reply phrases, such as "you are correct", runs on every artifact type, where
+  it ran on `proposal.md` alone. Core lists the 16 phrases in
+  `simple-communication/references/reply-phrases.json`, and the check stops when the stack
+  composes no `simple-communication`. A skill folder with `workflow-checks.cjs` adds more in
+  its `reply-phrases.json`, and removes none. The check reads each string of a JSON file,
+  such as the `why` of a source, and an SVG or WebVTT file as plain text. Text in double
+  quotes on one line passes in every file, and so do code blocks and code spans in a
+  Markdown file. A phrase may cross a line break, but no blank line and no skipped line. A
+  type with `replies: true` skips the check, as `questions`, `review-comments` and
+  `feedback` do. `uncheckedSections` skips `##` sections with their `###` subsections, as
+  `## Sources` and `## Commands` of a proposal. A missing or bad list stops the verb that
+  runs the check, such as `push`, `check`, `lock` or `end`. So does a phrase with a double
+  quote or a control character. The verb prints `Fix <file>: …`. Other verbs and the tool
+  guard work as before. The rule is rule 21 of `simple-communication`, and
+  `writing-proposals` has no section "Refused phrases".
+- The first line of a lock finding that no lock of the target can pass is "Ask a member to
+  write the change in a request for changes.", where it was "Ask a member to upload the
+  acceptance criteria they accept as a new version." The question of a locked check that
+  does not fail has the same wording in its first option. The first line for withdrawn
+  acceptance criteria is "Ask a member to approve the criteria again, then lock the checks:
+  the approval is withdrawn.", and the finding of a check of a build plan, verification or
+  walkthrough is "Write <what> after a member approves the acceptance criteria again."
+  `acceptance-lock` reads `questions` besides `acceptance-criteria`.
+- The check of the type `walkthrough` replaces the sections `## Summary` and one
+  `## AC-<N>` section per criterion with the layout that the entry "The walkthrough has this
+  layout" lists. The walkthrough states no state of a criterion: the Evidence cell links to
+  the matrix row.
 - `scope`, `freeze`, `run`, `probe` and `diff` of `running-a-software-workflow` count a
   changed submodule whatever its `ignore` setting in `.gitmodules` and `.git/config`: their
   `git status` runs with `--ignore-submodules=none`.
@@ -2254,6 +2495,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The descriptions of 14 skills, such as `workflow-implement-changes`, are in double quotes,
+  so their front matter parses as strict YAML, and GitHub shows it as a table. Before, a
+  `: ` in the plain value stopped the parse, and GitHub showed "Error in user YAML". Rule 15
+  of `scripts/check.sh` reads the front matter of each text file whose first line is `---`.
+  It finds a plain value with `: `, ` #`, a final `:` or a first indicator character, text
+  after a closing quote and a block scalar header with more than its indicators.
 - The tool guard reads the folders of a glob before its first wildcard through their links,
   so a glob through a link to the artifact folder, as in `rm -rf link/.step*`, reaches
   `.reports` and `.step-reports`. Before, the guard compared such a glob with the folders as
@@ -2282,18 +2529,34 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `--inputs`. Any other relative path still exits 3. `scope` and `freeze` still exit 3 with
   `start_commits: []`, which lists no checkout.
 
-- A hook process loads no preload from the environment of its session or from a `.env` file.
-  Each of the 13 hook commands in `modules/core/settings/` starts `node` through
-  `/usr/bin/env -u NODE_OPTIONS -u NODE_PATH -u LD_PRELOAD -u LD_AUDIT`. The path is
-  absolute, so that no `env` earlier in `PATH` replaces it. This holds on Claude Code,
-  Codex, Gemini CLI, Cursor and Copilot CLI. A shell reads `BASH_ENV` before `env` runs, so
-  each hook of Gemini CLI also sets `env` to `{ "BASH_ENV": "", "ENV": "" }`. The setting
-  `advanced.excludedEnvVars` of Gemini CLI lists the four names, `BASH_ENV` and `ENV`.
-  Gemini CLI applies that list to a project `.env` and not to `.gemini/.env`. So the reports
-  guard of all five runtimes also denies a write to a file named `.env` and a shell command
-  with the word `.env`. The Cursor matcher of `beforeShellExecution` starts the guard for a
-  command with `.env`. On macOS with System Integrity Protection, `/usr/bin/env` drops
-  `DYLD_INSERT_LIBRARIES` and `DYLD_LIBRARY_PATH` itself, and no `DYLD_` name is on the list.
+- The `node` process of a hook loads no preload from the environment of its session or from
+  a `.env` file. Each of the 13 hook commands in `modules/core/settings/` starts `node`
+  through `/usr/bin/env` with `-u` for `NODE_OPTIONS`, `NODE_PATH`, `LD_PRELOAD`,
+  `LD_AUDIT`, `LD_LIBRARY_PATH`, `NODE_COMPILE_CACHE` and `OPENSSL_CONF`. `node` reads the
+  file in `OPENSSL_CONF`, and an engine path in that file loads a library before the hook
+  script runs. The path is absolute, so that no `env` earlier in `PATH` replaces it. This
+  holds on Claude Code, Codex, Gemini CLI, Cursor and Copilot CLI. bash and the loader read
+  some variables before `env` runs: bash runs the file in `BASH_ENV`, and sh can run the
+  file in `ENV`. `SHELLOPTS=xtrace` runs a `$(...)` in `PS4`. On Linux, `LD_PRELOAD` and
+  `LD_AUDIT` load a library into bash and `env`, `LD_LIBRARY_PATH` contains folders, where a
+  library replaces one that bash or `env` loads, and `GCONV_PATH` contains folders of glibc
+  modules, and glibc loads one when a program calls `iconv_open`. On macOS, the `DYLD_`
+  names load a library, replace the shared cache or the root folder of the loader, or write
+  a file, in a bash outside the system folders, such as `/opt/homebrew/bin/bash`, which
+  System Integrity Protection does not cover. So the `env`
+  field of each hook of Gemini CLI sets 22 names to `""`: `BASH_ENV`, `ENV`, `SHELLOPTS`,
+  `BASHOPTS`, `PS4`, `LD_PRELOAD`, `LD_AUDIT`, `LD_LIBRARY_PATH`, `GCONV_PATH`,
+  `DYLD_INSERT_LIBRARIES`, `DYLD_LIBRARY_PATH`, `DYLD_FRAMEWORK_PATH`,
+  `DYLD_FALLBACK_LIBRARY_PATH`, `DYLD_FALLBACK_FRAMEWORK_PATH`, `DYLD_IMAGE_SUFFIX`,
+  `DYLD_VERSIONED_LIBRARY_PATH`, `DYLD_VERSIONED_FRAMEWORK_PATH`, `DYLD_SHARED_REGION`,
+  `DYLD_SHARED_CACHE_DIR`, `DYLD_ROOT_PATH`, `DYLD_OVERLAY_PATH` and `DYLD_PRINT_TO_FILE`.
+  The setting `advanced.excludedEnvVars` of Gemini CLI lists `NODE_OPTIONS`, `NODE_PATH`,
+  `LD_PRELOAD`, `LD_AUDIT`, `BASH_ENV` and `ENV`. Gemini CLI applies that list to a project
+  `.env` and not to `.gemini/.env`. So the reports guard of all five runtimes also denies a
+  write to a file named `.env` and a shell command with the word `.env`. The Cursor matcher
+  of `beforeShellExecution` starts the guard for a command with `.env`. On macOS with System
+  Integrity Protection, `/usr/bin/env` drops `DYLD_INSERT_LIBRARIES` and `DYLD_LIBRARY_PATH`
+  itself, and no `DYLD_` name is on the `-u` list.
   CI runs `shellcheck`, `sh -n`, `bash -n` and `node --check` on the 13 hook commands and
   the hook files.
 - The reports guard reads the first word of a command, to find out whether it is a copy of

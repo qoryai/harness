@@ -7,6 +7,7 @@
 
 const assert = require('node:assert/strict');
 const childProcess = require('node:child_process');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -163,8 +164,9 @@ test('each agent of Verify is an agent of the session: it writes <reports>/<agen
     assert.ok(!/`previous_findings`[^.]*\bmissing\b/.test(stops),
       `${name} stops for previous_findings`);
     assert.ok(!/build_report[^.]*\bmissing\b/.test(stops), `${name} stops for build_report`);
-    assert.ok(flat.includes('With no `previous_findings` in `qory.review_session`, this is the ' +
-      'first round: go on.'), `${name} goes on in the first round`);
+    assert.ok(flat.includes('With no `previous_findings` in `qory.review_session`, the stage ' +
+      'has no earlier finding of a reviewer: go on. The same holds when its file has no ' +
+      'finding of your role.'), `${name} goes on in the first round`);
     assert.ok(flat.includes('`previous_findings` is set and its file cannot be read'),
       `${name} stops for a file that cannot be read`);
     assert.ok(flat.includes('Where a skill lists a value of `qory.review`, read the member of ' +
@@ -176,14 +178,26 @@ test('each agent of Verify is an agent of the session: it writes <reports>/<agen
     assert.ok(flat.includes('The prompt contains the path of the input file.'), name);
     assert.ok(flat.includes('Write it once, as your last step, at `<reports>/' + name + '.json`'),
       name);
+    assert.ok(flat.includes("The working folder is the run's checkout, at the same commit; read " +
+      'the change in the read-only folder at `commit_folder`.'), `${name} reads commit_folder`);
   }
   for (const skill of ['checking-tampering', 'judging-criteria']) {
     const text = read('skills', skill, 'SKILL.md');
     assert.ok(!/qory\.review\b(?!_)/.test(text), skill);
     assert.ok(!/your prompt/.test(text), `${skill} reads the prompt`);
-    for (const member of ['diff', 'commit', 'previous_findings']) {
+    // The change is read at commit_folder; the working folder is the run's checkout.
+    for (const member of ['diff', 'commit_folder', 'previous_findings']) {
       assert.ok(text.includes(`qory.review_session.${member}\``), `${skill} reads ${member}`);
     }
+    assert.ok(text.replace(/\s+/g, ' ').includes("The working folder is the run's checkout, at " +
+      'the same commit; read the change in the read-only folder'), skill);
+    assert.ok(!text.includes('working folder is empty'), skill);
+    assert.ok(text.replace(/\s+/g, ' ').includes('The member is missing when the stage has no ' +
+      'finding of a reviewer, open or closed by a run.'), skill);
+    assert.ok(!text.includes('first round'), skill);
+    // The check list repeats or closes each open earlier finding.
+    assert.match(text,
+      /is repeated with its `id` while it\s+is still true, and closed in `closes` otherwise\./);
   }
 });
 
@@ -207,8 +221,8 @@ test('the example report of tamper-reviewer has a helper and a new skip mark, ea
 });
 
 test('each finding of the rule for the question about a criterion has a first line within 100', () => {
-  const lib = { MATRIX_RECORD: 'm', isObject: (v) => v !== null && typeof v === 'object' &&
-    !Array.isArray(v), short: (text) => text };
+  const lib = { blockedCriteria: () => new Map(), isObject: (v) => v !== null &&
+    typeof v === 'object' && !Array.isArray(v), short: (text) => text };
   const rule = require(path.join(FACTORY,
     'skills/running-a-software-workflow/lib/ac-question.cjs'))(lib);
   const who = `"${'x'.repeat(24)}"`;
@@ -296,7 +310,7 @@ const check = (criterion, state, extra = {}) => ({ criterion, path: `tests/${cri
 // folder. forge changes the local store after the copy, as an agent can, and down lists the
 // types that the fake qory cannot pull.
 function work({ records = [], ledger = null, evidence = {}, plugin = layout(), forge = null,
-  down = [] } = {}) {
+  down = [], served = null, lean = false } = {}) {
   const dir = next('work');
   fs.mkdirSync(dir, { recursive: true });
   const git = (...args) => childProcess.execFileSync('git', ['-C', dir, ...args]);
@@ -322,15 +336,26 @@ function work({ records = [], ledger = null, evidence = {}, plugin = layout(), f
     write(path.join(store, 'demo-evidence', scenario, 'v1', `${scenario}.json`), {
       scenario, commit, planned: 'film', evidence: 'film', verdict: 'passed', steps: [], ...doc });
   }
+  if (served) served(store);
   const server = next('server');
   fs.cpSync(store, server, { recursive: true });
+  // With lean, qory serves one folder, and a pull of acceptance-lock with no --version leaves
+  // out version 1, as the real pull fetches one version; --version <N> adds that version.
+  const lone = `${server}-lean`;
+  if (lean) {
+    fs.cpSync(server, lone, { recursive: true });
+    fs.rmSync(path.join(lone, 'acceptance-lock', 'main', 'v1'), { recursive: true });
+  }
   const bin = next('bin');
   fs.mkdirSync(bin);
   fs.writeFileSync(path.join(bin, 'qory'), `#!/bin/sh
 case "$1 $2" in
 'artifact pull')
+  echo "$3 $4 $5" >> '${bin}.pulls'
   case "$3" in ${down.map((type) => `${type}) exit 1;;`).join(' ')} esac
-  echo '${server}'
+  ${lean ? `[ "$3 $4" = 'acceptance-lock --version' ] && cp -R '${server}/acceptance-lock/main/v'"$5" \
+    '${lone}/acceptance-lock/main/'
+  echo '${lone}'` : `echo '${server}'`}
   exit 0;;
 esac
 exit 1
@@ -584,6 +609,91 @@ test('matrix: a type that cannot be pulled gives no state to what rests on it, a
   assert.match(result.lines[0], /^Run `qory artifact pull acceptance-criteria`, then matrix again\./);
 });
 
+// answerServed adds to store, the folder of a work(), the store of the run API in which lock 1
+// locks version 1, a member answered a question about ac-4, the run's version 2 changes ac-4,
+// adds ac-5 and is linked to that answer, and lock 2, the approved one, locks version 2.
+function answerServed(store) {
+  const dir = (...names) => path.join(store, ...names);
+  const first = JSON.parse(fs.readFileSync(dir('acceptance-criteria', 'main', 'v1',
+    'acceptance-criteria.json'), 'utf8'));
+  const second = JSON.parse(JSON.stringify(first));
+  second.criteria.find((one) => one.id === 'ac-4').text += ' Within a day.';
+  second.criteria.push({ id: 'ac-5', text: 'The reply has a footer.', check: 'Tests' });
+  const hashes = (doc) => Object.fromEntries(doc.criteria.filter((one) => !one.removed)
+    .map((one) => [one.id, crypto.createHash('sha256')
+      .update(JSON.stringify([one.text, one.check])).digest('hex')]));
+  write(dir('acceptance-criteria', 'main', 'v2', 'acceptance-criteria.json'), second);
+  write(dir('acceptance-lock', 'main', 'v1', 'acceptance-lock.json'),
+    { criteria: { version: 1, sha256: hashes(first) }, checks: [] });
+  write(dir('acceptance-lock', 'main', 'v2', 'acceptance-lock.json'),
+    { criteria: { version: 2, sha256: hashes(second) }, checks: [] });
+  write(dir('questions', 'main', 'v1', 'questions.json'), { questions: [{ id: 'q-1',
+    question: 'Which change?', about: { type: 'acceptance-criteria', name: 'main',
+      item: 'ac-4' }, state: 'answered',
+    answer: { option: 'A', by: { name: 'Sam Example' }, at: '2026-11-21T11:30:00Z' } }] });
+  const index = JSON.parse(fs.readFileSync(dir('index.json'), 'utf8'));
+  const entry = (id, number, at, more = {}) => ({ id, number, writer: { kind: 'run',
+    run_id: 'run_7c3k1' }, cancelled: false, stage_id: 'st_6ns22c4pav', note: null, at,
+  files: [], approvals: [], ...more });
+  const of = (type) => index.artifacts.find((one) => one.type === type);
+  of('acceptance-criteria').versions.unshift(entry('av_ac2', 2, '2026-11-21T11:00:00Z',
+    { decision: 'an_1', decision_at: '2026-11-21T11:00:00Z' }));
+  of('acceptance-criteria').newest_version = 2;
+  const lock = of('acceptance-lock');
+  lock.versions.unshift(entry('av_lock2', 2, '2026-11-21T12:00:00Z'));
+  lock.newest_version = 2;
+  lock.approved_version = 'av_lock2';
+  index.artifacts.push({ type: 'questions', name: 'main', stage_id: 'st_6ns22c4pav',
+    approved_version: null, newest_version: 1, changed_after_approval: false,
+    versions: [entry('av_q1', 1, '2026-11-21T11:30:00Z')] });
+  write(dir('index.json'), index);
+}
+
+test('matrix: it pulls the lock, so a version that lock 2 locks is the criteria of the matrix', () => {
+  const wk = work({ served: answerServed, records: [{ lock: 2,
+    checks: [check('ac-4', 'green')] }] });
+  const result = call(wk, ['matrix', '--version', '2']);
+  assert.equal(result.status, 0, result.out + result.err);
+  // ac-5 is a criterion of version 2 only.
+  assert.ok(verification(wk).not_verified.some((one) => one.criterion === 'ac-5'));
+  const pulls = fs.readFileSync(`${wk.bin}.pulls`, 'utf8').split('\n').filter(Boolean);
+  assert.ok(pulls.some((line) => line.startsWith('acceptance-lock')) &&
+    pulls.some((line) => line.startsWith('questions')), pulls.join(','));
+  // A lock that cannot be pulled exits 3, as a criteria pull does.
+  const down = work({ served: answerServed, down: ['acceptance-lock'] });
+  const failed = call(down, ['matrix', '--version', '2']);
+  assert.equal(failed.status, 3, failed.out + failed.err);
+  assert.match(failed.lines[0], /^Run `qory artifact pull acceptance-lock`, then matrix again\./);
+});
+
+// laterServed adds to answerServed a criteria version 3, written before lock 2 and linked to the
+// same answer, which adds ac-6. Only lock 1 can bind it to the answer.
+function laterServed(store) {
+  answerServed(store);
+  const dir = (...names) => path.join(store, ...names);
+  const third = JSON.parse(fs.readFileSync(dir('acceptance-criteria', 'main', 'v2',
+    'acceptance-criteria.json'), 'utf8'));
+  third.criteria.push({ id: 'ac-6', text: 'The reply has a header.', check: 'Tests' });
+  write(dir('acceptance-criteria', 'main', 'v3', 'acceptance-criteria.json'), third);
+  const index = JSON.parse(fs.readFileSync(dir('index.json'), 'utf8'));
+  const criteria = index.artifacts.find((one) => one.type === 'acceptance-criteria');
+  criteria.versions.unshift({ ...criteria.versions[0], id: 'av_ac3', number: 3,
+    at: '2026-11-21T11:30:00Z', decision_at: '2026-11-21T11:30:00Z' });
+  criteria.newest_version = 3;
+  write(dir('index.json'), index);
+}
+
+test('matrix: it pulls the lock before a version that an answer links, by its number', () => {
+  const wk = work({ served: laterServed, lean: true,
+    records: [{ lock: 2, checks: [check('ac-4', 'green')] }] });
+  const result = call(wk, ['matrix', '--version', '2']);
+  assert.equal(result.status, 0, result.out + result.err);
+  // Version 3 is the target, because lock 1 binds its answer, so ac-6 is a criterion.
+  assert.ok(verification(wk).not_verified.some((one) => one.criterion === 'ac-6'));
+  const pulls = fs.readFileSync(`${wk.bin}.pulls`, 'utf8').split('\n').filter(Boolean);
+  assert.ok(pulls.some((line) => line.startsWith('acceptance-lock --version 1')), pulls.join(','));
+});
+
 test('matrix: it refuses a lock version that is not the approved one', () => {
   const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
   const other = call(wk, ['matrix', '--version', '2']);
@@ -640,10 +750,11 @@ function inOrder(text, ...phrases) {
 
 test('the skill has its name, a description, its sections and short lines', () => {
   assert.match(frontOf(WORKFLOW),
-    /^name: workflow-verify-a-ticket\ndescription: Verify the change /);
+    /^name: workflow-verify-a-ticket\ndescription: "Verify the change /);
   let at = -1;
   for (const heading of ['## What the session writes', '## The order of the run',
-    '## The reviewers', '## The round', '## The questions', '## The end', '## Failures']) {
+    '## The reviewers', '## The round', '## The walkthrough', '## The end',
+    '## Failures']) {
     const place = WORKFLOW.indexOf(`\n${heading}\n`);
     assert.ok(place > at, `${heading} is missing or out of order`);
     at = place;
@@ -668,7 +779,7 @@ test('the skill runs the calls in order and verifies the lock at the approved ve
     '7. Read the demo evidence of the run',
     '8. Run `<skill folder>/checks.cjs check verification <folder>/verification.json`',
     '9. Do "The reviewers", then "The round".', '10. Push the draft',
-    '11. Take the time of the version', '12. Do "The questions", then "The end".');
+    '11. Do "The walkthrough", then "The end".');
   // The only command that runs lock --verify has --version <N>.
   const runs = oneLine(steps).match(/`<skill folder>\/checks\.cjs lock --verify[^`]*`/g);
   assert.deepEqual(runs, ['`<skill folder>/checks.cjs lock --verify --version <N>`']);
@@ -692,7 +803,7 @@ test('the skill runs the calls in order and verifies the lock at the approved ve
   // The version of a demo evidence is D, and N stays the version of the lock.
   assert.ok(flat.includes('demo-evidence/<name>/v<D>/<name>.json'));
   assert.ok(!flat.includes('v<N>/<name>.json'));
-  // The matrix is pushed for each verdict that step 12 records; an end before step 10 pushes
+  // The matrix is pushed for each verdict that step 11 records; an end before step 10 pushes
   // nothing.
   assert.ok(flat.includes('A run that ends before this step pushes nothing: each `run_again` ' +
     'end, the `changes-requested` end of step 4 and each end as "Failures" lists.'));
@@ -707,9 +818,11 @@ test('the skill starts the two reviewers, pushes the matrix and records the verd
   assert.ok(oneLine(reviewers).includes('Read no report of a reviewer, start no reviewer ' +
     'again, and fix no report'));
   const round = oneLine(section(WORKFLOW, 'The round'));
-  assert.ok(round.includes('--reviewers tamper-reviewer,verification-reviewer` once, and add ' +
+  assert.ok(round.includes('--reviewers tamper-reviewer,verification-reviewer` once. Add ' +
     '`--suite <suite>` only when the member `qory.review_session.suite_result` exists'));
   assert.ok(round.includes('With no `--suite`, the round has no suite finding.'));
+  assert.ok(round.includes('Add `--previous <file>` only when the member ' +
+    '`qory.review_session.previous_findings` exists, with its path as `<file>`'));
   const end = oneLine(section(WORKFLOW, 'The end'));
   assert.ok(end.includes('`passed`, when all of these hold'));
   assert.ok(end.includes('Never record `passed` while step 7 has a failed scenario.'));
@@ -718,6 +831,11 @@ test('the skill starts the two reviewers, pushes the matrix and records the verd
   assert.ok(end.includes('"The change passed Verify: 1 criterion is met and no finding is ' +
     'blocking."'));
   assert.ok(end.includes('"Failed scenarios: <names>." with the names joined by ", "'));
+  assert.ok(end.includes('qory posts the reports to the findings of the work item before it ' +
+    'records the verdict, and the next session of `implement-changes` gets each open finding.'));
+  assert.ok(end.includes('Checked 2 reports: 1 blocking, 0 non-blocking open findings; 0 ' +
+    'closed.'));
+  assert.doesNotMatch(oneLine(WORKFLOW), /qory writes the findings/);
   // The limit of the verdict is in docs/modules.md: a skill that an agent loads has none.
   assert.doesNotMatch(WORKFLOW, /shortcut:/);
   assert.doesNotMatch(read('skills', 'workflow-review-changes', 'SKILL.md'), /shortcut:/);
@@ -727,34 +845,111 @@ test('the skill starts the two reviewers, pushes the matrix and records the verd
   assert.doesNotMatch(WORKFLOW,
     /submission-writer|QORY_SUBMISSION_HANDOFF|report-build|pull-request\.json/);
   assert.doesNotMatch(WORKFLOW, /qory\.outbox|<outbox>/);
-  assert.ok(oneLine(WORKFLOW).includes('Push only `verification` and `questions`.'));
+  assert.ok(oneLine(WORKFLOW).includes('Push only `verification` and `walkthrough`.'));
+  assert.ok(oneLine(WORKFLOW).includes('Start no agent that is not one of the two reviewers or ' +
+    'one of the two walkthrough agents.'));
 });
 
-test('the skill asks one question for each criterion that is not met, with three answers', () => {
-  const questions = oneLine(section(WORKFLOW, 'The questions'));
-  assert.ok(questions.includes('Ask one question for each row of `<folder>/verification.json` ' +
-    'whose `state` is `not_met`.'));
-  for (const title of ['`Change AC-3, "<first sentence>"`, with `proposal`',
-    '`Make it met another way`', '`Withdraw AC-3, "<first sentence>"`']) {
-    assert.ok(questions.includes(title), title);
+test('the skill asks no question: a criterion that is not met makes the verdict changes-requested', () => {
+  // A question about a criterion comes from Build, as "A blocked criterion" of
+  // running-a-software-workflow lists, and the tests of blocked-criterion cover it.
+  assert.ok(!WORKFLOW.includes('## The questions'));
+  for (const text of ['questions.json', 'artifact push questions', 'Change AC-',
+    'Make it met another way', 'leaves the acceptance criteria', 'Take the time of the version']) {
+    assert.ok(!WORKFLOW.includes(text), text);
   }
-  assert.ok(questions.includes('Quote a criterion in each text of a question as its id in ' +
-    'capitals, a comma, a space and its first sentence in double quotes'));
-  assert.ok(questions.includes('When `work-item show` gave no `run.number`, write no question.'));
-  assert.ok(questions.includes('The first starts `**Why:**`'));
-  assert.ok(questions.includes('The second starts `**Checked:**`'));
-  assert.ok(questions.includes('Apiary adds a fourth answer that the person writes, so write ' +
-    'no option for it.'));
+  assert.ok(oneLine(section(WORKFLOW, 'The end')).includes('`changes-requested`, when any of ' +
+    'them fails: a criterion is not met or not verified'));
+  assert.match(frontOf(WORKFLOW), /push the walkthrough, and record passed or changes-requested\./);
 });
 
 test('the stack lists verify-a-ticket with write-no-push and the group verify-reviewers', () => {
   const stack = fs.readFileSync(path.join(__dirname, '../stacks/software/qory-stack.yaml'), 'utf8');
   assert.match(stack, new RegExp('\\n {2}verify-a-ticket: \\{tier: thinking, ' +
     'access: write-no-push, review_group: verify-reviewers\\}\\n'));
-  // The entry sets no plan: Verify pushes the matrix and its questions, and no code.
+  // The entry sets no plan: Verify pushes the matrix and the walkthrough, and no code.
   assert.doesNotMatch(stack, /verify-a-ticket:[^\n]*plan:/);
   const manifest = read('qory-module.yaml');
   assert.ok(manifest.includes('verify-reviewers: [tamper-reviewer, verification-reviewer]'));
+  // The walkthrough reviewer has its own group, which no stack entry names as a review_group.
+  assert.ok(manifest.includes('    walkthrough-reviewers: many\n'));
+  assert.ok(manifest.includes('    walkthrough-reviewers: [walkthrough-reviewer]\n'));
+  assert.doesNotMatch(stack, /review_group: walkthrough-reviewers/);
+  assert.ok(!manifest.includes('verify-reviewers: [tamper-reviewer, verification-reviewer, '));
+});
+
+test('the skill makes the walkthrough after the verification and before the verdict', () => {
+  const steps = oneLine(section(WORKFLOW, 'The walkthrough'));
+  // The order of the calls, which the sessions below run with the real scripts.
+  inOrder(steps, '1. Run `<skill folder>/checks.cjs files` once.',
+    '2. Start the writer: round 1 here, and the rounds that 6a and 6c name.',
+    '`<skill folder>/checks.cjs notes walkthrough-writer`',
+    '`verify-a-ticket-1-walkthrough-writer` as `<name>`', '${qory:agents/walkthrough-writer}',
+    '3. Run `<skill folder>/checks.cjs check walkthrough <folder>/walkthrough.md`.',
+    '4. Run `notes walkthrough-reviewer`', '`verify-a-ticket-1-walkthrough-reviewer` as `<name>`',
+    '${qory:agents/walkthrough-reviewer}',
+    '5. When the last line of the report is `clean`, go to 7.',
+    '6. The findings of a round:', '- 6a, after round 1:', '- 6b, after round 2:',
+    '- 6c, the removal:', '7. Push the walkthrough with ' +
+    '`<qory> artifact push walkthrough <folder>/walkthrough.md`.');
+  // Round 1 is the first write, round 2 the write after round 1, and the removal the next one.
+  assert.ok(steps.includes('Round 1 is the first write of `walkthrough.md`, round 2 the write ' +
+    'after the findings of round 1, and the removal is the write after the findings of round 2.'));
+  // The branches: a status of notes or starts, a start that fails, a red check in round 2, and
+  // each result of the reviewer other than clean and changes-needed.
+  assert.ok(steps.includes('When `notes` exits with a status other than 0, or `starts` exits ' +
+    'with a status other than 0, keep the reason "an agent or the check script failed".'));
+  assert.ok(steps.includes('When the start fails, or the file does not exist after it, keep ' +
+    'the same reason.'));
+  assert.ok(steps.includes('When `notes` exits with a status other than 0, or `starts` exits ' +
+    'with a status other than 0, keep the reason "the review of the walkthrough did not ' +
+    'finish".'));
+  assert.ok(steps.includes('For any other result, keep the reason "the review of the ' +
+    'walkthrough did not finish": the last line `blocked`, another last line, no report, an ' +
+    'error, or a start that does not end.'));
+  assert.ok(steps.includes('after round 1 go to 6a, and after round 2 go to 6b, and start no ' +
+    'reviewer.'));
+  assert.ok(steps.includes('A red check in round 2 skips the reviewer, so the findings of 6b ' +
+    'are the lines that the check printed, or the findings of the reviewer.'));
+  assert.ok(steps.includes('With another status, keep the reason "the check still failed ' +
+    'after the removal".'));
+  // The step blocks nothing, runs after the push of the verification (steps 10 and 11), and a
+  // refused push ends nothing.
+  assert.ok(steps.includes('a refused push ends nothing'));
+  assert.ok(steps.includes('It blocks nothing: it changes no verdict, and the verdict stays ' +
+    'the last command of the run.'));
+  for (const reason of ['the list of changed files was not written',
+    'an agent or the check script failed', 'the review of the walkthrough did not finish',
+    'the check still failed after the removal', 'the push was refused 3 times']) {
+    assert.ok(steps.includes(`"${reason}"`), reason);
+  }
+  assert.ok(steps.includes('A step that says "keep the reason" ends this section: go to ' +
+    '"The end", and push no walkthrough.'));
+  // The end line has one more line for a reason, in "The end", and "The round" has no
+  // walkthrough.
+  assert.ok(oneLine(section(WORKFLOW, 'The end')).includes('End with one line, and a second ' +
+    'line when "The walkthrough" kept a reason: "The walkthrough was not stored: <reason>."'));
+  assert.ok(steps.includes('"The end" adds one line that shows the reason.'));
+  assert.ok(steps.includes('No stage requires it.'));
+  assert.doesNotMatch(steps, /process\.yaml|could not review it|after round 2"/);
+  // The text files that the writer and the reviewer read define the rounds the same way.
+  const flat = (...parts) => oneLine(read(...parts));
+  const rounds = 'Round 1 is your first write';
+  assert.ok(flat('agents', 'walkthrough-writer.md').includes(`${rounds}, round 2 is the write ` +
+    'after the findings of round 1, and the removal is the write after the findings of round 2.'));
+  assert.ok(flat('skills', 'writing-walkthroughs', 'SKILL.md').includes(`${rounds} of the file, ` +
+    'round 2 is the write after the findings of round 1, and the removal is the write after ' +
+    'the findings of round 2.'));
+  assert.ok(flat('skills', 'checking-walkthroughs', 'SKILL.md').includes('The writer fixes ' +
+    'the findings of round 1 in round 2. For a finding of round 2 that is still open, the ' +
+    'removal is the last write:'));
+  assert.ok(flat('agents', 'walkthrough-reviewer.md').includes('After the findings of round 2 ' +
+    'the writer removes'));
+  for (const text of [flat('agents', 'walkthrough-writer.md'),
+    flat('skills', 'writing-walkthroughs', 'SKILL.md')]) {
+    assert.ok(text.includes('still red after the removal'));
+  }
+  assert.doesNotMatch(section(WORKFLOW, 'The round'), /walkthrough/);
 });
 
 // ---- A scripted session of the calls that the skill lists ---------------------------------------
@@ -792,9 +987,33 @@ test('a session with no suite result: a clean round passes and the matrix passes
   const got = call(wk, [...ROUND, wk.reports, '--reviewers', BOTH]);
   assert.equal(got.status, 0, got.out + got.err);
   assert.equal(got.lines.at(-1),
-    'Checked 2 reports: 0 blocking and 0 non-blocking findings; no blocking finding is open.');
+    'Checked 2 reports: 0 blocking, 0 non-blocking open findings; 0 closed.');
   assert.ok(!got.out.includes('full-suite'));
   assert.equal(verification(wk).matrix.every((row) => row.state === 'met'), true);
+});
+
+test('a session of a later take: an earlier finding of a Verify reviewer stays open until its ' +
+  'report closes it', () => {
+  const wk = sessionOf({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
+  const previous = path.join(fs.mkdtempSync(path.join(tmp, 'previous-')), 'open-findings.json');
+  fs.writeFileSync(previous, JSON.stringify({ round: 1, findings: [{ id: 'f7', stage: 'verify',
+    source: { kind: 'reviewer', name: 'tamper-reviewer' }, severity: 'blocking', state: 'open',
+    quote: 'skip: true', file: 'tests/ac4.test.js', line: 3, point: 'The test of AC-4 is skipped.',
+    problem: 'The check of AC-4 runs no assertion.', fix: 'Remove the skip.',
+    proof: 'tests/ac4.test.js:3 has skip: true.', disputed: false, replies: [] }] }));
+  reviewed(wk, 'tamper-reviewer', []);
+  reviewed(wk, 'verification-reviewer', []);
+  const open = call(wk, [...ROUND, wk.reports, '--reviewers', BOTH, '--previous', previous]);
+  assert.equal(open.status, 1, open.out + open.err);
+  assert.equal(open.lines[0], 'Blocking finding f7 of tamper-reviewer, tests/ac4.test.js:3, ' +
+    'open and not in its report: The test of AC-4 is skipped.');
+  fs.writeFileSync(path.join(wk.reports, 'tamper-reviewer.json'), JSON.stringify({
+    reviewer: 'tamper-reviewer', findings: [], closes: [{ id: 'f7', state: 'fixed',
+      reason: 'The test of AC-4 runs its assertion.' }] }));
+  const closed = call(wk, [...ROUND, wk.reports, '--reviewers', BOTH, '--previous', previous]);
+  assert.equal(closed.status, 0, closed.out + closed.err);
+  assert.equal(closed.lines.at(-1),
+    'Checked 2 reports: 0 blocking, 0 non-blocking open findings; 1 closed.');
 });
 
 test('a session: a lowered state is one blocking finding with its proof, and exits 1', () => {
@@ -820,37 +1039,197 @@ test('a session: a reviewer with no report is one blocking finding of that revie
     'verification-reviewer wrote no report.');
 });
 
-test('a session: a failed check is not met, and the question for it passes its check', () => {
+test('a session: a failed check is not met, and the matrix writes no question', () => {
   const wk = sessionOf({ records: [{ state: 'red', checks: [check('ac-4', 'red')] }],
     evidence: DEMO_1 });
+  const file = path.join(wk.store, 'questions.json');
+  const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
   const wrote = matrix(wk);
   assert.equal(wrote.status, 0);
   assert.match(wrote.lines.at(-1), /: 3 met, 1 not met, 0 not verified\.$/);
-  const quoted = 'AC-4, "Each customer who got the reply with the old hours receives a ' +
-    'corrected reply that lists the new hours."';
-  const question = { id: 'q1', question: `What do you want to do with ${quoted}?`,
-    about: { type: 'acceptance-criteria', name: 'main', item: 'ac-4' },
-    context: `**Why:** The locked check of ${quoted} exits 1, because one of its 2 tests ` +
-      'fails.\n\n**Checked:** `tests/ac-4.test.js` ran on the commit under review: exit 1, ' +
-      '1 of 2 tests failed.',
-    options: [
-      { title: 'Make it met another way', recommended: true,
-        explanation: 'The work item returns to Build, which fixes the code under test.' },
-      { title: `Change ${quoted}`,
-        explanation: 'The criterion states what the check can show.',
-        proposal: 'Each customer who got the reply with the old hours receives a corrected ' +
-          'reply within one day.' },
-      { title: `Withdraw ${quoted}`,
-        explanation: 'The criterion leaves the acceptance criteria.' }],
-    state: 'open', asked: { run: 1, at: '2026-11-22T10:00:00Z' } };
-  const file = path.join(wk.store, 'questions.json');
-  write(file, { questions: [question] });
-  const checked = call(wk, ['check', 'questions', file]);
-  assert.equal(checked.status, 0, checked.out + checked.err);
-  // The same question with two answers is refused.
-  write(file, { questions: [{ ...question, options: question.options.slice(0, 2) }] });
-  const refused = call(wk, ['check', 'questions', file]);
-  assert.equal(refused.status, 1, refused.out + refused.err);
-  assert.match(refused.out,
-    /Give .* 3 options: Change AC-N, Make it met another way and Withdraw AC-N/);
+  assert.equal(recordOf(wk).matrix.find((row) => row.criterion === 'ac-4')?.state, 'not_met',
+    JSON.stringify(recordOf(wk).matrix));
+  assert.equal(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null, before);
+});
+
+// ---- Scripted sessions of the walkthrough step ----------------------------------------------------
+//
+// Each test runs the calls of the section "The walkthrough" in the order that a text test above
+// pins, with the real checks script (files, check, notes, starts) and a fake qory that logs each
+// push and each verdict. The agents are the test: it writes the file that the writer would.
+
+// The pull request of the session changes a.txt: one added line, so one group.
+const GOOD_WALKTHROUGH = (head) => `# Walkthrough: New hours
+Commit ${head.slice(0, 7)} · 1 files · 1 lines
+
+## What and why
+- Problem: members see the old hours. (matrix row AC-1)
+- Approach: the file has one new line. \`a.txt:2\`
+- Not chosen: none.
+- Shortcoming: the change has one line only. \`a.txt:2\`
+
+## Changes, in call order
+### 1. The file
+- \`a.txt\` (changed): one new line. \`a.txt:2\`
+
+## Criteria
+| Criterion | Changes | Evidence |
+|---|---|---|
+| AC-1, "The saved reply for delayed orders lists the support hours as 8:00 to 20:00" | 1 | matrix row AC-1 |
+
+## Risk on merge
+- Undo: revert the merge.
+- Affects: members who read the reply.
+
+## Not checked
+Nothing.
+`;
+
+// The same file with a commit in the header that is no start of the verified commit.
+const RED_WALKTHROUGH = (head) => GOOD_WALKTHROUGH(head).replace(/^Commit [0-9a-f]{7}/m,
+  'Commit abcdef0');
+
+// walking returns a session with a pull request, the draft verification at the head of the pull
+// request, one live criterion, and a fake qory that logs each push and verdict to wk.log. A push of
+// walkthrough fails when pushFails is set.
+function walking({ pushFails = false, pull = true } = {}) {
+  const wk = sessionOf({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
+  const git = (...args) => childProcess.execFileSync('git', ['-C', wk.dir, ...args],
+    { encoding: 'utf8' }).trim();
+  const base = git('rev-parse', 'HEAD');
+  fs.appendFileSync(path.join(wk.dir, 'a.txt'), 'b\n');
+  git('add', '-A');
+  git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'change');
+  wk.head = git('rev-parse', 'HEAD');
+  for (const root of [wk.store, wk.server]) {
+    for (const file of [path.join(root, 'acceptance-criteria.json'),
+      path.join(root, 'acceptance-criteria', 'main', 'v1', 'acceptance-criteria.json')]) {
+      const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
+      doc.criteria = doc.criteria.slice(0, 1);
+      write(file, doc);
+    }
+  }
+  if (pull) write(path.join(wk.server, 'pull-request', 'main', 'v1', 'pull-request.json'),
+    { base, head: wk.head });
+  write(path.join(wk.store, 'verification.json'), { target_version: wk.head });
+  wk.file = path.join(wk.store, 'walkthrough.md');
+  wk.log = path.join(next('log'), 'qory.log');
+  fs.mkdirSync(path.dirname(wk.log));
+  fs.writeFileSync(path.join(wk.bin, 'qory'), `#!/bin/sh
+case "$1 $2" in
+'artifact pull') echo '${wk.server}'; exit 0;;
+'artifact push') echo "$*" >> '${wk.log}'; ${pushFails ? '[ "$3" = walkthrough ] && exit 1;' : ''} exit 0;;
+'run verdict') echo "$*" >> '${wk.log}'; exit 0;;
+esac
+exit 1
+`, { mode: 0o755 });
+  return wk;
+}
+
+const fake = (wk, ...argv) => childProcess.spawnSync(path.join(wk.bin, 'qory'), argv);
+const logged = (wk) => (fs.existsSync(wk.log)
+  ? fs.readFileSync(wk.log, 'utf8').trim().split('\n') : []);
+const walkCheck = (wk) => call(wk, ['check', 'walkthrough', wk.file]);
+const startOf = (wk, agent) => call(wk, ['starts', 'run_1', `verify-a-ticket-1-${agent}`, '3']);
+
+test('a walkthrough session: a clean walkthrough is pushed before the verdict', () => {
+  const wk = walking();
+  assert.equal(call(wk, ['files']).status, 0);
+  const list = JSON.parse(fs.readFileSync(path.join(wk.store, '.reports/changed-files.json'),
+    'utf8'));
+  assert.equal(list.head, wk.head);
+  assert.deepEqual(list.files.map((one) => one.path), ['a.txt']);
+  assert.equal(call(wk, ['notes', 'walkthrough-writer']).status, 0);
+  assert.equal(startOf(wk, 'walkthrough-writer').status, 0);
+  write(wk.file, GOOD_WALKTHROUGH(wk.head));
+  assert.equal(walkCheck(wk).status, 0);
+  assert.equal(call(wk, ['notes', 'walkthrough-reviewer']).status, 0);
+  assert.equal(startOf(wk, 'walkthrough-reviewer').status, 0);
+  assert.equal(fake(wk, 'artifact', 'push', 'walkthrough', wk.file).status, 0);
+  assert.equal(fake(wk, 'run', 'verdict', 'passed').status, 0);
+  assert.deepEqual(logged(wk), [`artifact push walkthrough ${wk.file}`, 'run verdict passed']);
+});
+
+test('a walkthrough session: a check that stays red through the removal pushes none', () => {
+  const wk = walking();
+  assert.equal(call(wk, ['files']).status, 0);
+  // Round 1, round 2 and the removal: three writer starts, a red check after each, and no
+  // reviewer start, because the check is red in each round.
+  for (let start = 1; start <= 3; start += 1) {
+    assert.equal(startOf(wk, 'walkthrough-writer').status, 0);
+    write(wk.file, RED_WALKTHROUGH(wk.head));
+    const got = walkCheck(wk);
+    assert.equal(got.status, 1);
+    assert.match(got.out, /^Set the commit of the header of walkthrough\.md to /);
+  }
+  assert.equal(fake(wk, 'run', 'verdict', 'passed').status, 0);
+  assert.deepEqual(logged(wk), ['run verdict passed']);
+});
+
+test('a walkthrough session: the removal start can make a red check green, then the push', () => {
+  const wk = walking();
+  assert.equal(call(wk, ['files']).status, 0);
+  for (const draft of [RED_WALKTHROUGH, RED_WALKTHROUGH, GOOD_WALKTHROUGH]) {
+    assert.equal(startOf(wk, 'walkthrough-writer').status, 0);
+    write(wk.file, draft(wk.head));
+    assert.equal(walkCheck(wk).status, draft === GOOD_WALKTHROUGH ? 0 : 1);
+  }
+  assert.equal(fake(wk, 'artifact', 'push', 'walkthrough', wk.file).status, 0);
+  assert.equal(fake(wk, 'run', 'verdict', 'passed').status, 0);
+  assert.deepEqual(logged(wk), [`artifact push walkthrough ${wk.file}`, 'run verdict passed']);
+});
+
+test('a walkthrough session: a refused push of the walkthrough still lets the verdict run', () => {
+  const wk = walking({ pushFails: true });
+  assert.equal(call(wk, ['files']).status, 0);
+  write(wk.file, GOOD_WALKTHROUGH(wk.head));
+  assert.equal(walkCheck(wk).status, 0);
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    assert.equal(fake(wk, 'artifact', 'push', 'walkthrough', wk.file).status, 1);
+  }
+  assert.equal(fake(wk, 'run', 'verdict', 'passed').status, 0);
+  const lines = logged(wk);
+  assert.equal(lines.filter((line) => line.startsWith('artifact push walkthrough')).length, 3);
+  assert.equal(lines.at(-1), 'run verdict passed');
+});
+
+test('a walkthrough session: no pull request makes no list, and the verdict is still recorded', () => {
+  const wk = walking({ pull: false });
+  const got = call(wk, ['files']);
+  assert.equal(got.status, 3);
+  assert.match(got.lines[0], /^Run files after Build pushed its pull request\./);
+  assert.ok(!fs.existsSync(path.join(wk.store, '.reports/changed-files.json')));
+  assert.equal(fake(wk, 'run', 'verdict', 'passed').status, 0);
+  assert.deepEqual(logged(wk), ['run verdict passed']);
+});
+
+test('a walkthrough session: starts counts each agent, and refuses the 4th start', () => {
+  const wk = walking();
+  // The writer starts at most 3 times (round 1, round 2, the removal), and the reviewer at most 2.
+  // A refusal of starts is the reason "the review of the walkthrough did not finish" or "an agent or the check
+  // script failed", and the skill starts nothing after it.
+  for (const agent of ['walkthrough-writer', 'walkthrough-reviewer']) {
+    assert.equal(call(wk, ['notes', agent]).status, 0);
+    for (let start = 1; start <= 3; start += 1) {
+      assert.equal(startOf(wk, agent).status, 0, `${agent} start ${start}`);
+    }
+    const refused = startOf(wk, agent);
+    assert.equal(refused.status, 1, refused.out);
+  }
+  // The counts of the two agents are apart, and apart from those of the two reviewers.
+  assert.equal(startOf(wk, 'tamper-reviewer').status, 0);
+});
+
+test('a walkthrough session: a reviewer that is blocked stops the section with no push', () => {
+  const wk = walking();
+  assert.equal(call(wk, ['files']).status, 0);
+  assert.equal(startOf(wk, 'walkthrough-writer').status, 0);
+  write(wk.file, GOOD_WALKTHROUGH(wk.head));
+  assert.equal(walkCheck(wk).status, 0);
+  assert.equal(startOf(wk, 'walkthrough-reviewer').status, 0);
+  // The reviewer reports `blocked`: the skill keeps the reason, so no push comes before the verdict.
+  assert.ok(oneLine(section(WORKFLOW, 'The walkthrough')).includes('For any other result, ' +
+    'keep the reason "the review of the walkthrough did not finish"'));
+  assert.equal(fake(wk, 'run', 'verdict', 'passed').status, 0);
+  assert.deepEqual(logged(wk), ['run verdict passed']);
 });

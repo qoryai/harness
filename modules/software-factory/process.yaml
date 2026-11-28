@@ -419,6 +419,27 @@ artifact_types:
                 "type": "string",
                 "maxLength": 8192
               },
+              "reply": {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "reason"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "fixed",
+                      "disputed"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                }
+              },
               "replays": {
                 "type": "integer",
                 "minimum": 0,
@@ -613,6 +634,10 @@ artifact_types:
                 "minLength": 1,
                 "maxLength": 64,
                 "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              "sha256": {
+                "description": "The SHA-256 of each live criterion, by criterion id.",
+                "type": "object"
               }
             }
           },
@@ -666,6 +691,9 @@ artifact_types:
                 "$ref": "#/$defs/path"
               },
               "sha256": {
+                "$ref": "#/$defs/sha256"
+              },
+              "criterion_sha256": {
                 "$ref": "#/$defs/sha256"
               },
               "command": {
@@ -1200,6 +1228,148 @@ artifact_types:
             "description": "One line of text: no control character, no U+2028 or U+2029, and no Cf character but U+200C and U+200D (emoji joiners).",
             "type": "string",
             "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\u00ad\u0600-\u0605\u061c\u06dd\u070f\u0890\u0891\u08e2\u180e\u200b\u200e\u200f\u2028-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\U000110bd\U000110cd\U00013430-\U0001343f\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0001\U000e0020-\U000e007f]*$"
+          }
+        }
+      }
+  - name: feedback
+    base_view: structured
+    size_limit: 1048576
+    max_files: 1
+    withdrawable: false
+    # The same JSON Schema is in running-a-software-workflow/schemas/feedback.schema.json.
+    json_schema:
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "Feedback",
+        "description": "What people asked for after they saw the change, sorted into points. A version keeps every source and point of the version before it.",
+        "type": "object",
+        "required": [
+          "sources",
+          "points"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "sources": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": {
+              "$ref": "#/$defs/source"
+            }
+          },
+          "points": {
+            "type": "array",
+            "maxItems": 999,
+            "items": {
+              "$ref": "#/$defs/point"
+            }
+          }
+        },
+        "$defs": {
+          "source": {
+            "type": "object",
+            "required": [
+              "kind",
+              "id",
+              "at",
+              "text"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "note",
+                  "comment",
+                  "answer"
+                ]
+              },
+              "id": {
+                "$ref": "#/$defs/source_id"
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time",
+                "maxLength": 40,
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9:.]+([Zz]|[+-][0-9]{2}:[0-9]{2})$"
+              },
+              "by": {
+                "type": "string",
+                "$ref": "#/$defs/line",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "text": {
+                "type": "string",
+                "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/text",
+                "minLength": 1
+              }
+            }
+          },
+          "point": {
+            "type": "object",
+            "required": [
+              "id",
+              "source",
+              "quote",
+              "sort",
+              "change"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^p[1-9][0-9]{0,2}$"
+              },
+              "source": {
+                "$ref": "#/$defs/source_id"
+              },
+              "quote": {
+                "type": "string",
+                "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/text",
+                "minLength": 1
+              },
+              "sort": {
+                "enum": [
+                  "fix",
+                  "criterion-change",
+                  "question"
+                ]
+              },
+              "output": {
+                "enum": [
+                  "acceptance-criteria",
+                  "demo-scenarios"
+                ]
+              },
+              "item": {
+                "type": "string",
+                "pattern": "^(ac|scenario)-[1-9][0-9]{0,3}$"
+              },
+              "change": {
+                "type": "string",
+                "$ref": "#/$defs/line",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "reply": {
+                "type": "string",
+                "$ref": "#/$defs/line",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "question": {
+                "type": "string",
+                "pattern": "^q[1-9][0-9]{0,3}$"
+              }
+            }
+          },
+          "source_id": {
+            "description": "The id of the note: gd_, es_ or rc_ of a note, an_ of an answer. A comment or a reply with no id has cm_ and the first 16 hexadecimal digits of the SHA-256 of its at, a line feed and its text.",
+            "type": "string",
+            "pattern": "^(gd|es|an|rc)_[0-9a-z]{1,32}$|^cm_[0-9a-f]{16}$"
+          },
+          "line": {
+            "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/line"
           }
         }
       }
