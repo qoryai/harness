@@ -2548,14 +2548,17 @@ test('result readers: junit keeps the verdicts of the JUnit reader', () => {
 });
 
 test('result readers: a format with no reader is red with the line of a missing reader', () => {
-  for (const [format, shown] of [['tap', '"tap"'], ['toString', '"toString"'],
-    [undefined, 'none'], ['', 'none']]) {
+  for (const [format, shown] of [['tap', '"tap"'], ['toString', '"toString"']]) {
     const judged = judgeOf(format, PASSED);
     assert.equal(judged.state, 'red', String(format));
     assert.equal(judged.counts, null);
     assert.deepEqual(judged.findings, [['Set the Result format of targeted in build-plan.md to ' +
       'a format that the harness reads: junit.', `The harness has no reader for ${shown}.`]]);
     assert.ok(judged.findings[0][0].length <= 100);
+  }
+  // A missing format is a fault of the code that calls judge, so judge throws.
+  for (const format of [undefined, '', null, 3]) {
+    assert.throws(() => judgeOf(format, PASSED), /^Error: The format of a result file is /);
   }
 });
 
@@ -2599,6 +2602,8 @@ test('result readers: run locked judges a check by its format, and an unknown on
   assert.equal(unknown.state, 'red');
   assert.deepEqual(unknown.findings, [['Ask a workspace member to fix the check for ac-3: Qory ' +
     'can\'t read its "tap" results.']]);
+  assert.throws(() => lockedOf(5, undefined, PASSED), /^Error: The format of a result file is /);
+  assert.equal(fs.existsSync(path.join(dir, 'out/r5.xml')), false);
   assert.equal(lockedOf(2, 'junit', PASSED).state, 'green');
   assert.deepEqual(lockedOf(3, 'junit', '<results/>').findings, [['Report to a member: the ' +
     'locked check of ac-3 wrote no JUnit XML to the Result file.', 'The Result file out/r3.xml ' +

@@ -45,8 +45,13 @@ const KEYS = (kind) => (kind === 'targeted' ? 'targeted_checks' : 'fast_checks')
 module.exports = (lib, readers = require('./result-readers.cjs')) => {
   const { quote } = lib;
   const { FORMATS, readerOf } = readers;
-  // formatOf returns format as a finding shows it: none when the check has no format.
-  const formatOf = (format) => (typeof format === 'string' && format ? quote(format) : 'none');
+  // needFormat throws when format is no text or is empty: every caller passes the format of
+  // the result file, so a missing one is a fault of the code, not of the check.
+  const needFormat = (format) => {
+    if (typeof format !== 'string' || !format) {
+      throw new Error(`The format of a result file is ${JSON.stringify(format)}, not a text.`);
+    }
+  };
 
   // execute runs command with paths in cwd for at most limitMs, with its output in log. proc
   // replaces /proc, the process table that the supervisor reads, only in a test.
@@ -110,7 +115,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
       'test counts.'],
     noReader: (format) => [`Set the Result format of ${name} in build-plan.md to a format ` +
       `that the harness reads: ${FORMATS.join(', ')}.`,
-      `The harness has no reader for ${formatOf(format)}.`],
+      `The harness has no reader for ${quote(format)}.`],
     noSuite: (file, reader) => [`Make the ${name} command write ${reader.name} to its Result ` +
       'file.', `The Result file ${file} ${reader.empty}, so no test counts.`],
     mismatch: (file, why, reader) => [`Fix the ${reader.name} that the ${name} command writes ` +
@@ -145,7 +150,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
       noFile: (file) => [`Report to a member: ${check} wrote no results to the Result file.`,
         `${file} is the Result file of targeted in the build plan, so no test counts.`],
       noReader: (format) => [`Ask a workspace member to fix the check for ${criterion}: Qory ` +
-        `can't read its ${formatOf(format)} results.`],
+        `can't read its ${quote(format)} results.`],
       noSuite: (file, reader) => [`Report to a member: ${check} wrote no ${reader.name} to the ` +
         'Result file.', `The Result file ${file} ${reader.empty}, so no test counts.`],
       mismatch: (file, why, reader) => [`Report to a member: ${check} wrote invalid ` +
@@ -188,6 +193,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
     result, before, after, resultFile, format, minutes, words = planWords('targeted'),
     capped = false,
   }) {
+    needFormat(format);
     const reason = exitReason(words, result, minutes, capped);
     if (reason) return { state: 'red', ...found([reason]), counts: null };
     const reader = readerOf(format);
@@ -330,6 +336,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
     cwd, criterion, command, resultFile, format, minutes, log, env, minuteMs = 60000,
     cap = Infinity, proc,
   }) {
+    needFormat(format);
     const file = path.join(cwd, resultFile);
     const before = stamp(file);
     const limitMs = minutes * minuteMs;
