@@ -15,6 +15,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   run's checks use that agent's output: its `Blocked:` lines, its changes to locked checks,
   and its review report. They read the bind from `roles.json` of the harness home that the
   checks or the tool guard run from, and none from `QORY_HARNESS_HOME`.
+- A test checks that the Claude Code settings composed for the `software` stack allow each
+  agent that its `roles.json` names, of a single or a group role, so the agent of a role
+  that a module adds keeps its allow rule. Whether Claude Code starts an agent with no allow
+  rule is untested.
 - `checks.cjs notes <agent> --tree` picks the role notes for the files of the whole working
   folder, as the listers of the registry list them: each skill may add one, and the first
   that returns a list sets the files. `running-a-software-workflow` adds a lister of the

@@ -3,8 +3,8 @@
 // demo surface, which tells Shape whether the stack has a surface module, and so whether Shape
 // writes demo scenarios, and demo write, which builds the demo script of a scenario from the
 // actions of the demo author and the approved scenario, so that no agent types a title or an
-// expected result; and the rows of roles.json of a composed harness for each role of one
-// agent. scripts/check.sh runs them.
+// expected result; the rows of roles.json of a composed harness for each role of one agent;
+// and the allow rule of each agent that roles.json names. scripts/check.sh runs them.
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -245,6 +245,23 @@ test('a composed harness has a row in roles.json for each role of one agent', ()
     'agents/demo-author': 'browser-demo-author from provides browser-screens',
   });
   assert.equal(rows.length, 7);
+});
+
+// A workflow starts the agent of a role under dontAsk, so each agent that a row of roles.json
+// names, of a single or a group role, has its allow rule in the composed Claude settings. The
+// rows come from the provides of every module of the stack, so a module added later is checked
+// too.
+test('a composed harness allows each agent that roles.json names', () => {
+  const checkout = composed(true);
+  const rows = JSON.parse(fs.readFileSync(path.join(checkout, '.qory/harness/roles.json'),
+    'utf8')).roles;
+  const allowed = JSON.parse(fs.readFileSync(path.join(checkout, '.claude/settings.json'),
+    'utf8')).permissions.allow;
+  assert.ok(rows.some((row) => row.group) && rows.some((row) => !row.group));
+  for (const { role, agent } of rows) {
+    assert.ok(allowed.includes(`Agent(harness:${agent})`),
+      `Add "Agent(harness:${agent})" to permissions.allow: roles.json binds ${role} to it.`);
+  }
 });
 
 test('demo surface in a composed harness: the line follows the module browser-screens', () => {

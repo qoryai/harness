@@ -5881,8 +5881,12 @@ the rule passes on that file.
    that the settings match the entries: a skill with an `allowed-tools` key needs its allow
    rule, and the list stays complete. In a test on Claude Code 2.1.316 under `dontAsk`, with
    a scripted API and no real model, a skill with no such key loaded with no allow rule, and
-   a skill with the key was denied. No skill here has the key, and an agent with no allow
-   rule is untested. The settings of `software-factory` set
+   a skill with the key was denied. No skill here has the key. Whether Claude Code starts an
+   agent with no allow rule is untested, so `scripts/demo-scripts.test.js` checks that the
+   settings composed for the `software` stack on `claude` allow each agent that a row of its
+   `roles.json` names, of a single or a group role. The rows come from the `provides` of
+   each module of the stack, so the test also covers the agents of a module added to the
+   stack. The settings of `software-factory` set
    `env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` to `"1"`, and the compose report has that
    variable with the value `1` under `launch_env.claude`. At qory `0e02282`, `dontAsk` and
    these rules reach only Claude Code. A Codex home has no allow list, and qory places every
