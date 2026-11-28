@@ -1548,6 +1548,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The checks read a Result file by its format, through the table of readers in
+  `lib/result-readers.cjs` of `running-a-software-workflow`. JUnit XML, `junit`, is the one
+  format, so `run targeted`, `probe` and `run locked` keep their verdicts. A new format is
+  a new reader in that table, a change to the harness; a module adds none.
 - An agent that follows `exploring-code` reads the working folder as the line
   "Working folder:" of its start says. plan-the-build gives "Working folder: read" to
   `code-explorer`, `build-planner` and `plan-reviewer`, so they read the checkout also for a

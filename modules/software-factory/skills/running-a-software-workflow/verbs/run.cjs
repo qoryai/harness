@@ -144,9 +144,10 @@ module.exports = (lib) => {
         'Run the verb in the checkout of the work', { env: io.env }).split('\0'));
       const allowed = (file) => (tracked ? tracked.has(file) : paths.some((one) =>
         file === one || file.startsWith(one.endsWith('/') ? one : `${one}/`)));
-      result = runner.targeted({ cwd: work.top, command: row.command, resultFile, paths,
-        minutes, logOf: record.log, env: io.env, allowed, minuteMs: io.minuteMs,
-        cap: runner.capOf(io), proc: io.proc });
+      // shortcut: the build plan has no Result format yet, so the file is read as JUnit XML.
+      result = runner.targeted({ cwd: work.top, command: row.command, resultFile,
+        format: 'junit', paths, minutes, logOf: record.log, env: io.env, allowed,
+        minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc });
     } else {
       result = runner.fast({ cwd: work.top, kind, command: row.command, minutes,
         logOf: record.log, env: io.env, minuteMs: io.minuteMs, cap: runner.capOf(io),

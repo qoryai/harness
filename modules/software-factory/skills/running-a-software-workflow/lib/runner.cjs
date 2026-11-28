@@ -1,12 +1,13 @@
 // The run of one check and its judgement, which run and probe use. A check is green only when
 // its result file and its exit status show a pass; whatever is unknown is red: a missing
-// tool, a timeout, a process of the command that still runs after the stop, no result file,
-// a result file that the run did not write, zero tests, a skipped test, or counts that do
-// not match the testcase elements. A failed test of the targeted checks runs once more
-// alone, by its file, before it counts as failed, when the result file has its file, that
-// file is one that the caller allows, at most 10 files fail, and the limit of the call has
-// time left: the first run and the reruns share one limit. A file passes alone only when its
-// run alone is green and passes each testcase that failed, by classname and name.
+// tool, a format of the result file with no reader in lib/result-readers.cjs, a timeout, a
+// process of the command that still runs after the stop, no result file, a result file that
+// the run did not write, zero tests, a skipped test, or counts that do not match the testcase
+// elements. A failed test of the targeted checks runs once more alone, by its file, before it
+// counts as failed, when the result file has its file, that file is one that the caller
+// allows, at most 10 files fail, and the limit of the call has time left: the first run and
+// the reruns share one limit. A file passes alone only when its run alone is green and passes
+// each testcase that failed, by classname and name.
 'use strict';
 
 const childProcess = require('node:child_process');
@@ -14,9 +15,9 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const junit = require('./junit.cjs');
 const { MOST } = require('./limits.cjs');
 const { setting } = require('./repository-settings.cjs');
+const { FORMATS, readerOf } = require('./result-readers.cjs');
 const secrets = require('./secrets.cjs');
 
 const SUPERVISOR = path.join(__dirname, 'supervise.cjs');
@@ -104,6 +105,9 @@ module.exports = (lib) => {
     noFile: (file) => [`Make the ${name} command write its results to its Result file, as the ` +
       'build plan states.', `The Result file is ${file}. This run wrote no such file, so no ` +
       'test counts.'],
+    noReader: (format) => [`Set the Result format of ${name} in build-plan.md to a format ` +
+      `that the harness reads: ${FORMATS.join(', ')}.`,
+      `The harness has no reader for ${quote(format)}.`],
     noSuite: (file) => [`Make the ${name} command write JUnit XML to its Result file.`,
       `The Result file ${file} has no testsuite element, so no test counts.`],
     mismatch: (file, why) => [`Fix the JUnit XML that the ${name} command writes to its ` +
@@ -173,16 +177,19 @@ module.exports = (lib) => {
   const found = (findings) => ({ findings, reasons: findings.flat() });
 
   // judge returns { state, findings, reasons, counts } for one run of a command with a result
-  // file: green or red, with the finding of words for each reason, each fix first.
+  // file of format: green or red, with the finding of words for each reason, each fix first.
   function judge({
-    result, before, after, resultFile, minutes, words = planWords('targeted'), capped = false,
+    result, before, after, resultFile, format, minutes, words = planWords('targeted'),
+    capped = false,
   }) {
     const reason = exitReason(words, result, minutes, capped);
     if (reason) return { state: 'red', ...found([reason]), counts: null };
+    const reader = readerOf(format);
+    if (!reader) return { state: 'red', counts: null, ...found([words.noReader(format)]) };
     const fresh = after &&
       (!before || after.time !== before.time || after.sha256 !== before.sha256);
     if (!fresh) return { state: 'red', counts: null, ...found([words.noFile(resultFile)]) };
-    const counts = junit.counts(after.text);
+    const counts = reader.counts(after.text);
     if (!counts) return { state: 'red', counts: null, ...found([words.noSuite(resultFile)]) };
     if (counts.mismatch) {
       return { state: 'red', counts, ...found([words.mismatch(resultFile, counts.mismatch)]) };
@@ -207,14 +214,14 @@ module.exports = (lib) => {
   }
 
   // targeted runs the targeted command once with paths, and each file of a failed test once
-  // more alone, all within one limit, which ends at deadline. allowed(file) reports whether a
-  // file may run alone. It returns { state, findings, reasons, counts, reruns, result, logs,
-  // timedOut }, with findings and reasons as found returns them:
-  // timedOut is true when a run ran past the deadline, or the deadline came before the reruns.
-  // minuteMs is the milliseconds of a minute, and proc the process table: only a test sets
-  // them.
+  // more alone, all within one limit, which ends at deadline, and judges each run by the
+  // reader of format. allowed(file) reports whether a file may run alone. It returns { state,
+  // findings, reasons, counts, reruns, result, logs, timedOut }, with findings and reasons as
+  // found returns them: timedOut is true when a run ran past the deadline, or the deadline
+  // came before the reruns. minuteMs is the milliseconds of a minute, and proc the process
+  // table: only a test sets them.
   function targeted({
-    cwd, command, resultFile, paths, minutes, logOf, env, allowed, minuteMs = 60000,
+    cwd, command, resultFile, format, paths, minutes, logOf, env, allowed, minuteMs = 60000,
     deadline: limitEnd = Date.now() + minutes * minuteMs, cap = Infinity, proc,
   }) {
     const capped = cap < limitEnd;
@@ -227,7 +234,7 @@ module.exports = (lib) => {
       const before = stamp(file);
       const limitMs = Math.max(deadline - Date.now(), 1);
       const result = execute({ cwd, command, paths: args, limitMs, log, env, proc });
-      return { result, log, ...judge({ result, before, after: stamp(file), resultFile,
+      return { result, log, ...judge({ result, before, after: stamp(file), resultFile, format,
         minutes, capped }) };
     };
     const first = once(paths, 0);
@@ -319,8 +326,10 @@ module.exports = (lib) => {
     const capped = cap < Date.now() + limitMs;
     const result = execute({ cwd, command, paths: [],
       limitMs: Math.max(Math.min(limitMs, cap - Date.now()), 1), log, env, proc });
-    return { result, log, ...judge({ result, before, after: stamp(file), resultFile, minutes,
-      words: lockedWords(criterion), capped }) };
+    // shortcut: a locked check is read as JUnit XML until the lock has the format of each
+    // check, and lockedWords has no line for a format with no reader until then.
+    return { result, log, ...judge({ result, before, after: stamp(file), resultFile,
+      format: 'junit', minutes, words: lockedWords(criterion), capped }) };
   }
 
   // capOf returns the time, in milliseconds since the epoch, at which every command of the
@@ -329,5 +338,5 @@ module.exports = (lib) => {
   const capOf = (io) => (io.callStart === undefined ? performance.timeOrigin : io.callStart) +
     (io.capMs === undefined ? CAP_MS : io.capMs) - RESERVE_MS;
 
-  return { targeted, fast, locked, relative, capOf, RESERVE_MS };
+  return { targeted, fast, locked, judge, relative, capOf, RESERVE_MS };
 };

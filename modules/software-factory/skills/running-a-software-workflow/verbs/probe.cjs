@@ -254,8 +254,9 @@ module.exports = (lib) => {
       const deadline = Date.now() + minutes * (io.minuteMs || 60000);
       // The reserve before the cap of the Bash call ends both runs too.
       const cap = runner.capOf(io);
+      // shortcut: the build plan has no Result format yet, so the file is read as JUnit XML.
       const once = (name) => runner.targeted({ cwd: dest, command: row.command, resultFile,
-        paths: [check], minutes, deadline, cap, allowed: (one) => one === check,
+        format: 'junit', paths: [check], minutes, deadline, cap, allowed: (one) => one === check,
         logOf: (at) => record.log(`${name}-${at}`), env, minuteMs: io.minuteMs,
         proc: io.proc });
       const base = { verb: 'probe', check: secrets.shown(check, values),
