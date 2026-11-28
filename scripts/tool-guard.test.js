@@ -1219,6 +1219,27 @@ test('an agent in the background is denied on Claude Code; spawn_agent runs on C
   assert.equal(guard(codex('spawn_agent', { message: 'say done' })), null);
 });
 
+test('an agent whose type ends in -reviewer starts no agent, in any session', () => {
+  const start = 'Start no agent: report in your text what an agent would do.';
+  for (const type of ['harness:code-reviewer', 'harness:check-reviewer', 'my-reviewer']) {
+    for (const [tool, args] of [['Agent', { prompt: 'x', subagent_type: 'spec-writer' }],
+      ['Task', { prompt: 'x' }]]) {
+      const reason = firstLine(guard(claude(tool, args, type)), start);
+      assert.ok(reason.endsWith(`The agent type is ${type}.`), reason);
+    }
+    firstLine(guard(codex('spawn_agent', { message: 'x' }, type)), start);
+  }
+  // Other agents and the main session start agents; a type that only has -reviewer inside does.
+  for (const type of ['harness:spec-writer', 'implementer', 'harness:reviewer-helper']) {
+    assert.equal(guard(claude('Agent', { prompt: 'x' }, type)), null, type);
+    assert.equal(guard(codex('spawn_agent', { message: 'x' }, type)), null, type);
+  }
+  assert.equal(guard(claude('Agent', { prompt: 'x' })), null);
+  // The background rule still comes first.
+  firstLine(guard(claude('Agent', { prompt: 'x', run_in_background: true },
+    'harness:code-reviewer')), 'Start the agent with run_in_background false');
+});
+
 test('no rule covers qory.yaml, .qory/ outside .qory/build/, the hooks or the modules', () => {
   for (const file of ['qory.yaml', '.qory/harness/claude/settings.json', '.qory/artifacts/a.md',
     'hooks/tool-guard.cjs', 'modules/core/hooks/tool-guard.cjs', 'modules/x/qory-module.yaml']) {
@@ -1271,6 +1292,51 @@ test('on a disk that ignores case, a path in another case is the same path', { s
   assert.equal(guard(claude('Write', { file_path: path.join(WORK, '.QORY', 'Artifacts',
     'points.json') })), null);
 });
+
+test('foldCase reads names as APFS does: each letter in one case, ſ as s, ß as ss, both forms of é',
+  () => {
+    const { foldCase } = require(path.join(HOOKS, 'reports-guard.cjs'));
+    for (const [one, other] of [['STEP', 'step'], ['\u017f', 's'], ['\u00df', 'ss'],
+      ['\u1e9e', 'ss'], ['\ufb06', 'st'], ['\u212a', 'k'], ['\u03c2', '\u03c3'],
+      ['caf\u00e9', 'cafe\u0301'], ['\u01c5', '\u01c6'], ['\u0130', 'i\u0307']]) {
+      assert.equal(foldCase(one), foldCase(other), `${one} ${other}`);
+    }
+    // Near misses stay apart: dotless i is no i, and e with an accent is no e.
+    for (const [one, other] of [['\u0131', 'i'], ['\u00e9', 'e'], ['\u0130', 'i']]) {
+      assert.notEqual(foldCase(one), foldCase(other), `${one} ${other}`);
+    }
+  });
+
+test('on a disk that ignores case, a name with ſ, ß, U+FB06 or a decomposed letter is the name',
+  { skip: CASELESS ? false : 'the disk of the temporary folder reads case' }, () => {
+    const dir = working();
+    // A locked file that does not exist yet, so that no inode compare finds it.
+    const gone = (name) => () => ({ what: 'acceptance-lock version 1',
+      files: [path.join(dir, 'checks', name)] });
+    const run = (input, name) => decide({ input: { ...input, cwd: dir }, env: RUN, root: dir,
+      locked: gone(name) });
+    const start = 'Leave the locked file as it is: acceptance-lock version 1 locks it.';
+    for (const [name, written] of [['gone.check.ts', 'gone.check.t\u017f'],
+      ['class.ts', 'cla\u00df.ts'], ['first.ts', 'fir\ufb06.ts'], ['caf\u00e9.ts', 'cafe\u0301.ts']]) {
+      firstLine(run(claude('Write', { file_path: path.join(dir, 'checks', written), content: 'x' },
+        'implementer'), name), start);
+      firstLine(run(codex('Bash', { command: `echo x > checks/${written}` }, 'default'), name),
+        start);
+      firstLine(run(codex('Bash', { command: `cp a checks/${written.slice(0, 2)}*` }, 'default'),
+        name), start);
+    }
+    // The folder of the step reports, by a ligature, a long s and a decomposed letter.
+    const artifacts = path.join(dir, '.qory', 'artifacts');
+    for (const folder of ['.\ufb06ep-reports', '.\u017ftep-reports', '.STEP-reports']) {
+      firstLine(run(claude('Write', { file_path: path.join(artifacts, folder, 'x.json'),
+        content: '{}' }, 'implementer'), 'none'), 'Leave .step-reports/ to check-reviewer');
+      firstLine(run(codex('Bash', { command: `touch ${folder}/x.json` }, 'default'), 'none'),
+        'Leave .step-reports/ to check-reviewer');
+    }
+    // A name that differs in more than case stays open.
+    assert.equal(run(claude('Write', { file_path: path.join(dir, 'checks', 'gone.check.tz'),
+      content: 'x' }, 'implementer'), 'gone.check.ts'), null);
+  });
 
 test('the reasons say what the code does', () => {
   const reason = guard(claude('Agent', { prompt: 'p', run_in_background: true }));

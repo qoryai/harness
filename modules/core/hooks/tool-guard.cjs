@@ -114,6 +114,8 @@ const { folder, inputsFile, qoryInputs, HOOK_SESSION } = require('./end-gate.cjs
 const steps = require('./step-limit.cjs');
 const reportsGuard = require('./reports-guard.cjs');
 
+const { foldCase } = reportsGuard;
+
 // The tools that write files, with the keys of their input that contain a path.
 const WRITE_TOOLS = { Write: ['file_path'], Edit: ['file_path'], MultiEdit: ['file_path'],
   NotebookEdit: ['notebook_path'] };
@@ -1593,34 +1595,31 @@ function readSubIndex(words) {
 
 // writes reports whether a simple command writes a file and contains name: a redirect to
 // name, a command of WRITERS or with a subcommand of SUB_WRITERS, or sed -i or perl -i.
-// With nocase, name matches in any case.
+// With nocase, name and the text match as foldCase reads them.
 function writes(segment, name, nocase = false) {
-  const { at, target } = namePatterns(name, nocase);
-  if (!segment.text.includes(nocase ? '' : path.basename(name)) || !at.test(segment.text)) {
-    return false;
-  }
+  const fold = (one) => (nocase ? foldCase(one) : one);
+  const { at, target } = namePatterns(fold(name));
+  const text = fold(segment.text);
+  if (!text.includes(path.basename(fold(name))) || !at.test(text)) return false;
   const tool = path.basename(segment.words[0]);
   if (WRITERS.has(tool) || subWrites(segment.words)) return true;
   if (inPlace(tool, segment.words) || findParts(segment.words).writes) return true;
-  if ((segment.outputs || []).some((word) => at.test(word))) return true;
-  return REDIRECT.test(segment.text) && target.test(segment.text);
+  if ((segment.outputs || []).some((word) => at.test(fold(word)))) return true;
+  return REDIRECT.test(segment.text) && target.test(text);
 }
 
 // The patterns of namePatterns, by name and case.
 const NAMED = new Map();
 
 // namePatterns returns { at, target } for name: at matches name as a word of a command, and
-// target as the target of a redirect. With nocase, they match in any case. They are made once
-// for each name.
-function namePatterns(name, nocase) {
-  const key = `${nocase ? 'i' : ''}:${name}`;
-  if (!NAMED.has(key)) {
-    const flags = nocase ? 'i' : '';
+// target as the target of a redirect. They are made once for each name.
+function namePatterns(name) {
+  if (!NAMED.has(name)) {
     const text = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    NAMED.set(key, { at: new RegExp(`(^|[\\s'"=(:>])(\\./)?${text}(?=$|[\\s'")<>;|&/])`, flags),
-      target: new RegExp(`>>?\\s*['"]?(\\./)?${text}`, flags) });
+    NAMED.set(name, { at: new RegExp(`(^|[\\s'"=(:>])(\\./)?${text}(?=$|[\\s'")<>;|&/])`),
+      target: new RegExp(`>>?\\s*['"]?(\\./)?${text}`) });
   }
-  return NAMED.get(key);
+  return NAMED.get(name);
 }
 
 // A redirect target that is no file.
@@ -2126,7 +2125,7 @@ function countsAsWrite(name, input, place, deadline) {
 function countWrite(name, input, { cwd, root, artifacts }, spend) {
   const args = input !== null && typeof input === 'object' ? input : {};
   const nocase = caseless(root);
-  const fold = (full) => (nocase ? full.toLowerCase() : full);
+  const fold = (full) => (nocase ? foldCase(full) : full);
   const qory = fold(path.join(root, '.qory'));
   const known = new Map();
   const place = (lexical) => {
@@ -2223,10 +2222,15 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   const call = kindOf(input.tool_name, input.tool_input);
   const session = reviewSession(env);
   if (call.kind === 'agent') {
-    // A reviewer session starts no agent, as reviewReport reads it. Any other session starts
-    // one, and an agent in the background is denied.
+    // A reviewer session starts no agent, as reviewReport reads it, and neither does an agent
+    // whose writes the guard confines, as confined reads it. Any other session and agent
+    // start one, and an agent in the background is denied.
     const reviewer = reviewReport(env);
-    return call.reason || (reviewer ? (reviewer.hook ? HOOK_NO_AGENT : REVIEW_NO_AGENT) : null);
+    if (call.reason || reviewer) {
+      return call.reason || (reviewer.hook ? HOOK_NO_AGENT : REVIEW_NO_AGENT);
+    }
+    return confined(input) ? `${CONFINED_NO_AGENT}The agent type is ` +
+      `${reviewShown(input.agent_type)}.` : null;
   }
   // A reviewer session allows the tools of REVIEW_TOOLS and no other that is no write or shell:
   // a tool that the guard does not know is denied there, and allowed in any other session.
@@ -2265,7 +2269,7 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   const root = real(start);
   const build = path.join(root, BUILD);
   const nocase = caseless(root);
-  const fold = (full) => (nocase ? full.toLowerCase() : full);
+  const fold = (full) => (nocase ? foldCase(full) : full);
   const inside = (full, dir) => under(fold(full), fold(dir));
   const agent = typeof input.agent_id === 'string' && input.agent_id !== '';
   let typed;
@@ -2600,7 +2604,7 @@ function readShell(command, { cwd, root, lockOf, nocase, home, spend, kept = [],
     return known.get(full);
   };
   const how = { realOf, spend, cwd, listed: new Map(),
-    fold: (full) => (nocase ? full.toLowerCase() : full) };
+    fold: (full) => (nocase ? foldCase(full) : full) };
   const hit = (full, folder, step) => parts.some((one) => pathHits(one, full, folder, how,
     step)) ||
     names(full, cwds, root).some((name) => parts.some((one) => {
@@ -2779,8 +2783,12 @@ function classEnd(part, at, last) {
 // globMatch reports whether name, one part of a path, matches part, one part of a pattern. It
 // walks both once, and goes back only to the last *, so its time grows with the product of
 // their lengths, never more. Without dots, a name that starts with . needs a . at the start
-// of part, as the shell does without dotglob. With nocase, letters match in any case.
+// of part, as the shell does without dotglob. With nocase, part and name match as foldCase
+// reads them, so ſ matches s and ß matches ss.
 function globMatch(part, name, { nocase = false, dots = false } = {}) {
+  if (nocase && (/[^\x00-\x7f]/.test(part) || /[^\x00-\x7f]/.test(name))) {
+    return globMatch(foldCase(part), foldCase(name), { nocase: false, dots });
+  }
   const tokens = globParts(part);
   charge(1 + ((tokens.length * (name.length + 1)) >> 10));
   const first = tokens[0];
@@ -2947,6 +2955,13 @@ const REVIEW_AGENT = 'Report in your text: the write tools are denied to a revie
   '-reviewer. ';
 const REVIEW_NO_AGENT = 'Start no agent: a reviewer reads the change and writes its report ' +
   'itself.\nThe session has qory.review in inputs.json of the harness home.';
+const CONFINED_NO_AGENT = 'Start no agent: report in your text what an agent would do.\n' +
+  'The guard limits the files that this agent writes, and an agent that it starts would ' +
+  'have no such limit. ';
+// confined reports whether input is a call of an agent whose writes the guard limits in every
+// session: an agent whose type ends in -reviewer, which writes no file but a report.
+const confined = (input) => typeof input.agent_id === 'string' && input.agent_id !== '' &&
+  /-reviewer$/.test(String(input.agent_type));
 // The denies of a hook session, as those of a reviewer for the member HOOK of inputs.json.
 const HOOK = `qory.${HOOK_SESSION}`;
 const HOOK_ONLY = `Write only ${HOOK}.report, with Write or apply_patch: a hook ` +
@@ -3282,7 +3297,7 @@ function reviewDeny({ call, input, paths, env, root, nocase, agent = false }) {
     const named = walkPath(report);
     if ((!stat || (stat.isFile() && stat.nlink === 1)) && !named.unsure) {
       const folded = nocase || caseless(path.dirname(named.real));
-      const fold = (full) => (folded ? full.toLowerCase() : full);
+      const fold = (full) => (folded ? foldCase(full) : full);
       const kept = ['.git', '.claude'].some((name) =>
         under(fold(named.real), fold(path.join(root, name))));
       if (!kept && fold(asked) === fold(named.real)) return null;
@@ -3356,7 +3371,7 @@ function keptFiles(env, session, nocase, root, artifacts) {
     out.push({ full, folder: false, inputs: true, head: INPUTS_KEPT,
       nocase: nocase || caseless(path.dirname(full)) });
     const top = real(home);
-    const fold = (one) => (nocase ? one.toLowerCase() : one);
+    const fold = (one) => (nocase ? foldCase(one) : one);
     if (!under(fold(top), fold(root))) {
       const left = reviewer ? reviewer.report : session && session.reports;
       out.push({ full: top, folder: true, inputs: true, home: true, head: HOME_KEPT,
@@ -3456,7 +3471,7 @@ function pushedFrom(command) {
 // shortcut: a push that another program makes passes; the push check of qory is the control.
 function pushDeny(command, artifacts, nocase, words) {
   const text = String(command);
-  const fold = (one) => (nocase ? one.toLowerCase() : one);
+  const fold = (one) => (nocase ? foldCase(one) : one);
   const pushes = /(?:^|[^\w-])push(?:[^\w-]|$)/.test(text) || words.includes('push');
   const named = /verification/i.test(text) || words.some((one) => /verification/i.test(one));
   if (!pushes || !(named || /[$`]/.test(text))) return null;
@@ -3471,7 +3486,7 @@ function pushDeny(command, artifacts, nocase, words) {
 // artifact folder, .reports in it, or a folder above them, or a path inside it, from the
 // folder of its segment, or contains the path of artifacts; and a call that runs in artifacts.
 function artifactNamed(segs, artifacts, nocase) {
-  const fold = (one) => (nocase ? one.toLowerCase() : one);
+  const fold = (one) => (nocase ? foldCase(one) : one);
   const folder = fold(artifacts);
   for (const segment of segs) {
     const inside = segment.cwds.find((from) => under(fold(real(from)), folder));
@@ -3511,7 +3526,7 @@ const VERSION_FILE = /^[a-z-]+[/\\][^/\\]+[/\\]v[0-9]+[/\\][^/\\]/;
 // that is an entry of kept or lies in a kept folder, or null.
 function keptWrite(kept, paths) {
   for (const one of kept) {
-    const fold = (full) => (one.nocase ? full.toLowerCase() : full);
+    const fold = (full) => (one.nocase ? foldCase(full) : full);
     const hit = paths.find((full) => (one.folder ? under(fold(full), fold(one.full))
       : fold(full) === fold(one.full)) &&
       (!one.deep || VERSION_FILE.test(path.relative(fold(one.full), fold(full)))) &&
@@ -3643,10 +3658,11 @@ function reportPath(call, input, cwd) {
 }
 
 // The folder of the reports of STEP_REVIEWERS in the artifact folder, and that folder in a path
-// or a command, with the u flag for U+017F (long s), as in reports-guard.cjs. The name of a
-// report is the SHA-256 of what the agent reviewed.
+// or a command, as foldCase reads a name: with U+017F (long s) or the ligature U+FB06 (st), it
+// is that folder on a disk that ignores case. The name of a report is the SHA-256 of what the agent reviewed.
 const STEP_REPORTS = '.step-reports';
-const STEP_FOLDER = /(?<![\w.-])\.step-reports(?![\w.-])/iu;
+const STEP_NAME = /(?<![\w.-])\.step-reports(?![\w.-])/;
+const STEP_FOLDER = { test: (text) => STEP_NAME.test(foldCase(text)) };
 const STEP_REPORT = /^[0-9a-f]{64}\.json$/;
 const STEP_KEPT = 'Leave .step-reports/ to check-reviewer and plan-reviewer.\nEach of them ' +
   'writes only its report there, with Write or with an apply_patch that adds it. ';
@@ -3686,7 +3702,7 @@ function sessionReport({ call, input, cwd, reports, name, root, nocase }) {
   const above = walkPath(path.dirname(given));
   if (base.unsure || above.unsure) return false;
   const folded = nocase || caseless(base.real);
-  const fold = (full) => (folded ? full.toLowerCase() : full);
+  const fold = (full) => (folded ? foldCase(full) : full);
   if (under(fold(base.real), fold(root))) return false;
   const target = path.join(base.real, `${name}.json`);
   if (fold(path.join(above.real, path.basename(given))) !== fold(target)) return false;
@@ -3819,7 +3835,7 @@ function run({ runtime, before } = {}) {
 // The fixed texts that start a deny, for the check of their first lines.
 const REASONS = { BACKGROUND, BUILT, MAIN, CRASHED, HOMED, MODED, LINKED, MULTI, NO_ROOT,
   TOO_MUCH, OPAQUE, LOST, LINK_MADE, UNSURE, NOT_JSON, SESSION_NONE, SESSION_NAME, SESSION_SHELL,
-  SESSION_ONLY, REPORTS_KEPT, INPUTS_KEPT, HOME_KEPT, STEP_KEPT, STEP_ONLY };
+  SESSION_ONLY, REPORTS_KEPT, INPUTS_KEPT, HOME_KEPT, STEP_KEPT, STEP_ONLY, CONFINED_NO_AGENT };
 
 module.exports = { decide, budget, lockedFiles, patchPaths, countsAsWrite, deny, run, reportName,
   REASONS };

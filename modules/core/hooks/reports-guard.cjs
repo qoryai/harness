@@ -93,6 +93,15 @@ const TEXT_KEYS = new Set(['content', 'contents', 'file_text', 'new_string', 'ol
   'new_str', 'old_str', 'new_source', 'instruction', 'description']);
 // The u flag with i folds letters as a disk that ignores case does: U+017F (long s) is s and
 // U+212A (Kelvin sign) is k, so .reportſ/ is .reports/ and .json.locK is .json.lock.
+// foldCase returns text as a disk that ignores case compares names, as APFS on macOS does: each
+// letter in one case, U+017F (long s) as s, ß and U+1E9E as ss, the ligature U+FB06 as st, and
+// an accented letter in its composed or decomposed form as one name. U+0131 (dotless i) stays,
+// as that disk keeps it apart from i. On an APFS volume, 5,855 names compared as foldCase reads
+// them. Only the compare uses the result, as its length can differ from that of text.
+const ONCE = (one) => one.toUpperCase().toLowerCase();
+const foldCase = (text) => (/^[\x00-\x7f]*$/.test(text) ? text.toLowerCase()
+  : Array.from(text.normalize('NFD'), (one) => (one === '\u0131' ? one : ONCE(ONCE(one))))
+    .join('').normalize('NFD'));
 // The start of a path under a folder .reports, in a word of a text: at its start or after /, =
 // or :.
 const REPORTS_START = /(?:^|[/=:])\.reports\//iu;
@@ -1605,5 +1614,6 @@ function safeDecide(call) {
 }
 
 module.exports = { readStdin, readGuardInput, INPUT_REASON, decide, safeDecide, globsChild, braces, runsChecks, withoutRedirect, reportsJson, flat,
+  foldCase,
   REPORTS, HIDDEN_REASON, WRITE_REASON, ENV_REASON, ENV_SHELL_REASON, SHELL_REASON, PATH_REASON, LOOP_REASON, FAILED_REASON,
   SPECIAL_REASON };
