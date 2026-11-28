@@ -224,11 +224,12 @@ in one module, only the first row whose `when` applies counts.
 
 `checks.cjs commands [--inputs <path> [--only-with-target]]` reads the file of each composed
 module. It finds the modules with `moduleFolders` of `lib/module-folders.cjs` of
-`running-a-workflow`: the folders beside the plugin folder when that folder is under
-`modules/`, else the folders of `$QORY_HARNESS_HOME/modules/`. A runtime's plugin folder has
-the skills of the modules, and none of their other files. The verb prints one line per kind
-that a module offers: `<kind> | <command> | <result file> | module: <name>`, with `none` for
-no result file, and `App address: <url>` after a `serve` line. With no line, it prints
+`running-a-workflow`: the folders in `modules/` of the harness home that "The harness home
+of the checks" describes, and none with no home. It reads no `QORY_HARNESS_HOME`. A
+runtime's plugin folder has the skills of the modules, and none of their other files. The
+verb prints one line per kind that a module offers:
+`<kind> | <command> | <result file> | module: <name>`, with `none` for no result file, and
+`App address: <url>` after a `serve` line. With no line, it prints
 `No module offers check commands.`. A file that is no regular file, has more than 256 KB, is
 no valid JSON or breaks the schema exits 3, with each finding of the schema. A first line
 that names the file cuts the module name, so that the line keeps at most 100 characters. A
@@ -307,7 +308,7 @@ folder, not a link, with `modules/core/qory-module.yaml` a regular file, is the 
 module and skill links that qory makes inside the home count. The path is read as it was
 started, not through those links, so a start from `<home>/modules/core` finds `<home>` too.
 `checks.cjs` reads no `QORY_HARNESS_HOME` for this, and nothing in the working folder.
-`surfaces` and `end --offline` use this home.
+`surfaces`, `commands`, the check of `## Commands` and `end --offline` use this home.
 
 ### Surface rules
 

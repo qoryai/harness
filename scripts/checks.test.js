@@ -5713,31 +5713,31 @@ test('findings of 4 lines or more stop before 200 lines, and the last line count
 const { moduleFolders } =
   require('../modules/core/skills/running-a-workflow/lib/module-folders.cjs');
 
-test('module folders: beside a plugin under modules/, else under the home, else none', () => {
+test('module folders: the folders in modules/ of the home of the plugin folder, else none', () => {
   const root = path.join(tmp, `module-folders-${++folders}`);
   const modules = path.join(root, 'modules');
   for (const name of ['vitest', 'core', '.hidden']) {
     fs.mkdirSync(path.join(modules, name), { recursive: true });
   }
+  fs.writeFileSync(path.join(modules, 'core', 'qory-module.yaml'), 'name: core\n');
   fs.mkdirSync(path.join(root, 'sources', 'nextjs'), { recursive: true });
   fs.symlinkSync(path.join(root, 'sources', 'nextjs'), path.join(modules, 'nextjs'));
   fs.writeFileSync(path.join(modules, 'notes.txt'), 'x\n');
   fs.symlinkSync(path.join(root, 'gone'), path.join(modules, 'broken'));
   const names = (found) => found.map((one) => one.name);
   // The plugin is a module: each folder beside it, a link to a folder included, by name.
-  const beside = moduleFolders(path.join(modules, 'core'), {});
+  const beside = moduleFolders(path.join(modules, 'core'));
   assert.deepEqual(names(beside), ['core', 'nextjs', 'vitest']);
   assert.equal(beside[1].folder, path.join(modules, 'nextjs'));
-  // The plugin folder of a runtime: the modules of the home.
+  // The plugin folder of a runtime: the modules of the home above it.
   const plugin = path.join(root, 'claude', 'plugin');
   fs.mkdirSync(plugin, { recursive: true });
-  assert.deepEqual(names(moduleFolders(plugin, { QORY_HARNESS_HOME: root })),
-    ['core', 'nextjs', 'vitest']);
-  // No home, an empty home or a home with no modules folder: no module.
-  assert.deepEqual(moduleFolders(plugin, {}), []);
-  assert.deepEqual(moduleFolders(plugin, { QORY_HARNESS_HOME: '' }), []);
-  assert.deepEqual(moduleFolders(plugin, { QORY_HARNESS_HOME: path.join(root, 'claude') }), []);
-  assert.deepEqual(moduleFolders(null, {}), []);
+  assert.deepEqual(names(moduleFolders(plugin)), ['core', 'nextjs', 'vitest']);
+  // A plugin folder in no home has no module, also with QORY_HARNESS_HOME set to a home.
+  const homeless = path.join(tmp, `no-home-${++folders}`, 'claude', 'plugin');
+  fs.mkdirSync(homeless, { recursive: true });
+  assert.deepEqual(withHome(root, () => moduleFolders(homeless)), []);
+  assert.deepEqual(moduleFolders(null), []);
   // A skill's workflow-checks.cjs gets it in the library.
   const { LIBRARY } = require('../modules/core/skills/running-a-workflow/lib/registry.cjs');
   assert.equal(LIBRARY.moduleFolders, moduleFolders);
@@ -5776,6 +5776,7 @@ const COMMAND_ROWS = {
 function commandModules(files) {
   const modules = path.join(tmp, `command-modules-${++folders}`, 'modules');
   fs.mkdirSync(path.join(modules, 'core'), { recursive: true });
+  fs.writeFileSync(path.join(modules, 'core', 'qory-module.yaml'), 'name: core\n');
   fs.symlinkSync(path.join(MODULES, 'software-factory'), path.join(modules, 'software-factory'));
   for (const [name, rows] of Object.entries(files)) {
     fs.mkdirSync(path.join(modules, name));
@@ -5839,15 +5840,26 @@ test('commands: with no check-commands.json, no module offers a command', () => 
   const got = commands(plugin, commandCheckout(['pnpm-lock.yaml']));
   assert.equal(got.status, 0, got.out);
   assert.deepEqual(got.lines, ['No module offers check commands.']);
-  // A plugin folder of a runtime reads the modules of the harness home.
+  // A plugin folder of a runtime reads the modules of the harness home above it. A
+  // QORY_HARNESS_HOME of another home, whose module offers jest, changes no row.
   const home = path.dirname(path.dirname(commandModules({ vitest: COMMAND_ROWS.vitest })));
-  const runtime = path.join(home, 'claude', 'plugin');
-  fs.mkdirSync(path.join(runtime, 'skills'), { recursive: true });
-  fs.symlinkSync(path.join(MODULES, 'software-factory/skills/running-a-software-workflow'),
-    path.join(runtime, 'skills', 'running-a-software-workflow'));
-  const fromHome = call({ cwd: commandCheckout(['pnpm-lock.yaml']), plugin: runtime,
-    env: { QORY_HARNESS_HOME: home } }, ['commands']);
-  assert.equal(fromHome.lines[0], `targeted | ${VITEST_PNPM} | ${JUNIT} | module: vitest`);
+  const decoy = path.dirname(path.dirname(commandModules({ jest: COMMAND_ROWS.jest })));
+  const runtime = (top) => {
+    const folder = path.join(top, 'claude', 'plugin');
+    fs.mkdirSync(path.join(folder, 'skills'), { recursive: true });
+    fs.symlinkSync(path.join(MODULES, 'software-factory/skills/running-a-software-workflow'),
+      path.join(folder, 'skills', 'running-a-software-workflow'));
+    return folder;
+  };
+  const fromHome = call({ cwd: commandCheckout(['pnpm-lock.yaml']), plugin: runtime(home),
+    env: { QORY_HARNESS_HOME: decoy } }, ['commands']);
+  assert.deepEqual(fromHome.lines, [`targeted | ${VITEST_PNPM} | ${JUNIT} | module: vitest`,
+    `full | ${VITEST_PNPM} | ${JUNIT} | module: vitest`]);
+  // A runtime in no home reads no module, also with QORY_HARNESS_HOME set to a home.
+  const homeless = call({ cwd: commandCheckout(['pnpm-lock.yaml']),
+    plugin: runtime(path.join(tmp, `no-home-${++folders}`)), env: { QORY_HARNESS_HOME: home } },
+  ['commands']);
+  assert.deepEqual(homeless.lines, ['No module offers check commands.']);
   // A folder that is in no checkout exits 3.
   const outside = path.join(tmp, `no-checkout-${++folders}`);
   fs.mkdirSync(outside);
@@ -6278,6 +6290,15 @@ test('commands: a locked row is the targeted command of its module and a folder'
     /^the command is not the targeted command of vitest followed by a folder$/);
   assert.match(moduleSource(context, 'locked', 'vitest', `${VITEST_NPM}x checks/`),
     /followed by a folder$/);
+  // The check of a session reads the modules of the home of its plugin folder, and no
+  // QORY_HARNESS_HOME of this process: in no home, vitest offers nothing.
+  const home = path.dirname(path.dirname(context.plugin));
+  const homeless = { ...context, moduleOffers: undefined,
+    plugin: path.join(tmp, `no-home-${++folders}`, 'plugin') };
+  assert.match(withHome(home, () => moduleSource(homeless, 'targeted', 'vitest', VITEST_NPM)),
+    /vitest/);
+  assert.equal(withHome(home, () => moduleSource({ ...context, moduleOffers: undefined },
+    'targeted', 'vitest', VITEST_NPM)), null);
 });
 
 // ---- Inputs that the checks cannot use -----------------------------------------------------

@@ -1,29 +1,21 @@
 // The folders of the composed modules, where a module's other files are, the files that are no
-// skill, agent or settings: qory composes them at $QORY_HARNESS_HOME/modules/<name>/. A session
-// runs the checks script from the plugin folder of its runtime, which has the skills and agents
-// of the modules and none of their other files. lib/registry.cjs adds moduleFolders to the
-// library that a skill's workflow-checks.cjs gets.
+// skill, agent or settings: qory composes them at <home>/modules/<name>/. A session runs the
+// checks script from the plugin folder of its runtime, which has the skills and agents of the
+// modules and none of their other files. lib/registry.cjs adds moduleFolders to the library
+// that a skill's workflow-checks.cjs gets.
 'use strict';
 
 const fs = require('node:fs');
 const path = require('node:path');
 
-// moduleHome returns the folder that holds the composed modules, or null:
-// - when plugin, the plugin folder, is a folder under modules/, as in a push check or in the
-//   source of the harness, the folder of plugin;
-// - else, when env sets QORY_HARNESS_HOME, $QORY_HARNESS_HOME/modules;
-// - else null.
-function moduleHome(plugin, env = {}) {
-  if (plugin && path.basename(path.dirname(plugin)) === 'modules') return path.dirname(plugin);
-  if (env.QORY_HARNESS_HOME) return path.join(env.QORY_HARNESS_HOME, 'modules');
-  return null;
-}
+const { pluginHome } = require('./plugin.cjs');
 
 // moduleFolders returns { name, folder } of each composed module, in the order of the names:
-// each folder of moduleHome, plugin included when it is under modules/, and none when
-// moduleHome is null.
-function moduleFolders(plugin, env = {}) {
-  return foldersIn(moduleHome(plugin, env));
+// each folder of <home>/modules, where home is the harness home that pluginHome finds from
+// plugin, the plugin folder, and none with no home. It reads no QORY_HARNESS_HOME.
+function moduleFolders(plugin) {
+  const home = plugin ? pluginHome(plugin) : null;
+  return foldersIn(home && path.join(home, 'modules'));
 }
 
 // foldersIn returns { name, folder } of each module folder in parent, a modules folder, in the
