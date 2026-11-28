@@ -1,9 +1,12 @@
 // prove: the proof of the fast track on the commits of the run (lib/proof.cjs), the one entry point
 // that scope --plan, check and end call. The start commit is --base, a full commit id, when
 // given, else qory.start_commits of the inputs.json that --inputs gives; with both, they must be
-// the same commit. The proposal is the newest one in the folder of qory.start_artifacts, or of
-// --artifacts, so that a proposal that an agent writes into the artifact folder of the session
-// counts as none. With a proposal on the standard track, it proves nothing and exits 0.
+// the same commit. The proposal is the approved one in the folder of qory.start_artifacts, or
+// of --artifacts, so that a proposal that an agent writes into the artifact folder of the
+// session counts as none. The run is on the fast track only when the member track of the
+// inputs.json of --inputs is fast-track and ## Track of the proposal names a kind; on the
+// standard track, it proves nothing and exits 0. Without --inputs, the run is on the standard
+// track.
 'use strict';
 
 const path = require('node:path');
@@ -50,19 +53,15 @@ module.exports = (lib) => {
     const context = new Context(folder, 'check', io.home, folder);
     context.inputs = given.inputs === undefined ? null : path.resolve(io.cwd, given.inputs);
     context.workingFolder = git.top(Missing, io.cwd, io.env);
-    const track = lib.proposalTrack(context);
+    const track = lib.proposalTrack(context, start.track);
     if (!track) {
       throw new Missing('Pull the proposal, then run prove again.',
-        ['The pulled artifacts have no proposal, so the track of the run is unknown.']);
+        ['The pulled artifacts have no approved proposal, so the kind of the change is ' +
+          'unknown.']);
     }
     if (!track.fast) {
-      io.print([], 'Proved nothing: the proposal is on the standard track.');
+      io.print([], 'Proved nothing: the run is on the standard track.');
       return 0;
-    }
-    if (!track.kind) {
-      io.print(['Propose the standard track: ## Track names no kind of the fast track.'],
-        'Proved nothing: the fast track has no kind.');
-      return 1;
     }
     const done = lib.prove({ cwd: io.cwd, env: io.env, inputs: context.inputs, base: given.base,
       kind: track.kind, lists: track.lists });

@@ -279,9 +279,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `## Track` is the fast track, which has no build plan. `run targeted` and `run types`
   exit 3 there with "Run lint or build: the fast track has no <kind> command.", and the
   record of a run has `build_plan` set to null. A proposal that is not approved, has no file
-  in the folder, or has another track leaves the build plan as the source. The track is the
-  one in `## Track` of the approved proposal: it is still "Fast track" after a switch to
-  the standard track, until the track comes from `inputs.json`.
+  in the folder, or has another track leaves the build plan as the source, and so does a run
+  whose `inputs.json` does not have `track` set to `fast-track`.
+- `software-factory` declares the scope check of `proposal`, the same command as that of
+  `build-plan`, so qory runs `scope --plan` before the push of a session whose plan is the
+  proposal, with `--inputs <inputs.json>` before `--base`.
+- On the fast track, `freeze` proves the commits since the start against the kind of the
+  approved proposal, as `scope --plan` does, and needs no build plan. It commits nothing
+  there, because the proof reads only commits: an uncommitted change exits 1 with "Commit
+  the change, then freeze again."
 - The verb `revert-attempt --base <commit>` of `running-a-software-workflow`. It makes one
   commit, with HEAD as its parent, whose tree is the tree of the base, and moves HEAD, the index
   and the files to it, so that nothing is left uncommitted and no push needs a force. When HEAD
@@ -1555,6 +1561,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The fast track counts only when `track` in the run's `inputs.json` is `fast-track` and
+  `## Track` of the approved proposal names a kind. Qory Apiary sets `track` for a Build
+  run, and an agent cannot write `inputs.json`. Before, `## Track` of the newest proposal
+  alone made the fast track, and it still read "Fast track" after the work item moved to
+  the standard track. A call with no `--inputs`, an `inputs.json` with no `track`, any other
+  value, and a fast track with no kind are the standard track, which judges the commits by
+  the build plan. This holds for `scope --plan`, `freeze`, `run`, `prove` and the proof in
+  `check` and `end`. `prove` with no `--inputs` proves nothing, and `check pull-request`
+  with no `--inputs` runs no proof, where it had the finding "Give --inputs the inputs.json
+  that qory wrote for the run".
 - `.github/workflows/check.yml` builds qory at `05ef56eb`, in place of `64e700db`.
 - The check of reply phrases, such as "you are correct", runs on every artifact type, where
   it ran on `proposal.md` alone. Core lists the 16 phrases in

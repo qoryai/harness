@@ -1,5 +1,7 @@
 // The proof of the fast track on the commits of a run: the commits from the start commit to
-// HEAD of the checkout, proved against the kind that ## Track of the proposal declares.
+// HEAD of the checkout, proved against the kind that ## Track of the approved proposal
+// declares. A run is on the fast track only when the member track of its inputs.json is
+// fast-track and that ## Track names a kind (lib/plan.cjs, approvedTrack).
 // The start commit is qory.start_commits of inputs.json (lib/start.cjs), never a flag.
 // Each proof reads the objects of the two commits, never the working tree, and runs no
 // program on a file of the repository, except the parsers of lib/proof-comments.cjs, which
@@ -34,7 +36,7 @@ const MOST_FILES = 200;
 const BUDGET_MS = 60000;
 
 module.exports = (lib) => {
-  const { Context, Missing, areaOf, cut, globRegExp, quote, trackLine, trackLists } = lib;
+  const { Context, Missing, areaOf, cut, globRegExp, quote, trackLists } = lib;
   const starts = require('./start.cjs')(lib);
   const text = require('./proof-text.cjs')(lib);
   const comments = require('./proof-comments.cjs')(lib);
@@ -57,18 +59,14 @@ module.exports = (lib) => {
   // stripped returns text without any white space or invisible space.
   const stripped = (value) => value.replace(/[\s­​-‍⁠]/gu, '');
 
-  // proposalTrack returns what ## Track of the newest proposal that context has says about the
-  // fast track: null when the store has no proposal, { fast: false } for another track, else
-  // { fast: true, kind, change, lists } with kind null when the line names none.
-  function proposalTrack(context) {
-    const newest = context.newest('proposal', 'proposal.md');
-    if (!newest) return null;
-    const line = trackLine(newest.text);
-    if (!line) return { fast: false };
-    const lists = trackLists(context);
-    if (line.id !== lists.track) return { fast: false };
-    const form = /^: ([^ .][^.]*[^ .]|[^ .])\. (\S.*)$/.exec(line.rest);
-    return { fast: true, kind: form ? form[1] : null, change: form ? form[2] : null, lists };
+  // proposalTrack returns what the track of the run and the approved proposal that context has
+  // say about the fast track, as lib.approvedTrack returns it: null when the store has no
+  // approved proposal, { fast: false, ... } for the standard track, else { fast: true, kind,
+  // change, text, lists }. track is the member track of inputs.json, or null without one.
+  function proposalTrack(context, track) {
+    // lib/plan.cjs joins lib after this file, so the call reads it from lib.
+    const found = lib.approvedTrack(context, track);
+    return found && found.fast ? { ...found, lists: trackLists(context) } : found;
   }
 
   // The context of a proof: the checkout, the two commits and the changes between them.
@@ -437,9 +435,10 @@ module.exports = (lib) => {
   const fixes = (error) => [error.message, ...(error.more || [])];
 
   // checkTrack adds to run the findings of the proof, for a check that runs in a session: in
-  // check and end, in a checkout with the inputs of the run, when the newest proposal that
-  // the artifact folder has is on the fast track. It does nothing in push, where the working
-  // folder is the store of the push, and in end --offline, which runs no program.
+  // check and end, in a checkout with the inputs of the run, when the run is on the fast track
+  // (proposalTrack). Without --inputs, the run has no track, so the check runs no proof. It
+  // does nothing in push, where the working folder is the store of the push, and in end
+  // --offline, which runs no program.
   function checkTrack(run) {
     const context = run.context;
     if (context.mode !== 'check' || context.offline || !context.workingFolder) return;
@@ -455,19 +454,9 @@ module.exports = (lib) => {
         source.inputs = context.inputs;
         source.workingFolder = context.workingFolder;
       }
-      const track = proposalTrack(source);
+      const track = proposalTrack(source, start && start.track);
       if (!track || !track.fast) return;
       run.did('proof of the fast track');
-      if (!context.inputs) {
-        run.find('Give --inputs the inputs.json that qory wrote for the run.\n' +
-          'The proof of the fast track reads the start commit of the run there, and this ' +
-          'check was given none.');
-        return;
-      }
-      if (!track.kind) {
-        run.find('Propose the standard track: ## Track names no kind of the fast track.');
-        return;
-      }
       const done = prove({ cwd: context.workingFolder, env: process.env, inputs: context.inputs,
         kind: track.kind, lists: track.lists, parsers: { leave: true } });
       for (const one of done.findings) run.find(one);

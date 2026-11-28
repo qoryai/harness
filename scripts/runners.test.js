@@ -453,8 +453,9 @@ test('the skills of the plans and of the proposal list the rule for a repository
 
 // proposed returns the path of an inputs.json whose qory.start_artifacts is a copy of the
 // artifact folder of dir with proposal version 1 added, approved unless approved is null, and
-// with its file unless file is false.
-function proposed(dir, text, { approved = 'ver_p1', file = true } = {}) {
+// with its file unless file is false. track is the member track of the inputs, the track of
+// the run, which Qory Apiary sets; with null, the file has no such member.
+function proposed(dir, text, { approved = 'ver_p1', file = true, track = 'fast-track' } = {}) {
   const folder = snapshot(dir);
   const index = JSON.parse(fs.readFileSync(path.join(folder, 'index.json'), 'utf8'));
   index.artifacts.push({ type: 'proposal', name: 'main', approved_version: approved,
@@ -462,7 +463,8 @@ function proposed(dir, text, { approved = 'ver_p1', file = true } = {}) {
       files: [] }] });
   fs.writeFileSync(path.join(folder, 'index.json'), JSON.stringify(index));
   if (file) write(folder, 'proposal/main/v1/proposal.md', text);
-  return inputsFile({ qory: { harness_extensions: {}, start_artifacts: folder } });
+  return inputsFile({ ...(track === null ? {} : { track }),
+    qory: { harness_extensions: {}, start_artifacts: folder } });
 }
 
 test('run: on the fast track, lint and build read ## Commands of the approved proposal', () => {
@@ -509,6 +511,13 @@ test('run: with no fast track in an approved proposal, the build plan counts', (
     'no file of the approved version': proposed(dir, proposalText(FAST_TRACK, broken),
       { file: false }),
     'no ## Track': proposed(dir, '## Summary\n\nA label changes.\n'),
+    // The track of the run counts, not ## Track alone: after a switch to the standard track,
+    // the approved proposal still has the fast track.
+    'no track in the inputs': proposed(dir, proposalText(FAST_TRACK, broken), { track: null }),
+    'the standard track in the inputs': proposed(dir, proposalText(FAST_TRACK, broken),
+      { track: 'standard' }),
+    'the id fast in the inputs': proposed(dir, proposalText(FAST_TRACK, broken), { track: 'fast' }),
+    'a fast track with no kind': proposed(dir, proposalText('Fast track.', broken)),
   };
   for (const [name, inputs] of Object.entries(cases)) {
     const got = call(dir, ['run', 'lint', '--inputs', inputs]);

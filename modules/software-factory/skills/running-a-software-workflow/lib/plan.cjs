@@ -8,7 +8,8 @@
 // from the folder of --artifacts, or of qory.start_artifacts in inputs.json, when one is
 // given: the build plans that qory pulled at the start of the run (lib/start.cjs).
 // On the fast track, which has no build plan, the commands come from ## Commands of the
-// approved proposal in the same folder.
+// approved proposal in the same folder. The run is on the fast track only when the member
+// track of inputs.json is fast-track and ## Track of that proposal names a kind.
 'use strict';
 
 const fs = require('node:fs');
@@ -164,23 +165,31 @@ module.exports = (lib) => {
     return commands;
   }
 
-  // fastProposal returns the text of proposal.md in the approved version of proposal that the
-  // pulled folder root has, when its ## Track is the fast track, else null. Only a folder that
-  // --artifacts or qory.start_artifacts gives (io.pinned) counts, as for scope --plan. A
-  // proposal with no approved version, or a store without that version, is no fast track:
-  // the build plan is read then.
-  // shortcut: the track is the one in ## Track of the approved proposal, which is still Fast
-  // after a switch to the standard track; replace it with the track of inputs.json when the
-  // harness reads that member.
-  function fastProposal(io, root) {
-    if (!io.pinned) return null;
-    const context = new Context(root, 'check', io.home);
+  // FAST_TRACK is the id of the fast track in the member track of inputs.json, as Qory Apiary
+  // sets it. Any other value, and no value, is the standard track, the stricter check.
+  // shortcut: short-path.json has the id fast, which "Fast track" in ## Track gives; compare
+  // with TRACK_LISTS.track once short-path.json has the id fast-track.
+  const FAST_TRACK = 'fast-track';
+
+  // approvedTrack returns what the track of the run and ## Track of the approved proposal in
+  // the folder of context say: null when the folder has no approved version of proposal, or no
+  // proposal.md in it; else { fast, kind, change, text }, where text is proposal.md. fast is
+  // true only when track, the member track of inputs.json, is fast-track and the first line of
+  // ## Track is the fast track with a kind; kind and change are then the parts of that line,
+  // else null. After a switch to the standard track, ## Track still has the fast track, and the
+  // member track is standard. An approval of a cancelled or a withdrawn version is no approval
+  // (approvedNumber).
+  function approvedTrack(context, track) {
     const number = lib.approvedNumber(context, 'proposal');
-    const file = path.join(root, 'proposal', 'main', `v${number}`, 'proposal.md');
+    if (number === null) return null;
+    const file = path.join(context.store, 'proposal', 'main', `v${number}`, 'proposal.md');
     if (!fs.existsSync(file)) return null;
     const text = readFile(file, `proposal version ${number}`).replace(/\r\n?/g, '\n');
     const line = lib.trackLine(text);
-    return line && line.id === lib.TRACK_LISTS.track ? text : null;
+    const form = track === FAST_TRACK && line && line.id === lib.TRACK_LISTS.track &&
+      /^: ([^ .][^.]*[^ .]|[^ .])\. (\S.*)$/.exec(line.rest);
+    return form ? { fast: true, kind: form[1], change: form[2], text }
+      : { fast: false, kind: null, change: null, text };
   }
 
   // readPlan returns { version, address, badHost, deliverables, commands } of the newest
@@ -194,14 +203,17 @@ module.exports = (lib) => {
   // --artifacts or qory.start_artifacts gives (io.pinned), an index.json that lists no
   // version of build-plan gives { none: true }, a plan with no deliverable: the session
   // started with no build plan, so every changed path is outside it.
-  // On the fast track (fastProposal) it returns the commands of ## Commands of the approved
-  // proposal, with version null, no address, no deliverable, none true and fast true.
+  // On the fast track, which approvedTrack finds in a pinned folder with io.track, it returns
+  // the commands of ## Commands of the approved proposal, with version null, no address, no
+  // deliverable, none true and fast true. A folder that is not pinned has no fast track: an
+  // agent can write to it.
   function readPlan(io, { none = false } = {}) {
     const root = artifactFolder(io);
-    const proposal = fastProposal(io, root);
-    if (proposal) {
+    const proposal = io.pinned ? approvedTrack(new Context(root, 'check', io.home), io.track)
+      : null;
+    if (proposal && proposal.fast) {
       return { root, version: null, address: null, badHost: null, deliverables: [],
-        commands: commandsOf(proposal, PROPOSAL_LACK), none: true, fast: true };
+        commands: commandsOf(proposal.text, PROPOSAL_LACK), none: true, fast: true };
     }
     const newest = pulled(root, io, none && io.pinned);
     if (!newest) {
@@ -313,6 +325,6 @@ module.exports = (lib) => {
 
   return {
     filesCell, covers, plainCell, isPath, appAddress, readPlan, writeScope, changesOf, STEP,
-    sectionRows,
+    sectionRows, approvedTrack,
   };
 };

@@ -14,9 +14,12 @@
 // each commit since the base for keys: its files, its message and its headers. Without one,
 // freeze scans every commit that no remote branch has. freeze requests no push: qory pushes
 // after each session. On a checkout with no change, such as qory's clean copy of the commits,
-// freeze makes no commit, and exits by the checks of the commits alone. When the proposal in the
-// pulled artifacts is on the fast track, scope --plan proves the commits against the kind of its
-// ## Track, in place of the Files of a build plan (lib/proof.cjs).
+// freeze makes no commit, and exits by the checks of the commits alone. When the run is on the
+// fast track, scope --plan and freeze prove the commits against the kind of ## Track of the
+// approved proposal, in place of the Files of a build plan (lib/proof.cjs). The run is on the
+// fast track only when the member track of the inputs.json of --inputs is fast-track and that
+// ## Track names a kind (lib/plan.cjs). The proof reads only commits, so freeze commits nothing
+// on the fast track, and an uncommitted change is a finding.
 'use strict';
 
 const fs = require('node:fs');
@@ -228,13 +231,13 @@ module.exports = (lib) => {
   // on no remote branch.
   const since = (base) => (base ? `since ${base.slice(0, 12)}` : 'on no remote branch');
 
-  // fastTrack returns what the pulled proposal says about the fast track for scope --plan: the
-  // track as lib.proposalTrack returns it when the proposal is on the fast track, else null. The
-  // proposal is the newest one in the folder of --artifacts or of qory.start_artifacts, the same
-  // folder that the build plan comes from. Another call, and a folder with no proposal, give
+  // fastTrack returns what the track of the run and the pulled proposal say about the fast
+  // track, as lib.proposalTrack returns it, when the run is on the fast track, else null. The
+  // track is the member track of the inputs.json of --inputs, and the proposal is the approved
+  // one in the folder of --artifacts or of qory.start_artifacts, the same folder that the build
+  // plan comes from. A call with no such folder, and a folder with no approved proposal, give
   // null.
   function fastTrack(io, given) {
-    if (!given.plan) return null;
     const start = starts.readStart(io.cwd, given.inputs, io.env);
     const planned = starts.planIo(io, given.artifacts, start);
     if (!planned.pinned) return null;
@@ -242,29 +245,26 @@ module.exports = (lib) => {
     const context = new lib.Context(folder, 'check', io.home, folder);
     context.inputs = given.inputs === undefined ? null : path.resolve(io.cwd, given.inputs);
     context.workingFolder = git.top(Missing, io.cwd, io.env);
-    const track = lib.proposalTrack(context);
+    const track = lib.proposalTrack(context, start.track);
     return track && track.fast ? track : null;
   }
 
-  // scopeFast is scope --plan for a run on the fast track: the commits are judged by the proof
-  // of the declared kind, not by the Files of a build plan, which the fast track has none of, and
-  // each commit is scanned for keys as scope does. The start commit is --base, or the start commit
-  // of inputs.json.
-  function scopeFast(io, given, track) {
+  // scopeFast is scope --plan, and freeze, for a run on the fast track: the commits are judged by
+  // the proof of the declared kind, not by the Files of a build plan, which the fast track has
+  // none of, and each commit is scanned for keys as scope does. The start commit is --base, or
+  // the start commit of inputs.json. verb is scope or freeze, for the lines.
+  function scopeFast(io, given, track, verb = 'scope') {
     const work = git.checkout(Missing, io);
     const start = starts.readStart(io.cwd, given.inputs, io.env);
-    const base = starts.baseOf(io, 'scope', work, given.base, start);
+    const base = starts.baseOf(io, verb, work, given.base, start);
     if (!base) {
-      throw new Missing('Give scope --plan --base, or --inputs: the proof of the fast track ' +
+      throw new Missing(`Give ${verb} --plan --base, or --inputs: the proof of the fast track ` +
         'needs the start commit.');
     }
-    const done = track.kind
-      ? lib.prove({ cwd: io.cwd, env: io.env, base,
-        inputs: given.inputs === undefined ? undefined : path.resolve(io.cwd, given.inputs),
-        kind: track.kind, lists: track.lists })
-      : { findings: ['Propose the standard track: ## Track names no kind of the fast track.'],
-        count: 0 };
-    const keys = scanHistory(io, work.top, base, 'scope');
+    const done = lib.prove({ cwd: io.cwd, env: io.env, base,
+      inputs: given.inputs === undefined ? undefined : path.resolve(io.cwd, given.inputs),
+      kind: track.kind, lists: track.lists });
+    const keys = scanHistory(io, work.top, base, verb);
     const scanned = `Scanned ${plural(keys.commits, 'commit')} ${since(base)} for keys: ` +
       `${plural(keys.count, 'finding')}.`;
     if (!done.findings.length && !keys.lines.length && !work.excluded) {
@@ -273,13 +273,13 @@ module.exports = (lib) => {
       return 0;
     }
     io.print([...(work.excluded ? [work.excluded] : []), ...done.findings, ...keys.lines,
-      scanned], `Checked ${plural(done.count, 'changed path')} against ${quote(track.kind || '')}: ` +
+      scanned], `Checked ${plural(done.count, 'changed path')} against ${quote(track.kind)}: ` +
       `${plural(done.findings.length, 'finding')}.`);
     return 1;
   }
 
   function scope(io, given) {
-    const fast = fastTrack(io, given);
+    const fast = given.plan ? fastTrack(io, given) : null;
     if (fast) return scopeFast(io, given, fast);
     const found = inScope(io, 'scope', given);
     const keys = found.base ? scanHistory(io, found.work.top, found.base, 'scope') : null;
@@ -453,8 +453,22 @@ module.exports = (lib) => {
     return secrets.scanLine(line, secrets.secretValues(io.env)) ? step : line;
   }
 
+  // freezeFast is freeze on the fast track, with found, what inScope returns: the proof reads
+  // only commits, so freeze commits nothing, refuses an uncommitted change, and checks the
+  // commits since the base as scope --plan does.
+  function freezeFast(io, given, found) {
+    if (found.changedNow.size) {
+      io.print(['Commit the change, then freeze again.\nOn the fast track, freeze commits ' +
+        'nothing: it proves the commits since the start against the kind.'],
+      `Froze nothing: ${plural(found.changedNow.size, 'changed path')} not committed.`);
+      return 1;
+    }
+    return scopeFast(io, given, fastTrack(io, given), 'freeze');
+  }
+
   function freeze(io, given) {
     const found = inScope(io, 'freeze', given);
+    if (found.plan.fast) return freezeFast(io, given, found);
     const { step } = given;
     const label = step || 'the build plan';
     if (found.outside.length || found.work.excluded) {
