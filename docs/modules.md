@@ -3741,7 +3741,7 @@ point; a change that the writers cannot write ends with `escalate` and a `run_ag
 and earlier pushes stay. The session ends with `escalate` and one `answer` point per open
 question, else with `passed`. A point outside the kind of the fast track ends with `escalate`
 and one `run_again` point. The stack lists the workflow with `tier: thinking`, `access: write`
-and `plan: build-plan`. Build's `sequence` in `process.yaml` is empty, so no run starts it
+and `plan: build-plan`. Build's `sequence` in `process.yaml` omits it, so no run starts it
 yet. Where the spec and a newer criterion differ, `planning-builds`, `checking-build-plans`,
 `writing-acceptance-checks` and `checking-code` apply the criterion. An answer to a
 question is a source with the id `an_` of its note, which a version can link to. The triager
@@ -5496,9 +5496,8 @@ template that a software-factory workspace starts with. The file sets these keys
   reads a `proposal` when one exists, and needs a `spec` and `acceptance-criteria`, with
   `decision-record`, `mockup` and `demo-scenarios` as optional outputs. Build has
   `shared_run: true`, so its workflows run as sessions of one run on one machine. Each
-  session after the first starts on the answer to qory's next-session request. qory
-  `64e700db`, the commit that CI builds, sends no such request, so a Build run on it runs
-  only its first session. It needs a `proposal`, a `spec` and `acceptance-criteria`, and
+  session after the first starts on the answer to qory's next-session request, which qory
+  sends after each session. It needs a `proposal`, a `spec` and `acceptance-criteria`, and
   reads `demo-scenarios` when they exist. `demo-scenarios` is an optional input because
   `implement-changes` reads the approved scenarios, and a stage reads approved versions only
   of its `inputs`. Build runs `plan-the-build`, then `write-acceptance-checks`, each with

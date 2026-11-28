@@ -326,7 +326,7 @@ twenty-nine agents and the settings for a run of those workflows:
   and starts no agent. Otherwise it starts
   `feedback-triager`, `questions-writer` and `reply-writer` in that order, checks and pushes
   `feedback`, then the questions. A point that only a member can settle ends the run with
-  `qory run verdict escalate`. Build's `sequence` in `process.yaml` is empty, so no run
+  `qory run verdict escalate`. Build's `sequence` in `process.yaml` omits it, so no run
   starts this workflow yet.
 - `sorting-feedback`: load it before you sort a person's feedback on a change into points.
   The skill contains the file `feedback.json`, the three sorts, the words of a person, the
