@@ -6488,6 +6488,8 @@ function aboveSetup(name = 'step-above') {
   const artifacts = path.join(above, 'qory-artifacts');
   fs.mkdirSync(path.join(artifacts, STEP_DIR), { recursive: true });
   fs.symlinkSync(path.join(artifacts, STEP_DIR), path.join(artifacts, 'link'));
+  // A link next to the folder above, to the artifact folder, for a wildcard that matches it.
+  fs.symlinkSync(artifacts, `${above}-link`);
   const call = (command) => decide({ input: bashAs(command, 'implementer'), env, locked,
     root: WORK, runFolder: artifacts, script: SESSION_SCRIPT, runtime: 'claude' });
   return { above, artifacts, call };
@@ -6557,10 +6559,9 @@ test('a glob below a folder named with [ reaches the step reports and .reports',
 test('a copy or a move of a named file into a folder above the artifact folder passes', () => {
   const { above, artifacts, call } = aboveSetup();
   for (const command of [`mv a ${above}`, `mv a b ${above}/`, `mv -f -- a ${above}`,
-    `mv -t ${above} a`, `mv --target-directory=${above} a`, `ls | xargs mv -t ${above}`,
+    `mv -t ${above} a`, `mv --target-directory=${above} a`,
     `sudo mv *.ts ${above}`, `cp a ${above}`, `cp -R src ${above}/`, `cp a ${above}/../step-abov*`,
     `install -m 644 a ${above}`, `ln -s a ${above}/`, `rsync -a src ${above}/`,
-    `find src -exec cp -R {} ${above} \\;`, `find src -exec mv -t ${above} {} +`,
     `mv -f -t ${above} a`, `mv -S .b a ${above}`, `mv a ${above}/../step-abov*`,
     `mv --verbose --target-directory=${above} a`, `mv --no-clobber -t ${above} a`,
     `mv --strip-trailing-slashes -t ${above} a`,
@@ -6572,8 +6573,22 @@ test('a copy or a move of a named file into a folder above the artifact folder p
     `mv a ${artifacts} 2>/dev/null`, `mv a ${above} 2>&1 >/dev/null`, `mv a ${above} 2>"$log"`,
     `mv a ${above} 2> "err.log"`, `mv a ${above} > 'x.log'`, `mv a ${above} 2>&1 > /dev/null`,
     // A file of another name moves into the artifact folder, as a copy of it does.
-    `mv a ${artifacts}`, `mv a.md b.md ${artifacts}/`, `cp a ${artifacts}`]) {
+    `mv a ${artifacts}`, `mv a.md b.md ${artifacts}/`, `cp a ${artifacts}`,
+    // The guard reads these moves of a named file: after if or while, before a comment, with
+    // a quoted redirect file, with -t in a group of options, in sh -c, and as a subcommand.
+    `if mv a ${above}; then echo x; fi`, `while mv a ${above}; do :; done`,
+    `mv a ${above} # a note`, `mv a ${above} > "a b"`, `mv -vt ${above} a`, `mv -t${above} a`,
+    `sh -c 'mv a ${above}'`, `git mv a ${above}`, `mv a ${above} 2>&1 > "a b"`,
+    `mv a ${above} 2>&1 >"$log"`, `gmv a ${above}`, `gcp a ${above}`, `ditto a ${artifacts}/x`,
+    `cp -vt ${above} a`, `ditto -c -k src ${above}/a.zip`]) {
     assert.equal(call(command), null, command);
+  }
+  // The same forms with the artifact folder or the step reports as the source are denied.
+  for (const command of [`if mv ${artifacts} /x; then echo x; fi`,
+    `while mv ${artifacts} /x; do :; done`, `mv ${artifacts} /x # a note`,
+    `mv ${artifacts} /x > "a b"`, `mv -vt /x ${artifacts}`, `git mv ${artifacts} /x`,
+    `mv ${artifacts} /x 2>&1 > "a b"`, `gmv ${artifacts} /x`]) {
+    firstLine(call(command), STEP_KEPT);
   }
   // A move or a removal of the folder or of one above it, and a write in .step-reports.
   for (const command of [`mv ${artifacts} /x`, `mv -t /x ${artifacts}`, `mv ${above} /x`,
@@ -6605,20 +6620,34 @@ test('a copy or a move of a named file into a folder above the artifact folder p
       `mv ${source}/x /x 2>&1 >"$log"`]),
     `mv a ${artifacts} > "a;b" /x`, `mv a ${artifacts} <(echo) /x`, `mv a ${artifacts} \`ls\``,
     `mv a ${artifacts} >\\; /x`,
+    // The other names of cp, mv and install, ditto, which copies the contents of a folder, the
+    // sources that find and xargs add, a copy after a copy of a stream, a copy of . or .., and
+    // -t in a group of options or as a start of --target-directory.
+    `gcp -R src/. ${above}`, `gcp --parents qory-artifacts/.step-report?/x.json ${above}`,
+    `/opt/homebrew/bin/gcp -R stage/. ${above}`, `ginstall -m 644 "$f" ${above}`,
+    `gmv src/. ${artifacts}`, `gln -s "$f" ${above}/`, `ditto stage ${above}`,
+    `ditto src ${artifacts}`, `ditto --keepParent src ${above}`,
+    `find src -exec cp -R {} ${above} \\;`, `find src -exec mv -t ${above} {} +`,
+    `gfind src -exec gcp -R {} ${above} \\;`, `ls | xargs mv -t ${above}`,
+    `ls | xargs cp -R -t ${above}`, `ls | xargs -I{} cp -R {} ${above}`,
+    `cp -R src/. /x 2>&1 ${above}`, `cp -R src/x . <&3 ${above}`, `cp -R . ${above}`,
+    `cp -R .. ${above}`, `cp -R src/.. ${above}`, `cp -Rt ${above} stage/.`,
+    `cp -at ${above} stage/.`, `cp -Rt${above} stage/.`, `cp --target=${above} -R stage/.`,
+    `cp --t ${above} -R stage/.`, `cp -R --target ${above} stage/.`,
+    `install -t ${above} -m 644 "$f"`,
+    // A wildcard that matches a link to the artifact folder or to the step reports.
+    `cp x ${path.join(path.dirname(above), `${path.basename(above)}-lin?`)}/.step-report?/`,
+    `cp -R src/. ${path.join(path.dirname(above), `${path.basename(above)}-l*`)}/.step*`,
+    `cp x ${artifacts}/lin?/`, `cp -R src/. ${above}/qory-*/lin*`,
     `mv -T a ${artifacts}`, `mv a ${artifacts} -S .b`, `sh -c 'mv ${artifacts} /x'`,
     `cp a ${artifacts}/.step-reports/x`, `mv x ${artifacts}/.step-reports/`,
     `rsync -a src/ ${artifacts}/.step-reports/`, `mv x ${artifacts}/link`,
     `cp x ${artifacts}/link/`, `mv x ${artifacts}/.step*`, `cp -R src/. ${artifacts}`,
     `cp -R src/. ${above}/q*`, `mv src/. ${artifacts}`, `mv "$f" ${artifacts}`]) {
+    assert.ok(typeof call(command) === 'string', command);
     firstLine(call(command), STEP_KEPT);
   }
   assert.ok(call(`mv a ${artifacts} 2>"&1" /x`));
-  // These moves are denied, since the guard reads if or while as the command, and the words of
-  // a comment or of a quoted file with a space as paths of the move.
-  for (const command of [`if mv a ${above}; then echo x; fi`, `while mv a ${above}; do :; done`,
-    `mv a ${above} # a note`, `mv a ${above} > "a b"`]) {
-    firstLine(call(command), STEP_KEPT);
-  }
   // The destination of a move still counts for .qory/build/.
   firstLine(call('mv src/a .'), 'Leave .qory/build/ as it is');
 });
