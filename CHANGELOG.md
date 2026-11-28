@@ -1571,6 +1571,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `check` and `end`. `prove` with no `--inputs` proves nothing, and `check pull-request`
   with no `--inputs` runs no proof, where it had the finding "Give --inputs the inputs.json
   that qory wrote for the run".
+- `.github/workflows/check.yml` builds qory at `688b3fdd`, in place of `05ef56eb`: its
+  scope check gets `--inputs`.
 - `.github/workflows/check.yml` builds qory at `05ef56eb`, in place of `64e700db`.
 - The check of reply phrases, such as "you are correct", runs on every artifact type, where
   it ran on `proposal.md` alone. Core lists the 16 phrases in
