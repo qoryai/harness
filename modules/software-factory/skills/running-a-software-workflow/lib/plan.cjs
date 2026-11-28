@@ -9,7 +9,7 @@
 // given: the build plans that qory pulled at the start of the run (lib/start.cjs).
 // On the fast track, which has no build plan, the commands come from ## Commands of the
 // approved proposal in the same folder. The run is on the fast track only when the member
-// track of inputs.json is fast-track and ## Track of that proposal names a kind.
+// track of inputs.json is fast-track and ## Track of that proposal has a kind.
 'use strict';
 
 const fs = require('node:fs');

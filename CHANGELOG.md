@@ -1562,7 +1562,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - The fast track counts only when `track` in the run's `inputs.json` is `fast-track` and
-  `## Track` of the approved proposal names a kind. Qory Apiary sets `track` for a Build
+  `## Track` of the approved proposal has a kind. Qory Apiary sets `track` for a Build
   run, and an agent cannot write `inputs.json`. Before, `## Track` of the newest proposal
   alone made the fast track, and it still read "Fast track" after the work item moved to
   the standard track. A call with no `--inputs`, an `inputs.json` with no `track`, any other

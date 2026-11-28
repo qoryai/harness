@@ -3385,7 +3385,7 @@ it.
 
 A module states the check of a plan type under `scope_checks`: a map from the type to one
 command, whose program is a file in the module. `software-factory` declares the same check
-for `build-plan` and for `proposal`, the plan of a session on the fast track:
+for `build-plan` and for `proposal`:
 
     scope_checks:
       build-plan: [skills/running-a-software-workflow/workflow-checks.cjs, scope, --plan]
@@ -5164,7 +5164,7 @@ of the approved proposal declares. The run is on the fast track only when both h
 A call with no `--inputs`, an `inputs.json` with no `track`, any other value, and a fast
 track with no kind are the standard track, the stricter check. So when the track of the
 work item becomes standard, the approved proposal still has the fast track, and the commits
-are judged by the build plan. Two ids name the fast track: `track` of `short-path.json` is
+are judged by the build plan. The fast track has two ids: `track` of `short-path.json` is
 `fast`, the id of "Fast track" in `## Track`, and the member `track` of `inputs.json` is
 `fast-track`, the id of the process.
 

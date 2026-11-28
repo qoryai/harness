@@ -1,7 +1,7 @@
 // The proof of the fast track on the commits of a run: the commits from the start commit to
 // HEAD of the checkout, proved against the kind that ## Track of the approved proposal
 // declares. A run is on the fast track only when the member track of its inputs.json is
-// fast-track and that ## Track names a kind (lib/plan.cjs, approvedTrack).
+// fast-track and that ## Track has a kind (lib/plan.cjs, approvedTrack).
 // The start commit is qory.start_commits of inputs.json (lib/start.cjs), never a flag.
 // Each proof reads the objects of the two commits, never the working tree, and runs no
 // program on a file of the repository, except the parsers of lib/proof-comments.cjs, which

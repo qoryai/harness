@@ -4,7 +4,7 @@
 // the same commit. The proposal is the approved one in the folder of qory.start_artifacts, or
 // of --artifacts, so that a proposal that an agent writes into the artifact folder of the
 // session counts as none. The run is on the fast track only when the member track of the
-// inputs.json of --inputs is fast-track and ## Track of the proposal names a kind; on the
+// inputs.json of --inputs is fast-track and ## Track of the proposal has a kind; on the
 // standard track, it proves nothing and exits 0. Without --inputs, the run is on the standard
 // track.
 'use strict';

@@ -18,7 +18,7 @@
 // fast track, scope --plan and freeze prove the commits against the kind of ## Track of the
 // approved proposal, in place of the Files of a build plan (lib/proof.cjs). The run is on the
 // fast track only when the member track of the inputs.json of --inputs is fast-track and that
-// ## Track names a kind (lib/plan.cjs). The proof reads only commits, so freeze commits nothing
+// ## Track has a kind (lib/plan.cjs). The proof reads only commits, so freeze commits nothing
 // on the fast track, and an uncommitted change is a finding.
 'use strict';
 

@@ -52,7 +52,7 @@ Both start members are required: with `--inputs`, a file without `qory.start_com
 writes").
 
 `--artifacts <folder>` is the folder of the pulled build plans, for a call with no
-`--inputs`, such as qory's push step; in a run, give none, as `--inputs` has the folder.
+`--inputs`; qory's push step gives both. In a run, give none, as `--inputs` has the folder.
 `--plan` checks against the Files of every deliverable.
 
 In a run, give no `--base`: one that differs from the start commit exits 3. For a
@@ -398,7 +398,7 @@ isolation needs another user or a mount namespace.
 ## The proof of the fast track
 
 The run is on the fast track only when `track` in `inputs.json` is `fast-track` and `##
-Track` of the approved proposal names a kind. Qory Apiary sets `track`, and you cannot
+Track` of the approved proposal has a kind. Qory Apiary sets `track`, and you cannot
 change it. Without `--inputs`, with no `track` or with another value, the run is on the
 standard track, and the build plan counts.
 

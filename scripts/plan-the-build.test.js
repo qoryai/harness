@@ -257,7 +257,7 @@ const manifestScopeCheck = (type) => ((match) => match &&
 const SCOPE_CHECK = manifestScopeCheck('build-plan');
 
 test('software-factory declares the scope check of build-plan, the plan of each write ' +
-  'workflow, and the same check of proposal, the plan of the fast track', () => {
+  'workflow, and the same check of proposal', () => {
   assert.deepEqual(SCOPE_CHECK,
     ['skills/running-a-software-workflow/workflow-checks.cjs', 'scope', '--plan']);
   assert.deepEqual(manifestScopeCheck('proposal'), SCOPE_CHECK);
