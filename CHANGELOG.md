@@ -2635,6 +2635,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The verbs of `running-a-software-workflow` that read the run's `inputs.json` in the
+  harness home find that home from the plugin folder that `checks.cjs` starts from: the
+  first folder at or above it, up to six folders up, that holds `modules` with
+  `modules/core/qory-module.yaml`. Every runtime layout that qory composes finds it, such as
+  `<home>/modules/core`, `<home>/claude/plugin` and `<home>/codex`. Before, they read
+  `$QORY_HARNESS_HOME/inputs.json`, so an agent that set `QORY_HARNESS_HOME` on its command
+  named another `inputs.json`, with other step results, start commits and build plans.
+  This covers `run`, `probe`, `matrix`, `lock`, `lock --verify`, `preflight`, `demo run`,
+  `film` and the rule of Build's commits.
 - The descriptions of 14 skills, such as `workflow-implement-changes`, are in double quotes,
   so their front matter parses as strict YAML, and GitHub shows it as a table. Before, a
   `: ` in the plain value stopped the parse, and GitHub showed "Error in user YAML". Rule 15

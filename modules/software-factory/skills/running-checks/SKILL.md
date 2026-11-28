@@ -193,8 +193,8 @@ check of ac-1 runs in a repository with no locked file." In a session whose inpu
 file or file of `--inputs` has `qory.review_session` or `qory.step_results`, every other
 kind of `run` exits 3 with its kind in "Run lint in Build: a review session runs no command
 from the checkout.", and `probe` with "Run probe in Build: a review session runs no command
-from the checkout." `run locked` then reads only `$QORY_HARNESS_HOME/inputs.json`, and exits
-3 without it.
+from the checkout." `run locked` then reads only the `inputs.json` of the harness home that
+`checks.cjs` starts from, and exits 3 without it.
 
 In a later round of a workflow that `branch-commits.json` of `running-a-software-workflow`
 lists, such as `write-acceptance-checks`, the checkout can have Build's commits: its start

@@ -14,6 +14,7 @@ const test = require('node:test');
 const MODULES = path.join(__dirname, '../modules');
 const { main } = require(path.join(MODULES, 'core/skills/running-a-workflow/checks.cjs'));
 const { watch } = require('./first-line.js');
+const composed = require('./composed-home.js');
 const SKILL = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
 const { limits } = require(path.join(SKILL, 'lib/limits.cjs'));
 const extensions = require(path.join(SKILL, 'lib/repository-settings.cjs'));
@@ -184,18 +185,33 @@ function checkout(plan = PLAN()) {
 
 const ENV = { PATH: process.env.PATH, HOME: process.env.HOME };
 
+// DECOY is a folder whose inputs.json has a review session, step results and a workflow, for
+// the QORY_HARNESS_HOME of every call: the checks read the home of the plugin folder that they
+// start from, so a test that passes with it passes as if the variable were not set.
+const DECOY = composed.decoy(path.join(tmp, 'decoy-home'), { review_session: { reports: tmp },
+  step_results: path.join(tmp, 'decoy-steps'), workflow: { name: 'write-acceptance-checks' },
+  start_artifacts: path.join(tmp, 'decoy-artifacts') });
+
+// NO_HOME is the plugin of a runtime, with the skills of this checkout, in no home that qory
+// composed: no folder at or above it holds modules/core/qory-module.yaml.
+const NO_HOME = composed.linkPlugin(path.join(tmp, 'bare', 'claude', 'plugin'));
+
+// call runs the checks script in dir. A QORY_HARNESS_HOME of env names the home of the session,
+// as qory sets it, so the script starts from <home>/modules/core of that home, composed, and
+// else from the plugin folder of this checkout, whose home has no inputs.json; plugin gives
+// another plugin folder. The call itself gets DECOY as QORY_HARNESS_HOME.
 function call(dir, argv, { env = {}, minuteMs, cwd = dir, artifacts = ['.qory/artifacts'], capMs,
-  proc } = {}) {
+  proc, plugin } = {}) {
   let out = '';
   let err = '';
   const first = watch();
   const status = main(argv, {
     out: { write: (chunk) => { out += chunk; } },
     err: { write: (chunk) => { err += chunk; } },
-    plugin: path.join(MODULES, 'core'),
+    plugin: plugin || composed.pluginOf(env, path.join(MODULES, 'core')),
     artifacts,
     cwd,
-    env: { ...ENV, ...env },
+    env: { ...ENV, ...env, QORY_HARNESS_HOME: DECOY },
     minuteMs,
     // A folder in place of /proc, the process table that the supervisor reads.
     proc,
@@ -3587,11 +3603,14 @@ test('run locked in a run: no inputs.json in the harness home exits 3', () => {
   fs.symlinkSync(good, path.join(linked.home, 'inputs.json'));
   const folder = inRun(null);
   fs.mkdirSync(path.join(folder.home, 'inputs.json'));
-  const unset = { env: { ...missing.env } };
-  delete unset.env.QORY_HARNESS_HOME;
-  const relative = { env: { ...missing.env, QORY_HARNESS_HOME: 'home' } };
+  // A start from a plugin folder in no home that qory composed, with a QORY_HARNESS_HOME whose
+  // inputs.json is good, or relative, has no home: the variable names none.
+  const named = inRun(JSON.stringify({ qory: { harness_extensions: {}, start_commits: [],
+    start_artifacts: '' } }));
+  const unset = { ...named, plugin: NO_HOME };
+  const relative = { env: { ...missing.env, QORY_HARNESS_HOME: 'home' }, plugin: NO_HOME };
   const cases = [[unset, 'QORY_HARNESS_HOME is not set'],
-    [relative, 'QORY_HARNESS_HOME is no absolute path'],
+    [relative, 'QORY_HARNESS_HOME is not set'],
     [missing, '".*inputs\\.json" does not exist'], [linked, '".*inputs\\.json" is a link'],
     [folder, '".*inputs\\.json" is no regular file']];
   for (const [run, cause] of cases) {
@@ -3615,7 +3634,7 @@ test('run locked in a run: no inputs.json in the harness home exits 3', () => {
 });
 
 test('homeStart: reads the home copy once, and parses the bytes that it compared', () => {
-  // Catches: a second read of $QORY_HARNESS_HOME/inputs.json after the compare, which reads
+  // Catches: a second read of inputs.json of the home after the compare, which reads
   // other bytes when the file changes between the two reads.
   const { LIBRARY } = require(path.join(MODULES,
     'core/skills/running-a-workflow/lib/registry.cjs'));
@@ -3633,7 +3652,8 @@ test('homeStart: reads the home copy once, and parses the bytes that it compared
   };
   let got;
   try {
-    got = starts.homeStart({ cwd: dir, env: run.env }, file, undefined);
+    got = starts.homeStart({ cwd: dir, env: run.env, plugin: composed.compose(run.home) }, file,
+      undefined);
   } finally {
     fs.readFileSync = read;
   }
@@ -5215,8 +5235,9 @@ test('run in a review session: no kind runs a command from the checkout, with or
       }
     }
   }
-  // With QORY_HARNESS_HOME and QORY_RUN_ID empty, the file of --inputs marks a review
-  // session: run locked reads only the home copy, and no kind runs a command.
+  // Started from the plugin folder of this checkout, whose home has no inputs.json, with
+  // QORY_RUN_ID empty, the file of --inputs marks a review session: run locked reads only the
+  // home copy, and no kind runs a command.
   const runs = path.join(dir, '.qory/artifacts/.reports/runs');
   const count = () => (fs.existsSync(runs) ? fs.readdirSync(runs).length : 0);
   for (const [options, member] of [[{}, 'review_session'], [{ review: false }, 'step_results']]) {
@@ -5268,6 +5289,49 @@ test('run in a review session: no kind runs a command from the checkout, with or
   assert.equal(call(dir, ['run', 'lint'], build).status, 0);
 });
 
+// The checks find the harness home by walking up from the plugin folder that the script starts
+// from, in each layout that qory composes, and read inputs.json there. QORY_HARNESS_HOME, which
+// an agent can set on its command, names no home: every call of this file gets DECOY, whose
+// inputs.json has qory.review_session.
+test('the home: each runtime layout reads inputs.json of the home that it starts from', () => {
+  // Catches: a reader of inputs.json that takes the home from QORY_HARNESS_HOME.
+  const dir = lockedCheckout();
+  const homeOf = (qory) => {
+    files += 1;
+    const home = path.join(tmp, `layout-${files}`);
+    composed.compose(home);
+    fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: {
+      harness_extensions: {}, start_commits: [], start_artifacts: '', ...qory } }));
+    return home;
+  };
+  const layouts = {
+    module: (home) => path.join(home, 'modules', 'core'),
+    claude: (home) => composed.linkPlugin(path.join(home, 'claude', 'plugin')),
+    codex: (home) => composed.linkPlugin(path.join(home, 'codex')),
+  };
+  for (const [name, pluginOf] of Object.entries(layouts)) {
+    // A home with qory.step_results stops run lint; DECOY has qory.review_session.
+    const steps = pluginOf(homeOf({ step_results: path.join(tmp, 'steps') }));
+    const got = call(dir, ['run', 'lint'], { plugin: steps });
+    assert.equal(got.status, 3, `${name}: ${got.out}`);
+    assert.equal(got.lines[1], '  $QORY_HARNESS_HOME/inputs.json has qory.step_results, so the ' +
+      'session reviews the change and runs no code from it.', name);
+    // A home with neither member runs run lint.
+    const plain = pluginOf(homeOf({}));
+    assert.equal(call(dir, ['run', 'lint'], { plugin: plain }).status, 0, name);
+  }
+  // Started as a runtime starts it, through the link of the skill in <home>/claude/plugin, with a
+  // QORY_HARNESS_HOME whose inputs.json has neither member.
+  const home = homeOf({ step_results: path.join(tmp, 'steps') });
+  layouts.claude(home);
+  const script = path.join(home, 'claude', 'plugin', 'skills', 'running-a-workflow', 'checks.cjs');
+  const ran = childProcess.spawnSync(process.execPath, [script, 'run', 'lint'], { cwd: dir,
+    encoding: 'utf8', env: { ...ENV, QORY_HARNESS_HOME: homeOf({}) } });
+  assert.equal(ran.status, 3, ran.stdout + ran.stderr);
+  assert.match(ran.stdout, /^Run lint in Build: a review session runs no command from the /);
+  assert.match(ran.stdout, /has qory\.step_results, so the session reviews the change/);
+});
+
 test('probe in a review session: runs no command from the checkout, with or without ' +
   'QORY_RUN_ID', () => {
   // Catches: a probe that runs the targeted command of the change in a review session.
@@ -5288,7 +5352,8 @@ test('probe in a review session: runs no command from the checkout, with or with
       'Checked nothing: the probe could not read its input.']);
     }
   }
-  // With QORY_HARNESS_HOME and QORY_RUN_ID empty, the file of --inputs marks it.
+  // Started from the plugin folder of this checkout, with QORY_RUN_ID empty, the file of
+  // --inputs marks it.
   for (const [options, member] of [[{}, 'review_session'], [{ review: false }, 'step_results']]) {
     const emptied = verifyRun(dir, options);
     const inputs = path.join(emptied.home, 'inputs.json');

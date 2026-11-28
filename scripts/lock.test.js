@@ -17,6 +17,7 @@ const SCRIPT = path.join(MODULES, 'core/skills/running-a-workflow/checks.cjs');
 const TESTDATA = path.join(MODULES, 'software-factory/testdata');
 const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');
+const composed = require('./composed-home.js');
 
 const C1 = '5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e';
 const C2 = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
@@ -31,6 +32,13 @@ const SUPPORT_PATH = 'check.config.js';
 const SUPPORT_TEXT = "module.exports = { roots: ['checks'] };\n";
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'lock-test-')));
+
+// DECOY is the QORY_HARNESS_HOME of every call with an env: its inputs.json has step results, a
+// start folder of build plans and start commits that no test has.
+const DECOY = composed.decoy(path.join(tmp, 'decoy-home'), {
+  step_results: path.join(tmp, 'decoy-steps'), start_artifacts: path.join(tmp, 'decoy-artifacts'),
+  start_commits: [{ path: path.join(tmp, 'decoy-work'), commit: 'f'.repeat(40) }],
+  workflow: { name: 'write-acceptance-checks' } });
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 let folders = 0;
@@ -234,7 +242,11 @@ exit 9
 }
 
 // call runs the checks script with the plugin folder of the module core of this checkout, so
-// that the registry has the types of software-factory.
+// that the registry has the types of software-factory. A QORY_HARNESS_HOME of deps.env names
+// the home of the session, as qory sets it, so the script starts from <home>/modules/core of
+// that home, composed; deps.plugin gives another plugin folder. The call itself gets a decoy
+// QORY_HARNESS_HOME, whose inputs.json differs, since the checks read the home of the plugin
+// folder only.
 function call(deps, argv) {
   let out = '';
   let err = '';
@@ -242,9 +254,10 @@ function call(deps, argv) {
   const status = main(argv, {
     out: { write: (chunk) => { out += chunk; } },
     err: { write: (chunk) => { err += chunk; } },
-    plugin: path.join(MODULES, 'core'),
+    plugin: composed.pluginOf(deps.env, path.join(MODULES, 'core')),
     firstLine: first.firstLine,
     ...deps,
+    ...(deps.env ? { env: { ...deps.env, QORY_HARNESS_HOME: DECOY } } : {}),
   });
   first.check(status, err);
   // check, push and end print the line of what they checked on stderr, first. out has it last,

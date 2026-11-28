@@ -187,16 +187,20 @@ module.exports = (lib) => {
     return base;
   }
 
-  // homeInputs returns { file, bytes } of $QORY_HARNESS_HOME/inputs.json of env, or throws
-  // Missing with HOME_FIX for verb: for a QORY_HARNESS_HOME that is no absolute path, and for
-  // a file that is missing, a link, no regular file or larger than readQory reads.
-  function homeInputs(env, verb = 'run locked') {
-    const home = env.QORY_HARNESS_HOME;
+  // harnessHome returns the harness home of the plugin folder that the checks script started
+  // from, as pluginHome reads it, or null. QORY_HARNESS_HOME of the command counts for
+  // nothing: the session checks against what qory composed, and an agent can set a variable.
+  const harnessHome = (io) => (io.plugin ? lib.pluginHome(io.plugin) : null);
+
+  // homeInputs returns { file, bytes } of inputs.json of the harness home of io, or throws
+  // Missing with HOME_FIX for verb: for no harness home, and for a file that is missing, a
+  // link, no regular file or larger than readQory reads.
+  function homeInputs(io, verb = 'run locked') {
+    const { env } = io;
+    const home = harnessHome(io);
     const no = (why) => new Missing(HOME_FIX(verb),
       [`${why}, so the start of the run is unknown.`]);
-    if (typeof home !== 'string' || !path.isAbsolute(home)) {
-      throw no(home ? 'QORY_HARNESS_HOME is no absolute path' : 'QORY_HARNESS_HOME is not set');
-    }
+    if (home === null) throw no('QORY_HARNESS_HOME is not set');
     const file = path.join(home, HOME_FILE);
     let stat;
     try {
@@ -241,26 +245,26 @@ module.exports = (lib) => {
     return { folder: qory.step_results, review };
   }
 
-  // homeQory returns the member qory of $QORY_HARNESS_HOME/inputs.json of io.env, {} when it is
-  // no map, whether QORY_RUN_ID is set or not, or null when QORY_HARNESS_HOME is no absolute
-  // path or the home has no inputs.json, as in a session outside a run. An inputs.json that is
-  // a link, no regular file or too large throws Missing, as homeInputs does, for verb, and one
-  // that is no JSON as homeFault does.
+  // homeQory returns the member qory of inputs.json of the harness home of io, {} when it is
+  // no map, whether QORY_RUN_ID is set or not, or null when io has no harness home or the home
+  // has no inputs.json, as in a session outside a run. An inputs.json that is a link, no
+  // regular file or too large throws Missing, as homeInputs does, for verb, and one that is no
+  // JSON as homeFault does.
   function homeQory(io, verb) {
-    const home = io.env.QORY_HARNESS_HOME;
-    if (typeof home !== 'string' || !path.isAbsolute(home)) return null;
+    const home = harnessHome(io);
+    if (home === null) return null;
     try {
       fs.lstatSync(path.join(home, HOME_FILE));
     } catch {
       return null;
     }
-    const { file, bytes } = homeInputs(io.env, verb);
+    const { file, bytes } = homeInputs(io, verb);
     const got = extensions.parseQory(bytes, file, io.env);
     if (got.problem) throw homeFault(verb, got.problem);
     return extensions.isMap(got.qory) ? got.qory : {};
   }
 
-  // sessionOf returns { folder, review } of $QORY_HARNESS_HOME/inputs.json, as stepsOf returns
+  // sessionOf returns { folder, review } of inputs.json of the harness home, as stepsOf returns
   // them, or null outside a session, as homeQory reads the file for verb. A bad
   // qory.step_results throws Missing, as homeFault does.
   function sessionOf(io, verb) {
@@ -268,7 +272,7 @@ module.exports = (lib) => {
     return qory && stepsOf(qory, (why) => homeFault(verb, why));
   }
 
-  // reviewOf returns the member of $QORY_HARNESS_HOME/inputs.json that makes the session a
+  // reviewOf returns the member of inputs.json of the harness home that makes the session a
   // review session, review_session or step_results, as sessionOf reads them for verb, or null.
   function reviewOf(io, verb) {
     const session = sessionOf(io, verb);
@@ -287,7 +291,7 @@ module.exports = (lib) => {
     'session reviews the change and runs no code from it.']);
 
   // homeStart returns { inputs, start, steps } for run locked in a run: inputs is the path of
-  // $QORY_HARNESS_HOME/inputs.json, as homeInputs reads it, start its start, as readStart
+  // inputs.json of the harness home, as homeInputs reads it, start its start, as readStart
   // returns it, and steps its step results, as stepsOf returns them. inputs given, the path
   // of --inputs, counts only when its real path is the real path of that file or its bytes are
   // the bytes of that file. artifacts, the path of --artifacts, must be the artifact folder of
@@ -298,7 +302,7 @@ module.exports = (lib) => {
   // home copy, which qory writes with mode 0644, before a later call reads it; replace it when
   // qory writes the copy where no process of the run can write.
   function homeStart(io, given, artifacts, verb = 'run locked') {
-    const home = homeInputs(io.env, verb);
+    const home = homeInputs(io, verb);
     if (given !== undefined) {
       const file = path.resolve(io.cwd, given);
       if (real(file) !== real(home.file) && !sameBytes(file, home.bytes)) {

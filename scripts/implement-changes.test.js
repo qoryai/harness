@@ -25,8 +25,14 @@ const SCRIPT = path.join(CORE, 'skills/running-a-workflow/checks.cjs');
 const PUSH = path.join(SOFTWARE, 'skills/running-a-software-workflow/workflow-checks.cjs');
 const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');
+const composed = require('./composed-home.js');
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'implement-changes-test-')));
+// DECOY is the QORY_HARNESS_HOME of the calls: its inputs.json has start commits and a start
+// folder of build plans that no test has, and the checks read only the home of the plugin.
+const DECOY = composed.decoy(path.join(tmp, 'decoy-home'), {
+  start_commits: [{ path: path.join(tmp, 'decoy-work'), commit: 'f'.repeat(40) }],
+  start_artifacts: path.join(tmp, 'decoy-artifacts') });
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 let folders = 0;
@@ -641,16 +647,18 @@ function session(w) {
   const data = JSON.parse(read(w.inputs));
   fs.writeFileSync(w.inputs, JSON.stringify({ ...data, qory: { ...data.qory, outbox } }));
   // As qory does, the harness home of the run has a copy of the inputs with the same bytes,
-  // which run locked reads in a run.
+  // which run locked reads in a run. The session starts from the plugin in that home, and
+  // QORY_HARNESS_HOME is DECOY.
   const home = fresh('home');
   fs.copyFileSync(w.inputs, path.join(home, 'inputs.json'));
-  env.QORY_HARNESS_HOME = home;
+  env.QORY_HARNESS_HOME = DECOY;
   const call = (...argv) => {
     let out = '';
     let err = '';
     const first = watch();
     const status = main(argv, {
-      cwd: w.repo, artifacts: [w.artifacts], env, plugin: PLUGIN, qory: w.qory,
+      cwd: w.repo, artifacts: [w.artifacts], env, plugin: composed.pluginAt(home, PLUGIN),
+      qory: w.qory,
       out: { write: (text) => { out += text; } },
       err: { write: (text) => { err += text; } },
       firstLine: first.firstLine,

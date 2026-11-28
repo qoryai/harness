@@ -18,6 +18,8 @@ const FACTORY = path.join(MODULES, 'software-factory');
 const TESTDATA = path.join(FACTORY, 'testdata');
 const { main } = require(path.join(MODULES, 'core/skills/running-a-workflow/checks.cjs'));
 const { watch } = require('./first-line.js');
+const composed = require('./composed-home.js');
+const { pluginHome } = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/plugin.cjs'));
 const { familyOf } = require(path.join(FACTORY,
   'skills/running-a-software-workflow/verbs/matrix.cjs'));
 
@@ -26,6 +28,11 @@ test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 let folders = 0;
 const next = (name) => path.join(tmp, `${name}-${++folders}`);
+// DECOY is the QORY_HARNESS_HOME of every call: its inputs.json has step results and start
+// commits that no test has, and the checks read only the home of the plugin folder.
+const DECOY = composed.decoy(path.join(tmp, 'decoy-home'), {
+  step_results: path.join(tmp, 'decoy-steps'),
+  start_commits: [{ path: path.join(tmp, 'decoy-work'), commit: 'f'.repeat(40) }] });
 const write = (file, text) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, typeof text === 'string' ? text : `${JSON.stringify(text, null, 2)}\n`);
@@ -314,6 +321,7 @@ function layout({ models = {}, settings = null } = {}) {
 // it links the skills too.
 function codexLayout({ models = {}, session }) {
   const home = next('home');
+  composed.compose(home);
   write(path.join(home, 'codex', 'config.toml'), `model = "${session}"\n\n[features]\n`);
   for (const [agent, model] of Object.entries(models)) {
     write(path.join(home, 'codex', 'agents', `${agent}.toml`), `model = "${model}"\n`);
@@ -383,8 +391,9 @@ function work({ records = [], ledger = null, evidence = {}, plugin = layout(), f
         sha256: crypto.createHash('sha256').update(lockText).digest('hex') }],
       approvals: [] }] });
   write(path.join(store, 'index.json'), index);
-  const harness = next('harness');
-  fs.mkdirSync(harness);
+  // The harness home is the home of the plugin folder, which the checks find from it.
+  const harness = pluginHome(plugin) || next('harness');
+  fs.mkdirSync(harness, { recursive: true });
   const steps = next('steps');
   fs.mkdirSync(steps);
   if (source) {
@@ -480,9 +489,9 @@ function spawnStub(command, args, options) {
   return childProcess.spawnSync('/bin/sh', [found, ...args], options);
 }
 
-// call runs the checks script in wk, with QORY_HARNESS_HOME set to the home of wk, when it has
-// one, and never to a home of the process that runs the tests. Each call of qory goes through
-// spawnStub.
+// call runs the checks script in wk, from the plugin folder of wk, whose home the checks read.
+// QORY_HARNESS_HOME is DECOY, never the home of wk or of the process that runs the tests.
+// Each call of qory goes through spawnStub.
 function call(wk, argv, env = { QORY_RUN_ID: 'run_1' }) {
   let out = '';
   let err = '';
@@ -494,8 +503,7 @@ function call(wk, argv, env = { QORY_RUN_ID: 'run_1' }) {
     cwd: wk.dir,
     artifacts: [wk.store],
     env: { PATH: `${wk.bin}:${process.env.PATH}`, HOME: process.env.HOME,
-      ...(wk.home ? { QORY_HARNESS_HOME: wk.home } : {}), QORY_RUN_REPOSITORIES: REPOSITORIES,
-      ...env },
+      QORY_RUN_REPOSITORIES: REPOSITORIES, ...env, QORY_HARNESS_HOME: DECOY },
     firstLine: first.firstLine,
     spawn: spawnStub,
   });

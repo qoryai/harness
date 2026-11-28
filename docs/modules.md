@@ -1287,9 +1287,9 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   `acceptance-lock` sets `build_plan` to `{"version": N, "sha256": "<hex>"}`, the newest
   `build-plan` version that a store has pulled and the SHA-256 of its `build-plan.md` that
   `index.json` of that store lists. In a run, with `QORY_RUN_ID` set, the store is the
-  folder of `qory.start_artifacts` in `$QORY_HARNESS_HOME/inputs.json`, which qory pulled at
-  the start of the run, so an `index.json` that an agent rewrites in the artifact folder of
-  the session counts for nothing; outside a run it is the artifact folder of the draft.
+  folder of `qory.start_artifacts` in `inputs.json` of the harness home, which qory pulled
+  at the start of the run, so an `index.json` that an agent rewrites in the artifact folder
+  of the session counts for nothing; outside a run it is the artifact folder of the draft.
   When `qory.start_artifacts` is `""` or the store has no build plan, `lock` exits 3 with
   "Push a build plan, then lock the checks in a new run.". A version with no SHA-256 in
   `index.json` exits 3 with "Report to a member: index.json lists build-plan version 3
@@ -4601,15 +4601,22 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   `.reports/check-folders.json`, each file that it lists, in the copy of the change or in
   the review copy of a further repository, and the log of each locked check. It does not
   see a file that a check changes and restores within one run.
-  In a run, with `QORY_RUN_ID` set, `run locked`, also with `--second-run`, reads the
-  inputs only from `$QORY_HARNESS_HOME/inputs.json`, the home copy: qory writes it with the
-  bytes of the file of the prompt, and the tool guard keeps it from a write in a session
-  with `qory.review` or `qory.review_session`. The time limits, the start commits and the
-  folder of the build plans come from it. A home copy that is missing, a link or no regular
-  file, or a `QORY_HARNESS_HOME` that is no absolute path, exits 3 with "Run run locked in
-  a run that Qory Apiary dispatched: this run has no inputs from Qory Apiary." and the
-  cause. qory writes the home copy only for a run that Qory Apiary dispatched, so a walled
-  run that a person starts, which sets `QORY_RUN_ID` too, stops there.
+  The verbs of the skill find the harness home from the plugin folder that `checks.cjs`
+  starts from: the first folder at or above it, up to six folders up, that holds `modules`
+  as a folder, with `modules/core/qory-module.yaml` (`pluginHome` of `lib/plugin.cjs`). So
+  `<home>/modules/<module>`, `<home>/claude/plugin`, `<home>/codex` and the plugin folder
+  below `<home>/copilot` all find the home that qory composed. They read `inputs.json`
+  there, the home copy, and never `QORY_HARNESS_HOME`: an agent can set that variable on its
+  command, and with it name another `inputs.json`.
+  In a run, with `QORY_RUN_ID` set, `run locked`, also with `--second-run`, reads the inputs
+  only from the home copy: qory writes it with the bytes of the file of the prompt, and the
+  tool guard keeps it from a write in a session with `qory.review` or `qory.review_session`.
+  The time limits, the start commits and the folder of the build plans come from it. A home
+  copy that is missing, a link or no regular file, or a start from a plugin folder in no
+  home that qory composed, exits 3 with "Run run locked in a run that Qory Apiary
+  dispatched: this run has no inputs from Qory Apiary." and the cause. qory writes the home
+  copy only for a run that Qory Apiary dispatched, so a walled run that a person starts,
+  which sets `QORY_RUN_ID` too, stops there.
   An `--inputs` counts only when its real path is the real path of the home copy or its
   bytes are the bytes of the home copy; any other file exits 3 with "Leave out --inputs, or
   give it $QORY_HARNESS_HOME/inputs.json or a file with its bytes.". An `--artifacts` must
@@ -4619,7 +4626,7 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   reads `--inputs` as before. In Build, code that a locked check runs, as a child process,
   can still write the home copy: the guard reads only the calls of the session, and qory
   writes the file with mode 0644.
-  In a review session, whose `$QORY_HARNESS_HOME/inputs.json` has `qory.review_session` or
+  In a review session, whose home copy has `qory.review_session` or
   `qory.step_results`, with or without `QORY_RUN_ID`, or whose file of `--inputs` has one
   of them, `run targeted`, `run lint`, `run types` and `run build` exit 3 with the kind of
   the call in "Run lint in Build: a review session runs no command from the checkout.",
@@ -4628,8 +4635,8 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   run locked in a run that Qory Apiary dispatched: this run has no inputs from Qory
   Apiary.". A home copy that cannot be parsed exits 3 with the verb of the call in
   "Restore $QORY_HARNESS_HOME/inputs.json as qory wrote it, then lock --verify again.".
-  The rule of Build's commits, in `lib/branch-commits.cjs`, reads only
-  `$QORY_HARNESS_HOME/inputs.json`. It applies when `qory.workflow.name` is a workflow of
+  The rule of Build's commits, in `lib/branch-commits.cjs`, reads only the home copy. It
+  applies when `qory.workflow.name` is a workflow of
   `branch-commits.json` in the skill folder, which lists `write-acceptance-checks`, and when
   `qory.workflow` has no `name`; with no `qory.workflow`, and with no home copy, it does not
   apply. The session is on the base when `qory.branch_base.commit`, the commit where the
@@ -4762,7 +4769,7 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   above is each folder between a check folder and the top folder, and the top folder. The
   base of the run's repository is the lock's `commit`, and the base of a further repository
   under `.qory/repositories` is its commit in `qory.start_commits` of the inputs: in a run,
-  of `$QORY_HARNESS_HOME/inputs.json`, as `run locked` reads it. The base
+  of `inputs.json` of the harness home, as `run locked` reads it. The base
   must exist and HEAD must descend from it: else no check runs again, and the call ends
   red with the reason, such as "The checkout has no commit 9f3a01c2b7de of the lock, so no
   check ran a second time.", which `matrix` gives for each Tests criterion.
@@ -5328,7 +5335,7 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     verified only when `matrix` computes its `bases` again and gets the same values: the
     base of the run's repository is the `commit` of the approved lock version, read as
     `lock --verify --version <N>` reads it, and the base of a further repository is its
-    single entry of `qory.start_commits` in `$QORY_HARNESS_HOME/inputs.json` by the real
+    single entry of `qory.start_commits` in `inputs.json` of the harness home by the real
     path of its folder. A record whose base differs is not verified, with "The record of
     run locked --second-run has another base commit than the start of the run, so it shows
     nothing."; and a lock or a copy in the harness home that cannot be

@@ -105,21 +105,21 @@ the two walkthrough agents.
    once. qory has already run each locked check before the session, on the commit under
    review, and its second run in a copy in which each file beside the checks that the lock
    does not keep is as on its base commit. qory wrote the results to the folder in
-   `qory.step_results` of the input file. `run locked` reads the start of the run from
-   `$QORY_HARNESS_HOME/inputs.json`, judges each first result, runs no check, and writes
+   `qory.step_results` of the input file. `run locked` reads the start of the run from the
+   `inputs.json` of the harness home, judges each first result, runs no check, and writes
    its record under `<folder>/.reports/runs/`. The change wrote the checkout: a file there
    can make the call red or its record unclean, and no file there makes a check green.
    With 0 or 1, go on: a red check is a result, and `matrix` reads it. With 2, 3 or 4, end
    as "Failures" lists for the checks script.
    - 5a. Run `<skill folder>/checks.cjs run locked --second-run --inputs <inputs>` from the
-     working folder, once, in a Bash call after the call of step 5. It judges each result
-     of qory's second run and compares it with the first, and runs no check. It also
-     writes `<folder>/.reports/check-folders.json` for tamper-reviewer. Its record has the
-     base commit of each repository: the lock's `commit` for the run's repository, and
-     the start commit in `$QORY_HARNESS_HOME/inputs.json` for a further one. With 0 or 1,
-     go on: `matrix` reads every record of the second run, and a check whose result
-     differs between the two runs in any of them makes its criterion not met. With 2, 3 or
-     4, end as "Failures" lists for the checks script.
+     working folder, once, in a Bash call after the call of step 5. It judges each result of
+     qory's second run and compares it with the first, and runs no check. It also writes
+     `<folder>/.reports/check-folders.json` for tamper-reviewer. Its record has the base
+     commit of each repository: the lock's `commit` for the run's repository, and the start
+     commit in the `inputs.json` of the harness home for a further one. With 0 or 1, go on:
+     `matrix` reads every record of the second run, and a check whose result differs between
+     the two runs in any of them makes its criterion not met. With 2, 3 or 4, end as
+     "Failures" lists for the checks script.
 6. Run `<skill folder>/checks.cjs matrix --version <N>` once. It pulls the criteria, the
    demo evidence and the build ledger from the run, and writes `<folder>/verification.json`
    and its record. It prints one last line, "Wrote verification.json for <commit>: <m> met,

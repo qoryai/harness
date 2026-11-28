@@ -32,8 +32,14 @@ const replay = require(path.join(SKILL, 'lib/replay.cjs'));
 
 const { signInSetups } = replay;
 const { watch } = require('./first-line.js');
+const composed = require('./composed-home.js');
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'preflight-test-')));
+// DECOY is the QORY_HARNESS_HOME of every call with an env: its inputs.json has a review session
+// and a workflow under the rule of Build's commits.
+const DECOY = composed.decoy(path.join(tmp, 'decoy-home'), {
+  review_session: { reports: path.join(tmp, 'decoy-r') },
+  workflow: { name: 'write-acceptance-checks' } });
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 // A browser of this machine for the sign-in tests: one that the preflight looks for, else the
@@ -182,14 +188,18 @@ function run({ dir, root }, parts, { env = {}, ...options } = {}) {
   return done;
 }
 
-// call runs the checks script with argv, and returns { status, out, err }.
+// call runs the checks script with argv, and returns { status, out, err }. A QORY_HARNESS_HOME
+// of deps.env names the home of the session, as qory sets it, so the script starts from
+// <home>/modules/core of that home, composed; deps.plugin gives another plugin folder. The call
+// itself gets DECOY as QORY_HARNESS_HOME: the checks read only the home of the plugin folder.
 function call(argv, deps = {}) {
   let out = '';
   let err = '';
   const status = main(argv, {
     out: { write: (chunk) => { out += chunk; } },
     err: { write: (chunk) => { err += chunk; } },
-    plugin: PLUGIN, cwd: tmp, ...deps,
+    plugin: composed.pluginOf(deps.env, PLUGIN), cwd: tmp, ...deps,
+    ...(deps.env ? { env: { ...deps.env, QORY_HARNESS_HOME: DECOY } } : {}),
   });
   return { status, out, err };
 }
@@ -2448,7 +2458,7 @@ test('capture: pictures take the page after each step, and pages at each width',
   assert.deepEqual((await pages.finish()).files, ['pages-1-360.png', 'pages-1-1280.png']);
 });
 
-// serveHome writes $QORY_HARNESS_HOME/inputs.json with qory, and returns its env.
+// serveHome writes inputs.json with qory in a new home, and returns the env of a session in it.
 function serveHome(qory) {
   const home = path.join(tmp, `home-${++folders}`);
   fs.mkdirSync(home, { recursive: true });
@@ -2493,7 +2503,7 @@ test('preflight, demo run, film and film pages in a review session start no serv
         'review session runs no command from the checkout.', '  $QORY_HARNESS_HOME/inputs.json ' +
         `has qory.${member}, so the session reviews the change and runs no code from it.`]);
     }
-    // With QORY_HARNESS_HOME empty, the file of --inputs marks it.
+    // Started outside a home, the file of --inputs marks it.
     const home = serveHome({ review_session: { reports: path.join(tmp, 'r') },
       start_commits: [{ path: here.dir, commit: 'a'.repeat(40) }] });
     const inputs = path.join(home.QORY_HARNESS_HOME, 'inputs.json');

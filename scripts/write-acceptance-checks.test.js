@@ -27,8 +27,14 @@ const PUSH = path.join(SOFTWARE, 'skills/running-a-software-workflow/workflow-ch
 const CORE_PUSH = path.join(CORE, 'scripts/push-check.cjs');
 const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');
+const composed = require('./composed-home.js');
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'write-checks-test-')));
+// DECOY is the QORY_HARNESS_HOME of the calls: its inputs.json has start commits and a start
+// folder of build plans that no test has, and the checks read only the home of the plugin.
+const DECOY = composed.decoy(path.join(tmp, 'decoy-home'), {
+  start_commits: [{ path: path.join(tmp, 'decoy-work'), commit: 'f'.repeat(40) }],
+  start_artifacts: path.join(tmp, 'decoy-artifacts') });
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 let folders = 0;
@@ -391,11 +397,10 @@ exit 9
   w.inputs = path.join(fresh('in'), 'inputs.json');
   fs.writeFileSync(w.inputs, JSON.stringify({ qory: { harness_extensions: {},
     start_commits: [{ path: w.repo, commit: w.start }], start_artifacts: w.artifacts } }));
-  // qory writes the same bytes to $QORY_HARNESS_HOME/inputs.json, which run locked reads in a
-  // run. The home is set here, never taken from the process that runs the tests.
+  // qory writes the same bytes to inputs.json of the harness home, which run locked reads in a
+  // run. The session starts from the plugin in that home; QORY_HARNESS_HOME is DECOY.
   w.home = fresh('harness');
   fs.copyFileSync(w.inputs, path.join(w.home, 'inputs.json'));
-  w.env.QORY_HARNESS_HOME = w.home;
   return w;
 }
 
@@ -424,7 +429,8 @@ function session(w, extra = {}) {
     let err = '';
     const first = watch();
     const status = main(argv, {
-      cwd: w.repo, artifacts: [w.artifacts], env, plugin: PLUGIN, qory: w.qory,
+      cwd: w.repo, artifacts: [w.artifacts], env: { ...env, QORY_HARNESS_HOME: DECOY },
+      plugin: composed.pluginAt(w.home, PLUGIN), qory: w.qory,
       out: { write: (text) => { out += text; } },
       err: { write: (text) => { err += text; } },
       firstLine: first.firstLine, ...extra,
