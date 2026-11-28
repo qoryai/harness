@@ -274,7 +274,8 @@ test('prove: the base is --base, else the start commit of inputs.json', () => {
   // call proves nothing.
   const byFlag = (base) => call(run.dir, ['prove', '--base', base, '--artifacts', run.artifacts]);
   passes(byFlag(run.base));
-  assert.equal(byFlag(run.base).lines.at(-1), 'Proved nothing: the run is on the standard track.');
+  assert.equal(byFlag(run.base).lines.at(-1),
+    'Proved nothing: no --inputs, so the run is on the standard track.');
   // With both, they must be the same commit.
   const both = call(run.dir, ['prove', '--inputs', run.inputs(run.base), '--base', middle]);
   assert.equal(both.status, 3, both.out + both.err);

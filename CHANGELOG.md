@@ -1568,7 +1568,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the standard track. A call with no `--inputs`, an `inputs.json` with no `track`, any other
   value, and a fast track with no kind are the standard track, which judges the commits by
   the build plan. This holds for `scope --plan`, `freeze`, `run`, `prove` and the proof in
-  `check` and `end`. `prove` with no `--inputs` proves nothing, and `check pull-request`
+  `check` and `end`. `prove` with no `--inputs` proves nothing and says so ("Proved
+  nothing: no --inputs, so the run is on the standard track."), and `check pull-request`
   with no `--inputs` runs no proof, where it had the finding "Give --inputs the inputs.json
   that qory wrote for the run".
 - `.github/workflows/check.yml` builds qory at `688b3fdd`, in place of `05ef56eb`: its

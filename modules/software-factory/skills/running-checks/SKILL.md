@@ -24,7 +24,7 @@ script as the section "Checks" of `running-a-workflow` describes, with these for
 <skill folder>/checks.cjs diff --from <commit>
 <skill folder>/checks.cjs probe <patch> targeted <path> [--inputs <path>]
     [--artifacts <folder>]
-<skill folder>/checks.cjs prove [--inputs <path>] [--base <commit>] [--artifacts <folder>]
+<skill folder>/checks.cjs prove --inputs <path> [--base <commit>] [--artifacts <folder>]
 <skill folder>/checks.cjs revert-attempt --base <commit>
 <skill folder>/checks.cjs preflight [--inputs <path>] [--artifacts <folder>]
 <skill folder>/checks.cjs film <id> [--inputs <path>] [--artifacts <folder>]
@@ -76,7 +76,7 @@ count every changed path as outside, and exit 1 with "Push a build plan before y
 files". An uncommitted path under `.qory` counts as none, as with a build plan, and a path
 under `.qory` in one of your commits is outside. With no changed path, they pass. On the
 fast track, `freeze` proves your commits in place of that check: see "The proof of the fast
-track".
+track". On the fast track, give `--inputs`, or `freeze` judges the change by the build plan.
 
 Before qory pushes, it runs `scope --plan` on a clean copy of your commits, outside your
 container, with a copy of `inputs.json`, the start commit and the build plan that it pulled.

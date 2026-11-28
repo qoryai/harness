@@ -60,7 +60,11 @@ module.exports = (lib) => {
           'unknown.']);
     }
     if (!track.fast) {
-      io.print([], 'Proved nothing: the run is on the standard track.');
+      // Without --inputs the run has no track: the line says so, so that no agent reads it as
+      // a passed proof.
+      io.print([], given.inputs === undefined
+        ? 'Proved nothing: no --inputs, so the run is on the standard track.'
+        : 'Proved nothing: the run is on the standard track.');
       return 0;
     }
     const done = lib.prove({ cwd: io.cwd, env: io.env, inputs: context.inputs, base: given.base,
@@ -76,7 +80,7 @@ module.exports = (lib) => {
 
   return {
     prove: {
-      usage: ['prove [--inputs <path>] [--base <commit>] [--artifacts <folder>]'],
+      usage: ['prove --inputs <path> [--base <commit>] [--artifacts <folder>]'],
       args: (io, what, rest) => options([what, ...rest].filter((one) => one !== undefined))
         .problem || null,
       run,

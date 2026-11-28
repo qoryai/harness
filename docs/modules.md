@@ -4667,7 +4667,7 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   as the system interpreter of a `.venv`, stays a link in the copy. A test still runs as
   the same user: full isolation needs another user or a mount namespace.
 
-- `prove [--inputs <path>] [--base <commit>] [--artifacts <folder>]`: proves the commits
+- `prove --inputs <path> [--base <commit>] [--artifacts <folder>]`: proves the commits
   from
   the start commit to HEAD against the kind of the fast track (see [The proof of the fast
   track](#the-proof-of-the-fast-track)). It exits 0 for a proof that passes, and for a
@@ -5179,15 +5179,17 @@ are judged by the build plan. The fast track has two ids: `track` of `short-path
 - `freeze`, in a session on the fast track, in place of the Files of a build plan. The proof
   reads only commits, so `freeze` commits nothing there: commit the change first. An
   uncommitted change exits 1 with "Commit the change, then freeze again.", and otherwise
-  `freeze` checks the commits as `scope --plan` does;
+  `freeze` checks the commits as `scope --plan` does. On the fast track, give `--inputs`,
+  or `freeze` judges the change by the build plan;
 - `check` and `end`, with the check of `pull-request`, in a checkout, with `--inputs`. The
   files that need a parser, with `/opt/qory/parsers` missing, get no finding there: the call
   writes "Run the push step: it proves <kind>." on stderr, with the line "The parsers in
   <folder> are not installed here." after it, and leaves them to `scope --plan`. `end` runs
   it on the outbox file of the stage's output `pull-request`. Without `--inputs`, the run
   has no track, so `check pull-request` runs no proof;
-- `prove [--inputs <path>] [--base <commit>] [--artifacts <folder>]`, by hand. Without
-  `--inputs`, it proves nothing: "Proved nothing: the run is on the standard track."
+- `prove --inputs <path> [--base <commit>] [--artifacts <folder>]`, by hand. Without
+  `--inputs`, it proves nothing: "Proved nothing: no --inputs, so the run is on the standard
+  track."
 
 The push form (`push`) and `end --offline` run no proof: the working folder of a push is
 the store of the push, not a checkout, and `end --offline` runs no program.
