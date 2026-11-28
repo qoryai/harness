@@ -121,11 +121,12 @@ const LIST = 'credential_variables';
 const MODULE_FILE = 'credential-variables.json';
 const FLOOR_FILE = path.join(__dirname, '..', 'denied-variables.json');
 // The folder of the module that ships this skill, software-factory, whose MODULE_FILE
-// credentialNames always reads, wherever the plugin folder and the harness home are. It is the
-// module when require resolved a linked skill to it; where qory copies the skill into the
-// plugin folder of a home, it is that plugin folder, which has no file of the module, and the
-// copy of the module in $QORY_HARNESS_HOME/modules has the rows.
+// credentialNames always reads. It is the module when require resolved a linked skill to it;
+// where qory copies the skill into the plugin folder of a home, it is that plugin folder, which
+// has no file of the module, and the copy of the module in <home>/modules has the rows, with
+// home found from this folder, never from a variable that the agent can set.
 const SKILL_MODULE = path.join(__dirname, '..', '..', '..');
+const MODULE = 'software-factory';
 // The manifest of a module, by which the registry of core tells a module from a plugin folder.
 const MANIFEST = 'qory-module.yaml';
 // The entry of the patterns of FLOOR_FILE for the variables of qory.
@@ -173,11 +174,9 @@ function inputsList(env, field) {
   return bad ? { problem: [`Fix qory.${field} in inputs.json.`, badLine(bad)] } : { list };
 }
 
-// homeModules returns the folders in $QORY_HARNESS_HOME/modules of env, an absolute path, or
-// none.
-function homeModules(env) {
-  const home = env && env.QORY_HARNESS_HOME;
-  if (typeof home !== 'string' || !path.isAbsolute(home)) return [];
+// homeModules returns the folders in <home>/modules, or none for a home that is null.
+function homeModules(home) {
+  if (typeof home !== 'string') return [];
   const root = path.join(home, 'modules');
   try {
     return fs.readdirSync(root).sort().map((name) => path.join(root, name));
@@ -195,27 +194,34 @@ function realOf(folder) {
   }
 }
 
-// credentialNames returns { names }, the floor, the names of the file MODULE_FILE of
-// SKILL_MODULE and of each folder of folders and of $QORY_HARNESS_HOME/modules, each real
-// folder read once, and those of qory.credential_variables in the inputs.json of env, each
-// once, or { problem }, the fix and the cause of a list that is no list of names and
-// prefixes. A folder without the file adds nothing, but SKILL_MODULE must have it when it is
-// the module, a folder with MANIFEST.
-function credentialNames(env, folders = []) {
+// credentialNames returns { names }, the floor, the names of the file MODULE_FILE of the
+// module of the skill, of each folder of folders and of each folder in <home>/modules, each
+// real folder read once, and those of qory.credential_variables in the inputs.json of env,
+// each once, or { problem }, the fix and the cause of a list that is no list of names and
+// prefixes. pluginHome is pluginHome of lib/plugin.cjs of core, which finds the harness home
+// above a folder and reads no variable, and plugin the plugin folder of the verb, whose home
+// gives the modules. The module of the skill is SKILL_MODULE when it has MANIFEST; else the
+// skill is a copy in a home, and it is <home>/modules/software-factory of the home above the
+// skill. Its file must be there, also when no home is found; a folder without the file adds
+// nothing. $QORY_HARNESS_HOME gives no module.
+function credentialNames(env, folders = [], pluginHome = null, plugin = null) {
   const names = [...FLOOR];
   const read = new Set();
-  const skill = fs.existsSync(path.join(SKILL_MODULE, MANIFEST)) ? realOf(SKILL_MODULE) : null;
-  for (const folder of [SKILL_MODULE, ...folders, ...homeModules(env)]) {
+  const linked = fs.existsSync(path.join(SKILL_MODULE, MANIFEST));
+  const above = linked || !pluginHome ? null : pluginHome(__dirname);
+  const module = linked || !above ? SKILL_MODULE : path.join(above, 'modules', MODULE);
+  const home = pluginHome && plugin ? pluginHome(plugin) : above;
+  for (const folder of [module, ...folders, ...homeModules(home)]) {
     const real = realOf(folder);
     if (read.has(real)) continue;
     read.add(real);
-    const where = path.join(path.basename(folder), MODULE_FILE);
+    const where = path.join(folder === module ? MODULE : path.basename(folder), MODULE_FILE);
     let list;
     try {
       list = JSON.parse(fs.readFileSync(path.join(folder, MODULE_FILE), 'utf8'))[LIST];
     } catch (error) {
       const gone = error && (error.code === 'ENOENT' || error.code === 'ENOTDIR');
-      if (gone && real !== skill) continue;
+      if (gone && folder !== module) continue;
       list = null;
     }
     if (!Array.isArray(list)) {

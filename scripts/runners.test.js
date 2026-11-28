@@ -15,6 +15,7 @@ const MODULES = path.join(__dirname, '../modules');
 const { main } = require(path.join(MODULES, 'core/skills/running-a-workflow/checks.cjs'));
 const { watch } = require('./first-line.js');
 const SKILL = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
+const { pluginHome } = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/plugin.cjs'));
 const { limits } = require(path.join(SKILL, 'lib/limits.cjs'));
 const extensions = require(path.join(SKILL, 'lib/repository-settings.cjs'));
 const secrets = require(path.join(SKILL, 'lib/secrets.cjs'));
@@ -1390,16 +1391,39 @@ test('credential names: the file of software-factory must be there, and is read 
   }
   assert.equal(reads.length, 1, reads.join(', '));
   // A skill that qory copies into the plugin folder of a home, which has no file of the
-  // module: the copy of the module in the harness home gives the rows.
-  const plugin = path.join(tmp, `plugin-${++homes}`);
-  fs.cpSync(SKILL, path.join(plugin, 'skills', path.basename(SKILL)), { recursive: true });
-  const bare = require(path.join(plugin, 'skills', path.basename(SKILL), 'lib', 'run-lists.cjs'));
-  assert.deepEqual(bare.credentialNames({}), { names: bare.FLOOR });
-  const copiedHome = harnessHome({});
-  fs.mkdirSync(path.join(copiedHome, 'modules'));
+  // module: the copy of the module in the home above the skill gives the rows.
+  const copiedSkill = (top) => {
+    const skill = path.join(top, 'claude', 'plugin', 'skills', path.basename(SKILL));
+    fs.cpSync(SKILL, skill, { recursive: true });
+    return { plugin: path.join(top, 'claude', 'plugin'),
+      lists: require(path.join(skill, 'lib', 'run-lists.cjs')) };
+  };
+  const copiedHome = path.join(tmp, `copied-${++homes}`);
+  fs.mkdirSync(path.join(copiedHome, 'modules', 'core'), { recursive: true });
+  fs.copyFileSync(path.join(MODULES, 'core', 'qory-module.yaml'),
+    path.join(copiedHome, 'modules', 'core', 'qory-module.yaml'));
   fs.cpSync(real, path.join(copiedHome, 'modules', 'software-factory'), { recursive: true });
-  const rows = bare.credentialNames({ QORY_HARNESS_HOME: copiedHome }, [plugin]);
-  assert.equal(secrets.runKey('GEMINI_X', rows.names), true);
+  const inHome = copiedSkill(copiedHome);
+  for (const plugin of [null, inHome.plugin]) {
+    const rows = inHome.lists.credentialNames({}, [], pluginHome, plugin);
+    assert.equal(secrets.runKey('GEMINI_X', rows.names), true);
+  }
+  // A home in $QORY_HARNESS_HOME whose software-factory lists nothing changes nothing.
+  const decoy = harnessHome({});
+  fs.mkdirSync(path.join(decoy, 'modules', 'software-factory'), { recursive: true });
+  fs.writeFileSync(path.join(decoy, 'modules', 'software-factory', 'credential-variables.json'),
+    JSON.stringify({ credential_variables: [] }));
+  const decoyed = inHome.lists.credentialNames({ QORY_HARNESS_HOME: decoy }, [], pluginHome,
+    inHome.plugin);
+  assert.equal(secrets.runKey('GEMINI_X', decoyed.names), true);
+  // A copied skill with no home above it stops, also with a home in $QORY_HARNESS_HOME.
+  const homeless = copiedSkill(path.join(tmp, `homeless-${++homes}`));
+  const stop = { problem: ['Write software-factory/credential-variables.json as ' +
+    '{"credential_variables": [<name or prefix>, ...]}.'] };
+  for (const env of [{}, { QORY_HARNESS_HOME: copiedHome }]) {
+    assert.deepEqual(homeless.lists.credentialNames(env, [], pluginHome, homeless.plugin), stop);
+    assert.deepEqual(homeless.lists.credentialNames(env), stop);
+  }
 });
 
 test('credential names: a name matches an entry in any case, as Forager matches it', () => {
@@ -1437,19 +1461,26 @@ test('credential names: the floor is three parts of denied-variables.json', () =
 });
 
 test('credential names: a composed home adds the file of each module that it links', () => {
-  // qory links each module of the harness at $QORY_HARNESS_HOME/modules/<name>.
+  // qory links each module of the harness at <home>/modules/<name>, and the home is the one
+  // that pluginHome finds above the plugin folder.
   const source = path.join(tmp, `source-${++homes}`);
   fs.mkdirSync(source);
   fs.writeFileSync(path.join(source, 'credential-variables.json'),
     JSON.stringify({ credential_variables: ['RUNTIME_*'] }));
   const home = harnessHome({});
   fs.mkdirSync(path.join(home, 'modules', 'core'), { recursive: true });
+  fs.copyFileSync(path.join(MODULES, 'core', 'qory-module.yaml'),
+    path.join(home, 'modules', 'core', 'qory-module.yaml'));
   fs.symlinkSync(source, path.join(home, 'modules', 'runtime'));
-  const { names } = runLists.credentialNames({ QORY_HARNESS_HOME: home });
+  const plugin = path.join(home, 'claude', 'plugin');
+  fs.mkdirSync(plugin, { recursive: true });
+  const { names } = runLists.credentialNames({}, [], pluginHome, plugin);
   assert.equal(secrets.runKey('RUNTIME_KEY', names), true);
-  assert.equal(secrets.runKey('RUNTIME_KEY', runLists.credentialNames({}).names), false);
+  // $QORY_HARNESS_HOME gives no module.
+  assert.equal(secrets.runKey('RUNTIME_KEY',
+    runLists.credentialNames({ QORY_HARNESS_HOME: home }, [], pluginHome).names), false);
   fs.writeFileSync(path.join(source, 'credential-variables.json'), '{');
-  assert.deepEqual(runLists.credentialNames({ QORY_HARNESS_HOME: home }), { problem:
+  assert.deepEqual(runLists.credentialNames({}, [], pluginHome, plugin), { problem:
     ['Write runtime/credential-variables.json as {"credential_variables": [<name or prefix>, ' +
       '...]}.'] });
 });

@@ -409,10 +409,11 @@ module.exports = (lib) => {
   }
 
   // credentials returns the names of the variables of the run's credentials, as
-  // credentialNames of lib/run-lists.cjs returns them for io, or throws the Missing of a list
-  // that is no list of names and prefixes.
+  // credentialNames of lib/run-lists.cjs returns them for io, with the harness home that
+  // pluginHome finds above the plugin folder, or throws the Missing of a list that is no list
+  // of names and prefixes.
   const credentials = (io) => listOf(credentialNames(io.env,
-    io.plugin ? moduleFolders(io) : []));
+    io.plugin ? moduleFolders(io) : [], lib.pluginHome, io.plugin || null));
 
   // keyOfQory throws the Missing of a name of typed, the variables that demo scripts type,
   // that is a variable of the run's credentials, names, such as one of qory, of an agent or of
