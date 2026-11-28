@@ -24,6 +24,10 @@ of `running-a-workflow`. `<inputs>` is the path of the input file from the promp
 ends in `/in/inputs.json`. Give each Bash call of `run locked` the timeout 3600000 ms, and
 run no other command in the same call.
 
+Give the line "Working folder: read" at each start of the acceptance check writer and the
+check reviewer, whatever its reason: the checkout is the target also of a run whose input
+file has no `target`.
+
 ## The order of the run
 
 1. Pull, then run `<qory> work-item show`. Run the `find` of "Further repositories" of

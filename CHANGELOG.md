@@ -1562,6 +1562,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   to `code-explorer`, which keeps the earlier rule: no `target`, nothing read in the working
   folder. A start with no such line, or with any other value, keeps that rule too.
   `reading-the-work` makes the same exception for "Working folder: read".
+- In a run with no `target` in the input file, such as a local run, more agents read the
+  checkout. make-mockups, write-technical-decisions, write-specs, triage-review,
+  write-acceptance-checks, implement-changes and `scripting-demos` give "Working folder:
+  read" to the code explorer, the decision writer and reviewer, the spec writer, the
+  acceptance check writer, `check-reviewer`, the developer and the debugger. A decision's
+  "Today:" then comes from the working folder, and `spec-writer` loads `exploring-code`
+  with that line too.
 - The check of reply phrases, such as "you are correct", runs on every artifact type, where
   it ran on `proposal.md` alone. Core lists the 16 phrases in
   `simple-communication/references/reply-phrases.json`, and the check stops when the stack

@@ -118,6 +118,9 @@ ${qory:agents/spec-writer} and ${qory:agents/spec-reviewer} for `acceptance-crit
 ${qory:agents/scenario-writer} and ${qory:agents/scenario-reviewer} for `demo-scenarios`.
 `<file>` is `acceptance-criteria.json` or `demo-scenarios.md`.
 
+Give the line "Working folder: read" at each start of the spec writer, whatever its reason:
+the checkout is the target also of a run whose input file has no `target`.
+
 1. Skip a group with `waiting`: `feedback open` in step 10 prints a line "Waiting for an
    answer:" for each of its questions, so they end the run.
 2. Start `<writer>` with the input file's path, the artifact folder, the run's number, the

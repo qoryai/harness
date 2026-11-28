@@ -939,6 +939,44 @@ test('Explore has code-explorer read the working folder only with a target', () 
     'a target", or with no such line, read nothing in it when the input file has no `target`.'));
 });
 
+// The checkout is the target also of a run whose input file has no target, so each workflow
+// outside Explore gives the line "Working folder: read" to the agents that read the checkout,
+// in the words of plan-the-build.
+test('each workflow outside Explore has its agents read the checkout with no target', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
+  const starts = {
+    'software-factory/skills/workflow-plan-the-build': 'the code explorer, the planner and ' +
+      'the plan reviewer',
+    'software-factory/skills/workflow-make-mockups': 'the code explorer',
+    'software-factory/skills/workflow-write-technical-decisions': 'the code explorer, the ' +
+      'decision writer and the decision reviewer',
+    'software-factory/skills/workflow-write-specs': 'the spec writer',
+    'software-factory/skills/workflow-triage-review': 'the spec writer',
+    'software-factory/skills/workflow-write-acceptance-checks': 'the acceptance check writer ' +
+      'and the check reviewer',
+    'software-factory/skills/workflow-implement-changes': 'the developer and the debugger',
+    'browser-screens/skills/scripting-demos': '`check-reviewer`',
+  };
+  for (const [skill, agents] of Object.entries(starts)) {
+    assert.ok(read(`${skill}/SKILL.md`).includes(`Give the line "Working folder: read" at each ` +
+      `start of ${agents}, whatever its reason: the checkout is the target also of a run ` +
+      'whose input file has no `target`.'), skill);
+  }
+  // The agents and skills that write or check "Today:" or load exploring-code follow the line.
+  const sf = 'software-factory';
+  assert.ok(read(`${sf}/skills/writing-decisions/SKILL.md`).includes('When the input file has ' +
+    'no `target` and you got no line "Working folder: read", "Today:" is "The ticket has no ' +
+    'target." When the input file has `target` or you got that line, "Today:" comes from the ' +
+    'files of the working folder'));
+  assert.ok(read(`${sf}/skills/checking-decisions/SKILL.md`).includes('"The ticket has no ' +
+    'target." is true only when the input file has no `target` and you got no line "Working ' +
+    'folder: read". "The run has no files of the target." is true only when the input file ' +
+    'has `target` or you got that line'));
+  assert.ok(read(`${sf}/agents/spec-writer.md`).includes('only when the spec needs the ' +
+    'target\'s files, and the input file has `target` or you got the line "Working folder: ' +
+    'read": the search forms.'));
+});
+
 // The first line of each error of qory destination clone, as cmd/destination.go of qory
 // writes it, with sample values.
 const CLONE_ERRORS = [

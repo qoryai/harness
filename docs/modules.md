@@ -780,11 +780,24 @@ further repositories. An agent with only Read, Grep and Glob cannot check for a 
 Glob or Grep on a missing path fails, and one with no path leaves that folder out. An agent
 that follows `exploring-code` searches `.qory/repositories` only with the line
 "Further repositories: yes". It reads the working folder with the line
-"Working folder: read", which plan-the-build gives at each start of `code-explorer`,
-`build-planner` and `plan-reviewer`, because the checkout is the target also of a run whose
-input file has no `target`. Core's `reading-the-work` makes the same exception. With the
-line "Working folder: only with a target", which Explore gives, with any other value or with
-no such line, it reads the working folder only when the input file has `target`. An agent
+"Working folder: read", because the checkout is the target also of a run whose input file
+has no `target`. These workflows give the line at each start of these agents:
+
+| Workflow or skill | Agents |
+|---|---|
+| plan-the-build | `code-explorer`, `build-planner`, `plan-reviewer` |
+| make-mockups | `code-explorer` |
+| write-technical-decisions | `code-explorer`, `decision-writer`, `decision-reviewer` |
+| write-specs, triage-review | `spec-writer` |
+| write-acceptance-checks | `acceptance-check-writer`, `check-reviewer` |
+| implement-changes | `software-developer`, `software-debugger` |
+| `scripting-demos` | `check-reviewer` |
+
+Core's `reading-the-work` makes the same exception, and so do `writing-decisions` and
+`checking-decisions` for "Today:", and `spec-writer` for when it loads `exploring-code`.
+With the line "Working folder: only with a target", which Explore gives, with any other
+value or with no such line, an agent that follows `exploring-code` reads the working folder
+only when the input file has `target`. An agent
 that follows `checking-questions` searches a folder under `.qory`, other than the artifact
 folder, only when a line "Also search:" contains it. It searches the working folder when the
 input file has `target`, and the folder of each line "Also search:" also when the input file

@@ -44,8 +44,9 @@ Load ${qory:skills/visuals} when the record has a diagram.
    the working folder. A false fact is a finding. So is an option of the decision's question
    that the facts leave cheaper than the chosen way, when "Why:" gives no reason for the
    chosen way. "The ticket has no target." is true only when the input file has no
-   `target`. "The run has no files of the target." is true only when the input file has
-   `target` and a listing of the working folder shows no file outside `.git` and `.qory`.
+   `target` and you got no line "Working folder: read". "The run has no files of the
+   target." is true only when the input file has `target` or you got that line, and a
+   listing of the working folder shows no file outside `.git` and `.qory`.
    With Glob, list with pattern `*`. With the line "Further repositories: yes", a file under
    `.qory/repositories` counts too: list again with `path: ".qory/repositories"`.
 4. An item `- Decision: open until the questions are answered.` needs a question with no

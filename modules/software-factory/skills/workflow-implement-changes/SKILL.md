@@ -32,6 +32,10 @@ The developer is ${qory:agents/developer}, and the debugger is ${qory:agents/deb
 a report path, a `notes` call and `--attempt`, `<agent>` is the name of the agent that you
 start.
 
+Give the line "Working folder: read" at each start of the developer and the debugger,
+whatever its reason: the checkout is the target also of a run whose input file has no
+`target`.
+
 ## The order of the run
 
 1. Pull, then run `<qory> work-item show`. Besides the members that "What you do" of

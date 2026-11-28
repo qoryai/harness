@@ -19,6 +19,9 @@ the checks script of `running-a-workflow`. Run each call of `preflight` and `dem
 tool timeout of at least 600 s, as "Tool timeouts" of `running-checks` states, and run no other
 command in the same call.
 
+Give the line "Working folder: read" at each start of `check-reviewer`, whatever its reason:
+the checkout is the target also of a run whose input file has no `target`.
+
 The last line of `demo check` that starts with "Write the demo script of" lists the
 scenarios with no script, in the order to script them, and shows the version `<S>` of the
 demo scenarios that they come from. `<scenarios>` is the file
