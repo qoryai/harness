@@ -1078,8 +1078,18 @@ test('the guard lifts a changed check for the agent that roles.json binds to che
   const bound = rolesGuardHome([{ role: 'check-writer', agent: 'typed-check-writer' }]);
   const decoy = rolesGuardHome([{ role: 'check-writer', agent: 'decoy-check-writer' }]);
   const one = liftCase();
-  const run = (agent, home = bound, file = one.a) => one.call(writeOf(file, agent), 'claude',
-    { QORY_HARNESS_HOME: decoy.home }, { script: home.script });
+  // The decoy is in the env of the call and in the env of this process alike.
+  const run = (agent, home = bound, file = one.a) => {
+    const before = process.env.QORY_HARNESS_HOME;
+    process.env.QORY_HARNESS_HOME = decoy.home;
+    try {
+      return one.call(writeOf(file, agent), 'claude', { QORY_HARNESS_HOME: decoy.home },
+        { script: home.script });
+    } finally {
+      if (before === undefined) delete process.env.QORY_HARNESS_HOME;
+      else process.env.QORY_HARNESS_HOME = before;
+    }
+  };
   assert.equal(run('harness:typed-check-writer'), null);
   firstLine(run(WRITER), LOCKED_START);
   firstLine(run('harness:decoy-check-writer'), LOCKED_START);
