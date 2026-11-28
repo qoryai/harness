@@ -1071,18 +1071,17 @@ read it with `QORY_SESSION`, and `lock` and `lock --verify` of `acceptance-lock`
 `QORY_RUN_ID` and `QORY_RUN_REPOSITORIES`. `panel` and `notes` read `QORY_HARNESS_HOME`,
 the folder with `roles.json`. The checks of `running-a-software-workflow` that `check` and
 `end` run read `roles.json` of the home that "The harness home of the checks" describes, for
-the agent of a role. Each verb that runs qory passes it the
-environment. The check of machine paths refuses the home folder when it has two or more
-parts, such as `/home/sam`, or is `/root`. A general folder such as `/tmp`, or no `HOME`,
-adds no refused folder. It writes only `.reports/starts.json` and its lock
-`.reports/starts.json.lock`, `.reports/local.json`, `.reports/results.json` and its lock
-`.reports/results.json.lock`, `.reports/end.json` and, in a Build write session,
-`.reports/uncommitted.json`, from `end`, `points.json`, which `end --offline` writes to its
-`--out` folder only, from `lock`, the draft of the lock, with the SHA-256 of each listed
-file, and, from the verbs `step` and `resume`, the files that the build ledger lists below.
-`check` and `push` exit 3 for a file that is a link, and `report` for a report whose real
-path is outside `.reports`. A draft file above 256 KB gets one finding, so that no check
-runs long.
+the agent of a role. Each verb that runs qory passes it the environment. The check of
+machine paths refuses the home folder when it has two or more parts, such as `/home/sam`, or
+is `/root`. A general folder such as `/tmp`, or no `HOME`, adds no refused folder. It writes
+only `.reports/starts.json` and its lock `.reports/starts.json.lock`, `.reports/local.json`,
+`.reports/results.json` and its lock `.reports/results.json.lock`, `.reports/end.json` and,
+in a Build write session, `.reports/uncommitted.json`, from `end`, `points.json`, which
+`end --offline` writes to its `--out` folder only, from `lock`, the draft of the lock, with
+the SHA-256 of each listed file, and, from the verbs `step` and `resume`, the files that the
+build ledger lists below. `check` and `push` exit 3 for a file that is a link, and `report`
+for a report whose real path is outside `.reports`. A draft file above 256 KB gets one
+finding, so that no check runs long.
 
 `checks.cjs` has the verbs of every kind of work. Each verb is a file under `verbs/`, the
 shared code is under `lib/`, and the types `questions`, `review-comments` and `points` are

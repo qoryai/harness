@@ -48,7 +48,8 @@ function pluginHome(plugin) {
 }
 
 // isHome returns whether folder holds modules as a folder, not a link, and
-// modules/core/qory-module.yaml as a regular file.
+// modules/core/qory-module.yaml as a regular file. statSync follows links on purpose: qory
+// links each module of a home to its source, so a link to a regular file counts.
 function isHome(folder) {
   try {
     return fs.lstatSync(path.join(folder, 'modules')).isDirectory() &&

@@ -302,11 +302,11 @@
 // lock, step and resume reach the network, through qory: lock pushes the lock, and lock
 // --verify pulls it in a run. Of the environment, the script passes PATH and the rest to
 // qory, end and lock --verify read QORY_RUN_ID, step and resume read it with QORY_SESSION
-// as the id of the session, panel and notes read QORY_HARNESS_HOME, lock and
-// lock --verify pass the environment to lock.files and lock.folder of the type, which may read
-// more of it, and the script reads HOME, the home folder, which the check of machine paths
-// reports as a finding when it has two or more parts, such as /home/sam, or is /root. A
-// general folder such as /tmp, or no HOME, adds no refused folder. check, push, end and end
+// as the id of the session, panel and notes read QORY_HARNESS_HOME, lock and lock --verify
+// pass the environment to lock.files and lock.folder of the type, which may read more of
+// it, and the script reads HOME, the home folder, which the check of machine paths reports
+// as a finding when it has two or more parts, such as /home/sam, or is /root. A general
+// folder such as /tmp, or no HOME, adds no refused folder. check, push, end and end
 // --offline pass the extensions of the harness to the check of a type, as
 // Context.extensions of lib/context.cjs reads them: qory.harness_extensions of the
 // inputs.json of the run at the path of --inputs, else .qory/harness-report.json in the
