@@ -5309,7 +5309,7 @@ test('surfaces: an unknown path over 60 characters keeps its file name', () => {
     'matches it.');
 });
 
-test('surfaces: rules in another form, wrong arguments and no home', () => {
+test('surfaces: rules in another form and wrong arguments', () => {
   const fix = 'Fix the surface rules of a module, then compose the harness with qory again.';
   for (const [value, cause] of [
     ['{', /cannot be read as JSON\.$/],

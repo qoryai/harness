@@ -30,8 +30,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   command for a kind, such as `targeted`, only where the repository has no command that fits
   that kind. When two modules offer commands for one kind, set
   `harness.extensions.software-factory.check_commands` in `qory.yaml`, such as
-  `{targeted: vitest}`; without it, the run of `plan-the-build` stops with that fix. See
-  "Default check commands" in `docs/modules.md`.
+  `{targeted: vitest}`; without it, the run of `plan-the-build` stops with that fix. The
+  rows come from the modules of the harness home that the checks run from, and none from
+  `QORY_HARNESS_HOME`. See "Default check commands" in `docs/modules.md`.
 - The tool guard denies an agent's redirect to a brace list of more than one word, such as
   `> checks/{a,b}.check`, because zsh writes to each word. A brace list of one word, a quoted
   brace, a command with no brace and a brace list in the body of a here-document that `cat` or
