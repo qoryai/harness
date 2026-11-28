@@ -51,7 +51,7 @@ module.exports = (lib) => {
     if (!context || context.mode !== 'check' || earlier) return false;
     const item = isObject(question.about) ? question.about.item : undefined;
     return typeof item === 'string' &&
-      blockedCriteria(context.root, homeOf(context)).has(item);
+      blockedCriteria(context.root, homeOf(context.plugin)).has(item);
   }
 
   function check(question, who, info) {

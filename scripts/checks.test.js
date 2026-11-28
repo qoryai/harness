@@ -156,9 +156,12 @@ function push(root, type, files = FILES[type], deps = {}) {
   return call({ cwd: root, artifacts: [], ...deps }, ['push', type, ...files.map((f) => path.join(root, f))]);
 }
 
+// The plugin folder that check starts the script from; fromHome sets it.
+let checkPlugin = SOURCE_PLUGIN;
+
 // check runs the check form, with root as the artifact folder.
 function check(root, ...argv) {
-  return call({ cwd: tmp, artifacts: [root] }, ['check', ...argv]);
+  return call({ cwd: tmp, artifacts: [root], plugin: checkPlugin }, ['check', ...argv]);
 }
 
 // fails asserts exit 1 and a finding that matches pattern.
@@ -6774,9 +6777,9 @@ test('questions: in a check with a Blocked: line on the criterion, a new questio
   // No line, the line of another agent in a harness home, a line on another criterion, the
   // record of matrix of Verify, which asks no question, and a kept question are not read.
   passes(ask({ report: null }));
-  passes(withHome(harnessHome(), () => ask({ report: 'decision-writer-1.md' })));
+  passes(fromHome(harnessHome(), () => ask({ report: 'decision-writer-1.md' })));
   // With no home, the line of any agent is read.
-  fails(withHome('', () => ask({ report: 'decision-writer-1.md' })),
+  fails(fromHome(null, () => ask({ report: 'decision-writer-1.md' })),
     /^Give q7 3 options: Change AC-N, Make it met another way and Withdraw AC-N\. q7 has 2\.$/);
   passes(ask({ text: BLOCKED.replace('ac-3', 'ac-2') }));
   passes(ask({ report: 'matrix-record.json', text: '{"commit": "c", "matrix": []}' }));
@@ -6856,8 +6859,8 @@ test('blocked-criterion: the question quotes the criterion, has the proof and th
   // home, it does.
   const other = blockedRun({ report: 'decision-writer-1.md', points: [{ text: 'The run could ' +
     'not write the decision record.', action: 'run_again' }] });
-  passes(withHome(harnessHome(), () => points(other)));
-  exactly(withHome('', () => points(other)),
+  passes(fromHome(harnessHome(), () => points(other)));
+  exactly(fromHome(null, () => points(other)),
     'Add an answer point for ac-3.\n  decision-writer-1.md has a Blocked: line for it.');
 });
 
@@ -6870,8 +6873,8 @@ test('blocked-criterion: a Blocked: line of a developer or the debugger leaves c
     const root = blockedRun({ report, question: null, points: [{ text: 'The run could not ' +
       'build the step.', action: 'run_again' }] });
     const points = () => check(root, 'points', path.join(root, 'points.json'));
-    withHome(home, () => passes(points()));
-    exactly(withHome('', points),
+    fromHome(home, () => passes(points()));
+    exactly(fromHome(null, points),
       `Add an answer point for ac-3.\n  ${report} has a Blocked: line for it.`);
   }
 });
@@ -6893,9 +6896,10 @@ test('blocked-criterion: the end check stops a session with the line and no poin
   started(other, {});
   passes(reportIn(other, 'decision-writer', 'decision-writer-1.md', 'Blocked: needs a change ' +
     'to criterion ac-3\nblocked\n'));
-  passes(end(other, { ...stub().env, QORY_HARNESS_HOME: harnessHome() }));
-  // With no home, the line of decision-writer counts too.
-  assert.equal(end(other, stub().env).status, 1);
+  passes(endFrom(other, harnessHome()));
+  // With no home, the line of decision-writer counts too, also with QORY_HARNESS_HOME set to
+  // a home.
+  assert.equal(end(other, { ...stub().env, QORY_HARNESS_HOME: harnessHome() }).status, 1);
 });
 
 // rolesHome returns a harness home whose roles.json has rows, each { role, agent, ... } with
@@ -6906,6 +6910,42 @@ function rolesHome(rows, text) {
   fs.writeFileSync(path.join(home, 'roles.json'), text ?? JSON.stringify({ roles: rows
     .map((row) => ({ ...row, role: `agents/${row.role}`, from: 'bind' })) }));
   return home;
+}
+
+// endFrom runs the end check of root with the script started from <home>/modules/core, and
+// QORY_HARNESS_HOME set to a home that binds planner and check-writer to decoy-agent.
+function endFrom(root, home) {
+  return call({ cwd: tmp, plugin: path.join(home, 'modules', 'core'),
+    env: { ...stub().env, QORY_HARNESS_HOME: DECOY_ROLES() } }, ['end', root]);
+}
+
+// DECOY_ROLES returns a harness home whose roles.json binds planner and check-writer to
+// decoy-agent, which no report has.
+const DECOY_ROLES = () => boundHome([{ role: 'planner', agent: 'decoy-agent' },
+  { role: 'check-writer', agent: 'decoy-agent' }]);
+
+// homelessPlugin returns a plugin folder in no harness home, with the skill
+// running-a-software-workflow linked, as a runtime has it.
+function homelessPlugin() {
+  const plugin = path.join(tmp, `no-home-${++folders}`, 'plugin');
+  fs.mkdirSync(path.join(plugin, 'skills'), { recursive: true });
+  fs.symlinkSync(path.join(MODULES, 'software-factory/skills/running-a-software-workflow'),
+    path.join(plugin, 'skills', 'running-a-software-workflow'));
+  return plugin;
+}
+
+// fromHome runs fn with check started from <home>/modules/core, or with home null from a
+// plugin folder in no home, as a session in a home or outside one starts it. QORY_HARNESS_HOME
+// of this process is set to DECOY_ROLES the while, so a check that reads it reads the wrong
+// agents. It sets both back after.
+function fromHome(home, fn) {
+  const before = checkPlugin;
+  checkPlugin = home ? path.join(home, 'modules', 'core') : homelessPlugin();
+  try {
+    return withHome(DECOY_ROLES(), fn);
+  } finally {
+    checkPlugin = before;
+  }
 }
 
 // withHome runs fn with QORY_HARNESS_HOME of this process set to home, as in a session that
@@ -6924,7 +6964,7 @@ function withHome(home, fn) {
 test('roles: roles.json of the harness home sets the agent of a role, else the factory', () => {
   const { LIBRARY } = require(path.join(MODULES,
     'core/skills/running-a-workflow/lib/registry.cjs'));
-  const { READ, agentOf, envHome, homeOf } = require(path.join(MODULES,
+  const { READ, agentOf, homeOf } = require(path.join(MODULES,
     'software-factory/skills/running-a-software-workflow/lib/roles.cjs'))(LIBRARY);
   const of = (home) => agentOf(home ?? null, 'planner', 'build-planner');
   // A row of the role binds it; a group row of the same name does not.
@@ -6974,21 +7014,14 @@ test('roles: roles.json of the harness home sets the agent of a role, else the f
   assert.equal(of(rolesHome([{ role: 'explorer', agent: 'code.explorer' }])), 'build-planner');
   assert.equal(of(rolesHome([{ role: 'reviewers', agent: 'Typed Reviewer', group: true }])),
     'build-planner');
-  // The home of end --offline is that of its plugin folder, as pluginHome reads it, and no
-  // variable; a check in a session reads QORY_HARNESS_HOME of this process when it is an
-  // absolute path, and an io its environment, the same way.
+  // The home is that of the plugin folder, as pluginHome reads it, in a session and in end
+  // --offline alike. A QORY_HARNESS_HOME of another home changes nothing.
   const home = harnessHome();
   const plugin = path.join(home, 'modules', 'core');
-  assert.equal(homeOf({ offline: true, plugin }), home);
-  assert.equal(withHome('/x', () => homeOf({ offline: true, plugin })), home);
-  assert.equal(homeOf({ offline: true, plugin: null }), null);
-  assert.equal(homeOf({ offline: true, plugin: path.join(tmp, `no-home-${++folders}`) }), null);
-  assert.equal(withHome('/y', () => homeOf({ offline: false, plugin })), '/y');
-  assert.equal(withHome('y', () => homeOf({ offline: false, plugin })), null);
-  assert.equal(envHome({ QORY_HARNESS_HOME: '/x' }), '/x');
-  assert.equal(envHome({ QORY_HARNESS_HOME: 'x' }), null);
-  assert.equal(envHome({}), null);
-  assert.equal(envHome(undefined), null);
+  assert.equal(homeOf(plugin), home);
+  assert.equal(withHome(DECOY_ROLES(), () => homeOf(plugin)), home);
+  assert.equal(homeOf(null), null);
+  assert.equal(withHome(home, () => homeOf(path.join(tmp, `no-home-${++folders}`))), null);
 });
 
 // pluginHome walks up from the plugin folder of the path that started the script, with no
@@ -7071,16 +7104,16 @@ test('blocked-criterion: the Blocked: line of the agent bound to the role counts
   const again = [{ text: 'The run could not plan the build.', action: 'run_again' }];
   for (const [role, agent, factory] of [['planner', 'typed-planner', 'build-planner'],
     ['check-writer', 'typed-check-writer', 'acceptance-check-writer']]) {
-    const home = rolesHome([{ role, agent }]);
-    withHome(home, () => {
+    const home = boundHome([{ role, agent }]);
+    fromHome(home, () => {
       exactly(points(blockedRun({ report: `${agent}-1.md`, points: again })),
         `Add an answer point for ac-3.\n  ${agent}-1.md has a Blocked: line for it.`);
       passes(points(blockedRun({ report: `${factory}-1.md`, points: again })));
     });
-    // The end check reads the home of the environment of the session.
+    // The end check reads the home of its plugin folder, and no QORY_HARNESS_HOME.
     const root = blockedRun({ report: `${agent}-1.md`, points: null });
     started(root, {});
-    const result = end(root, { ...stub().env, QORY_HARNESS_HOME: home });
+    const result = endFrom(root, home);
     assert.equal(result.status, 1, result.out);
     assert.ok(result.lines.includes(`  ${agent}-1.md has a Blocked: line for it, and the ` +
       'session has no points.json.'), result.out);

@@ -13,7 +13,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   Before, the compose stopped on such a note.
 - When your harness binds `planner`, `check-writer` or `spec-review` to another agent, a
   run's checks use that agent's output: its `Blocked:` lines, its changes to locked checks,
-  and its review report.
+  and its review report. They read the bind from `roles.json` of the harness home that the
+  checks or the tool guard run from, and none from `QORY_HARNESS_HOME`.
 - `checks.cjs notes <agent> --tree` picks the role notes for the files of the whole working
   folder, as the listers of the registry list them: each skill may add one, and the first
   that returns a list sets the files. `running-a-software-workflow` adds a lister of the

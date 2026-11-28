@@ -15,21 +15,12 @@ const READ = new Set(['agents/planner', 'agents/check-writer', 'agents/spec-revi
 module.exports = (lib) => {
   const { Missing, NAME, isObject, plainLine, pluginHome } = lib;
 
-  // envHome returns QORY_HARNESS_HOME of env when it is an absolute path, else null, also
-  // when env is left out. A relative value is ignored, because the hook and the check could
-  // resolve it against different folders.
-  function envHome(env) {
-    const home = env && env.QORY_HARNESS_HOME;
-    return home && path.isAbsolute(home) ? home : null;
-  }
-
-  // homeOf returns the harness home of context, a Context, or null. end --offline runs after
-  // the session and reads no variable for this, so a Context of it (offline set) takes the
-  // home of its plugin folder, as pluginHome reads it. A check in a session takes the
-  // variable of this process, because a Context has no environment.
-  function homeOf(context) {
-    if (context.offline) return context.plugin ? pluginHome(context.plugin) : null;
-    return envHome(process.env);
+  // homeOf returns the harness home of plugin, a plugin folder, as pluginHome finds it, or
+  // null with no plugin folder or no home. It reads no QORY_HARNESS_HOME, so a call cannot
+  // set the roles.json that the checks read: a check in a session, end --offline and the tool
+  // guard all take the home that the path of their script is in.
+  function homeOf(plugin) {
+    return plugin ? pluginHome(plugin) : null;
   }
 
   // agentOf returns the agent of role, such as planner, in <home>/roles.json: the agent of
@@ -77,5 +68,5 @@ module.exports = (lib) => {
     return row ? row.agent : fallback;
   }
 
-  return { READ, agentOf, envHome, homeOf };
+  return { READ, agentOf, homeOf };
 };

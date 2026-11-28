@@ -19,7 +19,7 @@ const LINE = /^Blocked: needs a change to criterion `?(ac-[1-9][0-9]*)`?(?![\w`-
 
 module.exports = (lib) => {
   const { isObject } = lib;
-  const { agentOf, envHome, homeOf } = require('./roles.cjs')(lib);
+  const { agentOf, homeOf } = require('./roles.cjs')(lib);
 
   // blocked returns each criterion of a Blocked: line in the newest report of the agent of
   // each role of ROLES in root, as roles.json of home binds it, with the name of that report,
@@ -69,7 +69,7 @@ module.exports = (lib) => {
   // points checks list, the points of points.json in a check of context: each blocked criterion
   // needs an answer point on an open question that asks about it.
   function points(run, list, context, rule) {
-    const found = blocked(context.root, homeOf(context));
+    const found = blocked(context.root, homeOf(context.plugin));
     if (!found.size) return;
     run.did('blocked criteria');
     const questions = new Map(context.questions().filter(isObject)
@@ -87,7 +87,7 @@ module.exports = (lib) => {
   // session has no points.json: it ends with the questions and the points.
   function end(io) {
     if (fs.existsSync(path.join(io.root, 'points.json'))) return [];
-    return [...blocked(io.root, envHome(io.env))].map(([item, name]) => ({
+    return [...blocked(io.root, homeOf(io.plugin))].map(([item, name]) => ({
       line: `Add an answer point for ${item}.\n${name} has a Blocked: line for it, and the ` +
         'session has no points.json.',
       point: 'The run stopped on a criterion that cannot be met as approved and asked no ' +

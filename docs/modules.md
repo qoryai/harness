@@ -308,7 +308,9 @@ folder, not a link, with `modules/core/qory-module.yaml` a regular file, is the 
 module and skill links that qory makes inside the home count. The path is read as it was
 started, not through those links, so a start from `<home>/modules/core` finds `<home>` too.
 `checks.cjs` reads no `QORY_HARNESS_HOME` for this, and nothing in the working folder.
-`surfaces`, `commands`, the check of `## Commands` and `end --offline` use this home.
+`surfaces`, `commands`, the check of `## Commands`, the checks that read `roles.json` and
+`end --offline` use this home, and so does the tool guard, which starts from
+`<home>/hooks/`.
 
 ### Surface rules
 
@@ -674,9 +676,9 @@ An agent that the table does not list sets no `model` key.
   of `running-a-software-workflow` read the agent of `planner`, `check-writer` and
   `spec-review` from `roles.json` of the harness home, so they follow a rebind: the
   `Blocked:` line of a criterion, the lift of a changed check, and the report of the
-  reviewer that `end --offline` looks for. In a session, the home is `$QORY_HARNESS_HOME`
-  when it is an absolute path. `end --offline` reads no variable for it: it takes the home
-  that "The harness home of the checks" describes. With no `roles.json` or no row of the
+  reviewer that `end --offline` looks for. In a session, in the tool guard and in
+  `end --offline` alike, the home is the one that "The harness home of the checks"
+  describes, and `QORY_HARNESS_HOME` changes nothing. With no `roles.json` or no row of the
   role, the checks take the agent of `software-factory`. With no home they do too, except
   that a `Blocked:` line of any agent counts. A `roles.json` that cannot be read, is not
   valid JSON or is in another form, such as a row of a role with no agent name, stops the
@@ -1067,8 +1069,9 @@ only `end`, `fixes`, `lock` and the verbs `step` and `resume` reach it, through 
 `HOME`, the home folder. `end` and `lock --verify` read `QORY_RUN_ID`, `step` and `resume`
 read it with `QORY_SESSION`, and `lock` and `lock --verify` of `acceptance-lock` read
 `QORY_RUN_ID` and `QORY_RUN_REPOSITORIES`. `panel` and `notes` read `QORY_HARNESS_HOME`,
-the folder with `roles.json`, and so do the checks of `running-a-software-workflow` that
-`check` and `end` run, for the agent of a role. Each verb that runs qory passes it the
+the folder with `roles.json`. The checks of `running-a-software-workflow` that `check` and
+`end` run read `roles.json` of the home that "The harness home of the checks" describes, for
+the agent of a role. Each verb that runs qory passes it the
 environment. The check of machine paths refuses the home folder when it has two or more
 parts, such as `/home/sam`, or is `/root`. A general folder such as `/tmp`, or no `HOME`,
 adds no refused folder. It writes only `.reports/starts.json` and its lock
@@ -5538,9 +5541,10 @@ of an unchanged criterion whole; `run locked <criterion>...` runs only the new c
 The tool guard lifts the locked check files of changed criteria for the writer of the checks,
 and reads no `changes.json` for it. A file is lifted only when all of these hold:
 
-- The agent fills the role `check-writer` in `roles.json` of `$QORY_HARNESS_HOME`, or is
-  `acceptance-check-writer` when the variable is not set or is not an absolute path, the
-  home has no `roles.json`, or the file has no row of that role.
+- The agent fills the role `check-writer` in `roles.json` of the harness home that the hook
+  runs from, as "The harness home of the checks" describes, or is `acceptance-check-writer`
+  when the hook is in no home, the home has no `roles.json`, or the file has no row of that
+  role. `QORY_HARNESS_HOME` changes nothing.
 - The lock that counts lists the file, and every entry of the lock at that file is a check of
   a criterion.
 - The criteria version that `criteriaTarget` returns is newer than the one that the lock
