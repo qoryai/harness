@@ -1363,6 +1363,33 @@ test('preflight: a demo script that types a credential name exits 3, and a bad e
   assert.equal(fs.existsSync(path.join(here.root, '.reports/preflight/serve.log')), false);
 });
 
+test('preflight: the modules of the home above the plugin folder add credential names', () => {
+  // A composed home: core's manifest, and a module of a vendor that lists ACME_*. The plugin
+  // folder is in the home, and no variable names the home.
+  const top = path.join(tmp, `composed-${++folders}`);
+  fs.mkdirSync(path.join(top, 'modules', 'core'), { recursive: true });
+  fs.copyFileSync(path.join(PLUGIN, 'qory-module.yaml'),
+    path.join(top, 'modules', 'core', 'qory-module.yaml'));
+  fs.mkdirSync(path.join(top, 'modules', 'vendor'));
+  fs.writeFileSync(path.join(top, 'modules', 'vendor', 'credential-variables.json'),
+    JSON.stringify({ credential_variables: ['ACME_*'] }));
+  const plugin = path.join(top, 'claude', 'plugin');
+  fs.mkdirSync(plugin, { recursive: true });
+  const here = checkout();
+  const setup = [...SIGN_IN.slice(0, 2),
+    { do: 'type', target: '#password', variable: 'ACME_HOST' }];
+  const io = { cwd: here.dir, home: process.env.HOME, plugin, env: { ...process.env },
+    preflight: { startMs: 5000, browsers: [process.execPath] } };
+  assert.throws(() => preflight.preflight(io, here.root, { serve: { command: 'node app/server.cjs',
+    url: 'http://127.0.0.1:9/', cwd: here.dir }, scripts: [script('scenario-1', setup)] }),
+  (error) => {
+    assert.equal(error.message, 'Remove the key from the demo scripts, then run preflight again.');
+    assert.deepEqual(error.more, ['A setup types ACME_HOST, which is a secret of this run.']);
+    return true;
+  });
+  assert.equal(fs.existsSync(path.join(here.root, '.reports/preflight/serve.log')), false);
+});
+
 test('preflight: a demo script that types a key of qory, of an agent or of a code forge exits 3 before the app starts', async () => {
   const { runKey } = require(path.join(SKILL, 'lib/secrets.cjs'));
   assert.deepEqual(['QORY_RUN_KEY', 'ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN',

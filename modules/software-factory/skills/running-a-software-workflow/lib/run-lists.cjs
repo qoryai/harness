@@ -13,9 +13,11 @@
 // runtime and those that the deployment adds. Each file of a module is
 // {"credential_variables": [...]}, and an entry of a list is the exact name of a variable, or
 // a prefix that ends in *, such as QORY_*: the form of the entries of the floor, which runKey
-// of secrets.cjs matches. The folders of the modules are those of the source tree that the
-// caller passes, and in a composed run each folder in $QORY_HARNESS_HOME/modules, where qory
-// links or copies each module of the harness.
+// of secrets.cjs matches. The folders of the modules are the module of the skill, those of
+// the source tree that the caller passes, and in a composed run each folder in <home>/modules,
+// where qory links or copies each module of the harness, with home the harness home that
+// pluginHome of core finds above the plugin folder or the skill. $QORY_HARNESS_HOME, which an
+// agent can set for a command, gives no module.
 //
 // denied-variables.json is a copy, byte for byte, of Forager's
 // contracts/forager/v1/denied-variables.json, the variables that Forager keeps from an agent.
@@ -209,19 +211,19 @@ function credentialNames(env, folders = [], pluginHome = null, plugin = null) {
   const read = new Set();
   const linked = fs.existsSync(path.join(SKILL_MODULE, MANIFEST));
   const above = linked || !pluginHome ? null : pluginHome(__dirname);
-  const module = linked || !above ? SKILL_MODULE : path.join(above, 'modules', MODULE);
+  const skillModule = linked || !above ? SKILL_MODULE : path.join(above, 'modules', MODULE);
   const home = pluginHome && plugin ? pluginHome(plugin) : above;
-  for (const folder of [module, ...folders, ...homeModules(home)]) {
+  for (const folder of [skillModule, ...folders, ...homeModules(home)]) {
     const real = realOf(folder);
     if (read.has(real)) continue;
     read.add(real);
-    const where = path.join(folder === module ? MODULE : path.basename(folder), MODULE_FILE);
+    const where = path.join(folder === skillModule ? MODULE : path.basename(folder), MODULE_FILE);
     let list;
     try {
       list = JSON.parse(fs.readFileSync(path.join(folder, MODULE_FILE), 'utf8'))[LIST];
     } catch (error) {
       const gone = error && (error.code === 'ENOENT' || error.code === 'ENOTDIR');
-      if (gone && folder !== module) continue;
+      if (gone && folder !== skillModule) continue;
       list = null;
     }
     if (!Array.isArray(list)) {
