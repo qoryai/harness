@@ -6635,6 +6635,9 @@ test('a copy or a move of a named file into a folder above the artifact folder p
     `cp -at ${above} stage/.`, `cp -Rt${above} stage/.`, `cp --target=${above} -R stage/.`,
     `cp --t ${above} -R stage/.`, `cp -R --target ${above} stage/.`,
     `install -t ${above} -m 644 "$f"`,
+    // A copy after if, while or until, which the guard reads as the command after them.
+    `if cp -R src/. ${above}; then :; fi`, `while gcp -R stage/. ${above}; do :; done`,
+    `until ! cp -R . ${above}; do :; done`,
     // A wildcard that matches a link to the artifact folder or to the step reports.
     `cp x ${path.join(path.dirname(above), `${path.basename(above)}-lin?`)}/.step-report?/`,
     `cp -R src/. ${path.join(path.dirname(above), `${path.basename(above)}-l*`)}/.step*`,
