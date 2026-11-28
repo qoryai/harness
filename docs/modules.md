@@ -301,13 +301,31 @@ offers the command. `end --offline` checks no such Source.
 ### The harness home of the checks
 
 `checks.cjs` finds the harness home from the path that started it, and from nothing else. It
-takes the plugin folder, the folder above `skills/` on that path, such as
-`<home>/claude/plugin`, `<home>/codex` or `<home>/copilot/workspace/.github`. It tries that
-folder and each folder above it, up to 6 of them. The first folder that holds `modules` as a
-folder, not a link, with `modules/core/qory-module.yaml` a regular file, is the home. The
-module and skill links that qory makes inside the home count. The path is read as it was
-started, not through those links, so a start from `<home>/modules/core` finds `<home>` too.
-`checks.cjs` reads no `QORY_HARNESS_HOME` for this, and nothing in the working folder.
+walks up from two start folders, and the first home that it finds counts:
+
+1. The plugin folder, the folder above `skills/` on the path as it was started, such as
+   `<home>/claude/plugin`, `<home>/codex`, `<home>/copilot/workspace/.github` or
+   `<home>/modules/core`. A push check starts from `<home>/modules/software-factory`.
+2. The folder above `skills/` on the real path of `skills/running-a-workflow` in the plugin
+   folder. Each skill in `.agents/skills` of a checkout is a link to `<home>/skills`, and
+   `.claude/skills` and `.gemini/skills` are links to a folder of the home, so this start is
+   in the home.
+
+Each walk tries the start folder and up to 6 folders above it. A folder with a `.git` entry
+ends the walk, so a walk never leaves a checkout. The first folder that holds `modules` as a
+folder, not a link, with `modules/core/qory-module.yaml` a regular file, and that has no
+`qory.yaml`, is the home. A harness source or a fork has a `qory.yaml`, and qory writes none
+in a home. The module links that qory makes in the home count, and so do the copies of the
+modules that qory writes for a walled run.
+
+A walled Codex run copies the skills into its Codex home, outside the harness home, and qory
+writes the file `qory-harness-home` beside `skills/` there: the absolute path of the harness
+home and a line break. When a walk reaches a folder with that file, the folder at the path
+in the file is the home if it passes the rule above; else there is no home. With no such
+file, a walled Codex run finds no home, and each check that needs one stops.
+
+`checks.cjs` reads no `QORY_HARNESS_HOME` for this, and never starts from the working
+folder: a walk from `.agents` reaches the checkout, which has `.git`, and stops there.
 `surfaces`, `commands`, the check of `## Commands`, the checks that read `roles.json` and
 `end --offline` use this home, and so does the tool guard, which starts from
 `<home>/hooks/`.

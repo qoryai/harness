@@ -1545,8 +1545,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   such as `browser-screens`. `checks.cjs surfaces --files <file>` prints each surface that
   the files of a change reach, with the module of its rule, and each file that no rule
   matches as unknown. It reads the rules only of the harness home that `checks.cjs` finds
-  from the path that started it: the plugin folder or a folder up to 6 levels above it that
-  holds `modules`, no link, with `modules/core/qory-module.yaml`. It reads none from
+  from the path that started it. It walks up to 6 levels from the plugin folder, and from
+  the real path of `skills/running-a-workflow`, which `.agents/skills` links into the home.
+  The first folder that holds `modules`, no link, with `modules/core/qory-module.yaml`, and
+  has no `qory.yaml` is the home, and a folder with `.git` ends the walk, so the harness
+  repository or a fork as your checkout is never the home. A walled Codex run reads the home
+  from `qory-harness-home` beside the skills of its Codex home. It reads none from
   `QORY_HARNESS_HOME` or the working folder.
 
 ### Changed

@@ -7024,76 +7024,204 @@ test('roles: roles.json of the harness home sets the agent of a role, else the f
   assert.equal(withHome(home, () => homeOf(path.join(tmp, `no-home-${++folders}`))), null);
 });
 
-// pluginHome walks up from the plugin folder of the path that started the script, with no
-// realpath, to the first folder that holds modules, no link, with modules/core/qory-module.yaml.
-// Each runtime has the skill running-a-workflow at its place in the home, as a link to the
-// module's source, as qory links it.
-test('plugin: the harness home is the first folder up the start path with the modules', () => {
+// composedHome composes a harness with qory, the binary that QORY names, as scripts/check.sh
+// sets it, from a copy of this repository, and returns { root, source, checkout, home }.
+// With harness false, the copy is the folder source beside the checkout, and the checkout
+// extends its stack software. With harness true, the checkout is the copy, a harness
+// repository, which extends the stack stack of itself. With outside true, the home is in
+// <root>/homes, outside the checkout, so qory copies each module of the checkout into it, as
+// it copies every module for a walled run or a hidden harness. under is a new folder that
+// takes the home in place of <root>/homes.
+function composedHome({ runtime = 'codex', harness = false, stack = 'core', outside = false,
+  under = null }) {
+  const { execFileSync } = require('node:child_process');
+  const qory = process.env.QORY;
+  assert.ok(qory, 'Set QORY to the qory binary, as scripts/check.sh does.');
+  const root = path.join(tmp, `composed-${++folders}`);
+  const checkout = path.join(root, 'checkout');
+  const source = harness ? checkout : path.join(root, 'source');
+  fs.mkdirSync(checkout, { recursive: true });
+  for (const name of ['qory.yaml', 'modules', 'stacks']) {
+    fs.cpSync(path.join(__dirname, '..', name), path.join(source, name), { recursive: true });
+  }
+  const config = path.join(checkout, 'qory.yaml');
+  fs.writeFileSync(config, harness
+    ? fs.readFileSync(config, 'utf8').replace('stack: core}', `stack: ${stack}}`)
+    : `harness: {extends: {path: '${source}', stack: software}}\n`);
+  const env = { ...process.env, HOME: root, XDG_CONFIG_HOME: root };
+  for (const dir of new Set([source, checkout])) {
+    execFileSync('git', ['init', '-q'], { cwd: dir, env });
+  }
+  const homes = under || (outside ? path.join(root, 'homes') : null);
+  const args = ['harness', 'compose', '--runtime', runtime];
+  if (homes) args.push('--home', homes);
+  execFileSync(qory, args, { cwd: checkout, env, stdio: 'pipe' });
+  if (!homes) return { root, source, checkout, home: path.join(checkout, '.qory', 'harness') };
+  const [name] = fs.readdirSync(homes).filter((one) => /^checkout-[0-9a-f]+$/.test(one));
+  return { root, source, checkout, home: path.join(homes, name) };
+}
+
+// The path of checks.cjs below a plugin folder, and of the script that a push check starts.
+const CHECKS = path.join('skills', 'running-a-workflow', 'checks.cjs');
+const PUSH = path.join('modules', 'software-factory', 'skills', 'running-a-software-workflow',
+  'workflow-checks.cjs');
+
+// homeFrom returns the home that pluginHome finds from script, the path that started it.
+function homeFrom(script) {
   const { pluginFolder, pluginHome } = require(path.join(MODULES,
     'core/skills/running-a-workflow/lib/plugin.cjs'));
-  const skill = path.join(MODULES, 'core', 'skills', 'running-a-workflow');
-  // fromSkills links running-a-workflow into <folder>/skills and returns the plugin folder of
-  // its checks.cjs, as the path that started the script gives it.
-  const fromSkills = (folder) => {
-    fs.mkdirSync(path.join(folder, 'skills'), { recursive: true });
-    fs.symlinkSync(skill, path.join(folder, 'skills', 'running-a-workflow'));
-    return pluginFolder(path.join(folder, 'skills', 'running-a-workflow', 'checks.cjs'));
-  };
-  const home = harnessHome();
-  const layouts = ['claude/plugin', 'cursor/plugin', 'codex', 'gemini',
-    'copilot/workspace/.github'];
+  return pluginHome(pluginFolder(script));
+}
+
+// Each runtime starts checks.cjs from its place in the checkout or the home. A push check
+// starts from <home>/modules/software-factory, and the tool guard from <home>/modules/core,
+// which are links to the module's source.
+test('plugin: each start path of a composed harness finds its home', () => {
   const decoy = harnessHome();
-  for (const layout of layouts) {
-    const plugin = fromSkills(path.join(home, layout));
-    assert.equal(plugin, path.join(home, layout));
-    assert.equal(pluginHome(plugin), home, layout);
-    // A QORY_HARNESS_HOME of another home changes nothing.
-    assert.equal(withHome(decoy, () => pluginHome(plugin)), home, layout);
+  for (const [runtime, places] of [
+    ['claude', ['.claude', '.qory/harness/claude/plugin']],
+    ['codex', ['.agents', '.qory/harness/codex']],
+    ['copilot', ['.agents', '.qory/harness/copilot/workspace/.github']],
+    ['any', ['.agents']],
+    ['gemini', ['.gemini', '.qory/harness/gemini']]]) {
+    const { checkout, home } = composedHome({ runtime });
+    for (const place of places) {
+      const script = path.join(checkout, place, CHECKS);
+      assert.ok(fs.existsSync(script), `${runtime}: ${place}`);
+      assert.equal(homeFrom(script), home, `${runtime}: ${place}`);
+      // A QORY_HARNESS_HOME of another home changes nothing.
+      assert.equal(withHome(decoy, () => homeFrom(script)), home, `${runtime}: ${place}`);
+    }
+    assert.equal(homeFrom(path.join(home, PUSH)), home, runtime);
+    assert.equal(homeFrom(path.join(home, 'modules', 'core', CHECKS)), home, runtime);
   }
-  const module = pluginFolder(path.join(home, 'modules', 'core', 'skills', 'running-a-workflow',
-    'checks.cjs'));
-  assert.equal(module, path.join(home, 'modules', 'core'));
-  assert.equal(pluginHome(module), home);
-  // The source tree holds modules/core/qory-module.yaml too.
-  assert.equal(pluginHome(SOURCE_PLUGIN), path.dirname(MODULES));
-  // A plugin folder 6 folders below the home finds it; one 7 folders below does not.
-  assert.equal(pluginHome(path.join(home, 'a', 'b', 'c', 'd', 'e', 'f')), home);
+});
+
+// qory copies the modules into a home outside the checkout when they lie in the checkout, and
+// every module for a walled run or a hidden harness: modules/core is then a folder.
+test('plugin: a home with copies of the modules is found from each start path', () => {
+  for (const stack of ['core', 'software']) {
+    const { checkout, home } = composedHome({ harness: true, stack, outside: true });
+    assert.ok(!fs.lstatSync(path.join(home, 'modules', 'core')).isSymbolicLink(), stack);
+    assert.ok(!fs.existsSync(path.join(checkout, '.agents')), stack);
+    const scripts = [path.join(home, 'codex', CHECKS), path.join(home, CHECKS),
+      path.join(home, 'modules', 'core', CHECKS)];
+    if (stack === 'software') scripts.push(path.join(home, PUSH));
+    for (const script of scripts) assert.equal(homeFrom(script), home, `${stack}: ${script}`);
+  }
+});
+
+// A walk tries the start and up to 6 folders above it, from a plugin folder with no skill.
+test('plugin: a walk tries the start and 6 folders above it', () => {
+  const { pluginHome } = require(path.join(MODULES,
+    'core/skills/running-a-workflow/lib/plugin.cjs'));
+  const { home } = composedHome({ runtime: 'claude' });
   const deep = path.join(home, 'a', 'b', 'c', 'd', 'e', 'f', 'g');
   fs.mkdirSync(deep, { recursive: true });
+  assert.equal(pluginHome(path.dirname(deep)), home);
   assert.equal(pluginHome(deep), null);
   // A folder whose modules is a link, or has no modules/core/qory-module.yaml, is no home, so
   // the walk goes on to the home above it.
-  const linked = path.join(home, 'linked');
-  fs.mkdirSync(linked);
-  fs.symlinkSync(path.join(decoy, 'modules'), path.join(linked, 'modules'));
-  assert.equal(pluginHome(fromSkills(path.join(linked, 'claude', 'plugin'))), home);
-  const bare = path.join(home, 'bare');
-  fs.mkdirSync(path.join(bare, 'modules', 'core'), { recursive: true });
-  assert.equal(pluginHome(fromSkills(path.join(bare, 'claude', 'plugin'))), home);
-  fs.mkdirSync(path.join(bare, 'modules', 'core', 'qory-module.yaml'));
-  assert.equal(pluginHome(path.join(bare, 'claude', 'plugin')), home);
-  // A layout in no home has none.
-  const none = path.join(tmp, `no-home-${++folders}`);
-  assert.equal(pluginHome(fromSkills(path.join(none, 'claude', 'plugin'))), null);
+  const linked = path.join(home, 'linked', 'claude', 'plugin');
+  fs.mkdirSync(linked, { recursive: true });
+  fs.symlinkSync(path.join(home, 'modules'), path.join(home, 'linked', 'modules'));
+  assert.equal(pluginHome(linked), home);
+  const bare = path.join(home, 'bare', 'claude', 'plugin');
+  fs.mkdirSync(bare, { recursive: true });
+  fs.mkdirSync(path.join(home, 'bare', 'modules', 'core'), { recursive: true });
+  assert.equal(pluginHome(bare), home);
+  fs.mkdirSync(path.join(home, 'bare', 'modules', 'core', 'qory-module.yaml'));
+  assert.equal(pluginHome(bare), home);
 });
 
-// A runtime starts checks.cjs through the link of the skill in its plugin folder: the script
-// finds the home from that path, not from the source that the link leads to.
-test('plugin: checks.cjs started through the link of a runtime reads its home', () => {
+// The harness repository, or a fork, as the checkout holds modules/core/qory-module.yaml: the
+// walk from .agents stops at its .git and skips it for its qory.yaml, and a checkout with the
+// modules and no qory.yaml is no home either, for its .git.
+test('plugin: a checkout with the modules of a harness is never the home', () => {
   const { spawnSync } = require('node:child_process');
-  const { home, work, deps } = surfaceSetup({ files: ['app/orders/route.ts'] });
+  const { checkout, home } = composedHome({ harness: true });
+  fs.mkdirSync(path.join(checkout, 'modules', 'decoy-module'));
+  fs.writeFileSync(path.join(checkout, 'modules', 'decoy-module', 'surface-rules.json'),
+    JSON.stringify(DECOY_RULES['decoy-module']));
+  const script = path.join(checkout, '.agents', CHECKS);
+  assert.equal(homeFrom(script), home);
+  fs.writeFileSync(path.join(checkout, 'files.txt'), 'a.ts\n');
+  const run = spawnSync(process.execPath, [script, 'surfaces', '--files', 'files.txt'],
+    { cwd: checkout, env: { ...process.env, QORY_HARNESS_HOME: checkout }, encoding: 'utf8',
+      timeout: 20000 });
+  assert.equal(run.status, 0, `${run.stdout}${run.stderr}`);
+  assert.match(run.stdout, /: no module has surface rules, so each file is unknown\.\n$/);
+  // A checkout with the modules and no qory.yaml.
+  const plain = composedHome({ runtime: 'codex' });
+  fs.cpSync(path.join(plain.source, 'modules'), path.join(plain.checkout, 'modules'),
+    { recursive: true });
+  fs.renameSync(path.join(plain.checkout, 'qory.yaml'), path.join(plain.root, 'qory.yaml'));
+  assert.equal(homeFrom(path.join(plain.checkout, '.agents', CHECKS)), plain.home);
+});
+
+// A start through the link of modules/core may reach the module's source: with no .git, its
+// qory.yaml keeps it from being the home.
+test('plugin: a harness source with no .git is no home', () => {
+  const { pluginHome } = require(path.join(MODULES,
+    'core/skills/running-a-workflow/lib/plugin.cjs'));
+  const { source, home } = composedHome({ runtime: 'codex' });
+  fs.renameSync(path.join(source, '.git'), path.join(source, 'git-moved'));
+  const real = fs.realpathSync(path.join(home, 'modules', 'core'));
+  assert.equal(real, path.join(source, 'modules', 'core'));
+  assert.equal(pluginHome(real), null);
+});
+
+// A home inside another home: the walk finds the inner one first.
+test('plugin: a home inside a home finds the inner home', () => {
+  const outer = composedHome({ harness: true, stack: 'software', outside: true });
+  const inner = composedHome({ runtime: 'codex', under: path.join(outer.home, 'inner') });
+  assert.ok(inner.home.startsWith(`${outer.home}${path.sep}`));
+  for (const script of [path.join(inner.home, 'codex', CHECKS),
+    path.join(inner.home, 'modules', 'core', CHECKS), path.join(inner.home, PUSH)]) {
+    assert.equal(homeFrom(script), inner.home, script);
+  }
+});
+
+// qory copies the skills of a walled Codex run into the Codex home, out of the harness home,
+// and writes qory-harness-home beside skills/ with the path of the harness home.
+test('plugin: the Codex home of a walled run finds the home in qory-harness-home', () => {
+  const { root, checkout, home } = composedHome({ harness: true, stack: 'software',
+    outside: true });
+  const codex = path.join(root, 'codex-home');
+  fs.cpSync(path.join(home, 'codex', 'skills'), path.join(codex, 'skills'),
+    { recursive: true, dereference: true });
+  const script = path.join(codex, CHECKS);
+  assert.equal(homeFrom(script), null);
+  const file = path.join(codex, 'qory-harness-home');
+  for (const [text, found] of [[`${home}\n`, home], [home, home], [`${home}\n\n`, null],
+    [`${root}\n`, null], [`${checkout}\n`, null], ['checkout/.qory/harness\n', null]]) {
+    fs.writeFileSync(file, text);
+    assert.equal(homeFrom(script), found, JSON.stringify(text));
+  }
+  // A link in the place of the file, and a file above the size limit, give no home.
+  fs.renameSync(file, path.join(root, 'moved'));
+  fs.writeFileSync(path.join(root, 'target'), `${home}\n`);
+  fs.symlinkSync(path.join(root, 'target'), file);
+  assert.equal(homeFrom(script), null);
+  fs.renameSync(file, path.join(root, 'moved-link'));
+  fs.writeFileSync(file, `${home}${' '.repeat(5000)}`);
+  assert.equal(homeFrom(script), null);
+});
+
+// A runtime of .agents/skills starts checks.cjs through the link of the skill: the script
+// finds the home through that link, as a process with a QORY_HARNESS_HOME of another home.
+test('plugin: checks.cjs started from .agents/skills reads the home of the link', () => {
+  const { spawnSync } = require('node:child_process');
   const decoy = surfaceSetup({ files: ['a.ts'], rules: DECOY_RULES });
-  for (const layout of ['codex', 'copilot/workspace/.github']) {
-    fs.mkdirSync(path.join(home, layout, 'skills'), { recursive: true });
-    fs.symlinkSync(path.join(MODULES, 'core', 'skills', 'running-a-workflow'),
-      path.join(home, layout, 'skills', 'running-a-workflow'));
-    const script = path.join(home, layout, 'skills', 'running-a-workflow', 'checks.cjs');
-    const run = spawnSync(process.execPath, [script, 'surfaces', '--files', 'files.txt'],
-      { cwd: work, env: { ...deps.env, QORY_HARNESS_HOME: decoy.home }, encoding: 'utf8',
-        timeout: 20000 });
-    assert.equal(run.status, 0, `${layout}: ${run.stdout}${run.stderr}`);
-    assert.equal(run.stdout.split('\n')[0],
-      'Surface: program-interface, from the rules of example-web: 1 file of the change.', layout);
+  for (const runtime of ['codex', 'copilot', 'any']) {
+    const { checkout } = composedHome({ runtime });
+    fs.writeFileSync(path.join(checkout, 'files.txt'), 'a.ts\n');
+    const run = spawnSync(process.execPath, [path.join(checkout, '.agents', CHECKS), 'surfaces',
+      '--files', 'files.txt'], { cwd: checkout, encoding: 'utf8', timeout: 20000,
+      env: { ...process.env, QORY_HARNESS_HOME: decoy.home } });
+    assert.equal(run.status, 0, `${runtime}: ${run.stdout}${run.stderr}`);
+    assert.match(run.stdout, /: no module has surface rules, so each file is unknown\.\n$/,
+      runtime);
   }
 });
 

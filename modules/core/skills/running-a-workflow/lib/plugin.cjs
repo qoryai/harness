@@ -23,23 +23,55 @@ function pluginFolders(plugin) {
   return folders;
 }
 
-// The most folders above the plugin folder that pluginHome tries.
+// The most folders above the start folder that pluginHome tries on each walk.
 const HOME_LEVELS = 6;
 
-// pluginHome returns the harness home of plugin, a plugin folder, or null. plugin is the folder
-// that pluginFolder takes from the path that started the script, so it is in the home that qory
-// composed for the session. pluginHome tries plugin, then each folder above it, up to
-// HOME_LEVELS of them. It takes path.dirname of the path, with no realpath, because qory links
-// each module and skill of a home to its source, and the real path of the source is in no home.
-// The first folder that holds modules as a folder, not a link, with
-// modules/core/qory-module.yaml a regular file, is the home: <home>/modules/<module>,
-// <home>/claude/plugin, <home>/codex and the plugin folder below <home>/copilot all find it. The
-// module links below modules count, so qory-module.yaml is read through the link of core.
-// pluginHome reads no variable, such as QORY_HARNESS_HOME, and nothing in the working folder.
+// The file beside skills/ in the Codex home of a walled run, where qory copies the skills out
+// of the harness home: the absolute path of the harness home and a line break.
+const HOME_FILE = 'qory-harness-home';
+// The most bytes of HOME_FILE that pluginHome reads.
+const HOME_FILE_BYTES = 4096;
+
+// pluginHome returns the harness home of plugin, the plugin folder that pluginFolder takes
+// from the path that started the script, or null. It walks up from two starts, and the first
+// home wins:
+// 1. plugin itself, with no realpath, which finds the home from <home>/claude/plugin,
+//    <home>/codex, the plugin folder below <home>/copilot and <home>/modules/<module>, where
+//    the start of a push check and of the tool guard is: modules/<module> is a link to the
+//    module's source, which is in no home.
+// 2. The real path of plugin/skills/running-a-workflow, the skill of this script, which every
+//    runtime has: the skills of .agents/skills in the checkout are links to <home>/skills, and
+//    .claude/skills and .gemini/skills are links to a folder of the home. The plugin folder
+//    of that path is the start.
+// A walk tries the start and up to HOME_LEVELS folders above it. A folder with a .git entry
+// ends the walk, so it never climbs out of a checkout. The first folder that isHome accepts
+// is the home. A folder with HOME_FILE ends the search: its path is the home if isHome
+// accepts it, else there is none. pluginHome reads no variable, such as QORY_HARNESS_HOME,
+// and nothing in the working folder.
 function pluginHome(plugin) {
-  let folder = plugin;
+  const starts = [plugin];
+  try {
+    const skill = fs.realpathSync(path.join(plugin, 'skills', 'running-a-workflow'));
+    const start = path.dirname(path.dirname(skill));
+    if (start !== plugin) starts.push(start);
+  } catch {
+    // No skill folder: the walk from plugin alone.
+  }
+  for (const start of starts) {
+    const found = walk(start);
+    if (found) return found.home;
+  }
+  return null;
+}
+
+// walk returns { home } for the first home from start, with home null when a HOME_FILE
+// leads to no home, or null when the walk finds none.
+function walk(start) {
+  let folder = start;
   for (let level = 0; level <= HOME_LEVELS; level += 1) {
-    if (isHome(folder)) return folder;
+    if (holds(folder, '.git')) return null;
+    if (isHome(folder)) return { home: folder };
+    if (holds(folder, HOME_FILE)) return { home: homeFile(path.join(folder, HOME_FILE)) };
     const parent = path.dirname(folder);
     if (parent === folder) return null;
     folder = parent;
@@ -47,13 +79,40 @@ function pluginHome(plugin) {
   return null;
 }
 
+// homeFile returns the path that file has, a HOME_FILE, when file is a regular file, not a
+// link, of at most HOME_FILE_BYTES with an absolute path and at most one line break at the
+// end, and that path is a home. Else it returns null.
+function homeFile(file) {
+  try {
+    const stat = fs.lstatSync(file);
+    if (!stat.isFile() || stat.size > HOME_FILE_BYTES) return null;
+    const text = fs.readFileSync(file, 'utf8');
+    const home = text.endsWith('\n') ? text.slice(0, -1) : text;
+    return path.isAbsolute(home) && isHome(home) ? home : null;
+  } catch {
+    return null;
+  }
+}
+
+// holds returns whether folder has an entry name of any type, a link included.
+function holds(folder, name) {
+  try {
+    fs.lstatSync(path.join(folder, name));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // isHome returns whether folder holds modules as a folder, not a link, and
-// modules/core/qory-module.yaml as a regular file. statSync follows links on purpose: qory
+// modules/core/qory-module.yaml as a regular file, and has no qory.yaml: a harness source or
+// a fork has one, and qory writes none in a home. statSync follows links on purpose: qory
 // links each module of a home to its source, so a link to a regular file counts.
 function isHome(folder) {
   try {
     return fs.lstatSync(path.join(folder, 'modules')).isDirectory() &&
-      fs.statSync(path.join(folder, 'modules', 'core', 'qory-module.yaml')).isFile();
+      fs.statSync(path.join(folder, 'modules', 'core', 'qory-module.yaml')).isFile() &&
+      !holds(folder, 'qory.yaml');
   } catch {
     return false;
   }
