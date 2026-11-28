@@ -283,9 +283,10 @@ module.exports = (lib) => {
       if (Date.now() >= cap) return notRun(NOT_RUN);
       swapped = changes([check, ...support]);
       if (swapped.length) return notRun(UNSAFE);
+      // shortcut: the lock has no format of a check yet, so the file is read as JUnit XML.
       const got = runner.locked({ cwd: work.top, criterion: check.criterion,
-        command: check.command, resultFile, minutes, log: record.log(at), env: io.env,
-        minuteMs: io.minuteMs, cap, proc: io.proc });
+        command: check.command, resultFile, format: 'junit', minutes, log: record.log(at),
+        env: io.env, minuteMs: io.minuteMs, cap, proc: io.proc });
       byCheck[at] = got.findings;
       return {
         criterion: check.criterion, path: secrets.shown(check.path, values),
