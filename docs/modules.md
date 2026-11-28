@@ -4669,9 +4669,10 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     its ASCII letters in either case;
   - `blank` requires 1 to 16 spaces or tabs after the prefix;
   - `word_start` requires that the prefix starts the text, or comes right after a byte that
-    is no ASCII letter, digit or `_`, or right after the end of an escape: `\` and a
-    letter, `\u` and 4 hex digits, `\x` and 2 hex digits, or `%` and 2 hex digits, such as
-    `\n` or `%3D`; of the default shapes, only the generic `sk-` key has it;
+    is no ASCII letter, digit or `_`, or right after the end of an escape: `\` and a letter,
+    `\` and 1 to 4 octal digits of any value, `\u` and 4 hex digits, `\x` and 2 hex digits,
+    or `%` and 2 hex digits, such as `\n`, `\42` or `%3D`; of the default shapes, only the
+    generic `sk-` key has it;
   - the alphabet, the exact bytes of the token, of printable ASCII without a space: ranges
     such as `A-Z` and single characters, where a `-` is the end of a range or the last
     character, such as `A-Za-z0-9_-`;

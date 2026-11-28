@@ -1569,6 +1569,14 @@ test('key shapes: word_start finds the generic sk- key only where a word starts'
   for (const before of ['\\n', '\\t', '\n', '=', '\\x3d', 'api_key%3D', '\\u003d']) {
     assert.equal(secrets.scanLine(`${before}sk-${'a'.repeat(20)}`, []), kind, before);
   }
+  // So is \ and 1 to 4 octal digits, of any value, as a C string or printf writes " as \42.
+  for (const before of ['\\42', '\\0042', '\\400', 'x\\7', 'x\\377']) {
+    assert.equal(secrets.scanLine(`${before}sk-${'a'.repeat(20)}`, []), kind, before);
+  }
+  // A digit that is no octal one, a fifth octal digit and a letter before sk- are no start.
+  for (const before of ['\\9', '\\00042', '\\048', 'x', '\\0/2', '0042']) {
+    assert.equal(secrets.scanLine(`${before}sk-${'a'.repeat(20)}`, []), null, before);
+  }
   assert.deepEqual(DEFAULT_SHAPES.filter((shape) => shape.word_start).map((shape) => shape.prefix),
     ['sk-']);
 });

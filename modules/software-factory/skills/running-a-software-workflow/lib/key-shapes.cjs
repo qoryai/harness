@@ -62,10 +62,12 @@ function alphabetOf(text) {
 const hex = (code) => `\\x${code.toString(16).padStart(2, '0')}`;
 
 // The start of a word, before the prefix of a shape with word_start: the start of the text, a
-// byte that is no ASCII letter, digit or _, or the end of an escape: \ and a letter, \u and 4
-// hex digits, \x and 2 hex digits, or % and 2 hex digits, such as \n, \x3d or %3D.
-const WORD_START = String.raw`(?:(?<![A-Za-z0-9_])|(?<=\\[A-Za-z])|(?<=\\u[0-9A-Fa-f]{4})|` +
-  String.raw`(?<=\\x[0-9A-Fa-f]{2})|(?<=%[0-9A-Fa-f]{2}))`;
+// byte that is no ASCII letter, digit or _, or the end of an escape: \ and a letter, \ and 1
+// to 4 octal digits, \u and 4 hex digits, \x and 2 hex digits, or % and 2 hex digits, such as
+// \n, \42, \0042, \x3d or %3D. As in Forager, the octal digits have no cap on their value,
+// so \400 counts too.
+const WORD_START = String.raw`(?:(?<![A-Za-z0-9_])|(?<=\\[A-Za-z])|(?<=\\[0-7]{1,4})|` +
+  String.raw`(?<=\\u[0-9A-Fa-f]{4})|(?<=\\x[0-9A-Fa-f]{2})|(?<=%[0-9A-Fa-f]{2}))`;
 
 // compile returns { kind, pattern } of shape: the words "a key of the shape <name>" and one
 // RegExp without flags. With any_case, each letter of the prefix matches in both cases, as
