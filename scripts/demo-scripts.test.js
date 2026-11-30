@@ -202,10 +202,15 @@ test('a stack with browser-screens: Shape still writes demo scenarios', () => {
   assert.match(got.build.lines[0], /^Write the demo script of scenario-1, scenario-2/);
 });
 
+// The allow rule on Claude Code of the agent of the module developers.
+const TYPED_RULE = 'Agent(harness:typed-developer)';
+
 // composed returns the checkout of a harness that qory composed from a copy of this repository
 // with the stack name, software by default, without the module browser-screens when
-// withModule is false. The binary is the one that QORY names, as scripts/check.sh sets it.
-function composed(withModule, name = 'software') {
+// withModule is false, and with the checkout's module developers, which provides the role
+// developer, when developers is true. The binary is the one that QORY names, as
+// scripts/check.sh sets it.
+function composed(withModule, { name = 'software', developers = false } = {}) {
   const qory = process.env.QORY;
   assert.ok(qory, 'Set QORY to the qory binary, as scripts/check.sh does.');
   const root = fresh();
@@ -221,8 +226,21 @@ function composed(withModule, name = 'software') {
   const kept = lines.filter((line) => withModule || line !== '  - name: browser-screens');
   assert.equal(kept.length === lines.length, withModule);
   fs.writeFileSync(stack, kept.join('\n'));
-  fs.writeFileSync(path.join(checkout, 'qory.yaml'),
-    `harness: {extends: {path: '${home.replace(/'/g, "''")}', stack: ${name}}}\n`);
+  const modules = developers ? '\n  modules: [{source: {path: developers}}]' : '';
+  fs.writeFileSync(path.join(checkout, 'qory.yaml'), 'harness:\n' +
+    `  extends: {path: '${home.replace(/'/g, "''")}', stack: ${name}}${modules}\n`);
+  if (developers) {
+    const module = path.join(checkout, 'developers');
+    fs.mkdirSync(path.join(module, 'agents'), { recursive: true });
+    fs.writeFileSync(path.join(module, 'qory-module.yaml'), 'apiVersion: qory.dev/v1alpha1\n' +
+      'name: developers\ndescription: A technology module.\n' +
+      'provides:\n  agents:\n    developer: typed-developer\n');
+    fs.writeFileSync(path.join(module, 'agents/typed-developer.md'), '---\n' +
+      'name: typed-developer\ndescription: Changes the code of one step.\n---\n\nChange it.\n');
+    fs.mkdirSync(path.join(module, 'settings/claude'), { recursive: true });
+    fs.writeFileSync(path.join(module, 'settings/claude/settings.json'),
+      `${JSON.stringify({ permissions: { allow: [TYPED_RULE] } })}\n`);
+  }
   const env = { ...process.env, HOME: root, XDG_CONFIG_HOME: root };
   for (const dir of [home, checkout]) execFileSync('git', ['init', '-q'], { cwd: dir, env });
   execFileSync(qory, ['harness', 'compose', '--runtime', 'claude'], { cwd: checkout, env });
@@ -236,12 +254,12 @@ test('a composed harness has a row in roles.json for each role of one agent', ()
     '.qory/harness/roles.json'), 'utf8')).roles.filter((row) => !row.group);
   const agents = Object.fromEntries(rows.map((row) => [row.role, `${row.agent} from ${row.from}`]));
   assert.deepEqual(agents, {
-    'agents/explorer': 'code-explorer from provides software-factory',
+    'agents/explorer': 'code-explorer from base',
     'agents/spec-review': 'spec-reviewer from provides software-factory',
     'agents/planner': 'build-planner from provides software-factory',
     'agents/check-writer': 'acceptance-check-writer from provides software-factory',
-    'agents/developer': 'software-developer from provides software-factory',
-    'agents/debugger': 'software-debugger from provides software-factory',
+    'agents/developer': 'software-developer from base',
+    'agents/debugger': 'software-debugger from base',
     'agents/demo-author': 'browser-demo-author from provides browser-screens',
   });
   assert.equal(rows.length, 7);
@@ -266,7 +284,7 @@ test('a composed harness allows each agent that roles.json names, in each stack'
   assert.ok(names.includes('software'), names.join(', '));
   const all = [];
   for (const name of names) {
-    const checkout = composed(true, name);
+    const checkout = composed(true, { name });
     const rows = JSON.parse(fs.readFileSync(path.join(checkout, '.qory/harness/roles.json'),
       'utf8')).roles;
     const settings = path.join(checkout, '.claude/settings.json');
@@ -281,6 +299,36 @@ test('a composed harness allows each agent that roles.json names, in each stack'
   }
   // The stacks have rows of a single role and rows of a group role, so the test covers both.
   assert.ok(all.some((row) => row.group) && all.some((row) => !row.group));
+});
+
+// The stack binds the roles that a technology module may replace, so a module that provides
+// one of them replaces the stack's agent, and the compose does not stop on two providers.
+test('a composed harness takes the stack\'s agents, or the one that a module provides', () => {
+  const roles = (checkout) => Object.fromEntries(JSON.parse(fs.readFileSync(
+    path.join(checkout, '.qory/harness/roles.json'), 'utf8')).roles
+    .filter((row) => !row.group).map((row) => [row.role, `${row.agent} from ${row.from}`]));
+  const stack = {
+    'agents/explorer': 'code-explorer from base',
+    'agents/spec-review': 'spec-reviewer from provides software-factory',
+    'agents/planner': 'build-planner from provides software-factory',
+    'agents/check-writer': 'acceptance-check-writer from provides software-factory',
+    'agents/developer': 'software-developer from base',
+    'agents/debugger': 'software-debugger from base',
+    'agents/demo-author': 'browser-demo-author from provides browser-screens',
+  };
+  assert.deepEqual(roles(composed(true)), stack);
+  const checkout = composed(true, { developers: true });
+  assert.deepEqual(roles(checkout),
+    { ...stack, 'agents/developer': 'typed-developer from provides developers' });
+  const skill = fs.readFileSync(path.join(checkout,
+    '.claude/skills/workflow-implement-changes/SKILL.md'), 'utf8');
+  assert.ok(skill.includes('The developer is typed-developer, and the debugger is ' +
+    'software-debugger.'));
+  // The allow rule that the module ships reaches the settings of the checkout and of a run.
+  for (const file of ['.claude/settings.json', '.qory/harness/claude/settings.json']) {
+    const allow = JSON.parse(fs.readFileSync(path.join(checkout, file), 'utf8')).permissions.allow;
+    assert.ok(allow.includes(TYPED_RULE), file);
+  }
 });
 
 test('demo surface in a composed harness: the line follows the module browser-screens', () => {
