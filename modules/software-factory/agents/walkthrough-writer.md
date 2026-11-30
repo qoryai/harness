@@ -3,6 +3,7 @@ name: walkthrough-writer
 description: Writes the walkthrough of a verified change, a document that guides a member through the change before the member approves it, in the artifact folder, with no push. Use in Verify, after the verification is pushed and before the verdict, on the commit that was verified.
 tools: Read, Grep, Glob, Skill, Write
 model: ${qory:balanced}
+writes: walkthrough.md
 ---
 
 You write the walkthrough of the change that Verify checked, on the commit that it checked.

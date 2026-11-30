@@ -42,7 +42,8 @@ Use the members below. Any may be missing and others may exist: never fail on th
   `destinations` only in its copied folder, as the next member lists. The run cannot reach
   that system: never fetch an address on it. Take the place from `target` only, never
   from `ticket.external_ref`, which is opaque, so never parse it, or `ticket.collection`.
-  When `target` is missing, do not invent a place, and read nothing in the working folder.
+  When `target` is missing, do not invent a place, and read nothing in the working folder,
+  unless your start gives the line "Working folder: read".
 - `destinations`: the places that the workspace works on. Each has `id`, such as
   `tg_8k2m4n6p8q0r2s4t`, and `target`: `target.collection`, and `target.address` with
   `system` and `path` when the place has an address. The run copies the files of a

@@ -56,13 +56,15 @@ function fenced(text) {
 
 test('the skill starts the code explorer, the build planner and the plan reviewer in that order', () => {
   const text = skill('workflow-plan-the-build');
-  const at = ['agents/explorer', 'agents/build-planner', 'agents/plan-reviewer']
+  const at = ['agents/explorer', 'agents/planner', 'agents/plan-reviewer']
     .map((name) => text.search(new RegExp(`start \\$\\{qory:${name}\\}`, 'i')));
   assert.ok(at.every((place) => place > 0), `a reference is missing: ${at}`);
   assert.deepEqual([...at].sort((a, b) => a - b), at);
-  // The stack binds the role explorer to the agent code-explorer.
+  // The stack binds the role explorer to the agent code-explorer, and the role planner is
+  // build-planner.
   assert.match(read(ROOT, 'stacks/software/qory-stack.yaml'),
     /\nbind:\n {2}agents:\n {4}explorer: code-explorer\n/);
+  assert.match(read(SOFTWARE, 'qory-module.yaml'), /\n {4}planner: build-planner\n/);
   assert.match(text, /This workflow requires subagents\./);
 });
 
@@ -286,6 +288,57 @@ test('exploring-code keeps the form of its Report, so checking-proposals still r
   assert.match(skill('exploring-code'), /\n## For a build plan\n/);
 });
 
+test('plan-the-build has code-explorer, build-planner and plan-reviewer read the checkout', () => {
+  const flat = (text) => text.replace(/\s+/g, ' ');
+  // The checkout is the target also of a run with no target in the input file.
+  const workflow = flat(skill('workflow-plan-the-build'));
+  assert.match(workflow,
+    /Then start \$\{qory:agents\/explorer\} with [^.]*, the line "Working folder: read", and/);
+  // Also each start that a section of running-a-workflow asks for, such as a fix.
+  assert.ok(workflow.includes('Give the line "Working folder: read" at each start of the code ' +
+    'explorer, the planner, the plan reviewer and the questions writer, whatever its reason'));
+  // Every start of an agent that loads exploring-code has the line, also a start once more.
+  // The agents of the roles that software-factory provides and that the stack binds.
+  const provided = Object.fromEntries([read(SOFTWARE, 'qory-module.yaml'),
+    read(ROOT, 'stacks/software/qory-stack.yaml')].flatMap((text) => [...text
+    .matchAll(/^ {4}([a-z-]+): ([a-z-]+)$/gm)]).map((match) => [match[1], match[2]]));
+  const explores = (name) => {
+    const file = path.join(SOFTWARE, 'agents', `${provided[name] || name}.md`);
+    return fs.existsSync(file) && read(file).includes('${qory:skills/exploring-code}');
+  };
+  const starts = [...workflow.matchAll(/start \$\{qory:agents\/([a-z-]+)\}([^.]*)/gi)]
+    .filter((match) => explores(match[1]))
+    .concat([...workflow.matchAll(/start the planner once more([^.]*)/gi)]
+      .map((match) => [match[0], 'planner', match[1]]));
+  assert.deepEqual(starts.map((match) => match[1]).sort(),
+    ['explorer', 'plan-reviewer', 'planner', 'planner']);
+  for (const [start, , rest] of starts) {
+    assert.ok(rest.includes('the line "Working folder: read"'), start);
+  }
+  // reading-the-work, which these agents load before exploring-code, makes the same exception.
+  assert.ok(flat(read(CORE, 'skills/reading-the-work/SKILL.md')).includes('read nothing in ' +
+    'the working folder, unless your start gives the line "Working folder: read".'));
+  const files = flat(section(skill('exploring-code'), "The target's files"));
+  for (const rule of ['With "Working folder: read", read it.', 'With "Working folder: only ' +
+    'with a target", or with no such line, read nothing in it when the input file has no ' +
+    '`target`.']) assert.ok(files.includes(rule), rule);
+  assert.ok(flat(agent('code-explorer')).includes('When you got a line "Working folder:", ' +
+    'follow it on what to read, as `exploring-code` lists.'));
+  assert.ok(files.includes('Any other value counts as no such line.'));
+  const stops = flat(section(agent('code-explorer'), 'Stop conditions'));
+  const none = 'If you read nothing in the working folder, as `exploring-code` lists for the ' +
+    'line "Working folder:" or for no such line, and you got no line under "Destinations:", ';
+  assert.ok(stops.includes(`${none}list \`- nothing: no target\` under "What you searched:".`));
+  assert.ok(stops.includes(`${none}or the target has no files, report that under "What the ` +
+    'files cannot show", and do not report `blocked`.'));
+  for (const name of ['build-planner', 'plan-reviewer']) {
+    assert.ok(flat(agent(name)).includes('the line "Working folder:",'), name);
+  }
+  // The caller sets the rule: the skill and the agent name no workflow.
+  assert.doesNotMatch(skill('exploring-code'), /plan-the-build|\bExplore\b/);
+  assert.doesNotMatch(agent('code-explorer'), /plan-the-build|\bExplore\b/);
+});
+
 test('planning-builds states the form of the Criteria cell, the Files rule and the App address', () => {
   const text = skill('planning-builds');
   assert.ok(text.includes('`AC-<N>, "<the criterion\'s first sentence>"`'));
@@ -423,7 +476,13 @@ case "$1 $2" in
   *) exit 9;;
   esac
   cd '${w.store}' || exit 1
-  '${process.execPath}' "$program" push "$3" "$4" >&2 || exit 1
+  # qory gives the push check of a run the copy of inputs.json, here push-inputs.json.
+  if [ -f '${w.bin}/push-inputs.json' ]; then
+    '${process.execPath}' "$program" push "$3" --inputs '${w.bin}/push-inputs.json' "$4" >&2 ||
+      exit 1
+  else
+    '${process.execPath}' "$program" push "$3" "$4" >&2 || exit 1
+  fi
   n=0
   for dir in "$3"/main/v*; do [ -d "$dir" ] && n=$((n + 1)); done
   n=$((n + 1))
@@ -555,6 +614,73 @@ function begin(w, call) {
   assert.equal(begun.status, 0, begun.out);
   assert.match(begun.lines[0], /^Run plan as pass 1: start its agent, then run step end\.$/);
 }
+
+// pushInputs writes the copy of inputs.json that the stub gives the push check, with qory as
+// its member qory and no extensions, or no copy when qory is null.
+function pushInputs(w, qory) {
+  const file = path.join(w.bin, 'push-inputs.json');
+  if (qory === null) {
+    if (fs.existsSync(file)) fs.renameSync(file, `${file}.off-${++folders}`);
+    return;
+  }
+  fs.writeFileSync(file, JSON.stringify({ qory: { harness_extensions: {}, ...qory } }));
+}
+
+// ---- The workflow that may push a build plan -----------------------------------------------
+
+test('only a session of plan-the-build pushes a build plan: another workflow is stopped', () => {
+  const w = work();
+  const call = session(w);
+  const file = path.join(w.artifacts, 'build-plan.md');
+  fs.writeFileSync(file, planOf(7));
+  const versions = () => {
+    const dir = path.join(w.store, 'build-plan', 'main');
+    return fs.existsSync(dir) ? fs.readdirSync(dir).length : 0;
+  };
+  const push = () => qory(w, call, 'artifact', 'push', 'build-plan', file);
+  for (const name of ['implement-changes', 'review-changes', 'triage-review',
+    'write-acceptance-checks']) {
+    pushInputs(w, { workflow: { name, judges: true } });
+    const stopped = push();
+    assert.notEqual(stopped.status, 0, stopped.err);
+    assert.equal(stopped.err.split('\n')[0], `Leave the build plan to plan-the-build: ${name} ` +
+      'may not push one.');
+    assert.equal(versions(), 0);
+  }
+  // A copy of inputs.json that names no workflow fails closed.
+  for (const qory of [{}, { workflow: {} }, { workflow: { name: 7 } }, { workflow: 'x' }]) {
+    pushInputs(w, qory);
+    const stopped = push();
+    assert.notEqual(stopped.status, 0, stopped.err);
+    assert.deepEqual(stopped.err.split('\n').slice(0, 2), ['Leave the build plan to ' +
+      'plan-the-build: only its session may push one.', '  The inputs have no workflow name, ' +
+      'so the push check cannot tell which workflow pushes it.']);
+    assert.equal(versions(), 0);
+  }
+  // A copy of inputs.json that cannot be read fails closed, with a cause that says so.
+  fs.writeFileSync(path.join(w.bin, 'push-inputs.json'), '{ not json');
+  const unread = push();
+  assert.notEqual(unread.status, 0, unread.err);
+  const [fix, cause] = unread.err.split('\n');
+  assert.equal(fix, 'Leave the build plan to plan-the-build: only its session may push one.');
+  assert.match(cause, /^ {2}The inputs file cannot be read: .+, so the push check cannot tell /);
+  assert.equal(versions(), 0);
+  // A push of plan-the-build is stored, and so is a push without the copy, outside a run.
+  pushInputs(w, { workflow: { name: 'plan-the-build', judges: true } });
+  const planned = push();
+  assert.equal(planned.status, 0, planned.err);
+  assert.equal(versions(), 1);
+  pushInputs(w, null);
+  const outside = push();
+  assert.equal(outside.status, 0, outside.err);
+  assert.equal(versions(), 2);
+  // The check of a session reads no workflow: check build-plan with --inputs finds nothing.
+  const inputs = path.join(fresh('in'), 'inputs.json');
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {},
+    workflow: { name: 'implement-changes' } } }));
+  const checked = call('check', 'build-plan', '--inputs', inputs, file);
+  assert.equal(checked.status, 0, checked.out);
+});
 
 // ---- A session of 7 deliverables, and one of 8 ---------------------------------------------
 
@@ -711,8 +837,9 @@ function withPlan(w) {
 // folder of w.
 function withLock(w) {
   const lock = { criteria: { version: 1 }, start_commit: 'a'.repeat(40), commit: 'b'.repeat(40),
-    checks: [{ criterion: 'ac-1', path: 'tests/part-1.test.ts', command: 'npm test',
-      failed_with: 1, sha256: H, criterion_sha256: H }] };
+    checks: [{ criterion: 'ac-1', path: 'tests/part-1.test.ts',
+      command: 'npm test -- tests/part-1.test.ts', failed_with: 1, sha256: H,
+      criterion_sha256: H }] };
   version(w.artifacts, 'acceptance-lock', 1, 'acceptance-lock.json', JSON.stringify(lock));
   listVersion(path.join(w.artifacts, 'index.json'), 'acceptance-lock', 1, 'run-0');
 }

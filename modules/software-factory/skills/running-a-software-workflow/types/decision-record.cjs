@@ -14,7 +14,7 @@ module.exports = (lib) => {
 
   const NO_CHOICE = 'The spec leaves no technical choice open.';
 
-  // writing-decisions (SKILL.md:108: "the record at most 2"): at most 2
+  // writing-decisions (SKILL.md:110: "the record at most 2"): at most 2
   // Mermaid diagrams in decisions that are not removed.
   const MAX_DIAGRAMS = 2;
 
@@ -144,7 +144,7 @@ module.exports = (lib) => {
   }
 
   // blocksFinding returns the first rule that the Mermaid blocks of a decision break, as
-  // writing-decisions (SKILL.md:121: "Write the diagram in a") lists them, or null.
+  // writing-decisions (SKILL.md:123: "Write the diagram in a") lists them, or null.
   function blocksFinding(id, decision) {
     if (!decision.diagrams) return null;
     if (decision.unclosed) {
@@ -180,7 +180,7 @@ module.exports = (lib) => {
     // writing-decisions (SKILL.md:32-48, 80-81: "Use this form, in this order"): ## Decisions only,
     // each decision with its items in order, or only its reason when removed. The no-choice line
     // alone only
-    // checking-decisions (SKILL.md:77, 99: "The spec leaves no technical choice open.") has.
+    // checking-decisions (SKILL.md:78, 100: "The spec leaves no technical choice open.") has.
     run.did('sections');
     const parts = topSections(run, 'decision-record.md', list);
     const titles = parts.map((part) => part.title);
@@ -229,7 +229,7 @@ module.exports = (lib) => {
       }
     }
     wordLimit(run, 'decision-record.md', md, false, { tables: true });
-    // writing-decisions (SKILL.md:150: "a third diagram in the record fail"): the Mermaid
+    // writing-decisions (SKILL.md:152: "a third diagram in the record fail"): the Mermaid
     // blocks of decisions that are not removed, wherever they stand.
     const diagrams = all.reduce((sum, decision) => sum + (decision.removed ? 0 : decision.drawn),
       0);
@@ -238,7 +238,7 @@ module.exports = (lib) => {
         'Keep the diagrams of the decisions that change how two parts call each other or a ' +
         'state flow.');
     }
-    // writing-decisions (SKILL.md:87-88: "an open decision with `- Rests on: no criterion yet.`"):
+    // writing-decisions (SKILL.md:89-90: "an open decision with `- Rests on: no criterion yet.`"):
     // "Rests on:" lists ac-N of the newest criteria that are not removed; an open decision may have
     // "no criterion yet.", and after a person's no, a decision has "no criterion, by the answer."
     let byId = null;
@@ -274,7 +274,7 @@ module.exports = (lib) => {
     }
     // writing-decisions (SKILL.md:43: "- Question: `q6`."): "Question:" cites a question
     // of this run. That it is decided or answered, and open for an open decision, only
-    // checking-decisions (SKILL.md:51-52: "needs a question with no recommended option")
+    // checking-decisions (SKILL.md:52-53: "needs a question with no recommended option")
     // states.
     let questions = null;
     for (const decision of all) {

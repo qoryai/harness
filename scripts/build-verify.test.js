@@ -156,9 +156,9 @@ App address: \`http://localhost:3000/\`
 | full | \`npm test\` | \`reports/junit.xml\` | found: \`package.json:12\` |
 | locked | \`npm test -- tests/acceptance\` | \`reports/junit.xml\` | repository: \`qory.yaml\` |
 | lint | none | none | The storefront has no linter. |
-| types | \`npx tsc --noEmit\` | none | module: typescript |
+| types | \`npx tsc --noEmit\` | none | found: \`package.json:9\` |
 | build | none | none | \`package.json\` has no build script. |
-| serve | \`npm run dev\` | none | module: typescript |
+| serve | \`npm run dev\` | none | found: \`package.json:6\` |
 `;
 
 const section = (title) => `## ${title}\n\nNone.\n`;
@@ -489,6 +489,11 @@ function pushStore(root, type) {
       fs.cpSync(path.join(dir, name, newest), path.join(store, one, name, newest),
         { recursive: true });
     }
+  }
+  // The build plan of the push check of acceptance-lock, for a root with none: its targeted
+  // command and the path of each check are the command of LOCK_DOC.
+  if (READS.get(type).includes('build-plan') && !fs.existsSync(path.join(root, 'build-plan'))) {
+    version(store, 'build-plan', 'main', 1, 'build-plan.md', PLAN);
   }
   // The list of changed files that the walkthrough check reads, as qory mounts it.
   const list = path.join(root, '.reports', 'changed-files.json');
@@ -838,7 +843,7 @@ test('qory-module.yaml has a push check per type, with the types that each check
   const reads = {
     'pull-request': null, 'build-plan': 'acceptance-criteria, acceptance-lock, questions',
     'build-report': null,
-    'build-ledger': null, 'acceptance-lock': 'acceptance-criteria, questions',
+    'build-ledger': null, 'acceptance-lock': 'acceptance-criteria, build-plan, questions',
     'demo-script': 'demo-scenarios, build-ledger', 'demo-evidence': 'demo-script',
     'demo-video': 'demo-script', screenshot: 'demo-script',
     verification: 'acceptance-criteria, acceptance-lock, questions',
@@ -1780,7 +1785,7 @@ test('build-plan: each kind of command once, its source, and serve for a Demo cr
   /^Give the kind locked one row in ## Commands of build-plan.md\.$/);
   fails(push(fixture(), 'build-plan', planFile(PLAN.replace('| lint |', '| full |'))),
     /^Give the kind full one row in ## Commands of build-plan.md\.$/);
-  fails(push(fixture(), 'build-plan', planFile(`${PLAN}| serve | \`npm start\` | none | module: typescript |\n`)),
+  fails(push(fixture(), 'build-plan', planFile(`${PLAN}| serve | \`npm start\` | none | found: \`package.json:7\` |\n`)),
     /^Give the kind serve one row in ## Commands of build-plan.md\.$/);
   fails(push(fixture(), 'build-plan', planFile(PLAN.replace('found: `package.json:12`', 'package.json'))),
     /^Write the Source of full in build-plan.md in one of its four forms\. The forms are "repository: <file>", "module: <name>", "found: <file>:<line>" and "plan: d-<N>"\. The Source is "package.json"\.$/);
@@ -2722,7 +2727,7 @@ test('acceptance-lock: each finding leads to a pass or a member within 2 steps',
   // The check of ac-4 did not change in version 4, so lock 4 cannot weaken it.
   both(personAfter, lockOf(WEAK, 4), (result) => exactly(result, 'Restore check 1 of ' +
     'acceptance-lock.json as acceptance-lock version 2 has it.\nac-4 did not change, so its ' +
-    'checks keep their sha256, path, command and failed_with.'));
+    'checks keep their sha256, path and failed_with.'));
 });
 
 test('acceptance-lock: no probe gets a new lock through', () => {
@@ -4849,7 +4854,7 @@ test('no schema decodes to a control character, but tab, line feed and carriage 
   };
   const files = [...fs.readdirSync(path.join(SKILL, 'schemas')).map((name) => `schemas/${name}`),
     'extensions.schema.json'].filter((name) => name.endsWith('.json'));
-  assert.equal(files.length, 10, files.join(' '));
+  assert.equal(files.length, 11, files.join(' '));
   for (const name of files) {
     const doc = JSON.parse(fs.readFileSync(path.join(SKILL, name), 'utf8'));
     assert.deepEqual(hold(doc), [], name);

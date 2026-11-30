@@ -30,9 +30,10 @@ questions rest on, at the top of the artifact folder, so that it can check that 
 there settles a question. An answer's words are in its `option` and its
 `note`, and `history` has the earlier answers.
 Search for the words of each new or reopened question, and read what the search finds: the
-working folder when the input file has `target`, and the folder of each line "Also search:
-<folder>" that you got, also when the input file has no `target`, such as the copied folder
-of a destination. Make no full map of a folder. Search with Grep, `glob: "!.env*"`, with no
+working folder when the input file has `target` or you got the line "Working folder: read",
+and the folder of each line "Also search: <folder>" that you got, also when the input file
+has no `target`, such as the copied folder of a destination. Make no full map of a folder.
+Search with Grep, `glob: "!.env*"`, with no
 path for the working folder, and with `path: "<folder>"` for each such line. With no Grep,
 search the working folder with
 `grep -r --exclude-dir=.git --exclude-dir=.qory --exclude='.env*' -- <quoted word> .` and

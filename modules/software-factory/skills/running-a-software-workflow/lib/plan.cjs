@@ -324,6 +324,6 @@ module.exports = (lib) => {
 
   return {
     filesCell, covers, plainCell, isPath, appAddress, readPlan, writeScope, changesOf, STEP,
-    sectionRows, approvedTrack,
+    sectionRows, approvedTrack, commandsOf,
   };
 };

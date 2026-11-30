@@ -128,7 +128,8 @@ with the `tools` key.
 - List no delegation tool: an agent starts no other agent, and never starts one in the
   background.
 - Give an agent that a read run starts an allow rule in the settings of that run, and keep
-  that list complete. Whether Claude Code denies an agent with no rule is untested.
+  that list complete all the same. In a test on Claude Code 2.1.332 under `dontAsk`, an
+  agent with no allow rule started, and an agent with a deny rule was denied.
 - For each of Bash, Edit, Write, WebFetch and WebSearch that you list, add a line to the
   body, outside a code fence, that states the exception and its reason:
   `Tool exception: Bash, because <reason>`.

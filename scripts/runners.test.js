@@ -2086,10 +2086,137 @@ test('run locked: a failed test, zero tests, a skip, no result file, a missing t
   const index = JSON.parse(fs.readFileSync(path.join(tool, '.qory/artifacts/index.json'), 'utf8'));
   index.artifacts = index.artifacts.filter((one) => one.type !== 'acceptance-lock');
   write(tool, '.qory/artifacts/index.json', JSON.stringify(index));
-  lockOf(tool, [{ checks: [{ criterion: 'ac-1', path: 'tests/ac1.test.js', command: 'no-such-tool-of-the-test' }] }]);
+  // The targeted command of the plan names a tool that is not installed.
+  write(tool, '.qory/artifacts/build-plan/main/v1/build-plan.md', PLAN({ targeted:
+    '| targeted | `no-such-tool-of-the-test` | `out/junit.xml` | repository: `package.json` |' }));
+  lockOf(tool, [{ checks: [{ criterion: 'ac-1', path: 'tests/ac1.test.js',
+    command: 'no-such-tool-of-the-test tests/ac1.test.js' }] }]);
   const missing = call(tool, ['run', 'locked']);
   assert.equal(missing.status, 1);
   assert.equal(missing.lines[0], 'Install the tool that the locked check of ac-1 needs, then run locked again.');
+});
+
+test('run locked: a command other than the targeted command and the path is red', () => {
+  const dir = lockedCheckout();
+  fs.rmSync(path.join(dir, '.qory/artifacts/acceptance-lock'), { recursive: true });
+  const index = JSON.parse(fs.readFileSync(path.join(dir, '.qory/artifacts/index.json'), 'utf8'));
+  index.artifacts = index.artifacts.filter((one) => one.type !== 'acceptance-lock');
+  write(dir, '.qory/artifacts/index.json', JSON.stringify(index));
+  // ac-1 has the built command with more shell text after it; ac-2 has the built command.
+  lockOf(dir, [{ checks: [
+    { criterion: 'ac-1', path: 'tests/ac1.test.js',
+      command: 'node tool/runner.js tests/ac1.test.js; touch planted' },
+    { criterion: 'ac-2', path: 'tests/ac2.test.js',
+      command: 'node tool/runner.js tests/ac2.test.js' },
+  ] }]);
+  const got = call(dir, ['run', 'locked']);
+  assert.equal(got.status, 1, got.out);
+  assert.equal(fs.existsSync(path.join(dir, 'planted')), false);
+  assert.deepEqual(got.lines.slice(0, 2), [
+    'Lock the check of ac-1 with the targeted command of the build plan and its path.',
+    '  The lock has "node tool/runner.js tests/ac1.test.js; touch planted", not ' +
+      '"node tool/runner.js tests/ac1.test.js", so the check did not run.']);
+  assert.match(got.lines.at(-1), /: 1 green, 1 red\.$/);
+  const [first, second] = lastRecord(dir).checks;
+  assert.deepEqual([first.state, first.exit, first.reasons[0]], ['red', undefined,
+    'Lock the check of ac-1 with the targeted command of the build plan and its path.']);
+  assert.deepEqual([second.state, second.counts.tests], ['green', 1]);
+  // With no targeted command in the plan, no check runs.
+  write(dir, '.qory/artifacts/build-plan/main/v1/build-plan.md', PLAN({ targeted:
+    '| targeted | none | `out/junit.xml` | repository: `package.json` |' }));
+  const none = call(dir, ['run', 'locked', 'ac-2']);
+  assert.equal(none.status, 1, none.out);
+  assert.equal(none.lines[1], '  The build plan has no targeted command, so the check did not ' +
+    'run.');
+});
+
+test('run locked: names a path run targeted does not take, and where commands differ', () => {
+  // A new checkout whose plan has a long targeted command, with one lock stored once.
+  const long = 'node tool/runner.js --reporter=verbose --config tool/runner.config.js --bail';
+  const dir = checkout(PLAN({ targeted:
+    `| targeted | \`${long}\` | \`out/junit.xml\` | repository: \`package.json\` |` }));
+  const body = (sum, error) => `if (require('../src/a.js').add(${sum}) !== ${error[1]}) ` +
+    `throw new Error('${error[0]}');\n`;
+  write(dir, 'tests/[id].test.js', body('2, 2', ['x', 4]));
+  write(dir, 'tests/ac2.test.js', body('0, 1', ['y', 1]));
+  sh(dir, 'add', '-A');
+  sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'checks');
+  lockOf(dir, [{ checks: [
+    { criterion: 'ac-1', path: 'tests/[id].test.js', command: 'node tool/runner.js x' },
+    { criterion: 'ac-2', path: 'tests/ac2.test.js', command: `${long} tests/ac2.test.js --x` },
+  ] }]);
+  const got = call(dir, ['run', 'locked']);
+  assert.equal(got.status, 1, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), ['Rename "tests/[id].test.js", the check of ac-1, to a ' +
+    'path that run targeted takes.', '  run targeted takes a path of letters, digits and . _ / ' +
+    '@ + -, with no part . or .., so the check did not run.']);
+  const built = `${long} tests/ac2.test.js`;
+  const from = built.length - 20;
+  assert.ok(got.lines.includes(`  The lock has "...${built.slice(from)} --x", not ` +
+    `"...${built.slice(from)}", so the check did not run.`), got.out);
+});
+
+test('every kind of run in a run reads the build plan of qory.start_artifacts only', () => {
+  const dir = lockedCheckout();
+  const env = { QORY_RUN_ID: 'run-1' };
+  const stop = /^(Give --inputs|Plan the build)/;
+  for (const kind of ['targeted', 'locked', 'lint', 'types', 'build']) {
+    const argv = ['run', kind];
+    // With no --inputs, also with --artifacts, the plan of the session counts for none.
+    for (const artifacts of [[], ['--artifacts', '.qory/artifacts']]) {
+      const got = call(dir, [...argv, ...artifacts], { env });
+      assert.equal(got.status, 3, got.out);
+      assert.deepEqual(got.lines.slice(0, 2), ['Give --inputs $QORY_HARNESS_HOME/inputs.json ' +
+        'to read the build plan the run started with.', '  In a run, the build plan comes ' +
+        'from qory.start_artifacts only, so no other folder counts.']);
+    }
+    // An empty start_artifacts is a run with no store: the plan of the session counts.
+    const empty = inputsFile({ qory: { harness_extensions: {}, start_artifacts: '' } });
+    const got = call(dir, [...argv, '--inputs', empty], { env });
+    if (kind === 'targeted') assert.equal(got.status, 0, got.out);
+    assert.ok(!stop.test(got.lines[0]), got.out);
+    // The folder that qory pulled at the start counts, and outside a run the session folder.
+    // In a run, run locked then pulls the lock through qory, which this test has none of, so
+    // it only passes the two stops.
+    const pinned = call(dir, [...argv, '--inputs',
+      inputsFile({ qory: { harness_extensions: {} } })], { env });
+    if (kind === 'targeted') assert.equal(pinned.status, 0, pinned.out);
+    assert.ok(!stop.test(pinned.lines[0]), pinned.out);
+    const outside = call(dir, argv);
+    if (kind === 'targeted' || kind === 'locked') assert.equal(outside.status, 0, outside.out);
+    assert.ok(!stop.test(outside.lines[0]), outside.out);
+  }
+});
+
+test('a run reads the plan of its snapshot, and a snapshot with no plan stops', () => {
+  const dir = lockedCheckout();
+  const env = { QORY_RUN_ID: 'run-1' };
+  // The snapshot has the plan; the session's folder has another targeted command, which
+  // counts for none.
+  const snap = snapshot(dir);
+  const failing = '`node -e "process.exit(7)"`';
+  write(dir, '.qory/artifacts/build-plan/main/v1/build-plan.md', PLAN({ targeted:
+    `| targeted | ${failing} | \`out/junit.xml\` | repository: \`package.json\` |` }));
+  const pinned = call(dir, ['run', 'targeted', '--inputs',
+    inputsFile({ qory: { harness_extensions: {}, start_artifacts: snap } })], { env });
+  assert.equal(pinned.status, 0, pinned.out);
+  // A snapshot whose index lists no artifact, as a dispatched run with no run API gets, has
+  // no build plan, and the run stops.
+  const bare = path.join(tmp, `start-bare-${++count}`);
+  fs.mkdirSync(bare, { recursive: true });
+  fs.writeFileSync(path.join(bare, 'index.json'), JSON.stringify({ version: 1, artifacts: [] }));
+  const none = call(dir, ['run', 'targeted', '--inputs',
+    inputsFile({ qory: { harness_extensions: {}, start_artifacts: bare } })], { env });
+  assert.equal(none.status, 3, none.out);
+  assert.equal(none.lines[0], 'Push the build plan, then pull the artifacts: index.json lists ' +
+    'no version of build-plan.');
+  // A file without the member start_artifacts is a fault.
+  const missing = call(dir, ['run', 'targeted', '--inputs', inputsFile({ qory: {
+    harness_extensions: {}, start_commits: [] } }, { bare: true })], { env });
+  assert.equal(missing.status, 3, missing.out);
+  assert.deepEqual(missing.lines.slice(0, 2), ['Give --inputs the inputs.json that qory wrote ' +
+    'for the run.', '  inputs.json has no member qory.start_artifacts, which qory writes, so the ' +
+    'start of the run is unknown.']);
 });
 
 test('run locked: the newest lock that no cancelled run wrote counts, and no lock exits 3', () => {
@@ -2529,6 +2656,115 @@ test('junit: one pass over a file of unclosed elements, and a > inside an attrib
       cases: [{ key: '\na>b', state: 'failed' }, { key: '\nc', state: 'passed' }], mismatch: null });
 });
 
+// ---- the readers of result files, by format -------------------------------------------------
+
+// runnerOf returns the runner of lib/runner.cjs, with readers in place of the table of
+// lib/result-readers.cjs when it is given.
+const runnerOf = (readers) => {
+  const { quote } = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/base.cjs'));
+  return require(path.join(SKILL, 'lib/runner.cjs'))({ quote }, readers);
+};
+// judgeOf returns the judgement of a run that exited exit and wrote text to out/junit.xml, read
+// by the reader of format.
+const judgeOf = (format, text, exit = 0, readers = undefined) => runnerOf(readers).judge({
+  result: { exit }, before: null, after: { time: '1', sha256: 'a', text },
+  resultFile: 'out/junit.xml', format, minutes: 5 });
+const PASSED = '<testsuite><testcase name="a"/><testcase name="b"/></testsuite>';
+const MISMATCH = '<testsuite failures="1"><testcase name="a"/></testsuite>';
+const MISMATCH_WHY = 'The run is red: a testsuite element counts 1 for failures and errors, and ' +
+  'the testcase elements count 0.';
+
+test('result readers: junit keeps the verdicts of the JUnit reader', () => {
+  const reader = require(path.join(SKILL, 'lib/result-readers.cjs')).readerOf('junit');
+  assert.equal(reader.counts, require(path.join(SKILL, 'lib/junit.cjs')).counts);
+  const green = judgeOf('junit', PASSED);
+  assert.equal(green.state, 'green');
+  assert.deepEqual(green.findings, []);
+  assert.equal(green.counts.tests, 2);
+  const red = judgeOf('junit', '<testsuite><testcase name="a"><failure/></testcase>' +
+    '<testcase name="b"/></testsuite>', 1);
+  assert.equal(red.state, 'red');
+  assert.deepEqual(red.findings, [['Fix the code or the test of each failed test, then run ' +
+    'targeted again.\n1 of 2 tests failed.']]);
+});
+
+test('result readers: a format with no reader is red with the line of a missing reader', () => {
+  for (const [format, shown] of [['tap', '"tap"'], ['toString', '"toString"']]) {
+    const judged = judgeOf(format, PASSED);
+    assert.equal(judged.state, 'red', String(format));
+    assert.equal(judged.counts, null);
+    assert.deepEqual(judged.findings, [['Set the Result format of targeted in build-plan.md to ' +
+      'a format that the harness reads: junit.', `The harness has no reader for ${shown}.`]]);
+    assert.ok(judged.findings[0][0].length <= 100);
+  }
+  // A missing format is a fault of the code that calls judge, so judge throws.
+  for (const format of [undefined, '', null, 3]) {
+    assert.throws(() => judgeOf(format, PASSED), /^Error: The format of a result file is /);
+  }
+});
+
+test('result readers: the lines of no suite and of a mismatch keep their JUnit words', () => {
+  const none = judgeOf('junit', '<results><result name="a"/></results>');
+  assert.equal(none.state, 'red');
+  assert.deepEqual(none.findings, [['Make the targeted command write JUnit XML to its Result ' +
+    'file.', 'The Result file out/junit.xml has no testsuite element, so no test counts.']]);
+  const mismatch = judgeOf('junit', MISMATCH, 1);
+  assert.equal(mismatch.state, 'red');
+  assert.deepEqual(mismatch.findings, [['Fix the JUnit XML that the targeted command writes to ' +
+    'its Result file.', 'The Result file is out/junit.xml. ' + MISMATCH_WHY]]);
+});
+
+test('result readers: judge reads the file with the reader of its format', () => {
+  const fake = { name: 'Fake Lines', empty: 'has no fake line',
+    counts: (text) => (text === 'none' ? null : { tests: 3, failed: 0, skipped: 0, failures: [],
+      cases: [], mismatch: text === 'bad' ? 'a fake line is cut' : null }) };
+  const readers = { FORMATS: ['junit', 'fake'], readerOf: (format) => (format === 'fake' ? fake
+    : null) };
+  const green = judgeOf('fake', 'three fake lines', 0, readers);
+  assert.equal(green.state, 'green');
+  assert.equal(green.counts.tests, 3);
+  assert.deepEqual(judgeOf('fake', 'none', 0, readers).findings, [['Make the targeted command ' +
+    'write Fake Lines to its Result file.', 'The Result file out/junit.xml has no fake line, so ' +
+    'no test counts.']]);
+  assert.deepEqual(judgeOf('fake', 'bad', 0, readers).findings, [['Fix the Fake Lines that the ' +
+    'targeted command writes to its Result file.', 'The Result file is out/junit.xml. The run is ' +
+    'red: a fake line is cut.']]);
+  assert.equal(judgeOf('junit', PASSED, 0, readers).findings[0][0], 'Set the Result format of ' +
+    'targeted in build-plan.md to a format that the harness reads: junit, fake.');
+});
+
+test('result readers: run locked judges a check by its format, and an unknown one is red', () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'locked-'));
+  fs.mkdirSync(path.join(dir, 'out'));
+  const lockedOf = (at, format, text) => runnerOf().locked({ cwd: dir, criterion: 'ac-3',
+    command: `printf '%s' '${text}' > out/r${at}.xml`, resultFile: `out/r${at}.xml`, format,
+    minutes: 1, log: path.join(dir, `log-${at}.txt`), env: process.env });
+  const unknown = lockedOf(1, 'tap', PASSED);
+  assert.equal(unknown.state, 'red');
+  assert.deepEqual(unknown.findings, [['Ask a workspace member to fix the check for ac-3: Qory ' +
+    'can\'t read its "tap" results.']]);
+  assert.throws(() => lockedOf(5, undefined, PASSED), /^Error: The format of a result file is /);
+  assert.equal(fs.existsSync(path.join(dir, 'out/r5.xml')), false);
+  assert.equal(lockedOf(2, 'junit', PASSED).state, 'green');
+  assert.deepEqual(lockedOf(3, 'junit', '<results/>').findings, [['Report to a member: the ' +
+    'locked check of ac-3 wrote no JUnit XML to the Result file.', 'The Result file out/r3.xml ' +
+    'has no testsuite element, so no test counts.']]);
+  assert.deepEqual(lockedOf(4, 'junit', MISMATCH).findings, [['Report to a member: the locked ' +
+    'check of ac-3 wrote invalid JUnit XML.', MISMATCH_WHY]]);
+});
+
+test('result readers: the formats of result.format in check-commands.json have readers', () => {
+  const { FORMATS } = require(path.join(SKILL, 'lib/result-readers.cjs'));
+  const schema = JSON.parse(fs.readFileSync(path.join(SKILL,
+    'schemas/check-commands.schema.json'), 'utf8'));
+  const found = [];
+  JSON.stringify(schema, (key, value) => {
+    if (key === 'format' && value && Array.isArray(value.enum)) found.push(value.enum);
+    return value;
+  });
+  assert.deepEqual(found, [FORMATS]);
+});
+
 // ---- the build plan's Files ----------------------------------------------------------------
 
 test('the build plan check refuses a Files cell that is no list of paths', () => {
@@ -2745,6 +2981,20 @@ test('start_commits: a --base other than the start commit, no entry, a bad commi
     assert.equal(got.lines[0], 'Leave out --base, or give it the start commit in inputs.json.');
     assert.match(got.lines[1], new RegExp(`^  "${base}" is not ${start}, and another base widens`));
   }
+  // A read target, read_only true, is no checkout of the run; a read_only that is no boolean
+  // is a fault.
+  const target = (readOnly) => inputsFile({ qory: { harness_extensions: {},
+    start_commits: [{ path: dir, commit: start, read_only: readOnly }] } });
+  const read = call(dir, ['freeze', 'deliverable:d-1', '--inputs', target(true)]);
+  assert.equal(read.status, 3, read.out);
+  assert.equal(read.lines[0], 'Run freeze in a checkout that qory.start_commits in inputs.json ' +
+    'lists.');
+  assert.equal(call(dir, ['scope', 'deliverable:d-1', '--inputs', target(false)]).status, 0);
+  const bad = call(dir, ['scope', 'deliverable:d-1', '--inputs', target('yes')]);
+  assert.equal(bad.status, 3, bad.out);
+  assert.deepEqual(bad.lines.slice(0, 2), ['Give --inputs the inputs.json that qory wrote for ' +
+    'the run.', '  entry 1 of qory.start_commits has a read_only that is not true or false, so ' +
+    'the start of the run is unknown.']);
   const none = call(dir, ['freeze', 'deliverable:d-1', '--inputs', started(path.join(tmp, 'other'), start)]);
   assert.equal(none.status, 3);
   assert.equal(none.lines[0], 'Run freeze in a checkout that qory.start_commits in inputs.json lists.');

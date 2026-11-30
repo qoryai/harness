@@ -10,6 +10,7 @@ const {
   DISK_FACTOR, Missing, NAME, PLACES, STARTED, given, isObject, parseJson, plural, quote,
 } = require('../lib/base.cjs');
 const { compileGlobs, matchesAny } = require('../lib/globs.cjs');
+const { pluginHome } = require('../lib/plugin.cjs');
 const { mineOf, previousFindings } = require('./findings.cjs');
 
 const FLAGS = ['--names', '--files', '--group', '--after', '--previous'];
@@ -193,9 +194,10 @@ function disk(io) {
 }
 
 function panel(io, options) {
-  const home = io.env.QORY_HARNESS_HOME;
+  const home = pluginHome(io.plugin);
   if (!home) {
-    throw new Missing('Run panel in a session that qory launched: QORY_HARNESS_HOME is not set.');
+    throw new Missing('Run panel in a session that qory launched: this checks.cjs is in no ' +
+      'harness home.');
   }
   const { group, names } = options;
   const after = Number(options.after);

@@ -4,8 +4,8 @@
 //
 //   checks.cjs check <type> [--inputs <file>] <file>...   before a reviewer starts, and
 //                                                         before each push
-//   checks.cjs push <type> [--inputs <file>] <file>...    the form that `qory artifact push`
-//                                                         runs
+//   checks.cjs push <type> [--inputs <file>] [--clone <folder>] <file>...
+//                                         the form that `qory artifact push` runs
 //   checks.cjs report <agent> <file>     after an agent returns, on its report
 //   checks.cjs starts <run> <name> <limit>   before an agent starts
 //   checks.cjs starts <run> <reviewer> --subject <subject>
@@ -13,7 +13,8 @@
 //   checks.cjs begin                         once, when a session has no run id
 //   checks.cjs panel --names <names> --files <file> [--group <group>] [--after <count>]
 //                                           before the members of a group start
-//   checks.cjs notes <agent> [--files <file>]   before an agent starts
+//   checks.cjs notes <agent> [--files <file> | --tree [--inputs <file>]]   before an agent starts
+//   checks.cjs surfaces --files <file>       for the files of a change, the surfaces they reach
 //   checks.cjs fixes                         once per run, after `work-item show`
 //   checks.cjs destinations --inputs <file> <id>...   before a session reads destinations
 //   checks.cjs findings add <round> <agent> <file>   after report, on a reviewer of a change
@@ -21,7 +22,7 @@
 //   checks.cjs findings show                         before and after each round of review
 //   checks.cjs findings round <reports> --reviewers <names> [--suite <file>]
 //                                           after the reviewers of a review session
-//   checks.cjs lock <file>                   once, to lock the files that the lock draft lists
+//   checks.cjs lock <file> [--inputs <file>] once, to lock the files that the lock draft lists
 //   checks.cjs lock --verify [--version <N>] after each step, against the lock that counts
 //   checks.cjs end <folder> [--inputs <file>]   when the session tries to end, from a hook
 //   checks.cjs end --offline --artifacts <dir> --store <dir> --verdict <file> --out <dir>
@@ -104,8 +105,9 @@
 // removes afterwards; the pull and the push of qory write to the artifact folder.
 //
 // end --offline checks a run after its session, outside the agent's container. Besides the
-// agents and skills of the harness home, it reads only its arguments; give each argument
-// once. --artifacts is a copy of the artifact folder. --store is a folder in the layout of
+// agents and skills of the harness home and the checks of its modules, which may read a file
+// of that home such as roles.json, it reads only its arguments; give each argument once.
+// --artifacts is a copy of the artifact folder. --store is a folder in the layout of
 // `qory artifact pull`, with index.json, pulled at the end of the run; each version in it
 // has a writer of kind run, with a run_id, or person, else the script exits 3. --run is
 // this run's id. --continues, which may be left out, is the ids of the paused runs that
@@ -156,53 +158,70 @@
 //
 // panel lists the members of the group role agents/<group>, reviewers when --group is left
 // out, that start for the files of a change. It reads the rows of the group from
-// $QORY_HARNESS_HOME/roles.json, which qory writes. --names is the group's reference as the
-// workflow's skill has it, the names that the session starts, joined by commas, in the order
-// of the rows: each name is the row's agent or <prefix>:<agent>. --files is a file that lists
-// the paths of the change, one per line or separated by NUL, from the top of the working
-// folder. A member starts only when one of its paths globs matches a path of the change; a
-// member with no paths gets every path. A glob matches from the top of the working folder,
-// as lib/globs.cjs lists. At most 4 members start together, and fewer when the disk of the
-// working folder has less free than twice the folder's size for each: the working folder is
-// the first folder from the working directory upward that has a .git entry, or the working
-// directory when no folder has one. The size is that of the copy that a reviewer gets, with
-// no .git at any depth and no .qory at the top, and counts no link and no entry on another
-// device. The rest wait; --after <count> skips the members with a path of the change that
-// earlier batches started, at most all of them, and the output shows which count to pass.
-// panel prints a "Start:" or "Wait:" line for each member with a path of the change that no
-// earlier batch started, and, with --after 0, a "Skip:" line for each member with no path of
-// the change; then the line to run panel again, then the line of what it checked. It exits 1
-// when the disk has room for no member, and its first line then is the fix: start no member,
-// and end the run as "Failures" of SKILL.md lists. panel writes no file.
+// roles.json, which qory writes, of the harness home that pluginHome of lib/plugin.cjs
+// finds from the path that started the script, and with no home it exits 3. --names is the
+// group's reference as the workflow's skill has it, the names that the session starts,
+// joined by commas, in the order of the rows: each name is the row's agent or
+// <prefix>:<agent>. --files is a file that lists the paths of the change, one per line or
+// separated by NUL, from the top of the working folder. A member starts only when one of
+// its paths globs matches a path of the change; a member with no paths gets every path. A
+// glob matches from the top of the working folder, as lib/globs.cjs lists. At most 4
+// members start together, and fewer when the disk of the working folder has less free than
+// twice the folder's size for each: the working folder is the first folder from the working
+// directory upward that has a .git entry, or the working directory when no folder has one.
+// The size is that of the copy that a reviewer gets, with no .git at any depth and no .qory
+// at the top, and counts no link and no entry on another device. The rest wait; --after
+// <count> skips the members with a path of the change that earlier batches started, at most
+// all of them, and the output shows which count to pass. panel prints a "Start:" or "Wait:"
+// line for each member with a path of the change that no earlier batch started, and, with
+// --after 0, a "Skip:" line for each member with no path of the change; then the line to
+// run panel again, then the line of what it checked. It exits 1 when the disk has room for
+// no member, and its first line then is the fix: start no member, and end the run as
+// "Failures" of SKILL.md lists. panel writes no file.
 //
-// notes picks the role notes that an agent gets at its start. A role note is a skill that has
-// a list of roles, a list of path globs and a layer, as $QORY_HARNESS_HOME/role-notes.json
-// lists, which qory writes; with no such file, no role note applies. --files is read as for
-// panel; without it, the start has no file of its work and gets no role note. The roles of
-// <agent>, the name as a session starts it, are the role of each row of roles.json whose
-// agent it is. A role note applies when one of its roles is one of those and one of its globs
-// matches a path of the change, as lib/globs.cjs lists. The role notes are in the order of
-// their layer, 0 the nearest and 1 more for each step outward, then of the file. The first 3
-// attach, a limit that the harness fixes, and the others that apply are left out. notes
-// prints a "Role note:" line for each role note that attaches and a "Left out:" line for each
-// one that does not, and last the path of the notes file, `.notes/<agent>-<k>.md` of the
-// artifact folder, the first folder that exists, where <k> is 1 more than the starts of
-// <agent> that notes recorded in the run. The file has the text of each attached role note
-// after its front matter, in a code fence, and the instruction to list their names under
-// "Role notes read:" in the report. A role note of more than 256 KB, or with a refused or
-// control character, exits 3. A start for which no role note applies has no notes file. notes
-// records each start in .reports/note-starts.json, under the run that QORY_RUN_ID or begin
-// gives, else local: the names that attached and were left out and, with a role note, the
-// notes file and its SHA-256, under the lock .reports/note-starts.json.lock. report adds a
-// mark to the list of its agent when a report passes. report, findings and end --offline
-// check a report that is not blocked against each start of its agent in the run after the
-// mark of the report before it, up to its own mark: it needs each name of those starts as an
-// item `- <name>` under "Role notes read:", and fails when a notes file of those starts is
-// missing or has another SHA-256. end --offline reads note-starts.json of its copy of the
-// artifact folder. note-starts.json, its lock with the .break file, and the files under
-// .notes/ are the only files that notes and report write for this. notes exits 3 for a
-// role-notes.json or roles.json in another form, with the fix "Compose the harness with qory
-// again", and for a role note whose SKILL.md is a link or has no front matter.
+// notes picks the role notes that an agent gets at its start. A role note is a skill with a
+// list of roles, a list of path globs and a layer, which qory lists in role-notes.json of the
+// harness home; with no such file, no role note applies.
+// --files is read as for panel; without it, the start has no file of its work and gets no
+// role note. The roles of <agent>, the name as a session starts it, are the role of each
+// row of roles.json whose agent it is. A role note applies when one of its roles is one of
+// those and one of its globs matches a path of the change, as lib/globs.cjs lists. The role
+// notes are in the order of their layer, 0 the nearest and 1 more for each step outward,
+// then of the file. The first 3 attach, a limit that the harness fixes, and the others that
+// apply are left out. notes prints a "Role note:" line for each role note that attaches and
+// a "Left out:" line for each one that does not, and last the path of the notes file,
+// `.notes/<agent>-<k>.md` of the artifact folder, the first folder that exists, where <k>
+// is 1 more than the starts of <agent> that notes recorded in the run. The file has the
+// text of each attached role note after its front matter, in a code fence, and the
+// instruction to list their names under "Role notes read:" in the report. A role note of
+// more than 256 KB, or with a refused or control character, exits 3. A start for which no
+// role note applies has no notes file. notes records each start in
+// .reports/note-starts.json, under the run that QORY_RUN_ID or begin gives, else local: the
+// names that attached and were left out and, with a role note, the notes file and its
+// SHA-256, under the lock .reports/note-starts.json.lock. report adds a mark to the list of
+// its agent when a report passes. report, findings and end --offline check a report that is
+// not blocked against each start of its agent in the run after the mark of the report
+// before it, up to its own mark: it needs each name of those starts as an item `- <name>`
+// under "Role notes read:", and fails when a notes file of those starts is missing or has
+// another SHA-256. end --offline reads note-starts.json of its copy of the artifact folder.
+// note-starts.json, its lock with the .break file, and the files under .notes/ are the only
+// files that notes and report write for this. notes exits 3 for a role-notes.json or
+// roles.json in another form, with the fix "Compose the harness with qory again", and for a
+// role note whose SKILL.md is a link or has no front matter.
+//
+// surfaces reads the surface rules of the modules, surface-rules.json at the top of each folder
+// in <home>/modules, where home is the harness home that pluginHome of lib/plugin.cjs finds
+// from the plugin folder, as the path that started the script gives it. It reads no
+// QORY_HARNESS_HOME, and with no home it exits 3. The file
+// has the form of schemas/surface-rules.schema.json: rows that each map a glob to a surface,
+// such as browser-screens. --files is read as for panel. For each module, the first of its rows
+// whose glob matches a path sets the surface that the path reaches by that module's rules, and
+// a path that the rules of two modules match reaches the surface of each. surfaces prints a
+// "Surface:" line for each surface that a path reaches, with the module of its rule and the
+// count of its paths, and an "Unknown:" line for each path that no rule matches, at most 20 and
+// then one line with the count of the rest. A file of rules that is no regular file of at most
+// 64 KB, is no JSON or breaks its schema exits 3, with the fix "Fix the surface rules of a
+// module". surfaces writes no file.
 //
 // fixes runs `work-item show` with /qory/qory or qory, as end does, and reads `verdict`, the
 // work item's newest verdict, which may come from an earlier run or stage. When that verdict
@@ -250,9 +269,10 @@
 // lock reads the one type of the registry with a lock, which lists files of the working
 // folder: the working directory, where qory starts each session. The type may refuse that
 // folder, and then lock exits 3. lock <file> takes the draft of that type under the
-// artifact folder, writes the SHA-256 of each listed file into it, checks it as check does,
-// and runs `<qory> artifact push <type> <file>`. In a walled run, qory runs the push check
-// of the type before Qory Apiary stores the lock, and a lock that the check refuses is not
+// artifact folder, writes the SHA-256 of each listed file into it, lets the type fill what it
+// derives, with the inputs.json of --inputs when given, checks it as check does, and runs
+// `<qory> artifact push <type> <file>`. In a walled run, qory runs the push check of the type
+// before Qory Apiary stores the lock, and a lock that the check refuses is not
 // stored. A listed path that leads outside the working folder, passes a link or is no
 // regular file is a finding, and so is a file that does not exist or cannot be read; then
 // lock writes and pushes nothing. lock --verify reads the version of the type that counts:
@@ -286,14 +306,14 @@
 // lock, step and resume reach the network, through qory: lock pushes the lock, and lock
 // --verify pulls it in a run. Of the environment, the script passes PATH and the rest to
 // qory, end and lock --verify read QORY_RUN_ID, step and resume read it with QORY_SESSION
-// as the id of the session, panel reads QORY_HARNESS_HOME, lock and lock --verify pass the
-// environment to lock.files and lock.folder of the type, which may read more of it, and the
-// script reads HOME, the home folder, which the check of machine paths reports as a finding
-// when it has two or more parts, such as /home/sam, or is /root. A general folder such as
-// /tmp, or no HOME, adds no refused folder. check, push, end and end --offline pass the
-// extensions of the harness to the check of a type, as Context.extensions of lib/context.cjs
-// reads them: qory.harness_extensions of the inputs.json of the run at the path of --inputs,
-// else .qory/harness-report.json in the working folder.
+// as the id of the session, lock and lock --verify pass the environment to lock.files and
+// lock.folder of the type, which may read more of it, and the script reads HOME, the home
+// folder, which the check of machine paths reports as a finding when it has two or more
+// parts, such as /home/sam, or is /root. A general folder such as /tmp, or no HOME, adds no
+// refused folder. check, push, end and end --offline pass the extensions of the harness to
+// the check of a type, as Context.extensions of lib/context.cjs reads them:
+// qory.harness_extensions of the inputs.json of the run at the path of --inputs, else
+// .qory/harness-report.json in the working folder.
 'use strict';
 
 const path = require('node:path');
@@ -306,8 +326,13 @@ const { pluginFolder } = require('./lib/plugin.cjs');
 const { loadRegistry } = require('./lib/registry.cjs');
 const { pointsType } = require('./types/points.cjs');
 
-// The verbs that take --inputs <file>, the path of the run's inputs.json.
-const INPUTS_VERBS = ['check', 'push', 'end'];
+// The verbs that take --inputs <file>, the path of the run's inputs.json; lock takes it with a
+// draft, not with --verify.
+const INPUTS_VERBS = ['check', 'push', 'end', 'lock'];
+
+// The flag of push that gives the folder of a read-only clone of the pushed work, after
+// --inputs and before the files. A check of a type reads files there and runs nothing.
+const CLONE = '--clone';
 
 // The verbs of this skill, in the order of the usage. A verb of the registry with the name
 // of one of these is not run.
@@ -323,6 +348,7 @@ const VERBS = {
   ...require('./verbs/end.cjs').verbs,
   ...require('./verbs/ledger.cjs').verbs,
   ...require('./verbs/notes.cjs').verbs,
+  ...require('./verbs/surfaces.cjs').verbs,
 };
 
 // missingFindings returns the findings of a Missing: its message with the lines of more
@@ -425,14 +451,23 @@ function main(argv, deps = {}) {
       `The verbs are ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}.`);
   }
   // check, push and end <folder> take --inputs <file> right after their arguments, before the
-  // files, as qory gives it to a push check; end --offline takes it among its flags.
+  // files, as qory gives it to a push check, and lock after its draft; end --offline takes it
+  // among its flags.
   let rest = given;
   io.inputs = null;
-  if (INPUTS_VERBS.includes(verb) && !offline && rest[0] === '--inputs') {
+  if (INPUTS_VERBS.includes(verb) && !offline && what !== '--verify' && rest[0] === '--inputs') {
     if (!rest[1] || rest[1].startsWith('--')) {
       return wrong('Give --inputs the path of the inputs.json of the run.');
     }
     io.inputs = path.resolve(io.cwd, rest[1]);
+    rest = rest.slice(2);
+  }
+  io.clone = null;
+  if (verb === 'push' && rest[0] === CLONE) {
+    if (!rest[1] || rest[1].startsWith('--')) {
+      return wrong(`Give ${CLONE} the folder of the read-only clone of the pushed work.`);
+    }
+    io.clone = path.resolve(io.cwd, rest[1]);
     rest = rest.slice(2);
   }
   try {

@@ -82,10 +82,14 @@ const CONTROL_ALL = /[\u0000-\u001F\u007F-\u009F]/gu;
 const hex = (char) => `U+${char.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`;
 
 // cut returns text cut to size characters, counted by code point, so that no surrogate pair
-// is split, with ... at the end when it cuts.
+// is split, with ... at the end when it cuts. It cuts before the marks that combine with the
+// last character it keeps, so that no mark is split from its character.
 function cut(text, size) {
   const chars = [...text];
-  return chars.length > size ? `${chars.slice(0, size - 3).join('')}...` : text;
+  if (chars.length <= size) return text;
+  let end = size - 3;
+  while (end > 0 && /\p{M}/u.test(chars[end])) end -= 1;
+  return `${chars.slice(0, end).join('')}...`;
 }
 
 // given returns an argument of argv as the line about a wrong argument shows it: the word
@@ -130,6 +134,22 @@ const HIDDEN = /[\p{Default_Ignorable_Code_Point}\p{Cf}\uFFFC\uD800-\uDFFF]/gu;
 // plain returns text for a line: no control, refused or hidden character.
 const plain = (text) => text.replace(CONTROL_ALL, ' ').replace(REFUSED_ALL, '')
   .replace(HIDDEN, '').trim();
+
+// quoteBoth returns [a, b] as quote returns each, but when the two cut texts would read the
+// same and the texts differ, each starts at most 20 characters before the first character
+// where they differ, after "...", so that a reader sees where they differ.
+function quoteBoth(a, b) {
+  const clean = (text) => [...String(text).replace(CONTROL_ALL, ' ').replace(REFUSED_ALL, '')
+    .trim()];
+  const [first, second] = [clean(a), clean(b)];
+  const same = quote(a) === quote(b);
+  if (!same || first.join('') === second.join('')) return [quote(a), quote(b)];
+  let at = 0;
+  while (at < first.length && first[at] === second[at]) at += 1;
+  const from = Math.max(0, at - 20);
+  const part = (chars) => `"${cut(`...${chars.slice(from).join('')}`, QUOTE)}"`;
+  return [part(first), part(second)];
+}
 
 // fullQuote returns text, such as a path, in double quotes with no cut. It replaces each
 // control character by a space and removes each refused and hidden character, and keeps the
@@ -459,7 +479,7 @@ function artifactFolder(deps) {
 module.exports = {
   ARTIFACTS, NAME, RUN, STARTED, LIMIT, LINE, QUOTE, SHORT, MAX_BYTES, MAX_FINDINGS, LOCAL, PLACES,
   MAX_FINDING_LINES, DISK_FACTOR, Missing, REFUSED, REFUSED_ALL,
-  CONTROL, CONTROL_ALL, HIDDEN, plain, hex, cut, short, given, plainLine, findingLines, quote, fullQuote, plural, inside,
+  CONTROL, CONTROL_ALL, HIDDEN, plain, hex, cut, short, given, plainLine, findingLines, quote, quoteBoth, fullQuote, plural, inside,
   lexists,
   readFile, parseJson, writeJson, sha256, isObject, jsonKind, valueText, ID, label, entries,
   characterCount, sized, Run, qoryPath, workItemShow, folderOf, artifactFolder, withLock,

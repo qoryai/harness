@@ -11,7 +11,7 @@
     "beforeShellExecution": [
       {
         "command": "/usr/bin/env -u NODE_OPTIONS -u NODE_PATH -u LD_PRELOAD -u LD_AUDIT -u LD_LIBRARY_PATH -u NODE_COMPILE_CACHE -u OPENSSL_CONF node \"$QORY_HARNESS_HOME/hooks/reports-guard-cursor.cjs\"",
-        "matcher": "[.][Rr]|[.][Ee][Nn][Vv]|[*?\\[{$`'\"\\\\~]|\\beval\\b",
+        "matcher": "[.][Rr]|[.][Ee][Nn][Vv]|[*?\\[{($`'\"\\\\~]|\\beval\\b",
         "timeout": 10
       }
     ],

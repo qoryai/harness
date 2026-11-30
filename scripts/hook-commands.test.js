@@ -34,7 +34,8 @@ function copyCore() {
 }
 
 // The same command, with a quoted variable and with an unquoted one.
-const GOOD = '[ -z "$QORY_RUN_ID" ] || node "$QORY_HARNESS_HOME/hooks/tool-guard-claude.cjs"';
+const GOOD = 'case "$QORY_RUN_ID" in \'\') ;; *) /usr/bin/env node ' +
+  '"$QORY_HARNESS_HOME/hooks/tool-guard-claude.cjs" ;; esac';
 const BAD = GOOD.replace('"$QORY_HARNESS_HOME/hooks/tool-guard-claude.cjs"',
   '$QORY_HARNESS_HOME/hooks/tool-guard-claude.cjs');
 
@@ -56,6 +57,29 @@ test('the fragments register 13 hook commands: claude 3, codex 3, copilot 2, cur
 test('the 13 hook commands and the hook files pass the checks', () => {
   const { findings } = hooks.check(CORE, { required: Boolean(process.env.CI) });
   assert.deepEqual(findings, []);
+});
+
+test('a command named without a path, which a function of the environment replaces, fails', () => {
+  const found = (command) => hooks.checkCommandNames([{ file: 'claude/settings.json', command }])
+    .map((one) => one.split('\n')[0]);
+  assert.deepEqual(found('[ -z "$QORY_RUN_ID" ] || /usr/bin/env node "$H/a.cjs"'),
+    ['claude/settings.json: name the command [ by its path, or use case.']);
+  assert.deepEqual(found('/usr/bin/env node "$H/a.cjs" || { echo x >&2; exit 2; }'),
+    ['claude/settings.json: name the command echo by its path, or use case.',
+      'claude/settings.json: name the command exit by its path, or use case.']);
+  assert.deepEqual(found('test -n "$X" && node "$H/a.cjs"'),
+    ['claude/settings.json: name the command test by its path, or use case.',
+      'claude/settings.json: name the command node by its path, or use case.']);
+  // A variable setting before the command is no command name: the command after it counts.
+  assert.deepEqual(found('X=/a echo x'),
+    ['claude/settings.json: name the command echo by its path, or use case.']);
+  assert.deepEqual(found('X=1 /usr/bin/env node "$H/a.cjs"'), []);
+  // case, a path, and the text of a shell that starts with no variable of the environment pass.
+  assert.deepEqual(found(GOOD), []);
+  assert.deepEqual(found(`${GOOD.replace(' ;; esac', '')} || /usr/bin/env -i /bin/sh -c ` +
+    '\'echo x >&2; exit 2\' ;; esac'), []);
+  // The registered commands pass.
+  assert.deepEqual(hooks.checkCommandNames(hooks.hookCommands(path.join(CORE, 'settings'))), []);
 });
 
 test('a command with a syntax error fails sh -n and bash -n, with no shellcheck', () => {

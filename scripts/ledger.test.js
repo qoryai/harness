@@ -722,8 +722,9 @@ test('ledger: after a crash with a commit, the next session returns to the crash
   assert.equal(next('resume').status, 0);
   const reset = begin(next, w, 'deliverable:d-2');
   assert.equal(reset.status, 1, reset.out);
-  assert.deepEqual(reset.lines.slice(0, 2), [`Run git reset --keep ${c1.slice(0, 12)}, then ` +
-    'step begin again.', `  The failed step deliverable:d-2 left the commit ${left.slice(0, 12)}.`]);
+  assert.deepEqual(reset.lines.slice(0, 2), [`Run git reset --keep ${c1}.`,
+    '  Then run step begin again: the failed step deliverable:d-2 left the commit ' +
+      `${left.slice(0, 12)}.`]);
   git(w, 'reset', '-q', '--keep', c1.slice(0, 12));
   const run = begin(next, w, 'deliverable:d-2');
   assert.equal(run.lines.at(-1), 'Run deliverable:d-2 as pass 2: start its agent, then run ' +
@@ -793,8 +794,9 @@ test('ledger: after a failed row, the next row starts on the commit before it', 
   // The failed step's commit is no commit of a step: step begin refuses it.
   const refused = begin(call, w, 'deliverable:d-2');
   assert.equal(refused.status, 1, refused.out);
-  assert.deepEqual(refused.lines.slice(0, 2), [`Run git reset --keep ${c1.slice(0, 12)}, then ` +
-    'step begin again.', `  The failed step deliverable:d-2 left the commit ${left.slice(0, 12)}.`]);
+  assert.deepEqual(refused.lines.slice(0, 2), [`Run git reset --keep ${c1}.`,
+    '  Then run step begin again: the failed step deliverable:d-2 left the commit ' +
+      `${left.slice(0, 12)}.`]);
   git(w, 'reset', '-q', '--keep', c1.slice(0, 12));
   assert.equal(begin(call, w, 'deliverable:d-2').lines.at(-1),
     'Run deliverable:d-2 as pass 2: start its agent, then run step end.');
@@ -810,8 +812,8 @@ test('ledger: after a failed first row of a session, the next row starts on the 
   assert.equal(call('step', 'end', 'plan', 'failed').status, 0);
   const refused = begin(call, w, 'plan');
   assert.equal(refused.status, 1, refused.out);
-  assert.deepEqual(refused.lines.slice(0, 2), [`Run git reset --keep ${head.slice(0, 12)}, then ` +
-    'step begin again.', `  The failed step plan left the commit ${left.slice(0, 12)}.`]);
+  assert.deepEqual(refused.lines.slice(0, 2), [`Run git reset --keep ${head}.`,
+    `  Then run step begin again: the failed step plan left the commit ${left.slice(0, 12)}.`]);
   git(w, 'reset', '-q', '--keep', head.slice(0, 12));
   assert.equal(begin(call, w, 'plan').status, 0);
   assert.equal(stored(w).ledger.steps[1].base, head);
@@ -1097,16 +1099,17 @@ test('ledger: the report of the checks is named by the lock and its files, not b
     checks: draft.checks.map((one) => ({ ...one, sha256: sha('check\n') })) };
   put(JSON.stringify(locked, null, 2));
   assert.equal(reportOf(), first);
-  // The members that lock fills from the criteria change nothing either.
+  // The members that lock fills from the criteria and the build plan change nothing either.
   put({ ...locked, criteria: { ...draft.criteria, sha256: { 'ac-1': 'f'.repeat(64) } },
-    checks: locked.checks.map((one) => ({ ...one, criterion_sha256: 'e'.repeat(64) })) });
+    checks: locked.checks.map((one) => ({ ...one, criterion_sha256: 'e'.repeat(64),
+      command: 'npm test -- tests/orders.check.cjs' })) });
   assert.equal(reportOf(), first);
   put(JSON.stringify(locked, null, 2));
   const report = path.join(call.artifacts, first);
   fs.mkdirSync(path.dirname(report), { recursive: true });
   fs.writeFileSync(report, JSON.stringify({ reviewer: 'check-reviewer', findings: [] }));
   // An edit of the draft or of a listed file after the review is another file to review.
-  for (const edit of [{ ...locked, checks: [{ ...locked.checks[0], command: 'true' }] },
+  for (const edit of [{ ...locked, checks: [{ ...locked.checks[0], failed_with: 2 }] },
     { ...locked, support: undefined }, { ...locked, criteria: { version: 2 } }, []]) {
     put(edit);
     assert.notEqual(reportOf(), first);
@@ -2383,7 +2386,7 @@ test('ledger: each finding line has at most 196 characters with ids of 44 charac
   lines.push(...stash);
   fs.rmSync(path.join(w.repo, `${'c'.repeat(150)}.txt`));
   const reset = begin(call, w, other).lines;
-  assert.match(reset[0], /^Run git reset --keep [0-9a-f]{12}, then step begin again\.$/);
+  assert.match(reset[0], /^Run git reset --keep [0-9a-f]{40}\.$/);
   lines.push(...reset);
   // A file with a long name changed after a done step.
   git(w, 'reset', '-q', '--keep', 'HEAD~1');

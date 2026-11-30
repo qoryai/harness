@@ -18,24 +18,30 @@ When your runtime offers no way to load a skill, read each `SKILL.md` where your
 lists it. When one of the three cannot be loaded, push nothing and end with "The run could
 not load the rules it needs, so it pushed no decision record."
 
+Give the line "Working folder: read" at each start of the code explorer, the decision
+writer, the decision reviewer, the questions writer, the questions reviewer and the reply
+writer, whatever its reason: the checkout is the target also of a run whose input file has
+no `target`.
+
 ## The order of the run
 
 1. Pull, then run `<qory> work-item show`.
-2. Start ${qory:agents/explorer} with the input file's path, the artifact folder, and
-   this question to settle, as it stands: How does the target work today for each technical
-   choice that the parts under "## Changes" in the newest spec leave open? With no spec
-   version, search nothing and report `done`, with `nothing: no usable spec` under
-   "What you searched:".
+2. Start ${qory:agents/explorer} with the input file's path, the artifact folder, the line
+   "Working folder: read", and this question to settle, as it stands: How does the target
+   work today for each technical choice that the parts under "## Changes" in the newest spec
+   leave open? With no spec version, search nothing and report `done`, with
+   `nothing: no usable spec` under "What you searched:".
 3. Copy the newest `decision-record`, as "Copy the newest version" lists. Then start
-   ${qory:agents/decision-writer} with the input file's path, the artifact folder, the
-   run's number, the notes, any fact or finding that a higher workflow gives and, in every
-   start, the code explorer's report.
-4. Do the first item of "Questions and replies".
+   ${qory:agents/decision-writer} with the input file's path, the artifact folder, the line
+   "Working folder: read", the run's number, the notes, any fact or finding that a higher
+   workflow gives and, in every start, the code explorer's report.
+4. Do the first item of "Questions and replies", with the line "Working folder: read" at
+   each start.
 5. Start ${qory:agents/decision-reviewer} with the input file's path, the artifact folder,
-   the run's number, the notes, any such fact or finding, the writer's newest lists
-   "What only a person can settle" and "Review comments", the lines under "Checks:" that
-   "Check before each review" lists and, when the writer's report lists it, the path of
-   `declines.md`. Decide on each report as "Findings" lists.
+   the line "Working folder: read", the run's number, the notes, any such fact or finding,
+   the writer's newest lists "What only a person can settle" and "Review comments", the
+   lines under "Checks:" that "Check before each review" lists and, when the writer's report
+   lists it, the path of `declines.md`. Decide on each report as "Findings" lists.
 6. Push the record only when it changed, as "Push only what changed" lists, and never
    `declines.md`:
 
@@ -43,7 +49,8 @@ not load the rules it needs, so it pushed no decision record."
    <qory> artifact push decision-record <folder>/decision-record.md
    ```
 
-7. Do the other items of "Questions and replies", then "The end".
+7. Do the other items of "Questions and replies", with the line "Working folder:
+   read" at each start, then "The end".
 
 ## Failures
 
