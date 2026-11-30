@@ -957,9 +957,13 @@ test('after Request changes at Verify\'s gate, the next session runs the step as
   // The submission writer gets the note too, and states the change that met it.
   contains(section(WORKFLOW, 'The submission'), 'the path of the proposal of step 2 of "The ' +
     'order of the run", and each note of step 4 of that section, unchanged.');
-  contains(section(skill('writing-submissions'), 'The fast track'), 'When the session also ' +
-    'passes you notes of members, write in that item the change that the newest `report` of ' +
-    'the row `small-change` states, and its files, in place of the words of `## Track`.');
+  const fast = section(skill('writing-submissions'), 'The fast track');
+  contains(fast, 'When the session also passes you notes of members, that item states the ' +
+    'whole change from the base, with its final values: the exact change of `## Track` as ' +
+    'the notes changed it');
+  contains(fast, 'It lists the files of the `report` of every `done` row `small-change` of the ' +
+    'ledger, not only of the newest.');
+  assert.doesNotMatch(oneLine(fast), /the newest `report` of the row/);
   const { handoff, report: built } = submit(w, call);
   assert.deepEqual(JSON.parse(fs.readFileSync(handoff, 'utf8')).steps,
     [{ commit: first.commit, step: 'small-change' }, { commit, step: 'small-change' }]);

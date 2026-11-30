@@ -4207,8 +4207,9 @@ verdict, because the review session judges the round. In this order:
 8. It runs `step end small-change done` with the report of the developer.
 9. It starts `submission-writer`, which reads the proposal in place of the build plan, then
    runs `report-build --fast` and `check build-report`, and pushes `build-report`. The
-   submission writer also gets each note, so the text of the change states what changed
-   for it.
+   submission writer also gets each note. Then `## Change` of the text states the whole
+   change from the base with its final values, `## Track` as the notes changed it, and the
+   files of every `done` row `small-change`.
 
 The session ends with the line of the pushed version, such as "The run pushed version 1 of
 the build report."
