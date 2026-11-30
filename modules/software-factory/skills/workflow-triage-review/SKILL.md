@@ -44,8 +44,8 @@ person asks for in a source.
    - With 1, go on. The run has sources when a JSON line was printed.
    - With 2 or 3, end as "Failures" of `running-a-workflow` lists for the checks script.
 3. Start ${qory:agents/feedback-triager} with the input file's path, the artifact folder,
-   the run's number, each line that step 2 printed, unchanged, and any finding to fix. Before
-   each start, also one that fixes a finding, run
+   the line "Working folder: read", the run's number, each line that step 2 printed,
+   unchanged, and any finding to fix. Before each start, also one that fixes a finding, run
    `<skill folder>/checks.cjs starts <run> triage-review-1-feedback-triager 3`, as "Count
    the starts" of `running-a-workflow` lists. With sources, it drafts `feedback.json`.
 4. With sources, run `<skill folder>/checks.cjs check feedback <folder>/feedback.json`. With
@@ -55,17 +55,18 @@ person asks for in a source.
    the triager its lines too. At the third check that exits with 1, or when `starts` exits
    with 1, push nothing and do "Feedback that cannot be sorted".
 5. When the triager's list "What only a person can settle" has an item, start
-   ${qory:agents/questions-writer} with the input file's path, the artifact folder, the
-   run's number and the triager's two lists. Then run
+   ${qory:agents/questions-writer} with the input file's path, the artifact folder, the line
+   "Working folder: read", the run's number and the triager's two lists. Then run
    `<skill folder>/checks.cjs check questions <folder>/questions.json`, and fix its findings
    as "Check before each push" of `running-a-workflow` lists.
 6. With sources, start ${qory:agents/reply-writer} with the input file's path, the artifact
-   folder, the run's number, the path `<folder>/feedback.json`, the ids of its new points,
-   and the ids of the questions. It adds the `reply` of each new point. Then run the check
-   of step 4 again. A finding on a `reply` goes to the reply writer, and a finding on a
-   question, such as "Give q5 2 to 4 options.", to the questions writer, as "Check before
-   each push" lists. Any other finding goes to the triager, as step 4 lists; when the triager
-   adds points then, start the reply writer again with their ids.
+   folder, the line "Working folder: read", the run's number, the path
+   `<folder>/feedback.json`, the ids of its new points, and the ids of the questions. It
+   adds the `reply` of each new point. Then run the check of step 4 again. A finding on a
+   `reply` goes to the reply writer, and a finding on a question, such as "Give q5 2 to 4
+   options.", to the questions writer, as "Check before each push" lists. Any other finding
+   goes to the triager, as step 4 lists; when the triager adds points then, start the reply
+   writer again with their ids.
 7. With sources, push the feedback:
    `<qory> artifact push feedback <folder>/feedback.json`. Then take the time, as "The time
    of a version" of `run-artifacts` lists. With no source, the time is the largest `at` in
@@ -118,16 +119,17 @@ ${qory:agents/spec-writer} and ${qory:agents/spec-reviewer} for `acceptance-crit
 ${qory:agents/scenario-writer} and ${qory:agents/scenario-reviewer} for `demo-scenarios`.
 `<file>` is `acceptance-criteria.json` or `demo-scenarios.md`.
 
-Give the line "Working folder: read" at each start of the spec writer, whatever its reason:
-the checkout is the target also of a run whose input file has no `target`.
+Give the line "Working folder: read" at each start of the feedback triager, the spec writer,
+the scenario writer, the questions writer and the reply writer, whatever its reason: the
+checkout is the target also of a run whose input file has no `target`.
 
 1. Skip a group with `waiting`: `feedback open` in step 10 prints a line "Waiting for an
    answer:" for each of its questions, so they end the run.
-2. Start `<writer>` with the input file's path, the artifact folder, the run's number, the
-   line "A change from a person's feedback:" and the group's JSON line after it, unchanged,
-   and no other source or note. It changes the copy of the newest version, as its skill
-   lists in "A change from a person's feedback", and lists under "Already so:" each point
-   that the newest version already meets.
+2. Start `<writer>` with the input file's path, the artifact folder, the line "Working
+   folder: read", the run's number, the line "A change from a person's feedback:" and the
+   group's JSON line after it, unchanged, and no other source or note. It changes the copy
+   of the newest version, as its skill lists in "A change from a person's feedback", and
+   lists under "Already so:" each point that the newest version already meets.
 3. Run `<skill folder>/checks.cjs feedback amended <output> --decision <decision>`, with
    `--same <id>` for each point on the writer's list "Already so:". With 1, start the
    writer again with each finding quoted, then run `feedback amended` again. Start the

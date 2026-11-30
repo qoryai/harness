@@ -32,9 +32,9 @@ The developer is ${qory:agents/developer}, and the debugger is ${qory:agents/deb
 a report path, a `notes` call and `--attempt`, `<agent>` is the name of the agent that you
 start.
 
-Give the line "Working folder: read" at each start of the developer and the debugger,
-whatever its reason: the checkout is the target also of a run whose input file has no
-`target`.
+Give the line "Working folder: read" at each start of the developer, the debugger and the
+questions writer, whatever its reason: the checkout is the target also of a run whose input
+file has no `target`.
 
 ## The order of the run
 
@@ -167,13 +167,13 @@ stay, and qory pushes them.
    1. For a deliverable, write its Files to `<folder>/.notes/<agent>-files.txt`, one path
       per line, and run `notes <agent> --files <that file>`. For a finding with a file,
       write that file instead. For a finding with none, run `notes <agent>`.
-   2. Start the agent with the input file's path, the artifact folder, the path of the build
-      plan, the run's number, the notes, the line "Further repositories: yes" or "no" as
-      "Further repositories" lists it, the step's id, and the row of the deliverable or the
-      finding, quoted: for a finding of the review, its `Fix first:` line and the path of
-      `open-findings.json`, and for a finding of Verify, its text. From the second attempt
-      on, also pass every line of each red call of the attempt before, quoted, and the last
-      report of each earlier attempt of the step.
+   2. Start the agent with the input file's path, the artifact folder, the line "Working
+      folder: read", the path of the build plan, the run's number, the notes, the line
+      "Further repositories: yes" or "no" as "Further repositories" lists it, the step's id,
+      and the row of the deliverable or the finding, quoted: for a finding of the review,
+      its `Fix first:` line and the path of `open-findings.json`, and for a finding of
+      Verify, its text. From the second attempt on, also pass every line of each red call of
+      the attempt before, quoted, and the last report of each earlier attempt of the step.
    3. Write its report to `<folder>/.reports/<agent>-<n>.md` and check it, as "Check each
       report" of `running-a-workflow` lists. A report with the line `Blocked: needs a change
       to the build plan:` ends the step as "A stop on the build plan" lists. Any other
@@ -254,10 +254,10 @@ file, and only a member can change the approved plan.
 
 1. Run `step end <id> failed --report <file>`, with that report and one `--attempt` per
    start of an attempt of the step.
-2. Start ${qory:agents/questions-writer} as "Points" of `running-a-workflow` lists, for one
-   `answer` point, with `none` as the list "Decided", and one item under "What only a
-   person can settle": "Add:", the change that the build plan needs, and the "Blocked:"
-   line, quoted, as the source.
+2. Start ${qory:agents/questions-writer} as "Points" of `running-a-workflow` lists, with the
+   line "Working folder: read", for one `answer` point, with `none` as the list "Decided",
+   and one item under "What only a person can settle": "Add:", the change that the build
+   plan needs, and the "Blocked:" line, quoted, as the source.
 3. Push the questions, and write `points.json` with one point, as "Points" lists. Its text
    is "The build plan needs a change before the run can build <the step>: <the change>.",
    its action is `answer`, and its `question` is the id that the questions writer lists

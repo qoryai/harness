@@ -1563,12 +1563,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   folder. A start with no such line, or with any other value, keeps that rule too.
   `reading-the-work` makes the same exception for "Working folder: read".
 - In a run with no `target` in the input file, such as a local run, more agents read the
-  checkout. make-mockups, write-technical-decisions, write-specs, triage-review,
-  write-acceptance-checks, implement-changes and `scripting-demos` give "Working folder:
-  read" to the code explorer, the decision writer and reviewer, the spec writer, the
-  acceptance check writer, `check-reviewer`, the developer and the debugger. A decision's
-  "Today:" then comes from the working folder, and `spec-writer` loads `exploring-code`
-  with that line too.
+  checkout. Each workflow outside Explore, and `scripting-demos`, gives "Working folder:
+  read" at each start of an agent that reads the line: the code explorer, the designer,
+  the decision writer and reviewer, the spec writer, the scenario writer, the shape
+  planner, the feedback triager, the acceptance check writer, `check-reviewer`, the
+  developer, the debugger, the questions writer and reviewer, and the reply writer. A
+  decision's "Today:" then comes from the working folder, `checking-questions` searches it,
+  and `spec-writer` loads `exploring-code` with that line too. A test derives the agents of
+  each workflow from its starts and the skills that each agent loads.
 - The check of reply phrases, such as "you are correct", runs on every artifact type, where
   it ran on `proposal.md` alone. Core lists the 16 phrases in
   `simple-communication/references/reply-phrases.json`, and the check stops when the stack

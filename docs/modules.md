@@ -781,27 +781,40 @@ Glob or Grep on a missing path fails, and one with no path leaves that folder ou
 that follows `exploring-code` searches `.qory/repositories` only with the line
 "Further repositories: yes". It reads the working folder with the line
 "Working folder: read", because the checkout is the target also of a run whose input file
-has no `target`. These workflows give the line at each start of these agents:
+has no `target`. These workflows give the line at each start of these agents, whatever the
+reason for the start, also a start that a section of `running-a-workflow` asks for:
 
-| Workflow or skill | Agents |
-|---|---|
-| plan-the-build | `code-explorer`, `build-planner`, `plan-reviewer` |
-| make-mockups | `code-explorer` |
-| write-technical-decisions | `code-explorer`, `decision-writer`, `decision-reviewer` |
-| write-specs, triage-review | `spec-writer` |
-| write-acceptance-checks | `acceptance-check-writer`, `check-reviewer` |
-| implement-changes | `software-developer`, `software-debugger` |
-| `scripting-demos` | `check-reviewer` |
+In the third column, "all three" stands for `questions-writer`, `questions-reviewer` and
+`reply-writer`, which "Questions and replies" of `running-a-workflow` starts.
 
-Core's `reading-the-work` makes the same exception, and so do `writing-decisions` and
-`checking-decisions` for "Today:", and `spec-writer` for when it loads `exploring-code`.
+| Workflow or skill | Agents | Agents of questions |
+|---|---|---|
+| plan-the-build | `code-explorer`, `build-planner`, `plan-reviewer` | `questions-writer` |
+| make-mockups | `code-explorer`, `designer` | all three |
+| write-technical-decisions | `code-explorer`, `decision-writer`, `decision-reviewer` | all three |
+| write-specs | `spec-writer` | all three |
+| write-demo-scenarios | `scenario-writer` | all three |
+| shape-a-ticket | `shape-planner` | none |
+| triage-review | `feedback-triager`, `spec-writer`, `scenario-writer` | `questions-writer`, `reply-writer` |
+| write-acceptance-checks | `acceptance-check-writer`, `check-reviewer` | `questions-writer` |
+| implement-changes | `software-developer`, `software-debugger` | `questions-writer` |
+| `scripting-demos` | `check-reviewer` | none |
+
+`scripts/checks.test.js` derives this list: each workflow skill outside Explore, and
+`scripting-demos`, gives the line to each agent that it starts and whose file loads a skill
+that reads the line, or contains the line. With "Questions and replies" of
+`running-a-workflow`, that section's agents count too.
+Core's `reading-the-work` and `checking-questions` make the same exception, and so do
+`writing-decisions` and `checking-decisions` for "Today:", and `spec-writer` for when it
+loads `exploring-code`.
 With the line "Working folder: only with a target", which Explore gives, with any other
 value or with no such line, an agent that follows `exploring-code` reads the working folder
 only when the input file has `target`. An agent
 that follows `checking-questions` searches a folder under `.qory`, other than the artifact
 folder, only when a line "Also search:" contains it. It searches the working folder when the
-input file has `target`, and the folder of each line "Also search:" also when the input file
-has no `target`, as with the destinations of Explore.
+input file has `target` or it got the line "Working folder: read", and the folder of each
+line "Also search:" also when the input file has no `target`, as with the destinations of
+Explore.
 
 Every proposal is reviewed before the run pushes it. `proposal-writer` drafts it, and
 `proposal-reviewer` reviews the draft, by the skills `reviewing-drafts` and

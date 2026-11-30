@@ -41,6 +41,9 @@ This run drafts every output that the work needs, in the recommended direction. 
 "Decide or ask", which each writer loads, decide every point that the rule allows, and ask
 only what a person must answer by it, such as a change of scope or a split of the work item.
 
+Give the line "Working folder: read" at each start of the shape planner, whatever its
+reason: the checkout is the target also of a run whose input file has no `target`.
+
 ## The order of the run
 
 1. Pull, then run `<qory> work-item show`, and also take `run.id` and `verdict`, the newest
@@ -51,11 +54,11 @@ only what a person must answer by it, such as a change of scope or a split of th
    their results. After "Nothing pulled", follow only `write-specs`, as a session alone, and
    end as its skill lists.
 2. Pull, except right after step 1, and start ${qory:agents/shape-planner} with the input
-   file's path, the artifact folder, `run.id`, the newest verdict, the notes, the surface
-   line, and the log:
-   each small workflow you followed, with its report, and each start of `shape-reviewer`.
-   When you lose the log, start it again with the entry `lost`, and add each later entry
-   after it. Do this step whenever you lose the list. For each version under "Pull:", run
+   file's path, the artifact folder, the line "Working folder: read", `run.id`, the newest
+   verdict, the notes, the surface line, and the log: each small workflow you followed, with
+   its report, and each start of `shape-reviewer`. When you lose the log, start it again
+   with the entry `lost`, and add each later entry after it. Do this step whenever you lose
+   the list. For each version under "Pull:", run
    `<qory> artifact pull <type> --version <N>`, then start the planner again.
 3. Follow each workflow under "Run:" or with a pending item, once per pass, in the order
    spec, technical decision, mockups, demo scenarios. Each new list and each return from
