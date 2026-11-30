@@ -1,0 +1,61 @@
+// The rule for the question about a change of a screen that the acceptance criteria plan no
+// demo for, which the questions check runs for each question whose about is an
+// acceptance-criteria output. The question has two options, written by the agent, one of
+// each: "Add AC-N: <criterion>" with a proposal, and "Keep the screen as it is" with none. The
+// proposal has two parts with a blank line between them, as the paragraphs of a context: the
+// text of the new criterion, whose check is the Demo: line of the title, then the steps of its
+// demo scenario, as the step table of writing-demo-scenarios has them. The about has no item,
+// since the criterion is new. The questions check of core reads the id of the title, and
+// finds a proposal on Keep, which is no Add option. The rule reads any question with an option
+// titled like one of the two answers.
+'use strict';
+
+const ADD = /^Add AC-[1-9][0-9]*: \S/;
+const KEEP = 'Keep the screen as it is';
+const LABELS = { Add: 'Add AC-N', Keep: KEEP };
+
+module.exports = (lib) => {
+  const { isObject, short } = lib;
+
+  // kindOf returns the kind of the title of an answer, or null.
+  function kindOf(title) {
+    if (typeof title !== 'string') return null;
+    if (title === KEEP) return 'Keep';
+    return ADD.test(title) ? 'Add' : null;
+  }
+
+  function check(question, who) {
+    const finds = [];
+    const options = (Array.isArray(question.options) ? question.options : []).filter(isObject);
+    if (!options.some((option) => kindOf(option.title))) return finds;
+    const count = Array.isArray(question.options) ? question.options.length : 0;
+    if (count !== 2) {
+      finds.push(`Give ${who} 2 options: Add AC-N and ${KEEP}.\n${who} has ${count}.`);
+    }
+    const kinds = { Add: [], Keep: [] };
+    options.forEach((option, place) => {
+      const kind = kindOf(option.title);
+      if (kind) kinds[kind].push({ option, place });
+    });
+    for (const [kind, found] of Object.entries(kinds)) {
+      if (found.length !== 1) {
+        finds.push(`Give ${who} 1 option with the title "${LABELS[kind]}".\n${who} has ` +
+          `${found.length}.`);
+      }
+    }
+    const [add] = kinds.Add;
+    if (kinds.Add.length === 1 &&
+      (typeof add.option.proposal !== 'string' || add.option.proposal.trim() === '')) {
+      finds.push(`Write the criterion and the steps of its demo in proposal of option ` +
+        `${add.place + 1} of ${who}.\nThe option has no proposal.`);
+    }
+    const item = isObject(question.about) ? question.about.item : undefined;
+    if (item !== undefined) {
+      finds.push(`Remove about.item of ${who}: the question adds a criterion.\nIt is ` +
+        `${typeof item === 'string' ? short(item, 40) : 'no id'}.`);
+    }
+    return finds;
+  }
+
+  return { type: 'acceptance-criteria', check };
+};

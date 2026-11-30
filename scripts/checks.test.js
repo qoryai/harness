@@ -7009,6 +7009,55 @@ test('questions: in a check with a Blocked: line on the criterion, a new questio
   passes(ask({ question: acQuestion() }));
 });
 
+// SCREEN_STEPS is the step table of a demo of the closed day, as a demo scenario has it.
+const SCREEN_STEPS = '| Step | Action | What the viewer sees | Screen |\n|---|---|---|---|\n' +
+  '| 1 | Open the reply for a delayed order. | The reply states that support is closed on 26 ' +
+  'December. | `reply` |';
+
+// screenQuestion returns a new question about a change of the reply page that no criterion
+// plans a demo for, with changes: Add AC-5 with the criterion and its steps, or Keep.
+function screenQuestion(changes = {}) {
+  return q7({
+    question: 'Add a demo of the closed day to the acceptance criteria?',
+    about: { type: 'acceptance-criteria', name: 'main' },
+    context: '**Why:** Build changed the reply page, which customers see, and the acceptance ' +
+      'criteria plan no demo for it.\n\n**Checked:** The build plan lists the reply page.',
+    options: [
+      { title: 'Add AC-5: "Demo: Read the closed day"', explanation: 'Accept the new criterion ' +
+        'and its demo scenario. Verify records a demo of the reply.',
+      proposal: `The reply states that support is closed on 26 December.\n\n${SCREEN_STEPS}` },
+      { title: 'Keep the screen as it is', explanation: 'Build undoes the change to the reply ' +
+        'page, and adds no demo.' },
+    ],
+    ...changes,
+  });
+}
+
+test('questions: a question about a screen change has Add AC-N with a proposal, and Keep', () => {
+  const add = (changes) => questionsAfter((byId, data) => {
+    data.questions.push(screenQuestion(changes));
+  });
+  passes(add());
+  const [adds, keep] = screenQuestion().options;
+  exactly(add({ options: [adds] }), 'Give q7 2 options: Add AC-N and Keep the screen as it ' +
+    'is.\n  q7 has 1.\nGive q7 1 option with the title "Keep the screen as it is".\n  q7 has 0.');
+  exactly(add({ options: [keep, { title: 'Wait', explanation: 'Wait for a person.' }] }),
+    'Give q7 1 option with the title "Add AC-N".\n  q7 has 0.');
+  const bare = { ...adds };
+  delete bare.proposal;
+  exactly(add({ options: [bare, keep] }), 'Write the criterion and the steps of its demo in ' +
+    'proposal of option 1 of q7.\n  The option has no proposal.');
+  // Keep with a proposal is no Add option, so the check of core finds the about with no item.
+  exactly(add({ options: [adds, { ...keep, proposal: 'The reply stays.' }] }), 'Give about of ' +
+    'q7 an output and its item: an option of it has a proposal.\n  About is an output with no ' +
+    'item.');
+  // An item in about names a criterion that exists, and the question adds one.
+  fails(add({ about: { type: 'acceptance-criteria', name: 'main', item: 'ac-3' } }),
+    /^Remove about\.item of q7: the question adds a criterion\. It is "ac-3"\.$/);
+  // A question with neither title is not read by the rule.
+  passes(add({ options: q7().options }));
+});
+
 // The texts of "A blocked criterion" of running-a-software-workflow, as a question and its
 // answer point fill them for ac-3.
 const BLOCKED_SKILL = fs.readFileSync(path.join(MODULES,
@@ -7641,32 +7690,37 @@ test('questions: an option titled Add <id>: adds an entry that the output lacks'
   const CLOSED = 'The reply states that support is closed on 26 December.';
   const option = (title, proposal = CLOSED) => ({ title, explanation: 'The criteria change.',
     ...(proposal === null ? {} : { proposal }) });
-  const keep = { title: 'Keep the reply as it is', explanation: 'Nothing changes.' };
+  // Keep is the second answer of the rule of software-factory for an Add AC-N option, and
+  // other an option that no rule reads.
+  const keep = { title: 'Keep the screen as it is', explanation: 'Nothing changes.' };
+  const other = { title: 'Keep the reply as it is', explanation: 'Nothing changes.' };
   const add = (about, options) => questionsAfter((byId, data) => {
     data.questions.push(q7({ about, options }));
   });
   const free = option('Add AC-5: "The closed day"');
   const taken = option('Add AC-4: "The closed day"');
-  // A free id passes, with no item in about or beside one.
+  // A free id passes with no item in about. The newest criteria have ac-4.
   passes(add(criteria, [free, keep]));
-  passes(add({ ...criteria, item: 'ac-3' }, [free, keep]));
-  // The newest criteria have ac-4, with or without an item in about.
   const used = 'Write a new id in the title of option 1 of q7.\n  acceptance-criteria main has ' +
     'ac-4 already, and the option adds it.';
   exactly(add(criteria, [taken, keep]), used);
-  exactly(add({ ...criteria, item: 'ac-3' }, [taken, keep]), used);
-  // An Add title with no proposal adds nothing that the check reads.
-  passes(add(criteria, [option('Add AC-4: "The closed day"', null), keep]));
+  // Beside an item the same holds, and with no proposal the title adds nothing that the check
+  // reads; the rule of software-factory finds the item and the missing proposal.
+  const newId = (result) => result.lines.some((line) => line.startsWith('Write a new id'));
+  const beside = (options) => add({ ...criteria, item: 'ac-3' }, options);
+  assert.equal(newId(beside([free, keep])), false);
+  assert.equal(newId(beside([taken, keep])), true);
+  assert.equal(newId(add(criteria, [option('Add AC-4: "The closed day"', null), keep])), false);
   // Every other option with a proposal still needs an item: one that changes an entry, and an
   // Add title whose id has no form of an id of the criteria.
   const noItem = 'Give about of q7 an output and its item: an option of it has a proposal.\n' +
     '  About is an output with no item.';
   exactly(add(criteria, [free, option('Close on 26 December')]), noItem);
-  exactly(add(criteria, [option('Add notes: "The closed day"'), keep]), noItem);
+  exactly(add(criteria, [option('Add notes: "The closed day"'), other]), noItem);
   exactly(add({ work_item: true }, [free, keep]), 'Give about of q7 an output and its item: an ' +
     'option of it has a proposal.\n  About is the work item.');
   // A change of an entry that the criteria lack fails, as before.
-  exactly(add({ ...criteria, item: 'ac-9' }, [option('Close on 26 December'), keep]),
+  exactly(add({ ...criteria, item: 'ac-9' }, [option('Close on 26 December'), other]),
     'Set about.item of q7 to an entry that acceptance-criteria main has.\n  It has no ac-9.');
   // Once the criteria have the added entry, the stored question passes, and a new one fails.
   const root = fixture(editCriteria((data) => { data.criteria.push(row('ac-5', CLOSED)); }));
