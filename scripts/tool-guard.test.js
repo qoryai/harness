@@ -4896,7 +4896,8 @@ test("a reviewer session's shell, of the main session and of each agent, may onl
   const noGit = guard(run('touch f', plain), env).split('\n');
   const withGit = guard(run('touch f', repo), env).split('\n');
   assert.ok(!noGit[0].includes('git') && !noGit.join('\n').includes('git'), noGit.join('\n'));
-  assert.ok(withGit[0].includes('git diff, git log, git show'), withGit[0]);
+  assert.equal(withGit[0], 'Run only read commands: cat, head, tail, ls, wc, grep, rg, find, ' +
+    'and git with the options below.');
   assert.ok(noGit[0].length <= 100 && withGit[0].length <= 100);
   assert.ok(withGit.join('\n').includes('sort -u'));
   // A folder below a folder with git has git too.
@@ -7948,6 +7949,25 @@ test('an agent whose file has a writes key writes those files of the artifact fo
   const project = call(writeAs(notes, 'walkthrough-writer'));
   assert.ok(project === null || !project.startsWith(SCOPED_START), project);
 });
+
+test('a deny of an agent with a long writes key keeps its first line within 100 characters',
+  () => {
+    const { home, runFolder, call } = scopedSetup();
+    const files = ['acceptance-walkthrough.md', 'release-notes-draft.md', 'screens/before.md',
+      'screens/after.md'];
+    fs.writeFileSync(path.join(home, 'modules', 'factory', 'agents', 'walkthrough-writer.md'),
+      `---\nname: walkthrough-writer\ntools: Read, Write\nwrites: [${files.join(', ')}]\n---\n`);
+    const write = call(writeAs(path.join(runFolder, 'notes.md'), WALKER));
+    const shell = call(bashAs(`echo x > ${path.join(runFolder, 'notes.md')}`, WALKER));
+    firstLine(write, 'Write only the files that your agent file lists under writes, with Write');
+    firstLine(shell, 'Run only read commands, such as cat, grep or ls, and write the files under');
+    for (const text of [write, shell]) {
+      assert.ok(text.split('\n')[1].startsWith(`The writes key lists ${files.join(', ')}, `),
+        text);
+    }
+    // A listed file passes.
+    assert.equal(call(writeAs(path.join(runFolder, 'screens', 'after.md'), WALKER)), null);
+  });
 
 test('the agent file of walkthrough-writer lists walkthrough.md in its writes key', () => {
   assert.deepEqual(steps.writesOf(path.join(MODULES, '..'), 'walkthrough-writer', WORK),

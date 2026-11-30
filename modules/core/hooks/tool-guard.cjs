@@ -3218,12 +3218,24 @@ function scopeOf(input, runtime, env, root) {
 }
 
 // The first lines of the denies of an agent with a scope, for a write of another file and for
-// a shell command that is no read.
-const SCOPED = (files) => `Write only ${files} in the artifact folder, with Write or ` +
-  'apply_patch.\nThe writes key of the file of this agent names each file that it writes. ';
-const SCOPED_SHELL = (files) => 'Run only read commands, such as cat, grep or ls, and write ' +
-  `${files} with Write.\nThe writes key of the file of this agent names each file that it ` +
-  'writes, and the guard does not read the files that a shell command writes. ';
+// a shell command that is no read. A first line that would pass FIRST_LINE_MOST characters
+// with the files names the writes key in their place, and the next line lists the files.
+const FIRST_LINE_MOST = 100;
+const SCOPED = (files) => {
+  const first = `Write only ${files} in the artifact folder, with Write or apply_patch.`;
+  return first.length <= FIRST_LINE_MOST ? `${first}\nThe writes key of the file of this ` +
+    'agent names each file that it writes. ' : 'Write only the files that your agent file ' +
+    `lists under writes, with Write or apply_patch.\nThe writes key lists ${files}, in the ` +
+    'artifact folder. ';
+};
+const SCOPED_SHELL = (files) => {
+  const first = `Run only read commands, such as cat, grep or ls, and write ${files} with Write.`;
+  const after = 'and the guard does not read the files that a shell command writes. ';
+  return first.length <= FIRST_LINE_MOST ? `${first}\nThe writes key of the file of this ` +
+    `agent names each file that it writes, ${after}` : 'Run only read commands, such as cat, ' +
+    `grep or ls, and write the files under writes with Write.\nThe writes key lists ${files}, ` +
+    after;
+};
 
 // scopedDeny returns the deny of call by an agent whose writes key lists scope, or null: a
 // shell call passes when it only reads, as reads tells, and a write passes when each of its
@@ -3571,7 +3583,7 @@ function reviewShell(command, git, folder) {
 // reviewShellDeny returns the deny for a shell command with the refusal that reviewShell
 // returned. Its fixed text contains git only when the working folder has git.
 const reviewShellDeny = (git, refused, hook) => 'Run only read commands: cat, head, tail, ls, ' +
-  `wc, grep, rg, find, ${git ? 'git diff, git log, git show.' : 'sort, cut, diff.'}\n` +
+  `wc, grep, rg, find, ${git ? 'and git with the options below.' : 'sort, cut, diff.'}\n` +
   `Refused: ${refused}.\n` +
   `A ${hook ? 'hook' : 'reviewer'} session writes only its report file, so each other ` +
   'command is denied, and so ' +
