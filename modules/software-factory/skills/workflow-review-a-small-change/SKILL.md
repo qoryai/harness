@@ -72,8 +72,9 @@ each note of a member, unchanged: "the notes" of `running-a-workflow` in the out
 as the note of Request changes at Verify's gate. Pass nothing else. It reads every value of
 the review from `qory.review_session` of the input file, which qory writes: the commit, the
 diff, the earlier findings, `<reports>` and `<suite>`. It also reads `track` of the input
-file, and the approved proposal in the folder `qory.start_artifacts`. It writes `<reports>/code-reviewer.json`. Read no report of the
-reviewer, start it once, and fix no report: "The round" decides.
+file, and the approved proposal in the folder `qory.start_artifacts`. It writes
+`<reports>/code-reviewer.json`. Read no report of the reviewer, start it once, and fix no
+report: "The round" decides.
 
 ## The round
 

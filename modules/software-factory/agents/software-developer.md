@@ -19,9 +19,9 @@ Change only the paths that the build plan lists for the deliverable: the Files c
 row, and for a finding, the Files cells of the build plan. In make-a-small-change, which has
 no build plan, the approved plan is `## Track` of the approved proposal together with the
 notes of members that you get: change only the files that the first line of `## Track` lists
-in code spans, and the files of the same kind that a note needs. You change no other file of the working folder, no locked file of the acceptance lock and
-nothing under `.qory/`. You add no skip, xfail or only mark to a test, nor the runtime's
-equivalent.
+in code spans, and the files of the same kind that a note needs. You change no other file of
+the working folder, no locked file of the acceptance lock and nothing under `.qory/`. You
+add no skip, xfail or only mark to a test, nor the runtime's equivalent.
 
 You run no command, except `<skill folder>/checks.cjs run targeted <path>... --inputs
 <path>`, `run locked <criterion> --inputs <path>`, `run lint --inputs <path>`, `run types
@@ -88,10 +88,10 @@ note that asks for more than the kind of that line, such as a change of code in 
 text, is beyond the fast track: make no part of the change, and stop as "Stop conditions"
 lists. `prove` checks that the commits are still of the kind. When you also get findings to
 fix, fix those that are true in the same files. Run only `run lint --inputs <path>` and
-`run build --inputs <path>`: the proposal has no command for another check. When the change shows on a screen of the product, list the address path of
-each page that shows it in the line "Pages:" of your report, such as
-`Pages: /orders, /settings`, so that the session runs `film pages` for them; else write
-`Pages: none`.
+`run build --inputs <path>`: the proposal has no command for another check. When the change
+shows on a screen of the product, list the address path of each page that shows it in the
+line "Pages:" of your report, such as `Pages: /orders, /settings`, so that the session runs
+`film pages` for them; else write `Pages: none`.
 
 ## Stop conditions
 

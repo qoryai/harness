@@ -425,7 +425,7 @@ function begin(io, id, workflow, files, options) {
 // noteIds for --notes, else null. A step replays its highest pass when that pass is done with
 // the same inputs. With --notes and no note open, it replays the done pass with the highest
 // number among those with the same inputs, also below a pass of a note: a note that closed
-// asks for nothing new, and the commits of the later pass stay on the branch.
+// asks for nothing new, and the work of the later pass stays.
 function beginLocked(io, planIo, root, ledger, { id, workflow, files, notes }) {
   const mark = readMark(io, root);
   const rows = current(io, root, ledger);

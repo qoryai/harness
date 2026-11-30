@@ -4280,8 +4280,8 @@ reads the approved proposal first. `## Track` together with the notes of members
 work item asks for, so a change that follows a note is no departure from `## Track`. It
 confirms that each text value that the change changes in a code file is text that a person
 reads, and not a key, an address, a selector, a test id or a query. It reports a change that
-can alter what the product does as a `blocking` finding whose `point` starts with `Not a
-fast-track change:`, with a `failing input` proof.
+can alter what the product does as a `blocking` finding whose `point` starts with
+`Not a fast-track change:`, with a `failing input` proof.
 
 ## The high-level workflow, shape-a-ticket
 

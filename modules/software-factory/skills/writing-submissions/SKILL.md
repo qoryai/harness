@@ -72,10 +72,11 @@ ledger and the records of the checks.
 - The title and `## Problem` use the words of `## Summary` of the proposal.
 - `## Change` has one item: the exact change of the first line of `## Track`, "Fast track:
   <kind>. <exact change>", in plain words, and the files that the line lists. When the
-  session also passes you notes of members, that item states the whole change from the
-  base, with its final values: the exact change of `## Track` as the notes changed it, such
-  as "The button reads "Okay"" after a note that asked for "Okay" in place of "OK". It lists the files of the `report` of
-  every `done` row `small-change` of the ledger, not only of the newest.
+  session also passes you notes of members, that item states the whole change from the base,
+  with its final values: the exact change of `## Track` as the notes changed it, such as
+  "The button reads "Okay"" after a note that asked for "Okay" in place of "OK". It lists
+  the files of the `report` of every `done` row `small-change` of the ledger, not only of
+  the newest.
 - `## Tests` lists the checks that the records show ran, such as lint and build.
 - `## Disclosed` lists each item of `Left out:` in the `report` of the row `small-change`,
   each known limit that a record states, and each command of `## Commands` of the proposal
