@@ -19,6 +19,7 @@ const { pluginHome } = require(path.join(MODULES, 'core/skills/running-a-workflo
 const { limits } = require(path.join(SKILL, 'lib/limits.cjs'));
 const extensions = require(path.join(SKILL, 'lib/repository-settings.cjs'));
 const secrets = require(path.join(SKILL, 'lib/secrets.cjs'));
+const runLists = require(path.join(SKILL, 'lib/run-lists.cjs'));
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'runners-test-')));
 // freeze and probe make their folders in the system's temporary folder: here, this one.
@@ -181,15 +182,37 @@ function checkout(plan = PLAN()) {
 
 const ENV = { PATH: process.env.PATH, HOME: process.env.HOME };
 
+// bound binds home, a harness home or null for none, to env, as workflow-checks.cjs binds the
+// home of the plugin folder of a verb, and returns env. lists is the run-lists.cjs that reads
+// env, that of a copy of the skill for a copy.
+function bound(env, home = null, lists = runLists) {
+  lists.bindHome(env, home);
+  return env;
+}
+
+// pluginIn returns the plugin folder of a verb in the harness home home, <home>/modules/core:
+// its modules core and software-factory are links to those of this tree, as qory links them,
+// so that a verb reads the lists of the run from <home>/inputs.json.
+function pluginIn(home) {
+  const modules = path.join(home, 'modules');
+  fs.mkdirSync(modules, { recursive: true });
+  for (const name of ['core', 'software-factory']) {
+    if (!fs.existsSync(path.join(modules, name))) {
+      fs.symlinkSync(path.join(MODULES, name), path.join(modules, name));
+    }
+  }
+  return path.join(modules, 'core');
+}
+
 function call(dir, argv, { env = {}, minuteMs, cwd = dir, artifacts = ['.qory/artifacts'], capMs,
-  proc } = {}) {
+  proc, plugin = path.join(MODULES, 'core') } = {}) {
   let out = '';
   let err = '';
   const first = watch();
   const status = main(argv, {
     out: { write: (chunk) => { out += chunk; } },
     err: { write: (chunk) => { err += chunk; } },
-    plugin: path.join(MODULES, 'core'),
+    plugin,
     artifacts,
     cwd,
     env: { ...ENV, ...env },
@@ -564,14 +587,15 @@ test('limits: no --inputs and no harness report give the defaults', () => {
 test('limits: the inputs.json of --inputs sets them, each key optional, and no software-factory key gives the defaults', () => {
   const dir = checkout();
   const inputs = inputsFile(ofInputs({ targeted_checks: 2, fast_checks: 30 }));
-  assert.deepEqual(limits({ inputs, top: dir }).minutes, { full_suite: 60, fast_checks: 30, targeted_checks: 2 });
+  assert.deepEqual(limits({ inputs, top: dir, env: bound({}) }).minutes,
+    { full_suite: 60, fast_checks: 30, targeted_checks: 2 });
   for (const value of [{ qory: { harness_extensions: {} } }, { qory: { harness_extensions: { team: { x: 1 } } } }]) {
-    assert.deepEqual(limits({ inputs: inputsFile(value), top: dir }),
+    assert.deepEqual(limits({ inputs: inputsFile(value), top: dir, env: bound({}) }),
       { minutes: { full_suite: 60, fast_checks: 10, targeted_checks: 5 }, source: 'inputs.json', problem: null, more: [] }, JSON.stringify(value));
   }
   const other = { qory: { harness_extensions: { 'software-factory': { remove_kinds: ['a comment'],
     add_sensitive_areas: [{ name: 'payments', patterns: ['billing/**'] }] }, team: { x: 1 } } } };
-  assert.equal(limits({ inputs: inputsFile(other), top: dir }).problem, null);
+  assert.equal(limits({ inputs: inputsFile(other), top: dir, env: bound({}) }).problem, null);
   // The harness report counts for nothing when --inputs is given.
   write(dir, '.qory/harness-report.json', JSON.stringify(ofLimits({ targeted_checks: 4 })));
   const got = call(dir, ['run', 'targeted', '--inputs', inputs]);
@@ -607,8 +631,8 @@ test('limits: an inputs.json with no qory or qory.harness_extensions member exit
 
 test('limits: a bad file of --inputs or a bad value in it exits 3 with the reason', () => {
   const dir = checkout();
-  const problem = (inputs) => limits({ inputs, top: dir }).problem;
-  const reason = (inputs) => limits({ inputs, top: dir }).more.join(' ');
+  const problem = (inputs) => limits({ inputs, top: dir, env: bound({}) }).problem;
+  const reason = (inputs) => limits({ inputs, top: dir, env: bound({}) }).more.join(' ');
   const pass = 'Give --inputs the inputs.json that qory wrote for the run.';
   const missing = path.join(dir, 'none', 'in', 'inputs.json');
   assert.equal(problem(missing), pass);
@@ -630,7 +654,8 @@ test('limits: a bad file of --inputs or a bad value in it exits 3 with the reaso
     'Round command_limits_minutes.fast_checks in qory.yaml to a whole number.\nIt is 2.5.');
   assert.equal(problem(inputsFile(ofInputs({ targeted_checks: 90 }))),
     'Set command_limits_minutes.targeted_checks in qory.yaml to at most 60.\nIt is 90.');
-  assert.deepEqual(limits({ inputs: inputsFile(ofInputs({ targeted_checks: 90 })), top: dir }).more,
+  assert.deepEqual(limits({ inputs: inputsFile(ofInputs({ targeted_checks: 90 })), top: dir,
+    env: bound({}) }).more,
     ['A Bash call of the agent stops after 60 minutes.']);
   assert.match(problem(inputsFile(ofInputs({ suite: 5 }))), /^Remove the member "suite" from command_limits_minutes/);
   assert.match(problem(inputsFile(ofInputs(null))), /as an object\.\nIt is null\./);
@@ -1266,24 +1291,25 @@ test('secrets: each shape of Forager\'s masker and no false find on plain code',
   for (const line of ['const token = process.env.TOKEN;', 'Bearer ${token}', 'AKIA']) {
     assert.equal(secrets.scanLine(line, []), null, line);
   }
-  assert.deepEqual(secrets.secretValues({ A_TOKEN: 'short', C_SECRET: 'x'.repeat(12), PATH: 'y'.repeat(20) }), ['x'.repeat(12)]);
+  assert.deepEqual(secrets.secretValues(bound({ A_TOKEN: 'short', C_SECRET: 'x'.repeat(12),
+    PATH: 'y'.repeat(20) })), ['x'.repeat(12)]);
 });
 
 test('secrets: a value that starts with / is a key unless it is a path, and a key file counts by its values', () => {
   const file = path.join(tmp, 'service-key.json');
   fs.writeFileSync(file, '{\n  "private": "k3Yv4lu3Of4F1l3"\n}\n');
-  const values = secrets.secretValues({
+  const values = secrets.secretValues(bound({
     AWS_SECRET_ACCESS_KEY: '/wJalrXUtnFEMIK7MDENG',
     KEY_FILE: file,
     KEY_FOLDER: tmp,
-  });
+  }));
   assert.ok(values.includes('/wJalrXUtnFEMIK7MDENG'));
   assert.ok(values.includes('k3Yv4lu3Of4F1l3'));
   assert.ok(!values.includes(file) && !values.includes(tmp));
   fs.writeFileSync(file, Buffer.alloc(64 * 1024 + 1, 'k'));
-  assert.deepEqual(secrets.secretValues({ KEY_FILE: file }), []);
+  assert.deepEqual(secrets.secretValues(bound({ KEY_FILE: file })), []);
   fs.writeFileSync(file, Buffer.from([0x6b, 0, 0x6b]));
-  assert.deepEqual(secrets.secretValues({ KEY_FILE: file }), []);
+  assert.deepEqual(secrets.secretValues(bound({ KEY_FILE: file })), []);
 });
 
 // ---- key shapes and credential names --------------------------------------------------------
@@ -1291,7 +1317,6 @@ test('secrets: a value that starts with / is a key unless it is a path, and a ke
 const { LIBRARY: CORE } = require(path.join(MODULES,
   'core/skills/running-a-workflow/lib/registry.cjs'));
 const keyShapes = require(path.join(SKILL, 'lib/key-shapes.cjs'));
-const runLists = require(path.join(SKILL, 'lib/run-lists.cjs'));
 const submission = require(path.join(SKILL, 'lib/submission-text.cjs'))(CORE);
 const workflow = require(path.join(SKILL, 'workflow-checks.cjs'))(CORE);
 const DEFAULT_SHAPES = JSON.parse(fs.readFileSync(keyShapes.DEFAULT_FILE, 'utf8')).shapes;
@@ -1334,15 +1359,14 @@ test('credential names: the floor and a list add prefixes and exact names', () =
     'OPENAI_ORG', 'PATH', 'HTTPS_PROXY'].map((name) => secrets.runKey(name)),
   [true, true, true, false, false, false, false, false]);
   // The floor with the rows of software-factory, which add the prefixes of the agents' keys.
-  const rows = runLists.credentialNames({}, [path.join(MODULES, 'software-factory')]).names;
+  const rows = runLists.credentialNames(bound({}), [path.join(MODULES, 'software-factory')]).names;
   assert.deepEqual(['GEMINI_X', 'GL_TOKEN', 'MY_GL_TOKEN', 'GL_TOKEN_FILE', 'OPENAI_ORG',
     'anthropic_base_url'].map((name) => secrets.runKey(name, rows)),
   [true, true, false, false, true, true]);
   // Without a harness home or a module folder, the rows of software-factory still apply.
-  assert.equal(secrets.runKey('GEMINI_X', runLists.credentialNames({}).names), true);
+  assert.equal(secrets.runKey('GEMINI_X', runLists.credentialNames(bound({})).names), true);
   // A list of the deployment adds ACME_*, and the floor stays without QORY_* in the list.
-  const env = { QORY_HARNESS_HOME:
-    harnessHome({ credential_variables: ['ACME_*', 'DEPLOY_NAME'] }) };
+  const env = bound({}, harnessHome({ credential_variables: ['ACME_*', 'DEPLOY_NAME'] }));
   const { names } = runLists.credentialNames(env);
   assert.deepEqual(['ACME_KEY', 'DEPLOY_NAME', 'QORY_RUN_KEY', 'ACME'].map((name) =>
     secrets.runKey(name, names)), [true, true, true, false]);
@@ -1356,10 +1380,11 @@ test('credential names: the floor and a list add prefixes and exact names', () =
     JSON.stringify({ credential_variables: ['VENDOR_*'] }));
   const folders = workflow.preflight.moduleFolders({ plugin: path.join(modules, 'core') });
   assert.deepEqual(folders.map((one) => path.basename(one)), ['core', 'core', 'vendor']);
-  assert.equal(secrets.runKey('VENDOR_SECRET', runLists.credentialNames({}, folders).names), true);
+  assert.equal(secrets.runKey('VENDOR_SECRET',
+    runLists.credentialNames(bound({}), folders).names), true);
   fs.writeFileSync(path.join(modules, 'vendor', 'credential-variables.json'),
     JSON.stringify({ credential_variables: ['*'] }));
-  assert.deepEqual(runLists.credentialNames({}, folders), { problem:
+  assert.deepEqual(runLists.credentialNames(bound({}), folders), { problem:
     ['Fix vendor/credential-variables.json.', '"*" is no variable name or prefix.'] });
 });
 
@@ -1384,7 +1409,7 @@ test('credential names: the file of software-factory must be there, and is read 
     return readFileSync(file, ...more);
   };
   try {
-    const got = runLists.credentialNames({ QORY_HARNESS_HOME: home }, [real]);
+    const got = runLists.credentialNames(bound({}, home), [real]);
     assert.equal(secrets.runKey('GEMINI_X', got.names), true);
   } finally {
     fs.readFileSync = readFileSync;
@@ -1405,7 +1430,8 @@ test('credential names: the file of software-factory must be there, and is read 
   fs.cpSync(real, path.join(copiedHome, 'modules', 'software-factory'), { recursive: true });
   const inHome = copiedSkill(copiedHome);
   for (const plugin of [null, inHome.plugin]) {
-    const rows = inHome.lists.credentialNames({}, [], pluginHome, plugin);
+    const rows = inHome.lists.credentialNames(bound({}, null, inHome.lists), [], pluginHome,
+      plugin);
     assert.equal(secrets.runKey('GEMINI_X', rows.names), true);
   }
   // A home in $QORY_HARNESS_HOME whose software-factory lists nothing changes nothing.
@@ -1413,8 +1439,8 @@ test('credential names: the file of software-factory must be there, and is read 
   fs.mkdirSync(path.join(decoy, 'modules', 'software-factory'), { recursive: true });
   fs.writeFileSync(path.join(decoy, 'modules', 'software-factory', 'credential-variables.json'),
     JSON.stringify({ credential_variables: [] }));
-  const decoyed = inHome.lists.credentialNames({ QORY_HARNESS_HOME: decoy }, [], pluginHome,
-    inHome.plugin);
+  const decoyed = inHome.lists.credentialNames(bound({ QORY_HARNESS_HOME: decoy }, null,
+    inHome.lists), [], pluginHome, inHome.plugin);
   assert.equal(secrets.runKey('GEMINI_X', decoyed.names), true);
   // A copied skill with no home above it stops, also with a home in $QORY_HARNESS_HOME and a
   // plugin folder of the verb in a home.
@@ -1466,7 +1492,8 @@ test('credential names: a copied skill finds its home in each layout, up to six 
     const plugin = path.join(home, place);
     assert.ok(fs.existsSync(path.join(plugin, skill, 'lib', 'run-lists.cjs')), runtime);
     assert.ok(fs.realpathSync(path.join(plugin, skill)).startsWith(`${home}${path.sep}`), runtime);
-    const got = listsOf(plugin).credentialNames({}, [], pluginHome, plugin);
+    const lists = listsOf(plugin);
+    const got = lists.credentialNames(bound({}, null, lists), [], pluginHome, plugin);
     assert.equal(secrets.runKey('GEMINI_X', got.names), true, runtime);
   }
   // A home with core's manifest and a list of software-factory, and a copied skill whose plugin
@@ -1491,14 +1518,15 @@ test('credential names: a copied skill finds its home in each layout, up to six 
   fs.copyFileSync(path.join(MODULES, 'software-factory', 'credential-variables.json'),
     path.join(home, 'modules', 'software-factory', 'credential-variables.json'));
   assert.equal(secrets.runKey('GEMINI_X',
-    six.lists.credentialNames({}, [], pluginHome, six.plugin).names), true);
+    six.lists.credentialNames(bound({}, null, six.lists), [], pluginHome,
+      six.plugin).names), true);
   // The modules of the home of the copy add their names with no plugin folder of the verb, or
   // with one in another home: the rows are those of both homes.
   fs.mkdirSync(path.join(home, 'modules', 'vendor'));
   fs.writeFileSync(path.join(home, 'modules', 'vendor', 'credential-variables.json'),
     JSON.stringify({ credential_variables: ['ACME_*'] }));
   for (const plugin of [null, path.join(composedHome('codex'), 'codex')]) {
-    const both = six.lists.credentialNames({}, [], pluginHome, plugin);
+    const both = six.lists.credentialNames(bound({}, null, six.lists), [], pluginHome, plugin);
     assert.equal(secrets.runKey('ACME_KEY', both.names), true, String(plugin));
     assert.equal(secrets.runKey('GEMINI_X', both.names), true, String(plugin));
   }
@@ -1554,13 +1582,13 @@ test('credential names: a composed home adds the file of each module that it lin
   fs.symlinkSync(source, path.join(home, 'modules', 'runtime'));
   const plugin = path.join(home, 'claude', 'plugin');
   fs.mkdirSync(plugin, { recursive: true });
-  const { names } = runLists.credentialNames({}, [], pluginHome, plugin);
+  const { names } = runLists.credentialNames(bound({}), [], pluginHome, plugin);
   assert.equal(secrets.runKey('RUNTIME_KEY', names), true);
   // $QORY_HARNESS_HOME gives no module.
   assert.equal(secrets.runKey('RUNTIME_KEY',
-    runLists.credentialNames({ QORY_HARNESS_HOME: home }, [], pluginHome).names), false);
+    runLists.credentialNames(bound({ QORY_HARNESS_HOME: home }), [], pluginHome).names), false);
   fs.writeFileSync(path.join(source, 'credential-variables.json'), '{');
-  assert.deepEqual(runLists.credentialNames({}, [], pluginHome, plugin), { problem:
+  assert.deepEqual(runLists.credentialNames(bound({}), [], pluginHome, plugin), { problem:
     ['Write runtime/credential-variables.json as {"credential_variables": [<name or prefix>, ' +
       '...]}.'] });
 });
@@ -1568,7 +1596,7 @@ test('credential names: a composed home adds the file of each module that it lin
 test('credential names: an entry that is no name or prefix, such as *, is a problem', () => {
   for (const [entry, shown] of [['*', '"*"'], ['ACME-*', '"ACME-*"'], ['1_KEY', '"1_KEY"'],
     ['A*B', '"A*B"'], [42, '42']]) {
-    const env = { QORY_HARNESS_HOME: harnessHome({ credential_variables: ['ACME_*', entry] }) };
+    const env = bound({}, harnessHome({ credential_variables: ['ACME_*', entry] }));
     assert.deepEqual(runLists.credentialNames(env), { problem:
       ['Fix qory.credential_variables in inputs.json.',
         `${shown} is no variable name or prefix.`] });
@@ -1613,7 +1641,7 @@ test('key shapes: an alphabet has Forager\'s form of ranges and single character
 });
 
 test('key shapes: the scan finds a shape of the file and every default shape', () => {
-  const values = secrets.secretValues({ QORY_HARNESS_HOME: keyFile([ACME]) });
+  const values = secrets.secretValues(bound({}, keyFile([ACME])));
   assert.equal(values.shapes.length, keyShapes.DEFAULT.length + 1);
   assert.equal(secrets.scanLine(`id acme_${'0a'.repeat(6)}`, values), KIND('acme-deploy-key'));
   assert.equal(secrets.scanLine(`id ${TOKEN}`, values), KIND('github-personal-access-token'));
@@ -1635,7 +1663,7 @@ test('key shapes: today\'s shapes of the scan and of the pull request text are a
   ];
   for (const line of kinds) {
     assert.ok(secrets.scanLine(line, []), line);
-    assert.ok(secrets.keyKind(line, {}).kind, line);
+    assert.ok(secrets.keyKind(line, bound({})).kind, line);
   }
 });
 
@@ -1673,7 +1701,7 @@ test('repository settings: a schema loads with $id as text, and no other $id', (
 
 test('key shapes: a file passes the rules of Forager\'s mask.Merge, or is one end finding', () => {
   const end = (home, extra = {}) => workflow.end({ cwd: tmp, root: harnessHome({}), failed: 0,
-    env: { QORY_HARNESS_HOME: home, ...extra } });
+    plugin: pluginIn(home), env: { ...extra } });
   const fix = 'Start the run again with qory, which writes key-shapes.json: the scan for keys ' +
     'cannot run.';
   const at = (pointer) => `"k.json", which fails key-shapes.schema.json at ${pointer}`;
@@ -1734,14 +1762,14 @@ test('key shapes: a file passes the rules of Forager\'s mask.Merge, or is one en
   }
   // A line that only shows a path stops too, with the fix and the cause, so that it never
   // shows a path with fewer shapes than the deployment set.
-  assert.throws(() => secrets.secretValues({ QORY_HARNESS_HOME: cases[0][0] }),
+  assert.throws(() => secrets.secretValues(bound({}, cases[0][0])),
     { message: fix, more: ['qory.key_shapes in inputs.json is set to "missing.json", which ' +
       'is missing.'] });
 });
 
 test('key shapes: the point of the end check passes the check of points', () => {
   const [found] = workflow.end({ cwd: tmp, root: harnessHome({}), failed: 0,
-    env: { QORY_HARNESS_HOME: harnessHome({ key_shapes: 'missing.json' }) } });
+    plugin: pluginIn(harnessHome({ key_shapes: 'missing.json' })), env: {} });
   const dir = path.join(tmp, `points-${++homes}`);
   fs.mkdirSync(dir);
   const file = path.join(dir, 'points.json');
@@ -1756,7 +1784,7 @@ test('key shapes: a broken list is the only end finding, before the changes left
   fs.writeFileSync(path.join(dir, 'src/a.js'), 'exports.add = (a, b) => b + a;\n');
   const inputs = inputsFile({ qory: { outputs: [{ type: 'pull-request' }] } });
   const end = (home) => workflow.end({ cwd: dir, root: harnessHome({}), failed: 0, inputs,
-    env: { ...ENV, QORY_HARNESS_HOME: home } });
+    plugin: pluginIn(home), env: { ...ENV } });
   // With a list that works, the change of the writable checkout is the finding.
   const left = end(harnessHome({}));
   assert.equal(left.length, 1);
@@ -1796,7 +1824,7 @@ test('run lists: an inputs.json that is a link, too large or no JSON stops each 
     ...[['5', 'a number'], ['null', 'null'], ['[]', 'a list']].map(([value, kind]) => [
       harnessHome({}, { 'inputs.json': `{"qory": ${value}}` }),
       `qory in inputs.json is ${kind}, not a map.`])]) {
-    const env = { QORY_HARNESS_HOME: home };
+    const env = bound({}, home);
     const problem = [fix, line];
     assert.deepEqual(runLists.member(env, 'key_shapes'), { problem });
     assert.deepEqual(keyShapes.load(env), { shapes: keyShapes.DEFAULT, problem });
@@ -1809,9 +1837,8 @@ test('run lists: an inputs.json that is a link, too large or no JSON stops each 
     assert.deepEqual(secrets.keyKind('text', env), { kind: null, problem });
   }
   // No inputs.json, or no member, keeps the defaults with no problem.
-  for (const env of [{}, { QORY_HARNESS_HOME: path.join(tmp, 'no-home') },
-    { QORY_HARNESS_HOME: harnessHome({}) }, { QORY_HARNESS_HOME: 'relative/home' },
-    { QORY_HARNESS_HOME: harnessHome({}, { 'inputs.json': '{}' }) }]) {
+  for (const env of [bound({}), bound({}, path.join(tmp, 'no-home')), bound({}, harnessHome({})),
+    bound({}, 'relative/home'), bound({}, harnessHome({}, { 'inputs.json': '{}' }))]) {
     assert.deepEqual(runLists.member(env, 'key_shapes'), { none: true });
     assert.deepEqual(keyShapes.load(env), { shapes: keyShapes.DEFAULT, problem: null });
     assert.deepEqual(runLists.credentialNames(env), { names: [...runLists.FLOOR, 'ANTHROPIC_*',
@@ -1820,28 +1847,90 @@ test('run lists: an inputs.json that is a link, too large or no JSON stops each 
   }
 });
 
+test('run lists: the home bound to the env gives the lists, and $QORY_HARNESS_HOME none', () => {
+  // The home of the verb lists DEPLOY_* and a key shape. A decoy home lists nothing, and its
+  // file of key shapes is missing.
+  const home = harnessHome({ credential_variables: ['DEPLOY_*'], key_shapes: 'k.json' },
+    { 'k.json': { shapes: [ACME] } });
+  const decoy = harnessHome({ credential_variables: [], key_shapes: 'missing.json' });
+  const bare = path.join(tmp, `bare-${++homes}`);
+  fs.mkdirSync(bare);
+  const listed = (env) => ({
+    deploy: secrets.runKey('DEPLOY_KEY', runLists.credentialNames(env).names),
+    shapes: secrets.secretValues(env).shapes.length,
+  });
+  const full = { deploy: true, shapes: keyShapes.DEFAULT.length + 1 };
+  const none = { deploy: false, shapes: keyShapes.DEFAULT.length };
+  const before = process.env.QORY_HARNESS_HOME;
+  const setVariable = (value) => {
+    if (value === undefined) delete process.env.QORY_HARNESS_HOME;
+    else process.env.QORY_HARNESS_HOME = value;
+  };
+  try {
+    // A decoy, an empty value or the home with the lists, in the env passed and in
+    // process.env, changes no list: the bound home gives them, and no home or a home with no
+    // inputs.json gives none.
+    for (const variable of [undefined, decoy, '', home]) {
+      setVariable(variable);
+      for (const passed of [undefined, decoy, '', home]) {
+        const env = () => (passed === undefined ? {} : { QORY_HARNESS_HOME: passed });
+        const what = `variable ${variable}, passed ${passed}`;
+        assert.deepEqual(listed(bound(env(), home)), full, what);
+        assert.deepEqual(listed(bound(env(), null)), none, what);
+        assert.deepEqual(listed(bound(env(), bare)), none, what);
+      }
+    }
+  } finally {
+    setVariable(before);
+  }
+});
+
+test('run lists: a read with an env that no call bound is a fault of the harness', () => {
+  const fault = 'Fix the call that reads the lists of the run: bind the env of the verb with ' +
+    'bindHome first.';
+  const home = harnessHome({ credential_variables: ['DEPLOY_*'] });
+  const plain = (error) => {
+    assert.equal(error.constructor, Error, error.stack);
+    assert.equal(error.message, fault);
+    return true;
+  };
+  for (const env of [{}, { QORY_HARNESS_HOME: home }, undefined, null]) {
+    for (const read of [() => runLists.member(env, 'key_shapes'), () => keyShapes.load(env),
+      () => runLists.credentialNames(env), () => secrets.secretValues(env),
+      () => secrets.scanValues(env), () => secrets.keyKind('text', env)]) {
+      assert.throws(read, plain);
+    }
+  }
+  // A copy of a bound env is another object, which no call bound.
+  const env = bound({}, home);
+  assert.equal(secrets.runKey('DEPLOY_KEY', runLists.credentialNames(env).names), true);
+  assert.throws(() => runLists.credentialNames({ ...env }), plain);
+  assert.throws(() => runLists.bindHome(undefined, home),
+    { message: 'Fix the call of bindHome: give the env object of the verb.' });
+});
+
 test('key shapes: scope and freeze stop on a qory.key_shapes whose file cannot be used', () => {
   const dir = checkout();
   const head = sh(dir, 'rev-parse', 'HEAD');
   write(dir, 'src/a.js', 'exports.add = (a, b) => b + a;\n');
-  const env = { QORY_HARNESS_HOME: harnessHome({ key_shapes: 'missing.json' }) };
+  const env = { plugin: pluginIn(harnessHome({ key_shapes: 'missing.json' })) };
   const lines = ['Start the run again with qory, which writes key-shapes.json: the scan for keys ' +
     'cannot run.', '  qory.key_shapes in inputs.json is set to "missing.json", which is missing.'];
-  const frozen = call(dir, ['freeze', 'deliverable:d-1', '--base', head], { env });
+  const frozen = call(dir, ['freeze', 'deliverable:d-1', '--base', head], env);
   assert.equal(frozen.status, 3, frozen.out);
   assert.deepEqual(frozen.lines.slice(0, 2), lines);
   assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
-  const scoped = call(dir, ['scope', 'deliverable:d-1', '--base', head], { env });
+  const scoped = call(dir, ['scope', 'deliverable:d-1', '--base', head], env);
   assert.equal(scoped.status, 3, scoped.out);
   assert.deepEqual(scoped.lines.slice(0, 2), lines);
   // Without --base, scope scans no commit and stops too.
-  const bare = call(dir, ['scope', 'deliverable:d-1'], { env });
+  const bare = call(dir, ['scope', 'deliverable:d-1'], env);
   assert.equal(bare.status, 3, bare.out);
   assert.deepEqual(bare.lines.slice(0, 2), lines);
   // With the file, freeze commits.
-  const good = { QORY_HARNESS_HOME: keyFile([ACME]) };
-  assert.equal(call(dir, ['scope', 'deliverable:d-1'], { env: good }).status, 0);
-  assert.equal(call(dir, ['freeze', 'deliverable:d-1', '--base', head], { env: good }).status, 0);
+  const good = { plugin: pluginIn(keyFile([ACME])) };
+  assert.equal(call(dir, ['scope', 'deliverable:d-1'], good).status, 0);
+  assert.equal(call(dir, ['freeze', 'deliverable:d-1', '--base', head], good).status, 0);
 });
 
 test('key shapes: freeze puts a long shape name on the line after the fix', () => {
@@ -1852,8 +1941,8 @@ test('key shapes: freeze puts a long shape name on the line after the fix', () =
   sh(dir, 'add', 'lib/k.js');
   sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m',
     `agent lng_${'q'.repeat(8)}`);
-  const env = { QORY_HARNESS_HOME: keyFile([ACME, LONG]) };
-  const got = call(dir, ['freeze', 'deliverable:d-1', '--base', head], { env });
+  const got = call(dir, ['freeze', 'deliverable:d-1', '--base', head],
+    { plugin: pluginIn(keyFile([ACME, LONG])) });
   assert.equal(got.status, 1, got.out);
   const short = sh(dir, 'rev-parse', 'HEAD').slice(0, 12);
   assert.deepEqual(got.lines, [
@@ -1875,14 +1964,14 @@ test('key shapes: a run without qory.key_shapes prints no warning and scans', ()
     sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', name);
   }
   write(dir, 'src/a.js', `exports.add = (a, b) => a + b;\nexports.k = '${TOKEN}';\n`);
-  const env = { QORY_HARNESS_HOME: harnessHome({}), QORY_RUN_ID: 'run-1' };
-  const got = call(dir, ['freeze', 'deliverable:d-1', '--base', head], { env });
+  const got = call(dir, ['freeze', 'deliverable:d-1', '--base', head],
+    { plugin: pluginIn(harnessHome({})), env: { QORY_RUN_ID: 'run-1' } });
   assert.equal(got.status, 1, got.out);
   assert.equal(got.err.includes('Warning:'), false, got.err);
   assert.equal(got.lines.at(-1), 'Froze nothing: the scan for keys has 1 finding.');
   // A broken inputs.json stops freeze before the scan, with the fix and the cause.
   const broken = call(dir, ['freeze', 'deliverable:d-1', '--base', head],
-    { env: { QORY_HARNESS_HOME: harnessHome({}, { 'inputs.json': '{' }) } });
+    { plugin: pluginIn(harnessHome({}, { 'inputs.json': '{' })) });
   assert.equal(broken.status, 3, broken.out);
   assert.deepEqual(broken.lines.slice(0, 2), ['Start the run again with qory, which writes ' +
     'inputs.json: the run\'s lists cannot be read.',
@@ -1892,21 +1981,23 @@ test('key shapes: a run without qory.key_shapes prints no warning and scans', ()
 test('submission text: one finding per member, with the key shapes of the deployment', () => {
   const place = (member) => `the ${member} of submission.md`;
   assert.deepEqual(submission.secretFindings({ title: 'Add the sum',
-    text: `Key sk-ant-${'a'.repeat(30)}.` }, place, {}),
+    text: `Key sk-ant-${'a'.repeat(30)}.` }, place, bound({})),
   ['Remove a key of the shape anthropic-key from the text of submission.md.']);
   const text = `Key acme_${'0a'.repeat(6)}.`;
-  assert.deepEqual(submission.secretFindings({ title: 'Add the sum', text }, place, {}), []);
-  const env = { QORY_HARNESS_HOME: keyFile([ACME, LONG]) };
+  assert.deepEqual(submission.secretFindings({ title: 'Add the sum', text }, place, bound({})),
+    []);
+  const env = bound({}, keyFile([ACME, LONG]));
   assert.deepEqual(submission.secretFindings({ title: `Add lng_${'q'.repeat(8)}`, text }, place,
     env), [
     `Remove a key from the title of submission.md.\nThe key has the shape ${LONG.name}.`,
     'Remove a key of the shape acme-deploy-key from the text of submission.md.',
   ]);
-  assert.deepEqual(submission.secretFindings({ title: '-----BEGIN PRIVATE KEY-----' }, place, {}),
+  assert.deepEqual(submission.secretFindings({ title: '-----BEGIN PRIVATE KEY-----' }, place,
+    bound({})),
     ['Remove a private key from the title of submission.md.']);
   // Key shapes that cannot be read are one finding, their fix and its cause.
   assert.deepEqual(submission.secretFindings({ title: 'Add the sum', text },
-    place, { QORY_HARNESS_HOME: harnessHome({ key_shapes: 'missing.json' }) }),
+    place, bound({}, harnessHome({ key_shapes: 'missing.json' }))),
   ['Start the run again with qory, which writes key-shapes.json: the scan for keys cannot ' +
     'run.\nqory.key_shapes in inputs.json is set to "missing.json", which is missing.']);
 });
@@ -1938,7 +2029,7 @@ test('diff: the change from --from to the frozen HEAD, new files included and .q
     '  The checkout has 1 changed path, such as "lib/new.js".']);
   // A broken inputs.json stops diff before it shows a path, with the fix and the cause.
   const broken = call(dir, ['diff', '--from', start],
-    { env: { QORY_HARNESS_HOME: harnessHome({}, { 'inputs.json': '{' }) } });
+    { plugin: pluginIn(harnessHome({}, { 'inputs.json': '{' })) });
   assert.equal(broken.status, 3, broken.out);
   assert.deepEqual(broken.lines.slice(0, 2), ['Start the run again with qory, which writes ' +
     'inputs.json: the run\'s lists cannot be read.',
@@ -3724,7 +3815,7 @@ test('freeze: a service account key file stops it for its key values, not for it
     auth_uri: 'https://accounts.example.com/o/oauth2/auth', universe_domain: 'example.com',
   }, null, 2));
   const env = { GOOGLE_APPLICATION_CREDENTIALS: file };
-  assert.deepEqual(secrets.secretValues(env), [id]);
+  assert.deepEqual(secrets.secretValues(bound({ ...env })), [id]);
   write(dir, 'src/a.js', 'exports.add = (a, b) => b + a;\nconst sa = { "type": "service_account", "auth_uri": "https://accounts.example.com/o/oauth2/auth" };\n');
   const common = call(dir, ['freeze', 'deliverable:d-1'], { env });
   assert.equal(common.status, 0, common.out);
@@ -3743,7 +3834,7 @@ test('freeze: a URL with a password in a JSON key file stops it, a URL without o
     clone_url: 'ssh://git@git.example.com/app.git', proxy_url: 'http://proxy.example.com:3128/',
   }));
   const env = { DATABASE_CREDENTIALS: file };
-  assert.deepEqual(secrets.secretValues(env), [url]);
+  assert.deepEqual(secrets.secretValues(bound({ ...env })), [url]);
   write(dir, 'src/a.js', "exports.docs = 'https://docs.example.com/database';\n");
   const common = call(dir, ['freeze', 'deliverable:d-1'], { env });
   assert.equal(common.status, 0, common.out);
@@ -3765,7 +3856,7 @@ test('secrets: a YAML or INI key file gives each line and the value after = or :
     'short: abc',
     '',
   ].join('\n'));
-  assert.deepEqual(secrets.secretValues({ KEY_FILE: file }), [
+  assert.deepEqual(secrets.secretValues(bound({ KEY_FILE: file })), [
     'type: service_account',
     'api_key: "yamlK3yV4lu3Of4F1l3"',
     'yamlK3yV4lu3Of4F1l3',
@@ -3780,7 +3871,7 @@ test('secrets: a YAML or INI key file gives each line and the value after = or :
     'region = us-east-1',
     '',
   ].join('\r\n'));
-  assert.deepEqual(secrets.secretValues({ KEY_FILE: file }), [
+  assert.deepEqual(secrets.secretValues(bound({ KEY_FILE: file })), [
     "aws_secret_access_key = 'iniK3yV4lu3Of4F1l3'",
     'iniK3yV4lu3Of4F1l3',
     'password=p4ss=w0rd:with-signs',
@@ -3788,7 +3879,8 @@ test('secrets: a YAML or INI key file gives each line and the value after = or :
     'region = us-east-1',
   ]);
   for (const line of ['const key = "iniK3yV4lu3Of4F1l3";', 'pw: p4ss=w0rd:with-signs']) {
-    assert.equal(secrets.scanLine(line, secrets.secretValues({ KEY_FILE: file })), 'the value of a secret variable', line);
+    assert.equal(secrets.scanLine(line, secrets.secretValues(bound({ KEY_FILE: file }))),
+      'the value of a secret variable', line);
   }
 });
 

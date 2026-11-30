@@ -79,7 +79,7 @@ function scene(base, head) {
 function run(kind, base, head, parsers = { dir: PARSERS }) {
   const found = scene(base, head);
   const done = proof.prove({ cwd: found.dir, env: ENV, inputs: found.inputs, kind, lists: LISTS,
-    parsers });
+    parsers, plugin: path.join(MODULES, 'core') });
   for (const line of done.findings) assert.ok(line.split('\n')[0].length <= 100, line);
   return done.findings;
 }

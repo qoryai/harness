@@ -47,6 +47,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const runLists = require('./lib/run-lists.cjs');
 const secrets = require('./lib/secrets.cjs');
 
 // The Blocked: lines that this skill lists by their start:
@@ -110,6 +111,46 @@ function workflowChecks(core) {
   const uncommitted = require('./lib/uncommitted.cjs')(lib).end;
   const feedback = require('./types/feedback.cjs')(lib);
   const preflight = require('./lib/preflight.cjs')(lib);
+  // bind binds to env, the env object of a verb, the harness home that pluginHome of core finds
+  // above plugin, the plugin folder of the verb, or none, as lib/run-lists.cjs reads the lists
+  // of the run from that home. It binds nothing without both, and a read of the lists then
+  // throws. withIo binds io.env for fn, a function that takes io first: each entry point that
+  // can read the lists, the verbs, the end check, the ledger and the preflight, starts with it.
+  const bind = (env, plugin) => {
+    if (env !== null && typeof env === 'object' && typeof plugin === 'string') {
+      runLists.bindHome(env, core.pluginHome(plugin));
+    }
+  };
+  const withIo = (fn) => (io, ...rest) => {
+    if (io) bind(io.env, io.plugin);
+    return fn(io, ...rest);
+  };
+  // wrapped returns a copy of def with the functions of names wrapped by wrap. It copies the
+  // members by their descriptors, so that a getter, such as maxBytes, stays a getter that reads
+  // its file only when a check asks for it.
+  const wrapped = (def, names, wrap) => {
+    const copy = Object.defineProperties({}, Object.getOwnPropertyDescriptors(def));
+    for (const name of names) {
+      if (typeof def[name] === 'function') copy[name] = wrap(def[name]);
+    }
+    return copy;
+  };
+  // A check of a type binds the env of its context, the io.env of the verb that checks.
+  const withContext = (def) => wrapped(def, ['check'], (check) => (run, files) => {
+    bind(run.context.env, run.context.plugin);
+    return check(run, files);
+  });
+  const verbs = {
+    ...require('./verbs/run.cjs')(lib), ...require('./verbs/scope.cjs')(lib),
+    ...require('./verbs/diff.cjs')(lib), ...require('./verbs/probe.cjs')(lib),
+    ...require('./verbs/prove.cjs')(lib), ...require('./verbs/preflight.cjs')(lib),
+    ...require('./verbs/report-build.cjs')(lib), ...require('./verbs/matrix.cjs')(lib),
+    ...require('./verbs/demo.cjs')(lib), ...require('./verbs/film.cjs')(lib),
+    ...require('./verbs/changes.cjs')(lib), ...require('./verbs/files.cjs')(lib),
+    ...require('./verbs/feedback.cjs')(lib),
+    ...require('./verbs/revert-attempt.cjs')(lib),
+  };
+  const ledger = require('./lib/ledger.cjs')(lib);
   // keyShapesEnd returns the result of the end check for a qory.key_shapes of inputs.json whose
   // file cannot be used, as scanValues of lib/secrets.cjs finds it, or none.
   const keyShapesEnd = (io) => {
@@ -117,16 +158,9 @@ function workflowChecks(core) {
     return problem ? [{ line: problem.join('\n'), point: KEY_SHAPES_POINT }] : [];
   };
   return {
-    verbs: {
-      ...require('./verbs/run.cjs')(lib), ...require('./verbs/scope.cjs')(lib),
-      ...require('./verbs/diff.cjs')(lib), ...require('./verbs/probe.cjs')(lib),
-      ...require('./verbs/prove.cjs')(lib), ...require('./verbs/preflight.cjs')(lib),
-      ...require('./verbs/report-build.cjs')(lib), ...require('./verbs/matrix.cjs')(lib),
-      ...require('./verbs/demo.cjs')(lib), ...require('./verbs/film.cjs')(lib),
-      ...require('./verbs/changes.cjs')(lib), ...require('./verbs/files.cjs')(lib),
-      ...require('./verbs/feedback.cjs')(lib),
-      ...require('./verbs/revert-attempt.cjs')(lib),
-    },
+    // The verbs, whose args and run each read the lists with io.env.
+    verbs: Object.fromEntries(Object.entries(verbs).map(([name, def]) => [name,
+      wrapped(def, ['args', 'run'], withIo)])),
     types: [
       require('./types/proposal.cjs')(lib),
       ...spec.types,
@@ -134,10 +168,12 @@ function workflowChecks(core) {
       scenarios.type,
       ...BUILD_AND_VERIFY.map((type) => require(`./types/${type}.cjs`)(lib)),
       feedback.type,
-    ],
+    ].map(withContext),
     stops: STOPS,
     finding_kinds: FINDING_KINDS,
-    ledger: require('./lib/ledger.cjs')(lib),
+    // The rules of the ledger, which the verbs step and resume of core call with io first, but
+    // check, which takes the rows.
+    ledger: wrapped(ledger, Object.keys(ledger).filter((name) => name !== 'check'), withIo),
     // The state of the result of the full suite, which findings round reads.
     suite: require('./lib/suite.cjs'),
     // The checks at the end of a Build session: no change outside a commit, no Blocked: line
@@ -145,12 +181,15 @@ function workflowChecks(core) {
     // qory.key_shapes that cannot be used, since then no scan for keys can run. With that
     // finding, the check of the changes outside a commit does not run: it shows their paths
     // only with the key shapes of the deployment.
-    end: (io) => {
+    end: withIo((io) => {
       const keys = keyShapesEnd(io);
       return [...(keys.length ? [] : uncommitted(io)), ...blocked.end(io), ...keys];
-    },
+    }),
     // The rule of points.json: an answer point for each criterion with a Blocked: line.
-    points: [(run, list, context) => blocked.points(run, list, context, acQuestion)],
+    points: [(run, list, context) => {
+      bind(context.env, context.plugin);
+      return blocked.points(run, list, context, acQuestion);
+    }],
     // The record of the track at the end of a report of proposal-reviewer, which the report
     // check reads for an agent whose Expected output has the line "Track read:".
     records: [{
@@ -167,10 +206,17 @@ function workflowChecks(core) {
     // question of a point of feedback.
     questionRules: [acQuestion,
       ...require('./lib/feedback-question.cjs')(lib)],
-    // The proof of the fast track, for a test that gives it the folder of the parsers.
-    proof: { prove: lib.prove, trackLists: lib.trackLists },
+    // The proof of the fast track, for a test that gives it the folder of the parsers, and
+    // plugin, the plugin folder whose home it binds to env.
+    proof: {
+      prove: (given) => {
+        bind(given.env, given.plugin);
+        return lib.prove(given);
+      },
+      trackLists: lib.trackLists,
+    },
     // The checks of the preflight, for a test that gives it the parts to check.
-    preflight,
+    preflight: wrapped(preflight, ['preflight', 'runScript', 'serveOf'], withIo),
   };
 }
 

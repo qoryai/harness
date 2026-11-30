@@ -1,5 +1,10 @@
-// The lists of a run that qory writes as members of qory in $QORY_HARNESS_HOME/inputs.json:
-// qory.credential_variables and qory.key_shapes. The read follows the rules of qoryInputs of
+// The lists of a run that qory writes as members of qory in the inputs.json of the harness
+// home: qory.credential_variables and qory.key_shapes. The home is the one that bindHome
+// binds to the env object of a verb: workflow-checks.cjs binds the home that pluginHome of core
+// finds above the plugin folder of the verb, or none, before the verb runs. qory names the
+// same folder in $QORY_HARNESS_HOME, but the read never takes that variable, which an agent
+// can set for a command. A read with an env object that no call bound is a fault of the
+// harness and throws an Error. The read follows the rules of qoryInputs of
 // hooks/end-gate.cjs of core: the home is an absolute path, lstat shows a regular file, and
 // the file has at most MAX_INPUTS bytes. Unlike qoryInputs, it fails closed: a file that
 // breaks a rule is a problem, and only a home or a file that is not there means the
@@ -40,6 +45,28 @@ const FIX = 'Start the run again with qory, which writes inputs.json: the run\'s
   'be read.';
 const WHERE = '$QORY_HARNESS_HOME/inputs.json';
 
+// The harness home of each env object that bindHome bound: a path, or null for none.
+const HOMES = new WeakMap();
+
+// bindHome binds home, the harness home of a verb or null, to env, the env object of the verb.
+// It throws an Error for an env that is no object, a fault of the harness.
+function bindHome(env, home) {
+  if (env === null || typeof env !== 'object') {
+    throw new Error('Fix the call of bindHome: give the env object of the verb.');
+  }
+  HOMES.set(env, typeof home === 'string' ? home : null);
+}
+
+// boundHome returns the harness home that bindHome bound to env, or null. It throws an Error
+// for an env that no call bound, a fault of the harness, as a missing argument would be.
+function boundHome(env) {
+  if (env === null || typeof env !== 'object' || !HOMES.has(env)) {
+    throw new Error('Fix the call that reads the lists of the run: bind the env of the verb ' +
+      'with bindHome first.');
+  }
+  return HOMES.get(env);
+}
+
 // The result of qoryOf of the newest read, by the path, inode, size and time of the file,
 // since a scan reads it for each commit and each line of a finding.
 let last = { stamp: null, got: null };
@@ -60,14 +87,15 @@ const kindOf = (value) => {
   return typeof value === 'object' ? 'a map' : `a ${typeof value}`;
 };
 
-// qoryOf returns { qory } of $QORY_HARNESS_HOME/inputs.json of env: the member qory, a map,
-// or null for a file with no member qory, no home, a relative home and no file. For a link, a
-// file of more than MAX_INPUTS bytes, a file that is no regular file, cannot be read, with the
-// code of the error, or is no JSON or not a JSON object, and a member qory that is no map, it
-// returns { problem }, FIX and the cause. The cause of a member qory that is no map has the
-// words of readQory of lib/repository-settings.cjs; the others are this file's.
+// qoryOf returns { qory } of inputs.json of the home that bindHome bound to env: the member
+// qory, a map, or null for a file with no member qory, no home, a relative home and no file.
+// For a link, a file of more than MAX_INPUTS bytes, a file that is no regular file, cannot be
+// read, with the code of the error, or is no JSON or not a JSON object, and a member qory that
+// is no map, it returns { problem }, FIX and the cause. The cause of a member qory that is no
+// map has the words of readQory of lib/repository-settings.cjs; the others are this file's,
+// and name the file $QORY_HARNESS_HOME/inputs.json, the words by which a session knows it.
 function qoryOf(env) {
-  const home = env && env.QORY_HARNESS_HOME;
+  const home = boundHome(env);
   if (typeof home !== 'string' || !path.isAbsolute(home)) return { qory: null };
   const file = path.join(home, 'inputs.json');
   const broken = (words) => ({ problem: [FIX, `${WHERE} ${words}.`] });
@@ -108,13 +136,14 @@ function qoryOf(env) {
 }
 
 // member returns { value, home } for the member name of qory in the inputs.json of env, with
-// home the harness home, { none: true } when the file or the member is not there, or
-// { problem }, the fix and the cause of an inputs.json that qoryOf cannot read.
+// home the harness home that bindHome bound to env, { none: true } when the file or the
+// member is not there, or { problem }, the fix and the cause of an inputs.json that qoryOf
+// cannot read.
 function member(env, name) {
   const got = qoryOf(env);
   if (got.problem) return { problem: got.problem };
   if (!got.qory || !Object.hasOwn(got.qory, name)) return { none: true };
-  return { value: got.qory[name], home: env.QORY_HARNESS_HOME };
+  return { value: got.qory[name], home: boundHome(env) };
 }
 
 // The form of an entry of a list of variable names: a name, or a prefix with * at its end.
@@ -246,5 +275,6 @@ function credentialNames(env, folders = [], pluginHome = null, plugin = null) {
 }
 
 module.exports = {
-  FIX, FLOOR, FLOOR_FILE, MAX_INPUTS, NO_HOME, credentialNames, floorOf, member,
+  FIX, FLOOR, FLOOR_FILE, MAX_INPUTS, NO_HOME, bindHome, boundHome, credentialNames, floorOf,
+  member,
 };

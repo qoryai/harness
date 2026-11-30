@@ -971,8 +971,9 @@ test('pull-request: no secret in the title or the text', () => {
     /^Remove a key of the shape github-personal-access-token from \/title/);
 });
 
-test('pull-request: the key shapes of the harness home of the verb\'s env find a key', () => {
-  // A harness home whose inputs.json names a file with one more key shape.
+test('pull-request: the key shapes of the harness home of the plugin folder find a key', () => {
+  // A harness home whose inputs.json names a file with one more key shape, and whose modules
+  // core and software-factory link to those of this tree, as qory links them.
   const home = path.join(tmp, `home-${++folders}`);
   fs.mkdirSync(home);
   fs.writeFileSync(path.join(home, 'inputs.json'),
@@ -982,7 +983,13 @@ test('pull-request: the key shapes of the harness home of the verb\'s env find a
     alphabet: 'a-f0-9', min: 12, max: 64 }] }));
   const doc = clone(PULL_REQUEST);
   doc.text = doc.text.replace('## Change\n...', `## Change\nacme_${'0a'.repeat(6)}`);
-  const env = { ...process.env, QORY_HARNESS_HOME: home };
+  fs.mkdirSync(path.join(home, 'modules'));
+  for (const name of ['core', 'software-factory']) {
+    fs.symlinkSync(path.join(MODULES, name), path.join(home, 'modules', name));
+  }
+  const plugin = path.join(home, 'modules', 'core');
+  // A home in $QORY_HARNESS_HOME is no home of the verb: the empty one changes nothing.
+  const env = { ...process.env, QORY_HARNESS_HOME: '' };
   const folder = path.join(tmp, `files-${++folders}`);
   fs.mkdirSync(folder);
   write(folder, PR_FILE, doc);
@@ -991,13 +998,14 @@ test('pull-request: the key shapes of the harness home of the verb\'s env find a
     ['push', 'pull-request', path.join(folder, PR_FILE)]);
   const removed = new RegExp('^Remove a key of the shape acme-deploy-key from ' +
     '/text of pull-request\\.json\\.$', 'm');
-  fails(pushed({ env }), removed);
+  fails(pushed({ plugin, env }), removed);
   const root = fixture();
   write(root, PR_FILE, doc);
-  fails(call({ cwd: tmp, artifacts: [root], env },
+  fails(call({ cwd: tmp, artifacts: [root], plugin, env },
     ['check', 'pull-request', path.join(root, PR_FILE)]), removed);
-  // Without that home in the env of the verb, the default shapes find no key in the text.
-  passes(pushed({ env: { ...process.env, QORY_HARNESS_HOME: '' } }), 'pull-request');
+  // With a plugin folder in no harness home, the default shapes find no key in the text, also
+  // with that home in $QORY_HARNESS_HOME.
+  passes(pushed({ env: { ...process.env, QORY_HARNESS_HOME: home } }), 'pull-request');
 });
 
 // The schema of pull-request takes the bounds of qory's format, and the shape of the members

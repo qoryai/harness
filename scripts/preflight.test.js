@@ -43,10 +43,18 @@ const harnessHome = (qory) => {
   fs.writeFileSync(path.join(dir, 'inputs.json'), JSON.stringify({ qory }));
   return dir;
 };
-// The harness home of the sign-in tests, with no lists in inputs.json, so that no harness home
-// of the environment of the tests adds a list. The serve command gets APP_SECRET, the
-// password of the app, since no list has its name.
-const APP_HOME = harnessHome({});
+// pluginIn returns the plugin folder of a verb in the harness home home, <home>/modules/core:
+// its modules core and software-factory are links to those of this tree, as qory links them,
+// so that the preflight reads the lists of the run from <home>/inputs.json. The plugin folder
+// PLUGIN is in no harness home, so the sign-in tests read no list, and the serve command gets
+// APP_SECRET, the password of the app.
+const pluginIn = (home) => {
+  fs.mkdirSync(path.join(home, 'modules'));
+  for (const name of ['core', 'software-factory']) {
+    fs.symlinkSync(path.join(MODULES, name), path.join(home, 'modules', name));
+  }
+  return path.join(home, 'modules', 'core');
+};
 
 // A browser of this machine for the sign-in tests: one that the preflight looks for, else the
 // Chrome of macOS.
@@ -185,8 +193,8 @@ function freePort() {
 }
 
 // run runs the preflight in the checkout dir with root as its artifact folder.
-function run({ dir, root }, parts, { env = {}, ...options } = {}) {
-  const io = { cwd: dir, home: process.env.HOME, plugin: PLUGIN,
+function run({ dir, root }, parts, { env = {}, plugin = PLUGIN, ...options } = {}) {
+  const io = { cwd: dir, home: process.env.HOME, plugin,
     env: { ...process.env, ...env }, preflight: { startMs: 5000, ...options } };
   const done = preflight.preflight(io, root, { scripts: [], ...parts });
   // Each finding starts with the step for the session, within 100 characters.
@@ -488,7 +496,7 @@ async function signIn(setup, value, more = {}) {
   const otherLog = path.join(here.dir, 'other.log');
   fs.writeFileSync(otherLog, '');
   const env = { APP_PORT: String(port), APP_SECRET: 'parcel-blue-41',
-    QORY_HARNESS_HOME: APP_HOME, OTHER_PORT: String(other),
+    OTHER_PORT: String(other),
     OTHER_LOG: otherLog, ...more };
   if (value !== undefined) env.DEMO_PASSWORD = value;
   else env.DEMO_PASSWORD = '';
@@ -587,7 +595,6 @@ async function runSteps(actions, value) {
   const here = checkout();
   const port = await freePort();
   const env = { ...process.env, APP_PORT: String(port), APP_SECRET: 'parcel-blue-41',
-    QORY_HARNESS_HOME: APP_HOME,
     DEMO_PASSWORD: value };
   const io = { cwd: here.dir, home: process.env.HOME, plugin: PLUGIN, env,
     preflight: { browsers: [BROWSER], startMs: 10000, actionMs: 3000, signedInMs: 3000,
@@ -877,8 +884,8 @@ async function servedNames(qory) {
     `${JSON.stringify(names)}, JSON.stringify(Object.keys(process.env)))'; node app/server.cjs`,
   url: `http://127.0.0.1:${port}/`, cwd: here.dir },
   scripts: [script('scenario-1', [{ do: 'open', url: '/sign-in' }])] },
-  { browsers: [process.execPath], env: { APP_PORT: String(port), APP_SECRET: 'fake-value-0011',
-    QORY_HARNESS_HOME: harnessHome(qory) } });
+  { browsers: [process.execPath], plugin: pluginIn(harnessHome(qory)),
+    env: { APP_PORT: String(port), APP_SECRET: 'fake-value-0011' } });
   assert.deepEqual(done.findings, []);
   assert.equal(await isFree(port), true);
   return JSON.parse(fs.readFileSync(names, 'utf8'));
@@ -1348,14 +1355,16 @@ test('preflight: a demo script that types a credential name exits 3, and a bad e
     { do: 'type', target: '#password', variable: 'ACME_HOST' }];
   const parts = { serve: { command: 'node app/server.cjs', url: 'http://127.0.0.1:9/',
     cwd: here.dir }, scripts: [script('scenario-1', setup)] };
+  // The list is that of the home of the plugin folder, which the preflight binds to its env, not
+  // that of a home in $QORY_HARNESS_HOME.
   assert.throws(() => run(here, parts, { browsers: [process.execPath],
-    env: { QORY_HARNESS_HOME: home(['ACME_*']) } }), (error) => {
+    plugin: pluginIn(home(['ACME_*'])), env: { QORY_HARNESS_HOME: home([]) } }), (error) => {
     assert.equal(error.message, 'Remove the key from the demo scripts, then run preflight again.');
     assert.deepEqual(error.more, ['A setup types ACME_HOST, which is a secret of this run.']);
     return true;
   });
   assert.throws(() => run(here, parts, { browsers: [process.execPath],
-    env: { QORY_HARNESS_HOME: home(['ACME_*', '*']) } }), (error) => {
+    plugin: pluginIn(home(['ACME_*', '*'])) }), (error) => {
     assert.equal(error.message, 'Fix qory.credential_variables in inputs.json.');
     assert.deepEqual(error.more, ['"*" is no variable name or prefix.']);
     return true;
@@ -1481,7 +1490,6 @@ test('demo run: a script that passes prints its sha256, and a step that fails ge
   const port = await freePort();
   const pinned = pinnedPlan([`App address: \`http://127.0.0.1:${port}/\``], 'node app/server.cjs');
   const env = { ...process.env, APP_PORT: String(port), APP_SECRET: 'parcel-blue-41',
-    QORY_HARNESS_HOME: APP_HOME,
     DEMO_PASSWORD: 'parcel-blue-41' };
   const deps = { cwd: here.dir, artifacts: [here.root], env, preflight: { browsers: [BROWSER],
     startMs: 10000, actionMs: 3000, signedInMs: 3000, browserMs: BROWSER_MS } };
@@ -1986,7 +1994,6 @@ async function filming(scripts) {
   const port = await freePort();
   const plan = pinnedPlan([`App address: \`http://127.0.0.1:${port}/\``], 'node app/server.cjs');
   const env = { ...process.env, APP_PORT: String(port), APP_SECRET: 'parcel-blue-41',
-    QORY_HARNESS_HOME: APP_HOME,
     DEMO_PASSWORD: 'parcel-blue-41' };
   const deps = { cwd: here.dir, artifacts: [here.root], env, preflight: { browsers: [BROWSER],
     startMs: 10000, actionMs: 3000, signedInMs: 3000, browserMs: BROWSER_MS } };

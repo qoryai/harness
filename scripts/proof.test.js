@@ -666,22 +666,28 @@ test('check and push: the check verb needs --inputs, and a push runs no proof', 
   assert.equal(pushed.status, 0, pushed.out + pushed.err);
 });
 
-test('check: the proof of the fast track reads the harness home of the verb\'s env', () => {
+test('check: the proof of the fast track reads the harness home of the plugin folder', () => {
   const run = scene(BASE);
   commit(run.dir, { 'docs/hours.md': 'Open from 9 to 20.\n' });
   const folder = session(run);
   const file = path.join(folder, 'pull-request.json');
   fs.writeFileSync(file, JSON.stringify(delivered()));
-  const check = (env) => call(run.dir, ['check', 'pull-request', '--inputs', run.inputs(), file],
-    { artifacts: [folder], env });
-  passes(check(ENV));
-  // A harness home whose qory.key_shapes names no file, given only through the env of the
-  // verb: the proof and the scan of the text both stop on it.
+  const check = (env, more = {}) => call(run.dir, ['check', 'pull-request', '--inputs',
+    run.inputs(), file], { artifacts: [folder], env, ...more });
+  // A harness home whose qory.key_shapes names no file, with the modules core and
+  // software-factory linked to those of this tree, as qory links them.
   const home = path.join(tmp, `home-${++count}`);
-  fs.mkdirSync(home);
+  fs.mkdirSync(path.join(home, 'modules'), { recursive: true });
   fs.writeFileSync(path.join(home, 'inputs.json'),
     JSON.stringify({ qory: { key_shapes: 'missing.json' } }));
-  const got = check({ ...ENV, QORY_HARNESS_HOME: home });
+  for (const name of ['core', 'software-factory']) {
+    fs.symlinkSync(path.join(MODULES, name), path.join(home, 'modules', name));
+  }
+  // That home in $QORY_HARNESS_HOME is no home of the verb.
+  passes(check({ ...ENV, QORY_HARNESS_HOME: home }));
+  // As the home of the plugin folder of the verb, the proof and the scan of the text both
+  // stop on it.
+  const got = check(ENV, { plugin: path.join(home, 'modules', 'core') });
   assert.equal(got.status, 1, got.out + got.err);
   const fix = 'Start the run again with qory, which writes key-shapes.json: the scan for keys ' +
     'cannot run.';
@@ -945,7 +951,7 @@ test('prove: more files than the limit, or more time than the budget, is a findi
     commit(found.dir, { 'docs/hours.md': 'Open from 9 to 20.\n', 'README': 'Hello there.\n' });
     const context = { extensions: () => ({}) };
     return proofLib.prove({ cwd: found.dir, env: ENV, inputs: found.inputs(), kind: DOCUMENT,
-      lists: proofLib.trackLists(context), limits });
+      lists: proofLib.trackLists(context), limits, plugin: path.join(MODULES, 'core') });
   };
   const files = cap({ files: 1 });
   assert.match(files.findings[0], /^Propose the standard track: the change has too many files\.\nThe change touches 2 files, and the fast track proves at most 1\./);
