@@ -8,6 +8,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Build's stage in the `process.yaml` of `software-factory` runs its workflows as sessions
+  of one run (`shared_run: true`): `plan-the-build` and `write-acceptance-checks`, each with
+  `when: {input: acceptance-criteria, changed: true}`, then a loop of at most 3 rounds of
+  `implement-changes` and `review-changes`. Build needs a `proposal`, a `spec` and
+  `acceptance-criteria`, and reads `demo-scenarios` when they exist. Its outputs are
+  `pull-request` and `build-report`, both required, and `questions`, `build-plan`,
+  `acceptance-lock`, `build-ledger` and `demo-script`, which are optional. Its gate has the
+  kind `none`, so Qory Apiary records the stage's approval with no member after a clean
+  review, or with the member who accepts an escalation, and the draft pull request opens
+  after that approval. `artifact_types` lists `questions` by its name. The descriptions of
+  the template, of Build and of Release say so.
 - Reviewers, the builder and Verify work on one list of findings of the work item, which
   Qory Apiary keeps. Each finding has an id `f<n>`. Run **Update from harness** in each
   workspace: Qory Apiary checks a pushed build ledger against the schema that it stored, and
@@ -1561,6 +1572,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The `software` stack sets the agents of the roles `explorer`, `developer` and `debugger`
+  under `bind`, and `software-factory` no longer provides them. A technology module that
+  provides one of these roles replaces the stack's agent for it, where the compose stopped
+  before with two providers of the role. On Claude Code, such a module adds the allow rule
+  of its agent, such as `Agent(harness:typed-developer)`, under `permissions.allow` in its
+  `settings/claude/settings.json`.
 - The fast track counts only when `track` in the run's `inputs.json` is `fast-track` and
   `## Track` of the approved proposal has a kind. Qory Apiary sets `track` for a Build
   run, and an agent cannot write `inputs.json`. Before, `## Track` of the newest proposal
