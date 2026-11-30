@@ -1586,7 +1586,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   each command, and a kept check kept the command of the newest lock.
 - `changes` prints "Commands to lock again: <ids>." when a check of the newest lock has a
   command other than the one the newest build plan builds, and `write-acceptance-checks`
-  then locks again, also with no criterion that changed.
+  then locks again, also with no criterion that changed: it copies the newest lock with the
+  criteria version that `changes` read as the target, and writes no check.
 - In a run, with `QORY_RUN_ID` set, every kind of `run` reads the build plan only from
   `qory.start_artifacts`: without `--inputs`, or with an empty `start_artifacts`, it exits
   3, as `preflight`, `demo run` and `film` do. Before, it read the build plan from the

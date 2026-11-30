@@ -237,10 +237,14 @@ When `changes` prints "No criterion changed since acceptance-lock version <N>." 
 "Commands to lock again:", the build plan has a targeted command that the commands of lock
 version `<N>` do not have. Start no agent, write no check and run no `step begin`. Write
 `<folder>/acceptance-lock.json` as a copy of
-`<folder>/acceptance-lock/main/v<N>/acceptance-lock.json`, unchanged, with Read and Write.
-Run `lock` as step 8 lists. It writes the command of each check from the build plan, so
-the new lock differs from version `<N>` only in its commands. When it exits with 1, push
-nothing more and end as "Failures" lists. When the run is alone, run
+`<folder>/acceptance-lock/main/v<N>/acceptance-lock.json`, with Read and Write, with
+`criteria.version` set to `target` of `.qory/build/changes.json` in the working folder,
+the criteria version that `changes` read as the target, and nothing else changed. Run
+`lock` as step 8 lists. It writes the command of each check from the build plan, so the
+new lock differs from version `<N>` only in its commands and its criteria version. When it
+exits with 1, start no writer and push nothing more: a line that starts with "Ask a member"
+ends the run as "Locked files" of `running-a-workflow` lists, and any other line ends it
+as "Failures" lists. When the run is alone, run
 `<qory> run verdict passed`, and end with "No criterion changed. The plan's test command
 changed, so the run locked the checks again with it." Under a higher workflow, return that
 line as the report.

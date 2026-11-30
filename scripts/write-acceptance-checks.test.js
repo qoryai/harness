@@ -688,7 +688,7 @@ test('with no criterion changed since the lock, the skill ends before any plan s
   says(none, 'and no line "Commands to lock again:", read no build plan');
   const again = oneLine(section(WORKFLOW, 'Commands to lock again'));
   says(again, 'Start no agent, write no check and run no `step begin`.');
-  says(again, 'as a copy of `<folder>/acceptance-lock/main/v<N>/acceptance-lock.json`, unchanged');
+  says(again, 'as a copy of `<folder>/acceptance-lock/main/v<N>/acceptance-lock.json`');
   says(again, 'Run `lock` as step 8 lists. It writes the command of each check from the build ' +
     'plan');
   says(again, 'end with "No criterion changed. The plan\'s test command changed, so the run ' +
@@ -760,12 +760,24 @@ function startOf(w) {
 // that started before plan-the-build pushed build plan version 2, whose targeted command is
 // QUIET; next is a later session of write-acceptance-checks, with an artifact folder and start
 // artifacts that qory pulled after that push, and call runs its checks script.
-function relocked() {
+// With criteria2 set, a member then approves criteria version 2, which changes no criterion,
+// so that it is the target while the lock locks version 1.
+function relocked({ criteria2 = false } = {}) {
   const w = work();
   const first = session(w);
   begin(w, first);
   writeChecks(w, first);
   assert.equal(lockChecks(w, first).locked.status, 0);
+  if (criteria2) {
+    version(w.store, 'acceptance-criteria', 2, 'acceptance-criteria.json', criteriaJson());
+    const file = path.join(w.store, 'index.json');
+    const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const entry = index.artifacts.find((one) => one.type === 'acceptance-criteria');
+    entry.versions.push({ ...entry.versions[0], id: 'av_ac2', number: 2 });
+    entry.approved_version = 'av_ac2';
+    entry.newest_version = 2;
+    fs.writeFileSync(file, JSON.stringify(index));
+  }
   const before = startOf(w);
   const plan = PLAN.replace('| targeted | `node check-runner.cjs` |',
     `| targeted | \`${QUIET}\` |`);
@@ -926,8 +938,14 @@ function relockSession(next, call, edit = () => {}) {
   const draft = path.join(next.artifacts, 'acceptance-lock.json');
   const shell = (command) => guarded(next, call, 'Bash', { command });
   assert.equal(shell(`${SCRIPT} changes`), null);
+  const listed = call('changes');
+  assert.equal(listed.status, 0, listed.out + listed.err);
+  // The copy gets the criteria version that changes read as the target, from its record.
+  const record = path.join(next.repo, '.qory', 'build', 'changes.json');
+  assert.equal(guarded(next, call, 'Read', { file_path: record }), null);
   assert.equal(guarded(next, call, 'Read', { file_path: stored }), null);
   const doc = JSON.parse(fs.readFileSync(stored, 'utf8'));
+  doc.criteria.version = JSON.parse(fs.readFileSync(record, 'utf8')).target;
   edit(doc);
   const content = JSON.stringify(doc, null, 2);
   assert.equal(guarded(next, call, 'Write', { file_path: draft, content }), null);
@@ -940,6 +958,31 @@ function relockSession(next, call, edit = () => {}) {
   }
   return { locked, ended: call('end', next.artifacts, '--inputs', next.inputs) };
 }
+
+test('a relock to a newer criteria version that changes no criterion is stored', () => {
+  const { w, next, call } = relocked({ criteria2: true });
+  const listed = call('changes');
+  assert.deepEqual(listed.lines, ['Commands to lock again: ac-1, ac-2.',
+    'No criterion changed since acceptance-lock version 1.']);
+  // An unchanged copy of lock 1 locks criteria version 1, which is not the target.
+  const draft = path.join(next.artifacts, 'acceptance-lock.json');
+  fs.copyFileSync(path.join(next.artifacts, 'acceptance-lock', 'main', 'v1',
+    'acceptance-lock.json'), draft);
+  const unchanged = call('lock', draft, '--inputs', next.inputs);
+  assert.equal(unchanged.status, 1, unchanged.out);
+  assert.equal(unchanged.lines[0], 'Set /criteria/version of acceptance-lock.json to 2.');
+  // The copy with the target that changes read is stored, and the end check passes.
+  const { locked, ended } = relockSession(next, call);
+  assert.equal(locked.status, 0, locked.out);
+  assert.equal(locks(w), 2);
+  const stored = newest(w, 'acceptance-lock', 'acceptance-lock.json');
+  assert.equal(stored.criteria.version, 2);
+  assert.equal(stored.checks[0].command, `${QUIET} tests/lines.check.cjs`);
+  assert.equal(ended.status, 0, ended.out);
+  assert.equal(ended.err, 'Checked the drafts and reports at the end: 0 findings.\n');
+  says(oneLine(section(WORKFLOW, 'Commands to lock again')), 'with `criteria.version` set to ' +
+    '`target` of `.qory/build/changes.json` in the working folder');
+});
 
 test('a relock with a newer plan passes the tool guard and the end check', () => {
   const { w, next, call } = relocked();
