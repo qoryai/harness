@@ -145,11 +145,18 @@ test('a change that shows on a screen never stops the run: the session takes pic
   contains(text, 'A change that shows on a screen never stops this workflow.');
   contains(text, 'Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>`');
   contains(text, 'No exit of this call ends the run or fails the step.');
+  contains(text, 'With any other exit, 2, 3 and 4 too, the run has no picture: go on with ' +
+    'the step.');
+  // The section "Failures" ends the run on an exit 2, 3 or 4 of the checks script, and lists
+  // this call as the exception.
+  contains(section(WORKFLOW, 'Failures'), 'The one exception is the call `film pages` of ' +
+    '"Pictures": no exit of it ends the run.');
   // No rule of the skill ends the run on a changed screen, and none asks for a demo scenario.
   assert.doesNotMatch(WORKFLOW, /demo scenario|demo criterion|mockup/i);
-  for (const title of ['A step that fails', 'Failures']) {
-    assert.doesNotMatch(section(WORKFLOW, title), /screen|page|picture/i, title);
-  }
+  assert.doesNotMatch(section(WORKFLOW, 'A step that fails'), /screen|page|picture/i);
+  // The line that film pages prints has the fix of the standard track, so no line of it goes
+  // into the output of the session.
+  assert.doesNotMatch(text, /in your output/);
   // The developer lists the pages in its report.
   contains(agent('software-developer'), 'list the address path of each page that shows it in ' +
     'the line "Pages:" of your report');

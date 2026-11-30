@@ -95,9 +95,9 @@ that show the change in the line "Pages:" of its report.
 2. Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>`, with each
    address path of that line, such as `film pages /orders /settings --inputs <inputs>`. It
    starts the app and takes a picture of each page at three widths.
-3. With 0, the pictures are in `<folder>/.film/pages/`. With any other exit, the run has no
-   picture: write the first line that the call printed in your output, and go on. No exit
-   of this call ends the run or fails the step.
+3. With 0, the pictures are in `<folder>/.film/pages/`. With any other exit, 2, 3 and 4
+   too, the run has no picture: go on with the step. No exit of this call ends the run or
+   fails the step.
 
 ## A step that fails
 
@@ -199,6 +199,7 @@ suite and the review read only committed work.`, then `Not committed:` with the 
 
 A failure of an agent, a missing report, a report that still fails its check after two
 fixes, and an exit of the checks script with 2, 3 or 4 end the run as "Failures" of
-`running-a-workflow` lists. There, the work is "The change". After `step begin` and before
+`running-a-workflow` lists. There, the work is "The change". The one exception is the call
+`film pages` of "Pictures": no exit of it ends the run. After `step begin` and before
 `step end`, run `step end small-change failed` before you end the run on a failure. When
 `step begin` prints "Start no new step", end as "The build ledger" lists.
