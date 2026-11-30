@@ -737,6 +737,20 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   section `## Left out`, and a `build-report.md` without it fails `check build-report`.
   In the standard track, the section lists each item of the lines `Left out:` in the
   `report` of a row of the build ledger, as `- <row id>: <item>: <risk>`, or `none`.
+- The fast track's `build-report` has new sections, and the verb `checks.cjs report-build
+  --fast --inputs <path>` writes it. Before, the form had `## Summary`, `## Change`,
+  `## Proofs`, `## Criterion`, `## Not run` and `## Left out`, and no verb wrote it. Now the
+  report has an opening before its first heading, `# Build report: Fast track` and "The
+  change is <kind words>, made on commit <short id>.", then `## Checks that the change is
+  <kind words>`, `## Not run` and `## Left out`, with `## Escalation` after them when the
+  session escalated. `check build-report` fails a fast-track report that lacks one of these
+  sections, has them in another order, or has a first heading that does not start with
+  "Checks that the change is ", and it still fails a standard-track report with text before
+  its first heading. `report-build --fast` takes the kind from the proposal in `qory.start_artifacts`,
+  proves the commits of the run against it, and with a finding writes no file and removes
+  an earlier outbox file. It writes the outbox file `pull-request.json` as the standard
+  form does. The report has no sentence on the review and no line with the link to the
+  draft, which qory sends after the gate.
 - The type `submission` has the values and bounds of qory and of the change feed:
   - `base` with `commit`, and `branch` and `commit_url` when known;
   - `commits[]`, with no upper bound, each with `commit` and a `step` of 1 to 128
