@@ -50,10 +50,7 @@ exact change, and the checks script proves that the commits of the run are of it
    finding of the work item. When the file does not exist, no finding is open.
 4. Take the notes of the work item: "the notes" of `running-a-workflow`, each whose `note`
    is not blank. A note of a member asks for a change after the member saw the work, such
-   as the note of Request changes at Verify's gate. Write the `id` of each such note to
-   `<folder>/.notes/small-change-notes.txt`, one per line in the order of `notes`, each
-   line ending with a line feed. With no such note, write the one line `none` and a line
-   feed.
+   as the note of Request changes at Verify's gate.
 5. Do "The step".
 6. Do "The submission", then "The end".
 
@@ -63,13 +60,13 @@ The session has one step of the build ledger, `small-change`: the exact change o
 proposal, the change that each note of step 4 of "The order of the run" asks for, and the
 fix of each open finding.
 
-1. Run `step begin small-change make-a-small-change --inputs <inputs> <file>...`, as "The
-   build ledger" lists. Its files are the proposal of step 2 of "The order of the run", the
-   `SKILL.md` of this skill, the agent file of the developer, `small-change-notes.txt` of
-   step 4 of "The order of the run", and `<in>/open-findings.json` when it exists. A new
-   note changes `small-change-notes.txt`, so the step runs as a new pass with that note.
-   With "Replay small-change", an earlier session made this change with the same notes:
-   skip the rest of this section, and go on with "The submission".
+1. Run `step begin small-change make-a-small-change --inputs <inputs> --notes <file>...`, as
+   "The build ledger" lists. Its files are the proposal of step 2 of "The order of the run",
+   the `SKILL.md` of this skill, the agent file of the developer, and
+   `<in>/open-findings.json` when it exists. With `--notes`, the script reads the notes of
+   the work item, so a new note runs the step as a new pass with that note. With "Replay
+   small-change", an earlier session made this change with the same notes: skip the rest of
+   this section, and go on with "The submission".
 2. Write each path of step 2 of "The order of the run" to
    `<folder>/.notes/<agent>-files.txt`, one path per line, and run
    `notes <agent> --files <that file>`.

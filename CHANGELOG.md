@@ -35,12 +35,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - In `make-a-small-change`, a member's note runs the step again. After Request changes at
   Verify's gate on the fast track, Build ran `make-a-small-change` again, but its step
   replayed: no agent read the note, and the member got the same draft back. The session now
-  writes the id of each note of a member in `work-item show` to
-  `.notes/small-change-notes.txt` of the artifact folder, and `step begin` reads that file
-  with the other files of the step, so a new note runs the step as a new pass.
+  runs `step begin --notes`, which counts the id of each note of a member in
+  `work-item show` with the files of the step, so a new note runs the step as a new pass.
   `software-developer` gets each note and changes the work to meet it, also in a file that
   `## Track` does not list. The proof still holds the commits to the kind of the proposal,
   so a note that asks for more than that kind ends the run as a red `prove` does.
+- `step begin` of `running-a-workflow` takes `--notes`. With it, the call runs
+  `qory work-item show`, and the key of the step also has the id of each note of a person
+  with a text that is not blank: `request_changes`, `move` and `escalation`. A new note then
+  starts a new pass, and with no such note the key is that of the files alone, so the pass
+  with no note replays. The ids come from qory, so a member who changes the name they
+  show changes no key. When `work-item show` fails, `step begin` starts no row and exits 3.
 - A change on the fast track that shows on a screen does not stop the run. The developer
   lists the pages that show the change in the line "Pages:" of its report, and the session
   runs `film pages` for them. A picture that cannot be taken ends nothing. `film pages`

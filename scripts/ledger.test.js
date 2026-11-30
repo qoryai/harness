@@ -1636,6 +1636,8 @@ test('ledger: wrong arguments exit 2 with the usage, and show no undefined', () 
     [['step', 'begin', 'plan', 'implement-changes', '--artifacts', '--inputs', 'a', 'x'],
       /^Give --artifacts once, with the path of the folder of the pulled build plans\./],
     [['step', 'begin', 'plan', 'implement-changes', '--inputs', 'a'], /^Give step begin the files/],
+    [['step', 'begin', 'plan', 'implement-changes', '--notes', 'x', '--notes'], /^Give --notes once\./],
+    [['step', 'begin', 'plan', 'implement-changes', '--notes'], /^Give step begin the files/],
   ];
   for (const [argv, pattern] of cases) {
     const result = call(...argv);
@@ -1643,7 +1645,7 @@ test('ledger: wrong arguments exit 2 with the usage, and show no undefined', () 
     assert.match(result.err, pattern, argv.join(' '));
     assert.doesNotMatch(result.err, /undefined/, argv.join(' '));
     assert.match(result.err,
-      /\| step begin <id> <workflow> \[--inputs <path>\] \[--artifacts <folder>\] <file>\.\.\./);
+      /\| step begin <id> <workflow> \[--inputs <path>\] \[--artifacts <folder>\] \[--notes\] <file>\.\.\./);
   }
 });
 

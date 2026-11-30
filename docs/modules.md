@@ -3148,7 +3148,7 @@ call that exits 0. The guard of `.reports/*.json` denies an agent a write to eit
   each such row it prints "Run <id> again." and the line "Its pass <N> of <id> stopped
   while it ran, so step begin starts pass <N+1>.", then a line with the counts of rows,
   done rows and escalations.
-- `checks.cjs step begin <id> <workflow> [--inputs <path>] [--artifacts <folder>]
+- `checks.cjs step begin <id> <workflow> [--inputs <path>] [--artifacts <folder>] [--notes]
   <file>...`: before each step, after `resume`. With no mark, or a mark of an earlier
   session, it exits 3 with "Run checks.cjs resume first". `--inputs` and `--artifacts` may
   stand anywhere after `<workflow>`, each once. Before any change, `step begin` takes the
@@ -3161,11 +3161,19 @@ call that exits 0. The guard of `.reports/*.json` denies an agent a write to eit
   `<id>` is the row's id, such as `deliverable:d-2`, `<workflow>` the session's workflow,
   and `<file>...` the step's inputs, its skill file and its role's agent file. `inputs` is
   the SHA-256 of the JSON list of the SHA-256 of each file, in the order given, so a path on
-  one machine or another counts for nothing. The row of `<id>` with the highest `pass`
+  one machine or another counts for nothing. With `--notes`, `step begin` runs
+  `qory work-item show`, and the list also has `note <id>` for each note whose `kind` is
+  `request_changes`, `move` or `escalation` and whose text is not blank, in the order of
+  `notes`, so a new note of a person starts a new pass. With no such note, the list is that
+  of the files alone. When `work-item show` fails, prints no list `notes`, or prints such a
+  note with no `id`, `step begin` starts no row, prints "Start no agent: step begin could not
+  read the notes of the work item." with the cause, and exits 3. The row of `<id>` with the highest `pass`
   replays when it has the same `inputs`, the state `done`, and a `commit` that the head has:
   `step begin` prints its report, then "Replay <id> from pass <N>: start no agent and push
-  nothing again; its report is above.", and exits 0. It adds 1 to the row's `replays`, up to
-  100, once per session, and only in a session that did not start the row. Else it adds a
+  nothing again; its report is above.", and exits 0. With `--notes` and no such note, the
+  done row of `<id>` with the highest `pass` among those with the same `inputs` replays in
+  the same way: a note that closed asks for nothing new. It adds 1 to the row's `replays`,
+  up to 100, once per session, and only in a session that did not start the row. Else it adds a
   `running` row with the next `pass`, prints "Run <id> as pass <N>: start its agent, then
   run step end.", and exits 0. It adds no row, and exits 1, while a row is `running`, when
   the checkout has a change or the head breaks the chain of `base` below, and when the
@@ -4173,14 +4181,15 @@ verdict, because the review session judges the round. In this order:
 
 1. It pulls, runs `checks.cjs resume`, and reads the approved proposal in the folder of
    `qory.start_artifacts`: the version whose id is `approved_version`.
-2. It runs `findings open` on `open-findings.json` of the inputs folder. It writes the id
-   of each note of a member in `work-item show`, the notes of `running-a-workflow` whose
-   text is not blank, to `.notes/small-change-notes.txt` of the artifact folder, one per
-   line. With no such note, the file has the one line `none`.
-3. It runs `step begin small-change make-a-small-change`, with the proposal, its skill file,
-   the agent file of the developer, `small-change-notes.txt` and, when it exists,
-   `open-findings.json`. A second session with the same files replays the step. With a new
-   or changed `open-findings.json`, or a new note, the step runs as a new pass.
+2. It runs `findings open` on `open-findings.json` of the inputs folder, and takes each
+   note of a member in `work-item show`: the notes of `running-a-workflow` whose text is not
+   blank.
+3. It runs `step begin small-change make-a-small-change --notes`, with the proposal, its
+   skill file, the agent file of the developer and, when it exists, `open-findings.json`.
+   With `--notes`, the ids of those notes count with the files. A second session with the
+   same files and notes replays the step. With a new or changed `open-findings.json`, or a
+   new note, the step runs as a new pass. When no note is open, such as after Verify's
+   approval closed the note, the pass with no note replays.
 4. It starts `software-developer` once, with each note. The developer makes the exact
    change of the first line of `## Track` in the files that the line lists, meets each note,
    and fixes the open findings. It runs only `run lint` and `run build`, and ends its report
@@ -4240,9 +4249,9 @@ When a member picks Request changes at Verify's gate, Qory Apiary returns the wo
 Build, and the loop of the small change runs again from round 1. The session reads the
 member's note in `notes` of `work-item show`: the note stays open until Verify's gate has
 an approval after it. The fast track has no `feedback` version, because no workflow of the
-track sorts the feedback, so Build lists no `feedback` input. The new note changes
-`small-change-notes.txt`, so the step runs as a new pass, and the developer changes the work
-to meet the note. A note may change the exact change of `## Track` or need another file;
+track sorts the feedback, so Build lists no `feedback` input. `step begin --notes` reads the
+new note, so the step runs as a new pass, and the developer changes the work to meet the
+note. A note may change the exact change of `## Track` or need another file;
 the proof still holds the commits to the kind of the proposal. A note that asks for more
 than that kind ends the run as a red `prove` does, with "the change did not pass the check
 of the Fast track".
