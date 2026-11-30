@@ -1555,6 +1555,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `checks.cjs panel` reads `roles.json`, and `checks.cjs notes` reads `roles.json` and
+  `role-notes.json`, of the harness home that `checks.cjs` finds from the path that started
+  it, as "The harness home of the checks" in `docs/modules.md` describes, and none from
+  `QORY_HARNESS_HOME`. Before, a call that set the variable could choose the role notes of
+  an agent or the members of a panel. With no home, `panel` stops with "Run panel in a
+  session that qory launched: this checks.cjs is in no harness home.", and `notes` with the
+  same line for notes.
 - An agent that follows `exploring-code` reads the working folder as the line
   "Working folder:" of its start says. plan-the-build gives "Working folder: read" to
   `code-explorer`, `build-planner` and `plan-reviewer`, so they read the checkout also for a

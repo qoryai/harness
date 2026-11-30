@@ -4741,18 +4741,25 @@ test('starts: --subject is no form of starts, and a wrong name or count exits 2'
 
 // ---- panel --------------------------------------------------------------------------------
 
-// panelSetup writes a home with roles.json: a single role first, which the panel leaves out,
-// then one member row per entry of members, [agent, paths]. It writes files, one path per
-// line, as the file of the change, and returns the deps of a call with free and size as the
-// free bytes and the bytes of the working folder. under is the folder of the home.
+// panelSetup writes a harness home with roles.json: a single role first, which the panel
+// leaves out, then one member row per entry of members, [agent, paths]. It writes files, one
+// path per line, as the file of the change, and returns the deps of a call from the plugin
+// folder <home>/modules/core, with free and size as the free bytes and the bytes of the
+// working folder. under is the folder of the home. The env of the call has a
+// QORY_HARNESS_HOME of a decoy home whose roles.json has no group, so a call that read it
+// would stop.
 function panelSetup({
   members, files = ['src/app.py'], free = 100 * 2 ** 30, size = 2 ** 20, roles, under = tmp,
 }) {
   const root = path.join(under, `panel-${++folders}`);
   const home = path.join(root, 'home');
   const work = path.join(root, 'work');
-  fs.mkdirSync(home, { recursive: true });
+  fs.mkdirSync(path.join(home, 'modules'), { recursive: true });
+  fs.symlinkSync(path.join(MODULES, 'core'), path.join(home, 'modules', 'core'));
   fs.mkdirSync(path.join(work, '.git'), { recursive: true });
+  const decoy = path.join(root, 'decoy');
+  fs.mkdirSync(decoy);
+  fs.writeFileSync(path.join(decoy, 'roles.json'), JSON.stringify({ roles: [] }));
   const rows = [{ role: 'agents/developer', agent: 'software-developer', from: 'base' },
     ...members.map(([agent, paths]) => ({
       role: 'agents/reviewers', agent, from: 'provides factory', group: true,
@@ -4766,7 +4773,8 @@ function panelSetup({
     deps: {
       cwd: work,
       artifacts: [],
-      env: { ...process.env, QORY_HARNESS_HOME: home },
+      plugin: path.join(home, 'modules', 'core'),
+      env: { ...process.env, QORY_HARNESS_HOME: decoy },
       freeBytes: () => free,
       folderBytes: () => size,
     },
@@ -5107,15 +5115,18 @@ test('panel: an input that is missing or does not fit exits 3', () => {
     return result;
   };
   const base = panelSetup({ members: [['a-reviewer']] });
-  const env = { ...process.env };
-  delete env.QORY_HARNESS_HOME;
-  expect3({ ...base.deps, env }, ['a-reviewer'],
-    /^Run panel in a session that qory launched: QORY_HARNESS_HOME is not set\.$/);
+  // A plugin folder in no home stops the panel, also with QORY_HARNESS_HOME set to the home.
+  const homeless = expect3({ ...base.deps, plugin: path.join(tmp, `no-home-${++folders}`),
+    env: { ...base.deps.env, QORY_HARNESS_HOME: base.home } }, ['a-reviewer'], []);
+  assert.equal(homeless.lines[0],
+    'Run panel in a session that qory launched: this checks.cjs is in no harness home.');
   // The first line has no path, so it stays at most 100 characters for a home of any length.
-  const longHome = path.join(tmp, 'no-such-home', 'x'.repeat(60));
-  const unread = expect3({ ...base.deps, env: { ...env, QORY_HARNESS_HOME: longHome } }, ['a-reviewer'], [
+  const long = panelSetup({ members: [['a-reviewer']],
+    under: path.join(tmp, 'long-home', 'x'.repeat(60)) });
+  fs.renameSync(path.join(long.home, 'roles.json'), path.join(long.home, 'moved.json'));
+  const unread = expect3(long.deps, ['a-reviewer'], [
     /^Compose the harness with qory again: roles\.json cannot be read\.$/,
-    /^.*no-such-home\/x+\/roles\.json cannot be read\.$/,
+    /^.*long-home\/x+\/panel-\d+\/home\/roles\.json cannot be read\.$/,
   ]);
   assert.ok(unread.lines[0].length <= 100, unread.lines[0]);
   for (const [roles, patterns] of [
@@ -5443,10 +5454,9 @@ test('panel: surface rules skip no member of a surface module', () => {
       ['web-reviewer', 'example-web']].map(([agent, module]) => ({
       role: 'agents/reviewers', agent, from: `provides ${module}`, group: true }));
     fs.writeFileSync(path.join(home, 'roles.json'), JSON.stringify({ roles: rows }));
-    // panel reads roles.json of QORY_HARNESS_HOME, which surfaceSetup leaves out of env.
-    const env = { ...deps.env, QORY_HARNESS_HOME: home };
+    // panel reads roles.json of the home of the plugin folder.
     const disk = { freeBytes: () => 100 * 2 ** 30, folderBytes: () => 2 ** 20 };
-    const result = call({ ...deps, env, ...disk },
+    const result = call({ ...deps, ...disk },
       ['panel', '--names', 'code-reviewer, screen-reviewer, web-reviewer', '--files', 'files.txt']);
     assert.equal(result.status, 0, result.out);
     assert.deepEqual(result.lines.slice(0, -1), [
@@ -10876,7 +10886,11 @@ test('registry: starts, begin, panel, fixes and end outside a run do not load it
   assert.equal(call(deps, ['begin']).status, 0);
   assert.equal(call(deps, ['starts', 'local', 'questions-reviewer', '2']).status, 0);
   const panelled = panelSetup({ members: [['a-reviewer']] });
-  assert.equal(call({ ...panelled.deps, plugin }, ['panel', '--names', 'a-reviewer', '--files', 'files.txt']).status, 0);
+  // The broken plugin, linked into the home of the panel, so that panel finds that home.
+  const linked = path.join(panelled.home, 'broken-plugin');
+  fs.symlinkSync(plugin, linked);
+  assert.equal(call({ ...panelled.deps, plugin: linked },
+    ['panel', '--names', 'a-reviewer', '--files', 'files.txt']).status, 0);
   const unread = call({ ...deps, env: { ...process.env, PATH: path.join(tmp, 'no-such-folder') } },
     ['fixes']);
   assert.equal(unread.status, 3, unread.out);

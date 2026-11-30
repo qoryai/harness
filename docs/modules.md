@@ -1082,24 +1082,24 @@ output.
 
 `checks.cjs`, in the folder of `running-a-workflow`, checks what needs no judgment, so a
 script, not an agent's prose, decides it, and a run cannot skip it. It reads no network;
-only `end`, `fixes`, `lock` and the verbs `step` and `resume` reach it, through qory:
-`lock` pushes the lock, and `lock --verify` pulls it in a run. Of the environment it reads
-`HOME`, the home folder. `end` and `lock --verify` read `QORY_RUN_ID`, `step` and `resume`
-read it with `QORY_SESSION`, and `lock` and `lock --verify` of `acceptance-lock` read
-`QORY_RUN_ID` and `QORY_RUN_REPOSITORIES`. `panel` and `notes` read `QORY_HARNESS_HOME`,
-the folder with `roles.json`. The checks of `running-a-software-workflow` that `check` and
-`end` run read `roles.json` of the home that "The harness home of the checks" describes, for
-the agent of a role. Each verb that runs qory passes it the environment. The check of
-machine paths refuses the home folder when it has two or more parts, such as `/home/sam`, or
-is `/root`. A general folder such as `/tmp`, or no `HOME`, adds no refused folder. It writes
-only `.reports/starts.json` and its lock `.reports/starts.json.lock`, `.reports/local.json`,
-`.reports/results.json` and its lock `.reports/results.json.lock`, `.reports/end.json` and,
-in a Build write session, `.reports/uncommitted.json`, from `end`, `points.json`, which
-`end --offline` writes to its `--out` folder only, from `lock`, the draft of the lock, with
-the SHA-256 of each listed file, and, from the verbs `step` and `resume`, the files that the
-build ledger lists below. `check` and `push` exit 3 for a file that is a link, and `report`
-for a report whose real path is outside `.reports`. A draft file above 256 KB gets one
-finding, so that no check runs long.
+only `end`, `fixes`, `lock` and the verbs `step` and `resume` reach it, through qory: `lock`
+pushes the lock, and `lock --verify` pulls it in a run. Of the environment it reads `HOME`,
+the home folder. `end` and `lock --verify` read `QORY_RUN_ID`, `step` and `resume` read it
+with `QORY_SESSION`, and `lock` and `lock --verify` of `acceptance-lock` read `QORY_RUN_ID`
+and `QORY_RUN_REPOSITORIES`. `panel`, `notes` and the checks of
+`running-a-software-workflow` that `check` and `end` run read `roles.json` of the home that
+"The harness home of the checks" describes, and `notes` reads `role-notes.json` there; none
+of them reads `QORY_HARNESS_HOME`. Each verb that runs qory passes it the environment. The
+check of machine paths refuses the home folder when it has two or more parts, such as
+`/home/sam`, or is `/root`. A general folder such as `/tmp`, or no `HOME`, adds no refused
+folder. It writes only `.reports/starts.json` and its lock `.reports/starts.json.lock`,
+`.reports/local.json`, `.reports/results.json` and its lock `.reports/results.json.lock`,
+`.reports/end.json` and, in a Build write session, `.reports/uncommitted.json`, from `end`,
+`points.json`, which `end --offline` writes to its `--out` folder only, from `lock`, the
+draft of the lock, with the SHA-256 of each listed file, and, from the verbs `step` and
+`resume`, the files that the build ledger lists below. `check` and `push` exit 3 for a file
+that is a link, and `report` for a report whose real path is outside `.reports`. A draft
+file above 256 KB gets one finding, so that no check runs long.
 
 `checks.cjs` has the verbs of every kind of work. Each verb is a file under `verbs/`, the
 shared code is under `lib/`, and the types `questions`, `review-comments` and `points` are
@@ -1341,23 +1341,23 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   key. A lost session runs `begin` again, so its counts start from 0 again.
 - `checks.cjs panel --names <names> --files <file> [--group <group>] [--after <count>]`: the
   session runs it before it starts the members of a group role, `reviewers` when `--group`
-  is left out. It reads the group's rows from `$QORY_HARNESS_HOME/roles.json`, which qory
-  writes. `--names` is the group's reference as the workflow's skill has it, so the names
-  are the ones the session starts; the script pairs them with the rows by position and
-  exits with 3 when a name is neither the row's agent nor `<prefix>:<agent>`. `--files`
-  lists the paths of the change. A member starts only when one of its `paths` globs matches
-  a path, and a member with no `paths` gets every path. A glob matches from the top of the
-  working folder: `**` matches any number of folders, a leading `/` changes nothing, and a
-  trailing `/` matches every path below that folder, as `/**` does. At most 4 members start
-  together, and fewer when the disk has less free than twice the size of the working folder
-  for each. The size is that of the copy that `probe` makes for a reviewer: no `.git` at
-  any depth and no `.qory` at the top, with the folders that `.gitignore` files ignore,
-  such as `node_modules`. The rest wait, and `--after` selects the next batch. When
-  `--after` is 0 or left out, the output also has a `Skip:` line for each member with no
-  path of the change. It exits with 1 when the disk has room for no member, and its first
-  line is the fix: start no member, and end the run as "Failures" of `running-a-workflow`
-  lists. It writes no file. `workflow-review-changes` runs it before the reviewers of a
-  change start.
+  is left out. It reads the group's rows from `roles.json`, which qory writes, of the home
+  that "The harness home of the checks" describes; with no home, it exits with 3. `--names`
+  is the group's reference as the workflow's skill has it, so the names are the ones the
+  session starts; the script pairs them with the rows by position and exits with 3 when a
+  name is neither the row's agent nor `<prefix>:<agent>`. `--files` lists the paths of the
+  change. A member starts only when one of its `paths` globs matches a path, and a member
+  with no `paths` gets every path. A glob matches from the top of the working folder: `**`
+  matches any number of folders, a leading `/` changes nothing, and a trailing `/` matches
+  every path below that folder, as `/**` does. At most 4 members start together, and fewer
+  when the disk has less free than twice the size of the working folder for each. The size
+  is that of the copy that `probe` makes for a reviewer: no `.git` at any depth and no
+  `.qory` at the top, with the folders that `.gitignore` files ignore, such as
+  `node_modules`. The rest wait, and `--after` selects the next batch. When `--after` is 0
+  or left out, the output also has a `Skip:` line for each member with no path of the
+  change. It exits with 1 when the disk has room for no member, and its first line is the
+  fix: start no member, and end the run as "Failures" of `running-a-workflow` lists. It
+  writes no file. `workflow-review-changes` runs it before the reviewers of a change start.
 - `checks.cjs surfaces --files <file>`: prints a `Surface:` line for each surface that the
   paths of `--files` reach, with the module of its rule and the count of its files, and an
   `Unknown:` line for each path that no rule matches, at most 20 and then one line with
