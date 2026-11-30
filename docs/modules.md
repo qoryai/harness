@@ -4173,14 +4173,18 @@ verdict, because the review session judges the round. In this order:
 
 1. It pulls, runs `checks.cjs resume`, and reads the approved proposal in the folder of
    `qory.start_artifacts`: the version whose id is `approved_version`.
-2. It runs `findings open` on `open-findings.json` of the inputs folder.
+2. It runs `findings open` on `open-findings.json` of the inputs folder. It writes the id
+   of each note of a member in `work-item show`, the notes of `running-a-workflow` whose
+   text is not blank, to `.notes/small-change-notes.txt` of the artifact folder, one per
+   line. With no such note, the file is empty.
 3. It runs `step begin small-change make-a-small-change`, with the proposal, its skill file,
-   the agent file of the developer and, when it exists, `open-findings.json`. A second
-   session with the same files replays the step. With a new or changed
-   `open-findings.json`, the step runs as a new pass.
-4. It starts `software-developer` once. The developer makes the exact change of the first
-   line of `## Track` in the files that the line lists, or fixes the open findings, runs
-   only `run lint` and `run build`, and ends its report with the list `Left out:`.
+   the agent file of the developer, `small-change-notes.txt` and, when it exists,
+   `open-findings.json`. A second session with the same files replays the step. With a new
+   or changed `open-findings.json`, or a new note, the step runs as a new pass.
+4. It starts `software-developer` once, with each note. The developer makes the exact
+   change of the first line of `## Track` in the files that the line lists, meets each note,
+   and fixes the open findings. It runs only `run lint` and `run build`, and ends its report
+   with the list `Left out:`.
 5. When the report has a line `Pages:` with address paths, the session runs `film pages`
    for them. No exit of that call ends the run or fails the step: a change that shows on a
    screen does not stop the fast track. `film pages` exits 3 there, because a proposal has
@@ -4229,6 +4233,17 @@ needs its proof and its report.
 qory's push step runs no scope check for a session with no commit (qory `cmd/scopecheck.go`
 at `688b3fdd`), so the `scope --plan` call, which would exit 1 with the same line, never
 runs there.
+
+When a member picks Request changes at Verify's gate, Qory Apiary returns the work item to
+Build, and the loop of the small change runs again from round 1. The session reads the
+member's note in `notes` of `work-item show`: the note stays open until Verify's gate has
+an approval after it. The fast track has no `feedback` version, because no workflow of the
+track sorts the feedback, so Build lists no `feedback` input. The new note changes
+`small-change-notes.txt`, so the step runs as a new pass, and the developer changes the work
+to meet the note. A note may change the exact change of `## Track` or name another file;
+the proof still holds the commits to the kind of the proposal. A note that asks for more
+than that kind ends the run as a red `prove` does, with "the change did not pass the check
+of the Fast track".
 
 `workflow-review-a-small-change`, process entry `review-a-small-change`, is the review
 session. The stack lists it with `tier: thinking`, `access: read` and `review_group:
@@ -5730,6 +5745,11 @@ condition because Explore's gate offers it:
   before the loop of the small change.
 - When no run stored a required output of Build, Qory Apiary runs another round of the
   last loop that no condition passes over: the loop of the track.
+- Request changes at Verify's gate returns the work item to Build's first entry, because
+  `verify-a-ticket` has a return key to Build, `{stage: st_6ns22c4pav, limit: 2}`. Qory
+  Apiary reads that key whatever the condition of the entry, and counts no return for
+  Request changes. Build then runs the loop of the small change from round 1, and
+  `make-a-small-change` reads the member's note.
 - Verify's inputs `spec` and `acceptance-criteria` have `unless`, and so have the entry
   `verify-a-ticket` and the output `verification`. `capture-demos` has no track condition:
   it runs only with `demo-scenarios`, which Shape makes. So on a work item that passed over

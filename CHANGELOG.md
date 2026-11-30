@@ -32,6 +32,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   review session runs again, and Qory Apiary passes the open findings to a member at its
   limit of rounds. With no open finding, the step fails with the cause "the session changed
   no file".
+- In `make-a-small-change`, a member's note runs the step again. After Request changes at
+  Verify's gate on the fast track, Build ran `make-a-small-change` again, but its step
+  replayed: no agent read the note, and the member got the same draft back. The session now
+  writes the id of each note of a member in `work-item show` to
+  `.notes/small-change-notes.txt` of the artifact folder, and `step begin` reads that file
+  with the other files of the step, so a new note runs the step as a new pass.
+  `software-developer` gets each note and changes the work to meet it, also in a file that
+  `## Track` does not list. The proof still holds the commits to the kind of the proposal,
+  so a note that asks for more than that kind ends the run as a red `prove` does.
 - A change on the fast track that shows on a screen does not stop the run. The developer
   lists the pages that show the change in the line "Pages:" of its report, and the session
   runs `film pages` for them. A picture that cannot be taken ends nothing. `film pages`
@@ -63,8 +72,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   an address, a selector, a test id or a query, and reports a change that can alter what the
   product does as a `blocking` finding whose `point` starts with `Not a fast-track change:`.
 - In `make-a-small-change`, `software-developer` takes the exact change in `## Track` of the
-  approved proposal as the approved plan, changes only the files that the line lists, and
-  runs only `run lint` and `run build`. `submission-writer` reads the proposal in place of
+  approved proposal as the approved plan, changes only the files that the line or a note of
+  a member lists, and runs only `run lint` and `run build`. `submission-writer` reads the proposal in place of
   the build plan there, as the section "The fast track" of `writing-submissions` lists.
 - Build's stage in the `process.yaml` of `software-factory` runs its workflows as sessions
   of one run (`shared_run: true`): `plan-the-build` and `write-acceptance-checks`, each with

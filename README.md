@@ -153,7 +153,8 @@ thirty-two agents and the settings for a run of those workflows:
   does not wait for those two inputs either, does not run `verify-a-ticket` and needs no
   `verification`. With no `demo-scenarios`, which Shape makes, it runs no workflow: the
   stage waits at its gate, where a member approves the change from the draft pull
-  request.
+  request. Request changes there returns the work item to Build, whose loop of the small
+  change runs again with the member's note.
 - `workflow-explore-a-ticket`: orchestrate the exploration of one ticket. The workflow
   requires subagents: the session runs `qory` commands, the versions and checks scripts of
   `running-a-workflow` and, for files, the read forms of `run-artifacts`, starts agents,
@@ -412,18 +413,20 @@ thirty-two agents and the settings for a run of those workflows:
 - `software-developer`: an agent that changes the code of one step in the paths of the
   build plan by `changing-code` and `making-small-changes`, runs the targeted checks, and
   reports what it left out. In `make-a-small-change`, it makes the exact change in `## Track`
-  of the approved proposal. It fills the role `developer`.
+  of the approved proposal, and meets each note of a member. It fills the role `developer`.
 - `software-debugger`: an agent that finds and fixes the cause of the red checks of a step
   by `debugging-failures`, as the third and last start of the step. It fills the role
   `debugger`.
 - `workflow-make-a-small-change`: the Build session of the fast track, for a work item
   that a member put on that track at Explore's gate. The session reads the approved
   proposal and runs one step of the build ledger, `small-change`: `software-developer` makes
-  the exact change of `## Track`, or fixes the open findings. The session commits the
-  change, proves the commits against the kind with `prove` and `freeze`, and runs lint and
-  build with the commands of the proposal. Then `submission-writer` writes the text of the
-  change, and `report-build --fast` writes the short build report, which the session checks
-  and pushes. A red check ends the run with a point, and the session records no verdict.
+  the exact change of `## Track`, meets each note of a member, such as the note of Request
+  changes, and fixes the open findings. A new note runs the step again in place of a
+  replay. The session commits the change, proves the commits against the kind with `prove`
+  and `freeze`, and runs lint and build with the commands of the proposal. Then
+  `submission-writer` writes the text of the change, and `report-build --fast` writes the
+  short build report, which the session checks and pushes. A red check ends the run with a
+  point, and the session records no verdict.
 - `workflow-review-a-small-change`: the review session of the fast track. It reads no build
   plan, no acceptance lock and no build ledger. It starts `code-reviewer`, the one member of
   the group role `small-change-reviewers`, and prints the findings of the round from its
