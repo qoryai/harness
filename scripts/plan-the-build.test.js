@@ -60,8 +60,9 @@ test('the skill starts the code explorer, the build planner and the plan reviewe
     .map((name) => text.search(new RegExp(`start \\$\\{qory:${name}\\}`, 'i')));
   assert.ok(at.every((place) => place > 0), `a reference is missing: ${at}`);
   assert.deepEqual([...at].sort((a, b) => a - b), at);
-  // The role explorer is the agent code-explorer.
-  assert.match(read(SOFTWARE, 'qory-module.yaml'), /\n {4}explorer: code-explorer\n/);
+  // The stack binds the role explorer to the agent code-explorer.
+  assert.match(read(ROOT, 'stacks/software/qory-stack.yaml'),
+    /\nbind:\n {2}agents:\n {4}explorer: code-explorer\n/);
   assert.match(text, /This workflow requires subagents\./);
 });
 

@@ -53,6 +53,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   approved proposal as the approved plan, changes only the files that the line lists, and
   runs only `run lint` and `run build`. `submission-writer` reads the proposal in place of
   the build plan there, as the section "The fast track" of `writing-submissions` lists.
+- Build's stage in the `process.yaml` of `software-factory` runs its workflows as sessions
+  of one run (`shared_run: true`): `plan-the-build` and `write-acceptance-checks`, each with
+  `when: {input: acceptance-criteria, changed: true}`, then a loop of at most 3 rounds of
+  `implement-changes` and `review-changes`. Build needs a `proposal`, a `spec` and
+  `acceptance-criteria`, and reads `demo-scenarios` when they exist. Its outputs are
+  `pull-request` and `build-report`, both required, and `questions`, `build-plan`,
+  `acceptance-lock`, `build-ledger` and `demo-script`, which are optional. Its gate has the
+  kind `none`, so Qory Apiary records the stage's approval with no member after a clean
+  review, or with the member who accepts an escalation, and the draft pull request opens
+  after that approval. `artifact_types` lists `questions` by its name. The descriptions of
+  the template, of Build and of Release say so.
 - Reviewers, the builder and Verify work on one list of findings of the work item, which
   Qory Apiary keeps. Each finding has an id `f<n>`. Run **Update from harness** in each
   workspace: Qory Apiary checks a pushed build ledger against the schema that it stored, and
@@ -601,7 +612,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   takes `--suite` as optional: with no flag the round has no suite finding, and a given file
   that is missing, unreadable, failed or all skipped is still one blocking finding. The
   check of `scripts/check.sh` for the group of Verify reads `review_group` of the stack
-  entry. Verify's stage in `process.yaml` is not built yet.
+  entry.
+- Verify's stage in `process.yaml` of `software-factory`. Its workflows run as sessions of
+  one run (`shared_run: true`). `capture-demos` runs first, when the work item has
+  `demo-scenarios`. Then `verify-a-ticket` runs. After its `changes-requested`, the work
+  item returns to Build, at most 2 times. The stage needs `pull-request`, `spec` and
+  `acceptance-criteria`, and reads `acceptance-lock`, `build-ledger`, `build-plan`,
+  `demo-scenarios` and `demo-script` when they exist. `verification` is the required output;
+  `demo-evidence`, `demo-video`, `screenshot` and `walkthrough` are optional. The stage ends
+  at a gate at which a member approves the result. Before, the stage ran no workflow.
 - `checks.cjs destinations --inputs <file> <id>...`, a verb of `running-a-workflow`. It
   checks the ids of the destinations that a session reads against `destinations` of the
   inputs.json at `--inputs`: each id is `tg_` and 16 characters, listed there with a
@@ -1640,6 +1659,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The `software` stack sets the agents of the roles `explorer`, `developer` and `debugger`
+  under `bind`, and `software-factory` no longer provides them. A technology module that
+  provides one of these roles replaces the stack's agent for it, where the compose stopped
+  before with two providers of the role. On Claude Code, such a module adds the allow rule
+  of its agent, such as `Agent(harness:typed-developer)`, under `permissions.allow` in its
+  `settings/claude/settings.json`.
 - The fast track counts only when `track` in the run's `inputs.json` is `fast-track` and
   `## Track` of the approved proposal has a kind. Qory Apiary sets `track` for a Build
   run, and an agent cannot write `inputs.json`. Before, `## Track` of the newest proposal
