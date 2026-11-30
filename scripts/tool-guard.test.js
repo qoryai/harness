@@ -1405,7 +1405,9 @@ test('the guard reads a command of 1 MB in under 2 seconds', () => {
   const MB = 1 << 20;
   const code = 'a.b(c);d&&e||f(g)/h.i>j;k=(l|m);'.repeat(Math.ceil(MB / 33));
   for (const command of [`cat > src/min.js <<'EOF'\n${code}\nEOF`, '('.repeat(MB),
-    `sh ${'--a '.repeat(MB / 4)}x`, `sh -${'c'.repeat(MB)}`, 'sh -c "'.repeat(MB / 7)]) {
+    `sh ${'--a '.repeat(MB / 4)}x`, `sh -${'c'.repeat(MB)}`, 'sh -c "'.repeat(MB / 7),
+    // A group of zsh in each word, as f(g) of a minified script that is no here-document.
+    `echo ${'f(g)/h '.repeat(MB / 7)}`]) {
     const start = process.hrtime.bigint();
     guard(codex('Bash', { command }, 'default'));
     const ms = Number(process.hrtime.bigint() - start) / 1e6;
