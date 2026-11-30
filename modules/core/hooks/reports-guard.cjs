@@ -93,6 +93,15 @@ const TEXT_KEYS = new Set(['content', 'contents', 'file_text', 'new_string', 'ol
   'new_str', 'old_str', 'new_source', 'instruction', 'description']);
 // The u flag with i folds letters as a disk that ignores case does: U+017F (long s) is s and
 // U+212A (Kelvin sign) is k, so .reportſ/ is .reports/ and .json.locK is .json.lock.
+// foldCase returns text as a disk that ignores case compares names, as APFS on macOS does: each
+// letter in one case, U+017F (long s) as s, ß and U+1E9E as ss, the ligature U+FB06 as st, and
+// an accented letter in its composed or decomposed form as one name. U+0131 (dotless i) stays,
+// as that disk keeps it apart from i. On an APFS volume, 5,855 names compared as foldCase reads
+// them. Only the compare uses the result, as its length can differ from that of text.
+const ONCE = (one) => one.toUpperCase().toLowerCase();
+const foldCase = (text) => (/^[\x00-\x7f]*$/.test(text) ? text.toLowerCase()
+  : Array.from(text.normalize('NFD'), (one) => (one === '\u0131' ? one : ONCE(ONCE(one))))
+    .join('').normalize('NFD'));
 // The start of a path under a folder .reports, in a word of a text: at its start or after /, =
 // or :.
 const REPORTS_START = /(?:^|[/=:])\.reports\//iu;
@@ -396,15 +405,41 @@ function withoutRedirect(command) {
   return end < text.length - '2>&1'.length ? text.slice(0, end) : text;
 }
 
+// A character of the first word of a command that the shell expands or reads as more than a
+// path, after the quotes around the word and the $QORY_HARNESS_HOME or ~ at its start: a $,
+// as in ${x:=a}, a backtick, a glob character, a brace, a parenthesis, a backslash or a quote.
+const EXPANDS = /[$`*?[\]{}()\\'"]/;
+// An expansion in the other words that can set a variable or run arithmetic, which can change
+// what node runs: ${ with more than a name in it, as in ${x:=a} or ${y:x}, and $[, outside
+// single quotes; and a parenthesis outside quotes, as zsh runs a command for =(ls) and for the
+// qualifier *(e:ls:). A quoted ( is text, as in ".reports/a (1).md".
+const SETS = /\$\{(?![A-Za-z_][A-Za-z0-9_]*\})|\$\[/;
+const GROUPS = /[()]/;
+
+// unquoted returns command without the text that quotes keep from the shell: each single-quoted
+// text, and, with double, each double-quoted text too, with the quotes; and each character
+// that a backslash escapes outside single quotes, with the backslash. A quote with no end
+// keeps the rest of command. One replace keeps the work linear in the length of command.
+function unquoted(command, double) {
+  return command.replace(/\\[\s\S]?|'[^']*'?|"((?:[^"\\]|\\[\s\S]?)*)"?/g,
+    (all, inner) => (all[0] === '"' && !double ? inner : ''));
+}
+
 // checksWord returns the first word of command, after node, as an absolute path with a leading
 // quote, $QORY_HARNESS_HOME or ~ resolved, when the command has no ; & | < > ` $( or line break
-// other than a 2>&1 at its end; else null.
+// other than a 2>&1 at its end, its first word has no other character of EXPANDS, and its other
+// words have no expansion of SETS and no parenthesis of GROUPS, as unquoted reads them; else
+// null.
 function checksWord(command, env) {
   const rest = withoutRedirect(command);
-  if (CONTROL.test(rest)) return null;
+  if (CONTROL.test(rest) || SETS.test(unquoted(rest, false)) ||
+    GROUPS.test(unquoted(rest, true))) return null;
   const words = rest.split(/\s+/);
   if (words[0] === 'node') words.shift();
-  const first = (words[0] || '').replace(/^(['"])(.*)\1$/, '$2')
+  const bare = (words[0] || '').replace(/^(['"])(.*)\1$/, '$2');
+  const start = /^(?:\$(?:QORY_HARNESS_HOME|\{QORY_HARNESS_HOME\})|~)(?=\/)/;
+  if (EXPANDS.test(bare.replace(start, ''))) return null;
+  const first = bare
     .replace(/^\$(QORY_HARNESS_HOME|\{QORY_HARNESS_HOME\})(?=\/)/, env.QORY_HARNESS_HOME || '\0')
     .replace(/^~(?=\/)/, env.HOME || '\0');
   return path.isAbsolute(first) && !first.includes('\0') ? first : null;
@@ -505,7 +540,8 @@ function ansi(command, start) {
 // a backslash and line break dropped outside single quotes, and the escapes of a $'...' quote
 // decoded; glob is true when the word has a * ? [ or { outside quotes; and tilde is true when
 // the word starts with a ~ outside quotes. Spaces, line breaks and ; & | < > ( ) end a word
-// outside quotes. Other than in $'...', it reads $ and backticks as plain characters.
+// outside quotes, other than a group of zsh, as zshGroup reads it. Other than in $'...', it
+// reads $ and backticks as plain characters.
 function words(command) {
   const out = [];
   let word = null;
@@ -519,11 +555,18 @@ function words(command) {
     }
     word = null;
   };
+  const closes = command.includes('(') ? zshCloses(command) : new Map();
   for (let i = 0; i < command.length; i += 1) {
     const ch = command[i];
     const start = i;
+    const group = ch === '(' ? zshGroup(command, i, word !== null, closes) : null;
     if (ch === '\\' && command[i + 1] === '\n') {
       i += 1;
+    } else if (group !== null) {
+      begin(start);
+      word.value += group.value;
+      word.glob = true;
+      i = group.end;
     } else if (/[\s;&|<>()]/.test(ch)) {
       end(i);
     } else if (ch === '\\' && i + 1 < command.length) {
@@ -559,6 +602,41 @@ function words(command) {
   }
   end(command.length);
   return out;
+}
+
+// zshCloses returns the index of the ) of each ( of command that a ) closes before white
+// space, a quote, a backslash, ; & < > $ or a backtick, in one pass, for zshGroup.
+function zshCloses(command) {
+  const closes = new Map();
+  const open = [];
+  for (let at = 0; at < command.length; at += 1) {
+    const ch = command[at];
+    if (/[\s'"\;&<>$`]/.test(ch)) open.length = 0;
+    else if (ch === '(') open.push(at);
+    else if (ch === ')' && open.length) closes.set(open.pop(), at);
+  }
+  return closes;
+}
+
+// zshGroup returns { value, end } for the group of zsh whose ( is at start of command, such as
+// (r|x) in .(r|x)eports, or null for a ( that starts no such group. zsh reads a group in a word
+// as a glob: its | parts are alternatives, and a group at the end of a word can be a qualifier,
+// as in .rep*(N). A group is one in a word, inside, or one that a character of a word follows;
+// with no white space, quote, backslash, ; & < > or $ in it, and with no $ before it, which
+// starts $( ... ). value is the group as braces with one more alternative that is empty, as
+// {r,x,} for (r|x), so the guard expands it to every name that zsh can match and more; end is
+// the index of its closing ). closes is zshCloses of command: a caller that reads each ( of a
+// command passes it, so that the reads take time in the length of the command.
+function zshGroup(command, start, inside, closes = zshCloses(command)) {
+  if (command[start - 1] === '$') return null;
+  const end = closes.get(start);
+  if (end === undefined || end === start + 1) return null;
+  const next = command[end + 1];
+  const glued = next !== undefined && !/[\s;&|<>()]/.test(next);
+  if (!(inside || glued)) return null;
+  const value = command.slice(start, end + 1).replace(/\(/g, '{').replace(/\)/g, ',}')
+    .replace(/\|/g, ',');
+  return { value, end };
 }
 
 // The limits of one command: fs.globSync calls, matched paths, milliseconds, units of brace
@@ -1604,6 +1682,8 @@ function safeDecide(call) {
   }
 }
 
-module.exports = { readStdin, readGuardInput, INPUT_REASON, decide, safeDecide, globsChild, braces, runsChecks, withoutRedirect, reportsJson, flat,
+module.exports = { readStdin, readGuardInput, INPUT_REASON, decide, safeDecide, zshGroup,
+  zshCloses, globsChild, braces, runsChecks, withoutRedirect, reportsJson, flat,
+  foldCase,
   REPORTS, HIDDEN_REASON, WRITE_REASON, ENV_REASON, ENV_SHELL_REASON, SHELL_REASON, PATH_REASON, LOOP_REASON, FAILED_REASON,
   SPECIAL_REASON };

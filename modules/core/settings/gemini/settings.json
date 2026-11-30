@@ -56,7 +56,10 @@
               "DYLD_SHARED_CACHE_DIR": "",
               "DYLD_ROOT_PATH": "",
               "DYLD_OVERLAY_PATH": "",
-              "DYLD_PRINT_TO_FILE": ""
+              "DYLD_PRINT_TO_FILE": "",
+              "DYLD_SKIP_MAIN": "",
+              "DYLD_CLOSURE_DIR": "",
+              "DYLD_FORCE_PLATFORM": ""
             },
             "timeout": 10000
           }
@@ -92,7 +95,10 @@
               "DYLD_SHARED_CACHE_DIR": "",
               "DYLD_ROOT_PATH": "",
               "DYLD_OVERLAY_PATH": "",
-              "DYLD_PRINT_TO_FILE": ""
+              "DYLD_PRINT_TO_FILE": "",
+              "DYLD_SKIP_MAIN": "",
+              "DYLD_CLOSURE_DIR": "",
+              "DYLD_FORCE_PLATFORM": ""
             },
             "timeout": 180000
           }

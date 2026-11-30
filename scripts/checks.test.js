@@ -10190,6 +10190,43 @@ test('reports-guard denies writes of .reports/*.json in a run, except through ch
   fs.writeFileSync(path.join(copy, 'fake.js'), 'require("fs").writeFileSync(".reports/end.json", "{}");\n');
   assert.equal(denied('shell', { command: `${copy}/checks.cjs report a .reports/a-1.md` }), null);
   assert.ok(denied('shell', { command: `node ${copy}/fake.js .reports/a-1.md` }));
+  // A first word that the shell expands can name another file than the one that the guard
+  // reads, as a folder named ${x:=a} does, and an expansion that sets a variable can change
+  // what node runs, as can a parenthesis, for which zsh runs a command in =(ls) and in the
+  // qualifier *(e:ls:): none of them runs checks.cjs alone. A word ${NAME} does.
+  fs.mkdirSync(path.join(copy, '${x:=a}'));
+  // A folder named [a] holds a copy of checks.cjs, and the glob [a] in the shell is the folder a.
+  fs.mkdirSync(path.join(copy, '[a]'));
+  fs.copyFileSync(path.join(copy, 'checks.cjs'), path.join(copy, '[a]', 'checks.cjs'));
+  fs.mkdirSync(path.join(copy, 'a'));
+  fs.writeFileSync(path.join(copy, 'a', 'checks.cjs'),
+    'require("fs").writeFileSync(".reports/end.json", "{}");\n');
+  for (const command of [`node ${copy}/\${x:=a}/../checks.cjs report a .reports/a-1.md`,
+    `node ${copy}/checks.cjs report a .reports/a-1.md \${NODE_OPTIONS:=--require=x}`,
+    `node ${copy}/checks.cjs report a .reports/a-1.md \${x:-\${y=z}}`,
+    `node ${copy}/checks.cjs report a .reports/a-1.md $[x]`,
+    `node ${copy}/checks.cjs report a .reports/a-1.md =(touch x)`,
+    `node ${copy}/checks.cjs report a .reports/a-1.md *(e:touch x:)`,
+    `node ${copy}/check?.cjs report a .reports/a-1.md`,
+    `node ${copy}/{checks,a}.cjs report a .reports/a-1.md`,
+    `node ${copy}/[a]/checks.cjs report a .reports/a-1.md`]) {
+    assert.match(denied('shell', { command }),
+      /^Write to \.reports\/ only through checks\.cjs\.\n/, command);
+  }
+  const named = `node ${copy}/checks.cjs report a .reports/a-1.md \${QORY_RUN_ID}`;
+  assert.equal(denied('shell', { command: named }), null);
+  // A parenthesis in quotes, or after a backslash, is text of a word, and ${ in single quotes
+  // is text too; outside quotes, a parenthesis after a quoted word still runs a command in zsh.
+  for (const tail of ['".reports/a (1).md"', "'.reports/a (1).md'", '.reports/a\\(1\\).md',
+    ".reports/a-1.md '${x:=a}'"]) {
+    assert.equal(denied('shell', { command: `node ${copy}/checks.cjs report a ${tail}` }), null,
+      tail);
+  }
+  for (const tail of ['"x"(e:touch x:)', '"${x:=a}"']) {
+    const command = `node ${copy}/checks.cjs report a .reports/a-1.md ${tail}`;
+    assert.match(denied('shell', { command }), /^Write to \.reports\/ only through checks\.cjs\.\n/,
+      tail);
+  }
   // Outside a run, and for any other tool, it denies nothing.
   assert.equal(decide({ kind: 'write', args: { file_path: '.reports/end.json' }, env: {}, script }), null);
   assert.equal(denied(undefined, { file_path: '.reports/end.json' }), null);
@@ -10265,6 +10302,24 @@ test('reports-guard denies a shell command that reaches .reports through a glob,
   // The literal check keeps its reason.
   assert.match(shell('rm .reports/starts.json'),
     /^Write to \.reports\/ only through checks\.cjs\.\n/);
+  // zsh reads a group in a word as a glob, with | between its alternatives, and a group at the
+  // end of a word can be a qualifier.
+  for (const command of ['cat .(r|x)eports/starts.json', 'cat (.r|.x)eports/starts.json',
+    'rm .rep(o)rts/starts.json', 'cat .((r))eports/starts.json', 'cat .rep*(N)/starts.json']) {
+    assert.match(shell(command), /\nThe glob .* matches \.reports\/starts\.json\.$/, command);
+  }
+  for (const command of ['(cd src && ls)', 'cat a.(md|txt)', 'ls src(/)', 'f() { ls; }',
+    'echo $(ls)', '((x=1))']) {
+    assert.equal(shell(command), null, command);
+  }
+  // A command of many (, as a minified script has, is read in time in its length.
+  for (const command of ['('.repeat(1 << 20), `cat a${'(b'.repeat(1 << 18)}`,
+    `cat ${'a(b|c)'.repeat(1 << 17)}`]) {
+    const start = process.hrtime.bigint();
+    shell(command);
+    const ms = Number(process.hrtime.bigint() - start) / 1e6;
+    assert.ok(ms < 2000, `${command.slice(0, 20)}: ${ms} ms`);
+  }
   // A glob that matches nothing under .reports, a quoted glob character and a $ without .r pass.
   for (const command of ['ls *.md', 'cat */*.md', 'grep -r foo src', 'ls $HOME', 'cat "$HOME/notes.md"',
     `grep '.rep*' a.md`, `awk '{print}' a.md`, '[ -f a.md ] && echo yes', 'ls src/*',
@@ -10452,7 +10507,8 @@ test('each reports-guard adapter writes the deny of its runtime', () => {
   for (const denied of ['rm .reports/end.json', 'cat .rep*/starts.json', 'ls .r?ports', 'cat {.reports,x}/starts.json',
     'cat .[r]eports/starts.json', `cat '.rep''orts/starts.json'`, 'cat .rep\\orts/starts.json', 'cat .rep\\\norts/starts.json',
     "cat $'.\\x72eports/starts.json'", 'd=.rep; cat $d/x', 'cat `echo .rep`orts/starts.json', 'eval cat .re"p"x',
-    'cat ~/.rep*', 'cat .R*/starts.json', 'cat .{r,x}eports/starts.json']) {
+    'cat ~/.rep*', 'cat .R*/starts.json', 'cat .{r,x}eports/starts.json',
+    'cat .(r|x)eports/starts.json', 'cat (.r|.x)eports/starts.json']) {
     assert.match(denied, matcher, denied);
   }
   for (const command of ['npm test', 'git status', 'ls src']) assert.doesNotMatch(command, matcher, command);

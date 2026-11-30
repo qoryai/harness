@@ -1245,3 +1245,31 @@ test('check-reviewer: a branch for the first demo script of a scenario', () => {
     'no code of the working folder can produce the target of a click or type action',
     'a password, key or token', '## Stop conditions');
 });
+
+// The writes key of an agent file is a key of the harness: qory keeps it in the agent file of
+// the runtime that it composes, and the tool guard reads it from the composed home, the
+// folder .qory/harness that QORY_HARNESS_HOME names in a run.
+test('a composed harness keeps the writes key, and the tool guard reads it there', () => {
+  const checkout = composed(true);
+  const harness = path.join(checkout, '.qory', 'harness');
+  for (const folder of ['agents', 'plugin/agents']) {
+    const text = fs.readFileSync(path.join(harness, 'claude', folder, 'walkthrough-writer.md'),
+      'utf8');
+    const front = /^---\n([\s\S]*?)\n---\n/.exec(text);
+    assert.ok(front && front[1].split('\n').includes('writes: walkthrough.md'), folder);
+  }
+  const steps = require(path.join(harness, 'hooks', 'step-limit.cjs'));
+  assert.deepEqual(steps.writesOf(harness, 'walkthrough-writer', checkout), ['walkthrough.md']);
+  const { decide } = require(path.join(harness, 'hooks', 'tool-guard.cjs'));
+  const runFolder = path.join(fresh(), 'artifacts');
+  fs.mkdirSync(runFolder);
+  const write = (file) => decide({ input: { session_id: 's-1', transcript_path: '/t.jsonl',
+    cwd: checkout, hook_event_name: 'PreToolUse', tool_name: 'Write',
+    tool_input: { file_path: path.join(runFolder, file), content: 'x' }, tool_use_id: 't-1',
+    agent_id: 'a1', agent_type: 'harness:walkthrough-writer' },
+  env: { QORY_RUN_ID: 'run-1', HOME: checkout, QORY_HARNESS_HOME: harness },
+  locked: () => ({ what: 'acceptance-lock version 1', files: [] }), root: checkout, runFolder,
+  runtime: 'claude' });
+  assert.equal(write('walkthrough.md'), null);
+  assert.match(write('notes.md'), /^Write only walkthrough\.md in the artifact folder/);
+});
