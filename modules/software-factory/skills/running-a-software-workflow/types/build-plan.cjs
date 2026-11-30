@@ -3,17 +3,19 @@
 // A plan with a serve row has the line "App address: <url>" in Summary (lib/plan.cjs).
 'use strict';
 
+const changeRecord = require('../lib/change-record.cjs');
+
 module.exports = (lib) => {
   const {
-    appAddress, brief, criterionList, filesCell, inOrder, isPath, liveCriteria, markdownText,
-    MAX_DELIVERABLES, memberLimit, plural, quote, sectionTable, sectionTitles, short, wrongWords,
+    appAddress, brief, commandsTable, criteriaTarget, criterionList, filesCell, full,
+    inOrder, isPath, liveCriteria, liveLocks, markdownText, MAX_DELIVERABLES, memberLimit, plural,
+    sectionRows, sectionTable, sectionTitles, short, shown, wrongWords,
   } = lib;
 
   const FILE = 'build-plan.md';
   const WORDS = 'the build plan';
   const SECTIONS = ['Summary', 'Deliverables', 'Commands'];
   const DELIVERABLE_COLUMNS = ['Id', 'Change', 'Criteria', 'Files', 'Check'];
-  const COMMAND_COLUMNS = ['Kind', 'Command', 'Result file', 'Source'];
   const KINDS = ['targeted', 'lint', 'types', 'build', 'full', 'locked', 'serve'];
   // The kinds that each plan has: the session runs them after each agent, and qory is to run
   // locked after the session as it runs full. serve is needed only for a criterion planned
@@ -30,12 +32,6 @@ module.exports = (lib) => {
   const idOf = (id) => brief(id, 16);
   // whole returns a later line with id when idOf shortens it, else nothing.
   const whole = (id) => (idOf(id) === id ? '' : `\nThe whole id is ${id}.`);
-  // shown returns a value of a cell in quotes for the first line of a finding, with its start
-  // and its end when it has more than size characters; full returns a later line with the
-  // value when shown shortens it, else nothing.
-  const shown = (value, size) => quote(brief(value, size));
-  const full = (value, size) => (brief(value, size) === value ? ''
-    : `\nThe whole value is ${short(value, 80)}.`);
   // nameOf returns the name of a deliverable in a finding: its id of the form d-<N>, else
   // its place, which a finding on its id already has. A long id is shortened, with the whole
   // id in more.
@@ -48,7 +44,8 @@ module.exports = (lib) => {
     run.did('deliverables');
     const rows = found.rows.map(([id = '', change = '', criteria = '', files = '', check = '']) =>
       ({ id: plainCell(id), change, criteria: criterionList(criteria), files, check:
-        plainCell(check) }));
+        plainCell(check),
+        cells: [id, change, criteria, files, check].map((cell) => cell.trim()) }));
     if (rows.length > MAX_DELIVERABLES) {
       // A plan over 7 deliverables ends the session with escalate, unless the newest
       // answer of a member on the work item allows its number.
@@ -123,43 +120,72 @@ module.exports = (lib) => {
     }
   }
 
-  // commands checks ## Commands, and returns the kinds whose Command is not none.
-  function commands(run, part, live) {
-    const found = sectionTable(run, FILE, part, COMMAND_COLUMNS);
+  // changedRows finds each row of the draft that differs from the row of the same id in the
+  // newest build plan, or has no such row, and lists no criterion that the change mode lists as
+  // changed, added or removed: with the record of `checks.cjs changes` in the working folder,
+  // a plan changes only the rows that a changed criterion touches. A push has no such record,
+  // so only a check of a session reads it.
+  // shortcut: a row that lists a changed criterion may change in any cell, and a deliverable
+  // that the planner removes is not found; replace it when a row of the plan has its reason.
+  function changedRows(run, rows) {
+    const { context } = run;
+    const record = context.mode === 'check' && !context.offline && context.workingFolder
+      ? changeRecord.read(context.workingFolder) : null;
+    if (record && record.mode === 'changes') {
+      const locks = liveLocks(context).map((one) => one.number);
+      const top = locks.length ? Math.max(...locks) : null;
+      const target = criteriaTarget(context, 'the build plan');
+      if (record.lock !== top || record.target !== target) {
+        run.find('Run checks.cjs changes again: its record is out of date.\n' +
+          `The record is from acceptance-lock version ${short(String(record.lock), 12)} and ` +
+          `criteria version ${short(String(record.target), 12)}, and the check reads ` +
+          `${top} and ${target}.`);
+        return;
+      }
+    }
+    const ids = record && record.mode === 'changes'
+      ? new Set(['changed', 'added', 'removed'].flatMap((key) => record[key])) : null;
+    const newest = ids && context.newest('build-plan', FILE);
+    if (!newest) return;
+    let before;
+    try {
+      before = sectionRows(newest.text, 'Deliverables', DELIVERABLE_COLUMNS);
+    } catch {
+      return;
+    }
+    run.did('changed rows');
+    rows.forEach((row, place) => {
+      const old = before.find((one) => plainCell(one.Id) === row.id);
+      const same = old &&
+        DELIVERABLE_COLUMNS.every((name, at) => old[name].trim() === row.cells[at]);
+      const listed = [...row.criteria, ...(old ? criterionList(old.Criteria) : [])]
+        .some((entry) => ids.has(entry.id));
+      if (!same && !listed) {
+        const { name, more } = nameOf(row.id, place);
+        run.find(`${old ? 'Restore' : 'Remove'} ${name} of ${FILE}${old ? ' as the newest ' +
+          'version has it' : ''}.\nNo criterion of it changed since the acceptance lock.` +
+          more);
+      }
+    });
+  }
+
+  // commands checks ## Commands as commandsTable of lib/build.cjs does, and adds the serve
+  // kind for a criterion planned as Demo. It returns the kinds whose Command is not none.
+  function commands(run, part, live, rows) {
+    // The steps of the plan: a Source of the form "plan: d-<N>" cites one of them.
+    // shortcut: the check reads only that d-<N> is a step; the reviewer judges that the step
+    // creates the command; replace it with a check of the Files of the step when a plan
+    // writes the suite in a file that Files can name.
+    const steps = new Set((rows || []).map((row) => row.id));
+    const found = commandsTable(run, part, { file: FILE, kinds: KINDS, required: REQUIRED, steps,
+      noSuite: `Write a command for full in ## Commands of ${FILE}.\nIf the repository has no ` +
+        'full test suite, add a step that creates one, and write its command in the row.' });
     if (!found) return;
-    run.did('commands');
-    const seen = new Set();
-    const given = new Set();
-    for (const [kind = '', command = '', , source = ''] of found.rows) {
-      const name = plainCell(kind);
-      if (!KINDS.includes(name)) {
-        run.find(`Set the kind ${shown(name, 24)} in ## Commands of ${FILE} to one of the ` +
-          `${KINDS.length} kinds.\nThe kinds are ${KINDS.join(', ')}.${full(name, 24)}`);
-        continue;
-      }
-      if (seen.has(name)) run.find(`Give the kind ${name} one row in ## Commands of ${FILE}.`);
-      seen.add(name);
-      if (plainCell(command) === 'none') {
-        if (!source.trim()) run.find(`Write in Source why ${name} has no command in ${FILE}.`);
-        continue;
-      }
-      given.add(name);
-      if (!/^(?:repository|module): \S/.test(source) &&
-        !/^found: `?[^\s`]+:[1-9][0-9]*`?$/.test(source)) {
-        run.find(`Write the Source of ${name} in ${FILE} in one of its three forms.\nThe forms ` +
-          'are "repository: <file>", "module: <name>" and "found: <file>:<line>". The Source ' +
-          `is ${short(source, 80)}.`);
-      }
-    }
-    for (const kind of REQUIRED.filter((one) => !seen.has(one))) {
-      run.find(`Add the kind ${kind} to ## Commands of ${FILE}.\nWith no command, write none in ` +
-        'Command and the reason in Source.');
-    }
     if (live.some((criterion) => criterion.check.startsWith('Demo: ')) &&
-      !seen.has('serve')) {
+      !found.seen.has('serve')) {
       run.find(`Add the kind serve to ## Commands of ${FILE}.\nA criterion is planned as Demo.`);
     }
-    return given;
+    return found.given;
   }
 
   // address finds, in a plan with a serve command, no line "App address: <url>" in ## Summary,
@@ -191,7 +217,8 @@ module.exports = (lib) => {
     if (inOrder(run, FILE, parts, SECTIONS)) {
       const rows = deliverables(run, parts[1]);
       if (rows) criteria(run, rows, live);
-      const kinds = commands(run, parts[2], live);
+      if (rows) changedRows(run, rows);
+      const kinds = commands(run, parts[2], live, rows);
       if (kinds && kinds.has('serve')) address(run, parts[0]);
       if (rows) run.note = plural(rows.length, 'deliverable');
     }

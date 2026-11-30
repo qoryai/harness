@@ -211,7 +211,8 @@ function verdict(io, points) {
 function endPoints(root, file, io) {
   let found;
   try {
-    found = checkFiles('check', root, pointsType, [file], io.home, io.plugin).findings;
+    found = checkFiles('check', root, pointsType, [file], io.home, io.plugin, root, null,
+      { phraseFiles: null }).findings;
   } catch (error) {
     if (!(error instanceof Missing)) throw error;
     // The lines of more are the cause of the message, on the lines after it.
@@ -284,8 +285,9 @@ function end(io, folder) {
     return { status: 0, findings: [], last: `Checked nothing: ${folder} does not exist, so no ` +
       `workflow run is there.` };
   }
-  const { types } = io.registry();
+  const { types, end: moduleEnd } = io.registry();
   const points = path.join(root, 'points.json');
+  const counter = path.join(root, '.reports', 'end.json');
   // An end through points.json records escalate, also for a workflow whose stack entry sets
   // judges: false, which records no other verdict.
   const sent = () => verdict(io, points);
@@ -329,12 +331,14 @@ function end(io, folder) {
       reportResults = [{ line: [error.message, ...(error.more || [])].join('\n'),
         point: RECORDS_UNREAD }];
     }
+    // moduleEnd is the check at the end that a module of the stack adds, if any.
     found = [...pointResults, ...endDrafts(root, io.home, types, { plugin: io.plugin,
-      place: { workingFolder: path.resolve(io.cwd), inputs: io.inputs }, verdict: body }),
-    ...reportResults, ...outboxDrafts(io)];
+      place: { workingFolder: path.resolve(io.cwd), inputs: io.inputs,
+        phraseFiles: io.registry().phraseFiles }, verdict: body }),
+    ...reportResults, ...outboxDrafts(io),
+    ...(moduleEnd ? moduleEnd({ ...io, root, failed: failures(counter) }) : [])];
   }
   const findings = found.map((one) => one.line);
-  const counter = path.join(root, '.reports', 'end.json');
   const failed = findings.length ? failures(counter) + 1 : 0;
   writeJson(counter, { failures: failed });
   const what = `Checked the drafts and reports at the end: ${plural(findings.length, 'finding')}`;

@@ -85,8 +85,8 @@ agents, and the hooks of the end check with their settings:
   sets their times once the run has one.
 - `questions-reviewer`: an agent that reviews a run's questions by `reviewing-drafts`
   against the check list of `checking-questions`, and reports findings as text.
-- `reply-writer`: an agent that drafts a run's replies to open review comments by
-  `replying-to-comments`.
+- `reply-writer`: an agent that drafts a run's replies to open review comments, or the reply
+  of each new entry of a file whose path it gets from a workflow, by `replying-to-comments`.
 - `running-a-workflow`: the main session of a small workflow loads it, and no agent does.
   The skill contains what such a session reads, how it starts agents, questions and replies,
   the decision from a finding's marks, the review limits, the checks script with its
@@ -115,26 +115,36 @@ scenario, as docs/modules.md lists. A checkout in a workspace set up as a softwa
 extends it. The stack declares the
 workflow `explore-a-ticket`, with `access: read`, and the workflows `shape-a-ticket`,
 `write-specs`, `write-technical-decisions`, `make-mockups` and `write-demo-scenarios`, each
-with `access: read`, the workflow `plan-the-build`, with `tier: thinking` and `access:
-write`, the workflow `write-acceptance-checks`, with `tier: balanced` and `access: write`,
-the workflow `implement-changes`, with `tier: balanced` and `access: write`, the
-workflow `review-changes`, with `tier: thinking`, `access: read` and `review_group:
-reviewers`, and the workflow `verify-a-ticket`, with `tier: thinking`, `access:
-write-no-push` and `review_group: verify-reviewers`. The `software-factory` module ships
-the process template, eleven workflows' skills, thirty-two other skills, twenty-eight
-agents and the settings for a run of those workflows:
+with `access: read`, the workflows `triage-review` and `plan-the-build`, each with `tier:
+thinking` and `access: write`, the workflow `write-acceptance-checks`, with `tier: balanced`
+and `access: write`, the workflow `implement-changes`, with `tier: balanced` and `access:
+write`, the workflow `review-changes`, with `tier: thinking`, `access: read` and
+`review_group: reviewers`, and the workflow `verify-a-ticket`, with `tier: thinking`, `access:
+write-no-push` and `review_group: verify-reviewers`. Its `bind` key sets the agents of the
+roles `explorer`, `developer` and `debugger`: `code-explorer`, `software-developer` and
+`software-debugger` of `software-factory`. That module provides none of these roles, so a
+technology module's `provides` replaces the stack's agent of a role. On Claude Code, the
+settings allow only the agents that the harness ships, so a technology module that replaces
+a role adds the allow rule of its agent, such as `Agent(harness:typed-developer)`, under
+`permissions.allow` in its `settings/claude/settings.json`. The `software-factory` module
+ships the process template, thirteen workflows' skills, thirty-six other skills,
+thirty-two agents and the settings for a run of those workflows:
 
-- `process.yaml`: the process template that a software-factory workspace starts with:
-  its name, summary and description, the workspace type `qory.software`, the stack
-  `software`, the process, and the artifact types that its workspaces use. The process
-  has the stages Explore, Shape, Build, Verify and Release. Explore runs
-  `explore-a-ticket` once per run, with no loop, and needs a `proposal`. Explore's gate
-  offers the track `standard`, which `tracks` of the process declares. Shape runs
-  `shape-a-ticket` once per run, with no loop, and needs a `spec` and
-  `acceptance-criteria`. Verify runs `capture-demos`, when the work item has
-  `demo-scenarios`, then `verify-a-ticket`, in one run, and needs a `verification`. Release
-  runs no workflow. Every workflow runs on `machine: default`, the instance's default machine
-  type.
+- `process.yaml`: the process template that a software-factory workspace starts with: its
+  name, summary and description, the workspace type `qory.software`, the stack `software`,
+  the process, and the artifact types that its workspaces use. The process has the stages
+  Explore, Shape, Build, Verify and Release. Explore runs `explore-a-ticket` once per run,
+  with no loop, and needs a `proposal`. Explore's gate offers the track `standard`, which
+  `tracks` of the process declares. Shape runs `shape-a-ticket` once per run, with no loop,
+  and needs a `spec` and `acceptance-criteria`. Build runs its workflows as sessions of one
+  run (`shared_run: true`): `plan-the-build` and `write-acceptance-checks`, each when the
+  acceptance criteria changed since its last passed run, then a loop of at most 3 rounds of
+  `implement-changes` and `review-changes`. It needs a `pull-request` and a `build-report`,
+  and its gate has the kind `none`, so Qory Apiary records the stage's approval with no
+  member after a clean review, or with the member who accepts an escalation. Verify runs
+  `capture-demos`, when the work item has `demo-scenarios`, then `verify-a-ticket`, in one
+  run, and needs a `verification`. Release runs no workflow. Every workflow runs on
+  `machine: default`, the instance's default machine type.
 - `workflow-explore-a-ticket`: orchestrate the exploration of one ticket. The workflow
   requires subagents: the session runs `qory` commands, the versions and checks scripts of
   `running-a-workflow` and, for files, the read forms of `run-artifacts`, starts agents,
@@ -152,8 +162,9 @@ agents and the settings for a run of those workflows:
   newest `proposal`, `questions` and `review-comments`,
   and the target's files in the working folder when there is a target. The session pushes
   three artifacts with `qory artifact push`, and ends with no result document:
-  - `proposal`: Markdown for a person who reads no code, in five sections, of at most 450
-    words. `## Summary` states the outcome in 1 or 2 sentences of at most 40 words.
+  - `proposal`: Markdown for a person who reads no code, in five sections (six on the fast
+    track), of at most 450 words. `## Summary` states the outcome in 1 or 2 sentences of at
+    most 40 words.
     `## Background` opens with one paragraph of at most 40 words on why the work exists,
     and Qory Apiary folds the rest behind "Read more": today's facts, in at most 100
     words, in plain sentences with no file name or code. `## Proposed solution` opens
@@ -174,7 +185,13 @@ agents and the settings for a run of those workflows:
     kind of five (a document, a text that the product shows, a comment, a text value in a
     code file, a look-only change), then "Reason: " and why the change keeps what the
     product does. A change in one of eight sensitive areas, such as
-    billing or secrets, never takes the fast track. `## Sources`, last, lists
+    billing or secrets, never takes the fast track. On the fast track, `## Commands` follows
+    `## Track`: a table with the columns Kind, Command, Result file and Source, with a row
+    for each of `lint`, `build` and `full`, and a Source of the form `repository: <file>`,
+    `module: <name>` or `found: <file>:<line>`, or the reason for a command of `none`. The
+    fast track has no build plan, so `run lint` and `run build` of `checks.cjs` read their
+    commands from that table in the approved proposal, and its words count toward no limit.
+    `## Sources`, last, lists
     every public page and every file of the target that the run used: a page as a link, and
     a file with no link, as its path. A file
     of a further repository (a folder under `.qory/repositories`) is the folder's name, a
@@ -304,6 +321,19 @@ agents and the settings for a run of those workflows:
   read-only, and reports what runs next and the reason for what does not.
 - `shape-reviewer`: an agent that reads a run's outputs together by `reviewing-drafts` and
   `checking-shape`, read-only, and reports findings as text.
+- `workflow-triage-review`: orchestrate the first step of a Build run after feedback. When no
+  note is open and no question waits for an answer, the session ends with `passed` and starts
+  no agent. When only questions wait for an answer, it ends with `qory run verdict escalate`
+  and starts no agent. Otherwise it starts
+  `feedback-triager`, `questions-writer` and `reply-writer` in that order, checks and pushes
+  `feedback`, then the questions. A point that only a member can settle ends the run with
+  `qory run verdict escalate`. Build's `sequence` in `process.yaml` does not list it, so no
+  run starts this workflow yet.
+- `sorting-feedback`: load it before you sort a person's feedback on a change into points.
+  The skill contains the file `feedback.json`, the three sorts, the words of a person, the
+  question of a point, the fast track and the check list.
+- `feedback-triager`: an agent that sorts each note into points by `sorting-feedback`: a fix,
+  a change of a criterion, or a question.
 - `workflow-plan-the-build`: orchestrate the build plan of one ticket. The session starts
   `code-explorer`, `build-planner` and `plan-reviewer` in that order, and pushes
   `build-plan` after a review with no finding left. A plan of more than 7 deliverables,
@@ -320,7 +350,7 @@ agents and the settings for a run of those workflows:
 - `build-planner`: an agent that drafts `build-plan.md` by `planning-builds` and reports
   the deliverables over the limit of 7, unless a member allowed more.
 - `plan-reviewer`: an agent that reviews a build plan by `reviewing-drafts` against
-  `checking-build-plans`, read-only, and reports findings as text.
+  `checking-build-plans`, and reports findings as text and in one report file.
 - `workflow-write-acceptance-checks`: orchestrate the acceptance checks of one ticket. When
   the acceptance criteria have a live criterion with `check` set to `Tests` and the build
   plan has a check path for it, the session starts `acceptance-check-writer` and
@@ -337,18 +367,20 @@ agents and the settings for a run of those workflows:
 - `acceptance-check-writer`: an agent that writes the checks by `writing-acceptance-checks`,
   runs each with `checks.cjs run targeted`, and drafts `acceptance-lock.json`.
 - `check-reviewer`: an agent that reviews the checks and the lock draft by
-  `reviewing-drafts` against `checking-acceptance-checks`, read-only, and reports findings
-  as text. The session passes it the changed paths of the working folder.
+  `reviewing-drafts` against `checking-acceptance-checks`, and reports findings as text and
+  in one report file. The session passes it the changed paths of the working folder. In
+  `scripting-demos`, it reviews each demo script before the script runs.
 - `workflow-implement-changes`: orchestrate the code change of one ticket in a Build run.
   The session builds each planned change that is not built, in the order of the build plan,
-  then fixes each open finding of the review and each finding of Verify after a return: each
-  `not_met` row of the verification and each point of the verdict. Each is one step of the
-  build ledger. A step starts `software-developer` twice and `software-debugger` once at
-  most, and after each start runs `scope`, `run lint`, `run types`, `run build` and the
-  targeted checks. When every check is green, `freeze` commits the step and `step end done`
-  records it, with the role, tier and model of each agent start, the model from the agent
-  file or the session's `settings.json`, on Codex from the agent's `.toml` or `config.toml`,
-  else `unknown`; after a third red attempt,
+  then fixes each open finding of the work item, of every stage, and each finding of Verify
+  after a return: each `not_met` row of the verification and each point of the verdict. Each
+  is one step of the build ledger, and the report of the fix of an open finding replies to
+  it with `Reply: fixed:` or `Reply: disputed:`. A step starts `software-developer` twice
+  and `software-debugger` once at most, and after each start runs `scope`, `run lint`,
+  `run types`, `run build` and the targeted checks. When every check is green, `freeze`
+  commits the step and `step end done` records it, with the role, tier and model of each
+  agent start, the model from the agent file or the session's `settings.json`, on Codex
+  from the agent's `.toml` or `config.toml`, else `unknown`; after a third red attempt,
   `step end failed` records it and the session ends with no point, or, when it ran no
   `step end done`, with one `run_again` point and `escalate`. A writer's line
   `Blocked: needs a change to the build plan: <the change>` ends the session with one
@@ -376,27 +408,29 @@ agents and the settings for a run of those workflows:
   `debugger`.
 - `workflow-review-changes`: the review session of a Build run. Build runs a loop of at most
   3 rounds of `implement-changes` and `review-changes`, which Apiary runs: `passed` leaves
-  the loop, `changes-requested` runs `implement-changes` again. qory is to run the full
-  suite before the session and to write `qory.review_session`; it does neither yet. With no
-  build plan, the session ends with a `run_again` point. While a planned change is not
+  the loop, `changes-requested` runs `implement-changes` again. qory runs the full suite
+  on the pushed commit after the session before it, and writes `qory.review_session`. With
+  no build plan, the session ends with a `run_again` point. While a planned change is not
   built, or a locked file differs from the acceptance lock, it ends with `qory run verdict
   changes-requested`. Otherwise it starts each member of the group role `reviewers` that
   `checks.cjs panel` starts for the paths of the change, in turn: `code-reviewer`,
   `test-reviewer` and `acceptance-reviewer` for every change, and the others for a change in
-  their paths. Each writes one report into the report folder. `checks.cjs findings round`
-  decides the round from the reports and the result of the full suite: a blocking finding, a
-  reviewer with no report and a red suite end with `qory run verdict changes-requested`.
-  With no blocking finding, the session runs `qory run verdict passed`. It writes nothing
-  into the checkout, and no build report or submission text.
+  their paths, or that have an open finding of the stage. Each writes one report into the
+  report folder, with new findings, and each earlier finding of its role repeated or closed
+  by its id. `checks.cjs findings round --previous` prints the open findings of the round
+  from the reports, the earlier findings and the result of the full suite: a blocking
+  finding, a reviewer with no valid report and a red suite. The session records no verdict
+  after the round: qory posts the reports to the findings of the work item and sends
+  `changes-requested` while a blocking finding of the stage is open, else `passed`. It
+  writes nothing into the checkout, and no build report or submission text.
 - `workflow-verify-a-ticket`: the review session of Verify. It verifies the acceptance lock
   at the version that a member approved, runs `run locked` and `matrix --version <N>`,
   starts `tamper-reviewer` and `verification-reviewer` in turn, and decides the round with
   `checks.cjs findings round`, which takes `--suite` only when qory writes a suite result.
-  It pushes the verification, asks one question for each criterion that is not met, with
-  the answers `Change AC-N`, `Make it met another way` and `Withdraw AC-N`, and records
+  It pushes the verification and the walkthrough, asks no question, and records
   `passed` only when every criterion is met, no scenario of the commit has a failed
   verdict and no finding is blocking. Verify's stage in `process.yaml` runs the workflow
-  after `capture-demos`. qory does not write `qory.review_session` yet.
+  after `capture-demos`.
 - `checking-code`: load it before you review the code of a change, after
   `reviewing-changes` and `judging-findings`. The skill contains what the review reads, the
   area it covers, the steps, what is blocking in that area, and the check list.

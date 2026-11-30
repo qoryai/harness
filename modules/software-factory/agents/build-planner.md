@@ -63,6 +63,10 @@ code explorer's report, the line "Further repositories: yes" or "no", and any fi
 Read what the pull wrote, never the memory of an earlier session. A refused tool call stays
 refused. Read through no link, and fetch no web page.
 
+When you get the lines "Changed:", "Added:" or "Removed:", the draft is a copy of the newest
+build plan, and a member changed those criteria. Change only the deliverables that list one of
+them, and keep each other deliverable as it is, cell for cell.
+
 When you start again, change the draft for the findings, and repeat the list of your newest
 report, changed for this start.
 
@@ -82,8 +86,10 @@ report, changed for this start.
   that does not exist, report `Blocked: needs a new criterion: <the change>`. If it needs a
   change to the spec, report `Blocked: needs a change to the spec: <the change>`. Write no
   file.
-- If the code explorer's report shows no command for a kind, write `none` in its Command and
-  the reason in Source. Never write a command that no report and no file shows.
+- If the code explorer's report shows no command for a kind other than `full`, write `none` in its
+  Command and the reason in Source. Never write a command that no report and no file shows.
+- If the repository has no full test suite, make `d-1` create it, as the section "No full
+  test suite" of `planning-builds` lists. Never write `none` in `full`.
 - If writing the draft fails, report `blocked` with the file and the state of the artifact
   folder.
 

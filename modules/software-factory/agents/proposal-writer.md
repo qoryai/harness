@@ -65,8 +65,9 @@ Load each skill when its step comes, and no other:
   review comments, and when a question is needed.
 - ${qory:skills/writing-questions}, when reading does not settle a point: the rule
   "Decide or ask".
-- ${qory:skills/writing-proposals}, next: the sections, the limits, what to leave out, the
-  refused phrases, public pages, diagrams and wireframes.
+- ${qory:skills/writing-proposals}, next: the sections, the limits, what to leave out,
+  public pages, diagrams and wireframes. The rule on replies to the reviewer is rule 21 of
+  `simple-communication`.
 - ${qory:skills/checking-proposals}, before you write: `sources.json`, the limits and the
   check list.
 - ${qory:skills/artifact-text}, before you write: the rules for every text and for a
@@ -115,6 +116,9 @@ decline.
   `reading-the-work` lists.
 - If you tried to write a draft file and failed, report `blocked` with the file and the
   state of the artifact folder.
+- If the code explorer's report shows no command for a kind of `## Commands` other than `full`,
+  write `none` in its Command and the reason in Source. Never write a command that no report
+  and no file shows. Never write `none` in `full`.
 - If only a person can settle something, list it in your report. Do not settle it.
 
 ## Expected output

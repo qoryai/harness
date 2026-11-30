@@ -1,16 +1,21 @@
 // lock and lock --verify: the lock of listed files. A type of the registry has a lock
-// when it has the member `lock`, { files(data, env, verb), folder(dir, env, verb) }.
+// when it has the member `lock`, { files(data, env, verb), folder(dir, env, verb),
+// fill(data, folder), writable(args), refused(args) }; fill, writable and refused are
+// optional. The tool guard calls writable and refused, which hooks/tool-guard.cjs documents.
 // files returns the files that a version of the type lists, each { folder, path, entry,
-// problem }, or null when the version has no such list. folder is '' or a folder under
+// record, problem }, or null when the version has no such list. folder is '' or a folder under
 // the working folder, path is the file's path below it, entry.sha256 is the file's
 // SHA-256 as 64 lower-case hexadecimal digits, and problem, when set, is the line, or a
-// list of 1 to 5 lines, of a file that the type refuses. folder, which a type may leave
+// list of 1 to 5 lines, of a file that the type refuses. record, when set, is an object that
+// the tool guard passes to writable for the file. folder, which a type may leave
 // out, returns the line, or the lines, that refuse dir as the working folder, or null.
-// env is the environment of the call, and verb is `lock` or `lock --verify`, as a line of
-// the type shows it.
+// env is the environment of the call, and verb is `lock`, `lock --verify` or `step end`, as a
+// line of the type shows it.
 //
-// lock <file> fills entry.sha256 of each listed file from the working folder, writes <file>,
-// checks it as `check` does, and pushes it with `<qory> artifact push <type> <file>`. In a
+// lock <file> fills entry.sha256 of each listed file from the working folder, calls fill of the
+// type with the parsed draft and the artifact folder, so that the type fills what it derives
+// from other artifacts, writes <file>, checks it as `check` does, and pushes it with
+// `<qory> artifact push <type> <file>`. In a
 // walled run, qory runs the push check of the type before Qory Apiary stores the lock, and a
 // lock that the check refuses is not stored. lock --verify reads the version that counts,
 // and finds each listed file that differs from its SHA-256.
@@ -50,8 +55,9 @@ function lockType(io) {
 }
 
 // workingFolder returns the real path of the working directory of io, the working folder:
-// qory starts each session there, for verb, `lock` or `lock --verify`. When def.lock.folder
-// refuses it, it exits 3 with that line, or with those lines when it returns a list.
+// qory starts each session there, for verb, `lock`, `lock --verify` or `step end`. When
+// def.lock.folder refuses it, it exits 3 with that line, or with those lines when it returns
+// a list.
 // The verify that binds runs in a later run, before any agent of it starts, so this check
 // warns early and does not have to stop an agent that changed the folder.
 function workingFolder(io, def, verb) {
@@ -96,8 +102,8 @@ function printFindings(io, findings, again, last) {
 const PROBLEM_LINES = 5;
 
 // filesOf returns the listed files of data, a version of def, or null when it has no list,
-// for verb, `lock` or `lock --verify`. A problem that is not a list of 1 to PROBLEM_LINES
-// lines is a defect of def: it exits 3.
+// for verb, `lock`, `lock --verify` or `step end`. A problem that is not a list of 1 to
+// PROBLEM_LINES lines is a defect of def: it exits 3.
 function filesOf(io, def, data, verb) {
   const files = def.lock.files(data, io.env || {}, verb);
   if (!Array.isArray(files) || !files.every((file) => isObject(file) &&
@@ -157,23 +163,47 @@ function place(root, file) {
   return { full };
 }
 
-// hashOf returns the SHA-256 of the file full, or null when full is no regular file. It opens
-// full without following a link, and with O_NONBLOCK, so that the open of a FIFO put in
-// place of the file after place read it returns at once.
-function hashOf(full) {
+// eachChunk calls take with the bytes of the file full, at most CHUNK at a time, until take
+// returns false. It returns false when full is no regular file. It opens full without
+// following a link, and with O_NONBLOCK, so that the open of a FIFO put in place of the file
+// after place read it returns at once.
+function eachChunk(full, take) {
   const fd = fs.openSync(full, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) |
     (fs.constants.O_NONBLOCK || 0));
   try {
-    if (!fs.fstatSync(fd).isFile()) return null;
-    const hash = crypto.createHash('sha256');
+    if (!fs.fstatSync(fd).isFile()) return false;
     const buffer = Buffer.alloc(CHUNK);
     for (let read = fs.readSync(fd, buffer, 0, CHUNK, null); read > 0;
       read = fs.readSync(fd, buffer, 0, CHUNK, null)) {
-      hash.update(buffer.subarray(0, read));
+      if (take(buffer.subarray(0, read)) === false) break;
     }
-    return hash.digest('hex');
+    return true;
   } finally {
     fs.closeSync(fd);
+  }
+}
+
+// hashOf returns the SHA-256 of the file full, or null when full is no regular file.
+function hashOf(full) {
+  const hash = crypto.createHash('sha256');
+  return eachChunk(full, (bytes) => { hash.update(bytes); }) ? hash.digest('hex') : null;
+}
+
+// fileBytes returns the bytes of the file at name, a path from the folder root, or null when a
+// part of the path is a link, or when it is no regular file of at most most bytes that can be
+// read.
+function fileBytes(root, name, most) {
+  const { full } = place(root, { folder: '', path: name });
+  const chunks = [];
+  let size = 0;
+  try {
+    return full && eachChunk(full, (bytes) => {
+      size += bytes.length;
+      chunks.push(Buffer.from(bytes));
+      return size <= most;
+    }) && size <= most ? Buffer.concat(chunks) : null;
+  } catch {
+    return null;
   }
 }
 
@@ -209,10 +239,18 @@ function hashes(root, files, lines) {
   return { found, problems };
 }
 
-// qory runs `<qory> <args>` with the environment of io and returns what spawnSync returns.
+// qory runs `<qory> <args>` with the environment of io and returns what spawnSync returns. It
+// runs the call for at most QORY_TIME ms, and when io.until, a time in ms, is set, only for the
+// time up to it, as the tool guard sets it so that all calls of one hook share one budget. With no
+// time left it starts nothing and returns { late: true }. io.now and io.spawn replace Date.now
+// and spawnSync, for a caller that sets the clock and the process starter.
 function qory(io, args) {
-  return childProcess.spawnSync(qoryPath(), args,
-    { env: io.env, encoding: 'utf8', timeout: QORY_TIME });
+  const now = io.now || Date.now;
+  const left = typeof io.until === 'number' ? Math.min(QORY_TIME, io.until - now())
+    : QORY_TIME;
+  if (left <= 0) return { late: true, status: null, stdout: '', stderr: '' };
+  return (io.spawn || childProcess.spawnSync)(qoryPath(), args,
+    { env: io.env, encoding: 'utf8', timeout: left });
 }
 
 // outputLines returns the lines of what a call of qory printed, stdout first.
@@ -242,8 +280,12 @@ function refusalFindings(ran) {
 function pull(io, type, number, verb = 'verify') {
   const args = ['artifact', 'pull', type, ...(number === null ? [] : ['--version', `${number}`])];
   const ran = qory(io, args);
-  const why = ran.error ? 'could not start' : `exited with ${ran.status}`;
-  if (ran.error || ran.status !== 0) {
+  let why = `exited with ${ran.status}`;
+  if (ran.late) why = 'had no time left, because the calls of one hook share a budget';
+  else if (ran.error) {
+    why = ran.error.code === 'ETIMEDOUT' ? 'did not finish in time' : 'could not start';
+  }
+  if (ran.late || ran.error || ran.status !== 0) {
     throw new Missing(`Run \`qory ${args.join(' ')}\`, then ${verb} again.\nThe pull ${why}.`);
   }
   const dir = (ran.stdout || '').trim().split('\n').at(-1).trim();
@@ -254,6 +296,23 @@ function pull(io, type, number, verb = 'verify') {
   return dir;
 }
 
+// fill sets entry.sha256 of each listed file of data, a version of def, from the working folder
+// of io, and returns { files, problems }: files as filesOf returns them, and problems as hashes
+// does. verb is `lock` or `step end`, as a line shows it, and again the step of a line that
+// runs it again.
+function fill(io, def, data, verb, again) {
+  const files = filesOf(io, def, data, verb);
+  if (!files) return { files, problems: [] };
+  const { found, problems } = hashes(workingFolder(io, def, verb), files, {
+    missing: (file) => `Write ${briefPath(file)}${verb === 'lock' ? ' before you lock it'
+      : `, then ${again}`}.\nThe working folder has no file ${shownPath(file)}.`,
+    unreadable: (file) => `Make ${briefPath(file)} readable, then ${again}.\n` +
+      `${shownPath(file)} cannot be read.`,
+  });
+  for (const [file, hash] of found) file.entry.sha256 = hash;
+  return { files, problems };
+}
+
 // lockFile fills the SHA-256 of each listed file of draft, a draft of def, checks it and
 // pushes it.
 function lockFile(io, def, draft) {
@@ -262,29 +321,25 @@ function lockFile(io, def, draft) {
     throw new Missing(`Name the file itself, not a link to it.\n${draft} is a link.`);
   }
   const data = parseJson(readFile(draft, def.main), def.main);
-  const files = filesOf(io, def, data, 'lock');
+  const { files, problems } = fill(io, def, data, 'lock', 'lock again');
   if (!files) {
     // The check of the type has the finding on the form of the list.
-    const checked = checkFiles('check', root, def, [draft], io.home, io.plugin);
+    const checked = checkFiles('check', root, def, [draft], io.home, io.plugin, root, null,
+      { phraseFiles: io.registry().phraseFiles });
     const findings = checked.findings.length ? checked.findings
       : [`Write ${def.main} with its list of locked files.`];
     io.print(findings, `Locked nothing: ${def.main} has no list of locked files.`);
     return 1;
   }
-  const { found, problems } = hashes(workingFolder(io, def, 'lock'), files, {
-    missing: (file) => `Write ${briefPath(file)} before you lock it.\nThe working folder has ` +
-      `no file ${shownPath(file)}.`,
-    unreadable: (file) => `Make ${briefPath(file)} readable, then lock again.\n` +
-      `${shownPath(file)} cannot be read.`,
-  });
   if (problems.length) {
     printFindings(io, problems, 'lock again',
       `Locked nothing: ${plural(problems.length, 'finding')} on the listed files.`);
     return 1;
   }
-  for (const [file, hash] of found) file.entry.sha256 = hash;
+  if (typeof def.lock.fill === 'function') def.lock.fill(data, root);
   writeJson(draft, data);
-  const checked = checkFiles('check', root, def, [draft], io.home, io.plugin);
+  const checked = checkFiles('check', root, def, [draft], io.home, io.plugin, root, null,
+    { phraseFiles: io.registry().phraseFiles });
   if (checked.findings.length) {
     io.print(checked.findings, `Locked nothing: ${checked.last}`);
     return 1;
@@ -500,5 +555,6 @@ module.exports = {
   },
   workingFolder,
   // The reader of the lock that another module uses, such as for its locked checks.
-  lockReader: { lockType, readLock, changedFiles, printFindings, pull },
+  lockReader: { lockType, readLock, changedFiles, printFindings, pull, workingFolder, fill,
+    place, fileBytes },
 };

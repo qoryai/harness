@@ -7,8 +7,12 @@
 // session, an agent can still rewrite index.json or a pulled version. So a verb reads the plan
 // from the folder of --artifacts, or of qory.start_artifacts in inputs.json, when one is
 // given: the build plans that qory pulled at the start of the run (lib/start.cjs).
+// On the fast track, which has no build plan, the commands come from ## Commands of the
+// approved proposal in the same folder. The run is on the fast track only when the member
+// track of inputs.json is fast-track and ## Track of that proposal has a kind.
 'use strict';
 
+const fs = require('node:fs');
 const path = require('node:path');
 
 module.exports = (lib) => {
@@ -84,15 +88,22 @@ module.exports = (lib) => {
     return { value, url, badHost };
   }
 
+  // The fix and the subject of the cause of a Commands table that sectionRows does not find.
+  const BUILD_PLAN_LACK = { fix: 'Push a build plan that passes its check.',
+    has: 'The newest version has' };
+  const PROPOSAL_LACK = { fix: 'Push a new version of the proposal with the table, get it ' +
+    'approved, then pull the artifacts.', has: 'The approved proposal has' };
+
   // sectionRows returns the rows of the first table of the ## section title of text, each an
-  // object by the header's names, or throws when the table has another header.
-  function sectionRows(text, title, columns) {
+  // object by the header's names, or throws when the table has another header, with the fix
+  // and the subject of the cause that lack gives.
+  function sectionRows(text, title, columns, lack = BUILD_PLAN_LACK) {
     const part = sections(lines(text), 2).find((one) => one.title === title);
     const start = part ? part.lines.findIndex(isRow) : -1;
     const found = start < 0 ? null : table(part.lines, start);
     if (!found || found.header.join('|') !== columns.join('|')) {
-      throw new Missing(`Push a build plan that passes its check.\nThe newest version has no ` +
-        `table with the columns ${columns.join(', ')} under ## ${title}.`);
+      throw new Missing(`${lack.fix}\n${lack.has} no table with the columns ` +
+        `${columns.join(', ')} under ## ${title}.`);
     }
     return found.rows.map((row) => Object.fromEntries(columns.map((name, at) =>
       [name, row[at] === undefined ? '' : row[at]])));
@@ -140,6 +151,47 @@ module.exports = (lib) => {
     return { number, text: text.replace(/\r\n?/g, '\n') };
   }
 
+  // commandsOf returns each command by its kind, { command, resultFile, source }, with null for
+  // none, of the rows of the table ## Commands of text.
+  function commandsOf(text, lack) {
+    const commands = {};
+    for (const row of sectionRows(text, 'Commands',
+      ['Kind', 'Command', 'Result file', 'Source'], lack)) {
+      const none = (cell) => (['none', ''].includes(plainCell(cell)) ? null : plainCell(cell));
+      commands[plainCell(row.Kind)] = {
+        command: none(row.Command), resultFile: none(row['Result file']), source: row.Source.trim(),
+      };
+    }
+    return commands;
+  }
+
+  // FAST_TRACK is the id of the fast track in the member track of inputs.json, as Qory Apiary
+  // sets it. Any other value, and no value, is the standard track, the stricter check.
+  // shortcut: short-path.json has the id fast, which "Fast track" in ## Track gives; compare
+  // with TRACK_LISTS.track once short-path.json has the id fast-track.
+  const FAST_TRACK = 'fast-track';
+
+  // approvedTrack returns what the track of the run and ## Track of the approved proposal in
+  // the folder of context say: null when the folder has no approved version of proposal, or no
+  // proposal.md in it; else { fast, kind, change, text }, where text is proposal.md. fast is
+  // true only when track, the member track of inputs.json, is fast-track and the first line of
+  // ## Track is the fast track with a kind; kind and change are then the parts of that line,
+  // else null. After a switch to the standard track, ## Track still has the fast track, and the
+  // member track is standard. An approval of a cancelled or a withdrawn version is no approval
+  // (approvedNumber).
+  function approvedTrack(context, track) {
+    const number = lib.approvedNumber(context, 'proposal');
+    if (number === null) return null;
+    const file = path.join(context.store, 'proposal', 'main', `v${number}`, 'proposal.md');
+    if (!fs.existsSync(file)) return null;
+    const text = readFile(file, `proposal version ${number}`).replace(/\r\n?/g, '\n');
+    const line = lib.trackLine(text);
+    const form = track === FAST_TRACK && line && line.id === lib.TRACK_LISTS.track &&
+      /^: ([^ .][^.]*[^ .]|[^ .])\. (\S.*)$/.exec(line.rest);
+    return form ? { fast: true, kind: form[1], change: form[2], text }
+      : { fast: false, kind: null, change: null, text };
+  }
+
   // readPlan returns { version, address, badHost, deliverables, commands } of the newest
   // pulled build plan: address is the URL of the line "App address:" of ## Summary, or null
   // for none, and badHost is the value of that line when it has a URL whose host breaks
@@ -151,8 +203,18 @@ module.exports = (lib) => {
   // --artifacts or qory.start_artifacts gives (io.pinned), an index.json that lists no
   // version of build-plan gives { none: true }, a plan with no deliverable: the session
   // started with no build plan, so every changed path is outside it.
+  // On the fast track, which approvedTrack finds in a pinned folder with io.track, it returns
+  // the commands of ## Commands of the approved proposal, with version null, no address, no
+  // deliverable, none true and fast true. A folder that is not pinned has no fast track: an
+  // agent can write to it.
   function readPlan(io, { none = false } = {}) {
     const root = artifactFolder(io);
+    const proposal = io.pinned ? approvedTrack(new Context(root, 'check', io.home), io.track)
+      : null;
+    if (proposal && proposal.fast) {
+      return { root, version: null, address: null, badHost: null, deliverables: [],
+        commands: commandsOf(proposal.text, PROPOSAL_LACK), none: true, fast: true };
+    }
     const newest = pulled(root, io, none && io.pinned);
     if (!newest) {
       return { root, version: null, address: null, badHost: null, deliverables: [], commands: {},
@@ -169,15 +231,8 @@ module.exports = (lib) => {
         criteria: lib.criterionList(row.Criteria).map((one) => one.id),
         check: plainCell(row.Check), ...files };
     });
-    const commands = {};
-    for (const row of sectionRows(newest.text, 'Commands',
-      ['Kind', 'Command', 'Result file', 'Source'])) {
-      const none = (cell) => (['none', ''].includes(plainCell(cell)) ? null : plainCell(cell));
-      commands[plainCell(row.Kind)] = {
-        command: none(row.Command), resultFile: none(row['Result file']), source: row.Source.trim(),
-      };
-    }
-    return { root, version: newest.number, address, badHost, deliverables, commands };
+    return { root, version: newest.number, address, badHost, deliverables,
+      commands: commandsOf(newest.text) };
   }
 
   // STEP matches the id of a step of the build ledger that changes files: a deliverable, a
@@ -270,5 +325,6 @@ module.exports = (lib) => {
 
   return {
     filesCell, covers, plainCell, isPath, appAddress, readPlan, writeScope, changesOf, STEP,
+    sectionRows, approvedTrack,
   };
 };

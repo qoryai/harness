@@ -22,7 +22,7 @@ SOFTWARE_ENTRY=skills/workflow-explore-a-ticket
 # The other entries that every compose of the core stack lists.
 CORE_ENTRIES="hooks/end-gate.cjs hooks/reports-guard.cjs hooks/tool-guard.cjs skills/run-artifacts skills/running-a-workflow skills/reading-the-work skills/artifact-text skills/writing-questions skills/checking-questions skills/replying-to-comments skills/reviewing-drafts agents/questions-writer agents/questions-reviewer agents/reply-writer"
 # The other entries that only a compose of the software stack lists.
-SOFTWARE_ENTRIES="skills/writing-proposals skills/checking-proposals skills/exploring-code agents/code-explorer agents/proposal-writer agents/proposal-reviewer skills/workflow-write-specs skills/running-a-software-workflow skills/running-checks skills/writing-specs skills/checking-specs agents/spec-writer agents/spec-reviewer skills/workflow-write-technical-decisions skills/writing-decisions skills/checking-decisions agents/decision-writer agents/decision-reviewer skills/workflow-make-mockups skills/designing-mockups skills/checking-mockups agents/designer agents/mockup-reviewer skills/workflow-write-demo-scenarios skills/writing-demo-scenarios skills/checking-demo-scenarios agents/scenario-writer agents/scenario-reviewer skills/workflow-shape-a-ticket skills/planning-shape skills/checking-shape agents/shape-planner agents/shape-reviewer skills/workflow-plan-the-build skills/planning-builds skills/checking-build-plans skills/judging-findings agents/build-planner agents/plan-reviewer skills/workflow-write-acceptance-checks skills/writing-acceptance-checks skills/checking-acceptance-checks agents/acceptance-check-writer agents/check-reviewer skills/workflow-review-changes skills/checking-code skills/checking-tests skills/checking-acceptance agents/code-reviewer agents/test-reviewer agents/acceptance-reviewer skills/checking-security skills/checking-data-changes skills/checking-failure-handling agents/security-reviewer agents/data-reviewer agents/failure-reviewer skills/writing-submissions agents/submission-writer skills/workflow-implement-changes skills/changing-code skills/debugging-failures skills/making-small-changes agents/software-developer agents/software-debugger skills/scripting-demos agents/browser-demo-author skills/checking-tampering skills/judging-criteria agents/tamper-reviewer agents/verification-reviewer skills/workflow-verify-a-ticket"
+SOFTWARE_ENTRIES="skills/writing-proposals skills/checking-proposals skills/exploring-code agents/code-explorer agents/proposal-writer agents/proposal-reviewer skills/workflow-write-specs skills/running-a-software-workflow skills/running-checks skills/writing-specs skills/checking-specs agents/spec-writer agents/spec-reviewer skills/workflow-write-technical-decisions skills/writing-decisions skills/checking-decisions agents/decision-writer agents/decision-reviewer skills/workflow-make-mockups skills/designing-mockups skills/checking-mockups agents/designer agents/mockup-reviewer skills/workflow-write-demo-scenarios skills/writing-demo-scenarios skills/checking-demo-scenarios agents/scenario-writer agents/scenario-reviewer skills/workflow-shape-a-ticket skills/planning-shape skills/checking-shape agents/shape-planner agents/shape-reviewer skills/workflow-triage-review skills/sorting-feedback agents/feedback-triager skills/workflow-plan-the-build skills/planning-builds skills/checking-build-plans skills/judging-findings agents/build-planner agents/plan-reviewer skills/workflow-write-acceptance-checks skills/writing-acceptance-checks skills/checking-acceptance-checks agents/acceptance-check-writer agents/check-reviewer skills/workflow-review-changes skills/checking-code skills/checking-tests skills/checking-acceptance agents/code-reviewer agents/test-reviewer agents/acceptance-reviewer skills/checking-security skills/checking-data-changes skills/checking-failure-handling agents/security-reviewer agents/data-reviewer agents/failure-reviewer skills/writing-submissions agents/submission-writer skills/workflow-implement-changes skills/changing-code skills/debugging-failures skills/making-small-changes agents/software-developer agents/software-debugger skills/scripting-demos agents/browser-demo-author skills/checking-tampering skills/judging-criteria agents/tamper-reviewer agents/verification-reviewer skills/workflow-verify-a-ticket skills/checking-demos agents/demo-reviewer skills/workflow-capture-demos skills/writing-walkthroughs skills/checking-walkthroughs agents/walkthrough-writer agents/walkthrough-reviewer"
 # The entries that only a compose of the authoring stack lists.
 AUTHORING_ENTRIES="skills/writing-agents skills/writing-skills agents/harness-reviewer"
 # Rule 5: PRD, matched by case, and in any case: whitelist, blacklist, graylist, greylist,
@@ -244,8 +244,9 @@ rule_sections() {
 	[ -z "$OUT" ]
 }
 
-# The line that lets a reviewer list Write: qory starts a reviewer of a change as the main agent
-# of its session, with no shell, and the reviewer writes its one report file.
+# The line that lets a reviewer list Write, for its one report file: a reviewer of a change or
+# of Verify, which qory starts as the main agent of its session, or check-reviewer or
+# plan-reviewer.
 REVIEWER_EXCEPTION='Tool exception: Write, because it writes the one report file of a review round.'
 
 # rule_tools DIR: rule 2, an agent has a tools key, because an agent with none gets every
@@ -254,8 +255,8 @@ REVIEWER_EXCEPTION='Tool exception: Write, because it writes the one report file
 # agent lists Agent, NotebookEdit or MultiEdit, with or without such a line. A reviewer or
 # code-explorer or shape-planner lists only Read, Grep, Glob and Skill. A reviewer also lists
 # Write when its body has the line REVIEWER_EXCEPTION, exactly, and no other tool. The tool
-# guard limits that Write to the path of the report, and denies a Write by an agent whose
-# type ends in -reviewer.
+# guard limits that Write to the path of the report, and denies every other Write by an agent
+# whose type ends in -reviewer.
 rule_tools() {
 	OUT=
 	for file in "$1"/modules/*/agents/*.md; do
@@ -1182,6 +1183,94 @@ $reason sets \"type\": \"module\"."
 	return 1
 }
 
+# Reads front matter, and prints the key of each value that strict YAML reads as syntax: a
+# plain value, of a key or a list item, with ": ", ":<tab>" or " #" in it, a ":" at its end,
+# or a first character that starts other YAML; text after the closing quote of a quoted
+# value, also one that spans lines; and a block scalar header with more than its indicators.
+# An anchor or a tag before the value is read first. The lines of a block scalar, which are
+# indented more than its key or its bare "- ", are skipped.
+# shortcut: a flow value, such as [a] b or {a: 1}, a continuation line of a plain value and a
+# key with a ":" inside it pass unread; replace the rule with a YAML parser when one of them
+# appears in front matter.
+PLAIN_AWK='
+function shut(s, q, i, c) {
+	for (i = 1; i <= length(s); i++) {
+		c = substr(s, i, 1)
+		if (q == "\"" && c == "\\") { i++; continue }
+		if (c != q) continue
+		if (q == "\047" && substr(s, i + 1, 1) == q) { i++; continue }
+		return i + 1
+	}
+	return 0
+}
+function tail(s, key) { if (s !~ /^[ \t]*$/ && s !~ /^[ \t]+#/) print key }
+BEGIN { block = -1 }
+open != "" { if ((at = shut($0, open)) > 0) { tail(substr($0, at), name); open = "" }; next }
+block >= 0 && (/^[ \t]*$/ || match($0, /^[ \t]*/) && RLENGTH > block) { next }
+{ block = -1 }
+/^[ \t]*(#|$)/ { next }
+{
+	match($0, /^[ \t]*/); col = RLENGTH; rest = substr($0, col + 1); dash = -1
+	while (match(rest, /^-([ \t]+|$)/)) {
+		dash = col; col += RLENGTH; rest = substr(rest, RLENGTH + 1)
+	}
+	key = "a list item"; keyed = 0
+	if (match(rest, /^"([^"\\]|\\.)*"[ \t]*:([ \t]|$)/) ||
+		match(rest, /^\047([^\047]|\047\047)*\047[ \t]*:([ \t]|$)/) ||
+		match(rest, /^[^ \t"\047#[{][^:]*:([ \t]|$)/)) {
+		key = substr(rest, 1, RLENGTH); sub(/[ \t]*:[ \t]*$/, "", key)
+		if (key ~ /^["\047]/) key = substr(key, 2, length(key) - 2)
+		rest = substr(rest, RLENGTH + 1); keyed = 1
+	}
+}
+!keyed && dash < 0 { next }
+{ sub(/^[ \t]+/, "", rest); sub(/[ \t]+$/, "", rest) }
+{
+	while (match(rest, /^[&!][^ \t]*/)) { rest = substr(rest, RLENGTH + 1); sub(/^[ \t]+/, "", rest) }
+}
+rest == "" || rest ~ /^#/ || rest ~ /^[[{]/ { next }
+rest ~ /^[|>]/ {
+	if (rest !~ /^[|>]([1-9][-+]?|[-+][1-9]?)?([ \t]+#.*)?$/) print key
+	else block = keyed ? col : dash
+	next
+}
+rest ~ /^["\047]/ {
+	q = substr(rest, 1, 1)
+	if ((at = shut(substr(rest, 2), q)) > 0) tail(substr(rest, at + 1), key)
+	else { open = q; name = key }
+	next
+}
+rest ~ /:[ \t]|:$|[ \t]#/ || rest ~ /^[],}*%@`]/ || rest ~ /^[-?:]([ \t]|$)/ { print key }
+'
+
+# rule_front_matter DIR: rule 15, each text file under DIR whose first line, after a byte
+# order mark, is ---, in every module, folder and runtime, has front matter that strict YAML
+# reads, as GitHub reads it. A folder below DIR with a .git entry is another checkout, such
+# as a worktree, and the rule skips it, and a file with a NUL byte. Each finding starts with
+# its fix: double quotes around the value.
+rule_front_matter() {
+	OUT=
+	(CDPATH= cd -- "$1" && find . -name .git -prune -o -type d ! -name . \
+		-exec sh -c 'test -e "$1/.git"' sh {} \; -prune -o -type f -exec awk -v bom="$BOM" '
+			FNR == 1 { sub(/\r$/, ""); if (index($0, bom) == 1) $0 = substr($0, length(bom) + 1)
+				if ($0 ~ /^---[ \t]*$/) print FILENAME }' {} +) |
+		LC_ALL=C sort >"$TMP/front-files" || return 1
+	while IFS= read -r file; do
+		file=${file#./}
+		tr -d '\000' <"$1/$file" | cmp -s - "$1/$file" || continue
+		while IFS= read -r key; do
+			[ -z "$key" ] || add "Quote $key in $file."
+		done <<EOF
+$(front_matter "$1/$file" | awk "$PLAIN_AWK")
+EOF
+	done <"$TMP/front-files"
+	[ -z "$OUT" ] && return 0
+	why="Use double quotes: strict YAML reads ': ', ' #', a final ':', a first '*' or '- ', text"
+	why="$why after a closing quote and a block header with more than |, >, -, + and a digit as"
+	OUT="${OUT}$why syntax."' In double quotes, write \" for each " and \\ for each \.'
+	return 1
+}
+
 # rule_citations DIR: rule 10, each citation `<skill> (SKILL.md:<ranges>: "<quote>")` in the
 # checks scripts, each .cjs file under a skill running-a-*workflow of DIR/modules, names a skill
 # of DIR/modules, each range lies inside its SKILL.md (from 1 up to the last line, with from at
@@ -1442,9 +1531,9 @@ for NAME in primitives verification acceptance-criteria; do
 	pass "the $NAME file of software-factory is qory's $QFILE at QORY_SOURCE"
 done
 
-# process.yaml sets withdrawable: false for acceptance-lock and build-ledger. Outside a run,
-# qory reads that flag from the exported modules and exits 4 before it writes a file.
-for type in acceptance-lock build-ledger; do
+# process.yaml sets withdrawable: false for acceptance-lock, build-ledger and feedback. Outside
+# a run, qory reads that flag from the exported modules and exits 4 before it writes a file.
+for type in acceptance-lock build-ledger feedback; do
 	LOCKED="qory artifact push $type --withdraw exits 4: process.yaml sets withdrawable: false"
 	run "$ROOT" "$QORY" artifact push "$type" --name main --withdraw
 	if [ "$RC" -ne 4 ] || ! printf '%s\n' "$OUT" |
@@ -1563,13 +1652,14 @@ pass "$NOSCOPE"
 # The module browser-screens fills the role demo-author, and no entry of software-factory
 # references that role, so a stack without the module composes, implement-changes included.
 # qory fails the compose of a stack whose workflow starts the role with no agent to fill it.
-# The workflow capture-demos is not built yet, so the module fixture-demos ships a skill
-# workflow-capture-demos that starts agents/demo-author, as qory's check of a workflow reads
-# it. Each case composes a copy of this repository with the stack of the case, from a checkout
-# that extends the software stack of that copy by path:
-# - plain: no browser-screens and no capture-demos;
-# - bare-demos: no browser-screens and capture-demos, which fails;
-# - screen-demos: browser-screens and capture-demos.
+# The workflow capture-demos of software-factory starts no demo-author, so the module
+# fixture-demos ships a skill workflow-fixture-demos that starts agents/demo-author, as qory's
+# check of a workflow reads it, for a stack with the workflow fixture-demos. Each case
+# composes a copy of this repository with the stack of the case, from a checkout that extends
+# the software stack of that copy by path:
+# - plain: no browser-screens and no fixture-demos;
+# - bare-demos: no browser-screens and fixture-demos, which fails;
+# - screen-demos: browser-screens and fixture-demos.
 for case in plain bare-demos screen-demos; do
 	mkdir -p "$TMP/screens-$case/home" "$TMP/screens-$case/checkout" || exit 1
 	cp -R "$ROOT/qory.yaml" "$ROOT/modules" "$ROOT/stacks" "$TMP/screens-$case/home/" || exit 1
@@ -1591,39 +1681,39 @@ for case in plain bare-demos screen-demos; do
 	esac
 	case $case in
 	bare-demos | screen-demos)
-		mkdir -p "$TMP/screens-$case/home/modules/fixture-demos/skills/workflow-capture-demos" ||
+		mkdir -p "$TMP/screens-$case/home/modules/fixture-demos/skills/workflow-fixture-demos" ||
 			exit 1
 		printf 'apiVersion: qory.dev/v1alpha1\nname: fixture-demos\n' \
 			>"$TMP/screens-$case/home/modules/fixture-demos/qory-module.yaml" || exit 1
-		printf -- '---\nname: workflow-capture-demos\ndescription: Film the demos.\n---\n\n# Capture demos\n\nStart ${qory:agents/demo-author}.\n' \
-			>"$TMP/screens-$case/home/modules/fixture-demos/skills/workflow-capture-demos/SKILL.md" ||
+		printf -- '---\nname: workflow-fixture-demos\ndescription: Film the demos.\n---\n\n# Fixture demos\n\nStart ${qory:agents/demo-author}.\n' \
+			>"$TMP/screens-$case/home/modules/fixture-demos/skills/workflow-fixture-demos/SKILL.md" ||
 			exit 1
 		sed 's/software-factory, /software-factory, fixture-demos, /' "$ROOT/qory.yaml" \
 			>"$TMP/screens-$case/home/qory.yaml" || exit 1
 		awk '{ print $0 }
 			$0 == "  - name: software-factory" { print "  - name: fixture-demos" }
-			$0 == "workflows:" { print "  capture-demos: {tier: balanced, access: read}" }' \
+			$0 == "workflows:" { print "  fixture-demos: {tier: balanced, access: read}" }' \
 			"$STACK" >"$STACK.new" && mv "$STACK.new" "$STACK" || exit 1
 		;;
 	esac
 done
 SCREENS="harness compose --dry-run"
-expect "a stack without browser-screens and without capture-demos: $SCREENS exits 0" \
+expect "a stack without browser-screens and without fixture-demos: $SCREENS exits 0" \
 	0 "$TMP/screens-plain/checkout" "$QORY" harness compose --dry-run --runtime claude
-expect_entry "a stack without browser-screens and without capture-demos: $SCREENS lists skills/workflow-implement-changes" \
+expect_entry "a stack without browser-screens and without fixture-demos: $SCREENS lists skills/workflow-implement-changes" \
 	skills/workflow-implement-changes
 expect_no_entry "a stack without browser-screens: $SCREENS lists no skills/scripting-demos" \
 	skills/scripting-demos
 expect_no_entry "a stack without browser-screens: $SCREENS lists no agents/browser-demo-author" \
 	agents/browser-demo-author
-NODEMO="a stack without browser-screens and with capture-demos: $SCREENS exits 2 with the fix to add a module"
+NODEMO="a stack without browser-screens and with fixture-demos: $SCREENS exits 2 with the fix to add a module"
 run "$TMP/screens-bare-demos/checkout" "$QORY" harness compose --dry-run --runtime claude
 if [ "$RC" -ne 2 ] || ! printf '%s\n' "$OUT" | grep -Fq \
-	'Add a module that fills agents/demo-author, or drop capture-demos from the workflows and process.'; then
+	'Add a module that fills agents/demo-author, or drop fixture-demos from the workflows and process.'; then
 	fail "$NODEMO (exit status $RC)"
 fi
 pass "$NODEMO"
-expect "a stack with browser-screens and with capture-demos: $SCREENS exits 0" \
+expect "a stack with browser-screens and with fixture-demos: $SCREENS exits 0" \
 	0 "$TMP/screens-screen-demos/checkout" "$QORY" harness compose --dry-run --runtime claude
 expect_entry "a stack with browser-screens: $SCREENS lists agents/browser-demo-author" \
 	agents/browser-demo-author
@@ -2691,6 +2781,82 @@ pass "rule 12 states why a module's scripts end in .cjs"
 fixture
 printf '%s\n' "'use strict';" >"$FIX/modules/core/skills/sample/check.cjs"
 expect_passes "rule 12 passes on a .cjs script under modules/" rule_cjs "$FIX"
+# Rule 15 on front matter that strict YAML reads, then on each value that it reads as
+# syntax, in a skill, an agent, a file of a runtime and a page outside modules/.
+# front_with LINE...: writes $SKILL with the front matter LINEs, each read as printf %b.
+front_with() {
+	{
+		printf '%s\n' '---'
+		for line in "$@"; do printf '%b\n' "$line"; done
+		printf '%s\n' '---' '' '# Sample'
+	} >"$SKILL" || exit 1
+}
+fixture
+front_with 'name: sample' 'description: "a: b #c"' 'model: ${qory:balanced}' 'paths: ["a: b",' \
+	'  "c"]' 'note: >-' '  a: b #c' '  - d' 'link: https://x.dev/a#b' 'tools: # a comment: here' \
+	'  - Read' 'anchor: &a x' 'tag: !!str x' 'text: &b |' '  a: b: c' 'bin: !!binary |' '  R0lG' \
+	'nested:' '  - - a: b' 'list:' '  - |' '    a: b' '  - c' 'multi: "first: line' \
+	'  next: a: b"' "single: 'it''s: fine'" '"quoted key": "a: b"' 'keep: |-' '  a: b'
+expect_passes "rule 15 passes on quotes, flow lists, blocks, anchors, tags and comments" \
+	rule_front_matter "$FIX"
+# Each case is the key of the finding, a "|", and the front matter lines, read as printf %b.
+while IFS= read -r case; do
+	fixture
+	front_with "${case#*|}"
+	expect_broken_first "rule 15 fails on ${case#*|}" \
+		"Quote ${case%%|*} in modules/core/skills/sample/SKILL.md." \
+		rule_front_matter "$FIX"
+done <<'EOF'
+description|description: a: b
+description|description: a:\tb
+description|description: Read the rules:
+name|name: page #1
+description|description: - a
+name|name: ? a
+description|description: *a
+a list item|tools:\n  - Read\n  - @Grep
+a|nested:\n  - - a: b: c
+other|list:\n  - note: |\n      a: b\n    other: c: d
+quoted key|"quoted key": a: b
+key with space|key with space: a: b
+key/slash|key/slash: a: b
+Kéy|Kéy: a: b
+key|key: &a a: b
+key|key: "a" b
+key|key: \0047a\0047 b
+key|key: "a": b
+multi|multi: "first\n  next" b
+key|key: |a
+EOF
+fixture
+front_with 'name: a: b' 'description: c: d'
+expect_broken "rule 15 states the reason once, after the findings" \
+	'Quote description in modules/core/skills/sample/SKILL.md.' \
+	rule_front_matter "$FIX"
+[ "$(printf '%s\n' "$OUT" | grep -c 'Use double quotes')" -eq 1 ] &&
+	printf '%s\n' "$OUT" | sed -n '$p' | grep -Fq 'write \" for each " and \\ for each \.' ||
+	fail "rule 15 states the reason once, after the findings"
+expect_same_with_bom "rule 15 gives the same result after a byte order mark" "$SKILL" \
+	rule_front_matter
+printf -- '---\r\nname: sample\r\ndescription: a: b\r\n---\r\n' >"$SKILL" || exit 1
+expect_broken_first "rule 15 fails on a plain value in CRLF front matter" \
+	'Quote description in modules/core/skills/sample/SKILL.md.' \
+	rule_front_matter "$FIX"
+fixture
+mkdir -p "$FIX/modules/core/prompts" || exit 1
+printf -- '---\ndescription: a: b\n---\n' >"$FIX/modules/core/prompts/x.prompt" || exit 1
+expect_broken_first "rule 15 fails on front matter in a file of any type" \
+	'Quote description in modules/core/prompts/x.prompt.' rule_front_matter "$FIX"
+printf -- '---\ndescription: a: b\n---\n\000\n' >"$FIX/modules/core/prompts/x.prompt" || exit 1
+expect_passes "rule 15 skips a file with a NUL byte" rule_front_matter "$FIX"
+fixture
+printf -- '---\nname: page #1\n---\n\nText.\n' >"$FIX/docs/page.md" || exit 1
+expect_broken_first "rule 15 fails on a value of a page outside modules/" \
+	'Quote name in docs/page.md.' rule_front_matter "$FIX"
+mkdir -p "$FIX/docs/other/.git" || exit 1
+mv "$FIX/docs/page.md" "$FIX/docs/other/page.md" || exit 1
+expect_passes "rule 15 skips a folder with a .git entry, another checkout" \
+	rule_front_matter "$FIX"
 
 # The rules, on the files of this repository.
 rule_sections "$ROOT" || fail "rule 1: each agent has the three required sections"
@@ -2748,6 +2914,40 @@ expect_broken "rule 13 fails on a group that differs from the agents of its sess
 printf 'name: m\nprovides:\n  agents:\n    grp: [a-reviewer, b-reviewer]\n' \
 	>"$R13/modules/m/qory-module.yaml"
 expect_passes "rule 13 passes when each reviewer is a defined member" rule_review_groups "$R13"
+# Rule 13 on a reviewer in a group that no stack entry names (it passes), then in a group that
+# another workflow names as its review_group, and then in no group (each fails).
+printf 'name: m\nprovides:\n  agents:\n    grp: [a-reviewer, b-reviewer]\n    free: [c-reviewer]\n' \
+	>"$R13/modules/m/qory-module.yaml"
+printf -- '---\nname: c-reviewer\ndescription: Reviews a document.\n---\n' \
+	>"$R13/modules/m/agents/c-reviewer.md"
+printf 'Start ${qory:agents/a-reviewer}, ${qory:agents/b-reviewer} and ${qory:agents/c-reviewer}.\n' \
+	>"$R13/modules/m/skills/workflow-flow/SKILL.md"
+expect_passes "rule 13 passes a reviewer in a group that no stack entry names" \
+	rule_review_groups "$R13"
+printf 'name: m\nprovides:\n  agents:\n    grp: [a-reviewer, b-reviewer]\n    other: [c-reviewer]\n' \
+	>"$R13/modules/m/qory-module.yaml"
+printf 'workflows:\n  flow: {tier: thinking, access: read, review_group: grp}\n  second: {tier: thinking, access: read, review_group: other}\n' \
+	>"$R13/stacks/s/qory-stack.yaml"
+expect_broken "rule 13 fails on a reviewer in the group of another workflow" \
+	'Add c-reviewer to the group grp' rule_review_groups "$R13"
+# A reviewer in two groups, one that another workflow names and one that no entry names, fails.
+printf 'name: m\nprovides:\n  agents:\n    grp: [a-reviewer, b-reviewer]\n    other: [c-reviewer]\n    free: [c-reviewer]\n' \
+	>"$R13/modules/m/qory-module.yaml"
+expect_broken "rule 13 fails on a reviewer in a group that another workflow names and in a free one" \
+	'Add c-reviewer to the group grp' rule_review_groups "$R13"
+# A stack entry of many lines names its group too.
+printf 'name: m\nprovides:\n  agents:\n    grp: [a-reviewer, b-reviewer]\n    other: [c-reviewer]\n' \
+	>"$R13/modules/m/qory-module.yaml"
+printf 'workflows:\n  flow: {tier: thinking, access: read, review_group: grp}\n  second:\n    tier: thinking\n    access: read\n    review_group: other\n' \
+	>"$R13/stacks/s/qory-stack.yaml"
+expect_broken "rule 13 fails on a reviewer in the group of an entry of many lines" \
+	'Add c-reviewer to the group grp' rule_review_groups "$R13"
+printf 'name: m\nprovides:\n  agents:\n    grp: [a-reviewer, b-reviewer]\n' \
+	>"$R13/modules/m/qory-module.yaml"
+printf 'workflows:\n  flow: {tier: thinking, access: read, review_group: grp}\n' \
+	>"$R13/stacks/s/qory-stack.yaml"
+expect_broken "rule 13 fails on a reviewer that is in no group" \
+	'Add c-reviewer to the group grp' rule_review_groups "$R13"
 rule_agent_reach "$ROOT" || fail "rule 14: no agent reaches a workflow skill"
 pass "rule 14: no agent reaches a workflow skill"
 # Rule 14 on a tree whose agent a reaches workflow-flow through the skill s1, and whose agent b
@@ -2772,6 +2972,8 @@ rm "$R14/modules/m/agents/b.md" || exit 1
 printf 'Load ${qory:skills/s2}.\n' >"$R14/modules/m/skills/s1/references/more.md"
 expect_passes "rule 14 passes when the skills of the agent reach no workflow skill" \
 	rule_agent_reach "$R14"
+rule_front_matter "$ROOT" || fail "rule 15: the front matter of each file is strict YAML"
+pass "rule 15: the front matter of each file is strict YAML"
 rule_background "$ROOT" || fail "rule 6: the settings of software-factory set the variable for the foreground"
 pass "rule 6: the settings of software-factory set the variable for the foreground"
 rule_allow "$ROOT" || fail "rule 6: the settings of software-factory allow each skill and agent"
@@ -2839,12 +3041,21 @@ expect "the lock tests pass" 0 "$ROOT" node --test scripts/lock.test.js
 # The tests of Verify: the skills and agents of its reviewers, and the verb matrix on the
 # records of run locked, the demo evidence and Build's ledger.
 expect "the verify-a-ticket tests pass" 0 "$ROOT" node --test scripts/verify-a-ticket.test.js
+# The tests of the verb files and of the agents and skills of the walkthrough.
+expect "the walkthrough tests pass" 0 "$ROOT" node --test scripts/walkthrough.test.js
+# The tests of triage-review: the type feedback, the question of a point, the words of a
+# person, and the verb feedback on the notes of a qory stub.
+expect "the triage-review tests pass" 0 "$ROOT" node --test scripts/triage-review.test.js
 # The tests of the guard of tool calls, with the hook input of Claude Code and of Codex.
 expect "the tool guard's tests pass" 0 "$ROOT" node --test scripts/tool-guard.test.js
 # The tests of the preflight: the browser, the app of the serve command and the sign-in of
 # the demo scripts, and of the verb film. The tests that open a page start a browser, and skip
 # when the machine has none; the tests of a film also skip with no ffmpeg and ffprobe.
 expect "the preflight tests pass" 0 "$ROOT" node --test scripts/preflight.test.js
+# The tests of the workflow capture-demos: the verbs film, recode, todo and record on a fake
+# ffmpeg, the push check of demo-script on the build ledger, and the verdict of a run. The
+# tests that need frames skip when ffmpeg or ffprobe is missing.
+expect "the capture-demos tests pass" 0 "$ROOT" node --test scripts/capture-demos.test.js
 # Rule 9: the testdata passes the push programs of core and software-factory, which run the
 # push form of the checks script. $TMP/artifacts is a copy
 # with version 1 of the acceptance criteria and the questions, which the checks of the
@@ -2897,30 +3108,31 @@ for (const check of checks) console.log(`${check.type}:${check.module}:${(check.
 CORE_CHECKS='questions:core:
 review-comments:core:questions'
 SOFTWARE_CHECKS='acceptance-criteria:software-factory:
-acceptance-lock:software-factory:acceptance-criteria
+acceptance-lock:software-factory:acceptance-criteria,questions
 build-ledger:software-factory:
-build-plan:software-factory:acceptance-criteria
+build-plan:software-factory:acceptance-criteria,acceptance-lock,questions
 build-report:software-factory:
 decision-record:software-factory:acceptance-criteria,questions
 demo-evidence:software-factory:demo-script
 demo-scenarios:software-factory:acceptance-criteria
-demo-script:software-factory:demo-scenarios
+demo-script:software-factory:demo-scenarios,build-ledger
 demo-video:software-factory:demo-script
+feedback:software-factory:acceptance-criteria,questions
 proposal:software-factory:
 pull-request:software-factory:
 questions:core:
 review-comments:core:questions
 screenshot:software-factory:demo-script
 spec:software-factory:
-verification:software-factory:acceptance-criteria
-walkthrough:software-factory:verification,acceptance-criteria'
+verification:software-factory:acceptance-criteria,acceptance-lock,questions
+walkthrough:software-factory:verification,acceptance-criteria,acceptance-lock,questions'
 # The composes of the core stack, earlier, and of the software stack wrote push-checks.json.
 [ "$(push_types "$TMP/consumer/.qory/harness/push-checks.json")" = "$CORE_CHECKS" ] ||
 	fail "the core stack's push-checks.json has the checks of questions and review-comments"
 pass "the core stack's push-checks.json has the checks of questions and review-comments"
 [ "$(push_types "$TMP/software/.qory/harness/push-checks.json")" = "$SOFTWARE_CHECKS" ] ||
-	fail "the software stack's push-checks.json has the checks of core and the 16 of software-factory"
-pass "the software stack's push-checks.json has the checks of core and the 16 of software-factory"
+	fail "the software stack's push-checks.json has the checks of core and the 17 of software-factory"
+pass "the software stack's push-checks.json has the checks of core and the 17 of software-factory"
 # The authoring stack composes only simple-communication of core, and still gets the push
 # program of core, which lies outside every entry.
 expect "checkout extending authoring by path: harness compose --no-links --runtime claude exits 0" \

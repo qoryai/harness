@@ -5,6 +5,13 @@ modules:
   - name: core
   - name: software-factory
   - name: browser-screens
+# The agent of each role that a technology module may replace. The software-factory module
+# provides none of these roles, so a technology module's provides replaces the agent here.
+bind:
+  agents:
+    explorer: code-explorer
+    developer: software-developer
+    debugger: software-debugger
 workflows:
   explore-a-ticket: {tier: thinking, access: read}
   write-specs: {tier: thinking, access: read}
@@ -12,11 +19,13 @@ workflows:
   make-mockups: {tier: balanced, access: read}
   write-demo-scenarios: {tier: balanced, access: read}
   shape-a-ticket: {tier: thinking, access: read}
+  triage-review: {tier: thinking, access: write, plan: build-plan}
   plan-the-build: {tier: thinking, access: write, plan: build-plan}
   write-acceptance-checks: {tier: balanced, access: write, plan: build-plan}
   implement-changes: {tier: balanced, access: write, plan: build-plan, judges: false}
   review-changes: {tier: thinking, access: read, review_group: reviewers}
   verify-a-ticket: {tier: thinking, access: write-no-push, review_group: verify-reviewers}
+  capture-demos: {tier: light, access: write-no-push}
 extending:
   kinds: [skills, agents, commands, output-styles]
   instructions: true

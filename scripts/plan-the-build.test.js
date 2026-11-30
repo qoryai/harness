@@ -60,8 +60,9 @@ test('the skill starts the code explorer, the build planner and the plan reviewe
     .map((name) => text.search(new RegExp(`start \\$\\{qory:${name}\\}`, 'i')));
   assert.ok(at.every((place) => place > 0), `a reference is missing: ${at}`);
   assert.deepEqual([...at].sort((a, b) => a - b), at);
-  // The role explorer is the agent code-explorer.
-  assert.match(read(SOFTWARE, 'qory-module.yaml'), /\n {4}explorer: code-explorer\n/);
+  // The stack binds the role explorer to the agent code-explorer.
+  assert.match(read(ROOT, 'stacks/software/qory-stack.yaml'),
+    /\nbind:\n {2}agents:\n {4}explorer: code-explorer\n/);
   assert.match(text, /This workflow requires subagents\./);
 });
 
@@ -74,18 +75,74 @@ test('each new agent has its guardrails, stop conditions and expected output, an
     }
     assert.match(text, new RegExp(`\\nmodel: \\$\\{qory:${tier}\\}\\n`), `${name}: tier ${tier}`);
   }
-  // A reviewer reads only; the planner writes only the draft, with the exception lines that
-  // rule 2 of scripts/check.sh asks for.
-  assert.match(agent('plan-reviewer'), /\ntools: Read, Grep, Glob, Skill\n/);
+  // The reviewer writes only its report, the planner only the draft, with the exception lines
+  // that rule 2 of scripts/check.sh asks for.
+  assert.match(agent('plan-reviewer'), /\ntools: Read, Grep, Glob, Skill, Write\n/);
   const planner = agent('build-planner');
   assert.match(planner, /\ntools: Read, Grep, Glob, Skill, Write, Edit\n/);
   assert.match(planner, /\nTool exception: Write, because /);
   assert.match(planner, /\nTool exception: Edit, because /);
 });
 
-test('the stack declares plan-the-build with the tier thinking, the access write and its ' +
-  'plan', () => {
+test('each change of the plan is reviewed again, also after the last review', () => {
+  const order = section(skill('workflow-plan-the-build'), 'The order of the run')
+    .replace(/\s+/g, ' ');
+  assert.ok(order.includes('6. Run `<skill folder>/checks.cjs step end plan done` for the path ' +
+    'of the report file'));
+  assert.ok(order.includes('After each start of the planner, whatever its reason, do steps 5 ' +
+    'and 6 again, also when the plan did not change'));
+  assert.ok(order.includes('After each review, run the same call again for the report that the ' +
+    'reviewer wrote, as "The build ledger" lists, and do no step 7 while it prints a line that ' +
+    'starts with "Start plan-reviewer" or "Fix the blocking findings".'));
+  // The rule of each reviewed step, for the call with no flag before and after a review.
+  const ledger = section(skill('running-a-software-workflow'), 'The build ledger')
+    .replace(/\s+/g, ' ');
+  for (const part of ['Run `checks.cjs step end <id> done` with no flag before each start of ' +
+    'that reviewer, also when the file did not change, and after each review, before you push, ' +
+    'lock or run the file. This call exits with 1 and records nothing.',
+  'Start the same reviewer again with the input it got, the path of its text report and those ' +
+    'lines, and tell it to write only its report file, with the findings of that text report. ' +
+    // A start that writes only the report runs no `starts`, for a demo script too.
+    'That start does not count toward the reviewer\'s start limit, so run no `starts` before ' +
+      'it. This applies only when the file did not change since that review; a review of a ' +
+      'changed file counts as the skill of your workflow lists. The reviewed content changed ' +
+      'when the path in the line "The report of this file is <path>." differs from the path ' +
+      'that the call before the start printed. For `checks`, the reviewed content also ' +
+      'includes the files that the lock lists. Then run the call again.',
+  'When the line is still there after two such starts, run `step end <id> failed`',
+  'a line that starts with "Fix the blocking findings" means that the report file has a ' +
+    'blocking finding: push, lock and run nothing.']) {
+    assert.ok(ledger.includes(part), part);
+  }
+  assert.ok(order.includes('After the last review, start the planner no more, not for a ' +
+    'sentence either.'));
+  // The rules of every workflow make the same exception for a file that a report is needed for.
+  const core = read(CORE, 'skills/running-a-workflow/SKILL.md').replace(/\s+/g, ' ');
+  assert.ok(core.includes('On a file that needs the report file of its reviewer, as a skill of ' +
+    'your workflow lists, start no such writer either'));
+  assert.ok(core.includes('When a step needs the report file of its reviewer, review the file ' +
+    'again after each such start.'));
+});
+
+test('the example of a report file passes the reader of findings round', () => {
+  const text = read(CORE, 'skills/reviewing-drafts/SKILL.md');
+  const report = JSON.parse(fenced(section(text, 'The report file')));
+  const { reportProblem } = require(
+    path.join(CORE, 'skills/running-a-workflow/lib/findings.cjs'));
+  assert.equal(reportProblem(report, 'plan-reviewer', new Set()), null);
+  // On Claude Code, Write fails on a file that the agent has not read, as in a second review.
+  assert.ok(section(text, 'The report file').replace(/\s+/g, ' ')
+    .includes('When the file exists, read it, then write it.'));
+  for (const proof of ['failing check: ', 'failing input: ', 'broken rule: ']) {
+    assert.ok(text.includes(`\`${proof}\``), proof);
+  }
+});
+
+test('the stack declares triage-review and plan-the-build with the tier thinking, the access ' +
+  'write and their plan', () => {
   const stack = read(ROOT, 'stacks/software/qory-stack.yaml');
+  assert.match(stack,
+    /\n {2}triage-review: \{tier: thinking, access: write, plan: build-plan\}\n/);
   assert.match(stack,
     /\n {2}plan-the-build: \{tier: thinking, access: write, plan: build-plan\}\n/);
   const settings = JSON.parse(read(SOFTWARE, 'settings/claude/settings.json'));
@@ -193,15 +250,18 @@ test('each stack workflow has a tier, and only a write workflow has the plan bui
   assert.deepEqual(workflowProblems('name: sample\n'), ['Add the workflows key to the stack.']);
 });
 
-// SCOPE_CHECK is the command of the scope check of build-plan under scope_checks in the
+// manifestScopeCheck returns the command of the scope check of type under scope_checks in the
 // manifest of software-factory, as a list of words, or null when the manifest has none.
-const SCOPE_CHECK = ((match) => match && match[1].split(',').map((word) => word.trim()))(
-  /\nscope_checks:\n {2}build-plan: \[([^\]\n]*)\]\n/.exec(read(SOFTWARE, 'qory-module.yaml')));
+const manifestScopeCheck = (type) => ((match) => match &&
+  match[1].split(',').map((word) => word.trim()))(new RegExp(`\\nscope_checks:\\n(?: {2}[a-z-]+: \\[[^\\]\\n]*\\]\\n)*? {2}${type}: ` +
+    '\\[([^\\]\\n]*)\\]\\n').exec(read(SOFTWARE, 'qory-module.yaml')));
+const SCOPE_CHECK = manifestScopeCheck('build-plan');
 
 test('software-factory declares the scope check of build-plan, the plan of each write ' +
-  'workflow', () => {
+  'workflow, and the same check of proposal', () => {
   assert.deepEqual(SCOPE_CHECK,
     ['skills/running-a-software-workflow/workflow-checks.cjs', 'scope', '--plan']);
+  assert.deepEqual(manifestScopeCheck('proposal'), SCOPE_CHECK);
   assert.equal(path.join(SOFTWARE, SCOPE_CHECK[0]), PUSH);
   assert.ok(fs.statSync(PUSH).isFile());
 });
@@ -498,6 +558,11 @@ test('a session on a test work item stores build-plan and ends passed', () => {
   assert.match(checked.err, /; 7 deliverables; 0 findings\.\n$/);
   assert.equal(call('report', 'plan-reviewer',
     report(w, 'plan-reviewer-1', 'What you read:\n- build-plan.md\n\nclean\n')).status, 0);
+  const named = call('step', 'end', 'plan', 'done');
+  assert.equal(named.status, 1, named.out);
+  const reviewed = path.join(w.artifacts, /The report of this file is (\S+)\./.exec(named.out)[1]);
+  fs.mkdirSync(path.dirname(reviewed), { recursive: true });
+  fs.writeFileSync(reviewed, JSON.stringify({ reviewer: 'plan-reviewer', findings: [] }));
   const pushed = qory(w, call, 'artifact', 'push', 'build-plan', file);
   assert.equal(pushed.status, 0, pushed.err);
   assert.equal(pushed.out, 'Pushed build-plan version 1.\n');
@@ -515,6 +580,176 @@ test('a session on a test work item stores build-plan and ends passed', () => {
   assert.deepEqual(ledger.steps[0].pushed, [{ type: 'build-plan', name: 'main', version: 1 }]);
   assert.deepEqual(ledger.steps[0].attempts.map((one) => one.agent),
     ['code-explorer', 'build-planner', 'plan-reviewer']);
+});
+
+test('with no criterion changed since the lock, the skill starts no agent and keeps a newer plan', () => {
+  const flat = (text) => text.replace(/\s+/g, ' ').trim();
+  const text = skill('workflow-plan-the-build');
+  const first = flat(section(text, 'The order of the run'));
+  const head = first.slice(0, first.indexOf(' 2. Run `step begin`'));
+  assert.ok(head.includes('`<skill folder>/checks.cjs changes` once'), head);
+  assert.ok(head.includes('With the line "No criterion changed since", do "No criterion ' +
+    'changed" and go no further in this list.'), head);
+  const none = flat(section(text, 'No criterion changed'));
+  assert.ok(none.includes('run no `step begin`, start no agent, and push nothing. The build ' +
+    'plan stays as it is, also when it is newer than the lock.'), none);
+  assert.ok(none.includes('"No criterion changed since acceptance-lock version <N>, so the ' +
+    'run changed no plan and wrote no checks."'), none);
+});
+
+test('with no criterion changed since the lock, a newer build plan starts no agent and pushes nothing', () => {
+  const w = work();
+  withPlan(w);
+  // The lock locks criteria version 1, which is the approved version, and a build plan of
+  // version 2 is newer than the lock.
+  const index = path.join(w.artifacts, 'index.json');
+  withLock(w);
+  version(w.artifacts, 'build-plan', 2, 'build-plan.md', planOf(4));
+  listVersion(index, 'build-plan', 2, 'run-0');
+  const env = { ...w.env };
+  delete env.QORY_RUN_ID;
+  delete env.QORY_SESSION;
+  let out = '';
+  let err = '';
+  const first = watch();
+  const status = main(['changes'], { cwd: w.repo, artifacts: [w.artifacts], env,
+    plugin: PLUGIN, qory: w.qory, out: { write: (text) => { out += text; } },
+    err: { write: (text) => { err += text; } }, firstLine: first.firstLine });
+  first.check(status, err);
+  assert.equal(status, 0, out + err);
+  assert.equal(out, 'No criterion changed since acceptance-lock version 1.\n');
+  const record = JSON.parse(fs.readFileSync(path.join(w.repo, '.qory', 'build', 'changes.json'),
+    'utf8'));
+  assert.equal(record.mode, 'none');
+  // The run called qory for nothing: no pull, no push.
+  assert.equal(fs.existsSync(w.log), false);
+  // The newer build plan is the newest version, as the skill leaves it.
+  assert.equal(read(w.artifacts, 'build-plan', 'main', 'v2', 'build-plan.md'), planOf(4));
+});
+
+// ---- The check of a plan in change mode -----------------------------------------------------
+
+// changed writes the record of `checks.cjs changes` in the checkout of w, as that verb does.
+function changed(w, record) {
+  const file = path.join(w.repo, '.qory', 'build', 'changes.json');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(record));
+}
+
+// withPlan stores planOf(3) as version 1 of build-plan in the artifact folder of w.
+function withPlan(w) {
+  version(w.artifacts, 'build-plan', 1, 'build-plan.md', planOf(3));
+  listVersion(path.join(w.artifacts, 'index.json'), 'build-plan', 1, 'run-0');
+}
+
+// withLock stores acceptance-lock version 1, which locks criteria version 1, in the artifact
+// folder of w.
+function withLock(w) {
+  const lock = { criteria: { version: 1 }, start_commit: 'a'.repeat(40), commit: 'b'.repeat(40),
+    checks: [{ criterion: 'ac-1', path: 'tests/part-1.test.ts', command: 'npm test',
+      failed_with: 1, sha256: H, criterion_sha256: H }] };
+  version(w.artifacts, 'acceptance-lock', 1, 'acceptance-lock.json', JSON.stringify(lock));
+  listVersion(path.join(w.artifacts, 'index.json'), 'acceptance-lock', 1, 'run-0');
+}
+
+test('in change mode, the check of a plan finds a changed deliverable that lists no changed criterion', () => {
+  const w = work();
+  withPlan(w);
+  withLock(w);
+  const call = session(w);
+  const file = path.join(w.artifacts, 'build-plan.md');
+  const record = { mode: 'changes', lock: 1, criteria: 1, target: 1, changed: ['ac-2'],
+    added: [], removed: [], unchanged: ['ac-1', 'ac-3', 'ac-4'], tests: ['ac-2'], leaves: [],
+    paths: [] };
+  changed(w, record);
+  // The row of AC-2 changes: no finding. The row of AC-1 changes too: one finding.
+  fs.writeFileSync(file, planOf(3).replace('Write one row per order.', 'Write one row per item.'));
+  assert.equal(call('check', 'build-plan', file).status, 0);
+  fs.writeFileSync(file, planOf(3).replace('Add the export service.', 'Add the CSV service.'));
+  const refused = call('check', 'build-plan', file);
+  assert.equal(refused.status, 1, refused.err);
+  assert.match(refused.out, /Restore d-1 of build-plan.md as the newest version has it\.\n/);
+  // A row that the newest version lacks and that lists no changed criterion is removed.
+  fs.writeFileSync(file, planOf(3).replace('| d-3 |', '| d-9 |'));
+  assert.match(call('check', 'build-plan', file).out, /Remove d-9 of build-plan.md\./);
+  // A record from another lock or another criteria version is out of date.
+  for (const stale of [{ lock: 2 }, { target: 2 }]) {
+    changed(w, { ...record, ...stale });
+    const old = call('check', 'build-plan', file);
+    assert.equal(old.status, 1, old.out);
+    assert.match(old.out, /^Run checks\.cjs changes again: its record is out of date\.\n/);
+  }
+  // With no record of change mode, or the mode full, the check finds nothing of this kind.
+  fs.rmSync(path.join(w.repo, '.qory'), { recursive: true });
+  fs.writeFileSync(file, planOf(3).replace('Add the export service.', 'Add the CSV service.'));
+  assert.equal(call('check', 'build-plan', file).status, 0);
+  changed(w, { mode: 'full', reason: 'no acceptance lock counts' });
+  assert.equal(call('check', 'build-plan', file).status, 0);
+});
+
+test('in change mode, the check of a plan reads no record that has a second link', () => {
+  const w = work();
+  withPlan(w);
+  withLock(w);
+  const call = session(w);
+  const file = path.join(w.artifacts, 'build-plan.md');
+  changed(w, { mode: 'changes', lock: 1, criteria: 1, target: 1, changed: ['ac-2'],
+    added: [], removed: [], unchanged: ['ac-1', 'ac-3', 'ac-4'], tests: ['ac-2'], leaves: [],
+    paths: [] });
+  fs.writeFileSync(file, planOf(3).replace('Add the export service.', 'Add the CSV service.'));
+  assert.equal(call('check', 'build-plan', file).status, 1);
+  // A second link to the record could rewrite it, so the check reads no record.
+  fs.linkSync(path.join(w.repo, '.qory', 'build', 'changes.json'), path.join(w.repo, 'alias.json'));
+  assert.equal(call('check', 'build-plan', file).status, 0);
+});
+
+test('in change mode, the check of a plan reads no record that is a link or lies below a link', () => {
+  const w = work();
+  withPlan(w);
+  withLock(w);
+  const call = session(w);
+  const file = path.join(w.artifacts, 'build-plan.md');
+  const record = path.join(w.repo, '.qory', 'build', 'changes.json');
+  changed(w, { mode: 'changes', lock: 1, criteria: 1, target: 1, changed: ['ac-2'],
+    added: [], removed: [], unchanged: ['ac-1', 'ac-3', 'ac-4'], tests: ['ac-2'], leaves: [],
+    paths: [] });
+  fs.writeFileSync(file, planOf(3).replace('Add the export service.', 'Add the CSV service.'));
+  assert.equal(call('check', 'build-plan', file).status, 1);
+  // The record moves to a file outside the folder, and changes.json links to it.
+  const elsewhere = path.join(w.repo, 'elsewhere');
+  fs.mkdirSync(elsewhere);
+  fs.renameSync(record, path.join(elsewhere, 'changes.json'));
+  fs.symlinkSync(path.join(elsewhere, 'changes.json'), record);
+  assert.equal(call('check', 'build-plan', file).status, 0);
+  // The folder .qory/build is a link to a folder that has the record.
+  fs.rmSync(record);
+  const build = path.dirname(record);
+  const moved = path.join(w.repo, 'build-moved');
+  fs.renameSync(build, moved);
+  fs.copyFileSync(path.join(elsewhere, 'changes.json'), path.join(moved, 'changes.json'));
+  fs.symlinkSync(moved, build);
+  assert.equal(call('check', 'build-plan', file).status, 0);
+});
+
+test('in change mode, a withdrawn acceptance-lock leaves the lock of the record in place', () => {
+  const w = work();
+  withPlan(w);
+  withLock(w);
+  // Version 2 of acceptance-lock is a withdrawal: the locks before it still count.
+  const index = path.join(w.artifacts, 'index.json');
+  listVersion(index, 'acceptance-lock', 2, 'run-0');
+  const data = JSON.parse(fs.readFileSync(index, 'utf8'));
+  data.artifacts.find((one) => one.type === 'acceptance-lock').versions
+    .find((one) => one.number === 2).withdrawn = true;
+  fs.writeFileSync(index, JSON.stringify(data));
+  const file = path.join(w.artifacts, 'build-plan.md');
+  changed(w, { mode: 'changes', lock: 1, criteria: 1, target: 1, changed: ['ac-2'],
+    added: [], removed: [], unchanged: ['ac-1', 'ac-3', 'ac-4'], tests: ['ac-2'], leaves: [],
+    paths: [] });
+  fs.writeFileSync(file, planOf(3).replace('Add the export service.', 'Add the CSV service.'));
+  const result = session(w)('check', 'build-plan', file);
+  assert.doesNotMatch(result.out, /record is out of date/);
+  assert.match(result.out, /Restore d-1 of build-plan.md as the newest version has it\./);
 });
 
 // allFenced returns the text of each code block of text, without the indent of its lines.
@@ -976,4 +1211,56 @@ test('report: the build planner and the plan reviewer pass with the shapes that 
   assert.equal(result.status, 0, result.out);
   // The planner's report with no last word fails.
   assert.equal(run('build-planner', 'What you read:\n- a\n').status, 1);
+});
+
+// ---- The question about a criterion that cannot be met (blocked-criterion) -----------------
+
+test('blocked-criterion: a Blocked: line of build-planner on a criterion ends with its question and an answer point', () => {
+  const w = work();
+  const call = session(w);
+  begin(w, call);
+  const failures = section(skill('workflow-plan-the-build'), 'Failures').replace(/\s+/g, ' ');
+  assert.ok(failures.includes('starts with `needs a change to criterion` ends the run as "A ' +
+    'blocked criterion" of `running-a-software-workflow` lists'), failures);
+  const [id, sentence] = CRITERIA[2];
+  const name = id.toUpperCase();
+  const quoted = `${name}, "${sentence.replace(/\.$/, '')}"`;
+  const blocked = report(w, 'build-planner-1', `What you read:\n- a\n\nBlocked: needs a ` +
+    `change to criterion ${id}: The code has no such state.\n\nblocked\n`);
+  assert.equal(call('report', 'build-planner', blocked).status, 0);
+  // With no points.json, the check at the end stops the session, as the test of
+  // blocked-criterion in checks.test.js shows: no review finds the stage unbuilt.
+  // A point with no question on the criterion fails.
+  const points = path.join(w.artifacts, 'points.json');
+  fs.writeFileSync(points, JSON.stringify([{ text: 'The run could not finish the step.',
+    action: 'run_again' }]));
+  const refused = call('check', 'points', points);
+  assert.equal(refused.status, 1, refused.out);
+  assert.equal(refused.lines[0], `Add an answer point for ${id}.`);
+  // The question of "A blocked criterion" and its answer point pass.
+  const question = { id: 'q1', question: `What do you want to do with ${quoted}?`,
+    about: { type: 'acceptance-criteria', name: 'main', item: id },
+    context: `**Why:** The code has no such state, so ${quoted} cannot be met.\n\n**Checked:** ` +
+      'The files of the plan, and the command of the suite, which exits with 0.',
+    options: [
+      { title: `Change ${quoted}`, proposal: 'The criterion with a state that the code has.',
+        explanation: 'The criterion reads as the proposed wording, and Build meets it.' },
+      { title: 'Make it met another way', explanation: 'Write in the note how.' },
+      { title: `Withdraw ${quoted}`,
+        explanation: `${quoted}, stays in the criteria, marked withdrawn by you.` },
+    ],
+    state: 'open', asked: { run: 1, at: T } };
+  const file = path.join(w.artifacts, 'questions.json');
+  fs.writeFileSync(file, JSON.stringify({ questions: [question] }));
+  const asked = call('check', 'questions', file);
+  assert.equal(asked.status, 0, asked.out);
+  // The same question with two answers fails.
+  fs.writeFileSync(file, JSON.stringify({ questions: [{ ...question,
+    options: question.options.slice(1) }] }));
+  assert.equal(call('check', 'questions', file).status, 1);
+  fs.writeFileSync(file, JSON.stringify({ questions: [question] }));
+  fs.writeFileSync(points, JSON.stringify([{ text: `${quoted}, cannot be met as approved: the ` +
+    'code has no such state.', action: 'answer', question: 'q1' }]));
+  const answered = call('check', 'points', points);
+  assert.equal(answered.status, 0, answered.out);
 });

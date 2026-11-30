@@ -57,10 +57,11 @@ function runFiles(types = []) {
     types.some((def) => (def.allowed ? def.allowed(name) : name === def.main)));
 }
 
-// registryOf returns the registry of plugin, or one with no types and no ids when it cannot
-// load.
+// registryOf returns the registry of plugin, or one with no types and no ids, and only the
+// finding kinds of core, when it cannot load.
 function registryOf(plugin) {
-  const none = { types: [], ids: [], items: [], questionRules: [] };
+  const none = { types: [], ids: [], items: [], questionRules: [], points: [],
+    finding_kinds: require('../lib/findings.cjs').findingKinds() };
   if (!plugin) return none;
   try {
     return require('../lib/registry.cjs').loadRegistry(plugin);
@@ -102,7 +103,7 @@ function pointText(run, text, { subject, file, where, linked, step = false }, ag
   if (QUESTION_REF.test(text)) {
     run.find(`Remove the question id from ${subject}.\n${linked}`);
   }
-  // running-a-workflow (SKILL.md:232-238: "write the item's words in quotes"): no name of a
+  // running-a-workflow (SKILL.md:234-240: "write the item's words in quotes"): no name of a
   // file of the run, and words in quotes beside the id of an item.
   const name = [...text.matchAll(FILE_NAME)]
     .find((match) => rules.isRunFile(match[2], match[1]));
@@ -137,7 +138,7 @@ function pointCheck(run, point, place, open, agents, rules = pointRules()) {
       run.find(`Remove ${key} from ${which}: a point has only text, action, question and fix.`);
     }
   }
-  // running-a-workflow (SKILL.md:229-240: "one line of 1 to 500 characters"): the text is
+  // running-a-workflow (SKILL.md:231-242: "one line of 1 to 500 characters"): the text is
   // one sentence of plain text on one line, on what is wrong or missing: Qory Apiary shows the
   // step for the action.
   run.did('texts');
@@ -145,7 +146,7 @@ function pointCheck(run, point, place, open, agents, rules = pointRules()) {
   pointText(run, text, { subject: `the text of ${which}`, file: 'points.json',
     where: `text of ${which}`, linked: 'The member question links the point to its question.' },
   agents, rules);
-  // running-a-workflow (SKILL.md:241-246: "the id of an open question"): an answer point
+  // running-a-workflow (SKILL.md:243-248: "the id of an open question"): an answer point
   // has the id of an open question of the draft questions.json, and a run_again point none.
   run.did('actions');
   if (!ACTIONS.includes(action)) {
@@ -199,8 +200,10 @@ function pointsCheck(run, files) {
     ? openQuestions(run.context)
     : new Set();
   const agents = run.context.plugin ? agentNames(run.context.plugin) : new Set();
-  const rules = pointRules(registryOf(run.context.plugin));
+  const registry = registryOf(run.context.plugin);
+  const rules = pointRules(registry);
   list.forEach((point, place) => pointCheck(run, point, place + 1, open, agents, rules));
+  for (const rule of registry.points || []) rule(run, list, run.context);
 }
 
 // The type of points.json, which only check takes.

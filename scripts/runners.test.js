@@ -409,6 +409,132 @@ test('run: no artifact folder, no index.json or no build plan exits 3', () => {
     'Pull the artifacts, then run the verb again: the artifact folder has no index.json.');
 });
 
+// ---- the fast track: the commands of the approved proposal -------------------------------
+
+// A proposal with the sections that readPlan reads: the track and the Commands table.
+const FAST_TRACK = 'Fast track: a text that the product shows. The label "Go" becomes "OK" in ' +
+  '`locales/en.json`.\n\nReason: only the shown words change.';
+const proposalText = (track, commands) => ['## Summary', '', 'A label changes.', '', '## Track', '',
+  track, '', '## Commands', '', '| Kind | Command | Result file | Source |', '|---|---|---|---|',
+  ...commands, ''].join('\n');
+const COMMAND_ROWS = ['| lint | `node tool/lint.js` | none | repository: package.json:12 |',
+  '| build | none | none | The repository has no build. |',
+  '| full | `node tool/runner.js` | `out/junit.xml` | repository: package.json:14 |'];
+
+test('the writer of a proposal gives full the JUnit file that qory counts the tests from', () => {
+  // qory reads the tests of the suite from the Result file of the full row.
+  const skill = fs.readFileSync(path.join(MODULES,
+    'software-factory/skills/writing-proposals/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(skill.includes('**Result file:** for `full`, the JUnit XML file that it writes, or ' +
+    '`none`.'), 'the Result file of full');
+  assert.ok(!skill.includes('and `none` in Result file'), 'no none for every row');
+});
+
+test('the skills of the plans and of the proposal list the rule for a repository with no suite', () => {
+  const text = (file) => fs.readFileSync(path.join(MODULES, 'software-factory', file), 'utf8')
+    .replace(/\s+/g, ' ');
+  const lists = {
+    'skills/planning-builds/SKILL.md': ['make the first deliverable, `d-1`, create it',
+      'in one of four forms', 'follow "No full test suite"', 'For a kind other than `full` with no such command',
+      '`plan: d-1` as their Source', 'Never write `none` in `full`'],
+    'agents/build-planner.md': ['for a kind other than `full`', 'make `d-1` create it', 'Never write `none` in `full`'],
+    'skills/checking-build-plans/SKILL.md': ['A `full` row with `none` or no command is a finding',
+      'is a finding unless deliverable `d-<N>` creates that command'],
+    'skills/writing-proposals/SKILL.md': ['With no full test suite, write the track Standard.',
+      'Never write `none` in `full`.'],
+    'agents/proposal-writer.md': ['for a kind of `## Commands` other than `full`',
+      'Never write `none` in `full`'],
+    'skills/checking-proposals/SKILL.md': ['A `full` row of `none` or empty is a finding.'],
+  };
+  for (const [file, sentences] of Object.entries(lists)) {
+    for (const sentence of sentences) assert.ok(text(file).includes(sentence), `${file}: ${sentence}`);
+  }
+});
+
+// proposed returns the path of an inputs.json whose qory.start_artifacts is a copy of the
+// artifact folder of dir with proposal version 1 added, approved unless approved is null, and
+// with its file unless file is false. track is the member track of the inputs, the track of
+// the run, which Qory Apiary sets; with null, the file has no such member.
+function proposed(dir, text, { approved = 'ver_p1', file = true, track = 'fast-track' } = {}) {
+  const folder = snapshot(dir);
+  const index = JSON.parse(fs.readFileSync(path.join(folder, 'index.json'), 'utf8'));
+  index.artifacts.push({ type: 'proposal', name: 'main', approved_version: approved,
+    newest_version: 1, versions: [{ id: 'ver_p1', number: 1, writer: { kind: 'person' },
+      files: [] }] });
+  fs.writeFileSync(path.join(folder, 'index.json'), JSON.stringify(index));
+  if (file) write(folder, 'proposal/main/v1/proposal.md', text);
+  return inputsFile({ ...(track === null ? {} : { track }),
+    qory: { harness_extensions: {}, start_artifacts: folder } });
+}
+
+test('run: on the fast track, lint and build read ## Commands of the approved proposal', () => {
+  // The build plan lists a lint tool that does not exist, so a green lint ran the proposal's.
+  const dir = checkout(PLAN({ lint: '| lint | `no-such-tool-of-the-test` | none | x |' }));
+  const inputs = proposed(dir, proposalText(FAST_TRACK, COMMAND_ROWS));
+  const lint = call(dir, ['run', 'lint', '--inputs', inputs]);
+  assert.equal(lint.status, 0, lint.out);
+  assert.match(lint.lines.at(-1), /^Ran lint on [0-9a-f]{12}: green\.$/);
+  assert.equal(lastRecord(dir).build_plan, null);
+  assert.equal(call(dir, ['run', 'lint', '--inputs', inputs], { env: { FAKE_LINT: '1' } }).status, 1);
+  const build = call(dir, ['run', 'build', '--inputs', inputs]);
+  assert.equal(build.status, 0, build.out);
+  assert.match(build.lines.at(-1),
+    /^Ran no build command on [0-9a-f]{12}: the approved proposal has none\.$/);
+});
+
+test('run: on the fast track, a kind that ## Commands lacks exits 3', () => {
+  const dir = checkout();
+  const inputs = proposed(dir, proposalText(FAST_TRACK, COMMAND_ROWS));
+  for (const kind of ['types', 'targeted']) {
+    const got = call(dir, ['run', kind, '--inputs', inputs]);
+    assert.equal(got.status, 3, got.out);
+    assert.deepEqual(got.lines.slice(0, 2), [`Run lint or build: the fast track has no ${kind} command.`,
+      '  ## Commands of the approved proposal lists only lint, build and full.']);
+  }
+  const bare = proposed(dir, '## Track\n\n' + FAST_TRACK + '\n');
+  const got = call(dir, ['run', 'lint', '--inputs', bare]);
+  assert.equal(got.status, 3, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), ['Push a new version of the proposal with the table, get it approved, ' +
+    'then pull the artifacts.',
+    '  The approved proposal has no table with the columns Kind, Command, Result file, Source ' +
+    'under ## Commands.']);
+});
+
+test('run: with no fast track in an approved proposal, the build plan counts', () => {
+  const dir = checkout();
+  // The proposal's lint tool does not exist, so a green lint ran the build plan's.
+  const broken = ['| lint | `no-such-tool-of-the-test` | none | repository: x |', COMMAND_ROWS[1],
+    COMMAND_ROWS[2]];
+  const cases = {
+    'a standard track': proposed(dir, proposalText('Standard track.', broken)),
+    'no approved version': proposed(dir, proposalText(FAST_TRACK, broken), { approved: null }),
+    'no file of the approved version': proposed(dir, proposalText(FAST_TRACK, broken),
+      { file: false }),
+    'no ## Track': proposed(dir, '## Summary\n\nA label changes.\n'),
+    // The track of the run counts, not ## Track alone: after a switch to the standard track,
+    // the approved proposal still has the fast track.
+    'no track in the inputs': proposed(dir, proposalText(FAST_TRACK, broken), { track: null }),
+    'the standard track in the inputs': proposed(dir, proposalText(FAST_TRACK, broken),
+      { track: 'standard' }),
+    'the id fast in the inputs': proposed(dir, proposalText(FAST_TRACK, broken), { track: 'fast' }),
+    'a fast track with no kind': proposed(dir, proposalText('Fast track.', broken)),
+  };
+  for (const [name, inputs] of Object.entries(cases)) {
+    const got = call(dir, ['run', 'lint', '--inputs', inputs]);
+    assert.equal(got.status, 0, `${name}: ${got.out}`);
+    assert.equal(lastRecord(dir).build_plan, 1, name);
+  }
+  // A folder that no --inputs or --artifacts gives is no pinned folder: its proposal counts
+  // for nothing, because an agent can write to it.
+  write(dir, '.qory/artifacts/proposal/main/v1/proposal.md', proposalText(FAST_TRACK, broken));
+  const index = JSON.parse(fs.readFileSync(path.join(dir, '.qory/artifacts/index.json'), 'utf8'));
+  index.artifacts.push({ type: 'proposal', name: 'main', approved_version: 'ver_p1',
+    newest_version: 1, versions: [{ id: 'ver_p1', number: 1, writer: { kind: 'person' }, files: [] }] });
+  write(dir, '.qory/artifacts/index.json', JSON.stringify(index));
+  assert.equal(call(dir, ['run', 'lint']).status, 0);
+  assert.equal(lastRecord(dir).build_plan, 1);
+});
+
 // ---- limits ------------------------------------------------------------------------------
 
 
@@ -1205,6 +1331,586 @@ test('diff: the change from --from to the frozen HEAD, new files included and .q
     assert.equal(call(dir, argv).status, 2, argv.join(' '));
   }
   assert.equal(call(dir, ['diff', '--from', 'abcdef1'.repeat(6).slice(0, 40)]).status, 3);
+});
+
+// ---- revert-attempt ----------------------------------------------------------------------
+
+// attempted makes a checkout whose later commit changes, adds and deletes files, and returns its
+// folder, the commit that the attempt started from, and the head after the attempt.
+function attempted() {
+  const dir = checkout();
+  const start = sh(dir, 'rev-parse', 'HEAD');
+  write(dir, 'src/a.js', 'exports.add = (a, b) => b + a;\n');
+  write(dir, 'lib/new.js', 'exports.x = 1;\n');
+  fs.rmSync(path.join(dir, 'tests/a.test.js'));
+  sh(dir, 'add', '-A');
+  sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'attempt');
+  return { dir, start, head: sh(dir, 'rev-parse', 'HEAD') };
+}
+
+test('revert-attempt: one commit with the tree of --base on top of HEAD, nothing left uncommitted', () => {
+  const { dir, start, head } = attempted();
+  const got = call(dir, ['revert-attempt', '--base', start]);
+  assert.equal(got.status, 0, got.out + got.err);
+  const made = sh(dir, 'rev-parse', 'HEAD');
+  assert.deepEqual(got.lines, [`Reverted to the tree of ${start.slice(0, 12)} in commit ${made}.`]);
+  assert.notEqual(made, head);
+  assert.equal(sh(dir, 'rev-parse', 'HEAD^'), head);
+  assert.equal(sh(dir, 'rev-parse', 'HEAD^{tree}'), sh(dir, 'rev-parse', `${start}^{tree}`));
+  assert.equal(sh(dir, 'rev-list', '--count', `${head}..HEAD`), '1');
+  assert.equal(sh(dir, 'log', '-1', '--format=%an <%ae>|%cn <%ce>'),
+    'qory <qory@localhost>|qory <qory@localhost>');
+  assert.equal(sh(dir, 'log', '-1', '--format=%s'), `Revert the attempt to commit ${start.slice(0, 12)}`);
+  assert.equal(sh(dir, 'log', '-1', '--format=%b'), `The tree is the tree of this commit:\n${start}`);
+  assert.equal(sh(dir, 'status', '--porcelain'), '');
+  assert.equal(fs.existsSync(path.join(dir, 'lib/new.js')), false);
+  assert.equal(fs.readFileSync(path.join(dir, 'src/a.js'), 'utf8'), 'exports.add = (a, b) => a + b;\n');
+  assert.equal(fs.existsSync(path.join(dir, 'tests/a.test.js')), true);
+  // An ignored file stays: .qory is no part of a commit.
+  assert.equal(fs.existsSync(path.join(dir, '.qory/artifacts/index.json')), true);
+});
+
+test('revert-attempt: a change that is not committed stops it, and HEAD stays', () => {
+  const { dir, start, head } = attempted();
+  for (const change of [() => write(dir, 'src/a.js', 'changed\n'),
+    () => write(dir, 'lib/untracked.js', 'x\n')]) {
+    change();
+    const got = call(dir, ['revert-attempt', '--base', start]);
+    assert.equal(got.status, 3, got.out + got.err);
+    assert.equal(got.lines[0], 'Commit or undo each change, then run revert-attempt again.');
+    assert.match(got.lines[1], /^ {2}The checkout has 1 changed path, such as "(src\/a|lib\/untracked)\.js"\.$/);
+    assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
+    sh(dir, 'checkout', '-q', '--', 'src/a.js');
+    fs.rmSync(path.join(dir, 'lib/untracked.js'), { force: true });
+  }
+  assert.equal(call(dir, ['revert-attempt', '--base', start]).status, 0);
+});
+
+test('revert-attempt: a pattern in .git/info/exclude stops it, and HEAD stays', () => {
+  const { dir, start, head } = attempted();
+  fs.appendFileSync(path.resolve(dir, sh(dir, 'rev-parse', '--git-path', 'info/exclude')),
+    'tests/setup.js\n');
+  const got = call(dir, ['revert-attempt', '--base', start]);
+  assert.equal(got.status, 3, got.out + got.err);
+  assert.deepEqual(got.lines.slice(0, 2), [EXCLUDED, '  "tests/setup.js"']);
+  assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
+});
+
+test('revert-attempt: a --base that is no commit of the checkout exits 3, a short id or none exits 2', () => {
+  const { dir, start, head } = attempted();
+  const tree = sh(dir, 'rev-parse', `${start}^{tree}`);
+  for (const base of ['abcdef1'.repeat(6).slice(0, 40), tree, sh(dir, 'rev-parse', 'HEAD:src/a.js')]) {
+    const got = call(dir, ['revert-attempt', '--base', base]);
+    assert.equal(got.status, 3, got.out + got.err);
+    assert.equal(got.lines[0], 'Give --base a commit of this checkout, then run revert-attempt again.');
+    assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
+  }
+  for (const argv of [['revert-attempt'], ['revert-attempt', '--base'],
+    ['revert-attempt', '--base', start.slice(0, 7)], ['revert-attempt', '--base', 'HEAD'],
+    ['revert-attempt', start], ['revert-attempt', '--base', start, 'x']]) {
+    assert.equal(call(dir, argv).status, 2, argv.join(' '));
+  }
+});
+
+test('revert-attempt: a HEAD with the tree of --base already exits 0 and makes no commit', () => {
+  const dir = checkout();
+  const start = sh(dir, 'rev-parse', 'HEAD');
+  for (const empty of [false, true]) {
+    if (empty) {
+      sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q',
+        '--allow-empty', '-m', 'same tree');
+    }
+    const head = sh(dir, 'rev-parse', 'HEAD');
+    const got = call(dir, ['revert-attempt', '--base', start]);
+    assert.equal(got.status, 0, got.out + got.err);
+    assert.deepEqual(got.lines,
+      [`Nothing to revert: HEAD has the tree of ${start.slice(0, 12)} already.`]);
+    assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
+  }
+});
+
+test('revert-attempt: a HEAD with the tree of --base and a change in the checkout still exits 3', () => {
+  const dir = checkout();
+  const start = sh(dir, 'rev-parse', 'HEAD');
+  write(dir, 'src/a.js', 'changed\n');
+  const got = call(dir, ['revert-attempt', '--base', start]);
+  assert.equal(got.status, 3, got.out + got.err);
+  assert.equal(got.lines[0], 'Commit or undo each change, then run revert-attempt again.');
+});
+
+test('revert-attempt: the mode of a file and a symlink come back, and an ignored file stays', () => {
+  const dir = checkout();
+  write(dir, 'bin/run.sh', '#!/bin/sh\n');
+  fs.chmodSync(path.join(dir, 'bin/run.sh'), 0o755);
+  fs.symlinkSync('src/a.js', path.join(dir, 'link'));
+  sh(dir, 'add', '-A');
+  sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'more');
+  const start = sh(dir, 'rev-parse', 'HEAD');
+  fs.chmodSync(path.join(dir, 'bin/run.sh'), 0o644);
+  fs.rmSync(path.join(dir, 'link'));
+  write(dir, 'link', 'a file now\n');
+  sh(dir, 'add', '-A');
+  sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'attempt');
+  write(dir, '.qory/kept.txt', 'data\n');
+  const got = call(dir, ['revert-attempt', '--base', start]);
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.equal(fs.statSync(path.join(dir, 'bin/run.sh')).mode & 0o111, 0o111);
+  assert.equal(fs.readlinkSync(path.join(dir, 'link')), 'src/a.js');
+  assert.equal(fs.readFileSync(path.join(dir, '.qory/kept.txt'), 'utf8'), 'data\n');
+  assert.equal(sh(dir, 'status', '--porcelain'), '');
+});
+
+// ignoredBase makes a checkout whose first commit tracks the force-added file that is, and whose
+// second commit removes it, and returns the folder, the first commit and the second.
+function ignoredBase(is, ignore) {
+  const dir = checkout();
+  write(dir, '.gitignore', `.qory/\n${ignore}\n`);
+  write(dir, is, 'tracked\n');
+  sh(dir, 'add', '-f', '-A');
+  sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'base');
+  const start = sh(dir, 'rev-parse', 'HEAD');
+  sh(dir, 'rm', '-q', is);
+  sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'attempt');
+  return { dir, start, head: sh(dir, 'rev-parse', 'HEAD') };
+}
+
+// stopped checks that revert-attempt stops for the ignored path put, when the base has the path
+// `is` and HEAD lacks it, and returns the checkout and the base.
+function stopped(is, ignore, put, make = (dir) => write(dir, put, 'mine\n')) {
+  const { dir, start, head } = ignoredBase(is, ignore);
+  make(dir);
+  assert.equal(sh(dir, 'status', '--porcelain'), '', put);
+  const got = call(dir, ['revert-attempt', '--base', start]);
+  assert.equal(got.status, 3, got.out + got.err);
+  assert.equal(got.lines[0], 'Take each untracked or ignored file that the base has out of the checkout, then run again.');
+  assert.equal(got.lines[1], `  The revert would overwrite 1 untracked or ignored path, such as "${is}".`);
+  assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
+  return { dir, start };
+}
+
+test('revert-attempt: an ignored file where the base has a file that HEAD lacks stops it, and the file stays', () => {
+  // The cases: the same path, a file where the base has a folder, a folder with a file where the
+  // base has a file.
+  for (const [is, ignore, put] of [['ign', 'ign', 'ign'], ['dir/x', 'dir', 'dir'],
+    ['out', 'out', 'out/keep'], ['out', 'out', 'out/a/keep']]) {
+    const { dir, start } = stopped(is, ignore, put);
+    assert.equal(fs.readFileSync(path.join(dir, put), 'utf8'), 'mine\n');
+    fs.rmSync(path.join(dir, put.split('/')[0]), { recursive: true, force: true });
+    assert.equal(call(dir, ['revert-attempt', '--base', start]).status, 0, put);
+  }
+});
+
+// foldsNames reports whether the file system of the tests treats the names a and b as one file.
+function foldsNames(a, b) {
+  const probe = fs.mkdtempSync(path.join(tmp, 'fold-'));
+  fs.writeFileSync(path.join(probe, a), '');
+  return fs.existsSync(path.join(probe, b));
+}
+const NO_FOLD = 'this file system keeps the two names as two files, so reset writes through neither';
+
+test('revert-attempt: names that differ only in case are one path where the file system folds case', {
+  skip: foldsNames('caseprobe', 'CASEPROBE') ? false : NO_FOLD,
+}, () => {
+  for (const [is, ignore, put] of [['Ign5', 'ign5', 'ign5'], ['IgnD/f', 'ignD', 'ignD/f'],
+    ['Ign6', 'ign6', 'ign6/f'], ['Ign7/k', 'ign7', 'ign7']]) {
+    const { dir } = stopped(is, ignore, put);
+    assert.equal(fs.readFileSync(path.join(dir, put), 'utf8'), 'mine\n');
+  }
+});
+
+test('revert-attempt: a setting core.ignorecase of false changes nothing on such a file system', {
+  skip: foldsNames('caseprobe', 'CASEPROBE') ? false : NO_FOLD,
+}, () => {
+  for (const [is, ignore, put] of [['Ign5', 'ign5', 'ign5'], ['Ign7/k', 'ign7', 'ign7']]) {
+    const { dir } = stopped(is, ignore, put, (made) => {
+      sh(made, 'config', 'core.ignorecase', 'false');
+      write(made, put, 'mine\n');
+    });
+    assert.equal(fs.readFileSync(path.join(dir, put), 'utf8'), 'mine\n');
+  }
+});
+
+// Names that the file system may fold although toLowerCase keeps them apart: the file on disk has
+// the first name, and the base tracks the second.
+for (const [on, tracks] of [['n_ſ', 'n_s'], ['n_s', 'n_ſ'], ['n_ς', 'n_σ'],
+  ['n_σ', 'n_ς'], ['n_ß', 'n_ss'], ['n_ss', 'n_ß'], ['n_µ', 'n_μ'],
+  ['n_μ', 'n_µ']]) {
+  test(`revert-attempt: ${JSON.stringify(on)} on disk and ${JSON.stringify(tracks)} in the base are one path where the file system folds them`, {
+    skip: foldsNames(on, tracks) ? false : NO_FOLD,
+  }, () => {
+    const { dir } = stopped(tracks, 'n_*', on);
+    assert.equal(fs.readFileSync(path.join(dir, on), 'utf8'), 'mine\n');
+  });
+}
+
+test('revert-attempt: a folder with tracked files only and a tracked file in the way do not stop it', () => {
+  // The base has the file box, where HEAD has the tracked file box/a.txt, and the file leaf/k,
+  // where HEAD has the tracked file leaf.
+  const dir = checkout();
+  write(dir, 'box', 'file\n');
+  write(dir, 'leaf/k', 'k\n');
+  sh(dir, 'add', '-A');
+  sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'base');
+  const start = sh(dir, 'rev-parse', 'HEAD');
+  sh(dir, 'rm', '-q', 'box', 'leaf/k');
+  write(dir, 'box/a.txt', 'a\n');
+  write(dir, 'leaf', 'now a file\n');
+  sh(dir, 'add', '-A');
+  sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'attempt');
+  const got = call(dir, ['revert-attempt', '--base', start]);
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.equal(fs.readFileSync(path.join(dir, 'box'), 'utf8'), 'file\n');
+  assert.equal(fs.readFileSync(path.join(dir, 'leaf/k'), 'utf8'), 'k\n');
+  assert.equal(sh(dir, 'status', '--porcelain'), '');
+});
+
+test('revert-attempt: a tracked file that HEAD has in another case does not stop it', {
+  skip: foldsNames('caseprobe', 'CASEPROBE') ? false : NO_FOLD,
+}, () => {
+  const dir = checkout();
+  write(dir, 'foo', 'file\n');
+  sh(dir, 'add', '-A');
+  sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'base');
+  const start = sh(dir, 'rev-parse', 'HEAD');
+  sh(dir, 'rm', '-q', 'foo');
+  write(dir, 'Foo', 'file\n');
+  sh(dir, 'add', '-A');
+  sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'attempt');
+  const got = call(dir, ['revert-attempt', '--base', start]);
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.ok(fs.readdirSync(dir).includes('foo'));
+  assert.ok(!fs.readdirSync(dir).includes('Foo'));
+});
+
+test('revert-attempt: a nested repository at a parent of an added path stops it, and its files stay', () => {
+  const { dir, start } = stopped('ign16/f', 'ign16', 'ign16/g', (made) => {
+    write(made, 'ign16/g', 'one\n');
+    sh(path.join(made, 'ign16'), 'init', '-q');
+    sh(path.join(made, 'ign16'), 'add', 'g');
+    sh(path.join(made, 'ign16'), '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'x');
+    write(made, 'ign16/g', 'mine\n');
+  });
+  assert.equal(fs.readFileSync(path.join(dir, 'ign16/g'), 'utf8'), 'mine\n');
+  fs.rmSync(path.join(dir, 'ign16'), { recursive: true, force: true });
+  assert.equal(call(dir, ['revert-attempt', '--base', start]).status, 0);
+});
+
+const TAKE = 'Take each untracked or ignored file that the base has out of the checkout, then run again.';
+const BAD_NAME = Buffer.from([0x62, 0xff, 0x63]);
+// The first line when reset fails after it wrote some files.
+const RESET_FAILED = "Run git status, then git reset --hard HEAD if the changes are only the revert's.";
+
+// withBadName returns a checkout that HEAD has, and a commit on it that adds the file with the
+// name, BAD_NAME by default, built with git plumbing: that name is no UTF-8, and a file system may
+// refuse it.
+function withBadName(name = BAD_NAME) {
+  const dir = checkout();
+  write(dir, '.gitignore', '.qory/\nb*\n');
+  sh(dir, 'add', '-A');
+  sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'start');
+  const index = path.join(tmp, `index-${count}`);
+  const env = { ...process.env, GIT_INDEX_FILE: index, GIT_AUTHOR_NAME: 't', GIT_COMMITTER_NAME: 't',
+    GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_EMAIL: 't@example.com' };
+  const plumbing = (input, ...args) => {
+    const ran = childProcess.spawnSync('git', ['-C', dir, ...args], { env, input });
+    assert.equal(ran.status, 0, `git ${args.join(' ')}: ${ran.stderr}`);
+    return ran.stdout.toString().trim();
+  };
+  plumbing('', 'read-tree', 'HEAD');
+  const blob = plumbing('data\n', 'hash-object', '-w', '--stdin');
+  plumbing(Buffer.concat([Buffer.from(`100644 ${blob}\t`), name, Buffer.from('\n')]),
+    'update-index', '--index-info');
+  const tree = plumbing('', 'write-tree');
+  return { dir, base: plumbing('', 'commit-tree', tree, '-p', 'HEAD', '-m', 'adds a file') };
+}
+
+// holdsBadName reports whether the file system of the tests holds a file with the name BAD_NAME.
+// It tries in a new folder, so that it never removes a file of a checkout.
+function holdsBadName() {
+  const probe = fs.mkdtempSync(path.join(tmp, 'name-'));
+  try {
+    fs.writeFileSync(Buffer.concat([Buffer.from(`${probe}/`), BAD_NAME]), 'x');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+test('revert-attempt: a base that adds a name that is not UTF-8 does not stop the revert when the checkout lacks that name', () => {
+  const { dir, base } = withBadName();
+  const got = call(dir, ['revert-attempt', '--base', base]);
+  assert.notEqual(got.lines[0], TAKE);
+  if (holdsBadName()) {
+    assert.equal(got.status, 0, got.out + got.err);
+    assert.equal(fs.readFileSync(Buffer.concat([Buffer.from(`${dir}/`), BAD_NAME]), 'utf8'), 'data\n');
+  }
+});
+
+test('revert-attempt: a name that is not UTF-8 that the checkout has stops it', (t) => {
+  const { dir, base } = withBadName();
+  if (!holdsBadName()) {
+    t.skip('this file system holds no name that is not UTF-8');
+    return;
+  }
+  fs.writeFileSync(Buffer.concat([Buffer.from(`${dir}/`), BAD_NAME]), 'mine\n');
+  const got = call(dir, ['revert-attempt', '--base', base]);
+  assert.equal(got.status, 3, got.out + got.err);
+  assert.equal(got.lines[0], TAKE);
+});
+
+test('revert-attempt: a name over the limit of the file system exits 3 with git\'s error, and HEAD stays', () => {
+  // No file with such a name can exist, so the guard finds nothing in the way; reset then fails.
+  const { dir, base } = withBadName(Buffer.from('b'.repeat(300)));
+  const head = sh(dir, 'rev-parse', 'HEAD');
+  const got = call(dir, ['revert-attempt', '--base', base]);
+  assert.equal(got.status, 3, got.out + got.err);
+  assert.equal(got.lines[0], RESET_FAILED);
+  assert.match(got.lines[1], /^ {2}git reset failed: /);
+  assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
+});
+
+test('revert-attempt: a folder nested deeper than a path may be stops it, with no stack trace', () => {
+  // Under src/b, which the base adds as a file, the checkout has 25 folders of 200 characters
+  // each, more than any path may hold, so the lookup of the deepest one fails on its name.
+  const name = 'n'.repeat(200);
+  const levels = 25;
+  const home = process.cwd();
+  const { dir } = stopped('src/b', 'src/b', 'src/b/deep', (made) => {
+    try {
+      process.chdir(path.join(made, 'src'));
+      fs.mkdirSync('b');
+      process.chdir('b');
+      for (let at = 0; at < levels; at += 1) {
+        fs.mkdirSync(name);
+        process.chdir(name);
+      }
+      fs.writeFileSync('keep', 'mine\n');
+    } finally {
+      process.chdir(home);
+    }
+  });
+  // The tree is removed one level at a time, as no call takes its whole path.
+  try {
+    process.chdir(path.join(dir, 'src/b'));
+    for (let at = 0; at < levels; at += 1) process.chdir(name);
+    fs.unlinkSync('keep');
+    for (let at = 0; at < levels; at += 1) {
+      process.chdir('..');
+      fs.rmdirSync(name);
+    }
+  } finally {
+    process.chdir(home);
+  }
+});
+
+test('revert-attempt: a rebase in progress stops it, and HEAD stays', () => {
+  const { dir, start, head } = attempted();
+  for (const state of ['rebase-merge', 'rebase-apply']) {
+    const folder = path.resolve(dir, sh(dir, 'rev-parse', '--git-path', state));
+    fs.mkdirSync(folder);
+    const got = call(dir, ['revert-attempt', '--base', start]);
+    assert.equal(got.status, 3, got.out + got.err);
+    assert.equal(got.lines[0], 'End the rebase with git rebase --continue or --abort, then run again.');
+    assert.equal(got.lines[1], `  The git folder has ${state}, so the rebase is not done.`);
+    assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
+    fs.rmdirSync(folder);
+  }
+  assert.equal(call(dir, ['revert-attempt', '--base', start]).status, 0);
+});
+
+// resetShim returns the PATH with a program git in front. It writes the arguments of reset to the
+// file of SHIM_LOG, prints the text of SHIM_FAIL on stderr and exits 128 when that is set, and is
+// the real git otherwise.
+function resetShim() {
+  const real = childProcess.spawnSync('which', ['git'], { encoding: 'utf8' }).stdout.trim();
+  const bin = path.join(tmp, `shim-${count}`);
+  write(bin, 'git', `#!/bin/sh
+for each in "$@"; do
+  if [ "$each" = reset ]; then
+    printf '%s\\n' "$@" > "$SHIM_LOG"
+    if [ -n "$SHIM_FAIL" ]; then printf '%b' "$SHIM_FAIL" >&2; exit 128; fi
+  fi
+done
+exec ${real} "$@"
+`);
+  fs.chmodSync(path.join(bin, 'git'), 0o755);
+  return `${bin}:${process.env.PATH}`;
+}
+
+test('revert-attempt: the line of a failed reset is the first line of git that is no hint', () => {
+  const { dir, start, head } = attempted();
+  const SHIM_FAIL = "hint: Support for <GIT_DIR>/info/grafts is deprecated\n" +
+    "error: Entry 'src/a.js' not uptodate. Cannot merge.\nfatal: Could not reset index file.\n";
+  const got = call(dir, ['revert-attempt', '--base', start], { env: { PATH: resetShim(),
+    SHIM_LOG: path.join(tmp, 'unused-log'), SHIM_FAIL } });
+  assert.equal(got.status, 3, got.out + got.err);
+  assert.equal(got.lines[0], RESET_FAILED);
+  assert.equal(got.lines[1], "  git reset failed: error: Entry 'src/a.js' not uptodate. Cannot merge.");
+  assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
+});
+
+test('revert-attempt: the line of a failed reset skips a blank line of git', () => {
+  const { dir, start } = attempted();
+  const got = call(dir, ['revert-attempt', '--base', start], { env: { PATH: resetShim(),
+    SHIM_LOG: path.join(tmp, 'unused-log'), SHIM_FAIL: "\n  \nerror: Entry 'src/a.js' not uptodate.\n" } });
+  assert.equal(got.status, 3, got.out + got.err);
+  assert.equal(got.lines[1], "  git reset failed: error: Entry 'src/a.js' not uptodate.");
+});
+
+test('revert-attempt: reset does not recurse into submodules', () => {
+  const { dir, start } = attempted();
+  const log = path.join(tmp, `reset-log-${count}`);
+  const got = call(dir, ['revert-attempt', '--base', start], { env: { PATH: resetShim(), SHIM_LOG: log } });
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.ok(fs.readFileSync(log, 'utf8').includes('-c\nsubmodule.recurse=false\nreset\n'));
+});
+
+test('revert-attempt: a tracked file under .qory that HEAD and the base share, with a change, stops it', () => {
+  for (const assumed of [false, true]) {
+    const dir = checkout();
+    const commit = (message) => sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com',
+      'commit', '-q', '-m', message);
+    write(dir, '.qory/x', 'one\n');
+    sh(dir, 'add', '-f', '.qory/x');
+    commit('base');
+    const start = sh(dir, 'rev-parse', 'HEAD');
+    write(dir, 'src/a.js', 'exports.add = (a, b) => b + a;\n');
+    sh(dir, 'add', '-A');
+    commit('attempt');
+    const head = sh(dir, 'rev-parse', 'HEAD');
+    if (assumed) sh(dir, 'update-index', '--assume-unchanged', '.qory/x');
+    write(dir, '.qory/x', 'mine\n');
+    const got = call(dir, ['revert-attempt', '--base', start]);
+    assert.equal(got.status, 3, `${assumed} ${got.out}${got.err}`);
+    assert.equal(got.lines[0], 'Commit or undo each change, then run revert-attempt again.');
+    assert.equal(got.lines[1], '  The checkout has 1 changed path, such as ".qory/x".');
+    assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
+    assert.equal(fs.readFileSync(path.join(dir, '.qory/x'), 'utf8'), 'mine\n');
+  }
+});
+
+test('revert-attempt: an untracked file under .qory is no change', () => {
+  const dir = checkout();
+  write(dir, '.gitignore', 'unrelated\n');
+  sh(dir, 'add', '.gitignore');
+  sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'start');
+  const start = sh(dir, 'rev-parse', 'HEAD');
+  write(dir, 'src/a.js', 'exports.add = (a, b) => b + a;\n');
+  sh(dir, 'add', 'src');
+  sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'attempt');
+  assert.match(sh(dir, 'status', '--porcelain'), /\.qory\//);
+  assert.equal(call(dir, ['revert-attempt', '--base', start]).status, 0);
+});
+
+// gitlink commits, on the checkout, the path sm as a submodule entry, as git writes it, with the
+// commit of the checkout as its id.
+function gitlink(dir) {
+  sh(dir, 'update-index', '--add', '--cacheinfo', `160000,${sh(dir, 'rev-parse', 'HEAD')},sm`);
+  sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'submodule');
+}
+
+test('revert-attempt: a path that is a submodule in HEAD or in the base stops it, whichever way', () => {
+  // The base has the file sm, HEAD has the submodule sm, and its folder holds a file that git
+  // does not list.
+  const into = checkout();
+  write(into, 'sm', 'file\n');
+  sh(into, 'add', '-A');
+  sh(into, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'base');
+  const start = sh(into, 'rev-parse', 'HEAD');
+  sh(into, 'rm', '-q', 'sm');
+  gitlink(into);
+  write(into, 'sm/secret.env', 'mine\n');
+  // The base lacks sm, HEAD has the submodule sm.
+  const out = checkout();
+  const before = sh(out, 'rev-parse', 'HEAD');
+  gitlink(out);
+  fs.mkdirSync(path.join(out, 'sm'));
+  // The base has the submodule sm, HEAD lacks it.
+  const gone = checkout();
+  gitlink(gone);
+  const kept = sh(gone, 'rev-parse', 'HEAD');
+  sh(gone, 'update-index', '--force-remove', 'sm');
+  sh(gone, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'drop');
+  for (const [dir, base] of [[into, start], [out, before], [gone, kept]]) {
+    const head = sh(dir, 'rev-parse', 'HEAD');
+    const got = call(dir, ['revert-attempt', '--base', base]);
+    assert.equal(got.status, 3, got.out + got.err);
+    assert.equal(got.lines[0], 'Report to a member: the revert cannot cross a submodule.');
+    assert.equal(got.lines[1], '  "sm" is a submodule in HEAD or in the base.');
+    assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
+  }
+  assert.equal(fs.readFileSync(path.join(into, 'sm/secret.env'), 'utf8'), 'mine\n');
+});
+
+test('revert-attempt: a tracked file under .qory with a change in the checkout stops it', () => {
+  const dir = checkout();
+  const commit = (message) => sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com',
+    'commit', '-q', '-m', message);
+  write(dir, '.qory/x', '1\n');
+  sh(dir, 'add', '-f', '.qory/x');
+  commit('base');
+  const start = sh(dir, 'rev-parse', 'HEAD');
+  write(dir, '.qory/x', '2\n');
+  sh(dir, 'add', '-f', '.qory/x');
+  commit('attempt');
+  const head = sh(dir, 'rev-parse', 'HEAD');
+  write(dir, '.qory/x', 'mine\n');
+  const got = call(dir, ['revert-attempt', '--base', start]);
+  assert.equal(got.status, 3, got.out + got.err);
+  assert.equal(got.lines[0], 'Commit or undo each change, then run revert-attempt again.');
+  assert.equal(got.lines[1], '  The checkout has 1 changed path, such as ".qory/x".');
+  assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
+  assert.equal(fs.readFileSync(path.join(dir, '.qory/x'), 'utf8'), 'mine\n');
+  write(dir, '.qory/x', '2\n');
+  assert.equal(call(dir, ['revert-attempt', '--base', start]).status, 0);
+  assert.equal(fs.readFileSync(path.join(dir, '.qory/x'), 'utf8'), '1\n');
+});
+
+// A folder that no one may read or search stops it: nothing can list what is in it. root reads
+// any folder.
+const ROOT = typeof process.getuid === 'function' && process.getuid() === 0;
+for (const [name, is, put] of [['read', 'out', 'out/keep'], ['search', 'd/f', 'd/x']]) {
+  test(`revert-attempt: a folder that no one may ${name} stops it`, { skip: ROOT && 'root may read each folder' }, () => {
+    const { dir, start, head } = ignoredBase(is, is.split('/')[0]);
+    write(dir, put, 'mine\n');
+    const folder = path.join(dir, put.split('/')[0]);
+    fs.chmodSync(folder, 0);
+    try {
+      const got = call(dir, ['revert-attempt', '--base', start]);
+      assert.equal(got.status, 3, got.out + got.err);
+      assert.equal(got.lines[0], TAKE);
+      assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
+    } finally {
+      fs.chmodSync(folder, 0o755);
+    }
+  });
+}
+
+test('revert-attempt: an ignored file that is a hard link to a tracked file that the base lacks does not stop it', () => {
+  const dir = checkout();
+  write(dir, '.gitignore', '.qory/\np\n');
+  write(dir, 'p', 'x\n');
+  sh(dir, 'add', '-f', '-A');
+  sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'base');
+  const start = sh(dir, 'rev-parse', 'HEAD');
+  sh(dir, 'rm', '-q', 'p');
+  write(dir, 'h', 'x\n');
+  sh(dir, 'add', 'h');
+  sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'attempt');
+  fs.linkSync(path.join(dir, 'h'), path.join(dir, 'p'));
+  const got = call(dir, ['revert-attempt', '--base', start]);
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.equal(fs.existsSync(path.join(dir, 'h')), false);
+  assert.equal(fs.readFileSync(path.join(dir, 'p'), 'utf8'), 'x\n');
+});
+
+test('revert-attempt: a HEAD with no commit exits 3', () => {
+  const { dir, start } = attempted();
+  sh(dir, 'checkout', '-q', '--orphan', 'empty');
+  sh(dir, 'rm', '-rfq', '.');
+  const got = call(dir, ['revert-attempt', '--base', start]);
+  assert.equal(got.status, 3, got.out + got.err);
+  assert.equal(got.lines[0], 'Commit once on this branch, then run revert-attempt again.');
 });
 
 // ---- run locked --------------------------------------------------------------------------
@@ -2795,7 +3501,7 @@ test('cap: a types or build command stops 60 seconds before the cap of the Bash 
   }
 });
 
-// ---- review round 2 of H-48 ------------------------------------------------------------
+// ---- scope and freeze with --inputs ----------------------------------------------------
 
 const IDENT = ['-c', 'user.name=t', '-c', 'user.email=t@example.com'];
 // The lines after the last finding on a committed path outside the scope, as printed.
@@ -3233,6 +3939,40 @@ function bcall(dir, argv, options = {}) {
 const outboxOf = (dir) => JSON.parse(fs.readFileSync(outboxPath(dir), 'utf8'));
 const reportOf = (dir) => fs.readFileSync(path.join(dir, '.qory/artifacts/build-report.md'), 'utf8');
 
+test('report-build: ## Replies has the reply of each done row of a fix, in the order of the ' +
+  'ledger', () => {
+  const { dir, ledger } = buildRepo();
+  ledger.steps[1].reply = { kind: 'disputed', reason: `The export is empty by design. ${
+    'x'.repeat(600)}` };
+  ledger.steps[2].reply = { kind: 'fixed', reason: 'The export writes one line per order.' };
+  ledger.steps.push({ ...ledger.steps[2], id: 'fix:f4', pass: 1, state: 'failed',
+    commit: undefined, reply: { kind: 'fixed', reason: 'Never shown.' } });
+  write(dir, '.qory/artifacts/.reports/build-ledger.json', JSON.stringify(ledger));
+  const got = bcall(dir, ['report-build']);
+  assert.equal(got.status, 0, got.out + got.err);
+  const replies = reportOf(dir).split('## Replies\n\n')[1].split('\n\n## Checks')[0]
+    .split('\n');
+  assert.equal(replies.length, 2, replies.join('\n'));
+  assert.ok(replies[0].startsWith('- f1, disputed: The export is empty by design. xxx'));
+  assert.equal([...replies[0]].length, '- f1, disputed: '.length + 500);
+  assert.equal(replies[1], '- f2, fixed: The export writes one line per order.');
+  const checked = call(dir, ['check', 'build-report', '--inputs', path.join(dir,
+    '.qory/in/inputs.json'), path.join(dir, '.qory/artifacts/build-report.md')]);
+  assert.equal(checked.status, 0, checked.out + checked.err);
+  // The render takes rows in the order given, any id, and replaces a text that the check of
+  // the report rejects.
+  const { LIBRARY } = require(path.join(MODULES,
+    'core/skills/running-a-workflow/lib/registry.cjs'));
+  const lib = { ...LIBRARY, ...require(path.join(SKILL, 'lib/documents.cjs'))(LIBRARY) };
+  const { repliesText } = require(path.join(SKILL, 'lib/report-build.cjs'))(lib);
+  const machine = lib.machinePattern('/home/dev');
+  assert.deepEqual(repliesText([], machine), ['None.']);
+  assert.deepEqual(repliesText([{ id: 'p2, "the colour"', word: 'fixed', text: 'Blue.' },
+    { id: 'f1', word: 'disputed', text: 'See /home/dev/notes.txt.' }], machine),
+  ['- p2, "the colour", fixed: Blue.', '- f1, disputed: a reply that the report cannot ' +
+    "contain; see the row's reply in the ledger"]);
+});
+
 test('report-build: a change and two fixes write an output that lists the three commits', () => {
   const left = 'Built it.\n\nLeft out:\n- Export of dates: nobody reads them yet.\n- Retry: the call never fails.\n\n## Next\n\nDone.';
   const { dir, commits } = buildRepo(left);
@@ -3263,7 +4003,7 @@ test('report-build: a change and two fixes write an output that lists the three 
   // Counts has the replays, the rounds and the returns, and no other row.
   assert.ok(text.includes(['## Review rounds', '', 'None.', '',
     'The result of the last round is in the review in Qory Apiary, not in this report.', '',
-    '## Checks', '', '| Check | Start | Head |', '|---|---|---|',
+    '## Replies', '', 'None.', '', '## Checks', '', '| Check | Start | Head |', '|---|---|---|',
     '| ac-1: tests/ac1.test.js | red | unknown |', '| ac-2: tests/ac2.test.js | red | unknown |',
     '', 'Full suite: unknown.', '', '## Counts', '', '| Count | Value |', '|---|---|',
     '| Replayed steps | 0 |', '| Review rounds | 0 |', '| Returns | 0 |', '', '## Not run', '',
@@ -3450,10 +4190,19 @@ function versionOf(dir, type, file, text) {
   write(dir, '.qory/artifacts/index.json', JSON.stringify(index));
 }
 
-const ROUND = (round) => ({ round, reviewers: [{ reviewer: 'code-reviewer', findings: [
+// LEDGER returns open-findings.json as qory writes it: each of findings, open, of the reviewer
+// code-reviewer in the stage build, unless the finding sets its source or state.
+const LEDGER = (round, findings) => ({ round, findings: findings.map((one) => ({ stage: 'build',
+  source: { kind: 'reviewer', name: 'code-reviewer' }, state: 'open', quote: 'q', problem: 'p',
+  fix: 'f', proof: '', disputed: false, replies: [], ...one })) });
+
+// ROUND has two findings of code-reviewer, one of the suite check, and one that is closed.
+const ROUND = (round) => LEDGER(round, [
   { id: 'f1', severity: 'blocking', point: 'A | in the point', proof: 'Line 1\nLine 2' },
-  { id: 'f2', severity: 'non-blocking', point: 'A second point' }] }, { reviewer: 'test-reviewer', findings: [] },
-  { reviewer: 'full-suite', findings: [{ id: 'f3', severity: 'blocking', point: 'The full suite failed.' }] }] });
+  { id: 'f2', severity: 'non-blocking', point: 'A second point' },
+  { id: 'f3', severity: 'blocking', point: 'The full suite failed.', stage: 'review',
+    source: { kind: 'check', name: 'suite' } },
+  { id: 'f4', severity: 'blocking', point: 'A fixed point', state: 'fixed' }]);
 
 test('report-build: the latest round is rendered, and the earlier rounds are copied byte for byte from the previous version', () => {
   const { dir } = buildRepo();
@@ -3463,8 +4212,16 @@ test('report-build: the latest round is rendered, and the earlier rounds are cop
   const got = bcall(dir, ['report-build', '--inputs', inputs]);
   assert.equal(got.status, 0, got.out + got.err);
   const text = reportOf(dir);
-  const rounds = text.split('## Review rounds\n\n')[1].split('\n\n## Checks')[0];
-  assert.equal(rounds, `${earlier}\n\n### Round 2\n\nReviewers: code-reviewer, test-reviewer.\n\n| Finding | Reviewer | Blocking | Proof |\n|---|---|---|---|\n| f1: A \\| in the point | code-reviewer | yes | Line 1 Line 2 |\n| f2: A second point | code-reviewer | no | none |\n| f3: The full suite failed. | full-suite | yes | none |\n\nThe result of the last round is in the review in Qory Apiary, not in this report.`);
+  const rounds = text.split('## Review rounds\n\n')[1].split('\n\n## Replies')[0];
+  assert.equal(rounds, [
+    `${earlier}\n\n### Round 2\n\nReviewers: code-reviewer.\n`,
+    '| Finding | Source | Blocking | Proof |',
+    '|---|---|---|---|',
+    '| f1: A \\| in the point | code-reviewer | yes | Line 1 Line 2 |',
+    '| f2: A second point | code-reviewer | no | none |',
+    '| f3: The full suite failed. | suite | yes | none |',
+    '\nThe result of the last round is in the review in Qory Apiary, not in this report.',
+  ].join('\n'));
   assert.match(text, /Review rounds: 2\. Ready/);
   assert.match(text, /\| Returns \| 2 \|/);
   // A later session with no open-findings.json keeps every round of the previous version.
@@ -3472,6 +4229,21 @@ test('report-build: the latest round is rendered, and the earlier rounds are cop
   fs.rmSync(path.join(path.dirname(none), 'open-findings.json'));
   assert.equal(bcall(dir, ['report-build', '--inputs', none]).status, 0);
   assert.match(reportOf(dir), /### Round 2\n\nOld round 2\./);
+  // An open-findings.json over 256 KB, 40 findings with a problem of 8,000 characters, renders.
+  const large = putRound(LEDGER(2, Array.from({ length: 40 }, (_, at) => ({ id: `f${at + 1}`,
+    severity: 'non-blocking', point: `Point ${at + 1}`, problem: 'x'.repeat(8000) }))));
+  assert.ok(fs.statSync(path.join(path.dirname(large), 'open-findings.json')).size > 256 * 1024);
+  const rendered = bcall(dir, ['report-build', '--inputs', large]);
+  assert.equal(rendered.status, 0, rendered.out + rendered.err);
+  assert.match(reportOf(dir), /\| f40: Point 40 \| code-reviewer \| no \|/);
+  // An open-findings.json one byte over 64 MiB, a sparse file, exits 3 with the fix first.
+  const big = putRound(ROUND(2));
+  fs.truncateSync(path.join(path.dirname(big), 'open-findings.json'), 64 * 1024 * 1024 + 1);
+  const over = bcall(dir, ['report-build', '--inputs', big]);
+  assert.equal(over.status, 3, over.out + over.err);
+  assert.equal((over.out + over.err).split('\n')[0], 'Shorten the findings file to at most ' +
+    '64 MiB: a larger file is not read.');
+  assert.match(over.out + over.err, /\n {2}"open-findings\.json" has 67108865 bytes\./);
 });
 
 test('check build-report: renders the tables again and refuses a table with one edited cell', () => {
@@ -3511,6 +4283,19 @@ test('check build-report: renders the tables again and refuses a table with one 
   const noLedger = check();
   assert.equal(noLedger.status, 0);
   assert.match(noLedger.err, /^The tables of the report were not checked: the artifact folder has no build-ledger\.json\.$/m);
+});
+
+test('check build-report: a criterion finding passes with software-factory', () => {
+  const { dir } = buildRepo();
+  assert.equal(call(dir, ['run', 'locked']).status, 0);
+  const inputs = putRound(LEDGER(1, [{ id: 'f1', severity: 'non-blocking', point: 'A point',
+    stage: 'verify', source: { kind: 'criterion', name: 'ac-1' } }]));
+  assert.equal(bcall(dir, ['report-build', '--inputs', inputs]).status, 0);
+  assert.ok(reportOf(dir).includes('| f1: A point | criterion ac-1 | no | none |'), reportOf(dir));
+  const file = path.join(dir, '.qory/artifacts/build-report.md');
+  const checked = call(dir, ['check', 'build-report', '--inputs', inputs, file]);
+  assert.equal(checked.status, 0, checked.out + checked.err);
+  assert.match(checked.err, /tables from the records/);
 });
 
 test('report-build: a model that fails the check of the report is unknown in Steps', () => {
@@ -3558,32 +4343,43 @@ function reportFor(round, left) {
 }
 
 test('report-build: a backslash before a pipe is escaped, an empty proof is none, and a long proof is cut like a point', () => {
-  const round = { round: 1, reviewers: [{ reviewer: 'code-reviewer', findings: [
+  const round = LEDGER(1, [
     { id: 'f1', severity: 'blocking', point: 'a\\|b', proof: '   ' },
     { id: 'f2', severity: 'blocking', point: 'Second', proof: '' },
-    { id: 'f3', severity: 'blocking', point: 'Third', proof: 'x'.repeat(600) }] }] };
+    { id: 'f3', severity: 'blocking', point: 'Third', proof: 'x'.repeat(600) }]);
   const { text } = reportFor(round);
   assert.ok(text.includes('| f1: a\\\\\\|b | code-reviewer | yes | none |'), text);
   assert.ok(text.includes('| f2: Second | code-reviewer | yes | none |'));
   assert.ok(text.includes(`| f3: Third | code-reviewer | yes | ${'x'.repeat(497)}... |`));
 });
 
-test('report-build: a round with a commit shows the frozen commit, and a round with no finding shows None.', () => {
-  const frozen = 'ab'.repeat(20);
-  const { text } = reportFor({ round: 1, commit: frozen,
-    reviewers: [{ reviewer: 'code-reviewer', findings: [] }] });
-  assert.ok(text.includes(`### Round 1\n\nFrozen commit: ${frozen}. Reviewers: code-reviewer.\n\nNone.\n\nThe result`), text);
+test('report-build: a round with no open finding shows None., and criteria and scenarios name ' +
+  'their kind', () => {
+  const { text } = reportFor(LEDGER(1, [{ id: 'f1', severity: 'blocking', point: 'Closed',
+    state: 'dismissed' }]));
+  assert.ok(text.includes('### Round 1\n\nNone.\n\nThe result'), text);
+  const kinds = reportFor(LEDGER(1, [
+    { id: 'f1', severity: 'blocking', point: 'Not met',
+      source: { kind: 'criterion', name: 'AC-3' } },
+    { id: 'f2', severity: 'blocking', point: 'Failed',
+      source: { kind: 'scenario', name: 'scenario-2' } },
+    { id: 'f3', severity: 'blocking', point: 'Hook',
+      source: { kind: 'hook', name: 'lint-hook' } }])).text;
+  assert.ok(kinds.includes(['| f1: Not met | criterion AC-3 | yes | none |',
+    '| f2: Failed | scenario scenario-2 | yes | none |', '| f3: Hook | lint-hook | yes | none |']
+    .join('\n')), kinds);
 });
 
 test('report-build: the closing line of an earlier version is left out of the earlier rounds', () => {
   const { dir } = buildRepo();
   const closing = 'The result of the last round is in the review in Qory Apiary, not in this report.';
   versionOf(dir, 'build-report', 'build-report.md', `## Summary\n\nx\n\n## Review rounds\n\n### Round 1\n\nOld round 1.\n\n${closing}\n\n## Counts\n\nx\n`);
-  const inputs = putRound({ round: 2, reviewers: [{ reviewer: 'code-reviewer', findings: [] }] });
+  const inputs = putRound(LEDGER(2, []));
   assert.equal(bcall(dir, ['report-build', '--inputs', inputs]).status, 0);
   const text = reportOf(dir);
   assert.equal(text.split(closing).length, 2);
-  assert.ok(text.includes(`### Round 1\n\nOld round 1.\n\n### Round 2\n\nReviewers: code-reviewer.\n\nNone.\n\n${closing}\n\n## Checks`), text);
+  assert.ok(text.includes('### Round 1\n\nOld round 1.\n\n### Round 2\n\nNone.\n\n' +
+    `${closing}\n\n## Replies`), text);
 });
 
 test('report-build: a left-out item loses hidden characters and is cut like a point, so that check build-report passes', () => {

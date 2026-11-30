@@ -1,6 +1,6 @@
 ---
 name: running-checks
-description: Load before you run a check of code or a locked check, check the write scope of a step, freeze a step, read the diff of a change, probe a planted fault, prove the commits of a fast-track change or check the dev container before the first demo of the app, in the main session of a Build or Verify workflow or in an agent that changes or reviews code. Contains the verbs run, scope, freeze, diff, probe, prove and preflight of the checks script, when each runs, what counts as red, and the time limits.
+description: Load before you run a check of code or a locked check, check the write scope of a step, freeze a step, read the diff of a change, probe a planted fault, prove the commits of a fast-track change, revert an attempt or check the dev container before the first demo of the app, in the main session of a Build or Verify workflow or in an agent that changes or reviews code. Contains the verbs run, scope, freeze, diff, probe, prove, revert-attempt and preflight of the checks script, when each runs, what counts as red, and the time limits.
 ---
 
 # Running checks
@@ -24,13 +24,16 @@ script as the section "Checks" of `running-a-workflow` describes, with these for
 <skill folder>/checks.cjs diff --from <commit>
 <skill folder>/checks.cjs probe <patch> targeted <path> [--inputs <path>]
     [--artifacts <folder>]
-<skill folder>/checks.cjs prove [--inputs <path>] [--base <commit>] [--artifacts <folder>]
+<skill folder>/checks.cjs prove --inputs <path> [--base <commit>] [--artifacts <folder>]
+<skill folder>/checks.cjs revert-attempt --base <commit>
 <skill folder>/checks.cjs preflight [--inputs <path>] [--artifacts <folder>]
+<skill folder>/checks.cjs film <id> [--inputs <path>] [--artifacts <folder>]
+<skill folder>/checks.cjs demo run <id> [--inputs <path>] [--artifacts <folder>]
 ```
 
 In a run, the prompt contains the path of the run's inputs, a file that ends in
 `/in/inputs.json`. Pass that path as `--inputs <path>` to each call of `run`, `scope`,
-`freeze`, `probe` and `preflight`. The script reads these from it:
+`freeze`, `probe`, `preflight`, `film` and `demo run`. The script reads these from it:
 
 - the time limits, when the file has them;
 - `qory.start_commits`, which `scope` and `freeze` use as the base, so that they check
@@ -38,6 +41,9 @@ In a run, the prompt contains the path of the run's inputs, a file that ends in
   with its commit at the start; a read-only repository has no entry;
 - `qory.start_artifacts`, the folder of the build plans that qory pulled at the start of
   the run, which every verb reads the build plan from, in place of the artifact folder.
+  `preflight`, `film` and `demo run` read no other folder in a run: each exits 3 without
+  `--inputs`, with an empty `qory.start_artifacts`, and with an `--artifacts` that is another
+  folder.
   When it is `""`, the run pulled no build plans at the start, and every verb reads the
   build plan from the artifact folder of the session.
 
@@ -46,7 +52,7 @@ Both start members are required: with `--inputs`, a file without `qory.start_com
 writes").
 
 `--artifacts <folder>` is the folder of the pulled build plans, for a call with no
-`--inputs`, such as qory's push step; in a run, give none, as `--inputs` has the folder.
+`--inputs`; qory's push step gives both. In a run, give none, as `--inputs` has the folder.
 `--plan` checks against the Files of every deliverable.
 
 In a run, give no `--base`: one that differs from the start commit exits 3. For a
@@ -68,11 +74,13 @@ the path of a test file.
 If the run started with no build plan, its folder lists none. Then `scope` and `freeze`
 count every changed path as outside, and exit 1 with "Push a build plan before you change
 files". An uncommitted path under `.qory` counts as none, as with a build plan, and a path
-under `.qory` in one of your commits is outside. With no changed path, they pass.
+under `.qory` in one of your commits is outside. With no changed path, they pass. On the
+fast track, `freeze` proves your commits in place of that check: see "The proof of the fast
+track". On the fast track, give `--inputs`, or `freeze` judges the change by the build plan.
 
 Before qory pushes, it runs `scope --plan` on a clean copy of your commits, outside your
-container, with the start commit and the build plan that it pulled. A commit with a path
-outside the Files of the build plan, or with a key, stops the push.
+container, with a copy of `inputs.json`, the start commit and the build plan that it pulled.
+A commit with a path outside the Files of the build plan, or with a key, stops the push.
 
 Run each verb as the user that owns the checkout. With git 2.32 or later, the script reads
 no global or system git config (an older git reads `~/.gitconfig`), so the script reads no
@@ -113,6 +121,10 @@ The commands come from the newest version of `build-plan` that the session pulle
 from a draft. With `--inputs`, they come from the newest version that qory pulled at the
 start of the run: a version pushed during the run counts from the next run on. Without
 `--inputs`, a change to the plan counts once the plan is pushed and pulled again.
+
+On the fast track, which has no build plan, `run lint` and `run build` read their commands
+from `## Commands` of the approved proposal that qory pulled at the start of the run. The
+proposal has no command for `run targeted` or `run types`: they exit 3.
 
 ## The locked checks
 
@@ -212,9 +224,17 @@ that starts with `Cause:` contains the cause, in the words of the line that ends
 ## Film
 
 `<skill folder>/checks.cjs film <id> --inputs <inputs>` stores the evidence of one scenario in
-`<folder>/.film/<id>/`. With the evidence film, it stores `<id>.mp4` and `<id>.vtt`; with
-the evidence pictures, it stores `<id>-step-<N>.png`, one for each step. Push the files of
-the scenario once, with the type that its evidence names:
+`<folder>/.film/<id>/`. With the evidence film and a film that fits one version of qory, it
+stores `<id>.mp4` and `<id>.vtt`. When the film is over the limit after the first encode, it
+keeps the frames, stores no film and exits 4: run `film recode <id>`, which stores the two
+files, exits 1 when the film is still over the limit, or exits 3 with "Kind: outside" when
+ffmpeg runs out of time. With the evidence pictures, it stores `<id>-step-<N>.png`, one for
+each step. A run that fails in a step after it recorded something exits 5 and keeps the film
+up to that step or the pictures before it, for the review: push no file of it. When ffmpeg
+runs out of time on that film, or the disk is full while the runner writes it, it exits 3 with
+"Kind: outside". A finding that ends with the line "Kind: outside" has a cause that no change
+to the repository repairs, and "Kind: setup" one that a change repairs. Push the files of the
+scenario once, with the type that fits its evidence:
 
 ```
 <qory> artifact push demo-video --name <id> \
@@ -377,11 +397,18 @@ isolation needs another user or a mount namespace.
 
 ## The proof of the fast track
 
-`prove` is the one entry point of the proof of a fast-track run: three calls run it.
-qory's push step runs `scope --plan` before the first push, and when the proposal in its
-folder is on the fast track, `scope --plan` proves the commits against the kind of `##
-Track` in place of the Files of a build plan; a failed proof exits 1 and stops every push.
-`check pull-request` and the end check run it in your session, and `prove` runs it by hand.
+The run is on the fast track only when `track` in `inputs.json` is `fast-track` and `##
+Track` of the approved proposal has a kind. Qory Apiary sets `track`, and you cannot
+change it. Without `--inputs`, with no `track` or with another value, the run is on the
+standard track, and the build plan counts.
+
+`prove` is the one entry point of the proof of a fast-track run. qory's push step runs
+`scope --plan` before the first push, and on the fast track `scope --plan` proves the
+commits against the kind of `## Track` in place of the Files of a build plan; a failed
+proof exits 1 and stops every push. `freeze` runs the same check in your session: it commits
+nothing on the fast track, so commit your change first, and an uncommitted change exits 1
+with "Commit the change, then freeze again." `check pull-request` and the end check run it
+in your session, and `prove` runs it by hand.
 The start commit is `--base`, else `qory.start_commits` of `inputs.json`: pass the
 `--inputs` path of the prompt, and no other `--base`. Run `prove` after your last commit.
 With the parsers missing from your machine, `check` and `end` write one line on stderr,
@@ -428,3 +455,21 @@ parsers are in `/opt/qory/parsers/node_modules` of qory's agent image; without t
 Each finding starts with the fix, such as "Take "<path>" out of the commits since the
 base", and the lines after it give the cause. Take the path out of the commits as the
 section "Scope" describes for `scope`, then run `prove` again.
+
+## The revert of an attempt
+
+`revert-attempt --base <commit>` makes one commit whose tree is the tree of `<commit>`, the
+commit where the work branch was cut, and moves HEAD to it. The commit has HEAD as its only
+parent, so the push needs no force. The index and the files match the new commit, so nothing is
+left uncommitted: each tracked file that `<commit>` lacks is removed, and an untracked ignored
+file that `<commit>` lacks stays. It exits 0 with the new commit on its last line. When HEAD has
+the tree of `<commit>` already and the checkout is clean, it makes no commit and exits 0 with the
+line "Nothing to revert", so a rerun after a crash goes on. It exits 3, with the fix on the first
+line, when the checkout has a change that is not committed (commit or undo it first; this
+includes any tracked file under `.qory`), when the branch has no commit, when a rebase is in
+progress (end it first), when the checkout already has a path that `<commit>` adds (an untracked
+or ignored file, link or folder with such an entry, or a nested repository: take it out of the
+checkout, since the revert would overwrite it; the lookup uses the file system, so its case and
+normalisation rules apply), when a path that HEAD and `<commit>` have different is a submodule on
+either side (a revert across a submodule stops: report to a member), and when `<commit>` is no
+commit of the checkout. It exits 2 for a `--base` that is not a full commit id.

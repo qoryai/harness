@@ -11,9 +11,10 @@ description: >-
   loads after running-a-workflow of core, and whose workflow-checks.cjs adds the checks of the
   software documents and of the types of Build and Verify, and is the program of each push
   check and of the scope check of build-plan; the skill running-checks, with the verbs run,
-  scope, freeze, diff, probe and prove of the checks script, where prove takes --inputs,
-  --base and --artifacts; the skills writing-specs and checking-specs; the agents spec-writer and
-  spec-reviewer; the workflow-write-technical-decisions skill, which orchestrates one ticket's
+  scope, freeze, diff, probe, prove and revert-attempt of the checks script, where prove takes
+  --inputs, --base and --artifacts and revert-attempt takes --base; the skills writing-specs
+  and checking-specs; the agents spec-writer and spec-reviewer; the
+  workflow-write-technical-decisions skill, which orchestrates one ticket's
   decision record; the skills writing-decisions and checking-decisions; the agents
   decision-writer and decision-reviewer; the workflow-make-mockups skill, which orchestrates
   one ticket's clickable mockup; the skills designing-mockups, which has the render script,
@@ -22,17 +23,19 @@ description: >-
   skills writing-demo-scenarios and checking-demo-scenarios; the agents scenario-writer and
   scenario-reviewer; the workflow-shape-a-ticket skill, which orchestrates one ticket's Shape
   stage through those four workflows; the skills planning-shape and checking-shape; the agents
-  shape-planner and shape-reviewer; the workflow-plan-the-build skill, which orchestrates
-  one ticket's build plan; the skills planning-builds and checking-build-plans; the skill
-  judging-findings, which defines a blocking finding of a change; the agents build-planner and
-  plan-reviewer; the workflow-write-acceptance-checks skill, which orchestrates one ticket's
-  acceptance checks and their lock; the skills writing-acceptance-checks and
+  shape-planner and shape-reviewer; the workflow-triage-review skill, which sorts the feedback
+  of a person on one ticket's change; the skill sorting-feedback; the agent feedback-triager;
+  the workflow-plan-the-build skill, which orchestrates one ticket's build plan; the skills
+  planning-builds and checking-build-plans; the skill judging-findings, which defines a
+  blocking finding of a change; the agents build-planner and plan-reviewer; the
+  workflow-write-acceptance-checks skill, which orchestrates one ticket's acceptance checks
+  and their lock; the skills writing-acceptance-checks and
   checking-acceptance-checks; the agents acceptance-check-writer and check-reviewer; the
   workflow-review-changes skill, the review session of one ticket's Build run, which starts
-  the reviewers as its agents, decides the round from their reports and the result of the
-  full suite, and records passed or changes-requested; the skills checking-code,
-  checking-tests, checking-acceptance and writing-submissions; the agents code-reviewer,
-  test-reviewer and acceptance-reviewer, the reviewers of a change; the agent
+  the reviewers as its agents and prints the findings that are open after the round, while
+  qory posts their reports and sends the verdict, passed or changes-requested; the skills
+  checking-code, checking-tests, checking-acceptance and writing-submissions; the agents
+  code-reviewer, test-reviewer and acceptance-reviewer, the reviewers of a change; the agent
   submission-writer, which writes the title and the text of the draft pull request;
   the skills checking-security, checking-data-changes and checking-failure-handling; the
   agents security-reviewer, data-reviewer and failure-reviewer, which start only for a
@@ -46,19 +49,25 @@ description: >-
   debugging-failures and making-small-changes; the agents software-developer and
   software-debugger, which fill the roles developer and debugger; the skills
   checking-tampering and judging-criteria and the agents tamper-reviewer and
-  verification-reviewer, the reviewers of Verify; the verb matrix of the checks script,
-  which writes the draft verification of Verify from the records of the run; and the skill
-  workflow-verify-a-ticket, which runs Verify as a review session.
+  verification-reviewer, the reviewers of Verify; the skills writing-walkthroughs and
+  checking-walkthroughs and the agents walkthrough-writer and walkthrough-reviewer, which
+  write and review the walkthrough of Verify, where the group role walkthrough-reviewers has
+  the reviewer; the verb matrix of the checks script, which writes the draft verification of
+  Verify from the records of the run; the verb files, which writes the list of the changed
+  files of the pull request; the skill workflow-verify-a-ticket, which runs Verify as a
+  review session; and the skill workflow-capture-demos, which films the demo scenarios and
+  stores their demo evidence, with the skill checking-demos and the agent demo-reviewer,
+  which judges the frames.
 roles:
   agents:
     reviewers: many
     verify-reviewers: many
+    walkthrough-reviewers: many
 provides:
   agents:
-    explorer: code-explorer
+    # The report check at a run's end expects a report of spec-reviewer for a spec, so this
+    # module keeps the role, and the stack does not bind it.
     spec-review: spec-reviewer
-    developer: software-developer
-    debugger: software-debugger
     # code-reviewer, test-reviewer and acceptance-reviewer have no paths key, so each counts
     # for every change. shortcut: the paths of the other three match path names and case,
     # read no file and cannot leave one out, so a text file in a listed folder starts a
@@ -66,6 +75,7 @@ provides:
     reviewers: [code-reviewer, test-reviewer, acceptance-reviewer, security-reviewer,
       data-reviewer, failure-reviewer]
     verify-reviewers: [tamper-reviewer, verification-reviewer]
+    walkthrough-reviewers: [walkthrough-reviewer]
 push_checks:
   - type: proposal
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, proposal]
@@ -83,17 +93,17 @@ push_checks:
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, pull-request]
   - type: build-plan
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, build-plan]
-    reads: [acceptance-criteria]
+    reads: [acceptance-criteria, acceptance-lock, questions]
   - type: build-report
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, build-report]
   - type: build-ledger
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, build-ledger]
   - type: acceptance-lock
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, acceptance-lock]
-    reads: [acceptance-criteria]
+    reads: [acceptance-criteria, questions]
   - type: demo-script
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, demo-script]
-    reads: [demo-scenarios]
+    reads: [demo-scenarios, build-ledger]
   - type: demo-evidence
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, demo-evidence]
     reads: [demo-script]
@@ -105,12 +115,18 @@ push_checks:
     reads: [demo-script]
   - type: verification
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, verification]
-    reads: [acceptance-criteria]
+    reads: [acceptance-criteria, acceptance-lock, questions]
   - type: walkthrough
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, walkthrough]
-    reads: [verification, acceptance-criteria]
-# The check of what a write workflow's session may push, for `plan: build-plan`. The command
-# takes --base <start commit> --artifacts <folder> last. It checks each path of the commits since
-# the base against the Files of the build plan, and scans the commits for keys and repositories.
+    reads: [verification, acceptance-criteria, acceptance-lock, questions]
+  - type: feedback
+    command: [skills/running-a-software-workflow/workflow-checks.cjs, push, feedback]
+    reads: [acceptance-criteria, questions]
+# The check of what a write workflow's session may push, for `plan: build-plan` and
+# `plan: proposal`. qory adds --inputs <inputs.json> --base <start commit> --artifacts <folder>
+# after the command. It checks each path of the commits since the base against the Files of the
+# build plan, or on the fast track proves the commits against the kind of the approved proposal,
+# and scans the commits for keys and repositories.
 scope_checks:
   build-plan: [skills/running-a-software-workflow/workflow-checks.cjs, scope, --plan]
+  proposal: [skills/running-a-software-workflow/workflow-checks.cjs, scope, --plan]

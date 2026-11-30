@@ -2,7 +2,7 @@ apiVersion: qory.dev/v1alpha1
 name: Software factory
 summary: Agents change code in your repositories. Each ticket needs a repository.
 description: |-
-  Each ticket comes from a work source, such as an issue tracker. Agents take the ticket through the stages, and at the end of each stage a member approves the result before the next stage starts. Changes go to your repositories through the destination you connect.
+  Each ticket comes from a work source, such as an issue tracker. Agents take the ticket through the stages. A member approves the result of each stage before the next stage starts, except Build, whose approval Qory Apiary records with no member after a clean review, or with the member who accepts an escalation. Changes go to your repositories through the destination you connect.
 
   You connect: where work comes from, where changes go, and a model.
 type: qory.software
@@ -59,14 +59,48 @@ process:
     - id: st_6ns22c4pav
       name: Build
       description: >-
-        Agents change the code in the target's repositories so that it meets the
-        spec. The stage ends with the change committed on one branch in each repository.
-      inputs: []
-      sequence: []
+        Agents plan the change and write acceptance checks that fail on the code as it is.
+        Then they change the code and review it, with at most 3 rounds of review and fixes.
+        Before each review, the full test suite runs. The stage ends with a draft at the
+        destination you connect and a build report. Qory Apiary then records the stage's
+        approval with no member after a clean review, or with the member who accepts an
+        escalation.
+      shared_run: true
+      inputs:
+        - type: proposal
+          required: true
+        - type: spec
+          required: true
+        - type: acceptance-criteria
+          required: true
+        - type: demo-scenarios
+          required: false
+      sequence:
+        - workflow: plan-the-build
+          when: {input: acceptance-criteria, changed: true}
+        - workflow: write-acceptance-checks
+          when: {input: acceptance-criteria, changed: true}
+        - loop:
+            rounds: 3
+            body:
+              - workflow: implement-changes
+              - workflow: review-changes
       outputs:
         - type: pull-request
           required: true
-      gate: {kind: person, approvers: members}
+        - type: questions
+          required: false
+        - type: build-report
+          required: true
+        - type: build-plan
+          required: false
+        - type: acceptance-lock
+          required: false
+        - type: build-ledger
+          required: false
+        - type: demo-script
+          required: false
+      gate: {kind: none}
     - id: st_m1mqbeywdg
       name: Verify
       description: >-
@@ -113,9 +147,9 @@ process:
     - id: st_k9kpv17xmy
       name: Release
       description: >-
-        Agents send the change through the destination you connect, for example
-        as a pull request for the run's target. The stage ends when the destination has
-        the change.
+        Build sends the change to the destination you connect, as a draft in each
+        repository. A member reviews each draft there and merges it. The stage ends when
+        the destination has the change for each repository.
       inputs: []
       sequence: []
       outputs: []
@@ -129,6 +163,7 @@ artifact_types:
   - name: walkthrough
   - name: decision-record
   - name: proposal
+  - name: questions
   - name: spec
     base_view: document
     size_limit: 1048576
@@ -418,6 +453,27 @@ artifact_types:
                 "type": "string",
                 "maxLength": 8192
               },
+              "reply": {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "reason"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "fixed",
+                      "disputed"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                }
+              },
               "replays": {
                 "type": "integer",
                 "minimum": 0,
@@ -612,6 +668,10 @@ artifact_types:
                 "minLength": 1,
                 "maxLength": 64,
                 "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              "sha256": {
+                "description": "The SHA-256 of each live criterion, by criterion id.",
+                "type": "object"
               }
             }
           },
@@ -665,6 +725,9 @@ artifact_types:
                 "$ref": "#/$defs/path"
               },
               "sha256": {
+                "$ref": "#/$defs/sha256"
+              },
+              "criterion_sha256": {
                 "$ref": "#/$defs/sha256"
               },
               "command": {
@@ -1044,11 +1107,6 @@ artifact_types:
               "setup"
             ]
           },
-          "retries": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 1
-          },
           "script": {
             "$ref": "#/$defs/version"
           },
@@ -1204,6 +1262,148 @@ artifact_types:
             "description": "One line of text: no control character, no U+2028 or U+2029, and no Cf character but U+200C and U+200D (emoji joiners).",
             "type": "string",
             "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\u00ad\u0600-\u0605\u061c\u06dd\u070f\u0890\u0891\u08e2\u180e\u200b\u200e\u200f\u2028-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\U000110bd\U000110cd\U00013430-\U0001343f\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0001\U000e0020-\U000e007f]*$"
+          }
+        }
+      }
+  - name: feedback
+    base_view: structured
+    size_limit: 1048576
+    max_files: 1
+    withdrawable: false
+    # The same JSON Schema is in running-a-software-workflow/schemas/feedback.schema.json.
+    json_schema:
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "Feedback",
+        "description": "What people asked for after they saw the change, sorted into points. A version keeps every source and point of the version before it.",
+        "type": "object",
+        "required": [
+          "sources",
+          "points"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "sources": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": {
+              "$ref": "#/$defs/source"
+            }
+          },
+          "points": {
+            "type": "array",
+            "maxItems": 999,
+            "items": {
+              "$ref": "#/$defs/point"
+            }
+          }
+        },
+        "$defs": {
+          "source": {
+            "type": "object",
+            "required": [
+              "kind",
+              "id",
+              "at",
+              "text"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "note",
+                  "comment",
+                  "answer"
+                ]
+              },
+              "id": {
+                "$ref": "#/$defs/source_id"
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time",
+                "maxLength": 40,
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9:.]+([Zz]|[+-][0-9]{2}:[0-9]{2})$"
+              },
+              "by": {
+                "type": "string",
+                "$ref": "#/$defs/line",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "text": {
+                "type": "string",
+                "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/text",
+                "minLength": 1
+              }
+            }
+          },
+          "point": {
+            "type": "object",
+            "required": [
+              "id",
+              "source",
+              "quote",
+              "sort",
+              "change"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^p[1-9][0-9]{0,2}$"
+              },
+              "source": {
+                "$ref": "#/$defs/source_id"
+              },
+              "quote": {
+                "type": "string",
+                "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/text",
+                "minLength": 1
+              },
+              "sort": {
+                "enum": [
+                  "fix",
+                  "criterion-change",
+                  "question"
+                ]
+              },
+              "output": {
+                "enum": [
+                  "acceptance-criteria",
+                  "demo-scenarios"
+                ]
+              },
+              "item": {
+                "type": "string",
+                "pattern": "^(ac|scenario)-[1-9][0-9]{0,3}$"
+              },
+              "change": {
+                "type": "string",
+                "$ref": "#/$defs/line",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "reply": {
+                "type": "string",
+                "$ref": "#/$defs/line",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "question": {
+                "type": "string",
+                "pattern": "^q[1-9][0-9]{0,3}$"
+              }
+            }
+          },
+          "source_id": {
+            "description": "The id of the note: gd_, es_ or rc_ of a note, an_ of an answer. A comment or a reply with no id has cm_ and the first 16 hexadecimal digits of the SHA-256 of its at, a line feed and its text.",
+            "type": "string",
+            "pattern": "^(gd|es|an|rc)_[0-9a-z]{1,32}$|^cm_[0-9a-f]{16}$"
+          },
+          "line": {
+            "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/line"
           }
         }
       }
