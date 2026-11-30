@@ -75,14 +75,18 @@ proposal, and the fix of each open finding.
 5. Do "Pictures".
 6. Commit the change with the two commands of "The end", with the exact change as the
    message. The proof reads only commits, so the checks of step 7 need the commit. When
-   the checkout has no change, make no commit and go on: step 7 judges the commits since
-   the start of the run.
+   the checkout has no change, make no commit and go on: step 7 proves the commits since
+   the start commit of this session, the commit in `qory.start_commits`. qory writes it
+   before each session, as the newest commit that it pushed.
 7. Run these calls, each in a separate Bash call, in this order:
    `<skill folder>/checks.cjs prove --inputs <inputs>`, `run lint --inputs <inputs>`,
    `run build --inputs <inputs>` and `freeze small-change --inputs <inputs>`. On the fast
-   track, `freeze` makes no commit: it proves the commits and scans them for keys. A call
-   that exits with 1 is red: do "A step that fails", and run no later call. With 2 or 3, end
-   as "Failures" of `running-a-workflow` lists for the checks script.
+   track, `freeze` makes no commit: it proves the commits and scans them for keys.
+   - When `prove` exits with 1 and its first line starts with "Commit the change of the
+     fast track", no commit lies between the start commit of this session and the head: do
+     "A session with no commit", and run no later call.
+   - Any other call that exits with 1 is red: do "A step that fails", and run no later call.
+   - With 2 or 3, end as "Failures" of `running-a-workflow` lists for the checks script.
 8. Run `step end small-change done --report <file>`, as "The build ledger" lists, with the
    report of the developer and `--attempt <agent>,developer,thinking`.
 
@@ -98,6 +102,23 @@ that show the change in the line "Pages:" of its report.
 3. With 0, the pictures are in `<folder>/.film/pages/`. With any other exit, 2, 3 and 4
    too, the run has no picture: go on with the step. No exit of this call ends the run or
    fails the step.
+
+## A session with no commit
+
+Do this section only for the first line of `prove` that step 7 of "The step" lists, never
+because step 6 made no commit. When a session starts again after the commit and before
+`step end`, step 6 has nothing to commit, and the commit of the lost session still needs
+its proof and its report.
+
+- With an open finding of step 3 of "The order of the run", the developer fixed no
+  finding. Run `step end small-change done --report <file>`, with the report of the
+  developer and `--attempt <agent>,developer,thinking`. Skip "The submission", and do "The
+  end", with the line of `running-a-workflow` for a run that pushed nothing: "The build
+  report did not change, so the run pushed no new version." The review session of the round
+  reads the same commits again, and Qory Apiary passes the findings that stay open to a
+  member at its limit of rounds.
+- With no open finding, do "A step that fails", with the cause "the session changed no
+  file".
 
 ## A step that fails
 
@@ -141,9 +162,10 @@ Do this section after `step end small-change done`, and after "Replay small-chan
    - With 0, go on with step 3.
    - With exit 1 and a last line that starts with "Wrote no file: the proof", the commits
      of the run fail the proof: start no agent. After "Replay small-change", when the first
-     line starts with "Commit the change of the fast track", this run made no commit: write
-     no report, and do "The end". Otherwise end as "A step that fails" lists for `prove`,
-     without its `step end`.
+     line starts with "Commit the change of the fast track", this session has no commit:
+     write no report, and do "The end", with the line "The build report did not change, so
+     the run pushed no new version." Otherwise end as "A step that fails" lists for
+     `prove`, without its `step end`.
    - With any other exit 1, a rule of the text broke. Start
      ${qory:agents/submission-writer} again with each line that `report-build` printed
      quoted, at most twice, check its report as step 1 lists, and run `report-build --fast`

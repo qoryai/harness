@@ -25,6 +25,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the short build report and the outbox file, and the session checks and pushes
   `build-report`. It records no verdict: the review session comes next. No process entry
   starts the workflow yet.
+- In `make-a-small-change`, a session with no commit since its start commit is no failed
+  proof. qory writes the start commit before each session, so a later session that changes
+  no file has nothing to prove, and `prove` exits 1 with "Commit the change of the fast
+  track". With an open finding, the session then ends the step as `done`, writes no report
+  and ends with "The build report did not change, so the run pushed no new version.": the
+  review session runs again, and Qory Apiary passes the open findings to a member at its
+  limit of rounds. With no open finding, the step fails with the cause "the session changed
+  no file".
 - A change on the fast track that shows on a screen does not stop the run. The developer
   lists the pages that show the change in the line "Pages:" of its report, and the session
   runs `film pages` for them. A picture that cannot be taken ends nothing. `film pages`

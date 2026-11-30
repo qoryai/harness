@@ -4174,7 +4174,9 @@ verdict, because the review session judges the round. In this order:
    screen does not stop the fast track. At this commit `film pages` exits 3 there, because
    a proposal has no `serve` row and no App address.
 6. It commits the change. On the fast track, `prove` and `freeze` read only commits, and
-   `freeze` makes none.
+   `freeze` makes none. They read the commits since the start commit of the session in
+   `qory.start_commits`, which qory writes before each session as the newest commit that it
+   pushed. So the session of a later round proves only its fix.
 7. It runs `prove`, `run lint`, `run build` and `freeze small-change`, each with
    `--inputs`, and stops at the first call that exits 1.
 8. It runs `step end small-change done` with the report of the developer.
@@ -4196,6 +4198,22 @@ because <cause>, so the run pushed no build report." The cause is:
 
 The session starts no agent again, writes no text of the change and no report, and the commit
 stays on the branch. qory's scope check stops the push of a commit that fails the proof.
+
+A session with no commit since its start commit has nothing to prove: `prove` exits 1 with
+"Commit the change of the fast track: the commits since the base change no file." The
+session reads that first line, and not whether step 6 made a commit: a session that starts
+again after the commit has nothing to commit, and the commit of the lost session still
+needs its proof and its report.
+
+- With an open finding, the developer fixed none. The session ends the step as `done`,
+  writes no report and ends with "The build report did not change, so the run pushed no new
+  version." The review session reads the same commits again, and Qory Apiary passes the
+  findings that stay open to a member at its limit of rounds.
+- With no open finding, the step fails with the cause "the session changed no file".
+
+qory's push step runs no scope check for a session with no commit (qory `cmd/scopecheck.go`
+at `688b3fdd`), so the `scope --plan` call, which would exit 1 with the same line, never
+runs there.
 The session ends with the line of the pushed version, such as "The run pushed version 1 of
 the build report."
 

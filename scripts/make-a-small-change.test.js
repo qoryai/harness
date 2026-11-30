@@ -93,10 +93,27 @@ test('the session reads the approved proposal, starts the developer once and com
     '`run build --inputs <inputs>`', '`freeze small-change --inputs <inputs>`',
     '`step end small-change done --report <file>`');
   contains(step, 'On the fast track, `freeze` makes no commit');
-  contains(step, 'A call that exits with 1 is red: do "A step that fails", and run no later call.');
+  contains(step, 'Any other call that exits with 1 is red: do "A step that fails", and run no ' +
+    'later call.');
+  // A session with no commit since its start commit is no failed proof of a change: the first
+  // line of prove decides it, not whether step 6 made a commit.
+  contains(step, 'When `prove` exits with 1 and its first line starts with "Commit the change ' +
+    'of the fast track", no commit lies between the start commit of this session and the ' +
+    'head: do "A session with no commit", and run no later call.');
+  contains(step, 'step 7 proves the commits since the start commit of this session, the ' +
+    'commit in `qory.start_commits`.');
+  const none = section(WORKFLOW, 'A session with no commit');
+  contains(none, 'never because step 6 made no commit');
+  contains(none, 'Skip "The submission", and do "The end"');
+  contains(none, '"The build report did not change, so the run pushed no new version."');
+  contains(section(read(CORE, 'skills/running-a-workflow/SKILL.md'), 'The end'), 'end with "The <output> did not ' +
+    'change, so the run pushed no new version."');
+  contains(none, 'With no open finding, do "A step that fails", with the cause "the session ' +
+    'changed no file".');
   // Each call of the checks script on the change has the inputs of the run, which have the track.
+  // `prove` alone is the name of the verb in a sentence, not a call.
   for (const call of step.match(/`(?:<skill folder>\/checks\.cjs )?(?:prove|run lint|run build|freeze small-change|step begin small-change)[^`]*`/g)) {
-    assert.match(call, /--inputs <inputs>/, call);
+    if (call !== '`prove`') assert.match(call, /--inputs <inputs>/, call);
   }
   // The fast track has no command for these two, which exit 3 there.
   assert.doesNotMatch(WORKFLOW, /run types|run targeted|run locked/);
@@ -198,8 +215,8 @@ const TEXT_KIND = 'a text that the product shows';
 const CODE_KIND = 'a text value in a code file';
 
 // proposal returns an approved proposal on the fast track for the kind and the exact change,
-// with the commands that the run reads.
-const proposal = (kind, change) => `# Change the label of the button
+// with the commands that the run reads: a build command only with build set.
+const proposal = (kind, change, build) => `# Change the label of the button
 
 ## Summary
 
@@ -595,8 +612,11 @@ test('a changed button label in a code file passes with the short report and the
 // failedEnd does "A step that fails" of the skill for the red call with cause: step end failed,
 // no text of the change, and one run_again point with the line of "Failures" of
 // running-a-workflow. It asserts that the points check and the end check pass, that escalate
-// runs once, and that the run has no build report and no output file.
-function failedEnd(w, call, written, cause) {
+// runs once in this session, and that the session has no output file. Unless an earlier session
+// of w pushed a build report, it asserts that the work item has none.
+function failedEnd(w, call, written, cause, earlier = false) {
+  const verdicts = () => logOf(w).filter((one) => one.startsWith('run verdict'));
+  const before = verdicts().length;
   const failed = call('step', 'end', 'small-change', 'failed', '--report', written, '--attempt',
     DEVELOPER);
   assert.equal(failed.status, 0, failed.out + failed.err);
@@ -609,10 +629,10 @@ function failedEnd(w, call, written, cause) {
   assert.equal(checked.status, 0, checked.out + checked.err);
   const ended = call('end', w.artifacts, '--inputs', withOutput(w));
   assert.equal(ended.status, 0, ended.out + ended.err);
-  assert.deepEqual(logOf(w).filter((one) => one.startsWith('run verdict')),
-    [`run verdict escalate --points ${points}`]);
-  assert.equal(fs.existsSync(path.join(w.artifacts, 'build-report.md')), false);
+  assert.deepEqual(verdicts().slice(before), [`run verdict escalate --points ${points}`]);
   assert.equal(fs.existsSync(path.join(call.outbox, 'pull-request')), false);
+  if (earlier) return;
+  assert.equal(fs.existsSync(path.join(w.artifacts, 'build-report.md')), false);
   assert.equal(fs.existsSync(path.join(w.store, 'build-report')), false);
 }
 
@@ -716,11 +736,20 @@ test('no picture of a page can be taken on the fast track yet, and the session g
     DEVELOPER).status, 0);
 });
 
-test('a later session with an open finding runs the step as pass 2, and the report lists both commits', () => {
-  const w = work();
-  const first = passes(w, TEXT_KIND, [['locales/en.json', EN('OK')],
-    ['locales/de.json', DE('OK')]], 'Change the label "Go" to "OK"');
-  // The review found a finding: qory starts the next session with open-findings.json.
+// laterSession returns a session of w that starts after a push: as qory does before each
+// session, it writes the head, the newest commit that it pushed, as the start commit of the
+// inputs.
+function laterSession(w) {
+  const data = JSON.parse(read(w.inputs));
+  const head = git(w.repo, w.env, 'rev-parse', 'HEAD');
+  fs.writeFileSync(w.inputs, JSON.stringify({ ...data, qory: { ...data.qory,
+    start_commits: [{ path: w.repo, commit: head }] } }));
+  return session(w);
+}
+
+// openFinding writes open-findings.json of the inputs folder of w with one blocking finding of
+// the review, as qory writes it before the session of the next round, and returns its path.
+function openFinding(w) {
   const open = path.join(w.in, 'open-findings.json');
   fs.writeFileSync(open, JSON.stringify({ round: 1, findings: [{ id: 'f1', stage: 'review',
     source: { kind: 'reviewer', name: 'code-reviewer' }, severity: 'blocking', state: 'open',
@@ -728,7 +757,20 @@ test('a later session with an open finding runs the step as pass 2, and the repo
       '"Okay" there.', problem: 'The German file has the English word.',
     fix: 'Write "Okay" in the German file.', proof: 'failing input: locales/de.json line 2.',
     file: 'locales/de.json', line: 2, disputed: false, replies: [] }] }));
-  const call = session(w);
+  return open;
+}
+
+const NO_COMMIT = 'Commit the change of the fast track: the commits since the base change no file.';
+const versions = (w, type) => fs.readdirSync(path.join(w.store, type, 'main')).length;
+
+test('the session of round 2 fixes an open finding as pass 2, and its report is made on the commit of the fix', () => {
+  const w = work();
+  const first = passes(w, TEXT_KIND, [['locales/en.json', EN('OK')],
+    ['locales/de.json', DE('OK')]], 'Change the label "Go" to "OK"');
+  // The review found a finding: qory starts the next session with open-findings.json, at the
+  // commit that it pushed.
+  const open = openFinding(w);
+  const call = laterSession(w);
   const listed = call('findings', 'open', open);
   assert.equal(listed.status, 1, listed.out + listed.err);
   assert.match(listed.lines[0], /^Fix first: f1 \(blocking, from code-reviewer, locales\/de\.json:2\): /);
@@ -738,13 +780,106 @@ test('a later session with an open finding runs the step as pass 2, and the repo
     'step end.');
   const written = changed(w, call, [['locales/de.json', DE('Okay')]]);
   const commit = commitChange(w, 'Write "Okay" in the German file');
-  assert.deepEqual(checks(w, call).map(([verb, got]) => [verb, got.status]), [['prove', 0],
+  const ran = checks(w, call);
+  assert.deepEqual(ran.map(([verb, got]) => [verb, got.status]), [['prove', 0],
     ['run lint', 0], ['run build', 0], ['freeze small-change', 0]]);
+  // The proof reads the commits since the start commit of this session: the fix alone.
+  assert.equal(ran[0][1].lines.at(-1), `Passed: 1 changed path prove "${TEXT_KIND}".`);
   assert.equal(call('step', 'end', 'small-change', 'done', '--report', written, '--attempt',
     DEVELOPER).status, 0);
-  const { handoff } = submit(w, call);
-  assert.deepEqual(JSON.parse(fs.readFileSync(handoff, 'utf8')).steps,
-    [{ commit: first.commit, step: 'small-change' }, { commit, step: 'small-change' }]);
+  // submit asserts that report-build --fast and check build-report exit 0, and pushes.
+  const { handoff, report: built } = submit(w, call);
+  const sent = JSON.parse(fs.readFileSync(handoff, 'utf8'));
+  // The steps are the done rows of the ledger, so the commit of round 1 is among them. It lies
+  // before the start commit, and qory uses no step of a commit that the run did not make.
+  assert.deepEqual(sent.steps, [{ commit: first.commit, step: 'small-change' },
+    { commit, step: 'small-change' }]);
+  assert.ok(fs.readFileSync(built, 'utf8').startsWith('# Build report: Fast track\n\nThe change ' +
+    `is ${TEXT_KIND}, made on commit ${commit.slice(0, 12)}.\n`));
+  assert.equal(versions(w, 'build-report'), 2);
+  // qory's push step checks the same commits, with --base at the start of the session.
+  const pushed = call('scope', '--plan', ...I(w), '--base', first.commit, '--artifacts', w.start);
+  assert.equal(pushed.status, 0, pushed.out + pushed.err);
+  const ready = call('end', w.artifacts, '--inputs', withOutput(w));
+  assert.equal(ready.status, 0, ready.out + ready.err);
+});
+
+test('a session of round 2 that fixes no finding ends its step as done, with no report and no verdict', () => {
+  const w = work();
+  passes(w, TEXT_KIND, [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]],
+    'Change the label "Go" to "OK"');
+  const open = openFinding(w);
+  const call = laterSession(w);
+  assert.equal(begin(w, call, [open]).status, 0);
+  // The developer finds the finding untrue, and changes no file.
+  const written = report(w, 'software-developer', developerReport(w, ['none']));
+  assert.equal(call('report', 'software-developer', written).status, 0);
+  assert.equal(git(w.repo, w.env, 'status', '--porcelain', '--', ':/', ':!/.qory'), '');
+  // prove is red with the line of a session with no commit, so the session runs no later call.
+  const ran = checks(w, call);
+  assert.deepEqual(ran.map(([verb, got]) => [verb, got.status]), [['prove', 1]]);
+  assert.equal(ran[0][1].lines[0], NO_COMMIT);
+  contains(section(WORKFLOW, 'The step'), 'its first line starts with "Commit the change of ' +
+    'the fast track"');
+  const verdicts = logOf(w).filter((line) => line.startsWith('run verdict')).length;
+  // "A session with no commit": with an open finding, the step ends as done.
+  const ended = call('step', 'end', 'small-change', 'done', '--report', written, '--attempt',
+    DEVELOPER);
+  assert.equal(ended.status, 0, ended.out + ended.err);
+  assert.deepEqual(newest(w, 'build-ledger', 'build-ledger.json').steps.map((row) =>
+    [row.id, row.pass, row.state]), [['small-change', 1, 'done'], ['small-change', 2, 'done']]);
+  // No submission: the session writes no output file and pushes no version of the report.
+  const ready = call('end', w.artifacts, '--inputs', withOutput(w));
+  assert.equal(ready.status, 0, ready.out + ready.err);
+  assert.equal(fs.existsSync(path.join(call.outbox, 'pull-request')), false);
+  assert.equal(versions(w, 'build-report'), 1);
+  assert.equal(logOf(w).filter((line) => line.startsWith('run verdict')).length, verdicts);
+  assert.equal(fs.existsSync(path.join(w.artifacts, 'points.json')), false);
+});
+
+test('a later session with no commit and no open finding fails its step: the session changed no file', () => {
+  const w = work();
+  passes(w, TEXT_KIND, [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]],
+    'Change the label "Go" to "OK"');
+  // A member ran another round with a note, so the files of the step differ and it runs again.
+  const note = path.join(w.in, 'note.md');
+  fs.writeFileSync(note, 'Run it again.\n');
+  const call = laterSession(w);
+  const begun = begin(w, call, [note]);
+  assert.equal(begun.status, 0, begun.out);
+  assert.match(begun.lines.at(-1), /^Run small-change as pass 2: /);
+  // The change is made already, so the developer changes no file.
+  const written = report(w, 'software-developer', developerReport(w, ['none']));
+  assert.equal(call('report', 'software-developer', written).status, 0);
+  const ran = checks(w, call);
+  assert.deepEqual(ran.map(([verb, got]) => [verb, got.status]), [['prove', 1]]);
+  assert.equal(ran[0][1].lines[0], NO_COMMIT);
+  failedEnd(w, call, written, 'the session changed no file', true);
+  assert.equal(versions(w, 'build-report'), 1);
+});
+
+test('after a replay in a later session with no commit, the submission writes no report', () => {
+  const w = work();
+  passes(w, TEXT_KIND, [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]],
+    'Change the label "Go" to "OK"');
+  // The same files as in the first session: the step replays, and the session goes on with
+  // "The submission".
+  const call = laterSession(w);
+  const begun = begin(w, call);
+  assert.equal(begun.status, 0, begun.out);
+  assert.match(begun.lines.at(-1), /^Replay small-change from pass 1: /);
+  const built = call('report-build', '--fast', ...I(w));
+  assert.equal(built.status, 1, built.out);
+  assert.equal(built.lines[0], NO_COMMIT);
+  assert.equal(built.lines.at(-1), 'Wrote no file: the proof of the kind has 1 finding.');
+  // The skill ends such a session with no report and no point.
+  const text = section(WORKFLOW, 'The submission');
+  contains(text, 'After "Replay small-change", when the first line starts with "Commit the ' +
+    'change of the fast track", this session has no commit: write no report, and do "The end"');
+  assert.equal(fs.existsSync(path.join(call.outbox, 'pull-request')), false);
+  assert.equal(versions(w, 'build-report'), 1);
+  const ready = call('end', w.artifacts, '--inputs', withOutput(w));
+  assert.equal(ready.status, 0, ready.out + ready.err);
 });
 
 test('on the standard track the same session gets no short report', () => {
