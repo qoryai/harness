@@ -165,20 +165,16 @@ module.exports = (lib) => {
     return commands;
   }
 
-  // FAST_TRACK is the id of the fast track in the member track of inputs.json, as Qory Apiary
-  // sets it. Any other value, and no value, is the standard track, the stricter check.
-  // shortcut: short-path.json has the id fast, which "Fast track" in ## Track gives; compare
-  // with TRACK_LISTS.track once short-path.json has the id fast-track.
-  const FAST_TRACK = 'fast-track';
-
   // approvedTrack returns what the track of the run and ## Track of the approved proposal in
   // the folder of context say: null when the folder has no approved version of proposal, or no
   // proposal.md in it; else { fast, kind, change, text }, where text is proposal.md. fast is
   // true only when track, the member track of inputs.json, is fast-track and the first line of
   // ## Track is the fast track with a kind; kind and change are then the parts of that line,
-  // else null. After a switch to the standard track, ## Track still has the fast track, and the
-  // member track is standard. An approval of a cancelled or a withdrawn version is no approval
-  // (approvedNumber).
+  // else null. Both are compared with the track id of short-path.json (TRACK_LISTS.track),
+  // which Qory Apiary sets as the member track. Any other value, and no value, is the standard
+  // track, the stricter check. After a switch to the standard track, ## Track still has the
+  // fast track, and the member track is standard. An approval of a cancelled or a withdrawn
+  // version is no approval (approvedNumber).
   function approvedTrack(context, track) {
     const number = lib.approvedNumber(context, 'proposal');
     if (number === null) return null;
@@ -186,7 +182,8 @@ module.exports = (lib) => {
     if (!fs.existsSync(file)) return null;
     const text = readFile(file, `proposal version ${number}`).replace(/\r\n?/g, '\n');
     const line = lib.trackLine(text);
-    const form = track === FAST_TRACK && line && line.id === lib.TRACK_LISTS.track &&
+    const fast = lib.TRACK_LISTS.track;
+    const form = track === fast && line && line.id === fast &&
       /^: ([^ .][^.]*[^ .]|[^ .])\. (\S.*)$/.exec(line.rest);
     return form ? { fast: true, kind: form[1], change: form[2], text }
       : { fast: false, kind: null, change: null, text };

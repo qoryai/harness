@@ -4158,25 +4158,30 @@ test('report-build: a title with spaces after it is trimmed', () => {
 });
 
 // fastRepo returns a checkout of a fast-track run: docs/hours.md changes in one commit that
-// the ledger row small-change lists, the proposal that qory pulled at the start has track as its
-// ## Track, and inputs.json lists the start commit and the pulled folder.
+// the ledger row small-change lists, the approved proposal that qory pulled at the start has
+// track as its ## Track, and inputs.json lists the start commit, the pulled folder and run, the
+// member track that Qory Apiary sets; with null, the file has no such member.
 const PROPOSAL = (track) => `# Change the hours\n\n## Summary\n\nChange a text.\n\n## Track\n\n${track}\n`;
 function fastRepo({ track = 'Fast track: a document. Change the hours.\n\nReason: It keeps what ' +
-  'the product does.', file = 'docs/hours.md', report } = {}) {
+  'the product does.', file = 'docs/hours.md', report, run = 'fast-track' } = {}) {
   const dir = checkout();
   commitFiles(dir, 'hours', { 'docs/hours.md': 'Open from 8 to 20.\n' });
   const start = sh(dir, 'rev-parse', 'HEAD');
   const commit = commitFiles(dir, 'change', { [file]: 'Open from 9 to 20.\n' });
   const pulledTo = path.join(tmp, `pulled-${count}`);
   write(pulledTo, 'proposal/main/v1/proposal.md', PROPOSAL(track));
+  write(pulledTo, 'index.json', JSON.stringify({ artifacts: [{ type: 'proposal', name: 'main',
+    approved_version: 'ver_p1', newest_version: 1, versions: [{ id: 'ver_p1', number: 1,
+      writer: { kind: 'person' }, files: [] }] }] }));
   const ledger = { steps: [{ id: 'small-change', pass: 1, kind: 'small-change',
     workflow: 'make-a-small-change', inputs: 'a'.repeat(64), state: 'done', base: start, commit,
     attempts: [], replays: 0, started_at: T0, ended_at: T0, ...(report ? { report } : {}) }],
   escalations: [] };
   write(dir, '.qory/artifacts/.reports/build-ledger.json', JSON.stringify(ledger));
   write(dir, '.qory/artifacts/.reports/submission.md', TEXT);
-  write(dir, '.qory/in/inputs.json', JSON.stringify({ qory: { harness_extensions: {},
-    start_commits: [{ path: dir, commit: start }], start_artifacts: pulledTo } }));
+  write(dir, '.qory/in/inputs.json', JSON.stringify({ ...(run === null ? {} : { track: run }),
+    qory: { harness_extensions: {}, start_commits: [{ path: dir, commit: start }],
+      start_artifacts: pulledTo } }));
   return { dir, start, commit };
 }
 
@@ -4259,11 +4264,20 @@ test('report-build --fast: a proposal on the standard track, or none, exits 3 an
   assert.equal(empty.lines[0], 'Run report-build --fast in a run that pulled its artifacts.');
 });
 
-test('report-build --fast: a track with no kind exits 1', () => {
-  const { dir } = fastRepo({ track: 'Fast track.' });
-  const got = bcall(dir, ['report-build', '--fast']);
-  assert.equal(got.status, 1, got.out + got.err);
-  assert.equal(got.lines[0], 'Propose the standard track: ## Track names no kind of the fast track.');
+test('report-build --fast: only the track fast-track of the inputs and a kind in ## Track make the fast track', () => {
+  // The same proposal and commit pass with the member track fast-track (the tests before this
+  // one). With no member track, with standard, as after a switch to the standard track, with
+  // the id fast, and with a fast track that has no kind, the run is on the standard track.
+  for (const options of [{ run: null }, { run: 'standard' }, { run: 'fast' },
+    { track: 'Fast track.' }]) {
+    const { dir } = fastRepo(options);
+    const got = bcall(dir, ['report-build', '--fast']);
+    assert.equal(got.status, 3, JSON.stringify(options) + got.out + got.err);
+    assert.deepEqual(got.lines.slice(0, 2), ['Run report-build without --fast.',
+      '  The run is on the standard track: track of inputs.json is not fast-track, or ## Track ' +
+      'has no kind.']);
+    assert.equal(fs.existsSync(outboxPath(dir)), false);
+  }
 });
 
 test('report-build --fast: --fast comes first, beside --inputs alone, and never with --drop', () => {

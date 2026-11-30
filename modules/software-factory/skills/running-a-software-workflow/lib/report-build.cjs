@@ -325,8 +325,7 @@ module.exports = (lib) => {
   // change is <kind>, ## Not run and ## Left out. The caller has proved the kind, so each check
   // passed. Its short commit id has 12 characters, as the lines of the proof print it.
   //
-  // shortcut: the title says "Fast track", the id of the track in the texts of the report;
-  // process.yaml declares no track of that name yet. Replace it when the process declares one.
+  // The title says "Fast track", the name of the track fast-track in process.yaml.
   // shortcut: the opening has no line with the link to the draft. The link comes back only when
   // the delivery changes: qory sends the draft after the gate, so the session cannot know it.
   function renderFast(data, kind) {

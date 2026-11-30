@@ -4832,15 +4832,15 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   The same records give the same bytes, and the file ends with one newline. Without a
   ledger, the verb exits 3.
 
-  `report-build --fast` takes the track from the newest proposal in the folder of
-  `qory.start_artifacts` of the `inputs.json`, never from the artifact folder of the session,
-  and proves the commits since the start commit against its kind, as `prove` does. It writes
-  no file, removes an earlier outbox file and exits 1 with the findings of the proof, or
-  with the finding "Propose the standard track: ## Track names no kind of the fast track."
-  when `## Track` names no kind. It exits 3 with "Run report-build without --fast." for a
-  proposal on the standard track, with "Pull the proposal, then run report-build --fast
-  again." when the folder has no proposal, and with "Run report-build --fast in a run that
-  pulled its artifacts." when `qory.start_artifacts` is empty. With a proof that passes, it
+  `report-build --fast` takes the kind from `## Track` of the approved proposal in the folder
+  of `qory.start_artifacts` of the `inputs.json`, never from the artifact folder of the
+  session, and proves the commits since the start commit against that kind, as `prove` does.
+  It writes no file, removes an earlier outbox file and exits 1 with the findings of the
+  proof. It exits 3 with "Run report-build without --fast." for a run on the standard track:
+  `track` of the `inputs.json` is not `fast-track`, or `## Track` has no kind. It exits 3
+  with "Pull the proposal, then run report-build --fast again." when the folder has no
+  approved proposal, and with "Run report-build --fast in a run that pulled its artifacts."
+  when `qory.start_artifacts` is empty. With a proof that passes, it
   writes `build-report.md` with these parts, where `<kind>` is the kind words of `## Track`,
   such as `a document`:
   - the line `# Build report: Fast track`, and the line "The change is <kind>, made on commit

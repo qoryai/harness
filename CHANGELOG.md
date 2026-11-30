@@ -746,9 +746,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   session escalated. `check build-report` fails a fast-track report that lacks one of these
   sections, has them in another order, or has a first heading that does not start with
   "Checks that the change is ", and it still fails a standard-track report with text before
-  its first heading. `report-build --fast` takes the kind from the proposal in `qory.start_artifacts`,
-  proves the commits of the run against it, and with a finding writes no file and removes
-  an earlier outbox file. It writes the outbox file `pull-request.json` as the standard
+  its first heading. `report-build --fast` takes the kind from the approved proposal in
+  `qory.start_artifacts`, proves the commits of the run against it, and with a finding
+  writes no file and removes an earlier outbox file. It exits 3 with "Run report-build
+  without --fast." unless `track` of the `inputs.json` is `fast-track` and `## Track` has a
+  kind. It writes the outbox file `pull-request.json` as the standard
   form does. The report has no sentence on the review and no line with the link to the
   draft, which qory sends after the gate.
 - The type `submission` has the values and bounds of qory and of the change feed:

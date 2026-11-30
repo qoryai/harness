@@ -3,11 +3,11 @@
 // lib/report-build.cjs, so no agent types a result; checks.cjs check build-report renders
 // them again. report-build --drop only removes the output file.
 // report-build --fast writes the report of the fast track and the same output file. It takes
-// the kind from ## Track of the proposal in qory.start_artifacts, the folder that qory pulled
-// at the start, not from the artifact folder of the session, which the agent can write. It
-// proves the commits of the run against that kind first (lib/proof.cjs), and with a finding,
-// or with a proposal that is not on the fast track, it writes no file and removes an earlier
-// output file.
+// the kind from ## Track of the approved proposal in qory.start_artifacts, the folder that
+// qory pulled at the start, not from the artifact folder of the session, which the agent can
+// write, and the track of the run from the member track of the inputs file. It proves the
+// commits of the run against that kind first (lib/proof.cjs), and with a finding, or with a
+// run that is not on the fast track, it writes no file and removes an earlier output file.
 //
 // The output file is <outbox>/pull-request/pull-request.json, as JSON
 // { title, text, steps, draft }. <outbox> is qory.outbox of the inputs.json of --inputs, an
@@ -203,9 +203,11 @@ module.exports = (lib) => {
     }
   }
 
-  // proved returns { kind } for the fast track of the proposal in qory.start_artifacts and the
-  // commits of the run that prove it, or { findings } that the verb prints. It throws Missing
-  // for a proposal that is missing, on the standard track, or in no pulled folder.
+  // proved returns { kind } for the fast track of the approved proposal in qory.start_artifacts
+  // and the commits of the run that prove it, or { findings } that the verb prints. The run is
+  // on the fast track only when the member track of the inputs file is fast-track and ## Track
+  // has a kind (lib/plan.cjs). It throws Missing for a proposal that is missing or in no pulled
+  // folder, and for a run on the standard track.
   function proved(io, inputs, top) {
     const file = path.resolve(io.cwd, inputs);
     const planned = starts.planIo(io, undefined, starts.readStart(io.cwd, file, io.env));
@@ -217,17 +219,15 @@ module.exports = (lib) => {
     const context = new Context(folder, 'check', io.home, folder);
     context.inputs = file;
     context.workingFolder = top;
-    const track = lib.proposalTrack(context);
+    const track = lib.proposalTrack(context, planned.track);
     if (!track) {
       throw new Missing('Pull the proposal, then run report-build --fast again.\n' +
         'The pulled artifacts have no proposal, so the track of the run is unknown.');
     }
     if (!track.fast) {
-      throw new Missing('Run report-build without --fast.\n' +
-        'The proposal is on the standard track.');
+      throw new Missing('Run report-build without --fast.\nThe run is on the standard track: ' +
+        'track of inputs.json is not fast-track, or ## Track has no kind.');
     }
-    if (!track.kind) return { findings: ['Propose the standard track: ## Track names no kind ' +
-      'of the fast track.'] };
     const done = lib.prove({ cwd: io.cwd, env: io.env, inputs: file, kind: track.kind,
       lists: track.lists });
     return done.findings.length ? { findings: done.findings } : { kind: track.kind };
