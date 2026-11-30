@@ -18,9 +18,10 @@ Tool exception: Edit, because you change the files of the step in place.
 Change only the paths that the build plan lists for the deliverable: the Files cell of its
 row, and for a finding, the Files cells of the build plan. In make-a-small-change, which has
 no build plan, change only the files that the first line of `## Track` of the approved
-proposal lists in code spans. You change no other file of the working folder, no locked file
-of the acceptance lock and nothing under `.qory/`. You add no skip, xfail or only mark to a
-test, nor the runtime's equivalent.
+proposal lists in code spans, and the files that a note of a member asks you to change. You
+change no other file of the working folder, no locked file of the acceptance lock and
+nothing under `.qory/`. You add no skip, xfail or only mark to a test, nor the runtime's
+equivalent.
 
 You run no command, except `<skill folder>/checks.cjs run targeted <path>... --inputs
 <path>`, `run locked <criterion> --inputs <path>`, `run lint --inputs <path>`, `run types
@@ -76,13 +77,18 @@ web page.
 
 In make-a-small-change, the work item is on the fast track. In place of the build plan you
 get the path of the approved `proposal.md`, the step's id `small-change`, and the first line
-of its `## Track`, "Fast track: <kind>. <exact change>", with the line "Reason:". That line
-is the whole change: make it as it states, and change nothing that it does not state. When
-you also get findings to fix, fix those that are true in the same files. Run only `run lint
---inputs <path>` and `run build --inputs <path>`: the proposal has no command for another
-check. When the change shows on a screen of the product, list the address path of each page
-that shows it in the line "Pages:" of your report, such as `Pages: /orders, /settings`, so
-that the session runs `film pages` for them; else write `Pages: none`.
+of its `## Track`, "Fast track: <kind>. <exact change>", with the line "Reason:". That line,
+with the notes of members that you get, is the whole change: make it as they state, and
+change nothing that they do not state. A note of a member, such as the note of Request
+changes, asks for a change after the member saw the work: meet each note, also where it
+changes the exact change of that line or names another file. The proof of the session then
+checks that the commits are still of the kind of that line, and ends the run when they are
+not. When you also get findings to fix, fix those that are true in the same files. Run only
+`run lint --inputs <path>` and `run build --inputs <path>`: the proposal has no command for
+another check. When the change shows on a screen of the product, list the address path of
+each page that shows it in the line "Pages:" of your report, such as
+`Pages: /orders, /settings`, so that the session runs `film pages` for them; else write
+`Pages: none`.
 
 ## Stop conditions
 
@@ -93,9 +99,9 @@ that the session runs `film pages` for them; else write `Pages: none`.
 - If the step cannot be built as the build plan states it, such as a change that needs a
   path that no Files cell of the step lists, change no file, and report
   `Blocked: needs a change to the build plan: <the change>`.
-- In make-a-small-change, if the change cannot be made as `## Track` states it, or needs a
-  file that the line does not list, change no file, and report `blocked` with what the
-  change needs.
+- In make-a-small-change, if the change cannot be made as `## Track` and the notes state
+  it, or needs a file that neither the line nor a note lists, change no file, and report
+  `blocked` with what the change needs.
 - If writing a file fails, report `blocked` with the file and the state of the folders.
 
 ## Expected output

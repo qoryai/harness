@@ -80,7 +80,13 @@ test('the session reads the approved proposal, starts the developer once and com
   inOrder(order, 'Pull, then run `<qory> work-item show`', '`<skill folder>/checks.cjs resume` once',
     'whose `id` is its `approved_version`', '`<start>/proposal/main/v<N>/proposal.md`',
     'the first line of `## Track`', '`findings open <in>/open-findings.json`',
+    'Take the notes of the work item', '`<folder>/.notes/small-change-notes.txt`',
     'Do "The step".', 'Do "The submission", then "The end".');
+  // The notes are those of running-a-workflow, and a new one keys a new pass of the step.
+  contains(order, '"the notes" of `running-a-workflow`, each whose `note` is not blank.');
+  contains(order, 'With no such note, write that file empty.');
+  contains(read(CORE, 'skills/running-a-workflow/SKILL.md'), '"The notes" are the `notes` with ' +
+    '`kind` `request_changes`, `move` or `escalation`');
   // The commands come from the approved proposal: the session types none.
   contains(order, '`## Commands` has the commands that `run lint` and `run build` read: type ' +
     'none of them.');
@@ -88,10 +94,12 @@ test('the session reads the approved proposal, starts the developer once and com
   // The commit comes before prove and freeze: on the fast track both read only commits, and
   // freeze makes none.
   inOrder(step, '`step begin small-change make-a-small-change --inputs <inputs> <file>...`',
-    'Start the developer', 'Do "Pictures".', 'Commit the change with the two commands of "The end"',
+    '`small-change-notes.txt` of step 4', 'Start the developer', 'Do "Pictures".', 'Commit the change with the two commands of "The end"',
     '`<skill folder>/checks.cjs prove --inputs <inputs>`', '`run lint --inputs <inputs>`',
     '`run build --inputs <inputs>`', '`freeze small-change --inputs <inputs>`',
     '`step end small-change done --report <file>`');
+  contains(step, 'A new note changes `small-change-notes.txt`, so the step runs as a new pass ' +
+    'with that note.');
   contains(step, 'On the fast track, `freeze` makes no commit');
   contains(step, 'Any other call that exits with 1 is red: do "A step that fails", and run no ' +
     'later call.');
@@ -196,9 +204,13 @@ test('the developer takes the exact change of ## Track as the approved plan, and
     'report.');
   contains(section(text, 'Guardrails'), 'In make-a-small-change, which has no build plan, ' +
     'change only the files that the first line of `## Track` of the approved proposal lists ' +
-    'in code spans.');
-  contains(text, 'That line is the whole change: make it as it states, and change nothing ' +
-    'that it does not state.');
+    'in code spans, and the files that a note of a member asks you to change.');
+  contains(text, 'That line, with the notes of members that you get, is the whole change: ' +
+    'make it as they state, and change nothing that they do not state.');
+  // A note of a member changes the work within the kind, and the proof decides the rest.
+  contains(text, 'meet each note, also where it changes the exact change of that line or names ' +
+    'another file. The proof of the session then checks that the commits are still of the ' +
+    'kind of that line, and ends the run when they are not.');
   contains(text, 'Run only `run lint --inputs <path>` and `run build --inputs <path>`');
   assert.match(section(text, 'Expected output'), /\nLeft out: none\n<done or blocked>\n```/);
 });
@@ -306,6 +318,9 @@ function work({ kind = TEXT_KIND, change = 'The label "Go" becomes "OK" in ' +
   }
   w.proposal = path.join(w.start, 'proposal/main/v1/proposal.md');
   w.log = path.join(w.bin, 'log');
+  // The work item that `work-item show` prints: no note until a member writes one.
+  w.workItem = path.join(w.bin, 'work-item.json');
+  writeNotes(w, []);
   fs.writeFileSync(path.join(w.bin, 'index.js'),
     `${listVersion}\nlistVersion(...process.argv.slice(2));\n`);
   w.qory = path.join(w.bin, 'qory');
@@ -338,6 +353,9 @@ case "$1 $2" in
   exit 0;;
 'run verdict')
   exit 0;;
+'work-item show')
+  cat '${w.workItem}'
+  exit 0;;
 esac
 exit 9
 `, { mode: 0o755 });
@@ -363,6 +381,36 @@ exit 9
     start_artifacts: w.start, workflow: { judges: false } };
   fs.writeFileSync(w.inputs, JSON.stringify({ ...(track ? { track } : {}), qory }));
   return w;
+}
+
+// writeNotes writes the work item that the qory stub prints for `work-item show`, with notes,
+// the open notes of the work item as Qory Apiary sends them, oldest first.
+function writeNotes(w, notes) {
+  fs.writeFileSync(w.workItem, JSON.stringify({ run: { number: 1, id: 'run_1',
+    workflow: 'make-a-small-change' }, stage: { id: 'st_6ns22c4pav' }, notes }));
+}
+
+// The note of Request changes at Verify's gate, and the move back to Build that the return
+// writes with no note.
+const REQUEST = { id: 'gd_request1', kind: 'request_changes', stage_id: 'st_m1mqbeywdg',
+  by: { name: 'Sam Example' }, note: 'Write "Okay" on the button, not "OK".',
+  artifact_version_id: null, at: '2026-11-30T11:00:00Z' };
+const RETURN = { id: 'gd_move1', kind: 'move', stage_id: 'st_m1mqbeywdg', by: null,
+  note: null, artifact_version_id: null, at: '2026-11-30T11:00:01Z' };
+const NOTES_FILE = (w) => path.join(w.artifacts, '.notes', 'small-change-notes.txt');
+
+// takeNotes does step 4 of "The order of the run": it reads the notes of `work-item show`, and
+// writes the id of each of "the notes" of running-a-workflow whose note is not blank, one per
+// line, to small-change-notes.txt, which is empty with none. It returns those notes.
+function takeNotes(w, call) {
+  const shown = qory(w, call, 'work-item', 'show');
+  assert.equal(shown.status, 0, shown.err);
+  const notes = JSON.parse(shown.out).notes.filter((one) =>
+    ['request_changes', 'move', 'escalation'].includes(one.kind) &&
+    typeof one.note === 'string' && one.note.trim());
+  fs.mkdirSync(path.dirname(NOTES_FILE(w)), { recursive: true });
+  fs.writeFileSync(NOTES_FILE(w), notes.map((one) => `${one.id}\n`).join(''));
+  return notes;
 }
 
 function writeFile(w, name, text) {
@@ -482,13 +530,16 @@ function withOutput(w) {
   return inputs;
 }
 
-// begin does steps 1 to 3 of "The order of the run" and step 1 of "The step": the pull, resume
-// and step begin with the files that the skill lists. It returns the result of step begin.
+// begin does steps 1 to 4 of "The order of the run" and step 1 of "The step": the pull, resume,
+// the notes and step begin with the files that the skill lists. It returns the result of step
+// begin, with the notes of step 4 as notes.
 function begin(w, call, more = []) {
   assert.equal(qory(w, call, 'artifact', 'pull').status, 0);
   assert.equal(call('resume').status, 0);
-  return call('step', 'begin', 'small-change', 'make-a-small-change', ...I(w), w.proposal,
-    SKILL_FILE, AGENT_FILE, ...more);
+  const notes = takeNotes(w, call);
+  const begun = call('step', 'begin', 'small-change', 'make-a-small-change', ...I(w), w.proposal,
+    SKILL_FILE, AGENT_FILE, NOTES_FILE(w), ...more);
+  return { ...begun, notes };
 }
 
 // changed does steps 3 and 4 of "The step": the developer writes each [path, text] of files and
@@ -602,7 +653,7 @@ test('a change to a translation file passes with the short report and the text o
     'with no key.');
   // The step replays with the same inputs, so a session that starts again makes no second change.
   const again = call('step', 'begin', 'small-change', 'make-a-small-change', ...I(w), w.proposal,
-    SKILL_FILE, AGENT_FILE);
+    SKILL_FILE, AGENT_FILE, NOTES_FILE(w));
   assert.equal(again.status, 0, again.out);
   assert.match(again.lines.at(-1), /^Replay small-change from pass 1: /);
 });
@@ -847,11 +898,11 @@ test('a later session with no commit and no open finding fails its step: the ses
   const w = work();
   passes(w, TEXT_KIND, [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]],
     'Change the label "Go" to "OK"');
-  // A member ran another round with a note, so the files of the step differ and it runs again.
-  const note = path.join(w.in, 'note.md');
-  fs.writeFileSync(note, 'Run it again.\n');
+  // A member asked for a change that the work has already, so the notes of the step differ
+  // and it runs again.
+  writeNotes(w, [{ ...REQUEST, note: 'Keep "OK" on the button.' }]);
   const call = laterSession(w);
-  const begun = begin(w, call, [note]);
+  const begun = begin(w, call);
   assert.equal(begun.status, 0, begun.out);
   assert.match(begun.lines.at(-1), /^Run small-change as pass 2: /);
   // The change is made already, so the developer changes no file.
@@ -862,6 +913,47 @@ test('a later session with no commit and no open finding fails its step: the ses
   assert.equal(ran[0][1].lines[0], NO_COMMIT);
   failedEnd(w, call, written, 'the session changed no file', true);
   assert.equal(versions(w, 'build-report'), 1);
+});
+
+test('after Request changes at Verify\'s gate, the next session runs the step as a new pass with the note', () => {
+  const w = work();
+  const first = passes(w, TEXT_KIND, [['locales/en.json', EN('OK')],
+    ['locales/de.json', DE('OK')]], 'Change the label "Go" to "OK"');
+  // A member asks for a change at Verify's gate. Qory Apiary returns the work item to Build,
+  // and the next session reads the note in `work-item show`. qory writes no open-findings.json:
+  // no review found anything.
+  writeNotes(w, [REQUEST, RETURN]);
+  const call = laterSession(w);
+  const begun = begin(w, call);
+  assert.equal(begun.status, 0, begun.out);
+  assert.equal(begun.lines.at(-1), 'Run small-change as pass 2: start its agent, then run ' +
+    'step end.');
+  // The move of the return has no note: the step takes the note of Request changes alone.
+  assert.deepEqual(begun.notes, [REQUEST]);
+  assert.equal(read(NOTES_FILE(w)), 'gd_request1\n');
+  // The session passes the note to the developer, who meets it in the files of the kind.
+  contains(section(WORKFLOW, 'The step'), 'Also pass each note of step 4 of "The order of the ' +
+    'run", unchanged.');
+  const written = changed(w, call, [['locales/en.json', EN('Okay')],
+    ['locales/de.json', DE('Okay')]]);
+  const commit = commitChange(w, 'Write "Okay" on the button');
+  const ran = checks(w, call);
+  assert.deepEqual(ran.map(([verb, got]) => [verb, got.status]), [['prove', 0],
+    ['run lint', 0], ['run build', 0], ['freeze small-change', 0]]);
+  assert.equal(call('step', 'end', 'small-change', 'done', '--report', written, '--attempt',
+    DEVELOPER).status, 0);
+  const { handoff, report: built } = submit(w, call);
+  assert.deepEqual(JSON.parse(fs.readFileSync(handoff, 'utf8')).steps,
+    [{ commit: first.commit, step: 'small-change' }, { commit, step: 'small-change' }]);
+  assert.ok(fs.readFileSync(built, 'utf8').startsWith('# Build report: Fast track\n\nThe change ' +
+    `is ${TEXT_KIND}, made on commit ${commit.slice(0, 12)}.\n`));
+  assert.equal(versions(w, 'build-report'), 2);
+  const ready = call('end', w.artifacts, '--inputs', withOutput(w));
+  assert.equal(ready.status, 0, ready.out + ready.err);
+  // A later session with the same note, such as one after a stopped run, replays the step.
+  const again = begin(w, laterSession(w));
+  assert.equal(again.status, 0, again.out);
+  assert.match(again.lines.at(-1), /^Replay small-change from pass 2: /);
 });
 
 test('after a replay in a later session with no commit, the submission writes no report', () => {
