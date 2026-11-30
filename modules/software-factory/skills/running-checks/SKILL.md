@@ -93,7 +93,8 @@ replace ref, a graft or a commit graph file changes nothing that the verbs read.
 
 `<step>` is the id of a step of the build ledger that changes files: `deliverable:d-<N>`,
 `fix:f<N>`, `checks`, the step that writes the acceptance checks, or `small-change`, the
-step of the fast track. `<commit>` is a full
+step of the fast track. Off the fast track, `scope` and `freeze` exit 2 for `small-change`.
+`<commit>` is a full
 commit id, 40 or 64 lower-case hexadecimal digits. Each verb prints each finding as a line
 with its fix, at times with a second line with the reason, then one line that states what it
 did. It exits with 0 when the check passed, with 1 when it is red or found something, with 2

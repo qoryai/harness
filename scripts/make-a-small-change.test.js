@@ -707,10 +707,10 @@ test('on the standard track the same session gets no short report', () => {
   const proved = call('prove', ...I(w));
   assert.equal(proved.status, 0, proved.out);
   assert.equal(proved.lines.at(-1), 'Proved nothing: the run is on the standard track.');
-  // freeze judges the commit by a build plan, which the run has none of.
+  // The standard track has no step small-change, so freeze judges nothing.
   const frozen = call('freeze', 'small-change', ...I(w));
-  assert.equal(frozen.status, 1, frozen.out);
-  assert.match(frozen.out, /Push a build plan before you change files/);
+  assert.equal(frozen.status, 2, frozen.out + frozen.err);
+  assert.equal(frozen.err.split('\n')[0], 'Give freeze small-change only on the fast track.');
 });
 
 // ---- The review session of the fast track -------------------------------------------------

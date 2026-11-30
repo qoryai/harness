@@ -508,22 +508,40 @@ test('scope <step>: on the fast track it proves the commits, and an uncommitted 
   assert.match(bad.lines.at(-1), /^Checked 2 changed paths against "a document": 1 finding\.$/);
 });
 
-test('scope and freeze small-change: on the standard track the build plan judges the step', () => {
-  // After a switch to the standard track, the run has no build plan yet, so each path is outside.
+test('scope and freeze small-change: off the fast track both exit 2 and judge nothing', () => {
+  // After a switch to the standard track, the approved proposal still has the fast track.
   const standard = scene(BASE);
   standard.track = 'standard';
   fs.writeFileSync(path.join(standard.dir, 'docs/hours.md'), 'Open from 9 to 20.\n');
+  const lines = (got) => `${got.out}${got.err}`.split('\n').slice(0, 2);
   for (const verb of ['scope', 'freeze']) {
     const got = call(standard.dir, [verb, 'small-change', '--inputs', standard.inputs()]);
-    assert.equal(got.status, 1, got.out);
-    assert.match(got.out, NO_PLAN);
+    assert.equal(got.status, 2, got.out);
+    assert.deepEqual(lines(got), [`Give ${verb} small-change only on the fast track.`,
+      '  The run is on the standard track: track of inputs.json is not fast-track, or ## Track has no kind.']);
+    // A call with no --inputs reads no track, so it is on the standard track too.
+    const bare = call(standard.dir, [verb, 'small-change']);
+    assert.equal(bare.status, 2, bare.out);
+    assert.deepEqual(lines(bare), [`Give ${verb} small-change only on the fast track.`,
+      '  With no --inputs, the run is on the standard track.']);
+    // A step of a build plan is still judged by the build plan, which this run has none of.
+    const planned = call(standard.dir, [verb, 'fix:f1', '--inputs', standard.inputs()]);
+    assert.equal(planned.status, 1, planned.out);
+    assert.match(planned.out, NO_PLAN);
   }
-  // The usage of both verbs lists the step.
+  // The usage of both verbs lists the step with its track.
   const wrong = call(standard.dir, ['scope', 'small-change:a', '--inputs', standard.inputs()]);
   assert.equal(wrong.status, 2);
-  assert.deepEqual(`${wrong.out}${wrong.err}`.split('\n').slice(0, 2), [
-    'Give scope deliverable:d-<N>, fix:f<N>, checks, small-change or --plan.',
+  assert.deepEqual(lines(wrong), [
+    'Give scope deliverable:d-<N>, fix:f<N>, checks, --plan or, on the fast track, small-change.',
     '  "small-change:a" is none of them, nor --base, --inputs or --artifacts.']);
+  // A step and --plan together, and neither, get the line of the two forms.
+  for (const [verb, argv] of [['scope', ['fix:f1', '--plan']], ['freeze', []]]) {
+    const both = call(standard.dir, [verb, ...argv]);
+    assert.equal(both.status, 2, both.out);
+    assert.deepEqual(lines(both), [`Give ${verb} either the id of a step or --plan.`,
+      '  A step is deliverable:d-<N>, fix:f<N>, checks or, on the fast track, small-change.']);
+  }
 });
 
 test('prove: a proposal on the standard track proves nothing, and none exits 3', () => {

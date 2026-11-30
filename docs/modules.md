@@ -4641,7 +4641,7 @@ replace ref, a graft or a commit graph file changes nothing that they read.
 - `scope <step> | --plan [--base <commit>] [--inputs <path>] [--artifacts <folder>]`: each
   changed path, untracked files, both paths of a rename and, with a base, the paths of the
   commits since then, against the Files of the step's deliverable, or of every deliverable
-  for `fix:f<N>`, `small-change` and `--plan`. For `checks`, the step of `write-acceptance-checks`, they
+  for `fix:f<N>` and `--plan`. For `checks`, the step of `write-acceptance-checks`, they
   count against the check scope of each deliverable whose Check is a check path: that path,
   and each folder of its Files that is the first folder of the Check path or lies below it
   (`src/` and `src/test/resources/` for `src/test/java/x/FooTest.java`), unless the folder
@@ -5273,8 +5273,8 @@ are judged by the build plan. The fast track has two ids: `track` of `short-path
   change first. An uncommitted change exits 1 with "Commit the change, then freeze again."
   or "Commit the change, then scope again.", and otherwise both check the commits as
   `scope --plan` does. On the fast track, give `--inputs`, or they judge the change by the
-  build plan. The step of the fast track is `small-change`; on the standard track, the
-  Files of every deliverable judge that step, as they judge a fix;
+  build plan. The step of the fast track is `small-change`; on the standard track, both
+  verbs exit 2 for that step, with "Give <verb> small-change only on the fast track.";
 - `check` and `end`, with the check of `pull-request`, in a checkout, with `--inputs`. The
   files that need a parser, with `/opt/qory/parsers` missing, get no finding there: the call
   writes "Run the push step: it proves <kind>." on stderr, with the line "The parsers in

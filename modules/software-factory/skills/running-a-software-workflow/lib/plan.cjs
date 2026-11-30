@@ -235,7 +235,7 @@ module.exports = (lib) => {
   // STEP matches the id of a step of the build ledger that changes files: a deliverable, a
   // fix, checks, the step of write-acceptance-checks that writes the acceptance checks, or
   // small-change, the step of make-a-small-change on the fast track. small-change has no row
-  // in a build plan: on the standard track, the Files of every deliverable judge it, as a fix.
+  // in a build plan, so scope and freeze exit 2 for it on the standard track.
   const STEP = /^(?:deliverable:(d-[1-9][0-9]*)|fix:(f[1-9][0-9]*)|(checks)|(small-change))$/;
 
   // isPath reports whether cell, a Check cell without backticks, is a check path: a relative

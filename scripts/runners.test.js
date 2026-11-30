@@ -763,10 +763,11 @@ test('scope: harness files count as any path, and .qory and an untracked result 
   assert.equal(d1.status, 1);
   assert.equal(d1.lines.length, 4);
   assert.equal(call(dir, ['scope', 'fix:f1']).status, 0);
-  // small-change has no row in a build plan, so the Files of every deliverable judge it, as a fix.
+  // small-change has no row in a build plan: it is a step only on the fast track.
   const small = call(dir, ['scope', 'small-change']);
-  assert.equal(small.status, 0, small.out);
-  assert.equal(small.lines.at(-1), 'Passed: 2 changed paths in the files of the deliverables.');
+  assert.equal(small.status, 2, small.out);
+  assert.equal(`${small.out}${small.err}`.split('\n')[0],
+    'Give scope small-change only on the fast track.');
 });
 
 test('scope: both paths of a rename, and commits since --base, count', () => {

@@ -60,6 +60,10 @@ const VALUES = {
   '--artifacts': ARTIFACTS_USAGE,
 };
 
+// STEPS returns the first line of wrong arguments of verb, scope or freeze: the ids of a step.
+const STEPS = (verb) => `Give ${verb} deliverable:d-<N>, fix:f<N>, checks, --plan or, on the ` +
+  'fast track, small-change.';
+
 module.exports = (lib) => {
   const { Missing, cut, plural, quote } = lib;
   const starts = require('../lib/start.cjs')(lib);
@@ -97,17 +101,27 @@ module.exports = (lib) => {
       } else {
         // The cause prints indented by two spaces, so it has at most 98 characters.
         const shown = secrets.shown(String(arg), secrets.secretValues(io.env));
-        return { problem: `Give ${verb} deliverable:d-<N>, fix:f<N>, checks, small-change or ` +
-          '--plan.\n' +
+        return { problem: `${STEPS(verb)}\n` +
           `${fitted(shown, (name) => `${name} is none of them, nor --base, --inputs or ` +
             '--artifacts.', 98)}` };
       }
     }
     if ((got.step === null) === !got.plan) {
-      return { problem: `Give ${verb} either the id of a step, deliverable:d-<N>, fix:f<N>, ` +
-        'checks or small-change, or --plan.' };
+      return { problem: `Give ${verb} either the id of a step or --plan.\n` +
+        'A step is deliverable:d-<N>, fix:f<N>, checks or, on the fast track, small-change.' };
     }
     return got;
+  }
+
+  // offTrack returns the line of wrong arguments for the step small-change in a run that is
+  // not on the fast track, else null. Only the fast track has that step: on the standard
+  // track, no row of a build plan has it, so no Files judge it.
+  function offTrack(io, verb, given) {
+    if (given.step !== 'small-change' || fastTrack(io, given)) return null;
+    return `Give ${verb} small-change only on the fast track.\n` +
+      (given.inputs === undefined ? 'With no --inputs, the run is on the standard track.'
+        : 'The run is on the standard track: track of inputs.json is not fast-track, or ' +
+          '## Track has no kind.');
   }
 
   // inScope returns { work, plan, scope, committedScope, counted, outside, committedOutside,
@@ -583,7 +597,10 @@ module.exports = (lib) => {
     return {
       usage: [`${name} <step> | --plan [--base <commit>] [--inputs <path>] ` +
         '[--artifacts <folder>]'],
-      args: (io, what, rest) => options(io, name, all(what, rest)).problem || null,
+      args: (io, what, rest) => {
+        const given = options(io, name, all(what, rest));
+        return given.problem || offTrack(io, name, given);
+      },
       run: (io, what, rest) => run(io, options(io, name, all(what, rest))),
     };
   };

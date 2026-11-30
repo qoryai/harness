@@ -326,9 +326,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   build ledger. On the fast track, `scope <step>` proves the commits since the start against
   the kind of the approved proposal, as `freeze` does, where it stopped with "Push a build
   plan before you change files"; an uncommitted change exits 1 with "Commit the change, then
-  scope again." On the standard track, the Files of every deliverable judge `small-change`,
-  as they judge a fix. The usage line of both verbs is "Give <verb> deliverable:d-<N>,
-  fix:f<N>, checks, small-change or --plan."
+  scope again." On the standard track, both verbs exit 2 for `small-change` with "Give
+  <verb> small-change only on the fast track.", because no row of a build plan has that
+  step. The usage line of both verbs is "Give <verb> deliverable:d-<N>, fix:f<N>, checks,
+  --plan or, on the fast track, small-change."
 - The verb `revert-attempt --base <commit>` of `running-a-software-workflow`. It makes one
   commit, with HEAD as its parent, whose tree is the tree of the base, and moves HEAD, the index
   and the files to it, so that nothing is left uncommitted and no push needs a force. When HEAD
