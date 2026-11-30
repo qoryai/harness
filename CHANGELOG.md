@@ -8,6 +8,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `surface-rules.json` of a module can list under `screens` the surfaces that are screens,
+  the parts of the product that people see, such as `browser-screens`. A surface is a
+  screen when the file of any module lists it. See "Surface rules" in `docs/modules.md`.
 - A role note can name the roles `planner` and `check-writer`. `plan-the-build` gives such a
   note to `build-planner`, and `write-acceptance-checks` to `acceptance-check-writer`.
   Before, the compose stopped on such a note.

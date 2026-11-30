@@ -5598,6 +5598,56 @@ test('surfaces: rules in another form and wrong arguments', () => {
   }
 });
 
+const { readRules } = require('../modules/core/skills/running-a-workflow/lib/surfaces.cjs');
+
+test('surfaces: readRules returns the screens of a file; surfaces prints the same lines', () => {
+  // example-docs lists browser-screens, which only the rows of example-web map: a surface is a
+  // screen when the file of any module lists it.
+  const { deps } = surfaceSetup({
+    files: ['app/orders/page.tsx'],
+    rules: { 'example-web': WEB_RULES, 'example-docs': {
+      rules: [{ glob: '**/*.md', surface: 'manuals' }], screens: ['browser-screens', 'manuals'] } },
+  });
+  assert.deepEqual(readRules(deps.plugin).map(({ module, screens }) => ({ module, screens })), [
+    { module: 'example-docs', screens: ['browser-screens', 'manuals'] },
+    { module: 'example-web', screens: [] },
+  ]);
+  const result = surfaceLines(deps);
+  assert.equal(result.status, 0, result.out);
+  assert.deepEqual(result.lines, [
+    'Surface: browser-screens, from the rules of example-web: 1 file of the change.',
+    'Checked 1 file of the change against the surface rules of 2 modules: 0 unknown.',
+  ]);
+});
+
+test('surfaces: readRules returns no screens for a file without screens', () => {
+  const { deps } = surfaceSetup({ files: ['a.ts'] });
+  const [read] = readRules(deps.plugin);
+  assert.equal(read.module, 'example-web');
+  assert.deepEqual(read.screens, []);
+});
+
+test('surfaces: screens in another form stop with exit 3', () => {
+  for (const [screens, finding] of [
+    ['browser-screens', ['Write /screens of surface-rules.json as a list.', 'It is text.']],
+    [['Browser Screens'], ['Write /screens/0 of surface-rules.json so that it matches its ' +
+      'pattern.', 'The name of a surface, such as browser-screens: lower-case letters, digits ' +
+      'and hyphens, as a module name is written. It is "Browser Screens".']],
+    [['browser-screens', 'browser-screens'], ['Give /screens of surface-rules.json each entry ' +
+      'once.', '"browser-screens" is there twice.']],
+    [[], ['Give /screens of surface-rules.json at least 1 entry.', 'It has 0.']],
+  ]) {
+    const { deps } = surfaceSetup({ files: ['a.ts'],
+      rules: { 'example-web': { ...WEB_RULES, screens } } });
+    const result = surfaceLines(deps);
+    assert.equal(result.status, 3, result.out);
+    assert.equal(result.lines[0],
+      'Fix the surface rules of a module, then compose the harness with qory again.');
+    assert.match(result.lines[1], /surface-rules\.json breaks its schema:$/);
+    assert.deepEqual(result.lines.slice(2, 4), finding.map((line) => `  ${line}`));
+  }
+});
+
 test('surfaces: a start from a runtime plugin or from modules/core reads the rules of its home',
   () => {
     const decoy = surfaceSetup({ files: ['a.ts'], rules: DECOY_RULES });

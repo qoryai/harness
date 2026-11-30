@@ -350,7 +350,7 @@ harness home, `<home>/modules/<module>/`:
 {"rules": [
   {"glob": "**/pages/api/**", "surface": "program-interface"},
   {"glob": "**/pages/**", "surface": "browser-screens"}
-]}
+], "screens": ["browser-screens"]}
 ```
 
 `schemas/surface-rules.schema.json` of `running-a-workflow` defines the form: at least one
@@ -361,6 +361,12 @@ file sets the surface of that file. A file that the rules of two modules match r
 surface of each. A rule says only what a file reaches. A file that no rule matches is
 unknown. `checks.cjs surfaces` lists the surfaces that the files of a change reach.
 `panel` reads no surface rules: it selects the members of a group by their paths alone.
+
+The optional `screens` lists the surfaces that are screens, the parts of the product that
+people see: at least one surface name, each once. A surface is a screen when the file of any
+module lists it under `screens`, whichever module's row set the surface of a file. A file
+with no `screens` adds no screen. `surfaces` prints the same lines with or without
+`screens`.
 
 `surfaces` reads the rules only of the harness home that "The harness home of the checks"
 describes, and none from `QORY_HARNESS_HOME`. With no home, it stops with exit 3.
