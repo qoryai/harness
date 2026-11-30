@@ -210,7 +210,10 @@ A module may offer commands for the kinds of checks of a build plan, in
 - `command`: one line with no `|` and no backtick, so that it fits in a table cell.
 - `result`: only `targeted` and `full` have it, and both need it. It is the result file that
   the command writes: `file`, a path below the top of the checkout, as `lib/runner.cjs`
-  reads it, and `format`, which is `junit` for JUnit XML.
+  reads it, and `format`, which is `junit` for JUnit XML. `lib/runner.cjs` judges the file
+  with the reader of its format in `lib/result-readers.cjs`, which has a reader for each
+  format of the enum. A new format is a new reader in that file, a change to the harness: a
+  module adds no reader.
 - `address`: only `serve` has it, and needs it. It is the http or https address of the app.
 
 ```json

@@ -1633,6 +1633,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The checks read a Result file by its format, through the table of readers in
+  `lib/result-readers.cjs` of `running-a-software-workflow`. JUnit XML, `junit`, is the one
+  format, so `run targeted`, `probe` and `run locked` keep their verdicts. A new format is
+  a new reader in that table, a change to the harness; a module adds none.
 - `checks.cjs panel` reads `roles.json`, and `checks.cjs notes` reads `roles.json` and
   `role-notes.json`, of the harness home that `checks.cjs` finds from the path that started
   it, as "The harness home of the checks" in `docs/modules.md` describes, and none from

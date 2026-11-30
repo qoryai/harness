@@ -98,6 +98,14 @@ exits with status 3. Give the entry another name.
 [Extending a stack](https://github.com/qoryai/qory/blob/main/contracts/harness/v1/README.md#extending-a-stack)
 in qory's compose format specification defines these rules.
 
+## Add a test tool
+
+A module offers the commands of a test tool in `check-commands.json`, as "Default check
+commands" in [modules.md](modules.md) describes. The checks read the Result file of a
+`targeted` command by its `format`, and they read one format: `junit`, for JUnit XML. A
+tool that writes another format needs a reader in `lib/result-readers.cjs` of
+`running-a-software-workflow`, which is a change to the harness: a module adds no reader.
+
 ## Change the lists of the fast track
 
 The `software` stack adds Explore, whose proposal states a track: the standard track or the

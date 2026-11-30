@@ -1,12 +1,13 @@
 // The run of one check and its judgement, which run and probe use. A check is green only when
 // its result file and its exit status show a pass; whatever is unknown is red: a missing
-// tool, a timeout, a process of the command that still runs after the stop, no result file,
-// a result file that the run did not write, zero tests, a skipped test, or counts that do
-// not match the testcase elements. A failed test of the targeted checks runs once more
-// alone, by its file, before it counts as failed, when the result file has its file, that
-// file is one that the caller allows, at most 10 files fail, and the limit of the call has
-// time left: the first run and the reruns share one limit. A file passes alone only when its
-// run alone is green and passes each testcase that failed, by classname and name.
+// tool, a format of the result file with no reader in lib/result-readers.cjs, a timeout, a
+// process of the command that still runs after the stop, no result file, a result file that
+// the run did not write, zero tests, a skipped test, or a mismatch in the file that the reader
+// of its format finds. A failed test of the targeted checks runs once more alone, by its file,
+// before it counts as failed, when the result file has its file, that file is one that the
+// caller allows, at most 10 files fail, and the limit of the call has time left: the first run
+// and the reruns share one limit. A file passes alone only when its run alone is green and
+// passes each test that failed, by the key that the reader gives the test.
 'use strict';
 
 const childProcess = require('node:child_process');
@@ -14,7 +15,6 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const junit = require('./junit.cjs');
 const { MOST } = require('./limits.cjs');
 const { setting } = require('./repository-settings.cjs');
 const secrets = require('./secrets.cjs');
@@ -41,8 +41,17 @@ const NOT_EXECUTABLE = 126;
 // KEYS returns the key of command_limits_minutes of a kind of the build plan.
 const KEYS = (kind) => (kind === 'targeted' ? 'targeted_checks' : 'fast_checks');
 
-module.exports = (lib) => {
+// readers is the table of lib/result-readers.cjs, which only a test replaces.
+module.exports = (lib, readers = require('./result-readers.cjs')) => {
   const { quote } = lib;
+  const { FORMATS, readerOf } = readers;
+  // needFormat throws when format is no text or is empty: every caller passes the format of
+  // the result file, so a missing one is a fault of the code, not of the check.
+  const needFormat = (format) => {
+    if (typeof format !== 'string' || !format) {
+      throw new Error(`The format of a result file is ${JSON.stringify(format)}, not a text.`);
+    }
+  };
 
   // execute runs command with paths in cwd for at most limitMs, with its output in log. proc
   // replaces /proc, the process table that the supervisor reads, only in a test.
@@ -104,10 +113,13 @@ module.exports = (lib) => {
     noFile: (file) => [`Make the ${name} command write its results to its Result file, as the ` +
       'build plan states.', `The Result file is ${file}. This run wrote no such file, so no ` +
       'test counts.'],
-    noSuite: (file) => [`Make the ${name} command write JUnit XML to its Result file.`,
-      `The Result file ${file} has no testsuite element, so no test counts.`],
-    mismatch: (file, why) => [`Fix the JUnit XML that the ${name} command writes to its ` +
-      'Result file.', `The Result file is ${file}. The run is red: ${why}.`],
+    noReader: (format) => [`Set the Result format of ${name} in build-plan.md to a format ` +
+      `that the harness reads: ${FORMATS.join(', ')}.`,
+      `The harness has no reader for ${quote(format)}.`],
+    noSuite: (file, reader) => [`Make the ${name} command write ${reader.name} to its Result ` +
+      'file.', `The Result file ${file} ${reader.empty}, so no test counts.`],
+    mismatch: (file, why, reader) => [`Fix the ${reader.name} that the ${name} command writes ` +
+      'to its Result file.', `The Result file is ${file}. The run is red: ${why}.`],
     zero: () => [`Give run ${name} the path of a test file, or fix the command.`,
       'It ran zero tests, and a run with zero tests is red.'],
     skipped: (count) => [`Remove the skip from ${count === 1 ? 'the skipped test' :
@@ -137,9 +149,12 @@ module.exports = (lib) => {
         `the signal ${signal}.`],
       noFile: (file) => [`Report to a member: ${check} wrote no results to the Result file.`,
         `${file} is the Result file of targeted in the build plan, so no test counts.`],
-      noSuite: (file) => [`Report to a member: ${check} wrote no JUnit XML to the Result file.`,
-        `The Result file ${file} has no testsuite element, so no test counts.`],
-      mismatch: (file, why) => [`Report to a member: ${check} wrote invalid JUnit XML.`,
+      noReader: (format) => [`Ask a workspace member to fix the check for ${criterion}: Qory ` +
+        `can't read its ${quote(format)} results.`],
+      noSuite: (file, reader) => [`Report to a member: ${check} wrote no ${reader.name} to the ` +
+        'Result file.', `The Result file ${file} ${reader.empty}, so no test counts.`],
+      mismatch: (file, why, reader) => [`Report to a member: ${check} wrote invalid ` +
+        `${reader.name}.`,
         `The run is red: ${why}.`],
       zero: () => [`Fix the code so that ${check} runs its tests, or report to a member.`,
         'It ran zero tests, and a run with zero tests is red.'],
@@ -173,19 +188,26 @@ module.exports = (lib) => {
   const found = (findings) => ({ findings, reasons: findings.flat() });
 
   // judge returns { state, findings, reasons, counts } for one run of a command with a result
-  // file: green or red, with the finding of words for each reason, each fix first.
+  // file of format: green or red, with the finding of words for each reason, each fix first.
   function judge({
-    result, before, after, resultFile, minutes, words = planWords('targeted'), capped = false,
+    result, before, after, resultFile, format, minutes, words = planWords('targeted'),
+    capped = false,
   }) {
+    needFormat(format);
     const reason = exitReason(words, result, minutes, capped);
     if (reason) return { state: 'red', ...found([reason]), counts: null };
+    const reader = readerOf(format);
+    if (!reader) return { state: 'red', counts: null, ...found([words.noReader(format)]) };
     const fresh = after &&
       (!before || after.time !== before.time || after.sha256 !== before.sha256);
     if (!fresh) return { state: 'red', counts: null, ...found([words.noFile(resultFile)]) };
-    const counts = junit.counts(after.text);
-    if (!counts) return { state: 'red', counts: null, ...found([words.noSuite(resultFile)]) };
+    const counts = reader.counts(after.text);
+    if (!counts) {
+      return { state: 'red', counts: null, ...found([words.noSuite(resultFile, reader)]) };
+    }
     if (counts.mismatch) {
-      return { state: 'red', counts, ...found([words.mismatch(resultFile, counts.mismatch)]) };
+      return { state: 'red', counts,
+        ...found([words.mismatch(resultFile, counts.mismatch, reader)]) };
     }
     const findings = [];
     if (counts.tests === 0) findings.push(words.zero());
@@ -207,14 +229,14 @@ module.exports = (lib) => {
   }
 
   // targeted runs the targeted command once with paths, and each file of a failed test once
-  // more alone, all within one limit, which ends at deadline. allowed(file) reports whether a
-  // file may run alone. It returns { state, findings, reasons, counts, reruns, result, logs,
-  // timedOut }, with findings and reasons as found returns them:
-  // timedOut is true when a run ran past the deadline, or the deadline came before the reruns.
-  // minuteMs is the milliseconds of a minute, and proc the process table: only a test sets
-  // them.
+  // more alone, all within one limit, which ends at deadline, and judges each run by the
+  // reader of format. allowed(file) reports whether a file may run alone. It returns { state,
+  // findings, reasons, counts, reruns, result, logs, timedOut }, with findings and reasons as
+  // found returns them: timedOut is true when a run ran past the deadline, or the deadline
+  // came before the reruns. minuteMs is the milliseconds of a minute, and proc the process
+  // table: only a test sets them.
   function targeted({
-    cwd, command, resultFile, paths, minutes, logOf, env, allowed, minuteMs = 60000,
+    cwd, command, resultFile, format, paths, minutes, logOf, env, allowed, minuteMs = 60000,
     deadline: limitEnd = Date.now() + minutes * minuteMs, cap = Infinity, proc,
   }) {
     const capped = cap < limitEnd;
@@ -227,7 +249,7 @@ module.exports = (lib) => {
       const before = stamp(file);
       const limitMs = Math.max(deadline - Date.now(), 1);
       const result = execute({ cwd, command, paths: args, limitMs, log, env, proc });
-      return { result, log, ...judge({ result, before, after: stamp(file), resultFile,
+      return { result, log, ...judge({ result, before, after: stamp(file), resultFile, format,
         minutes, capped }) };
     };
     const first = once(paths, 0);
@@ -306,21 +328,23 @@ module.exports = (lib) => {
   }
 
   // locked runs the command of a locked check once, with no path and no rerun, for at most
-  // minutes, and judges it by resultFile, the Result file of targeted in the build plan, as a
-  // targeted run: green only when the command exits 0 and wrote resultFile with 1 test or
-  // more, none skipped or failed. It returns { state, findings, reasons, counts, result, log }.
+  // minutes, and judges it by resultFile, the Result file of targeted in the build plan, read
+  // by the reader of format, as a targeted run: green only when the command exits 0 and wrote
+  // resultFile with 1 test or more, none skipped or failed. It returns { state, findings,
+  // reasons, counts, result, log }.
   function locked({
-    cwd, criterion, command, resultFile, minutes, log, env, minuteMs = 60000, cap = Infinity,
-    proc,
+    cwd, criterion, command, resultFile, format, minutes, log, env, minuteMs = 60000,
+    cap = Infinity, proc,
   }) {
+    needFormat(format);
     const file = path.join(cwd, resultFile);
     const before = stamp(file);
     const limitMs = minutes * minuteMs;
     const capped = cap < Date.now() + limitMs;
     const result = execute({ cwd, command, paths: [],
       limitMs: Math.max(Math.min(limitMs, cap - Date.now()), 1), log, env, proc });
-    return { result, log, ...judge({ result, before, after: stamp(file), resultFile, minutes,
-      words: lockedWords(criterion), capped }) };
+    return { result, log, ...judge({ result, before, after: stamp(file), resultFile, format,
+      minutes, words: lockedWords(criterion), capped }) };
   }
 
   // capOf returns the time, in milliseconds since the epoch, at which every command of the
@@ -329,5 +353,5 @@ module.exports = (lib) => {
   const capOf = (io) => (io.callStart === undefined ? performance.timeOrigin : io.callStart) +
     (io.capMs === undefined ? CAP_MS : io.capMs) - RESERVE_MS;
 
-  return { targeted, fast, locked, relative, capOf, RESERVE_MS };
+  return { targeted, fast, locked, judge, relative, capOf, RESERVE_MS };
 };
