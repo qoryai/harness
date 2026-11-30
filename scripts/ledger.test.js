@@ -715,7 +715,8 @@ test('ledger: after a crash with a commit, the next session returns to the crash
   const reset = begin(next, w, 'deliverable:d-2');
   assert.equal(reset.status, 1, reset.out);
   assert.deepEqual(reset.lines.slice(0, 2), [`Run git reset --keep ${c1}.`,
-    `  Then run step begin again: the failed step deliverable:d-2 left the commit ${left.slice(0, 12)}.`]);
+    '  Then run step begin again: the failed step deliverable:d-2 left the commit ' +
+      `${left.slice(0, 12)}.`]);
   git(w, 'reset', '-q', '--keep', c1.slice(0, 12));
   const run = begin(next, w, 'deliverable:d-2');
   assert.equal(run.lines.at(-1), 'Run deliverable:d-2 as pass 2: start its agent, then run ' +
@@ -786,7 +787,8 @@ test('ledger: after a failed row, the next row starts on the commit before it', 
   const refused = begin(call, w, 'deliverable:d-2');
   assert.equal(refused.status, 1, refused.out);
   assert.deepEqual(refused.lines.slice(0, 2), [`Run git reset --keep ${c1}.`,
-    `  Then run step begin again: the failed step deliverable:d-2 left the commit ${left.slice(0, 12)}.`]);
+    '  Then run step begin again: the failed step deliverable:d-2 left the commit ' +
+      `${left.slice(0, 12)}.`]);
   git(w, 'reset', '-q', '--keep', c1.slice(0, 12));
   assert.equal(begin(call, w, 'deliverable:d-2').lines.at(-1),
     'Run deliverable:d-2 as pass 2: start its agent, then run step end.');

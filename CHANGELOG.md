@@ -1579,11 +1579,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   path of the check. A kept check is compared with the newest lock without its command.
   A lock that differs from the newest lock only in its commands passes when it has the
   same criteria version and the same checks, and each command is the one the newest build
-  plan builds; any other change needs a new version of a member. Every check of a draft
-  with `--inputs`, the one that `lock` runs, `check` and the end check, reads the build plan
-  of `qory.start_artifacts` that `lock` writes the commands from. The reviewed
-  hash of the draft leaves the commands out, as `lock` writes them. Before, the writer wrote
-  each command, and a kept check kept the command of the newest lock.
+  plan builds; any other change needs a criteria version that a member stores. Every check
+  of a draft with `--inputs`, the one that `lock` runs, `check` and the end check, reads
+  the build plan of `qory.start_artifacts` that `lock` writes the commands from. The
+  reviewed hash of the draft leaves the commands out, as `lock` writes them. Before, the
+  writer wrote each command, and a kept check kept the command of the newest lock.
 - `changes` prints "Commands to lock again: <ids>." when a check of the newest lock has a
   command other than the one the newest build plan builds, and `write-acceptance-checks`
   then locks again, also with no criterion that changed: it copies the newest lock with the
