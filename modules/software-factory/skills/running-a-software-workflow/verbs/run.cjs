@@ -196,9 +196,10 @@ module.exports = (lib) => {
         'Run the verb in the checkout of the work', { env: io.env }).split('\0'));
       const allowed = (file) => (tracked ? tracked.has(file) : paths.some((one) =>
         file === one || file.startsWith(one.endsWith('/') ? one : `${one}/`)));
-      result = runner.targeted({ cwd: work.top, command: row.command, resultFile, paths,
-        minutes, logOf: record.log, env: io.env, allowed, minuteMs: io.minuteMs,
-        cap: runner.capOf(io), proc: io.proc });
+      // shortcut: the file is read as JUnit XML, until the build plan rows carry the format.
+      result = runner.targeted({ cwd: work.top, command: row.command, resultFile,
+        format: 'junit', paths, minutes, logOf: record.log, env: io.env, allowed,
+        minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc });
     } else {
       result = runner.fast({ cwd: work.top, kind, command: row.command, minutes,
         logOf: record.log, env: io.env, minuteMs: io.minuteMs, cap: runner.capOf(io),
@@ -436,8 +437,9 @@ module.exports = (lib) => {
       const file = files.has(id) ? files.get(id) : resultFile;
       const foreign = foreignOf(lock, repositories.get(id), file);
       const seen = committedOf(io.env, work, lock, file);
+      // shortcut: the file is read as JUnit XML, until the lock has the format of each check.
       const got = runner.readStep({ dir: path.join(steps, pass, id), place: `${pass}/${id}`,
-        id, pass, criterion: check.criterion, resultFile: shown(file),
+        id, pass, criterion: check.criterion, resultFile: shown(file), format: 'junit',
         committed: seen === true ? quote(secondRuns.brief(shown(file))) : null,
         unread: typeof seen === 'string' ? seen : null, foreign,
         minutes: limits.get(id) || minutes, fromLock: limits.has(id),
@@ -552,9 +554,10 @@ module.exports = (lib) => {
       if (Date.now() >= cap) return notRun(NOT_RUN);
       swapped = changes([check, ...support]);
       if (swapped.length) return notRun(UNSAFE);
+      // shortcut: the file is read as JUnit XML, until the lock has the format of each check.
       const got = runner.locked({ cwd, criterion: check.criterion,
-        command: check.command, resultFile, minutes, log: record.log(place), env: io.env,
-        minuteMs: io.minuteMs, cap, proc: io.proc });
+        command: check.command, resultFile, format: 'junit', minutes, log: record.log(place),
+        env: io.env, minuteMs: io.minuteMs, cap, proc: io.proc });
       byCheck[place] = got.findings;
       return {
         criterion: check.criterion, path: secrets.shown(check.path, values),

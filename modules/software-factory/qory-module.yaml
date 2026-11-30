@@ -27,16 +27,17 @@ description: >-
   of a person on one ticket's change; the skill sorting-feedback; the agent feedback-triager;
   the workflow-plan-the-build skill, which orchestrates one ticket's build plan; the skills
   planning-builds and checking-build-plans; the skill judging-findings, which defines a
-  blocking finding of a change; the agents build-planner and plan-reviewer; the
-  workflow-write-acceptance-checks skill, which orchestrates one ticket's acceptance checks
-  and their lock; the skills writing-acceptance-checks and
-  checking-acceptance-checks; the agents acceptance-check-writer and check-reviewer; the
-  workflow-review-changes skill, the review session of one ticket's Build run, which starts
-  the reviewers as its agents, decides the round from their reports and the result of the
-  full suite, and records passed or changes-requested; the skills checking-code,
-  checking-tests, checking-acceptance and writing-submissions; the agents code-reviewer,
-  test-reviewer and acceptance-reviewer, the reviewers of a change; the agent
-  submission-writer, which writes the title and the text of the draft pull request;
+  blocking finding of a change; the agents build-planner, which fills the role planner, and
+  plan-reviewer; the workflow-write-acceptance-checks skill, which orchestrates one ticket's
+  acceptance checks and their lock; the skills writing-acceptance-checks and
+  checking-acceptance-checks; the agents acceptance-check-writer, which fills the role
+  check-writer, and check-reviewer; the workflow-review-changes skill, the review session of
+  one ticket's Build run, which starts the reviewers as its agents and prints the findings
+  that are open after the round, while qory posts their reports and sends the verdict, passed
+  or changes-requested; the skills checking-code, checking-tests, checking-acceptance and
+  writing-submissions; the agents code-reviewer, test-reviewer and acceptance-reviewer, the
+  reviewers of a change; the agent submission-writer, which writes the title and the text of
+  the draft pull request;
   the skills checking-security, checking-data-changes and checking-failure-handling; the
   agents security-reviewer, data-reviewer and failure-reviewer, which start only for a
   change in their paths; the group role reviewers, whose members are the six reviewers; the
@@ -65,10 +66,11 @@ roles:
     walkthrough-reviewers: many
 provides:
   agents:
-    explorer: code-explorer
+    # The report check at a run's end expects a report of spec-reviewer for a spec, so this
+    # module keeps the role, and the stack does not bind it.
     spec-review: spec-reviewer
-    developer: software-developer
-    debugger: software-debugger
+    planner: build-planner
+    check-writer: acceptance-check-writer
     # code-reviewer, test-reviewer and acceptance-reviewer have no paths key, so each counts
     # for every change. shortcut: the paths of the other three match path names and case,
     # read no file and cannot leave one out, so a text file in a listed folder starts a
@@ -123,8 +125,11 @@ push_checks:
   - type: feedback
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, feedback]
     reads: [acceptance-criteria, questions]
-# The check of what a write workflow's session may push, for `plan: build-plan`. The command
-# takes --base <start commit> --artifacts <folder> last. It checks each path of the commits since
-# the base against the Files of the build plan, and scans the commits for keys and repositories.
+# The check of what a write workflow's session may push, for `plan: build-plan` and
+# `plan: proposal`. qory adds --inputs <inputs.json> --base <start commit> --artifacts <folder>
+# after the command. It checks each path of the commits since the base against the Files of the
+# build plan, or on the fast track proves the commits against the kind of the approved proposal,
+# and scans the commits for keys and repositories.
 scope_checks:
   build-plan: [skills/running-a-software-workflow/workflow-checks.cjs, scope, --plan]
+  proposal: [skills/running-a-software-workflow/workflow-checks.cjs, scope, --plan]

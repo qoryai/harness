@@ -7,7 +7,7 @@
 
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -31,6 +31,15 @@ const WRITER = 'files-writer';
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'notes-test-')));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
+// skillLinks writes folder as qory writes the folder of a skill in a plugin: a real folder
+// with a link to each entry of source.
+function skillLinks(source, folder) {
+  fs.mkdirSync(folder, { recursive: true });
+  for (const entry of fs.readdirSync(source)) {
+    fs.symlinkSync(path.join(source, entry), path.join(folder, entry));
+  }
+}
+
 // agentFile writes the agent file of name under the plugin, with the text of its section
 // "Expected output".
 const PLUGIN = path.join(tmp, 'plugin');
@@ -43,7 +52,9 @@ function agentFile(name, ...expected) {
 // PLUGIN has the agents that the report tests use, and running-a-workflow.
 fs.mkdirSync(path.join(PLUGIN, 'agents'), { recursive: true });
 fs.mkdirSync(path.join(PLUGIN, 'skills'));
-for (const skill of ['running-a-workflow', 'reviewing-changes', 'reviewing-drafts']) {
+skillLinks(path.join(SKILLS, 'running-a-workflow'),
+  path.join(PLUGIN, 'skills', 'running-a-workflow'));
+for (const skill of ['reviewing-changes', 'reviewing-drafts']) {
   fs.symlinkSync(path.join(SKILLS, skill), path.join(PLUGIN, 'skills', skill));
 }
 const READ_LIST = ['```text', 'What you read:', '- <path>', '', 'Blocked: <why>',
@@ -61,33 +72,46 @@ agentFile(WRITER, '```text', 'Files:', '- <path>', '', 'Blocked: <why>', '<done 
 
 let runs = 0;
 
-// pluginIn returns PLUGIN as qory places a plugin in a new harness home under root, at
-// <home>/claude/plugin. With run, the home has an inputs.json whose qory.run_id is run, so the
-// calls from it are in that run; without, the home has no inputs.json, as outside a run.
-function pluginIn(root, run) {
-  const home = path.join(root, run ? `harness-${run}` : 'harness');
-  if (run) composed.runHome(home, { run_id: run });
-  return composed.pluginAt(home, PLUGIN);
+// DECOY is a copy of the fixture home with no role note. Each call has it as
+// QORY_HARNESS_HOME, in its env and in this process, and a call that read it would find no
+// role note.
+const DECOY = path.join(tmp, 'decoy-home');
+fs.cpSync(HOME, DECOY, { recursive: true });
+fs.writeFileSync(path.join(DECOY, 'role-notes.json'), '{"notes": []}\n');
+process.env.QORY_HARNESS_HOME = DECOY;
+
+// inHome links plugin into home and returns the link, a plugin folder whose harness home, as
+// pluginHome finds it from the path, is home: the walk skips the linked level.
+let plugins = 0;
+function inHome(home, plugin) {
+  const linked = path.join(home, `plugin-${++plugins}`);
+  fs.symlinkSync(plugin, linked);
+  return linked;
 }
 
-// setup copies the fixture home, makes an artifact folder with .reports and a working folder
-// that has files.txt with files, one path per line, and returns the deps of a call. edit, when
-// given, receives the folder of the home copy before the call. env adds to the environment.
-// The plugin folder is in a harness home of the run run, or of no run (pluginIn).
+// setup copies the fixture home, with modules/core linked so that it is a harness home, makes
+// an artifact folder with .reports and a working folder that has files.txt with files, one
+// path per line, and returns the deps of a call, whose plugin folder is in the home. edit,
+// when given, receives the folder of the home copy before the call. env adds to the
+// environment. With run, the home has an inputs.json whose qory.run_id is run, so the calls
+// are in that run; without, the home has no inputs.json, as outside a run.
 function setup({ files = ['src/app.py'], edit = () => {}, env = {}, run } = {}) {
   const root = path.join(tmp, `run-${++runs}`);
   const home = path.join(root, 'home');
   const work = path.join(root, 'work');
   const artifacts = path.join(root, 'artifacts');
   fs.cpSync(HOME, home, { recursive: true });
+  fs.mkdirSync(path.join(home, 'modules'));
+  fs.symlinkSync(path.join(MODULES, 'core'), path.join(home, 'modules', 'core'));
   fs.mkdirSync(work);
   fs.mkdirSync(path.join(artifacts, '.reports'), { recursive: true });
   fs.writeFileSync(path.join(work, 'files.txt'), files.map((one) => `${one}\n`).join(''));
   edit(home);
-  const base = { ...process.env, QORY_HARNESS_HOME: home, ...env };
+  const base = { ...process.env, QORY_HARNESS_HOME: DECOY, ...env };
   if (!Object.hasOwn(env, 'QORY_RUN_ID')) delete base.QORY_RUN_ID;
+  if (run) composed.runHome(home, { run_id: run });
   return { root, home, work, artifacts, deps: { cwd: work, artifacts: [artifacts],
-    plugin: pluginIn(root, run), env: base } };
+    plugin: inHome(home, PLUGIN), env: base } };
 }
 
 // call runs main in this process and returns the exit status and the lines of stdout.
@@ -103,8 +127,19 @@ function call(deps, argv) {
 
 const notes = (run, agent = DEVELOPER) => call(run.deps, ['notes', agent, '--files', 'files.txt']);
 
+// pluginIn returns a plugin folder in a copy of the home of run whose inputs.json has the
+// qory.run_id id, so the calls from it are in that run, with the role notes of the home.
+function pluginIn(run, id) {
+  const home = path.join(run.root, `harness-${id}`);
+  if (!fs.existsSync(home)) {
+    fs.cpSync(run.home, home, { recursive: true });
+    composed.runHome(home, { run_id: id });
+  }
+  return inHome(home, PLUGIN);
+}
+
 // withRun returns the deps of run from a plugin folder in a harness home of the run id.
-const withRun = (run, id) => ({ ...run.deps, plugin: pluginIn(run.root, id) });
+const withRun = (run, id) => ({ ...run.deps, plugin: pluginIn(run, id) });
 
 // record returns the starts of agent in the run key of the parsed .reports/note-starts.json of
 // the artifact folder of run, and with no agent the whole file.
@@ -178,6 +213,23 @@ test('notes: a file that a note matches gets its role notes, and the start is re
   assert.equal(second.status, 0, second.out);
   assert.ok(fs.existsSync(notesPath(run, DEVELOPER, 2)));
   assert.equal(record(run, DEVELOPER).length, 2);
+});
+
+// notes reads the role notes of the home that pluginHome finds from the plugin folder. A
+// QORY_HARNESS_HOME of the home itself or of the decoy gives the same notes, and a plugin
+// folder in no home stops the call.
+test('notes: the role notes come from the home of the start path alone', () => {
+  const run = setup({ files: ['src/app.ts'] });
+  const lines = (env) => call({ ...run.deps, env: { ...run.deps.env, ...env } },
+    ['notes', DEVELOPER, '--files', 'files.txt']).lines[0];
+  for (const env of [{}, { QORY_HARNESS_HOME: run.home }, { QORY_HARNESS_HOME: DECOY }]) {
+    assert.equal(lines(env), 'Role note: typescript-naming (module typescript), layer 0.');
+  }
+  const outside = call({ ...run.deps, plugin: PLUGIN,
+    env: { ...run.deps.env, QORY_HARNESS_HOME: run.home } },
+  ['notes', DEVELOPER, '--files', 'files.txt']);
+  assert.equal(outside.status, 3, outside.out);
+  assert.equal(outside.lines[0], NO_HOME);
 });
 
 test('notes: a file that no note matches, and a role that no note lists, get no role note', () => {
@@ -376,17 +428,288 @@ test('notes: a wrong argument exits 2, and a start with files outside qory exits
   const run = setup();
   assert.equal(call(run.deps, ['notes', 'Bad_Name', '--files', 'files.txt']).status, 2);
   assert.equal(call(run.deps, ['notes', DEVELOPER, '--files']).status, 2);
-  const outside = call({ ...run.deps, env: {} }, ['notes', DEVELOPER, '--files', 'files.txt']);
+  const outside = call({ ...run.deps, plugin: PLUGIN }, ['notes', DEVELOPER, '--files',
+    'files.txt']);
   assert.equal(outside.status, 3);
-  assert.match(outside.lines[0], /^Run notes in a session that qory launched/);
+  assert.equal(outside.lines[0], NO_HOME);
+});
+
+test('hasTarget: a target object is a target, and none or null is none', () => {
+  const { hasTarget } = require(path.join(SKILLS, 'running-a-workflow', 'lib',
+    'run-target.cjs'));
+  const inputs = (name, text) => {
+    const file = path.join(tmp, `inputs-${name}.json`);
+    fs.writeFileSync(file, text);
+    return file;
+  };
+  assert.equal(hasTarget(inputs('target', JSON.stringify({
+    target: { system: 'example.com', path: 'example-org/web' } }))), true);
+  assert.equal(hasTarget(inputs('none', '{"ticket": {"title": "Export"}}')), false);
+  assert.equal(hasTarget(inputs('null', '{"target": null}')), false);
+  const fix = /^Give --inputs the inputs\.json that qory wrote for the run\.\n/;
+  assert.throws(() => hasTarget(inputs('text', '{"target": "example-org/web"}')),
+    (error) => fix.test(error.message) &&
+      /has target as a string, not an object\.$/.test(error.message));
+  const fixed = (error) => fix.test(error.message);
+  assert.throws(() => hasTarget(inputs('list', '[]')), fixed);
+  assert.throws(() => hasTarget(inputs('broken', '{')), fixed);
+  assert.throws(() => hasTarget(path.join(tmp, 'inputs-missing.json')), fixed);
+});
+
+// SOFTWARE is a plugin with running-a-workflow and running-a-software-workflow, whose
+// workflow-checks.cjs adds the lister tree: the files that git tracks in the working folder.
+const SOFTWARE = path.join(tmp, 'software-plugin');
+skillLinks(path.join(SKILLS, 'running-a-workflow'),
+  path.join(SOFTWARE, 'skills', 'running-a-workflow'));
+fs.symlinkSync(path.join(MODULES, 'software-factory', 'skills', 'running-a-software-workflow'),
+  path.join(SOFTWARE, 'skills', 'running-a-software-workflow'));
+
+// treeSetup returns a setup whose working folder has the files of tracked, which git tracks,
+// and of loose, which it does not, with inputs.json at run.inputs; target sets whether the
+// inputs have a target. With git false, the working folder is in no git repository. plugin
+// is the plugin of the calls, SOFTWARE by default, linked into the home.
+function treeSetup({ tracked = [], loose = [], target = true, git = true,
+  plugin = SOFTWARE } = {}) {
+  const run = setup({ files: [] });
+  run.deps.plugin = inHome(run.home, plugin);
+  for (const one of [...tracked, ...loose]) {
+    fs.mkdirSync(path.dirname(path.join(run.work, one)), { recursive: true });
+    fs.writeFileSync(path.join(run.work, one), 'x\n');
+  }
+  if (git) {
+    const clean = Object.fromEntries(Object.entries(process.env)
+      .filter(([name]) => !name.startsWith('GIT_')));
+    const gitIn = (...args) => assert.equal(spawnSync('git', args, { cwd: run.work,
+      env: { ...clean, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } }).status, 0);
+    gitIn('init', '-q');
+    if (tracked.length > 0) gitIn('add', '--', ...tracked);
+  }
+  run.inputs = path.join(path.dirname(run.work), 'in', 'inputs.json');
+  fs.mkdirSync(path.dirname(run.inputs));
+  fs.writeFileSync(run.inputs, JSON.stringify(target
+    ? { ticket: { title: 'Export' }, target: { system: 'example.com', path: 'example-org/web' } }
+    : { ticket: { title: 'Export' } }));
+  return run;
+}
+
+const tree = (run, agent = DEVELOPER, deps = run.deps) => call(deps,
+  ['notes', agent, '--tree', '--inputs', run.inputs]);
+
+// listers returns a plugin with running-a-workflow and one skill for each text of bodies,
+// whose workflow-checks.cjs adds tree: the text after "tree: ", and the trusted list of those
+// skills.
+function listers(name, ...bodies) {
+  const { treeHash } = require(path.join(SKILLS, 'running-a-workflow', 'lib', 'registry.cjs'));
+  const plugin = path.join(tmp, name);
+  skillLinks(path.join(SKILLS, 'running-a-workflow'),
+    path.join(plugin, 'skills', 'running-a-workflow'));
+  const trusted = bodies.map((body, at) => {
+    const folder = path.join(plugin, 'skills', `lister-${at + 1}`);
+    fs.mkdirSync(folder);
+    fs.writeFileSync(path.join(folder, 'workflow-checks.cjs'),
+      `'use strict';\nmodule.exports = () => ({ tree: ${body} });\n`);
+    return treeHash(folder);
+  });
+  return { plugin, trusted };
+}
+
+const NO_LIST = 'No role note: no module of the stack lists files.';
+// The stop of notes when the plugin folder has no harness home.
+const NO_HOME = 'Run notes in a session that qory launched: this checks.cjs is in no harness ' +
+  'home.';
+const NO_TREE = 'No role note: no module lists files in this working folder.';
+
+test('notes --tree: the files that git tracks in the working folder pick the role notes', () => {
+  const run = treeSetup({ tracked: ['src/app.ts', 'docs/odd\nname.md', 'README.md'],
+    loose: ['lib/extra.py'] });
+  const result = tree(run);
+  assert.equal(result.status, 0, result.out);
+  // lib/extra.py is not tracked, so no Python role note applies.
+  assert.deepEqual(result.lines.slice(0, 2), [
+    'Role note: typescript-naming (module typescript), layer 0.',
+    `Checked the role notes of ${DEVELOPER}: 1 role note, 0 left out.`]);
+  assert.equal(result.lines.at(-1), `Pass the notes file to ${DEVELOPER}: ` +
+    `${notesPath(run, DEVELOPER, 1)}`);
+  assert.deepEqual(record(run, DEVELOPER)[0].notes, ['typescript-naming']);
+  // The lister keeps a name with a line break whole.
+  const lister = require(path.join(MODULES, 'software-factory', 'skills',
+    'running-a-software-workflow', 'lib', 'tracked-files.cjs'))({ Missing: Error });
+  assert.ok(lister(run.work, process.env).includes('docs/odd\nname.md'));
+  // A GIT_ variable of the session points git at no other repository.
+  const elsewhere = { ...run.deps, env: { ...run.deps.env, GIT_DIR: path.join(tmp, 'none'),
+    GIT_INDEX_FILE: path.join(tmp, 'none-index') } };
+  assert.match(tree(run, DEVELOPER, elsewhere).lines[0], /^Role note: typescript-naming /);
+});
+
+test('notes --tree: with no --inputs, a run with no target reads the working folder', () => {
+  // qory writes no target to the inputs of a run without a run code, such as a run from a run
+  // key, and the checkout is still the target of plan-the-build there.
+  const run = treeSetup({ tracked: ['src/app.ts'], target: false });
+  const result = call(run.deps, ['notes', DEVELOPER, '--tree']);
+  assert.equal(result.status, 0, result.out);
+  assert.match(result.lines[0], /^Role note: typescript-naming /);
+  // The call reads no input file: one that does not exist changes nothing.
+  fs.renameSync(run.inputs, `${run.inputs}.gone`);
+  const again = call(run.deps, ['notes', DEVELOPER, '--tree']);
+  assert.equal(again.status, 0, again.out);
+  assert.match(again.lines[0], /^Role note: typescript-naming /);
+});
+
+test('notes --tree --inputs: a run with no target reads nothing in the working folder', () => {
+  const run = treeSetup({ tracked: ['src/app.ts'], target: false });
+  const result = tree(run);
+  assert.equal(result.status, 0, result.out);
+  assert.deepEqual(result.lines, [`No role note: the run has no target, so ${DEVELOPER} ` +
+    'starts with no files.']);
+  assert.deepEqual(record(run, DEVELOPER), [{ notes: [], left_out: [], file: null,
+    sha256: null }]);
+  // With no target, the call reads no roles.json, but the run of its record needs the harness
+  // home: from no home it exits 3 with the fix of the walk.
+  const homeless = tree(run, 'unlisted-agent', { ...run.deps, plugin: SOFTWARE });
+  assert.equal(homeless.status, 3, homeless.out);
+  assert.equal(homeless.lines[0], NO_HOME);
+  // With a target, the call needs the harness home.
+  const target = treeSetup({ tracked: ['src/app.ts'] });
+  const outside = tree(target, DEVELOPER, { ...target.deps, plugin: SOFTWARE });
+  assert.equal(outside.status, 3);
+  assert.equal(outside.lines[0], NO_HOME);
+});
+
+test('notes --tree: a folder that no module lists, or no lister, gives no role note', () => {
+  const outside = treeSetup({ loose: ['src/app.ts'], git: false });
+  const result = tree(outside);
+  assert.equal(result.status, 0, result.out);
+  assert.deepEqual(result.lines, [NO_TREE]);
+  assert.equal(record(outside, DEVELOPER).length, 1);
+  // A bare repository has no work tree, so git lists no file there either.
+  const bareRepo = treeSetup({ git: false });
+  assert.equal(spawnSync('git', ['init', '-q', '--bare', '.'], { cwd: bareRepo.work }).status, 0);
+  assert.deepEqual(tree(bareRepo).lines, [NO_TREE]);
+  // A plugin with no skill that adds a lister lists no file, also in a git repository.
+  const bare = treeSetup({ tracked: ['src/app.ts'], plugin: PLUGIN });
+  const none = tree(bare);
+  assert.equal(none.status, 0, none.out);
+  assert.deepEqual(none.lines, [NO_LIST]);
+});
+
+test('notes --tree: a lister of a module picks the role notes for its paths', () => {
+  const run = treeSetup({ git: false });
+  // at returns the deps of a call with the plugin of lister, linked into the home of run.
+  const at = (lister) => ({ ...run.deps, ...lister, plugin: inHome(run.home, lister.plugin) });
+  const one = listers('one-lister',
+    "(cwd) => (require('fs').existsSync(cwd) ? ['src/app.ts'] : [])");
+  const result = tree(run, DEVELOPER, at(one));
+  assert.equal(result.status, 0, result.out);
+  assert.match(result.lines[0], /^Role note: typescript-naming /);
+  // The listers run in the order of the registry: the first list wins, and a lister that
+  // returns null leaves the files to the next one.
+  const two = listers('two-listers', '() => null', "() => ['src/app.ts']",
+    "() => { throw new Error('a third lister ran'); }");
+  const second = tree(run, DEVELOPER, at(two));
+  assert.equal(second.status, 0, second.out);
+  assert.match(second.lines[0], /^Role note: typescript-naming /);
+  const empty = listers('empty-lister', '() => []', "() => ['src/app.ts']");
+  assert.equal(tree(run, DEVELOPER, at(empty)).lines.at(-1),
+    `No role note: no role note matches the files of ${DEVELOPER}.`);
+  const nulls = listers('null-listers', '() => null', '() => null');
+  assert.deepEqual(tree(run, DEVELOPER, at(nulls)).lines, [NO_TREE]);
+  // A lister that is no function stops the call.
+  const text = listers('text-lister', "'src/app.ts'");
+  const wrong = tree(run, DEVELOPER, at(text));
+  assert.equal(wrong.status, 3, wrong.out);
+  assert.equal(wrong.lines[0], 'Register the file lister in lister-1 as a function: it ' +
+    'registers a string.');
+  // A falsy value is no function either.
+  const zero = tree(run, DEVELOPER, at(listers('zero-lister', '0')));
+  assert.equal(zero.status, 3, zero.out);
+  assert.equal(zero.lines[0],
+    'Register the file lister in lister-1 as a function: it registers a number.');
+  // A long skill name is cut to 33 characters, so the longest first line has 100.
+  const { treeHash } = require(path.join(SKILLS, 'running-a-workflow', 'lib', 'registry.cjs'));
+  const longPlugin = path.join(tmp, 'long-lister');
+  const longSkill = path.join(longPlugin, 'skills', `${'l'.repeat(120)}-lister`);
+  fs.mkdirSync(longSkill, { recursive: true });
+  skillLinks(path.join(SKILLS, 'running-a-workflow'),
+    path.join(longPlugin, 'skills', 'running-a-workflow'));
+  fs.writeFileSync(path.join(longSkill, 'workflow-checks.cjs'),
+    "'use strict';\nmodule.exports = () => ({ tree: {} });\n");
+  const long = tree(run, DEVELOPER, { ...run.deps, plugin: inHome(run.home, longPlugin),
+    trusted: [treeHash(longSkill)] });
+  assert.equal(long.status, 3, long.out);
+  assert.match(long.lines[0], /^Register the file lister in l+\.\.\.l+-lister as a function: /);
+  assert.equal(long.lines[0].length, 100, long.lines[0]);
+  assert.match(long.lines[0], /: it registers an object\.$/);
+});
+
+test('notes --tree: git runs only when a role note lists a role of the agent', () => {
+  // With no git on the PATH, an agent that no role note serves still exits 0.
+  const empty = path.join(tmp, 'no-git-bin');
+  fs.mkdirSync(empty, { recursive: true });
+  const run = treeSetup({ tracked: ['src/app.ts'] });
+  const noGit = { ...run.deps, env: { ...run.deps.env, PATH: empty } };
+  const writer = tree(run, 'spec-writer', noGit);
+  assert.equal(writer.status, 0, writer.out);
+  assert.deepEqual(writer.lines, ['No role note: no role note matches the files of spec-writer.']);
+  const stranger = tree(run, 'unlisted-agent', noGit);
+  assert.deepEqual(stranger.lines, ['No role note: roles.json lists no role for unlisted-agent.']);
+  // A git that does not start lists no file, so the lister of the next module gets its turn.
+  const developer = tree(run, DEVELOPER, noGit);
+  assert.equal(developer.status, 0, developer.out);
+  assert.deepEqual(developer.lines, [NO_TREE]);
+  const { readTrusted, treeHash } = require(path.join(SKILLS, 'running-a-workflow', 'lib',
+    'registry.cjs'));
+  const both = path.join(tmp, 'software-and-more');
+  fs.mkdirSync(path.join(both, 'skills', 'zz-lister'), { recursive: true });
+  skillLinks(path.join(SKILLS, 'running-a-workflow'),
+    path.join(both, 'skills', 'running-a-workflow'));
+  fs.symlinkSync(path.join(MODULES, 'software-factory', 'skills', 'running-a-software-workflow'),
+    path.join(both, 'skills', 'running-a-software-workflow'));
+  fs.writeFileSync(path.join(both, 'skills', 'zz-lister', 'workflow-checks.cjs'),
+    "'use strict';\nmodule.exports = () => ({ tree: () => ['src/app.ts'] });\n");
+  const next = tree(run, DEVELOPER, { ...noGit, plugin: inHome(run.home, both),
+    trusted: [...readTrusted(), treeHash(path.join(both, 'skills', 'zz-lister'))] });
+  assert.equal(next.status, 0, next.out);
+  assert.match(next.lines[0], /^Role note: typescript-naming /);
+});
+
+test('notes --tree: a broken repository, or unreadable inputs, exit 3 with the fix', () => {
+  const run = treeSetup({ tracked: ['src/app.ts'] });
+  fs.writeFileSync(path.join(run.work, '.git', 'index'), 'not an index');
+  const broken = tree(run);
+  assert.equal(broken.status, 3, broken.out);
+  assert.equal(broken.lines[0], 'Make git ls-files work in the working folder, then run ' +
+    'notes again.');
+  assert.match(broken.lines[1], /^ {2}git ls-files failed: /);
+  const missing = treeSetup({ tracked: ['src/app.ts'] });
+  fs.rmSync(missing.inputs);
+  const unread = tree(missing);
+  assert.equal(unread.status, 3);
+  assert.equal(unread.lines[0], 'Give --inputs the inputs.json that qory wrote for the run.');
+  assert.equal(fs.existsSync(path.join(missing.artifacts, '.reports', 'note-starts.json')),
+    false);
+});
+
+test('notes --tree: --tree takes --inputs <file> or nothing, and stands without --files', () => {
+  const run = treeSetup({ tracked: ['src/app.ts'] });
+  for (const rest of [['--tree', run.inputs], ['--tree', '--inputs'],
+    ['--inputs', run.inputs, '--tree'], ['--tree', '--files', 'files.txt'],
+    ['--tree', '--inputs', '--files'], ['--files', 'files.txt', '--tree'],
+    ['--trees', '--inputs', run.inputs], ['--files', '--inputs', run.inputs],
+    ['--tree', '--inputs', run.inputs, '--files', 'files.txt'], ['--inputs', run.inputs]]) {
+    const result = call(run.deps, ['notes', DEVELOPER, ...rest]);
+    assert.equal(result.status, 2, rest.join(' '));
+    assert.match(result.err + result.out,
+      /Give notes the agent, and --files <file>, --tree, --tree --inputs <file> or nothing\./);
+  }
 });
 
 test('notes: calls at once number their starts under the lock and lose none', async () => {
   const run = setup({ files: ['src/app.py'] });
   const code = `process.exitCode = require(${JSON.stringify(CHECKS)}).main(['notes', ` +
     `${JSON.stringify(DEVELOPER)}, '--files', 'files.txt'], { cwd: ${JSON.stringify(run.work)}, ` +
-    `artifacts: [${JSON.stringify(run.artifacts)}], plugin: ${JSON.stringify(run.deps.plugin)}, ` +
-    `env: { QORY_HARNESS_HOME: ${JSON.stringify(run.home)} } });`;
+    `artifacts: [${JSON.stringify(run.artifacts)}], ` +
+    `plugin: ${JSON.stringify(run.deps.plugin)}, ` +
+    `env: { QORY_HARNESS_HOME: ${JSON.stringify(DECOY)} } });`;
   const statuses = await Promise.all(Array.from({ length: 6 }, () => new Promise((resolve) => {
     const child = spawn(process.execPath, ['-e', code], { stdio: 'ignore' });
     child.on('close', resolve);
@@ -482,8 +805,7 @@ test('report: a start with no role note, and an agent with no recorded start, ne
 test('report: a start with no --files gets no role note, and its report needs no list', () => {
   const run = setup({ files: ['src/app.py'] });
   assert.equal(notes(run).status, 0);
-  const bare = call({ ...run.deps, env: { ...run.deps.env, QORY_HARNESS_HOME: '' } },
-    ['notes', DEVELOPER]);
+  const bare = call(run.deps, ['notes', DEVELOPER]);
   assert.equal(bare.status, 0, bare.out);
   assert.equal(bare.lines.at(-1), `No role note: ${DEVELOPER} starts with no files.`);
   assert.equal(record(run, DEVELOPER).length, 2);

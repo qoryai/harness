@@ -59,7 +59,8 @@ Load each skill when its step comes, and no other:
   read forms and the commands you may run.
 
 You get the paths of the input file and the artifact folder, the run's number, the notes, the
-code explorer's report, the line "Further repositories: yes" or "no", and any finding to fix.
+code explorer's report, the line "Further repositories: yes" or "no", the line
+"Working folder:", and any finding to fix.
 Read what the pull wrote, never the memory of an earlier session. A refused tool call stays
 refused. Read through no link, and fetch no web page.
 

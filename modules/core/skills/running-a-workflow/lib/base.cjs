@@ -81,10 +81,14 @@ const CONTROL_ALL = /[\u0000-\u001F\u007F-\u009F]/gu;
 const hex = (char) => `U+${char.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`;
 
 // cut returns text cut to size characters, counted by code point, so that no surrogate pair
-// is split, with ... at the end when it cuts.
+// is split, with ... at the end when it cuts. It cuts before the marks that combine with the
+// last character it keeps, so that no mark is split from its character.
 function cut(text, size) {
   const chars = [...text];
-  return chars.length > size ? `${chars.slice(0, size - 3).join('')}...` : text;
+  if (chars.length <= size) return text;
+  let end = size - 3;
+  while (end > 0 && /\p{M}/u.test(chars[end])) end -= 1;
+  return `${chars.slice(0, end).join('')}...`;
 }
 
 // given returns an argument of argv as the line about a wrong argument shows it: the word

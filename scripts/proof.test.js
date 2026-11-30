@@ -65,8 +65,18 @@ const proposal = (track) => `# Change the text\n\n## Summary\n\nChange a text.\n
 const fastTrack = (kind) => proposal(`Fast track: ${kind}. Change the file.\n\nReason: The change ` +
   'keeps what the product does.');
 
+// FAST is the member track of the inputs of a run on the fast track, as Qory Apiary sets it.
+const FAST = 'fast-track';
+
+// approvedIndex is the index.json of a pulled folder with version 1 of proposal, approved.
+const approvedIndex = () => JSON.stringify({ artifacts: [{ type: 'proposal', name: 'main',
+  approved_version: 'ver_p1', newest_version: 1,
+  versions: [{ id: 'ver_p1', number: 1, writer: { kind: 'person' }, files: [] }] }] });
+
 // scene makes a checkout with the files of base committed, a pulled artifact folder with the
-// proposal, and returns { dir, base, artifacts, inputs(commit) }.
+// proposal, approved, and returns { dir, base, artifacts, track, inputs(commit) }. track is the
+// member track of each inputs.json that inputs writes, fast-track unless a test changes it; with
+// undefined, the file has no such member.
 function scene(base, kind = DOCUMENT, track = fastTrack(kind)) {
   count += 1;
   const dir = path.join(tmp, `repo-${count}`);
@@ -77,14 +87,16 @@ function scene(base, kind = DOCUMENT, track = fastTrack(kind)) {
   const folder = path.join(artifacts, 'proposal', 'main', 'v1');
   fs.mkdirSync(folder, { recursive: true });
   fs.writeFileSync(path.join(folder, 'proposal.md'), track);
-  const made = { dir, base: first, artifacts };
+  fs.writeFileSync(path.join(artifacts, 'index.json'), approvedIndex());
+  const made = { dir, base: first, artifacts, track: FAST };
   // inputs writes the inputs.json of a run that starts at commit, with outputs and the outbox
   // folder outbox when given, and returns its path.
   made.inputs = (at = first, extensions = {}, outputs = undefined, outbox = undefined) => {
     count += 1;
     const file = path.join(tmp, `inputs-${count}`, 'inputs.json');
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify({ qory: { harness_extensions: extensions,
+    fs.writeFileSync(file, JSON.stringify({ ...(made.track === undefined ? {}
+      : { track: made.track }), qory: { harness_extensions: extensions,
       start_commits: [{ path: dir, commit: at }], start_artifacts: artifacts,
       ...(outputs ? { outputs } : {}), ...(outbox ? { outbox } : {}) } }));
     return file;
@@ -263,18 +275,19 @@ test('prove: the base is --base, else the start commit of inputs.json', () => {
   // From the base, the range has the code commit. From the middle commit, it does not.
   fails(prove(run, run.base), /it is not a document file/);
   passes(prove(run, middle));
-  // --base alone, with the pulled folder, as qory's push step gives them.
+  // --base alone, with the pulled folder: with no inputs.json, the run has no track, so the
+  // call proves nothing.
   const byFlag = (base) => call(run.dir, ['prove', '--base', base, '--artifacts', run.artifacts]);
-  fails(byFlag(run.base), /it is not a document file/);
-  passes(byFlag(middle));
+  passes(byFlag(run.base));
+  assert.equal(byFlag(run.base).lines.at(-1),
+    'Proved nothing: no --inputs, so the run is on the standard track.');
   // With both, they must be the same commit.
   const both = call(run.dir, ['prove', '--inputs', run.inputs(run.base), '--base', middle]);
   assert.equal(both.status, 3, both.out + both.err);
   assert.match(both.out, /^Leave out --base, or give it the start commit in inputs\.json\./);
   passes(call(run.dir, ['prove', '--inputs', run.inputs(middle), '--base', middle]));
   // A base that HEAD does not descend from, a short id, and no base at all.
-  assert.equal(call(run.dir, ['prove', '--base', 'a'.repeat(40), '--artifacts', run.artifacts])
-    .status, 3);
+  assert.equal(call(run.dir, ['prove', '--inputs', run.inputs('a'.repeat(40))]).status, 3);
   assert.equal(call(run.dir, ['prove', '--base', middle.slice(0, 10), '--artifacts',
     run.artifacts]).status, 2);
   assert.equal(call(run.dir, ['prove']).status, 2);
@@ -286,10 +299,10 @@ test('prove: the base is --base, else the start commit of inputs.json', () => {
   assert.match(elsewhere.out, /^Run the proof in a checkout that qory\.start_commits in inputs\.json lists\./);
 });
 
-// scope runs qory's push step: scope --plan --base <start commit> --artifacts <folder>, with no
-// inputs.json, on a clean copy of the commits.
-const scope = (run, base = run.base) => call(run.dir, ['scope', '--plan', '--base', base,
-  '--artifacts', run.artifacts]);
+// scope runs the call of qory's push step: scope --plan --inputs <inputs.json> --base <start
+// commit> --artifacts <folder>, in that order, as qory runs the scope check of the plan type.
+const scope = (run, base = run.base) => call(run.dir, ['scope', '--plan', '--inputs',
+  run.inputs(base), '--base', base, '--artifacts', run.artifacts]);
 
 test('scope --plan: a fast-track proposal proves the commits of its kind', () => {
   const good = scene(BASE);
@@ -354,12 +367,132 @@ test('scope --plan: a standard-track proposal runs no proof', () => {
   assert.ok(!/not a document file/.test(scope(none).out));
 });
 
+// NO_PLAN is the finding of a change on the standard track with no build plan.
+const NO_PLAN = /Push a build plan before you change files/;
+
+// standardScope asserts that result is the check of the standard track with no build plan: the
+// change is outside the empty scope, and nothing is proved.
+function standardScope(result, name) {
+  assert.equal(result.status, 1, `${name}: ${result.out}`);
+  assert.match(result.out, NO_PLAN, name);
+  assert.ok(!/prove|not a document file/.test(result.out), `${name}: ${result.out}`);
+}
+
+test('scope --plan: only the track fast-track of inputs.json and a kind in ## Track make the fast track', () => {
+  // A change of a document passes the proof of the fast track. On the standard track, with no
+  // build plan, every changed path is outside the scope: the stricter check.
+  const run = scene(BASE);
+  commit(run.dir, { 'docs/hours.md': 'Open from 9 to 20.\n' });
+  passes(scope(run));
+  const call2 = (more) => call(run.dir, ['scope', '--plan', ...more, '--base', run.base,
+    '--artifacts', run.artifacts]);
+  standardScope(call2([]), 'no inputs.json');
+  for (const [name, track] of [['no member track', undefined], ['standard', 'standard'],
+    ['the id of short-path.json', 'fast'], ['a number', 1]]) {
+    run.track = track;
+    standardScope(call2(['--inputs', run.inputs()]), name);
+  }
+  run.track = FAST;
+  passes(call2(['--inputs', run.inputs()]));
+  // A fast track with no kind in ## Track is the standard track too.
+  const bare = scene(BASE, DOCUMENT, proposal('Fast track.'));
+  commit(bare.dir, { 'docs/hours.md': 'Open from 9 to 20.\n' });
+  standardScope(scope(bare), 'no kind');
+});
+
+test('scope --plan: the approved proposal counts, not a newer one', () => {
+  // Version 2, on the fast track, is newer and not approved; version 1, approved, is standard.
+  const run = scene(BASE, DOCUMENT, proposal('Standard track.'));
+  const v2 = path.join(run.artifacts, 'proposal', 'main', 'v2');
+  fs.mkdirSync(v2, { recursive: true });
+  fs.writeFileSync(path.join(v2, 'proposal.md'), fastTrack(DOCUMENT));
+  const index = JSON.parse(approvedIndex());
+  index.artifacts[0].newest_version = 2;
+  index.artifacts[0].versions.push({ id: 'ver_p2', number: 2, writer: { kind: 'person' },
+    files: [] });
+  fs.writeFileSync(path.join(run.artifacts, 'index.json'), JSON.stringify(index));
+  commit(run.dir, { 'docs/hours.md': 'Open from 9 to 20.\n' });
+  standardScope(scope(run), 'newer fast proposal');
+  // With no approval, no proposal counts.
+  index.artifacts[0].approved_version = null;
+  fs.writeFileSync(path.join(run.artifacts, 'index.json'), JSON.stringify(index));
+  standardScope(scope(run), 'no approval');
+});
+
+test('the scope check of proposal runs as qory runs it, with --inputs before --base', () => {
+  // qory runs the command of scope_checks for the plan type proposal, then --inputs <copy of
+  // inputs.json> --base <start commit> --artifacts <snapshot>. In the copy, the start commit of
+  // the checked repository has the path of the clone, and start_artifacts the snapshot.
+  const manifest = fs.readFileSync(path.join(MODULES, 'software-factory/qory-module.yaml'), 'utf8');
+  const entry = /\n {2}proposal: \[([^\]\n]*)\]\n/.exec(manifest.slice(manifest.indexOf('\nscope_checks:')));
+  const [program, ...args] = entry[1].split(',').map((word) => word.trim());
+  const run = scene(BASE);
+  commit(run.dir, { 'docs/hours.md': 'Open from 9 to 20.\n' });
+  const check = (inputs) => childProcess.spawnSync(process.execPath, [
+    path.join(MODULES, 'software-factory', program), ...args, '--inputs', inputs,
+    '--base', run.base, '--artifacts', run.artifacts], { cwd: run.dir, env: ENV, encoding: 'utf8' });
+  const passed = check(run.inputs());
+  assert.equal(passed.status, 0, passed.stdout + passed.stderr);
+  assert.match(passed.stdout, /^Passed: 1 changed path prove "a document", 1 commit with no key\.$/m);
+  commit(run.dir, { 'src/app.js': 'exports.a = 2;\n' });
+  const refused = check(run.inputs());
+  assert.equal(refused.status, 1, refused.stdout + refused.stderr);
+  assert.match(refused.stdout, /it is not a document file/);
+  run.track = 'standard';
+  const standard = check(run.inputs());
+  assert.equal(standard.status, 1, standard.stdout + standard.stderr);
+  assert.match(standard.stdout, NO_PLAN);
+});
+
+// freeze runs the verb freeze in the checkout of the run, with the inputs of the run.
+const freeze = (run, ...more) => call(run.dir, ['freeze', ...more, '--inputs', run.inputs()]);
+
+// COMMANDS is the ## Commands table of a proposal on the fast track, which freeze reads, as run
+// does, for the result files of the checks.
+const COMMANDS = '\n## Commands\n\n| Kind | Command | Result file | Source |\n|---|---|---|---|\n' +
+  '| lint | none | none | The repository has no linter. |\n' +
+  '| build | none | none | The repository has no build. |\n' +
+  '| full | `node test.js` | `out/junit.xml` | repository: package.json:3 |\n';
+
+test('freeze: on the fast track it proves the commits, needs no build plan and commits nothing', () => {
+  const run = scene(BASE, DOCUMENT, fastTrack(DOCUMENT) + COMMANDS);
+  commit(run.dir, { 'docs/hours.md': 'Open from 9 to 20.\n' });
+  const head = sh(run.dir, 'rev-parse', 'HEAD');
+  for (const form of [['--plan'], ['deliverable:d-1']]) {
+    const got = freeze(run, ...form);
+    passes(got);
+    assert.equal(got.lines.at(-1), 'Passed: 1 changed path prove "a document", 1 commit with no key.');
+    assert.equal(sh(run.dir, 'rev-parse', 'HEAD'), head, form.join(' '));
+  }
+  // An uncommitted change is a finding: the proof reads only commits.
+  fs.writeFileSync(path.join(run.dir, 'README'), 'Hello again.\n');
+  const open = freeze(run, '--plan');
+  assert.equal(open.status, 1, open.out);
+  assert.deepEqual(open.lines, ['Commit the change, then freeze again.',
+    '  On the fast track, freeze commits nothing: it proves the commits since the start against the kind.',
+    'Froze nothing: 1 changed path not committed.']);
+  assert.equal(sh(run.dir, 'rev-parse', 'HEAD'), head);
+  sh(run.dir, 'checkout', '--', 'README');
+  // A committed change of code fails the proof.
+  commit(run.dir, { 'src/app.js': 'exports.a = 2;\n' });
+  const bad = freeze(run, '--plan');
+  fails(bad, NOT_DOCUMENT);
+  assert.match(bad.lines.at(-1), /^Checked 2 changed paths against "a document": 1 finding\.$/);
+  // On the standard track, freeze judges the Files of a build plan, which the run has none of.
+  const standard = scene(BASE);
+  standard.track = 'standard';
+  commit(standard.dir, { 'docs/hours.md': 'Open from 9 to 20.\n' });
+  const refused = freeze(standard, '--plan');
+  assert.equal(refused.status, 1, refused.out);
+  assert.match(refused.out, NO_PLAN);
+});
+
 test('prove: a proposal on the standard track proves nothing, and none exits 3', () => {
   const standard = scene(BASE, DOCUMENT, proposal('Standard track.'));
   commit(standard.dir, { 'src/app.js': 'exports.a = 2;\n' });
   const got = prove(standard);
   passes(got);
-  assert.equal(got.lines.at(-1), 'Proved nothing: the proposal is on the standard track.');
+  assert.equal(got.lines.at(-1), 'Proved nothing: the run is on the standard track.');
   const none = scene(BASE);
   fs.rmSync(path.join(none.artifacts, 'proposal'), { recursive: true });
   assert.equal(prove(none).status, 3);
@@ -654,16 +787,19 @@ test('end: on the fast track the commits of the output file are proved', () => {
   passes(end(standard, session(standard)));
 });
 
-test('check and push: the check verb needs --inputs, and a push runs no proof', () => {
+test('check and push: without --inputs the check runs no proof, nor does a push', () => {
   const run = scene(BASE);
   commit(run.dir, { 'src/app.js': 'exports.a = 2;\n' });
   const folder = session(run);
   // The verbs check and push name a file under the artifact folder.
   const file = path.join(folder, 'pull-request.json');
   fs.writeFileSync(file, JSON.stringify(delivered()));
-  // Without --inputs, the check fails closed.
-  fails(call(run.dir, ['check', 'pull-request', file], { artifacts: [folder] }),
-    /^Give --inputs the inputs\.json that qory wrote for the run\./);
+  // With --inputs, the check proves the commits. Without, the run has no track, so the check
+  // runs no proof: the scope check of the push proves them, with the inputs.json of qory.
+  fails(call(run.dir, ['check', 'pull-request', '--inputs', run.inputs(), file],
+    { artifacts: [folder] }), NOT_DOCUMENT);
+  const bare = call(run.dir, ['check', 'pull-request', file], { artifacts: [folder] });
+  assert.ok(!/not a document file|Give --inputs/.test(bare.out + bare.err), bare.out);
   // A push of the file that qory completed runs the schema and the rules of the text, not the
   // proof of the commits: prove is the proof that binds a push.
   const pushed = call(folder, ['push', 'pull-request', '--inputs', run.inputs(), file],
@@ -751,7 +887,7 @@ test('end: the output that report-build writes passes the end check', () => {
 function emptyStart(run, folder) {
   const file = path.join(tmp, `inputs-${++count}`, 'inputs.json');
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ qory: { harness_extensions: {},
+  fs.writeFileSync(file, JSON.stringify({ track: FAST, qory: { harness_extensions: {},
     start_commits: [{ path: run.dir, commit: run.base }], start_artifacts: '',
     outputs: OUTPUTS, outbox: outboxOf(folder) } }));
   return file;
@@ -966,7 +1102,7 @@ test('prove: a partial clone with a planted transport or upload program runs not
   count += 1;
   const inputs = path.join(tmp, `inputs-${count}`, 'inputs.json');
   fs.mkdirSync(path.dirname(inputs), { recursive: true });
-  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {},
+  fs.writeFileSync(inputs, JSON.stringify({ track: FAST, qory: { harness_extensions: {},
     start_commits: [{ path: clone, commit: run.base }], start_artifacts: run.artifacts } }));
   for (const [url, extra] of [[`ext::${program}`, ['protocol.ext.allow', 'always']],
     [run.dir, ['remote.origin.uploadpack', program]], [`file://${run.dir}`,
@@ -1049,7 +1185,7 @@ test('prove: a partial clone says that it lacks objects, and a deleted object sa
   count += 1;
   const inputs = path.join(tmp, `inputs-${count}`, 'inputs.json');
   fs.mkdirSync(path.dirname(inputs), { recursive: true });
-  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {},
+  fs.writeFileSync(inputs, JSON.stringify({ track: FAST, qory: { harness_extensions: {},
     start_commits: [{ path: clone, commit: run.base }], start_artifacts: run.artifacts } }));
   fails(call(clone, ['prove', '--inputs', inputs]), /^Propose the standard track: the checkout has objects missing\. The checkout has objects missing: it is a partial clone, and the proof fetches no object\./);
   // A blob deleted from a whole clone is no partial clone.

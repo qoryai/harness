@@ -24,6 +24,10 @@ of `running-a-workflow`. `<inputs>` is the path of the input file from the promp
 ends in `/in/inputs.json`. Give each Bash call of `run locked` the timeout 3600000 ms, and
 run no other command in the same call.
 
+Give the line "Working folder: read" at each start of the acceptance check writer, the check
+reviewer and the questions writer, whatever its reason: the checkout is the target also of a
+run whose input file has no `target`.
+
 ## The order of the run
 
 1. Pull, then run `<qory> work-item show`. Run the `find` of "Further repositories" of
@@ -85,20 +89,20 @@ run no other command in the same call.
 3. Run `step begin` for the step `checks` of the workflow `write-acceptance-checks`, as "The
    build ledger" lists. Its files are the `acceptance-criteria.json` of the newest version
    that the pull wrote, the build plan of step 2, the `SKILL.md` of this skill and the agent
-   file of ${qory:agents/acceptance-check-writer}. With "Replay checks", start no agent and
+   file of ${qory:agents/check-writer}. With "Replay checks", start no agent and
    push nothing: the checks are locked, so go to "The end".
 4. Write the Files of step 2 to `<folder>/.notes/acceptance-check-writer-files.txt`,
    one path per line, and run `notes` for the writer with `--files`, as "Notes in a start"
-   of `running-a-workflow` lists. Start ${qory:agents/acceptance-check-writer} with the
-   input file's path, the artifact folder, the run's number, the notes, the "Further
-   repositories" line, the paths of the checks, and any finding or line to fix. It writes
-   the checks and their support files in the working folder, runs each check on the start
-   commit, and drafts `acceptance-lock.json` at the top of the artifact folder. When `run
-   targeted` stops with the line "Write each check with "not_run": "branch-commits", and run
-   none: Verify runs each check first.", the writer writes the checks and drafts each new
-   one with `"not_run": "branch-commits"`, with no run: in a later round the checkout can
-   have Build's commits, and a run there would run code of the change before the lock
-   exists.
+   of `running-a-workflow` lists. Start ${qory:agents/check-writer} with the
+   input file's path, the artifact folder, the line "Working folder: read", the run's
+   number, the notes, the "Further repositories" line, the paths of the checks, and any
+   finding or line to fix. It writes the checks and their support files in the working
+   folder, runs each check on the start commit, and drafts `acceptance-lock.json` at the top
+   of the artifact folder. When `run targeted` stops with the line "Write each check with
+   "not_run": "branch-commits", and run none: Verify runs each check first.", the writer
+   writes the checks and drafts each new one with `"not_run": "branch-commits"`, with no
+   run: in a later round the checkout can have Build's commits, and a run there would run
+   code of the change before the lock exists.
 
    In change mode, give the writer only the criteria of "Checks to write:" and the check
    paths of their rows, and the lines "Changed:", "Added:", "Removed:" and "Checks to
@@ -124,15 +128,15 @@ run no other command in the same call.
    it prints a line on the draft or on a listed file, such as "Write acceptance-lock.json as
    valid JSON." or `Write "tests/orders.check.cjs", then end the step again.`, do with it as
    step 8 lists for a line of `lock`. Start ${qory:agents/check-reviewer} with the input
-   file's path, the artifact folder, the run's number, the notes, the path of the report
-   file, the writer's newest report, unchanged, and the two outputs under "Changed paths:",
-   unchanged. Give it no "Checks:": the draft has no `sha256` until `lock` fills it, so you
-   run no `check` on it. After each review, run the same call again for the report that the
-   reviewer wrote, as "The build ledger" lists, and do no step 7 or 8 while it prints a line
-   that starts with "Start check-reviewer" or "Fix the blocking findings". Decide on each
-   report as "Findings" lists. After a start of the writer for a finding, do step 5 again
-   before the next review. A finding left that fails a push ends the run with no lock, as
-   "Findings" lists.
+   file's path, the artifact folder, the line "Working folder: read", the run's number, the
+   notes, the path of the report file, the writer's newest report, unchanged, and the two
+   outputs under "Changed paths:", unchanged. Give it no "Checks:": the draft has no
+   `sha256` until `lock` fills it, so you run no `check` on it. After each review, run the
+   same call again for the report that the reviewer wrote, as "The build ledger" lists, and
+   do no step 7 or 8 while it prints a line that starts with "Start check-reviewer" or "Fix
+   the blocking findings". Decide on each report as "Findings" lists. After a start of the
+   writer for a finding, do step 5 again before the next review. A finding left that fails a
+   push ends the run with no lock, as "Findings" lists.
 7. Run `<skill folder>/checks.cjs freeze checks --inputs <inputs>`. It commits the checks
    and prints a line that starts with "Froze checks as commit <commit>:". Set `commit` in
    `<folder>/acceptance-lock.json` to that `<commit>`, and change nothing else in the file:
@@ -184,9 +188,9 @@ checks added. This section runs only after a `lock` of this run stored the lock.
 The check is locked, so the run cannot change it: only a person's change of the acceptance
 criteria, written in a request for changes, opens a new lock.
 
-1. Start ${qory:agents/questions-writer} as "Points" of `running-a-workflow` lists, for one
-   `answer` point per such check, with `none` as the list "Decided", and this item per check
-   under "What only a person can settle":
+1. Start ${qory:agents/questions-writer} as "Points" of `running-a-workflow` lists, with the
+   line "Working folder: read", for one `answer` point per such check, with `none` as the
+   list "Decided", and this item per check under "What only a person can settle":
 
    ```
    Add: Which step do you want for the locked check of <criterion>?

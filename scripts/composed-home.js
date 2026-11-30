@@ -25,14 +25,24 @@ function compose(home) {
 
 // linkPlugin links the skills and agents of core and software-factory into folder, as qory
 // links them into the plugin of a runtime, such as <home>/claude/plugin or <home>/codex, and
-// returns folder.
+// returns folder. Each skill is a real folder with a link to each entry of its source, as
+// qory writes it, so pluginHome walks from the plugin folder, not from this checkout.
 function linkPlugin(folder) {
   for (const kind of ['skills', 'agents']) {
     fs.mkdirSync(path.join(folder, kind), { recursive: true });
     for (const module of ['core', 'software-factory']) {
       for (const entry of fs.readdirSync(path.join(MODULES, module, kind))) {
         const link = path.join(folder, kind, entry);
-        if (!fs.existsSync(link)) fs.symlinkSync(path.join(MODULES, module, kind, entry), link);
+        const source = path.join(MODULES, module, kind, entry);
+        if (fs.existsSync(link)) continue;
+        if (kind === 'skills' && fs.statSync(source).isDirectory()) {
+          fs.mkdirSync(link);
+          for (const one of fs.readdirSync(source)) {
+            fs.symlinkSync(path.join(source, one), path.join(link, one));
+          }
+        } else {
+          fs.symlinkSync(source, link);
+        }
       }
     }
   }

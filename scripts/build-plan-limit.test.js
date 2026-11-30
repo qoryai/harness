@@ -87,9 +87,9 @@ ${rows.join('\n')}
 | full | \`npm test\` | \`reports/junit.xml\` | ${source('found: `package.json:12`')} |
 | locked | \`npm test -- tests/acceptance\` | \`reports/junit.xml\` | ${source('repository: `qory.yaml`')} |
 | lint | none | none | The storefront has no linter. |
-| types | \`npx tsc --noEmit\` | none | module: typescript |
+| types | \`npx tsc --noEmit\` | none | found: \`package.json:9\` |
 | build | none | none | \`package.json\` has no build script. |
-| serve | \`npm run dev\` | none | module: typescript |
+| serve | \`npm run dev\` | none | found: \`package.json:6\` |
 `;
 }
 

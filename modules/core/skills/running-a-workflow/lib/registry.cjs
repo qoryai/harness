@@ -15,12 +15,15 @@ const replyPhrases = require('./reply-phrases.cjs');
 const { REPORT_FILE } = require('./end.cjs');
 const { results } = require('./reports.cjs');
 const points = require('../types/points.cjs');
+const { findingKinds } = require('./findings.cjs');
 const questions = require('../types/questions.cjs');
 const reviewComments = require('../types/review-comments.cjs');
 
 // The file of a skill that adds to the registry. It exports a function that takes LIBRARY and
 // returns { types, stops, verbs, ledger }, each of which may be left out:
-// - types: the types, each { type, main, words, reviewer, check(run, files) }, and
+// - types: the types, each { type, main, words, reviewer, check(run, files) }, where
+//   reviewer is the name of the reviewer's agent, null, or a function of the harness home
+//   that returns the name, as lib/offline.cjs reads it, and
 //   optionally allowed(name), draft(names), mainOptional and verdict(text, body), the fixes
 //   for the recorded verdict body against the text of the main file, as lib/drafts.cjs and
 //   lib/end.cjs read them, and history, true for a type whose check reads the version that
@@ -48,8 +51,15 @@ const reviewComments = require('../types/review-comments.cjs');
 //   adds them;
 // - suite: the state of the result of the full suite, which findings round reads. One skill at
 //   most adds it;
+// - tree(cwd, env): the paths of the files of the working folder cwd, each from cwd, or null
+//   when it lists none there, which notes --tree reads. Each skill may add one, and the
+//   registry keeps them in trees, in the order in which the registry loads the skills: by
+//   folder, then by skill name;
 // - points: the rules of points.json, each (run, list, context), which the check of points runs
 //   after the check of each point, with the list of points.json and the context of the check;
+// - finding_kinds: the kinds of the source of a finding that the skill reads besides those of
+//   core, reviewer, check and hook, as an object from each kind to its label, the word that a
+//   line shows before the name of the source. Each kind is added once, by one skill;
 // - end(io): more results of the end check, each { line, point, item } as lib/end.cjs lists
 //   them, where io is the io of end with root, the artifact folder, and failed, the count of
 //   the failed checks before this one. One skill at most adds it.
@@ -67,12 +77,19 @@ const LIBRARY = Object.freeze({
   lockReader: require('../verbs/lock.cjs').lockReader,
   readOpen: require('./findings.cjs').readOpen,
   reviewerFindings: require('../verbs/findings.cjs').reviewerFindings,
+  readLimited: require('../verbs/findings.cjs').readLimited,
   outboxFolder: require('./outbox.cjs').outboxFolder,
   OUTBOX_FIX: require('./outbox.cjs').OUTBOX_FIX,
   outboxLinked: require('./outbox.cjs').linked,
   schema: require('./schema.cjs'),
   POINT_TEXT: require('./findings.cjs').POINT_TEXT,
+  FINDINGS_BYTES: require('./findings.cjs').FINDINGS_BYTES,
+  FINDINGS_FIX: require('./findings.cjs').FINDINGS_FIX,
   pointCheck: points.pointCheck, pointRules: points.pointRules, MAX_POINTS: points.MAX_POINTS,
+  moduleFolders: require('./module-folders.cjs').moduleFolders,
+  globs: require('./globs.cjs'),
+  hasTarget: require('./run-target.cjs').hasTarget,
+  registryOf: points.registryOf,
 });
 
 // The types that this skill checks: they need the words of no kind of work.
@@ -237,11 +254,15 @@ function part(file) {
 // list of TRUSTED, and throws the refusal of the first folder that trustedFile refuses
 // before any file loads. A skill name that two folders have counts once, from the first. A
 // type that two files add, or that this skill checks, stops the check: it is Missing.
+// finding_kinds is the map that findingKinds of lib/findings.cjs returns for the
+// finding_kinds of the files.
 function loadRegistry(pluginFolder, trusted = readTrusted()) {
   const registry = {
     types: [], stops: [], verbs: {}, records: [], ids: [], items: [], questionRules: [],
-    points: [], ledger: null, suite: null, end: null, phraseFiles: [],
+    points: [], ledger: null, suite: null, trees: [], end: null, finding_kinds: null,
+    phraseFiles: [],
   };
+  const kinds = [];
   const seen = new Set();
   const files = [];
   for (const folder of skillsFolders(pluginFolder)) {
@@ -273,6 +294,7 @@ function loadRegistry(pluginFolder, trusted = readTrusted()) {
     if (Array.isArray(added.items)) registry.items.push(...added.items);
     if (Array.isArray(added.questionRules)) registry.questionRules.push(...added.questionRules);
     if (Array.isArray(added.points)) registry.points.push(...added.points);
+    if (added.finding_kinds !== undefined) kinds.push(added.finding_kinds);
     Object.assign(registry.verbs, added.verbs || {});
     if (added.ledger && registry.ledger) {
       throw new base.Missing('Remove one of the two rules of the ledger: two skills add them ' +
@@ -284,12 +306,19 @@ function loadRegistry(pluginFolder, trusted = readTrusted()) {
         'a skill adds a second rule or no function.');
     }
     if (added.suite) registry.suite = added.suite;
+    if (added.tree != null && typeof added.tree !== 'function') {
+      const skill = base.short(base.plainLine(path.basename(path.dirname(file))), 33);
+      throw new base.Missing(`Register the file lister in ${skill} as a function: it ` +
+        `registers ${base.jsonKind(added.tree)}.`);
+    }
+    if (added.tree != null) registry.trees.push(added.tree);
     if (added.end && (registry.end || typeof added.end !== 'function')) {
       throw new base.Missing('Give the registry one check at the end, as a function: a skill ' +
         'adds a second check or no function.');
     }
     if (added.end) registry.end = added.end;
   }
+  registry.finding_kinds = findingKinds(kinds);
   registry.types.push(...CORE_TYPES);
   const types = new Set();
   for (const { type } of registry.types) {

@@ -1121,7 +1121,9 @@ function notesPlugin() {
   const plugin = path.join(next('core'), 'plugin');
   fs.cpSync(path.join(MODULES, 'core', 'agents'), path.join(plugin, 'agents'), { recursive: true });
   fs.mkdirSync(path.join(plugin, 'skills', 'notes'), { recursive: true });
-  fs.symlinkSync(path.dirname(SCRIPT), path.join(plugin, 'skills', 'running-a-workflow'));
+  // A copy, not a link: pluginHome walks from the real folder of the skill.
+  fs.cpSync(path.dirname(SCRIPT), path.join(plugin, 'skills', 'running-a-workflow'),
+    { recursive: true });
   fs.writeFileSync(path.join(plugin, 'skills', 'notes', 'workflow-checks.cjs'),
     "'use strict';\nmodule.exports = () => ({ types: [{ type: 'notes-lock', " +
     "main: 'notes-lock.json', words: 'notes lock', reviewer: null, check() {}, lock: { files: " +

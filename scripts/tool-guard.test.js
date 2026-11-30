@@ -1077,6 +1077,76 @@ test('on Codex the guard lifts a changed check for the role acceptance-check-wri
   firstLine(run('check-reviewer'), 'Leave the locked file as it is');
 });
 
+// rolesGuardHome returns a harness home with modules/core and modules/software-factory linked
+// to the source, hooks/ linked to the hooks of core, and roles.json with rows, each
+// { role, agent } with the role without agents/, as qory writes them; a string text replaces
+// the file, and null makes it a folder. script is the path of a hook of that home, as the
+// runtime starts it.
+function rolesGuardHome(rows, text) {
+  const home = next('home');
+  fs.mkdirSync(path.join(home, 'modules'), { recursive: true });
+  for (const module of ['core', 'software-factory']) {
+    fs.symlinkSync(path.join(MODULES, module), path.join(home, 'modules', module));
+  }
+  fs.symlinkSync(HOOKS, path.join(home, 'hooks'));
+  // The home of a run, as the lift needs one.
+  fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: { run_id: 'run_1' } }));
+  const roles = path.join(home, 'roles.json');
+  if (text === null) fs.mkdirSync(roles);
+  else {
+    fs.writeFileSync(roles, text ?? JSON.stringify({ roles: rows
+      .map(({ role, agent }) => ({ role: `agents/${role}`, agent, from: 'bind' })) }));
+  }
+  return { home, script: path.join(home, 'hooks', 'tool-guard-claude.cjs') };
+}
+
+// A stack or a checkout may bind the role check-writer to another agent in roles.json of the
+// harness home that the hook runs from: the lift follows that agent, and the factory's writer
+// no longer gets it. A QORY_HARNESS_HOME of another home changes nothing.
+test('the guard lifts a changed check for the agent that roles.json binds to check-writer', () => {
+  const bound = rolesGuardHome([{ role: 'check-writer', agent: 'typed-check-writer' }]);
+  const decoy = rolesGuardHome([{ role: 'check-writer', agent: 'decoy-check-writer' }]);
+  const one = liftCase();
+  // The decoy is in the env of the call and in the env of this process alike.
+  const run = (agent, home = bound, file = one.a) => {
+    const before = process.env.QORY_HARNESS_HOME;
+    process.env.QORY_HARNESS_HOME = decoy.home;
+    try {
+      return one.call(writeOf(file, agent), 'claude', { QORY_HARNESS_HOME: decoy.home },
+        { script: home.script });
+    } finally {
+      if (before === undefined) delete process.env.QORY_HARNESS_HOME;
+      else process.env.QORY_HARNESS_HOME = before;
+    }
+  };
+  assert.equal(run('harness:typed-check-writer'), null);
+  firstLine(run(WRITER), LOCKED_START);
+  firstLine(run('harness:decoy-check-writer'), LOCKED_START);
+  // The locked check of an unchanged criterion stays locked for the bound agent.
+  firstLine(run('harness:typed-check-writer', bound, one.b), LOCKED_START);
+  // A roles.json that is no JSON lifts nothing.
+  const broken = rolesGuardHome([], '{');
+  firstLine(run('harness:typed-check-writer', broken), LOCKED_START);
+  firstLine(run(WRITER, broken), LOCKED_START);
+  // Nor does a roles.json that cannot be read, such as a folder.
+  const folder = rolesGuardHome([], null);
+  for (const agent of ['harness:typed-check-writer', WRITER]) {
+    firstLine(run(agent, folder), LOCKED_START);
+  }
+  // A hook in no home binds nothing: the writer of software-factory lifts, whatever
+  // QORY_HARNESS_HOME is set to. Its modules/core has no qory-module.yaml, so it is no home.
+  const top = next('no-home');
+  fs.mkdirSync(path.join(top, 'modules', 'core', 'skills'), { recursive: true });
+  fs.symlinkSync(path.join(MODULES, 'core', 'skills', 'running-a-workflow'),
+    path.join(top, 'modules', 'core', 'skills', 'running-a-workflow'));
+  fs.symlinkSync(path.join(MODULES, 'software-factory'),
+    path.join(top, 'modules', 'software-factory'));
+  fs.symlinkSync(HOOKS, path.join(top, 'hooks'));
+  const homeless = { script: path.join(top, 'hooks', 'tool-guard-claude.cjs') };
+  assert.equal(run(WRITER, homeless), null);
+  firstLine(run('harness:typed-check-writer', homeless), LOCKED_START);
+});
+
 test('the guard denies the verb changes to an agent, and lets the main session run it', () => {
   const { dir, call } = liftCase();
   const verb = path.join(HOOKS, '..', 'skills', 'running-a-workflow', 'checks.cjs');
@@ -5511,6 +5581,24 @@ test('a reviewer agent of a review session writes no file but its report', () =>
     firstLine(call(claude(tool, args, REVIEWER)), SESSION_ONLY);
   }
   firstLine(call(claude('Write', { content: '{}' }, REVIEWER)), SESSION_ONLY);
+});
+
+test('the session runs panel and findings round with the earlier findings of the inputs ' +
+  'folder, and a reviewer reads them and the copy of the change', () => {
+  const commitFolder = next('session-commit');
+  const { home, reports, call } = sessionSetup((folder) => ({ review_session: {
+    reports: folder, commit_folder: commitFolder } }));
+  const previous = path.join(home, 'review-session', 'open-findings.json');
+  for (const command of [
+    `node ${SESSION_CHECKS} panel --names a,b --files changed.txt --previous ${previous}`,
+    `node ${SESSION_CHECKS} findings round ${reports} --reviewers a --suite s.json ` +
+      `--previous ${previous}`]) {
+    assert.equal(call(bashAs(command)), null, command);
+  }
+  for (const command of [`cat ${previous}`, `grep -rn export ${commitFolder}/src`,
+    `head -20 ${commitFolder}/src/orders.cjs`]) {
+    assert.equal(call(bashAs(command, REVIEWER)), null, command);
+  }
 });
 
 test('a reviewer agent runs only read commands in a review session', () => {

@@ -29,14 +29,16 @@ The target's files include the files in the folder of each line `<id> <folder>` 
 under "Destinations:": each folder contains the files of one destination. Change nothing in
 them. List each folder with `ls -A <folder>`, apart from `.git`.
 
-With no `target` in the input file, read nothing in the working folder. With no line under
-"Destinations:" either, report that under "What the files cannot show". Otherwise, run
-`ls -A .` in the working folder. The target's files are also what it shows apart from `.git`
-and `.qory`. When you got the line "Further repositories: yes", they also include every
-further repository: a folder under `.qory/repositories`, which belongs to the target: change
-nothing in it. List them with `ls -A .qory/repositories`. Without that line, write
-`.qory/repositories` in no tool call, and search only the working folder and the folders
-under "Destinations:".
+Read the working folder as the line "Working folder:" that you got says. With
+"Working folder: read", read it. With "Working folder: only with a target", or with no such
+line, read nothing in it when the input file has no `target`. Any other value counts as no
+such line. When you read nothing in it and got no line under "Destinations:" either, report
+that under "What the files cannot show". When you read it, run `ls -A .` there. The target's
+files are also what it shows apart from `.git` and `.qory`. When you got the line
+"Further repositories: yes", they also include every further repository: a folder under
+`.qory/repositories`, which belongs to the target: change nothing in it. List them with
+`ls -A .qory/repositories`. Without that line, write `.qory/repositories` in no tool call,
+and search only the working folder and the folders under "Destinations:".
 
 With a shell, after the listing, list the links once in the working folder:
 

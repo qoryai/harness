@@ -480,8 +480,9 @@ test('the skills of the plans and of the proposal list the rule for a repository
 
 // proposed returns the path of an inputs.json whose qory.start_artifacts is a copy of the
 // artifact folder of dir with proposal version 1 added, approved unless approved is null, and
-// with its file unless file is false.
-function proposed(dir, text, { approved = 'ver_p1', file = true } = {}) {
+// with its file unless file is false. track is the member track of the inputs, the track of
+// the run, which Qory Apiary sets; with null, the file has no such member.
+function proposed(dir, text, { approved = 'ver_p1', file = true, track = 'fast-track' } = {}) {
   const folder = snapshot(dir);
   const index = JSON.parse(fs.readFileSync(path.join(folder, 'index.json'), 'utf8'));
   index.artifacts.push({ type: 'proposal', name: 'main', approved_version: approved,
@@ -489,7 +490,8 @@ function proposed(dir, text, { approved = 'ver_p1', file = true } = {}) {
       files: [] }] });
   fs.writeFileSync(path.join(folder, 'index.json'), JSON.stringify(index));
   if (file) write(folder, 'proposal/main/v1/proposal.md', text);
-  return inputsFile({ qory: { harness_extensions: {}, start_artifacts: folder } });
+  return inputsFile({ ...(track === null ? {} : { track }),
+    qory: { harness_extensions: {}, start_artifacts: folder } });
 }
 
 test('run: on the fast track, lint and build read ## Commands of the approved proposal', () => {
@@ -536,6 +538,13 @@ test('run: with no fast track in an approved proposal, the build plan counts', (
     'no file of the approved version': proposed(dir, proposalText(FAST_TRACK, broken),
       { file: false }),
     'no ## Track': proposed(dir, '## Summary\n\nA label changes.\n'),
+    // The track of the run counts, not ## Track alone: after a switch to the standard track,
+    // the approved proposal still has the fast track.
+    'no track in the inputs': proposed(dir, proposalText(FAST_TRACK, broken), { track: null }),
+    'the standard track in the inputs': proposed(dir, proposalText(FAST_TRACK, broken),
+      { track: 'standard' }),
+    'the id fast in the inputs': proposed(dir, proposalText(FAST_TRACK, broken), { track: 'fast' }),
+    'a fast track with no kind': proposed(dir, proposalText('Fast track.', broken)),
   };
   for (const [name, inputs] of Object.entries(cases)) {
     const got = call(dir, ['run', 'lint', '--inputs', inputs]);
@@ -2576,6 +2585,115 @@ test('junit: one pass over a file of unclosed elements, and a > inside an attrib
       cases: [{ key: '\na>b', state: 'failed' }, { key: '\nc', state: 'passed' }], mismatch: null });
 });
 
+// ---- the readers of result files, by format -------------------------------------------------
+
+// runnerOf returns the runner of lib/runner.cjs, with readers in place of the table of
+// lib/result-readers.cjs when it is given.
+const runnerOf = (readers) => {
+  const { quote } = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/base.cjs'));
+  return require(path.join(SKILL, 'lib/runner.cjs'))({ quote }, readers);
+};
+// judgeOf returns the judgement of a run that exited exit and wrote text to out/junit.xml, read
+// by the reader of format.
+const judgeOf = (format, text, exit = 0, readers = undefined) => runnerOf(readers).judge({
+  result: { exit }, before: null, after: { time: '1', sha256: 'a', text },
+  resultFile: 'out/junit.xml', format, minutes: 5 });
+const PASSED = '<testsuite><testcase name="a"/><testcase name="b"/></testsuite>';
+const MISMATCH = '<testsuite failures="1"><testcase name="a"/></testsuite>';
+const MISMATCH_WHY = 'The run is red: a testsuite element counts 1 for failures and errors, and ' +
+  'the testcase elements count 0.';
+
+test('result readers: junit keeps the verdicts of the JUnit reader', () => {
+  const reader = require(path.join(SKILL, 'lib/result-readers.cjs')).readerOf('junit');
+  assert.equal(reader.counts, require(path.join(SKILL, 'lib/junit.cjs')).counts);
+  const green = judgeOf('junit', PASSED);
+  assert.equal(green.state, 'green');
+  assert.deepEqual(green.findings, []);
+  assert.equal(green.counts.tests, 2);
+  const red = judgeOf('junit', '<testsuite><testcase name="a"><failure/></testcase>' +
+    '<testcase name="b"/></testsuite>', 1);
+  assert.equal(red.state, 'red');
+  assert.deepEqual(red.findings, [['Fix the code or the test of each failed test, then run ' +
+    'targeted again.\n1 of 2 tests failed.']]);
+});
+
+test('result readers: a format with no reader is red with the line of a missing reader', () => {
+  for (const [format, shown] of [['tap', '"tap"'], ['toString', '"toString"']]) {
+    const judged = judgeOf(format, PASSED);
+    assert.equal(judged.state, 'red', String(format));
+    assert.equal(judged.counts, null);
+    assert.deepEqual(judged.findings, [['Set the Result format of targeted in build-plan.md to ' +
+      'a format that the harness reads: junit.', `The harness has no reader for ${shown}.`]]);
+    assert.ok(judged.findings[0][0].length <= 100);
+  }
+  // A missing format is a fault of the code that calls judge, so judge throws.
+  for (const format of [undefined, '', null, 3]) {
+    assert.throws(() => judgeOf(format, PASSED), /^Error: The format of a result file is /);
+  }
+});
+
+test('result readers: the lines of no suite and of a mismatch keep their JUnit words', () => {
+  const none = judgeOf('junit', '<results><result name="a"/></results>');
+  assert.equal(none.state, 'red');
+  assert.deepEqual(none.findings, [['Make the targeted command write JUnit XML to its Result ' +
+    'file.', 'The Result file out/junit.xml has no testsuite element, so no test counts.']]);
+  const mismatch = judgeOf('junit', MISMATCH, 1);
+  assert.equal(mismatch.state, 'red');
+  assert.deepEqual(mismatch.findings, [['Fix the JUnit XML that the targeted command writes to ' +
+    'its Result file.', 'The Result file is out/junit.xml. ' + MISMATCH_WHY]]);
+});
+
+test('result readers: judge reads the file with the reader of its format', () => {
+  const fake = { name: 'Fake Lines', empty: 'has no fake line',
+    counts: (text) => (text === 'none' ? null : { tests: 3, failed: 0, skipped: 0, failures: [],
+      cases: [], mismatch: text === 'bad' ? 'a fake line is cut' : null }) };
+  const readers = { FORMATS: ['junit', 'fake'], readerOf: (format) => (format === 'fake' ? fake
+    : null) };
+  const green = judgeOf('fake', 'three fake lines', 0, readers);
+  assert.equal(green.state, 'green');
+  assert.equal(green.counts.tests, 3);
+  assert.deepEqual(judgeOf('fake', 'none', 0, readers).findings, [['Make the targeted command ' +
+    'write Fake Lines to its Result file.', 'The Result file out/junit.xml has no fake line, so ' +
+    'no test counts.']]);
+  assert.deepEqual(judgeOf('fake', 'bad', 0, readers).findings, [['Fix the Fake Lines that the ' +
+    'targeted command writes to its Result file.', 'The Result file is out/junit.xml. The run is ' +
+    'red: a fake line is cut.']]);
+  assert.equal(judgeOf('junit', PASSED, 0, readers).findings[0][0], 'Set the Result format of ' +
+    'targeted in build-plan.md to a format that the harness reads: junit, fake.');
+});
+
+test('result readers: run locked judges a check by its format, and an unknown one is red', () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'locked-'));
+  fs.mkdirSync(path.join(dir, 'out'));
+  const lockedOf = (at, format, text) => runnerOf().locked({ cwd: dir, criterion: 'ac-3',
+    command: `printf '%s' '${text}' > out/r${at}.xml`, resultFile: `out/r${at}.xml`, format,
+    minutes: 1, log: path.join(dir, `log-${at}.txt`), env: process.env });
+  const unknown = lockedOf(1, 'tap', PASSED);
+  assert.equal(unknown.state, 'red');
+  assert.deepEqual(unknown.findings, [['Ask a workspace member to fix the check for ac-3: Qory ' +
+    'can\'t read its "tap" results.']]);
+  assert.throws(() => lockedOf(5, undefined, PASSED), /^Error: The format of a result file is /);
+  assert.equal(fs.existsSync(path.join(dir, 'out/r5.xml')), false);
+  assert.equal(lockedOf(2, 'junit', PASSED).state, 'green');
+  assert.deepEqual(lockedOf(3, 'junit', '<results/>').findings, [['Report to a member: the ' +
+    'locked check of ac-3 wrote no JUnit XML to the Result file.', 'The Result file out/r3.xml ' +
+    'has no testsuite element, so no test counts.']]);
+  assert.deepEqual(lockedOf(4, 'junit', MISMATCH).findings, [['Report to a member: the locked ' +
+    'check of ac-3 wrote invalid JUnit XML.', MISMATCH_WHY]]);
+});
+
+test('result readers: the formats of result.format in check-commands.json have readers', () => {
+  const { FORMATS } = require(path.join(SKILL, 'lib/result-readers.cjs'));
+  const schema = JSON.parse(fs.readFileSync(path.join(SKILL,
+    'schemas/check-commands.schema.json'), 'utf8'));
+  const found = [];
+  JSON.stringify(schema, (key, value) => {
+    if (key === 'format' && value && Array.isArray(value.enum)) found.push(value.enum);
+    return value;
+  });
+  assert.deepEqual(found, [FORMATS]);
+});
+
 // ---- the build plan's Files ----------------------------------------------------------------
 
 test('the build plan check refuses a Files cell that is no list of paths', () => {
@@ -3696,7 +3814,8 @@ test('homeStart: reads the home copy once, and parses the bytes that it compared
     fs.readFileSync = read;
   }
   assert.equal(reads.length, 1);
-  assert.deepEqual(got.start, { commits: [{ path: dir, commit }], artifacts: null, review: null });
+  assert.deepEqual(got.start, { commits: [{ path: dir, commit }], artifacts: null, review: null,
+    track: null });
 });
 
 test('run locked: a start from a subfolder exits 3 with a line that names run locked', () => {
@@ -6215,6 +6334,40 @@ function bcall(dir, argv, options = {}) {
 const outboxOf = (dir) => JSON.parse(fs.readFileSync(outboxPath(dir), 'utf8'));
 const reportOf = (dir) => fs.readFileSync(path.join(dir, '.qory/artifacts/build-report.md'), 'utf8');
 
+test('report-build: ## Replies has the reply of each done row of a fix, in the order of the ' +
+  'ledger', () => {
+  const { dir, ledger } = buildRepo();
+  ledger.steps[1].reply = { kind: 'disputed', reason: `The export is empty by design. ${
+    'x'.repeat(600)}` };
+  ledger.steps[2].reply = { kind: 'fixed', reason: 'The export writes one line per order.' };
+  ledger.steps.push({ ...ledger.steps[2], id: 'fix:f4', pass: 1, state: 'failed',
+    commit: undefined, reply: { kind: 'fixed', reason: 'Never shown.' } });
+  write(dir, '.qory/artifacts/.reports/build-ledger.json', JSON.stringify(ledger));
+  const got = bcall(dir, ['report-build']);
+  assert.equal(got.status, 0, got.out + got.err);
+  const replies = reportOf(dir).split('## Replies\n\n')[1].split('\n\n## Checks')[0]
+    .split('\n');
+  assert.equal(replies.length, 2, replies.join('\n'));
+  assert.ok(replies[0].startsWith('- f1, disputed: The export is empty by design. xxx'));
+  assert.equal([...replies[0]].length, '- f1, disputed: '.length + 500);
+  assert.equal(replies[1], '- f2, fixed: The export writes one line per order.');
+  const checked = call(dir, ['check', 'build-report', '--inputs', path.join(dir,
+    '.qory/in/inputs.json'), path.join(dir, '.qory/artifacts/build-report.md')]);
+  assert.equal(checked.status, 0, checked.out + checked.err);
+  // The render takes rows in the order given, any id, and replaces a text that the check of
+  // the report rejects.
+  const { LIBRARY } = require(path.join(MODULES,
+    'core/skills/running-a-workflow/lib/registry.cjs'));
+  const lib = { ...LIBRARY, ...require(path.join(SKILL, 'lib/documents.cjs'))(LIBRARY) };
+  const { repliesText } = require(path.join(SKILL, 'lib/report-build.cjs'))(lib);
+  const machine = lib.machinePattern('/home/dev');
+  assert.deepEqual(repliesText([], machine), ['None.']);
+  assert.deepEqual(repliesText([{ id: 'p2, "the colour"', word: 'fixed', text: 'Blue.' },
+    { id: 'f1', word: 'disputed', text: 'See /home/dev/notes.txt.' }], machine),
+  ['- p2, "the colour", fixed: Blue.', '- f1, disputed: a reply that the report cannot ' +
+    "contain; see the row's reply in the ledger"]);
+});
+
 test('report-build: a change and two fixes write an output that lists the three commits', () => {
   const left = 'Built it.\n\nLeft out:\n- Export of dates: nobody reads them yet.\n- Retry: the call never fails.\n\n## Next\n\nDone.';
   const { dir, commits } = buildRepo(left);
@@ -6245,7 +6398,7 @@ test('report-build: a change and two fixes write an output that lists the three 
   // Counts has the replays, the rounds and the returns, and no other row.
   assert.ok(text.includes(['## Review rounds', '', 'None.', '',
     'The result of the last round is in the review in Qory Apiary, not in this report.', '',
-    '## Checks', '', '| Check | Start | Head |', '|---|---|---|',
+    '## Replies', '', 'None.', '', '## Checks', '', '| Check | Start | Head |', '|---|---|---|',
     '| ac-1: tests/ac1.test.js | red | unknown |', '| ac-2: tests/ac2.test.js | red | unknown |',
     '', 'Full suite: unknown.', '', '## Counts', '', '| Count | Value |', '|---|---|',
     '| Replayed steps | 0 |', '| Review rounds | 0 |', '| Returns | 0 |', '', '## Not run', '',
@@ -6432,10 +6585,19 @@ function versionOf(dir, type, file, text) {
   write(dir, '.qory/artifacts/index.json', JSON.stringify(index));
 }
 
-const ROUND = (round) => ({ round, reviewers: [{ reviewer: 'code-reviewer', findings: [
+// LEDGER returns open-findings.json as qory writes it: each of findings, open, of the reviewer
+// code-reviewer in the stage build, unless the finding sets its source or state.
+const LEDGER = (round, findings) => ({ round, findings: findings.map((one) => ({ stage: 'build',
+  source: { kind: 'reviewer', name: 'code-reviewer' }, state: 'open', quote: 'q', problem: 'p',
+  fix: 'f', proof: '', disputed: false, replies: [], ...one })) });
+
+// ROUND has two findings of code-reviewer, one of the suite check, and one that is closed.
+const ROUND = (round) => LEDGER(round, [
   { id: 'f1', severity: 'blocking', point: 'A | in the point', proof: 'Line 1\nLine 2' },
-  { id: 'f2', severity: 'non-blocking', point: 'A second point' }] }, { reviewer: 'test-reviewer', findings: [] },
-  { reviewer: 'full-suite', findings: [{ id: 'f3', severity: 'blocking', point: 'The full suite failed.' }] }] });
+  { id: 'f2', severity: 'non-blocking', point: 'A second point' },
+  { id: 'f3', severity: 'blocking', point: 'The full suite failed.', stage: 'review',
+    source: { kind: 'check', name: 'suite' } },
+  { id: 'f4', severity: 'blocking', point: 'A fixed point', state: 'fixed' }]);
 
 test('report-build: the latest round is rendered, and the earlier rounds are copied byte for byte from the previous version', () => {
   const { dir } = buildRepo();
@@ -6445,8 +6607,16 @@ test('report-build: the latest round is rendered, and the earlier rounds are cop
   const got = bcall(dir, ['report-build', '--inputs', inputs]);
   assert.equal(got.status, 0, got.out + got.err);
   const text = reportOf(dir);
-  const rounds = text.split('## Review rounds\n\n')[1].split('\n\n## Checks')[0];
-  assert.equal(rounds, `${earlier}\n\n### Round 2\n\nReviewers: code-reviewer, test-reviewer.\n\n| Finding | Reviewer | Blocking | Proof |\n|---|---|---|---|\n| f1: A \\| in the point | code-reviewer | yes | Line 1 Line 2 |\n| f2: A second point | code-reviewer | no | none |\n| f3: The full suite failed. | full-suite | yes | none |\n\nThe result of the last round is in the review in Qory Apiary, not in this report.`);
+  const rounds = text.split('## Review rounds\n\n')[1].split('\n\n## Replies')[0];
+  assert.equal(rounds, [
+    `${earlier}\n\n### Round 2\n\nReviewers: code-reviewer.\n`,
+    '| Finding | Source | Blocking | Proof |',
+    '|---|---|---|---|',
+    '| f1: A \\| in the point | code-reviewer | yes | Line 1 Line 2 |',
+    '| f2: A second point | code-reviewer | no | none |',
+    '| f3: The full suite failed. | suite | yes | none |',
+    '\nThe result of the last round is in the review in Qory Apiary, not in this report.',
+  ].join('\n'));
   assert.match(text, /Review rounds: 2\. Ready/);
   assert.match(text, /\| Returns \| 2 \|/);
   // A later session with no open-findings.json keeps every round of the previous version.
@@ -6454,6 +6624,21 @@ test('report-build: the latest round is rendered, and the earlier rounds are cop
   fs.rmSync(path.join(path.dirname(none), 'open-findings.json'));
   assert.equal(bcall(dir, ['report-build', '--inputs', none]).status, 0);
   assert.match(reportOf(dir), /### Round 2\n\nOld round 2\./);
+  // An open-findings.json over 256 KB, 40 findings with a problem of 8,000 characters, renders.
+  const large = putRound(LEDGER(2, Array.from({ length: 40 }, (_, at) => ({ id: `f${at + 1}`,
+    severity: 'non-blocking', point: `Point ${at + 1}`, problem: 'x'.repeat(8000) }))));
+  assert.ok(fs.statSync(path.join(path.dirname(large), 'open-findings.json')).size > 256 * 1024);
+  const rendered = bcall(dir, ['report-build', '--inputs', large]);
+  assert.equal(rendered.status, 0, rendered.out + rendered.err);
+  assert.match(reportOf(dir), /\| f40: Point 40 \| code-reviewer \| no \|/);
+  // An open-findings.json one byte over 64 MiB, a sparse file, exits 3 with the fix first.
+  const big = putRound(ROUND(2));
+  fs.truncateSync(path.join(path.dirname(big), 'open-findings.json'), 64 * 1024 * 1024 + 1);
+  const over = bcall(dir, ['report-build', '--inputs', big]);
+  assert.equal(over.status, 3, over.out + over.err);
+  assert.equal((over.out + over.err).split('\n')[0], 'Shorten the findings file to at most ' +
+    '64 MiB: a larger file is not read.');
+  assert.match(over.out + over.err, /\n {2}"open-findings\.json" has 67108865 bytes\./);
 });
 
 test('check build-report: renders the tables again and refuses a table with one edited cell', () => {
@@ -6493,6 +6678,19 @@ test('check build-report: renders the tables again and refuses a table with one 
   const noLedger = check();
   assert.equal(noLedger.status, 0);
   assert.match(noLedger.err, /^The tables of the report were not checked: the artifact folder has no build-ledger\.json\.$/m);
+});
+
+test('check build-report: a criterion finding passes with software-factory', () => {
+  const { dir } = buildRepo();
+  assert.equal(call(dir, ['run', 'locked']).status, 0);
+  const inputs = putRound(LEDGER(1, [{ id: 'f1', severity: 'non-blocking', point: 'A point',
+    stage: 'verify', source: { kind: 'criterion', name: 'ac-1' } }]));
+  assert.equal(bcall(dir, ['report-build', '--inputs', inputs]).status, 0);
+  assert.ok(reportOf(dir).includes('| f1: A point | criterion ac-1 | no | none |'), reportOf(dir));
+  const file = path.join(dir, '.qory/artifacts/build-report.md');
+  const checked = call(dir, ['check', 'build-report', '--inputs', inputs, file]);
+  assert.equal(checked.status, 0, checked.out + checked.err);
+  assert.match(checked.err, /tables from the records/);
 });
 
 test('report-build: a model that fails the check of the report is unknown in Steps', () => {
@@ -6540,32 +6738,43 @@ function reportFor(round, left) {
 }
 
 test('report-build: a backslash before a pipe is escaped, an empty proof is none, and a long proof is cut like a point', () => {
-  const round = { round: 1, reviewers: [{ reviewer: 'code-reviewer', findings: [
+  const round = LEDGER(1, [
     { id: 'f1', severity: 'blocking', point: 'a\\|b', proof: '   ' },
     { id: 'f2', severity: 'blocking', point: 'Second', proof: '' },
-    { id: 'f3', severity: 'blocking', point: 'Third', proof: 'x'.repeat(600) }] }] };
+    { id: 'f3', severity: 'blocking', point: 'Third', proof: 'x'.repeat(600) }]);
   const { text } = reportFor(round);
   assert.ok(text.includes('| f1: a\\\\\\|b | code-reviewer | yes | none |'), text);
   assert.ok(text.includes('| f2: Second | code-reviewer | yes | none |'));
   assert.ok(text.includes(`| f3: Third | code-reviewer | yes | ${'x'.repeat(497)}... |`));
 });
 
-test('report-build: a round with a commit shows the frozen commit, and a round with no finding shows None.', () => {
-  const frozen = 'ab'.repeat(20);
-  const { text } = reportFor({ round: 1, commit: frozen,
-    reviewers: [{ reviewer: 'code-reviewer', findings: [] }] });
-  assert.ok(text.includes(`### Round 1\n\nFrozen commit: ${frozen}. Reviewers: code-reviewer.\n\nNone.\n\nThe result`), text);
+test('report-build: a round with no open finding shows None., and criteria and scenarios name ' +
+  'their kind', () => {
+  const { text } = reportFor(LEDGER(1, [{ id: 'f1', severity: 'blocking', point: 'Closed',
+    state: 'dismissed' }]));
+  assert.ok(text.includes('### Round 1\n\nNone.\n\nThe result'), text);
+  const kinds = reportFor(LEDGER(1, [
+    { id: 'f1', severity: 'blocking', point: 'Not met',
+      source: { kind: 'criterion', name: 'AC-3' } },
+    { id: 'f2', severity: 'blocking', point: 'Failed',
+      source: { kind: 'scenario', name: 'scenario-2' } },
+    { id: 'f3', severity: 'blocking', point: 'Hook',
+      source: { kind: 'hook', name: 'lint-hook' } }])).text;
+  assert.ok(kinds.includes(['| f1: Not met | criterion AC-3 | yes | none |',
+    '| f2: Failed | scenario scenario-2 | yes | none |', '| f3: Hook | lint-hook | yes | none |']
+    .join('\n')), kinds);
 });
 
 test('report-build: the closing line of an earlier version is left out of the earlier rounds', () => {
   const { dir } = buildRepo();
   const closing = 'The result of the last round is in the review in Qory Apiary, not in this report.';
   versionOf(dir, 'build-report', 'build-report.md', `## Summary\n\nx\n\n## Review rounds\n\n### Round 1\n\nOld round 1.\n\n${closing}\n\n## Counts\n\nx\n`);
-  const inputs = putRound({ round: 2, reviewers: [{ reviewer: 'code-reviewer', findings: [] }] });
+  const inputs = putRound(LEDGER(2, []));
   assert.equal(bcall(dir, ['report-build', '--inputs', inputs]).status, 0);
   const text = reportOf(dir);
   assert.equal(text.split(closing).length, 2);
-  assert.ok(text.includes(`### Round 1\n\nOld round 1.\n\n### Round 2\n\nReviewers: code-reviewer.\n\nNone.\n\n${closing}\n\n## Checks`), text);
+  assert.ok(text.includes('### Round 1\n\nOld round 1.\n\n### Round 2\n\nNone.\n\n' +
+    `${closing}\n\n## Replies`), text);
 });
 
 test('report-build: a left-out item loses hidden characters and is cut like a point, so that check build-report passes', () => {
