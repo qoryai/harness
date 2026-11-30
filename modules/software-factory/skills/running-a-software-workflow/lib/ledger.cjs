@@ -460,7 +460,9 @@ module.exports = (lib) => {
     point,
     // The build plan of the point: from the folder of --artifacts, or of qory.start_artifacts
     // in the inputs.json of --inputs, as lib/start.cjs reads it.
-    pin: (io, { inputs, artifacts }) =>
-      starts.planIo(io, artifacts, starts.readStart(io.cwd, inputs, io.env)),
+    pin: (io, { inputs, artifacts }) => {
+      starts.startOnly(io, inputs, 'step begin');
+      return starts.planIo(io, artifacts, starts.readStart(io.cwd, inputs, io.env));
+    },
   };
 };

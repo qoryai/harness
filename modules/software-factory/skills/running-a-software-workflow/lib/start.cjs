@@ -125,6 +125,22 @@ module.exports = (lib) => {
     return { commits, artifacts: qory.start_artifacts, review, track };
   }
 
+  // startOnly throws Missing for verb in a run, whose inputs.json in the harness home has
+  // qory.run_id (runId), with no --inputs, the undefined inputs: the build plan would come from
+  // the artifact folder of the session, which a member of the run can write, so a verb that
+  // runs a command of the build plan, or types a secret, reads the folder of
+  // qory.start_artifacts. A start_artifacts of "" (start.artifacts null) is a run with no store,
+  // such as a person's run, which reads the artifact folder of the session; a folder with no
+  // build plan stops where the verb reads the plan.
+  function startOnly(io, inputs, verb) {
+    if (!runId(io, verb)) return;
+    if (inputs === undefined) {
+      throw new Missing('Give --inputs $QORY_HARNESS_HOME/inputs.json to read the build plan the ' +
+        'run started with.', ['In a run, the build plan comes from qory.start_artifacts ' +
+        'only, so no other folder counts.']);
+    }
+  }
+
   // planIo returns io with the artifact folder that readPlan reads the build plan from: the
   // folder of artifacts, the --artifacts argument, else start.artifacts, else io as it is.
   // Both, when their real paths differ, exit 3. pinned marks such a folder for readPlan, and
@@ -337,8 +353,8 @@ module.exports = (lib) => {
     return { inputs: home.file, start, steps };
   }
 
-  return { readStart, planIo, baseOf, homeInputs, homeQory, homeStart, sessionOf, reviewOf,
-    runId, inReview };
+  return { readStart, startOnly, planIo, baseOf, homeInputs, homeQory, homeStart, sessionOf,
+    reviewOf, runId, inReview };
 };
 
 module.exports.ARTIFACTS_USAGE = ARTIFACTS_USAGE;

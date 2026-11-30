@@ -256,6 +256,7 @@ module.exports = (lib) => {
 
   // check is demo check, for the scenario `only` when it is given.
   function check(io, given, only) {
+    require('../lib/start.cjs')(lib).startOnly(io, given.inputs, 'demo check');
     const { root, number, live } = readScenarios(io);
     if (!live.length) {
       io.print([], 'No demo script to write: the approved demo scenarios have no scenario.');

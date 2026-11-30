@@ -633,17 +633,17 @@ test('film, preflight and demo run in a run read the build plan of qory.start_ar
   for (const verb of verbs) {
     const done = call([...verb, '--artifacts', here.plan], here.deps);
     assert.equal(done.status, 3, `${verb[0]}: ${done.out}${done.err}`);
-    assert.equal(done.out.split('\n')[0], 'Give --inputs, the input file of the run, to read ' +
-      'the build plan that the run started with.', verb[0]);
+    assert.equal(done.out.split('\n')[0], 'Give --inputs $QORY_HARNESS_HOME/inputs.json to ' +
+      'read the build plan the run started with.', verb[0]);
   }
-  // An empty qory.start_artifacts is no plan: the artifact folder of the session counts for none.
-  fs.cpSync(path.join(here.plan, 'build-plan'), path.join(here.root, 'build-plan'),
-    { recursive: true });
+  // An empty qory.start_artifacts is a run with no store, such as a person's run: the verbs
+  // read the build plan of the artifact folder of the session, whose index.json lists none.
   const empty = inputsOf(here, '');
   for (const verb of verbs) {
     const done = call([...verb, '--inputs', empty], here.deps);
     assert.equal(done.status, 3, `${verb[0]}: ${done.out}${done.err}`);
-    assert.match(done.out, /^ {2}Cause: the build plan is missing\.$/m, verb[0]);
+    assert.equal(done.out.split('\n')[0], 'Push the build plan, then pull the artifacts: ' +
+      'index.json lists no version of build-plan.', verb[0]);
   }
   // A --artifacts other than the start folder is refused.
   const inputs = inputsOf(here, here.plan);
@@ -1177,13 +1177,19 @@ test('demo-script: the check of the draft passes after step begin pushed the row
     fs.writeFileSync(path.join(inputs, name), `The ${name} of the step.\n`);
     return path.join(inputs, name);
   });
+  // In a run, step begin reads the build plan from --inputs only: a run with no store reads the
+  // artifact folder of the session.
+  const given = path.join(inputs, 'inputs.json');
+  fs.writeFileSync(given, JSON.stringify({ qory: { run_id: 'run-1', harness_extensions: {},
+    start_commits: [], start_artifacts: '' } }));
   const draft = path.join(artifacts, '.demo', 'scenario-2.json');
   fs.mkdirSync(path.dirname(draft), { recursive: true });
   fs.writeFileSync(draft, frozenText);
   // The first pass: begin the step, end it done with the sha256 of the frozen script, which
   // check-reviewer passed in its report for that sha256. Then the author changes the draft.
   assert.equal(session('resume').status, 0);
-  const first = session('step', 'begin', 'script:scenario-2', 'implement-changes', ...files);
+  const first = session('step', 'begin', 'script:scenario-2', 'implement-changes',
+    '--inputs', given, ...files);
   assert.equal(first.status, 0, first.out + first.err);
   const report = path.join(artifacts, '.step-reports', 'check-reviewer',
     `${sha256(frozenText)}.json`);
@@ -1199,7 +1205,8 @@ test('demo-script: the check of the draft passes after step begin pushed the row
   for (const type of ['demo-scenarios', 'demo-script']) {
     fs.cpSync(path.join(store, type), path.join(artifacts, type), { recursive: true });
   }
-  const begun = session('step', 'begin', 'script:scenario-2#2', 'implement-changes', ...files);
+  const begun = session('step', 'begin', 'script:scenario-2#2', 'implement-changes',
+    '--inputs', given, ...files);
   assert.equal(begun.status, 0, begun.out + begun.err);
   const pulled = JSON.parse(fs.readFileSync(path.join(artifacts, 'build-ledger', 'main',
     fs.readdirSync(path.join(artifacts, 'build-ledger', 'main')).sort().at(-1),

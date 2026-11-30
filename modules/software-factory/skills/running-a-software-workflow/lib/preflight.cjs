@@ -191,11 +191,12 @@ module.exports = (lib) => {
   // build plan that the preflight reads, or null when the plan has no serve row with a command.
   // The plan comes from the folder of given.artifacts, or of qory.start_artifacts in the
   // inputs.json of given.inputs, else from the artifact folder of the session. In a run, whose
-  // inputs.json in the harness home has qory.run_id, it comes from qory.start_artifacts only:
-  // the verbs that type a secret or start the app never read a build plan that a member of the
-  // run wrote. A serve row with a host that the browser cannot take, or with no address, throws
-  // Missing with the cause. serve runs a command of the checkout, so verb, the verb of the call
-  // as its lines name it, such as demo run, exits 3 first in a review session, whose
+  // inputs.json in the harness home has qory.run_id, it comes from --inputs only, as startOnly
+  // of lib/start.cjs reads it: the verbs that type a secret or start the app never read a build
+  // plan that a member of the run wrote. A serve row with a host that the browser cannot take,
+  // or with no address, throws Missing with the cause. serve runs a command of the checkout,
+  // so verb, the verb of the call as its lines name it, such as demo run, exits 3 first in a
+  // review session, whose
   // inputs.json in the harness home or file of --inputs has qory.review_session or
   // qory.step_results, and then off the base under the rule of lib/branch-commits.cjs. workflow
   // is the workflow that runs verb.
@@ -206,17 +207,7 @@ module.exports = (lib) => {
     const start = starts.readStart(io.cwd, given.inputs, io.env);
     if (start.review) throw starts.inReview(verb, start.review, true, workflow);
     branches.stopOff(io, verb);
-    const inRun = Boolean(starts.runId(io, verb));
-    if (inRun && given.inputs === undefined) {
-      throw new Missing('Give --inputs, the input file of the run, to read the build plan that ' +
-        'the run started with.', ['In a run, the build plan comes from qory.start_artifacts ' +
-        'only, so no other folder counts.']);
-    }
-    if (inRun && !start.artifacts) {
-      throw new Missing('Plan the build, so that a run pushes the build plan, then start the ' +
-        'run again.', ['qory.start_artifacts in inputs.json is empty: the run pulled no build ' +
-        'plans at its start.', 'Cause: the build plan is missing.']);
-    }
+    starts.startOnly(io, given.inputs, verb);
     const pinned = starts.planIo(io, given.artifacts, start);
     const plan = withCause('the build plan is missing', () => lib.readPlan(pinned));
     const row = plan.commands.serve;

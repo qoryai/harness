@@ -48,6 +48,7 @@ module.exports = (lib) => {
 
   function run(io, what, rest) {
     const given = options([what, ...rest].filter((one) => one !== undefined));
+    starts.startOnly(io, given.inputs, 'prove');
     const start = starts.readStart(io.cwd, given.inputs, io.env);
     const folder = starts.planIo(io, given.artifacts, start).artifacts[0];
     const context = new Context(folder, 'check', io.home, folder);

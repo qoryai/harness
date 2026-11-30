@@ -279,6 +279,8 @@ module.exports = (lib) => {
   }
 
   function scope(io, given) {
+    // scope --plan runs in the push of plan-the-build, before the run has a build plan.
+    if (!given.plan) starts.startOnly(io, given.inputs, 'scope');
     const fast = given.plan ? fastTrack(io, given) : null;
     if (fast) return scopeFast(io, given, fast);
     const found = inScope(io, 'scope', given);
@@ -467,6 +469,7 @@ module.exports = (lib) => {
   }
 
   function freeze(io, given) {
+    starts.startOnly(io, given.inputs, 'freeze');
     const found = inScope(io, 'freeze', given);
     if (found.plan.fast) return freezeFast(io, given, found);
     const { step } = given;
