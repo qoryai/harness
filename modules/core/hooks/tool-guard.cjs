@@ -1244,17 +1244,11 @@ function zshGroups(text) {
 
 // escaped returns text with each character that which matches and a backslash escapes, the
 // backslash and the character, as put returns it. A backslash escapes the character after it
-// when an even count of backslashes stands before it, as in \; but not in \\;.
+// when an even count of backslashes stands before it, as in \; but not in \\;. The match of
+// a backslash and the character after it, from the left, takes each pair once; a replace
+// keeps the work linear, as adding one character at a time to a string of 1 MB does not.
 function escaped(text, which, put) {
-  let out = '';
-  for (let at = 0; at < text.length; at += 1) {
-    if (text[at] === '\\' && at + 1 < text.length) {
-      const next = text[at + 1];
-      out += which.test(next) ? put(next) : `\\${next}`;
-      at += 1;
-    } else out += text[at];
-  }
-  return out;
+  return text.replace(/\\([\s\S])/g, (pair, next) => (which.test(next) ? put(next) : pair));
 }
 
 // segments returns the simple commands of a shell command and of the text of each shell in

@@ -418,23 +418,11 @@ const GROUPS = /[()]/;
 
 // unquoted returns command without the text that quotes keep from the shell: each single-quoted
 // text, and, with double, each double-quoted text too, with the quotes; and each character
-// that a backslash escapes outside single quotes, with the backslash.
+// that a backslash escapes outside single quotes, with the backslash. A quote with no end
+// keeps the rest of command. One replace keeps the work linear in the length of command.
 function unquoted(command, double) {
-  let out = '';
-  for (let at = 0; at < command.length; at += 1) {
-    const ch = command[at];
-    if (ch === '\\') at += 1;
-    else if (ch === "'") {
-      const close = command.indexOf("'", at + 1);
-      at = close < 0 ? command.length : close;
-    } else if (ch === '"') {
-      let end = at + 1;
-      while (end < command.length && command[end] !== '"') end += command[end] === '\\' ? 2 : 1;
-      if (!double) out += command.slice(at + 1, end);
-      at = end;
-    } else out += ch;
-  }
-  return out;
+  return command.replace(/\\[\s\S]?|'[^']*'?|"((?:[^"\\]|\\[\s\S]?)*)"?/g,
+    (all, inner) => (all[0] === '"' && !double ? inner : ''));
 }
 
 // checksWord returns the first word of command, after node, as an absolute path with a leading
