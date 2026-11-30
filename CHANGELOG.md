@@ -2488,8 +2488,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the name of its program. `gcp`, `gmv`, `ginstall`, `ditto`, the sources that `find -exec`
   and `xargs` add, a copy after `2>&1`, a copy of `.` or `..`, `-t` in a combined option and
   a wildcard that matches a link reach `.step-reports`. A move of a named file passes in
-  `if` or `while`, before a comment, with a quoted redirect file, in `sh -c` and as
-  `git mv`, where the guard denied it before.
+  `if` or `while`, before a comment, with a quoted redirect file, in `sh -c` and as `git
+  mv`, where the guard denied it before. A long option with no value, as `--partial` of
+  rsync or `--strip` of install, takes no path as its value, `gxargs` adds sources as
+  `xargs` does, and a `;` after two backslashes ends the command.
 - A hard link outside the working folder to a locked file is that file, for the file tools
   and for a shell command. A redirect target of one brace word, as `> a.chec{k..k}`, is the
   file that it expands to, and the rule for a brace list of more than one word reads the
@@ -2507,14 +2509,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   write of any other file and its shell commands other than reads. A deny whose first line
   would pass 100 characters with the files lists them on its second line. Before, it could
   write any file of the artifact folder.
-- The hook of Gemini CLI sets `DYLD_SKIP_MAIN`, `DYLD_CLOSURE_DIR` and
-  `DYLD_FORCE_PLATFORM` to `""` too, 25 names in all. The tool guard command of Claude Code
-  and Codex starts with `case` and runs its fallback with `/usr/bin/env -i`, so no function
-  of the environment, such as one named `[`, skips the guard. `scripts/hook-commands.js`
-  fails a hook command that names a program without a path.
+- The hook of Gemini CLI sets `DYLD_SKIP_MAIN`, `DYLD_CLOSURE_DIR` and `DYLD_FORCE_PLATFORM`
+  to `""` too, 25 names in all. The tool guard command of Claude Code and Codex starts with
+  `case` and runs its fallback with `/usr/bin/env -i`, so no function of the environment,
+  such as one named `[`, skips the guard. `scripts/hook-commands.js` fails a hook command
+  that names a program without a path, also after a variable setting.
 - `checks.cjs` alone runs only when the first word of the command has no `$` other than
   `$QORY_HARNESS_HOME` at its start, no glob, brace, parenthesis or quote, and the other
-  words set no variable and have no parenthesis, as `${x:=a}` and the `=(ls)` of zsh do.
+  words set no variable and have no parenthesis outside quotes, as `${x:=a}` and the `=(ls)`
+  of zsh do.
   The reports guard and the tool guard read a group of zsh, as in `.(r|x)eports` or
   `rm -rf chec(k|x)s`, as a glob, and the Cursor matcher sends a command with `(` to the
   guard.
