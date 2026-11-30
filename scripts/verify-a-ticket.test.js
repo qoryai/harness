@@ -1119,12 +1119,16 @@ test('matrix: it refuses a lock version that is not the approved one', () => {
 
 test('matrix: it needs a run, the flag --version with a number, and approved criteria', () => {
   const wk = work();
-  // A home whose inputs.json has no qory.run_id is no run, though QORY_RUN_ID is set.
+  // A home whose inputs.json has no qory.run_id is no inputs.json that qory wrote, though
+  // QORY_RUN_ID is set: matrix stops with the fix to restore it.
   for (const runId of [undefined, '', 7]) {
-    const outside = matrix(work({ start: { run_id: runId } }));
-    assert.equal(outside.status, 3, outside.out + outside.err);
-    assert.equal(outside.lines[0], 'Run matrix in a run that qory started.');
+    const faulty = matrix(work({ start: { run_id: runId } }));
+    assert.equal(faulty.status, 3, faulty.out + faulty.err);
+    assert.deepEqual(faulty.lines.slice(0, 2), ['Restore $QORY_HARNESS_HOME/inputs.json as qory ' +
+      'wrote it, then matrix again.', '  inputs.json has no member qory.run_id, which qory ' +
+      'writes, so the start of the run is unknown.']);
   }
+  // A home with no inputs.json is no run.
   assert.equal(matrix(work({ home: false })).lines[0], 'Run matrix in a run that qory started.');
   assert.ok(!fs.existsSync(path.join(wk.store, 'verification.json')));
   for (const argv of [['matrix'], ['matrix', '--version'], ['matrix', '--version', '0'],

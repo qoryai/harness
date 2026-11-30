@@ -1582,6 +1582,8 @@ function harnessHome() {
   for (const module of ['core', 'software-factory']) {
     fs.symlinkSync(path.join(MODULES, module), path.join(home, 'modules', module));
   }
+  // The inputs.json of a run, whose qory.run_id the checks read: the hooks run in a run.
+  fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: { run_id: 'run-1' } }));
   return home;
 }
 

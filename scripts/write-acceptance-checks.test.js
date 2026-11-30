@@ -431,6 +431,14 @@ function session(w, extra = {}) {
     let out = '';
     let err = '';
     const first = watch();
+    // The checks take the run from qory.run_id of inputs.json in the harness home, never from
+    // QORY_RUN_ID: each session is a separate run, as qory writes it in both copies.
+    const inputs = JSON.parse(fs.readFileSync(w.inputs, 'utf8'));
+    if (inputs.qory.run_id !== run) {
+      inputs.qory.run_id = run;
+      fs.writeFileSync(w.inputs, JSON.stringify(inputs));
+      fs.copyFileSync(w.inputs, path.join(w.home, 'inputs.json'));
+    }
     const status = main(argv, {
       cwd: w.repo, artifacts: [w.artifacts], env: { ...env, QORY_HARNESS_HOME: DECOY },
       plugin: composed.pluginAt(w.home, PLUGIN), qory: w.qory, spawn: viaSh,

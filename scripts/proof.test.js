@@ -15,6 +15,7 @@ const test = require('node:test');
 const MODULES = path.join(__dirname, '../modules');
 const { main } = require(path.join(MODULES, 'core/skills/running-a-workflow/checks.cjs'));
 const { watch } = require('./first-line.js');
+const composed = require('./composed-home.js');
 const SKILL = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
 const { LIBRARY } = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/registry.cjs'));
 const proofComments = require(path.join(MODULES, 'software-factory/skills/running-a-software-workflow/lib/proof-comments.cjs'));
@@ -25,6 +26,10 @@ const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'proof-test-')
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 const ENV = { PATH: process.env.PATH, HOME: tmp, LC_ALL: 'C' };
+// OUTSIDE is the plugin folder of a harness home with no inputs.json, a session outside a run;
+// RUN_PLUGIN is the one of a home whose inputs.json has run_id run_1, a session in that run.
+const OUTSIDE = composed.compose(path.join(tmp, 'outside-home'));
+const RUN_PLUGIN = composed.runHome(path.join(tmp, 'run-home'));
 const DOCUMENT = 'a document';
 const TEXT = 'a text that the product shows';
 const COMMENT = 'a comment';
@@ -95,7 +100,7 @@ function call(dir, argv, deps = {}) {
   const status = main(argv, {
     out: { write: (chunk) => { out += chunk; } },
     err: { write: (chunk) => { err += chunk; } },
-    plugin: path.join(MODULES, 'core'),
+    plugin: OUTSIDE,
     cwd: dir,
     env: ENV,
     home: tmp,
@@ -629,7 +634,7 @@ function session(run, document = pullRequest()) {
 // checked against the schema of qory.outputs and by the check of the module.
 const end = (run, folder, outbox = outboxOf(folder)) => call(run.dir, ['end', folder,
   '--inputs', run.inputs(undefined, {}, OUTPUTS, outbox)], { artifacts: [folder],
-  env: { ...ENV, QORY_RUN_ID: 'run_1' } });
+  env: { ...ENV, QORY_RUN_ID: 'run_1' }, plugin: RUN_PLUGIN });
 
 test('end: on the fast track the commits of the output file are proved', () => {
   const run = scene(BASE);
@@ -762,7 +767,7 @@ test('end and prove: an empty start_artifacts does not stop the check', () => {
   // The check of the output in end reads the proposal as without --inputs: from the store of
   // the output, the outbox, which has none, so it runs no proof and ends without a fault.
   passes(call(run.dir, ['end', folder, '--inputs', inputs], { artifacts: [folder],
-    env: { ...ENV, QORY_RUN_ID: 'run_1' } }));
+    env: { ...ENV, QORY_RUN_ID: 'run_1' }, plugin: RUN_PLUGIN }));
 });
 
 // aliased moves the outbox of the session to <top>/x/outbox and returns in outbox its path

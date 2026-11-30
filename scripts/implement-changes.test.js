@@ -648,10 +648,11 @@ function session(w) {
     PATH: `${w.bin}${path.delimiter}${process.env.PATH}` };
   const outbox = path.join(w.repo, '.qory/outbox', run);
   const data = JSON.parse(read(w.inputs));
-  fs.writeFileSync(w.inputs, JSON.stringify({ ...data, qory: { ...data.qory, outbox } }));
+  fs.writeFileSync(w.inputs, JSON.stringify({ ...data, qory: { ...data.qory, outbox,
+    run_id: run } }));
   // As qory does, the harness home of the run has a copy of the inputs with the same bytes,
-  // which run locked reads in a run. The session starts from the plugin in that home, and
-  // QORY_HARNESS_HOME is DECOY.
+  // which run locked reads in a run, and whose qory.run_id is the run that the checks read.
+  // The session starts from the plugin in that home, and QORY_HARNESS_HOME is DECOY.
   const home = fresh('home');
   fs.copyFileSync(w.inputs, path.join(home, 'inputs.json'));
   env.QORY_HARNESS_HOME = DECOY;
@@ -1519,9 +1520,11 @@ for (const reviewers of [true, 'reviewers']) {
 }
 
 // CORE_PLUGIN is a composed plugin of the module core alone, whose registry has no end check
-// of a module.
-const CORE_PLUGIN = path.join(tmp, 'core-plugin');
-fs.cpSync(path.join(CORE, 'agents'), path.join(CORE_PLUGIN, 'agents'), { recursive: true });
+// of a module, at <home>/claude/plugin of a harness home of a run.
+const CORE_FOLDER = path.join(tmp, 'core-plugin');
+fs.cpSync(path.join(CORE, 'agents'), path.join(CORE_FOLDER, 'agents'), { recursive: true });
+composed.runHome(path.join(tmp, 'core-home'));
+const CORE_PLUGIN = composed.pluginAt(path.join(tmp, 'core-home'), CORE_FOLDER);
 
 // notCommitted returns the line after COMMIT_FIX in the output of an end check, or null.
 function notCommitted(ended) {

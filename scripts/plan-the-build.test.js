@@ -22,6 +22,7 @@ const CORE_PUSH = path.join(CORE, 'scripts/push-check.cjs');
 const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');
 const { shSpawn } = require('./sh-fakes.js');
+const composed = require('./composed-home.js');
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'plan-the-build-test-')));
 // viaSh starts each fake program in tmp through /bin/sh; see scripts/sh-fakes.js.
@@ -462,18 +463,23 @@ fs.cpSync(path.join(CORE, 'skills/reviewing-drafts'), path.join(PLUGIN, 'skills/
 fs.cpSync(path.join(SOFTWARE, 'skills/running-a-software-workflow'),
   path.join(PLUGIN, 'skills/running-a-software-workflow'), { recursive: true });
 
-// session returns a call of the checks script in a run of the stub, from the checkout.
+// session returns a call of the checks script in a run of the stub, from the checkout. The
+// script starts from PLUGIN in a harness home of the run, whose inputs.json has the run's ID,
+// which the checks read.
 let runs = 0;
 function session(w, artifacts = w.artifacts) {
   const run = `run-${++runs}`;
   const env = { ...w.env, ARTIFACTS: w.artifacts, QORY_RUN_ID: run };
   delete env.QORY_SESSION;
+  const home = fresh('home');
+  composed.runHome(home, { run_id: run });
+  const plugin = composed.pluginAt(home, PLUGIN);
   const call = (...argv) => {
     let out = '';
     let err = '';
     const first = watch();
     const status = main(argv, {
-      cwd: w.repo, artifacts: [artifacts], env, plugin: PLUGIN, qory: w.qory, spawn: viaSh,
+      cwd: w.repo, artifacts: [artifacts], env, plugin, qory: w.qory, spawn: viaSh,
       out: { write: (text) => { out += text; } },
       err: { write: (text) => { err += text; } },
       firstLine: first.firstLine,
@@ -611,8 +617,10 @@ test('with no criterion changed since the lock, a newer build plan starts no age
   let out = '';
   let err = '';
   const first = watch();
+  // A harness home with no inputs.json: the session runs outside a run.
   const status = main(['changes'], { cwd: w.repo, artifacts: [w.artifacts], env,
-    plugin: PLUGIN, qory: w.qory, spawn: viaSh, out: { write: (text) => { out += text; } },
+    plugin: composed.pluginAt(fresh('home'), PLUGIN), qory: w.qory, spawn: viaSh,
+    out: { write: (text) => { out += text; } },
     err: { write: (text) => { err += text; } }, firstLine: first.firstLine });
   first.check(status, err);
   assert.equal(status, 0, out + err);

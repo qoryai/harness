@@ -13,11 +13,15 @@ const CORE = path.join(MODULES, 'core');
 const { main } = require(path.join(CORE, 'skills/running-a-workflow/checks.cjs'));
 const schema = require(path.join(CORE, 'skills/running-a-workflow/lib/schema.cjs'));
 const { watch } = require('./first-line.js');
+const composed = require('./composed-home.js');
 const { limit } = require(path.join(CORE, 'skills/running-a-workflow/lib/outbox.cjs'));
 const { OUTBOX_SETUP } = require(path.join(CORE, 'skills/running-a-workflow/lib/end.cjs'));
 const { scan } = require(path.join(CORE, 'skills/running-a-workflow/lib/raw-json.cjs'));
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'outbox-test-')));
+// RUN_PLUGIN is the plugin folder of a harness home whose inputs.json has run_id run-1: the
+// end check runs in that run.
+const RUN_PLUGIN = composed.runHome(path.join(tmp, 'run-home'), { run_id: 'run-1' });
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 let folders = 0;
@@ -66,7 +70,7 @@ function end({ work, artifacts, inputs }, env = {}, deps = {}) {
   const status = main(['end', artifacts, '--inputs', inputs], {
     out: { write: (text) => { out += text; } },
     err: { write: (text) => { err += text; } },
-    plugin: CORE,
+    plugin: RUN_PLUGIN,
     firstLine: first.firstLine,
     cwd: work,
     env: { ...process.env, QORY_RUN_ID: 'run-1', ...env },
@@ -203,6 +207,8 @@ test('outbox: a reply phrase in a string of a file of a module type is a finding
   for (const module of ['core', 'software-factory']) {
     fs.symlinkSync(path.join(MODULES, module), path.join(home, module));
   }
+  fs.writeFileSync(path.join(home, '..', 'inputs.json'),
+    JSON.stringify({ qory: { run_id: 'run-1' } }));
   const extra = path.join(home, 'phrases', 'skills', 'extra');
   fs.mkdirSync(extra, { recursive: true });
   fs.writeFileSync(path.join(extra, 'workflow-checks.cjs'), 'module.exports = () => ({});\n');

@@ -22,6 +22,7 @@ const MODULES = path.join(__dirname, '../modules');
 const CORE = path.join(MODULES, 'core');
 const { main } = require(path.join(CORE, 'skills/running-a-workflow/checks.cjs'));
 const { watch } = require('./first-line.js');
+const homes = require('./composed-home.js');
 
 const SCENARIOS = fs.readFileSync(path.join(MODULES, 'software-factory/testdata/demo-scenarios.md'),
   'utf8');
@@ -32,6 +33,8 @@ const FIX_SCENARIO_2 =
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'demo-scripts-test-')));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+// OUTSIDE is the plugin folder of a harness home with no inputs.json: a session outside a run.
+const OUTSIDE = homes.compose(path.join(tmp, 'outside-home'));
 
 let folders = 0;
 const fresh = () => {
@@ -79,8 +82,8 @@ function pushScript(root, name, text) {
   fs.copyFileSync(path.join(side, '.demo', `${name}.json`), path.join(dir, `${name}.json`));
 }
 
-// call runs the checks script on root with the plugin folder plugin.
-function call(root, argv, plugin = CORE, deps = {}) {
+// call runs the checks script on root with the plugin folder plugin, by default OUTSIDE.
+function call(root, argv, plugin = OUTSIDE, deps = {}) {
   let out = '';
   let err = '';
   const first = watch();
@@ -464,7 +467,8 @@ test('the report of browser-demo-author follows the shape of its Expected output
     const file = path.join(root, '.reports', 'browser-demo-author-1.md');
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, text);
-    return call(root, ['report', 'browser-demo-author', file], plugin);
+    return call(root, ['report', 'browser-demo-author', file],
+      homes.pluginAt(path.join(tmp, 'report-home'), plugin));
   };
   const body = (blocked) => `What you read:\n- src/views/replies.html\n\nFiles:\n- ` +
     `${path.join(root, '.demo/scenario-1.actions.json')}\n\nTargets:\n- 1: text=Delayed order, ` +
@@ -891,7 +895,7 @@ test('demo run exits 3 with the fix when the machine has no browser', () => {
   plan(root, 'http://localhost:3000');
   const git = fs.mkdtempSync(path.join(tmp, 'git-'));
   execFileSync('git', ['init', '-q'], { cwd: git });
-  const none = call(root, ['demo', 'run', 'scenario-1'], CORE, { cwd: git,
+  const none = call(root, ['demo', 'run', 'scenario-1'], OUTSIDE, { cwd: git,
     preflight: { browsers: [] } });
   assert.equal(none.status, 3, none.out);
   assert.equal(none.lines[0], 'Add a browser to the dev container, then run preflight again.');
@@ -919,19 +923,19 @@ test('demo run: no serve row, an app that does not start, and a browser that fai
   const root = drafted();
   plan(root, 'http://127.0.0.1:9', null);
   const deps = { cwd: here.dir, preflight: { browsers: [process.execPath], startMs: 1500 } };
-  const none = call(root, ['demo', 'run', 'scenario-1'], CORE, deps);
+  const none = call(root, ['demo', 'run', 'scenario-1'], OUTSIDE, deps);
   assert.equal(none.status, 3, none.out);
   assert.equal(none.lines[0], 'Add a serve row with a command to ## Commands of the build plan, ' +
     'then plan the build again.');
   const down = drafted();
   plan(down, 'http://127.0.0.1:9', 'node app/missing.cjs');
-  const stopped = call(down, ['demo', 'run', 'scenario-1'], CORE, deps);
+  const stopped = call(down, ['demo', 'run', 'scenario-1'], OUTSIDE, deps);
   assert.equal(stopped.status, 3, stopped.out);
   assert.match(stopped.lines[0],
     /^Make "node app\/missing\.cjs" start the app in the dev container, /);
   const up = drafted();
   plan(up, `http://127.0.0.1:${here.port}/`);
-  const started = call(up, ['demo', 'run', 'scenario-1'], CORE, { ...deps,
+  const started = call(up, ['demo', 'run', 'scenario-1'], OUTSIDE, { ...deps,
     env: { ...process.env, APP_PORT: String(here.port) } });
   assert.equal(started.status, 3, started.out);
   assert.equal(started.lines[0], 'End the run: the browser did not finish the script.');

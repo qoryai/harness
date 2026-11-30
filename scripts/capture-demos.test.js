@@ -27,6 +27,12 @@ const { shSpawn } = require('./sh-fakes.js');
 const filmVerb = require(path.join(SKILL, 'verbs/film.cjs'));
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'capture-demos-test-')));
+// OUTSIDE is the plugin folder of a home that qory composed with no inputs.json: a session
+// outside a run, as the checks read it. The checkout's modules/core is in no home.
+const OUTSIDE = composed.compose(path.join(tmp, 'outside-home'));
+// RUN_PLUGIN is the plugin folder of a home whose inputs.json has run_id run-1: a session in
+// that run.
+const RUN_PLUGIN = composed.runHome(path.join(tmp, 'run-home'), { run_id: 'run-1' });
 // viaSh starts each fake program in tmp through /bin/sh; see scripts/sh-fakes.js.
 const viaSh = shSpawn(tmp);
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -41,7 +47,7 @@ function call(argv, deps = {}) {
   const status = main(argv, {
     out: { write: (chunk) => { out += chunk; } },
     err: { write: (chunk) => { err += chunk; } },
-    plugin: PLUGIN, cwd: tmp, spawn: viaSh, ...deps,
+    plugin: OUTSIDE, cwd: tmp, spawn: viaSh, ...deps,
   });
   return { status, out, err };
 }
@@ -1166,7 +1172,7 @@ test('demo-script: the check of the draft passes after step begin pushed the row
   const env = { ...process.env, ARTIFACTS: artifacts, QORY_RUN_ID: 'run-1' };
   delete env.QORY_SESSION;
   const session = (...argv) => call(argv, { cwd: dir, artifacts: [artifacts], env,
-    qory: stubbed(store, bin), plugin: PLUGIN });
+    qory: stubbed(store, bin), plugin: RUN_PLUGIN });
   const files = ['plan.md', 'skill.md', 'agent.md'].map((name) => {
     fs.writeFileSync(path.join(inputs, name), `The ${name} of the step.\n`);
     return path.join(inputs, name);
@@ -1306,7 +1312,7 @@ function reviewed(text) {
   const file = path.join(root, '.reports', 'demo-reviewer-1.md');
   fs.writeFileSync(file, text);
   return call(['report', 'demo-reviewer', file], { cwd: tmp, artifacts: [root],
-    plugin: PLUGIN_COPY });
+    plugin: composed.pluginAt(path.join(tmp, 'report-home'), PLUGIN_COPY) });
 }
 
 test('report: demo-reviewer ends with done or blocked, and its step lines are the lines that film record reads', () => {

@@ -198,10 +198,13 @@ const DECOY = composed.decoy(path.join(tmp, 'decoy-home'), { review_session: { r
 // NO_HOME is the plugin of a runtime, with the skills of this checkout, in no home that qory
 // composed: no folder at or above it holds modules/core/qory-module.yaml.
 const NO_HOME = composed.linkPlugin(path.join(tmp, 'bare', 'claude', 'plugin'));
+// OUTSIDE is the plugin folder of a home that qory composed with no inputs.json: a session
+// outside a run. The checkout's modules/core is in no home.
+const OUTSIDE = composed.compose(path.join(tmp, 'outside-home'));
 
 // call runs the checks script in dir. A QORY_HARNESS_HOME of env names the home of the session,
 // as qory sets it, so the script starts from <home>/modules/core of that home, composed, and
-// else from the plugin folder of this checkout, whose home has no inputs.json; plugin gives
+// else from OUTSIDE, whose home has no inputs.json; plugin gives
 // another plugin folder. The call itself gets DECOY as QORY_HARNESS_HOME.
 function call(dir, argv, { env = {}, minuteMs, cwd = dir, artifacts = ['.qory/artifacts'], capMs,
   proc, plugin } = {}) {
@@ -211,7 +214,7 @@ function call(dir, argv, { env = {}, minuteMs, cwd = dir, artifacts = ['.qory/ar
   const status = main(argv, {
     out: { write: (chunk) => { out += chunk; } },
     err: { write: (chunk) => { err += chunk; } },
-    plugin: plugin || composed.pluginOf(env, path.join(MODULES, 'core')),
+    plugin: plugin || composed.pluginOf(env, OUTSIDE),
     artifacts,
     cwd,
     env: { ...ENV, ...env, QORY_HARNESS_HOME: DECOY },
@@ -3569,13 +3572,16 @@ test('run locked in a run: a forged start_commits of --inputs exits 3', () => {
     }
   }
   // The run is qory.run_id of the home: with no QORY_RUN_ID the forged file still stops, and
-  // with QORY_RUN_ID and a home with no run_id it is read, as outside a run.
+  // with QORY_RUN_ID and a home with no run_id run locked exits 3 with the fix to restore it.
   const unset = { ...run, env: { ...run.env, QORY_RUN_ID: '' } };
   assert.equal(call(dir, ['run', 'locked', '--inputs', forged], unset).lines[0],
     'Leave out --inputs, or give it $QORY_HARNESS_HOME/inputs.json or a file with its bytes.');
   const plain = inRun(JSON.stringify({ qory: { harness_extensions: {} } }));
-  assert.notEqual(call(dir, ['run', 'locked', '--inputs', forged], plain).lines[0],
-    'Leave out --inputs, or give it $QORY_HARNESS_HOME/inputs.json or a file with its bytes.');
+  const faulty = call(dir, ['run', 'locked', '--inputs', forged], plain);
+  assert.equal(faulty.status, 3, faulty.out);
+  assert.deepEqual(faulty.lines.slice(0, 2), ['Restore $QORY_HARNESS_HOME/inputs.json as qory ' +
+    'wrote it, then run locked again.', '  inputs.json has no member qory.run_id, which qory ' +
+    'writes, so the start of the run is unknown.']);
 });
 
 test('run locked in a run: a failed pull of the lock version names run locked', () => {
@@ -3639,16 +3645,20 @@ test('run locked: an inputs.json in the harness home that cannot be read exits 3
         new RegExp(`^ {2}${cause}, so the start of the run is unknown\\.$`));
     }
   }
-  // A start from a plugin folder in no home that qory composed, or from a home with no
-  // inputs.json, is no run, whatever QORY_RUN_ID and QORY_HARNESS_HOME are: run locked
-  // reads --inputs, as outside a run.
+  // A start from a home with no inputs.json is no run, whatever QORY_RUN_ID is: run locked
+  // reads --inputs, as outside a run. A start from a plugin folder in no home that qory
+  // composed exits 3 with its fix, whatever QORY_HARNESS_HOME names.
   const named = inRun(JSON.stringify({ qory: { run_id: 'run_1', harness_extensions: {},
     start_commits: [], start_artifacts: '' } }));
   const missing = inRun(null);
-  for (const run of [{ ...named, plugin: NO_HOME }, missing,
+  const read = call(dir, ['run', 'locked', '--inputs', good], missing);
+  assert.notEqual(read.lines[0], HOME_FIX, read.out);
+  for (const run of [{ ...named, plugin: NO_HOME },
     { env: { ...missing.env, QORY_HARNESS_HOME: 'home' }, plugin: NO_HOME }]) {
     const got = call(dir, ['run', 'locked', '--inputs', good], run);
-    assert.notEqual(got.lines[0], HOME_FIX, got.out);
+    assert.equal(got.status, 3, got.out);
+    assert.equal(got.lines[0], 'Run run locked in a session that qory launched: this ' +
+      'checks.cjs is in no harness home.');
   }
   // Outside a run, run locked reads --inputs, as before.
   assert.equal(call(dir, ['run', 'locked', '--inputs', good]).status, 0);
@@ -4184,11 +4194,17 @@ test('run locked in Verify: the records have qory.run_id of the home, never QORY
   const got = call(dir, ['run', 'locked', '--second-run'], run);
   assert.equal(got.status, 0, got.out);
   assert.deepEqual([lastRecord(dir).run_id, lastRecord(dir).first], ['run_7', first.id]);
-  // With no qory.run_id, the record has no run, whatever QORY_RUN_ID is.
+  // With no qory.run_id, run locked exits 3 with the fix and writes no record, whatever
+  // QORY_RUN_ID is.
   const none = verifyRun(dir, { runId: null });
   stepResults(dir, none.folder, 'first');
-  assert.equal(call(dir, ['run', 'locked'], none).status, 0);
-  assert.equal(lastRecord(dir).run_id, null);
+  const records = lastRecord(dir).id;
+  const faulty = call(dir, ['run', 'locked'], none);
+  assert.equal(faulty.status, 3, faulty.out);
+  assert.deepEqual(faulty.lines.slice(0, 2), ['Restore $QORY_HARNESS_HOME/inputs.json as qory ' +
+    'wrote it, then run locked again.', '  inputs.json has no member qory.run_id, which qory ' +
+    'writes, so the start of the run is unknown.']);
+  assert.equal(lastRecord(dir).id, records);
 });
 
 test('run locked --second-run: a first line keeps a long path within 100 characters', () => {
@@ -5309,15 +5325,21 @@ test('run in a review session: no kind runs a command from the checkout, with or
     assert.equal(locked.lines[0], HOME_FIX);
     assert.equal(count(), before);
   }
-  // With no qory.run_id, and QORY_RUN_ID set, run locked reads the step results, and runs no
-  // check.
-  const run = verifyRun(dir, { runId: null });
+  // With qory.run_id and no QORY_RUN_ID, run locked reads the step results, and runs no
+  // check; with no qory.run_id, and QORY_RUN_ID set, it exits 3 with the fix.
+  const run = verifyRun(dir);
+  run.env.QORY_RUN_ID = '';
   stepResults(dir, run.folder);
   const got = call(dir, ['run', 'locked'], run);
   assert.equal(got.status, 0, got.out + got.err);
   assert.deepEqual(lastRecord(dir).checks.map((one) => [one.state, one.step]),
     [['green', 'ac-1-1'], ['green', 'ac-2-1']]);
-  const none = verifyRun(dir, { steps: false, runId: null });
+  const unset = verifyRun(dir, { runId: null });
+  stepResults(dir, unset.folder);
+  assert.deepEqual(call(dir, ['run', 'locked'], unset).lines.slice(0, 2), ['Restore ' +
+    '$QORY_HARNESS_HOME/inputs.json as qory wrote it, then run locked again.', '  inputs.json ' +
+    'has no member qory.run_id, which qory writes, so the start of the run is unknown.']);
+  const none = verifyRun(dir, { steps: false });
   assert.equal(call(dir, ['run', 'locked'], none).lines[0], 'Run Verify on a qory that runs the ' +
     'locked checks before the session.');
   // qory.step_results with no qory.review_session reads the step results too.
@@ -7034,14 +7056,15 @@ test('report-build --drop removes the output file only, and exits 2 with another
 
 // ---- Build's commits in the checkout ---------------------------------------------------
 
-// branchHome returns the env of a session whose $QORY_HARNESS_HOME/inputs.json has qory, with
-// no QORY_RUN_ID, as the rule of lib/branch-commits.cjs reads it.
+// branchHome returns the env of a session whose $QORY_HARNESS_HOME/inputs.json has qory with
+// run_id run_1, as qory writes it, with no QORY_RUN_ID, as the rule of lib/branch-commits.cjs
+// reads it.
 function branchHome(qory) {
   files += 1;
   const home = path.join(tmp, `branch-${files}`);
   fs.mkdirSync(home, { recursive: true });
   fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: {
-    harness_extensions: {}, start_artifacts: '', ...qory } }));
+    run_id: 'run_1', harness_extensions: {}, start_artifacts: '', ...qory } }));
   return { QORY_HARNESS_HOME: home };
 }
 
@@ -7095,8 +7118,18 @@ test('run targeted and run locked: off the base, the workflows of branch-commits
     ['no entry and a branch_base', { workflow: named, branch_base: base, start_commits: [] },
       ['unknown', head.slice(0, 12)]],
   ];
+  // served returns the env of branchHome with a qory on PATH that serves the lock of dir, as
+  // run locked in a run pulls it.
+  const served = (qory) => {
+    const run = verifyRun(dir, { steps: false, review: false });
+    fs.writeFileSync(path.join(run.home, 'inputs.json'), JSON.stringify({ qory: {
+      run_id: 'run_1', harness_extensions: {}, start_artifacts: '', ...qory } }));
+    const env = { ...run.env };
+    delete env.QORY_RUN_ID;
+    return env;
+  };
   for (const [what, qory, off] of cases) {
-    const env = branchHome(qory);
+    const env = off ? branchHome(qory) : served(qory);
     const targeted = call(dir, ['run', 'targeted', 'tests/ac1.test.js'], { env });
     const locked = call(dir, ['run', 'locked'], { env });
     if (off) {
