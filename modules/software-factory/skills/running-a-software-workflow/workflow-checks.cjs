@@ -121,7 +121,8 @@ function workflowChecks(core) {
   // of the run from that home. It binds nothing without both, and a read of the lists then
   // throws. withIo binds io.env for fn, a function that takes io first: each entry point that
   // can read the lists, the verbs, the end check, the ledger and the preflight, starts with it;
-  // the checks of the types and the lister of the files bind the env that they take.
+  // the checks of the types, the fill of a lock and the lister of the files bind the env that
+  // they take.
   const bind = (env, plugin) => {
     if (env !== null && typeof env === 'object' && typeof plugin === 'string') {
       runLists.bindHome(env, core.pluginHome(plugin));
@@ -141,11 +142,21 @@ function workflowChecks(core) {
     }
     return copy;
   };
-  // A check of a type binds the env of its context, the io.env of the verb that checks.
-  const withContext = (def) => wrapped(def, ['check'], (check) => (run, files) => {
-    bind(run.context.env, run.context.plugin);
-    return check(run, files);
-  });
+  // A check of a type binds the env of its context, the io.env of the verb that checks. The
+  // fill of a lock binds the io.env of lock, with which it reads the build plan of the draft.
+  const withContext = (def) => {
+    const copy = wrapped(def, ['check'], (check) => (run, files) => {
+      bind(run.context.env, run.context.plugin);
+      return check(run, files);
+    });
+    if (def.lock && typeof def.lock.fill === 'function') {
+      copy.lock = wrapped(def.lock, ['fill'], (fill) => (data, folder, io) => {
+        if (io) bind(io.env, io.plugin);
+        return fill(data, folder, io);
+      });
+    }
+    return copy;
+  };
   const verbs = {
     ...require('./verbs/run.cjs')(lib), ...require('./verbs/scope.cjs')(lib),
     ...require('./verbs/diff.cjs')(lib), ...require('./verbs/probe.cjs')(lib),

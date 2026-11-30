@@ -333,8 +333,8 @@ function end(io, folder) {
     }
     // moduleEnd is the check at the end that a module of the stack adds, if any.
     found = [...pointResults, ...endDrafts(root, io.home, types, { plugin: io.plugin,
-      place: { workingFolder: path.resolve(io.cwd), inputs: io.inputs,
-        phraseFiles: io.registry().phraseFiles, env: io.env }, verdict: body }),
+      place: { workingFolder: path.resolve(io.cwd), inputs: io.inputs, env: io.env,
+        phraseFiles: io.registry().phraseFiles }, verdict: body }),
     ...reportResults, ...outboxDrafts(io),
     ...(moduleEnd ? moduleEnd({ ...io, root, failed: failures(counter) }) : [])];
   }

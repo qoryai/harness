@@ -87,7 +87,8 @@ const git = require('../lib/git.cjs');
 const { CALL_MS, RUN_BUDGET_MS, START_MS } = require('../lib/budget.cjs');
 const { FILM_HEIGHT } = require('../lib/capture.cjs');
 const { takeInputs, takeValue } = require('../lib/limits.cjs');
-const { ARTIFACTS_USAGE } = require('../lib/start.cjs');
+const startOf = require('../lib/start.cjs');
+const { ARTIFACTS_USAGE } = startOf;
 const { SCHEMAS } = require('../lib/template.cjs');
 const { INPUTS_USAGE } = require('./run.cjs');
 
@@ -215,12 +216,14 @@ module.exports = (lib) => {
 
   // serveOf returns the serve row of the build plan, which film and film pages read from
   // --inputs or --artifacts only: with neither, the plan would come from the artifact folder of
-  // the session, where a member of the run may have written another.
+  // the session, where a member of the run may have written another. In a run, startOnly
+  // stops such a call with its line, as every verb that runs a command of the plan does.
   function serveOf(io, given) {
     if (given.inputs === undefined && given.artifacts === undefined) {
-      throw new Missing('Give --inputs, the input file of the run, to read the build plan that ' +
-        'the run started with.\nWithout --inputs or --artifacts, film would read the build ' +
-        'plan from the artifact folder of the session.');
+      startOf(lib).startOnly(io, undefined);
+      throw new Missing('Give film --inputs or --artifacts, the folder of the pulled build ' +
+        'plans.\nWithout either, film would read the build plan from the artifact folder of ' +
+        'the session.');
     }
     return checks.serveOf(io, given);
   }
