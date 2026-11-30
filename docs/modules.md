@@ -299,7 +299,8 @@ agents, the verb `matrix` of the check runners, the skill `workflow-verify-a-tic
 stack entry `verify-a-ticket: {tier: thinking, access: write-no-push, review_group:
 verify-reviewers}`. qory writes `qory.review_session` in the `inputs.json` of the session,
 and its shape is not in a contract of qory. The agents read it as described here. Verify's
-stage in `process.yaml` has no `sequence` yet, so no run starts the workflow.
+stage in `process.yaml` runs the workflow, as the section "The process template,
+process.yaml" lists.
 
 ### The workflow of Verify
 
@@ -521,12 +522,22 @@ An agent that the table does not list sets no `model` key.
 - Each agent's section `## Stop conditions` lists when it reports `blocked`.
 - Each agent's section `## Expected output` shows the report's shape. A change to that shape
   also changes the skill that lists it: `reviewing-drafts` or `exploring-code`.
-- A module's `provides` fills a role: a name that a reference uses and no entry has. The
-  `software-factory` module provides `explorer` as `code-explorer`, `spec-review` as
-  `spec-reviewer`, `developer` as `software-developer` and `debugger` as
-  `software-debugger`, because a role's name cannot be an entry's. Workflows' skills start
-  those four by the role. A repository, or a stack composed directly, rebinds a role with
-  `bind`, and a module of technology alone cannot.
+- A role is a name that a reference uses and no entry has, because a role's name cannot be
+  an entry's. The `bind` key of the `software` stack sets `explorer` to `code-explorer`,
+  `developer` to `software-developer` and `debugger` to `software-debugger`, the agents of
+  `software-factory`. qory applies the stack's `bind`, then the `provides` of the modules,
+  then the `bind` of the checkout, each replacing the agent of a role from the one before.
+  `software-factory` provides none of these three roles, so a technology module that
+  provides one, such as `developer`, replaces the stack's agent for it. Two modules that
+  provide one role stop the compose until the checkout's `bind` sets that role. On Claude
+  Code, `settings/claude/settings.json` of `software-factory` allows only the agents of the
+  harness, such as `Agent(harness:software-developer)`. A technology module that replaces a
+  role adds the allow rule of its agent, such as `Agent(harness:typed-developer)`, under
+  `permissions.allow` in its `settings/claude/settings.json`, which the stack's `extending`
+  lets a module set. The compose adds that rule to the run's settings.
+  `software-factory` provides `spec-review` as `spec-reviewer`, because the report check at
+  a run's end expects a report of `spec-reviewer` for a spec. Workflows' skills start these
+  four agents by the role.
 - The `tools` key, `tools: Read, Grep, Glob, Skill`, removes Bash and the write tools on
   Claude Code, so an agent there runs no command and pushes nothing. `reply-writer`'s key
   adds Write, `questions-writer`'s, `spec-writer`'s, `decision-writer`'s and
@@ -3384,18 +3395,21 @@ reads only the questions folder, because qory writes the whole `index.json` for 
 it.
 
 A module states the check of a plan type under `scope_checks`: a map from the type to one
-command, whose program is a file in the module. `software-factory` declares the check of
-`build-plan`:
+command, whose program is a file in the module. `software-factory` declares the same check
+for `build-plan` and for `proposal`:
 
     scope_checks:
       build-plan: [skills/running-a-software-workflow/workflow-checks.cjs, scope, --plan]
+      proposal: [skills/running-a-software-workflow/workflow-checks.cjs, scope, --plan]
 
-The command takes `--base <start commit>` and `--artifacts <folder>` as its last arguments.
+qory adds `--inputs <inputs.json> --base <start commit> --artifacts <folder>` after the
+command, in that order; a run with no `inputs.json` gets no `--inputs`.
 `workflow-checks.cjs` runs `checks.cjs scope` of `running-a-workflow` with the same
 arguments, as it runs `checks.cjs push` for a push check, and exits 2 on any other verb.
 The check exits 0 when every path of the commits since the start commit is in the Files of
-the build plan and no commit has a key, and 1 on a path outside them or on a key, with the
-scan for keys that `freeze` runs (see
+the build plan, or on the fast track proves the kind of the approved proposal, and no commit
+has a key, and 1 on a path outside them, on a failed proof or on a key, with the scan for
+keys that `freeze` runs (see
 [The call of qory's push step](#the-call-of-qorys-push-step)). qory stops a compose when a
 workflow of the stack has a `plan` that no module of the stack declares a scope check for,
 and when the program of a scope check is no file in its module.
@@ -3731,19 +3745,19 @@ point; a change that the writers cannot write ends with `escalate` and a `run_ag
 and earlier pushes stay. The session ends with `escalate` and one `answer` point per open
 question, else with `passed`. A point outside the kind of the fast track ends with `escalate`
 and one `run_again` point. The stack lists the workflow with `tier: thinking`, `access: write`
-and `plan: build-plan`. Build's `sequence` in `process.yaml` is empty, so no run starts it
-yet. Where the spec and a newer criterion differ, `planning-builds`, `checking-build-plans`,
-`writing-acceptance-checks` and `checking-code` apply the criterion. An answer to a
-question is a source with the id `an_` of its note, which a version can link to. The triager
-sorts an answer to the question of Build about a criterion that it cannot meet by the option
-that the member picked, on the criterion of the question: `Change AC-N` as a
-`criterion-change`, whose group's `wording` the writer writes, `Make it met another way` as
-a `fix`, and `Withdraw AC-N` as a `criterion-change` that removes the criterion, with the
-question of a removed criterion when a built part is not mentioned. After it,
-`feedback open` prints a line `Question of <id>: <question>` with the question whose answer
-has the text and the time of the note, and a line `Note of <id>: <note>` with the note that
-the member wrote beside the option, which the note of the work item lacks. A point may quote
-the text of its source or that note.
+and `plan: build-plan`. Build's `sequence` in `process.yaml` does not list it, so no run
+starts it yet. Where the spec and a newer criterion differ, `planning-builds`,
+`checking-build-plans`, `writing-acceptance-checks` and `checking-code` apply the criterion.
+An answer to a question is a source with the id `an_` of its note, which a version can link
+to. The triager sorts an answer to the question of Build about a criterion that it cannot
+meet by the option that the member picked, on the criterion of the question: `Change AC-N`
+as a `criterion-change`, whose group's `wording` the writer writes,
+`Make it met another way` as a `fix`, and `Withdraw AC-N` as a `criterion-change` that
+removes the criterion, with the question of a removed criterion when a built part is not
+mentioned. After it, `feedback open` prints a line `Question of <id>: <question>` with the
+question whose answer has the text and the time of the note, and a line
+`Note of <id>: <note>` with the note that the member wrote beside the option, which the note
+of the work item lacks. A point may quote the text of its source or that note.
 
 `workflow-plan-the-build`, process entry `plan-the-build`, writes the build plan of one
 ticket. The session pulls, runs `checks.cjs resume`, and starts the ledger step `plan`. It
@@ -4130,12 +4144,10 @@ replacement is a check of the list against the group in `findings round`.
 - **Not built yet.** These parts are not built yet:
   - the run of the `locked` row of the build plan: qory is to run it after the session as it
     runs `full`, and at qory `05ef56eb` `FullRow` reads only the `full` row;
-  - the run of the loop of Build, which Apiary runs;
   - `qory.review_session.outputs` in the `inputs.json` of the session: the outputs that
     passed the check of their schema, inline, keyed by type, with the title and the text of
     the draft pull request in the member `pull-request`. Until qory writes it,
     `acceptance-reviewer` checks no text of a pull request.
-  Build's `sequence` in `process.yaml` is still empty.
 
 ## The high-level workflow, shape-a-ticket
 
@@ -4718,7 +4730,7 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   as the system interpreter of a `.venv`, stays a link in the copy. A test still runs as
   the same user: full isolation needs another user or a mount namespace.
 
-- `prove [--inputs <path>] [--base <commit>] [--artifacts <folder>]`: proves the commits
+- `prove --inputs <path> [--base <commit>] [--artifacts <folder>]`: proves the commits
   from
   the start commit to HEAD against the kind of the fast track (see [The proof of the fast
   track](#the-proof-of-the-fast-track)). It exits 0 for a proof that passes, and for a
@@ -5182,7 +5194,9 @@ When the folder of `--artifacts` or `start_artifacts` has an `index.json` that l
 version of `build-plan`, or lists `build-plan` only as withdrawn, the session started with
 no build plan. `scope` and `freeze`, with a step or `--plan`, then count every changed path
 as outside, and print a line for each and then "Push a build plan before you change files:
-this session started with none, so its scope is empty." An uncommitted path under `.qory`
+this session started with none, so its scope is empty." On the fast track, `freeze` and
+`scope --plan` prove the commits in place of that check (see [The proof of the fast
+track](#the-proof-of-the-fast-track)). An uncommitted path under `.qory`
 counts as none, as with a build plan, since qory keeps further repositories under
 `.qory/repositories`; a path under `.qory` in a commit since the base is outside. A missing
 folder, a missing `index.json`, or a listed build plan that cannot be read or fails its form
@@ -5203,12 +5217,17 @@ runs, in that clone:
 
 ```
 node <harness home>/modules/core/skills/running-a-workflow/checks.cjs \
-  scope --plan --base <start commit> --artifacts <folder of the pulled build plans>
+  scope --plan --inputs <inputs.json> --base <start commit> \
+  --artifacts <folder of the pulled build plans>
 ```
 
 `<start commit>` is the commit that qory recorded for the checkout at the start of the run,
 and the folder has the `index.json` and `build-plan/<name>/v<N>/build-plan.md` that qory
-pulled. The call takes no `--inputs`, so it reads no time limit and no harness report. It
+pulled. `<inputs.json>` is a read-only copy of the session's `inputs.json`, in which
+`qory.start_commits` has the clone's path for the checked repository and
+`qory.start_artifacts` is the folder of `--artifacts`, so `--base` is the start commit in
+that file. The call reads the track of the run from the member `track` of that file. A run
+with no `inputs.json` gets no `--inputs`, and such a call is on the standard track. It
 needs only `node` and `git`, and runs no code of the repository: git runs with hooks and the
 file system monitor off, external diff and text conversion off, without the `GIT_`
 variables of the environment, and without the global and system git config, so that no
@@ -5231,39 +5250,59 @@ Exit status:
   HEAD does not descend from.
   A fault of the script also exits 3.
 
-When the newest proposal in that folder is on the fast track, the call proves the commits
-against the kind of its `## Track` in place of the Files, with the same `--base`, and
-scans them for keys (see [The proof of the fast track](#the-proof-of-the-fast-track)).
-A finding of the proof exits 1.
+When the run is on the fast track, the call proves the commits against the kind of `## Track`
+of the approved proposal in place of the Files, with the same `--base`, and scans them for
+keys (see [The proof of the fast track](#the-proof-of-the-fast-track)). A finding of the
+proof exits 1.
 
-`software-factory` declares this call as the scope check of `build-plan` under
-`scope_checks`, with the program `workflow-checks.cjs` of `running-a-software-workflow` in
-place of `checks.cjs`: `workflow-checks.cjs scope --plan --base <start commit> --artifacts
-<folder>` runs `checks.cjs scope` with the same arguments and exits the same way.
+`software-factory` declares this call as the scope check of `build-plan` and of `proposal`
+under `scope_checks`, with the program `workflow-checks.cjs` of
+`running-a-software-workflow` in place of `checks.cjs`: `workflow-checks.cjs scope --plan
+--inputs <inputs.json> --base <start commit> --artifacts <folder>` runs `checks.cjs scope`
+with the same arguments and exits the same way.
 
 `freeze --plan` with the same arguments runs the same checks and exits the same way, with no
 commit.
 
 ### The proof of the fast track
 
-When the proposal that the run pulled is on the fast track, the commits of the run must
-prove the kind that its `## Track` declares. `prove` is the one entry point of the proof,
-and three calls run it:
+When the run is on the fast track, the commits of the run must prove the kind that `## Track`
+of the approved proposal declares. The run is on the fast track only when both hold:
+
+- the member `track` of the run's `inputs.json`, beside `qory`, is `fast-track`. Qory
+  Apiary sets it for a Build run from the track of the work item, and no agent can write
+  `inputs.json`;
+- the first line of `## Track` of the approved proposal is the fast track with a kind.
+
+A call with no `--inputs`, an `inputs.json` with no `track`, any other value, and a fast
+track with no kind are the standard track, the stricter check. So when the track of the
+work item becomes standard, the approved proposal still has the fast track, and the commits
+are judged by the build plan. The fast track has two ids: `track` of `short-path.json` is
+`fast`, the id of "Fast track" in `## Track`, and the member `track` of `inputs.json` is
+`fast-track`, the id of the process.
+
+`prove` is the one entry point of the proof, and these calls run it:
 
 - `scope --plan`, which qory's push step runs on a clean copy of the commits before the
-  first push (see [The call of qory's push step](#the-call-of-qorys-push-step)). When the
-  newest proposal in the folder of `--artifacts` is on the fast track, `scope --plan`
-  proves the commits of the kind and scans them for keys, in place of the Files of a build
-  plan, which the fast track has none of. A failed proof exits 1 with its findings, and
-  no push follows. A proposal on the standard track, or a folder with no proposal, runs no
-  proof, and `scope --plan` judges the Files as before;
+  first push (see [The call of qory's push step](#the-call-of-qorys-push-step)). On the
+  fast track, `scope --plan` proves the commits of the kind and scans them for keys, in
+  place of the Files of a build plan, which the fast track has none of. A failed proof
+  exits 1 with its findings, and no push follows. On the standard track, `scope --plan`
+  judges the Files as before;
+- `freeze`, in a session on the fast track, in place of the Files of a build plan. The proof
+  reads only commits, so `freeze` commits nothing there: commit the change first. An
+  uncommitted change exits 1 with "Commit the change, then freeze again.", and otherwise
+  `freeze` checks the commits as `scope --plan` does. On the fast track, give `--inputs`,
+  or `freeze` judges the change by the build plan;
 - `check` and `end`, with the check of `pull-request`, in a checkout, with `--inputs`. The
   files that need a parser, with `/opt/qory/parsers` missing, get no finding there: the call
   writes "Run the push step: it proves <kind>." on stderr, with the line "The parsers in
   <folder> are not installed here." after it, and leaves them to `scope --plan`. `end` runs
-  it on the outbox file of the stage's output `pull-request`. With the fast track and no
-  `--inputs`, `check pull-request` has a finding, never a pass;
-- `prove [--inputs <path>] [--base <commit>] [--artifacts <folder>]`, by hand.
+  it on the outbox file of the stage's output `pull-request`. Without `--inputs`, the run
+  has no track, so `check pull-request` runs no proof;
+- `prove --inputs <path> [--base <commit>] [--artifacts <folder>]`, by hand. Without
+  `--inputs`, it proves nothing: "Proved nothing: no --inputs, so the run is on the standard
+  track."
 
 The push form (`push`) and `end --offline` run no proof: the working folder of a push is
 the store of the push, not a checkout, and `end --offline` runs no program.
@@ -5271,7 +5310,7 @@ the store of the push, not a checkout, and `end --offline` runs no program.
 The commits are those from the start commit to the HEAD of the checkout, which the proof
 reads as objects, never as files of the working folder. The start commit is `--base`, a full
 commit id, when given, else `qory.start_commits` of `inputs.json`; with both, they must be
-the same commit, or the call exits 3. The proposal is the newest one in the folder of
+the same commit, or the call exits 3. The proposal is the approved one in the folder of
 `--artifacts` or of `qory.start_artifacts`, so a proposal that an agent writes into the
 artifact folder of the session counts as none. With a `qory.start_artifacts` of `""`, a run
 that pulled no build plans at the start, the proposal and the build plan come from the
@@ -5590,18 +5629,36 @@ template that a software-factory workspace starts with. The file sets these keys
   Release. Explore runs the workflow `explore-a-ticket` once per run, with no loop, and
   needs a `proposal`. Shape runs the workflow `shape-a-ticket` once per run, with no loop,
   reads a `proposal` when one exists, and needs a `spec` and `acceptance-criteria`, with
-  `decision-record`, `mockup` and `demo-scenarios` as optional outputs. Build lists
-  `pull-request` as a required output. Build, Verify and Release run no workflow. Each
-  stage ends with a gate at which a member approves the result. Each stage has a
-  `description`: one paragraph of plain text, at most 500 characters, on what the stage
-  does and what exists when it ends.
+  `decision-record`, `mockup` and `demo-scenarios` as optional outputs. Build has
+  `shared_run: true`, so its workflows run as sessions of one run on one machine. Each
+  session after the first starts on the answer to qory's next-session request, which qory
+  sends after each session. It needs a `proposal`, a `spec` and `acceptance-criteria`, and
+  reads `demo-scenarios` when they exist. `demo-scenarios` is an optional input because
+  `implement-changes` reads the approved scenarios, and a stage reads approved versions only
+  of its `inputs`. Build runs `plan-the-build`, then `write-acceptance-checks`, each with
+  `when: {input: acceptance-criteria, changed: true}`: Qory Apiary starts the entry only
+  when it has no passed run on the work item, or when the acceptance criteria have a version
+  stored after its newest passed run was queued. After those two entries, Build runs a loop
+  of at most 3 rounds of `implement-changes` and `review-changes`. Its outputs are
+  `pull-request` and `build-report`, both required, and `questions`, `build-plan`,
+  `acceptance-lock`, `build-ledger` and `demo-script`, which are optional. Verify has
+  `shared_run: true`, so its workflows run as sessions of one run: `capture-demos`, when the
+  work item has `demo-scenarios`, then `verify-a-ticket`. When `verify-a-ticket` ends with
+  `changes-requested`, Qory Apiary moves the work item back to Build, at most 2 times. After
+  the third `changes-requested`, Qory Apiary escalates the work item to a member. The table
+  "The inputs and outputs of Verify" lists both. Release runs no workflow. Each stage but
+  Build ends with a gate at which a member approves the result. Build's gate has the kind
+  `none`: Qory Apiary records the stage's approval with no member after a clean review, or
+  with the member who accepts an escalation, and the draft pull request opens after that
+  approval. Each stage has a `description`: one paragraph of plain text, at most 500
+  characters, on what the stage does and what exists when it ends.
 - `artifact_types`, an optional list of the artifact types that the template's workspaces
   use. `acceptance-criteria`, `verification`, `mockup`, `screenshot`, `demo-video`,
-  `walkthrough` and `decision-record` are standard types, each with its name alone. The
-  checks of an `acceptance-criteria.json` and a `verification.json` draft read the JSON
-  Schemas of the acceptance criteria and verification formats of qory's contract from
-  `skills/running-a-software-workflow/schemas/`, and refuse a draft above 256 KB, the
-  default of the draft check. `spec` and `demo-scenarios` are custom types with
+  `walkthrough`, `decision-record`, `proposal` and `questions` are standard types, each with
+  its name alone. The checks of an `acceptance-criteria.json` and a `verification.json`
+  draft read the JSON Schemas of the acceptance criteria and verification formats of qory's
+  contract from `skills/running-a-software-workflow/schemas/`, and refuse a draft above
+  256 KB, the default of the draft check. `spec` and `demo-scenarios` are custom types with
   `base_view: document`, `size_limit: 1048576` and `max_files: 1`: one Markdown file of at
   most 1 MiB. The custom types of Build and Verify follow, each with `max_files: 1`:
   `build-plan` and `build-report` with `base_view: document`, and `pull-request`,
@@ -5622,9 +5679,16 @@ template that a software-factory workspace starts with. The file sets these keys
   plus `proposal`, `questions`, `review-comments` and `verdict`, which no workspace can
   hide, and every other standard type is hidden.
 
+The inputs and outputs of Verify:
+
+| | Required | Optional |
+|---|---|---|
+| Inputs | `pull-request`, `spec`, `acceptance-criteria` | `acceptance-lock`, `build-ledger`, `build-plan`, `demo-scenarios`, `demo-script` |
+| Outputs | `verification` | `demo-evidence`, `demo-video`, `screenshot`, `walkthrough` |
+
 `qory config` checks the file: each required key is set, the texts are within their
-limits, `exports.stacks` lists the stack, and the stack declares every workflow of the
-stages under `workflows`.
+limits, `exports.stacks` lists the stack, the stack declares every workflow of the
+stages under `workflows`, and `artifact_types` has an entry for each output of a stage.
 
 `machine:` sets the machine type that a workflow runs on, by the type's key on the Qory
 Apiary instance. `machine:` under `process` sets the type for every workflow of the process.
@@ -5648,9 +5712,10 @@ for that key, with the same notice next to the **Machine type** picker on the st
 
 An approval at a gate covers, for each type in the stage's `outputs`, the newest version
 made in that stage, and no other type. A later stage reads an approved version only for a
-type in its `inputs`. In this template Build has the output `pull-request`, so an approval
-at its gate covers that type's newest version, and Verify has no `inputs`, so it reads no
-approved version.
+type in its `inputs`. In this template Build's approval, which Qory Apiary records at its
+gate of the kind `none`, covers the newest version of each of Build's outputs. Verify has
+five of them as inputs (`pull-request`, `acceptance-lock`, `build-ledger`, `build-plan` and
+`demo-script`), so it reads the approved version of each.
 
 ## AGENTS.md
 

@@ -60,8 +60,9 @@ test('the skill starts the code explorer, the build planner and the plan reviewe
     .map((name) => text.search(new RegExp(`start \\$\\{qory:${name}\\}`, 'i')));
   assert.ok(at.every((place) => place > 0), `a reference is missing: ${at}`);
   assert.deepEqual([...at].sort((a, b) => a - b), at);
-  // The role explorer is the agent code-explorer.
-  assert.match(read(SOFTWARE, 'qory-module.yaml'), /\n {4}explorer: code-explorer\n/);
+  // The stack binds the role explorer to the agent code-explorer.
+  assert.match(read(ROOT, 'stacks/software/qory-stack.yaml'),
+    /\nbind:\n {2}agents:\n {4}explorer: code-explorer\n/);
   assert.match(text, /This workflow requires subagents\./);
 });
 
@@ -249,15 +250,18 @@ test('each stack workflow has a tier, and only a write workflow has the plan bui
   assert.deepEqual(workflowProblems('name: sample\n'), ['Add the workflows key to the stack.']);
 });
 
-// SCOPE_CHECK is the command of the scope check of build-plan under scope_checks in the
+// manifestScopeCheck returns the command of the scope check of type under scope_checks in the
 // manifest of software-factory, as a list of words, or null when the manifest has none.
-const SCOPE_CHECK = ((match) => match && match[1].split(',').map((word) => word.trim()))(
-  /\nscope_checks:\n {2}build-plan: \[([^\]\n]*)\]\n/.exec(read(SOFTWARE, 'qory-module.yaml')));
+const manifestScopeCheck = (type) => ((match) => match &&
+  match[1].split(',').map((word) => word.trim()))(new RegExp(`\\nscope_checks:\\n(?: {2}[a-z-]+: \\[[^\\]\\n]*\\]\\n)*? {2}${type}: ` +
+    '\\[([^\\]\\n]*)\\]\\n').exec(read(SOFTWARE, 'qory-module.yaml')));
+const SCOPE_CHECK = manifestScopeCheck('build-plan');
 
 test('software-factory declares the scope check of build-plan, the plan of each write ' +
-  'workflow', () => {
+  'workflow, and the same check of proposal', () => {
   assert.deepEqual(SCOPE_CHECK,
     ['skills/running-a-software-workflow/workflow-checks.cjs', 'scope', '--plan']);
+  assert.deepEqual(manifestScopeCheck('proposal'), SCOPE_CHECK);
   assert.equal(path.join(SOFTWARE, SCOPE_CHECK[0]), PUSH);
   assert.ok(fs.statSync(PUSH).isFile());
 });

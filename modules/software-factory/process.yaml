@@ -2,7 +2,7 @@ apiVersion: qory.dev/v1alpha1
 name: Software factory
 summary: Agents change code in your repositories. Each ticket needs a repository.
 description: |-
-  Each ticket comes from a work source, such as an issue tracker. Agents take the ticket through the stages, and at the end of each stage a member approves the result before the next stage starts. Changes go to your repositories through the destination you connect.
+  Each ticket comes from a work source, such as an issue tracker. Agents take the ticket through the stages. A member approves the result of each stage before the next stage starts, except Build, whose approval Qory Apiary records with no member after a clean review, or with the member who accepts an escalation. Changes go to your repositories through the destination you connect.
 
   You connect: where work comes from, where changes go, and a model.
 type: qory.software
@@ -59,29 +59,97 @@ process:
     - id: st_6ns22c4pav
       name: Build
       description: >-
-        Agents change the code in the target's repositories so that it meets the
-        spec. The stage ends with the change committed on one branch in each repository.
-      inputs: []
-      sequence: []
+        Agents plan the change and write acceptance checks that fail on the code as it is.
+        Then they change the code and review it, with at most 3 rounds of review and fixes.
+        Before each review, the full test suite runs. The stage ends with a draft at the
+        destination you connect and a build report. Qory Apiary then records the stage's
+        approval with no member after a clean review, or with the member who accepts an
+        escalation.
+      shared_run: true
+      inputs:
+        - type: proposal
+          required: true
+        - type: spec
+          required: true
+        - type: acceptance-criteria
+          required: true
+        - type: demo-scenarios
+          required: false
+      sequence:
+        - workflow: plan-the-build
+          when: {input: acceptance-criteria, changed: true}
+        - workflow: write-acceptance-checks
+          when: {input: acceptance-criteria, changed: true}
+        - loop:
+            rounds: 3
+            body:
+              - workflow: implement-changes
+              - workflow: review-changes
       outputs:
         - type: pull-request
           required: true
-      gate: {kind: person, approvers: members}
+        - type: questions
+          required: false
+        - type: build-report
+          required: true
+        - type: build-plan
+          required: false
+        - type: acceptance-lock
+          required: false
+        - type: build-ledger
+          required: false
+        - type: demo-script
+          required: false
+      gate: {kind: none}
     - id: st_m1mqbeywdg
       name: Verify
       description: >-
-        Agents test the change against the acceptance criteria. The stage
-        ends with the test results and the evidence, such as screenshots and a demo video.
-      inputs: []
-      sequence: []
-      outputs: []
+        Agents record each demo scenario as a demo video or pictures on the approved commit.
+        They run the acceptance checks from Build, which only a member can change. Then they
+        give each acceptance criterion a state: Met or Not met. A criterion that is not met
+        returns the work item to Build, at most 2 times. The stage changes no code. It ends
+        with the verification and the recorded demos.
+      shared_run: true
+      inputs:
+        - type: pull-request
+          required: true
+        - type: spec
+          required: true
+        - type: acceptance-criteria
+          required: true
+        - type: acceptance-lock
+          required: false
+        - type: build-ledger
+          required: false
+        - type: build-plan
+          required: false
+        - type: demo-scenarios
+          required: false
+        - type: demo-script
+          required: false
+      sequence:
+        - workflow: capture-demos
+          when: {input: demo-scenarios}
+        - workflow: verify-a-ticket
+          return: {stage: st_6ns22c4pav, limit: 2}
+      outputs:
+        - type: verification
+          required: true
+        - type: demo-evidence
+          required: false
+        - type: demo-video
+          required: false
+        - type: screenshot
+          required: false
+        - type: walkthrough
+          required: false
       gate: {kind: person, approvers: members}
     - id: st_k9kpv17xmy
       name: Release
       description: >-
-        Agents send the change through the destination you connect, for example
-        as a pull request for the run's target. The stage ends when the destination has
-        the change.
+        Build sends the change to the destination you connect, as a draft in each
+        repository. A member reviews each draft there and merges it. The stage ends when
+        the destination has the change for each repository.
       inputs: []
       sequence: []
       outputs: []
@@ -95,6 +163,7 @@ artifact_types:
   - name: walkthrough
   - name: decision-record
   - name: proposal
+  - name: questions
   - name: spec
     base_view: document
     size_limit: 1048576

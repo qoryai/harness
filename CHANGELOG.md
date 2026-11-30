@@ -8,6 +8,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Build's stage in the `process.yaml` of `software-factory` runs its workflows as sessions
+  of one run (`shared_run: true`): `plan-the-build` and `write-acceptance-checks`, each with
+  `when: {input: acceptance-criteria, changed: true}`, then a loop of at most 3 rounds of
+  `implement-changes` and `review-changes`. Build needs a `proposal`, a `spec` and
+  `acceptance-criteria`, and reads `demo-scenarios` when they exist. Its outputs are
+  `pull-request` and `build-report`, both required, and `questions`, `build-plan`,
+  `acceptance-lock`, `build-ledger` and `demo-script`, which are optional. Its gate has the
+  kind `none`, so Qory Apiary records the stage's approval with no member after a clean
+  review, or with the member who accepts an escalation, and the draft pull request opens
+  after that approval. `artifact_types` lists `questions` by its name. The descriptions of
+  the template, of Build and of Release say so.
 - Reviewers, the builder and Verify work on one list of findings of the work item, which
   Qory Apiary keeps. Each finding has an id `f<n>`. Run **Update from harness** in each
   workspace: Qory Apiary checks a pushed build ledger against the schema that it stored, and
@@ -279,9 +290,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `## Track` is the fast track, which has no build plan. `run targeted` and `run types`
   exit 3 there with "Run lint or build: the fast track has no <kind> command.", and the
   record of a run has `build_plan` set to null. A proposal that is not approved, has no file
-  in the folder, or has another track leaves the build plan as the source. The track is the
-  one in `## Track` of the approved proposal: it is still "Fast track" after a switch to
-  the standard track, until the track comes from `inputs.json`.
+  in the folder, or has another track leaves the build plan as the source, and so does a run
+  whose `inputs.json` does not have `track` set to `fast-track`.
+- `software-factory` declares the scope check of `proposal`, the same command as that of
+  `build-plan`, so qory runs `scope --plan` before the push of a session whose plan is the
+  proposal, with `--inputs <inputs.json>` before `--base`.
+- On the fast track, `freeze` proves the commits since the start against the kind of the
+  approved proposal, as `scope --plan` does, and needs no build plan. It commits nothing
+  there, because the proof reads only commits: an uncommitted change exits 1 with "Commit
+  the change, then freeze again."
 - The verb `revert-attempt --base <commit>` of `running-a-software-workflow`. It makes one
   commit, with HEAD as its parent, whose tree is the tree of the base, and moves HEAD, the index
   and the files to it, so that nothing is left uncommitted and no push needs a force. When HEAD
@@ -532,7 +549,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   takes `--suite` as optional: with no flag the round has no suite finding, and a given file
   that is missing, unreadable, failed or all skipped is still one blocking finding. The
   check of `scripts/check.sh` for the group of Verify reads `review_group` of the stack
-  entry. Verify's stage in `process.yaml` is not built yet.
+  entry.
+- Verify's stage in `process.yaml` of `software-factory`. Its workflows run as sessions of
+  one run (`shared_run: true`). `capture-demos` runs first, when the work item has
+  `demo-scenarios`. Then `verify-a-ticket` runs. After its `changes-requested`, the work
+  item returns to Build, at most 2 times. The stage needs `pull-request`, `spec` and
+  `acceptance-criteria`, and reads `acceptance-lock`, `build-ledger`, `build-plan`,
+  `demo-scenarios` and `demo-script` when they exist. `verification` is the required output;
+  `demo-evidence`, `demo-video`, `screenshot` and `walkthrough` are optional. The stage ends
+  at a gate at which a member approves the result. Before, the stage ran no workflow.
 - `checks.cjs destinations --inputs <file> <id>...`, a verb of `running-a-workflow`. It
   checks the ids of the destinations that a session reads against `destinations` of the
   inputs.json at `--inputs`: each id is `tg_` and 16 characters, listed there with a
@@ -1555,6 +1580,25 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The `software` stack sets the agents of the roles `explorer`, `developer` and `debugger`
+  under `bind`, and `software-factory` no longer provides them. A technology module that
+  provides one of these roles replaces the stack's agent for it, where the compose stopped
+  before with two providers of the role. On Claude Code, such a module adds the allow rule
+  of its agent, such as `Agent(harness:typed-developer)`, under `permissions.allow` in its
+  `settings/claude/settings.json`.
+- The fast track counts only when `track` in the run's `inputs.json` is `fast-track` and
+  `## Track` of the approved proposal has a kind. Qory Apiary sets `track` for a Build
+  run, and an agent cannot write `inputs.json`. Before, `## Track` of the newest proposal
+  alone made the fast track, and it still read "Fast track" after the work item moved to
+  the standard track. A call with no `--inputs`, an `inputs.json` with no `track`, any other
+  value, and a fast track with no kind are the standard track, which judges the commits by
+  the build plan. This holds for `scope --plan`, `freeze`, `run`, `prove` and the proof in
+  `check` and `end`. `prove` with no `--inputs` proves nothing and says so ("Proved
+  nothing: no --inputs, so the run is on the standard track."), and `check pull-request`
+  with no `--inputs` runs no proof, where it had the finding "Give --inputs the inputs.json
+  that qory wrote for the run".
+- `.github/workflows/check.yml` builds qory at `688b3fdd`, in place of `05ef56eb`: its
+  scope check gets `--inputs`.
 - `.github/workflows/check.yml` builds qory at `05ef56eb`, in place of `64e700db`.
 - The check of reply phrases, such as "you are correct", runs on every artifact type, where
   it ran on `proposal.md` alone. Core lists the 16 phrases in

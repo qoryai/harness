@@ -32,21 +32,22 @@ jobs:
       # qory's 544-build-verify branch, not main, has all eight, reads the `judges` key of
       # the implement-changes entry in stacks/software/qory-stack.yaml, writes
       # `web_search = "disabled"` into the `config.toml` of a Codex home, and posts the
-      # findings of a review and the replies of the build ledger.
-      # Its middle model tier is `balanced`, the tier of
+      # findings of a review and the replies of the build ledger. Its scope check gets the
+      # session's inputs.json as --inputs before --base, which the fast track reads its track
+      # from. Its middle model tier is `balanced`, the tier of
       # modules/software-factory/agents/code-explorer.md. It has the contract's primitives,
       # verification and acceptance-criteria files, which scripts/check.sh compares byte for
       # byte with the copies in modules/software-factory/skills/running-a-software-workflow/
       # schemas/, and the checks of stage outputs that modules/software-factory/process.yaml
       # follows. Move to a release when one has them.
-      QORY_COMMIT: 05ef56eb7e8e675b98a2bb4a222430706487c53c
+      QORY_COMMIT: 688b3fdd4559130b7f7076bd389c6f1119f96d36
       # qory's commit that the tests read the contract files from, such as
       # contracts/harness/v1/review-report.schema.json, and scripts/check.sh compares the
       # primitives, verification and acceptance-criteria files with. It is the commit of
       # QORY_COMMIT. The step "Fetch qory's contracts" sets QORY_SOURCE to the folder of that
       # commit.
       # scripts/findings.test.js reads this pin to name the commit in its error.
-      QORY_CONTRACTS_COMMIT: 05ef56eb7e8e675b98a2bb4a222430706487c53c
+      QORY_CONTRACTS_COMMIT: 688b3fdd4559130b7f7076bd389c6f1119f96d36
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
