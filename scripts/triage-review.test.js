@@ -1587,7 +1587,14 @@ test('the skill writes each group as one linked version that feedback amended an
     '- "Change AC-N": a `criterion-change` with the `output` `acceptance-criteria`',
     '- "Make it met another way": a `fix`.', 'Ask no question for it.',
     '- "Withdraw AC-N": a `criterion-change` that removes the criterion',
-    'those are the options of the question of Build about a criterion that it cannot meet.']) {
+    'those are the options of the question of Build about a criterion that it cannot meet.',
+    // The picks of the question about a screen change: one change that adds the criterion,
+    // with no point on the scenarios, or a fix.
+    '## A pick on a screen change',
+    '- "Add AC-N": a `criterion-change` with the `output` `acceptance-criteria` and no `item`',
+    'Write no point on `demo-scenarios`',
+    '- "Keep the screen as it is": a `fix`',
+    'those are the options of the question of Build about a screen change.']) {
     assert.ok(flat(SORTING).includes(line), line);
   }
   assert.ok(!flat(SORTING).includes('a question of Verify'));
