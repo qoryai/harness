@@ -38,7 +38,7 @@ class Context {
     // gives, or null: extensions reads them.
     this.workingFolder = null;
     this.inputs = null;
-    // The folder of the read-only clone of the pushed work that push --clone gives, or null.
+    // The folder of the read-only clone of the pushed work, the value of push --clone, or null.
     this.clone = null;
     this.extensionsRead = null;
     this.destinationsRead = undefined;

@@ -2,7 +2,7 @@
 // schemas/acceptance-lock.schema.json, with the approval of the criteria in index.json, the
 // locks in index.json and the acceptance criteria of the version that the lock has. A push
 // also checks each command against the build plan, and each locked file against the clone of
-// the pushed commit that push --clone gives.
+// the pushed commit in the folder of push --clone.
 'use strict';
 
 const childProcess = require('node:child_process');
@@ -434,8 +434,8 @@ module.exports = (lib) => {
       if (check.command === built) return;
       run.find(`Set the command of check ${place + 1} of ${FILE} to the targeted command and ` +
         `its path.\n${built === null ? `run targeted does not take the path ${quote(check.path)}.`
-          : `Build plan version ${num(plan.number)} gives ${quote(built)}, and the check has ` +
-          `${quote(check.command)}.`}`);
+          : `With build plan version ${num(plan.number)}, the command is ${quote(built)}, and ` +
+          `the check has ${quote(check.command)}.`}`);
     });
   }
 

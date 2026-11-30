@@ -1312,16 +1312,17 @@ test('the push check passes a command that is the targeted command and the path,
   doc.checks[0].command = `npm test -- ${CHECK_PATH}; touch planted`;
   const foreign = pushed(doc);
   exitsWith(foreign, 1);
-  assert.deepEqual(foreign.lines.slice(0, 2), ['Set the command of check 1 of acceptance-lock.json ' +
-    'to the targeted command and its path.', `  Build plan version 1 gives "npm test -- ${CHECK_PATH}", ` +
-    `and the check has "npm test -- ${CHECK_PATH}; touch planted".`]);
+  assert.deepEqual(foreign.lines.slice(0, 2), ['Set the command of check 1 of ' +
+    'acceptance-lock.json to the targeted command and its path.', '  With build plan ' +
+    `version 1, the command is "npm test -- ${CHECK_PATH}", and the check has ` +
+    `"npm test -- ${CHECK_PATH}; touch planted".`]);
   // The lock pushed again, which the store already has, gets the same finding.
   const again = pushed(doc, { root: stored(artifacts(), 1, doc) });
   exitsWith(again, 1);
   assert.equal(again.lines[0], foreign.lines[0]);
   // A plan with another targeted command fails the command of LOCK.
   exitsWith(pushed(LOCK, { plan: PLAN.replace('`npm test --`', '`npx jest`') }), 1,
-    /^ {2}Build plan version 1 gives "npx jest checks\/corrected-reply\.check\.ts"/);
+    /^ {2}With build plan version 1, the command is "npx jest checks\/corrected-reply\.check/);
 });
 
 test('the push check fails every lock with no build plan, or with no targeted command', () => {
