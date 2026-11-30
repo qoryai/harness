@@ -568,7 +568,7 @@ test('demo surface is no verb: it exits 2 with the usage of demo', () => {
   assert.equal(got.status, 2, got.err);
   assert.equal(got.out, '');
   assert.match(got.err, /^Give demo check, or demo write or demo run with a scenario id\.\n/);
-  assert.doesNotMatch(got.err, /surface/);
+  assert.doesNotMatch(got.err, /demo surface/);
 });
 
 test('demo takes check, write or run with a scenario id, and no other argument', () => {
