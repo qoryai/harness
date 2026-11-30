@@ -4165,7 +4165,8 @@ verdict, because the review session judges the round. In this order:
 2. It runs `findings open` on `open-findings.json` of the inputs folder.
 3. It runs `step begin small-change make-a-small-change`, with the proposal, its skill file,
    the agent file of the developer and, when it exists, `open-findings.json`. A second
-   session with the same files replays the step; an open finding gives a new pass.
+   session with the same files replays the step. With a new or changed
+   `open-findings.json`, the step runs as a new pass.
 4. It starts `software-developer` once. The developer makes the exact change of the first
    line of `## Track` in the files that the line lists, or fixes the open findings, runs
    only `run lint` and `run build`, and ends its report with the list `Left out:`.
@@ -4182,6 +4183,9 @@ verdict, because the review session judges the round. In this order:
 8. It runs `step end small-change done` with the report of the developer.
 9. It starts `submission-writer`, which reads the proposal in place of the build plan, then
    runs `report-build --fast` and `check build-report`, and pushes `build-report`.
+
+The session ends with the line of the pushed version, such as "The run pushed version 1 of
+the build report."
 
 A red call of step 7 ends the step as failed and the run with one `run_again` point, the
 line of "Failures" of `running-a-workflow` for any other case: "The change did not finish,
@@ -4214,8 +4218,6 @@ needs its proof and its report.
 qory's push step runs no scope check for a session with no commit (qory `cmd/scopecheck.go`
 at `688b3fdd`), so the `scope --plan` call, which would exit 1 with the same line, never
 runs there.
-The session ends with the line of the pushed version, such as "The run pushed version 1 of
-the build report."
 
 `workflow-review-a-small-change`, process entry `review-a-small-change`, is the review
 session. The stack lists it with `tier: thinking`, `access: read` and `review_group:

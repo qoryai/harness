@@ -470,8 +470,8 @@ module.exports = (lib) => {
   }
 
   // stepFast is freeze, and scope <step>, on the fast track, with found, what inScope returns:
-  // the proof reads only commits, so the verb commits nothing, refuses an uncommitted change,
-  // and checks the commits since the base as scope --plan does.
+  // the proof reads only commits, so the verb commits nothing, exits 1 for an uncommitted
+  // change, and checks the commits since the base as scope --plan does.
   function stepFast(io, given, found, verb) {
     if (found.changedNow.size) {
       const [does, did] = verb === 'freeze' ? ['freeze commits nothing: it', 'Froze']
