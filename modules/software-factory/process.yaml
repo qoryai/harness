@@ -16,6 +16,13 @@ process:
       description: >-
         Shape writes a spec and acceptance criteria. Build then plans, tests and reviews
         the change in up to 3 rounds.
+    - id: fast-track
+      name: Fast track
+      description: >-
+        For a small change to a text, a button name or the look (colour, typography, spacing,
+        borders, corner radius or shadows) that keeps what the product does. The work item
+        skips Shape and Verify's run. One session makes the change, and one short review
+        reads it.
   stages:
     - id: st_r79kph11eg
       name: Explore
@@ -30,7 +37,7 @@ process:
       outputs:
         - type: proposal
           required: true
-      gate: {kind: person, approvers: members, tracks: [standard]}
+      gate: {kind: person, approvers: members, tracks: [standard, fast-track]}
     - id: st_p9w5cvh311
       name: Shape
       description: >-
@@ -56,11 +63,14 @@ process:
         - type: demo-scenarios
           required: false
       gate: {kind: person, approvers: members}
+      unless: {track: fast-track}
     - id: st_6ns22c4pav
       name: Build
       description: >-
         Agents change the code in the target's repositories so that it meets the
         spec. The stage ends with the change committed on one branch in each repository.
+        A change on the Fast track, which a member picks when they approve Explore's
+        proposal, takes one session.
       inputs: []
       sequence: []
       outputs:

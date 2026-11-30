@@ -301,9 +301,19 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   base is no commit of the checkout. Nothing calls it yet.
 - `process.yaml` of `software-factory` declares `tracks` with the track `standard`
   (name "Standard", description "Shape writes a spec and acceptance criteria. Build then
-  plans, tests and reviews the change in up to 3 rounds."), and Explore's gate offers it.
-  Qory Apiary returns 422 for a verdict with any other track, so a proposal with the fast
-  track gets no verdict until the harness declares that track.
+  plans, tests and reviews the change in up to 3 rounds.") and the track `fast-track` (name
+  "Fast track", description "For a small change to a text, a button name or the look
+  (colour, typography, spacing, borders, corner radius or shadows) that keeps what the
+  product does. The work item skips Shape and Verify's run. One session makes the change,
+  and one short review reads it."). Explore's gate offers both, with `standard` first. Qory
+  Apiary returns 422 for a verdict with a track that the gate does not offer.
+- The stage Shape has `unless: {track: fast-track}`: Qory Apiary passes over the whole stage,
+  with its output checks and its gate, for a work item on the fast track. The entry
+  `shape-a-ticket` has no condition.
+- `trackFix` of `lib/short-path.cjs` returns the finding "Set `track` in `short-path.json` to
+  a track id of `process.yaml`: <ids>" when the track of `short-path.json` is no track id under
+  `tracks` of `process.yaml`, which `trackIds` of `lib/template.cjs` lists. A test of the
+  harness fails with that finding.
 - The agents `walkthrough-writer` (tier balanced) and `walkthrough-reviewer` (tier thinking)
   and the skills `writing-walkthroughs` and `checking-walkthroughs` of `software-factory`.
   The walkthrough is made on the verified commit, with the risk on merge, and a walkthrough
@@ -978,7 +988,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   typography, spacing, borders, corner radius and shadows, and never layout). A work item
   that fits no kind, touches one of the eight sensitive areas of that file, or about which
   the writer is unsure, takes the standard track. `short-path.json` sets the id of the fast
-  track, `fast`, and `checks.cjs` applies the kinds and the sensitive areas only to a
+  track, `fast-track`, and `checks.cjs` applies the kinds and the sensitive areas only to a
   proposal of that track. `proposal-reviewer` checks the fast track, its change and its
   reason against the two lists and each changed file. `checks.cjs` checks the form of
   `## Track`, that `sources.json` lists each changed file, and, in `check`, that the
@@ -1605,6 +1615,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `scope`, `freeze`, `run`, `probe` and `diff` of `running-a-software-workflow` count a
   changed submodule whatever its `ignore` setting in `.gitmodules` and `.git/config`: their
   `git status` runs with `--ignore-submodules=none`.
+- The id of the fast track is `fast-track`, not `fast`: `short-path.json` has `"track":
+  "fast-track"`, and the verdict of a fast-track proposal has `--track fast-track`. One rule
+  turns the name of a track into its id, in lower case with a hyphen for each space ("Fast
+  track" becomes `fast-track`, "Standard" becomes `standard`). The match of the first line of
+  `## Track`, the form check and the track of the approved proposal all call that rule. A
+  first line that starts with "Fast-track track" matches no track.
 - The outbox folder is `qory.outbox` of `inputs.json`, not the variable `QORY_OUTBOX`,
   which Forager does not pass to a session. The end check reads it from the file of
   `--inputs`, and so does `report-build`, which takes `--inputs` in both forms:

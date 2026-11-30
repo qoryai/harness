@@ -162,7 +162,7 @@ Never decide on a failure or end the run while an agent runs.
    <qory> run verdict passed --track <id> --track-reason "<reason>"
    ```
 
-   `<id>` is the track of `## Track` in `proposal.md`: `fast` for "Fast track: …", and
+   `<id>` is the track of `## Track` in `proposal.md`: `fast-track` for "Fast track: …", and
    `standard` for "Standard track.". On the fast track, `<reason>` is the text after
    "Reason: " in `## Track`, unchanged. On the standard track, it is one sentence on why
    the change is not a small change. Quote `<reason>` so that the shell passes it

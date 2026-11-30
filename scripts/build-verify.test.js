@@ -636,19 +636,57 @@ test('process.yaml lists the eight custom types of Build and Verify last, with t
 
 // Qory Apiary offers a track at a gate only when the document declares it, and returns 422
 // for a verdict with another track.
-// shortcut: only `standard` is declared; add the fast track's id with its workflow.
-test('process.yaml declares the track standard, and Explore\'s gate offers it alone', () => {
+test('process.yaml declares the tracks standard and fast-track, and Explore\'s gate offers both', () => {
   const yaml = fs.readFileSync(PROCESS, 'utf8');
-  const declared = /\n {2}tracks:\n((?: {4}.*\n| {6}.*\n)+) {2}stages:\n/.exec(yaml);
+  const declared = /\n {2}tracks:\n((?: {4}.*\n| {6}.*\n| {8}.*\n)+) {2}stages:\n/.exec(yaml);
   assert.ok(declared, 'tracks sits between machine and stages');
   assert.equal(declared[1].replace(/\s+/g, ' ').trim(),
     '- id: standard name: Standard description: >- Shape writes a spec and acceptance ' +
-    'criteria. Build then plans, tests and reviews the change in up to 3 rounds.');
+    'criteria. Build then plans, tests and reviews the change in up to 3 rounds. ' +
+    '- id: fast-track name: Fast track description: >- For a small change to a text, a ' +
+    'button name or the look (colour, typography, spacing, borders, corner radius or ' +
+    'shadows) that keeps what the product does. The work item skips Shape and Verify\'s ' +
+    'run. One session makes the change, and one short review reads it.');
   const gates = yaml.split('\n').filter((line) => /^ {6}gate: /.test(line));
   assert.deepEqual(gates, [
-    '      gate: {kind: person, approvers: members, tracks: [standard]}',
+    '      gate: {kind: person, approvers: members, tracks: [standard, fast-track]}',
     ...Array(4).fill('      gate: {kind: person, approvers: members}'),
   ]);
+});
+
+// Qory Apiary passes over the whole stage Shape, with its output checks and its gate, on a
+// work item on the fast track, only when the stage has the condition. A condition on the entry
+// passes over the run, and the stage still checks its required outputs. An item has one
+// condition, and a track condition names a track that an earlier gate offers.
+test('process.yaml: the stage Shape has unless on the fast track, and no entry has a condition', () => {
+  const yaml = fs.readFileSync(PROCESS, 'utf8');
+  const lines = yaml.split('\n');
+  const conditions = lines.filter((line) => /^ +(when|unless): /.test(line));
+  assert.deepEqual(conditions, ['      unless: {track: fast-track}']);
+  const entries = lines.filter((line) => /^ {8}- workflow: /.test(line) ||
+    /^ {10}(when|unless): /.test(line));
+  assert.deepEqual(entries, [
+    '        - workflow: explore-a-ticket',
+    '        - workflow: shape-a-ticket',
+  ]);
+  const shape = /\n {4}- id: st_p9w5cvh311\n((?: {6}.*\n|\n| {8}.*\n)+)/.exec(yaml);
+  assert.ok(shape, 'the stage Shape has its id');
+  assert.ok(shape[1].split('\n').includes('      unless: {track: fast-track}'),
+    'the condition is a key of the stage Shape');
+});
+
+// Build's description tells a member who reads the Workflows page that the Fast track takes
+// one session. The track is declared in the same file, by the name the sentence uses.
+test('process.yaml: the description of Build names the Fast track, and the file declares it', () => {
+  const yaml = fs.readFileSync(PROCESS, 'utf8');
+  const build = /\n {4}- id: st_6ns22c4pav\n {6}name: Build\n {6}description: >-\n((?: {8}.*\n)+)/
+    .exec(yaml);
+  assert.ok(build, 'the stage Build has a description');
+  const text = build[1].replace(/\s+/g, ' ').trim();
+  assert.ok(text.includes("A change on the Fast track, which a member picks when they " +
+    "approve Explore's proposal, takes one session."));
+  assert.ok(text.length <= 500, `${text.length} characters`);
+  assert.match(yaml, /\n {4}- id: fast-track\n {6}name: Fast track\n/);
 });
 
 // The draft check of build-ledger refuses what the push refuses, by the size_limit that

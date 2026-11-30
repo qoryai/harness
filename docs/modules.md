@@ -638,7 +638,7 @@ states why the work exists, while Qory Apiary folds the rest, today's facts in a
 words, behind "Read more"; `## Proposed solution`, which opens with the recommendation in 1
 sentence of at most 30 words and a table of 0 to 3 alternatives with the columns
 "Alternative" and "Why not", then has a `###` heading for each part of the work; `## Track`,
-standard or fast, as the section "The track" of `writing-proposals` lists; on the fast
+Standard or Fast track, as the section "The track" of `writing-proposals` lists; on the fast
 track, `## Commands`, a table of the commands of `lint`, `build` and `full`, as the section
 "The commands" of `writing-proposals` lists, which `checks.cjs run` reads from the approved
 proposal because the fast track has no build plan; and `## Sources`. Each part starts with
@@ -1380,21 +1380,22 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   except a copy that has the same files and bytes as the newest version of its type. For a
   `proposal.md` at the top, changed or not, it compares `## Track` with the `track` of the
   newest verdict that this run stored, read from `verdict/main/v<N>/verdict.json` of the
-  pull: the same id, `fast` or `standard`, and on the fast track the text after "Reason: "
-  as the `reason`. A verdict with no `track`, another id or another reason is a finding of
-  the proposal draft. An `escalate` verdict or no verdict of this run compares nothing. A
-  lookup that fails, or a `verdict.json` that cannot be read, is a finding, which tells the
-  session to run `end` again. It checks that the newest report `<agent>-<n>.md` of each
-  agent passed `report`, as that agent, with the text it has now, and that each agent that
-  `starts.json` counts has a report: the name itself, such as `proposal-reviewer`, or the
-  part after `<workflow>-<n>-`. A `results.json` or `starts.json` that cannot be read is a
-  finding. With a finding, it exits 1. It counts its failed checks in `.reports/end.json`,
-  and a passing check sets the count to 0. An `end.json` that cannot be read, or whose
-  count is not a whole number of 0 or more, counts as the last check. At the third, it
-  writes `points.json`, runs `run verdict escalate --points <folder>/points.json`, and
-  exits 0. The end check runs that `escalate` whatever `inputs.json` contains, also for a
-  workflow whose stack entry sets `judges: false`. It writes one point
-  `run_again` for each kind of problem. Each point is
+  pull: the same id, `fast-track` or `standard`, and on the fast track the text after
+  "Reason: " as the `reason`. A verdict with no `track`, another id or another reason is a
+  finding of the proposal draft. An `escalate` verdict or no verdict of this run compares
+  nothing. A lookup that fails, or a `verdict.json` that cannot be read, is a finding,
+  which tells the session to run `end` again. It checks that the newest report
+  `<agent>-<n>.md` of each agent passed `report`, as that agent, with the text it has now,
+  and that each agent that `starts.json` counts has a report: the name itself, such as
+  `proposal-reviewer`, or the part after `<workflow>-<n>-`. A `results.json` or
+  `starts.json` that cannot be read is a finding. With a finding, it exits 1. It counts
+  its failed checks in `.reports/end.json`, and a passing check sets the count to 0. An
+  `end.json` that cannot be read, or whose count is not a whole number of 0 or more,
+  counts as the last check. At the third, it writes `points.json`, runs
+  `run verdict escalate --points <folder>/points.json`, and exits 0. The end check runs
+  that `escalate` whatever `inputs.json` contains, also for a workflow whose stack entry
+  sets `judges: false`. It writes one point `run_again` for each kind of problem. Each
+  point is
   one sentence: what failed, why, and another round as the step, with each agent in plain
   words and no step for the session, such as "The draft of the spec breaks 2 format rules,
   which the output of the run on the Run page lists, and another round starts the writer of
