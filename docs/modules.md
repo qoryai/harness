@@ -5532,7 +5532,7 @@ template that a software-factory workspace starts with. The file sets these keys
   reads `demo-scenarios` when they exist. `demo-scenarios` is an optional input because
   `implement-changes` reads the approved scenarios, and a stage reads approved versions only
   of its `inputs`. Build runs `plan-the-build`, then `write-acceptance-checks`, each with
-  no `when`: Qory Apiary starts both entries in every Build run. Each session runs
+  no `when`: Qory Apiary passes over neither entry. Each session runs
   `checks.cjs changes` after `resume`, as "The verb changes and change mode" lists. When its
   last line is "No criterion changed since acceptance-lock version <N>.", the session ends
   `passed` and pushes nothing. After those two entries, Build runs a loop of at most 3
