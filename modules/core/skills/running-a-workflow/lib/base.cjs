@@ -2,6 +2,7 @@
 // a finding, files and JSON, the run of one check, and the artifact folders.
 'use strict';
 
+const childProcess = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -280,6 +281,27 @@ function qoryPath() {
   return fs.existsSync('/qory/qory') ? '/qory/qory' : 'qory';
 }
 
+// The most bytes that workItemShow reads of `work-item show`: the snapshot's comments, ticket
+// and instruction stay within 768 KiB, and the rest of it is small.
+const SHOW_BYTES = 4 * 1024 * 1024;
+
+// workItemShow runs `<program> work-item show` with env, and returns { ran, item }: the result
+// of the run, and the JSON value that it printed, or null when it printed none. The caller
+// states each failure in its own lines.
+function workItemShow(program, env) {
+  const ran = childProcess.spawnSync(program, ['work-item', 'show'],
+    { env, encoding: 'utf8', timeout: 20000, maxBuffer: SHOW_BYTES });
+  let item = null;
+  if (!ran.error && ran.status === 0) {
+    try {
+      item = JSON.parse(ran.stdout);
+    } catch {
+      item = null;
+    }
+  }
+  return { ran, item };
+}
+
 // folderOf returns the real path of the artifact folder that has file, so that a folder of
 // an earlier run is never used for a file outside it.
 function folderOf(deps, file) {
@@ -440,5 +462,5 @@ module.exports = {
   CONTROL, CONTROL_ALL, HIDDEN, plain, hex, cut, short, given, plainLine, findingLines, quote, fullQuote, plural, inside,
   lexists,
   readFile, parseJson, writeJson, sha256, isObject, jsonKind, valueText, ID, label, entries,
-  characterCount, sized, Run, qoryPath, folderOf, artifactFolder, withLock,
+  characterCount, sized, Run, qoryPath, workItemShow, folderOf, artifactFolder, withLock,
 };
