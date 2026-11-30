@@ -42,7 +42,8 @@ change nothing in it. List them with Glob, or with `ls -A .qory/repositories` wh
 no Glob. Without that line, write `.qory/repositories` in no tool call, and search only the
 working folder and the folders under "Destinations:".
 
-With a shell and no Glob, after the listing, list the links once in the working folder:
+With a shell, after the listing, list the links once in the working folder, also when you
+have Glob:
 
 ```sh
 find . \( -name .git -o -name .qory \) -prune -o -type l -print
@@ -54,7 +55,8 @@ List the links of each folder under "Destinations:" once too, with
 Never read a path that the command printed, or a path that goes through one of them: a
 link can lead outside the target.
 
-An agent with Glob lists with Glob, also when it has a shell, and runs no `ls` or `find`.
+An agent with Glob lists with Glob, also when it has a shell, and runs no `ls`; with a shell
+it runs `find` only to list the links, as above. An agent with no shell lists no links.
 Pattern `*` lists every file at any depth: ignore what is under `.git` and `.qory`. With the
 line "Further repositories: yes", also use pattern `*` with `path: ".qory/repositories"`.
 Use it with `path: "<folder>"` for each folder under "Destinations:" too.
@@ -99,9 +101,9 @@ and each file whose name marks it as containing secrets out of every search:
   `grep -r --exclude-dir=.git --exclude='.env*' -- <quoted word> <folder>` and
   `find <folder> -name .git -prune -o -name <quoted pattern> -print`.
 - An agent with Grep and Glob searches with Grep, `glob: "!.env*"`, also when it has a
-  shell, and runs no `grep` or `find`. With the line "Further repositories: yes", it
-  searches again with `path: ".qory/repositories"`, because a search with no path leaves
-  that folder out. It searches again with `path: "<folder>"` for each folder under
+  shell, and runs no `grep`, and no `find` to search. With the line "Further repositories:
+  yes", it searches again with `path: ".qory/repositories"`, because a search with no path
+  leaves that folder out. It searches again with `path: "<folder>"` for each folder under
   "Destinations:". It finds names with Glob, pattern `**/<pattern>`, and ignores what is
   under `.git` and the rest of `.qory`.
 

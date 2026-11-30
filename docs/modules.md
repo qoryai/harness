@@ -4007,10 +4007,11 @@ characters, the quote of the criterion is cut in both to its first 8 words and "
   `acceptance-check-writer`, which writes each check at its Check path, writes new helpers
   and fixtures only below a folder of the check scope of the same row, and runs each check
   with `checks.cjs run targeted <path> --inputs <path>` until it fails with a failed test.
-  The writer lists, searches and reads files with Glob, Grep and Read, so the checks script
-  is the only command it runs; only a runtime with no such tools uses the shell forms of
-  `run-artifacts`. The command of a check is the `targeted` command of the plan, a space
-  and the path: `run locked` and the push check of `acceptance-lock` take no other. The
+  The writer lists, searches and reads files with Glob, Grep and Read, so it runs only the
+  checks script and the `find` of `exploring-code` that lists the links; only a runtime
+  with no such tools uses the shell forms of `run-artifacts`. The command of a check is the
+  `targeted` command of the plan, a space and the path: `run locked` and the push check of
+  `acceptance-lock` take no other. The
   writer drafts `acceptance-lock.json`, with `failed_with` set to the `exit` of the record
   of the last run, each support file under `support`, and no `sha256`. The session runs
   `scope checks`, which allows only the check scope of each row with a check path: its Check

@@ -1567,9 +1567,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   3, as `preflight`, `demo run` and `film` do. Before, it read the build plan from the
   artifact folder of the session then. `probe` keeps that folder.
 - `acceptance-check-writer` has Grep and Glob, and lists, searches and reads files with
-  Glob, Grep and Read, so the checks script is the only command it runs. `exploring-code`
-  tells an agent with Grep and Glob to use them also when it has a shell; an agent with no
-  such tools keeps the shell forms.
+  Glob, Grep and Read, so it runs only the checks script and the `find` that lists the
+  links. `exploring-code` tells an agent with Grep and Glob to use them also when it has a
+  shell; an agent with no such tools keeps the shell forms. Every agent with a shell still
+  lists the links with `find`, so it never reads through one.
 - `step begin` prints the full id of the base in "Run git reset --keep <base>.", 40 or 64
   hexadecimal digits, so a rule that allows only that command with a full commit id takes
   it. The line after it starts with "Then run step begin again:". Before, the line had the
