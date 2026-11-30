@@ -4171,8 +4171,8 @@ verdict, because the review session judges the round. In this order:
    only `run lint` and `run build`, and ends its report with the list `Left out:`.
 5. When the report has a line `Pages:` with address paths, the session runs `film pages`
    for them. No exit of that call ends the run or fails the step: a change that shows on a
-   screen does not stop the fast track. At this commit `film pages` exits 3 there, because
-   a proposal has no `serve` row and no App address.
+   screen does not stop the fast track. `film pages` exits 3 there, because a proposal has
+   no `serve` row and no App address, so the run takes no picture yet.
 6. It commits the change. On the fast track, `prove` and `freeze` read only commits, and
    `freeze` makes none. They read the commits since the start commit of the session in
    `qory.start_commits`, which qory writes before each session as the newest commit that it

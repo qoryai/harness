@@ -157,13 +157,19 @@ test('the session writes the short build report after the step, checks it and pu
     'the exact change of the first line of `## Track`');
 });
 
-test('a change that shows on a screen never stops the run: the session takes pictures', () => {
+test('a change that shows on a screen never stops the run, and no sentence promises a picture', () => {
   const text = section(WORKFLOW, 'Pictures');
   contains(text, 'A change that shows on a screen never stops this workflow.');
   contains(text, 'Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>`');
   contains(text, 'No exit of this call ends the run or fails the step.');
-  contains(text, 'With any other exit, 2, 3 and 4 too, the run has no picture: go on with ' +
-    'the step.');
+  contains(text, 'Go on with the step, whatever the exit of the call, 2, 3 and 4 too.');
+  // film pages takes no picture on the fast track, so no text states that a picture is taken.
+  contains(text, 'On the fast track the call exits 3, because a proposal has no `serve` row ' +
+    'and no App address, so the run takes no picture yet.');
+  for (const one of [WORKFLOW, agent('software-developer')]) {
+    assert.doesNotMatch(oneLine(one), /takes? (a picture|pictures)|the pictures are/);
+  }
+  contains(agent('software-developer'), 'so that the session runs `film pages` for them');
   // The section "Failures" ends the run on an exit 2, 3 or 4 of the checks script, and lists
   // this call as the exception.
   contains(section(WORKFLOW, 'Failures'), 'The one exception is the call `film pages` of ' +

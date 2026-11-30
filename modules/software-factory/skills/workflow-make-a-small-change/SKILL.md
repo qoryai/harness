@@ -1,6 +1,6 @@
 ---
 name: workflow-make-a-small-change
-description: "Orchestrate the change of one ticket on the fast track in a Build run: the developer makes the exact change that the approved proposal states, or fixes the open findings of the work item, as the one step small-change of the build ledger. The session takes pictures of the pages that show the change, commits the change, proves the commits against the kind of the proposal, and runs lint and build with the commands of the proposal. Then the submission writer writes the text of the change, and report-build writes the short build report, which the session checks and pushes. A check that is red ends the run with a point. The session records no verdict: the review session comes next. Use in a headless run of the workflow make-a-small-change."
+description: "Orchestrate the change of one ticket on the fast track in a Build run: the developer makes the exact change that the approved proposal states, or fixes the open findings of the work item, as the one step small-change of the build ledger. The session runs film pages for the pages that show the change, commits the change, proves the commits against the kind of the proposal, and runs lint and build with the commands of the proposal. Then the submission writer writes the text of the change, and report-build writes the short build report, which the session checks and pushes. A check that is red ends the run with a point. The session records no verdict: the review session comes next. Use in a headless run of the workflow make-a-small-change."
 ---
 
 # Make a small change
@@ -97,11 +97,10 @@ that show the change in the line "Pages:" of its report.
 
 1. With `Pages: none`, or with no such line, skip this section.
 2. Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>`, with each
-   address path of that line, such as `film pages /orders /settings --inputs <inputs>`. It
-   starts the app and takes a picture of each page at three widths.
-3. With 0, the pictures are in `<folder>/.film/pages/`. With any other exit, 2, 3 and 4
-   too, the run has no picture: go on with the step. No exit of this call ends the run or
-   fails the step.
+   address path of that line, such as `film pages /orders /settings --inputs <inputs>`.
+3. Go on with the step, whatever the exit of the call, 2, 3 and 4 too. No exit of this call
+   ends the run or fails the step. On the fast track the call exits 3, because a proposal
+   has no `serve` row and no App address, so the run takes no picture yet.
 
 ## A session with no commit
 

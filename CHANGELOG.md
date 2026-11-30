@@ -36,8 +36,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - A change on the fast track that shows on a screen does not stop the run. The developer
   lists the pages that show the change in the line "Pages:" of its report, and the session
   runs `film pages` for them. A picture that cannot be taken ends nothing. `film pages`
-  exits 3 on the fast track at this commit, because a proposal has no `serve` row and no
-  App address, so the run takes no picture yet.
+  exits 3 on the fast track, because a proposal has no `serve` row and no App address, so
+  the run takes no picture yet.
 - The workflow `review-a-small-change` of `software-factory`, the review session of the
   fast track. The stack lists it with `tier: thinking`, `access: read` and `review_group:
   small-change-reviewers`, the group role whose one member is `code-reviewer`. Its skill

@@ -82,7 +82,7 @@ you also get findings to fix, fix those that are true in the same files. Run onl
 --inputs <path>` and `run build --inputs <path>`: the proposal has no command for another
 check. When the change shows on a screen of the product, list the address path of each page
 that shows it in the line "Pages:" of your report, such as `Pages: /orders, /settings`, so
-that the session takes a picture of each; else write `Pages: none`.
+that the session runs `film pages` for them; else write `Pages: none`.
 
 ## Stop conditions
 
