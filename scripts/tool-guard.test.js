@@ -2175,6 +2175,111 @@ test('a harness home below the working folder cannot be written, and its links e
     firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...READ }), LIMITED);
   });
 
+// linkedHome makes the home of a linked compose at .qory/harness of root: qory links each
+// module of the home to its source, here source, a folder that holds the agents of the
+// software factory.
+function linkedHome(root, source = next('sf-source')) {
+  const home = path.join(root, '.qory', 'harness');
+  fs.mkdirSync(path.join(home, 'modules'), { recursive: true });
+  fs.cpSync(path.join(MODULES, 'software-factory', 'agents'), path.join(source, 'agents'),
+    { recursive: true });
+  fs.symlinkSync(source, path.join(home, 'modules', 'sf'));
+  return { home, source };
+}
+
+test('a file tool that writes through a link of a home below the working folder is denied',
+  () => {
+    const { root, env } = stepRun();
+    const { home, source } = linkedHome(root);
+    const run = { ...env, ...RUN, QORY_HARNESS_HOME: home };
+    const decideAs = (input) => decide({ input: { ...input, cwd: root }, env: run, root,
+      locked: () => ({ files: [] }) });
+    const start = 'Leave the composed harness as it is';
+    const file = 'modules/sf/agents/spec-reviewer.md';
+    // The path as written: absolute, relative, with .. and . parts and a doubled slash, and in
+    // another case on a disk that ignores case. The link of the module moves its real path to
+    // the source, outside the working folder.
+    const forms = [`${home}/${file}`, `.qory/harness/${file}`,
+      `${home}/../harness/${file}`, `${home}//modules/./sf/agents/spec-reviewer.md`];
+    if (fs.existsSync(path.join(root, '.QORY', 'HARNESS'))) {
+      forms.push(`${root}/.QORY/HARNESS/${file}`);
+    }
+    for (const form of forms) {
+      for (const agent of ['implementer', undefined]) {
+        for (const input of [claude('Write', { file_path: form, content: 'x' }, agent),
+          claude('Edit', { file_path: form, old_string: 'a', new_string: 'b' }, agent),
+          claude('MultiEdit', { file_path: form, edits: [] }, agent),
+          claude('NotebookEdit', { notebook_path: form, new_source: 'x' }, agent),
+          codex('apply_patch', patch(form), agent),
+          codex('Bash', { command: `apply_patch <<'EOF'\n${patch(form).command}EOF` }, agent)]) {
+          firstLine(decideAs(input), start);
+        }
+      }
+    }
+    // A shell command decides by the text, and so cannot replace the link or write through it.
+    for (const command of ['ln -sfn /tmp/x .qory/harness/modules/sf',
+      `ln -sfn /tmp/x ${home}/modules/sf`, 'mv /tmp/x .qory/harness/modules/sf',
+      'rm .qory/harness/modules/sf && ln -s /tmp/x .qory/harness/modules/sf',
+      'rm .qory/harness/modules/sf', `echo x > .qory/harness/${file}`,
+      `cp /tmp/x .qory/harness/${file}`]) {
+      for (const agent of ['implementer', undefined]) {
+        firstLine(decideAs(codex('Bash', { command }, agent)), start);
+      }
+    }
+    // The file of the source, written by its real path outside the working folder, is not
+    // kept: a session that runs with no wall can write what its user can. A walled run, or a
+    // run that hides the harness, copies the modules into the home, where the guard keeps them.
+    assert.equal(decideAs(claude('Write', { file_path: path.join(source, 'agents',
+      'spec-reviewer.md'), content: 'x' }, 'implementer')), null);
+  });
+
+test('in a linked compose, the step limit and the writes key read the agent file of the source',
+  () => {
+    const { root, env, hook } = stepRun();
+    const { home } = linkedHome(root);
+    // A reviewer whose file lists only read tools is exempt from the step limit, as in a home
+    // that holds copies of its modules; an agent that writes counts its steps.
+    assert.equal(steps.readOnly(home, 'harness:spec-reviewer', 'claude', root), true);
+    assert.equal(steps.readOnly(home, 'harness:spec-writer', 'claude', root), false);
+    env.QORY_HARNESS_HOME = home;
+    const reviewer = claudeAgent('harness:spec-reviewer');
+    for (let step = 1; step <= steps.LIMIT; step += 1) claudeStep(hook, reviewer, [READ]);
+    assert.equal(hook('claude', { ...reviewer, hook_event_name: 'PreToolUse', ...READ }), null);
+    const writer = { ...claudeAgent('harness:spec-writer'), agent_id: 'b1' };
+    for (let step = 1; step <= steps.LIMIT; step += 1) claudeStep(hook, writer, [READ]);
+    firstLine(hook('claude', { ...writer, hook_event_name: 'PreToolUse', ...READ }), LIMITED);
+    // walkthrough-writer writes only the file of its writes key.
+    assert.deepEqual(steps.writesOf(home, 'walkthrough-writer', root), ['walkthrough.md']);
+    const runFolder = next('linked-artifacts');
+    fs.mkdirSync(runFolder);
+    const write = (name) => decide({ input: { ...claude('Write', { file_path: path.join(
+      runFolder, name), content: 'x' }, WALKER), cwd: root }, env: { ...RUN,
+      QORY_HARNESS_HOME: home }, root, runFolder, runtime: 'claude',
+    locked: () => ({ files: [] }) });
+    assert.equal(write('walkthrough.md'), null);
+    firstLine(write('notes.md'), SCOPED_START);
+  });
+
+test('a module source in the working folder outside the home gives no limit from its file', () => {
+  // The harness repository, or a fork of it, as the checkout: the source of each module lies
+  // in the working folder outside the home, where a session can write as its user can. Neither
+  // the exemption of the step limit nor the writes key reads such a file, and a deny there
+  // would add no boundary, so the agent counts and writes as an agent with no file.
+  const { root, env, hook } = stepRun();
+  const { home } = linkedHome(root, path.join(root, 'modules', 'software-factory'));
+  assert.equal(steps.readOnly(home, 'harness:spec-reviewer', 'claude', root), false);
+  assert.equal(steps.writesOf(home, 'walkthrough-writer', root), null);
+  env.QORY_HARNESS_HOME = home;
+  const reviewer = claudeAgent('harness:spec-reviewer');
+  for (let step = 1; step <= steps.LIMIT; step += 1) claudeStep(hook, reviewer, [READ]);
+  firstLine(hook('claude', { ...reviewer, hook_event_name: 'PreToolUse', ...READ }), LIMITED);
+  const runFolder = next('source-artifacts');
+  fs.mkdirSync(runFolder);
+  assert.equal(decide({ input: { ...claude('Write', { file_path: path.join(runFolder,
+    'notes.md'), content: 'x' }, WALKER), cwd: root }, env: { ...RUN, QORY_HARNESS_HOME: home },
+  root, runFolder, runtime: 'claude', locked: () => ({ files: [] }) }), null);
+});
+
 test('each agent has a separate count file, and the end check removes them', () => {
   const { root, home, env, hook } = stepRun();
   claudeStep(hook, claudeAgent('spec-writer'), [READ]);

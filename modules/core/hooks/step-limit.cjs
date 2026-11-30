@@ -136,8 +136,14 @@ function writesOf(home, name, root) {
   return files.every(plain) ? files : [];
 }
 
-// guarded reports whether an agent cannot change file, the file of an agent under home: home
-// and file lie outside root, or file lies in homeBelow(home, root).
+// guarded reports whether the guard keeps file, the file of an agent under home, from a
+// change through the home: file lies in homeBelow(home, root), or its real path lies outside
+// root, the working folder, with home also outside root or below it. qory links each module
+// of a home to its source, so in a home below root the file of an agent is the file of the
+// source, outside root, and tool-guard.cjs denies a write through the link. A file whose real
+// path lies in root outside the home, as a module source that is the checkout, is no file
+// that the guard keeps: no limit reads it, since a session can write what its user can, and
+// a limit read from it would add no boundary.
 function guarded(home, file, root) {
   const inside = (full) => typeof root === 'string' && root !== '' &&
     (full === root || full.startsWith(`${root}${path.sep}`));
@@ -148,7 +154,7 @@ function guarded(home, file, root) {
     return false;
   }
   const denied = homeBelow(home, root);
-  if (denied) return real.startsWith(`${denied}${path.sep}`);
+  if (denied) return real.startsWith(`${denied}${path.sep}`) || !inside(real);
   return !inside(real) && !inside(path.resolve(home));
 }
 

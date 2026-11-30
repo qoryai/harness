@@ -668,6 +668,28 @@ function walkPath(full) {
     unsure: rest.includes('..') };
 }
 
+// throughHome returns the first path of written, absolute paths of a call as the call names
+// them, whose folders reach home: with . and .. read as text and doubled slashes dropped, a
+// folder of the path whose real path is home or below it, before a link on the way moves the
+// real path out of home, as .qory/harness/modules/<module>/ does, which qory links to the
+// source of the module. fold compares the paths. A path longer than PATH_MAX names no file.
+function throughHome(written, home, fold) {
+  const folded = fold(home);
+  return written.find((full) => {
+    if (full.length > PATH_MAX) return false;
+    const resolved = path.resolve(full);
+    const { root } = path.parse(resolved);
+    let at = root;
+    for (const part of resolved.slice(root.length).split(path.sep).filter(Boolean)) {
+      at = path.join(at, part);
+      const one = disk.realpath(at);
+      if (one === null) return false;
+      if (under(fold(one), folded)) return true;
+    }
+    return false;
+  });
+}
+
 // real returns the path that full names, as walkPath reads it.
 const real = (full) => walkPath(full).real;
 
@@ -2549,7 +2571,10 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
     }
     if (reason || !paths.length) return reason;
   }
-  const homed = home && paths.find((full) => inside(full, home));
+  // A file tool decides by the path as written too: a link on the way, as the link of a
+  // module in the home, can move the real path out of the home that the path goes through.
+  const homed = home && (paths.find((full) => inside(full, home)) ||
+    throughHome(call.paths.map((one) => joined(cwd, one)), home, fold));
   if (homed) return `${HOMED}${home}; the call writes ${homed}.`;
   const built = paths.find((full) => inside(full, build) ||
     fold(full).includes(fold(`${path.sep}${BUILD}${path.sep}`)));
