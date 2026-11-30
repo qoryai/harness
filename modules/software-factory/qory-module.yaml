@@ -10,8 +10,9 @@ description: >-
   acceptance criteria; the skill running-a-software-workflow, which a small workflow's session
   loads after running-a-workflow of core, and whose workflow-checks.cjs adds the checks of the
   software documents and of the types of Build and Verify, and is the program of each push
-  check and of the scope check of build-plan; the skill running-checks, with the verbs run,
-  scope, freeze, diff, probe, prove and revert-attempt of the checks script, where prove takes
+  check and of the scope check of build-plan and of proposal; the skill running-checks, with
+  the verbs run, scope, freeze, diff, probe, prove and revert-attempt of the checks script,
+  where prove takes
   --inputs, --base and --artifacts and revert-attempt takes --base; the skills writing-specs
   and checking-specs; the agents spec-writer and spec-reviewer; the
   workflow-write-technical-decisions skill, which orchestrates one ticket's
@@ -48,7 +49,14 @@ description: >-
   step or a step that fails, starts submission-writer and report-build, then checks and
   pushes build-report; the skills changing-code,
   debugging-failures and making-small-changes; the agents software-developer and
-  software-debugger, which fill the roles developer and debugger; the skills
+  software-debugger, which fill the roles developer and debugger; the
+  workflow-make-a-small-change skill, the Build session of the fast track, which has the
+  developer make the exact change of the approved proposal as the step small-change of the
+  build ledger, commits it, proves the commits against the kind, runs lint and build with
+  the commands of the proposal, and starts submission-writer and report-build --fast, then
+  checks and pushes build-report; the workflow-review-a-small-change skill, the review
+  session of the fast track, which starts code-reviewer alone and prints the findings of
+  the round, while qory sends the verdict; the skills
   checking-tampering and judging-criteria and the agents tamper-reviewer and
   verification-reviewer, the reviewers of Verify; the skills writing-walkthroughs and
   checking-walkthroughs and the agents walkthrough-writer and walkthrough-reviewer, which

@@ -390,10 +390,23 @@ agents and the settings for a run of those workflows:
   contains nine rules: how small a change is, and what it never cuts.
 - `software-developer`: an agent that changes the code of one step in the paths of the
   build plan by `changing-code` and `making-small-changes`, runs the targeted checks, and
-  reports what it left out. It fills the role `developer`.
+  reports what it left out. In `make-a-small-change`, it makes the exact change in `## Track`
+  of the approved proposal. It fills the role `developer`.
 - `software-debugger`: an agent that finds and fixes the cause of the red checks of a step
   by `debugging-failures`, as the third and last start of the step. It fills the role
   `debugger`.
+- `workflow-make-a-small-change`: the Build session of the fast track, for a work item
+  that a member put on that track at Explore's gate. The session reads the approved
+  proposal and runs one step of the build ledger, `small-change`: `software-developer` makes
+  the exact change of `## Track`, or fixes the open findings. The session commits the
+  change, proves the commits against the kind with `prove` and `freeze`, and runs lint and
+  build with the commands of the proposal. Then `submission-writer` writes the text of the
+  change, and `report-build --fast` writes the short build report, which the session checks
+  and pushes. A red check ends the run with a point, and the session records no verdict.
+- `workflow-review-a-small-change`: the review session of the fast track. It reads no build
+  plan, no acceptance lock and no build ledger. It starts `code-reviewer`, the one member of
+  the group role `small-change-reviewers`, and prints the findings of the round from its
+  report, the earlier findings and the result of the full suite. qory sends the verdict.
 - `workflow-review-changes`: the review session of a Build run. Build runs a loop of at most
   3 rounds of `implement-changes` and `review-changes`, which Apiary runs: `passed` leaves
   the loop, `changes-requested` runs `implement-changes` again. qory runs the full suite
@@ -436,12 +449,15 @@ agents and the settings for a run of those workflows:
   folder by `writing-submissions`: the title and the parts `## Problem`, `## Change`,
   `## Tests` and `## Disclosed`, from the build plan, the build ledger and the records of
   the checks. It types no result. `workflow-implement-changes` starts it at the end of each
-  round, also after a step that fails.
+  round, also after a step that fails. `workflow-make-a-small-change` starts it after its
+  step, with the approved proposal in place of the build plan.
 - `code-reviewer`: an agent that reviews the code of a change, apart from its tests, by
   `reviewing-changes`, `judging-findings` and `checking-code`, and writes one report file.
   It also reports a security hole, data loss or a secret in a test, and a broken rule of
   `making-small-changes` as `non-blocking`. `review-changes` starts it as an agent of its
-  session.
+  session, and so does `review-a-small-change`, where it is the one reviewer. On the fast
+  track, it reports a change that can alter what the product does as a `blocking` finding
+  whose `point` starts with `Not a fast-track change:`.
 - `test-reviewer`: an agent that reviews the tests of a change by `reviewing-changes`,
   `judging-findings` and `checking-tests`, and writes one report file. `review-changes`
   starts it as an agent of its session.

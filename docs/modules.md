@@ -105,18 +105,20 @@ stops a compose on any other value. A workflow takes `thinking` where the sessio
 decisions on findings shape the result, `balanced` where the findings go to agents on the
 tier `thinking` or to the checks of qory, and `light` where a script does the work. `plan`
 is the artifact type whose version at the run's start sets what the session may push: each
-entry with `access: write` sets `plan: build-plan`, and a module of the stack declares the
+entry with `access: write` sets `plan: build-plan`, or `plan: proposal` for
+`make-a-small-change`, the session of the fast track, and a module of the stack declares the
 scope check of that type under `scope_checks` (see [The manifest,
 qory-module.yaml](#the-manifest-qory-moduleyaml)). In the `software` stack,
 `explore-a-ticket`, `shape-a-ticket`, `write-specs`, `write-technical-decisions`,
-`triage-review`, `plan-the-build`, `review-changes` and `verify-a-ticket` run on
-`thinking`, and `make-mockups`, `write-demo-scenarios`, `write-acceptance-checks` and
-`implement-changes` on `balanced`, and `capture-demos` on `light`: the checks script films,
+`triage-review`, `plan-the-build`, `review-changes`, `review-a-small-change` and
+`verify-a-ticket` run on `thinking`, and `make-mockups`, `write-demo-scenarios`,
+`write-acceptance-checks`, `implement-changes` and `make-a-small-change` on `balanced`, and
+`capture-demos` on `light`: the checks script films,
 encodes and records the evidence, and `demo-reviewer`, which runs on `balanced`, judges the
 frames.
 Each entry of this repository's stacks is one line, as `scripts/plan-the-build.test.js`
 reads it: the test fails on an entry with no tier, a tier that is not one of the three, and
-a write entry with no `plan: build-plan`.
+a write entry whose `plan` is neither `build-plan` nor `proposal`.
 
 The compose takes the skill's directory as one entry, so every file in the directory is
 composed with `SKILL.md`. The `simple-communication` skill has its longer material in
@@ -4143,6 +4145,67 @@ replacement is a check of the list against the group in `findings round`.
     the draft pull request in the member `pull-request`. Until qory writes it,
     `acceptance-reviewer` checks no text of a pull request.
   Build's `sequence` in `process.yaml` is still empty.
+
+### The workflows of the fast track
+
+A work item is on the fast track when a member picks that track at Explore's gate. It has
+no spec, no build plan and no acceptance checks: the approved proposal states the exact
+change in `## Track` and the commands in `## Commands`. Build then runs
+`make-a-small-change` and `review-a-small-change` in place of the standard loop. No entry
+of `process.yaml` starts either workflow yet: the loop and its conditions come with a later
+change.
+
+`workflow-make-a-small-change`, process entry `make-a-small-change`, is the write session.
+The stack lists it with `tier: balanced`, `access: write`, `plan: proposal` and `judges:
+false`: qory checks its push with the scope check of `proposal`, and the session records no
+verdict, because the review session judges the round. In this order:
+
+1. It pulls, runs `checks.cjs resume`, and reads the approved proposal in the folder of
+   `qory.start_artifacts`: the version whose id is `approved_version`.
+2. It runs `findings open` on `open-findings.json` of the inputs folder.
+3. It runs `step begin small-change make-a-small-change`, with the proposal, its skill file,
+   the agent file of the developer and, when it exists, `open-findings.json`. A second
+   session with the same files replays the step; an open finding gives a new pass.
+4. It starts `software-developer` once. The developer makes the exact change of the first
+   line of `## Track` in the files that the line lists, or fixes the open findings, runs
+   only `run lint` and `run build`, and ends its report with the list `Left out:`.
+5. When the report has a line `Pages:` with address paths, the session runs `film pages`
+   for them. No exit of that call ends the run or fails the step: a change that shows on a
+   screen does not stop the fast track. At this commit `film pages` exits 3 there, because
+   a proposal has no `serve` row and no App address.
+6. It commits the change. On the fast track, `prove` and `freeze` read only commits, and
+   `freeze` makes none.
+7. It runs `prove`, `run lint`, `run build` and `freeze small-change`, each with
+   `--inputs`, and stops at the first call that exits 1.
+8. It runs `step end small-change done` with the report of the developer.
+9. It starts `submission-writer`, which reads the proposal in place of the build plan, then
+   runs `report-build --fast` and `check build-report`, and pushes `build-report`.
+
+A red call of step 7 ends the step as failed and the run with one `run_again` point, the
+line of "Failures" of `running-a-workflow` for any other case: "The change did not finish,
+because <cause>, so the run pushed no build report." The cause is "its proof of the kind
+fails" for `prove` and `freeze`, "its lint check fails" or "its build check fails". The
+session starts no agent again, writes no text of the change and no report, and the commit
+stays on the branch. qory's scope check stops the push of a commit that fails the proof.
+The session ends with the line of the pushed version, such as "The run pushed version 1 of
+the build report."
+
+`workflow-review-a-small-change`, process entry `review-a-small-change`, is the review
+session. The stack lists it with `tier: thinking`, `access: read` and `review_group:
+small-change-reviewers`. `software-factory` declares that group role with one member,
+`code-reviewer`, which is also a member of `reviewers`. The session reads no build plan, no
+acceptance lock and no build ledger, and runs no `resume`, no `lock --verify` and no
+`panel`. It stops when the input file has no `qory.review_session`, starts `code-reviewer`
+once, with only the path of the input file, and runs `findings round <reports> --reviewers
+code-reviewer --suite <suite>`, with `--previous` when qory wrote the earlier findings. It
+ends with the last line of `findings round` and records no verdict: qory sends
+`changes-requested` while a blocking finding of the stage is open, else `passed`.
+
+On the fast track, which `code-reviewer` reads from `track` of the input file, the reviewer
+reads the approved proposal first. It confirms that each text value that the change changes
+in a code file is text that a person reads, and not a key, an address, a selector, a test
+id or a query. It reports a change that can alter what the product does as a `blocking`
+finding whose `point` starts with `Not a fast-track change:`, with a `failing input` proof.
 
 ## The high-level workflow, shape-a-ticket
 

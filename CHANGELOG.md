@@ -8,6 +8,40 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The workflow `make-a-small-change` of `software-factory`, the Build session of the fast
+  track. The stack lists it with `tier: balanced`, `access: write`, `plan: proposal` and
+  `judges: false`. Its skill reads the approved proposal that the run started with, and runs
+  one step of the build ledger, `small-change`: `software-developer` makes the exact change
+  of `## Track`, or fixes the open findings of the work item. The session commits the
+  change, then runs `prove`, `run lint`, `run build` and `freeze small-change`, each with
+  `--inputs`; lint and build read their commands from `## Commands` of the proposal. A call
+  that is red ends the step as failed and the run with one `run_again` point, "The change
+  did not finish, because <cause>, so the run pushed no build report.", where the cause is
+  "its proof of the kind fails", "its lint check fails" or "its build check fails". After
+  the step, `submission-writer` writes the text of the change, `report-build --fast` writes
+  the short build report and the outbox file, and the session checks and pushes
+  `build-report`. It records no verdict: the review session comes next. No process entry
+  starts the workflow yet.
+- A change on the fast track that shows on a screen does not stop the run. The developer
+  lists the pages that show the change in the line "Pages:" of its report, and the session
+  runs `film pages` for them. A picture that cannot be taken ends nothing. `film pages`
+  exits 3 on the fast track at this commit, because a proposal has no `serve` row and no
+  App address, so the run takes no picture yet.
+- The workflow `review-a-small-change` of `software-factory`, the review session of the
+  fast track. The stack lists it with `tier: thinking`, `access: read` and `review_group:
+  small-change-reviewers`, the group role whose one member is `code-reviewer`. Its skill
+  reads no build plan, no acceptance lock and no build ledger: it starts `code-reviewer`
+  once and runs `findings round` with the report, the result of the full suite and the
+  earlier findings. qory sends the verdict of the round. No process entry starts the
+  workflow yet.
+- On the fast track, `code-reviewer` reads the approved proposal, confirms that each text
+  value that the change changes in a code file is text that a person reads, and not a key,
+  an address, a selector, a test id or a query, and reports a change that can alter what the
+  product does as a `blocking` finding whose `point` starts with `Not a fast-track change:`.
+- In `make-a-small-change`, `software-developer` takes the exact change in `## Track` of the
+  approved proposal as the approved plan, changes only the files that the line lists, and
+  runs only `run lint` and `run build`. `submission-writer` reads the proposal in place of
+  the build plan there, as the section "The fast track" of `writing-submissions` lists.
 - Reviewers, the builder and Verify work on one list of findings of the work item, which
   Qory Apiary keeps. Each finding has an id `f<n>`. Run **Update from harness** in each
   workspace: Qory Apiary checks a pushed build ledger against the schema that it stored, and
