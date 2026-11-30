@@ -2785,6 +2785,18 @@ test('start_commits: a --base other than the start commit, no entry, a bad commi
     assert.equal(got.lines[0], 'Leave out --base, or give it the start commit in inputs.json.');
     assert.match(got.lines[1], new RegExp(`^  "${base}" is not ${start}, and another base widens`));
   }
+  // A run with no work branch has an empty start_commits: scope and freeze take --base, or
+  // no base, as without --inputs.
+  // Catches: an empty list read as a list with no entry of the checkout, which stops a run.
+  const branchless = inputsFile({ qory: { harness_extensions: {}, start_commits: [],
+    start_artifacts: '' } });
+  for (const verb of ['scope', 'freeze']) {
+    const got = call(dir, [verb, 'deliverable:d-1', '--inputs', branchless, '--base', start]);
+    assert.notEqual(got.lines[0], `Run ${verb} in a checkout that qory.start_commits in ` +
+      'inputs.json lists.', got.out);
+  }
+  assert.equal(call(dir, ['scope', 'deliverable:d-1', '--inputs', branchless, '--base',
+    start]).status, 0);
   const none = call(dir, ['freeze', 'deliverable:d-1', '--inputs', started(path.join(tmp, 'other'), start)]);
   assert.equal(none.status, 3);
   assert.equal(none.lines[0], 'Run freeze in a checkout that qory.start_commits in inputs.json lists.');
@@ -7066,6 +7078,11 @@ test('run targeted and run locked: off the base, the workflows of branch-commits
     ['another workflow', { workflow: { name: 'implement-changes' }, branch_base: { ...base,
       commit: other }, start_commits: entry }, null],
     ['no workflow', { branch_base: { ...base, commit: other }, start_commits: entry }, null],
+    // A run with no work branch: no start commits and no branch_base, so no commit of Build.
+    ['a run with no work branch', { workflow: named, start_commits: [] }, null],
+    // A branch whose base qory could not find keeps the rule, though the list is empty.
+    ['no entry and a branch_base', { workflow: named, branch_base: base, start_commits: [] },
+      ['unknown', head.slice(0, 12)]],
   ];
   for (const [what, qory, off] of cases) {
     const env = branchHome(qory);
@@ -7198,14 +7215,14 @@ test('probe and run lint in a review session off the base: the review session co
   }
 });
 
-test('run targeted: only qory.workflow.name and an empty start_commits run nothing', () => {
-  // Catches: a rule that needs qory.branch_base, or an entry of the checkout, to apply.
+test('run targeted: a run with no work branch, an empty start_commits, runs its checks', () => {
+  // Catches: a run with no work branch, which has no commit of Build, kept from its checks
+  // as off the base.
   const dir = checkout();
   const env = branchHome({ workflow: { name: 'write-acceptance-checks' }, start_commits: [] });
   const got = call(dir, ['run', 'targeted', 'tests/a.test.js'], { env });
-  assert.equal(got.status, 3, got.out);
-  assert.deepEqual(got.lines.slice(0, 2), [OFF_TARGETED, offCause('unknown', 'unknown')]);
-  assert.equal(fs.existsSync(path.join(dir, '.qory/artifacts/.reports/runs')), false);
+  assert.notEqual(got.lines[0], OFF_TARGETED, got.out);
+  assert.equal(fs.existsSync(path.join(dir, '.qory/artifacts/.reports/runs')), true);
 });
 
 test('run targeted: two commits for the checkout in start_commits are off the base', () => {

@@ -14,7 +14,9 @@
 //   history, and qory.start_commits, the commit of each checkout at the start of the session.
 // The session is on the base when its checkout's entry of start_commits, the one entry whose
 // real path is the real path of the working folder, has the commit of branch_base. Anything
-// else is off the base: no branch_base, no entry or two, or a value of the wrong kind.
+// else is off the base: no branch_base, no entry or two, or a value of the wrong kind. A run
+// with no work branch, whose start_commits is [] and which has no branch_base, has no
+// commits of Build, so the rule does not apply to it.
 'use strict';
 
 const fs = require('node:fs');
@@ -57,6 +59,8 @@ function applies(qory) {
 // entry of the run's repository.
 function stateOf(qory, cwd) {
   if (qory === null || !applies(qory)) return null;
+  if (Array.isArray(qory.start_commits) && !qory.start_commits.length &&
+    qory.branch_base === undefined) return null;
   const full = (commit) => (typeof commit === 'string' && FULL.test(commit) ? commit : null);
   const base = isMap(qory.branch_base) ? full(qory.branch_base.commit) : null;
   const top = real(cwd);

@@ -4643,7 +4643,10 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   apply. The session is on the base when `qory.branch_base.commit`, the commit where the
   work branch was cut, is the commit of the entry of `qory.start_commits` whose real path is
   the real path of the working folder. Anything else is off the base: no `branch_base`, no
-  such entry or two, or a malformed value. Under the rule and off the base, `run targeted`
+  such entry or two, or a malformed value. A run with no work branch, whose
+  `qory.start_commits` is `[]` and which has no `qory.branch_base`, is not under the rule:
+  its checkout is at the target, with no commit of Build. Under the rule and off the base,
+  `run targeted`
   and `probe` exit 3 with "Write each check with "not_run": "branch-commits", and run none:
   Verify runs each check first.", `run lint`, `run types` and `run build` with the kind of
   the call in "Run no lint on this checkout: Verify runs the locked checks first.", and `run
@@ -4660,8 +4663,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   "Run no preflight on this checkout: Verify runs the locked checks first." and the same
   cause. `capture-demos` is not under the rule: its `preflight` and `film` run off the base
   as before. The harness needs a qory that writes both `qory.workflow.name` and
-  `qory.branch_base`. With no `qory.branch_base`, every round of a workflow under the rule
-  is off the base. With a `qory.workflow` that has no `name`, the rule applies to every
+  `qory.branch_base`. With no `qory.branch_base` and a start commit, every round of a
+  workflow under the rule is off the base. With a `qory.workflow` that has no `name`, the
+  rule applies to every
   workflow: off the base, `run targeted`, `run lint`, `run types`, `run build`, `run
   locked`, `probe`, `preflight`, `demo run`, `film` and `film pages` exit 3 in every
   session, `implement-changes` and `capture-demos` included.
@@ -5412,7 +5416,9 @@ writes before the session, set the base and the build plan that the checks use i
   "<40 or 64 hex digits>"}]`. `start_commits` lists each repository the run may push, with
   its commit at the start; a read-only repository has no entry. `scope` and `freeze` take
   the entry whose real path is the real path of the top of the checkout, and use its commit
-  as the base. Exit 3: a `--base` that resolves to another commit, as an older base widens
+  as the base. An empty `start_commits`, a run with no work branch, gives no base: `--base`
+  gives it, else there is none, as without `--inputs`. Exit 3: a `--base` that resolves to
+  another commit, as an older base widens
   the range and a newer one hides commits; no entry for the checkout; an entry that is not a
   map with an absolute path and a full commit id; or a HEAD that does not descend from the
   commit.

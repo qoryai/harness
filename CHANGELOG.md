@@ -2652,6 +2652,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   whether `changes` and the lift of locked files for the acceptance check writer pull the
   criteria. Before, an agent that set `QORY_RUN_ID` on its command chose the run, or left
   it. With no home, or no `qory.run_id`, the verbs work as outside a run.
+- A run with no work branch passes the rule for Build's commits and the base of `scope` and
+  `freeze`. qory writes such a run with an empty `qory.start_commits` and no
+  `qory.branch_base`. Before, the rule put it off the base, so `run targeted`, `run locked`,
+  `probe`, `preflight` and the other verbs under the rule stopped, and `scope` and `freeze`
+  with `--inputs` exited 3 with "Run freeze in a checkout that qory.start_commits in
+  inputs.json lists.". A branch whose base qory could not find stays off the base.
 - The descriptions of 14 skills, such as `workflow-implement-changes`, are in double quotes,
   so their front matter parses as strict YAML, and GitHub shows it as a table. Before, a
   `: ` in the plain value stopped the parse, and GitHub showed "Error in user YAML". Rule 15

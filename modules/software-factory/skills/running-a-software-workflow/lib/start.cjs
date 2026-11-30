@@ -146,7 +146,8 @@ module.exports = (lib) => {
 
   // baseOf returns the full id of the base of verb in the checkout work, a git.checkout, or
   // null for none: the commit of the entry of start.commits for the checkout, else the commit
-  // of given, the --base argument, which is undefined without --base. HEAD descends from it.
+  // of given, the --base argument, which is undefined without --base. An empty start.commits,
+  // a run with no work branch, counts as none. HEAD descends from it.
   // given counts only as a full id that git.resolve finds as that commit, as in a start
   // commit: a ref, such as a tag named like the start of an id, never takes its place.
   function baseOf(io, verb, work, given, start) {
@@ -154,7 +155,7 @@ module.exports = (lib) => {
     const show = (text) => quote(secrets.shown(text, values));
     const descends = (commit) => Boolean(commit && work.commit) && git.git(work.top,
       ['merge-base', '--is-ancestor', commit, work.commit], { env: io.env }).status === 0;
-    if (start.commits) {
+    if (start.commits && start.commits.length) {
       const top = real(work.top);
       const entries = start.commits.filter((one) => real(one.path) === top);
       if (!entries.length) {
