@@ -612,16 +612,23 @@ function changesOf(w) {
   return out;
 }
 
-// A work item with no criterion planned as Tests gets no acceptance lock, so `changes` prints
-// "Full run" in each Build run, and the ledger shows that the plan is done.
-test('with no lock, a later session replays the plan and pushes no build plan', () => {
+// The fixture has no acceptance lock, as a work item with no criterion planned as Tests has
+// none. So `changes` prints "Full run", and the ledger shows that the plan is done.
+test('with no lock, a later session replays the plan and stores one version of the ledger', () => {
   const text = skill('workflow-plan-the-build').replace(/\s+/g, ' ');
   assert.ok(text.includes('With "Replay plan", start no agent and push nothing: the earlier ' +
     'plan stands, so go to "The end".'));
+  // The session then ends with "The build plan did not change, so the run pushed no new
+  // version.": the line of "The end", with the words of the skill for `<output>`.
+  assert.ok(text.includes('In the lines of its sections "Failures" and "The end", `<output>` ' +
+    'stands for "build plan".'));
+  assert.ok(read(CORE, 'skills/running-a-workflow/SKILL.md').replace(/\s+/g, ' ').includes(
+    'When the run pushed nothing, because no file changed, end with "The <output> did not ' +
+    'change, so the run pushed no new version."'));
   const w = planned();
-  const pushes = (type) => logOf(w).filter((line) =>
-    line.startsWith(`artifact push ${type} `)).length;
-  const before = [pushes('build-plan'), pushes('build-ledger')];
+  const pushes = () => logOf(w).filter((line) =>
+    line.startsWith('artifact push build-ledger ')).length;
+  const before = pushes();
   // The pull of the later session: the index and the build plan of the store.
   fs.copyFileSync(path.join(w.store, 'index.json'), path.join(w.artifacts, 'index.json'));
   fs.cpSync(path.join(w.store, 'build-plan'), path.join(w.artifacts, 'build-plan'),
@@ -634,12 +641,11 @@ test('with no lock, a later session replays the plan and pushes no build plan', 
   assert.equal(begun.status, 0, begun.out);
   assert.match(begun.lines.at(-1),
     /^Replay plan from pass 1: start no agent and push nothing again; its report is above\.$/);
-  // The replay starts no row. It stores one version of the ledger, which counts the replay,
-  // and no build plan.
+  // The replay starts no row, and stores one version of the ledger, which counts the replay.
   const ledger = latestLedger(w);
   assert.deepEqual(ledger.steps.map((row) => [row.id, row.state, row.pass, row.replays]),
     [['plan', 'done', 1, 1]]);
-  assert.deepEqual([pushes('build-plan'), pushes('build-ledger')], [before[0], before[1] + 1]);
+  assert.equal(pushes(), before + 1);
 });
 
 test('with no criterion changed since the lock, the skill starts no agent and keeps a newer plan', () => {

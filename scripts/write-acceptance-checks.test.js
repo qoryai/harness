@@ -565,6 +565,9 @@ test('an invalid report at the third review stores no lock, and the next session
 });
 
 test('a session on a test work item stores the checks and acceptance-lock and ends passed', () => {
+  // A later session whose `step begin` replays the step writes and locks nothing.
+  says(section(WORKFLOW, 'The order of the run'), 'With "Replay checks", start no agent and ' +
+    'push nothing: the checks are locked, so go to "The end".');
   const w = work();
   const call = session(w);
   begin(w, call);

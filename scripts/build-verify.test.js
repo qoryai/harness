@@ -1254,27 +1254,28 @@ const runsOf = (result) => result.runs.map(({ workflow, round }) =>
 const ROUND = (n) => [`implement-changes ${n}`, `review-changes ${n}`];
 const PLANNED = ['plan-the-build', 'write-acceptance-checks'];
 
-// Each of the two workflows reads in its session what is due, with `checks.cjs changes`. An
-// entry with a condition would not start on a run that has work for it and no new version of
-// the criteria, such as a build plan that a member's answer changes.
-test('Build on a qory stub: the plan and the checks start on every run, before the loop', () => {
+// Each of the two workflows reads in its session what is due, with `checks.cjs changes` and
+// the build ledger. An entry with a condition on the criteria would not start on a run that
+// has work for it and no new version of the criteria: a new version of the spec on a work
+// item with no acceptance lock, whose `spec.md` is a file of the step `plan`.
+test('Build on a qory stub: the plan and the checks have no condition, before the loop', () => {
   const build = stageOf('Build');
   assert.deepEqual(build.sequence.slice(0, 2), PLANNED.map((workflow) => ({ workflow })));
   assert.deepEqual(Object.keys(build.sequence[2]), ['loop']);
   const item = shaped();
   assert.deepEqual(runsOf(runStage(build, item, buildStub())), [...PLANNED, ...ROUND(1)]);
-  // Build again on the same criteria, as after a return from Verify: both workflows start.
-  // Each finds nothing due, ends passed and stores no version, and the loop follows. With no
-  // verdict, the stage would stop there, as the test of the stage runner shows.
-  const stored = () => ['build-plan', 'acceptance-lock'].map((type) => item.versions[type].length);
-  const before = stored();
+  // Build again on the same criteria, as after a return from Verify: neither entry is passed
+  // over. A session that finds nothing due ends passed and stores no version, and the loop
+  // follows.
   const idle = (workflow) => (PLANNED.includes(workflow) ? { verdict: 'passed', push: [] }
     : buildStub()(workflow));
   const again = runStage(build, item, idle);
   assert.deepEqual([runsOf(again), again.end], [[...PLANNED, ...ROUND(1)], 'approved']);
-  assert.deepEqual(stored(), before);
-  store(item, 'acceptance-criteria');
-  assert.deepEqual(runsOf(runStage(build, item, buildStub())), [...PLANNED, ...ROUND(1)]);
+  // A session of the plan that records no verdict stops the stage before the checks start.
+  const silent = runStage(build, item, (workflow) => (workflow === PLANNED[0] ? {}
+    : buildStub()(workflow)));
+  assert.deepEqual([runsOf(silent), silent.end, silent.cause],
+    [[PLANNED[0]], 'escalated', 'run_stopped']);
 });
 
 test('Build on a qory stub: the loop runs at most 3 rounds and ends after a clean review', () => {
