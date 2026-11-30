@@ -134,6 +134,22 @@ const HIDDEN = /[\p{Default_Ignorable_Code_Point}\p{Cf}\uFFFC\uD800-\uDFFF]/gu;
 const plain = (text) => text.replace(CONTROL_ALL, ' ').replace(REFUSED_ALL, '')
   .replace(HIDDEN, '').trim();
 
+// quoteBoth returns [a, b] as quote returns each, but when the two cut texts would read the
+// same and the texts differ, each starts at most 20 characters before the first character
+// where they differ, after "...", so that a reader sees where they differ.
+function quoteBoth(a, b) {
+  const clean = (text) => [...String(text).replace(CONTROL_ALL, ' ').replace(REFUSED_ALL, '')
+    .trim()];
+  const [first, second] = [clean(a), clean(b)];
+  const same = quote(a) === quote(b);
+  if (!same || first.join('') === second.join('')) return [quote(a), quote(b)];
+  let at = 0;
+  while (at < first.length && first[at] === second[at]) at += 1;
+  const from = Math.max(0, at - 20);
+  const part = (chars) => `"${cut(`...${chars.slice(from).join('')}`, QUOTE)}"`;
+  return [part(first), part(second)];
+}
+
 // fullQuote returns text, such as a path, in double quotes with no cut. It replaces each
 // control character by a space and removes each refused and hidden character, and keeps the
 // spaces at both ends, which the quotes show.
@@ -441,7 +457,7 @@ function artifactFolder(deps) {
 module.exports = {
   ARTIFACTS, NAME, RUN, STARTED, LIMIT, LINE, QUOTE, SHORT, MAX_BYTES, MAX_FINDINGS, LOCAL, PLACES,
   MAX_FINDING_LINES, DISK_FACTOR, Missing, REFUSED, REFUSED_ALL,
-  CONTROL, CONTROL_ALL, HIDDEN, plain, hex, cut, short, given, plainLine, findingLines, quote, fullQuote, plural, inside,
+  CONTROL, CONTROL_ALL, HIDDEN, plain, hex, cut, short, given, plainLine, findingLines, quote, quoteBoth, fullQuote, plural, inside,
   lexists,
   readFile, parseJson, writeJson, sha256, isObject, jsonKind, valueText, ID, label, entries,
   characterCount, sized, Run, qoryPath, folderOf, artifactFolder, withLock,
