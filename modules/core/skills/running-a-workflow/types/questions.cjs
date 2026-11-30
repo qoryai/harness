@@ -21,6 +21,21 @@ const TYPE_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const ABOUT_FORMS = 'The forms are {"work_item": true}, and {"type": ..., "name": ...} with an ' +
   'optional "item".';
 
+// The title of an option that adds an entry to an output: "Add", the id of the new entry, a
+// colon and its words, such as "Add AC-5: ...". The id in the title may be in upper case.
+const ADD = /^Add ([^\s:]+): \S/;
+
+// addedId returns the id of the entry that option adds, in lower case, or null: an option
+// with a proposal whose title has the form of ADD, with an id of the form of reader, the
+// reader of the items of the output's type.
+function addedId(option, reader) {
+  if (!reader || !isObject(option) || !('proposal' in option) ||
+    typeof option.title !== 'string') return null;
+  const found = ADD.exec(option.title);
+  const id = found ? found[1].toLowerCase() : null;
+  return id && reader.form.test(id) ? id : null;
+}
+
 // outputs returns each output of the work item that the run can read, as "<type>/<name>": each
 // name that index.json lists with a version that counts, each name of the store with a version
 // folder, and in a check, the main of each type of registry whose draft is at the top of the
@@ -60,9 +75,11 @@ function outputs(context, types) {
 // that the run can read, as readable returns it. Its item has the form and is one of the ids
 // of the reader of the type's items, from the registry; for a type with no reader, the item is
 // 1 to 32 characters on one line, as qory's questions format requires. A question with an
-// option that has a proposal has an output with an item as about, as the format also requires:
+// option that has a proposal has an output with an item as about:
 // writing-questions (SKILL.md:80-84: "for an output"), and
-// writing-questions (SKILL.md:173-174: "has a question with no `about`").
+// writing-questions (SKILL.md:173-174: "has a question with no `about`"). An output with no
+// item is enough when each such option adds an entry (addedId); the id of each added entry is
+// one that the output does not have yet.
 // For an output, each rule that a module registered for the type of the output, in
 // registry.questionRules, then checks the question, with the context and earlier.
 function aboutCheck(run, which, question, earlier, readable) {
@@ -88,8 +105,14 @@ function aboutCheck(run, which, question, earlier, readable) {
   }
   if (output && !outputForm(run, which, about)) return;
   const options = Array.isArray(question.options) ? question.options : [];
-  if (options.some((option) => isObject(option) && 'proposal' in option) &&
-    (workItem || about.item === undefined)) {
+  const proposals = options.filter((option) => isObject(option) && 'proposal' in option);
+  // shortcut: version 1 of qory's questions format has proposal only beside about.item, so a
+  // push of a question with an Add option and no item fails there; replace when it allows one.
+  const adds = () => {
+    const reader = readable().items.find((one) => one.type === about.type);
+    return proposals.every((option) => addedId(option, reader));
+  };
+  if (proposals.length && (workItem || (about.item === undefined && !adds()))) {
     run.find(`Give about of ${who} an output and its item: an option of it has a proposal.\n` +
       `About is ${workItem ? 'the work item' : 'an output with no item'}.`);
     return;
@@ -112,8 +135,18 @@ function aboutCheck(run, which, question, earlier, readable) {
       `The run can read no ${short(shown, 80)}.`);
     return;
   }
-  if (about.item === undefined) return;
   const reader = items.find((one) => one.type === about.type);
+  let present;
+  options.forEach((option, place) => {
+    const id = addedId(option, reader);
+    if (!id) return;
+    if (present === undefined) present = reader.read(run.context, about.name);
+    if (present && present.has(id)) {
+      run.find(`Write a new id in the title of option ${place + 1} of ${who}.\n` +
+        `${short(shown, 80)} has ${id} already, and the option adds it.`);
+    }
+  });
+  if (about.item === undefined) return;
   if (!reader) {
     const item = typeof about.item === 'string' ? about.item : '';
     const size = [...item].length;

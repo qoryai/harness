@@ -7636,6 +7636,51 @@ test('questions: an option with a proposal needs an output and its item as about
     'proposal.\n  About is an output with no item.');
 });
 
+test('questions: an option titled Add <id>: adds an entry that the output lacks', () => {
+  const criteria = { type: 'acceptance-criteria', name: 'main' };
+  const CLOSED = 'The reply states that support is closed on 26 December.';
+  const option = (title, proposal = CLOSED) => ({ title, explanation: 'The criteria change.',
+    ...(proposal === null ? {} : { proposal }) });
+  const keep = { title: 'Keep the reply as it is', explanation: 'Nothing changes.' };
+  const add = (about, options) => questionsAfter((byId, data) => {
+    data.questions.push(q7({ about, options }));
+  });
+  const free = option('Add AC-5: "The closed day"');
+  const taken = option('Add AC-4: "The closed day"');
+  // A free id passes, with no item in about or beside one.
+  passes(add(criteria, [free, keep]));
+  passes(add({ ...criteria, item: 'ac-3' }, [free, keep]));
+  // The newest criteria have ac-4, with or without an item in about.
+  const used = 'Write a new id in the title of option 1 of q7.\n  acceptance-criteria main has ' +
+    'ac-4 already, and the option adds it.';
+  exactly(add(criteria, [taken, keep]), used);
+  exactly(add({ ...criteria, item: 'ac-3' }, [taken, keep]), used);
+  // An Add title with no proposal adds nothing that the check reads.
+  passes(add(criteria, [option('Add AC-4: "The closed day"', null), keep]));
+  // Every other option with a proposal still needs an item: one that changes an entry, and an
+  // Add title whose id has no form of an id of the criteria.
+  const noItem = 'Give about of q7 an output and its item: an option of it has a proposal.\n' +
+    '  About is an output with no item.';
+  exactly(add(criteria, [free, option('Close on 26 December')]), noItem);
+  exactly(add(criteria, [option('Add notes: "The closed day"'), keep]), noItem);
+  exactly(add({ work_item: true }, [free, keep]), 'Give about of q7 an output and its item: an ' +
+    'option of it has a proposal.\n  About is the work item.');
+  // A change of an entry that the criteria lack fails, as before.
+  exactly(add({ ...criteria, item: 'ac-9' }, [option('Close on 26 December'), keep]),
+    'Set about.item of q7 to an entry that acceptance-criteria main has.\n  It has no ac-9.');
+  // Once the criteria have the added entry, the stored question passes, and a new one fails.
+  const root = fixture(editCriteria((data) => { data.criteria.push(row('ac-5', CLOSED)); }));
+  const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
+  data.questions.push(q7({ about: criteria, options: [free, keep] }));
+  version(root, 'questions', 2, 'questions.json', data);
+  write(root, 'questions.json', data);
+  passes(push(root, 'questions'));
+  data.questions.push(q7({ id: 'q8', about: criteria, options: [free, keep] }));
+  write(root, 'questions.json', data);
+  exactly(push(root, 'questions'), 'Write a new id in the title of option 1 of q8.\n  ' +
+    'acceptance-criteria main has ac-5 already, and the option adds it.');
+});
+
 test('questions: an item of the criteria is one of the name that about is set to', () => {
   const root = fixture();
   const questions = path.join(root, 'questions.json');

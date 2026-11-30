@@ -303,6 +303,23 @@ test('a question about one criterion has that criterion as about', () => {
     'Give point p3 the output acceptance-criteria and its item, or neither.');
 });
 
+// The check of core reads an Add title for any output whose type has a reader of its ids,
+// such as the feedback, by the form of the option, not by the name of the type.
+test('an option titled Add <id>: on the feedback needs an id that the feedback lacks', () => {
+  const adding = (title) => (q) => {
+    delete q.about.item;
+    q.options[0] = { ...q.options[0], title, proposal: 'A button on every page.' };
+  };
+  const used = 'Write a new id in the title of option 1 of q5.';
+  const noItem = 'Give about of q5 an output and its item: an option of it has a proposal.';
+  const free = asked(adding('Add P4: "A button on every page"'));
+  assert.ok(!free.lines.some((line) => line === used || line === noItem), free.out);
+  const taken = asked(adding('Add P3: "A button on every page"'));
+  fails(taken, used);
+  assert.ok(taken.lines.includes('  feedback main has p3 already, and the option adds it.'),
+    taken.out);
+});
+
 test('two points with one question, or a question with an item and no output, fail', () => {
   const notes = [GD1, GD2];
   const twice = clone(ASKED);
