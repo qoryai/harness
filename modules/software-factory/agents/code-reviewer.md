@@ -109,7 +109,8 @@ These cases are no reason to stop:
 - A finding that only a person can settle is a finding: write it, with the severity that
   the definition of `blocking` sets. A review of a change has no route to a person.
 - A finding outside the area of this review: leave it out, because the reviewer of that
-  area writes it.
+  area writes it. On the fast track you are the one reviewer of review-a-small-change, and
+  no other reviewer writes it: write a finding on a test or on data too.
 
 ## Expected output
 

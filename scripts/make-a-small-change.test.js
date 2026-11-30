@@ -961,6 +961,9 @@ test('the review skill needs no build plan, no lock and no ledger, and sends no 
 
 test('code-reviewer confirms each changed text value and reports a change of behaviour with the prefix', () => {
   const text = agent('code-reviewer');
+  // The one reviewer of the fast track leaves no finding to a reviewer of another area.
+  contains(text, 'On the fast track you are the one reviewer of review-a-small-change, and no ' +
+    'other reviewer writes it: write a finding on a test or on data too.');
   contains(text, 'When `track` of the input file is `fast-track`, the change is a small change ' +
     'on the fast track');
   contains(text, 'Read `<start>/proposal/main/v<N>/proposal.md`');
