@@ -189,12 +189,12 @@ function working() {
   return dir;
 }
 
-// fakeQory returns { env, calls }: a PATH whose qory records each call in calls, and
-// QORY_RUN_ID when run is set. push prints the stored version, or exits with pushStatus and
-// the lines of refusal. pull copies server, when set, into store and prints store, or printed
-// when set; a pull with --version copies later in place of server when later is set. With
-// pullStatus a pull exits with that status. In a run, QORY_RUN_REPOSITORIES is repositories,
-// and with null it is not set; outside a run it is not set.
+// fakeQory returns { env, calls }: a PATH whose qory records each call in calls, and, when run is
+// set, QORY_RUN_ID and a harness home whose inputs.json has qory.run_id. push prints the stored
+// version, or exits with pushStatus and the lines of refusal. pull copies server, when set, into
+// store and prints store, or printed when set; a pull with --version copies later in place of
+// server when later is set. With pullStatus a pull exits with that status. In a run,
+// QORY_RUN_REPOSITORIES is repositories, and with null it is not set; outside a run it is not set.
 function fakeQory({ run = false, server = null, store = null, pushStatus = 0, refusal = [],
   pullStatus = 0, later = null, printed = null, repositories = 'example-org/shop' } = {}) {
   const bin = next('bin');
@@ -234,7 +234,7 @@ exit 9
   if (run) {
     env.QORY_HARNESS_HOME = path.join(bin, 'home');
     writeJson(path.join(env.QORY_HARNESS_HOME, 'inputs.json'), { qory: {
-      harness_extensions: {}, start_commits: [], start_artifacts: '' } });
+      run_id: 'run-1', harness_extensions: {}, start_commits: [], start_artifacts: '' } });
   }
   if (run && repositories !== null) env.QORY_RUN_REPOSITORIES = repositories;
   return { env, calls: () => (fs.existsSync(calls)
@@ -368,7 +368,8 @@ function furtherRun(root, work, commits, pulls = {}) {
   const qory = fakeQory({ run: true, ...pulls,
     repositories: ['example-org/shop', ...Object.keys(commits)].join(',') });
   writeJson(path.join(qory.env.QORY_HARNESS_HOME, 'inputs.json'), { qory: {
-    harness_extensions: {}, start_artifacts: root, start_commits: [{ path: work, commit: C1 },
+    run_id: 'run-1', harness_extensions: {}, start_artifacts: root,
+    start_commits: [{ path: work, commit: C1 },
       ...Object.entries(commits).map(([repository, commit]) => ({
         path: path.join(work, '.qory/repositories', repository), commit }))] } });
   return qory;
@@ -460,7 +461,7 @@ test('lock writes the step manifest of checks in two repositories, with the base
     const qory = furtherRun(root, work, {});
     qory.env.QORY_RUN_REPOSITORIES = `example-org/shop,${WEB}`;
     writeJson(path.join(qory.env.QORY_HARNESS_HOME, 'inputs.json'), { qory: {
-      harness_extensions: {}, start_artifacts: root, start_commits: commits } });
+      run_id: 'run-1', harness_extensions: {}, start_artifacts: root, start_commits: commits } });
     const lacking = lock(root, work, draft, qory);
     exitsWith(lacking, 3);
     assert.deepEqual(lacking.lines.slice(0, 2), [`Report to a member: inputs.json lists no ` +
@@ -531,14 +532,14 @@ test('lock gives the step manifest the limit of the targeted checks and the plan
   // Result file that the plan does not have.
   const root = plansUpTo(artifacts(), 1);
   const qory = homeRun(root);
-  writeJson(path.join(qory.env.QORY_HARNESS_HOME, 'inputs.json'), { qory: {
+  writeJson(path.join(qory.env.QORY_HARNESS_HOME, 'inputs.json'), { qory: { run_id: 'run-1',
     harness_extensions: { 'software-factory': { command_limits_minutes: { targeted_checks: 12 } } },
     start_commits: [], start_artifacts: root } });
   const result = lock(root, working(), DRAFT, qory);
   exitsWith(result, 0);
   assert.equal(readJson(result.file).step_manifest.steps[0].minutes, 12);
   // A limit that the settings break stops the lock with the fix of the setting.
-  writeJson(path.join(qory.env.QORY_HARNESS_HOME, 'inputs.json'), { qory: {
+  writeJson(path.join(qory.env.QORY_HARNESS_HOME, 'inputs.json'), { qory: { run_id: 'run-1',
     harness_extensions: { 'software-factory': { command_limits_minutes: { targeted_checks: 61 } } },
     start_commits: [], start_artifacts: root } });
   const over = lock(root, working(), DRAFT, qory);
@@ -566,7 +567,7 @@ function verifyOf(root, work) {
   const qory = fakeQory({ run: true, store: root });
   const steps = next('steps');
   writeJson(path.join(qory.env.QORY_HARNESS_HOME, 'inputs.json'), { qory: {
-    harness_extensions: {}, start_artifacts: '', start_commits: [{ path: work,
+    run_id: 'run-1', harness_extensions: {}, start_artifacts: '', start_commits: [{ path: work,
       commit: childProcess.execFileSync('git', ['-C', work, 'rev-parse', 'HEAD'],
         { encoding: 'utf8' }).trim() }],
     review_session: { reports: next('reports') }, step_results: steps } });
@@ -609,7 +610,7 @@ test('run locked in Verify reads the step manifest that lock writes', () => {
     command: 'npm test -- checks/second.check.ts', failed_with: 1 });
   // The lock runs in a run whose settings give the targeted checks 12 minutes.
   const locking = homeRun(root);
-  writeJson(path.join(locking.env.QORY_HARNESS_HOME, 'inputs.json'), { qory: {
+  writeJson(path.join(locking.env.QORY_HARNESS_HOME, 'inputs.json'), { qory: { run_id: 'run-1',
     harness_extensions: { 'software-factory': { command_limits_minutes: { targeted_checks: 12 } } },
     start_commits: [], start_artifacts: root } });
   const locked = lock(root, work, draft, locking);
@@ -844,7 +845,7 @@ function homeRun(artifacts) {
   const home = next('home');
   fs.mkdirSync(home, { recursive: true });
   if (artifacts !== null) {
-    writeJson(path.join(home, 'inputs.json'), { qory: { harness_extensions: {},
+    writeJson(path.join(home, 'inputs.json'), { qory: { run_id: 'run-1', harness_extensions: {},
       start_commits: [], start_artifacts: artifacts } });
   }
   qory.env.QORY_HARNESS_HOME = home;
@@ -884,11 +885,12 @@ test('lock in a run records the build plan of qory.start_artifacts, not of the s
   assert.deepEqual(other.lines.slice(0, 2), ['Report to a member: the bytes of build-plan ' +
     'version 2 differ from index.json.', `  Its build-plan.md has the SHA-256 ` +
     `${sha(planText(3)).slice(0, 12)}, and index.json lists ${sha(planText(2)).slice(0, 12)}.`]);
-  // No inputs.json in the harness home stops the lock with its fix.
+  // No inputs.json in the harness home is no run, though QORY_RUN_ID is set: the lock reads
+  // the artifact folder, here with a forged SHA-256.
   const homeless = lock(root, working(), DRAFT, homeRun(null));
   exitsWith(homeless, 3);
-  assert.equal(homeless.lines[0], 'Run lock in a run that Qory Apiary dispatched: this run has ' +
-    'no inputs from Qory Apiary.');
+  assert.equal(homeless.lines[0], 'Report to a member: the bytes of build-plan version 3 ' +
+    'differ from index.json.');
 });
 
 test('lock reports a draft with a bad commit first, and writes no step manifest', () => {
@@ -1477,7 +1479,17 @@ test('in a run with no QORY_RUN_REPOSITORIES, lock and lock --verify exit 3', ()
     assert.deepEqual(verified.lines.slice(0, 2), [NO_LIST('lock --verify'), value]);
   }
   assert.ok(NO_LIST('lock --verify').length <= 100);
-  // Outside a run, with no QORY_RUN_ID, the test of repository is left out, as before.
+  // The run is the qory.run_id of the home: with it and no QORY_RUN_ID the list binds, and
+  // with QORY_RUN_ID and a home with no run_id it does not.
+  const unset = fakeQory({ run: true, repositories: null });
+  delete unset.env.QORY_RUN_ID;
+  assert.deepEqual(lock(artifacts(), working(), DRAFT, unset).lines.slice(0, 2),
+    [NO_LIST('lock'), '  QORY_RUN_REPOSITORIES is not set.']);
+  const decoyed = fakeQory({ run: true, repositories: null });
+  writeJson(path.join(decoyed.env.QORY_HARNESS_HOME, 'inputs.json'), { qory: {
+    harness_extensions: {}, start_commits: [], start_artifacts: '' } });
+  assert.notEqual(lock(artifacts(), working(), DRAFT, decoyed).lines[0], NO_LIST('lock'));
+  // Outside a run, with no qory.run_id, the test of repository is left out, as before.
   const work = working();
   const shop = path.join(work, '.qory/repositories/example-org/shop');
   writeJson(path.join(shop, CHECK_PATH), CHECK_TEXT);
@@ -1934,7 +1946,8 @@ test('lock --verify takes the Result file and keep from the lock where its plan 
   const run = (startArtifacts) => {
     const qory = fakeQory({ run: true, server, store: next('store') });
     writeJson(path.join(qory.env.QORY_HARNESS_HOME, 'inputs.json'), { qory: {
-      harness_extensions: {}, start_commits: [], start_artifacts: startArtifacts } });
+      run_id: 'run-1', harness_extensions: {}, start_commits: [],
+      start_artifacts: startArtifacts } });
     return verify(server, working(), [], qory);
   };
   exitsWith(run(artifacts({ plan: false })), 0);

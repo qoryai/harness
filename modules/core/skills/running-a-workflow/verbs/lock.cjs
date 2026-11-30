@@ -116,7 +116,7 @@ const PROBLEM_LINES = 5;
 // for verb, `lock`, `lock --verify` or `step end`. A problem that is not a list of 1 to
 // PROBLEM_LINES lines is a defect of def: it exits 3.
 function filesOf(io, def, data, verb) {
-  const files = def.lock.files(data, io.env || {}, verb);
+  const files = def.lock.files(data, io.env || {}, verb, io);
   if (!Array.isArray(files) || !files.every((file) => isObject(file) &&
     typeof file.folder === 'string' && typeof file.path === 'string' && isObject(file.entry))) {
     return null;

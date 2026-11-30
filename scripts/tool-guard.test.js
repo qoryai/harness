@@ -34,6 +34,7 @@ const decide = (args) => guardModule.decide({ runFolder: RUN_FOLDER, ...args });
 
 let folders = 0;
 const next = (name) => path.join(tmp, `${name}-${++folders}`);
+const composed = require('./composed-home.js');
 const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
 
 const CHECK_PATH = 'checks/corrected-reply.check.ts';
@@ -447,8 +448,8 @@ function liftStore({ v1 = [AC1, AC4], v2 = [AC1, AC4_NEW], v2By = 'person', appr
 // liftCase returns { dir, a, b, helper, call } for a new working folder, with the files of the
 // checks and the store of liftStore, which qory pulls into .qory/artifacts, as qory does; that
 // folder has a copy of the whole store first, as earlier pulls and an agent can leave it.
-// call(input, runtime, env) runs the guard with the lock read from that store, as in a run, and
-// no file of change mode exists.
+// call(input, runtime, env) runs the guard with the lock read from that store, as in a run, from
+// a harness home of a run, and no file of change mode exists.
 function liftCase(options = {}, pulls = {}) {
   const dir = working();
   for (const file of [OTHER_PATH, HELPER_PATH]) {
@@ -458,8 +459,13 @@ function liftCase(options = {}, pulls = {}) {
   fs.cpSync(from, path.join(dir, '.qory', 'artifacts'), { recursive: true });
   const env = { ...RUN, ...fakeQory(from, 0, { typed: true,
     into: path.join(dir, '.qory', 'artifacts'), ...pulls }) };
+  // The guard starts from a harness home of a run, whose inputs.json has the run's ID, which
+  // the lift reads: QORY_RUN_ID alone makes the hook run, not the lift pull.
+  const home = next('home');
+  composed.runHome(home);
   const call = (input, runtime = 'claude', extra = {}, more = {}) => decide({
-    input: { ...input, cwd: dir }, env: { ...env, ...extra }, runtime, root: dir, ...more });
+    input: { ...input, cwd: dir }, env: { ...env, ...extra }, runtime, root: dir,
+    script: path.join(home, 'hooks', 'tool-guard.cjs'), ...more });
   return { dir, a: path.join(dir, CHECK_PATH), b: path.join(dir, OTHER_PATH),
     helper: path.join(dir, HELPER_PATH), call, from, store: path.join(dir, '.qory', 'artifacts') };
 }
@@ -922,6 +928,23 @@ test('a budget moves its deadline by the time of a wait, up to its cap, and read
   twice(1, true);
   twice.waiting(() => { clock.at += 300; });
   assert.throws(() => twice(1, true));
+});
+
+test('the lift pulls the criteria only when inputs.json of the harness home has a run ID', () => {
+  // Catches: a lift that takes QORY_RUN_ID, which the hook needs to run, as the run's ID that
+  // makes it pull the criteria.
+  for (const qory of [null, { run_id: '' }]) {
+    const log = path.join(working(), 'pulls.log');
+    const bare = liftCase({}, { log });
+    const home = next('home');
+    if (qory) composed.runHome(home, qory);
+    else composed.compose(home);
+    const script = path.join(home, 'hooks', 'tool-guard.cjs');
+    bare.call(writeOf(bare.a), 'claude', {}, { script });
+    const pulls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : [];
+    assert.ok(!pulls.some((one) => one.startsWith('artifact pull acceptance-criteria')),
+      JSON.stringify(pulls));
+  }
 });
 
 test('the guard pulls only what the target needs, and gives a writer the command to run again', () => {

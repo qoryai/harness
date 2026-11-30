@@ -559,15 +559,16 @@ module.exports = (lib) => {
   // Only lock, lock --verify and step end call it. The push check of the type (checks.cjs
   // push) does not test `repository`: qory runs it outside the session, with no
   // QORY_RUN_REPOSITORIES, and its inputs.json has no list of the run's repositories. Verify's
-  // `lock --verify --version <N>` is the test that binds. So in a run, when QORY_RUN_ID is
-  // set, a list that is not set, is empty or has an empty first entry exits 3, and only
-  // outside a run is the test left out. Only qory sets the list, so the line sends the session
-  // to a member. verb is `lock`, `lock --verify` or `step end`.
-  function lockedFiles(data, env = {}, verb = 'lock') {
+  // `lock --verify --version <N>` is the test that binds. So in a run, when inputs.json in the
+  // harness home of io has qory.run_id (runId of lib/start.cjs), a list that is not set, is
+  // empty or has an empty first entry exits 3, and only outside a run, or with no io, is the
+  // test left out; QORY_RUN_ID counts for nothing. Only qory sets the list, so the line sends
+  // the session to a member. verb is `lock`, `lock --verify` or `step end`.
+  function lockedFiles(data, env = {}, verb = 'lock', io = null) {
     if (!isObject(data) || !Array.isArray(data.checks)) return null;
     if (data.support !== undefined && !Array.isArray(data.support)) return null;
     const listed = runRepositories(env);
-    if (listed === null && env.QORY_RUN_ID) {
+    if (listed === null && io && starts.runId(io, verb)) {
       throw new Missing('Report to a member: the run has no list of its repositories, so ' +
         `${verb} cannot check them.`, [env.QORY_RUN_REPOSITORIES === undefined
         ? 'QORY_RUN_REPOSITORIES is not set.'
@@ -891,10 +892,10 @@ module.exports = (lib) => {
   // lockedFiles reads; names, that name by the `repository` of the lock; and whether
   // lockedFiles stops on a file, such as one whose `repository` is the run's repository.
   // Outside a run the name is the `repository` of the lock.
-  function homesOf(data, env, verb) {
+  function homesOf(data, env, verb, io) {
     const homes = new Map();
     const names = new Map();
-    const files = lockedFiles(data, env, verb) || [];
+    const files = lockedFiles(data, env, verb, io) || [];
     for (const file of files.filter((one) => one.entry.repository !== undefined)) {
       const name = file.folder.slice(FURTHER.length + 1);
       homes.set(name, file.folder);
@@ -938,7 +939,7 @@ module.exports = (lib) => {
     const { resultFile, cells } = planInputs(plan, number, top);
     const limit = limits({ inputs, top, env: io.env });
     if (limit.problem) throw new Missing(limit.problem, limit.more, limit.listed);
-    const { homes, names } = homesOf(data, io.env || {}, 'lock');
+    const { homes, names } = homesOf(data, io.env || {}, 'lock', io);
     const bases = new Map();
     for (const [repository, folder] of homes) {
       if (!start.commits) {
@@ -965,8 +966,9 @@ module.exports = (lib) => {
   // recordPlan sets build_plan of data, the draft of the lock, to { version, sha256 }: the
   // newest build-plan version N that a store has pulled, and the SHA-256 of its file that
   // index.json of that store lists, and step_manifest to the manifest of writeManifest. In a
-  // run, the store is the folder of qory.start_artifacts in $QORY_HARNESS_HOME/inputs.json
-  // (homeStart), which qory pulled at the start, so that an index.json that an agent rewrites
+  // run, whose inputs.json in the harness home has qory.run_id (runId of lib/start.cjs), the
+  // store is the folder of qory.start_artifacts in that file (homeStart), which qory pulled at
+  // the start, so that an index.json that an agent rewrites
   // in the artifact folder root counts for nothing; outside a run it is root. A run whose
   // start_artifacts is "", or a store with no build plan, exits 3: the step manifest needs
   // the plan. put_back.keep of the step manifest has the files that the Files cells of
@@ -978,7 +980,7 @@ module.exports = (lib) => {
     let store = root;
     let start = { commits: null, artifacts: null };
     let inputs;
-    if (io.env && io.env.QORY_RUN_ID) {
+    if (starts.runId(io, 'lock')) {
       ({ start, inputs } = starts.homeStart(io, undefined, undefined, 'lock'));
       store = start.artifacts;
     }
@@ -1025,7 +1027,7 @@ module.exports = (lib) => {
   // lacks it: the folder of qory.start_artifacts in a run, which qory pulled at the start and
   // no agent writes, and the artifact folder outside a run.
   function planOf(io, number) {
-    if (!(io.env && io.env.QORY_RUN_ID)) return lib.planAt(lib.artifactFolder(io), io, number);
+    if (!starts.runId(io, 'lock --verify')) return lib.planAt(lib.artifactFolder(io), io, number);
     const { start } = starts.homeStart(io, undefined, undefined, 'lock --verify');
     if (start.artifacts === null) return null;
     const pinned = starts.planIo(io, undefined, start);
@@ -1047,7 +1049,7 @@ module.exports = (lib) => {
   function verifyManifest(data, io) {
     const stored = data.step_manifest;
     // A file that lockedFiles stops on has its finding, and the manifest adds nothing to it.
-    const { homes, names, blocked } = homesOf(data, io.env || {}, 'lock --verify');
+    const { homes, names, blocked } = homesOf(data, io.env || {}, 'lock --verify', io);
     if (blocked) return [];
     if (!isObject(stored)) {
       return [[`${AGAIN}the lock has no step manifest.`,
@@ -1180,7 +1182,7 @@ module.exports = (lib) => {
   // when that list needs a version that no pull returned, or the target differs, nothing
   // lifts. A pull that fails throws. Outside a run, the artifact folder is the store.
   function targetOf(io) {
-    const inRun = Boolean(io.env && io.env.QORY_RUN_ID);
+    const inRun = Boolean(starts.runId(io, 'lock'));
     const pulled = new Set();
     const pull = (type, number) => {
       const dir = lockReader.pull(io, type, number, 'write');

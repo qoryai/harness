@@ -25,7 +25,8 @@
 // files, else the model of the settings.json in the plugin folder or beside it, else unknown;
 // on Codex, the model of their agents/<agent>.toml, else of config.toml; as lib/models.cjs
 // reads them.
-// It exits 3 outside a run, with no QORY_RUN_ID, where nothing can be pulled.
+// It exits 3 outside a run, where nothing can be pulled: with no qory.run_id in inputs.json of
+// the harness home, whatever QORY_RUN_ID is. A record counts only with that run ID.
 'use strict';
 
 const fs = require('node:fs');
@@ -199,7 +200,8 @@ module.exports = (lib) => {
   }
 
   function run(io, version) {
-    if (!io.env.QORY_RUN_ID) {
+    const runId = starts.runId(io, 'matrix');
+    if (!runId) {
       throw new Missing('Run matrix in a run, where QORY_RUN_ID is set.\nWithout a run, no ' +
         'record of run locked is one that Verify made.');
     }
@@ -257,18 +259,18 @@ module.exports = (lib) => {
     const steps = stepResults(io, number);
     const unproven = (one, pass) => steps.reason ||
       secondRuns.unproven(steps.folder, one, pass);
-    const newest = secondRuns.firstRun(root, number, commit, io.env.QORY_RUN_ID);
+    const newest = secondRuns.firstRun(root, number, commit, runId);
     const firstWhy = newest && unproven(newest, 'first');
     const record = firstWhy ? null : newest;
     const latest = record &&
-      secondRuns.secondRun(root, record, number, commit, io.env.QORY_RUN_ID);
+      secondRuns.secondRun(root, record, number, commit, runId);
     const secondWhy = latest && unproven(latest, 'second');
     const second = secondWhy ? null : latest;
     // The bases of second are computed again once, for the first met criterion that rests on
     // it.
     let distrust;
     const runs = { second, linked: record
-      ? secondRuns.linkedRuns(root, record, number, commit, io.env.QORY_RUN_ID)
+      ? secondRuns.linkedRuns(root, record, number, commit, runId)
         .filter((one) => !unproven(one, 'second')) : [],
     read: () => {
       if (distrust === undefined) distrust = secondRuns.readOf(io, second, number, top);

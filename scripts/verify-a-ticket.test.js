@@ -402,7 +402,7 @@ function work({ records = [], ledger = null, evidence = {}, plugin = layout(), f
       sha256: crypto.createHash('sha256').update(lockText).digest('hex'), ...source });
   }
   if (home) {
-    write(path.join(harness, 'inputs.json'), { qory: { harness_extensions: {},
+    write(path.join(harness, 'inputs.json'), { qory: { run_id: 'run_1', harness_extensions: {},
       start_commits: [{ path: dir, commit }], start_artifacts: '', step_results: steps,
       ...start } });
   }
@@ -538,6 +538,23 @@ test('matrix: a green locked check is met, and a demo with film or pictures name
   assert.deepEqual(recordOf(wk), { commit: wk.commit, lock: 1,
     matrix: doc.matrix.map(({ criterion, state }) => ({ criterion, state })),
     not_verified: [] });
+});
+
+test('matrix: the run ID is qory.run_id of the home, never QORY_RUN_ID', () => {
+  // Catches: records counted by a run ID that an agent sets on its command with QORY_RUN_ID.
+  const records = [{ checks: [check('ac-4', 'green')] }];
+  const decoyed = work({ records, evidence: DEMO_1 });
+  const got = matrix(decoyed, { QORY_RUN_ID: 'run_decoy' });
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.equal(stateOf4(decoyed), 'met');
+  // The records of run_1 count for nothing in run_2, though QORY_RUN_ID is run_1, and with no
+  // QORY_RUN_ID the run is still run_2.
+  for (const env of [{ QORY_RUN_ID: 'run_1' }, { QORY_RUN_ID: '' }]) {
+    const other = work({ records, evidence: DEMO_1, start: { run_id: 'run_2' } });
+    const counted = matrix(other, env);
+    assert.equal(counted.status, 0, counted.out + counted.err);
+    assert.equal(stateOf4(other), null, JSON.stringify(env));
+  }
 });
 
 test('matrix: a failed locked check or a failed demo is not met, and the draft passes check', () => {
@@ -778,7 +795,7 @@ test('matrix: a second run whose base differs from the start of the run is not v
     const wk = work({ ...green, lock });
     fs.mkdirSync(path.join(wk.dir, further), { recursive: true });
     const { commit } = wk;
-    write(path.join(wk.home, 'inputs.json'), { qory: { harness_extensions: {},
+    write(path.join(wk.home, 'inputs.json'), { qory: { run_id: 'run_1', harness_extensions: {},
       start_commits: [{ path: wk.dir, commit }, { path: path.join(wk.dir, further),
         commit: startOf }], start_artifacts: '', step_results: wk.steps } });
     // The record of the second run, the newest, read base for the further repository.
@@ -795,12 +812,10 @@ test('matrix: a second run whose base differs from the start of the run is not v
   const moved = withWeb(OTHER, 'b'.repeat(40));
   assert.equal(matrix(moved).status, 0);
   assert.equal(reasonOf4(moved), OTHER_BASE);
-  // No inputs.json in the harness home: no record can be checked.
+  // No inputs.json in the harness home is no run, so matrix checks no record.
   const homeless = work({ ...green, home: false });
-  assert.equal(matrix(homeless).status, 0);
-  assert.match(reasonOf4(homeless), new RegExp('^No record of run locked can be checked ' +
-    'against the step results of the run: \\S*inputs\\.json" does not exist, so the start ' +
-    'of the run is unknown\\.$'));
+  assert.equal(matrix(homeless).status, 3);
+  assert.ok(!fs.existsSync(path.join(homeless.store, 'verification.json')));
 });
 
 test('matrix: a record whose result is not in the step results counts for nothing', () => {
@@ -1116,9 +1131,14 @@ test('matrix: it refuses a lock version that is not the approved one', () => {
 
 test('matrix: it needs a run, the flag --version with a number, and approved criteria', () => {
   const wk = work();
-  const outside = matrix(wk, { QORY_RUN_ID: '' });
-  assert.equal(outside.status, 3, outside.out + outside.err);
-  assert.equal(outside.lines[0], 'Run matrix in a run, where QORY_RUN_ID is set.');
+  // A home whose inputs.json has no qory.run_id is no run, though QORY_RUN_ID is set.
+  for (const runId of [undefined, '', 7]) {
+    const outside = matrix(work({ start: { run_id: runId } }));
+    assert.equal(outside.status, 3, outside.out + outside.err);
+    assert.equal(outside.lines[0], 'Run matrix in a run, where QORY_RUN_ID is set.');
+  }
+  assert.equal(matrix(work({ home: false })).lines[0], 'Run matrix in a run, where QORY_RUN_ID ' +
+    'is set.');
   assert.ok(!fs.existsSync(path.join(wk.store, 'verification.json')));
   for (const argv of [['matrix'], ['matrix', '--version'], ['matrix', '--version', '0'],
     ['matrix', '--version', 'x'], ['matrix', '1']]) {

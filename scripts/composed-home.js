@@ -57,15 +57,23 @@ function pluginOf(env, fallback) {
   return typeof home === 'string' && path.isAbsolute(home) ? compose(home) : fallback;
 }
 
-// decoy composes folder as a home with an inputs.json whose qory is decoyQory, for a
-// QORY_HARNESS_HOME that names another home than the one that the script starts from, and
-// returns the folder.
-function decoy(folder, decoyQory = {}) {
-  compose(folder);
+// runHome composes folder as the home of a session in a run, with an inputs.json whose
+// qory has run_id run_1 and the members of qory, as qory writes it, and returns the plugin
+// folder <folder>/modules/core.
+function runHome(folder, qory = {}) {
+  const plugin = compose(folder);
   fs.writeFileSync(path.join(folder, 'inputs.json'), JSON.stringify({ qory: {
-    run_id: 'run_decoy', harness_extensions: {}, start_commits: [], start_artifacts: '',
-    ...decoyQory } }));
+    run_id: 'run_1', harness_extensions: {}, start_commits: [], start_artifacts: '',
+    ...qory } }));
+  return plugin;
+}
+
+// decoy composes folder as a home with an inputs.json whose qory has run_id run_decoy and the
+// members of decoyQory, for a QORY_HARNESS_HOME that names another home than the one that the
+// script starts from, and returns the folder.
+function decoy(folder, decoyQory = {}) {
+  runHome(folder, { run_id: 'run_decoy', ...decoyQory });
   return folder;
 }
 
-module.exports = { compose, linkPlugin, pluginAt, pluginOf, decoy, MODULES };
+module.exports = { compose, linkPlugin, pluginAt, pluginOf, runHome, decoy, MODULES };

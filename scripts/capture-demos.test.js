@@ -13,14 +13,16 @@ const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
-// A run of Build sets QORY_RUN_ID, which changes where the verbs read the build plan from.
-// Only the tests of a run set it.
+// A run of Build has qory.run_id in inputs.json of the harness home, which changes where the
+// verbs read the build plan from; QORY_RUN_ID counts for nothing. Only the tests of a run
+// start from such a home.
 delete process.env.QORY_RUN_ID;
 
 const MODULES = path.join(__dirname, '../modules');
 const PLUGIN = path.join(MODULES, 'core');
 const SKILL = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
 const { main } = require(path.join(PLUGIN, 'skills/running-a-workflow/checks.cjs'));
+const composed = require('./composed-home.js');
 const filmVerb = require(path.join(SKILL, 'verbs/film.cjs'));
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'capture-demos-test-')));
@@ -605,13 +607,19 @@ test('preflight: the points of two failed calls are all removed by a call that p
 test('film, preflight and demo run in a run read the build plan of qory.start_artifacts only', () => {
   const ffmpeg = sized(100);
   const here = checkout([script('scenario-1')]);
-  here.deps.env = { ...process.env, QORY_RUN_ID: 'run-1' };
-  here.deps.preflight = { ...here.deps.preflight, runner: FAKE_RUNNER, ffmpegs: [ffmpeg.file],
-    filmLimit: MIB };
+  // The session starts from the home of a run, whose inputs.json has a run ID and no start
+  // artifacts; a QORY_RUN_ID alone makes no run.
+  const outside = { ...here.deps, env: { ...process.env, QORY_RUN_ID: 'run-1' },
+    preflight: { ...here.deps.preflight, runner: FAKE_RUNNER, ffmpegs: [ffmpeg.file],
+      filmLimit: MIB } };
+  here.deps = { ...outside, env: { ...process.env }, plugin: composed.runHome(next('home')) };
   fs.mkdirSync(path.join(here.root, '.demo'));
   fs.writeFileSync(path.join(here.root, '.demo', 'scenario-1.json'),
     JSON.stringify(script('scenario-1')));
   const verbs = [['film', 'scenario-1'], ['preflight'], ['demo', 'run', 'scenario-1']];
+  // Outside a run, with QORY_RUN_ID set, --artifacts is read.
+  const read = call(['film', 'scenario-1', '--artifacts', here.plan], outside);
+  assert.equal(read.status, 0, read.out + read.err);
   // With no --inputs, even with --artifacts, no verb reads a plan.
   for (const verb of verbs) {
     const done = call([...verb, '--artifacts', here.plan], here.deps);

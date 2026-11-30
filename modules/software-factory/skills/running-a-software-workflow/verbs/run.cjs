@@ -10,9 +10,10 @@
 // a step container before the session, and again in a copy with the unlisted files beside the
 // checks as on their base commit, and writes the results to the folder of qory.step_results.
 // There `run locked` judges the first results, and `run locked --second-run` the second
-// (lib/second-run.cjs), and no check runs in the session. In a run, run locked reads the start
-// of the run only from $QORY_HARNESS_HOME/inputs.json (lib/start.cjs, homeStart), with or
-// without --second-run, as it does in a review session with no QORY_RUN_ID. A session whose
+// (lib/second-run.cjs), and no check runs in the session. In a run, whose inputs.json in the
+// harness home has qory.run_id (lib/start.cjs, runId), run locked reads the start of the run
+// only from that file (homeStart), with or without --second-run, as it does in a review
+// session with no run ID. QORY_RUN_ID counts for nothing. A session whose
 // inputs.json has qory.review_session, as Verify's has, and no qory.step_results exits 3, and
 // in a review session run targeted, lint, types and build exit 3. Under the rule of
 // lib/branch-commits.cjs, every kind exits 3 off the base, after the stops of a review
@@ -100,14 +101,14 @@ module.exports = (lib) => {
     return null;
   }
 
-  // In a review session, whose $QORY_HARNESS_HOME/inputs.json or file of --inputs has
-  // qory.review_session or qory.step_results, with QORY_RUN_ID set or not, no kind starts a
+  // In a review session, whose inputs.json in the harness home or file of --inputs has
+  // qory.review_session or qory.step_results, in a run or not, no kind starts a
   // command from the checkout: targeted, lint, types and build exit 3, and run locked reads
   // the step results, from the home copy only.
   function run(io, kind, paths, given, artifacts, again = false) {
     const member = starts.reviewOf(io, kind === 'locked' ? 'run locked' : `run ${kind}`);
     if (member && kind !== 'locked') throw starts.inReview(kind, member);
-    const fromHome = kind === 'locked' && (io.env.QORY_RUN_ID || member);
+    const fromHome = kind === 'locked' && (starts.runId(io, 'run locked') || member);
     const read = fromHome ? null : starts.readStart(io.cwd, given, io.env);
     if (read && read.review && kind !== 'locked') throw starts.inReview(kind, read.review, true);
     // A review session with no step results ends on NO_STEPS before the rule: its run locked
@@ -294,7 +295,7 @@ module.exports = (lib) => {
     const record = newRecord(lib.artifactFolder(io));
     const values = secrets.secretValues(io.env);
     const base = {
-      verb: 'run', kind: 'locked', run_id: io.env.QORY_RUN_ID || null, criteria,
+      verb: 'run', kind: 'locked', run_id: starts.runId(io, 'run locked'), criteria,
       lock: lock.version.number, commit: work.commit,
       clean: changed.length === 0 && dirty.length === 0 && !work.excluded,
       build_plan: plan ? plan.version
@@ -590,7 +591,7 @@ module.exports = (lib) => {
   function runAgain({ io, lock, record, work, where, folders, done, ...ran }) {
     const values = ran.values;
     const shown = (file) => secrets.shown(file, values);
-    const runId = io.env.QORY_RUN_ID || null;
+    const runId = starts.runId(io, 'run locked --second-run');
     const first = secondRuns.firstRun(lib.artifactFolder(io), lock.number, work.commit, runId);
     const extra = { ...ran.limited, ...(first ? { first: first.id } : {}) };
     // stop ends the call with no check run: each Tests criterion is not verified, for reason.

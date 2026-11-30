@@ -2644,6 +2644,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   named another `inputs.json`, with other step results, start commits and build plans.
   This covers `run`, `probe`, `matrix`, `lock`, `lock --verify`, `preflight`, `demo run`,
   `film` and the rule of Build's commits.
+- The same verbs take the run's ID from `qory.run_id` of that `inputs.json`, never from
+  `QORY_RUN_ID`. The ID decides whether the call is in a run: whether `matrix` runs and
+  which records of `run locked` it counts, the `run_id` of each record, whether `lock` needs
+  `QORY_RUN_REPOSITORIES` and reads the build plan of `qory.start_artifacts`, whether
+  `preflight`, `demo run` and `film` read the build plan only from the start of the run, and
+  whether `changes` and the lift of locked files for the acceptance check writer pull the
+  criteria. Before, an agent that set `QORY_RUN_ID` on its command chose the run, or left
+  it. With no home, or no `qory.run_id`, the verbs work as outside a run.
 - The descriptions of 14 skills, such as `workflow-implement-changes`, are in double quotes,
   so their front matter parses as strict YAML, and GitHub shows it as a table. Before, a
   `: ` in the plain value stopped the parse, and GitHub showed "Error in user YAML". Rule 15
