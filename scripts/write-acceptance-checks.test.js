@@ -761,7 +761,8 @@ function relocked() {
   writeChecks(w, first);
   assert.equal(lockChecks(w, first).locked.status, 0);
   const before = startOf(w);
-  const plan = PLAN.replace('| targeted | `node check-runner.cjs` |', `| targeted | \`${QUIET}\` |`);
+  const plan = PLAN.replace('| targeted | `node check-runner.cjs` |',
+    `| targeted | \`${QUIET}\` |`);
   assert.notEqual(plan, PLAN);
   version(w.store, 'build-plan', 2, 'build-plan.md', plan);
   listVersion(path.join(w.store, 'index.json'), 'build-plan', 2, first.run,
@@ -787,7 +788,7 @@ test('changes and lock read the same build plan in a later session of the run', 
   // With the start artifacts of a session that started before the plan was pushed, lock
   // writes the commands of build plan version 1, and the push check stops them.
   // The stub prints every line of the push check, its last line too, where qory prints only
-  // the findings below its own line, so this call does not watch the first lines.
+  // the findings below its error line, so this call does not watch the first lines.
   copy();
   const stale = session(next, { firstLine: () => {} })('lock', draft, '--inputs', first);
   assert.equal(stale.status, 1, stale.out);
@@ -847,7 +848,7 @@ function relockSession(next, call, edit = () => {}) {
   return { locked, ended: call('end', next.artifacts, '--inputs', next.inputs) };
 }
 
-test('a session locks again with the commands of a newer plan, past the tool guard and the end check', () => {
+test('a relock with a newer plan passes the tool guard and the end check', () => {
   const { w, next, call } = relocked();
   assert.deepEqual(call('changes').lines[0], 'Commands to lock again: ac-1, ac-2.');
   const { locked, ended } = relockSession(next, call);
