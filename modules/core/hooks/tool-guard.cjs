@@ -1177,15 +1177,29 @@ function plainRedirects(text) {
 // reads it, as its braces: chec(k|x)s as chec{k,x,}s. A ( after =, <, > or $ starts a command
 // of zsh or an array, as in =(ls), <(ls), $(ls) or a=(b), and stays. zshCloses finds the ) of
 // each ( in one pass, so that a command of many (, as in a minified script, takes time in its
-// length, not in its square.
+// length, not in its square. A ( in quotes or after a backslash is text: zsh reads no glob
+// there, as in python3 -c "f(a)".
 function zshGroups(text) {
   if (!text.includes('(')) return text;
   const closes = reportsGuard.zshCloses(text);
+  const quoted = new Set();
+  let quote = null;
+  for (let at = 0; at < text.length; at += 1) {
+    const ch = text[at];
+    if (quote === "'") {
+      if (ch === "'") quote = null;
+    } else if (ch === '\\') {
+      at += 1;
+      if (quote === null && text[at] === '(') quoted.add(at);
+    } else if (ch === quote) quote = null;
+    else if (quote === null && (ch === "'" || ch === '"')) quote = ch;
+    if (quote !== null && text[at] === '(') quoted.add(at);
+  }
   const parts = [];
   let from = 0;
   for (const at of [...closes.keys()].sort((a, b) => a - b)) {
     const before = text[at - 1];
-    if (at < from || /[=<>$]/.test(before || '')) continue;
+    if (at < from || quoted.has(at) || /[=<>$]/.test(before || '')) continue;
     const group = reportsGuard.zshGroup(text, at,
       before !== undefined && !/[\s;&|()`]/.test(before), closes);
     if (group === null) continue;
