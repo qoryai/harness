@@ -4138,7 +4138,7 @@ replacement is a check of the list against the group in `findings round`.
   report that repeats or closes a finding of another role counts as no report.
 - **Not built yet.** These parts are not built yet:
   - the run of the `locked` row of the build plan: qory is to run it after the session as it
-    runs `full`, and at qory `05ef56eb` `FullRow` reads only the `full` row;
+    runs `full`, and at qory `688b3fdd` `FullRow` reads only the `full` row;
   - the run of the loop of Build, which Apiary runs;
   - `qory.review_session.outputs` in the `inputs.json` of the session: the outputs that
     passed the check of their schema, inline, keyed by type, with the title and the text of
@@ -5287,7 +5287,7 @@ track with no kind are the standard track, the stricter check. So when the track
 work item becomes standard, the approved proposal still has the fast track, and the commits
 are judged by the build plan. The fast track has two ids: `track` of `short-path.json` is
 `fast`, the id of "Fast track" in `## Track`, and the member `track` of `inputs.json` is
-`fast-track`, the id of the process.
+`fast-track`, the id of the track "Fast track" in `tracks` of `process.yaml`.
 
 `prove` is the one entry point of the proof, and these calls run it:
 
