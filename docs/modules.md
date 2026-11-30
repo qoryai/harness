@@ -5071,8 +5071,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   plans come from it. A home copy that is a link or no regular file exits 3 with "Run run
   locked in a run that Qory Apiary dispatched: this run has no inputs from Qory Apiary." and
   the cause, and a start from a plugin folder in no home exits 3 with the line of `runId`.
-  qory writes the home copy only for a run that Qory Apiary dispatched, so a walled run that
-  a person starts, which sets `QORY_RUN_ID` too, runs `run locked` as outside a run. An
+  qory writes the home copy for every run, a run that a person starts too: there
+  `qory.start_artifacts` is `""` and the copy has no `destinations`, so its build plans come
+  from the artifact folder of the session. An
   `--inputs` counts only when its real path is the real path of the home copy or its bytes
   are the bytes of the home copy; any other file exits 3 with "Leave out --inputs, or give
   it $QORY_HARNESS_HOME/inputs.json or a file with its bytes.". An `--artifacts` must be the

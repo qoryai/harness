@@ -1867,6 +1867,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   nothing: no --inputs, so the run is on the standard track."), and `check pull-request`
   with no `--inputs` runs no proof, where it had the finding "Give --inputs the inputs.json
   that qory wrote for the run".
+- `.github/workflows/check.yml` builds qory at `0a55584c`, in place of `688b3fdd`: it
+  writes inputs.json with `qory.run_id` in the harness home of every run, a run that a
+  person starts too.
 - `.github/workflows/check.yml` builds qory at `688b3fdd`, in place of `05ef56eb`: its
   scope check gets `--inputs`.
 - `.github/workflows/check.yml` builds qory at `05ef56eb`, in place of `64e700db`.

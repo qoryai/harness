@@ -58,7 +58,8 @@ $QORY_HARNESS_HOME/inputs.json or a file with its bytes."). With an empty
 `qory.start_artifacts`, its `--artifacts` must be the artifact folder of the session. When
 the copy is missing, is a link or is no regular file, the call exits 3 ("Run run locked in
 a run that Qory Apiary dispatched: this run has no inputs from Qory Apiary."). qory writes
-the copy only for a run that Qory Apiary dispatched.
+the copy for every run, a run that a person starts too, whose `qory.start_artifacts` is
+`""`.
 
 `--artifacts <folder>` is the folder of the pulled build plans, for a call with no
 `--inputs`; qory's push step gives both. In a run, give none, as `--inputs` has the folder.
