@@ -70,10 +70,12 @@ function says(text, phrase) {
 // ---- The skills, the agents and the stack --------------------------------------------------
 
 test('the skill starts the writer, the reviewer and, for a wrong check, questions-writer', () => {
-  const at = ['agents/acceptance-check-writer', 'agents/check-reviewer', 'agents/questions-writer']
+  const at = ['agents/check-writer', 'agents/check-reviewer', 'agents/questions-writer']
     .map((name) => WORKFLOW.search(new RegExp(`Start \\$\\{qory:${name}\\}`)));
   assert.ok(at.every((place) => place > 0), `a reference is missing: ${at}`);
   assert.deepEqual([...at].sort((a, b) => a - b), at);
+  // The role check-writer is the agent acceptance-check-writer.
+  assert.match(read(SOFTWARE, 'qory-module.yaml'), /\n {4}check-writer: acceptance-check-writer\n/);
   assert.match(WORKFLOW, /\nThis workflow requires subagents\.\n/);
   // The agents start only when the build plan has a path of a check, a criterion planned as
   // Tests: else the run starts no agent and ends passed.

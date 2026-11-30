@@ -321,13 +321,29 @@ for each of the kinds `lint`, `build` and `full`.
 
 - **Result file:** for `full`, the JUnit XML file that it writes, or `none`. For `lint` and
   `build`, `none`.
-- **Command:** a command that the code explorer's report or a file shows. For `lint` and
-  `build` with no such command, write `none` in Command, and in Source the reason, such as
-  "The repository has no linter." Never write `none` in `full`. Never write a command that no
-  report and no file shows.
+- **Command:** a command that the code explorer's report, a file or a module line shows.
+  For `lint` and `build` with no such command, write `none` in Command, and in Source the
+  reason, such as "The repository has no linter." Never write `none` in `full`. Never write
+  a command that no report, no file and no module line shows.
 - **Source:** where the command comes from, in one of three forms: `repository: <file>`,
-  when a file of the repository declares it; `module: <name>`, when a technology module
-  provides it; or `found: <file>:<line>`, the file and line that state it.
+  when a file of the repository declares it; `module: <name>`, when a module line offers
+  it; or `found: <file>:<line>`, the file and line that state it.
+
+The session may give you module lines: the commands that the technology modules of the
+harness offer for the repository, one line per kind, `<kind> | <command> | <result file> |
+module: <name>`. A command of the repository wins for its kind when it meets the rules of
+that kind above. Else copy the module line of `lint`, `build` or `full` into the row: its
+command, its result file, and `module: <name>` as Source. With no module line for a kind,
+the rules above apply as they are. `check proposal` finds a `module: <name>` Source whose
+module offers no such command.
+
+The session may also give you module points: the pick of a module for a kind of check in
+`qory.yaml` is missing or wrong. Each point has its fix first, such as "Set
+harness.extensions.software-factory.check_commands.full in qory.yaml to jest or vitest.".
+Only a person can settle a module point. List each under "What only a person can settle"
+as an `Add:` item: ask the person to make the change that its fix states, with the fix
+quoted as its source. It does not decide the direction, and it has no recommended option.
+For that kind, the rules above apply as with no module line.
 
 With no full test suite, write the track Standard.
 
@@ -484,6 +500,8 @@ write no reply, and it pushes only the proposal.
 - When a part needs a question that the run cannot add or reopen, write it in the
   direction of the option you recommend. With no recommended option, list the item in your
   report as deciding the direction.
+- A module point needs no question to go on, and it never decides the direction: list it
+  as "The commands" says, and the run still pushes the proposal.
 - When you get a finding that only a person can settle and that does not decide the
   direction, follow the option you recommend, or with none, change the proposal so that it
   no longer states what the finding disputes.

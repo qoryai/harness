@@ -79,6 +79,14 @@ ship:
   `settings.json`, so they apply to Claude Code; put them in
   `settings/claude/settings.json`.
 
+If your repository [binds a role](modules.md#agents) to an agent of your module with
+`bind`, or your module [fills a role](modules.md#agents) with such an agent through
+`provides`, add `Agent(harness:<name>)` to `permissions.allow` in
+`settings/claude/settings.json` of that module, with the agent's name for `<name>`. A
+workflow starts the agent of a role on Claude Code under `dontAsk`. In a test on Claude
+Code 2.1.332 with a scripted API, an agent with no allow rule started there too, and an
+agent with a deny rule was denied. The allow rule keeps the list of agents complete.
+
 A module of your repository cannot ship files under `files/`, hooks or MCP servers. If
 a module ships another kind of entry, or a settings fragment sets another key, the
 compose stops, and the message contains that entry or key and what the `extending` block
@@ -111,6 +119,10 @@ every key of `software-factory` and its shape:
   line, with no tab, no other control character (U+0000 to U+001F and U+007F to U+009F), no
   line or paragraph separator (U+2028, U+2029) and no bidirectional control or mark
   (U+202A to U+202E, U+2066 to U+2069, U+200E, U+200F, U+061C).
+- `check_commands`: for a kind of check that two technology modules offer commands for,
+  the module whose command counts, with the optional keys `targeted`, `lint`, `types`,
+  `build`, `full` and `serve`, each the name of a module, and no other key. See "Default
+  check commands" in `docs/modules.md`.
 - `command_limits_minutes`: time limits for the checks' commands, in whole minutes, with
   the optional keys `full_suite`, `fast_checks` and `targeted_checks`, each a whole number
   from 1 to 60, and no other key.

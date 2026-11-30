@@ -156,9 +156,9 @@ App address: \`http://localhost:3000/\`
 | full | \`npm test\` | \`reports/junit.xml\` | found: \`package.json:12\` |
 | locked | \`npm test -- tests/acceptance\` | \`reports/junit.xml\` | repository: \`qory.yaml\` |
 | lint | none | none | The storefront has no linter. |
-| types | \`npx tsc --noEmit\` | none | module: typescript |
+| types | \`npx tsc --noEmit\` | none | found: \`package.json:9\` |
 | build | none | none | \`package.json\` has no build script. |
-| serve | \`npm run dev\` | none | module: typescript |
+| serve | \`npm run dev\` | none | found: \`package.json:6\` |
 `;
 
 const section = (title) => `## ${title}\n\nNone.\n`;
@@ -1567,7 +1567,7 @@ test('build-plan: each kind of command once, its source, and serve for a Demo cr
   /^Give the kind locked one row in ## Commands of build-plan.md\.$/);
   fails(push(fixture(), 'build-plan', planFile(PLAN.replace('| lint |', '| full |'))),
     /^Give the kind full one row in ## Commands of build-plan.md\.$/);
-  fails(push(fixture(), 'build-plan', planFile(`${PLAN}| serve | \`npm start\` | none | module: typescript |\n`)),
+  fails(push(fixture(), 'build-plan', planFile(`${PLAN}| serve | \`npm start\` | none | found: \`package.json:7\` |\n`)),
     /^Give the kind serve one row in ## Commands of build-plan.md\.$/);
   fails(push(fixture(), 'build-plan', planFile(PLAN.replace('found: `package.json:12`', 'package.json'))),
     /^Write the Source of full in build-plan.md in one of its four forms\. The forms are "repository: <file>", "module: <name>", "found: <file>:<line>" and "plan: d-<N>"\. The Source is "package.json"\.$/);
@@ -4621,7 +4621,7 @@ test('no schema decodes to a control character, but tab, line feed and carriage 
   };
   const files = [...fs.readdirSync(path.join(SKILL, 'schemas')).map((name) => `schemas/${name}`),
     'extensions.schema.json'].filter((name) => name.endsWith('.json'));
-  assert.equal(files.length, 10, files.join(' '));
+  assert.equal(files.length, 11, files.join(' '));
   for (const name of files) {
     const doc = JSON.parse(fs.readFileSync(path.join(SKILL, name), 'utf8'));
     assert.deepEqual(hold(doc), [], name);

@@ -210,11 +210,12 @@ const SUITES = {
   failed: { tests: 8, failed: 1, skipped: 0, output_tail: 'not ok 3 - first keeps the limit' },
 };
 
-// work returns a checkout whose change commits text to src/jobs/export.cjs, an artifact folder
-// with the build plan and a ledger whose one deliverable has the state done, unless given, a
-// harness home with roles.json, a report folder, the suite result suite and a qory stub. In
-// round 1 the input file has no previous_findings, as qory writes it; in a later round it has
-// the path of open-findings.json beside it, with one finding.
+// work returns a checkout whose change commits text to src/jobs/export.cjs, an artifact folder with
+// the build plan and a ledger whose one deliverable has the state done, unless given, a harness
+// home with roles.json and PLUGIN linked in it as the plugin folder of the calls, a report folder,
+// the suite result suite and a qory stub. In round 1 the input file has no previous_findings, as
+// qory writes it; in a later round it has the path of open-findings.json beside it, with one
+// finding.
 function work(text, suite = SUITES.passed, done = 'done', round = 1) {
   const w = { repo: fresh('repo'), artifacts: fresh('artifacts'), store: fresh('store'),
     bin: fresh('bin'), home: fresh('home'), reports: fresh('reports') };
@@ -251,6 +252,10 @@ function work(text, suite = SUITES.passed, done = 'done', round = 1) {
   fs.mkdirSync(path.join(w.artifacts, '.reports'), { recursive: true });
   fs.writeFileSync(path.join(w.artifacts, '.reports/build-ledger.json'), JSON.stringify(ledger));
   fs.writeFileSync(path.join(w.home, 'roles.json'), JSON.stringify({ roles: groupRows() }));
+  fs.mkdirSync(path.join(w.home, 'modules'));
+  fs.symlinkSync(path.join(MODULES, 'core'), path.join(w.home, 'modules', 'core'));
+  w.plugin = path.join(w.home, 'plugin');
+  fs.symlinkSync(PLUGIN, w.plugin);
   w.suite = path.join(fresh('suite'), 'suite-result.json');
   fs.writeFileSync(w.suite, JSON.stringify(suite));
   w.inputs = path.join(fresh('in'), 'inputs.json');
@@ -308,7 +313,7 @@ function session(w) {
     let err = '';
     const first = watch();
     const status = main(argv, {
-      cwd: w.repo, artifacts: [w.artifacts], env, plugin: PLUGIN, qory: w.qory,
+      cwd: w.repo, artifacts: [w.artifacts], env, plugin: w.plugin, qory: w.qory,
       out: { write: (text) => { out += text; } },
       err: { write: (text) => { err += text; } },
       firstLine: first.firstLine,

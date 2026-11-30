@@ -25,9 +25,9 @@
 // When questions.json at the top cannot be read, check proposal counts proposal.md alone,
 // and check questions reports that file. push proposal counts proposal.md alone, because
 // qory gives that check no questions, and the run pushes its questions after the proposal.
-// The reviewers are proposal-reviewer for proposal, spec-reviewer for spec and
-// acceptance-criteria, decision-reviewer for decision-record and scenario-reviewer for
-// demo-scenarios.
+// The reviewers are proposal-reviewer for proposal, the agent of the role spec-review
+// (spec-reviewer unless roles.json binds another) for spec and acceptance-criteria,
+// decision-reviewer for decision-record and scenario-reviewer for demo-scenarios.
 //
 // It also adds the verbs of the check runners, which running-checks (SKILL.md) lists: run,
 // scope, freeze, diff, probe, prove and preflight, each in verbs/, the verb revert-attempt, which
@@ -41,16 +41,20 @@
 // which writes .reports/changed-files.json, the list of the changed files of the pull request
 // that the check of the walkthrough reads, and the verb feedback, which prints the notes that no
 // run sorted and the points that have not ended, and checks a draft that changes the criteria or
-// the scenarios for the points of one source.
+// the scenarios for the points of one source. It adds the lister tree, the files that git
+// tracks in the working folder, which the verb notes --tree of core reads.
+//
+// The verb commands prints the check commands that the composed modules offer for the checkout,
+// which plan-the-build gives the code explorer and the build planner.
 'use strict';
 
 const fs = require('node:fs');
 const path = require('node:path');
 
 // The Blocked: lines that this skill lists by their start:
-// running-a-software-workflow (SKILL.md:31: "starts with `needs a change to criterion`"),
+// running-a-software-workflow (SKILL.md:34: "starts with `needs a change to criterion`"),
 // and the stop of the agents of a build step that the last line matches:
-// workflow-implement-changes (SKILL.md:248: "reports `Blocked: needs a change to the build plan").
+// workflow-implement-changes (SKILL.md:252: "reports `Blocked: needs a change to the build plan").
 const STOPS = [
   /^needs a change to criterion (?:ac-\d+|`ac-\d+`)(?![\w`-])/,
   /^needs a new criterion\b/,
@@ -90,6 +94,7 @@ function workflowChecks(core) {
     criterionItems: spec.items, itemIds: IDS });
   const scenarios = require('./types/demo-scenarios.cjs')(lib);
   Object.assign(lib, { scenarios: scenarios.scenarios, stepRows: scenarios.stepRows });
+  Object.assign(lib, require('./lib/check-commands.cjs')(lib));
   Object.assign(lib, require('./lib/build.cjs')(lib));
   Object.assign(lib, require('./lib/plan.cjs')(lib));
   Object.assign(lib, require('./lib/demo-script.cjs')(lib));
@@ -111,6 +116,7 @@ function workflowChecks(core) {
       ...require('./verbs/changes.cjs')(lib), ...require('./verbs/files.cjs')(lib),
       ...require('./verbs/feedback.cjs')(lib),
       ...require('./verbs/revert-attempt.cjs')(lib),
+      ...require('./verbs/commands.cjs')(lib),
     },
     types: [
       require('./types/proposal.cjs')(lib),
@@ -125,6 +131,8 @@ function workflowChecks(core) {
     ledger: require('./lib/ledger.cjs')(lib),
     // The state of the result of the full suite, which findings round reads.
     suite: require('./lib/suite.cjs'),
+    // The files that git tracks in the working folder, which notes --tree reads.
+    tree: require('./lib/tracked-files.cjs')(lib),
     // The checks at the end of a Build session: no change outside a commit, and no Blocked:
     // line on a criterion without points.json.
     end: (io) => [...uncommitted(io), ...blocked.end(io)],

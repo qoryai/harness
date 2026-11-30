@@ -149,7 +149,7 @@ A role note is a skill whose text the harness puts in the start of an agent. The
 matter of the skill has two more keys than `name` and `description`:
 
 ```yaml
-notes_for: agents/developer      # a role, or a list of roles
+notes_for: developer      # a role, or a list of roles
 paths: ["**/*.py", "pyproject.toml"]
 ```
 
@@ -161,16 +161,30 @@ with its roles, paths, module and layer, to `role-notes.json` in the harness hom
 is 0 for the nearest layer and 1 more for each step outward.
 
 Before each start of an agent, the session runs `checks.cjs notes <agent>`, with
-`--files <file>` when the work has files. The script picks the role notes whose roles
+`--files <file>` when the work has files. When the work is the whole working folder, as for
+`code-explorer` in Explore and plan-the-build, the session runs it with `--tree` in place of
+`--files`. The files of the work are then those that the registry's listers list in the
+working folder. The listers run in the order of the registry, only when a role note lists a
+role of the agent, and the first that returns a list sets the files. `lib/tracked-files.cjs`
+of `running-a-software-workflow` lists the files that `git ls-files` lists there, and
+returns `null` outside a git work tree and when git does not start. Explore adds
+`--inputs <input file>`, because a workspace that Explore runs in may have no repository:
+with no `target` in the input file, the script reads nothing in the working folder or the
+harness home, and the start gets no role note. plan-the-build adds no `--inputs`, because
+qory writes no `target` to the input file of a run without a run code, such as a run from a
+run key, and the checkout is still the target there. The script reads only `target` from the
+input file. With no lister, the line is `No role note: no module of the stack lists files.`,
+and when no lister returns a list, it is
+`No role note: no module lists files in this working folder.` The files of the destinations
+and of `.qory/repositories` are not on the list. The script picks the role notes whose roles
 include a role of the agent and whose paths match a file of the work. It takes at most 3,
 the nearest layer first and, in one layer, in the order of `role-notes.json`, and lists the
 others as left out. A role note has at most 256 KB, and none of the invisible or control
 characters that the draft checks list. The script writes the text of each picked role note,
-in a
-code fence, to `.notes/<agent>-<k>.md` of the artifact folder, where `<k>` is 1 more than
-the starts of the agent that the script recorded in the run. The session passes that file to
-the agent. The file is outside `.reports`, because the guard of `.reports` denies a shell
-command that reads it on some runtimes.
+in a code fence, to `.notes/<agent>-<k>.md` of the artifact folder, where `<k>` is 1 more
+than the starts of the agent that the script recorded in the run. The session passes that
+file to the agent. The file is outside `.reports`, because the guard of `.reports` denies a
+shell command that reads it on some runtimes.
 
 The script records each start in `.reports/note-starts.json`, under the run, with the names
 of its role notes and the SHA-256 of its notes file. The guard of `.reports` keeps the
@@ -182,6 +196,175 @@ record. The agent lists the name of each role note under `Role notes read:` in i
 agent in the run since its last passed report, or whose notes file of such a start changed,
 and so does `end --offline`. So a start without `--files`, which has no role
 note, takes no role note away from an earlier start. A blocked report needs no list.
+
+### Default check commands
+
+A module may offer commands for the kinds of checks of a build plan, in
+`check-commands.json` at the top of the module. `schemas/check-commands.schema.json` of
+`running-a-software-workflow` defines the form: a list of rows, each with these members.
+
+- `kind`: `targeted`, `lint`, `types`, `build`, `full` or `serve`. `locked` has no row: it
+  is the `targeted` command followed by the folder of the locked checks.
+- `when`: a list of globs. The row applies when each glob matches a file that
+  `git ls-files` lists, matched as `lib/globs.cjs` of `running-a-workflow` matches.
+- `command`: one line with no `|` and no backtick, so that it fits in a table cell.
+- `result`: only `targeted` and `full` have it, and both need it. It is the result file that
+  the command writes: `file`, a path below the top of the checkout, as `lib/runner.cjs`
+  reads it, and `format`, which is `junit` for JUnit XML.
+- `address`: only `serve` has it, and needs it. It is the http or https address of the app.
+
+```json
+[{"kind": "targeted", "when": ["pnpm-lock.yaml"],
+  "command": "pnpm exec vitest run --reporter=junit --outputFile.junit=reports/junit.xml",
+  "result": {"file": "reports/junit.xml", "format": "junit"}}]
+```
+
+A module lists one row per kind and tool, such as a package manager. Of the rows of one kind
+in one module, only the first row whose `when` applies counts.
+
+`checks.cjs commands [--inputs <path> [--only-with-target]]` reads the file of each composed
+module. It finds the modules with `moduleFolders` of `lib/module-folders.cjs` of
+`running-a-workflow`: the folders in `modules/` of the harness home that "The harness home
+of the checks" describes, and none with no home. It reads no `QORY_HARNESS_HOME`. A
+runtime's plugin folder has the skills of the modules, and none of their other files. The
+verb prints one line per kind that a module offers:
+`<kind> | <command> | <result file> | module: <name>`, with `none` for no result file, and
+`App address: <url>` after a `serve` line. With no line, it prints
+`No module offers check commands.`. A file that is no regular file, has more than 256 KB, is
+no valid JSON or breaks the schema exits 3, with each finding of the schema. A first line
+that names the file cuts the module name, so that the line keeps at most 100 characters. A
+finding of the schema with a cut name has the whole path on its second line:
+`The file is modules/<name>/check-commands.json.`. Three names or more take a serial comma,
+such as `ava, jest, or vitest`.
+
+When two modules offer one kind, the repository picks one in its `qory.yaml`:
+
+```yaml
+harness:
+  extensions:
+    software-factory:
+      check_commands: {targeted: vitest}
+```
+
+Without a pick, the verb exits 1. It prints the lines of the other kinds first, then this
+finding for each such kind:
+
+```
+Set harness.extensions.software-factory.check_commands.<kind> in qory.yaml to <a> or <b>.
+  <a> and <b> offer <kind> check commands.
+```
+
+When the names would make the first line longer than 100 characters, it ends with
+`to one module.` in their place. A pick of a module that offers no command for its kind is a
+finding too, with the same first line:
+
+```
+Set harness.extensions.software-factory.check_commands.<kind> in qory.yaml to <a> or <b>.
+  <c> offers no <kind> check command for this checkout.
+```
+
+When that first line has no names, the second line adds them, such as
+`jest and vitest offer one.`. A pick for a kind that no module offers is a finding too, with
+`No module offers <kind> check commands for this checkout.` on its second line. The
+verb reads the pick from the `inputs.json` of `--inputs` in a run, else from
+`.qory/harness-report.json`, as the time limits are read.
+
+`plan-the-build` runs the verb with `--inputs` in step 3, so it reads the picks of the run,
+and with no `--only-with-target`, so it reads the checkout also in a run whose `inputs.json`
+has no target, such as a run from a run key. It gives the lines, unchanged, to the code
+explorer and the build planner, and runs `check build-plan` with `--inputs` too, so that the
+check reads the same picks. An exit with 1 ends the run before any agent starts, with a
+`run_again` point for each finding. `explore-a-ticket` runs the verb after the copy of the
+destinations and gives its lines to the code explorer and the proposal writer, for the
+`## Commands` of the fast track. It runs the verb with `--inputs` and `--only-with-target`:
+in a run with no target, where a workspace may have no repository, the verb reads no
+checkout and prints `No module offers check commands: the run has no target.`. With 1, the
+run goes on: the agents get the lines of the other kinds, or the line
+`No module offers check commands.` when there are none, and the proposal writer gets each
+finding as a point that only a person can settle, with its fix. Such a point never decides
+the direction, so it never stops the push, also in a run with no number. With 2 or 3, the
+run ends as a failure.
+`planning-builds` and `writing-proposals` let a command of the repository win for its kind
+when it meets that kind's rules; else the planner copies the module's line, with
+`module: <name>` as Source.
+
+The check of `## Commands` of a build plan and of a proposal reads the same files for each
+Source `module: <name>`. The Source holds when that module offers the kind with that
+command, and no pick names another module for the kind. For `locked`, the command is the
+module's `targeted` command, a space and the folder. In the check of a session, only the
+first row of each module whose `when` applies to its checkout counts; when its folder is in
+no checkout, a row of any `when` counts. A push check runs in a folder with no checkout, so
+there a row of any `when` counts too. When two modules offer the kind and nothing picks one,
+the Source may name either of them: the check takes `module: <name>` of each module that
+offers the command. `end --offline` checks no such Source.
+
+### The harness home of the checks
+
+`checks.cjs` finds the harness home from the path that started it, and from nothing else. It
+walks up one path, and has no second start:
+
+- When the real path of the folder `skills/running-a-workflow` in the plugin folder lies in
+  another plugin folder than the real path of the plugin folder, the walk starts from that
+  other plugin folder. Each skill in `.agents/skills` of a checkout is a link to
+  `<home>/skills`, and `.claude/skills` and `.gemini/skills` are links to a folder of the
+  home, so the walk from `.agents`, `.claude` or `.gemini` is in the home. It takes the real
+  path of the folder, not of `checks.cjs`: in a home with linked modules, `checks.cjs` is a
+  link into the module's source, and the folder is real in the home.
+- Else the walk starts from the plugin folder as it was started, such as
+  `<home>/claude/plugin`, `<home>/codex`, `<home>/copilot/workspace/.github` or
+  `<home>/modules/core`, where the tool guard of `<home>/hooks/` starts. A push check starts
+  from `<home>/modules/software-factory`.
+
+The walk tries the start folder and up to 6 folders above it. It skips a folder that is a
+link, such as a module that qory links to its source, and reads nothing in it. A real folder
+with a `.git` entry ends the walk, so it never goes up out of a checkout. The first folder
+that holds `modules` as a folder, not a link, with `modules/core/qory-module.yaml` a regular
+file, and that has no `qory.yaml` and no `harness.yaml`, is the home. qory reads its
+configuration under either name, a harness source or a fork has one of them, and qory writes
+neither in a home. The module links that qory makes in the home count, and so do the copies
+of the modules that qory writes for a walled run. When the walk finds no home, there is
+none.
+
+A walled Codex run copies the skills into its Codex home, outside the harness home. No home
+lies above the copies, so a walk from there finds none, and each check that needs the home
+stops, as "Not built yet" lists.
+
+`checks.cjs` reads no `QORY_HARNESS_HOME` for this. A session can still change what the walk
+reads: it can replace a skill link of the checkout with a folder or with a link into another
+home, or write `modules/core/qory-module.yaml` at the root of the Codex home, and the walk
+then takes that folder. The checks that a session starts are no boundary against that
+session. `surfaces`, `commands`, the check of `## Commands`, the checks that read
+`roles.json` and `end --offline` use this home, and so does the tool guard.
+
+### Surface rules
+
+A surface is a part of the product that a change can reach, such as `browser-screens`, the
+screens in a browser, or `program-interface`, the interface that other programs call. A
+module can ship surface rules in `surface-rules.json` at the top of its folder in the
+harness home, `<home>/modules/<module>/`:
+
+```json
+{"rules": [
+  {"glob": "**/pages/api/**", "surface": "program-interface"},
+  {"glob": "**/pages/**", "surface": "browser-screens"}
+]}
+```
+
+`schemas/surface-rules.schema.json` of `running-a-workflow` defines the form: at least one
+row, each with a glob and a surface name of lower-case letters, digits and hyphens. A glob
+matches from the top of the working folder, as for role notes, and has no braces, so a rule
+for `page.tsx` and `page.ts` is two rows. In one module's file, the first row that matches a
+file sets the surface of that file. A file that the rules of two modules match reaches the
+surface of each. A rule says only what a file reaches. A file that no rule matches is
+unknown. `checks.cjs surfaces` lists the surfaces that the files of a change reach.
+`panel` reads no surface rules: it selects the members of a group by their paths alone.
+
+`surfaces` reads the rules only of the harness home that "The harness home of the checks"
+describes, and none from `QORY_HARNESS_HOME`. With no home, it stops with exit 3.
+
+A file of rules that is no regular file of at most 64 KB, is not valid JSON or breaks the
+schema stops `surfaces` with exit 3 and the fix "Fix the surface rules of a module, then
+compose the harness with qory again."
 
 ### The review of a change
 
@@ -231,7 +414,8 @@ findings round` reads the reports too, with the rules of that schema, as the sec
 `contracts/harness/v1/review-report.schema.json` of qory at the commit
 `QORY_CONTRACTS_COMMIT` of `.github/workflows/check.yml`, from the folder `QORY_SOURCE`.
 `scripts/checks.test.js` reads the same file from `QORY_SOURCE`, for the example reports of
-the eight reviewers. `scripts/check.sh` compares the three copies `primitives`,
+the eight reviewers, and composes the harness homes of its tests with the qory binary at
+`QORY`. `scripts/check.sh` compares the three copies `primitives`,
 `verification` and `acceptance-criteria` in `schemas/` of `software-factory` byte for byte
 with the files of the same names in `contracts/harness/v1/` at `QORY_SOURCE`. After a review
 session, qory posts the reports to the findings of the work item. While a finding of the
@@ -534,10 +718,26 @@ An agent that the table does not list sets no `model` key.
   harness, such as `Agent(harness:software-developer)`. A technology module that replaces a
   role adds the allow rule of its agent, such as `Agent(harness:typed-developer)`, under
   `permissions.allow` in its `settings/claude/settings.json`, which the stack's `extending`
-  lets a module set. The compose adds that rule to the run's settings.
-  `software-factory` provides `spec-review` as `spec-reviewer`, because the report check at
-  a run's end expects a report of `spec-reviewer` for a spec. Workflows' skills start these
-  four agents by the role.
+  lets a module set. The compose adds that rule to the run's settings. `software-factory`
+  provides `spec-review` as `spec-reviewer`, `planner` as `build-planner` and `check-writer`
+  as `acceptance-check-writer`; it keeps `spec-review` because the report check at a run's
+  end expects a report of `spec-reviewer` for a spec. Workflows' skills start these six
+  agents by the role, and a role note whose `notes_for` lists one of these roles reaches its
+  agent through the row of the role in `roles.json`. The checks of
+  `running-a-software-workflow` read the agent of `planner`, `check-writer` and
+  `spec-review` from `roles.json` of the harness home, so they follow a rebind: the
+  `Blocked:` line of a criterion, the lift of a changed check, and the report of the
+  reviewer that `end --offline` looks for. In a session, in the tool guard and in `end
+  --offline` alike, the home is the one that "The harness home of the checks" describes, and
+  `QORY_HARNESS_HOME` changes nothing. With no `roles.json` or no row of the role, the
+  checks take the agent of `software-factory`. With no home they do too, except that a
+  `Blocked:` line of any agent counts. A `roles.json` that cannot be read, is not valid JSON
+  or is in another form, such as a row of a role with no agent name, stops the check with
+  the fix to compose again. A row of `planner`, `check-writer` or `spec-review` stops it
+  with the fix to set another agent when the agent's name has a character other than a-z,
+  0-9 and -, starts with `-`, or has more than 64 characters, because the name of the
+  agent's report must have that form. `end --offline` then exits 3, whichever drafts
+  changed, unless the run recorded escalate.
 - The `tools` key, `tools: Read, Grep, Glob, Skill`, removes Bash and the write tools on
   Claude Code, so an agent there runs no command and pushes nothing. `reply-writer`'s key
   adds Write, `questions-writer`'s, `spec-writer`'s, `decision-writer`'s and
@@ -629,11 +829,51 @@ failed twice." With no "Destinations:" list, or no input file, the session copie
 Shape and plan-the-build keep `.qory/repositories`, which qory creates only when the run has
 further repositories. An agent with only Read, Grep and Glob cannot check for a folder: a
 Glob or Grep on a missing path fails, and one with no path leaves that folder out. An agent
-that follows `exploring-code` searches `.qory/repositories` only with the line "Further
-repositories: yes". An agent that follows `checking-questions` searches a folder under
-`.qory`, other than the artifact folder, only when a line "Also search:" contains it. It
-searches the working folder when the input file has `target`, and the folder of each line
-"Also search:" also when the input file has no `target`, as with the destinations of
+that follows `exploring-code` searches `.qory/repositories` only with the line
+"Further repositories: yes". It reads the working folder with the line
+"Working folder: read", because the checkout is the target also of a run whose input file
+has no `target`. The table lists the skills that give the line, and the agents that get it
+at each start, whatever the reason for the start, also a start that a section of
+`running-a-workflow` asks for. In the third column, "all three" stands for
+`questions-writer`, `questions-reviewer` and `reply-writer`, which "Questions and replies"
+of `running-a-workflow` starts. A workflow that can end with an `answer` point starts
+`questions-writer` through "Points".
+
+| Workflow or skill | Agents | Agents of questions |
+|---|---|---|
+| plan-the-build | `code-explorer`, `build-planner`, `plan-reviewer` | `questions-writer` |
+| make-mockups | `code-explorer`, `designer` | all three |
+| write-technical-decisions | `code-explorer`, `decision-writer`, `decision-reviewer` | all three |
+| write-specs | `spec-writer` | all three |
+| write-demo-scenarios | `scenario-writer` | all three |
+| shape-a-ticket | `shape-planner` | `questions-writer` |
+| triage-review | `feedback-triager`, `spec-writer`, `scenario-writer` | `questions-writer`, `reply-writer` |
+| write-acceptance-checks | `acceptance-check-writer`, `check-reviewer` | `questions-writer` |
+| implement-changes | `software-developer`, `software-debugger` | `questions-writer` |
+| `running-a-software-workflow` | none | `questions-writer` |
+| `scripting-demos` | `check-reviewer` | none |
+
+A test in `scripts/checks.test.js` reads the skills and agents under `modules/` and fails
+when a skill that starts agents gives the line to fewer agents than these rules require. An
+agent needs the line when its file contains it, or loads a skill that contains it and gives
+it to no agent. The skill needs one sentence that names each such agent, and the line at
+each start of it. A short name, such as "the planner" for `shape-planner`, counts only when
+it fits one such agent of the skill. A workflow that does a section of `running-a-workflow`
+covers the agents of that section, and gives the line in each item of "Questions and
+replies" that it does and that starts such an agent. The skills of `core` are left out, and
+so is a skill that gives "Working folder: only with a target", as Explore does; such a skill
+must give the line "Destinations:".
+
+Core's `reading-the-work` and `checking-questions` make the same exception, and so do
+`writing-decisions` and `checking-decisions` for "Today:", and `spec-writer` for when it
+loads `exploring-code`.
+With the line "Working folder: only with a target", which Explore gives, with any other
+value or with no such line, an agent that follows `exploring-code` reads the working folder
+only when the input file has `target`. An agent
+that follows `checking-questions` searches a folder under `.qory`, other than the artifact
+folder, only when a line "Also search:" contains it. It searches the working folder when the
+input file has `target` or it got the line "Working folder: read", and the folder of each
+line "Also search:" also when the input file has no `target`, as with the destinations of
 Explore.
 
 Every proposal is reviewed before the run pushes it. `proposal-writer` drafts it, and
@@ -910,22 +1150,24 @@ output.
 
 `checks.cjs`, in the folder of `running-a-workflow`, checks what needs no judgment, so a
 script, not an agent's prose, decides it, and a run cannot skip it. It reads no network;
-only `end`, `fixes`, `lock` and the verbs `step` and `resume` reach it, through qory:
-`lock` pushes the lock, and `lock --verify` pulls it in a run. Of the environment it reads
-`HOME`, the home folder. `end` and `lock --verify` read `QORY_RUN_ID`, `step` and `resume`
-read it with `QORY_SESSION`, and `lock` and `lock --verify` of `acceptance-lock` read
-`QORY_RUN_ID` and `QORY_RUN_REPOSITORIES`. `panel` reads `QORY_HARNESS_HOME`, the folder
-with `roles.json`. Each verb that runs qory passes it the environment. The check of
-machine paths refuses the home folder when it has two or more parts, such as `/home/sam`,
-or is `/root`. A general folder such as `/tmp`, or no `HOME`, adds no refused folder. It
-writes only `.reports/starts.json` and its lock `.reports/starts.json.lock`,
+only `end`, `fixes`, `lock` and the verbs `step` and `resume` reach it, through qory: `lock`
+pushes the lock, and `lock --verify` pulls it in a run. Of the environment it reads `HOME`,
+the home folder. `end` and `lock --verify` read `QORY_RUN_ID`, `step` and `resume` read it
+with `QORY_SESSION`, and `lock` and `lock --verify` of `acceptance-lock` read `QORY_RUN_ID`
+and `QORY_RUN_REPOSITORIES`. `panel`, `notes` and the checks of
+`running-a-software-workflow` that `check` and `end` run read `roles.json` of the home that
+"The harness home of the checks" describes, and `notes` reads `role-notes.json` there; none
+of them reads `QORY_HARNESS_HOME`. Each verb that runs qory passes it the environment. The
+check of machine paths refuses the home folder when it has two or more parts, such as
+`/home/sam`, or is `/root`. A general folder such as `/tmp`, or no `HOME`, adds no refused
+folder. It writes only `.reports/starts.json` and its lock `.reports/starts.json.lock`,
 `.reports/local.json`, `.reports/results.json` and its lock `.reports/results.json.lock`,
 `.reports/end.json` and, in a Build write session, `.reports/uncommitted.json`, from `end`,
-`points.json`, which `end --offline` writes to its `--out`
-folder only, from `lock`, the draft of the lock, with the SHA-256 of each listed file, and,
-from the verbs `step` and `resume`, the files that the build ledger lists below. `check`
-and `push` exit 3 for a file that is a link, and `report` for a report whose real path is
-outside `.reports`. A draft file above 256 KB gets one finding, so that no check runs long.
+`points.json`, which `end --offline` writes to its `--out` folder only, from `lock`, the
+draft of the lock, with the SHA-256 of each listed file, and, from the verbs `step` and
+`resume`, the files that the build ledger lists below. `check` and `push` exit 3 for a file
+that is a link, and `report` for a report whose real path is outside `.reports`. A draft
+file above 256 KB gets one finding, so that no check runs long.
 
 `checks.cjs` has the verbs of every kind of work. Each verb is a file under `verbs/`, the
 shared code is under `lib/`, and the types `questions`, `review-comments` and `points`
@@ -1171,27 +1413,35 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   key. A lost session runs `begin` again, so its counts start from 0 again.
 - `checks.cjs panel --names <names> --files <file> [--group <group>] [--after <count>]
   [--previous <file>]`: the session runs it before it starts the members of a group role,
-  `reviewers` when `--group` is left out. It reads the group's rows from
-  `$QORY_HARNESS_HOME/roles.json`, which qory writes. `--names` is the group's reference as
-  the workflow's skill has it, so the names are the ones the session starts; the script
-  pairs them with the rows by position and exits with 3 when a name is neither the row's
-  agent nor `<prefix>:<agent>`. `--files` lists the paths of the change. A member starts
-  only when one of its `paths` globs matches a path, or, with `--previous`, when it has an
-  open finding in that file, and a member with no `paths` gets every path. A glob matches
-  from the top of the working folder: `**` matches any number of folders, a leading `/`
-  changes nothing, and a trailing `/` matches every path below that folder, as `/**` does.
-  At most 4 members start together, and fewer when the disk has less free than twice the
-  size of the working folder for each. The size is that of the copy that `probe` makes for a
-  reviewer: no `.git` at any depth and no `.qory` at the top, with the folders that
-  `.gitignore` files ignore, such as `node_modules`. The rest wait, and `--after` selects
-  the next batch. `--previous` is the file of `qory.review_session.previous_findings`, read
-  as `findings round` reads it: a member with an open finding of its agent in that file
-  starts whatever its paths, and its `Start:` or `Wait:` line adds `, <n> open findings`.
-  When `--after` is 0 or left out, the output also has a `Skip:` line for each member with
-  no path of the change and no open finding. It exits with 1 when the disk has room for no
-  member, and its first line is the fix: start no member, and end the run as "Failures" of
-  `running-a-workflow` lists. It writes no file. `review-changes` runs it, with `--previous`
-  when the input file has `qory.review_session.previous_findings`.
+  `reviewers` when `--group` is left out. It reads the group's rows from `roles.json`, which
+  qory writes, of the home that "The harness home of the checks" describes; with no home, it
+  exits with 3. `--names` is the group's reference as the workflow's skill has it, so the
+  names are the ones the session starts; the script pairs them with the rows by position and
+  exits with 3 when a name is neither the row's agent nor `<prefix>:<agent>`. `--files`
+  lists the paths of the change. A member starts only when one of its `paths` globs matches
+  a path, or, with `--previous`, when it has an open finding in that file, and a member with
+  no `paths` gets every path. A glob matches from the top of the working folder: `**`
+  matches any number of folders, a leading `/` changes nothing, and a trailing `/` matches
+  every path below that folder, as `/**` does. At most 4 members start together, and fewer
+  when the disk has less free than twice the size of the working folder for each. The size
+  is that of the copy that `probe` makes for a reviewer: no `.git` at any depth and no
+  `.qory` at the top, with the folders that `.gitignore` files ignore, such as
+  `node_modules`. The rest wait, and `--after` selects the next batch. `--previous` is the
+  file of `qory.review_session.previous_findings`, read as `findings round` reads it: a
+  member with an open finding of its agent in that file starts whatever its paths, and its
+  `Start:` or `Wait:` line adds `, <n> open findings`. When `--after` is 0 or left out, the
+  output also has a `Skip:` line for each member with no path of the change and no open
+  finding. It exits with 1 when the disk has room for no member, and its first line is the
+  fix: start no member, and end the run as "Failures" of `running-a-workflow` lists. It
+  writes no file. `review-changes` runs it, with `--previous` when the input file has
+  `qory.review_session.previous_findings`.
+- `checks.cjs surfaces --files <file>`: prints a `Surface:` line for each surface that the
+  paths of `--files` reach, with the module of its rule and the count of its files, and an
+  `Unknown:` line for each path that no rule matches, at most 20 and then one line with
+  the count of the rest. `--files` is read as for `panel`. It reads the surface rules that
+  "Surface rules" lists and writes no file. It exits 0, or 3 when the file of `--files` or
+  a file of rules cannot be read or breaks its form, or when the session has no harness
+  home, and 2 on wrong arguments. No skill of the harness has a step that runs it.
 - `checks.cjs fixes`: the session of a run alone runs it once, after a `qory work-item show`
   that exited with 0. It runs `work-item show` again and reads `verdict`, the work item's
   newest verdict, which can come from an earlier run or stage. The verdict counts only when
@@ -1421,6 +1671,15 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   left out.`, then the text of the point, cut to 200 characters as each line. `end
   --offline` cuts its points the same way. These commands use `/qory/qory`, or `qory` from
   `PATH` when `/qory/qory` does not exist.
+- The listers of the files of the working folder: the member `tree(cwd, env)` that each
+  `workflow-checks.cjs` may add to the registry, kept in the order in which the registry
+  loads the skills: by folder, then by skill name. `checks.cjs notes --tree` calls them in
+  that order, and the first that returns the paths from `cwd` sets the files; a lister that
+  returns no list passes the files on to the next. With no lister, `notes --tree` lists no
+  file. A `tree` that is no function stops each verb that reads the registry with
+  `Register the file lister in <skill> as a function: it registers a string.`
+  `running-a-software-workflow` adds `lib/tracked-files.cjs`, which returns `null` outside a
+  git work tree and when git does not start.
 - The check of a module at the end of `checks.cjs end <folder>`: the member `end(io)` that a
   `workflow-checks.cjs` adds to the registry, one at most. `end` calls it with its io and
   `root`, the artifact folder, and `failed`, the count of failed checks before this one,
@@ -1505,10 +1764,13 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   --run <id> [--continues <id>[,<id>...]] [--inputs <file>]`:
   the end check after the session, for qory to run in a new container, so that no count or
   result that the agent writes changes the outcome. Besides the agents and skills of the
-  harness home, it reads only its arguments; give each argument once. `--artifacts` is a
-  copy of the artifact folder. `--store` is a folder in the layout of `qory artifact pull`,
-  with `index.json`, pulled at the end of the run; each version in it has a writer of kind
-  `run`, with a `run_id`, or `person`, else the script exits 3. `--run` is this run's id.
+  harness home and its `roles.json`, it reads only its arguments; give each argument once.
+  Start it from `<home>/modules/core/skills/running-a-workflow/checks.cjs` or from the
+  plugin of a runtime, such as `<home>/claude/plugin/skills/running-a-workflow/checks.cjs`,
+  so that it finds the home; from another folder it finds none. `--artifacts` is a copy of
+  the artifact folder. `--store` is a folder in the layout of `qory artifact pull`, with
+  `index.json`, pulled at the end of the run; each version in it has a writer of kind `run`,
+  with a `run_id`, or `person`, else the script exits 3. `--run` is this run's id.
   `--continues`, which may be left out, is the ids of the paused runs that this run
   continues, oldest first, separated by commas, as qory reads them from the run's resume
   record; an id in both exits 2. A continuation that an older Qory Apiary stored has no list
@@ -2694,9 +2956,11 @@ The checks:
   what a rule tests. The same skill adds the rule for `acceptance-criteria`, which reads a
   question in two cases: it has an option titled `Change AC-N`, `Make it met another way`
   or `Withdraw AC-N`, the three answers of a criterion that Build cannot meet as approved;
-  or, in a check, the question is new and the newest report of `build-planner` or
-  `acceptance-check-writer` has the line `Blocked: needs a change to criterion
-  <about.item>`. A report of `software-developer` or `software-debugger` does not count.
+  or, in a check, the question is new and the newest report of the agent of `planner` or
+  `check-writer` (`build-planner` or `acceptance-check-writer` unless `roles.json` binds
+  another) has the line `Blocked: needs a change to criterion <about.item>`. A report of
+  `software-developer` or `software-debugger` does not count, unless the check finds no
+  harness home: then the report of any agent counts.
   A question fails the rule with other than 3 options, with other than one option of each
   of the three titles, with the number of `Change AC-N` or `Withdraw AC-N` not the number of
   `about.item`, with no `proposal` on the change option, with a `context` that has no
@@ -2859,7 +3123,8 @@ find:
   `full`, `locked` and `serve`, or one kind twice; no row for one of `targeted`, `lint`,
   `types`, `build`, `full` and `locked`; a Source other than `repository: <file>`,
   `module: <name>` or `found: <file>:<line>`, or none for a kind with the command `none`;
-  no `serve` when a criterion is planned as Demo; with a `serve` row, no line
+  a Source `module: <name>` whose module offers no such command, as "Default check commands"
+  lists; no `serve` when a criterion is planned as Demo; with a `serve` row, no line
   `App address: <url>` in `## Summary`, or a value that is no http or https URL whose
   host has only letters,
   digits, `.` and `-`, starts and ends with a letter or digit and has no `..`, or is an
@@ -3821,10 +4086,11 @@ the workflow with `tier: thinking`, `access: write` and `plan: build-plan`.
   proposed wording in `proposal`, `Make it met another way` and `Withdraw AC-3, "…"`. The
   point is "AC-3, "<first sentence>", cannot be met as approved: <the cause>." `check
   points` exits with 1 for a `points.json` with no `answer` point on such a question for
-  each criterion of such a line in the newest report of `build-planner` or
-  `acceptance-check-writer`, and the check at the end stops a session that ends with such a
-  line and no `points.json`. A line of `software-developer` or `software-debugger` needs no
-  such point: `workflow-implement-changes` ends the run as "Failures" lists, and
+  each criterion of such a line in the newest report of the agent of `planner` or
+  `check-writer`, and the check at the end stops a session that ends with such a
+  line and no `points.json`. With no harness home, the line of any agent counts. A line of
+  `software-developer` or `software-debugger` needs no such point:
+  `workflow-implement-changes` ends the run as "Failures" lists, and
   `review-changes` finds the step not built. `write-acceptance-checks` ends the same way for
   a line of `acceptance-check-writer`.
 
@@ -4147,7 +4413,10 @@ replacement is a check of the list against the group in `findings round`.
   - `qory.review_session.outputs` in the `inputs.json` of the session: the outputs that
     passed the check of their schema, inline, keyed by type, with the title and the text of
     the draft pull request in the member `pull-request`. Until qory writes it,
-    `acceptance-reviewer` checks no text of a pull request.
+    `acceptance-reviewer` checks no text of a pull request;
+  - the harness home in a walled Codex run: the copied skills have no home above them, so
+    the verbs that need the home stop. qory will write a file that names the home, and the
+    walk will read it, in one change with the qory pin.
 
 ## The high-level workflow, shape-a-ticket
 
@@ -5448,7 +5717,10 @@ of an unchanged criterion whole; `run locked <criterion>...` runs only the new c
 The tool guard lifts the locked check files of changed criteria for the writer of the checks,
 and reads no `changes.json` for it. A file is lifted only when all of these hold:
 
-- The agent is the `acceptance-check-writer`.
+- The agent fills the role `check-writer` in `roles.json` of the harness home that the hook
+  runs from, as "The harness home of the checks" describes, or is `acceptance-check-writer`
+  when the hook is in no home, the home has no `roles.json`, or the file has no row of that
+  role. `QORY_HARNESS_HOME` changes nothing.
 - The lock that counts lists the file, and every entry of the lock at that file is a check of
   a criterion.
 - The criteria version that `criteriaTarget` returns is newer than the one that the lock
@@ -5459,7 +5731,8 @@ and reads no `changes.json` for it. A file is lifted only when all of these hold
 
 A support file, a file with an entry of an unchanged criterion, a criterion that left Tests,
 every other agent and the main session stay denied, and so does every file when the target
-cannot be read. The guard has no source for the name of the workflow, so it keys on the agent.
+cannot be read or `roles.json` cannot be read, is not valid JSON or is in another form. The
+guard has no source for the name of the workflow, so it keys on the agent.
 `changes.json` is written by the verb `changes`, printed by the workflows and read by the check
 of a build plan in a session, which finds no record that is a link or has more than one link.
 In a run, `qory artifact pull <type>` writes `index.json` and a version folder of that type into
@@ -5811,8 +6084,13 @@ the rule passes on that file.
    that the settings match the entries: a skill with an `allowed-tools` key needs its allow
    rule, and the list stays complete. In a test on Claude Code 2.1.316 under `dontAsk`, with
    a scripted API and no real model, a skill with no such key loaded with no allow rule, and
-   a skill with the key was denied. No skill here has the key, and an agent with no allow
-   rule is untested. The settings of `software-factory` set
+   a skill with the key was denied. No skill here has the key. In the same kind of test on
+   Claude Code 2.1.332, an agent with no allow rule started, and an agent with a deny rule
+   was denied. To keep the list complete, `scripts/demo-scripts.test.js` checks each
+   stack under `stacks/` that has roles: a stack that binds a role or has a module that
+   provides one. For each such stack, the settings composed on `claude` allow each agent
+   that a role names in its `roles.json`, of a single or a group role. A stack or a module
+   added later is checked too. The settings of `software-factory` set
    `env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` to `"1"`, and the compose report has that
    variable with the value `1` under `launch_env.claude`. At qory `0e02282`, `dontAsk` and
    these rules reach only Claude Code. A Codex home has no allow list, and qory places every

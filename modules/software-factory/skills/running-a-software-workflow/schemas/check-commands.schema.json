@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Check commands of a module, version 1",
+  "description": "check-commands.json at the top of a module: the commands that the module offers for the kinds of checks of a build plan, one row per kind and tool, such as a package manager. A row applies when each glob of its when matches at least one file that git ls-files lists, as lib/globs.cjs of core matches globs. Of the rows of one kind in one file, the first row that applies counts.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "kind",
+      "when",
+      "command"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "kind": {
+        "description": "The kind of check. locked has no row: it is the targeted command followed by the folder of the locked checks.",
+        "enum": [
+          "targeted",
+          "lint",
+          "types",
+          "build",
+          "full",
+          "serve"
+        ]
+      },
+      "when": {
+        "description": "Globs of files, matched from the top of the checkout, such as pnpm-lock.yaml.",
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/line"
+        }
+      },
+      "command": {
+        "description": "One line with no | and no backtick, so that it fits in a cell of the Commands table.",
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^[^|`]+$",
+        "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/line"
+      },
+      "result": {
+        "description": "The result file that the command writes. Only targeted and full have it.",
+        "type": "object",
+        "required": [
+          "file",
+          "format"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "description": "A path below the top of the checkout, with no .. part, space, | or backtick.",
+            "type": "string",
+            "pattern": "^(?!(?:.*/)?\\.\\.(?:/|$))[^/\\s|`][^\\s|`]*$"
+          },
+          "format": {
+            "description": "The form of the file: junit, for JUnit XML.",
+            "enum": [
+              "junit"
+            ]
+          }
+        }
+      },
+      "address": {
+        "description": "The http or https address of the app after the command starts it. Only serve has it.",
+        "type": "string",
+        "pattern": "^https?://[^\\s|`]+$"
+      }
+    },
+    "allOf": [
+      {
+        "if": {
+          "properties": {
+            "kind": {
+              "enum": [
+                "targeted",
+                "full"
+              ]
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "result"
+          ],
+          "properties": {
+            "address": {
+              "not": {}
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "serve"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "address"
+          ],
+          "properties": {
+            "result": {
+              "not": {}
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "kind": {
+              "enum": [
+                "lint",
+                "types",
+                "build"
+              ]
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "result": {
+              "not": {}
+            },
+            "address": {
+              "not": {}
+            }
+          }
+        }
+      }
+    ]
+  }
+}
