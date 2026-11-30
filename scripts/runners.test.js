@@ -5764,6 +5764,13 @@ test('scope and freeze with --inputs: a step after a frozen step passes, a commi
   assert.equal(checked.status, 0, checked.out);
   assert.deepEqual(checked.lines, ['Passed: 2 changed paths in the files of d-2 (commits: d-1 and d-2), 1 commit with no key.']);
   assert.ok(checked.lines[0].length <= 100);
+  // An empty start_commits, a run with no work branch, gives no start commit: with --base,
+  // the step judges each committed path, as without --inputs, so src/a.js is outside d-2.
+  // Catches: the Files of earlier steps taken for a base that the agent gave.
+  const branchless = inputsFile({ qory: { harness_extensions: {}, start_commits: [],
+    start_artifacts: '' } });
+  assert.equal(call(dir, ['scope', 'deliverable:d-2', '--inputs', branchless, '--base',
+    start]).status, 1);
   const second = call(dir, ['freeze', 'deliverable:d-2', '--inputs', inputs]);
   assert.equal(second.status, 0, second.out);
   assert.equal(sh(dir, 'rev-list', '--count', `${start}..HEAD`), '2');
