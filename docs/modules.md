@@ -4815,20 +4815,25 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   vendor adds its names, such as `ANTHROPIC_*`, `CLAUDE_*`, `OPENAI_*`, `CODEX_*` and
   `GEMINI_*` in that of `software-factory`, which must be there: in the module of the skill
   when the skill is linked to it, or, when qory copies the skill into a harness home, in
-  `<home>/modules/software-factory` of the home above the copy, the nearest folder up to six
-  levels above it whose `modules` is a folder with `modules/core/qory-module.yaml`. The
-  others are read from the plugin folder and, when the plugin folder is a module of the
-  harness home, from each module beside it, and in a composed run from each folder in
-  `<home>/modules` of the home above the plugin folder, where qory links or copies each
-  module. `$QORY_HARNESS_HOME`, which an agent can set for a command, gives no module.
-  The third is `qory.credential_variables` of `inputs.json`, for the names of the
-  runtime and those that the deployment adds; the harness uses its defaults, the first two
-  lists, until qory writes these members. An entry is the exact name of a variable or a
-  prefix that ends in `*`, as `^[A-Za-z_][A-Za-z0-9_]*\*?$` matches it, so a bare `*` is no
-  entry. One matcher reads the three lists, and a name matches an entry in any case, as
-  Forager matches it. A bad entry exits 3 with "Fix qory.credential_variables in
-  inputs.json." and the line "<entry> is no variable name or prefix.", or with "Fix
-  <module>/credential-variables.json." as the first line for the file of a module.
+  `<home>/modules/software-factory` of the harness home of the plugin folder of the copy.
+  The harness home of a plugin folder is found by two walks, from the plugin folder and from
+  the real path of its `skills/running-a-workflow`, each over the start and up to 6 folders
+  above it, which ends at a folder with `.git`: the first folder whose `modules` is a
+  folder, not a link, with `modules/core/qory-module.yaml`, and that has no `qory.yaml`. A
+  copy with no harness home above it stops with "Run preflight in a session that qory
+  launched: this checks.cjs is in no harness home." The others are read from the plugin
+  folder and, when the plugin folder is a module of the harness home, from each module
+  beside it, and in a composed run from each folder in `<home>/modules` of the harness home
+  of the copy and of the plugin folder of the verb, where qory links or copies each module.
+  `$QORY_HARNESS_HOME`, which an agent can set for a command, gives no module. The third is
+  `qory.credential_variables` of `inputs.json`, for the names of the runtime and those that
+  the deployment adds; the harness uses its defaults, the first two lists, until qory writes
+  these members. An entry is the exact name of a variable or a prefix that ends in `*`, as
+  `^[A-Za-z_][A-Za-z0-9_]*\*?$` matches it, so a bare `*` is no entry. One matcher reads the
+  three lists, and a name matches an entry in any case, as Forager matches it. A bad entry
+  exits 3 with "Fix qory.credential_variables in inputs.json." and the line "<entry> is no
+  variable name or prefix.", or with "Fix <module>/credential-variables.json." as the first
+  line for the file of a module.
 
   With no `serve` command, `preflight` checks no app and no sign-in; with no browser or no
   app, it checks no sign-in. It reads the build plan from the folder of `--artifacts` or

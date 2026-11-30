@@ -126,8 +126,12 @@ const FLOOR_FILE = path.join(__dirname, '..', 'denied-variables.json');
 // credentialNames always reads. It is the module when require resolved a linked skill to it;
 // where qory copies the skill into the plugin folder of a home, it is that plugin folder, which
 // has no file of the module, and the copy of the module in <home>/modules has the rows, with
-// home found from this folder, never from a variable that the agent can set.
+// home the one that pluginHome finds from this plugin folder, never from a variable that the
+// agent can set.
 const SKILL_MODULE = path.join(__dirname, '..', '..', '..');
+// The stop of a copied skill above which pluginHome finds no harness home.
+const NO_HOME = 'Run preflight in a session that qory launched: this checks.cjs is in no ' +
+  'harness home.';
 const MODULE = 'software-factory';
 // The manifest of a module, by which the registry of core tells a module from a plugin folder.
 const MANIFEST = 'qory-module.yaml';
@@ -197,23 +201,25 @@ function realOf(folder) {
 }
 
 // credentialNames returns { names }, the floor, the names of the file MODULE_FILE of the
-// module of the skill, of each folder of folders and of each folder in <home>/modules, each
-// real folder read once, and those of qory.credential_variables in the inputs.json of env,
-// each once, or { problem }, the fix and the cause of a list that is no list of names and
-// prefixes. pluginHome is pluginHome of lib/plugin.cjs of core, which finds the harness home
-// above a folder and reads no variable, and plugin the plugin folder of the verb, whose home
-// gives the modules. The module of the skill is SKILL_MODULE when it has MANIFEST; else the
-// skill is a copy in a home, and it is <home>/modules/software-factory of the home above the
-// skill. Its file must be there, also when no home is found; a folder without the file adds
-// nothing. $QORY_HARNESS_HOME gives no module.
+// module of the skill, of each folder of folders and of each folder in <home>/modules of the
+// homes below, each real folder read once, and those of qory.credential_variables in the
+// inputs.json of env, each once, or { problem }, the fix and the cause of a list that is no
+// list of names and prefixes, or NO_HOME. pluginHome is pluginHome of lib/plugin.cjs of core,
+// which finds the harness home of a plugin folder and reads no variable, and plugin the plugin
+// folder of the verb. The module of the skill is SKILL_MODULE when it has MANIFEST; else the
+// skill is a copy in a home, and it is <home>/modules/software-factory of the home of
+// SKILL_MODULE, which must be found. Its file must be there; a folder without the file adds
+// nothing. The modules are those of the union of the home of SKILL_MODULE and the home of
+// plugin. $QORY_HARNESS_HOME gives no module.
 function credentialNames(env, folders = [], pluginHome = null, plugin = null) {
   const names = [...FLOOR];
   const read = new Set();
   const linked = fs.existsSync(path.join(SKILL_MODULE, MANIFEST));
-  const above = linked || !pluginHome ? null : pluginHome(__dirname);
-  const skillModule = linked || !above ? SKILL_MODULE : path.join(above, 'modules', MODULE);
-  const home = pluginHome && plugin ? pluginHome(plugin) : above;
-  for (const folder of [skillModule, ...folders, ...homeModules(home)]) {
+  const above = linked || !pluginHome ? null : pluginHome(SKILL_MODULE);
+  if (!linked && !above) return { problem: [NO_HOME] };
+  const skillModule = linked ? SKILL_MODULE : path.join(above, 'modules', MODULE);
+  const home = pluginHome && plugin ? pluginHome(plugin) : null;
+  for (const folder of [skillModule, ...folders, ...homeModules(above), ...homeModules(home)]) {
     const real = realOf(folder);
     if (read.has(real)) continue;
     read.add(real);
@@ -239,4 +245,6 @@ function credentialNames(env, folders = [], pluginHome = null, plugin = null) {
   return { names: [...new Set(names)] };
 }
 
-module.exports = { FIX, FLOOR, FLOOR_FILE, MAX_INPUTS, credentialNames, floorOf, member };
+module.exports = {
+  FIX, FLOOR, FLOOR_FILE, MAX_INPUTS, NO_HOME, credentialNames, floorOf, member,
+};
