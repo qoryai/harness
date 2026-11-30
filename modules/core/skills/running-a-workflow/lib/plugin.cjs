@@ -38,8 +38,8 @@ const HOME_FILE_BYTES = 4096;
 // 1. plugin itself, with no realpath, which finds the home from <home>/claude/plugin,
 //    <home>/codex, the plugin folder below <home>/copilot and <home>/modules/<module>, where
 //    the start of a push check and of the tool guard is: modules/<module> is a copy of the
-//    module or a link to its source, which is in no home. For a git source with no path,
-//    the link leads to the folder of the clone, which has .git.
+//    module or a link to its source, which is in no home. For a source that qory clones,
+//    with no path, the link leads to the folder of the clone, which has .git.
 // 2. The real path of plugin/skills/running-a-workflow, the skill of this script, which every
 //    runtime has: the skills of .agents/skills in the checkout are links to <home>/skills, and
 //    .claude/skills and .gemini/skills are links to a folder of the home. The plugin folder
@@ -67,7 +67,7 @@ function pluginHome(plugin) {
 
 // walk returns { home } for the first home from start, with home null when a HOME_FILE
 // leads to no home, or null when the walk finds none. A folder that is a link, such as
-// <home>/modules/<module> linked to the clone of a git source, goes on past its .git.
+// <home>/modules/<module> linked to the clone of a source, goes on past its .git.
 function walk(start) {
   let folder = start;
   for (let level = 0; level <= HOME_LEVELS; level += 1) {
