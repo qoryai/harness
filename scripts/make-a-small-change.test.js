@@ -2,7 +2,9 @@
 // its agents and its stack entry, and scripted sessions that make a change to a translation
 // file and to a button label in a code file, each with the short build report and the text of
 // the change, end on a failed proof and on a red lint check with a point, go on when no
-// picture of a page can be taken, and run a second pass for an open finding.
+// picture of a page can be taken, and run a second pass for an open finding. The tests of
+// review-a-small-change, the review session of the fast track, follow: its skill, its group
+// and its stack entry, and a round with one reviewer on a work item with no build plan.
 // scripts/check.sh runs them. A session is a script of the calls that the skill lists, on a
 // checkout with a qory stub: a push runs the push check of its type and stores the version in
 // a store folder, a pull copies the store into the artifact folder, and a verdict is a line in
@@ -702,4 +704,143 @@ test('on the standard track the same session gets no short report', () => {
   const frozen = call('freeze', 'small-change', ...I(w));
   assert.equal(frozen.status, 1, frozen.out);
   assert.match(frozen.out, /Push a build plan before you change files/);
+});
+
+// ---- The review session of the fast track -------------------------------------------------
+
+const REVIEW = skill('workflow-review-a-small-change');
+
+test('the review skill starts only code-reviewer, the one member of its group', () => {
+  assert.match(REVIEW, /\nThis workflow requires subagents\. The session is a review session/);
+  assert.deepEqual([...new Set(REVIEW.match(/\$\{qory:agents\/[a-z-]+\}/g))],
+    ['${qory:agents/code-reviewer}']);
+  const reviewer = section(REVIEW, 'The reviewer');
+  contains(reviewer, 'The reviewer is ${qory:agents/code-reviewer}, the one member of the ' +
+    'group role `small-change-reviewers`.');
+  contains(reviewer, 'Start no other reviewer.');
+  contains(reviewer, 'with `review-a-small-change-1-code-reviewer` as `<name>`');
+  contains(reviewer, 'Pass it the path of the input file, `<inputs>`, and nothing else.');
+  for (const name of ['test-reviewer', 'acceptance-reviewer', 'security-reviewer',
+    'data-reviewer', 'failure-reviewer', 'submission-writer']) {
+    assert.ok(!REVIEW.includes(name), name);
+  }
+  // The stack entry and the group: one reviewer, read only, and no plan.
+  const stack = read(ROOT, 'stacks/software/qory-stack.yaml');
+  assert.ok(stack.includes('\n  review-a-small-change: {tier: thinking, access: read, ' +
+    'review_group: small-change-reviewers}\n'));
+  const manifest = read(SOFTWARE, 'qory-module.yaml');
+  assert.ok(manifest.includes('\n    small-change-reviewers: many\n'));
+  assert.ok(manifest.includes('\n    small-change-reviewers: [code-reviewer]\n'));
+  const settings = JSON.parse(read(SOFTWARE, 'settings/claude/settings.json'));
+  assert.ok(settings.permissions.allow.includes('Skill(harness:workflow-review-a-small-change)'));
+  // The group of a review session is the agents whose description lists that session.
+  assert.match(agent('code-reviewer'), /\ndescription: [^\n]*as an agent of the review-a-small-change session\./);
+});
+
+test('the review skill needs no build plan, no lock and no ledger, and sends no verdict', () => {
+  // review-changes ends a work item with no build plan with this line; the fast track has none.
+  contains(skill('workflow-review-changes'), 'The work item has no build plan, so the change ' +
+    'was not reviewed.');
+  assert.doesNotMatch(REVIEW, /so the change was not reviewed|Plan the build/);
+  assert.doesNotMatch(REVIEW, /`lock --verify`|checks\.cjs resume|checks\.cjs panel|build-ledger\.json|build-plan\.md|Deliverables/);
+  contains(section(REVIEW, 'The order of the run'), 'Run no `resume`: the session has no step ' +
+    'of the build ledger.');
+  const round = section(REVIEW, 'The round');
+  contains(round, 'Run `<skill folder>/checks.cjs findings round <reports> --reviewers ' +
+    'code-reviewer --suite <suite>` once, with `<previous>` at the end.');
+  contains(round, 'With 0 or 1, run no verdict, and end with the last line of `findings round`.');
+  contains(round, 'qory posts the report to the findings of the work item, and sends the ' +
+    'verdict: `changes-requested` while a blocking finding of the stage is open, else `passed`.');
+  assert.doesNotMatch(REVIEW, /run verdict|## The end|## Changes requested/);
+  contains(section(REVIEW, 'What the session writes'), 'write no outbox file, no build report ' +
+    'and no submission text. Start no agent that is not the reviewer.');
+});
+
+test('code-reviewer confirms each changed text value and reports a change of behaviour with the prefix', () => {
+  const text = agent('code-reviewer');
+  contains(text, 'When `track` of the input file is `fast-track`, the change is a small change ' +
+    'on the fast track');
+  contains(text, 'Read `<start>/proposal/main/v<N>/proposal.md`');
+  contains(text, 'Confirm that each text value that the change changes in a code file is text ' +
+    'that a person reads, and not a key, an address, a selector, a test id or a query.');
+  contains(text, 'Report a change that can alter what the product does as a `blocking` finding ' +
+    'whose `point` starts with `Not a fast-track change:`');
+  contains(text, 'Its proof is a `failing input`');
+});
+
+// The finding of a reviewer on a changed label that code compares.
+const PREFIX_FINDING = {
+  severity: 'blocking', quote: "exports.label = 'OK';",
+  problem: 'The check of an order compares the label with "Go", so the changed value makes ' +
+    'the comparison false.',
+  fix: 'Keep the value that the check compares, or build the change on the standard track.',
+  proof: 'failing input: server/check.js line 4 compares label with "Go"; with "OK" it returns ' +
+    'false.',
+  point: 'Not a fast-track change: the check of an order compares the label that the change ' +
+    'rewords.',
+  file: 'src/orders.js', line: 1,
+};
+
+// reviewWork returns a work item on the fast track in a review session: the change is
+// committed, the artifact folder has the approved proposal and no build plan, no acceptance
+// lock and no build ledger, the harness home has the group small-change-reviewers in
+// roles.json, and the input file has qory.review_session with the diff, the report folder and
+// the result of the suite.
+function reviewWork() {
+  const w = work();
+  writeFile(w, 'src/orders.js', "exports.label = 'OK';\n");
+  git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-am', 'Change the label');
+  w.home = fresh('harness');
+  w.reports = fresh('reports');
+  fs.writeFileSync(path.join(w.home, 'roles.json'), JSON.stringify({ roles: [{
+    role: 'agents/small-change-reviewers', agent: 'code-reviewer', from: 'software-factory',
+    group: true }] }));
+  w.diff = path.join(fresh('diff'), 'change.diff');
+  fs.writeFileSync(w.diff, `${git(w.repo, w.env, 'diff', `${w.startCommit}..HEAD`)}\n`);
+  w.suite = path.join(fresh('suite'), 'suite-result.json');
+  fs.writeFileSync(w.suite, JSON.stringify({ tests: 8, failed: 0, skipped: 0,
+    output_tail: '# pass 8' }));
+  const data = JSON.parse(read(w.inputs));
+  fs.writeFileSync(w.inputs, JSON.stringify({ ...data, qory: { ...data.qory,
+    workflow: { judges: true }, review_session: { commit: git(w.repo, w.env, 'rev-parse', 'HEAD'),
+      diff: w.diff, reports: w.reports, suite_result: w.suite } } }));
+  w.env = { ...w.env, QORY_HARNESS_HOME: w.home };
+  return w;
+}
+
+test('a review round runs with one reviewer on a work item with no build plan and no ledger', () => {
+  const w = reviewWork();
+  const call = session(w);
+  // The artifact folder has the proposal alone.
+  assert.deepEqual(JSON.parse(read(w.artifacts, 'index.json')).artifacts.map((one) => one.type),
+    ['proposal']);
+  assert.equal(fs.existsSync(path.join(w.artifacts, '.reports/build-ledger.json')), false);
+  // The start of the one reviewer counts under the name that the skill lists.
+  const counted = call('starts', call.run, 'review-a-small-change-1-code-reviewer', '3');
+  assert.equal(counted.status, 0, counted.out + counted.err);
+  // A clean report: the round passes, and the session sends no verdict.
+  const file = path.join(w.reports, 'code-reviewer.json');
+  fs.writeFileSync(file, JSON.stringify({ reviewer: 'code-reviewer', findings: [] }));
+  const clean = call('findings', 'round', w.reports, '--reviewers', 'code-reviewer', '--suite',
+    w.suite);
+  assert.equal(clean.status, 0, clean.out + clean.err);
+  assert.match(clean.lines.at(-1), /^Checked 1 report and the suite result: 0 blocking, 0 non-blocking open findings; 0 closed\.$/);
+  // A change that can alter what the product does is one blocking finding with the prefix.
+  fs.writeFileSync(file, JSON.stringify({ reviewer: 'code-reviewer',
+    findings: [PREFIX_FINDING] }));
+  const found = call('findings', 'round', w.reports, '--reviewers', 'code-reviewer', '--suite',
+    w.suite);
+  assert.equal(found.status, 1, found.out + found.err);
+  assert.deepEqual(found.lines.slice(0, 2), [
+    `Blocking finding of code-reviewer, src/orders.js:1: ${PREFIX_FINDING.point}`,
+    `  Proof: ${PREFIX_FINDING.proof}`]);
+  assert.match(found.lines.at(-1), /^Checked 1 report and the suite result: 1 blocking, 0 non-blocking open findings; 0 closed\.$/);
+  // A reviewer that wrote no report is one blocking finding too.
+  fs.rmSync(file);
+  const none = call('findings', 'round', w.reports, '--reviewers', 'code-reviewer', '--suite',
+    w.suite);
+  assert.equal(none.status, 1, none.out + none.err);
+  // The session records no verdict and writes nothing into the checkout.
+  assert.deepEqual(logOf(w).filter((line) => line.startsWith('run verdict')), []);
+  assert.equal(git(w.repo, w.env, 'status', '--porcelain'), '');
 });
