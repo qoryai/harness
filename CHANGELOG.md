@@ -1581,7 +1581,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `acceptance-lock` reads `questions` besides `acceptance-criteria`.
 - The scan for keys of `scope`, `freeze` and the pull request text reads its key shapes from
   `key-shapes.json`, a copy of Forager's default list, plus the shapes that the deployment
-  adds in the file of `qory.key_shapes`. The names of the run's credentials are the forge
+  adds in the file of `qory.key_shapes`, whose shapes each set `word_start`, as Forager's
+  `key-shapes.schema.json` requires. With `word_start`, a key right after `\` and 1 to 4
+  octal digits, such as `\42`, counts too. The names of the run's credentials are the forge
   tokens, the model keys and `QORY_*` of `denied-variables.json`, a copy of Forager's list,
   with the names in `credential-variables.json` of each module, such as `GEMINI_*` and the
   other prefixes of the agents' keys in that of `software-factory`, and in

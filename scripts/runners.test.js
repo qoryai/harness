@@ -1320,7 +1320,7 @@ const sample = (shape, count) => `${shape.prefix}${shape.blank ? ' ' : ''}` +
 
 // A shape that only the file of the deployment has, and one with the longest name.
 const ACME = { name: 'acme-deploy-key', prefix: 'acme_', any_case: false, blank: false,
-  alphabet: 'a-f0-9', min: 12, max: 64 };
+  word_start: false, alphabet: 'a-f0-9', min: 12, max: 64 };
 const LONG = { ...ACME, name: `long-${'n'.repeat(59)}`, prefix: 'lng_', alphabet: 'a-z', min: 8 };
 const KIND = (name) => `a key of the shape ${name}`;
 
@@ -1511,12 +1511,13 @@ test('key shapes: each default shape finds a token of min characters and none of
 test('key shapes: any_case folds the prefix only, and the alphabet is literal bytes', () => {
   assert.equal(secrets.scanLine(`Authorization: bEaReR ${'a'.repeat(16)}`, []),
     KIND('http-bearer-token'));
-  const caps = keyShapes.compile({ name: 'caps', prefix: 'cap_', any_case: true, alphabet: 'A-Z',
-    min: 4, max: 8 }).pattern;
+  const caps = keyShapes.compile({ name: 'caps', prefix: 'cap_', any_case: true, blank: false,
+    word_start: false, alphabet: 'A-Z', min: 4, max: 8 }).pattern;
   assert.deepEqual(['CAP_ABCD', 'cAp_ABCD', 'cap_abcd'].map((line) => caps.test(line)),
     [true, true, false]);
   // ] and \ are characters of the alphabet, and . of the prefix is a dot.
-  const odd = keyShapes.compile({ name: 'odd', prefix: 'a.b', alphabet: ']\\', min: 3, max: 8 });
+  const odd = keyShapes.compile({ name: 'odd', prefix: 'a.b', any_case: false, blank: false,
+    word_start: false, alphabet: ']\\', min: 3, max: 8 });
   assert.deepEqual(['a.b]\\]', 'a.b\\\\\\', 'axb]]]', 'a.b]a]', 'a.b-]\\'].map((line) =>
     odd.pattern.test(line)), [true, true, false, false, false]);
 });
@@ -1612,6 +1613,9 @@ test('key shapes: a file passes the rules of Forager\'s mask.Merge, or is one en
     [large, '"k.json", which cannot be read'],
     [keyFile([{ name: 'x' }]), at('#/shapes/0/prefix')],
     [keyFile([{ ...ACME, more: 1 }]), at('#/shapes/0')],
+    // word_start is required, as in each shape of Forager's contract.
+    [keyFile([Object.fromEntries(Object.entries(ACME).filter(([key]) => key !== 'word_start'))]),
+      at('#/shapes/0/word_start')],
     [keyFile([]), at('#/shapes')],
     [keyFile([{ ...ACME, min: 7 }]), at('#/shapes/0/min')],
     [keyFile([{ ...ACME, name: 'Acme' }]), at('#/shapes/0/name')],

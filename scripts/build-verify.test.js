@@ -978,7 +978,7 @@ test('pull-request: the key shapes of the harness home of the verb\'s env find a
   fs.writeFileSync(path.join(home, 'inputs.json'),
     JSON.stringify({ qory: { key_shapes: 'k.json' } }));
   fs.writeFileSync(path.join(home, 'k.json'), JSON.stringify({ shapes: [{
-    name: 'acme-deploy-key', prefix: 'acme_', any_case: false, blank: false,
+    name: 'acme-deploy-key', prefix: 'acme_', any_case: false, blank: false, word_start: false,
     alphabet: 'a-f0-9', min: 12, max: 64 }] }));
   const doc = clone(PULL_REQUEST);
   doc.text = doc.text.replace('## Change\n...', `## Change\nacme_${'0a'.repeat(6)}`);
