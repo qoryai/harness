@@ -195,7 +195,8 @@ const returnOf = (stage, entry) => (entry.return && earlierOf(stage).includes(en
 function requestChanges(stage) {
   const entry = (stage.sequence || []).find((one) => !one.loop && returnOf(stage, one));
   if (!entry) {
-    throw new Error(`Add Request changes at the gate of ${stage.name} to scripts/stage-runner.cjs.`);
+    throw new Error(`Add Request changes at the gate of ${stage.name} to ` +
+      'scripts/stage-runner.cjs.');
   }
   return entry.return.stage;
 }
