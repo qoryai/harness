@@ -1,6 +1,6 @@
 ---
 name: workflow-review-a-small-change
-description: "Review the change of a Build run on the fast track as a review session: start code-reviewer, the one member of the group role small-change-reviewers, which writes one report into the report folder, and print the findings of the round from that report, the earlier findings and the result of the full suite. The change has no build plan, no acceptance lock and no build ledger, so the session reads none. qory sends the verdict of the round. Use in a headless run of the workflow review-a-small-change."
+description: "Review the change of a Build run on the fast track as a review session: start code-reviewer, the one member of the group role small-change-reviewers, which writes one report into the report folder, and print the findings of the round from that report, the earlier findings and the result of the full suite. The work item has no build plan and no acceptance lock, and the session needs no row of the build ledger, so it reads none of the three. qory sends the verdict of the round. Use in a headless run of the workflow review-a-small-change."
 ---
 
 # Review a small change
@@ -10,8 +10,8 @@ that `make-a-small-change` committed, in a checkout that it cannot write, and pr
 findings of the round. qory runs the full suite before the session, and sends the verdict
 of the round after it.
 
-The work item is on the fast track. It has no build plan, no acceptance lock and no build
-ledger, so this session reads none of them. The reviewer reads the approved proposal, the
+The work item is on the fast track. It has no build plan and no acceptance lock, and this
+session needs no row of the build ledger, so it reads none of the three. The reviewer reads the approved proposal, the
 diff, the result of the suite and the earlier findings.
 
 - ${qory:skills/run-artifacts}: before step 1, in every run.

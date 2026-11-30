@@ -944,6 +944,10 @@ test('the review skill needs no build plan, no lock and no ledger, and sends no 
   assert.doesNotMatch(REVIEW, /`lock --verify`|checks\.cjs resume|checks\.cjs panel|build-ledger\.json|build-plan\.md|Deliverables/);
   contains(section(REVIEW, 'The order of the run'), 'Run no `resume`: the session has no step ' +
     'of the build ledger.');
+  // The work item has a ledger, which make-a-small-change pushed: the session reads no row of it.
+  contains(REVIEW, 'It has no build plan and no acceptance lock, and this session needs no ' +
+    'row of the build ledger, so it reads none of the three.');
+  assert.doesNotMatch(oneLine(REVIEW), /no build ledger/);
   const round = section(REVIEW, 'The round');
   contains(round, 'Run `<skill folder>/checks.cjs findings round <reports> --reviewers ' +
     'code-reviewer --suite <suite>` once, with `<previous>` at the end.');
@@ -987,8 +991,14 @@ const PREFIX_FINDING = {
 // the result of the suite.
 function reviewWork() {
   const w = work();
-  writeFile(w, 'src/orders.js', "exports.label = 'OK';\n");
-  git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-am', 'Change the label');
+  // The make session of the round: step begin and step end push the build ledger with the row
+  // small-change, so the work item of a review session has a ledger.
+  const make = session(w);
+  assert.equal(begin(w, make).status, 0);
+  const written = changed(w, make, [['src/orders.js', "exports.label = 'OK';\n"]]);
+  commitChange(w, 'Change the label');
+  assert.equal(make('step', 'end', 'small-change', 'done', '--report', written, '--attempt',
+    DEVELOPER).status, 0);
   w.home = fresh('harness');
   w.reports = fresh('reports');
   fs.writeFileSync(path.join(w.home, 'roles.json'), JSON.stringify({ roles: [{
@@ -1007,13 +1017,16 @@ function reviewWork() {
   return w;
 }
 
-test('a review round runs with one reviewer on a work item with no build plan and no ledger', () => {
+test('a review round runs with one reviewer on a work item with no build plan, and reads no row of its ledger', () => {
   const w = reviewWork();
   const call = session(w);
-  // The artifact folder has the proposal alone.
+  // The work item has the proposal and the ledger of the make session, and no build plan.
+  assert.equal(qory(w, call, 'artifact', 'pull').status, 0);
   assert.deepEqual(JSON.parse(read(w.artifacts, 'index.json')).artifacts.map((one) => one.type),
-    ['proposal']);
-  assert.equal(fs.existsSync(path.join(w.artifacts, '.reports/build-ledger.json')), false);
+    ['proposal', 'build-ledger']);
+  assert.deepEqual(newest(w, 'build-ledger', 'build-ledger.json').steps.map((row) =>
+    [row.id, row.state]), [['small-change', 'done']]);
+  const calls = logOf(w).length;
   // The start of the one reviewer counts under the name that the skill lists.
   const counted = call('starts', call.run, 'review-a-small-change-1-code-reviewer', '3');
   assert.equal(counted.status, 0, counted.out + counted.err);
@@ -1039,6 +1052,8 @@ test('a review round runs with one reviewer on a work item with no build plan an
   const none = call('findings', 'round', w.reports, '--reviewers', 'code-reviewer', '--suite',
     w.suite);
   assert.equal(none.status, 1, none.out + none.err);
+  // No call of the round pulled or pushed the ledger, or any other artifact.
+  assert.deepEqual(logOf(w).slice(calls), []);
   // The session records no verdict and writes nothing into the checkout.
   assert.deepEqual(logOf(w).filter((line) => line.startsWith('run verdict')), []);
   assert.equal(git(w.repo, w.env, 'status', '--porcelain'), '');
