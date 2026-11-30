@@ -141,9 +141,10 @@ thirty-two agents and the settings for a run of those workflows:
   acceptance criteria changed since its last passed run, then a loop of at most 3 rounds of
   `implement-changes` and `review-changes`. It needs a `pull-request` and a `build-report`,
   and its gate has the kind `none`, so Qory Apiary records the stage's approval with no
-  member after a clean review, or with the member who accepts an escalation. Verify and
-  Release run no workflow. Every workflow runs on `machine: default`, the instance's default
-  machine type.
+  member after a clean review, or with the member who accepts an escalation. Verify runs
+  `capture-demos`, when the work item has `demo-scenarios`, then `verify-a-ticket`, in one
+  run, and needs a `verification`. Release runs no workflow. Every workflow runs on
+  `machine: default`, the instance's default machine type.
 - `workflow-explore-a-ticket`: orchestrate the exploration of one ticket. The workflow
   requires subagents: the session runs `qory` commands, the versions and checks scripts of
   `running-a-workflow` and, for files, the read forms of `run-artifacts`, starts agents,
@@ -428,8 +429,8 @@ thirty-two agents and the settings for a run of those workflows:
   `checks.cjs findings round`, which takes `--suite` only when qory writes a suite result.
   It pushes the verification and the walkthrough, asks no question, and records
   `passed` only when every criterion is met, no scenario of the commit has a failed
-  verdict and no finding is blocking. Verify's stage in `process.yaml` runs no workflow
-  yet.
+  verdict and no finding is blocking. Verify's stage in `process.yaml` runs the workflow
+  after `capture-demos`.
 - `checking-code`: load it before you review the code of a change, after
   `reviewing-changes` and `judging-findings`. The skill contains what the review reads, the
   area it covers, the steps, what is blocking in that area, and the check list.

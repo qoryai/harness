@@ -299,7 +299,8 @@ agents, the verb `matrix` of the check runners, the skill `workflow-verify-a-tic
 stack entry `verify-a-ticket: {tier: thinking, access: write-no-push, review_group:
 verify-reviewers}`. qory writes `qory.review_session` in the `inputs.json` of the session,
 and its shape is not in a contract of qory. The agents read it as described here. Verify's
-stage in `process.yaml` has no `sequence` yet, so no run starts the workflow.
+stage in `process.yaml` runs the workflow, as the section "The process template,
+process.yaml" lists.
 
 ### The workflow of Verify
 
@@ -5536,13 +5537,17 @@ template that a software-factory workspace starts with. The file sets these keys
   stored after its newest passed run was queued. After those two entries, Build runs a loop
   of at most 3 rounds of `implement-changes` and `review-changes`. Its outputs are
   `pull-request` and `build-report`, both required, and `questions`, `build-plan`,
-  `acceptance-lock`, `build-ledger` and `demo-script`, which are optional. Verify and
-  Release run no workflow. Each stage but Build ends with a gate at which a member approves
-  the result. Build's gate has the kind `none`: Qory Apiary records the stage's approval
-  with no member after a clean review, or with the member who accepts an escalation, and the
-  draft pull request opens after that approval. Each stage has a `description`: one
-  paragraph of plain text, at most 500 characters, on what the stage does and what exists
-  when it ends.
+  `acceptance-lock`, `build-ledger` and `demo-script`, which are optional. Verify has
+  `shared_run: true`, so its workflows run as sessions of one run: `capture-demos`, when the
+  work item has `demo-scenarios`, then `verify-a-ticket`. When `verify-a-ticket` ends with
+  `changes-requested`, Qory Apiary moves the work item back to Build, at most 2 times. After
+  the third `changes-requested`, Qory Apiary escalates the work item to a member. The table
+  "The inputs and outputs of Verify" lists both. Release runs no workflow. Each stage but
+  Build ends with a gate at which a member approves the result. Build's gate has the kind
+  `none`: Qory Apiary records the stage's approval with no member after a clean review, or
+  with the member who accepts an escalation, and the draft pull request opens after that
+  approval. Each stage has a `description`: one paragraph of plain text, at most 500
+  characters, on what the stage does and what exists when it ends.
 - `artifact_types`, an optional list of the artifact types that the template's workspaces
   use. `acceptance-criteria`, `verification`, `mockup`, `screenshot`, `demo-video`,
   `walkthrough`, `decision-record`, `proposal` and `questions` are standard types, each with
@@ -5569,6 +5574,13 @@ template that a software-factory workspace starts with. The file sets these keys
   workspace made from a template with this list shows only the standard types on the list,
   plus `proposal`, `questions`, `review-comments` and `verdict`, which no workspace can
   hide, and every other standard type is hidden.
+
+The inputs and outputs of Verify:
+
+| | Required | Optional |
+|---|---|---|
+| Inputs | `pull-request`, `spec`, `acceptance-criteria` | `acceptance-lock`, `build-ledger`, `build-plan`, `demo-scenarios`, `demo-script` |
+| Outputs | `verification` | `demo-evidence`, `demo-video`, `screenshot`, `walkthrough` |
 
 `qory config` checks the file: each required key is set, the texts are within their
 limits, `exports.stacks` lists the stack, the stack declares every workflow of the
@@ -5597,8 +5609,9 @@ for that key, with the same notice next to the **Machine type** picker on the st
 An approval at a gate covers, for each type in the stage's `outputs`, the newest version
 made in that stage, and no other type. A later stage reads an approved version only for a
 type in its `inputs`. In this template Build's approval, which Qory Apiary records at its
-gate of the kind `none`, covers the newest version of each of Build's outputs, and Verify
-has no `inputs`, so it reads no approved version.
+gate of the kind `none`, covers the newest version of each of Build's outputs. Verify has
+five of them as inputs (`pull-request`, `acceptance-lock`, `build-ledger`, `build-plan` and
+`demo-script`), so it reads the approved version of each.
 
 ## AGENTS.md
 
