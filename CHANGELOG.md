@@ -42,7 +42,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   with a text that is not blank: `request_changes`, `move` and `escalation`, sorted. A new
   note then starts a new pass. When a note closes and the highest pass is done, the done pass
   with the notes that stay open replays; after a failed pass, none does. The ids come from
-  qory, so a member who changes the name they show changes no key. When `work-item show` fails, `step begin` starts no row and exits 3.
+  qory, so a member who changes the name they show changes no key. When `work-item show`
+  fails, `step begin` starts no row and exits 3.
 - A change on the fast track that shows on a screen does not stop the run. The developer
   lists the pages that show the change in the line "Pages:" of its report, and the session
   runs `film pages` for them. A picture that cannot be taken ends nothing. `film pages`
