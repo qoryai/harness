@@ -6859,6 +6859,8 @@ test('a copy or a move of a named file into a folder above the artifact folder p
     `rsync -a --partial src/ ${above}/`, `rsync -a --backup src/ ${above}/`,
     `rsync -a --compress src/ ${above}/`, `rsync -a --checksum src/ ${above}/`,
     `install --strip "$f" ${above}`, `install -S "$f" ${above}`,
+    // GNU cp reads --suf as --suffix, which takes the next word, after the destination too.
+    `cp -R src/. ${above} --suf x`,
     // The forms that the docs list as denied, with .step-reports or a link to it as the source.
     ...[`${artifacts}/.step-reports`, `${artifacts}/link`].flatMap((source) => [
       `sh -c 'mv ${source} /x'`, `find ${source}/ -exec mv {} /x \\;`,
