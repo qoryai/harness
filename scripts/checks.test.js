@@ -6489,12 +6489,19 @@ test('commands: a check in a checkout takes the rows whose when applies, end --o
   const { moduleSource } = require(path.join(MODULES,
     'software-factory/skills/running-a-software-workflow/lib/check-commands.cjs'))(LIBRARY);
   const plugin = commandModules({ nextjs: COMMAND_ROWS.nextjs });
-  const context = (fields) => ({ plugin, extensions: () => ({}), ...fields });
+  const context = (fields) => ({ plugin, extensions: () => ({}), env: process.env, ...fields });
   const checkout = commandCheckout(['pnpm-lock.yaml']);
   const inCheckout = context({ mode: 'check', workingFolder: checkout });
   assert.equal(moduleSource(inCheckout, 'build', 'nextjs', 'pnpm run build'), null);
   assert.equal(moduleSource(inCheckout, 'build', 'nextjs', 'npm run build'),
     'module nextjs offers another build command');
+  // git runs with the env of the check, not with process.env: with a git on its PATH that
+  // fails, the check lists no file of the checkout, so a row of any when counts.
+  const bin = path.join(tmp, `failing-git-${++folders}`);
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, 'git'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  assert.equal(moduleSource(context({ mode: 'check', workingFolder: checkout,
+    env: { PATH: bin } }), 'build', 'nextjs', 'npm run build'), null);
   // A push check takes every row; end --offline reads no checkout and checks no Source.
   assert.equal(moduleSource(context({ mode: 'push', workingFolder: checkout }), 'build',
     'nextjs', 'npm run build'), null);

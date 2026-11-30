@@ -675,6 +675,40 @@ test('notes --tree: a broken repository, or unreadable inputs, exit 3 with the f
     false);
 });
 
+test('notes --tree: the lister reads the lists of the home of the plugin folder', () => {
+  // A failed git ls-files shows its error line with the key shapes of the run: those of the
+  // inputs.json of the home that the plugin folder of the verb walks to, here a list that
+  // cannot be used, and not those of $QORY_HARNESS_HOME, here the decoy with no inputs.json.
+  const run = treeSetup({ tracked: ['src/app.ts'] });
+  fs.writeFileSync(path.join(run.work, '.git', 'index'), 'not an index');
+  fs.writeFileSync(path.join(run.home, 'inputs.json'),
+    JSON.stringify({ qory: { key_shapes: 'missing.json' } }));
+  const stopped = tree(run);
+  assert.equal(stopped.status, 3, stopped.out);
+  assert.deepEqual(stopped.lines.slice(0, 2), ['Start the run again with qory, which writes ' +
+    'key-shapes.json: the scan for keys cannot run.', '  qory.key_shapes in inputs.json is set ' +
+    'to "missing.json", which is missing.']);
+  // The lister binds the env that it takes to the home of the plugin folder that it takes, so
+  // the failure is a stop with its fix; without a plugin folder, the env is bound to no home,
+  // and the read of the lists is a fault of the harness.
+  const { LIBRARY } = require(path.join(SKILLS, 'running-a-workflow', 'lib', 'registry.cjs'));
+  const { tree: lister } = require(path.join(MODULES, 'software-factory', 'skills',
+    'running-a-software-workflow', 'workflow-checks.cjs'))(LIBRARY);
+  fs.writeFileSync(path.join(run.home, 'inputs.json'), JSON.stringify({ qory: {} }));
+  assert.throws(() => lister(run.work, { PATH: process.env.PATH }, run.deps.plugin),
+    (error) => {
+      assert.ok(error instanceof LIBRARY.Missing, error.stack);
+      assert.match(error.message,
+        /^Make git ls-files work in the working folder, then run notes again\.\ngit ls-files /);
+      return true;
+    });
+  assert.throws(() => lister(run.work, { PATH: process.env.PATH }), (error) => {
+    assert.equal(error.constructor, Error, error.stack);
+    assert.match(error.message, /^Fix the call that reads the lists of the run: bind the env/);
+    return true;
+  });
+});
+
 test('notes --tree: --tree takes --inputs <file> or nothing, and stands without --files', () => {
   const run = treeSetup({ tracked: ['src/app.ts'] });
   for (const rest of [['--tree', run.inputs], ['--tree', '--inputs'],

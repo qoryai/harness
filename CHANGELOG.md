@@ -29,7 +29,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   start gets `No role note: the run has no target, so <agent> starts with no files.` With no
   lister, the line is `No role note: no module of the stack lists files.`, and when no
   lister lists the working folder it is `No role note: no module lists files in this working
-  folder.`
+  folder.` A lister is `tree(cwd, env, plugin)`, with `plugin` the plugin folder of the
+  verb, from which it finds the harness home of the run's lists, so a failed `git ls-files`
+  stops `notes` with its fix.
 - A technology module can offer default check commands in `check-commands.json`, one row
   per kind of check and tool, such as a package manager. The build planner uses a module's
   command for a kind, such as `targeted`, only where the repository has no command that fits

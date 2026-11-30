@@ -1674,15 +1674,18 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   left out.`, then the text of the point, cut to 200 characters as each line. `end
   --offline` cuts its points the same way. These commands use `/qory/qory`, or `qory` from
   `PATH` when `/qory/qory` does not exist.
-- The listers of the files of the working folder: the member `tree(cwd, env)` that each
-  `workflow-checks.cjs` may add to the registry, kept in the order in which the registry
-  loads the skills: by folder, then by skill name. `checks.cjs notes --tree` calls them in
-  that order, and the first that returns the paths from `cwd` sets the files; a lister that
-  returns no list passes the files on to the next. With no lister, `notes --tree` lists no
-  file. A `tree` that is no function stops each verb that reads the registry with
-  `Register the file lister in <skill> as a function: it registers a string.`
+- The listers of the files of the working folder: the member `tree(cwd, env, plugin)` that
+  each `workflow-checks.cjs` may add to the registry, kept in the order in which the
+  registry loads the skills: by folder, then by skill name. `checks.cjs notes --tree` calls
+  them in that order, and the first that returns the paths from `cwd` sets the files; a
+  lister that returns no list passes the files on to the next. `plugin` is the plugin folder
+  of the verb, from which a lister finds the harness home whose lists, such as the key
+  shapes, it reads; a lister that takes two arguments still works. With no lister,
+  `notes --tree` lists no file. A `tree` that is no function stops each verb that reads the
+  registry with `Register the file lister in <skill> as a function: it registers a string.`
   `running-a-software-workflow` adds `lib/tracked-files.cjs`, which returns `null` outside a
-  git work tree and when git does not start.
+  git work tree and when git does not start; when `git ls-files` fails, `notes` exits 3 with
+  the fix "Make git ls-files work in the working folder, then run notes again."
 - The check of a module at the end of `checks.cjs end <folder>`: the member `end(io)` that a
   `workflow-checks.cjs` adds to the registry, one at most. `end` calls it with its io and
   `root`, the artifact folder, and `failed`, the count of failed checks before this one,

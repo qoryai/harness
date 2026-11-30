@@ -120,7 +120,8 @@ function workflowChecks(core) {
   // above plugin, the plugin folder of the verb, or none, as lib/run-lists.cjs reads the lists
   // of the run from that home. It binds nothing without both, and a read of the lists then
   // throws. withIo binds io.env for fn, a function that takes io first: each entry point that
-  // can read the lists, the verbs, the end check, the ledger and the preflight, starts with it.
+  // can read the lists, the verbs, the end check, the ledger and the preflight, starts with it;
+  // the checks of the types and the lister of the files bind the env that they take.
   const bind = (env, plugin) => {
     if (env !== null && typeof env === 'object' && typeof plugin === 'string') {
       runLists.bindHome(env, core.pluginHome(plugin));
@@ -157,6 +158,7 @@ function workflowChecks(core) {
     ...require('./verbs/commands.cjs')(lib),
   };
   const ledger = require('./lib/ledger.cjs')(lib);
+  const trackedFiles = require('./lib/tracked-files.cjs')(lib);
   // keyShapesEnd returns the result of the end check for a qory.key_shapes of inputs.json whose
   // file cannot be used, as scanValues of lib/secrets.cjs finds it, or none.
   const keyShapesEnd = (io) => {
@@ -182,8 +184,13 @@ function workflowChecks(core) {
     ledger: wrapped(ledger, Object.keys(ledger).filter((name) => name !== 'check'), withIo),
     // The state of the result of the full suite, which findings round reads.
     suite: require('./lib/suite.cjs'),
-    // The files that git tracks in the working folder, which notes --tree reads.
-    tree: require('./lib/tracked-files.cjs')(lib),
+    // The files that git tracks in the working folder, which notes --tree reads. It binds env
+    // to the home of plugin, the plugin folder of the verb, since a git call that fails shows
+    // its error line with the key shapes of the run.
+    tree: (cwd, env, plugin) => {
+      bind(env, plugin);
+      return trackedFiles(cwd, env);
+    },
     // The checks at the end of a Build session: no change outside a commit, no Blocked: line
     // on a criterion without points.json, and in every session, no inputs.json or
     // qory.key_shapes that cannot be used, since then no scan for keys can run. With that
