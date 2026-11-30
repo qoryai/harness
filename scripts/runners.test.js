@@ -3552,6 +3552,14 @@ test('run locked in a run: a forged start_commits of --inputs exits 3', () => {
       assert.equal(passed.lines[0], PULL(again), inputs.join(' '));
     }
   }
+  // The run is qory.run_id of the home: with no QORY_RUN_ID the forged file still stops, and
+  // with QORY_RUN_ID and a home with no run_id it is read, as outside a run.
+  const unset = { ...run, env: { ...run.env, QORY_RUN_ID: '' } };
+  assert.equal(call(dir, ['run', 'locked', '--inputs', forged], unset).lines[0],
+    'Leave out --inputs, or give it $QORY_HARNESS_HOME/inputs.json or a file with its bytes.');
+  const plain = inRun(JSON.stringify({ qory: { harness_extensions: {} } }));
+  assert.notEqual(call(dir, ['run', 'locked', '--inputs', forged], plain).lines[0],
+    'Leave out --inputs, or give it $QORY_HARNESS_HOME/inputs.json or a file with its bytes.');
 });
 
 test('run locked in a run: a failed pull of the lock version names run locked', () => {

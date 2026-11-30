@@ -1943,10 +1943,11 @@ test('lock --verify takes the Result file and keep from the lock where its plan 
   // In a run, the plan comes from qory.start_artifacts: one without the plan takes the
   // manifest as written, though the artifact folder has the plan.
   const server = stored(artifacts(), 1, written);
-  const run = (startArtifacts) => {
+  const run = (startArtifacts, runId = 'run-1', variable = 'run-1') => {
     const qory = fakeQory({ run: true, server, store: next('store') });
+    qory.env.QORY_RUN_ID = variable;
     writeJson(path.join(qory.env.QORY_HARNESS_HOME, 'inputs.json'), { qory: {
-      run_id: 'run-1', harness_extensions: {}, start_commits: [],
+      ...(runId ? { run_id: runId } : {}), harness_extensions: {}, start_commits: [],
       start_artifacts: startArtifacts } });
     return verify(server, working(), [], qory);
   };
@@ -1955,6 +1956,12 @@ test('lock --verify takes the Result file and keep from the lock where its plan 
   const pinned = run(artifacts());
   assert.equal(pinned.status, 1, pinned.out);
   assert.equal(pinned.lines[0], 'Lock the checks again: the step manifest differs from the lock.');
+  // The run is qory.run_id of the home, whatever QORY_RUN_ID is: with no run_id, the plan of
+  // the artifact folder counts.
+  exitsWith(run(artifacts({ plan: false }), 'run-1', ''), 0);
+  const unrun = run(artifacts({ plan: false }), null, 'run-1');
+  assert.equal(unrun.status, 1, unrun.out);
+  assert.equal(unrun.lines[0], 'Lock the checks again: the step manifest differs from the lock.');
 });
 
 test('lock --verify fails on a changed locked check', () => {
@@ -3552,6 +3559,16 @@ test('changes in a run pulls the criteria version of the lock', () => {
   assert.equal(result.record.mode, 'changes');
   assert.ok(result.calls.includes('artifact pull acceptance-criteria --version 1'), result.calls);
   assert.ok(result.calls.includes('artifact pull acceptance-lock'), result.calls);
+  // The run is qory.run_id of the harness home: with no QORY_RUN_ID the criteria are pulled,
+  // and with QORY_RUN_ID and no run_id in the home they are not.
+  const unset = fakeQory({ run: true, server: root, store: next('store') });
+  delete unset.env.QORY_RUN_ID;
+  assert.ok(changes(root, unset).calls.includes('artifact pull acceptance-criteria --version 1'));
+  const decoyed = fakeQory({ run: true, server: root, store: next('store') });
+  writeJson(path.join(decoyed.env.QORY_HARNESS_HOME, 'inputs.json'), { qory: {
+    harness_extensions: {}, start_commits: [], start_artifacts: '' } });
+  const calls = changes(root, decoyed).calls;
+  assert.ok(!calls.some((one) => one.startsWith('artifact pull acceptance-criteria')), calls);
 });
 
 test('changes in a run reads the target criteria that qory pulls, not a file in the artifact folder', () => {
