@@ -104,6 +104,9 @@ module.exports = (lib) => {
   // plan, or types a secret, reads only the folder that qory pulled. more is the lines after
   // the cause of an empty start_artifacts.
   function startOnly(io, inputs, start, more = []) {
+    // shortcut: the run is read from QORY_RUN_ID until the core reader of the run id lands, and
+    // a session can unset the variable in its shell to read the artifact folder of the
+    // session. Replace it with the run id of the inputs.json of the found home.
     if (!io.env.QORY_RUN_ID) return;
     if (inputs === undefined) {
       throw new Missing('Give --inputs, the input file of the run, to read the build plan that ' +

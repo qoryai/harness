@@ -1566,8 +1566,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `lock` takes `--inputs <file>` and writes the `command` of each check, a kept one too,
   from the build plan that the run started with: its targeted command, a space, and the
   path of the check. A kept check is compared with the newest lock without its command,
-  and a lock that differs from the newest lock only in its commands passes. Before, the
-  writer wrote each command, and a kept check kept the command of the newest lock.
+  and a lock that differs from the newest lock only in its commands passes. The reviewed
+  hash of the draft leaves the commands out, as `lock` writes them. Before, the writer wrote
+  each command, and a kept check kept the command of the newest lock.
 - `changes` prints "Commands to lock again: <ids>." when a check of the newest lock has a
   command other than the one the newest build plan builds, and `write-acceptance-checks`
   then locks again, also with no criterion that changed.

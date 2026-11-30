@@ -579,6 +579,35 @@ test('an invalid report at the third review stores no lock, and the next session
   assert.equal(ended.status, 0, ended.out);
 });
 
+test('lock writes the command of the plan after the review, and the review still counts', () => {
+  const w = work();
+  const call = session(w);
+  begin(w, call);
+  const items = writeChecks(w, call);
+  // The writer wrote another command; lock writes the one of the build plan after the review.
+  const draft = path.join(w.artifacts, 'acceptance-lock.json');
+  const doc = JSON.parse(fs.readFileSync(draft, 'utf8'));
+  const planned = doc.checks[0].command;
+  doc.checks[0].command = `${planned}; true`;
+  fs.writeFileSync(draft, JSON.stringify(doc, null, 2));
+  const writer = report(w, 'acceptance-check-writer-1',
+    writerReport(items, ['tests/lines.check.cjs', 'tests/header.check.cjs']));
+  assert.equal(call('report', 'acceptance-check-writer', writer).status, 0);
+  assert.equal(call('report', 'check-reviewer',
+    report(w, 'check-reviewer-1', 'What you read:\n- acceptance-lock.json\n\nclean\n')).status, 0);
+  const { file: reviewed } = reviewFile(w, call);
+  fs.mkdirSync(path.dirname(reviewed), { recursive: true });
+  fs.writeFileSync(reviewed, JSON.stringify({ reviewer: 'check-reviewer', findings: [] }));
+  const { locked } = lockChecks(w, call);
+  assert.equal(locked.status, 0, locked.out);
+  const ended = call('step', 'end', 'checks', 'done', '--report', writer,
+    '--attempt', 'acceptance-check-writer,acceptance-check-writer,thinking',
+    '--attempt', 'check-reviewer,check-reviewer,thinking',
+    '--pushed', 'acceptance-lock/main/1');
+  assert.equal(ended.status, 0, ended.out);
+  assert.equal(newest(w, 'acceptance-lock', 'acceptance-lock.json').checks[0].command, planned);
+});
+
 test('a session on a test work item stores the checks and acceptance-lock and ends passed', () => {
   const w = work();
   const call = session(w);
@@ -1150,8 +1179,8 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
   says(reviewer, 'Write it as the section "The report file" of `reviewing-drafts` lists');
   says(order, '`<skill folder>/checks.cjs step end checks done` for the path of the report file');
   says(order, 'lists, also when no file changed. The SHA-256 in the path covers the draft, but ' +
-    'for `commit` and each `sha256`, and the files that it lists, so any other edit of them ' +
-    'needs a new review.');
+    'for `commit`, each `sha256` and each `command`, which `lock` writes, and the files that ' +
+    'it lists, so any other edit of them needs a new review.');
   says(order, 'a line on the draft or on a listed file, such as "Write acceptance-lock.json as ' +
     'valid JSON." or `Write "tests/orders.check.cjs", then end the step again.`');
   says(order, 'After each review, run the same call again for the report that the reviewer ' +
