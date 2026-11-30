@@ -2082,7 +2082,7 @@ test('run locked: a failed test, zero tests, a skip, no result file, a missing t
   assert.equal(missing.lines[0], 'Install the tool that the locked check of ac-1 needs, then run locked again.');
 });
 
-test('run locked: a command other than the targeted command and the path is red, and does not run', () => {
+test('run locked: a command other than the targeted command and the path is red', () => {
   const dir = lockedCheckout();
   fs.rmSync(path.join(dir, '.qory/artifacts/acceptance-lock'), { recursive: true });
   const index = JSON.parse(fs.readFileSync(path.join(dir, '.qory/artifacts/index.json'), 'utf8'));
@@ -2092,7 +2092,8 @@ test('run locked: a command other than the targeted command and the path is red,
   lockOf(dir, [{ checks: [
     { criterion: 'ac-1', path: 'tests/ac1.test.js',
       command: 'node tool/runner.js tests/ac1.test.js; touch planted' },
-    { criterion: 'ac-2', path: 'tests/ac2.test.js', command: 'node tool/runner.js tests/ac2.test.js' },
+    { criterion: 'ac-2', path: 'tests/ac2.test.js',
+      command: 'node tool/runner.js tests/ac2.test.js' },
   ] }]);
   const got = call(dir, ['run', 'locked']);
   assert.equal(got.status, 1, got.out);
@@ -2111,7 +2112,34 @@ test('run locked: a command other than the targeted command and the path is red,
     '| targeted | none | `out/junit.xml` | repository: `package.json` |' }));
   const none = call(dir, ['run', 'locked', 'ac-2']);
   assert.equal(none.status, 1, none.out);
-  assert.equal(none.lines[1], '  The build plan has no targeted command, so the check did not run.');
+  assert.equal(none.lines[1], '  The build plan has no targeted command, so the check did not ' +
+    'run.');
+});
+
+test('run locked: names a path run targeted does not take, and where commands differ', () => {
+  // A new checkout whose plan has a long targeted command, with one lock stored once.
+  const long = 'node tool/runner.js --reporter=verbose --config tool/runner.config.js --bail';
+  const dir = checkout(PLAN({ targeted:
+    `| targeted | \`${long}\` | \`out/junit.xml\` | repository: \`package.json\` |` }));
+  const body = (sum, error) => `if (require('../src/a.js').add(${sum}) !== ${error[1]}) ` +
+    `throw new Error('${error[0]}');\n`;
+  write(dir, 'tests/[id].test.js', body('2, 2', ['x', 4]));
+  write(dir, 'tests/ac2.test.js', body('0, 1', ['y', 1]));
+  sh(dir, 'add', '-A');
+  sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'checks');
+  lockOf(dir, [{ checks: [
+    { criterion: 'ac-1', path: 'tests/[id].test.js', command: 'node tool/runner.js x' },
+    { criterion: 'ac-2', path: 'tests/ac2.test.js', command: `${long} tests/ac2.test.js --x` },
+  ] }]);
+  const got = call(dir, ['run', 'locked']);
+  assert.equal(got.status, 1, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), ['Rename "tests/[id].test.js", the check of ac-1, to a ' +
+    'path that run targeted takes.', '  run targeted takes a path of letters, digits and . _ / ' +
+    '@ + -, with no part . or .., so the check did not run.']);
+  const built = `${long} tests/ac2.test.js`;
+  const from = built.length - 20;
+  assert.ok(got.lines.includes(`  The lock has "...${built.slice(from)} --x", not ` +
+    `"...${built.slice(from)}", so the check did not run.`), got.out);
 });
 
 test('every kind of run in a run reads the build plan of qory.start_artifacts only', () => {
@@ -2136,8 +2164,8 @@ test('every kind of run in a run reads the build plan of qory.start_artifacts on
     // The folder that qory pulled at the start counts, and outside a run the session folder.
     // In a run, run locked then pulls the lock through qory, which this test has none of, so
     // it only passes the two stops.
-    const pinned = call(dir, [...argv, '--inputs', inputsFile({ qory: { harness_extensions: {} } })],
-      { env });
+    const pinned = call(dir, [...argv, '--inputs',
+      inputsFile({ qory: { harness_extensions: {} } })], { env });
     if (kind === 'targeted') assert.equal(pinned.status, 0, pinned.out);
     assert.ok(!stop.test(pinned.lines[0]), pinned.out);
     const outside = call(dir, argv);

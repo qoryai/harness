@@ -632,10 +632,18 @@ test('only a session of plan-the-build pushes a build plan: another workflow is 
     const stopped = push();
     assert.notEqual(stopped.status, 0, stopped.err);
     assert.deepEqual(stopped.err.split('\n').slice(0, 2), ['Leave the build plan to ' +
-      'plan-the-build: only its session may push one.', '  The inputs name no workflow, so ' +
-      'the push check cannot tell which workflow pushes it.']);
+      'plan-the-build: only its session may push one.', '  The inputs have no workflow name, ' +
+      'so the push check cannot tell which workflow pushes it.']);
     assert.equal(versions(), 0);
   }
+  // A copy of inputs.json that cannot be read fails closed, with a cause that says so.
+  fs.writeFileSync(path.join(w.bin, 'push-inputs.json'), '{ not json');
+  const unread = push();
+  assert.notEqual(unread.status, 0, unread.err);
+  const [fix, cause] = unread.err.split('\n');
+  assert.equal(fix, 'Leave the build plan to plan-the-build: only its session may push one.');
+  assert.match(cause, /^ {2}The inputs file cannot be read: .+, so the push check cannot tell /);
+  assert.equal(versions(), 0);
   // A push of plan-the-build is stored, and so is a push without the copy, outside a run.
   pushInputs(w, { workflow: { name: 'plan-the-build', judges: true } });
   const planned = push();

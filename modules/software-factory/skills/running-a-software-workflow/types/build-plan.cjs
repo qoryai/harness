@@ -225,14 +225,17 @@ module.exports = (lib) => {
     const got = readQory(context.workingFolder || process.cwd(), context.inputs, process.env);
     const workflow = got.qory && isMap(got.qory.workflow) ? got.qory.workflow.name : undefined;
     if (workflow === PLAN_WRITER) return false;
-    if (typeof workflow !== 'string' || !workflow) {
-      run.find(`Leave the build plan to ${PLAN_WRITER}: only its session may push one.
-The ` +
-        'inputs name no workflow, so the push check cannot tell which workflow pushes it.');
+    if (got.problem) {
+      run.find(`Leave the build plan to ${PLAN_WRITER}: only its session may push one.\n` +
+        `The inputs file cannot be read: ${got.problem}, so the push check cannot tell which ` +
+        'workflow pushes it.');
+    } else if (typeof workflow !== 'string' || !workflow) {
+      run.find(`Leave the build plan to ${PLAN_WRITER}: only its session may push one.\n` +
+        'The inputs have no workflow name, so the push check cannot tell which workflow ' +
+        'pushes it.');
     } else {
       run.find(`Leave the build plan to ${PLAN_WRITER}: ${brief(workflow, 40)} may not push ` +
-        `one.
-Only the workflow that writes the build plan pushes it.`);
+        'one.\nOnly the workflow that writes the build plan pushes it.');
     }
     return true;
   }

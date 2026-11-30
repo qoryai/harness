@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
 
-const { lockedCommand } = require('../verbs/run.cjs');
+const { lockedCommand, TAKES } = require('../verbs/run.cjs');
 
 // The role whose agent writes the checks of a lock in change mode, and the agent of
 // software-factory that fills it.
@@ -22,7 +22,7 @@ module.exports = (lib) => {
     Context, Missing, approvedNumber, artifactFolder, askAbove, byPerson, criteria, criteriaFile,
     criteriaReads, criteriaTarget, criterionHash, criterionHashes, CRITERIA_HASHES, hashOf,
     isObject, jsonFile, liveIn, linked, linkProblem, countedOf, lockReader, newestCriteria,
-    noCriteria, num, parseJson, plural, pullCriteria, quote, readFile, short, timeOf,
+    noCriteria, num, parseJson, plural, pullCriteria, quote, quoteBoth, readFile, short, timeOf,
     versionsOf,
   } = lib;
   const { agentOf, homeOf } = require('../lib/roles.cjs')(lib);
@@ -477,10 +477,15 @@ module.exports = (lib) => {
     data.checks.forEach((check, place) => {
       const built = lockedCommand(targeted.command, check.path);
       if (check.command === built) return;
+      if (built === null) {
+        run.find(`Rename ${short(check.path)}, check ${place + 1}, to a path that run ` +
+          `targeted takes.\n${TAKES}, so the check cannot run.`);
+        return;
+      }
+      const [want, has] = quoteBoth(built, check.command);
       run.find(`Set the command of check ${place + 1} of ${FILE} to the targeted command and ` +
-        `its path.\n${built === null ? `run targeted does not take the path ${quote(check.path)}.`
-          : `With build plan version ${num(plan.number)}, the command is ${quote(built)}, and ` +
-          `the check has ${quote(check.command)}.`}`);
+        `its path.\nWith build plan version ${num(plan.number)}, the command is ${want}, and ` +
+        `the check has ${has}.`);
     });
   }
 

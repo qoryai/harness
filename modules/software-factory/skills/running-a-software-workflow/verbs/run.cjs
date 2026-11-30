@@ -32,6 +32,10 @@ const { CRITERION_ID: CRITERION } = require('../lib/criterion.cjs');
 const PATH = /^[A-Za-z0-9._@+][A-Za-z0-9._/@+-]*$/;
 const isPath = (text) => PATH.test(text) &&
   text.split('/').every((part) => part && part !== '.' && part !== '..');
+// TAKES is the cause of a check whose path is no such path: the rule, for the line after a fix
+// that names the path.
+const TAKES = 'run targeted takes a path of letters, digits and . _ / @ + -, with no part . ' +
+  'or ..';
 
 // lockedCommand returns the command of a locked check, as run targeted composes it: targeted,
 // the targeted command of the build plan, a space, and file, the path of the check. It
@@ -43,7 +47,8 @@ const lockedCommand = (targeted, file) => (typeof targeted === 'string' && targe
 const INPUTS_USAGE = 'Give --inputs once, with the path of inputs.json from the prompt.';
 
 module.exports = (lib) => {
-  const { Missing, cut, plural, quote } = lib;
+  const { Missing, cut, plural, quote, quoteBoth } = lib;
+  const brief = lib.short;
   const runner = require('../lib/runner.cjs')(lib);
   const { newRecord } = require('../lib/records.cjs')(lib);
   const starts = require('../lib/start.cjs')(lib);
@@ -285,11 +290,15 @@ module.exports = (lib) => {
     // otherCommand returns the finding of a check whose command of the lock is not command,
     // the one that lockedCommand builds, null when it builds none: such a check does not run.
     const otherCommand = (check, command) => {
-      const shown = (text) => quote(secrets.shown(String(text), values));
-      let cause = `The lock has ${shown(check.command)}, not ${shown(command)}`;
-      if (command === null) {
-        cause = row && row.command ? `run targeted does not take the path ${shown(check.path)}`
-          : 'The build plan has no targeted command';
+      const shown = (text) => secrets.shown(String(text), values);
+      if (command === null && row && row.command) {
+        return [`Rename ${brief(shown(check.path))}, the check of ${check.criterion}, to ` +
+          'a path that run targeted takes.', `${TAKES}, so the check did not run.`];
+      }
+      let cause = 'The build plan has no targeted command';
+      if (command !== null) {
+        const [has, want] = quoteBoth(shown(check.command), shown(command));
+        cause = `The lock has ${has}, not ${want}`;
       }
       return [`Lock the check of ${check.criterion} with the targeted command of the build plan ` +
         'and its path.', `${cause}, so the check did not run.`];
@@ -370,5 +379,6 @@ module.exports = (lib) => {
 };
 
 module.exports.isPath = isPath;
+module.exports.TAKES = TAKES;
 module.exports.lockedCommand = lockedCommand;
 module.exports.INPUTS_USAGE = INPUTS_USAGE;
