@@ -79,9 +79,13 @@ function scene(base, head) {
   const artifacts = path.join(tmp, `pulled-${count}`);
   fs.mkdirSync(path.join(artifacts, 'proposal', 'main', 'v1'), { recursive: true });
   fs.writeFileSync(path.join(artifacts, 'proposal', 'main', 'v1', 'proposal.md'), PROPOSAL);
+  fs.writeFileSync(path.join(artifacts, 'index.json'), JSON.stringify({ artifacts: [{
+    type: 'proposal', name: 'main', approved_version: 'ver_p1', newest_version: 1,
+    versions: [{ id: 'ver_p1', number: 1, writer: { kind: 'person' }, files: [] }] }] }));
+  // The member track is the track of the run, which Qory Apiary sets.
   const inputs = path.join(tmp, `inputs-${count}`, 'inputs.json');
   fs.mkdirSync(path.dirname(inputs), { recursive: true });
-  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {},
+  fs.writeFileSync(inputs, JSON.stringify({ track: 'fast-track', qory: { harness_extensions: {},
     start_commits: [{ path: dir, commit: first }], start_artifacts: artifacts } }));
   // Files that the head deletes are named with null; the others are written as they are.
   const rest = {};

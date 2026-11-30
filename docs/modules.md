@@ -3384,18 +3384,21 @@ reads only the questions folder, because qory writes the whole `index.json` for 
 it.
 
 A module states the check of a plan type under `scope_checks`: a map from the type to one
-command, whose program is a file in the module. `software-factory` declares the check of
-`build-plan`:
+command, whose program is a file in the module. `software-factory` declares the same check
+for `build-plan` and for `proposal`:
 
     scope_checks:
       build-plan: [skills/running-a-software-workflow/workflow-checks.cjs, scope, --plan]
+      proposal: [skills/running-a-software-workflow/workflow-checks.cjs, scope, --plan]
 
-The command takes `--base <start commit>` and `--artifacts <folder>` as its last arguments.
+qory adds `--inputs <inputs.json> --base <start commit> --artifacts <folder>` after the
+command, in that order; a run with no `inputs.json` gets no `--inputs`.
 `workflow-checks.cjs` runs `checks.cjs scope` of `running-a-workflow` with the same
 arguments, as it runs `checks.cjs push` for a push check, and exits 2 on any other verb.
 The check exits 0 when every path of the commits since the start commit is in the Files of
-the build plan and no commit has a key, and 1 on a path outside them or on a key, with the
-scan for keys that `freeze` runs (see
+the build plan, or on the fast track proves the kind of the approved proposal, and no commit
+has a key, and 1 on a path outside them, on a failed proof or on a key, with the scan for
+keys that `freeze` runs (see
 [The call of qory's push step](#the-call-of-qorys-push-step)). qory stops a compose when a
 workflow of the stack has a `plan` that no module of the stack declares a scope check for,
 and when the program of a scope check is no file in its module.
@@ -4664,7 +4667,7 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   as the system interpreter of a `.venv`, stays a link in the copy. A test still runs as
   the same user: full isolation needs another user or a mount namespace.
 
-- `prove [--inputs <path>] [--base <commit>] [--artifacts <folder>]`: proves the commits
+- `prove --inputs <path> [--base <commit>] [--artifacts <folder>]`: proves the commits
   from
   the start commit to HEAD against the kind of the fast track (see [The proof of the fast
   track](#the-proof-of-the-fast-track)). It exits 0 for a proof that passes, and for a
@@ -5078,7 +5081,9 @@ When the folder of `--artifacts` or `start_artifacts` has an `index.json` that l
 version of `build-plan`, or lists `build-plan` only as withdrawn, the session started with
 no build plan. `scope` and `freeze`, with a step or `--plan`, then count every changed path
 as outside, and print a line for each and then "Push a build plan before you change files:
-this session started with none, so its scope is empty." An uncommitted path under `.qory`
+this session started with none, so its scope is empty." On the fast track, `freeze` and
+`scope --plan` prove the commits in place of that check (see [The proof of the fast
+track](#the-proof-of-the-fast-track)). An uncommitted path under `.qory`
 counts as none, as with a build plan, since qory keeps further repositories under
 `.qory/repositories`; a path under `.qory` in a commit since the base is outside. A missing
 folder, a missing `index.json`, or a listed build plan that cannot be read or fails its form
@@ -5099,12 +5104,17 @@ runs, in that clone:
 
 ```
 node <harness home>/modules/core/skills/running-a-workflow/checks.cjs \
-  scope --plan --base <start commit> --artifacts <folder of the pulled build plans>
+  scope --plan --inputs <inputs.json> --base <start commit> \
+  --artifacts <folder of the pulled build plans>
 ```
 
 `<start commit>` is the commit that qory recorded for the checkout at the start of the run,
 and the folder has the `index.json` and `build-plan/<name>/v<N>/build-plan.md` that qory
-pulled. The call takes no `--inputs`, so it reads no time limit and no harness report. It
+pulled. `<inputs.json>` is a read-only copy of the session's `inputs.json`, in which
+`qory.start_commits` has the clone's path for the checked repository and
+`qory.start_artifacts` is the folder of `--artifacts`, so `--base` is the start commit in
+that file. The call reads the track of the run from the member `track` of that file. A run
+with no `inputs.json` gets no `--inputs`, and such a call is on the standard track. It
 needs only `node` and `git`, and runs no code of the repository: git runs with hooks and the
 file system monitor off, external diff and text conversion off, without the `GIT_`
 variables of the environment, and without the global and system git config, so that no
@@ -5127,39 +5137,59 @@ Exit status:
   HEAD does not descend from.
   A fault of the script also exits 3.
 
-When the newest proposal in that folder is on the fast track, the call proves the commits
-against the kind of its `## Track` in place of the Files, with the same `--base`, and
-scans them for keys (see [The proof of the fast track](#the-proof-of-the-fast-track)).
-A finding of the proof exits 1.
+When the run is on the fast track, the call proves the commits against the kind of `## Track`
+of the approved proposal in place of the Files, with the same `--base`, and scans them for
+keys (see [The proof of the fast track](#the-proof-of-the-fast-track)). A finding of the
+proof exits 1.
 
-`software-factory` declares this call as the scope check of `build-plan` under
-`scope_checks`, with the program `workflow-checks.cjs` of `running-a-software-workflow` in
-place of `checks.cjs`: `workflow-checks.cjs scope --plan --base <start commit> --artifacts
-<folder>` runs `checks.cjs scope` with the same arguments and exits the same way.
+`software-factory` declares this call as the scope check of `build-plan` and of `proposal`
+under `scope_checks`, with the program `workflow-checks.cjs` of
+`running-a-software-workflow` in place of `checks.cjs`: `workflow-checks.cjs scope --plan
+--inputs <inputs.json> --base <start commit> --artifacts <folder>` runs `checks.cjs scope`
+with the same arguments and exits the same way.
 
 `freeze --plan` with the same arguments runs the same checks and exits the same way, with no
 commit.
 
 ### The proof of the fast track
 
-When the proposal that the run pulled is on the fast track, the commits of the run must
-prove the kind that its `## Track` declares. `prove` is the one entry point of the proof,
-and three calls run it:
+When the run is on the fast track, the commits of the run must prove the kind that `## Track`
+of the approved proposal declares. The run is on the fast track only when both hold:
+
+- the member `track` of the run's `inputs.json`, beside `qory`, is `fast-track`. Qory
+  Apiary sets it for a Build run from the track of the work item, and no agent can write
+  `inputs.json`;
+- the first line of `## Track` of the approved proposal is the fast track with a kind.
+
+A call with no `--inputs`, an `inputs.json` with no `track`, any other value, and a fast
+track with no kind are the standard track, the stricter check. So when the track of the
+work item becomes standard, the approved proposal still has the fast track, and the commits
+are judged by the build plan. The fast track has two ids: `track` of `short-path.json` is
+`fast`, the id of "Fast track" in `## Track`, and the member `track` of `inputs.json` is
+`fast-track`, the id of the process.
+
+`prove` is the one entry point of the proof, and these calls run it:
 
 - `scope --plan`, which qory's push step runs on a clean copy of the commits before the
-  first push (see [The call of qory's push step](#the-call-of-qorys-push-step)). When the
-  newest proposal in the folder of `--artifacts` is on the fast track, `scope --plan`
-  proves the commits of the kind and scans them for keys, in place of the Files of a build
-  plan, which the fast track has none of. A failed proof exits 1 with its findings, and
-  no push follows. A proposal on the standard track, or a folder with no proposal, runs no
-  proof, and `scope --plan` judges the Files as before;
+  first push (see [The call of qory's push step](#the-call-of-qorys-push-step)). On the
+  fast track, `scope --plan` proves the commits of the kind and scans them for keys, in
+  place of the Files of a build plan, which the fast track has none of. A failed proof
+  exits 1 with its findings, and no push follows. On the standard track, `scope --plan`
+  judges the Files as before;
+- `freeze`, in a session on the fast track, in place of the Files of a build plan. The proof
+  reads only commits, so `freeze` commits nothing there: commit the change first. An
+  uncommitted change exits 1 with "Commit the change, then freeze again.", and otherwise
+  `freeze` checks the commits as `scope --plan` does. On the fast track, give `--inputs`,
+  or `freeze` judges the change by the build plan;
 - `check` and `end`, with the check of `pull-request`, in a checkout, with `--inputs`. The
   files that need a parser, with `/opt/qory/parsers` missing, get no finding there: the call
   writes "Run the push step: it proves <kind>." on stderr, with the line "The parsers in
   <folder> are not installed here." after it, and leaves them to `scope --plan`. `end` runs
-  it on the outbox file of the stage's output `pull-request`. With the fast track and no
-  `--inputs`, `check pull-request` has a finding, never a pass;
-- `prove [--inputs <path>] [--base <commit>] [--artifacts <folder>]`, by hand.
+  it on the outbox file of the stage's output `pull-request`. Without `--inputs`, the run
+  has no track, so `check pull-request` runs no proof;
+- `prove --inputs <path> [--base <commit>] [--artifacts <folder>]`, by hand. Without
+  `--inputs`, it proves nothing: "Proved nothing: no --inputs, so the run is on the standard
+  track."
 
 The push form (`push`) and `end --offline` run no proof: the working folder of a push is
 the store of the push, not a checkout, and `end --offline` runs no program.
@@ -5167,7 +5197,7 @@ the store of the push, not a checkout, and `end --offline` runs no program.
 The commits are those from the start commit to the HEAD of the checkout, which the proof
 reads as objects, never as files of the working folder. The start commit is `--base`, a full
 commit id, when given, else `qory.start_commits` of `inputs.json`; with both, they must be
-the same commit, or the call exits 3. The proposal is the newest one in the folder of
+the same commit, or the call exits 3. The proposal is the approved one in the folder of
 `--artifacts` or of `qory.start_artifacts`, so a proposal that an agent writes into the
 artifact folder of the session counts as none. With a `qory.start_artifacts` of `""`, a run
 that pulled no build plans at the start, the proposal and the build plan come from the

@@ -343,8 +343,9 @@ function read({ inputs, top, env }) {
   return ofModule(got.data.extensions, source);
 }
 
-// readQory returns { qory } of the file inputs, the path that --inputs gives, from the folder
-// from: the member qory, a map, or undefined when the file has none. Else it returns
+// readQory returns { qory, track } of the file inputs, the path that --inputs gives, from the
+// folder from: the member qory, a map, or undefined when the file has none, and the member
+// track beside it, which Qory Apiary sets for a Build run, as it is. Else it returns
 // { problem }, the reason that the file cannot be read, for a line after the caller's fix.
 // env is the environment, whose secret values no line shows.
 function readQory(from, inputs, env) {
@@ -360,7 +361,7 @@ function readQory(from, inputs, env) {
   if (qory !== undefined && !isMap(qory)) {
     return { problem: `qory in ${INPUTS} is ${kindOf(qory)}, not a map` };
   }
-  return { qory };
+  return { qory, track: got.data.track };
 }
 
 // ofModule returns the object software-factory of extensions, {} when it has none.
