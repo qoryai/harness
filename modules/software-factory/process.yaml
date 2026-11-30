@@ -88,9 +88,7 @@ process:
           required: false
       sequence:
         - workflow: plan-the-build
-          when: {input: acceptance-criteria, changed: true}
         - workflow: write-acceptance-checks
-          when: {input: acceptance-criteria, changed: true}
         - loop:
             rounds: 3
             body:
