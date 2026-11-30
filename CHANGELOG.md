@@ -11,7 +11,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - The push check of `acceptance-lock` takes `--clone <folder>`, a read-only clone of the
   pushed commit, and fails a lock whose check file or support file differs from its
   SHA-256 there, or is missing there. It reads the files without following a link and runs
-  nothing from the clone. Without `--clone` it compares no file.
+  nothing from the clone. A file with `repository` is read in the clone of that further
+  repository, at `.qory/repositories/<path>`. Without `--clone` it compares no file.
 - A role note can name the roles `planner` and `check-writer`. `plan-the-build` gives such a
   note to `build-planner`, and `write-acceptance-checks` to `acceptance-check-writer`.
   Before, the compose stopped on such a note.

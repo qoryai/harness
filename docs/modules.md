@@ -1259,8 +1259,9 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   exists.
 - `--clone <folder>`: `push` takes it after `--inputs <file>`, or right after its
   arguments without `--inputs`, before the files, such as `checks.cjs push acceptance-lock
-  --inputs <in>/inputs.json --clone <folder> <file>...`. The folder is a read-only clone of
-  the pushed commit. A check of a type reads files there and runs nothing; only
+  --inputs <in>/inputs.json --clone /qory-push-check/clone <file>...`. The folder is a
+  read-only clone of the pushed commit, with each further repository of the run at
+  `.qory/repositories/<path>`. A check of a type reads files there and runs nothing; only
   `acceptance-lock` reads it, to compare each locked file with its hash. `--clone` with no
   folder exits 2, and a path that is no folder exits 3 in that check. qory at `deb22e69`
   passes no `--clone`, so the push compares no file there.
@@ -1447,7 +1448,11 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   target has several repositories. A file with `repository` is in
   `.qory/repositories/<path>`, where `<path>` is the repository's path as
   `QORY_RUN_REPOSITORIES` lists it, such as `example-org/web`, and where qory run fetches
-  that further repository. A `repository` with a part `.` or `..` fails the JSON Schema.
+  that further repository. A session pushes only the target, and qory clones each further
+  repository at its start commit, so a locked file with `repository` must already exist
+  at that commit: a file that an agent writes under `.qory/repositories/<path>` reaches no
+  commit, and the push check with `--clone` fails its hash. A `repository` with a part `.`
+  or `..` fails the JSON Schema.
   In a run, `repository` must be an entry of `QORY_RUN_REPOSITORIES` after the first,
   compared in lower case, as qory compares them on github.com, and `lock` reads the folder
   of the entry as written in the list. A `repository` that is the first entry, the run's
@@ -3085,8 +3090,11 @@ find:
   that clone, a check file or a support file, and fails a lock whose file differs ("Lock
   the checks again: <path> differs in the pushed commit.") or is missing there ("Commit
   <path>, then lock the checks again."). It reads the files without following a link and
-  runs nothing from the clone. A file with `repository` lies outside the clone, so it is
-  missing there. Without `--clone`, the push compares no file.
+  runs nothing from the clone. A file with `repository` is hashed at
+  `.qory/repositories/<repository>/<path>` of the clone, where qory clones each further
+  repository at its start commit, and a missing folder or file there is missing. A file
+  that an agent wrote under `.qory/repositories` reaches no commit, so it fails there.
+  Without `--clone`, the push compares no file.
   A version's `note` never counts, because the run that stores the version writes the note.
   `criteriaTarget` uses the same test (`linkProblem` of `lib/build.cjs`) beside the newest
   lock that is older than the version, for all four types. Each check of a lock has a

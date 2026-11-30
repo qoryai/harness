@@ -1355,6 +1355,22 @@ test('with a clone of the commit, the push check fails a locked file that differ
   assert.deepEqual(missing.lines.slice(0, 2), [`Commit "${SUPPORT_PATH}", then lock the checks ` +
     'again.', `  acceptance-lock.json locks "${SUPPORT_PATH}", and the pushed commit has no such ` +
     'file.']);
+  // A file with repository is in the clone of that repository, at .qory/repositories/<path>:
+  // it passes when it matches, and fails when it differs or when the folder is missing.
+  fs.writeFileSync(path.join(tree, SUPPORT_PATH), SUPPORT_TEXT);
+  const further = clone(LOCK);
+  further.support.push({ path: 'lib/shared.js', repository: 'web', sha256: sha('one\n') });
+  const furtherFile = path.join(tree, '.qory/repositories/web/lib/shared.js');
+  exitsWith(pushed(further, { clone: tree }), 1);
+  assert.equal(pushed(further, { clone: tree }).lines[0], 'Commit ' +
+    '".qory/repositories/web/lib/shared.js", then lock the checks again.');
+  writeJson(furtherFile, 'one\n');
+  exitsWith(pushed(further, { clone: tree }), 0);
+  writeJson(furtherFile, 'two\n');
+  const differs = pushed(further, { clone: tree });
+  exitsWith(differs, 1);
+  assert.equal(differs.lines[0], 'Lock the checks again: ".qory/repositories/web/lib/shared.js" ' +
+    'differs in the pushed commit.');
   // Without a clone the push check reads no file, a clone that is no folder exits 3, and
   // --clone with no folder exits 2.
   exitsWith(pushed(LOCK), 0);

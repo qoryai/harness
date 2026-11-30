@@ -40,7 +40,9 @@ every row.
 - Change no other file. Code under test, also when the Files of the row list it, a file of
   another row and a file that sets up the tests, such as a config of the test runner or a
   global setup file, stay as they are.
-- Write checks only in the working folder, the run's repository.
+- Write checks only in the working folder, the run's repository, the target, and never in
+  a further repository under `.qory/repositories`: the run pushes only the target, so a
+  file there reaches no commit.
 
 ## What a check tests
 

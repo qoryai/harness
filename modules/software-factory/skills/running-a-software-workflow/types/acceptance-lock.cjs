@@ -457,7 +457,7 @@ module.exports = (lib) => {
     const { found, problems } = lockReader.hashes(clone, lockedFiles(data, {}, 'push'), {
       missing: (file) => `Commit ${short(where(file))}, then lock the checks again.\n` +
         `${FILE} locks ${quote(where(file))}, and the pushed commit has no such file.`,
-      unreadable: (file) => 'Report to a member: a locked file in the clone of the pushed ' +
+      unreadable: (file) => 'Ask a workspace member for help: a locked file in the pushed ' +
         `commit cannot be read.\n${quote(where(file))} cannot be read.`,
     });
     for (const problem of problems) run.find([].concat(problem).join('\n'));
