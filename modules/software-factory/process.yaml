@@ -80,8 +80,10 @@ process:
           required: true
         - type: spec
           required: true
+          unless: {track: fast-track}
         - type: acceptance-criteria
           required: true
+          unless: {track: fast-track}
         - type: demo-scenarios
           required: false
       sequence:
@@ -94,6 +96,13 @@ process:
             body:
               - workflow: implement-changes
               - workflow: review-changes
+          unless: {track: fast-track}
+        - loop:
+            rounds: 2
+            body:
+              - workflow: make-a-small-change
+              - workflow: review-a-small-change
+          when: {track: fast-track}
       outputs:
         - type: pull-request
           required: true
@@ -124,8 +133,10 @@ process:
           required: true
         - type: spec
           required: true
+          unless: {track: fast-track}
         - type: acceptance-criteria
           required: true
+          unless: {track: fast-track}
         - type: acceptance-lock
           required: false
         - type: build-ledger
@@ -141,9 +152,11 @@ process:
           when: {input: demo-scenarios}
         - workflow: verify-a-ticket
           return: {stage: st_6ns22c4pav, limit: 2}
+          unless: {track: fast-track}
       outputs:
         - type: verification
           required: true
+          unless: {track: fast-track}
         - type: demo-evidence
           required: false
         - type: demo-video

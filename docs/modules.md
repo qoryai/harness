@@ -4159,10 +4159,11 @@ replacement is a check of the list against the group in `findings round`.
 
 A work item is on the fast track when a member picks that track at Explore's gate. It has
 no spec, no build plan and no acceptance checks: the approved proposal states the exact
-change in `## Track` and the commands in `## Commands`. Build then runs
-`make-a-small-change` and `review-a-small-change` in place of the standard loop. No entry
-of `process.yaml` starts either workflow yet: the loop and its conditions come with a later
-change.
+change in `## Track` and the commands in `## Commands`. Build then runs a loop of at most 2
+rounds of `make-a-small-change` and `review-a-small-change` in place of the standard loop,
+as the section on `process.yaml` lists. A clean review leaves the loop. After the second
+round with a blocking finding open, the stage goes to a member with the newest findings.
+Verify then runs no workflow, and a member approves the change from the draft at its gate.
 
 `workflow-make-a-small-change`, process entry `make-a-small-change`, is the write session.
 The stack lists it with `tier: balanced`, `access: write`, `plan: proposal` and `judges:
@@ -5665,7 +5666,8 @@ template that a software-factory workspace starts with. The file sets these keys
   work item has `demo-scenarios`, then `verify-a-ticket`. When `verify-a-ticket` ends with
   `changes-requested`, Qory Apiary moves the work item back to Build, at most 2 times. After
   the third `changes-requested`, Qory Apiary escalates the work item to a member. The table
-  "The inputs and outputs of Verify" lists both. Release runs no workflow. Each stage but
+  "The inputs and outputs of Verify" lists both. The list "The fast track in Build and
+  Verify" has the conditions of both stages. Release runs no workflow. Each stage but
   Build ends with a gate at which a member approves the result. Build's gate has the kind
   `none`: Qory Apiary records the stage's approval with no member after a clean review, or
   with the member who accepts an escalation, and the draft pull request opens after that
@@ -5704,6 +5706,32 @@ The inputs and outputs of Verify:
 |---|---|---|
 | Inputs | `pull-request`, `spec`, `acceptance-criteria` | `acceptance-lock`, `build-ledger`, `build-plan`, `demo-scenarios`, `demo-script` |
 | Outputs | `verification` | `demo-evidence`, `demo-video`, `screenshot`, `walkthrough` |
+
+On the fast track, `spec`, `acceptance-criteria` and `verification` are not required.
+
+The fast track in Build and Verify. A work item is on the fast track when a member picks
+that track at Explore's gate, and Shape, which has `unless: {track: fast-track}`, is passed
+over. Each condition below is `{track: fast-track}`, which Qory Apiary accepts because
+Explore's gate offers the track:
+
+- Build's inputs `spec` and `acceptance-criteria` have `unless`. Qory Apiary does not wait
+  for an input that its condition holds back, so Build starts on a work item with a
+  proposal alone.
+- Build's loop of `implement-changes` and `review-changes` has `unless`, and a second loop
+  has `when`: at most 2 rounds of `make-a-small-change` and `review-a-small-change`. The
+  condition of a loop is a key of its entry, beside `loop`. A clean review leaves the loop,
+  and a second review with a blocking finding open ends the stage with `round_limit`, for
+  a member.
+- `plan-the-build` and `write-acceptance-checks` have no track condition, because Qory
+  Apiary takes one condition on an entry, and both have `when: {input:
+  acceptance-criteria, changed: true}`. With no version of the acceptance criteria, both
+  are passed over. A work item that Shape worked on before it took the fast track has
+  criteria, so both run there before the loop of the small change.
+- Verify's inputs `spec` and `acceptance-criteria` have `unless`, and so have the entry
+  `verify-a-ticket` and the output `verification`. `capture-demos` has no track condition:
+  it runs only with `demo-scenarios`, which Shape makes. So on the fast track Verify runs
+  no workflow, fails no check of an output, and waits at its gate for a member, who
+  approves the change from the draft.
 
 `qory config` checks the file: each required key is set, the texts are within their
 limits, `exports.stacks` lists the stack, the stack declares every workflow of the

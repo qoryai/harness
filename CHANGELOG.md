@@ -20,11 +20,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   change did not pass the check of the Fast track" for a red `prove`, "its lint check
   failed" or "its build check failed". For a red `freeze`, it is "a check changed a file
   after the run committed the change", "a commit of the change did not pass the scan for
-  keys", or the cause of `prove`. After
-  the step, `submission-writer` writes the text of the change, `report-build --fast` writes
-  the short build report and the outbox file, and the session checks and pushes
-  `build-report`. It records no verdict: the review session comes next. No process entry
-  starts the workflow yet.
+  keys", or the cause of `prove`. After the step, `submission-writer` writes the text of
+  the change, `report-build --fast` writes the short build report and the outbox file, and
+  the session checks and pushes `build-report`. It records no verdict: the review session
+  comes next.
 - In `make-a-small-change`, a session with no commit since its start commit is no failed
   proof. qory writes the start commit before each session, so a later session that changes
   no file has nothing to prove, and `prove` exits 1 with "Commit the change of the fast
@@ -43,8 +42,21 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   small-change-reviewers`, the group role whose one member is `code-reviewer`. Its skill
   reads no build plan, no acceptance lock and no build ledger: it starts `code-reviewer`
   once and runs `findings round` with the report, the result of the full suite and the
-  earlier findings. qory sends the verdict of the round. No process entry starts the
-  workflow yet.
+  earlier findings. qory sends the verdict of the round.
+- On the fast track, Build and Verify in the `process.yaml` of `software-factory` run the
+  small change. Each condition is `{track: fast-track}`:
+  - Build's inputs `spec` and `acceptance-criteria` have `unless`, so Build starts on a work
+    item that passed over Shape.
+  - Build's loop of `implement-changes` and `review-changes` has `unless`. A second loop has
+    `when`: at most 2 rounds of `make-a-small-change` and `review-a-small-change`.
+    `plan-the-build` and `write-acceptance-checks` keep `when: {input: acceptance-criteria,
+    changed: true}` alone, and are passed over while the work item has no acceptance
+    criteria.
+  - Verify's inputs `spec` and `acceptance-criteria`, its entry `verify-a-ticket` and its
+    output `verification` have `unless`. Verify then runs no workflow and waits at its gate,
+    where a member approves the change from the draft.
+  - Build's description ends with "On the Fast track, one session makes the change and one
+    short review reads it."
 - On the fast track, `code-reviewer` reads the approved proposal, confirms that each text
   value that the change changes in a code file is text that a person reads, and not a key,
   an address, a selector, a test id or a query, and reports a change that can alter what the

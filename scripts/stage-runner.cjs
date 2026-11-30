@@ -6,9 +6,11 @@
 // any workflow leaves the loop, escalate escalates, and another verdict or none runs the next
 // workflow; outside a loop, passed and changes-requested go on, and another verdict or none
 // escalates; at the end, a required output with no version made in the stage on the work
-// item runs another round of the last loop, and the gate follows. The stub models no
-// cancelled run and no withdrawn version, which the check of Qory Apiary leaves out. A key or
-// a condition that this file does not run throws, so a test cannot pass over it.
+// item runs another round of the last loop that was not passed over, and the gate follows. A
+// condition {track: <id>} is met when the track of the work item is that id, so a work item
+// with no track meets none. The stub models no cancelled run and no withdrawn version, which
+// the check of Qory Apiary leaves out. A key or a condition that this file does not run
+// throws, so a test cannot pass over it.
 'use strict';
 
 const fs = require('node:fs');
@@ -136,10 +138,10 @@ function stageOf(name, text) {
 }
 
 // workItem returns the state of a work item for runStage: the versions of each type, each
-// with the time it was stored, its size and the stage it was made in, and the newest passed
-// run of each entry.
-function workItem(types = {}) {
-  const item = { clock: 0, versions: {}, passed: {} };
+// with the time it was stored, its size and the stage it was made in, the newest passed
+// run of each entry, and the id of its track, null before a gate recorded one.
+function workItem(types = {}, track = null) {
+  const item = { clock: 0, versions: {}, passed: {}, track };
   for (const [type, size] of Object.entries(types)) store(item, type, size);
   return item;
 }
@@ -157,6 +159,7 @@ const newest = (item, type) => (item.versions[type] || []).at(-1);
 // v1.schema.json of Qory Apiary defines it.
 function met(item, condition, key) {
   const keys = Object.keys(condition).sort().join(',');
+  if (keys === 'track') return item.track === condition.track;
   const version = newest(item, condition.input);
   if (keys === 'changed,input' && condition.changed === true) {
     return Boolean(version) && (!(key in item.passed) || version.at > item.passed[key]);
