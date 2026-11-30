@@ -3744,19 +3744,19 @@ point; a change that the writers cannot write ends with `escalate` and a `run_ag
 and earlier pushes stay. The session ends with `escalate` and one `answer` point per open
 question, else with `passed`. A point outside the kind of the fast track ends with `escalate`
 and one `run_again` point. The stack lists the workflow with `tier: thinking`, `access: write`
-and `plan: build-plan`. Build's `sequence` in `process.yaml` omits it, so no run starts it
-yet. Where the spec and a newer criterion differ, `planning-builds`, `checking-build-plans`,
-`writing-acceptance-checks` and `checking-code` apply the criterion. An answer to a
-question is a source with the id `an_` of its note, which a version can link to. The triager
-sorts an answer to the question of Build about a criterion that it cannot meet by the option
-that the member picked, on the criterion of the question: `Change AC-N` as a
-`criterion-change`, whose group's `wording` the writer writes, `Make it met another way` as
-a `fix`, and `Withdraw AC-N` as a `criterion-change` that removes the criterion, with the
-question of a removed criterion when a built part is not mentioned. After it,
-`feedback open` prints a line `Question of <id>: <question>` with the question whose answer
-has the text and the time of the note, and a line `Note of <id>: <note>` with the note that
-the member wrote beside the option, which the note of the work item lacks. A point may quote
-the text of its source or that note.
+and `plan: build-plan`. Build's `sequence` in `process.yaml` does not list it, so no run
+starts it yet. Where the spec and a newer criterion differ, `planning-builds`,
+`checking-build-plans`, `writing-acceptance-checks` and `checking-code` apply the criterion.
+An answer to a question is a source with the id `an_` of its note, which a version can link
+to. The triager sorts an answer to the question of Build about a criterion that it cannot
+meet by the option that the member picked, on the criterion of the question: `Change AC-N`
+as a `criterion-change`, whose group's `wording` the writer writes,
+`Make it met another way` as a `fix`, and `Withdraw AC-N` as a `criterion-change` that
+removes the criterion, with the question of a removed criterion when a built part is not
+mentioned. After it, `feedback open` prints a line `Question of <id>: <question>` with the
+question whose answer has the text and the time of the note, and a line
+`Note of <id>: <note>` with the note that the member wrote beside the option, which the note
+of the work item lacks. A point may quote the text of its source or that note.
 
 `workflow-plan-the-build`, process entry `plan-the-build`, writes the build plan of one
 ticket. The session pulls, runs `checks.cjs resume`, and starts the ledger step `plan`. It

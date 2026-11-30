@@ -127,8 +127,8 @@ technology module's `provides` replaces the stack's agent of a role. On Claude C
 settings allow only the agents that the harness ships, so a technology module that replaces
 a role adds the allow rule of its agent, such as `Agent(harness:typed-developer)`, under
 `permissions.allow` in its `settings/claude/settings.json`. The `software-factory` module
-ships the process template, twelve workflows' skills, thirty-three other skills,
-twenty-nine agents and the settings for a run of those workflows:
+ships the process template, thirteen workflows' skills, thirty-six other skills,
+thirty-two agents and the settings for a run of those workflows:
 
 - `process.yaml`: the process template that a software-factory workspace starts with: its
   name, summary and description, the workspace type `qory.software`, the stack `software`,
@@ -326,8 +326,8 @@ twenty-nine agents and the settings for a run of those workflows:
   and starts no agent. Otherwise it starts
   `feedback-triager`, `questions-writer` and `reply-writer` in that order, checks and pushes
   `feedback`, then the questions. A point that only a member can settle ends the run with
-  `qory run verdict escalate`. Build's `sequence` in `process.yaml` omits it, so no run
-  starts this workflow yet.
+  `qory run verdict escalate`. Build's `sequence` in `process.yaml` does not list it, so no
+  run starts this workflow yet.
 - `sorting-feedback`: load it before you sort a person's feedback on a change into points.
   The skill contains the file `feedback.json`, the three sorts, the words of a person, the
   question of a point, the fast track and the check list.
