@@ -22,7 +22,7 @@
 //   checks.cjs findings show                         before and after each round of review
 //   checks.cjs findings round <reports> --reviewers <names> [--suite <file>]
 //                                           after the reviewers of a review session
-//   checks.cjs lock <file>                   once, to lock the files that the lock draft lists
+//   checks.cjs lock <file> [--inputs <file>] once, to lock the files that the lock draft lists
 //   checks.cjs lock --verify [--version <N>] after each step, against the lock that counts
 //   checks.cjs end <folder> [--inputs <file>]   when the session tries to end, from a hook
 //   checks.cjs end --offline --artifacts <dir> --store <dir> --verdict <file> --out <dir>
@@ -266,9 +266,10 @@
 // lock reads the one type of the registry with a lock, which lists files of the working
 // folder: the working directory, where qory starts each session. The type may refuse that
 // folder, and then lock exits 3. lock <file> takes the draft of that type under the
-// artifact folder, writes the SHA-256 of each listed file into it, checks it as check does,
-// and runs `<qory> artifact push <type> <file>`. In a walled run, qory runs the push check
-// of the type before Qory Apiary stores the lock, and a lock that the check refuses is not
+// artifact folder, writes the SHA-256 of each listed file into it, lets the type fill what it
+// derives, with the inputs.json of --inputs when given, checks it as check does, and runs
+// `<qory> artifact push <type> <file>`. In a walled run, qory runs the push check of the type
+// before Qory Apiary stores the lock, and a lock that the check refuses is not
 // stored. A listed path that leads outside the working folder, passes a link or is no
 // regular file is a finding, and so is a file that does not exist or cannot be read; then
 // lock writes and pushes nothing. lock --verify reads the version of the type that counts:
@@ -323,8 +324,9 @@ const { pluginFolder } = require('./lib/plugin.cjs');
 const { loadRegistry } = require('./lib/registry.cjs');
 const { pointsType } = require('./types/points.cjs');
 
-// The verbs that take --inputs <file>, the path of the run's inputs.json.
-const INPUTS_VERBS = ['check', 'push', 'end'];
+// The verbs that take --inputs <file>, the path of the run's inputs.json; lock takes it with a
+// draft, not with --verify.
+const INPUTS_VERBS = ['check', 'push', 'end', 'lock'];
 
 // The flag of push that gives the folder of a read-only clone of the pushed work, after
 // --inputs and before the files. A check of a type reads files there and runs nothing.
@@ -447,10 +449,11 @@ function main(argv, deps = {}) {
       `The verbs are ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}.`);
   }
   // check, push and end <folder> take --inputs <file> right after their arguments, before the
-  // files, as qory gives it to a push check; end --offline takes it among its flags.
+  // files, as qory gives it to a push check, and lock after its draft; end --offline takes it
+  // among its flags.
   let rest = given;
   io.inputs = null;
-  if (INPUTS_VERBS.includes(verb) && !offline && rest[0] === '--inputs') {
+  if (INPUTS_VERBS.includes(verb) && !offline && what !== '--verify' && rest[0] === '--inputs') {
     if (!rest[1] || rest[1].startsWith('--')) {
       return wrong('Give --inputs the path of the inputs.json of the run.');
     }

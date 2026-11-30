@@ -691,7 +691,7 @@ function lockFirst(w, call) {
   fs.writeFileSync(file, JSON.stringify({ criteria: { version: 1 }, start_commit: w.start,
     commit: commit[1], checks: [{ criterion: 'ac-1', path: 'tests/lines.check.cjs',
       command: 'node check-runner.cjs tests/lines.check.cjs', failed_with: 1 }] }, null, 2));
-  const locked = call('lock', file);
+  const locked = call('lock', file, '--inputs', w.inputs);
   assert.equal(locked.status, 0, locked.out);
   fs.rmSync(file);
 }

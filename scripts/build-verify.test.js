@@ -2240,7 +2240,7 @@ test('acceptance-lock: each finding leads to a pass or a member within 2 steps',
   // The check of ac-4 did not change in version 4, so lock 4 cannot weaken it.
   both(personAfter, lockOf(WEAK, 4), (result) => exactly(result, 'Restore check 1 of ' +
     'acceptance-lock.json as acceptance-lock version 2 has it.\nac-4 did not change, so its ' +
-    'checks keep their sha256, path, command and failed_with.'));
+    'checks keep their sha256, path and failed_with.'));
 });
 
 test('acceptance-lock: no probe gets a new lock through', () => {

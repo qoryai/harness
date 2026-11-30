@@ -693,8 +693,9 @@ function withPlan(w) {
 // folder of w.
 function withLock(w) {
   const lock = { criteria: { version: 1 }, start_commit: 'a'.repeat(40), commit: 'b'.repeat(40),
-    checks: [{ criterion: 'ac-1', path: 'tests/part-1.test.ts', command: 'npm test',
-      failed_with: 1, sha256: H, criterion_sha256: H }] };
+    checks: [{ criterion: 'ac-1', path: 'tests/part-1.test.ts',
+      command: 'npm test -- tests/part-1.test.ts', failed_with: 1, sha256: H,
+      criterion_sha256: H }] };
   version(w.artifacts, 'acceptance-lock', 1, 'acceptance-lock.json', JSON.stringify(lock));
   listVersion(path.join(w.artifacts, 'index.json'), 'acceptance-lock', 1, 'run-0');
 }

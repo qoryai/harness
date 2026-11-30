@@ -65,7 +65,8 @@ every row.
 The command of a check is the `targeted` command of the build plan, a space, and the Check
 path, such as `npm test -- tests/corrected-reply.test.ts` for the command `npm test --`.
 Add no flag, no variable and no other path. A row with two criteria has two entries under
-`checks`, each with the same path and command.
+`checks`, each with the same path and command. `lock` writes the command of each check
+again from the build plan, so a copied check takes the targeted command of a newer plan.
 
 ## The run on the start commit
 

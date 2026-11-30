@@ -527,7 +527,7 @@ function lockChecks(w, call) {
   const draft = JSON.parse(fs.readFileSync(file, 'utf8'));
   draft.commit = commit[1];
   fs.writeFileSync(file, JSON.stringify(draft, null, 2));
-  return { commit: commit[1], locked: call('lock', file) };
+  return { commit: commit[1], locked: call('lock', file, '--inputs', w.inputs) };
 }
 
 // reviewFile runs the call of step end with no flag and returns its lines and the report file.
@@ -647,6 +647,17 @@ test('with no criterion changed since the lock, the skill ends before any plan s
   says(none, 'also when the build plan is newer than the lock');
   says(none, '"No criterion changed since acceptance-lock version <N>, so the run changed no ' +
     'plan and wrote no checks."');
+  // A lock whose commands the build plan no longer builds is locked again, with no agent.
+  says(first, 'With a line "Commands to lock again:" too, do "Commands to lock again" in its ' +
+    'place.');
+  says(none, 'and no line "Commands to lock again:", read no build plan');
+  const again = oneLine(section(WORKFLOW, 'Commands to lock again'));
+  says(again, 'Start no agent, write no check and run no `step begin`.');
+  says(again, 'as a copy of `<folder>/acceptance-lock/main/v<N>/acceptance-lock.json`, unchanged');
+  says(again, 'Run `lock` as step 8 lists. It writes the command of each check from the build ' +
+    'plan');
+  says(order, 'Run `<skill folder>/checks.cjs lock <folder>/acceptance-lock.json --inputs ' +
+    '<inputs>` from the working folder');
   // The run: the lock is stored, then a newer build plan exists and no criterion changed.
   const w = work();
   const call = session(w);

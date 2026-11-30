@@ -555,15 +555,15 @@ so that they stay unchanged. Lock and verify them only at the steps that a skill
 workflow lists. On Claude Code, the allow rule matches these forms:
 
 ```
-<skill folder>/checks.cjs lock <file>
+<skill folder>/checks.cjs lock <file> --inputs <file>
 <skill folder>/checks.cjs lock --verify [--version <N>]
 ```
 
 - Run `lock` on the draft of the lock at the top of the artifact folder, from the working
-  folder, where the session starts. It writes the SHA-256 of each listed file into the
-  draft, checks it and pushes it. When it exits with 1, the lock is not
-  stored. Give each line it printed, but a line that starts with "Ask a member", to the
-  agent that wrote the files.
+  folder, where the session starts, with the path of the input file as `--inputs`. It
+  writes the SHA-256 of each listed file into the draft, checks it and pushes it. When it
+  exits with 1, the lock is not stored. Give each line it printed, but a line that starts
+  with "Ask a member", to the agent that wrote the files.
 - When a line of `lock` starts with "Ask a member", only a member can open a new lock. Push
   nothing more, and end the run as "Points" lists, with one `run_again` point. Write its
   text for the member from that line and the indented lines after it, in plain words:

@@ -1563,6 +1563,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - The push check of `acceptance-lock` also reads `build-plan`, and fails a lock with a
   `command` other than the `targeted` command of the build plan and the path of its check,
   and every lock when the store has no build plan or the plan has no `targeted` command.
+- `lock` takes `--inputs <file>` and writes the `command` of each check, a kept one too,
+  from the build plan that the run started with: its targeted command, a space, and the
+  path of the check. A kept check is compared with the newest lock without its command,
+  and a lock that differs from the newest lock only in its commands passes. Before, the
+  writer wrote each command, and a kept check kept the command of the newest lock.
+- `changes` prints "Commands to lock again: <ids>." when a check of the newest lock has a
+  command other than the one the newest build plan builds, and `write-acceptance-checks`
+  then locks again, also with no criterion that changed.
 - In a run, with `QORY_RUN_ID` set, every kind of `run` reads the build plan only from
   `qory.start_artifacts`: without `--inputs`, or with an empty `start_artifacts`, it exits
   3, as `preflight`, `demo run` and `film` do. Before, it read the build plan from the

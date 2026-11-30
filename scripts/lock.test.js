@@ -1396,6 +1396,48 @@ test('the push of a second lock for the same approval is refused', () => {
   }
 });
 
+test('lock writes each command from the build plan; a lock new only in commands passes', () => {
+  const vitest = PLAN.replace('`npm test --`', '`npx vitest run`');
+  const root = stored(artifacts(), 1, LOCK);
+  writeJson(path.join(root, 'build-plan', 'main', 'v1', 'build-plan.md'), vitest);
+  // The draft is lock version 1, as the session copies it when only the plan changed.
+  const work = working();
+  const result = lock(root, work, clone(LOCK));
+  exitsWith(result, 0);
+  const written = readJson(result.file);
+  assert.equal(written.checks[0].command, `npx vitest run ${CHECK_PATH}`);
+  const back = clone(written);
+  back.checks[0].command = LOCK.checks[0].command;
+  assert.deepEqual(back, LOCK);
+  exitsWith(pushed(written, { root, plan: vitest }), 0);
+  // A lock of the same criteria version that changes more than its commands is a second lock.
+  const more = clone(written);
+  more.checks[0].failed_with = 2;
+  const second = pushed(more, { root, plan: vitest });
+  exitsWith(second, 1);
+  assert.equal(second.lines[0], ASK);
+  // In a run, lock reads the build plan of qory.start_artifacts only.
+  const file = path.join(root, 'acceptance-lock.json');
+  writeJson(file, LOCK);
+  const inRun = fakeQory({ run: true });
+  const bare = call({ cwd: work, artifacts: [root], env: inRun.env }, ['lock', file]);
+  exitsWith(bare, 3);
+  assert.equal(bare.lines[0], 'Give --inputs, the input file of the run, to read the build ' +
+    'plan that the run started with.');
+  assert.deepEqual(inRun.calls(), []);
+  const start = next('start');
+  writeJson(path.join(start, 'build-plan', 'main', 'v1', 'build-plan.md'),
+    PLAN.replace('`npm test --`', '`pnpm vitest`'));
+  const inputs = path.join(next('run'), 'in', 'inputs.json');
+  writeJson(inputs, { qory: { harness_extensions: {}, start_commits: [],
+    start_artifacts: start } });
+  writeJson(file, LOCK);
+  const pinned = call({ cwd: work, artifacts: [root], env: inRun.env },
+    ['lock', file, '--inputs', inputs]);
+  exitsWith(pinned, 0);
+  assert.equal(readJson(file).checks[0].command, `pnpm vitest ${CHECK_PATH}`);
+});
+
 test('a lock of a cancelled run counts for nothing: the next lock of the approval passes', () => {
   const make = () => stored(artifacts(), 1, LOCK, { cancelled: true });
   for (const result of both(make, SECOND)) assert.equal(result.status, 0, result.out);
@@ -2378,7 +2420,7 @@ test('a new lock keeps the check of each criterion that did not change', () => {
   }
   // A check of ac-2 that differs in one member is refused, whatever the member.
   for (const [key, value] of [['sha256', sha('another')], ['path', 'checks/other.check.ts'],
-    ['command', 'npm test'], ['failed_with', 2]]) {
+    ['failed_with', 2]]) {
     const doc = twoLock(2, REWORDED);
     doc.checks[1][key] = value;
     for (const result of both(() => twoRoot(REWORDED), doc)) {
@@ -2388,9 +2430,19 @@ test('a new lock keeps the check of each criterion that did not change', () => {
         'acceptance-lock version 1 has it.');
       assert.ok(at >= 0, result.out);
       assert.equal(result.lines[at + 1], '  ac-2 did not change, so its checks keep their ' +
-        'sha256, path, command and failed_with.');
+        'sha256, path and failed_with.');
     }
   }
+  // The command is left out: a kept check with the command of a newer build plan passes, and
+  // the push holds each command to the plan, with no finding on the kept check.
+  const vitest = PLAN.replace('`npm test --`', '`npx vitest run`');
+  const moved = twoLock(2, REWORDED);
+  for (const check of moved.checks) check.command = `npx vitest run ${check.path}`;
+  exitsWith(pushed(moved, { root: twoRoot(REWORDED), plan: vitest }), 0);
+  const old = pushed(moved, { root: twoRoot(REWORDED) });
+  exitsWith(old, 1);
+  assert.ok(!old.lines.some((line) => line.startsWith('Restore check')), old.out);
+  assert.match(old.lines[0], /^Set the command of check 1 of acceptance-lock\.json/);
 });
 
 test('a hash that is missing or does not match its criterion is refused', () => {
@@ -2569,8 +2621,9 @@ const MIXED = (doc) => {
 };
 
 // planned adds a build plan to root, which changes needs to know that one exists.
-function planned(root) {
+function planned(root, plan = PLAN) {
   listed(root, 'build-plan', 1, { at: LOCKED });
+  writeJson(path.join(root, 'build-plan', 'main', 'v1', 'build-plan.md'), plan);
   return root;
 }
 
@@ -2590,7 +2643,26 @@ test('changes lists the added, changed and removed criteria, and the paths of th
     'Changes since acceptance-lock version 1: 1 changed, 1 added, 1 removed.']);
   assert.deepEqual(result.record, { mode: 'changes', lock: 1, criteria: 1, target: 2,
     changed: ['ac-4'], added: ['ac-5'], removed: ['ac-2'], unchanged: ['ac-1', 'ac-3'],
-    tests: ['ac-4', 'ac-5'], leaves: ['ac-2'], paths: [CHECK_PATH] });
+    tests: ['ac-4', 'ac-5'], leaves: ['ac-2'], paths: [CHECK_PATH], commands: [] });
+});
+
+test('changes lists the criteria whose command is not the one the newest build plan builds', () => {
+  const vitest = PLAN.replace('`npm test --`', '`npx vitest run`');
+  // Only the targeted command changed: no criterion changed, and the lock is older than its plan.
+  const result = changes(planned(twoRoot(() => {}), vitest));
+  exitsWith(result, 0);
+  assert.deepEqual(result.lines, ['Commands to lock again: ac-4, ac-2.',
+    'No criterion changed since acceptance-lock version 1.']);
+  assert.equal(result.record.mode, 'none');
+  assert.deepEqual(result.record.commands, ['ac-4', 'ac-2']);
+  // With changed criteria, the line comes before the count.
+  const mixed = changes(planned(twoRoot(MIXED), vitest));
+  exitsWith(mixed, 0);
+  assert.equal(mixed.lines.at(-2), 'Commands to lock again: ac-4, ac-2.');
+  // A plan with no targeted command builds none, and a lock again would change nothing.
+  const none = changes(planned(twoRoot(() => {}), PLAN.replace('`npm test --`', 'none')));
+  assert.deepEqual(none.lines, ['No criterion changed since acceptance-lock version 1.']);
+  assert.deepEqual(none.record.commands, []);
 });
 
 test('changes reads the target that an answer opens before lock 2, and no other', () => {
@@ -2632,7 +2704,7 @@ test('changes with no changed criterion says so and writes mode none', () => {
   assert.deepEqual(result.lines, ['No criterion changed since acceptance-lock version 1.']);
   assert.equal(result.record.mode, 'none');
   assert.deepEqual([result.record.changed, result.record.added, result.record.removed,
-    result.record.paths], [[], [], [], []]);
+    result.record.paths, result.record.commands], [[], [], [], [], []]);
   // A change of the summary, or of the order, is no change of a criterion.
   const summary = changes(planned(twoRoot((doc) => { doc.summary = 'Another summary.'; })));
   assert.equal(summary.record.mode, 'none');

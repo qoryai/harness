@@ -31,7 +31,8 @@ run no other command in the same call.
    build ledger" of that skill lists, and `<skill folder>/checks.cjs changes` once, as
    "Change mode" of that skill lists. With the line "No criterion changed since", do "No
    criterion changed" and go no further in this list: read no build plan and run no later
-   step.
+   step. With a line "Commands to lock again:" too, do "Commands to lock again" in its
+   place.
 2. Read the newest build plan and the newest acceptance criteria:
    - The plan: take `<N>`, the `newest_version` of `build-plan` in `index.json`, and read
      `<folder>/build-plan/main/v<N>/build-plan.md` with `grep -a -n -- '' <path>`, as
@@ -134,8 +135,10 @@ run no other command in the same call.
    it is the one draft of an agent that you change. When `freeze` prints a line that starts
    with "Froze no new commit for checks", keep `commit` as it is: no check changed since the
    last `freeze`. When `freeze` exits with 1, end as "Failures" lists.
-8. Run `<skill folder>/checks.cjs lock <folder>/acceptance-lock.json` from the working
-   folder, as "Locked files" of `running-a-workflow` lists. Its last line has the number of
+8. Run `<skill folder>/checks.cjs lock <folder>/acceptance-lock.json --inputs <inputs>` from
+   the working folder, as "Locked files" of `running-a-workflow` lists. It writes the
+   command of each check: the targeted command of the build plan, a space, and the path of
+   the check. Its last line has the number of
    the version that the push stored. When it exits with 1, do as "Locked files" lists: give
    the writer every line that does not start with "Ask a member", at most twice, then do
    steps 5 to 8 again. With no start of the reviewer left, start no writer, and end as
@@ -220,12 +223,26 @@ criteria, written in a request for changes, opens a new lock.
 
 ## No criterion changed
 
-When `changes` prints "No criterion changed since acceptance-lock version <N>.", read no
-build plan, run no `step begin`, start no agent, and push nothing: the lock stays as it is,
-also when the build plan is newer than the lock. When the run is alone, run
+When `changes` prints "No criterion changed since acceptance-lock version <N>." and no line
+"Commands to lock again:", read no build plan, run no `step begin`, start no agent, and
+push nothing: the lock stays as it is, also when the build plan is newer than the lock.
+When the run is alone, run `<qory> run verdict passed`, and end with "No criterion changed
+since acceptance-lock version <N>, so the run changed no plan and wrote no checks." Under a
+higher workflow, return that line as the report.
+
+## Commands to lock again
+
+When `changes` prints "No criterion changed since acceptance-lock version <N>." and a line
+"Commands to lock again:", the build plan has a targeted command that the commands of lock
+version `<N>` do not have. Start no agent, write no check and run no `step begin`. Write
+`<folder>/acceptance-lock.json` as a copy of
+`<folder>/acceptance-lock/main/v<N>/acceptance-lock.json`, unchanged, with Read and Write.
+Run `lock` as step 8 lists. It writes the command of each check from the build plan, so
+the new lock differs from version `<N>` only in its commands. When it exits with 1, push
+nothing more and end as "Failures" lists. When the run is alone, run
 `<qory> run verdict passed`, and end with "No criterion changed since acceptance-lock
-version <N>, so the run changed no plan and wrote no checks." Under a higher workflow,
-return that line as the report.
+version <N>, so the run locked the checks again with the commands of the build plan."
+Under a higher workflow, return that line as the report.
 
 ## No check to write
 

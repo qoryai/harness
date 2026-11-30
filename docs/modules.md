@@ -1424,10 +1424,16 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   each with `Proof: <proof>` on the next line when it has one, then one line on what it
   checked. It exits with 1 while a finding is blocking and with 0 otherwise, 2 for a wrong
   argument and 3 when the report folder is a link or no folder. It writes no file.
-- `checks.cjs lock <file>`: the session runs it once, to lock the files that the draft
-  `<file>` lists. It reads the one type of the registry with a lock: in
+- `checks.cjs lock <file> [--inputs <file>]`: the session runs it once, to lock the files
+  that the draft `<file>` lists. It reads the one type of the registry with a lock: in
   `software-factory`, `acceptance-lock`, whose draft `acceptance-lock.json` lists the file
-  of each check and each support file. The working folder is the working directory, where
+  of each check and each support file. `acceptance-lock` also writes the `command` of each
+  check, a kept one too: the targeted command of the build plan, a space, and the path of
+  the check. The build plan is the one of `qory.start_artifacts` in the inputs.json of
+  `--inputs`, and outside a run without `--inputs` the one of the artifact folder; in a run,
+  no `--inputs` or an empty `start_artifacts` exits 3, as `run` does. A plan with no
+  targeted command, or a path that `run targeted` does not take, leaves the command of the
+  draft, and the push check finds it. The working folder is the working directory, where
   qory starts each session; core makes no other test of it. A type may refuse the folder:
   `acceptance-lock` runs `git rev-parse --show-toplevel` there, with no global or system
   git config (git 2.32 or later), as the check runners do, and a top folder other than the
@@ -3104,8 +3110,13 @@ find:
   newest lock and the newest criteria version, so "unchanged" is the same
   `criterion_sha256`: the checks of that
   criterion in the new lock and in the newest lock must have the same `sha256`, `path`,
-  `repository`, `command`, `failed_with` and `criterion_sha256` each, so that a changed
-  check is refused, and so is a second check that the new lock drops. A support file of the
+  `repository`, `failed_with` and `criterion_sha256` each, so that a changed check is
+  refused, and so is a second check that the new lock drops. The `command` is left out:
+  `lock` writes it from the build plan, so a kept check takes the targeted command of a
+  newer plan, and the push check holds every command to the plan. A lock that is the newest
+  lock again but for its commands, at the same criteria version, which is the target,
+  passes as a new lock: a run locks again when the build plan changes its targeted
+  command, with no criterion that changed. A support file of the
   newest lock keeps its hash: a new lock that lists its path (with `//` collapsed and the
   repository in lower case) with other bytes is refused, so a helper that changes gets a
   new path, and a new lock that leaves it out is refused while the lock keeps a check of an
@@ -4018,10 +4029,10 @@ characters, the quote of the criterion is cut in both to its first 8 words and "
   The writer lists, searches and reads files with Glob, Grep and Read, so it runs only the
   checks script and the `find` of `exploring-code` that lists the links; only a runtime
   with no such tools uses the shell forms of `run-artifacts`. The command of a check is the
-  `targeted` command of the plan, a space and the path: `run locked` and the push check of
-  `acceptance-lock` take no other. The
-  writer drafts `acceptance-lock.json`, with `failed_with` set to the `exit` of the record
-  of the last run, each support file under `support`, and no `sha256`. The session runs
+  `targeted` command of the plan, a space and the path: `lock` writes it, and `run locked`
+  and the push check of `acceptance-lock` take no other. The writer drafts
+  `acceptance-lock.json`, with `failed_with` set to the `exit` of the record of the last
+  run, each support file under `support`, and no `sha256`. The session runs
   `scope checks`, which allows only the check scope of each row with a check path: its Check
   path, and each folder of its Files that is the first folder of the Check path or lies
   below it (`src/` and `src/test/resources/` for `src/test/java/x/FooTest.java`), unless the
@@ -5553,7 +5564,14 @@ agent that runs this verb; a script that writes there is not seen. The binding g
 the push check of the lock and `lock --verify`, which compare the lock with the criteria.
 
 The file has `mode`, and with the modes `changes` and `none` also `lock`, `criteria`,
-`target`, `changed`, `added`, `removed`, `unchanged`, `tests`, `leaves` and `paths`. The verb
+`target`, `changed`, `added`, `removed`, `unchanged`, `tests`, `leaves`, `paths` and
+`commands`. `commands` lists the criteria of each check of the lock whose `command` is not
+the targeted command of the newest build plan, a space, and the path of the check, as text;
+a plan with no targeted command, or a path that `run targeted` does not take, lists none.
+With an id, the line "Commands to lock again: <ids>." comes before the last line, in both
+modes, and `write-acceptance-checks` locks again: with no criterion that changed, the
+session copies the newest lock as the draft, starts no agent, and runs `lock`, which
+writes each command from the build plan. The verb
 pulls both criteria versions in a run, so that a file in the artifact folder cannot change
 the diff, and exits 3 with "Report to a member: acceptance-lock was withdrawn..." when the
 acceptance lock is withdrawn. A record whose lock number or target differs from the

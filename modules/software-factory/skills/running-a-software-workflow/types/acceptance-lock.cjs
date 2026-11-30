@@ -26,6 +26,7 @@ module.exports = (lib) => {
     versionsOf,
   } = lib;
   const { agentOf, homeOf } = require('../lib/roles.cjs')(lib);
+  const starts = require('../lib/start.cjs')(lib);
 
   const FILE = 'acceptance-lock.json';
 
@@ -297,7 +298,7 @@ module.exports = (lib) => {
     const state = facts(context, all, locks, approved, target, same);
     const { entry, opens, reachable } = state;
     const { version } = data.criteria;
-    if (same || (version === target && opens(target, locks))) {
+    if (same || relocks(data, state) || (version === target && opens(target, locks))) {
       tests(run, data, state);
       return;
     }
@@ -329,6 +330,26 @@ module.exports = (lib) => {
       run.find(`Set /criteria/version of ${FILE} to ${num(target)}.\n${targetWords(state)}\n` +
         `No person stored version ${num(version)}.`);
     }
+  }
+
+  // bare returns a lock with no command in its checks.
+  const bare = (doc) => ({ ...doc, checks: doc.checks.map((check) => {
+    if (!isObject(check)) return check;
+    const { command, ...rest } = check;
+    return rest;
+  }) });
+
+  // relocks reports whether data, a lock of the target, is the newest lock again with only
+  // other commands in its checks. A run locks again when the build plan changes its targeted
+  // command (verbs/changes.cjs), with no criterion that changed, so the commands of the lock
+  // that Verify runs are those of the plan; the push check holds each command to the plan
+  // (commands), and every other member stays as the newest lock has it.
+  function relocks(data, state) {
+    const { newest, target } = state;
+    if (!newest || newest.criteria !== target || data.criteria.version !== target) return false;
+    const { doc } = newest;
+    return isObject(doc) && Array.isArray(doc.checks) && Array.isArray(data.checks) &&
+      isDeepStrictEqual(bare(doc), bare(data));
   }
 
   // tests finds each check of a criterion that criteria version /criteria/version does not
@@ -410,9 +431,9 @@ module.exports = (lib) => {
 
   // commands finds, in a push, each check of data whose command is not the one that run locked
   // builds: the targeted command of the newest build plan in the store, a space, and the path
-  // of the check (lockedCommand of verbs/run.cjs). The writer of the lock wrote each command,
-  // and run locked runs no other. A store with no build plan, or a plan with no targeted
-  // command, fails every lock.
+  // of the check (lockedCommand of verbs/run.cjs). lock writes each command from the build
+  // plan that the run started with, and run locked runs no other. A store with no build plan,
+  // or a plan with no targeted command, fails every lock.
   function commands(run, data) {
     const { context } = run;
     run.did('commands');
@@ -492,7 +513,9 @@ module.exports = (lib) => {
       return;
     }
     const before = Array.isArray(last.checks) ? last.checks.filter(isObject) : [];
-    const keys = ['sha256', 'path', 'repository', 'command', 'failed_with', 'criterion_sha256'];
+    // The command is left out: lock writes the one that the build plan gives, so a kept check
+    // takes the targeted command of a newer build plan, and the push check holds it to that plan.
+    const keys = ['sha256', 'path', 'repository', 'failed_with', 'criterion_sha256'];
     const whole = (check) => JSON.stringify(keys.map((key) => spelled(check)[key]));
     let unchanged = false;
     for (const criterion of new Set(data.checks.map((check) => check.criterion))) {
@@ -509,7 +532,7 @@ module.exports = (lib) => {
         } else {
           run.find(`Restore check ${data.checks.indexOf(check) + 1} of ${FILE} as ` +
             `acceptance-lock version ${number} has it.\n${criterion} did not change, so its ` +
-            'checks keep their sha256, path, command and failed_with.');
+            'checks keep their sha256, path and failed_with.');
         }
       });
       if (now.length < old.length) {
@@ -532,6 +555,35 @@ module.exports = (lib) => {
           `acceptance-lock version ${number} locks it, and the lock keeps a check of a ` +
           'criterion that did not change.');
       }
+    }
+  }
+
+  // fillLock fills a draft of the lock for lock <file>: the criterion hashes (fillCriteria),
+  // and the command of each check (fillCommands).
+  function fillLock(data, folder, io) {
+    fillCriteria(data, folder);
+    fillCommands(data, io);
+  }
+
+  // fillCommands writes into each check of data, a draft of the lock, the command that run
+  // locked builds: the targeted command of the newest build plan, as the push check reads it
+  // (commands), a space, and the path of the check (lockedCommand), also for a check that the
+  // newest lock keeps. The build plan is the
+  // one of qory.start_artifacts in the inputs.json of lock --inputs, and outside a run without
+  // --inputs the one of the artifact folder (lib/start.cjs); in a run, no --inputs or an
+  // empty start_artifacts exits 3. A check whose path run targeted does not take, or a plan
+  // with no targeted command, keeps the command of the draft, and the push check finds it.
+  function fillCommands(data, io) {
+    if (!io || !isObject(data) || !Array.isArray(data.checks)) return;
+    const inputs = io.inputs === null ? undefined : io.inputs;
+    const start = starts.readStart(io.cwd, inputs, io.env);
+    starts.startOnly(io, inputs, start);
+    const folder = artifactFolder(starts.planIo(io, undefined, start));
+    const plan = new Context(folder, 'check', io.home).newest('build-plan', 'build-plan.md');
+    const targeted = plan ? lib.commandsOf(plan.text).targeted : null;
+    for (const check of data.checks.filter(isObject)) {
+      const built = lockedCommand(targeted && targeted.command, check.path);
+      if (built !== null) check.command = built;
     }
   }
 
@@ -792,7 +844,7 @@ module.exports = (lib) => {
     words: 'acceptance lock',
     reviewer: null,
     check: acceptanceLock,
-    lock: { files: lockedFiles, folder: lockFolder, fill: fillCriteria, writable, refused },
+    lock: { files: lockedFiles, folder: lockFolder, fill: fillLock, writable, refused },
   };
 };
 
