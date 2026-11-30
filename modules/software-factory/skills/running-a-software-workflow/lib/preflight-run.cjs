@@ -159,7 +159,9 @@ function openLog(file) {
 // each variable of typed, the names that a type action of a demo script types, and with MARK
 // set to value. Any other variable passes, whatever its name, such as DATABASE_PASSWORD. In a
 // walled run, a secret of the run reaches the runner only as a placeholder of the gateway, so
-// a variable that passes is a variable of the workspace or a placeholder.
+// a variable that passes is a variable of the workspace or a placeholder. Only the serve
+// command gets this environment: a test command of a check, which lib/supervise.cjs starts,
+// runs with the session's environment.
 function serveEnv(value, typed, credentials) {
   const skip = new Set(typed);
   const env = Object.fromEntries(Object.entries(process.env)

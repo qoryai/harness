@@ -1598,7 +1598,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   neither the module rows nor the lists. With no harness home or no `inputs.json`, the
   default lists apply, with no warning. The app of the preflight gets every variable of the
   session except the run's credential list and the variables that a demo script types. The
-  workspace sets a typed variable as AGENT_<NAME>.
+  workspace sets a typed variable as AGENT_<NAME>. A test command of a check runs with the
+  session's environment.
 - The check of the type `walkthrough` replaces the sections `## Summary` and one
   `## AC-<N>` section per criterion with the layout that the entry "The walkthrough has this
   layout" lists. The walkthrough states no state of a criterion: the Evidence cell links to

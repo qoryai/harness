@@ -4768,9 +4768,11 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   secret of the run reaches `preflight` only as a placeholder of the gateway, so a
   variable that passes is a variable of the workspace or a placeholder. In a walled run on
   Linux, the command can still read the environment of the runner of the check in
-  `/proc/$PPID/environ`. A sign-in passes when each action passes and each field that a
-  variable was typed into is gone within 10 seconds of the last action, or when its last
-  action is a `wait` that passes. Each browser call has a time limit, and the browser
+  `/proc/$PPID/environ`. Only the `serve` command runs without the credential list: a test
+  command of a check, such as one of `run` or `probe`, runs with the session's environment.
+  A sign-in passes when each action passes and each field that a variable was typed into is
+  gone within 10 seconds of the last action, or when its last action is a `wait` that
+  passes. Each browser call has a time limit, and the browser
   dismisses each dialog of the app, such as an alert.
 
   The sign-in loads only pages of the origin of the app's address. The browser fails the
