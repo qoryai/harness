@@ -10,6 +10,7 @@ const base = require('./base.cjs');
 const context = require('./context.cjs');
 const markdown = require('./markdown.cjs');
 const plugin = require('./plugin.cjs');
+const runIds = require('./run-id.cjs');
 const replyPhrases = require('./reply-phrases.cjs');
 const { REPORT_FILE } = require('./end.cjs');
 const { results } = require('./reports.cjs');
@@ -56,10 +57,10 @@ const reviewComments = require('../types/review-comments.cjs');
 // phrases to those of core, as lib/reply-phrases.cjs reads them. treeHash covers that file.
 const FILE = 'workflow-checks.cjs';
 
-// What a workflow-checks.cjs gets: the exports of base, context, markdown and plugin, and the
-// other exports below.
+// What a workflow-checks.cjs gets: the exports of base, context, markdown, plugin and run-id,
+// and the other exports below.
 const LIBRARY = Object.freeze({
-  ...base, ...context, ...markdown, ...plugin, REPORT_FILE, results,
+  ...base, ...context, ...markdown, ...plugin, ...runIds, REPORT_FILE, results,
   // markdown.cjs exports another plain, which replaces plain of base.cjs above.
   plainText: base.plain,
   draftFile: require('./drafts.cjs').draftFile,
