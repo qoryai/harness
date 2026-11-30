@@ -71,8 +71,13 @@ plan and no acceptance criteria. Read that proposal first. `<start>` is
 `qory.start_artifacts` of the input file. In `<start>/index.json`, the entry of `artifacts`
 whose `type` is `proposal` has `approved_version`, the id of one of its `versions`, and
 `<N>` is the `number` of that version. Read `<start>/proposal/main/v<N>/proposal.md`: the
-first line of its `## Track` is "Fast track: <kind>. <exact change>". Then add these two
-steps to the review of the code:
+first line of its `## Track` is "Fast track: <kind>. <exact change>". You may also get
+notes of members, such as the note of Request changes at Verify's gate, which ask for a
+change after a member saw the work. `## Track` together with these notes is what the work
+item asks for: a change that follows a note is no departure from `## Track`, also where it
+changes the exact change or another file of the same kind. Of two notes that ask for
+different things, the newer one, with the later `at`, counts. Then add these two steps to
+the review of the code:
 
 - Confirm that each text value that the change changes in a code file is text that a person
   reads, and not a key, an address, a selector, a test id or a query. Grep the copy for the

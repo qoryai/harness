@@ -4270,13 +4270,14 @@ small-change-reviewers`. `software-factory` declares that group role with one me
 `code-reviewer`, which is also a member of `reviewers`. The session reads no build plan, no
 acceptance lock and no build ledger, and runs no `resume`, no `lock --verify` and no
 `panel`. It stops when the input file has no `qory.review_session`, starts `code-reviewer`
-once, with only the path of the input file, and runs `findings round <reports> --reviewers
+once, with the path of the input file and each note of a member, and runs `findings round <reports> --reviewers
 code-reviewer --suite <suite>`, with `--previous` when qory wrote the earlier findings. It
 ends with the last line of `findings round` and records no verdict: qory sends
 `changes-requested` while a blocking finding of the stage is open, else `passed`.
 
 On the fast track, which `code-reviewer` reads from `track` of the input file, the reviewer
-reads the approved proposal first. It confirms that each text value that the change changes
+reads the approved proposal first. `## Track` together with the notes of members is what the
+work item asks for, so a change that follows a note is no departure from `## Track`. It confirms that each text value that the change changes
 in a code file is text that a person reads, and not a key, an address, a selector, a test
 id or a query. It reports a change that can alter what the product does as a `blocking`
 finding whose `point` starts with `Not a fast-track change:`, with a `failing input` proof.

@@ -12,7 +12,7 @@ of the round after it.
 
 The work item is on the fast track. It has no build plan and no acceptance lock, and this
 session needs no row of the build ledger, so it reads none of the three. The reviewer reads the approved proposal, the
-diff, the result of the suite and the earlier findings.
+notes of members, the diff, the result of the suite and the earlier findings.
 
 - ${qory:skills/run-artifacts}: before step 1, in every run.
 - ${qory:skills/running-a-workflow}: before step 1, in every run. There, `<workflow>` is
@@ -67,10 +67,12 @@ list, with `review-a-small-change-1-code-reviewer` as `<name>`. When `starts` ex
 start no reviewer: its missing report counts in "The round".
 
 Start the reviewer in the foreground. Pass it the path of the input file, `<inputs>`, and
-nothing else. It reads every value of the review from `qory.review_session` of the input
-file, which qory writes: the commit, the diff, the earlier findings, `<reports>` and
-`<suite>`. It also reads `track` of the input file, and the approved proposal in the folder
-`qory.start_artifacts`. It writes `<reports>/code-reviewer.json`. Read no report of the
+each note of a member, unchanged: "the notes" of `running-a-workflow` in the output of
+`work-item show` of step 1 of "The order of the run", each whose `note` is not blank, such
+as the note of Request changes at Verify's gate. Pass nothing else. It reads every value of
+the review from `qory.review_session` of the input file, which qory writes: the commit, the
+diff, the earlier findings, `<reports>` and `<suite>`. It also reads `track` of the input
+file, and the approved proposal in the folder `qory.start_artifacts`. It writes `<reports>/code-reviewer.json`. Read no report of the
 reviewer, start it once, and fix no report: "The round" decides.
 
 ## The round

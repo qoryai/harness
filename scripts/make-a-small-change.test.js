@@ -1084,7 +1084,11 @@ test('the review skill starts only code-reviewer, the one member of its group', 
     'group role `small-change-reviewers`.');
   contains(reviewer, 'Start no other reviewer.');
   contains(reviewer, 'with `review-a-small-change-1-code-reviewer` as `<name>`');
-  contains(reviewer, 'Pass it the path of the input file, `<inputs>`, and nothing else.');
+  // The reviewer gets each note of a member, as the developer does, and nothing else.
+  contains(reviewer, 'Pass it the path of the input file, `<inputs>`, and each note of a ' +
+    'member, unchanged: "the notes" of `running-a-workflow` in the output of `work-item show` ' +
+    'of step 1 of "The order of the run", each whose `note` is not blank');
+  contains(reviewer, 'Pass nothing else.');
   for (const name of ['test-reviewer', 'acceptance-reviewer', 'security-reviewer',
     'data-reviewer', 'failure-reviewer', 'submission-writer']) {
     assert.ok(!REVIEW.includes(name), name);
@@ -1133,6 +1137,11 @@ test('code-reviewer confirms each changed text value and reports a change of beh
   contains(text, 'When `track` of the input file is `fast-track`, the change is a small change ' +
     'on the fast track');
   contains(text, 'Read `<start>/proposal/main/v<N>/proposal.md`');
+  // The notes of members are part of what the work item asks for.
+  contains(text, '`## Track` together with these notes is what the work item asks for: a ' +
+    'change that follows a note is no departure from `## Track`');
+  contains(text, 'Of two notes that ask for different things, the newer one, with the later ' +
+    '`at`, counts.');
   contains(text, 'Confirm that each text value that the change changes in a code file is text ' +
     'that a person reads, and not a key, an address, a selector, a test id or a query.');
   contains(text, 'Report a change that can alter what the product does as a `blocking` finding ' +
