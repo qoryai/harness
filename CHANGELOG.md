@@ -2648,6 +2648,55 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The tool guard reads names as a disk that ignores case does, with full case folding and
+  either form of an accented letter: `.ſtep-reports` and `.ﬆep-reports` are `.step-reports`
+  on such a disk. Before, it lowered the case only, and such a name passed.
+- An agent whose type ends in `-reviewer` starts no agent in any session, with "Start no
+  agent: report in your text what an agent would do." Before, it could start an agent with
+  no limit on the files that it writes.
+- The step folder rule reads a copy or a move by its form, from a table of the guard, not by
+  the name of its program. `gcp`, `gmv`, `ginstall`, `ditto`, the sources that `find -exec`
+  and `xargs` add, a copy after `2>&1`, a copy of `.` or `..`, `-t` in a combined option and
+  a wildcard that matches a link reach `.step-reports`. A move of a named file passes in
+  `if` or `while`, before a comment, with a quoted redirect file, in `sh -c` and as
+  `git mv`, where the guard denied it before. A long option with no value, as `--partial` of
+  rsync or `--strip` of install, takes no path as its value, `gxargs` adds sources as
+  `xargs` does, and a `;` after two backslashes ends the command.
+- A hard link outside the working folder to a locked file is that file, for the file tools
+  and for a shell command. A redirect target of one brace word, as `> a.chec{k..k}`, is the
+  file that it expands to, and the rule for a brace list of more than one word reads the
+  main session too. The body of a here-document keeps a line with `${` or `$[` as a
+  command.
+- The step limit and the `writes` key read the agent file of a linked compose, where qory
+  links each module of a home in the working folder to its source outside it. Before, they
+  read no agent file there, so a read-only agent counted its steps and no `writes` key held.
+  A module source in the working folder outside the home stays unread, since a session can
+  write there as its user can. A file tool decides by the path as written too: a write
+  through the link of a module in the home is denied, also when the link moves its real
+  path out of the home.
+- An agent file may list the files that the agent writes in a `writes` key, below the
+  artifact folder. `walkthrough-writer` lists `walkthrough.md`, and the guard denies its
+  write of any other file and its shell commands other than reads. A deny whose first line
+  would pass 100 characters with the files lists them on its second line. Before, it could
+  write any file of the artifact folder.
+- The hook of Gemini CLI sets `DYLD_SKIP_MAIN`, `DYLD_CLOSURE_DIR` and `DYLD_FORCE_PLATFORM`
+  to `""` too, 25 names in all. The tool guard command of Claude Code and Codex starts with
+  `case` and runs its fallback with `/usr/bin/env -i`, so no function of the environment,
+  such as one named `[`, skips the guard. `scripts/hook-commands.js` fails a hook command
+  that names a program without a path, also after a variable setting.
+- `checks.cjs` alone runs only when the first word of the command has no `$` other than
+  `$QORY_HARNESS_HOME` at its start, no glob, brace, parenthesis or quote, and the other
+  words set no variable and have no parenthesis outside quotes, as `${x:=a}` and the `=(ls)`
+  of zsh do.
+  The reports guard and the tool guard read a group of zsh, as in `.(r|x)eports` or
+  `rm -rf chec(k|x)s`, as a glob, and the Cursor matcher sends a command with `(` to the
+  guard.
+- Each git of a reviewer's shell runs with `--no-pager --no-optional-locks -c
+  core.hooksPath=/dev/null -c core.fsmonitor=false -c log.showSignature=false`, and `git
+  diff`, `git show` and `git log` with `--no-ext-diff --no-textconv`. A git without them is
+  denied, and the first line of the deny says "Run only read commands: cat, head, tail, ls,
+  wc, grep, rg, find, and git with the options below.". Before, the git configuration of the
+  reviewed folder could run a program, and `git status` wrote the index.
 - The descriptions of 14 skills, such as `workflow-implement-changes`, are in double quotes,
   so their front matter parses as strict YAML, and GitHub shows it as a table. Before, a
   `: ` in the plain value stopped the parse, and GitHub showed "Error in user YAML". Rule 15
