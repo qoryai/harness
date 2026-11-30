@@ -361,8 +361,13 @@ module.exports = (lib) => {
     if (!isDeepStrictEqual(bare(doc), bare(data))) return false;
     const plan = context.newest('build-plan', 'build-plan.md');
     const targeted = plan ? lib.commandsOf(plan.text).targeted : null;
-    return data.checks.every((check) => isObject(check) &&
-      check.command === lockedCommand(targeted && targeted.command, check.path));
+    // With no plan, no targeted command, or a path that run targeted does not take, no
+    // command is built, so no check matches and nothing passes as a relock.
+    return data.checks.every((check) => {
+      const built = isObject(check) ? lockedCommand(targeted && targeted.command, check.path)
+        : null;
+      return built !== null && check.command === built;
+    });
   }
 
   // tests finds each check of a criterion that criteria version /criteria/version does not

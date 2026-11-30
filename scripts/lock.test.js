@@ -2572,15 +2572,16 @@ test('a criterion that did not change keeps all of its checks, as a whole list',
 });
 
 // relockRoot returns a folder whose newest lock, version 1, is doc, a lock of criteria
-// version 1 with TWO applied, the target, with PLAN as its build plan.
-function relockRoot(doc) {
+// version 1 with TWO applied, the target, with plan as its build plan, or none when plan is
+// null.
+function relockRoot(doc, plan = PLAN) {
   const root = artifacts();
   const file = path.join(root, 'acceptance-criteria', 'main', 'v1', 'acceptance-criteria.json');
   const first = readJson(file);
   TWO(first);
   writeJson(file, first);
   stored(root, 1, doc);
-  writeJson(path.join(root, 'build-plan', 'main', 'v1', 'build-plan.md'), PLAN);
+  if (plan !== null) writeJson(path.join(root, 'build-plan', 'main', 'v1', 'build-plan.md'), plan);
   return root;
 }
 
@@ -2627,6 +2628,18 @@ test('a lock new only in commands passes only with all four of the relock rule',
   assert.equal(checked.status, 1, checked.out);
   assert.ok(checked.lines.includes(ASK), checked.out);
   assert.equal(pushedToo.status, 1, pushedToo.out);
+  // With no build plan, or a plan with no targeted command, no command is built, so the check
+  // stops the lock as a second lock.
+  const untargeted = PLAN.replace('| targeted | `npm test --` |', '| targeted | none |');
+  assert.notEqual(untargeted, PLAN);
+  for (const plan of [null, untargeted]) {
+    const root = relockRoot(old, plan);
+    const file = path.join(root, 'acceptance-lock.json');
+    writeJson(file, relock);
+    const result = call({ cwd: tmp, artifacts: [root] }, ['check', 'acceptance-lock', file]);
+    assert.equal(result.status, 1, result.out);
+    assert.equal(result.lines[0], ASK, result.out);
+  }
 });
 
 test('a newest lock that the push store lacks fails the kept-check rule closed', () => {
