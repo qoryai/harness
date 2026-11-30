@@ -11,8 +11,8 @@
 // and the open questions about the output with no item that were asked at or after the time
 // of the source: the run changes nothing of such a group. wording is only in a group of the
 // acceptance criteria whose source is an answer in which the member picked the option to
-// change the criterion of the question: the wording of that criterion that the member
-// approved (wordingOf).
+// change the criterion of the question, or to add a criterion: the wording of that criterion
+// that the member approved (wordingOf).
 'use strict';
 
 const fs = require('node:fs');
@@ -30,6 +30,10 @@ module.exports = (lib) => {
   // The output whose groups come first: a scenario follows the criteria.
   const ORDER = ['acceptance-criteria', 'demo-scenarios'];
   const DEMO = /^Demo: \S/;
+  // The title of the option that adds a criterion, as lib/screen-question.cjs checks it, and
+  // the blank line between the criterion and the steps of its demo in its proposal.
+  const ADD = /^Add (AC-[1-9][0-9]*): /;
+  const PARTS = /\n[ \t]*\n/;
 
   // byRun reports whether version, an entry of index.json, is a version that a run wrote.
   const byRun = (version) => !(isObject(version.writer) && version.writer.kind === 'person');
@@ -96,19 +100,25 @@ module.exports = (lib) => {
   // item of the about in upper case, as ApiaryWeb.WorkItemComponents.change_option/1 of Qory
   // Apiary makes them. When a member edits the wording, with_wording/3 of the work item page
   // writes the note: the label, a space, the wording, then a blank line before any note of the
-  // member. With no edit, the wording is the proposal. A pick of another option has none.
+  // member. With no edit, the wording is the proposal. An option titled "Add AC-5: ..." adds
+  // the criterion, with the label "Add AC-5:", and with no edit the wording is the part of its
+  // proposal before the first blank line: the steps of the demo after it are no wording. A pick
+  // of another option has none.
   function wordingOf(question, paired) {
     const item = isObject(question.about) ? question.about.item : undefined;
     const options = Array.isArray(question.options) ? question.options.filter(isObject) : [];
     const change = options.find((option) => typeof option.proposal === 'string');
-    if (typeof item !== 'string' || !change || paired.option !== change.title) return undefined;
+    if (!change || paired.option !== change.title) return undefined;
+    const added = ADD.exec(change.title);
+    if (!added && typeof item !== 'string') return undefined;
     // shortcut: the label is matched in English, as Qory Apiary writes it today; a translated
     // label makes the proposal apply. Replace when the answer stores the wording in a separate
     // member.
-    const label = `Change ${item.toUpperCase()}: `;
+    const label = added ? `Add ${added[1]}: ` : `Change ${item.toUpperCase()}: `;
     const edited = paired.note !== undefined && paired.note.startsWith(label)
-      ? paired.note.slice(label.length).split(/\n[ \t]*\n/)[0].trim() : '';
-    const wording = edited || change.proposal.replace(/\r\n?/g, '\n').trim();
+      ? paired.note.slice(label.length).split(PARTS)[0].trim() : '';
+    const proposal = change.proposal.replace(/\r\n?/g, '\n').trim();
+    const wording = edited || (added ? proposal.split(PARTS)[0].trim() : proposal);
     return wording || undefined;
   }
 

@@ -1337,6 +1337,67 @@ test('the answer to a question about a criterion that Build cannot meet gets a p
     types: { questions: [{ data: { questions: [other] } }] } }));
 });
 
+// ---- The group of an answer to the question about a screen change ---------------------------
+
+// screen returns the question about a screen change that Build asks, with no item in its
+// about, answered with answer: Add AC-5 proposes the criterion, then the steps of its demo.
+const ADD_AC5 = 'Add AC-5: "Demo: Read the closed day"';
+const KEEP = 'Keep the screen as it is';
+const CLOSED = 'The reply states that support is closed on 26 December.';
+const STEPS = '| Step | Action | What the viewer sees | Screen |\n|---|---|---|---|\n' +
+  '| 1 | Open the reply for a delayed order. | The reply states the closed day. | `reply` |';
+function screen(answer) {
+  return { id: 'q3', question: 'Add a demo of the closed day to the acceptance criteria?',
+    about: { type: 'acceptance-criteria', name: 'main' },
+    context: '**Why:** Build changed the reply page.\n\n**Checked:** The build plan.',
+    options: [{ title: ADD_AC5, explanation: 'The criteria get the demo.',
+      proposal: `${CLOSED}\n\n${STEPS}`, recommended: true },
+    { title: KEEP, explanation: 'Build undoes the change.' }],
+    state: 'answered', asked: { run: 2, at: AT },
+    answer: { option: ADD_AC5, by: SAM, at: AT, ...answer } };
+}
+// picked returns the feedback in which an_1 picks title, with p3 of sort, and of output with
+// no item for a criterion-change.
+const picked = (title, sort, output = 'acceptance-criteria') => ({
+  sources: [S1, sourceOf('an_1', 'answer', title)],
+  points: [P1, P2, { id: 'p3', source: 'an_1', quote: title, sort,
+    ...(sort === 'fix' ? {} : { output }), change: 'Add the criterion of the closed day.',
+    reply: 'The run does as you picked.' }] });
+
+test('the group of a question answered with Add AC-N has the criterion of the proposal, not its steps', () => {
+  const group = (answer) => groupOfAnswer(answerStore([screen(answer)],
+    picked(ADD_AC5, 'criterion-change')));
+  assert.equal(group({}).wording, CLOSED);
+  // The member's edit after the label "Add AC-5:", up to a blank line.
+  const edited = 'The reply states that support is closed on 24 and 26 December.';
+  assert.equal(group({ note: `Add AC-5: ${edited}\n\n${STEPS}` }).wording, edited);
+  // The writer adds the criterion at the end, and changes no other.
+  const root = answerStore([screen({})], picked(ADD_AC5, 'criterion-change'));
+  passes(amendedFor(root, edit(CRITERIA, ['"check": "Tests"}\n', '"check": "Tests"},\n    ' +
+    `{"id": "ac-5", "text": ${JSON.stringify(CLOSED)}, "check": "Demo: Read the closed day"}\n`])));
+});
+
+test('the answer to a question about a screen change gets one point of its pick', () => {
+  const sortedAs = (title, sort, output, question = screen({ option: title })) =>
+    check(picked(title, sort, output), { notes: [GD1, note('an_1', 'answer', title)],
+      types: { questions: [{ data: { questions: [question] } }] } });
+  // Add AC-5: one change of the criteria that adds one, and no point on the scenarios, which
+  // follow from the version of the criteria.
+  passes(sortedAs(ADD_AC5, 'criterion-change'));
+  const add = ['Add a criterion-change point of acceptance-criteria with no item for an_1.',
+    '  The member picked Add AC-5 in q3.'];
+  assert.deepEqual(sortedAs(ADD_AC5, 'fix').lines, add);
+  assert.deepEqual(sortedAs(ADD_AC5, 'criterion-change', 'demo-scenarios').lines, add);
+  // Keep the screen as it is: a fix, and no line of a kept criterion.
+  passes(sortedAs(KEEP, 'fix'));
+  assert.deepEqual(sortedAs(KEEP, 'criterion-change').lines,
+    ['Add a fix point for an_1.', '  The member picked Keep the screen as it is in q3.']);
+  // On a question with an item, the two picks need no point of a pick.
+  const withItem = { ...screen({ option: ADD_AC5 }), about: { type: 'acceptance-criteria',
+    name: 'main', item: 'ac-3' } };
+  passes(sortedAs(ADD_AC5, 'fix', undefined, withItem));
+});
+
 // pushed adds to root a version of the acceptance criteria with text, from a run, with the
 // members of more, and returns root.
 function pushed(root, text, more = {}) {
