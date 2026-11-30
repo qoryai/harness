@@ -203,9 +203,9 @@ test('a stack with browser-screens: Shape still writes demo scenarios', () => {
 });
 
 // composed returns the checkout of a harness that qory composed from a copy of this repository
-// with the software stack, without the module browser-screens when withModule is false. The
-// binary is the one that QORY names, as scripts/check.sh sets it.
-function composed(withModule) {
+// with the stack name, software by default, without the module browser-screens when
+// withModule is false. The binary is the one that QORY names, as scripts/check.sh sets it.
+function composed(withModule, name = 'software') {
   const qory = process.env.QORY;
   assert.ok(qory, 'Set QORY to the qory binary, as scripts/check.sh does.');
   const root = fresh();
@@ -216,13 +216,13 @@ function composed(withModule) {
   for (const name of ['qory.yaml', 'modules', 'stacks']) {
     fs.cpSync(path.join(__dirname, '..', name), path.join(home, name), { recursive: true });
   }
-  const stack = path.join(home, 'stacks/software/qory-stack.yaml');
+  const stack = path.join(home, 'stacks', name, 'qory-stack.yaml');
   const lines = fs.readFileSync(stack, 'utf8').split('\n');
   const kept = lines.filter((line) => withModule || line !== '  - name: browser-screens');
   assert.equal(kept.length === lines.length, withModule);
   fs.writeFileSync(stack, kept.join('\n'));
   fs.writeFileSync(path.join(checkout, 'qory.yaml'),
-    `harness: {extends: {path: '${home.replace(/'/g, "''")}', stack: software}}\n`);
+    `harness: {extends: {path: '${home.replace(/'/g, "''")}', stack: ${name}}}\n`);
   const env = { ...process.env, HOME: root, XDG_CONFIG_HOME: root };
   for (const dir of [home, checkout]) execFileSync('git', ['init', '-q'], { cwd: dir, env });
   execFileSync(qory, ['harness', 'compose', '--runtime', 'claude'], { cwd: checkout, env });
@@ -248,19 +248,32 @@ test('a composed harness has a row in roles.json for each role of one agent', ()
 });
 
 // A workflow starts the agent of a role under dontAsk, so each agent that a row of roles.json
-// names, of a single or a group role, has its allow rule in the composed Claude settings. The
-// rows come from the provides of every module of the stack, so a module added later is checked
-// too.
-test('a composed harness allows each agent that roles.json names', () => {
-  const checkout = composed(true);
-  const rows = JSON.parse(fs.readFileSync(path.join(checkout, '.qory/harness/roles.json'),
-    'utf8')).roles;
-  const allowed = JSON.parse(fs.readFileSync(path.join(checkout, '.claude/settings.json'),
-    'utf8')).permissions.allow;
-  assert.ok(rows.some((row) => row.group) && rows.some((row) => !row.group));
-  for (const { role, agent } of rows) {
-    assert.ok(allowed.includes(`Agent(harness:${agent})`),
-      `Add "Agent(harness:${agent})" to permissions.allow: roles.json binds ${role} to it.`);
+// names, of a single or a group role, has its allow rule in the composed Claude settings. A
+// stack has roles when it binds one or one of its modules provides one, so a stack or a module
+// added later is checked too.
+const STACKS = path.join(__dirname, '../stacks');
+const stacksWithRoles = () => fs.readdirSync(STACKS).filter((name) => {
+  const stack = fs.readFileSync(path.join(STACKS, name, 'qory-stack.yaml'), 'utf8');
+  const modules = [...stack.matchAll(/^ {2}- name: ([a-z0-9-]+)$/gm)].map((match) => match[1]);
+  return /^bind:/m.test(stack) || modules.some((module) => /^provides:/m.test(
+    fs.readFileSync(path.join(MODULES, module, 'qory-module.yaml'), 'utf8')));
+});
+
+test('a composed harness allows each agent that roles.json names, in each stack', () => {
+  const names = stacksWithRoles();
+  assert.ok(names.includes('software'), names.join(', '));
+  for (const name of names) {
+    const checkout = composed(true, name);
+    const rows = JSON.parse(fs.readFileSync(path.join(checkout, '.qory/harness/roles.json'),
+      'utf8')).roles;
+    const settings = path.join(checkout, '.claude/settings.json');
+    const allowed = fs.existsSync(settings)
+      ? JSON.parse(fs.readFileSync(settings, 'utf8')).permissions?.allow ?? [] : [];
+    assert.ok(rows.length > 0, name);
+    for (const { role, agent } of rows) {
+      assert.ok(allowed.includes(`Agent(harness:${agent})`), `Add "Agent(harness:${agent})" ` +
+        `to permissions.allow: roles.json of the stack ${name} binds ${role} to it.`);
+    }
   }
 });
 

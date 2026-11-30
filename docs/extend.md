@@ -79,6 +79,12 @@ ship:
   `settings.json`, so they apply to Claude Code; put them in
   `settings/claude/settings.json`.
 
+If your repository binds a role to an agent of your module, or your module provides a role
+with such an agent, add `Agent(harness:<name>)` to `permissions.allow` in
+`settings/claude/settings.json` of that module, with the agent's name for `<name>`. A
+workflow starts the agent of a role on Claude Code under `dontAsk`, and whether an agent
+with no allow rule starts there is untested.
+
 A module of your repository cannot ship files under `files/`, hooks or MCP servers. If
 a module ships another kind of entry, or a settings fragment sets another key, the
 compose stops, and the message contains that entry or key and what the `extending` block

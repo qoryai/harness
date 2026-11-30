@@ -780,8 +780,8 @@ skill_names() {
 # match the entries. A skill with an allowed-tools key needs its rule under dontAsk on Claude
 # Code 2.1.316; a skill with no such key loaded with no rule, in a test with a scripted API. An
 # agent with no rule is untested; scripts/demo-scripts.test.js checks that the composed
-# settings allow each agent that roles.json names. No skill here has the key, and the list
-# stays complete.
+# settings of each stack with roles allow each agent that a role names in roles.json. No
+# skill here has the key, and the list stays complete.
 # qory passes these rules only to Claude Code. At qory 0e02282, a Codex home has no allow
 # list and gets every composed skill (internal/render/codex/codex.go and
 # internal/render/address.go). For Codex, the check is that
