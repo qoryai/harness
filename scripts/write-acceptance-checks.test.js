@@ -150,7 +150,17 @@ test('each new agent has guardrails, stop conditions, expected output and tier t
   }
   assert.match(agent('check-reviewer'), /\ntools: Read, Grep, Glob, Skill, Write\n/);
   const writer = agent('acceptance-check-writer');
-  assert.match(writer, /\ntools: Read, Skill, Write, Edit, Bash\n/);
+  // The writer lists, searches and reads with Glob, Grep and Read, so its shell runs only the
+  // checks script.
+  assert.match(writer, /\ntools: Read, Grep, Glob, Skill, Write, Edit, Bash\n/);
+  says(section(writer, 'Guardrails'), 'You run no `ls`, `find` or `grep`: you list, search and ' +
+    'read with Glob, Grep and Read.');
+  // exploring-code, which the writer loads, keeps the shell forms for an agent without them.
+  const explore = read(SOFTWARE, 'skills/exploring-code/SKILL.md');
+  says(explore, 'An agent with Glob lists with Glob, also when it has a shell, and runs no ' +
+    '`ls` or `find`.');
+  says(explore, 'An agent with Grep and Glob searches with Grep, `glob: "!.env*"`, also when it ' +
+    'has a shell, and runs no `grep` or `find`.');
   for (const tool of ['Bash', 'Write', 'Edit']) {
     assert.match(writer, new RegExp(`\\nTool exception: ${tool}, because `), tool);
   }

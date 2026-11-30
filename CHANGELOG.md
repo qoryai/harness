@@ -1566,6 +1566,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   from `qory.start_artifacts`: without `--inputs`, or with an empty `start_artifacts`, they
   exit 3, as `preflight`, `demo run` and `film` do. Before, they read the build plan from
   the artifact folder of the session then.
+- `acceptance-check-writer` has Grep and Glob, and lists, searches and reads files with
+  Glob, Grep and Read, so the checks script is the only command it runs. `exploring-code`
+  tells an agent with Grep and Glob to use them also when it has a shell; an agent with no
+  such tools keeps the shell forms.
 - An agent that follows `exploring-code` reads the working folder as the line
   "Working folder:" of its start says. plan-the-build gives "Working folder: read" to
   `code-explorer`, `build-planner` and `plan-reviewer`, so they read the checkout also for a
