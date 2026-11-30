@@ -19,15 +19,18 @@ const MAX_INPUTS = 16 * 1024 * 1024;
 // outside a run. An inputs.json that is a link, no regular file, larger than MAX_INPUTS, no
 // JSON object, or has no qory.run_id of at least one character throws Missing too, because
 // qory writes run_id whenever it writes the file. verb is the command that the lines name.
-// QORY_RUN_ID counts for nothing: an agent can set it on its command.
+// QORY_RUN_ID counts for nothing: an agent can set it on its command. Each Missing has fault,
+// home or inputs, so that a caller with lines of another form, such as the tool guard, can
+// write the fix in that form; more of an inputs fault is its cause.
 function runId(io, verb) {
   const home = io && io.plugin ? pluginHome(io.plugin) : null;
   if (home === null) {
-    throw new Missing(`Run ${verb} in a session that qory launched: this checks.cjs is in no ` +
-      'harness home.');
+    throw Object.assign(new Missing(`Run ${verb} in a session that qory launched: this ` +
+      'checks.cjs is in no harness home.'), { fault: 'home' });
   }
-  const fault = (why) => new Missing('Restore $QORY_HARNESS_HOME/inputs.json as qory wrote ' +
-    `it, then ${verb} again.`, [`${why}, so the start of the run is unknown.`]);
+  const fault = (why) => Object.assign(new Missing('Restore $QORY_HARNESS_HOME/inputs.json as ' +
+    `qory wrote it, then ${verb} again.`, [`${why}, so the start of the run is unknown.`]),
+  { fault: 'inputs' });
   const file = path.join(home, INPUTS);
   let stat;
   try {

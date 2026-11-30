@@ -1103,8 +1103,9 @@ test('on Codex the guard lifts a changed check for the role acceptance-check-wri
   firstLine(run('check-reviewer'), 'Leave the locked file as it is');
 });
 
-// rolesGuardHome returns a harness home with modules/core and modules/software-factory linked
-// to the source, hooks/ linked to the hooks of core, and roles.json with rows, each
+// rolesGuardHome returns a harness home of the run run_1, with modules/core and
+// modules/software-factory linked to the source, hooks/ linked to the hooks of core, an
+// inputs.json with that run, and roles.json with rows, each
 // { role, agent } with the role without agents/, as qory writes them; a string text replaces
 // the file, and null makes it a folder. script is the path of a hook of that home, as the
 // runtime starts it.
@@ -1115,7 +1116,6 @@ function rolesGuardHome(rows, text) {
     fs.symlinkSync(path.join(MODULES, module), path.join(home, 'modules', module));
   }
   fs.symlinkSync(HOOKS, path.join(home, 'hooks'));
-  // The home of a run, as the lift needs one.
   fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: { run_id: 'run_1' } }));
   const roles = path.join(home, 'roles.json');
   if (text === null) fs.mkdirSync(roles);
@@ -1159,7 +1159,7 @@ test('the guard lifts a changed check for the agent that roles.json binds to che
   for (const agent of ['harness:typed-check-writer', WRITER]) {
     firstLine(run(agent, folder), LOCKED_START);
   }
-  // A hook in no home binds nothing: the writer of software-factory lifts, whatever
+  // A hook in no home reads no run, so it reads no lock and denies the write, whatever
   // QORY_HARNESS_HOME is set to. Its modules/core has no qory-module.yaml, so it is no home.
   const top = next('no-home');
   fs.mkdirSync(path.join(top, 'modules', 'core', 'skills'), { recursive: true });
@@ -1169,8 +1169,19 @@ test('the guard lifts a changed check for the agent that roles.json binds to che
     path.join(top, 'modules', 'software-factory'));
   fs.symlinkSync(HOOKS, path.join(top, 'hooks'));
   const homeless = { script: path.join(top, 'hooks', 'tool-guard-claude.cjs') };
-  assert.equal(run(WRITER, homeless), null);
-  firstLine(run('harness:typed-check-writer', homeless), LOCKED_START);
+  for (const agent of [WRITER, 'harness:typed-check-writer']) {
+    assert.equal(run(agent, homeless), 'Start the session with qory, then try again: the guard ' +
+      'could not read the lock.\nThe tool guard is in no harness home that qory composed.');
+  }
+  // A home whose inputs.json has no qory.run_id: the guard names the file to restore and the
+  // cause, not a verb of checks.cjs.
+  const faulty = rolesGuardHome([{ role: 'check-writer', agent: 'typed-check-writer' }]);
+  fs.writeFileSync(path.join(faulty.home, 'inputs.json'), JSON.stringify({ qory: {} }));
+  for (const agent of [WRITER, 'harness:typed-check-writer']) {
+    assert.equal(run(agent, faulty), 'Restore $QORY_HARNESS_HOME/inputs.json, then try again: ' +
+      'the guard could not read the lock.\ninputs.json has no member qory.run_id, which qory ' +
+      'writes, so the start of the run is unknown.');
+  }
 });
 
 test('the guard denies the verb changes to an agent, and lets the main session run it', () => {

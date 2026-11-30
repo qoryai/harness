@@ -147,9 +147,10 @@ const BUILT = 'Leave .qory/build/ as it is: the step limit keeps the step count 
   'agent there.\n';
 const MAIN = 'Start an agent to change this file: the main session of a run changes no ' +
   'file here.\nThe main session writes only in the artifact folder, ';
-// unread returns the deny of a write when the lock of type cannot be read, for problem.
-const unread = ({ type, problem }) => `Run \`qory artifact pull${type ? ` ${type}` : ''}\`, ` +
-  `then try again: the guard could not read the lock.\n${problem}`;
+// unread returns the deny of a write when the lock of type cannot be read, for problem: fix
+// starts the deny when it is given, else the pull of type does.
+const unread = ({ type, problem, fix }) => `${fix || `Run \`qory artifact pull` +
+  `${type ? ` ${type}` : ''}\``}, then try again: the guard could not read the lock.\n${problem}`;
 const CRASHED = 'Report this error in your output: the tool guard crashed.\n';
 const HOMED = 'Leave the composed harness as it is: the step limit reads the tools of each ' +
   'agent from it.\nThe harness home is ';
@@ -752,8 +753,8 @@ function lockSetup({ root, env, script = process.argv[1], plugin, artifacts, unt
 // the lock, and checks lists each file as { ...record, file }, with the record that
 // `lock.files` of the type of the lock lists for the file, or none. It returns { files: [] }
 // when no type of the registry has a lock, or no version of it counts, and { type, problem }
-// when the lock of type cannot be read. It reads the lock with checks.cjs's reader: in a run,
-// it pulls the lock.
+// when the lock of type cannot be read, with fix when the run of the harness home cannot be
+// read. It reads the lock with checks.cjs's reader: in a run, it pulls the lock.
 function lockedFiles(args) {
   const { root } = args;
   const { base, io, lockType, readLock } = lockSetup(args);
@@ -777,8 +778,18 @@ function lockedFiles(args) {
     return { what: lock.what, files: listed.map((one) => one.file), number: lock.number,
       checks: listed };
   } catch (error) {
-    if (error instanceof base.Missing) return { type: def.type, problem: error.message };
-    throw error;
+    if (!(error instanceof base.Missing)) throw error;
+    // The run of the lock, as runId of lib/run-id.cjs reads it from the harness home: its lines
+    // name a verb of checks.cjs, so the guard writes the fix in the form of its denies.
+    if (error.fault === 'inputs') {
+      return { type: def.type, fix: 'Restore $QORY_HARNESS_HOME/inputs.json',
+        problem: error.more.join('\n') };
+    }
+    if (error.fault === 'home') {
+      return { type: def.type, fix: 'Start the session with qory',
+        problem: 'The tool guard is in no harness home that qory composed.' };
+    }
+    return { type: def.type, problem: error.message };
   }
 }
 
@@ -2609,8 +2620,8 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   // The lock check reads each path inside the root, and each path outside it that is a file with
   // more than one link, which can be a hard link to a locked file, as sameFile finds it.
   if (paths.some((full) => inside(full, root) || linkedFile(full))) {
-    const { files = [], what, problem, type, retry } = lockOf();
-    if (problem) return unread({ type, problem });
+    const { files = [], what, problem, type, retry, fix } = lockOf();
+    if (problem) return unread({ type, problem, fix });
     const file = paths.find((full) => files.some((one) => fold(one) === fold(full) ||
       sameFile(full, one)));
     if (file) return lockedReason(file, root, what, retry);
@@ -2879,8 +2890,8 @@ function readShell(command, { cwd, root, lockOf, nocase, home, spend, kept = [],
     const target = (one.shell || [one.full]).find((full) => hit(full, one.folder, one.step));
     if (target) return `${one.head}The command writes ${one.folder ? 'in ' : ''}${target}.`;
   }
-  const { files = [], what, problem, type, retry } = lockOf();
-  if (problem) return unread({ type, problem });
+  const { files = [], what, problem, type, retry, fix } = lockOf();
+  if (problem) return unread({ type, problem, fix });
   const file = files.find((full) => hit(full, false));
   if (file) return lockedReason(file, root, what, retry);
   // A command whose writes the guard does not read: a locked file or .qory/build/ in the text
