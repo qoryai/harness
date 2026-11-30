@@ -77,8 +77,10 @@ fix of each open finding.
    of the run", unchanged. For each open finding, also pass its `Fix first:` line, its
    `replies` and `disputed` from the file, and the path of `open-findings.json`.
 4. Write its report to `<folder>/.reports/<agent>-<n>.md` and check it, as "Check each
-   report" of `running-a-workflow` lists. A `blocked` report ends the run as "Failures"
-   lists: run `step end small-change failed --report <file>` first.
+   report" of `running-a-workflow` lists. A `blocked` report whose `Blocked:` line starts
+   with `Blocked: the note asks for more than the Fast track:` ends the step as "A step that
+   fails" lists. Any other `blocked` report ends the run as "Failures" lists: run
+   `step end small-change failed --report <file>` first.
 5. Do "Pictures".
 6. Commit the change with the two commands of "The end", with the exact change as the
    message. The proof reads only commits, so the checks of step 7 need the commit. When
@@ -143,9 +145,12 @@ where the work is "The change" and the cause is one of these clauses:
 - a red `freeze` whose line "Scanned ... for keys:" ends with 1 finding or more: "a commit
   of the change did not pass the scan for keys";
 - any other red `freeze`: the clause of `prove`;
-- a session with no commit and no open finding: "the session changed no file".
+- a session with no commit and no open finding: "the session changed no file";
+- a report of the developer whose `Blocked:` line starts with `Blocked: the note asks for
+  more than the Fast track:`: "your note asks for more than the Fast track allows".
 
-Write each line that the red call printed in your output before the last line. A red line
+Write each line that the red call printed, or the `Blocked:` line of the developer, in your
+output before the last line. A red line
 may print a fix, such as "Commit the change, then freeze again.": this workflow has one
 attempt, so run no call of the step again.
 

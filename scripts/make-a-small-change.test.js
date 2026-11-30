@@ -192,22 +192,40 @@ test('a change that shows on a screen never stops the run, and no sentence promi
     /\nPages: <none, or the address path of each page that shows the change>\n/);
 });
 
-test('the developer takes the exact change of ## Track as the approved plan, and ends with Left out:', () => {
+test('the developer takes ## Track with the notes of members as the approved plan, and ends with Left out:', () => {
   const text = agent('software-developer');
   assert.match(text, /\ndescription: [^\n]*Use in implement-changes, for the first and the second change of a step, and in make-a-small-change, for the change of the fast track\.\n/);
+  // One rule in each place: the approved plan is ## Track together with the notes of members.
   contains(text, '${qory:skills/making-small-changes}, before you change code: the approved ' +
-    'plan is build-plan.md, or in make-a-small-change the exact change in `## Track` of the ' +
-    'approved proposal, and your report of what you left out is the list "Left out:" of your ' +
-    'report.');
-  contains(section(text, 'Guardrails'), 'In make-a-small-change, which has no build plan, ' +
-    'change only the files that the first line of `## Track` of the approved proposal lists ' +
-    'in code spans, and the files that a note of a member asks you to change.');
-  contains(text, 'That line, with the notes of members that you get, is the whole change: ' +
-    'make it as they state, and change nothing that they do not state.');
-  // A note of a member changes the work within the kind, and the proof decides the rest.
+    'plan is build-plan.md, or in make-a-small-change `## Track` of the approved proposal ' +
+    'together with the notes of members that you get, and your report of what you left out ' +
+    'is the list "Left out:" of your report.');
+  contains(section(text, 'Guardrails'), 'In make-a-small-change, which has no build plan, the ' +
+    'approved plan is `## Track` of the approved proposal together with the notes of members ' +
+    'that you get: change only the files that the first line of `## Track` lists in code ' +
+    'spans, and the files of the same kind that a note needs.');
+  contains(text, 'That line, with the notes of members that you get, is the approved plan and ' +
+    'the whole change: make it as they state, and change nothing that they do not state.');
+  assert.doesNotMatch(oneLine(text), /the exact change in `## Track`/);
+  // A note of a member changes the work within the kind, and the newer of two notes counts.
   contains(text, 'meet each note, also where it changes the exact change of that line or needs ' +
-    'another file. The proof of the session then checks that the commits are still of the ' +
-    'kind of that line, and ends the run when they are not.');
+    'another file of the same kind.');
+  contains(text, 'When two notes ask for different things, meet the newer one, the one with ' +
+    'the later `at`.');
+  contains(text, '`prove` checks that the commits are still of the kind.');
+  // A note beyond the kind stops the developer before any change, with the line that the
+  // skill reads.
+  const stop = section(text, 'Stop conditions');
+  contains(stop, 'In make-a-small-change, if a note asks for more than the kind of the first ' +
+    'line of `## Track`, change no file, and report `Blocked: the note asks for more than the ' +
+    'Fast track: <what the note asks for>`.');
+  contains(stop, 'In make-a-small-change, if the change cannot be made as `## Track` and the ' +
+    'notes state it for another reason, change no file');
+  assert.doesNotMatch(oneLine(stop), /neither the line nor a note lists/);
+  assert.match(section(text, 'Expected output'), /\nBlocked: the note asks for more than the Fast track: <what the note asks for>\n/);
+  for (const one of [section(WORKFLOW, 'The step'), section(WORKFLOW, 'A step that fails')]) {
+    contains(one, '`Blocked: the note asks for more than the Fast track:`');
+  }
   contains(text, 'Run only `run lint --inputs <path>` and `run build --inputs <path>`');
   assert.match(section(text, 'Expected output'), /\nLeft out: none\n<done or blocked>\n```/);
 });
@@ -987,6 +1005,29 @@ test('step begin fails when work-item show fails, and when a note of a member ha
   // Neither call started a row.
   assert.deepEqual(newest(w, 'build-ledger', 'build-ledger.json').steps.map((row) => row.pass),
     [1]);
+});
+
+test('a note that asks for more than the kind fails the step before any change, with a cause for the member', () => {
+  const w = work();
+  const first = passes(w, TEXT_KIND, [['locales/en.json', EN('OK')],
+    ['locales/de.json', DE('OK')]], 'Change the label "Go" to "OK"');
+  // The note asks for a change of code, which is no text that the product shows.
+  writeNotes(w, [{ ...REQUEST, note: 'Also make the button open the order in a new tab.' },
+    RETURN]);
+  const call = laterSession(w);
+  const begun = begin(w, call);
+  assert.match(begun.lines.at(-1), /^Run small-change as pass 2: /);
+  // The developer changes no file and stops with the line that the skill reads.
+  const written = report(w, 'software-developer', 'What you read:\n- proposal.md\n\nBlocked: ' +
+    'the note asks for more than the Fast track: the button opens the order in a new tab, ' +
+    'which is a change of code.\nblocked\n');
+  const reported = call('report', 'software-developer', written);
+  assert.equal(reported.status, 0, reported.out + reported.err);
+  assert.equal(git(w.repo, w.env, 'status', '--porcelain', '--', '.', ':!.qory'), '');
+  assert.equal(git(w.repo, w.env, 'rev-parse', 'HEAD'), first.commit);
+  contains(section(WORKFLOW, 'The step'), 'ends the step as "A step that fails" lists');
+  failedEnd(w, call, written, 'your note asks for more than the Fast track allows', true);
+  assert.equal(versions(w, 'build-report'), 1);
 });
 
 test('after a replay in a later session with no commit, the submission writes no report', () => {

@@ -4226,6 +4226,10 @@ because <cause>, so the run pushed no build report." The cause is:
   change did not pass the scan for keys";
 - any other red `freeze`: the cause of `prove`.
 
+A report of the developer whose `Blocked:` line starts with `Blocked: the note asks for more
+than the Fast track:` ends the step in the same way, before any change, with the cause "your
+note asks for more than the Fast track allows".
+
 The session starts no agent again, writes no text of the change and no report, and the commit
 stays on the branch. qory's scope check stops the push of a commit that fails the proof.
 
@@ -4251,10 +4255,14 @@ member's note in `notes` of `work-item show`: the note stays open until Verify's
 an approval after it. The fast track has no `feedback` version, because no workflow of the
 track sorts the feedback, so Build lists no `feedback` input. `step begin --notes` reads the
 new note, so the step runs as a new pass, and the developer changes the work to meet the
-note. A note may change the exact change of `## Track` or need another file;
-the proof still holds the commits to the kind of the proposal. A note that asks for more
-than that kind ends the run as a red `prove` does, with "the change did not pass the check
-of the Fast track".
+note. `## Track` together with the notes is the approved plan of the developer. A note may
+change the exact change of `## Track` or need another file of the same kind, and when two
+notes ask for different things, the developer meets the newer one. `prove` checks that the
+commits are still of the kind. A note that asks for more than that kind stops the developer
+before any change: it reports `Blocked: the note asks for more than the Fast track: <what
+the note asks for>`, and the step fails with the cause "your note asks for more than the
+Fast track allows". The note stays open until Verify's next approval, so a later session
+with the same note fails the same way.
 
 `workflow-review-a-small-change`, process entry `review-a-small-change`, is the review
 session. The stack lists it with `tier: thinking`, `access: read` and `review_group:
