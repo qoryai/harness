@@ -3163,16 +3163,21 @@ call that exits 0. The guard of `.reports/*.json` denies an agent a write to eit
   file, in the order given, so a path on one machine or another counts for nothing. With
   `--notes`, `step begin` runs `qory work-item show`, and the list also has `note <id>` for
   each note whose `kind` is `request_changes`, `move` or `escalation` and whose text is not
-  blank, in the order of `notes`, so a new note of a person starts a new pass. With no such
+  blank, sorted by id, so a new note of a person starts a new pass and the order of `notes`
+  counts for nothing. With no such
   note, the list is that of the files alone. When `work-item show` fails, prints no list
   `notes`, or prints such a note with no `id`, `step begin` starts no row, prints "Start no
-  agent: step begin could not read the notes of the work item." with the cause, and exits 3.
+  agent: step begin could not read the notes of the work item." with the cause, such as the
+  first line that the command printed, and exits 3.
   The row of `<id>` with the highest `pass` replays when it has the same `inputs`, the state
   `done`, and a `commit` that the head has: `step begin` prints its report, then "Replay
   <id> from pass <N>: start no agent and push nothing again; its report is above.", and
-  exits 0. With `--notes` and no such note, the done row of `<id>` with the highest `pass`
-  among those with the same `inputs` replays in the same way: a note that closed asks for
-  nothing new. It adds 1 to the row's `replays`, up to 100, once per session, and only in a
+  exits 0. With `--notes`, when the row with the highest `pass` is `done`, the done row of
+  `<id>` with the highest `pass` among those with the same `inputs` replays in the same way,
+  also below it: a note that closed asks for nothing new. After a `failed` row, no row
+  replays, because the work of that pass may be on the head. A pass that ran while a note
+  was open has no row with the `inputs` of the files alone, so when every note has closed, a
+  new pass runs. It adds 1 to the row's `replays`, up to 100, once per session, and only in a
   session that did not start the row. Else it adds a `running` row with the next `pass`,
   prints "Run <id> as pass <N>: start its agent, then run step end.", and exits 0. It adds
   no row, and exits 1, while a row is `running`, when the checkout has a change or the head
@@ -4187,8 +4192,8 @@ verdict, because the review session judges the round. In this order:
    skill file, the agent file of the developer and, when it exists, `open-findings.json`.
    With `--notes`, the ids of those notes count with the files. A second session with the
    same files and notes replays the step. With a new or changed `open-findings.json`, or a
-   new note, the step runs as a new pass. When no note is open, such as after Verify's
-   approval closed the note, the pass with no note replays.
+   new note, the step runs as a new pass. When a note closes, such as at Verify's approval,
+   and the highest pass is done, the pass with the notes that stay open replays.
 4. It starts `software-developer` once, with each note. The developer makes the exact
    change of the first line of `## Track` in the files that the line lists, meets each note,
    and fixes the open findings. It runs only `run lint` and `run build`, and ends its report

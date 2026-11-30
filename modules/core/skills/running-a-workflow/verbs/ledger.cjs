@@ -43,7 +43,7 @@ const path = require('node:path');
 
 const {
   CONTROL_ALL, Missing, REFUSED_ALL, artifactFolder, cut, inside, isObject, plural, qoryPath,
-  quote, short, withLock, writeJson,
+  quote, short, withLock, workItemShow, writeJson,
 } = require('../lib/base.cjs');
 const { Context } = require('../lib/context.cjs');
 
@@ -56,10 +56,9 @@ const MAX_PUSHED = 4;
 const MAX_VERSION = 999999;
 const MAX_POINTS = 20;
 
-// The kinds of the notes of `work-item show` that a person wrote, "the notes" of the skill,
-// which step begin --notes reads, and the most bytes that it reads of that command.
+// The kinds of the notes of `work-item show` that a person wrote, "the notes" of the skill
+// running-a-workflow, which step begin --notes reads.
 const NOTE_KINDS = ['request_changes', 'move', 'escalation'];
-const SHOW_BYTES = 4 * 1024 * 1024;
 
 // The most characters of a report, and the most bytes as written in the ledger's file.
 const REPORT_LENGTH = 8192;
@@ -301,8 +300,9 @@ function push(io, root, ledger, rows, verb) {
 }
 
 // inputs returns the SHA-256 of the JSON list of the SHA-256 of each file, in the order given,
-// then `note <id>` for each id of notes. Paths differ from one machine to the next, so only the
-// bytes count. With no note, the list is that of the files alone.
+// then `note <id>` for each id of notes, sorted, so the order that qory prints counts for
+// nothing. Paths differ from one machine to the next, so only the bytes count. With no note,
+// the list is that of the files alone.
 function inputs(io, files, notes = []) {
   const hashes = files.map((file) => {
     let bytes;
@@ -314,32 +314,31 @@ function inputs(io, files, notes = []) {
     }
     return crypto.createHash('sha256').update(bytes).digest('hex');
   });
-  const list = [...hashes, ...notes.map((id) => `note ${id}`)];
+  const list = [...hashes, ...[...notes].sort().map((id) => `note ${id}`)];
   return crypto.createHash('sha256').update(JSON.stringify(list)).digest('hex');
 }
 
 // noteIds returns the id of each note of `<qory> work-item show` that a person wrote with a
-// text that is not blank, in the order of notes: "the notes" of the skill, which qory lists
-// only while they are open. It throws the cause when the command fails, or when such a note has
-// no id.
+// text that is not blank: "the notes" of the skill running-a-workflow. Qory Apiary lists only
+// the open notes, and qory prints them. It throws the lines to run when the command fails, as
+// qory does for the ledger, or when such a note has no id.
 function noteIds(io) {
   const program = io.qory || qoryPath();
+  const { ran, item } = workItemShow(program, io.env);
   // The name of the program, not its path, so that the line keeps room for the cause.
   const command = `${path.basename(program)} work-item show`;
   const head = 'Start no agent: step begin could not read the notes of the work item.\n';
-  const ran = childProcess.spawnSync(program, ['work-item', 'show'],
-    { env: io.env, encoding: 'utf8', timeout: 20000, maxBuffer: SHOW_BYTES });
-  if (ran.error) throw new Missing(`${head}${command} could not run: ${ran.error.message}.`);
-  if (ran.status !== 0) throw new Missing(`${head}${command} exited with ${ran.status}.`);
-  let item;
-  try {
-    item = JSON.parse(ran.stdout);
-  } catch {
-    item = null;
+  let why = null;
+  if (ran.error) why = `${command} could not run: ${ran.error.message}`;
+  else if (ran.signal) why = `${command} stopped with ${ran.signal}`;
+  else if (ran.status !== 0) {
+    const first = `${ran.stderr || ''}\n${ran.stdout || ''}`.split('\n')
+      .find((line) => line.trim());
+    why = `${command} exited with ${ran.status}${first ? `: ${first.trim()}` : ''}`;
+  } else if (!isObject(item) || !Array.isArray(item.notes)) {
+    why = `${command} printed no list notes`;
   }
-  if (!isObject(item) || !Array.isArray(item.notes)) {
-    throw new Missing(`${head}${command} printed no list notes.`);
-  }
+  if (why) throw new Missing(fit(head, /[.!?]$/.test(why) ? why : `${why}.`));
   const written = item.notes.filter((note) => isObject(note) && NOTE_KINDS.includes(note.kind) &&
     typeof note.note === 'string' && note.note.trim() !== '');
   if (written.some((note) => typeof note.id !== 'string' || note.id === '')) {
@@ -423,9 +422,10 @@ function begin(io, id, workflow, files, options) {
 
 // beginLocked is begin while the call holds the locks of the ledger. notes is the list of
 // noteIds for --notes, else null. A step replays its highest pass when that pass is done with
-// the same inputs. With --notes and no note open, it replays the done pass with the highest
-// number among those with the same inputs, also below a pass of a note: a note that closed
-// asks for nothing new, and the work of the later pass stays.
+// the same inputs. With --notes, when the highest pass is done, it replays the done pass with
+// the highest number among those with the same inputs, also below it: a note that closed asks
+// for nothing new, and the work of the later pass stays. After a failed pass it replays none,
+// because the work of that pass may be on the head.
 function beginLocked(io, planIo, root, ledger, { id, workflow, files, notes }) {
   const mark = readMark(io, root);
   const rows = current(io, root, ledger);
@@ -437,7 +437,11 @@ function beginLocked(io, planIo, root, ledger, { id, workflow, files, notes }) {
   }
   const hash = inputs(io, files, notes || []);
   const top = highest(rows, id);
-  const same = notes && !notes.length ? highest({ steps: rows.steps.filter((row) =>
+  // shortcut: a pass made while a note was open has no row with the inputs of the files alone,
+  // so after all notes close no row matches, a new pass runs, and it fails with "the session
+  // changed no file". The full fix keeps the hash of the files alone as a member of each row
+  // and replays on it.
+  const same = notes && top && top.state === 'done' ? highest({ steps: rows.steps.filter((row) =>
     row.state === 'done' && row.inputs === hash) }, id) : null;
   const last = same || top;
   if (last && last.state === 'done' && last.inputs === hash && ledger.replay(io, last)) {
