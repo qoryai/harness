@@ -68,7 +68,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     runs no workflow and waits at its gate, where a member approves the change from the
     draft.
   - Build's description ends with "On the Fast track, one session makes the change and one
-    short review reads it."
+    short review reads it, in at most 2 rounds."
 - On the fast track, `code-reviewer` reads the approved proposal, confirms that each text
   value that the change changes in a code file is text that a person reads, and not a key,
   an address, a selector, a test id or a query, and reports a change that can alter what the
