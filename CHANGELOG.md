@@ -53,8 +53,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     changed: true}` alone, and are passed over while the work item has no acceptance
     criteria.
   - Verify's inputs `spec` and `acceptance-criteria`, its entry `verify-a-ticket` and its
-    output `verification` have `unless`. Verify then runs no workflow and waits at its gate,
-    where a member approves the change from the draft.
+    output `verification` have `unless`. On a work item that passed over Shape, Verify then
+    runs no workflow and waits at its gate, where a member approves the change from the
+    draft.
   - Build's description ends with "On the Fast track, one session makes the change and one
     short review reads it."
 - On the fast track, `code-reviewer` reads the approved proposal, confirms that each text

@@ -1413,15 +1413,22 @@ test('Build on a qory stub: the standard track and a work item with no track run
     // Without the fast track, Build waits for the spec and the criteria.
     assert.deepEqual(runStage(build, workItem({ proposal: 1 }, track), buildStub()),
       { runs: [], end: 'waiting_inputs' }, track);
+    // A required output that no run stores runs the standard loop again. Qory Apiary takes
+    // the last loop that no condition passes over, and the loop of the small change, the
+    // last one of the sequence, is passed over here.
+    const gap = runStage(build, workItem({ proposal: 1, spec: 1, 'acceptance-criteria': 1 },
+      track), buildStub([], ['build-report']));
+    assert.deepEqual(runsOf(gap), [...PLANNED, ...ROUND(1), ...ROUND(2), ...ROUND(3)], track);
+    assert.deepEqual([gap.end, gap.cause, gap.gaps], ['escalated', 'round_limit',
+      ['build-report']], track);
   }
-  // A work item that Shape worked on and that then took the Fast track has criteria, so the
-  // plan and the checks still run before the loop of the small change: their entries have
-  // when alone.
+  // If a work item on the fast track has criteria, the plan and the checks still run before
+  // the loop of the small change: their entries have when alone.
   const moved = fast({ proposal: 1, spec: 1, 'acceptance-criteria': 1 });
   assert.deepEqual(runsOf(runStage(build, moved, buildStub())), [...PLANNED, ...SMALL(1)]);
 });
 
-test('Verify on a qory stub: on the fast track no workflow runs, and the stage waits at its gate', () => {
+test('Verify on a qory stub: on the fast track verify-a-ticket does not run, and the stage waits at its gate', () => {
   const verify = stageOf('Verify');
   assert.deepEqual(verify.sequence, [
     { workflow: 'capture-demos', when: { input: 'demo-scenarios' } },
@@ -1453,10 +1460,13 @@ test('Verify on a qory stub: on the fast track no workflow runs, and the stage w
     const none = runStage(stage, workItem(types, track), stub([]));
     assert.deepEqual([none.cause, none.gaps], ['check_failed', ['verification']], track);
   }
-  // capture-demos runs only with demo scenarios, which a work item of the fast track has none of.
+  // capture-demos has no condition on the track: it runs only with demo scenarios, which
+  // Shape makes. If a work item on the fast track has them, it runs alone.
   const demos = runStage(stage, workItem({ ...types, 'demo-scenarios': 1 }, 'standard'),
     stub(['verification']));
   assert.deepEqual(runsOf(demos), ['capture-demos', 'verify-a-ticket']);
+  const shown = runStage(stage, fast({ 'pull-request': 1, 'demo-scenarios': 1 }), stub([]));
+  assert.deepEqual([runsOf(shown), shown.end], [['capture-demos'], 'at_gate']);
   assert.deepEqual(back, { stage: stageOf('Build').id, limit: 2 });
 });
 
