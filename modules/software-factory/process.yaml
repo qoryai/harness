@@ -102,11 +102,45 @@ process:
     - id: st_m1mqbeywdg
       name: Verify
       description: >-
-        Agents test the change against the acceptance criteria. The stage
-        ends with the test results and the evidence, such as screenshots and a demo video.
-      inputs: []
-      sequence: []
-      outputs: []
+        Agents record each demo scenario as a demo video or pictures on the approved commit.
+        They run the acceptance checks from Build, which only a member can change. Then they
+        give each acceptance criterion a state: Met or Not met. A criterion that is not met
+        returns the work item to Build, at most 2 times. The stage changes no code. It ends
+        with the verification and the recorded demos.
+      shared_run: true
+      inputs:
+        - type: pull-request
+          required: true
+        - type: spec
+          required: true
+        - type: acceptance-criteria
+          required: true
+        - type: acceptance-lock
+          required: false
+        - type: build-ledger
+          required: false
+        - type: build-plan
+          required: false
+        - type: demo-scenarios
+          required: false
+        - type: demo-script
+          required: false
+      sequence:
+        - workflow: capture-demos
+          when: {input: demo-scenarios}
+        - workflow: verify-a-ticket
+          return: {stage: st_6ns22c4pav, limit: 2}
+      outputs:
+        - type: verification
+          required: true
+        - type: demo-evidence
+          required: false
+        - type: demo-video
+          required: false
+        - type: screenshot
+          required: false
+        - type: walkthrough
+          required: false
       gate: {kind: person, approvers: members}
     - id: st_k9kpv17xmy
       name: Release
