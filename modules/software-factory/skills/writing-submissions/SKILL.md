@@ -71,7 +71,10 @@ ledger and the records of the checks.
 
 - The title and `## Problem` use the words of `## Summary` of the proposal.
 - `## Change` has one item: the exact change of the first line of `## Track`, "Fast track:
-  <kind>. <exact change>", in plain words, and the files that the line lists.
+  <kind>. <exact change>", in plain words, and the files that the line lists. When the
+  session also passes you notes of members, write in that item the change that the newest
+  `report` of the row `small-change` states, and its files, in place of the words of
+  `## Track`.
 - `## Tests` lists the checks that the records show ran, such as lint and build.
 - `## Disclosed` lists each item of `Left out:` in the `report` of the row `small-change`,
   each known limit that a record states, and each command of `## Commands` of the proposal

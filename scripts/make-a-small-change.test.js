@@ -84,7 +84,7 @@ test('the session reads the approved proposal, starts the developer once and com
     'Do "The step".', 'Do "The submission", then "The end".');
   // The notes are those of running-a-workflow, and a new one keys a new pass of the step.
   contains(order, '"the notes" of `running-a-workflow`, each whose `note` is not blank.');
-  contains(order, 'With no such note, write that file empty.');
+  contains(order, 'With no such note, write the one line `none` and a line feed.');
   contains(read(CORE, 'skills/running-a-workflow/SKILL.md'), '"The notes" are the `notes` with ' +
     '`kind` `request_changes`, `move` or `escalation`');
   // The commands come from the approved proposal: the session types none.
@@ -149,7 +149,7 @@ test('the session writes the short build report after the step, checks it and pu
     'Run `<skill folder>/checks.cjs report-build --fast --inputs <inputs>`',
     'Run `<skill folder>/checks.cjs check build-report --inputs <inputs> <folder>/build-report.md`',
     '<qory> artifact push build-report <folder>/build-report.md');
-  contains(text, 'with the input file\'s path, `<folder>` and the path of the proposal');
+  contains(text, 'with the input file\'s path, `<folder>`, the path of the proposal');
   // The lines that end the run are those of implement-changes, word for word.
   const pattern = section(skill('workflow-implement-changes'), 'The submission');
   for (const line of ['"The change is not ready, because the text of the change still breaks ' +
@@ -208,7 +208,7 @@ test('the developer takes the exact change of ## Track as the approved plan, and
   contains(text, 'That line, with the notes of members that you get, is the whole change: ' +
     'make it as they state, and change nothing that they do not state.');
   // A note of a member changes the work within the kind, and the proof decides the rest.
-  contains(text, 'meet each note, also where it changes the exact change of that line or names ' +
+  contains(text, 'meet each note, also where it changes the exact change of that line or needs ' +
     'another file. The proof of the session then checks that the commits are still of the ' +
     'kind of that line, and ends the run when they are not.');
   contains(text, 'Run only `run lint --inputs <path>` and `run build --inputs <path>`');
@@ -401,7 +401,7 @@ const NOTES_FILE = (w) => path.join(w.artifacts, '.notes', 'small-change-notes.t
 
 // takeNotes does step 4 of "The order of the run": it reads the notes of `work-item show`, and
 // writes the id of each of "the notes" of running-a-workflow whose note is not blank, one per
-// line, to small-change-notes.txt, which is empty with none. It returns those notes.
+// line, to small-change-notes.txt, which has the line none with none. It returns those notes.
 function takeNotes(w, call) {
   const shown = qory(w, call, 'work-item', 'show');
   assert.equal(shown.status, 0, shown.err);
@@ -409,7 +409,8 @@ function takeNotes(w, call) {
     ['request_changes', 'move', 'escalation'].includes(one.kind) &&
     typeof one.note === 'string' && one.note.trim());
   fs.mkdirSync(path.dirname(NOTES_FILE(w)), { recursive: true });
-  fs.writeFileSync(NOTES_FILE(w), notes.map((one) => `${one.id}\n`).join(''));
+  fs.writeFileSync(NOTES_FILE(w), notes.length ? notes.map((one) => `${one.id}\n`).join('')
+    : 'none\n');
   return notes;
 }
 
@@ -942,6 +943,12 @@ test('after Request changes at Verify\'s gate, the next session runs the step as
     ['run lint', 0], ['run build', 0], ['freeze small-change', 0]]);
   assert.equal(call('step', 'end', 'small-change', 'done', '--report', written, '--attempt',
     DEVELOPER).status, 0);
+  // The submission writer gets the note too, and states the change that met it.
+  contains(section(WORKFLOW, 'The submission'), 'the path of the proposal of step 2 of "The ' +
+    'order of the run", and each note of step 4 of that section, unchanged.');
+  contains(section(skill('writing-submissions'), 'The fast track'), 'When the session also ' +
+    'passes you notes of members, write in that item the change that the newest `report` of ' +
+    'the row `small-change` states, and its files, in place of the words of `## Track`.');
   const { handoff, report: built } = submit(w, call);
   assert.deepEqual(JSON.parse(fs.readFileSync(handoff, 'utf8')).steps,
     [{ commit: first.commit, step: 'small-change' }, { commit, step: 'small-change' }]);

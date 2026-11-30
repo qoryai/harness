@@ -52,7 +52,8 @@ exact change, and the checks script proves that the commits of the run are of it
    is not blank. A note of a member asks for a change after the member saw the work, such
    as the note of Request changes at Verify's gate. Write the `id` of each such note to
    `<folder>/.notes/small-change-notes.txt`, one per line in the order of `notes`, each
-   line ending with a line feed. With no such note, write that file empty.
+   line ending with a line feed. With no such note, write the one line `none` and a line
+   feed.
 5. Do "The step".
 6. Do "The submission", then "The end".
 
@@ -156,8 +157,9 @@ attempt, so run no call of the step again.
 Do this section after `step end small-change done`, and after "Replay small-change".
 
 1. Start ${qory:agents/submission-writer} in the foreground, as "Starting agents" of
-   `running-a-workflow` lists, with the input file's path, `<folder>` and the path of the
-   proposal of step 2 of "The order of the run". Write its report to
+   `running-a-workflow` lists, with the input file's path, `<folder>`, the path of the
+   proposal of step 2 of "The order of the run", and each note of step 4 of that section,
+   unchanged. Write its report to
    `<folder>/.reports/submission-writer-1.md` and check it, as "Check each report" lists.
    A runtime with no tool that starts an agent, a start that fails, a report that still
    fails its check after two fixes and a report whose last word is `blocked` end the run as

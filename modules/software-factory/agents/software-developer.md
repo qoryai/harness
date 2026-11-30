@@ -81,7 +81,7 @@ of its `## Track`, "Fast track: <kind>. <exact change>", with the line "Reason:"
 with the notes of members that you get, is the whole change: make it as they state, and
 change nothing that they do not state. A note of a member, such as the note of Request
 changes, asks for a change after the member saw the work: meet each note, also where it
-changes the exact change of that line or names another file. The proof of the session then
+changes the exact change of that line or needs another file. The proof of the session then
 checks that the commits are still of the kind of that line, and ends the run when they are
 not. When you also get findings to fix, fix those that are true in the same files. Run only
 `run lint --inputs <path>` and `run build --inputs <path>`: the proposal has no command for

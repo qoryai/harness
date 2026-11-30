@@ -4176,7 +4176,7 @@ verdict, because the review session judges the round. In this order:
 2. It runs `findings open` on `open-findings.json` of the inputs folder. It writes the id
    of each note of a member in `work-item show`, the notes of `running-a-workflow` whose
    text is not blank, to `.notes/small-change-notes.txt` of the artifact folder, one per
-   line. With no such note, the file is empty.
+   line. With no such note, the file has the one line `none`.
 3. It runs `step begin small-change make-a-small-change`, with the proposal, its skill file,
    the agent file of the developer, `small-change-notes.txt` and, when it exists,
    `open-findings.json`. A second session with the same files replays the step. With a new
@@ -4197,7 +4197,9 @@ verdict, because the review session judges the round. In this order:
    `--inputs`, and stops at the first call that exits 1.
 8. It runs `step end small-change done` with the report of the developer.
 9. It starts `submission-writer`, which reads the proposal in place of the build plan, then
-   runs `report-build --fast` and `check build-report`, and pushes `build-report`.
+   runs `report-build --fast` and `check build-report`, and pushes `build-report`. The
+   submission writer also gets each note, so the text of the change states what changed
+   for it.
 
 The session ends with the line of the pushed version, such as "The run pushed version 1 of
 the build report."
@@ -4240,7 +4242,7 @@ member's note in `notes` of `work-item show`: the note stays open until Verify's
 an approval after it. The fast track has no `feedback` version, because no workflow of the
 track sorts the feedback, so Build lists no `feedback` input. The new note changes
 `small-change-notes.txt`, so the step runs as a new pass, and the developer changes the work
-to meet the note. A note may change the exact change of `## Track` or name another file;
+to meet the note. A note may change the exact change of `## Track` or need another file;
 the proof still holds the commits to the kind of the proposal. A note that asks for more
 than that kind ends the run as a red `prove` does, with "the change did not pass the check
 of the Fast track".
