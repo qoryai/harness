@@ -8556,6 +8556,18 @@ test('reports-guard denies writes of .reports/*.json in a run, except through ch
   }
   const named = `node ${copy}/checks.cjs report a .reports/a-1.md \${QORY_RUN_ID}`;
   assert.equal(denied('shell', { command: named }), null);
+  // A parenthesis in quotes, or after a backslash, is text of a word, and ${ in single quotes
+  // is text too; outside quotes, a parenthesis after a quoted word still runs a command in zsh.
+  for (const tail of ['".reports/a (1).md"', "'.reports/a (1).md'", '.reports/a\\(1\\).md',
+    "'${x:=a}'"]) {
+    assert.equal(denied('shell', { command: `node ${copy}/checks.cjs report a ${tail}` }), null,
+      tail);
+  }
+  for (const tail of ['"x"(e:touch x:)', '"${x:=a}"']) {
+    const command = `node ${copy}/checks.cjs report a .reports/a-1.md ${tail}`;
+    assert.match(denied('shell', { command }), /^Write to \.reports\/ only through checks\.cjs\.\n/,
+      tail);
+  }
   // Outside a run, and for any other tool, it denies nothing.
   assert.equal(decide({ kind: 'write', args: { file_path: '.reports/end.json' }, env: {}, script }), null);
   assert.equal(denied(undefined, { file_path: '.reports/end.json' }), null);

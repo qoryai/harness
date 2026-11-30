@@ -409,18 +409,43 @@ function withoutRedirect(command) {
 // path, after the quotes around the word and the $QORY_HARNESS_HOME or ~ at its start: a $,
 // as in ${x:=a}, a backtick, a glob character, a brace, a parenthesis, a backslash or a quote.
 const EXPANDS = /[$`*?[\]{}()\\'"]/;
-// An expansion in the other words that can set a variable, run arithmetic or run a command,
-// which can change what node runs: ${ with more than a name in it, as in ${x:=a} or ${y:x},
-// $[, and a parenthesis, as zsh runs a command for =(ls) and for the qualifier *(e:ls:).
-const SETS = /\$\{(?![A-Za-z_][A-Za-z0-9_]*\})|\$\[|[()]/;
+// An expansion in the other words that can set a variable or run arithmetic, which can change
+// what node runs: ${ with more than a name in it, as in ${x:=a} or ${y:x}, and $[, outside
+// single quotes; and a parenthesis outside quotes, as zsh runs a command for =(ls) and for the
+// qualifier *(e:ls:). A quoted ( is text, as in ".reports/a (1).md".
+const SETS = /\$\{(?![A-Za-z_][A-Za-z0-9_]*\})|\$\[/;
+const GROUPS = /[()]/;
+
+// unquoted returns command without the text that quotes keep from the shell: each single-quoted
+// text, and, with double, each double-quoted text too, with the quotes; and each character
+// that a backslash escapes outside single quotes, with the backslash.
+function unquoted(command, double) {
+  let out = '';
+  for (let at = 0; at < command.length; at += 1) {
+    const ch = command[at];
+    if (ch === '\\') at += 1;
+    else if (ch === "'") {
+      const close = command.indexOf("'", at + 1);
+      at = close < 0 ? command.length : close;
+    } else if (ch === '"') {
+      let end = at + 1;
+      while (end < command.length && command[end] !== '"') end += command[end] === '\\' ? 2 : 1;
+      if (!double) out += command.slice(at + 1, end);
+      at = end;
+    } else out += ch;
+  }
+  return out;
+}
 
 // checksWord returns the first word of command, after node, as an absolute path with a leading
 // quote, $QORY_HARNESS_HOME or ~ resolved, when the command has no ; & | < > ` $( or line break
 // other than a 2>&1 at its end, its first word has no other character of EXPANDS, and its other
-// words have no expansion of SETS; else null.
+// words have no expansion of SETS and no parenthesis of GROUPS, as unquoted reads them; else
+// null.
 function checksWord(command, env) {
   const rest = withoutRedirect(command);
-  if (CONTROL.test(rest) || SETS.test(rest)) return null;
+  if (CONTROL.test(rest) || SETS.test(unquoted(rest, false)) ||
+    GROUPS.test(unquoted(rest, true))) return null;
   const words = rest.split(/\s+/);
   if (words[0] === 'node') words.shift();
   const bare = (words[0] || '').replace(/^(['"])(.*)\1$/, '$2');

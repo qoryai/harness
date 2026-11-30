@@ -327,17 +327,23 @@ function toolOf(word) {
 // The commands that copy or move files, by the form of their words, as copyParts reads them:
 // target is the short option whose value is the folder to write to, as -t of cp, valued the
 // other short options that take a value, and long the long options that take a value as the
-// next word; a GNU long option may be shortened to any start that no other option has.
+// next word. shortens: the command reads a long option by getopt_long, which takes any start
+// of a name that no other option has, as --suf for --suffix; rsync and ditto read only whole
+// names. flags: the long options with no value whose name is a start of a name of long, as
+// --strip of install, which getopt_long reads as itself. either: the short options of valued
+// that another system reads with no value, as -S of BSD install, so the next word is read as
+// a path too.
 // contents: a copy of a folder writes the contents of the folder into the destination, as
 // ditto does. archive: the short options that make the command make or extract an archive in
 // place of a copy, as ditto -c and -x do; the guard reads that as tar. move: the command
 // removes its sources. A copy or move command joins with a line
 // here, and every rule of copies and moves then reads it.
 const COPY_FORMS = {
-  cp: { target: 't', valued: 'S', long: ['suffix', 'sparse', 'target-directory'] },
+  cp: { target: 't', valued: 'S', long: ['suffix', 'sparse', 'target-directory'],
+    shortens: true },
   install: { target: 't', valued: 'gmoS', long: ['group', 'mode', 'owner', 'suffix',
-    'target-directory', 'strip-program'] },
-  ln: { target: 't', valued: 'S', long: ['suffix', 'target-directory'] },
+    'target-directory', 'strip-program'], shortens: true, flags: ['strip'], either: 'S' },
+  ln: { target: 't', valued: 'S', long: ['suffix', 'target-directory'], shortens: true },
   link: {},
   rsync: { valued: 'eBfTM', long: ['rsh', 'rsync-path', 'filter', 'exclude', 'include',
     'exclude-from', 'include-from', 'files-from', 'temp-dir', 'partial-dir', 'backup-dir',
@@ -346,7 +352,8 @@ const COPY_FORMS = {
     'bwlimit', 'timeout', 'contimeout', 'port', 'password-file', 'out-format', 'iconv',
     'remote-option', 'skip-compress', 'checksum-choice', 'compress-choice', 'info', 'debug'] },
   ditto: { contents: true, long: ['arch', 'bom'], archive: 'cx' },
-  mv: { target: 't', valued: 'S', long: ['suffix', 'target-directory'], move: true },
+  mv: { target: 't', valued: 'S', long: ['suffix', 'target-directory'], move: true,
+    shortens: true },
 };
 // The commands that write the files they name.
 const WRITERS = new Set(['tee', 'rm', 'rmdir', 'unlink', 'touch', 'truncate', 'dd', 'chmod',
@@ -379,7 +386,10 @@ const FOLDER_ONLY = new Set(['mkdir', 'rmdir', 'chmod', 'chown', 'chgrp', 'chfla
 const LAST_WRITTEN = new Set(Object.keys(COPY_FORMS)
   .filter((one) => !COPY_FORMS[one].move && one !== 'link'));
 // A command that runs another command with words from its input, as in `ls | xargs rm`.
-const FED = /(^|[\s/])(xargs|parallel)(?=\s|$)/;
+// FED_TOOLS lists such commands, and ALIASES adds their other names, as gxargs.
+const FED_TOOLS = ['xargs', 'parallel'];
+const FED = new RegExp(`(^|[\\s/])(${[...FED_TOOLS, ...Object.keys(ALIASES)
+  .filter((name) => FED_TOOLS.includes(ALIASES[name]))].join('|')})(?=\\s|$)`);
 // readsOnlyCall reports whether each simple command of command, from cwd, is a command of
 // READ_ONLY with only the options of its list, and writes no file, as in `ls .reports` or
 // `tail .reports/runs/<n>.log`, so that the call reads and writes nothing.
@@ -1232,6 +1242,21 @@ function zshGroups(text) {
   return parts.join('');
 }
 
+// escaped returns text with each character that which matches and a backslash escapes, the
+// backslash and the character, as put returns it. A backslash escapes the character after it
+// when an even count of backslashes stands before it, as in \; but not in \\;.
+function escaped(text, which, put) {
+  let out = '';
+  for (let at = 0; at < text.length; at += 1) {
+    if (text[at] === '\\' && at + 1 < text.length) {
+      const next = text[at + 1];
+      out += which.test(next) ? put(next) : `\\${next}`;
+      at += 1;
+    } else out += text[at];
+  }
+  return out;
+}
+
 // segments returns the simple commands of a shell command and of the text of each shell in
 // it that commands finds: each text split at ; & | ( ) ` and line breaks, but not at the |
 // or & of a redirect, which plainRedirects reads, so that a group such as `( cp a b )` or
@@ -1247,9 +1272,10 @@ function segments(command, cwd = process.cwd(), keep = () => true) {
     // of the command, so `cp a /x 2>&1 /y` reads as one copy into /y. An escaped ; ends no
     // command either: it is the word ;, as in `find . -exec cp {} /x \;`.
     // A group of zsh in a word, as in chec(k|x)s, is a glob: it reads as the braces of zshGroups.
-    const pieces = zshGroups(plainRedirects(one).replace(/\\[()]/g, ' '))
-      .replace(/([<>])&/g, '$1\u0001')
-      .replace(/\\;/g, '\u0002').split(/([;&|\n()`]+)/)
+    // A backslash escapes the character after it only when no backslash escapes it: in a\\;
+    // the ; ends the command.
+    const pieces = escaped(zshGroups(escaped(plainRedirects(one), /[()]/, () => ' '))
+      .replace(/([<>])&/g, '$1\u0001'), /;/, () => '\u0002').split(/([;&|\n()`]+)/)
       .map((piece) => piece.replace(/\u0001/g, '&').replace(/\u0002/g, ';'));
     const out = [];
     for (let at = 0; at < pieces.length; at += 2) {
@@ -2051,11 +2077,14 @@ function through(word, segment, made, end, fold) {
 // patternOf: dest is the value of its target option, in any form, as -t <folder>, -t<folder>,
 // -Rt <folder>, --target-directory=<folder> or a start of that name such as --target, else
 // its last path; sources are its other paths. The values of its other options are no path,
-// and each word after -- is one. A command that COPY_FORMS lacks reads as one with no option
-// that takes a value.
+// and each word after -- is one. A long option takes the next word as its value only by its
+// whole name, or by a start of it that COPY_FORMS lets the command read, so --partial of
+// rsync and --strip of install take none. A command that COPY_FORMS lacks reads as one with
+// no option that takes a value.
 function copyParts(words) {
   const plain = words.map(patternOf);
-  const { target = '', valued = '', long = [] } = COPY_FORMS[path.basename(plain[0] || '')] || {};
+  const { target = '', valued = '', long = [], shortens = false, flags = [], either = '' } =
+    COPY_FORMS[path.basename(plain[0] || '')] || {};
   let dest = null;
   const sources = [];
   for (let at = 1; at < plain.length; at += 1) {
@@ -2066,7 +2095,8 @@ function copyParts(words) {
     }
     if (word.startsWith('--')) {
       const [name, value] = word.slice(2).split(/=(.*)/s);
-      const named = (one) => name.length > 0 && one.startsWith(name);
+      const named = (one) => name.length > 0 && (one === name || (shortens &&
+        one.startsWith(name) && !flags.some((flag) => flag.startsWith(name))));
       const valuedName = long.some(named);
       if (target && named('target-directory') && long.includes('target-directory')) {
         dest = value === undefined ? plain[(at += 1)] || '' : value;
@@ -2074,6 +2104,7 @@ function copyParts(words) {
     } else if (word.startsWith('-') && word !== '-') {
       for (let one = 1; one < word.length; one += 1) {
         if (!target.includes(word[one]) && !valued.includes(word[one])) continue;
+        if (either.includes(word[one])) continue;
         const value = word.slice(one + 1) || plain[(at += 1)] || '';
         if (target.includes(word[one])) dest = value;
         break;
@@ -2256,7 +2287,7 @@ function pathHits(segment, full, folder, how, step = false) {
       spend();
       const pattern = path.resolve(cwd, dest);
       const depth = pattern.split(path.sep).filter(Boolean).length;
-      return globReach(pattern, target, fold, segment.dots) === 'above' &&
+      return globReach(pattern, full, fold, segment.dots) === 'above' &&
         named(target.split(path.sep).filter(Boolean)[depth]);
     })) return true;
     if (dest && !vague(dest) && !wild(dest) && segment.cwds.some((cwd) => {
@@ -2275,7 +2306,7 @@ function pathHits(segment, full, folder, how, step = false) {
     if (wild(shown)) {
       // A glob writes each path it matches: full, a folder above it for a remover or a
       // restore, or a path below full when full is a folder.
-      const reach = globReach(path.resolve(cwd, shown), target, fold, segment.dots);
+      const reach = globReach(path.resolve(cwd, shown), full, fold, segment.dots);
       return reach === 'equal' || (reach === 'below' && folder) ||
         (reach === 'above' && (removes || (!folder && restorer)));
     }
@@ -2528,9 +2559,9 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
       'word, and zsh writes to every word of it.';
   }
   if (call.kind === 'shell' && !reads && !reportsGuard.runsChecks(call.command, env, script)) {
-    const dirs = (name) => [...new Set([artifactFolder(root, env, runFolder),
+    const dirs = (name) => [...new Map([artifactFolder(root, env, runFolder),
       path.join(root, '.qory', 'artifacts')].filter(Boolean)
-      .map((dir) => fold(path.join(dir, name))))];
+      .map((dir) => [fold(path.join(dir, name)), path.join(dir, name)])).values()];
     const reason = reportsGlob(call.command, cwd, dirs('.reports'), fold);
     if (reason) return reason;
     if (STEP_FOLDER.test(args.command)) return `${STEP_KEPT}The command has .step-reports.`;
@@ -2787,7 +2818,7 @@ function reaches(parts, files, folder, root, { realOf, fold, spend, cwd }, skip 
         // A wildcard reaches a file that it matches, or a folder above one below root.
         if (pattern.split(path.sep).filter(Boolean).length <= depth) continue;
         const file = targets.find((each) => ['equal', 'above'].includes(
-          globReach(pattern, fold(each), fold, true)));
+          globReach(pattern, each, fold, true)));
         if (file) return { word: token, file };
       }
     }
@@ -3005,11 +3036,14 @@ function classEnd(part, at, last) {
 // globMatch reports whether name, one part of a path, matches part, one part of a pattern. It
 // walks both once, and goes back only to the last *, so its time grows with the product of
 // their lengths, never more. Without dots, a name that starts with . needs a . at the start
-// of part, as the shell does without dotglob. With nocase, part and name match as foldCase
-// reads them, so ſ matches s and ß matches ss.
+// of part, as the shell does without dotglob. With nocase, part and name match when they match
+// in one of two readings: composed and in lower case, so one ? or [é] is one letter é and ß is
+// one letter, or as foldCase reads them, so ſ matches s and ß matches ss.
 function globMatch(part, name, { nocase = false, dots = false } = {}) {
-  if (nocase && (/[^\x00-\x7f]/.test(part) || /[^\x00-\x7f]/.test(name))) {
-    return globMatch(foldCase(part), foldCase(name), { nocase: false, dots });
+  const wide = /[^\x00-\x7f]/.test(part) || /[^\x00-\x7f]/.test(name);
+  if (nocase && nocase !== 'composed' && wide) {
+    return globMatch(part.normalize('NFC'), name.normalize('NFC'), { nocase: 'composed', dots }) ||
+      globMatch(foldCase(part), foldCase(name), { nocase: false, dots });
   }
   const tokens = globParts(part);
   charge(1 + ((tokens.length * (name.length + 1)) >> 10));
@@ -3061,10 +3095,12 @@ function globMeets(pattern, dir, { realOf, fold }, dots) {
 
 // globReach returns how pattern, a full path with wildcards, meets full: 'equal' when it
 // matches full, 'above' when it matches a folder above full, 'below' when it matches only
-// paths below full, and null when it matches none of them. fold compares the parts, and with
-// dots a wildcard matches a leading dot. The parts before the first wildcard are read through
-// their links, as the shell reads them, and so is each link that a wildcard matches, as
-// linkedAll reads them; of its patterns, the one that comes nearest to full counts.
+// paths below full, and null when it matches none of them. full is the path as the disk names
+// it, not as fold reads it: a ? matches one letter ß of full, and fold would make it ss. fold
+// compares the parts, and with dots a wildcard matches a leading dot. The parts before the
+// first wildcard are read through their links, as the shell reads them, and so is each link
+// that a wildcard matches, as linkedAll reads them; of its patterns, the one that comes
+// nearest to full counts.
 function globReach(pattern, full, fold, dots) {
   charge(1 + ((pattern.length + full.length) >> 8));
   const wanted = full.split(path.sep).filter(Boolean);
@@ -3254,12 +3290,12 @@ const SCOPED = (files) => {
     'artifact folder. ';
 };
 const SCOPED_SHELL = (files) => {
-  const first = `Run only read commands, such as cat, grep or ls, and write ${files} with Write.`;
+  const first = `Run only read commands, such as cat or ls, and write ${files} with Write or ` +
+    'apply_patch.';
   const after = 'and the guard does not read the files that a shell command writes. ';
   return first.length <= FIRST_LINE_MOST ? `${first}\nThe writes key of the file of this ` +
-    `agent names each file that it writes, ${after}` : 'Run only read commands, such as cat, ' +
-    `grep or ls, and write the files under writes with Write.\nThe writes key lists ${files}, ` +
-    after;
+    `agent names each file that it writes, ${after}` : 'Run only read commands, and write the ' +
+    `files under writes with Write or apply_patch.\nThe writes key lists ${files}, ${after}`;
 };
 
 // scopedDeny returns the deny of call by an agent whose writes key lists scope, or null: a
@@ -4199,4 +4235,4 @@ const REASONS = { BACKGROUND, BUILT, MAIN, CRASHED, HOMED, MODED, LINKED, MULTI,
   SCOPED: SCOPED('walkthrough.md'), SCOPED_SHELL: SCOPED_SHELL('walkthrough.md') };
 
 module.exports = { decide, budget, lockedFiles, patchPaths, countsAsWrite, deny, run, reportName,
-  REASONS };
+  linkedAll, LINKED_MOST, REASONS };

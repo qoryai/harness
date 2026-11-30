@@ -297,8 +297,18 @@ test('a command whose writes the guard does not read is denied when it reaches a
       'echo y > "notes/(a|b).txt"', "echo y > 'notes/(a|b).txt'"]) {
       assert.equal(guard(codex('Bash', { command }, 'implementer')), null, command);
     }
+    // A backslash that a backslash escapes escapes no ;: the rm after a\; runs. A ; that one
+    // backslash escapes is a word of echo.
+    for (const command of ['echo a\\\\; rm checks/corrected-reply.check.ts',
+      'echo a\\\\\\\\; rm checks/corrected-reply.check.ts']) {
+      firstLine(guard(codex('Bash', { command }, 'implementer')), 'Leave the locked file as it is');
+      firstLine(guard(codex('Bash', { command })), 'Leave the locked file as it is');
+    }
+    assert.equal(guard(codex('Bash', { command: 'echo a\\; rm checks/corrected-reply.check.ts' },
+      'implementer')), null);
     // xargs and parallel run a writer or an opaque command with words from their input.
     for (const command of ['echo checks | xargs rm -rf', 'echo checks | parallel rm -rf',
+      'echo checks | gxargs grm -rf',
       `printf '%s' ${file} | xargs -n1 node x.js`]) {
       firstLine(guard(codex('Bash', { command }, 'implementer')), opaque);
     }
@@ -1143,6 +1153,21 @@ test('the guard denies a write to a hard link of a locked file, also after the l
   firstLine(one.call(claude('Edit', { file_path: path.join(outside, 'b.txt') }, WRITER)),
     'Leave the locked file as it is');
   for (const file of ['one.txt', 'two-2.txt', 'fresh.txt']) free(path.join(outside, file));
+  // A path whose folder is a file names no file and stays open; a path that the guard cannot
+  // read, as in a folder with no rights, can be a hard link, so the guard checks the lock.
+  fs.writeFileSync(path.join(outside, 'plain.txt'), 'x');
+  free(path.join(outside, 'plain.txt', 'x'));
+  if (!(process.getuid && process.getuid() === 0)) {
+    const shut = path.join(outside, 'shut');
+    fs.mkdirSync(shut);
+    fs.linkSync(one.b, path.join(shut, 'b.txt'));
+    fs.chmodSync(shut, 0);
+    try {
+      locked(path.join(shut, 'b.txt'));
+    } finally {
+      fs.chmodSync(shut, 0o755);
+    }
+  }
   // A shell write to that link is a write of the locked file, for an agent and the main session.
   for (const command of [`echo x > ${outside}/b.txt`, `cp /etc/hosts ${outside}/b.txt`]) {
     firstLine(one.call(claude('Bash', { command }, 'harness:implementer')),
@@ -1369,6 +1394,17 @@ test('on a disk that ignores case, a name with ſ, ß, U+FB06 or a decomposed le
         start);
       firstLine(run(codex('Bash', { command: `cp a checks/${written.slice(0, 2)}*` }, 'default'),
         name), start);
+    }
+    // One ? or [é] matches one letter é or ß, as the shell reads the name, and a decomposed é
+    // is the same letter, whether the locked file exists or not.
+    for (const [name, pattern] of [['caf\u00e9.ts', 'caf?.ts'], ['caf\u00e9.ts', 'caf[\u00e9].ts'],
+      ['\u00e9.ts', '?.ts'], ['stra\u00dfe.ts', 'stra?e.ts'], ['cafe\u0301.ts', 'caf?.ts']]) {
+      for (const exists of [false, true]) {
+        const file = path.join(dir, 'checks', name);
+        if (exists) fs.writeFileSync(file, 'x');
+        firstLine(run(codex('Bash', { command: `rm checks/${pattern}` }, 'default'), name), start);
+        if (exists) fs.unlinkSync(file);
+      }
     }
     // The folder of the step reports, by a ligature, a long s and a decomposed letter.
     const artifacts = path.join(dir, '.qory', 'artifacts');
@@ -2187,6 +2223,20 @@ function linkedHome(root, source = next('sf-source')) {
   return { home, source };
 }
 
+test('a wildcard follows at most LINKED_MOST links that it matches', () => {
+  const { linkedAll, LINKED_MOST } = require(path.join(HOOKS, 'tool-guard.cjs'));
+  const dir = next('many-links');
+  fs.mkdirSync(path.join(dir, 'target'), { recursive: true });
+  for (let one = 0; one < 3; one += 1) {
+    fs.symlinkSync(path.join(dir, 'target'), path.join(dir, `few-${one}`));
+  }
+  assert.equal(linkedAll(path.join(dir, 'few-*', 'x'), false, false).length, 4);
+  for (let one = 0; one < LINKED_MOST + 36; one += 1) {
+    fs.symlinkSync(path.join(dir, 'target'), path.join(dir, `many-${one}`));
+  }
+  assert.equal(linkedAll(path.join(dir, 'many-*', 'x'), false, false).length, LINKED_MOST);
+});
+
 test('a file tool that writes through a link of a home below the working folder is denied',
   () => {
     const { root, env } = stepRun();
@@ -2226,6 +2276,13 @@ test('a file tool that writes through a link of a home below the working folder 
         firstLine(decideAs(codex('Bash', { command }, agent)), start);
       }
     }
+    // A path that does not exist yet, and a path longer than PATH_MAX, reach no home.
+    const homed = (file) => {
+      const reason = decideAs(claude('Write', { file_path: file, content: 'x' }, 'implementer'));
+      return reason !== null && reason.startsWith(start);
+    };
+    assert.equal(homed(path.join(root, 'fresh', 'sub', 'a.ts')), false);
+    assert.equal(homed(path.join(root, 'src', `${'a/'.repeat(600)}b.ts`)), false);
     // The file of the source, written by its real path outside the working folder, is not
     // kept: a session that runs with no wall can write what its user can. A walled run, or a
     // run that hides the harness, copies the modules into the home, where the guard keeps them.
@@ -6795,6 +6852,13 @@ test('a copy or a move of a named file into a folder above the artifact folder p
     `ln -s "$f" ${above}/`, `rsync -a src/ ${above}/`, `rsync -a "$f" ${above}`,
     `mv -f -- "$f" ${above}`, `mv src/. ${above}`, `cp -R qory-artifacts ${above}`,
     `cp -R src/. ${above} 2>/dev/null`, `rsync -a src/ ${above}/ > log.txt`,
+    // A ; after a backslash that a backslash escapes ends the echo, and the copy runs.
+    `echo a\\\\; cp -R src/. ${above}`,
+    // A long option with no value takes no word: --partial of rsync is no --partial-dir, and
+    // --strip of install is no --strip-program. -S of BSD install takes no value either.
+    `rsync -a --partial src/ ${above}/`, `rsync -a --backup src/ ${above}/`,
+    `rsync -a --compress src/ ${above}/`, `rsync -a --checksum src/ ${above}/`,
+    `install --strip "$f" ${above}`, `install -S "$f" ${above}`,
     // The forms that the docs list as denied, with .step-reports or a link to it as the source.
     ...[`${artifacts}/.step-reports`, `${artifacts}/link`].flatMap((source) => [
       `sh -c 'mv ${source} /x'`, `find ${source}/ -exec mv {} /x \\;`,
@@ -8018,7 +8082,8 @@ function scopedSetup() {
 }
 
 const SCOPED_START = 'Write only walkthrough.md in the artifact folder, with Write or apply_patch.';
-const SCOPED_SHELL_START = 'Run only read commands, such as cat, grep or ls, and write';
+const SCOPED_SHELL_START = 'Run only read commands, such as cat or ls, and write walkthrough.md ' +
+  'with Write or apply_patch.';
 const WALKER = 'harness:walkthrough-writer';
 
 test('an agent whose file has a writes key writes those files of the artifact folder only', () => {
@@ -8031,6 +8096,20 @@ test('an agent whose file has a writes key writes those files of the artifact fo
     firstLine(call(writeAs(file, WALKER)), SCOPED_START);
     firstLine(call(codex('apply_patch', patch(file), 'walkthrough-writer')), SCOPED_START);
   }
+  // Each file tool of Claude Code writes the listed file only.
+  for (const [tool, args] of [['Edit', { old_string: 'a', new_string: 'b' }],
+    ['MultiEdit', { edits: [] }]]) {
+    assert.equal(call(claude(tool, { file_path: walkthrough, ...args }, WALKER)), null, tool);
+    firstLine(call(claude(tool, { file_path: path.join(runFolder, 'notes.md'), ...args },
+      WALKER)), SCOPED_START);
+  }
+  firstLine(call(claude('NotebookEdit', { notebook_path: path.join(runFolder, 'a.ipynb'),
+    new_source: 'x' }, WALKER)), SCOPED_START);
+  // On Codex, apply_patch in the shell is a shell command, and the agent starts no agent.
+  firstLine(call(codex('Bash', { command: `apply_patch <<'EOF'\n${patch(walkthrough).command}EOF` },
+    'walkthrough-writer')), SCOPED_SHELL_START);
+  firstLine(call(codex('spawn_agent', { message: 'x' }, 'walkthrough-writer')),
+    'Start no agent');
   // A link at the name, or a second hard link of the file, writes another file.
   const elsewhere = next('scoped-target');
   fs.writeFileSync(elsewhere, 'x');
@@ -8065,7 +8144,8 @@ test('a deny of an agent with a long writes key keeps its first line within 100 
     const write = call(writeAs(path.join(runFolder, 'notes.md'), WALKER));
     const shell = call(bashAs(`echo x > ${path.join(runFolder, 'notes.md')}`, WALKER));
     firstLine(write, 'Write only the files that your agent file lists under writes, with Write');
-    firstLine(shell, 'Run only read commands, such as cat, grep or ls, and write the files under');
+    firstLine(shell, 'Run only read commands, and write the files under writes with Write or ' +
+      'apply_patch.');
     for (const text of [write, shell]) {
       assert.ok(text.split('\n')[1].startsWith(`The writes key lists ${files.join(', ')}, `),
         text);

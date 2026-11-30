@@ -70,6 +70,10 @@ test('a command named without a path, which a function of the environment replac
   assert.deepEqual(found('test -n "$X" && node "$H/a.cjs"'),
     ['claude/settings.json: name the command test by its path, or use case.',
       'claude/settings.json: name the command node by its path, or use case.']);
+  // A variable setting before the command is no command name: the command after it counts.
+  assert.deepEqual(found('X=/a echo x'),
+    ['claude/settings.json: name the command echo by its path, or use case.']);
+  assert.deepEqual(found('X=1 /usr/bin/env node "$H/a.cjs"'), []);
   // case, a path, and the text of a shell that starts with no variable of the environment pass.
   assert.deepEqual(found(GOOD), []);
   assert.deepEqual(found(`${GOOD.replace(' ;; esac', '')} || /usr/bin/env -i /bin/sh -c ` +
