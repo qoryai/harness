@@ -292,7 +292,7 @@ test('a command whose writes the guard does not read is denied when it reaches a
     }
     // A subshell, a command of zsh such as =(ls) or <(ls), and an array stay commands.
     for (const command of ['(cd src && ls)', '(ls)', 'diff =(ls) <(ls src)', 'a=(b) ls',
-      'ls $(echo src)', 'echo y > notes/a.txt']) {
+      'ls $(echo src)', 'echo y > notes/a.txt', 'ls >(cat)', 'ls 2>(cat) | wc -l']) {
       assert.equal(guard(codex('Bash', { command }, 'implementer')), null, command);
     }
     // xargs and parallel run a writer or an opaque command with words from their input.
