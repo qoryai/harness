@@ -104,15 +104,19 @@ function holds(folder, name) {
   }
 }
 
+// The names of the configuration file of qory, which a harness source or a fork has, and qory
+// writes in no home.
+const CONFIG_FILES = ['qory.yaml', 'harness.yaml'];
+
 // isHome returns whether folder holds modules as a folder, not a link, and
-// modules/core/qory-module.yaml as a regular file, and has no qory.yaml: a harness source or
-// a fork has one, and qory writes none in a home. statSync follows links on purpose: qory
-// links each module of a home to its source, so a link to a regular file counts.
+// modules/core/qory-module.yaml as a regular file, and has no file of CONFIG_FILES. The read of
+// qory-module.yaml follows the link that qory makes at modules/core to the module's source,
+// as any read of a path below a link does.
 function isHome(folder) {
   try {
     return fs.lstatSync(path.join(folder, 'modules')).isDirectory() &&
       fs.statSync(path.join(folder, 'modules', 'core', 'qory-module.yaml')).isFile() &&
-      !holds(folder, 'qory.yaml');
+      !CONFIG_FILES.some((name) => holds(folder, name));
   } catch {
     return false;
   }

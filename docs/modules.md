@@ -314,9 +314,10 @@ walks up from two start folders, and the first home that it finds counts:
 Each walk tries the start folder and up to 6 folders above it. A folder with a `.git` entry
 ends the walk, so a walk never leaves a checkout. The first folder that holds `modules` as a
 folder, not a link, with `modules/core/qory-module.yaml` a regular file, and that has no
-`qory.yaml`, is the home. A harness source or a fork has a `qory.yaml`, and qory writes none
-in a home. The module links that qory makes in the home count, and so do the copies of the
-modules that qory writes for a walled run.
+`qory.yaml` and no `harness.yaml`, is the home. qory reads its configuration under either
+name, a harness source or a fork has one of them, and qory writes neither in a home. The
+module links that qory makes in the home count, and so do the copies of the modules that
+qory writes for a walled run.
 
 A walled Codex run copies the skills into its Codex home, outside the harness home, and qory
 writes the file `qory-harness-home` beside `skills/` there: the absolute path of the harness

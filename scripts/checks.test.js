@@ -7173,7 +7173,7 @@ test('plugin: a checkout with the modules of a harness is never the home', () =>
 });
 
 // A start through the link of modules/core may reach the module's source: with no .git, its
-// qory.yaml keeps it from being the home.
+// qory.yaml keeps it from being the home, and so does the same file named harness.yaml.
 test('plugin: a harness source with no .git is no home', () => {
   const { pluginHome } = require(path.join(MODULES,
     'core/skills/running-a-workflow/lib/plugin.cjs'));
@@ -7181,6 +7181,8 @@ test('plugin: a harness source with no .git is no home', () => {
   fs.renameSync(path.join(source, '.git'), path.join(source, 'git-moved'));
   const real = fs.realpathSync(path.join(home, 'modules', 'core'));
   assert.equal(real, path.join(source, 'modules', 'core'));
+  assert.equal(pluginHome(real), null);
+  fs.renameSync(path.join(source, 'qory.yaml'), path.join(source, 'harness.yaml'));
   assert.equal(pluginHome(real), null);
 });
 
