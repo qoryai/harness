@@ -556,5 +556,5 @@ module.exports = {
   workingFolder,
   // The reader of the lock that another module uses, such as for its locked checks.
   lockReader: { lockType, readLock, changedFiles, printFindings, pull, workingFolder, fill,
-    place, fileBytes },
+    place, fileBytes, hashes },
 };

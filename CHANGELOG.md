@@ -8,6 +8,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The push check of `acceptance-lock` takes `--clone <folder>`, a read-only clone of the
+  pushed commit, and fails a lock whose check file or support file differs from its
+  SHA-256 there, or is missing there. It reads the files without following a link and runs
+  nothing from the clone. Without `--clone` it compares no file.
 - A role note can name the roles `planner` and `check-writer`. `plan-the-build` gives such a
   note to `build-planner`, and `write-acceptance-checks` to `acceptance-check-writer`.
   Before, the compose stopped on such a note.
@@ -1555,6 +1559,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   space, and the path of the check, as `run targeted` composes it. A check whose `command`
   in the lock is other text, such as the same command with more shell text after it, is
   red and does not run. Before, `run locked` ran the `command` of the lock as written.
+- The push check of `acceptance-lock` also reads `build-plan`, and fails a lock with a
+  `command` other than the `targeted` command of the build plan and the path of its check,
+  and every lock when the store has no build plan or the plan has no `targeted` command.
 - In a run, with `QORY_RUN_ID` set, `run targeted` and `run locked` read the build plan only
   from `qory.start_artifacts`: without `--inputs`, or with an empty `start_artifacts`, they
   exit 3, as `preflight`, `demo run` and `film` do. Before, they read the build plan from

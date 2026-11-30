@@ -1252,11 +1252,17 @@ test('lock --verify in a run exits 3 when the pull fails, and needs the SHA-256 
 
 // ---- The push check of acceptance-lock, with a cancelled run's lock -----------------------
 
+// PLAN is a build plan whose targeted command, a space and the path of a check, is the command
+// of that check in LOCK.
+const PLAN = ['## Commands', '', '| Kind | Command | Result file | Source |', '|---|---|---|---|',
+  '| targeted | `npm test --` | `out/junit.xml` | repository: `package.json` |', ''].join('\n');
+
 // pushStore returns the folder that qory mounts for the push check of acceptance-lock: index.json
 // of root, and the newest version of the lock, of the acceptance criteria and of the questions
-// that no cancelled run wrote. With byNumber, it is the newest version by number, cancelled or not, as in the
+// that no cancelled run wrote, and plan as version 1 of the build plan, or none when plan is
+// null. With byNumber, it is the newest version by number, cancelled or not, as in the
 // push store of an older qory, whose push folder holds the newest version by number.
-function pushStore(root, byNumber = false) {
+function pushStore(root, byNumber = false, plan = PLAN) {
   const store = next('push');
   fs.mkdirSync(store);
   fs.copyFileSync(path.join(root, 'index.json'), path.join(store, 'index.json'));
@@ -1273,6 +1279,7 @@ function pushStore(root, byNumber = false) {
     const newest = `v${Math.max(...numbers)}`;
     fs.cpSync(path.join(dir, newest), path.join(store, type, 'main', newest), { recursive: true });
   }
+  if (plan !== null) writeJson(path.join(store, 'build-plan', 'main', 'v1', 'build-plan.md'), plan);
   return store;
 }
 
@@ -1289,6 +1296,71 @@ function both(make, doc, byNumber = false) {
     ['push', 'acceptance-lock', path.join(files, 'acceptance-lock.json')]);
   return [checked, pushed];
 }
+
+// pushed runs the push check of doc on the push store of root with plan, and with the clone
+// folder clone when it is set.
+function pushed(doc, { root = artifacts(), plan = PLAN, clone = null } = {}) {
+  const files = next('files');
+  writeJson(path.join(files, 'acceptance-lock.json'), doc);
+  return call({ cwd: pushStore(root, false, plan), artifacts: [] }, ['push', 'acceptance-lock',
+    ...(clone ? ['--clone', clone] : []), path.join(files, 'acceptance-lock.json')]);
+}
+
+test('the push check passes a command that is the targeted command and the path, and fails another', () => {
+  exitsWith(pushed(LOCK), 0);
+  const doc = clone(LOCK);
+  doc.checks[0].command = `npm test -- ${CHECK_PATH}; touch planted`;
+  const foreign = pushed(doc);
+  exitsWith(foreign, 1);
+  assert.deepEqual(foreign.lines.slice(0, 2), ['Set the command of check 1 of acceptance-lock.json ' +
+    'to the targeted command and its path.', `  Build plan version 1 gives "npm test -- ${CHECK_PATH}", ` +
+    `and the check has "npm test -- ${CHECK_PATH}; touch planted".`]);
+  // The lock pushed again, which the store already has, gets the same finding.
+  const again = pushed(doc, { root: stored(artifacts(), 1, doc) });
+  exitsWith(again, 1);
+  assert.equal(again.lines[0], foreign.lines[0]);
+  // A plan with another targeted command fails the command of LOCK.
+  exitsWith(pushed(LOCK, { plan: PLAN.replace('`npm test --`', '`npx jest`') }), 1,
+    /^ {2}Build plan version 1 gives "npx jest checks\/corrected-reply\.check\.ts"/);
+});
+
+test('the push check fails every lock with no build plan, or with no targeted command', () => {
+  const none = pushed(LOCK, { plan: null });
+  exitsWith(none, 1);
+  assert.deepEqual(none.lines.slice(0, 2), ['Store the build plan before you push ' +
+    'acceptance-lock.json.', '  The push check found no version of it.']);
+  const empty = pushed(LOCK, { plan: PLAN.replace('`npm test --`', 'none') });
+  exitsWith(empty, 1);
+  assert.deepEqual(empty.lines.slice(0, 2), ['Set a targeted command in ## Commands of the build ' +
+    'plan, then push it.', '  Build plan version 1 has none, so no check of acceptance-lock.json ' +
+    'can run.']);
+});
+
+test('with a clone of the commit, the push check fails a locked file that differs or is missing there', () => {
+  const tree = next('clone');
+  writeJson(path.join(tree, CHECK_PATH), CHECK_TEXT);
+  writeJson(path.join(tree, SUPPORT_PATH), SUPPORT_TEXT);
+  exitsWith(pushed(LOCK, { clone: tree }), 0);
+  writeJson(path.join(tree, CHECK_PATH), `${CHECK_TEXT}// weakened\n`);
+  const changed = pushed(LOCK, { clone: tree });
+  exitsWith(changed, 1);
+  assert.deepEqual(changed.lines.slice(0, 2), [`Lock the checks again: "${CHECK_PATH}" differs in ` +
+    'the pushed commit.', `  acceptance-lock.json has the sha256 ${sha(CHECK_TEXT)}, and the file ` +
+    `in the commit has ${sha(`${CHECK_TEXT}// weakened\n`)}.`]);
+  writeJson(path.join(tree, CHECK_PATH), CHECK_TEXT);
+  fs.rmSync(path.join(tree, SUPPORT_PATH));
+  const missing = pushed(LOCK, { clone: tree });
+  exitsWith(missing, 1);
+  assert.deepEqual(missing.lines.slice(0, 2), [`Commit "${SUPPORT_PATH}", then lock the checks ` +
+    'again.', `  acceptance-lock.json locks "${SUPPORT_PATH}", and the pushed commit has no such ` +
+    'file.']);
+  // Without a clone the push check reads no file, a clone that is no folder exits 3, and
+  // --clone with no folder exits 2.
+  exitsWith(pushed(LOCK), 0);
+  exitsWith(pushed(LOCK, { clone: path.join(tree, 'none') }), 3);
+  exitsWith(call({ cwd: pushStore(artifacts()), artifacts: [] },
+    ['push', 'acceptance-lock', '--clone', '--inputs']), 2);
+});
 
 // ASK is the first line of the finding when only a member's upload of a newer criteria version
 // opens a new lock, and THEN starts its second line.
@@ -2236,6 +2308,7 @@ test('a lock with no criterion_sha256 keeps no check whole, and needs an answer 
   // The new lock changes the path of the check: nothing is compared with a lock that has no hash.
   const doc = docFor(2, REWORDED);
   doc.checks[0].path = 'checks/new.check.ts';
+  doc.checks[0].command = 'npm test -- checks/new.check.ts';
   doc.checks[0].sha256 = sha('new');
   const make = () => criteriaVersion(stored(artifacts(), 1, old), 2,
     { at: LATER, decision: 'gd_1', decision_at: LATEST }, REWORDED);
@@ -2282,6 +2355,7 @@ test('a new lock keeps the check of each criterion that did not change', () => {
   const changed = twoLock(2, REWORDED);
   changed.checks[0].sha256 = sha('the new check');
   changed.checks[0].path = 'checks/corrected-reply-2.check.ts';
+  changed.checks[0].command = 'npm test -- checks/corrected-reply-2.check.ts';
   for (const result of both(() => twoRoot(REWORDED), changed)) {
     assert.equal(result.status, 0, result.out);
   }
@@ -2292,10 +2366,12 @@ test('a new lock keeps the check of each criterion that did not change', () => {
     doc.checks[1][key] = value;
     for (const result of both(() => twoRoot(REWORDED), doc)) {
       assert.equal(result.status, 1, `${key}: ${result.out}`);
-      assert.equal(result.lines[0], 'Restore check 2 of acceptance-lock.json as ' +
+      // A push of another command or path also gets the finding on the command, first.
+      const at = result.lines.indexOf('Restore check 2 of acceptance-lock.json as ' +
         'acceptance-lock version 1 has it.');
-      assert.equal(result.lines[1], '  ac-2 did not change, so its checks keep their sha256, ' +
-        'path, command and failed_with.');
+      assert.ok(at >= 0, result.out);
+      assert.equal(result.lines[at + 1], '  ac-2 did not change, so its checks keep their ' +
+        'sha256, path, command and failed_with.');
     }
   }
 });
@@ -2396,7 +2472,7 @@ test('a respelled path or repository of a support file is the same file', () => 
 test('a criterion that did not change keeps all of its checks, as a whole list', () => {
   const extra = (doc) => {
     doc.checks.push({ ...doc.checks[1], path: 'checks/hours-2.check.ts',
-      sha256: sha('the third check') });
+      command: 'npm test -- checks/hours-2.check.ts', sha256: sha('the third check') });
     return doc;
   };
   // Two checks of one criterion, kept whole, pass.
@@ -2415,7 +2491,7 @@ test('a criterion that did not change keeps all of its checks, as a whole list',
   }
   // A changed second check is refused too, and the first is not named.
   const changed = extra(twoLock(2, REWORDED));
-  changed.checks[2].command = 'npm test';
+  changed.checks[2].failed_with = 2;
   for (const result of both(() => twoRoot(REWORDED, extra), changed)) {
     assert.equal(result.status, 1, result.out);
     assert.equal(result.lines[0], 'Restore check 3 of acceptance-lock.json as ' +

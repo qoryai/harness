@@ -1,12 +1,16 @@
 // The check of the type acceptance-lock: acceptance-lock.json, against
 // schemas/acceptance-lock.schema.json, with the approval of the criteria in index.json, the
-// locks in index.json and the acceptance criteria of the version that the lock has.
+// locks in index.json and the acceptance criteria of the version that the lock has. A push
+// also checks each command against the build plan, and each locked file against the clone of
+// the pushed commit that push --clone gives.
 'use strict';
 
 const childProcess = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
+
+const { lockedCommand } = require('../verbs/run.cjs');
 
 // The role whose agent writes the checks of a lock in change mode, and the agent of
 // software-factory that fills it.
@@ -18,7 +22,8 @@ module.exports = (lib) => {
     Context, Missing, approvedNumber, artifactFolder, askAbove, byPerson, criteria, criteriaFile,
     criteriaReads, criteriaTarget, criterionHash, criterionHashes, CRITERIA_HASHES, hashOf,
     isObject, jsonFile, liveIn, linked, linkProblem, countedOf, lockReader, newestCriteria,
-    noCriteria, num, parseJson, plural, pullCriteria, readFile, short, timeOf, versionsOf,
+    noCriteria, num, parseJson, plural, pullCriteria, quote, readFile, short, timeOf,
+    versionsOf,
   } = lib;
   const { agentOf, homeOf } = require('../lib/roles.cjs')(lib);
 
@@ -285,6 +290,10 @@ module.exports = (lib) => {
     }
     const data = jsonFile(run, 'acceptance-lock', FILE, files.get(FILE));
     if (!data) return;
+    if (context.mode === 'push') {
+      commands(run, data);
+      cloned(run, data);
+    }
     const state = facts(context, all, locks, approved, target, same);
     const { entry, opens, reachable } = state;
     const { version } = data.criteria;
@@ -396,6 +405,67 @@ module.exports = (lib) => {
         run.find(`Add a check of ${id} to ${FILE}, then lock again.\nCriteria version ` +
           `${num(version)} plans ${id} as Tests, and no check of the lock has it.`);
       }
+    }
+  }
+
+  // commands finds, in a push, each check of data whose command is not the one that run locked
+  // builds: the targeted command of the newest build plan in the store, a space, and the path
+  // of the check (lockedCommand of verbs/run.cjs). The writer of the lock wrote each command,
+  // and run locked runs no other. A store with no build plan, or a plan with no targeted
+  // command, fails every lock.
+  // proposed: the lines of these findings.
+  function commands(run, data) {
+    const { context } = run;
+    run.did('commands');
+    const plan = context.newest('build-plan', 'build-plan.md');
+    if (!plan) {
+      run.find(`Store the build plan before you push ${FILE}.\nThe push check found no ` +
+        'version of it.');
+      return;
+    }
+    const targeted = lib.commandsOf(plan.text).targeted;
+    if (!targeted || !targeted.command) {
+      run.find('Set a targeted command in ## Commands of the build plan, then push it.\n' +
+        `Build plan version ${num(plan.number)} has none, so no check of ${FILE} can run.`);
+      return;
+    }
+    data.checks.forEach((check, place) => {
+      const built = lockedCommand(targeted.command, check.path);
+      if (check.command === built) return;
+      run.find(`Set the command of check ${place + 1} of ${FILE} to the targeted command and ` +
+        `its path.\n${built === null ? `run targeted does not take the path ${quote(check.path)}.`
+          : `Build plan version ${num(plan.number)} gives ${quote(built)}, and the check has ` +
+          `${quote(check.command)}.`}`);
+    });
+  }
+
+  // cloned finds, in a push with the folder of push --clone, each locked file whose bytes in
+  // that clone of the pushed commit differ from its sha256 in data, or that the clone lacks.
+  // It reads the files with lockReader.hashes, which follows no link, and runs nothing. With
+  // no clone it finds nothing. A file of a further repository lies outside the clone, so it is
+  // missing there.
+  // proposed: the lines of these findings.
+  function cloned(run, data) {
+    const { clone } = run.context;
+    if (!clone) return;
+    if (!fs.existsSync(clone) || !fs.statSync(clone).isDirectory()) {
+      throw new Missing('Give --clone the folder of the clone of the pushed commit.\n' +
+        `${quote(clone)} is no folder.`);
+    }
+    run.did('files in the clone');
+    const where = (file) => (file.folder ? `${file.folder}/${file.path}` : file.path);
+    const { found, problems } = lockReader.hashes(clone, lockedFiles(data, {}, 'push'), {
+      missing: (file) => `Commit ${short(where(file))}, then lock the checks again.\n` +
+        `${FILE} locks ${quote(where(file))}, and the pushed commit has no such file.`,
+      unreadable: (file) => 'Report to a member: a locked file in the clone of the pushed ' +
+        `commit cannot be read.\n${quote(where(file))} cannot be read.`,
+    });
+    for (const problem of problems) run.find([].concat(problem).join('\n'));
+    for (const [file, hash] of found) {
+      if (hash === file.entry.sha256) continue;
+      run.find(`Lock the checks again: ${short(where(file))} differs in the pushed ` +
+        `commit.\n${FILE} has the sha256 ${file.entry.sha256}, and the file in the commit has ` +
+        `${hash}.`);
     }
   }
 

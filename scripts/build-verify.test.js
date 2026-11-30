@@ -487,6 +487,11 @@ function pushStore(root, type) {
         { recursive: true });
     }
   }
+  // The build plan of the push check of acceptance-lock, for a root with none: its targeted
+  // command and the path of each check are the command of LOCK_DOC.
+  if (READS.get(type).includes('build-plan') && !fs.existsSync(path.join(root, 'build-plan'))) {
+    version(store, 'build-plan', 'main', 1, 'build-plan.md', PLAN);
+  }
   // The list of changed files that the walkthrough check reads, as qory mounts it.
   const list = path.join(root, '.reports', 'changed-files.json');
   if (type === 'walkthrough' && fs.existsSync(list)) {
@@ -730,7 +735,7 @@ test('qory-module.yaml has a push check per type, with the types that each check
   const reads = {
     'pull-request': null, 'build-plan': 'acceptance-criteria, acceptance-lock, questions',
     'build-report': null,
-    'build-ledger': null, 'acceptance-lock': 'acceptance-criteria, questions',
+    'build-ledger': null, 'acceptance-lock': 'acceptance-criteria, build-plan, questions',
     'demo-script': 'demo-scenarios, build-ledger', 'demo-evidence': 'demo-script',
     'demo-video': 'demo-script', screenshot: 'demo-script',
     verification: 'acceptance-criteria, acceptance-lock, questions',

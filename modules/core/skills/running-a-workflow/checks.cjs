@@ -4,8 +4,8 @@
 //
 //   checks.cjs check <type> [--inputs <file>] <file>...   before a reviewer starts, and
 //                                                         before each push
-//   checks.cjs push <type> [--inputs <file>] <file>...    the form that `qory artifact push`
-//                                                         runs
+//   checks.cjs push <type> [--inputs <file>] [--clone <folder>] <file>...
+//                                         the form that `qory artifact push` runs
 //   checks.cjs report <agent> <file>     after an agent returns, on its report
 //   checks.cjs starts <run> <name> <limit>   before an agent starts
 //   checks.cjs starts <run> <reviewer> --subject <subject>
@@ -326,6 +326,10 @@ const { pointsType } = require('./types/points.cjs');
 // The verbs that take --inputs <file>, the path of the run's inputs.json.
 const INPUTS_VERBS = ['check', 'push', 'end'];
 
+// The flag of push that gives the folder of a read-only clone of the pushed work, after
+// --inputs and before the files. A check of a type reads files there and runs nothing.
+const CLONE = '--clone';
+
 // The verbs of this skill, in the order of the usage. A verb of the registry with the name
 // of one of these is not run.
 const VERBS = {
@@ -451,6 +455,14 @@ function main(argv, deps = {}) {
       return wrong('Give --inputs the path of the inputs.json of the run.');
     }
     io.inputs = path.resolve(io.cwd, rest[1]);
+    rest = rest.slice(2);
+  }
+  io.clone = null;
+  if (verb === 'push' && rest[0] === CLONE) {
+    if (!rest[1] || rest[1].startsWith('--')) {
+      return wrong(`Give ${CLONE} the folder of the read-only clone of the pushed work.`);
+    }
+    io.clone = path.resolve(io.cwd, rest[1]);
     rest = rest.slice(2);
   }
   try {

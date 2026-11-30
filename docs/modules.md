@@ -1257,6 +1257,13 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   file `$QORY_HARNESS_HOME/inputs.json`, the copy of the run's `inputs.json` that qory
   writes in the harness home, when `QORY_HARNESS_HOME` is an absolute path and that file
   exists.
+- `--clone <folder>`: `push` takes it after `--inputs <file>`, or right after its
+  arguments without `--inputs`, before the files, such as `checks.cjs push acceptance-lock
+  --inputs <in>/inputs.json --clone <folder> <file>...`. The folder is a read-only clone of
+  the pushed commit. A check of a type reads files there and runs nothing; only
+  `acceptance-lock` reads it, to compare each locked file with its hash. `--clone` with no
+  folder exits 2, and a path that is no folder exits 3 in that check. qory at `deb22e69`
+  passes no `--clone`, so the push compares no file there.
 - `checks.cjs report <agent> <file>`: after each agent returns, the session writes its
   report to `<artifact folder>/.reports/<agent>-<n>.md` and checks it: the last word, each
   list that the agent's "Expected output" requires, and a `Blocked:` line that starts with
@@ -3067,7 +3074,19 @@ find:
   the version, the version, or the questions that index.json lists. A push store has the
   newest lock and the newest criteria version only, and the rule needs no older criteria
   text, so a push binds an answer as a check does. The rule reads `questions`, so
-  `acceptance-lock` reads `acceptance-criteria` and `questions`.
+  `acceptance-lock` reads `acceptance-criteria` and `questions`. A push also reads
+  `build-plan`: it fails a lock when the push store has no build plan ("Store the build plan
+  before you push acceptance-lock.json."), when the newest build plan has no `targeted`
+  command, and for each check whose `command` is not that `targeted` command, a space and
+  the path of the check, as `run locked` builds it ("Set the command of check 1 of
+  acceptance-lock.json to the targeted command and its path."). This rule also applies to
+  the newest lock pushed again. When qory gives the push a read-only clone of the pushed
+  commit, as `push acceptance-lock --clone <folder>`, the push hashes each locked file in
+  that clone, a check file or a support file, and fails a lock whose file differs ("Lock
+  the checks again: <path> differs in the pushed commit.") or is missing there ("Commit
+  <path>, then lock the checks again."). It reads the files without following a link and
+  runs nothing from the clone. A file with `repository` lies outside the clone, so it is
+  missing there. Without `--clone`, the push compares no file.
   A version's `note` never counts, because the run that stores the version writes the note.
   `criteriaTarget` uses the same test (`linkProblem` of `lib/build.cjs`) beside the newest
   lock that is older than the version, for all four types. Each check of a lock has a
@@ -3505,10 +3524,10 @@ push_checks:
 ```
 
 `decision-record` and `feedback` read `[acceptance-criteria, questions]`, `review-comments`
-reads `[questions]`, `acceptance-lock` reads `[acceptance-criteria, questions]`, `build-plan`
-and `verification` read `[acceptance-criteria, acceptance-lock, questions]`, `demo-script`
-reads `[demo-scenarios, build-ledger]`, `demo-evidence`, `demo-video` and `screenshot` read
-`[demo-script]`, `walkthrough` reads
+reads `[questions]`, `acceptance-lock` reads `[acceptance-criteria, build-plan, questions]`,
+`build-plan` and `verification` read `[acceptance-criteria, acceptance-lock, questions]`,
+`demo-script` reads `[demo-scenarios, build-ledger]`, `demo-evidence`, `demo-video` and
+`screenshot` read `[demo-script]`, `walkthrough` reads
 `[verification, acceptance-criteria, acceptance-lock, questions]`, and the other types read
 nothing. A module without
 `push_checks` pushes with no check. `core` declares the entries of `questions` and
