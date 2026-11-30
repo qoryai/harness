@@ -5218,6 +5218,33 @@ test('run locked in Verify: the line of a step with no locked repository fits a 
   assert.deepEqual([got.state, got.noResult], ['red', true]);
 });
 
+test('run locked in Verify: readStep judges a JUnit result through the reader of its format', () => {
+  // Catches: a step result judged with no format, which judge stops on, or read by another
+  // reader than the one of the format of the check.
+  const { LIBRARY } = require(path.join(MODULES,
+    'core/skills/running-a-workflow/lib/registry.cjs'));
+  const runner = require(path.join(SKILL, 'lib/runner.cjs'))(LIBRARY);
+  const step = (text) => {
+    const dir = path.join(tmp, `step-${++files}`);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'result'), text);
+    fs.writeFileSync(path.join(dir, 'result.json'), JSON.stringify({ id: 'ac-1-1',
+      pass: 'first', state: 'ran', stop: null, exit: 0, signal: null, timed_out: false,
+      oom_killed: false, ms: 1, read_only: [], result_file: { present: true,
+        sha256: sha256(path.join(dir, 'result')), refused: null } }));
+    return { dir, place: 'first/ac-1-1', id: 'ac-1-1', pass: 'first', criterion: 'ac-1',
+      resultFile: 'out/junit.xml', minutes: 5, fromLock: true, locked: [], what: 'the lock',
+      log: path.join(dir, 'kept.log') };
+  };
+  const green = runner.readStep({ ...step(junitOf(3)), format: 'junit' });
+  assert.equal(green.state, 'green', JSON.stringify(green.findings));
+  const red = runner.readStep({ ...step(junitOf(3, 1)), format: 'junit' });
+  assert.equal(red.state, 'red');
+  assert.notEqual(green.counts, null);
+  assert.throws(() => runner.readStep(step(junitOf(3))),
+    /^Error: The format of a result file is undefined, not a text\.$/);
+});
+
 test('run locked in Verify: a failed git ls-tree of the Result file is red, with no result', () => {
   // Catches: a look-up of the Result file whose git call fails, read as a file that the commit
   // under review lacks, so committed bytes can pass as a fresh result.
