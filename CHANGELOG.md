@@ -9,9 +9,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Build's stage in the `process.yaml` of `software-factory` runs its workflows as sessions
-  of one run (`shared_run: true`): `plan-the-build` and `write-acceptance-checks`, each with
-  `when: {input: acceptance-criteria, changed: true}`, then a loop of at most 3 rounds of
-  `implement-changes` and `review-changes`. Build needs a `proposal`, a `spec` and
+  of one run (`shared_run: true`): `plan-the-build`, then `write-acceptance-checks`, both in
+  every run, then a loop of at most 3 rounds of `implement-changes` and
+  `review-changes`. Build needs a `proposal`, a `spec` and
   `acceptance-criteria`, and reads `demo-scenarios` when they exist. Its outputs are
   `pull-request` and `build-report`, both required, and `questions`, `build-plan`,
   `acceptance-lock`, `build-ledger` and `demo-script`, which are optional. Its gate has the
@@ -1572,6 +1572,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Build's sequence in the `process.yaml` of `software-factory` starts `plan-the-build` and
+  `write-acceptance-checks` in every run, with no `when`. Each session reads what changed
+  with `checks.cjs changes`. When no criterion changed since the newest acceptance lock, it
+  ends `passed` with its line "No criterion changed since acceptance-lock version <N>, so
+  the run changed no plan and wrote no checks." and pushes nothing.
 - The `software` stack sets the agents of the roles `explorer`, `developer` and `debugger`
   under `bind`, and `software-factory` no longer provides them. A technology module that
   provides one of these roles replaces the stack's agent for it, where the compose stopped
