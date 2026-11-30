@@ -685,6 +685,8 @@ test('with no criterion changed since the lock, the skill ends before any plan s
   says(again, 'as a copy of `<folder>/acceptance-lock/main/v<N>/acceptance-lock.json`, unchanged');
   says(again, 'Run `lock` as step 8 lists. It writes the command of each check from the build ' +
     'plan');
+  says(again, 'end with "No criterion changed. The plan\'s test command changed, so the run ' +
+    'locked the checks again with it."');
   says(order, 'Run `<skill folder>/checks.cjs lock <folder>/acceptance-lock.json --inputs ' +
     '<inputs>` from the working folder');
   // The run: the lock is stored, then a newer build plan exists and no criterion changed.

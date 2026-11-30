@@ -241,9 +241,9 @@ version `<N>` do not have. Start no agent, write no check and run no `step begin
 Run `lock` as step 8 lists. It writes the command of each check from the build plan, so
 the new lock differs from version `<N>` only in its commands. When it exits with 1, push
 nothing more and end as "Failures" lists. When the run is alone, run
-`<qory> run verdict passed`, and end with "No criterion changed since acceptance-lock
-version <N>, so the run locked the checks again with the commands of the build plan."
-Under a higher workflow, return that line as the report.
+`<qory> run verdict passed`, and end with "No criterion changed. The plan's test command
+changed, so the run locked the checks again with it." Under a higher workflow, return that
+line as the report.
 
 ## No check to write
 
