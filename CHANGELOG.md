@@ -1570,6 +1570,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   Glob, Grep and Read, so the checks script is the only command it runs. `exploring-code`
   tells an agent with Grep and Glob to use them also when it has a shell; an agent with no
   such tools keeps the shell forms.
+- `step begin` prints the full id of the base in "Run git reset --keep <base>.", 40 or 64
+  hexadecimal digits, so a rule that allows only that command with a full commit id takes
+  it. The line after it starts with "Then run step begin again:". Before, the line had the
+  first 12 digits.
 - An agent that follows `exploring-code` reads the working folder as the line
   "Working folder:" of its start says. plan-the-build gives "Working folder: read" to
   `code-explorer`, `build-planner` and `plan-reviewer`, so they read the checkout also for a

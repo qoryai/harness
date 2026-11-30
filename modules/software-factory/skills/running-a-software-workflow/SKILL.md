@@ -84,8 +84,9 @@ with 2, 3 or 4 otherwise, end as "Failures" lists for the checks script.
    - With "Start no new step", check `points.json` with `check points`, and end the run
      with `escalate`, as "Points" of `running-a-workflow` lists. The script wrote the point.
    - With "Run git stash push" or "Run git reset --keep" and exit 1, a failed step left
-     a change or a commit: run that command, then the same `step begin` again. Both
-     commands keep the step's files: in a stash, and in the reflog of git.
+     a change or a commit: run that command as the line prints it, with the full commit id
+     of `git reset --keep`, then the same `step begin` again. Both commands keep the step's
+     files: in a stash, and in the reflog of git.
    - With any other line and exit 1, start no agent, and end as "Failures" lists.
 3. The steps `plan`, `checks` and each step of a demo script, `script:scenario-1` and
    `script:scenario-1#2`, end `done` only with a valid report of their reviewer for the file

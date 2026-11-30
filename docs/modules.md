@@ -3391,10 +3391,12 @@ another commit: "Return the checkout to <base>, where <id> ended.", or "where th
 started.", with the head on the line after it. So a commit between `resume` and the first
 step, a commit between two steps of a session, and the commits of a failed step stop the
 next `step begin` before any row is pushed. When a failed step left a commit, the line is
-"Run git reset --keep <base>, then step begin again.", with the line "The failed step <id>
-left the commit <head>." after it, and the session runs that command, because it goes on
-from `base`. `git reset --keep` keeps each file that differs from the head, and the reflog
-of git keeps the failed step's commits.
+"Run git reset --keep <base>.", with the full id of `base`, 40 or 64 hexadecimal digits,
+and the line "Then run step begin again: the failed step <id> left the commit <head>."
+after it. The session runs that command as printed, because it goes on from `base`, and a
+rule that allows only `git reset --keep` with a full commit id takes it.
+`git reset --keep` keeps each file that differs from the head, and the reflog of git keeps
+the failed step's commits.
 
 `step begin` also refuses a checkout with a change, before it checks the chain, with the
 same rule for a change as `step end done` below. `step begin` and `step end done` both need

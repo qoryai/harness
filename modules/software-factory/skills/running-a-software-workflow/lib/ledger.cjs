@@ -150,8 +150,11 @@ module.exports = (lib) => {
     // goes on from the base, so the line is the command that moves the checkout back to it.
     const failed = mine.slice(newest ? newest.place + 1 : 0).reverse()
       .find((row) => row.state === 'failed') || (newest ? null : stopped);
+    // The first line has the full id of the base, 40 or 64 digits, so that a rule that allows
+    // only git reset --keep with a full commit id takes the command as it is, and stays within
+    // 100 characters for both. proposed: the two lines.
     if (failed && follows(io, base, top)) {
-      return { findings: [`Run git reset --keep ${brief(base)}, then step begin again.\nThe ` +
+      return { findings: [`Run git reset --keep ${base}.\nThen run step begin again: the ` +
         `failed step ${failed.id} left the commit ${brief(top)}.`], members: {} };
     }
     const where = newest ? `where ${newest.row.id} ended`
