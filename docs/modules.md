@@ -5532,10 +5532,11 @@ template that a software-factory workspace starts with. The file sets these keys
   reads `demo-scenarios` when they exist. `demo-scenarios` is an optional input because
   `implement-changes` reads the approved scenarios, and a stage reads approved versions only
   of its `inputs`. Build runs `plan-the-build`, then `write-acceptance-checks`, each with
-  `when: {input: acceptance-criteria, changed: true}`: Qory Apiary starts the entry only
-  when it has no passed run on the work item, or when the acceptance criteria have a version
-  stored after its newest passed run was queued. After those two entries, Build runs a loop
-  of at most 3 rounds of `implement-changes` and `review-changes`. Its outputs are
+  no `when`: Qory Apiary passes over neither entry. Each session runs
+  `checks.cjs changes` after `resume`, as "The verb changes and change mode" lists. When its
+  last line is "No criterion changed since acceptance-lock version <N>.", the session ends
+  `passed` and pushes nothing. After those two entries, Build runs a loop of at most 3
+  rounds of `implement-changes` and `review-changes`. Its outputs are
   `pull-request` and `build-report`, both required, and `questions`, `build-plan`,
   `acceptance-lock`, `build-ledger` and `demo-script`, which are optional. Verify has
   `shared_run: true`, so its workflows run as sessions of one run: `capture-demos`, when the
