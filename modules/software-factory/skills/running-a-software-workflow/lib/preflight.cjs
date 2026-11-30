@@ -518,6 +518,19 @@ module.exports = (lib) => {
     options.maxMs || MAX_MS);
   }
 
+  // typedKey throws, for script, a demo script, the Missing of a variable of the run's
+  // credentials that it types: its first line is keyFix, the fix of the caller, and its cause
+  // names the setup or the demo script that types it. It reads only the script and the lists
+  // of the run, so a verb runs it before it looks for ffmpeg or a browser: a key in a script
+  // then stops on every machine.
+  function typedKey(io, script, keyFix) {
+    // The line names a setup for a variable that the setup types, else the demo script.
+    const inSetup = new Set(variablesOf(script.setup || []));
+    keyOfQory(typedNames([script]), credentials(io), keyFix, (name) =>
+      `${inSetup.has(name) ? 'A setup' : 'A demo script'} types ${name}, which is a secret of ` +
+      'this run.');
+  }
+
   // runScript runs script, a demo script, once in the browser with video off: the runner starts
   // the app of serve, { command, url, cwd }, replays the setup as a sign-in, then each step. It
   // returns { browser: null } when the machine has no browser, else { app, run, log }: run is
@@ -525,17 +538,11 @@ module.exports = (lib) => {
   // null when the runner returned none. The time is that of preflight for the same actions.
   // With capture, { kind, dir, name, widths } of lib/capture.cjs, the runner stores what that
   // file lists in dir, and run has capture, what it returns, besides. A script that types a
-  // variable of the run's credentials throws, before the app starts, the Missing whose first
-  // line is keyFix, the fix of the caller, and whose cause names the setup or the demo script
-  // that types it. A call without keyFix is a fault of the code, and
-  // throws an Error.
+  // variable of the run's credentials throws, before the app starts, the Missing of typedKey.
+  // A call without keyFix is a fault of the code, and throws an Error.
   function runScript(io, root, { serve, script, capture, keyFix }) {
     if (typeof keyFix !== 'string' || !keyFix) throw new Error('runScript needs keyFix');
-    // The line names a setup for a variable that the setup types, else the demo script.
-    const inSetup = new Set(variablesOf(script.setup || []));
-    keyOfQory(typedNames([script]), credentials(io), keyFix, (name) =>
-      `${inSetup.has(name) ? 'A setup' : 'A demo script'} types ${name}, which is a secret of ` +
-      'this run.');
+    typedKey(io, script, keyFix);
     const options = io.preflight || {};
     const browser = findBrowser(io.env, options.browsers);
     if (!browser) return { browser: null };
@@ -557,6 +564,6 @@ module.exports = (lib) => {
     return { browser, app: result.app, run: run || null, log };
   }
 
-  return { preflight, runScript, scriptLimitMs, serveOf, demoScripts, pointOf, joined, signInMs,
-    withCause, moduleFolders, MAX_MS, RUN_BUDGET_MS, STOP_MS };
+  return { preflight, runScript, typedKey, scriptLimitMs, serveOf, demoScripts, pointOf, joined,
+    signInMs, withCause, moduleFolders, MAX_MS, RUN_BUDGET_MS, STOP_MS };
 };

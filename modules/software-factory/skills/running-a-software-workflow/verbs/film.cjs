@@ -572,6 +572,8 @@ module.exports = (lib) => {
       throw new Missing(`Push the demo script of ${id}, then run film ${id} again.\nThe artifact ` +
         `folder has no demo script named ${id} that counts.`);
     }
+    const keyFix = `Remove the key from the demo scripts, then run film ${id} again.`;
+    checks.typedKey(io, script, keyFix);
     const kind = given.film ? 'film' : script.evidence;
     const arrow = kind === 'film'
       ? script.steps.findIndex((one) => one.title.includes('-->')) : -1;
@@ -596,8 +598,7 @@ module.exports = (lib) => {
       const shorter = { ...io, preflight: { ...io.preflight,
         maxMs: Math.min((io.preflight || {}).maxMs || RUN_BUDGET_MS, RUN_BUDGET_MS) } };
       const again = kind === 'film' ? 'film it' : 'run it';
-      const ran = checks.runScript(shorter, root, { serve, script, capture,
-        keyFix: `Remove the key from the demo scripts, then run film ${id} again.` });
+      const ran = checks.runScript(shorter, root, { serve, script, capture, keyFix });
       const run = ended(ran, serve,
         `film ${id}`, () => new Missing(`Shorten the sign-in steps of ${id}.json, or make the ` +
           `app start faster, then ${again} again.\nThe ${START_MS / 1000} s for the app ` +
@@ -886,12 +887,13 @@ module.exports = (lib) => {
     const first = checks.demoScripts(root, io)[0];
     const script = { scenario: 'pages', setup: first ? first.setup : [], steps: paths.map(
       (url) => ({ actions: [{ do: 'open', url }] })) };
+    const keyFix = 'Remove the key from the demo scripts, then run film pages again.';
+    checks.typedKey(io, script, keyFix);
     browserOf(io);
     const dir = freshFolder(root, 'pages');
     return cleaned(dir, () => {
       const capture = { kind: 'pages', dir, name: 'pages', widths: WIDTHS };
-      const ran = checks.runScript(io, root, { serve, script, capture,
-        keyFix: 'Remove the key from the demo scripts, then run film pages again.' });
+      const ran = checks.runScript(io, root, { serve, script, capture, keyFix });
       const run = ended(ran, serve, 'film pages');
       if (!run.ok) {
         fs.rmSync(dir, { recursive: true, force: true });

@@ -501,6 +501,43 @@ test('film and demo run: a step that types a credential exits 3 before the app',
   }
 });
 
+test('film and film pages: a typed credential stops with no ffmpeg or browser on the PATH', () => {
+  // A machine with no ffmpeg and no browser on the PATH, as a CI machine without them: the
+  // check of the scripts comes first, so the key stops on every machine. The PATH has git
+  // alone, which the verb needs to find the checkout.
+  const one = script('scenario-1');
+  one.setup = [{ do: 'open', url: '/sign-in' },
+    { do: 'type', target: '#token', variable: 'GITHUB_TOKEN' }];
+  one.steps[0].actions = [{ do: 'type', target: '#token', variable: 'GITHUB_TOKEN' }];
+  const here = checkout([one]);
+  const bin = next('git-only');
+  fs.mkdirSync(bin);
+  const git = childProcess.spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' });
+  fs.symlinkSync(git.stdout.trim(), path.join(bin, 'git'));
+  const started = path.join(here.dir, 'started.txt');
+  const deps = { ...here.deps,
+    env: { ...here.deps.env, GITHUB_TOKEN: 'ghp_fake-value-0001', PATH: bin },
+    preflight: { ...here.deps.preflight, ffmpegs: ['ffmpeg'], browsers: ['chromium'],
+      runner: keyRunner(started) } };
+  const film = call(['film', 'scenario-1', '--film', '--artifacts', here.plan], deps);
+  assert.equal(film.status, 3, film.out + film.err);
+  assert.equal(film.out, 'Remove the key from the demo scripts, then run film scenario-1 ' +
+    'again.\n  A setup types GITHUB_TOKEN, which is a secret of this run.\n' +
+    'Checked nothing: the film could not read its input.\n');
+  const pages = call(['film', 'pages', '/orders', '--artifacts', here.plan], deps);
+  assert.equal(pages.status, 3, pages.out + pages.err);
+  assert.equal(pages.out, 'Remove the key from the demo scripts, then run film pages again.\n' +
+    '  A setup types GITHUB_TOKEN, which is a secret of this run.\n' +
+    'Checked nothing: the film could not read its input.\n');
+  assert.equal(fs.existsSync(started), false);
+  for (const name of ['scenario-1', 'pages']) {
+    assert.equal(fs.existsSync(path.join(here.root, '.film', name)), false, name);
+  }
+  for (const text of [film.out, film.err, pages.out, pages.err]) {
+    assert.equal(text.includes('ghp_fake'), false, text);
+  }
+});
+
 test('film pages: a setup that types a credential exits 3 before the app', () => {
   const one = script('scenario-1');
   one.setup = [{ do: 'open', url: '/sign-in' },

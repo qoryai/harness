@@ -5237,9 +5237,11 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   which is a secret of this run." after the fix. `demo run`, `film` and `film pages` exit 3
   the same way, before the app starts, when a setup or a step of the script types such a
   variable; for a step, the line is "A demo script types <name>, which is a secret of this
-  run." The fix of `film` is "Remove the key from the demo scripts, then run film <id>
-  again.", that of `film pages` ends "then run film pages again.", and that of `demo run` is
-  "Remove the key from .demo/<id>.actions.json, then run demo write <id>."
+  run." `film` and `film pages` stop so before they look for ffmpeg or a browser, so a key
+  in a script stops on every machine. The fix of `film` is "Remove the key from the demo
+  scripts, then run film <id> again.", that of `film pages` ends "then run film pages
+  again.", and that of `demo run` is "Remove the key from .demo/<id>.actions.json, then run
+  demo write <id>."
 
   The credential list is the union of three lists. The first is the floor, from
   `denied-variables.json` of `running-a-software-workflow`, a copy, byte for byte, of

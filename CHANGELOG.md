@@ -2673,6 +2673,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `film` and `film pages` stop on a demo script that types a secret of the run before they
+  look for ffmpeg or a browser, so the key stops on every machine. Before, a machine with
+  no ffmpeg stopped on the missing ffmpeg first.
 - The tool guard reads names as a disk that ignores case does, with full case folding and
   either form of an accented letter: `.ſtep-reports` and `.ﬆep-reports` are `.step-reports`
   on such a disk. Before, it lowered the case only, and such a name passed.
