@@ -40,6 +40,7 @@ description: >-
   the skills checking-security, checking-data-changes and checking-failure-handling; the
   agents security-reviewer, data-reviewer and failure-reviewer, which start only for a
   change in their paths; the group role reviewers, whose members are the six reviewers; the
+  group role small-change-reviewers, whose one member is code-reviewer; the
   workflow-implement-changes skill, which builds one ticket's planned changes and fixes its
   open findings, one step of the build ledger each, withdraws the demo script of a removed
   demo scenario, loads the skill scripting-demos of the module browser-screens by name after
@@ -61,6 +62,7 @@ description: >-
 roles:
   agents:
     reviewers: many
+    small-change-reviewers: many
     verify-reviewers: many
     walkthrough-reviewers: many
 provides:
@@ -75,6 +77,8 @@ provides:
     # reviewer; replace the globs when a change shows this costs a review.
     reviewers: [code-reviewer, test-reviewer, acceptance-reviewer, security-reviewer,
       data-reviewer, failure-reviewer]
+    # The one reviewer of a change on the fast track.
+    small-change-reviewers: [code-reviewer]
     verify-reviewers: [tamper-reviewer, verification-reviewer]
     walkthrough-reviewers: [walkthrough-reviewer]
 push_checks:
