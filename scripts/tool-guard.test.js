@@ -2283,6 +2283,11 @@ test('a file tool that writes through a link of a home below the working folder 
     };
     assert.equal(homed(path.join(root, 'fresh', 'sub', 'a.ts')), false);
     assert.equal(homed(path.join(root, 'src', `${'a/'.repeat(600)}b.ts`)), false);
+    // The file tools take no path longer than PATH_MAX, so throughHome is read alone for one.
+    const { throughHome } = require(path.join(HOOKS, 'tool-guard.cjs'));
+    const long = path.join(home, 'modules', `${'a/'.repeat(2100)}b.md`);
+    assert.equal(throughHome([long], home, (one) => one), undefined);
+    assert.equal(throughHome([path.join(home, file)], home, (one) => one), path.join(home, file));
     // The file of the source, written by its real path outside the working folder, is not
     // kept: a session that runs with no wall can write what its user can. A walled run, or a
     // run that hides the harness, copies the modules into the home, where the guard keeps them.

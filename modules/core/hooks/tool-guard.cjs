@@ -4235,4 +4235,4 @@ const REASONS = { BACKGROUND, BUILT, MAIN, CRASHED, HOMED, MODED, LINKED, MULTI,
   SCOPED: SCOPED('walkthrough.md'), SCOPED_SHELL: SCOPED_SHELL('walkthrough.md') };
 
 module.exports = { decide, budget, lockedFiles, patchPaths, countsAsWrite, deny, run, reportName,
-  linkedAll, LINKED_MOST, REASONS };
+  linkedAll, LINKED_MOST, throughHome, REASONS };
