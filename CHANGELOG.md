@@ -16,8 +16,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   change, then runs `prove`, `run lint`, `run build` and `freeze small-change`, each with
   `--inputs`; lint and build read their commands from `## Commands` of the proposal. A call
   that is red ends the step as failed and the run with one `run_again` point, "The change
-  did not finish, because <cause>, so the run pushed no build report.", where the cause is
-  "its proof of the kind fails", "its lint check fails" or "its build check fails". After
+  did not finish, because <cause>, so the run pushed no build report." The cause is "the
+  change did not pass the check of the Fast track" for a red `prove`, "its lint check
+  failed" or "its build check failed". For a red `freeze`, it is "a check changed a file
+  after the run committed the change", "a commit of the change did not pass the scan for
+  keys", or the cause of `prove`. After
   the step, `submission-writer` writes the text of the change, `report-build --fast` writes
   the short build report and the outbox file, and the session checks and pushes
   `build-report`. It records no verdict: the review session comes next. No process entry

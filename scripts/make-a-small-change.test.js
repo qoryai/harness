@@ -216,7 +216,8 @@ Reason: only the words that a person reads change.
 | Kind | Command | Result file | Source |
 |---|---|---|---|
 | lint | \`node tool/lint.cjs\` | none | repository: \`package.json:12\` |
-| build | none | none | The repository has no build. |
+| build | ${build ? '\`node tool/build.cjs\` | none | repository: \`package.json:13\`'
+    : 'none | none | The repository has no build.'} |
 | full | \`node tool/runner.cjs\` | \`out/junit.xml\` | repository: \`package.json:14\` |
 `;
 
@@ -228,6 +229,9 @@ const bad = ['src', 'locales'].flatMap((dir) => fs.readdirSync(dir).map((name) =
 for (const file of bad) console.log(file + ': remove FIXME');
 process.exit(bad.length ? 1 : 0);
 `;
+
+// The build tool of the checkout: it fails while a file of locales/ has the word BROKEN.
+const BUILD = LINT.replace("['src', 'locales']", "['locales']").replaceAll('FIXME', 'BROKEN');
 
 const EN = (label) => `{\n  "checkout.go": "${label}"\n}\n`;
 const DE = (label) => `{\n  "checkout.go": "${label}"\n}\n`;
@@ -263,9 +267,10 @@ function listVersion(file, type, number, run) {
 // button and a lint tool in its start commit; a folder of the artifacts that qory pulled at the
 // start, with the proposal of kind and change, approved; a store and an artifact folder; a qory
 // stub; and the input file with the member track, fast-track unless given, the start members
-// and qory.workflow.judges set to false, as the stack entry sets it.
+// and qory.workflow.judges set to false, as the stack entry sets it. With build set, the
+// proposal has a build command.
 function work({ kind = TEXT_KIND, change = 'The label "Go" becomes "OK" in ' +
-  '`locales/en.json` and `locales/de.json`.', track = 'fast-track' } = {}) {
+  '`locales/en.json` and `locales/de.json`.', track = 'fast-track', build = false } = {}) {
   const w = { repo: fresh('repo'), artifacts: fresh('artifacts'), store: fresh('store'),
     start: fresh('start'), bin: fresh('bin') };
   const index = { version: 1, artifacts: [{ type: 'proposal', name: 'main',
@@ -274,7 +279,7 @@ function work({ kind = TEXT_KIND, change = 'The label "Go" becomes "OK" in ' +
   for (const root of [w.artifacts, w.store, w.start]) {
     fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
     fs.mkdirSync(path.join(root, 'proposal/main/v1'), { recursive: true });
-    fs.writeFileSync(path.join(root, 'proposal/main/v1/proposal.md'), proposal(kind, change));
+    fs.writeFileSync(path.join(root, 'proposal/main/v1/proposal.md'), proposal(kind, change, build));
   }
   w.proposal = path.join(w.start, 'proposal/main/v1/proposal.md');
   w.log = path.join(w.bin, 'log');
@@ -322,6 +327,7 @@ exit 9
   delete w.env.QORY_SESSION;
   git(w.repo, w.env, 'init', '-q');
   const files = { 'README.md': 'The shop.\n', '.gitignore': 'out/\n', 'tool/lint.cjs': LINT,
+    'tool/build.cjs': BUILD,
     'locales/en.json': EN('Go'), 'locales/de.json': DE('Los'), 'src/button.py': BUTTON('Go'),
     'src/orders.js': "exports.label = 'Go';\n" };
   for (const [name, text] of Object.entries(files)) writeFile(w, name, text);
@@ -631,7 +637,7 @@ test('a failed proof ends the session: no later check, no report, and one point'
   const built = call('report-build', '--fast', ...I(w));
   assert.equal(built.status, 1, built.out);
   assert.match(built.lines.at(-1), /^Wrote no file: the proof of the kind has 1 finding\.$/);
-  failedEnd(w, call, written, 'its proof of the kind fails');
+  failedEnd(w, call, written, 'the change did not pass the check of the Fast track');
 });
 
 test('a red lint check ends the session after the proof passed', () => {
@@ -643,7 +649,52 @@ test('a red lint check ends the session after the proof passed', () => {
   commitChange(w, 'Change the label "Go" to "OK"');
   const ran = checks(w, call);
   assert.deepEqual(ran.map(([verb, got]) => [verb, got.status]), [['prove', 0], ['run lint', 1]]);
-  failedEnd(w, call, written, 'its lint check fails');
+  failedEnd(w, call, written, 'its lint check failed');
+});
+
+test('a red build check ends the session after lint passed', () => {
+  const w = work({ build: true });
+  const call = session(w);
+  assert.equal(begin(w, call).status, 0);
+  const written = changed(w, call, [['locales/en.json', EN('OK BROKEN')],
+    ['locales/de.json', DE('OK BROKEN')]]);
+  commitChange(w, 'Change the label "Go" to "OK"');
+  const ran = checks(w, call);
+  assert.deepEqual(ran.map(([verb, got]) => [verb, got.status]), [['prove', 0], ['run lint', 0],
+    ['run build', 1]]);
+  assert.match(ran[2][1].lines.at(-1), /^Ran build on [0-9a-f]{12}: red\.$/);
+  failedEnd(w, call, written, 'its build check failed');
+});
+
+test('a red freeze ends the session with the cause of its lines', () => {
+  // A check wrote a file after the commit: freeze proves nothing, and prints a fix that the
+  // session does not do.
+  const stray = work();
+  let call = session(stray);
+  assert.equal(begin(stray, call).status, 0);
+  let written = changed(stray, call, [['locales/en.json', EN('OK')],
+    ['locales/de.json', DE('OK')]]);
+  commitChange(stray, 'Change the label "Go" to "OK"');
+  writeFile(stray, '.lintcache', 'cache\n');
+  let ran = checks(stray, call);
+  assert.deepEqual(ran.map(([verb, got]) => [verb, got.status]), [['prove', 0], ['run lint', 0],
+    ['run build', 0], ['freeze small-change', 1]]);
+  assert.equal(ran[3][1].lines[0], 'Commit the change, then freeze again.');
+  failedEnd(stray, call, written, 'a check changed a file after the run committed the change');
+  // A key in a text that the product shows passes the proof, and the scan of freeze finds it.
+  const key = work();
+  call = session(key);
+  assert.equal(begin(key, call).status, 0);
+  const label = `OK ghp_${'A1b2C3d4E5'.repeat(4)}`;
+  written = changed(key, call, [['locales/en.json', EN(label)], ['locales/de.json', DE(label)]]);
+  commitChange(key, 'Change the label "Go" to "OK"');
+  ran = checks(key, call);
+  assert.deepEqual(ran.map(([verb, got]) => [verb, got.status]), [['prove', 0], ['run lint', 0],
+    ['run build', 0], ['freeze small-change', 1]]);
+  assert.match(ran[3][1].lines.find((line) => line.startsWith('Scanned ')),
+    /^Scanned 1 commit since [0-9a-f]{12} for keys: 2 findings\.$/);
+  assert.match(ran[3][1].lines.at(-1), /: 0 findings\.$/);
+  failedEnd(key, call, written, 'a commit of the change did not pass the scan for keys');
 });
 
 test('no picture of a page can be taken on the fast track yet, and the session goes on', () => {

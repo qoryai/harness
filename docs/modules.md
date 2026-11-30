@@ -4183,9 +4183,18 @@ verdict, because the review session judges the round. In this order:
 
 A red call of step 7 ends the step as failed and the run with one `run_again` point, the
 line of "Failures" of `running-a-workflow` for any other case: "The change did not finish,
-because <cause>, so the run pushed no build report." The cause is "its proof of the kind
-fails" for `prove` and `freeze`, "its lint check fails" or "its build check fails". The
-session starts no agent again, writes no text of the change and no report, and the commit
+because <cause>, so the run pushed no build report." The cause is:
+
+- a red `prove`: "the change did not pass the check of the Fast track";
+- a red `run lint`: "its lint check failed";
+- a red `run build`: "its build check failed";
+- a red `freeze` whose first line is "Commit the change, then freeze again.": "a check
+  changed a file after the run committed the change";
+- a red `freeze` whose line "Scanned ... for keys:" has 1 finding or more: "a commit of the
+  change did not pass the scan for keys";
+- any other red `freeze`: the cause of `prove`.
+
+The session starts no agent again, writes no text of the change and no report, and the commit
 stays on the branch. qory's scope check stops the push of a commit that fails the proof.
 The session ends with the line of the pushed version, such as "The run pushed version 1 of
 the build report."

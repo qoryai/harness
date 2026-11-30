@@ -106,10 +106,21 @@ Run `step end small-change failed --report <file>`, with the report of the devel
 commit of the step stays on the branch.
 
 End as "Failures" of `running-a-workflow` lists, with its line of the case "Any other case",
-where the work is "The change" and the cause is the red call in one clause: "its proof of
-the kind fails" for `prove` and `freeze`, "its lint check fails" for `run lint`, and "its
-build check fails" for `run build`. Write each line that the red call printed in your output
-before the last line.
+where the work is "The change" and the cause is one of these clauses:
+
+- a red `prove`, whatever it printed: "the change did not pass the check of the Fast track";
+- a red `run lint`: "its lint check failed";
+- a red `run build`: "its build check failed";
+- a red `freeze` whose first line is "Commit the change, then freeze again.": "a check
+  changed a file after the run committed the change";
+- a red `freeze` whose line "Scanned ... for keys:" ends with 1 finding or more: "a commit
+  of the change did not pass the scan for keys";
+- any other red `freeze`: the clause of `prove`;
+- a session with no commit and no open finding: "the session changed no file".
+
+Write each line that the red call printed in your output before the last line. A red line
+may print a fix, such as "Commit the change, then freeze again.": this workflow has one
+attempt, so run no call of the step again.
 
 ## The submission
 
