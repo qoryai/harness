@@ -2591,13 +2591,18 @@ test('a lock new only in commands passes only with all four of the relock rule',
   const make = () => relockRoot(old);
   const relock = twoLock(1);
   assert.deepEqual(both(make, relock).map((one) => one.status), [0, 0]);
-  const stopped = (doc, why) => {
-    for (const result of both(make, doc)) assert.equal(result.status, 1, `${why}: ${result.out}`);
+  // Each lock is stopped by the rule that it breaks, with its first line, so that no other
+  // rule hides a relock rule that lets it pass.
+  const stopped = (doc, why, line = ASK) => {
+    for (const result of both(make, doc)) {
+      assert.equal(result.status, 1, `${why}: ${result.out}`);
+      assert.equal(result.lines[0], line, `${why}: ${result.out}`);
+    }
   };
   // 1. Another criteria version is no relock.
   const version = clone(relock);
   version.criteria.version = 2;
-  stopped(version, 'criteria version');
+  stopped(version, 'criteria version', 'Set /criteria/version of acceptance-lock.json to 1.');
   // 2. A check dropped, or a check added, is no relock.
   const dropped = clone(relock);
   dropped.checks.pop();
