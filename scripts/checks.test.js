@@ -7102,6 +7102,7 @@ test('plugin: each start path of a composed harness finds its home', () => {
       // A QORY_HARNESS_HOME of another home changes nothing.
       assert.equal(withHome(decoy, () => homeFrom(script)), home, `${runtime}: ${place}`);
     }
+    assert.ok(fs.existsSync(path.join(home, PUSH)), runtime);
     assert.equal(homeFrom(path.join(home, PUSH)), home, runtime);
     assert.equal(homeFrom(path.join(home, 'modules', 'core', CHECKS)), home, runtime);
   }
@@ -7117,7 +7118,10 @@ test('plugin: a home with copies of the modules is found from each start path', 
     const scripts = [path.join(home, 'codex', CHECKS), path.join(home, CHECKS),
       path.join(home, 'modules', 'core', CHECKS)];
     if (stack === 'software') scripts.push(path.join(home, PUSH));
-    for (const script of scripts) assert.equal(homeFrom(script), home, `${stack}: ${script}`);
+    for (const script of scripts) {
+      assert.ok(fs.existsSync(script), `${stack}: ${script}`);
+      assert.equal(homeFrom(script), home, `${stack}: ${script}`);
+    }
   }
 });
 
@@ -7238,6 +7242,33 @@ test('plugin: the Codex home of a walled run finds the home in qory-harness-home
   assert.equal(homeFrom(script), null);
   fs.renameSync(file, path.join(root, 'moved-link'));
   fs.writeFileSync(file, `${home}${' '.repeat(5000)}`);
+  assert.equal(homeFrom(script), null);
+});
+
+// qory-harness-home holds an absolute path of at most 4096 bytes, and ends the search even when
+// it leads to no home and a home lies above it.
+test('plugin: qory-harness-home holds an absolute path and ends the search', () => {
+  const { home } = composedHome({ harness: true, stack: 'software', outside: true });
+  const codex = path.join(home, 'codex-home');
+  fs.cpSync(path.join(home, 'codex', 'skills'), path.join(codex, 'skills'),
+    { recursive: true, dereference: true });
+  const script = path.join(codex, CHECKS);
+  const file = path.join(codex, 'qory-harness-home');
+  // A path padded with / up to the size limit, the line break included, is the home.
+  const padded = (bytes) => `${home}${'/'.repeat(bytes - home.length - 1)}`;
+  fs.writeFileSync(file, `${padded(4096)}\n`);
+  assert.equal(fs.statSync(file).size, 4096);
+  assert.equal(homeFrom(script), padded(4096));
+  fs.writeFileSync(file, `${padded(4097)}\n`);
+  assert.equal(fs.statSync(file).size, 4097);
+  assert.equal(homeFrom(script), null);
+  // A relative path gives no home, even one that leads to the home from the working folder.
+  const relative = path.relative(process.cwd(), home);
+  assert.ok(!path.isAbsolute(relative));
+  fs.writeFileSync(file, `${relative}\n`);
+  assert.equal(homeFrom(script), null);
+  // A file that leads to no home ends the search: the walk does not go on to the home above.
+  fs.writeFileSync(file, `${codex}\n`);
   assert.equal(homeFrom(script), null);
 });
 
