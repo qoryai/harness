@@ -19,6 +19,9 @@ the checks script of `running-a-workflow`. Run each call of `preflight` and `dem
 tool timeout of at least 600 s, as "Tool timeouts" of `running-checks` states, and run no other
 command in the same call.
 
+Give the line "Working folder: read" at each start of `check-reviewer`, whatever its reason:
+the checkout is the target also of a run whose input file has no `target`.
+
 The last line of `demo check` that starts with "Write the demo script of" lists the
 scenarios with no script, in the order to script them, and shows the version `<S>` of the
 demo scenarios that they come from. `<scenarios>` is the file
@@ -117,23 +120,24 @@ version; do this only for a script that this session wrote and still has as a fi
      starts. When another `starts` exits with 1, run `step end <step> failed`, and end as
      "Failures" lists. Then start
      ${qory:agents/check-reviewer} in the foreground, as "Starting agents" of
-     `running-a-workflow` lists, with the input file's path, `<folder>`, the run's number,
-     the notes, the path of `<scenarios>`, the path `<folder>/.demo/<id>.json` of the new
-     script, and the path of the report file. When `<step>` is `script:<id>`, add the line
-     "Review the first demo script" and `<id>`. For a correction, add the line "Review the
-     change to a demo script" and the path of the script that passed. Write its text report
-     to `<folder>/.reports/check-reviewer-<n>.md`, and check it, as "Check each report"
-     lists. With `blocked`, run `step end <step> failed`, and end as "Failures" lists. Then
-     run the same call of `step end` again for the report file, as "The build ledger" lists,
-     and do no step 6 to 9 while it prints a line that starts with "Start check-reviewer" or
-     "Fix the blocking findings". With `changes-needed` and only non-blocking findings in
-     its report file, after a `starts` of `implement-changes-<n>-check-reviewer 3` in this
-     follow printed "This is the last start.", no start of the 3 is left: start no author,
-     and go on to step 6 with the script as it was reviewed. Only the line of that `starts`
-     counts; the `starts` of a first review prints "This is the last start." every time. A
-     session that started again after a lost session cannot see whether that line was
-     printed, so it starts the author as before. Step 10 then ends the step `done` with the
-     sha256 of that script, and the report of that sha256 has those findings. With any other
+     `running-a-workflow` lists, with the input file's path, `<folder>`, the line "Working
+     folder: read", the run's number, the notes, the path of `<scenarios>`, the path
+     `<folder>/.demo/<id>.json` of the new script, and the path of the report file. When
+     `<step>` is `script:<id>`, add the line "Review the first demo script" and `<id>`. For
+     a correction, add the line "Review the change to a demo script" and the path of the
+     script that passed. Write its text report to `<folder>/.reports/check-reviewer-<n>.md`,
+     and check it, as "Check each report" lists. With `blocked`, run
+     `step end <step> failed`, and end as "Failures" lists. Then run the same call of
+     `step end` again for the report file, as "The build ledger" lists, and do no step 6 to
+     9 while it prints a line that starts with "Start check-reviewer" or "Fix the blocking
+     findings". With `changes-needed` and only non-blocking findings in its report file,
+     after a `starts` of `implement-changes-<n>-check-reviewer 3` in this follow printed
+     "This is the last start.", no start of the 3 is left: start no author, and go on to
+     step 6 with the script as it was reviewed. Only the line of that `starts` counts; the
+     `starts` of a first review prints "This is the last start." every time. A session that
+     started again after a lost session cannot see whether that line was printed, so it
+     starts the author as before. Step 10 then ends the step `done` with the sha256 of that
+     script, and the report of that sha256 has those findings. With any other
      `changes-needed`, do "Start the author again", with each finding quoted; the review of
      the fixed script has the 3 starts of the corrections. While a start of the 3 is left, a
      non-blocking finding needs a fix and a later review too. Step 10 needs the review of

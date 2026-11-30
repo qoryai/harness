@@ -14,6 +14,7 @@ const {
   NOTES_FOLDER, READ_HEADING, readRecord, recordPath, runKey, safeName,
 } = require('../lib/notes.cjs');
 const { hasTarget } = require('../lib/run-target.cjs');
+const { pluginHome } = require('../lib/plugin.cjs');
 const { changed } = require('./panel.cjs');
 
 // A start gets at most this many role notes. The value is fixed by the harness, so that no
@@ -188,10 +189,11 @@ function notesFile(agent, attached, left, bodies) {
 function notes(io, agent, { file, tree = false, inputs } = {}) {
   let target = null;
   if (tree) target = inputs === undefined || hasTarget(path.resolve(io.cwd, inputs));
-  const home = io.env.QORY_HARNESS_HOME;
   const files = file !== undefined || target === true;
+  const home = files ? pluginHome(io.plugin) : null;
   if (!home && files) {
-    throw new Missing('Run notes in a session that qory launched: QORY_HARNESS_HOME is not set.');
+    throw new Missing('Run notes in a session that qory launched: this checks.cjs is in no ' +
+      'harness home.');
   }
   const index = files ? readIndex(home) : [];
   const roles = index.length > 0 ? rolesOf(home, agent) : [];

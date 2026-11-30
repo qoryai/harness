@@ -18,7 +18,7 @@ module.exports = (lib) => {
   // homeOf returns the harness home of plugin, a plugin folder, as pluginHome finds it, or
   // null with no plugin folder or no home. It reads no QORY_HARNESS_HOME, so a call cannot
   // set the roles.json that the checks read: a check in a session, end --offline and the tool
-  // guard all take the home that the path of their script is in.
+  // guard all take the home that pluginHome finds from the path that started their script.
   function homeOf(plugin) {
     return plugin ? pluginHome(plugin) : null;
   }

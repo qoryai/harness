@@ -17,6 +17,9 @@
 // With --inputs, a file without either member exits 3, as one without harness_extensions
 // does: qory writes both in every run. Without --inputs, the base is --base, and the build
 // plan comes from --artifacts, else from the artifact folder of the session.
+// The member track beside qory is the track of the work item, which Qory Apiary sets for a
+// Build run, such as fast-track. No agent can write inputs.json, so the fast track counts only
+// by this member (lib/plan.cjs). Without --inputs, or without the member, the track is null.
 'use strict';
 
 const fs = require('node:fs');
@@ -59,18 +62,20 @@ module.exports = (lib) => {
   const fault = (why) => new Missing('Give --inputs the inputs.json that qory wrote for the run.',
     [`${why}, so the start of the run is unknown.`]);
 
-  // readStart returns { commits, artifacts } of the file inputs, the path of --inputs from
-  // the folder cwd, or of none when inputs is undefined. commits is the list start_commits,
-  // each { path, commit }, without the entries of read targets, read_only true: no verb
-  // commits there, so a folder of a read target is no checkout of the run. artifacts is
-  // start_artifacts, null when it is "": the run has no store, as in a person's run. Both are
-  // null without inputs. A file without a member or with a bad one, such as a read_only that
-  // is not true or false, throws Missing. No line shows a secret value of env.
+  // readStart returns { commits, artifacts, track } of the file inputs, the path of --inputs
+  // from the folder cwd, or of none when inputs is undefined. commits is the list
+  // start_commits, each { path, commit }, without the entries of read targets, read_only
+  // true: no verb commits there, so a folder of a read target is no checkout of the run.
+  // artifacts is start_artifacts, null when it is "": the run has no store, as in a person's
+  // run. Both are null without inputs. track is the member track when it is a text, else
+  // null. A file without a member of qory or with a bad one, such as a read_only that is not
+  // true or false, throws Missing. No line shows a secret value of env.
   function readStart(cwd, inputs, env) {
-    if (inputs === undefined) return { commits: null, artifacts: null };
+    if (inputs === undefined) return { commits: null, artifacts: null, track: null };
     const got = extensions.readQory(cwd, inputs, env);
     if (got.problem) throw fault(got.problem);
     const { qory } = got;
+    const track = typeof got.track === 'string' ? got.track : null;
     if (got.qory === undefined) {
       throw fault('inputs.json has no member qory, which qory writes');
     }
@@ -98,11 +103,11 @@ module.exports = (lib) => {
       }
       return { path: entry.path, commit: entry.commit, read: entry.read_only === true };
     }).filter((entry) => !entry.read).map(({ path: where, commit }) => ({ path: where, commit }));
-    if (qory.start_artifacts === '') return { commits, artifacts: null };
+    if (qory.start_artifacts === '') return { commits, artifacts: null, track };
     if (typeof qory.start_artifacts !== 'string' || !path.isAbsolute(qory.start_artifacts)) {
       throw fault('qory.start_artifacts in inputs.json is not an absolute path');
     }
-    return { commits, artifacts: qory.start_artifacts };
+    return { commits, artifacts: qory.start_artifacts, track };
   }
 
   // startOnly throws Missing in a run, with QORY_RUN_ID set and no --inputs, the undefined
@@ -125,7 +130,8 @@ module.exports = (lib) => {
 
   // planIo returns io with the artifact folder that readPlan reads the build plan from: the
   // folder of artifacts, the --artifacts argument, else start.artifacts, else io as it is.
-  // Both, when their real paths differ, exit 3. pinned marks such a folder for readPlan.
+  // Both, when their real paths differ, exit 3. pinned marks such a folder for readPlan, and
+  // track is start.track, the track of the run.
   function planIo(io, artifacts, start) {
     const given = artifacts === undefined ? null : path.resolve(io.cwd, artifacts);
     if (given && start.artifacts &&
@@ -144,7 +150,7 @@ module.exports = (lib) => {
           [`${where(given, io.env)} is no folder.`])
         : fault(`its qory.start_artifacts, ${where(folder, io.env)}, is no folder`);
     }
-    return { ...io, artifacts: [found], pinned: true };
+    return { ...io, artifacts: [found], pinned: true, track: start.track };
   }
 
   // baseOf returns the full id of the base of verb in the checkout work, a git.checkout, or

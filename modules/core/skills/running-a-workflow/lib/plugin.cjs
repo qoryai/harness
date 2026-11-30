@@ -23,23 +23,50 @@ function pluginFolders(plugin) {
   return folders;
 }
 
-// The most folders above the plugin folder that pluginHome tries.
+// The most folders above the start folder that pluginHome tries.
 const HOME_LEVELS = 6;
 
-// pluginHome returns the harness home of plugin, a plugin folder, or null. plugin is the folder
-// that pluginFolder takes from the path that started the script, so it is in the home that qory
-// composed for the session. pluginHome tries plugin, then each folder above it, up to
-// HOME_LEVELS of them. It takes path.dirname of the path, with no realpath, because qory links
-// each module and skill of a home to its source, and the real path of the source is in no home.
-// The first folder that holds modules as a folder, not a link, with
-// modules/core/qory-module.yaml a regular file, is the home: <home>/modules/<module>,
-// <home>/claude/plugin, <home>/codex and the plugin folder below <home>/copilot all find it. The
-// module links below modules count, so qory-module.yaml is read through the link of core.
-// pluginHome reads no variable, such as QORY_HARNESS_HOME, and nothing in the working folder.
+// pluginHome returns the harness home of plugin, the plugin folder that pluginFolder takes
+// from the path that started the script, or null. It walks up one path, with no second start:
+// - When the real path of plugin/skills/running-a-workflow, the skill folder of this script,
+//   lies in another plugin folder than the real path of plugin, the walk starts from that
+//   other plugin folder. Each skill in .agents/skills of the checkout is a link to
+//   <home>/skills, and .claude/skills and .gemini/skills are links to a folder of the home,
+//   so that walk is in the home. It takes the real path of the folder, not of checks.cjs: in
+//   a home with linked modules, the file is a link into the module's source, and the folder
+//   is real in the home.
+// - Else the walk starts from plugin as it was started, such as <home>/claude/plugin,
+//   <home>/codex, the plugin folder below <home>/copilot, or <home>/modules/<module>, where a
+//   push check and the tool guard start. modules/<module> is a copy of the module or a link
+//   to its source.
+// The walk tries the start and up to HOME_LEVELS folders above it. It skips a folder that is
+// a link, such as a linked module, and reads nothing in it. A real folder with a .git entry
+// ends the walk, so it never goes up out of a checkout. The first folder that isHome accepts
+// is the home; when the walk finds none, there is none. pluginHome reads no variable, such
+// as QORY_HARNESS_HOME. A session can still change what the walk reads: a skill link in the
+// checkout, or the root of the Codex home of a walled run, where qory copies the skills with
+// no home above them. The checks that a session starts are no boundary against it.
 function pluginHome(plugin) {
-  let folder = plugin;
+  let real = null;
+  let started = null;
+  try {
+    const skill = fs.realpathSync(path.join(plugin, 'skills', 'running-a-workflow'));
+    real = path.dirname(path.dirname(skill));
+    started = fs.realpathSync(plugin);
+  } catch {
+    // No skill folder: the walk from plugin.
+  }
+  return walk(real && started && real !== started ? real : plugin);
+}
+
+// walk returns the first home from start, or null when the walk finds none.
+function walk(start) {
+  let folder = start;
   for (let level = 0; level <= HOME_LEVELS; level += 1) {
-    if (isHome(folder)) return folder;
+    if (!isLink(folder)) {
+      if (holds(folder, '.git')) return null;
+      if (isHome(folder)) return folder;
+    }
     const parent = path.dirname(folder);
     if (parent === folder) return null;
     folder = parent;
@@ -47,12 +74,38 @@ function pluginHome(plugin) {
   return null;
 }
 
+// isLink returns whether folder is a link.
+function isLink(folder) {
+  try {
+    return fs.lstatSync(folder).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
+// holds returns whether folder has an entry name of any type, a link included.
+function holds(folder, name) {
+  try {
+    fs.lstatSync(path.join(folder, name));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// The names of the configuration file of qory, which a harness source or a fork has, and qory
+// writes in no home.
+const CONFIG_FILES = ['qory.yaml', 'harness.yaml'];
+
 // isHome returns whether folder holds modules as a folder, not a link, and
-// modules/core/qory-module.yaml as a regular file.
+// modules/core/qory-module.yaml as a regular file, and has no file of CONFIG_FILES. The read of
+// qory-module.yaml follows the link that qory makes at modules/core to the module's source,
+// as any read of a path below a link does.
 function isHome(folder) {
   try {
     return fs.lstatSync(path.join(folder, 'modules')).isDirectory() &&
-      fs.statSync(path.join(folder, 'modules', 'core', 'qory-module.yaml')).isFile();
+      fs.statSync(path.join(folder, 'modules', 'core', 'qory-module.yaml')).isFile() &&
+      !CONFIG_FILES.some((name) => holds(folder, name));
   } catch {
     return false;
   }

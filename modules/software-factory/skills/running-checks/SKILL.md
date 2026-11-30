@@ -24,7 +24,7 @@ script as the section "Checks" of `running-a-workflow` describes, with these for
 <skill folder>/checks.cjs diff --from <commit>
 <skill folder>/checks.cjs probe <patch> targeted <path> [--inputs <path>]
     [--artifacts <folder>]
-<skill folder>/checks.cjs prove [--inputs <path>] [--base <commit>] [--artifacts <folder>]
+<skill folder>/checks.cjs prove --inputs <path> [--base <commit>] [--artifacts <folder>]
 <skill folder>/checks.cjs revert-attempt --base <commit>
 <skill folder>/checks.cjs preflight [--inputs <path>] [--artifacts <folder>]
 <skill folder>/checks.cjs film <id> [--inputs <path>] [--artifacts <folder>]
@@ -53,7 +53,7 @@ Both start members are required: with `--inputs`, a file without `qory.start_com
 writes").
 
 `--artifacts <folder>` is the folder of the pulled build plans, for a call with no
-`--inputs`, such as qory's push step; in a run, give none, as `--inputs` has the folder.
+`--inputs`; qory's push step gives both. In a run, give none, as `--inputs` has the folder.
 `--plan` checks against the Files of every deliverable.
 
 In a run, give no `--base`: one that differs from the start commit exits 3. For a
@@ -75,11 +75,13 @@ the path of a test file.
 If the run started with no build plan, its folder lists none. Then `scope` and `freeze`
 count every changed path as outside, and exit 1 with "Push a build plan before you change
 files". An uncommitted path under `.qory` counts as none, as with a build plan, and a path
-under `.qory` in one of your commits is outside. With no changed path, they pass.
+under `.qory` in one of your commits is outside. With no changed path, they pass. On the
+fast track, `freeze` proves your commits in place of that check: see "The proof of the fast
+track". On the fast track, give `--inputs`, or `freeze` judges the change by the build plan.
 
 Before qory pushes, it runs `scope --plan` on a clean copy of your commits, outside your
-container, with the start commit and the build plan that it pulled. A commit with a path
-outside the Files of the build plan, or with a key, stops the push.
+container, with a copy of `inputs.json`, the start commit and the build plan that it pulled.
+A commit with a path outside the Files of the build plan, or with a key, stops the push.
 
 Run each verb as the user that owns the checkout. With git 2.32 or later, the script reads
 no global or system git config (an older git reads `~/.gitconfig`), so the script reads no
@@ -398,11 +400,18 @@ isolation needs another user or a mount namespace.
 
 ## The proof of the fast track
 
-`prove` is the one entry point of the proof of a fast-track run: three calls run it.
-qory's push step runs `scope --plan` before the first push, and when the proposal in its
-folder is on the fast track, `scope --plan` proves the commits against the kind of `##
-Track` in place of the Files of a build plan; a failed proof exits 1 and stops every push.
-`check pull-request` and the end check run it in your session, and `prove` runs it by hand.
+The run is on the fast track only when `track` in `inputs.json` is `fast-track` and `##
+Track` of the approved proposal has a kind. Qory Apiary sets `track`, and you cannot
+change it. Without `--inputs`, with no `track` or with another value, the run is on the
+standard track, and the build plan counts.
+
+`prove` is the one entry point of the proof of a fast-track run. qory's push step runs
+`scope --plan` before the first push, and on the fast track `scope --plan` proves the
+commits against the kind of `## Track` in place of the Files of a build plan; a failed
+proof exits 1 and stops every push. `freeze` runs the same check in your session: it commits
+nothing on the fast track, so commit your change first, and an uncommitted change exits 1
+with "Commit the change, then freeze again." `check pull-request` and the end check run it
+in your session, and `prove` runs it by hand.
 The start commit is `--base`, else `qory.start_commits` of `inputs.json`: pass the
 `--inputs` path of the prompt, and no other `--base`. Run `prove` after your last commit.
 With the parsers missing from your machine, `check` and `end` write one line on stderr,
