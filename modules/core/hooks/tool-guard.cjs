@@ -1175,20 +1175,25 @@ function plainRedirects(text) {
 
 // zshGroups returns text with each group of zsh in a word, as zshGroup of the reports guard
 // reads it, as its braces: chec(k|x)s as chec{k,x,}s. A ( after =, <, > or $ starts a command
-// of zsh or an array, as in =(ls), <(ls), $(ls) or a=(b), and stays.
+// of zsh or an array, as in =(ls), <(ls), $(ls) or a=(b), and stays. zshCloses finds the ) of
+// each ( in one pass, so that a command of many (, as in a minified script, takes time in its
+// length, not in its square.
 function zshGroups(text) {
-  let out = '';
-  for (let at = 0; at < text.length; at += 1) {
+  if (!text.includes('(')) return text;
+  const closes = reportsGuard.zshCloses(text);
+  const parts = [];
+  let from = 0;
+  for (const at of [...closes.keys()].sort((a, b) => a - b)) {
     const before = text[at - 1];
-    const group = text[at] === '(' && !/[=<>$]/.test(before || '') ? reportsGuard.zshGroup(
-      text, at, before !== undefined && !/[\s;&|()`]/.test(before)) : null;
-    if (group === null) out += text[at];
-    else {
-      out += group.value;
-      at = group.end;
-    }
+    if (at < from || /[=<>$]/.test(before || '')) continue;
+    const group = reportsGuard.zshGroup(text, at,
+      before !== undefined && !/[\s;&|()`]/.test(before), closes);
+    if (group === null) continue;
+    parts.push(text.slice(from, at), group.value);
+    from = group.end + 1;
   }
-  return out;
+  parts.push(text.slice(from));
+  return parts.join('');
 }
 
 // segments returns the simple commands of a shell command and of the text of each shell in

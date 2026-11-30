@@ -542,10 +542,11 @@ function words(command) {
     }
     word = null;
   };
+  const closes = command.includes('(') ? zshCloses(command) : new Map();
   for (let i = 0; i < command.length; i += 1) {
     const ch = command[i];
     const start = i;
-    const group = ch === '(' ? zshGroup(command, i, word !== null) : null;
+    const group = ch === '(' ? zshGroup(command, i, word !== null, closes) : null;
     if (ch === '\\' && command[i + 1] === '\n') {
       i += 1;
     } else if (group !== null) {
@@ -590,6 +591,20 @@ function words(command) {
   return out;
 }
 
+// zshCloses returns the index of the ) of each ( of command that a ) closes before white
+// space, a quote, a backslash, ; & < > $ or a backtick, in one pass, for zshGroup.
+function zshCloses(command) {
+  const closes = new Map();
+  const open = [];
+  for (let at = 0; at < command.length; at += 1) {
+    const ch = command[at];
+    if (/[\s'"\;&<>$`]/.test(ch)) open.length = 0;
+    else if (ch === '(') open.push(at);
+    else if (ch === ')' && open.length) closes.set(open.pop(), at);
+  }
+  return closes;
+}
+
 // zshGroup returns { value, end } for the group of zsh whose ( is at start of command, such as
 // (r|x) in .(r|x)eports, or null for a ( that starts no such group. zsh reads a group in a word
 // as a glob: its | parts are alternatives, and a group at the end of a word can be a qualifier,
@@ -597,28 +612,18 @@ function words(command) {
 // with no white space, quote, backslash, ; & < > or $ in it, and with no $ before it, which
 // starts $( ... ). value is the group as braces with one more alternative that is empty, as
 // {r,x,} for (r|x), so the guard expands it to every name that zsh can match and more; end is
-// the index of its closing ).
-function zshGroup(command, start, inside) {
+// the index of its closing ). closes is zshCloses of command: a caller that reads each ( of a
+// command passes it, so that the reads take time in the length of the command.
+function zshGroup(command, start, inside, closes = zshCloses(command)) {
   if (command[start - 1] === '$') return null;
-  let depth = 0;
-  let value = '';
-  for (let at = start; at < command.length; at += 1) {
-    const ch = command[at];
-    if (/[\s'"\\;&<>$`]/.test(ch)) return null;
-    if (ch === '(') {
-      depth += 1;
-      value += '{';
-    } else if (ch === ')') {
-      depth -= 1;
-      value += ',}';
-      if (depth === 0) {
-        const next = command[at + 1];
-        const glued = next !== undefined && !/[\s;&|<>()]/.test(next);
-        return value === '{,}' || !(inside || glued) ? null : { value, end: at };
-      }
-    } else value += ch === '|' ? ',' : ch;
-  }
-  return null;
+  const end = closes.get(start);
+  if (end === undefined || end === start + 1) return null;
+  const next = command[end + 1];
+  const glued = next !== undefined && !/[\s;&|<>()]/.test(next);
+  if (!(inside || glued)) return null;
+  const value = command.slice(start, end + 1).replace(/\(/g, '{').replace(/\)/g, ',}')
+    .replace(/\|/g, ',');
+  return { value, end };
 }
 
 // The limits of one command: fs.globSync calls, matched paths, milliseconds, units of brace
@@ -1665,7 +1670,7 @@ function safeDecide(call) {
 }
 
 module.exports = { readStdin, readGuardInput, INPUT_REASON, decide, safeDecide, zshGroup,
-  globsChild, braces, runsChecks, withoutRedirect, reportsJson, flat,
+  zshCloses, globsChild, braces, runsChecks, withoutRedirect, reportsJson, flat,
   foldCase,
   REPORTS, HIDDEN_REASON, WRITE_REASON, ENV_REASON, ENV_SHELL_REASON, SHELL_REASON, PATH_REASON, LOOP_REASON, FAILED_REASON,
   SPECIAL_REASON };

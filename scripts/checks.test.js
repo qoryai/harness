@@ -8641,6 +8641,14 @@ test('reports-guard denies a shell command that reaches .reports through a glob,
     'echo $(ls)', '((x=1))']) {
     assert.equal(shell(command), null, command);
   }
+  // A command of many (, as a minified script has, is read in time in its length.
+  for (const command of ['('.repeat(1 << 20), `cat a${'(b'.repeat(1 << 18)}`,
+    `cat ${'a(b|c)'.repeat(1 << 17)}`]) {
+    const start = process.hrtime.bigint();
+    shell(command);
+    const ms = Number(process.hrtime.bigint() - start) / 1e6;
+    assert.ok(ms < 2000, `${command.slice(0, 20)}: ${ms} ms`);
+  }
   // A glob that matches nothing under .reports, a quoted glob character and a $ without .r pass.
   for (const command of ['ls *.md', 'cat */*.md', 'grep -r foo src', 'ls $HOME', 'cat "$HOME/notes.md"',
     `grep '.rep*' a.md`, `awk '{print}' a.md`, '[ -f a.md ] && echo yes', 'ls src/*',
