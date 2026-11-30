@@ -1123,10 +1123,9 @@ test('matrix: it needs a run, the flag --version with a number, and approved cri
   for (const runId of [undefined, '', 7]) {
     const outside = matrix(work({ start: { run_id: runId } }));
     assert.equal(outside.status, 3, outside.out + outside.err);
-    assert.equal(outside.lines[0], 'Run matrix in a run, where QORY_RUN_ID is set.');
+    assert.equal(outside.lines[0], 'Run matrix in a run that qory started.');
   }
-  assert.equal(matrix(work({ home: false })).lines[0], 'Run matrix in a run, where QORY_RUN_ID ' +
-    'is set.');
+  assert.equal(matrix(work({ home: false })).lines[0], 'Run matrix in a run that qory started.');
   assert.ok(!fs.existsSync(path.join(wk.store, 'verification.json')));
   for (const argv of [['matrix'], ['matrix', '--version'], ['matrix', '--version', '0'],
     ['matrix', '--version', 'x'], ['matrix', '1']]) {

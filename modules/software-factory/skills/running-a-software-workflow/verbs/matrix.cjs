@@ -202,7 +202,7 @@ module.exports = (lib) => {
   function run(io, version) {
     const runId = starts.runId(io, 'matrix');
     if (!runId) {
-      throw new Missing('Run matrix in a run, where QORY_RUN_ID is set.\nWithout a run, no ' +
+      throw new Missing('Run matrix in a run that qory started.\nWithout a run, no ' +
         'record of run locked is one that Verify made.');
     }
     const root = artifactFolder(io);
