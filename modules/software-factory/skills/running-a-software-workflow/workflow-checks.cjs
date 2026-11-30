@@ -39,10 +39,11 @@
 // demo script and the pictures of pages, the verb changes, which lists the criteria that
 // changed since the newest acceptance lock and writes .qory/build/changes.json, the verb files,
 // which writes .reports/changed-files.json, the list of the changed files of the pull request
-// that the check of the walkthrough reads, and the verb feedback, which prints the notes that no
+// that the check of the walkthrough reads, the verb feedback, which prints the notes that no
 // run sorted and the points that have not ended, and checks a draft that changes the criteria or
-// the scenarios for the points of one source. It adds the lister tree, the files that git
-// tracks in the working folder, which the verb notes --tree of core reads.
+// the scenarios for the points of one source, and the verb screens, which lists the screen files
+// of a change or of a draft build plan that no demo criterion covers. It adds the lister tree,
+// the files that git tracks in the working folder, which the verb notes --tree of core reads.
 //
 // The verb commands prints the check commands that the composed modules offer for the checkout,
 // which plan-the-build gives the code explorer and the build planner.
@@ -114,7 +115,7 @@ function workflowChecks(core) {
       ...require('./verbs/report-build.cjs')(lib), ...require('./verbs/matrix.cjs')(lib),
       ...require('./verbs/demo.cjs')(lib), ...require('./verbs/film.cjs')(lib),
       ...require('./verbs/changes.cjs')(lib), ...require('./verbs/files.cjs')(lib),
-      ...require('./verbs/feedback.cjs')(lib),
+      ...require('./verbs/feedback.cjs')(lib), ...require('./verbs/screens.cjs')(lib),
       ...require('./verbs/revert-attempt.cjs')(lib),
       ...require('./verbs/commands.cjs')(lib),
     },

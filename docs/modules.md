@@ -366,7 +366,8 @@ The optional `screens` lists the surfaces that are screens, the parts of the pro
 people see: at least one surface name, each once. A surface is a screen when the file of any
 module lists it under `screens`, whichever module's row set the surface of a file. A file
 with no `screens` adds no screen. `surfaces` prints the same lines with or without
-`screens`.
+`screens`. The verb `screens` of `running-a-software-workflow` reads the list, as "The check
+runners" lists.
 
 `surfaces` reads the rules only of the harness home that "The harness home of the checks"
 describes, and none from `QORY_HARNESS_HOME`. With no home, it stops with exit 3.
@@ -5348,6 +5349,36 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   draft over 256 KB, it exits with 1 and the finding "Cut acceptance-criteria.json to at
   most 256 KB." before it reads the draft, with the last line "No part of
   acceptance-criteria.json was checked."
+- `screens --inputs <path> --files <file> | --plan`: lists the screen files that no demo
+  criterion covers. A screen file is a path that the surface rules map to a surface that a
+  module lists under `screens`, as "Surface rules" lists. `--inputs` is the run's
+  `inputs.json`, read as for `scope`.
+  - With `--files`, for a step, the paths are those of the file, read as for `panel`. The
+    build plan is the newest pulled version, read as for `scope`. A screen file is covered
+    when a file cell of the Files of a deliverable is its path, or when a folder cell, which
+    ends in `/`, holds it and a live criterion checked by `Demo: <title>` exists. A file
+    cell covers no file beside it: with `app/a/page.tsx` in the Files, a changed
+    `app/a/new.tsx` is not covered. On the fast track, which has no build plan, no screen
+    file is covered.
+  - With `--plan`, for plan-the-build, the paths are the file cells of the Files of the
+    draft `build-plan.md` at the top of the artifact folder, never of a pulled version. Each
+    screen file needs a live `Demo:` criterion. A folder cell maps to no surface, so the
+    check of a step covers the files below it. `--plan` takes no `--files`.
+
+  The criteria are the version that the check of `build-plan` reads, in the artifact folder
+  of the session. When every screen file is covered, it exits 0 with a line such as "Passed:
+  1 screen file of 3 changed files, each covered by build plan version 2." Else it exits 1
+  and prints "needs a demo criterion for a screen change: <path>" for each screen file that
+  is not covered, with the whole path, at most 20 such lines, then "<n> more screen files
+  with no demo criterion." for the rest, then "Checked <n> screen files against build plan
+  version 2: <n> with no demo criterion." With no file of surface rules, or no module that
+  lists `screens`, it exits 0 with "Check the review for screen changes: no module has rules
+  that find screens." When no rule matches any path, it exits 0 with "Check the review for
+  screen changes: no screen rule matches 4 changed files." A path that no rule matches never
+  makes it exit 1. It exits 3 when `--inputs`, `--files`, the draft, the build plan or the
+  criteria cannot be read, when a Files cell is not a list of paths, and when the session
+  has no harness home, and 2 on wrong arguments. It writes no file. No skill of the harness
+  has a step that runs it.
 - `matrix --version <N>`: writes the draft `verification.json` of Verify, and
   `.reports/matrix-record.json`, to the artifact folder, so that no agent types a state. It
   exits 3 when `QORY_RUN_ID` is not set, because nothing can be pulled, and when the
