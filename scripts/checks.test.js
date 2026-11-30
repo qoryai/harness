@@ -1050,7 +1050,10 @@ test('each workflow outside Explore has its agents read the checkout with no tar
   }
   // A skill is left out only when it gives the line "Destinations:" in place of the checkout.
   assert.ok(exempt.length > 0);
-  for (const name of exempt) assert.ok(skills[name].includes('the line "Destinations:'), name);
+  for (const name of exempt) {
+    assert.ok(skills[name].includes('the line "Destinations:'),
+      `${name}: give the line "Destinations:", or give ${LINE}`);
+  }
   for (const pair of ['workflow-make-mockups designer', 'workflow-write-specs questions-reviewer',
     'workflow-shape-a-ticket questions-writer', 'scripting-demos check-reviewer',
     'workflow-implement-changes `<agent>`', 'workflow-triage-review `<writer>`',

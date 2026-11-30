@@ -807,10 +807,11 @@ when a skill that starts agents gives the line to fewer agents than these rules 
 agent needs the line when its file contains it, or loads a skill that contains it and gives
 it to no agent. The skill needs one sentence that names each such agent, and the line at
 each start of it. A short name, such as "the planner" for `shape-planner`, counts only when
-it fits one such agent of the skill. A workflow that does an item of a section of
-`running-a-workflow` covers the agents that the item starts. The skills of `core` are left
-out, and so is a skill that gives "Working folder: only with a target", as Explore does,
-when it gives the line "Destinations:" in place of the checkout.
+it fits one such agent of the skill. A workflow that does a section of `running-a-workflow`
+covers the agents of that section, and gives the line in each item of "Questions and
+replies" that it does and that starts such an agent. The skills of `core` are left out, and
+so is a skill that gives "Working folder: only with a target", as Explore does; such a skill
+must give the line "Destinations:".
 
 Core's `reading-the-work` and `checking-questions` make the same exception, and so do
 `writing-decisions` and `checking-decisions` for "Today:", and `spec-writer` for when it
