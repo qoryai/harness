@@ -405,15 +405,27 @@ function withoutRedirect(command) {
   return end < text.length - '2>&1'.length ? text.slice(0, end) : text;
 }
 
+// A character of the first word of a command that the shell expands or reads as more than a
+// path, after the quotes around the word and the $QORY_HARNESS_HOME or ~ at its start: a $,
+// as in ${x:=a}, a backtick, a glob character, a brace, a parenthesis, a backslash or a quote.
+const EXPANDS = /[$`*?[\]{}()\\'"]/;
+// An expansion in the other words that can set a variable or run arithmetic, which can change
+// what node runs: ${ with more than a name in it, as in ${x:=a} or ${y:x}, and $[.
+const SETS = /\$\{(?![A-Za-z_][A-Za-z0-9_]*\})|\$\[/;
+
 // checksWord returns the first word of command, after node, as an absolute path with a leading
 // quote, $QORY_HARNESS_HOME or ~ resolved, when the command has no ; & | < > ` $( or line break
-// other than a 2>&1 at its end; else null.
+// other than a 2>&1 at its end, its first word has no other character of EXPANDS, and its other
+// words have no expansion of SETS; else null.
 function checksWord(command, env) {
   const rest = withoutRedirect(command);
-  if (CONTROL.test(rest)) return null;
+  if (CONTROL.test(rest) || SETS.test(rest)) return null;
   const words = rest.split(/\s+/);
   if (words[0] === 'node') words.shift();
-  const first = (words[0] || '').replace(/^(['"])(.*)\1$/, '$2')
+  const bare = (words[0] || '').replace(/^(['"])(.*)\1$/, '$2');
+  const start = /^(?:\$(?:QORY_HARNESS_HOME|\{QORY_HARNESS_HOME\})|~)(?=\/)/;
+  if (EXPANDS.test(bare.replace(start, ''))) return null;
+  const first = bare
     .replace(/^\$(QORY_HARNESS_HOME|\{QORY_HARNESS_HOME\})(?=\/)/, env.QORY_HARNESS_HOME || '\0')
     .replace(/^~(?=\/)/, env.HOME || '\0');
   return path.isAbsolute(first) && !first.includes('\0') ? first : null;
@@ -514,7 +526,8 @@ function ansi(command, start) {
 // a backslash and line break dropped outside single quotes, and the escapes of a $'...' quote
 // decoded; glob is true when the word has a * ? [ or { outside quotes; and tilde is true when
 // the word starts with a ~ outside quotes. Spaces, line breaks and ; & | < > ( ) end a word
-// outside quotes. Other than in $'...', it reads $ and backticks as plain characters.
+// outside quotes, other than a group of zsh, as zshGroup reads it. Other than in $'...', it
+// reads $ and backticks as plain characters.
 function words(command) {
   const out = [];
   let word = null;
@@ -531,8 +544,14 @@ function words(command) {
   for (let i = 0; i < command.length; i += 1) {
     const ch = command[i];
     const start = i;
+    const group = ch === '(' ? zshGroup(command, i, word !== null) : null;
     if (ch === '\\' && command[i + 1] === '\n') {
       i += 1;
+    } else if (group !== null) {
+      begin(start);
+      word.value += group.value;
+      word.glob = true;
+      i = group.end;
     } else if (/[\s;&|<>()]/.test(ch)) {
       end(i);
     } else if (ch === '\\' && i + 1 < command.length) {
@@ -568,6 +587,37 @@ function words(command) {
   }
   end(command.length);
   return out;
+}
+
+// zshGroup returns { value, end } for the group of zsh whose ( is at start of command, such as
+// (r|x) in .(r|x)eports, or null for a ( that starts no such group. zsh reads a group in a word
+// as a glob: its | parts are alternatives, and a group at the end of a word can be a qualifier,
+// as in .rep*(N). A group is one in a word, inside, or one that a character of a word follows;
+// with no white space, quote, backslash, ; & < > or $ in it, and with no $ before it, which
+// starts $( ... ). value is the group as braces with one more alternative that is empty, as
+// {r,x,} for (r|x), so the guard expands it to every name that zsh can match and more; end is
+// the index of its closing ).
+function zshGroup(command, start, inside) {
+  if (command[start - 1] === '$') return null;
+  let depth = 0;
+  let value = '';
+  for (let at = start; at < command.length; at += 1) {
+    const ch = command[at];
+    if (/[\s'"\\;&<>$`]/.test(ch)) return null;
+    if (ch === '(') {
+      depth += 1;
+      value += '{';
+    } else if (ch === ')') {
+      depth -= 1;
+      value += ',}';
+      if (depth === 0) {
+        const next = command[at + 1];
+        const glued = next !== undefined && !/[\s;&|<>()]/.test(next);
+        return value === '{,}' || !(inside || glued) ? null : { value, end: at };
+      }
+    } else value += ch === '|' ? ',' : ch;
+  }
+  return null;
 }
 
 // The limits of one command: fs.globSync calls, matched paths, milliseconds, units of brace

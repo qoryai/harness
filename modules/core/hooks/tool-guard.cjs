@@ -3843,10 +3843,17 @@ function reportPath(call, input, cwd) {
 
 // The folder of the reports of STEP_REVIEWERS in the artifact folder, and that folder in a path
 // or a command, as foldCase reads a name: with U+017F (long s) or the ligature U+FB06 (st), it
-// is that folder on a disk that ignores case. The name of a report is the SHA-256 of what the agent reviewed.
+// is that folder on a disk that ignores case. The name of a report is the SHA-256 of what the
+// agent reviewed.
 const STEP_REPORTS = '.step-reports';
 const STEP_NAME = /(?<![\w.-])\.step-reports(?![\w.-])/;
-const STEP_FOLDER = { test: (text) => STEP_NAME.test(foldCase(text)) };
+// FoldedPattern matches as its pattern does, on the text as foldCase reads it.
+class FoldedPattern extends RegExp {
+  exec(text) {
+    return super.exec(foldCase(String(text)));
+  }
+}
+const STEP_FOLDER = new FoldedPattern(STEP_NAME.source);
 const STEP_REPORT = /^[0-9a-f]{64}\.json$/;
 const STEP_KEPT = 'Leave .step-reports/ to check-reviewer and plan-reviewer.\nEach of them ' +
   'writes only its report there, with Write or with an apply_patch that adds it. ';
