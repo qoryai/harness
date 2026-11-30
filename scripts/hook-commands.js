@@ -109,6 +109,36 @@ function checkHookFiles(hooksDir, commands) {
   return findings;
 }
 
+// The reserved words of the shell: no function replaces them.
+const RESERVED = new Set(['case', 'esac', 'if', 'then', 'else', 'elif', 'fi', 'for', 'while',
+  'until', 'do', 'done', '!', '{', '}']);
+// The shell of a fallback that starts with no variable of the environment, so that no function
+// of the environment reaches it: its quoted text may name a command without a path.
+const CLEAN_SHELL = /\/usr\/bin\/env -i (?:[A-Za-z_][A-Za-z0-9_]*=\S+ )*\/bin\/sh -c '[^']*'/g;
+
+// checkCommandNames returns one finding string for each command of a hook that names its
+// program with no /, as [, test, echo or exit: bash runs a function of its environment, such
+// as BASH_FUNC_echo%%, in place of such a command, and a function can skip the guard. A
+// command starts with a path, as /usr/bin/env, or is a reserved word, such as case. The text
+// that CLEAN_SHELL runs is no command of the hook.
+function checkCommandNames(commands) {
+  const findings = [];
+  for (const { file, command } of commands) {
+    const text = command.replace(CLEAN_SHELL, '/bin/sh');
+    for (const piece of text.split(/;;|&&|\|\||[;|\n()]|(?<![<>])&/)) {
+      const words = piece.trim().split(/\s+/).filter(Boolean);
+      if (words[0] === 'case') continue;
+      while (words.length && RESERVED.has(words[0])) words.shift();
+      if (words.length && !words[0].includes('/') && !/^['"*]*$/.test(words[0])) {
+        findings.push(`${file}: name the command ${words[0]} by its path, or use case.\n` +
+          'bash runs a function of the environment, such as BASH_FUNC_echo%%, in place of a ' +
+          'command with no /, and the function can skip the guard.');
+      }
+    }
+  }
+  return findings;
+}
+
 // check runs every check on the core folder and returns { findings, skipped }, where skipped
 // is the text of a check that did not run, or ''. A missing shellcheck is a finding when
 // required is true.
@@ -124,6 +154,7 @@ function check(core, { required }) {
   }
   findings.push(...checkCommands(commands, { shellcheck }));
   findings.push(...checkHookFiles(path.join(core, 'hooks'), commands));
+  findings.push(...checkCommandNames(commands));
   return { commands, findings, skipped };
 }
 
@@ -139,4 +170,5 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { hookCommands, checkCommands, checkHookFiles, check, hasShellcheck };
+module.exports = { hookCommands, checkCommands, checkHookFiles, checkCommandNames, check,
+  hasShellcheck };
