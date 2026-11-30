@@ -1439,6 +1439,28 @@ test('lock writes each command from the build plan; a lock new only in commands 
     ['lock', file, '--inputs', inputs]);
   exitsWith(pinned, 0);
   assert.equal(readJson(file).checks[0].command, `pnpm vitest ${CHECK_PATH}`);
+  // A relock in a run, whose newest lock is LOCK, while the plan of the artifact folder has
+  // another targeted command than the one of qory.start_artifacts: the check of the draft
+  // reads the plan that lock wrote the commands from, so lock passes and pushes.
+  const relock = path.join(root, 'acceptance-lock.json');
+  writeJson(relock, LOCK);
+  const pushes = () => inRun.calls().filter((one) => one.startsWith('artifact push')).length;
+  const before = pushes();
+  const again = call({ cwd: work, artifacts: [root], env: inRun.env },
+    ['lock', relock, '--inputs', inputs]);
+  exitsWith(again, 0);
+  assert.equal(pushes(), before + 1);
+  const relocked = readJson(relock);
+  assert.equal(relocked.checks[0].command, `pnpm vitest ${CHECK_PATH}`);
+  // The push check judges the commands by the plan of the store: it passes when the store
+  // has the plan of the start artifacts, and stops them when it has another.
+  exitsWith(pushed(relocked, { root, plan: PLAN.replace('`npm test --`', '`pnpm vitest`') }), 0);
+  const stale = pushed(relocked, { root, plan: vitest });
+  exitsWith(stale, 1);
+  assert.deepEqual(stale.lines.slice(0, 2), ['Set the command of check 1 of ' +
+    'acceptance-lock.json to the targeted command and its path.', '  With build plan ' +
+    `version 1, the command is "npx vitest run ${CHECK_PATH}", and the check has ` +
+    `"pnpm vitest ${CHECK_PATH}".`]);
 });
 
 test('a lock of a cancelled run counts for nothing: the next lock of the approval passes', () => {

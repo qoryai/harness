@@ -1568,7 +1568,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   path of the check. A kept check is compared with the newest lock without its command.
   A lock that differs from the newest lock only in its commands passes when it has the
   same criteria version and the same checks, and each command is the one the newest build
-  plan builds; any other change needs a new version of a member. The reviewed
+  plan builds; any other change needs a new version of a member. The check that `lock`
+  runs on the draft reads the build plan that `lock` wrote the commands from. The reviewed
   hash of the draft leaves the commands out, as `lock` writes them. Before, the writer wrote
   each command, and a kept check kept the command of the newest lock.
 - `changes` prints "Commands to lock again: <ids>." when a check of the newest lock has a

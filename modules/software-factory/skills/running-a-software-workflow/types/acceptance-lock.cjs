@@ -347,8 +347,11 @@ module.exports = (lib) => {
   // 1. the criteria version of the newest lock, which is the target;
   // 2. the same checks, none dropped and none added;
   // 3. every member other than command as the newest lock has it;
-  // 4. every command the one that the newest build plan of context builds: its targeted
-  //    command, a space, and the path of the check (lockedCommand), as commands holds it.
+  // 4. every command the one that the newest build plan builds: its targeted command, a
+  //    space, and the path of the check (lockedCommand), as commands holds it. In the check
+  //    that lock runs on the draft, the plan is the one that fillLock wrote the commands from,
+  //    context.filled.plan, so lock never stops on what it wrote; any other check reads the
+  //    plan of context. The push check holds the commands to the plan of the store.
   // 1 and 2 are also part of 3, which compares the whole lock but for the commands.
   function relocks(context, data, state) {
     const { newest, target } = state;
@@ -359,7 +362,8 @@ module.exports = (lib) => {
     if (!isObject(doc) || !Array.isArray(doc.checks) || !Array.isArray(data.checks) ||
       doc.checks.length !== data.checks.length) return false;
     if (!isDeepStrictEqual(bare(doc), bare(data))) return false;
-    const plan = context.newest('build-plan', 'build-plan.md');
+    const filled = isObject(context.filled) && 'plan' in context.filled;
+    const plan = filled ? context.filled.plan : context.newest('build-plan', 'build-plan.md');
     const targeted = plan ? lib.commandsOf(plan.text).targeted : null;
     // With no plan, no targeted command, or a path that run targeted does not take, no
     // command is built, so no check matches and nothing passes as a relock.
@@ -577,10 +581,12 @@ module.exports = (lib) => {
   }
 
   // fillLock fills a draft of the lock for lock <file>: the criterion hashes (fillCriteria),
-  // and the command of each check (fillCommands).
+  // and the command of each check (fillCommands). It returns { plan }, the build plan that
+  // fillCommands read, which the check of the draft gets as context.filled (relocks), or
+  // undefined when it read none.
   function fillLock(data, folder, io) {
     fillCriteria(data, folder);
-    fillCommands(data, io);
+    return fillCommands(data, io);
   }
 
   // fillCommands writes into each check of data, a draft of the lock, the command that run
@@ -591,6 +597,7 @@ module.exports = (lib) => {
   // --inputs the one of the artifact folder (lib/start.cjs); in a run, no --inputs or an
   // empty start_artifacts exits 3. A check whose path run targeted does not take, or a plan
   // with no targeted command, keeps the command of the draft, and the push check finds it.
+  // It returns { plan }: the newest build plan of that folder, { number, text }, or null.
   function fillCommands(data, io) {
     if (!io || !isObject(data) || !Array.isArray(data.checks)) return;
     const inputs = io.inputs === null ? undefined : io.inputs;
@@ -603,6 +610,7 @@ module.exports = (lib) => {
       const built = lockedCommand(targeted && targeted.command, check.path);
       if (built !== null) check.command = built;
     }
+    return { plan: plan || null };
   }
 
   // fillCriteria writes criterion_sha256 into each check of data, a draft of the lock, and the

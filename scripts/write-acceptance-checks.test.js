@@ -811,6 +811,47 @@ test('changes and lock read the same build plan in a later session of the run', 
   assert.deepEqual(after.lines, ['No criterion changed since acceptance-lock version 2.']);
 });
 
+test('lock checks its draft with the plan of its start artifacts, and the push with the store', () => {
+  const VERBOSE = 'node check-runner.cjs --verbose';
+  // planIn writes, as version 2 of the build plan in folder, a plan whose targeted command is
+  // VERBOSE.
+  const planIn = (folder) => fs.writeFileSync(path.join(folder, 'build-plan', 'main', 'v2',
+    'build-plan.md'), PLAN.replace('| targeted | `node check-runner.cjs` |',
+    `| targeted | \`${VERBOSE}\` |`));
+  const startOf2 = (next) => JSON.parse(fs.readFileSync(next.inputs, 'utf8')).qory
+    .start_artifacts;
+  const relock = (next, call) => {
+    const draft = path.join(next.artifacts, 'acceptance-lock.json');
+    fs.copyFileSync(path.join(next.artifacts, 'acceptance-lock', 'main', 'v1',
+      'acceptance-lock.json'), draft);
+    // The stub prints every line of the push check, as the test of the stale start says.
+    return session(next, { firstLine: () => {} })('lock', draft, '--inputs', next.inputs);
+  };
+  // The artifact folder has another plan; the start artifacts and the store agree: stored.
+  {
+    const { w, next, call } = relocked();
+    planIn(next.artifacts);
+    const locked = relock(next, call);
+    assert.equal(locked.status, 0, locked.out);
+    assert.equal(locks(w), 2);
+    assert.equal(newest(w, 'acceptance-lock', 'acceptance-lock.json').checks[0].command,
+      `${QUIET} tests/lines.check.cjs`);
+  }
+  // The start artifacts have another plan than the store: the draft check passes, and the
+  // push check stops the commands, so nothing is stored.
+  {
+    const { w, next, call } = relocked();
+    planIn(startOf2(next));
+    const locked = relock(next, call);
+    assert.equal(locked.status, 1, locked.out);
+    assert.deepEqual(locked.lines.slice(0, 2), ['Set the command of check 1 of ' +
+      'acceptance-lock.json to the targeted command and its path.', `  With build plan ` +
+      `version 2, the command is "${QUIET} tests/lines.check.cjs", and the check has ` +
+      `"${VERBOSE} tests/lines.check.cjs".`]);
+    assert.equal(locks(w), 1);
+  }
+});
+
 // guarded returns the answer of the tool guard to a call of tool with args by the main
 // session of next, in its checkout: null when the guard allows it.
 function guarded(next, call, tool, args) {

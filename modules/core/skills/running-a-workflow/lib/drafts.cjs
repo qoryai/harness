@@ -40,11 +40,12 @@ function draftFile(mode, root, file) {
 // is the folder of index.json and the versions, and view is that of Context. def.maxBytes, when
 // set, replaces MAX_BYTES for the files of def. For a file that def.binary(name) accepts, such
 // as a picture, the check reads no byte and checks no size: files maps its name to null.
-// place is { workingFolder, inputs, clone, phraseFiles }. workingFolder is the working folder
-// of the check. inputs is the path of the run's inputs.json, from which Context.extensions
-// reads the extensions. clone is the folder of push --clone, or none. phraseFiles is the list
-// of reply-phrases.json files of the registry, which replyCheck reads with the core list
-// after def.check. phraseFiles is null for points.json,
+// place is { workingFolder, inputs, clone, phraseFiles, filled }. workingFolder is the working
+// folder of the check. inputs is the path of the run's inputs.json, from which
+// Context.extensions reads the extensions. clone is the folder of push --clone, or none.
+// filled is what the fill of the lock of def returned, in the check that lock runs on the
+// draft, or none. phraseFiles is the list of reply-phrases.json files of the registry, which
+// replyCheck reads with the core list after def.check. phraseFiles is null for points.json,
 // which is no type of the registry, and replyCheck then does not run. A call without
 // phraseFiles is a fault of the harness, so that no caller skips the phrases by mistake.
 function checkFiles(mode, root, def, given, home, plugin = null, store = root, view = null,
@@ -59,6 +60,7 @@ function checkFiles(mode, root, def, given, home, plugin = null, store = root, v
   context.workingFolder = place.workingFolder || null;
   context.inputs = place.inputs || null;
   context.clone = place.clone || null;
+  context.filled = place.filled === undefined ? null : place.filled;
   const run = new Run(context);
   const files = new Map();
   const large = new Set();
