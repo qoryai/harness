@@ -284,7 +284,6 @@ module.exports = (lib) => {
     const support = lock.data.support || [];
     // otherCommand returns the finding of a check whose command of the lock is not command,
     // the one that lockedCommand builds, null when it builds none: such a check does not run.
-    // proposed: the lines of this finding.
     const otherCommand = (check, command) => {
       const shown = (text) => quote(secrets.shown(String(text), values));
       let cause = `The lock has ${shown(check.command)}, not ${shown(command)}`;

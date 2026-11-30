@@ -413,7 +413,6 @@ module.exports = (lib) => {
   // of the check (lockedCommand of verbs/run.cjs). The writer of the lock wrote each command,
   // and run locked runs no other. A store with no build plan, or a plan with no targeted
   // command, fails every lock.
-  // proposed: the lines of these findings.
   function commands(run, data) {
     const { context } = run;
     run.did('commands');
@@ -444,7 +443,6 @@ module.exports = (lib) => {
   // It reads the files with lockReader.hashes, which follows no link, and runs nothing. With
   // no clone it finds nothing. A file of a further repository lies outside the clone, so it is
   // missing there.
-  // proposed: the lines of these findings.
   function cloned(run, data) {
     const { clone } = run.context;
     if (!clone) return;
