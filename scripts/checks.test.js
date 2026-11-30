@@ -7135,8 +7135,9 @@ test('plugin: a walk tries the start and 6 folders above it', () => {
 });
 
 // The harness repository, or a fork, as the checkout holds modules/core/qory-module.yaml: the
-// walk from .agents stops at its .git and skips it for its qory.yaml, and a checkout with the
-// modules and no qory.yaml is no home either, for its .git.
+// walk from .agents stops at its .git and skips it for its qory.yaml. A checkout with the
+// modules and no qory.yaml is no home either, for its .git, and the walk does not go on to
+// the home above it.
 test('plugin: a checkout with the modules of a harness is never the home', () => {
   const { spawnSync } = require('node:child_process');
   const { checkout, home } = composedHome({ harness: true });
@@ -7156,6 +7157,8 @@ test('plugin: a checkout with the modules of a harness is never the home', () =>
   fs.cpSync(path.join(plain.source, 'modules'), path.join(plain.checkout, 'modules'),
     { recursive: true });
   fs.renameSync(path.join(plain.checkout, 'qory.yaml'), path.join(plain.root, 'qory.yaml'));
+  fs.cpSync(path.join(plain.source, 'modules'), path.join(plain.root, 'modules'),
+    { recursive: true });
   assert.equal(homeFrom(path.join(plain.checkout, '.agents', CHECKS)), plain.home);
 });
 
