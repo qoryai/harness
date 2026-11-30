@@ -75,8 +75,13 @@
 // file has the same agent and SHA-256. It reads and writes results.json under the lock
 // .reports/results.json.lock, as findings does with its lock.
 //
-// end takes the artifact folder as its argument, and does nothing outside a run, when
-// QORY_RUN_ID is not set, or when the folder does not exist. With points.json, it runs
+// The run: end, lock, lock --verify, notes, report, step and resume take the ID of the run from
+// qory.run_id of inputs.json in the harness home that pluginHome of lib/plugin.cjs finds from
+// the plugin folder (lib/run-id.cjs), never from QORY_RUN_ID. A home with no inputs.json is a
+// session outside a run. With no home, or an inputs.json without run_id, they exit 3.
+//
+// end takes the artifact folder as its argument, and does nothing outside a run, when the
+// harness home has no inputs.json, or when the folder does not exist. With points.json, it runs
 // `work-item show` for the run's id and `artifact pull verdict`, and when the pulled index.json
 // lists a version of verdict that this run wrote, the run has ended: end only compares each
 // draft that the verdict must match, such as the track of proposal.md, with that verdict. Else,
@@ -191,7 +196,7 @@
 // after its front matter, in a code fence, and the instruction to list their names under
 // "Role notes read:" in the report. A role note of more than 256 KB, or with a refused or
 // control character, exits 3. A start for which no role note applies has no notes file. notes
-// records each start in .reports/note-starts.json, under the run that QORY_RUN_ID or begin
+// records each start in .reports/note-starts.json, under the run that the harness home or begin
 // gives, else local: the names that attached and were left out and, with a role note, the
 // notes file and its SHA-256, under the lock .reports/note-starts.json.lock. report adds a
 // mark to the list of its agent when a report passes. report, findings and end --offline
@@ -257,15 +262,15 @@
 // regular file is a finding, and so is a file that does not exist or cannot be read; then
 // lock writes and pushes nothing. lock --verify reads the version of the type that counts:
 // the newest version that no cancelled run wrote (`cancelled` in index.json), or --version
-// <N>, which may not be older than that version. In a run, when QORY_RUN_ID is set, it
-// first runs `<qory> artifact pull <type>` and then `<qory> artifact pull <type> --version
-// <N>`, and compares the SHA-256 of the stored file with index.json, so a store that an
-// agent changed before the call counts for nothing. The agent can change the store and the
-// working folder during the call, so in the session of the run that the lock binds, the
-// verify warns early; the verify of a later run, before any agent of it starts, binds.
-// Outside a run it reads the first artifact folder that exists. Each listed file that is
-// missing, unreadable, a link, no regular file or of another SHA-256 is a finding. With no
-// version that counts, it prints that it verified nothing and exits 0.
+// <N>, which may not be older than that version. In a run, it first runs `<qory> artifact pull
+// <type>` and then `<qory> artifact pull <type> --version <N>`, and compares the SHA-256 of the
+// stored file with index.json, so a store that an agent changed before the call counts for
+// nothing. The agent can change the store and the working folder during the call, so in the
+// session of the run that the lock binds, the verify warns early; the verify of a later run,
+// before any agent of it starts, binds. Outside a run it reads the first artifact folder that
+// exists. Each listed file that is missing, unreadable, a link, no regular file or of another
+// SHA-256 is a finding. With no version that counts, it prints that it verified nothing and
+// exits 0.
 //
 // Output: the findings, at most 50, each on a line that starts with the fix, and lines
 // indented by two spaces after it with the cause and the values. check, push and end, also
@@ -285,15 +290,14 @@
 // included, with the fix and the error on stderr, as `end --offline` does. Only end, fixes,
 // lock, step and resume reach the network, through qory: lock pushes the lock, and lock
 // --verify pulls it in a run. Of the environment, the script passes PATH and the rest to
-// qory, end and lock --verify read QORY_RUN_ID, step and resume read it with QORY_SESSION
-// as the id of the session, panel reads QORY_HARNESS_HOME, lock and lock --verify pass the
-// environment to lock.files and lock.folder of the type, which may read more of it, and the
-// script reads HOME, the home folder, which the check of machine paths reports as a finding
-// when it has two or more parts, such as /home/sam, or is /root. A general folder such as
-// /tmp, or no HOME, adds no refused folder. check, push, end and end --offline pass the
-// extensions of the harness to the check of a type, as Context.extensions of lib/context.cjs
-// reads them: qory.harness_extensions of the inputs.json of the run at the path of --inputs,
-// else .qory/harness-report.json in the working folder.
+// qory, step and resume read QORY_SESSION as the number of the session, panel reads
+// QORY_HARNESS_HOME, lock and lock --verify pass the environment to lock.files and lock.folder
+// of the type, which may read more of it, and the script reads HOME, the home folder, which the
+// check of machine paths reports as a finding when it has two or more parts, such as /home/sam,
+// or is /root. A general folder such as /tmp, or no HOME, adds no refused folder. check, push,
+// end and end --offline pass the extensions of the harness to the check of a type, as
+// Context.extensions of lib/context.cjs reads them: qory.harness_extensions of the inputs.json
+// of the run at the path of --inputs, else .qory/harness-report.json in the working folder.
 'use strict';
 
 const path = require('node:path');

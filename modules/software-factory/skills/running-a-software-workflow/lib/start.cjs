@@ -282,15 +282,11 @@ module.exports = (lib) => {
     return session.folder ? 'step_results' : null;
   }
 
-  // runId returns qory.run_id of inputs.json of the harness home of io, as homeQory reads it
-  // for verb: the ID of the run, which qory writes with the value of QORY_RUN_ID. It returns
-  // null when io has no harness home, the home has no inputs.json, or run_id is no string or
-  // empty, and the verbs then work as outside a run. QORY_RUN_ID counts for nothing, because
-  // an agent can set it on its command.
-  function runId(io, verb) {
-    const qory = homeQory(io, verb);
-    return qory && typeof qory.run_id === 'string' && qory.run_id !== '' ? qory.run_id : null;
-  }
+  // runId returns qory.run_id of inputs.json of the harness home of io for verb, as runId of
+  // the module core (lib/run-id.cjs) reads it: null only for a home with no inputs.json, when
+  // the verbs work as outside a run. No home, or a file without run_id, throws Missing.
+  // QORY_RUN_ID counts for nothing, because an agent can set it on its command.
+  const runId = (io, verb) => lib.runId(io, verb);
 
   // inReview returns the Missing of name, a verb that runs a command from the checkout, such as
   // targeted or probe, in a review session whose inputs.json has member: the session reviews

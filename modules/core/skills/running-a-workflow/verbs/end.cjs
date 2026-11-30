@@ -18,6 +18,7 @@ const { offline, offlineArgs } = require('../lib/offline.cjs');
 const { outboxDrafts } = require('../lib/outbox.cjs');
 const { agentNames } = require('../lib/plugin.cjs');
 const { results } = require('../lib/reports.cjs');
+const { runId } = require('../lib/run-id.cjs');
 const { openQuestions, pointCheck, pointRules, pointsType } = require('../types/points.cjs');
 
 // end lets the session go on after this many failed checks less one; the next one ends the run.
@@ -275,11 +276,12 @@ function keptPoints(root, file, io) {
 }
 
 // end checks the run's drafts and reports when the session tries to end; see the top of the
-// script. It returns the status, the findings and the last line.
+// script. It returns the status, the findings and the last line. The run is the one that runId
+// of lib/run-id.cjs reads from the harness home, never QORY_RUN_ID.
 function end(io, folder) {
-  if (!io.env || !io.env.QORY_RUN_ID) {
-    return { status: 0, findings: [], last: 'Checked nothing: QORY_RUN_ID is not set, so the ' +
-      'session runs outside a run.' };
+  if (!runId(io, 'end')) {
+    return { status: 0, findings: [], last: 'Checked nothing: the session runs outside a run ' +
+      'that qory started.' };
   }
   let root;
   try {

@@ -189,7 +189,7 @@ function notes(io, agent, file) {
   const { attached, left } = choose(index, roles, paths);
   const bodies = attached.map((note) => noteBody(home, note.name));
   const root = artifactFolder(io);
-  const run = runKey(io, root);
+  const run = runKey(io, root, 'notes');
   const store = recordPath(root);
   try {
     fs.mkdirSync(path.dirname(store), { recursive: true });

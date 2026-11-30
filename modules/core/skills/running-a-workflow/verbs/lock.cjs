@@ -40,6 +40,7 @@ const {
 } = require('../lib/base.cjs');
 const { Context } = require('../lib/context.cjs');
 const { checkFiles } = require('../lib/drafts.cjs');
+const { runId } = require('../lib/run-id.cjs');
 
 // A SHA-256 as the lock lists it, and a version number of --version.
 const HASH = /^[0-9a-f]{64}$/;
@@ -473,10 +474,10 @@ function gate(io, def, number, verb) {
 }
 
 // indexOf returns the Context of the index.json of a pull of def in a run, or of the artifact
-// folder outside a run. A failed pull, and a folder with no index.json, exit 3 with the fix to
-// run verb again.
+// folder outside a run, as runId of lib/run-id.cjs reads the run. A failed pull, and a folder
+// with no index.json, exit 3 with the fix to run verb again.
 function indexOf(io, def, verb) {
-  const store = io.env && io.env.QORY_RUN_ID ? pull(io, def.type, null, verb)
+  const store = runId(io, verbName(verb)) ? pull(io, def.type, null, verb)
     : artifactFolder(io);
   const context = new Context(store, 'check', io.home);
   if (!context.index) {
@@ -529,7 +530,7 @@ function readPinned(io, def, number, verb, source) {
     gate(io, def, number, verb);
     if (number !== chosen) {
       throw new Missing(`Report to a member: qory ran ${what}, and ` +
-        `${verb === 'verify' ? 'lock --verify' : verb} was given version ${number}.`,
+        `${verbName(verb)} was given version ${number}.`,
       [`The results of the session are of version ${chosen}, so version ${number} cannot be ` +
         'checked against them.']);
     }
@@ -561,8 +562,12 @@ function readPinned(io, def, number, verb, source) {
   return { version: { number: chosen }, what, number: chosen, data, files, store };
 }
 
+// verbName returns the command of verb in a line: lock --verify for verify, else verb.
+const verbName = (verb) => (verb === 'verify' ? 'lock --verify' : verb);
+
 // readLock reads the version of def that counts, or version number, for verb, a word of the
-// lines, such as `verify` or `run the locked checks`. In a run, it pulls index.json and that
+// lines, such as `verify` or `run the locked checks`. In a run, as runId of lib/run-id.cjs
+// reads it from the harness home, never from QORY_RUN_ID, it pulls index.json and that
 // version first, so a store that an agent changed before the call counts for nothing. The
 // agent can still change the store during the call, so a check that reads it warns early;
 // the verify of a later run on another machine, as Verify runs it, is the one that binds.
@@ -577,7 +582,7 @@ function readLock(io, def, number, verb = 'verify', { pinned = false } = {}) {
   const source = pinned && typeof def.lock.source === 'function' ? def.lock.source(io, verb)
     : null;
   if (source) return readPinned(io, def, number, verb, source);
-  const inRun = Boolean(io.env && io.env.QORY_RUN_ID);
+  const inRun = Boolean(runId(io, verbName(verb)));
   let store = inRun ? pull(io, def.type, null, verb) : artifactFolder(io);
   let context = new Context(store, 'check', io.home);
   if (!context.index) {

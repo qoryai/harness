@@ -28,7 +28,7 @@ function report(io, agent, file) {
   const shape = expected(io.plugin, agent, [io.plugin], io.registry().records);
   const size = fs.statSync(real).size;
   const text = readFile(real, file);
-  const run = runKey(io, root);
+  const run = runKey(io, root, 'report');
   const mine = { file: path.basename(real), sha256: sha256(text) };
   const findings = size > MAX_BYTES
     ? [`Cut the report to at most ${MAX_BYTES / 1024} KB.\nThe report of ${agent} has ${size} ` +
