@@ -2127,16 +2127,16 @@ tool's error. The first line of each reason starts with what to do. The guard de
   as `git mv`, as in `if mv a /tmp; then ...; fi`. A move with an option after a source, as
   in `mv a /tmp -f`, counts as a move of each word, since the `mv` of macOS reads that
   option as a source. A long option takes the next word as its value only by its whole name,
-  or, for the GNU tools, by a start of it that no option without a value shares: so `rsync
-  -a --partial src/ /tmp` is a copy of `src/`, as `--partial` is no `--partial-dir`, and so
-  is `install --strip a /tmp`. `-S` of `install` takes a value on GNU and none on BSD, so
-  the guard reads the word after it as a path too. `xargs`, `parallel` and their other names
-  in the table, as `gxargs`, add sources. A `;` after two backslashes, as in `echo a\\; cp
-  ...`, ends the command, since the first backslash escapes the second. The guard reads a
-  shell command as it does for `.reports/`, so a script that a later call runs still reaches
-  the folder, and so does an archive that `tar`, `unzip` or `ditto` extracts into the
-  artifact folder. On Gemini CLI, Cursor and Copilot CLI no guard protects `.step-reports`,
-  so any agent can write a report there.
+  or, for the GNU tools, by a start of it that no option without a value shares: so
+  `rsync -a --partial src/ /tmp` is a copy of `src/`, as `--partial` is no `--partial-dir`,
+  and so is `install --strip a /tmp`. `-S` of `install` takes a value on GNU and none on
+  BSD, so the guard reads the word after it as a path too. `xargs`, `parallel` and their
+  other names in the table, as `gxargs`, add sources. A `;` after two backslashes, as in
+  `echo a\\; cp ...`, ends the command, since the first backslash escapes the second. The
+  guard reads a shell command as it does for `.reports/`, so a script that a later call runs
+  still reaches the folder, and so does an archive that `tar`, `unzip` or `ditto` extracts
+  into the artifact folder. On Gemini CLI, Cursor and Copilot CLI no guard protects
+  `.step-reports`, so any agent can write a report there.
   Outside a reviewer session the guard does not apply the read-only shell rule of a
   reviewer session to a `-reviewer` agent; its shell is limited only by the other rules of
   the guard. An agent of any other type in a session that is no reviewer's writes as it does
@@ -2146,13 +2146,13 @@ tool's error. The first line of each reason starts with what to do. The guard de
   "Start no agent: report in your text what an agent would do.": the guard limits the files
   that it writes, and an agent that it starts would have no such limit.
   An agent whose file under `modules/<module>/agents/` has a `writes` key writes only the
-  files that the key lists, each a path below the artifact folder, as `writes:
-  walkthrough.md` of `walkthrough-writer`. The guard finds the file by the agent type,
-  `harness:<name>` on Claude Code or a role of the composed home on Codex, so an agent of
-  the project with the same name has no such limit. Write, Edit, MultiEdit and apply_patch
-  of a listed file pass. A write of another file, or through a link, or of a file with a
-  second hard link, gets "Write only <files> in the artifact folder, with Write or
-  apply_patch.", and a shell command that is no read, `apply_patch` in the shell of Codex
+  files that the key lists, each a path below the artifact folder, as
+  `writes: walkthrough.md` of `walkthrough-writer`. The guard finds the file by the agent
+  type, `harness:<name>` on Claude Code or a role of the composed home on Codex, so an agent
+  of the project with the same name has no such limit. Write, Edit, MultiEdit and
+  apply_patch of a listed file pass. A write of another file, or through a link, or of a
+  file with a second hard link, gets "Write only <files> in the artifact folder, with Write
+  or apply_patch.", and a shell command that is no read, `apply_patch` in the shell of Codex
   too, gets "Run only read commands, such as cat or ls, and write <files> with Write or
   apply_patch." When the files make that first line longer than 100 characters, it says
   "Write only the files that your agent file lists under writes, with Write or apply_patch."

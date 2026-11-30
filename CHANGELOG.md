@@ -2488,8 +2488,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the name of its program. `gcp`, `gmv`, `ginstall`, `ditto`, the sources that `find -exec`
   and `xargs` add, a copy after `2>&1`, a copy of `.` or `..`, `-t` in a combined option and
   a wildcard that matches a link reach `.step-reports`. A move of a named file passes in
-  `if` or `while`, before a comment, with a quoted redirect file, in `sh -c` and as `git
-  mv`, where the guard denied it before. A long option with no value, as `--partial` of
+  `if` or `while`, before a comment, with a quoted redirect file, in `sh -c` and as
+  `git mv`, where the guard denied it before. A long option with no value, as `--partial` of
   rsync or `--strip` of install, takes no path as its value, `gxargs` adds sources as
   `xargs` does, and a `;` after two backslashes ends the command.
 - A hard link outside the working folder to a locked file is that file, for the file tools
