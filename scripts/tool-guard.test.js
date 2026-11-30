@@ -1115,6 +1115,18 @@ test('the guard denies a write to a hard link of a locked file, also after the l
   // A read through the link stays allowed.
   assert.equal(one.call(claude('Bash', { command: 'cat notes-b.txt' }, 'harness:implementer')),
     null);
+  // A hard link outside the working folder is the locked file too. A file there with one link,
+  // or with a second link to a file that is not locked, stays open.
+  const outside = next('outside');
+  fs.mkdirSync(outside);
+  fs.linkSync(one.b, path.join(outside, 'b.txt'));
+  fs.writeFileSync(path.join(outside, 'one.txt'), 'x');
+  fs.writeFileSync(path.join(outside, 'two-1.txt'), 'x');
+  fs.linkSync(path.join(outside, 'two-1.txt'), path.join(outside, 'two-2.txt'));
+  locked(path.join(outside, 'b.txt'));
+  firstLine(one.call(claude('Edit', { file_path: path.join(outside, 'b.txt') }, WRITER)),
+    'Leave the locked file as it is');
+  for (const file of ['one.txt', 'two-2.txt', 'fresh.txt']) free(path.join(outside, file));
 });
 
 test('the guard keeps a lifted check locked when a locked support file is the same file', () => {
@@ -1161,6 +1173,12 @@ test('the guard denies a redirect to a brace list of more than one word, as zsh 
     firstLine(guard(claude('Bash', { command }, 'implementer')), start);
   }
   // A brace group of one word, a quoted or escaped brace and no brace write one path.
+  // The file that a brace of one word expands to is the file of the redirect.
+  for (const command of [`echo y > ${CHECK_PATH.replace('.ts', '.{t..t}s')}`,
+    `echo y > ${CHECK_PATH.replace('checks', '{c..c}hecks')}`]) {
+    firstLine(guard(claude('Bash', { command }, 'implementer')), 'Leave the locked file as it is');
+    firstLine(guard(claude('Bash', { command })), 'Leave the locked file as it is');
+  }
   for (const command of ['echo y > notes/{a}.txt', 'echo y > notes/{1..1}.txt',
     'echo y > "notes/{a,b}.txt"', 'echo y > notes/\\{a,b\\}.txt', 'echo y > notes/a.txt',
     'echo {a,b}']) {
@@ -1176,12 +1194,14 @@ test('the guard denies a redirect to a brace list of more than one word, as zsh 
   for (const command of ['cat <<EOF > notes/{a,b}.txt\nx\nEOF',
     `cat <<EOF > out.md\n$(echo y > notes/{a,b}.txt)\nEOF`,
     `cat <<EOF > out.md\nfirst\n$(\n${body.replace('run: x', 'echo y')}\n)\nEOF`,
+    // Arithmetic in ${...} or $[...] can run the command in the value of a variable, so the
+    // lines from there on are read.
+    `cat <<EOF > out.md\nfirst\n\${y:x}\n${body}\nEOF`, `cat <<EOF > out.md\n$[x]\n${body}\nEOF`,
     `bash <<EOF\n${body.replace('run: x', 'echo y')}\nEOF`]) {
     firstLine(guard(claude('Bash', { command }, 'implementer')), start);
   }
-  // The rule is for an agent: the main session passes it, and another rule reads the call.
-  const main = guard(claude('Bash', { command: 'echo y > notes/{a,b}.txt' }));
-  assert.ok(main === null || !main.startsWith(start), main);
+  // The rule reads the main session too.
+  firstLine(guard(claude('Bash', { command: 'echo y > notes/{a,b}.txt' })), start);
 });
 
 test('a write to .qory/build/ is denied, on Claude Code and on Codex', () => {

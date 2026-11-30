@@ -608,6 +608,18 @@ function sameFile(target, locked) {
   }
 }
 
+// linkedFile reports whether full is a file with more than one link. A read that fails for
+// another reason than a missing entry counts as such a file, so that the guard fails closed.
+function linkedFile(full) {
+  charge(1 + (full.length >> 6), true);
+  try {
+    const stat = fs.statSync(full, { throwIfNoEntry: false });
+    return Boolean(stat) && stat.isFile() && stat.nlink > 1;
+  } catch (error) {
+    return !(error && error.code === 'ENOTDIR');
+  }
+}
+
 // walkPath reads full, an absolute path that may contain . and .. parts, as the system does,
 // and returns { real, unsure }. It reads the parts from the top once: it reads a link
 // through to its target and applies a .. to the real path of the folder before it, so
@@ -1410,8 +1422,9 @@ const PLAIN = new Set(['echo', 'ls', 'mkdir', 'true']);
 // tee that reads, because it could run a file that cat or tee writes, or when those lines
 // define a function, which can be named cat.
 // With loose true, the body of a here-document whose end word is not quoted is dropped too,
-// up to the first line that could run a command or hide one: a line with $(, a backtick, a
-// backslash, or a $ at its end. That line and each line after it in the body stay.
+// up to the first line that could run a command or hide one: a line with $(, ${, $[, a
+// backtick, a backslash, or a $ at its end, since arithmetic in ${...} or $[...] can run the
+// command in the value of a variable. That line and each line after it in the body stay.
 function dropBodies(command, loose = false) {
   if (!command.includes('<<')) return command;
   const kept = [];
@@ -1425,7 +1438,7 @@ function dropBodies(command, loose = false) {
       const one = pending[head];
       const { end, dash } = one;
       if ((dash ? line.replace(/^\t+/, '') : line) === end) head += 1;
-      if (loose && one.loose && !one.runs && /`|\$\(|\\|\$$/.test(line)) one.runs = true;
+      if (loose && one.loose && !one.runs && /`|\$[([{]|\\|\$$/.test(line)) one.runs = true;
       if (one.drop || (loose && one.loose && !one.runs)) dropped = true;
       else kept.push(line);
       continue;
@@ -1697,8 +1710,9 @@ function redirectTargets(segment) {
     plain.some((word) => /^-[A-Za-z]*c[A-Za-z]*$/.test(word));
   const words = shell ? [...segment.text.matchAll(/(?:^|[^>0-9&])&?[0-9]?>>?(?![>&])\s*(\S*)/g)]
     .map((match) => match[1]) : redirectWords(segment.text);
-  return words.filter((target) => target !== '' && !NO_FILE.test(target)).concat(outputs)
-    .map(patternOf);
+  // The shell expands the braces of a redirect target, as in > {b..b}, to the file it writes.
+  return words.filter((target) => target !== '' && !NO_FILE.test(target)).flatMap(braces)
+    .concat(outputs).map(patternOf);
 }
 
 // redirectWords returns the word after each redirect of text that writes a file: >, >>, and
@@ -2221,9 +2235,8 @@ const MULTI = 'Write each file with a separate redirect.\n';
 // multiRedirect returns the target of the first redirect of a simple command of command whose
 // word has a brace list of more than one word, as in `> checks/{a,b}.check`, or null. zsh with
 // MULTIOS writes to each word of such a target, and the guard reads the redirect as one path.
-// shortcut: a brace range of one word, such as {b..b}, writes the file it expands to, and the
-// rule skips the main session; the same boundary as the hard link outside the root, replace it
-// when ranges are expanded like lists and the main session is read.
+// A target of one word, such as {b..b}, counts as the file that it expands to, as
+// redirectTargets reads it.
 function multiRedirect(command, cwd) {
   for (const one of segments(dropBodies(command, true), cwd)) {
     const found = redirectWords(one.text).find((word) => braceGroups(word)
@@ -2442,7 +2455,7 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   const refusedStart = call.kind === 'shell' && agent ? refusedShell(typeOf(), call.command)
     : null;
   if (refusedStart !== null) return `${refusedStart}The command is ${reviewShown(call.command)}.`;
-  const multi = call.kind === 'shell' && agent ? multiRedirect(call.command, cwd) : null;
+  const multi = call.kind === 'shell' ? multiRedirect(call.command, cwd) : null;
   if (multi !== null) {
     return `${MULTI}The redirect target ${reviewShown(multi)} has a brace list of more than one ` +
       'word, and zsh writes to every word of it.';
@@ -2496,10 +2509,9 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   const built = paths.find((full) => inside(full, build) ||
     fold(full).includes(fold(`${path.sep}${BUILD}${path.sep}`)));
   if (built) return `${BUILT}The call writes ${built}.`;
-  // shortcut: the lock check, sameFile included, applies to paths inside the root only, so a hard
-  // link outside the root to a locked file passes the file tools; keptFiles, the push check and
-  // lock --verify catch it, replace it when every written path is compared by device and inode.
-  if (paths.some((full) => inside(full, root))) {
+  // The lock check reads each path inside the root, and each path outside it that is a file with
+  // more than one link, which can be a hard link to a locked file, as sameFile finds it.
+  if (paths.some((full) => inside(full, root) || linkedFile(full))) {
     const { files = [], what, problem, type, retry } = lockOf();
     if (problem) return unread({ type, problem });
     const file = paths.find((full) => files.some((one) => fold(one) === fold(full) ||
