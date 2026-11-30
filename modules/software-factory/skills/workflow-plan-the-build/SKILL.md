@@ -19,9 +19,9 @@ When your runtime offers no way to load a skill, read each `SKILL.md` where your
 lists it. When one of the three cannot be loaded, push nothing and end with "The run could
 not load the rules it needs, so it pushed no build plan."
 
-Give the line "Working folder: read" at each start of the code explorer, the planner and the
-plan reviewer, whatever its reason: the checkout is the target also of a run whose input
-file has no `target`.
+Give the line "Working folder: read" at each start of the code explorer, the planner, the
+plan reviewer and the questions writer, whatever its reason: the checkout is the target also
+of a run whose input file has no `target`.
 
 ## The order of the run
 
@@ -124,9 +124,9 @@ yourself, start no reviewer, and push no build plan.
    `- none`, start the planner once more with the line "Working folder: read" and the lines
    of the check quoted, and tell it to change nothing but that list.
 2. Run `step end plan failed`, as "The build ledger" lists, with the planner's last report.
-3. Start ${qory:agents/questions-writer} as "Points" of `running-a-workflow` lists for one
-   `answer` point, with `none` as the list "Decided", and this one item under "What only a
-   person can settle":
+3. Start ${qory:agents/questions-writer} as "Points" of `running-a-workflow` lists, with the
+   line "Working folder: read", for one `answer` point, with `none` as the list "Decided",
+   and this one item under "What only a person can settle":
 
    ```
    Add: Which changes do you want to build in this work item?
@@ -190,8 +190,9 @@ steps in place of its steps 3 and 4:
    this plan. When neither note has an `at` that starts with `YYYY-MM-DD`, push nothing
    and end the run as "Failures" of `running-a-workflow` lists.
 2. Start ${qory:agents/questions-writer} as in step 3 of "More than 7 deliverables", with
-   this one item under "What only a person can settle", and with `<k>` set to `<m>` and
-   `<j>` set to `<n>` minus `<m>` in the rules there, where "7" stands for `<m>`:
+   the line "Working folder: read" and with this one item under "What only a person can
+   settle", and with `<k>` set to `<m>` and `<j>` set to `<n>` minus `<m>` in the rules
+   there, where "7" stands for `<m>`:
 
    ```
    Add: Which changes do you want to build in this work item?

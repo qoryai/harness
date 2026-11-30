@@ -803,15 +803,50 @@ further repositories. An agent with only Read, Grep and Glob cannot check for a 
 Glob or Grep on a missing path fails, and one with no path leaves that folder out. An agent
 that follows `exploring-code` searches `.qory/repositories` only with the line
 "Further repositories: yes". It reads the working folder with the line
-"Working folder: read", which plan-the-build gives at each start of `code-explorer`,
-`build-planner` and `plan-reviewer`, because the checkout is the target also of a run whose
-input file has no `target`. Core's `reading-the-work` makes the same exception. With the
-line "Working folder: only with a target", which Explore gives, with any other value or with
-no such line, it reads the working folder only when the input file has `target`. An agent
+"Working folder: read", because the checkout is the target also of a run whose input file
+has no `target`. The table lists the skills that give the line, and the agents that get it
+at each start, whatever the reason for the start, also a start that a section of
+`running-a-workflow` asks for. In the third column, "all three" stands for
+`questions-writer`, `questions-reviewer` and `reply-writer`, which "Questions and replies"
+of `running-a-workflow` starts. A workflow that can end with an `answer` point starts
+`questions-writer` through "Points".
+
+| Workflow or skill | Agents | Agents of questions |
+|---|---|---|
+| plan-the-build | `code-explorer`, `build-planner`, `plan-reviewer` | `questions-writer` |
+| make-mockups | `code-explorer`, `designer` | all three |
+| write-technical-decisions | `code-explorer`, `decision-writer`, `decision-reviewer` | all three |
+| write-specs | `spec-writer` | all three |
+| write-demo-scenarios | `scenario-writer` | all three |
+| shape-a-ticket | `shape-planner` | `questions-writer` |
+| triage-review | `feedback-triager`, `spec-writer`, `scenario-writer` | `questions-writer`, `reply-writer` |
+| write-acceptance-checks | `acceptance-check-writer`, `check-reviewer` | `questions-writer` |
+| implement-changes | `software-developer`, `software-debugger` | `questions-writer` |
+| `running-a-software-workflow` | none | `questions-writer` |
+| `scripting-demos` | `check-reviewer` | none |
+
+A test in `scripts/checks.test.js` reads the skills and agents under `modules/` and fails
+when a skill that starts agents gives the line to fewer agents than these rules require. An
+agent needs the line when its file contains it, or loads a skill that contains it and gives
+it to no agent. The skill needs one sentence that names each such agent, and the line at
+each start of it. A short name, such as "the planner" for `shape-planner`, counts only when
+it fits one such agent of the skill. A workflow that does a section of `running-a-workflow`
+covers the agents of that section, and gives the line in each item of "Questions and
+replies" that it does and that starts such an agent. The skills of `core` are left out, and
+so is a skill that gives "Working folder: only with a target", as Explore does; such a skill
+must give the line "Destinations:".
+
+Core's `reading-the-work` and `checking-questions` make the same exception, and so do
+`writing-decisions` and `checking-decisions` for "Today:", and `spec-writer` for when it
+loads `exploring-code`.
+With the line "Working folder: only with a target", which Explore gives, with any other
+value or with no such line, an agent that follows `exploring-code` reads the working folder
+only when the input file has `target`. An agent
 that follows `checking-questions` searches a folder under `.qory`, other than the artifact
 folder, only when a line "Also search:" contains it. It searches the working folder when the
-input file has `target`, and the folder of each line "Also search:" also when the input file
-has no `target`, as with the destinations of Explore.
+input file has `target` or it got the line "Working folder: read", and the folder of each
+line "Also search:" also when the input file has no `target`, as with the destinations of
+Explore.
 
 Every proposal is reviewed before the run pushes it. `proposal-writer` drafts it, and
 `proposal-reviewer` reviews the draft, by the skills `reviewing-drafts` and
@@ -5906,8 +5941,13 @@ the rule passes on that file.
    that the settings match the entries: a skill with an `allowed-tools` key needs its allow
    rule, and the list stays complete. In a test on Claude Code 2.1.316 under `dontAsk`, with
    a scripted API and no real model, a skill with no such key loaded with no allow rule, and
-   a skill with the key was denied. No skill here has the key, and an agent with no allow
-   rule is untested. The settings of `software-factory` set
+   a skill with the key was denied. No skill here has the key. In the same kind of test on
+   Claude Code 2.1.332, an agent with no allow rule started, and an agent with a deny rule
+   was denied. To keep the list complete, `scripts/demo-scripts.test.js` checks each
+   stack under `stacks/` that has roles: a stack that binds a role or has a module that
+   provides one. For each such stack, the settings composed on `claude` allow each agent
+   that a role names in its `roles.json`, of a single or a group role. A stack or a module
+   added later is checked too. The settings of `software-factory` set
    `env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` to `"1"`, and the compose report has that
    variable with the value `1` under `launch_env.claude`. At qory `0e02282`, `dontAsk` and
    these rules reach only Claude Code. A Codex home has no allow list, and qory places every

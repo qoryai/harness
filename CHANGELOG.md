@@ -15,6 +15,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   run's checks use that agent's output: its `Blocked:` lines, its changes to locked checks,
   and its review report. They read the bind from `roles.json` of the harness home that the
   checks or the tool guard run from, and none from `QORY_HARNESS_HOME`.
+- A test checks that, in every stack with roles, the Claude Code settings allow each agent
+  that a role names in `roles.json`, of a single or a group role. A stack has roles when it
+  binds one or one of its modules provides one, so a stack or a module added later is
+  checked too. In a test on Claude Code 2.1.332 with a scripted API, an agent with no
+  allow rule started under `dontAsk`, and an agent with a deny rule was denied.
 - `checks.cjs notes <agent> --tree` picks the role notes for the files of the whole working
   folder, as the listers of the registry list them: each skill may add one, and the first
   that returns a list sets the files. `running-a-software-workflow` adds a lister of the
@@ -1571,6 +1576,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   to `code-explorer`, which keeps the earlier rule: no `target`, nothing read in the working
   folder. A start with no such line, or with any other value, keeps that rule too.
   `reading-the-work` makes the same exception for "Working folder: read".
+- In a run with no `target` in the input file, such as a local run, more agents read the
+  checkout. Each workflow outside Explore, `running-a-software-workflow` and
+  `scripting-demos` give "Working folder: read" at each start of an agent that reads the
+  line: the code explorer, the designer,
+  the decision writer and reviewer, the spec writer, the scenario writer, the shape
+  planner, the feedback triager, the acceptance check writer, `check-reviewer`, the
+  developer, the debugger, the questions writer and reviewer, and the reply writer. A
+  decision's "Today:" then comes from the working folder, `checking-questions` searches it,
+  and `spec-writer` loads `exploring-code` with that line too. A test derives the agents of
+  each workflow from its starts and the skills that each agent loads.
 - The check of reply phrases, such as "you are correct", runs on every artifact type, where
   it ran on `proposal.md` alone. Core lists the 16 phrases in
   `simple-communication/references/reply-phrases.json`, and the check stops when the stack

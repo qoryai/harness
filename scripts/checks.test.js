@@ -939,6 +939,144 @@ test('Explore has code-explorer read the working folder only with a target', () 
     'a target", or with no such line, read nothing in it when the input file has no `target`.'));
 });
 
+// The checkout is the target also of a run whose input file has no target. So each skill that
+// starts agents gives the line "Working folder: read" to each agent that it starts and that
+// reads the line: an agent whose file contains the line, or loads a skill that contains it
+// and gives it to no agent. A skill that gives "Working folder: only with a target" instead,
+// as Explore does, is left out. A skill of core serves every kind of workspace, so it gives
+// no such line: a workflow that does its section "Questions and replies" starts the agents of
+// that section, and a workflow that can end with an `answer` point starts the agent of
+// "Points". The sentence of the skill names each such agent, by a name such as `<agent>` or
+// "the <words of its name>", whatever the reason for its start. Each start of it, as
+// `start ${qory:agents/<role>}`, "start `<agent>`" or "start `<placeholder>`", gives the line.
+test('each workflow outside Explore has its agents read the checkout with no target', () => {
+  const LINE = '"Working folder: read"';
+  const GIVES = `Give the line ${LINE} at each start of `;
+  const flat = (text) => text.replace(/\s+/g, ' ');
+  const skills = {};
+  const sources = {};
+  const core = new Set();
+  const agents = {};
+  const provided = {};
+  for (const module of fs.readdirSync(MODULES)) {
+    const dir = path.join(MODULES, module);
+    const list = (kind) => fs.existsSync(path.join(dir, kind))
+      ? fs.readdirSync(path.join(dir, kind)) : [];
+    for (const name of list('skills')) {
+      const file = path.join(dir, 'skills', name, 'SKILL.md');
+      if (!fs.existsSync(file)) continue;
+      sources[name] = fs.readFileSync(file, 'utf8');
+      skills[name] = flat(sources[name]);
+      if (module === 'core') core.add(name);
+    }
+    for (const file of list('agents')) {
+      agents[file.replace(/\.md$/, '')] = flat(fs.readFileSync(path.join(dir, 'agents', file),
+        'utf8'));
+    }
+    // The provides of the module, a role to one agent or to a list of the members of a group.
+    const manifest = fs.readFileSync(path.join(dir, 'qory-module.yaml'), 'utf8');
+    const block = (/^provides:\n([\s\S]*?)(?=^\S|(?![\s\S]))/m.exec(manifest) || ['', ''])[1];
+    for (const [, role, value] of block.matchAll(/^ {4}([a-z-]+): (\[[^\]]*\]|[a-z-]+)/gm)) {
+      provided[role] = value.split(/[\s,[\]]+/).filter(Boolean);
+    }
+  }
+  const members = (ref) => provided[ref] || (agents[ref] ? [ref] : []);
+  const refs = (text) => [...text.matchAll(/\$\{qory:agents\/([a-z-]+)\}/g)]
+    .flatMap((match) => members(match[1]));
+  const readsLine = (name) => agents[name].includes(LINE) || [...agents[name]
+    .matchAll(/\$\{qory:skills\/([a-z-]+)\}/g)].some(([, skill]) =>
+    (skills[skill] || '').includes(LINE) && !skills[skill].includes(GIVES));
+  const section = (skill, heading) => skills[skill].split(` ## ${heading} `)[1].split(' ## ')[0];
+  const questions = refs(section('running-a-workflow', 'Questions and replies'));
+  // The agents that each item of "Questions and replies" starts, in the order of the items.
+  const items = sources['running-a-workflow'].split('\n## Questions and replies\n')[1]
+    .split('\n## ')[0].split(/^- /m).slice(1).map((item) => refs(item));
+  const points = refs(section('running-a-workflow', 'Points'));
+  // The agents that a start names: a reference, an agent or a role in code, or a placeholder
+  // that a sentence of the skill sets, such as "`<writer>` is ${qory:agents/spec-writer} ...".
+  const targets = (text, start) => {
+    const named = /^\$\{qory:agents\/([a-z-]+)\}$/.exec(start);
+    if (named) return members(named[1]);
+    const code = start.slice(1, -1);
+    if (!code.startsWith('<')) return members(code);
+    return [...text.matchAll(new RegExp(`[^.]*\`${code}\` (?:is|are) [^.]*\\.`, 'g'))]
+      .flatMap((match) => refs(match[0]));
+  };
+  const exempt = [];
+  const seen = [];
+  for (const [name, text] of Object.entries(skills)) {
+    if (text.includes('the line "Working folder: only with a target"')) exempt.push(name);
+    if (core.has(name) || exempt.includes(name)) continue;
+    const starts = [...text.matchAll(/\bstart (\$\{qory:agents\/[a-z-]+\}|`[^`\s]+`)([^.]*)/gi)]
+      .map(([, start, rest]) => ({ start, rest, agents: targets(text, start) }));
+    const started = refs(text).concat(starts.flatMap((one) => one.agents),
+      text.includes('"Questions and replies"') ? questions : [],
+      /"Findings"|finding left|`answer`/.test(text) ? points : []);
+    const need = [...new Set(started)].filter(readsLine);
+    if (need.length === 0) continue;
+    const sentence = new RegExp(`${GIVES}(.+?), whatever its reason: the checkout is the ` +
+      'target also of a run whose input file has no `target`\\.').exec(text);
+    assert.ok(sentence, `${name}: no sentence that gives the line ${LINE}`);
+    const listed = sentence[1].split(/, | and /);
+    // An agent's full names are its name or a role of it, in code or as "the <words>". A short
+    // name, such as "the planner" for shape-planner, counts only when it fits one agent that
+    // needs the line.
+    const ids = (agent) => [agent,
+      ...Object.keys(provided).filter((ref) => members(ref).includes(agent))];
+    const full = (agent) => ids(agent).flatMap((id) => [`\`${id}\``,
+      `the ${id.replace(/-/g, ' ')}`]);
+    const short = (agent) => ids(agent).flatMap((id) => id.split('-').slice(1)
+      .map((_, at, words) => `the ${words.slice(at).join(' ')}`));
+    for (const agent of need) {
+      assert.ok(listed.some((one) => full(agent).includes(one) || (short(agent).includes(one) &&
+        need.filter((other) => short(other).includes(one) || full(other).includes(one))
+          .length === 1)), `${name}: give ${agent} the line ${LINE} at each start`);
+      seen.push(`${name} ${agent}`);
+    }
+    for (const { start, rest, agents: started } of starts) {
+      if (!started.some((agent) => need.includes(agent))) continue;
+      assert.ok(rest.includes(`the line ${LINE}`), `${name}: start ${start}${rest}`);
+      seen.push(`${name} ${start}`);
+    }
+    // Each item of "Questions and replies" that the skill does and that starts such an agent.
+    const doItems = /Do the ([a-z ]+) of "Questions and replies"([^.]*)/g;
+    for (const [, which, rest] of text.matchAll(doItems)) {
+      const done = which === 'first item' ? items.slice(0, 1)
+        : which === 'other items' ? items.slice(1) : items;
+      if (!done.flat().some((agent) => need.includes(agent))) continue;
+      assert.ok(rest.includes(`the line ${LINE}`), `${name}: do the ${which}${rest}`);
+      seen.push(`${name} ${which}`);
+    }
+  }
+  // A skill is left out only when it gives the line "Destinations:" in place of the checkout.
+  assert.ok(exempt.length > 0);
+  for (const name of exempt) {
+    assert.ok(skills[name].includes('the line "Destinations:'),
+      `${name}: give the line "Destinations:", or give ${LINE}`);
+  }
+  for (const pair of ['workflow-make-mockups designer', 'workflow-write-specs questions-reviewer',
+    'workflow-shape-a-ticket questions-writer', 'scripting-demos check-reviewer',
+    'workflow-implement-changes `<agent>`', 'workflow-triage-review `<writer>`',
+    'running-a-software-workflow `questions-writer`', 'workflow-write-specs other items',
+    'workflow-shape-a-ticket shape-planner']) {
+    assert.ok(seen.includes(pair), pair);
+  }
+  const read = (file) => flat(fs.readFileSync(path.join(MODULES, file), 'utf8'));
+  // The agents and skills that write or check "Today:" or load exploring-code follow the line.
+  const sf = 'software-factory';
+  assert.ok(read(`${sf}/skills/writing-decisions/SKILL.md`).includes('When the input file has ' +
+    'no `target` and you got no line "Working folder: read", "Today:" is "The ticket has no ' +
+    'target." When the input file has `target` or you got that line, "Today:" comes from the ' +
+    'files of the working folder'));
+  assert.ok(read(`${sf}/skills/checking-decisions/SKILL.md`).includes('"The ticket has no ' +
+    'target." is true only when the input file has no `target` and you got no line "Working ' +
+    'folder: read". "The run has no files of the target." is true only when the input file ' +
+    'has `target` or you got that line'));
+  assert.ok(read(`${sf}/agents/spec-writer.md`).includes('only when the spec needs the ' +
+    'target\'s files, and the input file has `target` or you got the line "Working folder: ' +
+    'read": the search forms.'));
+});
+
 // The first line of each error of qory destination clone, as cmd/destination.go of qory
 // writes it, with sample values.
 const CLONE_ERRORS = [
@@ -1079,8 +1217,9 @@ test('the questions agents search the copied folders of destinations, also with 
   const read = (file) => fs.readFileSync(path.join(core, file), 'utf8').replace(/\s+/g, ' ');
   const has = (text, ...phrases) => phrases.forEach((one) => assert.ok(text.includes(one), one));
   has(read('skills/checking-questions/SKILL.md'), 'the working folder when the input file has ' +
-    '`target`, and the folder of each line "Also search: <folder>" that you got, also when ' +
-    'the input file has no `target`', 'with `path: "<folder>"` for each such line',
+    '`target` or you got the line "Working folder: read", and the folder of each line "Also ' +
+    'search: <folder>" that you got, also when the input file has no `target`',
+    'with `path: "<folder>"` for each such line',
     "`grep -r --exclude-dir=.git --exclude='.env*' -- <quoted word> <folder>`");
   for (const agent of ['questions-writer', 'questions-reviewer']) {
     has(read(`agents/${agent}.md`), 'any lines "Also search: <folder>"');
