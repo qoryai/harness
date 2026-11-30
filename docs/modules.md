@@ -321,12 +321,9 @@ source or a fork has one of them, and qory writes neither in a home. The module 
 qory makes in the home count, and so do the copies of the modules that qory writes for a
 walled run.
 
-A walled Codex run copies the skills into its Codex home, outside the harness home. When a
-walk reaches a folder with the file `qory-harness-home`, the folder at the path in the file
-is the home if it passes the rule above; else there is no home. The file is to lie beside
-`skills/` in the Codex home and hold the absolute path of the harness home and a line break.
-qory at the commit `QORY_COMMIT` of `.github/workflows/check.yml` does not write it, so
-until qory writes it, a walled Codex run finds no home, and each check that needs one stops.
+A walled Codex run copies the skills into its Codex home, outside the harness home. No home
+lies above the copies, so a walk from there finds none, and each check that needs the home
+stops, as "Not built yet" lists.
 
 `checks.cjs` reads no `QORY_HARNESS_HOME` for this, and never starts from the working
 folder: a walk from `.agents` reaches the checkout, which has `.git`, and stops there.
@@ -4330,9 +4327,9 @@ replacement is a verb that runs the round and records the verdict.
     passed the check of their schema, inline, keyed by type, with the title and the text of
     the draft pull request in the member `pull-request`. Until qory writes it,
     `acceptance-reviewer` checks no text of a pull request;
-  - the file `qory-harness-home` in the Codex home of a walled Codex run: at qory `64e700db`
-    no code writes it, so the checks there find no harness home, as "The harness home of the
-    checks" lists.
+  - the harness home in a walled Codex run: the copied skills have no home above them, so
+    the verbs that need the home stop. qory will write a file that names the home, and the
+    walk will read it, in one change with the qory pin.
   Build's `sequence` in `process.yaml` is still empty.
 
 ## The high-level workflow, shape-a-ticket

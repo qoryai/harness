@@ -26,12 +26,6 @@ function pluginFolders(plugin) {
 // The most folders above the start folder that pluginHome tries on each walk.
 const HOME_LEVELS = 6;
 
-// The file beside skills/ in the Codex home of a walled run, where qory copies the skills out
-// of the harness home: the absolute path of the harness home and a line break.
-const HOME_FILE = 'qory-harness-home';
-// The most bytes of HOME_FILE that pluginHome reads.
-const HOME_FILE_BYTES = 4096;
-
 // pluginHome returns the harness home of plugin, the plugin folder that pluginFolder takes
 // from the path that started the script, or null. It walks up from two starts, and the first
 // home wins:
@@ -46,9 +40,9 @@ const HOME_FILE_BYTES = 4096;
 //    of that path is the start.
 // A walk tries the start and up to HOME_LEVELS folders above it. A .git entry in a real folder
 // ends the walk, so a walk never goes up out of a checkout. The first folder that isHome accepts
-// is the home. A folder with HOME_FILE ends the search: its path is the home if isHome
-// accepts it, else there is none. pluginHome reads no variable, such as QORY_HARNESS_HOME,
-// and nothing in the working folder.
+// is the home. pluginHome reads no variable, such as QORY_HARNESS_HOME, and nothing in the
+// working folder. A walled Codex run copies the skills into its Codex home, which has no
+// home above it, so pluginHome returns null there.
 function pluginHome(plugin) {
   const starts = [plugin];
   try {
@@ -59,41 +53,25 @@ function pluginHome(plugin) {
     // No skill folder: the walk from plugin alone.
   }
   for (const start of starts) {
-    const found = walk(start);
-    if (found) return found.home;
+    const home = walk(start);
+    if (home) return home;
   }
   return null;
 }
 
-// walk returns { home } for the first home from start, with home null when a HOME_FILE
-// leads to no home, or null when the walk finds none. A folder that is a link, such as
-// <home>/modules/<module> linked to the clone of a source, goes on past its .git.
+// walk returns the first home from start, or null when the walk finds none. A folder that is
+// a link, such as <home>/modules/<module> linked to the clone of a source, goes on past its
+// .git.
 function walk(start) {
   let folder = start;
   for (let level = 0; level <= HOME_LEVELS; level += 1) {
     if (holds(folder, '.git') && !isLink(folder)) return null;
-    if (isHome(folder)) return { home: folder };
-    if (holds(folder, HOME_FILE)) return { home: homeFile(path.join(folder, HOME_FILE)) };
+    if (isHome(folder)) return folder;
     const parent = path.dirname(folder);
     if (parent === folder) return null;
     folder = parent;
   }
   return null;
-}
-
-// homeFile returns the path that file has, a HOME_FILE, when file is a regular file, not a
-// link, of at most HOME_FILE_BYTES with an absolute path and at most one line break at the
-// end, and that path is a home. Else it returns null.
-function homeFile(file) {
-  try {
-    const stat = fs.lstatSync(file);
-    if (!stat.isFile() || stat.size > HOME_FILE_BYTES) return null;
-    const text = fs.readFileSync(file, 'utf8');
-    const home = text.endsWith('\n') ? text.slice(0, -1) : text;
-    return path.isAbsolute(home) && isHome(home) ? home : null;
-  } catch {
-    return null;
-  }
 }
 
 // isLink returns whether folder is a link.

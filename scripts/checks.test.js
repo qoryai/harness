@@ -7358,57 +7358,33 @@ test('plugin: a home inside a home finds the inner home', () => {
   }
 });
 
-// qory copies the skills of a walled Codex run into the Codex home, out of the harness home,
-// and writes qory-harness-home beside skills/ with the path of the harness home.
-test('plugin: the Codex home of a walled run finds the home in qory-harness-home', () => {
-  const { root, checkout, home } = composedHome({ harness: true, stack: 'software',
-    outside: true });
+// qory copies the skills of a walled Codex run into the Codex home, out of the harness home:
+// no home lies above them, so the walk finds none, and each verb that needs the home stops. A
+// file qory-harness-home beside skills/ changes nothing.
+test('plugin: the Codex home of a walled run finds no home', () => {
+  const { spawnSync } = require('node:child_process');
+  const { root, home } = composedHome({ harness: true, stack: 'software', outside: true });
   const codex = path.join(root, 'codex-home');
   fs.cpSync(path.join(home, 'codex', 'skills'), path.join(codex, 'skills'),
     { recursive: true, dereference: true });
   const script = path.join(codex, CHECKS);
   assert.equal(homeFrom(script), null);
-  const file = path.join(codex, 'qory-harness-home');
-  for (const [text, found] of [[`${home}\n`, home], [home, home], [`${home}\n\n`, null],
-    [`${root}\n`, null], [`${checkout}\n`, null], ['checkout/.qory/harness\n', null]]) {
-    fs.writeFileSync(file, text);
-    assert.equal(homeFrom(script), found, JSON.stringify(text));
+  fs.writeFileSync(path.join(codex, 'qory-harness-home'), `${home}\n`);
+  assert.equal(homeFrom(script), null);
+  fs.writeFileSync(path.join(root, 'files.txt'), 'a.ts\n');
+  for (const [verb, ...args] of [['surfaces'], ['panel', '--names', 'a-reviewer'],
+    ['notes', 'a-reviewer']]) {
+    const run = spawnSync(process.execPath, [script, verb, ...args, '--files', 'files.txt'],
+      { cwd: root, encoding: 'utf8', timeout: 20000,
+        env: { ...process.env, QORY_HARNESS_HOME: home } });
+    assert.notEqual(run.status, 0, `${verb}: ${run.stdout}${run.stderr}`);
+    assert.equal(`${run.stdout}${run.stderr}`.split('\n')[0], `Run ${verb} in a session that ` +
+      'qory launched: this checks.cjs is in no harness home.', verb);
   }
-  // A link in the place of the file, and a file above the size limit, give no home.
-  fs.renameSync(file, path.join(root, 'moved'));
-  fs.writeFileSync(path.join(root, 'target'), `${home}\n`);
-  fs.symlinkSync(path.join(root, 'target'), file);
-  assert.equal(homeFrom(script), null);
-  fs.renameSync(file, path.join(root, 'moved-link'));
-  fs.writeFileSync(file, `${home}${' '.repeat(5000)}`);
-  assert.equal(homeFrom(script), null);
-});
-
-// qory-harness-home holds an absolute path of at most 4096 bytes, and ends the search even when
-// it leads to no home and a home lies above it.
-test('plugin: qory-harness-home holds an absolute path and ends the search', () => {
-  const { home } = composedHome({ harness: true, stack: 'software', outside: true });
-  const codex = path.join(home, 'codex-home');
-  fs.cpSync(path.join(home, 'codex', 'skills'), path.join(codex, 'skills'),
-    { recursive: true, dereference: true });
-  const script = path.join(codex, CHECKS);
-  const file = path.join(codex, 'qory-harness-home');
-  // A path padded with / up to the size limit, the line break included, is the home.
-  const padded = (bytes) => `${home}${'/'.repeat(bytes - home.length - 1)}`;
-  fs.writeFileSync(file, `${padded(4096)}\n`);
-  assert.equal(fs.statSync(file).size, 4096);
-  assert.equal(homeFrom(script), padded(4096));
-  fs.writeFileSync(file, `${padded(4097)}\n`);
-  assert.equal(fs.statSync(file).size, 4097);
-  assert.equal(homeFrom(script), null);
-  // A relative path gives no home, even one that leads to the home from the working folder.
-  const relative = path.relative(process.cwd(), home);
-  assert.ok(!path.isAbsolute(relative));
-  fs.writeFileSync(file, `${relative}\n`);
-  assert.equal(homeFrom(script), null);
-  // A file that leads to no home ends the search: the walk does not go on to the home above.
-  fs.writeFileSync(file, `${codex}\n`);
-  assert.equal(homeFrom(script), null);
+  // A modules/core/qory-module.yaml beside skills/ makes the Codex home pass as a home.
+  fs.mkdirSync(path.join(codex, 'modules', 'core'), { recursive: true });
+  fs.writeFileSync(path.join(codex, 'modules', 'core', 'qory-module.yaml'), 'name: core\n');
+  assert.equal(homeFrom(script), codex);
 });
 
 // A runtime of .agents/skills starts checks.cjs through the link of the skill: the script

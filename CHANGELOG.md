@@ -1555,10 +1555,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   The first folder that holds `modules`, no link, with `modules/core/qory-module.yaml`, and
   has no `qory.yaml` or `harness.yaml` is the home, and a real folder with `.git` ends the
   walk, so the harness repository or a fork as your checkout is never the home. In a walled
-  Codex run, the walk reads the home from `qory-harness-home` beside the skills of its Codex
-  home. qory at the commit that CI builds does not write that file, so until it does, each
-  check that needs the home stops in a walled Codex run. `checks.cjs` reads none from
-  `QORY_HARNESS_HOME` or the working folder.
+  Codex run, the copied skills have no home above them, so each check that needs the home
+  stops there. `checks.cjs` reads none from `QORY_HARNESS_HOME` or the working folder.
 
 ### Changed
 
