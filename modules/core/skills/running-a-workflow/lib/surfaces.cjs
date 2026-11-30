@@ -26,10 +26,10 @@ const FIX = 'Fix the surface rules of a module, then compose the harness with qo
 // name and that has RULES_FILE, in the order of the names, where home is the harness home of
 // plugin as pluginHome finds it. Each row is { glob, surface, pattern }, in the order of the
 // file. The home comes only from the path that started the script, never from
-// QORY_HARNESS_HOME or the working folder, so that the rules are those of the harness that
-// runs. With no home, it throws a Missing whose fix is to run surfaces in a session that qory
-// launched. A file that is no regular file, has more than MAX_RULES_BYTES, is no JSON or breaks
-// the schema is a Missing: the module is at fault, not the change.
+// QORY_HARNESS_HOME, so that the rules are those of the harness that runs. With no home, it
+// throws a Missing whose fix is to run surfaces in a session that qory launched. A file that
+// is no regular file, has more than MAX_RULES_BYTES, is no JSON or breaks the schema is a
+// Missing: the module is at fault, not the change.
 function readRules(plugin) {
   const home = pluginHome(plugin);
   if (!home) {

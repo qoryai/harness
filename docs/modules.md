@@ -301,35 +301,40 @@ offers the command. `end --offline` checks no such Source.
 ### The harness home of the checks
 
 `checks.cjs` finds the harness home from the path that started it, and from nothing else. It
-walks up from two start folders, and the first home that it finds counts:
+walks up one path, and has no second start:
 
-1. The plugin folder, the folder above `skills/` on the path as it was started, such as
-   `<home>/claude/plugin`, `<home>/codex`, `<home>/copilot/workspace/.github` or
-   `<home>/modules/core`. A push check starts from `<home>/modules/software-factory`.
-2. The folder above `skills/` on the real path of `skills/running-a-workflow` in the plugin
-   folder. Each skill in `.agents/skills` of a checkout is a link to `<home>/skills`, and
-   `.claude/skills` and `.gemini/skills` are links to a folder of the home, so this start is
-   in the home.
+- When the real path of the folder `skills/running-a-workflow` in the plugin folder lies in
+  another plugin folder than the real path of the plugin folder, the walk starts from that
+  other plugin folder. Each skill in `.agents/skills` of a checkout is a link to
+  `<home>/skills`, and `.claude/skills` and `.gemini/skills` are links to a folder of the
+  home, so the walk from `.agents`, `.claude` or `.gemini` is in the home. It takes the real
+  path of the folder, not of `checks.cjs`: in a home with linked modules, `checks.cjs` is a
+  link into the module's source, and the folder is real in the home.
+- Else the walk starts from the plugin folder as it was started, such as
+  `<home>/claude/plugin`, `<home>/codex`, `<home>/copilot/workspace/.github` or
+  `<home>/modules/core`, where the tool guard of `<home>/hooks/` starts. A push check starts
+  from `<home>/modules/software-factory`.
 
-Each walk tries the start folder and up to 6 folders above it. A real folder with a `.git`
-entry ends the walk, so a walk never leaves a checkout. A link with `.git` does not: qory
-links `<home>/modules/<module>` to the clone of a git source with no path, which has `.git`.
-The first folder that holds `modules` as a folder, not a link, with
-`modules/core/qory-module.yaml` a regular file, and that has no `qory.yaml` and no
-`harness.yaml`, is the home. qory reads its configuration under either name, a harness
-source or a fork has one of them, and qory writes neither in a home. The module links that
-qory makes in the home count, and so do the copies of the modules that qory writes for a
-walled run.
+The walk tries the start folder and up to 6 folders above it. It skips a folder that is a
+link, such as a module that qory links to its source, and reads nothing in it. A real folder
+with a `.git` entry ends the walk, so it never goes up out of a checkout. The first folder
+that holds `modules` as a folder, not a link, with `modules/core/qory-module.yaml` a regular
+file, and that has no `qory.yaml` and no `harness.yaml`, is the home. qory reads its
+configuration under either name, a harness source or a fork has one of them, and qory writes
+neither in a home. The module links that qory makes in the home count, and so do the copies
+of the modules that qory writes for a walled run. When the walk finds no home, there is
+none.
 
 A walled Codex run copies the skills into its Codex home, outside the harness home. No home
 lies above the copies, so a walk from there finds none, and each check that needs the home
 stops, as "Not built yet" lists.
 
-`checks.cjs` reads no `QORY_HARNESS_HOME` for this, and never starts from the working
-folder: a walk from `.agents` reaches the checkout, which has `.git`, and stops there.
-`surfaces`, `commands`, the check of `## Commands`, the checks that read `roles.json` and
-`end --offline` use this home, and so does the tool guard, which starts from
-`<home>/hooks/`.
+`checks.cjs` reads no `QORY_HARNESS_HOME` for this. A session can still change what the walk
+reads: it can replace a skill link of the checkout with a folder or with a link into another
+home, or write `modules/core/qory-module.yaml` at the root of the Codex home, and the walk
+then takes that folder. The checks that a session starts are no boundary against that
+session. `surfaces`, `commands`, the check of `## Commands`, the checks that read
+`roles.json` and `end --offline` use this home, and so does the tool guard.
 
 ### Surface rules
 
@@ -355,8 +360,7 @@ unknown. `checks.cjs surfaces` lists the surfaces that the files of a change rea
 `panel` reads no surface rules: it selects the members of a group by their paths alone.
 
 `surfaces` reads the rules only of the harness home that "The harness home of the checks"
-describes, and none from `QORY_HARNESS_HOME` or the working folder. With no home, it stops
-with exit 3.
+describes, and none from `QORY_HARNESS_HOME`. With no home, it stops with exit 3.
 
 A file of rules that is no regular file of at most 64 KB, is not valid JSON or breaks the
 schema stops `surfaces` with exit 3 and the fix "Fix the surface rules of a module, then

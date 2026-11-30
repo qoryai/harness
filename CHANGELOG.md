@@ -1550,13 +1550,18 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   such as `browser-screens`. `checks.cjs surfaces --files <file>` prints each surface that
   the files of a change reach, with the module of its rule, and each file that no rule
   matches as unknown. It reads the rules only of the harness home that `checks.cjs` finds
-  from the path that started it. It walks up to 6 levels from the plugin folder, and from
-  the real path of `skills/running-a-workflow`, which `.agents/skills` links into the home.
-  The first folder that holds `modules`, no link, with `modules/core/qory-module.yaml`, and
-  has no `qory.yaml` or `harness.yaml` is the home, and a real folder with `.git` ends the
-  walk, so the harness repository or a fork as your checkout is never the home. In a walled
-  Codex run, the copied skills have no home above them, so each check that needs the home
-  stops there. `checks.cjs` reads none from `QORY_HARNESS_HOME` or the working folder.
+  from the path that started it. It walks up to 6 levels from one start, with no second
+  start: from the plugin folder of the real path of `skills/running-a-workflow` when that
+  differs from the real path of the plugin folder, as for `.agents`, `.claude` and
+  `.gemini`, whose skills link into the home; else from the plugin folder as it was started.
+  The walk skips a folder that is a link, such as a linked module. The first folder that
+  holds `modules`, no link, with `modules/core/qory-module.yaml`, and has no `qory.yaml` or
+  `harness.yaml` is the home, and a real folder with `.git` ends the walk, so the harness
+  repository or a fork as your checkout is never the home. In a walled Codex run, the copied
+  skills have no home above them, so each check that needs the home stops there.
+  `checks.cjs` reads none from `QORY_HARNESS_HOME`. A session can still change a skill link
+  of the checkout or the root of the Codex home, and the walk then reads the folder it
+  chose.
 
 ### Changed
 
@@ -1564,9 +1569,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `role-notes.json`, of the harness home that `checks.cjs` finds from the path that started
   it, as "The harness home of the checks" in `docs/modules.md` describes, and none from
   `QORY_HARNESS_HOME`. Before, a call that set the variable could choose the role notes of
-  an agent or the members of a panel. With no home, `panel` stops with "Run panel in a
-  session that qory launched: this checks.cjs is in no harness home.", and `notes` with the
-  same line for notes.
+  an agent or the members of a panel; a session can still choose them through a skill link
+  of the checkout or the root of the Codex home, as the entry of surface rules lists. With
+  no home, `panel` stops with "Run panel in a session that qory launched: this checks.cjs is
+  in no harness home.", and `notes` with the same line for notes.
 - An agent that follows `exploring-code` reads the working folder as the line
   "Working folder:" of its start says. plan-the-build gives "Working folder: read" to
   `code-explorer`, `build-planner` and `plan-reviewer`, so they read the checkout also for a

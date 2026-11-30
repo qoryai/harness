@@ -5352,6 +5352,16 @@ const WEB_RULES = {
 // skill, as a session does: that plugin folder is under no modules/ folder. With linked set,
 // <home>/modules is a link to a folder beside the home. The env of deps has no
 // QORY_HARNESS_HOME, so a case that passes reads the home from the plugin folder alone.
+// skillLinks writes folder as qory writes the folder of a skill in a plugin: a real folder
+// with a link to each entry of source. It returns folder.
+function skillLinks(source, folder) {
+  fs.mkdirSync(folder, { recursive: true });
+  for (const entry of fs.readdirSync(source)) {
+    fs.symlinkSync(path.join(source, entry), path.join(folder, entry));
+  }
+  return folder;
+}
+
 function surfaceSetup({ files, rules = { 'example-web': WEB_RULES }, runtime = false, deep = '',
   linked = false }) {
   const root = path.join(tmp, `surfaces-${++folders}`, deep);
@@ -5375,8 +5385,7 @@ function surfaceSetup({ files, rules = { 'example-web': WEB_RULES }, runtime = f
   let plugin = path.join(home, 'modules', 'core');
   if (runtime) {
     plugin = path.join(home, 'claude', 'plugin');
-    fs.mkdirSync(path.join(plugin, 'skills'), { recursive: true });
-    fs.symlinkSync(path.join(MODULES, 'core', 'skills', 'running-a-workflow'),
+    skillLinks(path.join(MODULES, 'core', 'skills', 'running-a-workflow'),
       path.join(plugin, 'skills', 'running-a-workflow'));
   }
   const env = { ...process.env };
@@ -7381,10 +7390,75 @@ test('plugin: the Codex home of a walled run finds no home', () => {
     assert.equal(`${run.stdout}${run.stderr}`.split('\n')[0], `Run ${verb} in a session that ` +
       'qory launched: this checks.cjs is in no harness home.', verb);
   }
-  // A modules/core/qory-module.yaml beside skills/ makes the Codex home pass as a home.
+  // A modules/core/qory-module.yaml beside skills/ makes the Codex home pass as a home. A
+  // session can write it there, and the checks that it starts are no boundary against it.
   fs.mkdirSync(path.join(codex, 'modules', 'core'), { recursive: true });
   fs.writeFileSync(path.join(codex, 'modules', 'core', 'qory-module.yaml'), 'name: core\n');
   assert.equal(homeFrom(script), codex);
+});
+
+// plantModule writes modules/core/qory-module.yaml in folder, as a session could.
+function plantModule(folder) {
+  fs.mkdirSync(path.join(folder, 'modules', 'core'), { recursive: true });
+  fs.writeFileSync(path.join(folder, 'modules', 'core', 'qory-module.yaml'), 'name: core\n');
+}
+
+// The walk goes up the real path of the skill folder from .agents, .claude and .gemini, and
+// skips a linked module: a module file or a qory-harness-home off that path changes nothing.
+test('plugin: a module file or qory-harness-home off the walked path changes nothing', () => {
+  const decoy = harnessHome();
+  for (const [runtime, place] of [['codex', '.agents'], ['claude', '.claude'],
+    ['gemini', '.gemini']]) {
+    const { checkout, home } = composedHome({ runtime });
+    const plugin = path.join(checkout, place);
+    assert.ok(!fs.lstatSync(plugin).isSymbolicLink(), runtime);
+    plantModule(plugin);
+    for (const folder of [plugin, checkout, home]) {
+      fs.writeFileSync(path.join(folder, 'qory-harness-home'), `${decoy}\n`);
+    }
+    assert.equal(homeFrom(path.join(plugin, CHECKS)), home, runtime);
+  }
+  // The source of a linked module, at the root of the link that a push check starts from.
+  const { home } = composedHome({ runtime: 'codex' });
+  const linked = path.join(home, 'modules', 'software-factory');
+  assert.ok(fs.lstatSync(linked).isSymbolicLink());
+  plantModule(fs.realpathSync(linked));
+  fs.writeFileSync(path.join(fs.realpathSync(linked), 'qory-harness-home'), `${decoy}\n`);
+  assert.equal(homeFrom(path.join(home, PUSH)), home);
+});
+
+// The walk has no second start: a skill link to a folder in no home gives no home, also from
+// a plugin folder of the home.
+test('plugin: a skill link to a folder in no home gives no home', () => {
+  const { root, checkout, home } = composedHome({ runtime: 'codex' });
+  const elsewhere = skillLinks(fs.realpathSync(path.join(home, 'skills', 'running-a-workflow')),
+    path.join(root, 'elsewhere', 'skills', 'running-a-workflow'));
+  for (const plugin of [path.join(checkout, '.agents'), path.join(home, 'codex')]) {
+    const skill = path.join(plugin, 'skills', 'running-a-workflow');
+    assert.equal(homeFrom(path.join(plugin, CHECKS)), home, plugin);
+    fs.renameSync(skill, path.join(root, `moved-${++folders}`));
+    fs.symlinkSync(elsewhere, skill);
+    assert.equal(homeFrom(path.join(plugin, CHECKS)), null, plugin);
+  }
+});
+
+// A session can replace a skill link of the checkout with a folder, or with a link into
+// another home, and the walk then reads the folder that it chose. The checks that a session
+// starts are no boundary against it: this test pins what the walk returns.
+test('plugin: a skill link that a session replaces leads the walk to its folder', () => {
+  const { root, checkout } = composedHome({ runtime: 'codex' });
+  const other = composedHome({ runtime: 'codex' });
+  const plugin = path.join(checkout, '.agents');
+  const skill = path.join(plugin, 'skills', 'running-a-workflow');
+  const real = fs.realpathSync(skill);
+  fs.renameSync(skill, path.join(root, 'moved-skill'));
+  fs.symlinkSync(path.join(other.home, 'skills', 'running-a-workflow'), skill);
+  assert.equal(homeFrom(path.join(plugin, CHECKS)), other.home);
+  fs.renameSync(skill, path.join(root, 'moved-link'));
+  fs.cpSync(real, skill, { recursive: true, dereference: true });
+  assert.equal(homeFrom(path.join(plugin, CHECKS)), null);
+  plantModule(plugin);
+  assert.equal(homeFrom(path.join(plugin, CHECKS)), plugin);
 });
 
 // A runtime of .agents/skills starts checks.cjs through the link of the skill: the script
@@ -10494,13 +10568,16 @@ test('end --offline: the spec draft needs the report of the agent bound to spec-
 });
 
 // linkLayout links the skills and agents of core and software-factory into folder, as qory
-// links them into the plugin of a runtime or into <home>/skills, and returns folder.
+// links them into the plugin of a runtime or into <home>/skills, and returns folder. The
+// folder of running-a-workflow is real, with a link to each entry, as qory writes it.
 function linkLayout(folder) {
   for (const kind of ['skills', 'agents']) {
     fs.mkdirSync(path.join(folder, kind), { recursive: true });
     for (const module of ['core', 'software-factory']) {
       for (const entry of fs.readdirSync(path.join(MODULES, module, kind))) {
-        fs.symlinkSync(path.join(MODULES, module, kind, entry), path.join(folder, kind, entry));
+        const source = path.join(MODULES, module, kind, entry);
+        if (entry === 'running-a-workflow') skillLinks(source, path.join(folder, kind, entry));
+        else fs.symlinkSync(source, path.join(folder, kind, entry));
       }
     }
   }
@@ -11052,9 +11129,12 @@ test('registry: starts, begin, panel, fixes and end outside a run do not load it
   assert.equal(call(deps, ['begin']).status, 0);
   assert.equal(call(deps, ['starts', 'local', 'questions-reviewer', '2']).status, 0);
   const panelled = panelSetup({ members: [['a-reviewer']] });
-  // The broken plugin, linked into the home of the panel, so that panel finds that home.
+  // The broken plugin, written in the home of the panel as qory writes a plugin, so that
+  // panel finds that home.
   const linked = path.join(panelled.home, 'broken-plugin');
-  fs.symlinkSync(plugin, linked);
+  skillLinks(path.dirname(SCRIPT), path.join(linked, 'skills', 'running-a-workflow'));
+  fs.cpSync(path.join(plugin, 'skills', 'broken'), path.join(linked, 'skills', 'broken'),
+    { recursive: true });
   assert.equal(call({ ...panelled.deps, plugin: linked },
     ['panel', '--names', 'a-reviewer', '--files', 'files.txt']).status, 0);
   const unread = call({ ...deps, env: { ...process.env, PATH: path.join(tmp, 'no-such-folder') } },

@@ -212,7 +212,7 @@
 // surfaces reads the surface rules of the modules, surface-rules.json at the top of each folder
 // in <home>/modules, where home is the harness home that pluginHome of lib/plugin.cjs finds
 // from the plugin folder, as the path that started the script gives it. It reads no
-// QORY_HARNESS_HOME and nothing in the working folder, and with no home it exits 3. The file
+// QORY_HARNESS_HOME, and with no home it exits 3. The file
 // has the form of schemas/surface-rules.schema.json: rows that each map a glob to a surface,
 // such as browser-screens. --files is read as for panel. For each module, the first of its rows
 // whose glob matches a path sets the surface that the path reaches by that module's rules, and

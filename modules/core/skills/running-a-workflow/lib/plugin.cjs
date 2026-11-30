@@ -23,50 +23,50 @@ function pluginFolders(plugin) {
   return folders;
 }
 
-// The most folders above the start folder that pluginHome tries on each walk.
+// The most folders above the start folder that pluginHome tries.
 const HOME_LEVELS = 6;
 
 // pluginHome returns the harness home of plugin, the plugin folder that pluginFolder takes
-// from the path that started the script, or null. It walks up from two starts, and the first
-// home wins:
-// 1. plugin itself, with no realpath, which finds the home from <home>/claude/plugin,
-//    <home>/codex, the plugin folder below <home>/copilot and <home>/modules/<module>, where
-//    the start of a push check and of the tool guard is: modules/<module> is a copy of the
-//    module or a link to its source, which is in no home. For a source that qory clones,
-//    with no path, the link leads to the folder of the clone, which has .git.
-// 2. The real path of plugin/skills/running-a-workflow, the skill of this script, which every
-//    runtime has: the skills of .agents/skills in the checkout are links to <home>/skills, and
-//    .claude/skills and .gemini/skills are links to a folder of the home. The plugin folder
-//    of that path is the start.
-// A walk tries the start and up to HOME_LEVELS folders above it. A .git entry in a real folder
-// ends the walk, so a walk never goes up out of a checkout. The first folder that isHome accepts
-// is the home. pluginHome reads no variable, such as QORY_HARNESS_HOME, and nothing in the
-// working folder. A walled Codex run copies the skills into its Codex home, which has no
-// home above it, so pluginHome returns null there.
+// from the path that started the script, or null. It walks up one path, with no second start:
+// - When the real path of plugin/skills/running-a-workflow, the skill folder of this script,
+//   lies in another plugin folder than the real path of plugin, the walk starts from that
+//   other plugin folder. Each skill in .agents/skills of the checkout is a link to
+//   <home>/skills, and .claude/skills and .gemini/skills are links to a folder of the home,
+//   so that walk is in the home. It takes the real path of the folder, not of checks.cjs: in
+//   a home with linked modules, the file is a link into the module's source, and the folder
+//   is real in the home.
+// - Else the walk starts from plugin as it was started, such as <home>/claude/plugin,
+//   <home>/codex, the plugin folder below <home>/copilot, or <home>/modules/<module>, where a
+//   push check and the tool guard start. modules/<module> is a copy of the module or a link
+//   to its source.
+// The walk tries the start and up to HOME_LEVELS folders above it. It skips a folder that is
+// a link, such as a linked module, and reads nothing in it. A real folder with a .git entry
+// ends the walk, so it never goes up out of a checkout. The first folder that isHome accepts
+// is the home; when the walk finds none, there is none. pluginHome reads no variable, such
+// as QORY_HARNESS_HOME. A session can still change what the walk reads: a skill link in the
+// checkout, or the root of the Codex home of a walled run, where qory copies the skills with
+// no home above them. The checks that a session starts are no boundary against it.
 function pluginHome(plugin) {
-  const starts = [plugin];
+  let real = null;
+  let started = null;
   try {
     const skill = fs.realpathSync(path.join(plugin, 'skills', 'running-a-workflow'));
-    const start = path.dirname(path.dirname(skill));
-    if (start !== plugin) starts.push(start);
+    real = path.dirname(path.dirname(skill));
+    started = fs.realpathSync(plugin);
   } catch {
-    // No skill folder: the walk from plugin alone.
+    // No skill folder: the walk from plugin.
   }
-  for (const start of starts) {
-    const home = walk(start);
-    if (home) return home;
-  }
-  return null;
+  return walk(real && started && real !== started ? real : plugin);
 }
 
-// walk returns the first home from start, or null when the walk finds none. A folder that is
-// a link, such as <home>/modules/<module> linked to the clone of a source, goes on past its
-// .git.
+// walk returns the first home from start, or null when the walk finds none.
 function walk(start) {
   let folder = start;
   for (let level = 0; level <= HOME_LEVELS; level += 1) {
-    if (holds(folder, '.git') && !isLink(folder)) return null;
-    if (isHome(folder)) return folder;
+    if (!isLink(folder)) {
+      if (holds(folder, '.git')) return null;
+      if (isHome(folder)) return folder;
+    }
     const parent = path.dirname(folder);
     if (parent === folder) return null;
     folder = parent;

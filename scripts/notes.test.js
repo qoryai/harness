@@ -30,6 +30,15 @@ const WRITER = 'files-writer';
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'notes-test-')));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
+// skillLinks writes folder as qory writes the folder of a skill in a plugin: a real folder
+// with a link to each entry of source.
+function skillLinks(source, folder) {
+  fs.mkdirSync(folder, { recursive: true });
+  for (const entry of fs.readdirSync(source)) {
+    fs.symlinkSync(path.join(source, entry), path.join(folder, entry));
+  }
+}
+
 // agentFile writes the agent file of name under the plugin, with the text of its section
 // "Expected output".
 const PLUGIN = path.join(tmp, 'plugin');
@@ -42,7 +51,9 @@ function agentFile(name, ...expected) {
 // PLUGIN has the agents that the report tests use, and running-a-workflow.
 fs.mkdirSync(path.join(PLUGIN, 'agents'), { recursive: true });
 fs.mkdirSync(path.join(PLUGIN, 'skills'));
-for (const skill of ['running-a-workflow', 'reviewing-changes', 'reviewing-drafts']) {
+skillLinks(path.join(SKILLS, 'running-a-workflow'),
+  path.join(PLUGIN, 'skills', 'running-a-workflow'));
+for (const skill of ['reviewing-changes', 'reviewing-drafts']) {
   fs.symlinkSync(path.join(SKILLS, skill), path.join(PLUGIN, 'skills', skill));
 }
 const READ_LIST = ['```text', 'What you read:', '- <path>', '', 'Blocked: <why>',
@@ -69,7 +80,7 @@ fs.writeFileSync(path.join(DECOY, 'role-notes.json'), '{"notes": []}\n');
 process.env.QORY_HARNESS_HOME = DECOY;
 
 // inHome links plugin into home and returns the link, a plugin folder whose harness home, as
-// pluginHome finds it from the path, is home.
+// pluginHome finds it from the path, is home: the walk skips the linked level.
 let plugins = 0;
 function inHome(home, plugin) {
   const linked = path.join(home, `plugin-${++plugins}`);
@@ -434,8 +445,7 @@ test('hasTarget: a target object is a target, and none or null is none', () => {
 // SOFTWARE is a plugin with running-a-workflow and running-a-software-workflow, whose
 // workflow-checks.cjs adds the lister tree: the files that git tracks in the working folder.
 const SOFTWARE = path.join(tmp, 'software-plugin');
-fs.mkdirSync(path.join(SOFTWARE, 'skills'), { recursive: true });
-fs.symlinkSync(path.join(SKILLS, 'running-a-workflow'),
+skillLinks(path.join(SKILLS, 'running-a-workflow'),
   path.join(SOFTWARE, 'skills', 'running-a-workflow'));
 fs.symlinkSync(path.join(MODULES, 'software-factory', 'skills', 'running-a-software-workflow'),
   path.join(SOFTWARE, 'skills', 'running-a-software-workflow'));
@@ -477,8 +487,7 @@ const tree = (run, agent = DEVELOPER, deps = run.deps) => call(deps,
 function listers(name, ...bodies) {
   const { treeHash } = require(path.join(SKILLS, 'running-a-workflow', 'lib', 'registry.cjs'));
   const plugin = path.join(tmp, name);
-  fs.mkdirSync(path.join(plugin, 'skills'), { recursive: true });
-  fs.symlinkSync(path.join(SKILLS, 'running-a-workflow'),
+  skillLinks(path.join(SKILLS, 'running-a-workflow'),
     path.join(plugin, 'skills', 'running-a-workflow'));
   const trusted = bodies.map((body, at) => {
     const folder = path.join(plugin, 'skills', `lister-${at + 1}`);
@@ -606,7 +615,7 @@ test('notes --tree: a lister of a module picks the role notes for its paths', ()
   const longPlugin = path.join(tmp, 'long-lister');
   const longSkill = path.join(longPlugin, 'skills', `${'l'.repeat(120)}-lister`);
   fs.mkdirSync(longSkill, { recursive: true });
-  fs.symlinkSync(path.join(SKILLS, 'running-a-workflow'),
+  skillLinks(path.join(SKILLS, 'running-a-workflow'),
     path.join(longPlugin, 'skills', 'running-a-workflow'));
   fs.writeFileSync(path.join(longSkill, 'workflow-checks.cjs'),
     "'use strict';\nmodule.exports = () => ({ tree: {} });\n");
@@ -637,10 +646,10 @@ test('notes --tree: git runs only when a role note lists a role of the agent', (
     'registry.cjs'));
   const both = path.join(tmp, 'software-and-more');
   fs.mkdirSync(path.join(both, 'skills', 'zz-lister'), { recursive: true });
-  for (const [skill, folder] of [['running-a-workflow', SKILLS],
-    ['running-a-software-workflow', path.join(MODULES, 'software-factory', 'skills')]]) {
-    fs.symlinkSync(path.join(folder, skill), path.join(both, 'skills', skill));
-  }
+  skillLinks(path.join(SKILLS, 'running-a-workflow'),
+    path.join(both, 'skills', 'running-a-workflow'));
+  fs.symlinkSync(path.join(MODULES, 'software-factory', 'skills', 'running-a-software-workflow'),
+    path.join(both, 'skills', 'running-a-software-workflow'));
   fs.writeFileSync(path.join(both, 'skills', 'zz-lister', 'workflow-checks.cjs'),
     "'use strict';\nmodule.exports = () => ({ tree: () => ['src/app.ts'] });\n");
   const next = tree(run, DEVELOPER, { ...noGit, plugin: inHome(run.home, both),
