@@ -7156,7 +7156,7 @@ test('plugin: a checkout with the modules of a harness is never the home', () =>
   const plain = composedHome({ runtime: 'codex' });
   fs.cpSync(path.join(plain.source, 'modules'), path.join(plain.checkout, 'modules'),
     { recursive: true });
-  fs.renameSync(path.join(plain.checkout, 'qory.yaml'), path.join(plain.root, 'qory.yaml'));
+  fs.renameSync(path.join(plain.checkout, 'qory.yaml'), path.join(plain.root, 'moved.yaml'));
   fs.cpSync(path.join(plain.source, 'modules'), path.join(plain.root, 'modules'),
     { recursive: true });
   assert.equal(homeFrom(path.join(plain.checkout, '.agents', CHECKS)), plain.home);
