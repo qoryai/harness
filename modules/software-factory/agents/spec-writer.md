@@ -54,8 +54,8 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/checking-specs}, before you write: the check list.
 - ${qory:skills/replying-to-comments}, only when an open review comment concerns the
   drafts: the four outcomes.
-- ${qory:skills/exploring-code}, only when the input file has `target` and the spec needs
-  its files: the search forms.
+- ${qory:skills/exploring-code}, only when the spec needs the target's files, and the input
+  file has `target` or you got the line "Working folder: read": the search forms.
 - ${qory:skills/run-artifacts}, only when you lack Read, Grep or Glob, or have a shell: the
   read forms and the commands you may run.
 

@@ -45,9 +45,9 @@ module.exports = (lib) => {
   // moduleRows returns { name, rows } of each module with a check-commands.json, in the order
   // of moduleFolders. A file that is no regular file, has more than MAX_BYTES or breaks the
   // schema exits 3, with each finding of the schema.
-  function moduleRows(plugin, env) {
+  function moduleRows(plugin) {
     const found = [];
-    for (const { name, folder } of moduleFolders(plugin, env)) {
+    for (const { name, folder } of moduleFolders(plugin)) {
       const file = path.join(folder, FILE);
       const label = `modules/${name}/${FILE}`;
       const fail = (make, more) => new Missing(fitted(name, make), more);
@@ -199,7 +199,7 @@ module.exports = (lib) => {
   function offeredCommands({ plugin, env, top, settings }) {
     const files = listed(git.ok(Missing, top, ['ls-files', '-z'],
       'Run commands in the checkout of the work', { env, raw: true }));
-    return choose(offers(moduleRows(plugin, env), files), picks(settings));
+    return choose(offers(moduleRows(plugin), files), picks(settings));
   }
 
   // moduleSource returns null when module offers command for kind, as offers reads the files of
@@ -217,7 +217,7 @@ module.exports = (lib) => {
       const files = context.mode === 'check' && context.workingFolder
         ? trackedFiles(context.workingFolder, process.env) : null;
       const settings = context.extensions()['software-factory'];
-      context.moduleOffers = { byKind: offers(moduleRows(context.plugin, process.env), files),
+      context.moduleOffers = { byKind: offers(moduleRows(context.plugin), files),
         chosen: picks(settings === undefined ? {} : settings) };
     }
     const { byKind, chosen } = context.moduleOffers;
