@@ -215,10 +215,13 @@ module.exports = (lib) => {
 
   // serveOf returns the serve row of the build plan, which film and film pages read from
   // --inputs or --artifacts only: with neither, the plan would come from the artifact folder of
-  // the session, where a member of the run may have written another. verb, film or film
-  // pages, stops in a review session and off the base, as checks.serveOf does.
+  // the session, where a member of the run may have written another. In a run, startOnly of
+  // lib/start.cjs stops such a call with its line, as every verb that reads the build plan
+  // does. verb, film or film pages, stops in a review session and off the base, as
+  // checks.serveOf does.
   function serveOf(io, given, verb) {
     if (given.inputs === undefined && given.artifacts === undefined) {
+      require('../lib/start.cjs')(lib).startOnly(io, undefined, verb);
       throw new Missing('Give --inputs, the input file of the run, to read the build plan that ' +
         'the run started with.\nWithout --inputs or --artifacts, film would read the build ' +
         'plan from the artifact folder of the session.');

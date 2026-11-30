@@ -141,6 +141,22 @@ test('demo check lists the scenarios that have no demo script', () => {
     ['No demo script to write: each scenario has one.']);
 });
 
+test('demo check in a run reads the App address of the build plan only with --inputs', () => {
+  // Catches: a demo check in a run that compares the sign-in with the App address of a build
+  // plan in the artifact folder of the session, which a member of the run can write.
+  const root = artifacts(SCENARIOS, ['scenario-2']);
+  const home = fs.mkdtempSync(path.join(tmp, 'run-home-'));
+  const plugin = homes.runHome(home);
+  const got = call(root, ['demo', 'check'], plugin);
+  assert.equal(got.status, 3, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), ['Give --inputs $QORY_HARNESS_HOME/inputs.json to ' +
+    'read the build plan the run started with.', '  In a run, the build plan comes from ' +
+    'qory.start_artifacts only, so no other folder counts.']);
+  const given = call(root, ['demo', 'check', '--inputs', path.join(home, 'inputs.json')], plugin);
+  assert.deepEqual(given.lines,
+    ['Write the demo script of scenario-1, from version 1 of the demo scenarios.'], given.out);
+});
+
 test('demo check fails with the fix when a scenario exists and no module ships scripting-demos',
   () => {
     const got = call(artifacts(), ['demo', 'check'], withoutScreens());

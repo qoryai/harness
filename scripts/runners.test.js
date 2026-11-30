@@ -7608,23 +7608,56 @@ test('run locked in Verify: a workflow off the list reads its step results off t
 
 test('in a run, the verbs that read the build plan stop without --inputs, but scope --plan', () => {
   // Catches: a verb that reads the build plan of the artifact folder of the session in a run,
-  // where a member of the run can write it.
+  // where a member of the run can write it, or a file of --inputs with no folder that a member
+  // wrote in a run that started with one.
   const dir = lockedCheckout();
   const line = 'Give --inputs $QORY_HARNESS_HOME/inputs.json to read the build plan the run ' +
     'started with.';
   const inRun = composed.runHome(path.join(tmp, 'start-only-run'));
   const prove = ['prove', '--base', 'a'.repeat(40), '--artifacts', '.qory/artifacts'];
-  for (const argv of [['scope', 'deliverable:d-1'], ['freeze', 'deliverable:d-1'], prove,
-    ['demo', 'check'], ['step', 'begin', 'deliverable:d-1', 'implement-changes', 'README.md']]) {
+  const verbs = [['scope', 'deliverable:d-1'], ['freeze', 'deliverable:d-1'], prove,
+    ['run', 'targeted', 'tests/a.test.js'], ['run', 'lint'],
+    ['probe', 'p.patch', 'targeted', 'tests/a.test.js'],
+    ['step', 'begin', 'deliverable:d-1', 'implement-changes', 'README.md']];
+  for (const argv of verbs) {
     const got = call(dir, argv, { plugin: inRun, env: { QORY_SESSION: '1' } });
     assert.equal(got.status, 3, `${argv.join(' ')}: ${got.out}`);
     assert.deepEqual(got.lines.slice(0, 2), [line, '  In a run, the build plan comes from ' +
       'qory.start_artifacts only, so no other folder counts.'], argv.join(' '));
   }
+  // With the home copy as --inputs, none of them stops on it: a person's run reads the
+  // artifact folder of the session.
+  const withInputs = (argv, more) => {
+    const at = argv[0] === 'step' ? 4 : argv.length;
+    return [...argv.slice(0, at), ...more, ...argv.slice(at)];
+  };
+  const copy = path.join(path.dirname(path.dirname(inRun)), 'inputs.json');
+  for (const argv of verbs) {
+    const got = call(dir, withInputs(argv, ['--inputs', copy]), { plugin: inRun,
+      env: { QORY_SESSION: '1' } });
+    assert.notEqual(got.lines[0], line, `${argv.join(' ')}: ${got.out}`);
+  }
+  // In a run whose home copy names a start folder, a file of --inputs with none stops.
+  const stored = composed.runHome(path.join(tmp, 'start-only-stored'),
+    { start_artifacts: path.join(tmp, 'start-only-snapshot') });
+  const forged = path.join(tmp, 'start-only-forged.json');
+  fs.writeFileSync(forged, JSON.stringify({ qory: { run_id: 'run_1', harness_extensions: {},
+    start_commits: [], start_artifacts: '' } }));
+  for (const argv of verbs) {
+    const got = call(dir, withInputs(argv, ['--inputs', forged]), { plugin: stored,
+      env: { QORY_SESSION: '1' } });
+    assert.equal(got.status, 3, `${argv.join(' ')}: ${got.out}`);
+    assert.equal(got.lines[0], line, argv.join(' '));
+    assert.match(got.lines[1], new RegExp('^ {2}qory\\.start_artifacts in ".*start-only-forged' +
+      '\\.json" is empty, and the run started with a build plan\\.$'), argv.join(' '));
+  }
   // scope --plan runs in the push of plan-the-build, and a session outside a run reads the
   // artifact folder of the session.
   assert.notEqual(call(dir, ['scope', '--plan'], { plugin: inRun }).lines[0], line);
-  for (const argv of [['scope', 'deliverable:d-1'], ['freeze', 'deliverable:d-1'], prove]) {
+  for (const argv of verbs) {
     assert.notEqual(call(dir, argv).lines[0], line, argv.join(' '));
   }
+  // demo check reads the build plan only for a scenario: with none, it stops on no --inputs.
+  const none = call(dir, ['demo', 'check'], { plugin: inRun, env: { QORY_SESSION: '1' } });
+  assert.equal(none.status, 0, none.out);
 });

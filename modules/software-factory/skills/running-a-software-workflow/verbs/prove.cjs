@@ -6,7 +6,7 @@
 // session counts as none. The run is on the fast track only when the member track of the
 // inputs.json of --inputs is fast-track and ## Track of the proposal has a kind; on the
 // standard track, it proves nothing and exits 0. Without --inputs, the run is on the standard
-// track.
+// track; in a run, startOnly of lib/start.cjs stops such a call first.
 'use strict';
 
 const path = require('node:path');

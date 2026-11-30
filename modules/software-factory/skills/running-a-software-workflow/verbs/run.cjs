@@ -109,6 +109,8 @@ module.exports = (lib) => {
     const member = starts.reviewOf(io, kind === 'locked' ? 'run locked' : `run ${kind}`);
     if (member && kind !== 'locked') throw starts.inReview(kind, member);
     const fromHome = kind === 'locked' && (starts.runId(io, 'run locked') || member);
+    // run locked in a run reads the home copy; any other kind reads the build plan of --inputs.
+    if (!fromHome) starts.startOnly(io, given, `run ${kind}`);
     const read = fromHome ? null : starts.readStart(io.cwd, given, io.env);
     if (read && read.review && kind !== 'locked') throw starts.inReview(kind, read.review, true);
     // A review session with no step results ends on NO_STEPS before the rule: its run locked

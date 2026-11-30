@@ -636,6 +636,13 @@ test('film, preflight and demo run in a run read the build plan of qory.start_ar
     assert.equal(done.out.split('\n')[0], 'Give --inputs $QORY_HARNESS_HOME/inputs.json to ' +
       'read the build plan the run started with.', verb[0]);
   }
+  // film with neither flag stops with the same line.
+  for (const verb of [['film', 'scenario-1']]) {
+    const done = call(verb, here.deps);
+    assert.equal(done.status, 3, `${verb[0]}: ${done.out}${done.err}`);
+    assert.equal(done.out.split('\n')[0], 'Give --inputs $QORY_HARNESS_HOME/inputs.json to ' +
+      'read the build plan the run started with.', verb[0]);
+  }
   // An empty qory.start_artifacts is a run with no store, such as a person's run: the verbs
   // read the build plan of the artifact folder of the session, whose index.json lists none.
   const empty = inputsOf(here, '');

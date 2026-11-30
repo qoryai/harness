@@ -2839,16 +2839,21 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   session with qory, then try again: the guard could not read the lock.". Before, both
   began with "Run `qory artifact pull acceptance-lock`", and the cause named the verb write,
   which `checks.cjs` does not have; a hook in no home lifted the lock for the check writer.
-- In a run, `scope` without `--plan`, `freeze`, `prove`, `demo check`, `step begin`,
-  `preflight`, `demo run` and `film` exit 3 with no `--inputs`: "Give --inputs
-  $QORY_HARNESS_HOME/inputs.json to read the build plan the run started with.". Before,
-  only the last three stopped, with "Give --inputs, the input file of the run, to read the
-  build plan that the run started with.", and the others read the build plan of the
-  artifact folder of the session, which a member of the run can write. `scope --plan` runs
-  before the run has a build plan, so it does not stop.
+- In a run, every verb that reads the build plan exits 3 with no `--inputs`: "Give --inputs
+  $QORY_HARNESS_HOME/inputs.json to read the build plan the run started with.". These are
+  `run` of each kind but `locked`, `probe`, `scope` without `--plan`, `freeze`, `prove`,
+  `step begin`, `preflight`, `demo run`, `film`, and `demo check` for a scenario. Before,
+  only `preflight`, `demo run` and `film` stopped, with "Give --inputs, the input file of
+  the run, to read the build plan that the run started with.", and the others read the
+  build plan of the artifact folder of the session, which a member of the run can write.
+  `scope --plan` runs before the run has a build plan, so it does not stop. `run locked`
+  reads the copy in the harness home, as before.
 - A run that a person starts, whose `qory.start_artifacts` is `""`, reads the build plan of
   the artifact folder of the session. Before, `preflight`, `demo run` and `film` stopped it
   with "Plan the build, so that a run pushes the build plan, then start the run again.".
+  The copy of inputs.json in the harness home decides that: when it names a start folder, a
+  file of `--inputs` with `""` stops with the line above and "qory.start_artifacts in
+  <file> is empty, and the run started with a build plan.".
   With such inputs, the check of `proposal` stops no `tg_` container, and the check of
   `build-report` prints "Summary, Review rounds and Counts were not checked: a run that a
   person starts has no records of review rounds." in place of comparing those tables.

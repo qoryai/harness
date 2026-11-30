@@ -131,13 +131,22 @@ module.exports = (lib) => {
   // runs a command of the build plan, or types a secret, reads the folder of
   // qory.start_artifacts. A start_artifacts of "" (start.artifacts null) is a run with no store,
   // such as a person's run, which reads the artifact folder of the session; a folder with no
-  // build plan stops where the verb reads the plan.
+  // build plan stops where the verb reads the plan. The home copy decides that: a file of
+  // --inputs with "" stops too when the home copy names a folder, as a member of the run could
+  // write that file to read the plan of the session.
   function startOnly(io, inputs, verb) {
     if (!runId(io, verb)) return;
+    const fix = 'Give --inputs $QORY_HARNESS_HOME/inputs.json to read the build plan the run ' +
+      'started with.';
     if (inputs === undefined) {
-      throw new Missing('Give --inputs $QORY_HARNESS_HOME/inputs.json to read the build plan the ' +
-        'run started with.', ['In a run, the build plan comes from qory.start_artifacts ' +
-        'only, so no other folder counts.']);
+      throw new Missing(fix, ['In a run, the build plan comes from qory.start_artifacts only, ' +
+        'so no other folder counts.']);
+    }
+    const home = homeQory(io, verb);
+    const stored = home && typeof home.start_artifacts === 'string' && home.start_artifacts;
+    if (stored && readStart(io.cwd, inputs, io.env).artifacts === null) {
+      throw new Missing(fix, [`qory.start_artifacts in ${where(path.resolve(io.cwd, inputs),
+        io.env)} is empty, and the run started with a build plan.`]);
     }
   }
 
