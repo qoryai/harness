@@ -80,7 +80,8 @@ test('the skill starts the writer, the reviewer and, for a wrong check, question
   const none = section(WORKFLOW, 'No check to write');
   says(none, 'When the newest acceptance criteria have no live criterion whose `check` is ' +
     '`Tests`, run no `step begin`, start no agent, and push nothing');
-  says(none, '"No criterion is planned as Tests, so the run wrote no acceptance checks."');
+  says(none, 'When the run is alone, run `<qory> run verdict passed`, and end with "No ' +
+    'criterion is planned as Tests, so the run wrote no acceptance checks."');
   assert.match(oneLine(section(WORKFLOW, 'The order of the run')),
     /When the JSON has no live Tests criterion, do "No check to write", whatever the build plan/);
 });
@@ -629,8 +630,9 @@ test('with no criterion changed since the lock, the skill ends before any plan s
   const none = oneLine(section(WORKFLOW, 'No criterion changed'));
   says(none, 'read no build plan, run no `step begin`, start no agent, and push nothing');
   says(none, 'also when the build plan is newer than the lock');
-  says(none, '"No criterion changed since acceptance-lock version <N>, so the run changed no ' +
-    'plan and wrote no checks."');
+  says(none, 'When the run is alone, run `<qory> run verdict passed`, and end with "No ' +
+    'criterion changed since acceptance-lock version <N>, so the run changed no plan and ' +
+    'wrote no checks."');
   // The run: the lock is stored, then a newer build plan exists and no criterion changed.
   const w = work();
   const call = session(w);
