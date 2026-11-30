@@ -4164,7 +4164,7 @@ rounds of `make-a-small-change` and `review-a-small-change` in place of the stan
 as the section on `process.yaml` lists. A clean review leaves the loop. After the second
 round with a blocking finding open, the stage goes to a member with the newest findings.
 Verify then does not run `verify-a-ticket`, and a member approves the change from the draft
-at its gate.
+pull request at its gate.
 
 `workflow-make-a-small-change`, process entry `make-a-small-change`, is the write session.
 The stack lists it with `tier: balanced`, `access: write`, `plan: proposal` and `judges:
@@ -5712,8 +5712,8 @@ On the fast track, `spec`, `acceptance-criteria` and `verification` are not requ
 
 The fast track in Build and Verify. A work item is on the fast track when a member picks
 that track at Explore's gate, and Shape, which has `unless: {track: fast-track}`, is passed
-over. Each condition below is `{track: fast-track}`, which Qory Apiary accepts because
-Explore's gate offers the track:
+over. Each condition below is `{track: fast-track}`. A process may name that track in a
+condition because Explore's gate offers it:
 
 - Build's inputs `spec` and `acceptance-criteria` have `unless`. Qory Apiary does not wait
   for an input that its condition holds back, so Build starts on a work item with a
@@ -5734,8 +5734,8 @@ Explore's gate offers the track:
   `verify-a-ticket` and the output `verification`. `capture-demos` has no track condition:
   it runs only with `demo-scenarios`, which Shape makes. So on a work item that passed over
   Shape, Verify runs no workflow, fails no check of an output, and waits at its gate for a
-  member, who approves the change from the draft. If a work item on the fast track has
-  demo scenarios, `capture-demos` runs, and the stage then waits at its gate.
+  member, who approves the change from the draft pull request. If a work item on the fast
+  track has demo scenarios, `capture-demos` runs, and the stage then waits at its gate.
 
 `qory config` checks the file: each required key is set, the texts are within their
 limits, `exports.stacks` lists the stack, the stack declares every workflow of the

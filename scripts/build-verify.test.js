@@ -684,7 +684,7 @@ test('process.yaml: the description of Build names the Fast track, and the file 
   assert.ok(build, 'the stage Build has a description');
   const text = build[1].replace(/\s+/g, ' ').trim();
   assert.ok(text.endsWith(' On the Fast track, one session makes the change and one short ' +
-    'review reads it.'));
+    'review reads it, in at most 2 rounds.'));
   assert.ok(text.length <= 500, `${text.length} characters`);
   assert.match(yaml, /\n {4}- id: fast-track\n {6}name: Fast track\n/);
 });
@@ -797,7 +797,8 @@ test('Verify runs its two workflows in one run, on outputs of the stages before 
     'They run the acceptance checks from Build, which only a member can change. Then they',
     'give each acceptance criterion a state: Met or Not met. A criterion that is not met',
     'returns the work item to Build, at most 2 times. The stage changes no code. It ends',
-    'with the verification and the recorded demos.'].map((line) => `        ${line}\n`).join('');
+    'with the verification and the recorded demos. On the Fast track, no agent runs here:',
+    'you check the draft and approve it.'].map((line) => `        ${line}\n`).join('');
   // A save in Qory Apiary fails for a description of more than 500 characters.
   assert.ok(text.replace(/\s+/g, ' ').trim().length <= 500);
   const item = (required) => (type) => `        - type: ${type}\n          required: ${required}\n`;
@@ -1492,6 +1493,11 @@ test('stage-runner: the rules that Build does not reach, and the keys that it ca
   assert.deepEqual([runsOf(passedOver), passedOver.end], [[], 'at_gate']);
   assert.deepEqual(runsOf(runStage(stage([over]), workItem({ spec: 5 }), stub({ a: 'passed' }))),
     ['a 1']);
+  // A missing required output starts the last loop that runs again, not a passed-over one.
+  const report = { outputs: [{ type: 'build-report', required: true }] };
+  const first = { loop: { rounds: 2, body: [{ workflow: 'a' }] } };
+  const again = runStage(stage([first, over], report), workItem(), stub({ a: 'passed' }));
+  assert.deepEqual([runsOf(again), again.cause], [['a 1', 'a 2'], 'round_limit']);
   // A required output counts when the stage made a version of it on the work item, also in
   // an earlier entry into the stage; a version of another stage does not count.
   const outputs = { outputs: [{ type: 'spec', required: true }] };
@@ -4802,10 +4808,11 @@ test('process.yaml describes Build and its approval as approved', () => {
       '. Changes go to your repositories through the destination you connect.\n\n' +
       'You connect: where work comes from, where changes go, and a model.',
     'Agents plan the change and write acceptance checks that fail on the code as it is. Then ' +
-      'they change the code and review it, with at most 3 rounds of review and fixes. Before ' +
+      'they change the code and review it, in at most 3 rounds. Before ' +
       'each review, the full test suite runs. The stage ends with a draft at the destination ' +
       `you connect and a build report. Qory Apiary then records the stage's approval ${approval}` +
-      '. On the Fast track, one session makes the change and one short review reads it.',
+      '. On the Fast track, one session makes the change and one short review reads it, in at ' +
+      'most 2 rounds.',
     'Build sends the change to the destination you connect, as a draft in each repository. A ' +
       'member reviews each draft there and merges it. The stage ends when the destination has ' +
       'the change for each repository.',

@@ -228,6 +228,8 @@ function runStage(stage, item, qory) {
       only(entry, ['loop', 'when', 'unless'], `the loop at ${at}`);
       only(entry.loop, ['rounds', 'body'], `the loop at ${at}`);
       if (!holds(item, entry, `${at}`)) continue;
+      // A loop whose every body entry is held back is passed over, as in Qory Apiary.
+      if (!entry.loop.body.some((one, place) => holds(item, one, `${at}.${place}`))) continue;
       lastLoop = [entry, at];
       const cause = loop(entry, at, 1);
       if (cause) return { runs, end: 'escalated', cause };

@@ -152,7 +152,8 @@ thirty-two agents and the settings for a run of those workflows:
   `make-a-small-change` and `review-a-small-change` in place of the standard loop. Verify
   does not wait for those two inputs either, does not run `verify-a-ticket` and needs no
   `verification`. With no `demo-scenarios`, which Shape makes, it runs no workflow: the
-  stage waits at its gate, where a member approves the change from the draft.
+  stage waits at its gate, where a member approves the change from the draft pull
+  request.
 - `workflow-explore-a-ticket`: orchestrate the exploration of one ticket. The workflow
   requires subagents: the session runs `qory` commands, the versions and checks scripts of
   `running-a-workflow` and, for files, the read forms of `run-artifacts`, starts agents,
