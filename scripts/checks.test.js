@@ -8533,7 +8533,8 @@ test('reports-guard denies writes of .reports/*.json in a run, except through ch
   assert.ok(denied('shell', { command: `node ${copy}/fake.js .reports/a-1.md` }));
   // A first word that the shell expands can name another file than the one that the guard
   // reads, as a folder named ${x:=a} does, and an expansion that sets a variable can change
-  // what node runs: neither runs checks.cjs alone. A word ${NAME} does.
+  // what node runs, as can a parenthesis, for which zsh runs a command in =(ls) and in the
+  // qualifier *(e:ls:): none of them runs checks.cjs alone. A word ${NAME} does.
   fs.mkdirSync(path.join(copy, '${x:=a}'));
   // A folder named [a] holds a copy of checks.cjs, and the glob [a] in the shell is the folder a.
   fs.mkdirSync(path.join(copy, '[a]'));
@@ -8545,6 +8546,8 @@ test('reports-guard denies writes of .reports/*.json in a run, except through ch
     `node ${copy}/checks.cjs report a .reports/a-1.md \${NODE_OPTIONS:=--require=x}`,
     `node ${copy}/checks.cjs report a .reports/a-1.md \${x:-\${y=z}}`,
     `node ${copy}/checks.cjs report a .reports/a-1.md $[x]`,
+    `node ${copy}/checks.cjs report a .reports/a-1.md =(touch x)`,
+    `node ${copy}/checks.cjs report a .reports/a-1.md *(e:touch x:)`,
     `node ${copy}/check?.cjs report a .reports/a-1.md`,
     `node ${copy}/{checks,a}.cjs report a .reports/a-1.md`,
     `node ${copy}/[a]/checks.cjs report a .reports/a-1.md`]) {

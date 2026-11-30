@@ -281,6 +281,20 @@ test('a command whose writes the guard does not read is denied when it reaches a
       'Leave .qory/build/ as it is');
     firstLine(guard(codex('Bash', { command: 'rm -rf {c..c}hecks' }, 'implementer')),
       'Leave the locked file as it is');
+    // zsh reads a group in a word as a glob, as chec(k|x)s, for an agent and the main session.
+    // A redirect to such a group can write more than one file.
+    for (const command of ['rm -rf chec(k|x)s', 'rm -rf (c|x)hecks', 'mv chec(ks) x',
+      `echo y > ${CHECK_PATH.replace('checks', 'chec(k|x)s')}`]) {
+      const start = command.startsWith('echo') ? 'Write each file with a separate redirect'
+        : 'Leave the locked file as it is';
+      firstLine(guard(codex('Bash', { command }, 'implementer')), start);
+      firstLine(guard(codex('Bash', { command })), start);
+    }
+    // A subshell, a command of zsh such as =(ls) or <(ls), and an array stay commands.
+    for (const command of ['(cd src && ls)', '(ls)', 'diff =(ls) <(ls src)', 'a=(b) ls',
+      'ls $(echo src)', 'echo y > notes/a.txt']) {
+      assert.equal(guard(codex('Bash', { command }, 'implementer')), null, command);
+    }
     // xargs and parallel run a writer or an opaque command with words from their input.
     for (const command of ['echo checks | xargs rm -rf', 'echo checks | parallel rm -rf',
       `printf '%s' ${file} | xargs -n1 node x.js`]) {
@@ -1127,6 +1141,14 @@ test('the guard denies a write to a hard link of a locked file, also after the l
   firstLine(one.call(claude('Edit', { file_path: path.join(outside, 'b.txt') }, WRITER)),
     'Leave the locked file as it is');
   for (const file of ['one.txt', 'two-2.txt', 'fresh.txt']) free(path.join(outside, file));
+  // A shell write to that link is a write of the locked file, for an agent and the main session.
+  for (const command of [`echo x > ${outside}/b.txt`, `cp /etc/hosts ${outside}/b.txt`]) {
+    firstLine(one.call(claude('Bash', { command }, 'harness:implementer')),
+      'Leave the locked file as it is');
+    firstLine(one.call(claude('Bash', { command })), 'Leave the locked file as it is');
+  }
+  assert.equal(one.call(claude('Bash', { command: `echo x > ${outside}/one.txt` },
+    'harness:implementer')), null);
 });
 
 test('the guard keeps a lifted check locked when a locked support file is the same file', () => {

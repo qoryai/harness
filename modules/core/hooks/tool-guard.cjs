@@ -1173,6 +1173,24 @@ function plainRedirects(text) {
     .replace(/>(>?)[|!]/g, '>$1');
 }
 
+// zshGroups returns text with each group of zsh in a word, as zshGroup of the reports guard
+// reads it, as its braces: chec(k|x)s as chec{k,x,}s. A ( after =, <, > or $ starts a command
+// of zsh or an array, as in =(ls), <(ls), $(ls) or a=(b), and stays.
+function zshGroups(text) {
+  let out = '';
+  for (let at = 0; at < text.length; at += 1) {
+    const before = text[at - 1];
+    const group = text[at] === '(' && !/[=<>$]/.test(before || '') ? reportsGuard.zshGroup(
+      text, at, before !== undefined && !/[\s;&|()`]/.test(before)) : null;
+    if (group === null) out += text[at];
+    else {
+      out += group.value;
+      at = group.end;
+    }
+  }
+  return out;
+}
+
 // segments returns the simple commands of a shell command and of the text of each shell in
 // it that commands finds: each text split at ; & | ( ) ` and line breaks, but not at the |
 // or & of a redirect, which plainRedirects reads, so that a group such as `( cp a b )` or
@@ -1187,7 +1205,9 @@ function segments(command, cwd = process.cwd(), keep = () => true) {
     // The & of a copy of a stream, as in 2>&1, <&3 or >&-, ends no command: the copy is a word
     // of the command, so `cp a /x 2>&1 /y` reads as one copy into /y. An escaped ; ends no
     // command either: it is the word ;, as in `find . -exec cp {} /x \;`.
-    const pieces = plainRedirects(one).replace(/\\[()]/g, ' ').replace(/([<>])&/g, '$1\u0001')
+    // A group of zsh in a word, as in chec(k|x)s, is a glob: it reads as the braces of zshGroups.
+    const pieces = zshGroups(plainRedirects(one).replace(/\\[()]/g, ' '))
+      .replace(/([<>])&/g, '$1\u0001')
       .replace(/\\;/g, '\u0002').split(/([;&|\n()`]+)/)
       .map((piece) => piece.replace(/\u0001/g, '&').replace(/\u0002/g, ';'));
     const out = [];

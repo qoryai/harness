@@ -409,9 +409,10 @@ function withoutRedirect(command) {
 // path, after the quotes around the word and the $QORY_HARNESS_HOME or ~ at its start: a $,
 // as in ${x:=a}, a backtick, a glob character, a brace, a parenthesis, a backslash or a quote.
 const EXPANDS = /[$`*?[\]{}()\\'"]/;
-// An expansion in the other words that can set a variable or run arithmetic, which can change
-// what node runs: ${ with more than a name in it, as in ${x:=a} or ${y:x}, and $[.
-const SETS = /\$\{(?![A-Za-z_][A-Za-z0-9_]*\})|\$\[/;
+// An expansion in the other words that can set a variable, run arithmetic or run a command,
+// which can change what node runs: ${ with more than a name in it, as in ${x:=a} or ${y:x},
+// $[, and a parenthesis, as zsh runs a command for =(ls) and for the qualifier *(e:ls:).
+const SETS = /\$\{(?![A-Za-z_][A-Za-z0-9_]*\})|\$\[|[()]/;
 
 // checksWord returns the first word of command, after node, as an absolute path with a leading
 // quote, $QORY_HARNESS_HOME or ~ resolved, when the command has no ; & | < > ` $( or line break
@@ -1663,7 +1664,8 @@ function safeDecide(call) {
   }
 }
 
-module.exports = { readStdin, readGuardInput, INPUT_REASON, decide, safeDecide, globsChild, braces, runsChecks, withoutRedirect, reportsJson, flat,
+module.exports = { readStdin, readGuardInput, INPUT_REASON, decide, safeDecide, zshGroup,
+  globsChild, braces, runsChecks, withoutRedirect, reportsJson, flat,
   foldCase,
   REPORTS, HIDDEN_REASON, WRITE_REASON, ENV_REASON, ENV_SHELL_REASON, SHELL_REASON, PATH_REASON, LOOP_REASON, FAILED_REASON,
   SPECIAL_REASON };
