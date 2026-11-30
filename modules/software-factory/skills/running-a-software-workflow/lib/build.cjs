@@ -13,7 +13,7 @@ const { SCHEMAS } = require('./template.cjs');
 module.exports = (lib) => {
   const {
     Missing, cut, headings, isObject, isRow, parseJson, quote, readFile, same, sections, table,
-    topSections, lines, lacks, sentenceParts, short: brief, schema,
+    topSections, lines, lacks, sentenceParts, short: brief, schema, moduleSource,
   } = lib;
 
   // A full commit id, as qory's branch format has it: 40 or 64 lower-case hexadecimal digits.
@@ -170,7 +170,8 @@ module.exports = (lib) => {
   // ids of the steps of the plan, a Source of the form "plan: d-<N>" is valid when steps has
   // d-<N>; without steps that form is no form. It returns { given, seen }: the kinds whose
   // Command is not none, and the kinds with a row, or null after the finding of a missing
-  // table.
+  // table. A Source of the form "module: <name>" names a module that offers the command, as
+  // moduleSource of lib/check-commands.cjs reads it.
   function commandsTable(run, part, { file, kinds, required, noSuite, steps }) {
     const found = sectionTable(run, file, part, ['Kind', 'Command', 'Result file', 'Source']);
     if (!found) return null;
@@ -210,6 +211,16 @@ module.exports = (lib) => {
             '"found: <file>:<line>"';
         run.find(`Write the Source of ${name} in ${file} in one of its ${forms}. The Source ` +
           `is ${short(source, 80)}.`);
+      } else if (source.startsWith('module: ')) {
+        // A Source of the form "module: <name>" is true only when that module offers the
+        // command for the kind, as the verb commands prints it (lib/check-commands.cjs).
+        const cited = plain(source.slice('module: '.length));
+        const why = moduleSource(run.context, name, cited, plain(command));
+        if (why) {
+          run.find(`Set the Source of ${name} in ${file} to a module that offers its command.` +
+            `\nThe Source is ${short(source, 60)}, and ${why}. The lines of checks.cjs commands ` +
+            'list the command that each module offers.');
+        }
       }
     }
     for (const kind of required.filter((one) => !seen.has(one))) {

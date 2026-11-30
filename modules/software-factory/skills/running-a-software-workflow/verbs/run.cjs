@@ -144,9 +144,10 @@ module.exports = (lib) => {
         'Run the verb in the checkout of the work', { env: io.env }).split('\0'));
       const allowed = (file) => (tracked ? tracked.has(file) : paths.some((one) =>
         file === one || file.startsWith(one.endsWith('/') ? one : `${one}/`)));
-      result = runner.targeted({ cwd: work.top, command: row.command, resultFile, paths,
-        minutes, logOf: record.log, env: io.env, allowed, minuteMs: io.minuteMs,
-        cap: runner.capOf(io), proc: io.proc });
+      // shortcut: the file is read as JUnit XML, until the build plan rows carry the format.
+      result = runner.targeted({ cwd: work.top, command: row.command, resultFile,
+        format: 'junit', paths, minutes, logOf: record.log, env: io.env, allowed,
+        minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc });
     } else {
       result = runner.fast({ cwd: work.top, kind, command: row.command, minutes,
         logOf: record.log, env: io.env, minuteMs: io.minuteMs, cap: runner.capOf(io),
@@ -282,9 +283,10 @@ module.exports = (lib) => {
       if (Date.now() >= cap) return notRun(NOT_RUN);
       swapped = changes([check, ...support]);
       if (swapped.length) return notRun(UNSAFE);
+      // shortcut: the file is read as JUnit XML, until the lock has the format of each check.
       const got = runner.locked({ cwd: work.top, criterion: check.criterion,
-        command: check.command, resultFile, minutes, log: record.log(at), env: io.env,
-        minuteMs: io.minuteMs, cap, proc: io.proc });
+        command: check.command, resultFile, format: 'junit', minutes, log: record.log(at),
+        env: io.env, minuteMs: io.minuteMs, cap, proc: io.proc });
       byCheck[at] = got.findings;
       return {
         criterion: check.criterion, path: secrets.shown(check.path, values),

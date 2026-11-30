@@ -19,6 +19,10 @@ When your runtime offers no way to load a skill, read each `SKILL.md` where your
 lists it. When one of the three cannot be loaded, push nothing and end with "The run could
 not load the rules it needs, so it pushed no build plan."
 
+Give the line "Working folder: read" at each start of the code explorer, the planner, the
+plan reviewer and the questions writer, whatever its reason: the checkout is the target also
+of a run whose input file has no `target`.
+
 ## The order of the run
 
 1. Pull, then run `<qory> work-item show`. Run the `find` of "Further repositories" of
@@ -29,39 +33,44 @@ not load the rules it needs, so it pushed no build plan."
 2. Run `step begin` for the step `plan` of the workflow `plan-the-build`, as "The build
    ledger" lists. Its files are the `acceptance-criteria.json` and, when the work item has
    one, the `spec.md` that the pull wrote, the `SKILL.md` of this skill and the agent file
-   of ${qory:agents/build-planner}.
+   of ${qory:agents/planner}.
    With "Replay plan", start no agent and push nothing: the earlier plan stands, so go to
    "The end".
 3. Copy the newest `build-plan`, as "Copy the newest version" lists, when the work item has
-   one. Then start ${qory:agents/explorer} with the input file's path, the artifact folder,
-   the "Further repositories" line, and what to settle: for each criterion of the newest
-   approved acceptance criteria, the files that its change touches, the tests of that area,
-   and the commands that run the tests, the linter, the type check, the build and the app.
-   In change mode, give it the lines "Changed:" and "Added:" of `changes`, quoted, and ask
-   for the criteria on them only. A subagent may be unable to start another, so you start
-   this agent first and pass its facts on, unchanged.
-4. Start ${qory:agents/build-planner} with the input file's path, the artifact folder, the
-   run's number, the notes, the "Further repositories" line, the code explorer's report,
-   unchanged, and any finding to fix. In change mode, also give it the lines "Changed:",
-   "Added:" and "Removed:" of `changes`, quoted, and tell it to change only the deliverables
-   that list those criteria: `check build-plan` finds a changed deliverable that lists none.
+   one. Then run `<skill folder>/checks.cjs commands --inputs <input file>` once, as "Module
+   commands" lists. Then start ${qory:agents/explorer} with the input file's path, the
+   artifact folder, the "Further repositories" line, the module lines, the line
+   "Working folder: read", and what to settle: for each criterion of the newest approved
+   acceptance criteria, the files that its change touches, the tests of that area, and the
+   commands that run the tests, the linter, the type check, the build and the app. In
+   change mode, give it the lines "Changed:" and "Added:" of `changes`, quoted, and ask for
+   the criteria on them only. Run `notes` for it with `--tree`, as "Notes in a start" of
+   `running-a-workflow` lists. A subagent may be unable to start another, so you start this
+   agent first and pass its facts on, unchanged.
+4. Start ${qory:agents/planner} with the input file's path, the artifact folder, the
+   run's number, the notes, the "Further repositories" line, the line
+   "Working folder: read", the code explorer's report, unchanged, the module lines, and any
+   finding to fix. In change mode, also give it the lines "Changed:", "Added:" and
+   "Removed:" of `changes`, quoted, and tell it to change only the deliverables that list
+   those criteria: `check build-plan` finds a changed deliverable that lists none.
    Run `notes` for it with `--files`, as "Notes in a
    start" of `running-a-workflow` lists, and give it the paths that the explorer's report
    lists under "Facts:". It drafts `build-plan.md`.
-5. Run `check build-plan <folder>/build-plan.md`, as "Check before each review" lists. When a
-   line starts with "Plan at most", the plan has more deliverables than the check allows,
-   which is 7 unless a member's answer allows more: do "More than 7 deliverables", and go
-   no further in this list.
+5. Run `check build-plan --inputs <input file> <folder>/build-plan.md`, as "Check before
+   each review" lists. When a line starts with "Plan at most", the plan has more
+   deliverables than the check allows, which is 7 unless a member's answer allows more: do
+   "More than 7 deliverables", and go no further in this list.
 6. Run `<skill folder>/checks.cjs step end plan done` for the path of the report file, as
    "The build ledger" lists. Start ${qory:agents/plan-reviewer} with the input file's path,
-   the artifact folder, the run's number, the notes, the code explorer's report, unchanged,
-   the path of the report file, and the lines under "Checks:" that "Check before each
-   review" lists. After each review, run the same call again for the report that the
-   reviewer wrote, as "The build ledger" lists, and do no step 7 while it prints a line that
-   starts with "Start plan-reviewer" or "Fix the blocking findings". Decide on each report
-   as "Findings" lists. After each start of the planner, whatever its reason, do steps 5 and
-   6 again, also when the plan did not change: step 8 needs the review of the plan as you
-   push it. After the last review, start the planner no more, not for a sentence either.
+   the artifact folder, the run's number, the notes, the line "Working folder: read", the
+   code explorer's report, unchanged, the path of the report file, and the lines under
+   "Checks:" that "Check before each review" lists. After each review, run the same call
+   again for the report that the reviewer wrote, as "The build ledger" lists, and do no
+   step 7 while it prints a line that starts with "Start plan-reviewer" or "Fix the
+   blocking findings". Decide on each report as "Findings" lists. After each start of the
+   planner, whatever its reason, do steps 5 and 6 again, also when the plan did not change:
+   step 8 needs the review of the plan as you push it. After the last review, start the
+   planner no more, not for a sentence either.
 7. Push the build plan only when it changed, as "Push only what changed" lists:
 
    ```
@@ -71,6 +80,25 @@ not load the rules it needs, so it pushed no build plan."
 8. Run `step end plan done`, as "The build ledger" lists, with the planner's last report
    and the version that the push stored.
 9. Do "The end".
+
+## Module commands
+
+`checks.cjs commands` prints the commands that the technology modules of the harness offer
+for this repository, one line per kind of check: `<kind> | <command> | <result file> |
+module: <name>`, and `App address: <url>` after a `serve` line. These lines, or the one line
+"No module offers check commands.", are the module lines: give them unchanged to the code
+explorer and the build planner. It reads the checkout in every run, also when the input file
+has no target, and it reads the picks of `qory.yaml` from the input file, as
+`check build-plan --inputs` does.
+
+When it exits with 1, `qory.yaml` leaves the module of a kind open: two modules offer
+commands for it and `qory.yaml` picks neither, it picks a module that offers none, or it
+picks one for a kind that no module offers. It prints the module lines of the other kinds
+first, then the findings: each finding is a line that starts with `Set ` or `Remove `, and
+the indented line after it. Run `step end plan failed`, start no agent, push nothing, and
+end the run as "Points" of `running-a-workflow` lists, with one `run_again` point for each
+finding: the text of the point is its second line, without the indent, and its `fix` is its
+first line. With 2 or 3, end as "Failures" lists for the checks script.
 
 ## No criterion changed
 
@@ -93,12 +121,12 @@ yourself, start no reviewer, and push no build plan.
    a member allowed `<m>`: after this step and step 2, do "More than a member allowed" in
    place of steps 3 and 4.
    Take the changes from the planner's list "Over the limit:". When that list is
-   `- none`, start the planner once more with the lines of the check quoted, and tell it to
-   change nothing but that list.
+   `- none`, start the planner once more with the line "Working folder: read" and the lines
+   of the check quoted, and tell it to change nothing but that list.
 2. Run `step end plan failed`, as "The build ledger" lists, with the planner's last report.
-3. Start ${qory:agents/questions-writer} as "Points" of `running-a-workflow` lists for one
-   `answer` point, with `none` as the list "Decided", and this one item under "What only a
-   person can settle":
+3. Start ${qory:agents/questions-writer} as "Points" of `running-a-workflow` lists, with the
+   line "Working folder: read", for one `answer` point, with `none` as the list "Decided",
+   and this one item under "What only a person can settle":
 
    ```
    Add: Which changes do you want to build in this work item?
@@ -162,8 +190,9 @@ steps in place of its steps 3 and 4:
    this plan. When neither note has an `at` that starts with `YYYY-MM-DD`, push nothing
    and end the run as "Failures" of `running-a-workflow` lists.
 2. Start ${qory:agents/questions-writer} as in step 3 of "More than 7 deliverables", with
-   this one item under "What only a person can settle", and with `<k>` set to `<m>` and
-   `<j>` set to `<n>` minus `<m>` in the rules there, where "7" stands for `<m>`:
+   the line "Working folder: read" and with this one item under "What only a person can
+   settle", and with `<k>` set to `<m>` and `<j>` set to `<n>` minus `<m>` in the rules
+   there, where "7" stands for `<m>`:
 
    ```
    Add: Which changes do you want to build in this work item?

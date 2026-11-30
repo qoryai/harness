@@ -7,8 +7,8 @@ description: Orchestrate the exploration of one ticket in a headless run. Start 
 
 This workflow requires subagents. You run only `<qory>` commands, `<qory> destination clone`
 among them, the versions script of the section "Copy and compare the proposal", the checks
-script of the sections "Destinations" and "Checks" and, for files, the read forms of
-`run-artifacts`.
+script of the sections "Destinations", "Module commands" and "Checks" and, for files, the
+read forms of `run-artifacts`.
 You start agents, decide on each finding, push the files that the agents wrote, and end the
 run. An agent does every other task. No proposal goes out without a review, so a writer
 drafts, reviewers read the drafts, and you push after the review.
@@ -70,7 +70,9 @@ concerns, before the code explorer reads their files:
 5. At each start of the code explorer, the proposal writer and the proposal reviewer, give
    the line "Destinations:" and each line `<id> <folder>` that the copy printed, unchanged.
    Give the questions writer and the questions reviewer the same lines, and one line
-   "Also search: <folder>" for each folder of those lines, at each start.
+   "Also search: <folder>" for each folder of those lines, at each start. Give each start
+   of the code explorer that reads files the line "Working folder: only with a target"
+   too: a workspace may have no repository.
 
 Copy at most once more. When a later report of the code explorer lists an id under
 "Destinations:" that you did not copy, check every id that you copied and each new id, as
@@ -92,21 +94,23 @@ Never decide on a failure or end the run while an agent runs.
 
 1. Pull, and take the run's number and `run.id`. When the pull prints a line that starts
    with "Nothing pulled", tell each agent that the pull fetched nothing.
-2. Name and copy the destinations, as the section "Destinations" lists. Then start
-   ${qory:agents/explorer} with the input file's path, the artifact folder, the lines of
-   the section "Destinations", and what to settle: how the work that the ticket asks about
-   goes today. With no target or no
+2. Name and copy the destinations, as the section "Destinations" lists. Run the module
+   commands, as the section "Module commands" lists. Then start ${qory:agents/explorer}
+   with the input file's path, the artifact folder, the lines of the section
+   "Destinations", the module lines, and what to settle: how the work that the ticket asks
+   about goes today. With no target or no
    target's files, its report states that, and the run works from the ticket alone. A
    subagent may be unable to start another, so you start this agent first and pass its facts
-   on, unchanged.
+   on, unchanged. Run `notes` before this start, as the section "Checks" lists.
 3. Copy the newest proposal, as the section "Copy and compare the proposal" lists. Then
    start ${qory:agents/proposal-writer} with the input file's path, the artifact folder, the
-   run's number, the code explorer's report and, after the first `check proposal` of the
-   run, its `Extensions:` line, as the section "Checks" lists. At its first start, before
-   any `check proposal`, tell it that no check has run. It drafts `proposal.md`,
-   `sources.json`, `targets.json` and any wireframe in the artifact folder. It decides each
-   point that the rule "Decide or ask" allows. Its report lists what only a person can
-   settle, what it decided, and its decision on each open review comment.
+   run's number, the code explorer's report, the module lines, any module points and, after
+   the first `check proposal` of the run, its `Extensions:` line, as the section "Checks"
+   lists. At its first start, before any `check proposal`, tell it that no check has run.
+   It drafts `proposal.md`, `sources.json`, `targets.json` and any wireframe in the
+   artifact folder. It decides each point that the rule "Decide or ask" allows. Its report
+   lists what only a person can settle, what it decided, and its decision on each open
+   review comment.
 4. Do this step after each start of the proposal writer, with its newest report. When its
    lists "What only a person can settle" and "Decided" differ from the lists that the
    questions writer last got, start ${qory:agents/questions-writer} with the input file's
@@ -170,6 +174,32 @@ Never decide on a failure or end the run while an agent runs.
    double quote, the dollar sign, the backtick and the backslash. `checks.cjs end` compares
    the track of the verdict with `## Track`, and a difference is a finding of the proposal
    draft.
+
+## Module commands
+
+Run the checks script once, after the copy of the destinations:
+
+```
+<script folder>/checks.cjs commands --inputs <input file> --only-with-target
+```
+
+With 0, its lines are the module lines: the commands that the technology modules offer for
+the run's target, which the proposal writer copies into `## Commands` on the fast track.
+When the run has no target, `--only-with-target` makes it read no checkout, and its one line
+says so.
+
+With 1, `qory.yaml` leaves the module of a kind open: two modules offer commands for it and
+`qory.yaml` picks neither, it picks a module that offers none, or it picks one for a kind
+that no module offers. The run goes on, and adds no `run_again` point for it. It prints the
+module lines of the other kinds first, or none, then the findings: each finding is a line
+that starts with `Set ` or `Remove `, and the indented line after it. With no module line
+before the findings, the module lines are the one line "No module offers check commands.".
+Each finding is a module point, which only a person can settle. Give each start of the
+proposal writer the module points, quoted: the first line of each, the fix, and the line
+after it, without the indent.
+
+Give the module lines unchanged to each start of the code explorer and the proposal writer.
+With 2 or 3, end the run as the section "Failures" lists for the checks script.
 
 ## Findings
 
@@ -348,6 +378,8 @@ and write no reply. Still do the review, and go on:
 - When a finding marked `person` is marked `no direction`, send it to the writer, which
   changes the proposal so that it no longer states what the finding disputes. When it is
   marked `direction`, the case before this one applies.
+- A module point never decides the direction, so it never stops the push: the writer's list
+  keeps it under "What only a person can settle".
 
 ## Copy and compare the proposal
 
@@ -391,9 +423,11 @@ outside one. On Claude Code, the allow rule matches these forms:
 
 ```
 <script folder>/checks.cjs check <type> <file>...
+<script folder>/checks.cjs check <type> --inputs <input file> <file>...
 <script folder>/checks.cjs report <agent> <file>
 <script folder>/checks.cjs starts <run> <name> <limit>
 <script folder>/checks.cjs begin
+<script folder>/checks.cjs notes <agent> --tree --inputs <input file>
 ```
 
 It prints each finding at the start of a line, starting with the fix; lines indented by two
@@ -412,6 +446,15 @@ or a script that cannot run, the section "Failures" lists the end.
   0, start the reviewer: the line "This is the last start." marks its third start. With 1,
   start no reviewer, and keep each finding as the section "Findings" lists for the last
   start.
+- Before each start of the code explorer, except a start that names the destinations, run
+  `<script folder>/checks.cjs notes <agent> --tree --inputs <input file>`, where `<agent>`
+  is the name of that agent. With no input file, run no `notes`. The script picks the role
+  notes for the files of the target, so it picks none when the input file has no `target`.
+  Its last line shows the path of the notes file, or that the start has no role note. Pass
+  that file's absolute path to the agent, and tell it to read the file first. The agent
+  lists the name of each role note of that file under "Role notes read:" in its report, one
+  `- <name>` line each, directly under the heading, and `report` checks that list. When you
+  start the agent again to fix its report, pass the same notes file and run no new `notes`.
 - The checks of the proposal before a review: before each start of the proposal reviewer,
   run `check` on the proposal:
 
@@ -453,8 +496,11 @@ or a script that cannot run, the section "Failures" lists the end.
   ```
 
 - Before each push, after `compare`, run `check` with the type and each file that the push
-  sends. A push that exits with 4 was refused by qory's checks of that type, which printed
-  the findings, each starting with the fix.
+  sends. When the prompt gives an input file, run
+  `checks.cjs check <type> --inputs <input file> <file>...`, with `--inputs` right after the
+  type, so that the check reads the settings of the run. A push that exits with 4 was
+  refused by qory's checks of that type, which printed the findings, each starting with the
+  fix.
 - After a `check` that exits with 1, or a push that exits with 4, start the agent that
   wrote the files with each finding quoted, at most twice per push. Tell it to change only
   the lines that the findings quote or name, and to add a section that a finding names as

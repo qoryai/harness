@@ -8,10 +8,41 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A role note can name the roles `planner` and `check-writer`. `plan-the-build` gives such a
+  note to `build-planner`, and `write-acceptance-checks` to `acceptance-check-writer`.
+  Before, the compose stopped on such a note.
+- When your harness binds `planner`, `check-writer` or `spec-review` to another agent, a
+  run's checks use that agent's output: its `Blocked:` lines, its changes to locked checks,
+  and its review report. They read the bind from `roles.json` of the harness home that the
+  checks or the tool guard run from, and none from `QORY_HARNESS_HOME`.
+- A test checks that, in every stack with roles, the Claude Code settings allow each agent
+  that a role names in `roles.json`, of a single or a group role. A stack has roles when it
+  binds one or one of its modules provides one, so a stack or a module added later is
+  checked too. In a test on Claude Code 2.1.332 with a scripted API, an agent with no
+  allow rule started under `dontAsk`, and an agent with a deny rule was denied.
+- `checks.cjs notes <agent> --tree` picks the role notes for the files of the whole working
+  folder, as the listers of the registry list them: each skill may add one, and the first
+  that returns a list sets the files. `running-a-software-workflow` adds a lister of the
+  files that `git ls-files` lists. plan-the-build and Explore run it before each start of
+  the code explorer that reads files. Explore adds `--inputs <input file>`, so for a run
+  with no `target` in the input file the script reads nothing in the working folder, and the
+  start gets `No role note: the run has no target, so <agent> starts with no files.` With no
+  lister, the line is `No role note: no module of the stack lists files.`, and when no
+  lister lists the working folder it is `No role note: no module lists files in this working
+  folder.`
+- A technology module can offer default check commands in `check-commands.json`, one row
+  per kind of check and tool, such as a package manager. The build planner uses a module's
+  command for a kind, such as `targeted`, only where the repository has no command that fits
+  that kind. When two modules offer commands for one kind, set
+  `harness.extensions.software-factory.check_commands` in `qory.yaml`, such as
+  `{targeted: vitest}`; without it, the run of `plan-the-build` stops with that fix. The
+  rows come from the modules of the harness home that the checks run from, and none from
+  `QORY_HARNESS_HOME`. See "Default check commands" in `docs/modules.md`.
 - Build's stage in the `process.yaml` of `software-factory` runs its workflows as sessions
-  of one run (`shared_run: true`): `plan-the-build` and `write-acceptance-checks`, each with
-  `when: {input: acceptance-criteria, changed: true}`, then a loop of at most 3 rounds of
-  `implement-changes` and `review-changes`. Build needs a `proposal`, a `spec` and
+  of one run (`shared_run: true`): `plan-the-build`, then `write-acceptance-checks`, each
+  with no condition, then a loop of at most 3 rounds of `implement-changes` and
+  `review-changes`. Each of the first two ends `passed` and pushes nothing when no criterion
+  changed since the newest acceptance lock. Build needs a `proposal`, a `spec` and
   `acceptance-criteria`, and reads `demo-scenarios` when they exist. Its outputs are
   `pull-request` and `build-report`, both required, and `questions`, `build-plan`,
   `acceptance-lock`, `build-ledger` and `demo-script`, which are optional. Its gate has the
@@ -1499,14 +1530,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   does a citation that crosses a line break, which the rule would otherwise skip.
 - `checks.cjs panel --names <names> --files <file> [--group <group>] [--after <count>]`: the
   members of a group role that start for the paths of a change. It reads the group's rows
-  from `$QORY_HARNESS_HOME/roles.json`. The names pair with the rows by position, and it
-  exits 3 when a name is neither the row's agent nor `<prefix>:<agent>`. A member starts
-  only when one of its `paths` globs matches a path of the change; a member with no `paths`
-  gets every path. A leading `/` of a glob changes nothing, and a trailing `/` matches as
-  `/**` does. At most 4 members start together, and fewer when the disk has less free than
-  twice the size of the copy of the working folder for a reviewer, without `.git` and
-  `.qory`, for each; the rest wait, and `--after` lists the next batch. It exits 1 when the
-  disk has room for no member, and writes no file.
+  from `roles.json` of the harness home that `checks.cjs` finds. The names pair with the
+  rows by position, and it exits 3 when a name is neither the row's agent nor
+  `<prefix>:<agent>`. A member starts only when one of its `paths` globs matches a path of
+  the change; a member with no `paths` gets every path. A leading `/` of a glob changes
+  nothing, and a trailing `/` matches as `/**` does. At most 4 members start together, and
+  fewer when the disk has less free than twice the size of the copy of the working folder
+  for a reviewer, without `.git` and `.qory`, for each; the rest wait, and `--after` lists
+  the next batch. It exits 1 when the disk has room for no member, and writes no file.
 - `checks.cjs starts` reads and writes the counts under the lock `.reports/starts.json.lock`,
   so that starts at once count each start once. A call makes the lock with the flag `wx` and
   writes its process id. It removes a lock whose process no longer runs, or an empty lock
@@ -1571,6 +1602,22 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   limit, the finding is "Plan at most <m> separate changes, or ask a member whether to
   build all <n>: the plan has <n>, and no member's answer allows more than <m>.", and when
   the notes cannot be read, a later line says why and the limit stays 7.
+- Surface rules: a module can ship `surface-rules.json`, rows that map a glob to a surface
+  such as `browser-screens`. `checks.cjs surfaces --files <file>` prints each surface that
+  the files of a change reach, with the module of its rule, and each file that no rule
+  matches as unknown. It reads the rules only of the harness home that `checks.cjs` finds
+  from the path that started it. It walks up to 6 levels from one start, with no second
+  start: from the plugin folder of the real path of `skills/running-a-workflow` when that
+  differs from the real path of the plugin folder, as for `.agents`, `.claude` and
+  `.gemini`, whose skills link into the home; else from the plugin folder as it was started.
+  The walk skips a folder that is a link, such as a linked module. The first folder that
+  holds `modules`, no link, with `modules/core/qory-module.yaml`, and has no `qory.yaml` or
+  `harness.yaml` is the home, and a real folder with `.git` ends the walk, so the harness
+  repository or a fork as your checkout is never the home. In a walled Codex run, the copied
+  skills have no home above them, so each check that needs the home stops there.
+  `checks.cjs` reads none from `QORY_HARNESS_HOME`. A session can still change a skill link
+  of the checkout or the root of the Codex home, and the walk then reads the folder it
+  chose.
 - The skill `simple-communication` has a rule for UI text, CLI output and error messages:
   write for the person who reads them, never for agents or for the team that built the
   product, with only words that person knows. Internal parts and edge-case rules go to
@@ -1580,6 +1627,35 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The checks read a Result file by its format, through the table of readers in
+  `lib/result-readers.cjs` of `running-a-software-workflow`. JUnit XML, `junit`, is the one
+  format, so `run targeted`, `probe` and `run locked` keep their verdicts. A new format is
+  a new reader in that table, a change to the harness; a module adds none.
+- `checks.cjs panel` reads `roles.json`, and `checks.cjs notes` reads `roles.json` and
+  `role-notes.json`, of the harness home that `checks.cjs` finds from the path that started
+  it, as "The harness home of the checks" in `docs/modules.md` describes, and none from
+  `QORY_HARNESS_HOME`. Before, a call that set the variable could choose the role notes of
+  an agent or the members of a panel; a session can still choose them through a skill link
+  of the checkout or the root of the Codex home, as the entry of surface rules lists. With
+  no home, `panel` stops with "Run panel in a session that qory launched: this checks.cjs is
+  in no harness home.", and `notes` with the same line for notes.
+- An agent that follows `exploring-code` reads the working folder as the line
+  "Working folder:" of its start says. plan-the-build gives "Working folder: read" to
+  `code-explorer`, `build-planner` and `plan-reviewer`, so they read the checkout also for a
+  run with no `target` in the input file. Explore gives "Working folder: only with a target"
+  to `code-explorer`, which keeps the earlier rule: no `target`, nothing read in the working
+  folder. A start with no such line, or with any other value, keeps that rule too.
+  `reading-the-work` makes the same exception for "Working folder: read".
+- In a run with no `target` in the input file, such as a local run, more agents read the
+  checkout. Each workflow outside Explore, `running-a-software-workflow` and
+  `scripting-demos` give "Working folder: read" at each start of an agent that reads the
+  line: the code explorer, the designer,
+  the decision writer and reviewer, the spec writer, the scenario writer, the shape
+  planner, the feedback triager, the acceptance check writer, `check-reviewer`, the
+  developer, the debugger, the questions writer and reviewer, and the reply writer. A
+  decision's "Today:" then comes from the working folder, `checking-questions` searches it,
+  and `spec-writer` loads `exploring-code` with that line too. A test derives the agents of
+  each workflow from its starts and the skills that each agent loads.
 - The `software` stack sets the agents of the roles `explorer`, `developer` and `debugger`
   under `bind`, and `software-factory` no longer provides them. A technology module that
   provides one of these roles replaces the stack's agent for it, where the compose stopped

@@ -49,9 +49,11 @@ item except "Cost:".
 
 A decision may end with one Mermaid diagram, as the section "Pictures" lists.
 
-With no target, "Today:" is "The ticket has no target." With a target and no files in the
-code explorer's report, it is "The run has no files of the target." A file of a further
-repository is the folder's name, a colon and the path.
+When the input file has no `target` and you got no line "Working folder: read", "Today:" is
+"The ticket has no target." When the input file has `target` or you got that line, "Today:"
+comes from the files of the working folder, and with no files in the code explorer's report
+it is "The run has no files of the target." A file of a further repository is the folder's
+name, a colon and the path.
 
 ## Which choices get a decision
 

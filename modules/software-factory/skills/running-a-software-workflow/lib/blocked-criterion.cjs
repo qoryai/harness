@@ -1,4 +1,4 @@
-// A criterion that build-planner or acceptance-check-writer cannot meet as approved: the
+// A criterion that the agent of the role planner or check-writer cannot meet as approved: the
 // report of the agent has the line "Blocked: needs a change to criterion <ac-N>: <the
 // change>". Each such criterion needs one question with the three answers that
 // lib/ac-question.cjs checks, and an `answer` point on it. The rule of points.json checks that
@@ -9,21 +9,24 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-// The agents of Build whose line ends the run with the question, each report as
-// .reports/<agent>-<n>.md of the artifact folder. A blocked report of software-developer or
-// software-debugger ends the run of workflow-implement-changes as a failure, and
-// review-changes finds the step not built.
-const AGENTS = ['build-planner', 'acceptance-check-writer'];
-const REPORT = new RegExp(`^(${AGENTS.join('|')})-([0-9]{1,9})\\.md$`);
+// The roles of Build whose agent's line ends the run with the question, each with the agent
+// of software-factory that fills it, and each report as .reports/<agent>-<n>.md of the
+// artifact folder. A blocked report of software-developer or software-debugger ends the run of
+// workflow-implement-changes as a failure, and review-changes finds the step not built.
+const ROLES = [['planner', 'build-planner'], ['check-writer', 'acceptance-check-writer']];
+const REPORT = /^([a-z0-9][a-z0-9-]*)-([0-9]{1,9})\.md$/;
 const LINE = /^Blocked: needs a change to criterion `?(ac-[1-9][0-9]*)`?(?![\w`-])/m;
 
 module.exports = (lib) => {
   const { isObject } = lib;
+  const { agentOf, homeOf } = require('./roles.cjs')(lib);
 
-  // blocked returns each criterion of a Blocked: line in the newest report of each agent of
-  // AGENTS in root, with the name of that report, in the order of AGENTS: a later start of the
-  // agent that meets the criterion ends its line.
-  function blocked(root) {
+  // blocked returns each criterion of a Blocked: line in the newest report of the agent of
+  // each role of ROLES in root, as roles.json of home binds it, with the name of that report,
+  // in the order of ROLES: a later start of the agent that meets the criterion ends its line.
+  // With no home, the agents of the roles are not known, so the newest report of every agent
+  // counts, in the order of the names: no bind can hide a line from the check.
+  function blocked(root, home) {
     const out = new Map();
     let names;
     try {
@@ -31,6 +34,7 @@ module.exports = (lib) => {
     } catch {
       return out;
     }
+    const wanted = home ? ROLES.map(([role, agent]) => agentOf(home, role, agent)) : null;
     const newest = new Map();
     for (const name of names) {
       const found = REPORT.exec(name);
@@ -40,7 +44,7 @@ module.exports = (lib) => {
         newest.set(found[1], { name, number });
       }
     }
-    for (const agent of AGENTS) {
+    for (const agent of wanted || [...newest.keys()].sort()) {
       if (!newest.has(agent)) continue;
       const { name } = newest.get(agent);
       let text;
@@ -65,7 +69,7 @@ module.exports = (lib) => {
   // points checks list, the points of points.json in a check of context: each blocked criterion
   // needs an answer point on an open question that asks about it.
   function points(run, list, context, rule) {
-    const found = blocked(context.root);
+    const found = blocked(context.root, homeOf(context.plugin));
     if (!found.size) return;
     run.did('blocked criteria');
     const questions = new Map(context.questions().filter(isObject)
@@ -83,7 +87,7 @@ module.exports = (lib) => {
   // session has no points.json: it ends with the questions and the points.
   function end(io) {
     if (fs.existsSync(path.join(io.root, 'points.json'))) return [];
-    return [...blocked(io.root)].map(([item, name]) => ({
+    return [...blocked(io.root, homeOf(io.plugin))].map(([item, name]) => ({
       line: `Add an answer point for ${item}.\n${name} has a Blocked: line for it, and the ` +
         'session has no points.json.',
       point: 'The run stopped on a criterion that cannot be met as approved and asked no ' +
@@ -91,5 +95,8 @@ module.exports = (lib) => {
     }));
   }
 
-  return { AGENTS, blocked, points, end };
+  return { blocked, points, end };
 };
+
+// The roles, for the test that lib/roles.cjs checks the name of each of their agents.
+module.exports.ROLES = ROLES;

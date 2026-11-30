@@ -70,17 +70,20 @@ function says(text, phrase) {
 // ---- The skills, the agents and the stack --------------------------------------------------
 
 test('the skill starts the writer, the reviewer and, for a wrong check, questions-writer', () => {
-  const at = ['agents/acceptance-check-writer', 'agents/check-reviewer', 'agents/questions-writer']
+  const at = ['agents/check-writer', 'agents/check-reviewer', 'agents/questions-writer']
     .map((name) => WORKFLOW.search(new RegExp(`Start \\$\\{qory:${name}\\}`)));
   assert.ok(at.every((place) => place > 0), `a reference is missing: ${at}`);
   assert.deepEqual([...at].sort((a, b) => a - b), at);
+  // The role check-writer is the agent acceptance-check-writer.
+  assert.match(read(SOFTWARE, 'qory-module.yaml'), /\n {4}check-writer: acceptance-check-writer\n/);
   assert.match(WORKFLOW, /\nThis workflow requires subagents\.\n/);
   // The agents start only when the build plan has a path of a check, a criterion planned as
   // Tests: else the run starts no agent and ends passed.
   const none = section(WORKFLOW, 'No check to write');
   says(none, 'When the newest acceptance criteria have no live criterion whose `check` is ' +
     '`Tests`, run no `step begin`, start no agent, and push nothing');
-  says(none, '"No criterion is planned as Tests, so the run wrote no acceptance checks."');
+  says(none, 'When the run is alone, run `<qory> run verdict passed`, and end with "No ' +
+    'criterion is planned as Tests, so the run wrote no acceptance checks."');
   assert.match(oneLine(section(WORKFLOW, 'The order of the run')),
     /When the JSON has no live Tests criterion, do "No check to write", whatever the build plan/);
 });
@@ -572,6 +575,9 @@ test('an invalid report at the third review stores no lock, and the next session
 });
 
 test('a session on a test work item stores the checks and acceptance-lock and ends passed', () => {
+  // A later session whose `step begin` replays the step writes and locks nothing.
+  says(section(WORKFLOW, 'The order of the run'), 'With "Replay checks", start no agent and ' +
+    'push nothing: the checks are locked, so go to "The end".');
   const w = work();
   const call = session(w);
   begin(w, call);
@@ -637,8 +643,9 @@ test('with no criterion changed since the lock, the skill ends before any plan s
   const none = oneLine(section(WORKFLOW, 'No criterion changed'));
   says(none, 'read no build plan, run no `step begin`, start no agent, and push nothing');
   says(none, 'also when the build plan is newer than the lock');
-  says(none, '"No criterion changed since acceptance-lock version <N>, so the run changed no ' +
-    'plan and wrote no checks."');
+  says(none, 'When the run is alone, run `<qory> run verdict passed`, and end with "No ' +
+    'criterion changed since acceptance-lock version <N>, so the run changed no plan and ' +
+    'wrote no checks."');
   // The run: the lock is stored, then a newer build plan exists and no criterion changed.
   const w = work();
   const call = session(w);

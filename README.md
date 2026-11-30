@@ -137,14 +137,16 @@ thirty-two agents and the settings for a run of those workflows:
   with no loop, and needs a `proposal`. Explore's gate offers the track `standard`, which
   `tracks` of the process declares. Shape runs `shape-a-ticket` once per run, with no loop,
   and needs a `spec` and `acceptance-criteria`. Build runs its workflows as sessions of one
-  run (`shared_run: true`): `plan-the-build` and `write-acceptance-checks`, each when the
-  acceptance criteria changed since its last passed run, then a loop of at most 3 rounds of
-  `implement-changes` and `review-changes`. It needs a `pull-request` and a `build-report`,
-  and its gate has the kind `none`, so Qory Apiary records the stage's approval with no
-  member after a clean review, or with the member who accepts an escalation. Verify runs
-  `capture-demos`, when the work item has `demo-scenarios`, then `verify-a-ticket`, in one
-  run, and needs a `verification`. Release runs no workflow. Every workflow runs on
-  `machine: default`, the instance's default machine type.
+  run (`shared_run: true`): `plan-the-build`, then `write-acceptance-checks`, each with no
+  condition, then a loop of at most 3 rounds of `implement-changes` and `review-changes`.
+  Each of the first two ends `passed` and pushes nothing when the last line of
+  `checks.cjs changes` starts with "No criterion changed since". Build needs a
+  `pull-request` and a `build-report`, and its gate has the kind `none`, so Qory Apiary
+  records the stage's approval with no member after a clean review, or with the member who
+  accepts an escalation. Verify runs `capture-demos`, when the work item has
+  `demo-scenarios`, then `verify-a-ticket`, in one run, and needs a `verification`. Release
+  runs no workflow. Every workflow runs on `machine: default`, the instance's default
+  machine type.
 - `workflow-explore-a-ticket`: orchestrate the exploration of one ticket. The workflow
   requires subagents: the session runs `qory` commands, the versions and checks scripts of
   `running-a-workflow` and, for files, the read forms of `run-artifacts`, starts agents,
@@ -348,7 +350,8 @@ thirty-two agents and the settings for a run of those workflows:
   `reviewing-changes`. The skill contains the definition of a blocking finding and the values
   that the run passes a reviewer.
 - `build-planner`: an agent that drafts `build-plan.md` by `planning-builds` and reports
-  the deliverables over the limit of 7, unless a member allowed more.
+  the deliverables over the limit of 7, unless a member allowed more. It fills the role
+  `planner`.
 - `plan-reviewer`: an agent that reviews a build plan by `reviewing-drafts` against
   `checking-build-plans`, and reports findings as text and in one report file.
 - `workflow-write-acceptance-checks`: orchestrate the acceptance checks of one ticket. When
@@ -365,7 +368,8 @@ thirty-two agents and the settings for a run of those workflows:
 - `checking-acceptance-checks`: load it before you report or review the acceptance checks.
   The skill contains the steps of a review and the check list.
 - `acceptance-check-writer`: an agent that writes the checks by `writing-acceptance-checks`,
-  runs each with `checks.cjs run targeted`, and drafts `acceptance-lock.json`.
+  runs each with `checks.cjs run targeted`, and drafts `acceptance-lock.json`. It fills the
+  role `check-writer`.
 - `check-reviewer`: an agent that reviews the checks and the lock draft by
   `reviewing-drafts` against `checking-acceptance-checks`, and reports findings as text and
   in one report file. The session passes it the changed paths of the working folder. In

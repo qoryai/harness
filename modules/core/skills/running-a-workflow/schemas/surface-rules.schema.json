@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Surface rules, version 1",
+  "description": "The surface rules of one module, in surface-rules.json at the top of the module's folder: rows that each map a glob to a surface, the part of the product that a file of a change reaches. A glob matches a path from the top of the working folder, as lib/globs.cjs lists, and has no braces: write one row for each name. The first row that matches a file sets the surface of that file by this module's rules. A rule says only what a file reaches: a file that no row matches is unknown.",
+  "type": "object",
+  "required": [
+    "rules"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "required": [
+          "glob",
+          "surface"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "glob": {
+            "description": "A glob of paths from the top of the working folder, such as **/screens/**: no brace, no control character.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^[^{}\\x00-\\x1f\\x7f]+$"
+          },
+          "surface": {
+            "description": "The name of the surface, such as browser-screens: lower-case letters, digits and hyphens, as a module name is written.",
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+          }
+        }
+      }
+    }
+  }
+}

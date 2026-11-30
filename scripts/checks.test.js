@@ -156,9 +156,12 @@ function push(root, type, files = FILES[type], deps = {}) {
   return call({ cwd: root, artifacts: [], ...deps }, ['push', type, ...files.map((f) => path.join(root, f))]);
 }
 
+// The plugin folder that check starts the script from; fromHome sets it.
+let checkPlugin = SOURCE_PLUGIN;
+
 // check runs the check form, with root as the artifact folder.
 function check(root, ...argv) {
-  return call({ cwd: tmp, artifacts: [root] }, ['check', ...argv]);
+  return call({ cwd: tmp, artifacts: [root], plugin: checkPlugin }, ['check', ...argv]);
 }
 
 // fails asserts exit 1 and a finding that matches pattern.
@@ -262,7 +265,7 @@ const withCommands = (...rows) => fastSource(fixture(['proposal.md', '## Track\n
   `| Kind | Command | Result file | Source |\n|---|---|---|---|\n${rows.join('\n')}\n`],
 FAST_SOURCE));
 const LINT = '| lint | `npm run lint` | none | repository: package.json:12 |';
-const BUILD = '| build | `npm run build` | none | module: node |';
+const BUILD = '| build | `npm run build` | none | found: `package.json:13` |';
 const FULL = '| full | `npm test` | none | found: `package.json:14` |';
 
 test('proposal: ## Commands has a row for lint, build and full, each with a Source', () => {
@@ -803,7 +806,7 @@ test('proposal: a harness report with changes in another form is refused', () =>
   for (const [changes, pattern] of [
     // The shape of each key is the check of lib/repository-settings.cjs, with its texts.
     ['a list', /^Write harness\.extensions\.software-factory in qory\.yaml as a map\. It is text\.$/],
-    [{ add_kinds: ['a picture'] }, /^Remove the key "add_kinds" from harness\.extensions\.software-factory in qory\.yaml\. The schema has no such key\. Its keys are remove_kinds, remove_sensitive_areas, add_sensitive_areas, command_limits_minutes\.$/],
+    [{ add_kinds: ['a picture'] }, /^Remove the key "add_kinds" from harness\.extensions\.software-factory in qory\.yaml\. The schema has no such key\. Its keys are remove_kinds, remove_sensitive_areas, add_sensitive_areas, check_commands, command_limits_minutes\.$/],
     [{ remove_kinds: 'a comment' }, /^Write remove_kinds in qory\.yaml as a list\. It is text\.$/],
     [{ remove_kinds: null }, /^Write remove_kinds in qory\.yaml as a list\. It is null\.$/],
     [{ remove_sensitive_areas: null }, /^Write remove_sensitive_areas in qory\.yaml as a list\. It is null\.$/],
@@ -924,6 +927,165 @@ test('Explore copies only the destinations that the code explorer names, with on
     'find . -maxdepth 2 -path ./.qory/repositories -type d');
   has(read('agents/code-explorer.md'), 'Leave out "Destinations:", "Facts:" or "What the ' +
     'files cannot show:" when it has no item.');
+});
+
+test('Explore has code-explorer read the working folder only with a target', () => {
+  const module = path.join(MODULES, 'software-factory');
+  const read = (file) => fs.readFileSync(path.join(module, file), 'utf8').replace(/\s+/g, ' ');
+  // A workspace that Explore runs in may have no repository.
+  assert.ok(read('skills/workflow-explore-a-ticket/SKILL.md').includes('Give each start of ' +
+    'the code explorer that reads files the line "Working folder: only with a target" too'));
+  assert.ok(read('skills/exploring-code/SKILL.md').includes('With "Working folder: only with ' +
+    'a target", or with no such line, read nothing in it when the input file has no `target`.'));
+});
+
+// The checkout is the target also of a run whose input file has no target. So each skill that
+// starts agents gives the line "Working folder: read" to each agent that it starts and that
+// reads the line: an agent whose file contains the line, or loads a skill that contains it
+// and gives it to no agent. A skill that gives "Working folder: only with a target" instead,
+// as Explore does, is left out. A skill of core serves every kind of workspace, so it gives
+// no such line: a workflow that does its section "Questions and replies" starts the agents of
+// that section, and a workflow that can end with an `answer` point starts the agent of
+// "Points". The sentence of the skill names each such agent, by a name such as `<agent>` or
+// "the <words of its name>", whatever the reason for its start. Each start of it, as
+// `start ${qory:agents/<role>}`, "start `<agent>`" or "start `<placeholder>`", gives the line.
+test('each workflow outside Explore has its agents read the checkout with no target', () => {
+  const LINE = '"Working folder: read"';
+  const GIVES = `Give the line ${LINE} at each start of `;
+  const flat = (text) => text.replace(/\s+/g, ' ');
+  const skills = {};
+  const sources = {};
+  const core = new Set();
+  const agents = {};
+  const provided = {};
+  for (const module of fs.readdirSync(MODULES)) {
+    const dir = path.join(MODULES, module);
+    const list = (kind) => fs.existsSync(path.join(dir, kind))
+      ? fs.readdirSync(path.join(dir, kind)) : [];
+    for (const name of list('skills')) {
+      const file = path.join(dir, 'skills', name, 'SKILL.md');
+      if (!fs.existsSync(file)) continue;
+      sources[name] = fs.readFileSync(file, 'utf8');
+      skills[name] = flat(sources[name]);
+      if (module === 'core') core.add(name);
+    }
+    for (const file of list('agents')) {
+      agents[file.replace(/\.md$/, '')] = flat(fs.readFileSync(path.join(dir, 'agents', file),
+        'utf8'));
+    }
+    // The provides of the module, a role to one agent or to a list of the members of a group.
+    const manifest = fs.readFileSync(path.join(dir, 'qory-module.yaml'), 'utf8');
+    const block = (/^provides:\n([\s\S]*?)(?=^\S|(?![\s\S]))/m.exec(manifest) || ['', ''])[1];
+    for (const [, role, value] of block.matchAll(/^ {4}([a-z-]+): (\[[^\]]*\]|[a-z-]+)/gm)) {
+      provided[role] = value.split(/[\s,[\]]+/).filter(Boolean);
+    }
+  }
+  // The roles that a stack binds, as the stack software binds explorer, developer and debugger.
+  const STACKS = path.join(__dirname, '..', 'stacks');
+  for (const stack of fs.readdirSync(STACKS)) {
+    const file = path.join(STACKS, stack, 'qory-stack.yaml');
+    if (!fs.existsSync(file)) continue;
+    const block = (/^bind:\n([\s\S]*?)(?=^\S|(?![\s\S]))/m.exec(fs.readFileSync(file, 'utf8')) ||
+      ['', ''])[1];
+    for (const [, role, agent] of block.matchAll(/^ {4}([a-z-]+): ([a-z-]+)$/gm)) {
+      provided[role] = [...new Set([...(provided[role] || []), agent])];
+    }
+  }
+  const members = (ref) => provided[ref] || (agents[ref] ? [ref] : []);
+  const refs = (text) => [...text.matchAll(/\$\{qory:agents\/([a-z-]+)\}/g)]
+    .flatMap((match) => members(match[1]));
+  const readsLine = (name) => agents[name].includes(LINE) || [...agents[name]
+    .matchAll(/\$\{qory:skills\/([a-z-]+)\}/g)].some(([, skill]) =>
+    (skills[skill] || '').includes(LINE) && !skills[skill].includes(GIVES));
+  const section = (skill, heading) => skills[skill].split(` ## ${heading} `)[1].split(' ## ')[0];
+  const questions = refs(section('running-a-workflow', 'Questions and replies'));
+  // The agents that each item of "Questions and replies" starts, in the order of the items.
+  const items = sources['running-a-workflow'].split('\n## Questions and replies\n')[1]
+    .split('\n## ')[0].split(/^- /m).slice(1).map((item) => refs(item));
+  const points = refs(section('running-a-workflow', 'Points'));
+  // The agents that a start names: a reference, an agent or a role in code, or a placeholder
+  // that a sentence of the skill sets, such as "`<writer>` is ${qory:agents/spec-writer} ...".
+  const targets = (text, start) => {
+    const named = /^\$\{qory:agents\/([a-z-]+)\}$/.exec(start);
+    if (named) return members(named[1]);
+    const code = start.slice(1, -1);
+    if (!code.startsWith('<')) return members(code);
+    return [...text.matchAll(new RegExp(`[^.]*\`${code}\` (?:is|are) [^.]*\\.`, 'g'))]
+      .flatMap((match) => refs(match[0]));
+  };
+  const exempt = [];
+  const seen = [];
+  for (const [name, text] of Object.entries(skills)) {
+    if (text.includes('the line "Working folder: only with a target"')) exempt.push(name);
+    if (core.has(name) || exempt.includes(name)) continue;
+    const starts = [...text.matchAll(/\bstart (\$\{qory:agents\/[a-z-]+\}|`[^`\s]+`)([^.]*)/gi)]
+      .map(([, start, rest]) => ({ start, rest, agents: targets(text, start) }));
+    const started = refs(text).concat(starts.flatMap((one) => one.agents),
+      text.includes('"Questions and replies"') ? questions : [],
+      /"Findings"|finding left|`answer`/.test(text) ? points : []);
+    const need = [...new Set(started)].filter(readsLine);
+    if (need.length === 0) continue;
+    const sentence = new RegExp(`${GIVES}(.+?), whatever its reason: the checkout is the ` +
+      'target also of a run whose input file has no `target`\\.').exec(text);
+    assert.ok(sentence, `${name}: no sentence that gives the line ${LINE}`);
+    const listed = sentence[1].split(/, | and /);
+    // An agent's full names are its name or a role of it, in code or as "the <words>". A short
+    // name, such as "the planner" for shape-planner, counts only when it fits one agent that
+    // needs the line.
+    const ids = (agent) => [agent,
+      ...Object.keys(provided).filter((ref) => members(ref).includes(agent))];
+    const full = (agent) => ids(agent).flatMap((id) => [`\`${id}\``,
+      `the ${id.replace(/-/g, ' ')}`]);
+    const short = (agent) => ids(agent).flatMap((id) => id.split('-').slice(1)
+      .map((_, at, words) => `the ${words.slice(at).join(' ')}`));
+    for (const agent of need) {
+      assert.ok(listed.some((one) => full(agent).includes(one) || (short(agent).includes(one) &&
+        need.filter((other) => short(other).includes(one) || full(other).includes(one))
+          .length === 1)), `${name}: give ${agent} the line ${LINE} at each start`);
+      seen.push(`${name} ${agent}`);
+    }
+    for (const { start, rest, agents: started } of starts) {
+      if (!started.some((agent) => need.includes(agent))) continue;
+      assert.ok(rest.includes(`the line ${LINE}`), `${name}: start ${start}${rest}`);
+      seen.push(`${name} ${start}`);
+    }
+    // Each item of "Questions and replies" that the skill does and that starts such an agent.
+    const doItems = /Do the ([a-z ]+) of "Questions and replies"([^.]*)/g;
+    for (const [, which, rest] of text.matchAll(doItems)) {
+      const done = which === 'first item' ? items.slice(0, 1)
+        : which === 'other items' ? items.slice(1) : items;
+      if (!done.flat().some((agent) => need.includes(agent))) continue;
+      assert.ok(rest.includes(`the line ${LINE}`), `${name}: do the ${which}${rest}`);
+      seen.push(`${name} ${which}`);
+    }
+  }
+  // A skill is left out only when it gives the line "Destinations:" in place of the checkout.
+  assert.ok(exempt.length > 0);
+  for (const name of exempt) {
+    assert.ok(skills[name].includes('the line "Destinations:'),
+      `${name}: give the line "Destinations:", or give ${LINE}`);
+  }
+  for (const pair of ['workflow-make-mockups designer', 'workflow-write-specs questions-reviewer',
+    'workflow-shape-a-ticket questions-writer', 'scripting-demos check-reviewer',
+    'workflow-implement-changes `<agent>`', 'workflow-triage-review `<writer>`',
+    'running-a-software-workflow `questions-writer`', 'workflow-write-specs other items',
+    'workflow-shape-a-ticket shape-planner']) {
+    assert.ok(seen.includes(pair), pair);
+  }
+  const read = (file) => flat(fs.readFileSync(path.join(MODULES, file), 'utf8'));
+  // The agents and skills that write or check "Today:" or load exploring-code follow the line.
+  const sf = 'software-factory';
+  assert.ok(read(`${sf}/skills/writing-decisions/SKILL.md`).includes('When the input file has ' +
+    'no `target` and you got no line "Working folder: read", "Today:" is "The ticket has no ' +
+    'target." When the input file has `target` or you got that line, "Today:" comes from the ' +
+    'files of the working folder'));
+  assert.ok(read(`${sf}/skills/checking-decisions/SKILL.md`).includes('"The ticket has no ' +
+    'target." is true only when the input file has no `target` and you got no line "Working ' +
+    'folder: read". "The run has no files of the target." is true only when the input file ' +
+    'has `target` or you got that line'));
+  assert.ok(read(`${sf}/agents/spec-writer.md`).includes('only when the spec needs the ' +
+    'target\'s files, and the input file has `target` or you got the line "Working folder: ' +
+    'read": the search forms.'));
 });
 
 // The first line of each error of qory destination clone, as cmd/destination.go of qory
@@ -1066,8 +1228,9 @@ test('the questions agents search the copied folders of destinations, also with 
   const read = (file) => fs.readFileSync(path.join(core, file), 'utf8').replace(/\s+/g, ' ');
   const has = (text, ...phrases) => phrases.forEach((one) => assert.ok(text.includes(one), one));
   has(read('skills/checking-questions/SKILL.md'), 'the working folder when the input file has ' +
-    '`target`, and the folder of each line "Also search: <folder>" that you got, also when ' +
-    'the input file has no `target`', 'with `path: "<folder>"` for each such line',
+    '`target` or you got the line "Working folder: read", and the folder of each line "Also ' +
+    'search: <folder>" that you got, also when the input file has no `target`',
+    'with `path: "<folder>"` for each such line',
     "`grep -r --exclude-dir=.git --exclude='.env*' -- <quoted word> <folder>`");
   for (const agent of ['questions-writer', 'questions-reviewer']) {
     has(read(`agents/${agent}.md`), 'any lines "Also search: <folder>"');
@@ -4728,18 +4891,25 @@ test('starts: --subject is no form of starts, and a wrong name or count exits 2'
 
 // ---- panel --------------------------------------------------------------------------------
 
-// panelSetup writes a home with roles.json: a single role first, which the panel leaves out,
-// then one member row per entry of members, [agent, paths]. It writes files, one path per
-// line, as the file of the change, and returns the deps of a call with free and size as the
-// free bytes and the bytes of the working folder. under is the folder of the home.
+// panelSetup writes a harness home with roles.json: a single role first, which the panel
+// leaves out, then one member row per entry of members, [agent, paths]. It writes files, one
+// path per line, as the file of the change, and returns the deps of a call from the plugin
+// folder <home>/modules/core, with free and size as the free bytes and the bytes of the
+// working folder. under is the folder of the home. The env of the call has a
+// QORY_HARNESS_HOME of a decoy home whose roles.json has no group, so a call that read it
+// would stop.
 function panelSetup({
   members, files = ['src/app.py'], free = 100 * 2 ** 30, size = 2 ** 20, roles, under = tmp,
 }) {
   const root = path.join(under, `panel-${++folders}`);
   const home = path.join(root, 'home');
   const work = path.join(root, 'work');
-  fs.mkdirSync(home, { recursive: true });
+  fs.mkdirSync(path.join(home, 'modules'), { recursive: true });
+  fs.symlinkSync(path.join(MODULES, 'core'), path.join(home, 'modules', 'core'));
   fs.mkdirSync(path.join(work, '.git'), { recursive: true });
+  const decoy = path.join(root, 'decoy');
+  fs.mkdirSync(decoy);
+  fs.writeFileSync(path.join(decoy, 'roles.json'), JSON.stringify({ roles: [] }));
   const rows = [{ role: 'agents/developer', agent: 'software-developer', from: 'base' },
     ...members.map(([agent, paths]) => ({
       role: 'agents/reviewers', agent, from: 'provides factory', group: true,
@@ -4753,7 +4923,8 @@ function panelSetup({
     deps: {
       cwd: work,
       artifacts: [],
-      env: { ...process.env, QORY_HARNESS_HOME: home },
+      plugin: path.join(home, 'modules', 'core'),
+      env: { ...process.env, QORY_HARNESS_HOME: decoy },
       freeBytes: () => free,
       folderBytes: () => size,
     },
@@ -5145,15 +5316,18 @@ test('panel: an input that is missing or does not fit exits 3', () => {
     return result;
   };
   const base = panelSetup({ members: [['a-reviewer']] });
-  const env = { ...process.env };
-  delete env.QORY_HARNESS_HOME;
-  expect3({ ...base.deps, env }, ['a-reviewer'],
-    /^Run panel in a session that qory launched: QORY_HARNESS_HOME is not set\.$/);
+  // A plugin folder in no home stops the panel, also with QORY_HARNESS_HOME set to the home.
+  const homeless = expect3({ ...base.deps, plugin: path.join(tmp, `no-home-${++folders}`),
+    env: { ...base.deps.env, QORY_HARNESS_HOME: base.home } }, ['a-reviewer'], []);
+  assert.equal(homeless.lines[0],
+    'Run panel in a session that qory launched: this checks.cjs is in no harness home.');
   // The first line has no path, so it stays at most 100 characters for a home of any length.
-  const longHome = path.join(tmp, 'no-such-home', 'x'.repeat(60));
-  const unread = expect3({ ...base.deps, env: { ...env, QORY_HARNESS_HOME: longHome } }, ['a-reviewer'], [
+  const long = panelSetup({ members: [['a-reviewer']],
+    under: path.join(tmp, 'long-home', 'x'.repeat(60)) });
+  fs.renameSync(path.join(long.home, 'roles.json'), path.join(long.home, 'moved.json'));
+  const unread = expect3(long.deps, ['a-reviewer'], [
     /^Compose the harness with qory again: roles\.json cannot be read\.$/,
-    /^.*no-such-home\/x+\/roles\.json cannot be read\.$/,
+    /^.*long-home\/x+\/panel-\d+\/home\/roles\.json cannot be read\.$/,
   ]);
   assert.ok(unread.lines[0].length <= 100, unread.lines[0]);
   for (const [roles, patterns] of [
@@ -5214,6 +5388,294 @@ test('panel: a line of the file of the change may end in CR LF', () => {
   fs.writeFileSync(path.join(work, 'files.txt'), 'a.py\r\nb.py\r\n');
   const result = panelCall(deps, ['a-reviewer']);
   assert.equal(result.lines[0], 'Start: a-reviewer, 2 files of the change.');
+});
+
+// ---- surfaces -----------------------------------------------------------------------------
+
+// The surface rules of a module of a web application, as test data: routes and API pages
+// reach program-interface, and pages and the other files of a route segment reach
+// browser-screens. A glob has no braces, so each name and extension has its row.
+const EXTENSIONS = ['tsx', 'jsx', 'ts', 'js'];
+const SCREEN_FILES = ['page', 'layout', 'loading', 'error', 'not-found', 'template'];
+const WEB_RULES = {
+  rules: [
+    ...EXTENSIONS.map((ext) => ({ glob: `**/app/**/route.${ext}`, surface: 'program-interface' })),
+    { glob: '**/pages/api/**', surface: 'program-interface' },
+    ...SCREEN_FILES.flatMap((name) => EXTENSIONS.map((ext) => ({
+      glob: `**/app/**/${name}.${ext}`, surface: 'browser-screens' }))),
+    { glob: '**/pages/**', surface: 'browser-screens' },
+  ],
+};
+
+// surfaceSetup returns a composed home and a working folder: <home>/modules has a link to core
+// and a module example-web with each entry of rules as surface-rules.json, a string as it is.
+// files is the file of the change in the working folder, and deep a folder that the home
+// and the working folder are in. deps runs the script from the core module of the home, as a
+// push check does, or with runtime set, from a plugin folder of a runtime, with a link to the
+// skill, as a session does: that plugin folder is under no modules/ folder. With linked set,
+// <home>/modules is a link to a folder beside the home. The env of deps has no
+// QORY_HARNESS_HOME, so a case that passes reads the home from the plugin folder alone.
+// skillLinks writes folder as qory writes the folder of a skill in a plugin: a real folder
+// with a link to each entry of source. It returns folder.
+function skillLinks(source, folder) {
+  fs.mkdirSync(folder, { recursive: true });
+  for (const entry of fs.readdirSync(source)) {
+    fs.symlinkSync(path.join(source, entry), path.join(folder, entry));
+  }
+  return folder;
+}
+
+function surfaceSetup({ files, rules = { 'example-web': WEB_RULES }, runtime = false, deep = '',
+  linked = false }) {
+  const root = path.join(tmp, `surfaces-${++folders}`, deep);
+  const home = path.join(root, 'home');
+  const work = path.join(root, 'work');
+  if (linked) {
+    fs.mkdirSync(path.join(root, 'linked-modules'), { recursive: true });
+    fs.mkdirSync(home);
+    fs.symlinkSync(path.join(root, 'linked-modules'), path.join(home, 'modules'));
+  } else {
+    fs.mkdirSync(path.join(home, 'modules'), { recursive: true });
+  }
+  fs.mkdirSync(work);
+  fs.symlinkSync(path.join(MODULES, 'core'), path.join(home, 'modules', 'core'));
+  for (const [module, value] of Object.entries(rules)) {
+    fs.mkdirSync(path.join(home, 'modules', module));
+    fs.writeFileSync(path.join(home, 'modules', module, 'surface-rules.json'),
+      typeof value === 'string' ? value : JSON.stringify(value));
+  }
+  fs.writeFileSync(path.join(work, 'files.txt'), files.map((one) => `${one}\n`).join(''));
+  let plugin = path.join(home, 'modules', 'core');
+  if (runtime) {
+    plugin = path.join(home, 'claude', 'plugin');
+    skillLinks(path.join(MODULES, 'core', 'skills', 'running-a-workflow'),
+      path.join(plugin, 'skills', 'running-a-workflow'));
+  }
+  const env = { ...process.env };
+  delete env.QORY_HARNESS_HOME;
+  return { root, home, work, deps: { cwd: work, artifacts: [], plugin, env } };
+}
+
+// The stop of surfaces when the plugin folder has no harness home.
+const NO_SURFACE_HOME = 'Run surfaces in a session that qory launched: this checks.cjs is in ' +
+  'no harness home.';
+
+// A module of rules that maps every file to the surface decoy-surface: a line with decoy-surface
+// shows that surfaces read the folder that has this module.
+const DECOY_RULES = { 'decoy-module': { rules: [{ glob: '**', surface: 'decoy-surface' }] } };
+
+// surfaceLines runs surfaces with deps, and returns its exit status and lines.
+const surfaceLines = (deps) => call(deps, ['surfaces', '--files', 'files.txt']);
+
+test('surfaces: a session reads the rules of the modules of the harness home', () => {
+  // The plugin folder of a runtime links one skill and has no file of rules beside it.
+  const { deps } = surfaceSetup({ files: ['app/orders/route.ts'], runtime: true });
+  const result = call(deps, ['surfaces', '--files', 'files.txt']);
+  assert.equal(result.status, 0, result.out);
+  assert.equal(result.lines[0],
+    'Surface: program-interface, from the rules of example-web: 1 file of the change.');
+});
+
+test('surfaces: a pages/api file maps to program-interface', () => {
+  const { deps } = surfaceSetup({
+    files: ['pages/api/orders.ts', 'pages/orders.tsx', 'app/orders/page.tsx', 'README.md'],
+  });
+  const result = call(deps, ['surfaces', '--files', 'files.txt']);
+  assert.equal(result.status, 0, result.out);
+  // The first row that matches sets the surface: **/pages/api/** comes before **/pages/**.
+  assert.deepEqual(result.lines, [
+    'Surface: program-interface, from the rules of example-web: 1 file of the change.',
+    'Surface: browser-screens, from the rules of example-web: 2 files of the change.',
+    'Unknown: README.md: no surface rule matches it.',
+    'Checked 4 files of the change against the surface rules of 1 module: 1 unknown.',
+  ]);
+});
+
+test('surfaces: a file that the rules of two modules match reaches the surface of each', () => {
+  const { deps } = surfaceSetup({
+    files: ['app/orders/route.ts', 'docs/orders.md'],
+    rules: { 'example-web': WEB_RULES,
+      'example-docs': { rules: [{ glob: '**/*.md', surface: 'manuals' },
+        { glob: '**/app/**', surface: 'program-interface' }] } },
+  });
+  const result = call(deps, ['surfaces', '--files', 'files.txt']);
+  assert.equal(result.status, 0, result.out);
+  assert.deepEqual(result.lines, [
+    'Surface: program-interface, from the rules of example-docs: 1 file of the change.',
+    'Surface: program-interface, from the rules of example-web: 1 file of the change.',
+    'Surface: manuals, from the rules of example-docs: 1 file of the change.',
+    'Checked 2 files of the change against the surface rules of 2 modules: 0 unknown.',
+  ]);
+});
+
+test('surfaces: with no rules, each file is unknown, and the list ends at 20 files', () => {
+  const files = Array.from({ length: 23 }, (one, at) => `src/file-${at + 1}.ts`);
+  const { deps } = surfaceSetup({ files, rules: {} });
+  const result = call(deps, ['surfaces', '--files', 'files.txt']);
+  assert.equal(result.status, 0, result.out);
+  assert.equal(result.lines.length, 22);
+  assert.equal(result.lines[0], 'Unknown: src/file-1.ts: no surface rule matches it.');
+  assert.equal(result.lines[19], 'Unknown: src/file-20.ts: no surface rule matches it.');
+  assert.equal(result.lines[20], 'Unknown: 3 more files of the change.');
+  assert.equal(result.lines[21], 'Checked 23 files of the change: no module has surface rules, ' +
+    'so each file is unknown.');
+});
+
+test('surfaces: an unknown path over 60 characters keeps its file name', () => {
+  const long = 'src/orders/components/address/fields/validation/AddressFieldValidation.tsx';
+  const { deps } = surfaceSetup({ files: [long], rules: {} });
+  const result = call(deps, ['surfaces', '--files', 'files.txt']);
+  assert.equal(result.status, 0, result.out);
+  assert.equal(result.lines[0],
+    'Unknown: src/orders/components/address...n/AddressFieldValidation.tsx: no surface rule ' +
+    'matches it.');
+});
+
+test('surfaces: rules in another form and wrong arguments', () => {
+  const fix = 'Fix the surface rules of a module, then compose the harness with qory again.';
+  for (const [value, cause] of [
+    ['{', /cannot be read as JSON\.$/],
+    [{ rules: [{ glob: '**/app/**/{page,layout}.tsx', surface: 'browser-screens' }] },
+      /surface-rules\.json breaks its schema:$/],
+    [{ rules: [{ glob: '**/pages/**', surface: 'Browser Screens' }] }, /breaks its schema:$/],
+    [{ rules: [] }, /breaks its schema:$/],
+    [{ rules: [{ glob: '**/pages/**' }] }, /breaks its schema:$/],
+    [{ rules: WEB_RULES.rules, more: true }, /breaks its schema:$/],
+  ]) {
+    const { deps } = surfaceSetup({ files: ['app/orders/route.ts'],
+      rules: { 'example-web': value } });
+    const result = call(deps, ['surfaces', '--files', 'files.txt']);
+    assert.equal(result.status, 3, result.out);
+    assert.equal(result.lines[0], fix);
+    assert.match(result.lines[1], cause);
+  }
+  // In a home whose path is longer than a line, the error of the schema follows the path.
+  const deep = surfaceSetup({ files: ['a.ts'], deep: 'h'.repeat(150),
+    rules: { 'example-web': { rules: [{ glob: '**/pages/**', surface: 'Browser Screens' }] } } });
+  const schemaLines = call(deep.deps, ['surfaces', '--files', 'files.txt']);
+  assert.equal(schemaLines.status, 3, schemaLines.out);
+  assert.deepEqual(schemaLines.lines.slice(2, 4), [
+    '  Write /rules/0/surface of surface-rules.json so that it matches its pattern.',
+    '  The name of the surface, such as browser-screens: lower-case letters, digits and ' +
+      'hyphens, as a module name is written. It is "Browser Screens".',
+  ]);
+  // A folder in the place of the file.
+  const folder = surfaceSetup({ files: ['a.ts'], rules: {} });
+  fs.mkdirSync(path.join(folder.home, 'modules', 'example-web', 'surface-rules.json'),
+    { recursive: true });
+  const result = call(folder.deps, ['surfaces', '--files', 'files.txt']);
+  assert.equal(result.status, 3, result.out);
+  assert.match(result.lines[1], /is no regular file of at most 65536 bytes\.$/);
+  // A named pipe in the place of the file. The script runs as a child with a timeout, so an
+  // open that waits for a writer fails the case and does not stop the suite.
+  if (process.platform !== 'win32') {
+    const { execFileSync, spawnSync } = require('node:child_process');
+    const pipe = surfaceSetup({ files: ['a.ts'], rules: {} });
+    const rulesFolder = path.join(pipe.home, 'modules', 'example-web');
+    fs.mkdirSync(rulesFolder);
+    execFileSync('mkfifo', [path.join(rulesFolder, 'surface-rules.json')]);
+    const script = path.join(pipe.home, 'modules', 'core', 'skills', 'running-a-workflow',
+      'checks.cjs');
+    const run = spawnSync(process.execPath, [script, 'surfaces', '--files', 'files.txt'],
+      { cwd: pipe.work, env: pipe.deps.env, encoding: 'utf8', timeout: 5000 });
+    assert.equal(run.status, 3, `${run.signal} ${run.stdout}${run.stderr}`);
+    assert.match(run.stdout.split('\n')[1], /is no regular file of at most 65536 bytes\.$/);
+  }
+  // Valid rules padded with spaces to one byte over the limit.
+  const rules = JSON.stringify(WEB_RULES);
+  const large = surfaceSetup({ files: ['a.ts'],
+    rules: { 'example-web': rules + ' '.repeat(65537 - Buffer.byteLength(rules)) } });
+  const over = call(large.deps, ['surfaces', '--files', 'files.txt']);
+  assert.equal(over.status, 3, over.out);
+  assert.match(over.lines[1], /is no regular file of at most 65536 bytes\.$/);
+  const { deps } = surfaceSetup({ files: ['a.ts'] });
+  for (const argv of [['surfaces'], ['surfaces', '--files'], ['surfaces', '--other', 'x'],
+    ['surfaces', '--files', 'files.txt', 'more']]) {
+    const wrong = call(deps, argv);
+    assert.equal(wrong.status, 2, argv.join(' '));
+    assert.match(wrong.err,
+      /^Give surfaces --files <file>, the file that lists the paths of the change\.\n/);
+  }
+});
+
+test('surfaces: a start from a runtime plugin or from modules/core reads the rules of its home',
+  () => {
+    const decoy = surfaceSetup({ files: ['a.ts'], rules: DECOY_RULES });
+    for (const runtime of [true, false]) {
+      const { deps } = surfaceSetup({ files: ['app/orders/route.ts'], runtime });
+      // QORY_HARNESS_HOME of another home, and a home-like folder in the working folder,
+      // both with rules for every file: surfaces reads neither.
+      fs.mkdirSync(path.join(deps.cwd, '.qory'));
+      fs.symlinkSync(decoy.home, path.join(deps.cwd, '.qory', 'harness'));
+      const result = surfaceLines({ ...deps, env: { ...deps.env, QORY_HARNESS_HOME: decoy.home } });
+      assert.equal(result.status, 0, result.out);
+      assert.deepEqual(result.lines, [
+        'Surface: program-interface, from the rules of example-web: 1 file of the change.',
+        'Checked 1 file of the change against the surface rules of 1 module: 0 unknown.',
+      ], `runtime ${runtime}`);
+    }
+  });
+
+test('surfaces: a home only in QORY_HARNESS_HOME or in the working folder is not read', () => {
+  const decoy = surfaceSetup({ files: ['a.ts'], rules: DECOY_RULES });
+  // A plugin folder in no layout that qory composes: <root>/plain, with the skill linked.
+  const { root, work, deps } = surfaceSetup({ files: ['a.ts'] });
+  const plain = path.join(root, 'plain');
+  fs.mkdirSync(path.join(plain, 'skills'), { recursive: true });
+  fs.symlinkSync(path.join(MODULES, 'core', 'skills', 'running-a-workflow'),
+    path.join(plain, 'skills', 'running-a-workflow'));
+  const env = { ...deps.env, QORY_HARNESS_HOME: decoy.home };
+  const fromEnv = surfaceLines({ ...deps, plugin: plain, env });
+  assert.equal(fromEnv.status, 3, fromEnv.out);
+  assert.equal(fromEnv.lines[0], NO_SURFACE_HOME);
+  // A copy of a home at .qory/harness of the working folder, which is also the folder that
+  // the script runs in.
+  fs.mkdirSync(path.join(work, '.qory'));
+  fs.symlinkSync(decoy.home, path.join(work, '.qory', 'harness'));
+  const fromWork = surfaceLines({ ...deps, plugin: plain });
+  assert.equal(fromWork.status, 3, fromWork.out);
+  assert.equal(fromWork.lines[0], NO_SURFACE_HOME);
+});
+
+test('surfaces: a home whose modules is a link, or is missing, stops with exit 3', () => {
+  const decoy = surfaceSetup({ files: ['a.ts'], rules: DECOY_RULES });
+  const stops = (deps, label) => {
+    for (const env of [deps.env, { ...deps.env, QORY_HARNESS_HOME: decoy.home }]) {
+      const result = surfaceLines({ ...deps, env });
+      assert.equal(result.status, 3, `${label}: ${result.out}`);
+      assert.equal(result.lines[0], NO_SURFACE_HOME, label);
+    }
+  };
+  // The linked modules folder has core and the rules of example-web, so only the link stops
+  // the read.
+  stops(surfaceSetup({ files: ['a.ts'], linked: true, runtime: true }).deps, 'runtime, link');
+  stops(surfaceSetup({ files: ['a.ts'], linked: true }).deps, 'modules/core, link');
+  const missing = surfaceSetup({ files: ['a.ts'], runtime: true });
+  fs.renameSync(path.join(missing.home, 'modules'), path.join(missing.root, 'moved-modules'));
+  stops(missing.deps, 'runtime, no modules');
+});
+
+test('panel: surface rules skip no member of a surface module', () => {
+  // screen-reviewer comes from the module browser-screens, and the rules of example-web map
+  // the route to program-interface alone. panel selects by paths, so each member starts, and
+  // a file of rules that is no JSON changes nothing.
+  for (const rules of [{ 'example-web': WEB_RULES }, { 'example-web': '{' }]) {
+    const { deps, home } = surfaceSetup({ files: ['app/orders/route.ts'], rules });
+    const rows = [['code-reviewer', 'factory'], ['screen-reviewer', 'browser-screens'],
+      ['web-reviewer', 'example-web']].map(([agent, module]) => ({
+      role: 'agents/reviewers', agent, from: `provides ${module}`, group: true }));
+    fs.writeFileSync(path.join(home, 'roles.json'), JSON.stringify({ roles: rows }));
+    // panel reads roles.json of the home of the plugin folder.
+    const disk = { freeBytes: () => 100 * 2 ** 30, folderBytes: () => 2 ** 20 };
+    const result = call({ ...deps, ...disk },
+      ['panel', '--names', 'code-reviewer, screen-reviewer, web-reviewer', '--files', 'files.txt']);
+    assert.equal(result.status, 0, result.out);
+    assert.deepEqual(result.lines.slice(0, -1), [
+      'Start: code-reviewer, 1 file of the change.',
+      'Start: screen-reviewer, 1 file of the change.',
+      'Start: web-reviewer, 1 file of the change.',
+    ]);
+  }
 });
 
 test('globs: the dialect of the paths of an agent', () => {
@@ -5468,6 +5930,599 @@ test('findings of 4 lines or more stop before 200 lines, and the last line count
   assert.equal(long.lines.length, 251);
   assert.deepEqual(long.firsts, ['Fix finding 1.',
     'Fix the findings above and run the check again: 2 more are not shown.']);
+});
+
+// ---- The folders of the composed modules and their check commands --------------------------
+
+const { moduleFolders } =
+  require('../modules/core/skills/running-a-workflow/lib/module-folders.cjs');
+
+test('module folders: the folders in modules/ of the home of the plugin folder, else none', () => {
+  const root = path.join(tmp, `module-folders-${++folders}`);
+  const modules = path.join(root, 'modules');
+  for (const name of ['vitest', 'core', '.hidden']) {
+    fs.mkdirSync(path.join(modules, name), { recursive: true });
+  }
+  fs.writeFileSync(path.join(modules, 'core', 'qory-module.yaml'), 'name: core\n');
+  fs.mkdirSync(path.join(root, 'sources', 'nextjs'), { recursive: true });
+  fs.symlinkSync(path.join(root, 'sources', 'nextjs'), path.join(modules, 'nextjs'));
+  fs.writeFileSync(path.join(modules, 'notes.txt'), 'x\n');
+  fs.symlinkSync(path.join(root, 'gone'), path.join(modules, 'broken'));
+  const names = (found) => found.map((one) => one.name);
+  // The plugin is a module: each folder beside it, a link to a folder included, by name.
+  const beside = moduleFolders(path.join(modules, 'core'));
+  assert.deepEqual(names(beside), ['core', 'nextjs', 'vitest']);
+  assert.equal(beside[1].folder, path.join(modules, 'nextjs'));
+  // The plugin folder of a runtime: the modules of the home above it.
+  const plugin = path.join(root, 'claude', 'plugin');
+  fs.mkdirSync(plugin, { recursive: true });
+  assert.deepEqual(names(moduleFolders(plugin)), ['core', 'nextjs', 'vitest']);
+  // A plugin folder in no home has no module, also with QORY_HARNESS_HOME set to a home.
+  const homeless = path.join(tmp, `no-home-${++folders}`, 'claude', 'plugin');
+  fs.mkdirSync(homeless, { recursive: true });
+  assert.deepEqual(withHome(root, () => moduleFolders(homeless)), []);
+  assert.deepEqual(moduleFolders(null), []);
+  // A skill's workflow-checks.cjs gets it in the library.
+  const { LIBRARY } = require('../modules/core/skills/running-a-workflow/lib/registry.cjs');
+  assert.equal(LIBRARY.moduleFolders, moduleFolders);
+});
+
+// The rows of check-commands.json of three modules: one for each package manager, and serve only
+// with a Next.js config.
+const JUNIT = 'node_modules/.cache/qory/junit.xml';
+const RESULT = { file: JUNIT, format: 'junit' };
+const VITEST_PNPM = `pnpm exec vitest run --reporter=junit --outputFile.junit=${JUNIT}`;
+const VITEST_NPM = `npx vitest run --reporter=junit --outputFile.junit=${JUNIT}`;
+const COMMAND_ROWS = {
+  vitest: [
+    { kind: 'targeted', when: ['pnpm-lock.yaml'], command: VITEST_PNPM, result: RESULT },
+    { kind: 'targeted', when: ['package-lock.json'], command: VITEST_NPM, result: RESULT },
+    { kind: 'full', when: ['pnpm-lock.yaml'], command: VITEST_PNPM, result: RESULT },
+    { kind: 'full', when: ['package-lock.json'], command: VITEST_NPM, result: RESULT },
+  ],
+  nextjs: [
+    { kind: 'build', when: ['pnpm-lock.yaml'], command: 'pnpm run build' },
+    { kind: 'build', when: ['package-lock.json'], command: 'npm run build' },
+    { kind: 'serve', when: ['pnpm-lock.yaml', '**/next.config.*'], command: 'pnpm run dev',
+      address: 'http://localhost:3000/' },
+    { kind: 'serve', when: ['package-lock.json', '**/next.config.*'], command: 'npm run dev',
+      address: 'http://localhost:3000/' },
+  ],
+  jest: [
+    { kind: 'targeted', when: ['package.json'], command: 'npx jest --ci', result: { file: 'reports/junit.xml', format: 'junit' } },
+    { kind: 'full', when: ['package.json'], command: 'npx jest --ci', result: { file: 'reports/junit.xml', format: 'junit' } },
+  ],
+};
+
+// commandModules returns the plugin folder of a harness whose modules are software-factory and
+// one folder for each key of files, with check-commands.json of its value: rows as JSON, a
+// text as it is, or no file for null.
+function commandModules(files) {
+  const modules = path.join(tmp, `command-modules-${++folders}`, 'modules');
+  fs.mkdirSync(path.join(modules, 'core'), { recursive: true });
+  fs.writeFileSync(path.join(modules, 'core', 'qory-module.yaml'), 'name: core\n');
+  fs.symlinkSync(path.join(MODULES, 'software-factory'), path.join(modules, 'software-factory'));
+  for (const [name, rows] of Object.entries(files)) {
+    fs.mkdirSync(path.join(modules, name));
+    if (rows === null) continue;
+    fs.writeFileSync(path.join(modules, name, 'check-commands.json'),
+      typeof rows === 'string' ? rows : JSON.stringify(rows));
+  }
+  return path.join(modules, 'core');
+}
+
+// commandCheckout returns a new checkout whose index has each file of names, or folder when
+// it is given.
+function commandCheckout(names, folder = path.join(tmp, `command-checkout-${++folders}`)) {
+  const { execFileSync } = require('node:child_process');
+  fs.mkdirSync(folder, { recursive: true });
+  execFileSync('git', ['init', '-q'], { cwd: folder });
+  for (const name of names) {
+    fs.mkdirSync(path.dirname(path.join(folder, name)), { recursive: true });
+    fs.writeFileSync(path.join(folder, name), '{}\n');
+  }
+  execFileSync('git', ['add', '--', ...names], { cwd: folder });
+  return folder;
+}
+
+const commands = (plugin, cwd, ...args) => call({ cwd, plugin, env: {} }, ['commands', ...args]);
+
+test('commands: a pnpm checkout gets the pnpm row of each kind, and serve only with its config', () => {
+  const plugin = commandModules({ vitest: COMMAND_ROWS.vitest, nextjs: COMMAND_ROWS.nextjs });
+  const got = commands(plugin, commandCheckout(['pnpm-lock.yaml', 'package.json',
+    'apps/web/next.config.ts']));
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual(got.lines, [
+    `targeted | ${VITEST_PNPM} | ${JUNIT} | module: vitest`,
+    'build | pnpm run build | none | module: nextjs',
+    `full | ${VITEST_PNPM} | ${JUNIT} | module: vitest`,
+    'serve | pnpm run dev | none | module: nextjs',
+    'App address: http://localhost:3000/',
+  ]);
+  // Each glob of when matches a file: with no Next.js config, no serve line.
+  const bare = commands(plugin, commandCheckout(['pnpm-lock.yaml']));
+  assert.deepEqual(bare.lines.map((line) => line.split(' | ')[0]), ['targeted', 'build', 'full']);
+});
+
+test('commands: an npm checkout gets the npm rows; of two rows that apply, the first counts', () => {
+  const plugin = commandModules({ vitest: COMMAND_ROWS.vitest, nextjs: COMMAND_ROWS.nextjs });
+  const got = commands(plugin, commandCheckout(['package-lock.json', 'next.config.js']));
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual(got.lines, [
+    `targeted | ${VITEST_NPM} | ${JUNIT} | module: vitest`,
+    'build | npm run build | none | module: nextjs',
+    `full | ${VITEST_NPM} | ${JUNIT} | module: vitest`,
+    'serve | npm run dev | none | module: nextjs',
+    'App address: http://localhost:3000/',
+  ]);
+  const both = commands(plugin, commandCheckout(['package-lock.json', 'pnpm-lock.yaml']));
+  assert.equal(both.lines[0], `targeted | ${VITEST_PNPM} | ${JUNIT} | module: vitest`);
+});
+
+test('commands: with no check-commands.json, no module offers a command', () => {
+  const plugin = commandModules({ vitest: null, nextjs: null });
+  const got = commands(plugin, commandCheckout(['pnpm-lock.yaml']));
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual(got.lines, ['No module offers check commands.']);
+  // A plugin folder of a runtime reads the modules of the harness home above it. A
+  // QORY_HARNESS_HOME of another home, whose module offers jest, changes no row.
+  const home = path.dirname(path.dirname(commandModules({ vitest: COMMAND_ROWS.vitest })));
+  const decoy = path.dirname(path.dirname(commandModules({ jest: COMMAND_ROWS.jest })));
+  const runtime = (top) => {
+    const folder = path.join(top, 'claude', 'plugin');
+    fs.mkdirSync(path.join(folder, 'skills'), { recursive: true });
+    fs.symlinkSync(path.join(MODULES, 'software-factory/skills/running-a-software-workflow'),
+      path.join(folder, 'skills', 'running-a-software-workflow'));
+    return folder;
+  };
+  const fromHome = call({ cwd: commandCheckout(['pnpm-lock.yaml']), plugin: runtime(home),
+    env: { QORY_HARNESS_HOME: decoy } }, ['commands']);
+  assert.deepEqual(fromHome.lines, [`targeted | ${VITEST_PNPM} | ${JUNIT} | module: vitest`,
+    `full | ${VITEST_PNPM} | ${JUNIT} | module: vitest`]);
+  // A runtime in no home reads no module, also with QORY_HARNESS_HOME set to a home.
+  const homeless = call({ cwd: commandCheckout(['pnpm-lock.yaml']),
+    plugin: runtime(path.join(tmp, `no-home-${++folders}`)), env: { QORY_HARNESS_HOME: home } },
+  ['commands']);
+  assert.deepEqual(homeless.lines, ['No module offers check commands.']);
+  // A folder that is in no checkout exits 3.
+  const outside = path.join(tmp, `no-checkout-${++folders}`);
+  fs.mkdirSync(outside);
+  assert.equal(commands(plugin, outside).status, 3);
+});
+
+test('commands: bad data in check-commands.json exits 3 with the fix', () => {
+  const checkout = commandCheckout(['pnpm-lock.yaml']);
+  const bad = (rows) => commands(commandModules({ vitest: rows }), checkout);
+  const cases = [
+    ['{"kind": ', /^Write check-commands\.json as valid JSON\. +modules\/vitest\/check-commands\.json does not parse\.$/],
+    [{ kind: 'targeted' }, /^Write modules\/vitest\/check-commands\.json as a list\./],
+    [[{ kind: 'unit', when: ['x'], command: 'x' }], /^Set \/0\/kind of modules\/vitest\/check-commands\.json to a value that the schema lists\./],
+    [[{ kind: 'targeted', when: ['x'], command: 'x' }], /^Add the member result to \/0 of modules\/vitest\/check-commands\.json\.$/],
+    [[{ kind: 'serve', when: ['x'], command: 'x' }], /^Add the member address to \/0 of /],
+    [[{ kind: 'lint', when: ['x'], command: 'x', result: RESULT }], /^Write \/0\/result of modules\/vitest\/check-commands\.json in another form\./],
+    [[{ kind: 'lint', when: [], command: 'x' }], /^Give \/0\/when of modules\/vitest\/check-commands\.json at least 1 entry\./],
+    [[{ kind: 'lint', when: ['x'], command: 'a | b' }], /^Remove U\+007C from \/0\/command of modules\/vitest\/check-commands\.json\. One line with no \| and no backtick/],
+    [[{ kind: 'full', when: ['x'], command: 'x',
+      result: { file: 'reports/../junit.xml', format: 'junit' } }], /^Write \/0\/result\/file of modules\/vitest\/check-commands\.json so that it matches its pattern\./],
+    [[{ kind: 'full', when: ['x'], command: 'x', result: { file: 'a.xml', format: 'tap' } }],
+      /^Set \/0\/result\/format of modules\/vitest\/check-commands\.json to a value that the schema lists\./],
+    [[{ kind: 'full', when: ['x'], command: 'x', result: { file: 'a.xml' } }],
+      /^Add the member format to \/0\/result of modules\/vitest\/check-commands\.json\.$/],
+  ];
+  for (const [rows, pattern] of cases) {
+    const got = bad(rows);
+    assert.equal(got.status, 3, got.out);
+    assert.match(got.findings[0], pattern, got.out);
+  }
+  // A folder in place of the file, and a file above 256 KB.
+  const folder = commandModules({ vitest: null });
+  fs.mkdirSync(path.join(path.dirname(folder), 'vitest', 'check-commands.json'));
+  const notFile = commands(folder, checkout);
+  assert.equal(notFile.status, 3, notFile.out);
+  assert.match(notFile.findings[0], /^Fix modules\/vitest\/check-commands\.json: make it a regular file\./);
+  const large = bad(`[${' '.repeat(256 * 1024)}]`);
+  assert.equal(large.status, 3, large.out);
+  assert.match(large.findings[0], /^Cut modules\/vitest\/check-commands\.json to at most 256 KB\. It has 262146 bytes\.$/);
+});
+
+test('commands: two modules for one kind need a pick in qory.yaml, and the pick wins', () => {
+  const plugin = commandModules({ jest: COMMAND_ROWS.jest, vitest: COMMAND_ROWS.vitest });
+  const checkout = commandCheckout(['pnpm-lock.yaml', 'package.json']);
+  const got = commands(plugin, checkout);
+  assert.equal(got.status, 1, got.out);
+  assert.deepEqual(got.lines, [
+    'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to jest or vitest.',
+    '  jest and vitest offer targeted check commands.',
+    'Set harness.extensions.software-factory.check_commands.full in qory.yaml to jest or vitest.',
+    '  jest and vitest offer full check commands.',
+  ]);
+  // Three modules: the line after the fix names each, with no count.
+  const three = commandModules({ ava: [{ kind: 'targeted', when: ['package.json'],
+    command: 'npx ava', result: { file: 'reports/ava.xml', format: 'junit' } }], jest: COMMAND_ROWS.jest,
+  vitest: COMMAND_ROWS.vitest });
+  assert.deepEqual(commands(three, checkout).lines.slice(0, 2), [
+    'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to one module.',
+    '  ava, jest, and vitest offer targeted check commands.',
+  ]);
+  const lint = [{ kind: 'lint', when: ['package.json'], command: 'npx lint' }];
+  assert.deepEqual(commands(commandModules({ ava: lint, jest: lint, vitest: lint }), checkout)
+    .lines, [
+    'Set harness.extensions.software-factory.check_commands.lint in qory.yaml to ava, jest, or vitest.',
+    '  ava, jest, and vitest offer lint check commands.',
+  ]);
+  // The pick of the harness report outside a run.
+  const report = (value) => {
+    fs.mkdirSync(path.join(checkout, '.qory'), { recursive: true });
+    fs.writeFileSync(path.join(checkout, '.qory/harness-report.json'),
+      JSON.stringify({ extensions: { 'software-factory': { check_commands: value } } }));
+  };
+  report({ targeted: 'jest', full: 'vitest' });
+  const picked = commands(plugin, checkout);
+  assert.equal(picked.status, 0, picked.out);
+  assert.deepEqual(picked.lines, ['targeted | npx jest --ci | reports/junit.xml | module: jest',
+    `full | ${VITEST_PNPM} | ${JUNIT} | module: vitest`]);
+  // The pick of the inputs of a run, which wins over the report.
+  const inputs = path.join(checkout, 'inputs.json');
+  const run = { qory: { harness_extensions: { 'software-factory': {
+    check_commands: { targeted: 'vitest', full: 'jest' } } } } };
+  fs.writeFileSync(inputs, JSON.stringify({ ...run, target: { kind: 'repository' } }));
+  assert.deepEqual(commands(plugin, checkout, '--inputs', inputs).lines.map((line) =>
+    line.split(' | ').at(-1)), ['module: vitest', 'module: jest']);
+  // With --only-with-target, a run with no target reads no checkout, also from a folder that
+  // is in none.
+  fs.writeFileSync(inputs, JSON.stringify(run));
+  const outside = path.join(tmp, `no-target-${++folders}`);
+  fs.mkdirSync(outside);
+  const none = commands(plugin, outside, '--inputs', inputs, '--only-with-target');
+  assert.equal(none.status, 0, none.out);
+  assert.deepEqual(none.lines, ['No module offers check commands: the run has no target.']);
+  // A pick of a module that offers no command for its kind, and a pick for a kind that no
+  // module offers.
+  report({ targeted: 'nextjs', full: 'vitest', lint: 'eslint' });
+  const wrong = commands(plugin, checkout);
+  assert.equal(wrong.status, 1, wrong.out);
+  assert.deepEqual(wrong.findings, [
+    `full | ${VITEST_PNPM} | ${JUNIT} | module: vitest`,
+    'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to jest or vitest. nextjs offers no targeted check command for this checkout.',
+    'Remove harness.extensions.software-factory.check_commands.lint from qory.yaml. No module offers lint check commands for this checkout.',
+  ]);
+  // A pick in another form exits 3.
+  report({ targeted: 3 });
+  assert.equal(commands(plugin, checkout).status, 3);
+  // Long names keep the first line within 100 characters, and the next line has them whole.
+  const long = commandModules({ 'typescript-checks': [{ kind: 'lint', when: ['package.json'],
+    command: 'npx tsc' }], 'eslint-checks-strict': [{ kind: 'lint', when: ['package.json'],
+    command: 'npx eslint .' }] });
+  const longCheckout = commandCheckout(['package.json']);
+  assert.deepEqual(commands(long, longCheckout).lines, [
+    'Set harness.extensions.software-factory.check_commands.lint in qory.yaml to one module.',
+    '  eslint-checks-strict and typescript-checks offer lint check commands.',
+  ]);
+  fs.mkdirSync(path.join(longCheckout, '.qory'));
+  fs.writeFileSync(path.join(longCheckout, '.qory/harness-report.json'), JSON.stringify({
+    extensions: { 'software-factory': { check_commands: { lint: 'eslint' } } } }));
+  assert.deepEqual(commands(long, longCheckout).lines, [
+    'Set harness.extensions.software-factory.check_commands.lint in qory.yaml to one module.',
+    '  eslint offers no lint check command for this checkout. eslint-checks-strict and typescript-checks offer one.',
+  ]);
+  // One module with a long name: the line after the fix names it.
+  const one = commandModules({ 'typescript-checks-for-monorepos': [{ kind: 'lint',
+    when: ['package.json'], command: 'npx tsc' }] });
+  assert.deepEqual(commands(one, longCheckout).lines, [
+    'Set harness.extensions.software-factory.check_commands.lint in qory.yaml to one module.',
+    '  eslint offers no lint check command for this checkout. typescript-checks-for-monorepos offers one.',
+  ]);
+});
+
+test('commands: each first line that names a module file keeps at most 100 characters', () => {
+  const name = 'm'.repeat(80);
+  const checkout = commandCheckout(['package.json']);
+  // firstLine runs the verb with the file of the module given, and returns the first line,
+  // after it checked the exit 3, the length and that the line names a cut of the module.
+  const firstLine = (plugin) => {
+    const got = commands(plugin, checkout);
+    assert.equal(got.status, 3, got.out);
+    const [line] = got.lines;
+    assert.ok([...line].length <= 100, `${[...line].length}: ${line}`);
+    assert.match(line, /modules\/m{4,}\.\.\.\/check-commands\.json/, line);
+    return line;
+  };
+  const folder = commandModules({ [name]: null });
+  fs.mkdirSync(path.join(path.dirname(folder), name, 'check-commands.json'));
+  assert.match(firstLine(folder), /^Fix modules\/m+\.\.\.\/check-commands\.json: make it a regular file\.$/);
+  assert.match(firstLine(commandModules({ [name]: `[${' '.repeat(256 * 1024)}]` })),
+    /^Cut modules\/m+\.\.\.\/check-commands\.json to at most 256 KB\.$/);
+  // A folder of the module that cannot be read: its file cannot be read.
+  const closed = commandModules({ [name]: '[]' });
+  const module = path.join(path.dirname(closed), name);
+  fs.chmodSync(module, 0o000);
+  try {
+    assert.match(firstLine(closed), /^Fix modules\/m+\.\.\.\/check-commands\.json: it cannot be read\.$/);
+  } finally {
+    fs.chmodSync(module, 0o755);
+  }
+  // Each kind of finding of the schema.
+  const full = (fields) => [{ kind: 'full', when: ['x'], command: 'x', ...fields }];
+  for (const [rows, pattern] of [
+    [{}, /^Write modules\/m+\.\.\.\/check-commands\.json as a list\.$/],
+    [[{ kind: 'unit', when: ['x'], command: 'x' }], /^Set \/0\/kind of .* to a value that the schema lists\.$/],
+    [full({}), /^Add the member result to \/0 of /],
+    [full({ result: { file: 'a.xml' } }), /^Add the member format to \/0\/result of /],
+    [full({ result: { file: 'a.xml', format: 'tap' } }), /^Set \/0\/result\/format of /],
+    [full({ result: { file: '../a.xml', format: 'junit' } }), /^Write \/0\/result\/file of .* so that it matches its pattern\.$/],
+    [[{ kind: 'lint', when: [], command: 'x' }], /^Give \/0\/when of .* at least 1 entry\.$/],
+    [[{ kind: 'lint', when: ['x'], command: 'a | b' }], /^Remove U\+007C from \/0\/command of /],
+    [[{ kind: 'lint', when: ['x'], command: 'x', zz: 1 }], /^Remove the member "zz" from \/0 of /],
+    [[{ kind: 'lint', when: ['x'], command: 'x', result: RESULT }], /^Write \/0\/result of .* in another form\.$/],
+  ]) {
+    const plugin = commandModules({ [name]: rows });
+    assert.match(firstLine(plugin), pattern);
+    // The line after it names the file whole.
+    assert.equal(commands(plugin, checkout).lines[1],
+      `  The file is modules/${name}/check-commands.json.`);
+  }
+  // A short name stays whole, with no such line.
+  const whole = commands(commandModules({ vitest: full({}) }), checkout);
+  assert.deepEqual(whole.lines.slice(0, 1),
+    ['Add the member result to /0 of modules/vitest/check-commands.json.']);
+  assert.ok(!whole.out.includes('The file is'), whole.out);
+});
+
+test('commands: the check before a push reads the picks of the run with --inputs', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
+  const rule = 'When the prompt gives an input file, run `checks.cjs check <type> --inputs ' +
+    '<input file> <file>...`, with `--inputs` right after the type, so that the check reads ' +
+    'the settings of the run.';
+  assert.ok(read('core/skills/running-a-workflow/SKILL.md').includes(
+    `run \`check\` with the type and each file that the push sends. ${rule}`));
+  assert.ok(read('software-factory/skills/workflow-explore-a-ticket/SKILL.md').includes(
+    `run \`check\` with the type and each file that the push sends. ${rule}`));
+  // The pick of the run makes a Source of the other module false; without --inputs the
+  // checkout has no harness report, so no pick counts.
+  const plugin = commandModules({ jest: COMMAND_ROWS.jest, vitest: COMMAND_ROWS.vitest });
+  const checkout = commandCheckout(['pnpm-lock.yaml', 'package.json']);
+  const root = withCommands(LINT, BUILD, '| full | `npx jest --ci` | none | module: jest |');
+  const inputs = path.join(tmp, `push-inputs-${++folders}.json`);
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: { 'software-factory': {
+    check_commands: { full: 'vitest' } } } }, target: { kind: 'repository' } }));
+  const files = FILES.proposal.map((file) => path.join(root, file));
+  const checked = (...args) => call({ cwd: checkout, artifacts: [root], plugin },
+    ['check', 'proposal', ...args, ...files]);
+  passes(checked());
+  fails(checked('--inputs', inputs),
+    /^Set the Source of full in proposal\.md .*\.check_commands\.full in qory\.yaml picks vitest\./);
+});
+
+test('the check before a push runs as core writes it, --inputs right after the type', () => {
+  const text = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
+    'utf8').replace(/\s+/g, ' ');
+  const at = text.indexOf('## Check before each push');
+  const [, line] = text.slice(at).match(/`checks\.cjs (check <type> --inputs <input file> [^`]+)`/);
+  assert.ok(text.includes(`<skill folder>/checks.cjs ${line}`), 'the form of "Checks"');
+  const root = withCommands(LINT, BUILD, FULL);
+  const inputs = path.join(tmp, `push-form-${++folders}.json`);
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {} } }));
+  const files = FILES.proposal.map((file) => path.join(root, file));
+  const argv = line.replace('<type>', 'proposal').replace('<input file>', inputs).split(' ')
+    .flatMap((word) => (word === '<file>...' ? files : [word]));
+  assert.deepEqual(argv.slice(0, 4), ['check', 'proposal', '--inputs', inputs]);
+  const got = call({ cwd: root, artifacts: [root] }, argv);
+  assert.equal(got.status, 0, got.out);
+});
+
+test('commands: the kinds of a row are the keys of check_commands in qory.yaml', () => {
+  const skill = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
+  const read = (file) => JSON.parse(fs.readFileSync(path.join(skill, file), 'utf8'));
+  const kinds = read('schemas/check-commands.schema.json').items.properties.kind.enum;
+  const keys = Object.keys(read('extensions.schema.json').properties.check_commands.properties);
+  assert.deepEqual([...keys].sort(), [...kinds].sort());
+});
+
+test('cut keeps a combining mark with its character', () => {
+  const { cut } = require('../modules/core/skills/running-a-workflow/lib/base.cjs');
+  assert.equal(cut('abcdefghij', 8), 'abcde...');
+  assert.equal(cut('abcde\u0301fghij', 8), 'abcd...');
+  assert.equal(cut('abcd\u0301\u0302efghij', 8), 'abc...');
+  assert.equal(cut('abc', 8), 'abc');
+});
+
+test('commands: the verb and the check leave out a tracked path that is no UTF-8 text', () => {
+  const { execFileSync, spawnSync } = require('node:child_process');
+  const plugin = commandModules({ nextjs: [{ kind: 'build', when: ['*.lock'],
+    command: 'npm run build' }] });
+  const checkout = commandCheckout([]);
+  const blob = execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: checkout,
+    input: '{}\n' }).toString().trim();
+  // The name is the bytes "b", 0xff and ".lock": no UTF-8, so no glob matches it.
+  const name = Buffer.concat([Buffer.from('b'), Buffer.from([0xff]), Buffer.from('.lock')]);
+  const added = spawnSync('git', ['-C', checkout, 'update-index', '--add', '-z', '--index-info'],
+    { input: Buffer.concat([Buffer.from(`100644 ${blob}\t`), name, Buffer.from([0])]) });
+  assert.equal(added.status, 0, String(added.stderr));
+  const verb = commands(plugin, checkout);
+  assert.equal(verb.status, 0, verb.out);
+  assert.deepEqual(verb.lines, ['No module offers check commands.']);
+  const root = buildRow('npm run build', 'module: nextjs');
+  const checked = call({ cwd: checkout, artifacts: [root], plugin },
+    ['check', 'proposal', ...FILES.proposal.map((file) => path.join(root, file))]);
+  fails(checked, /and module nextjs offers no build command for this checkout\./);
+});
+
+test('commands: plan-the-build reads the checkout with no target, and Explore does not', () => {
+  const read = (skill) => fs.readFileSync(path.join(MODULES, 'software-factory/skills', skill,
+    'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  const plan = read('workflow-plan-the-build');
+  assert.ok(plan.includes('run `<skill folder>/checks.cjs commands --inputs <input file>` once'));
+  assert.ok(plan.includes('Run `check build-plan --inputs <input file> <folder>/build-plan.md`'));
+  assert.doesNotMatch(plan, /--only-with-target/);
+  assert.ok(read('workflow-explore-a-ticket').includes(
+    '<script folder>/checks.cjs commands --inputs <input file> --only-with-target'));
+  // The same run with no target, and a pick in its inputs: plan-the-build's call reads the
+  // checkout and the pick, Explore's reads no checkout.
+  const plugin = commandModules({ jest: COMMAND_ROWS.jest, vitest: COMMAND_ROWS.vitest });
+  const checkout = commandCheckout(['pnpm-lock.yaml', 'package.json']);
+  const inputs = path.join(tmp, `no-target-inputs-${++folders}.json`);
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: { 'software-factory': {
+    check_commands: { targeted: 'vitest', full: 'jest' } } } } }));
+  const planned = commands(plugin, checkout, '--inputs', inputs);
+  assert.equal(planned.status, 0, planned.out);
+  assert.deepEqual(planned.lines, [`targeted | ${VITEST_PNPM} | ${JUNIT} | module: vitest`,
+    'full | npx jest --ci | reports/junit.xml | module: jest']);
+  const explore = commands(plugin, checkout, '--inputs', inputs, '--only-with-target');
+  assert.equal(explore.status, 0, explore.out);
+  assert.deepEqual(explore.lines, ['No module offers check commands: the run has no target.']);
+  // check build-plan --inputs reads the same pick: a Source of the other module is false.
+  const { LIBRARY } = require('../modules/core/skills/running-a-workflow/lib/registry.cjs');
+  const { moduleSource } = require(path.join(MODULES,
+    'software-factory/skills/running-a-software-workflow/lib/check-commands.cjs'))(LIBRARY);
+  const { Context } = require('../modules/core/skills/running-a-workflow/lib/context.cjs');
+  const context = new Context(tmp, 'check', tmp, tmp, null);
+  Object.assign(context, { plugin, workingFolder: checkout, inputs });
+  assert.equal(moduleSource(context, 'full', 'jest', 'npx jest --ci'), null);
+  assert.match(moduleSource(context, 'targeted', 'jest', 'npx jest --ci'),
+    /check_commands\.targeted in qory\.yaml picks vitest$/);
+  // The flag needs --inputs, and comes once.
+  assert.equal(commands(plugin, checkout, '--only-with-target').status, 2);
+  assert.equal(commands(plugin, checkout, '--inputs', inputs, '--only-with-target',
+    '--only-with-target').status, 2);
+});
+
+test('commands: with a kind to settle, the verb still prints the lines of the other kinds', () => {
+  const plugin = commandModules({ jest: COMMAND_ROWS.jest, nextjs: COMMAND_ROWS.nextjs,
+    vitest: COMMAND_ROWS.vitest });
+  const got = commands(plugin, commandCheckout(['pnpm-lock.yaml', 'package.json']));
+  assert.equal(got.status, 1, got.out);
+  assert.deepEqual(got.lines, [
+    'build | pnpm run build | none | module: nextjs',
+    'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to jest or vitest.',
+    '  jest and vitest offer targeted check commands.',
+    'Set harness.extensions.software-factory.check_commands.full in qory.yaml to jest or vitest.',
+    '  jest and vitest offer full check commands.',
+  ]);
+});
+
+test('commands: Explore goes on with a pick to settle, and ends on a broken module file', () => {
+  const read = (skill) => fs.readFileSync(path.join(MODULES, 'software-factory/skills', skill,
+    'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  const has = (text, ...phrases) => phrases.forEach((one) => assert.ok(text.includes(one), one));
+  const explore = read('workflow-explore-a-ticket');
+  has(explore, 'The run goes on, and adds no `run_again` point for it.',
+    'Each finding is a module point, which only a person can settle.',
+    'With 2 or 3, end the run as the section "Failures" lists for the checks script.',
+    'the module lines, any module points and');
+  assert.doesNotMatch(explore, /With any other exit, the module lines/);
+  has(explore, 'It prints the module lines of the other kinds first, or none, then the findings');
+  has(read('writing-proposals'), 'Only a person can settle a module point. List each under ' +
+    '"What only a person can settle" as an `Add:` item');
+  // In a run with no number, a module point never stops the push.
+  has(explore, 'A module point never decides the direction, so it never stops the push');
+  has(read('writing-proposals'), 'A module point needs no question to go on, and it never ' +
+    'decides the direction: list it as "The commands" says, and the run still pushes the proposal.');
+  // The verb that Explore runs: 1 with the fix first for a pick to settle, 3 for a broken file.
+  const checkout = commandCheckout(['pnpm-lock.yaml', 'package.json']);
+  const inputs = path.join(tmp, `explore-inputs-${++folders}.json`);
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {} },
+    target: { kind: 'repository' } }));
+  const open = commands(commandModules({ jest: COMMAND_ROWS.jest, vitest: COMMAND_ROWS.vitest }),
+    checkout, '--inputs', inputs, '--only-with-target');
+  assert.equal(open.status, 1, open.out);
+  assert.equal(open.lines[0],
+    'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to jest or vitest.');
+  assert.equal(open.lines[1], '  jest and vitest offer targeted check commands.');
+  const broken = commands(commandModules({ jest: '[' }), checkout, '--inputs', inputs,
+    '--only-with-target');
+  assert.equal(broken.status, 3, broken.out);
+});
+
+// buildRow returns a fast-track proposal fixture whose ## Commands has the lint and full rows
+// of LINT and FULL, and a build row with command and source.
+const buildRow = (command, source) => withCommands(LINT,
+  `| build | \`${command}\` | none | ${source} |`, FULL);
+
+test('commands: a Source "module: <name>" holds only when that module offers the command', () => {
+  const plugin = commandModules({ jest: COMMAND_ROWS.jest, nextjs: COMMAND_ROWS.nextjs,
+    vitest: COMMAND_ROWS.vitest });
+  const deps = { plugin };
+  // The folder of a push check is in no checkout: a row of any when counts.
+  passes(push(buildRow('npm run build', 'module: nextjs'), 'proposal', undefined, deps));
+  passes(push(buildRow('pnpm run build', 'module: `nextjs`'), 'proposal', undefined, deps));
+  const falseSource = /^Set the Source of build in proposal\.md to a module that offers its command\. /;
+  fails(push(buildRow('pnpm build', 'module: nextjs'), 'proposal', undefined, deps),
+    /^Set the Source of build in proposal\.md to a module that offers its command\. The Source is "module: nextjs", and module nextjs offers another build command\./);
+  fails(push(buildRow('npm run build', 'module: vitest'), 'proposal', undefined, deps),
+    /and module vitest offers no build command for this checkout\./);
+  fails(push(buildRow('npm run build', 'module: remix'), 'proposal', undefined, deps), falseSource);
+  // With no module file, every Source of that form is false.
+  fails(push(buildRow('npm run build', 'module: nextjs'), 'proposal', undefined,
+    { plugin: commandModules({ nextjs: null }) }), falseSource);
+  // A push check takes a row of any when, also in a folder that is in a checkout.
+  const root = buildRow('npm run build', 'module: nextjs');
+  commandCheckout(['pnpm-lock.yaml'], root);
+  passes(push(root, 'proposal', undefined, deps));
+  // A pick of another module for the kind makes the Source false.
+  const picked = withCommands(LINT, BUILD, '| full | `npx jest --ci` | none | module: jest |');
+  passes(push(picked, 'proposal', undefined, deps));
+  fs.mkdirSync(path.join(picked, '.qory'));
+  fs.writeFileSync(path.join(picked, '.qory/harness-report.json'), JSON.stringify({
+    extensions: { 'software-factory': { check_commands: { full: 'vitest' } } } }));
+  fails(push(picked, 'proposal', undefined, deps),
+    /^Set the Source of full in proposal\.md .* and harness\.extensions\.software-factory\.check_commands\.full in qory\.yaml picks vitest\./);
+});
+
+test('commands: the check of a session reads the rows whose when applies to its checkout', () => {
+  const plugin = commandModules({ nextjs: COMMAND_ROWS.nextjs });
+  const checkout = commandCheckout(['pnpm-lock.yaml']);
+  const checked = (root, deps = { plugin }) => call({ cwd: checkout, artifacts: [root], ...deps },
+    ['check', 'proposal', ...FILES.proposal.map((file) => path.join(root, file))]);
+  passes(checked(buildRow('pnpm run build', 'module: nextjs')));
+  // The npm row applies to no file of this checkout: the push check takes it, the check not.
+  const npm = buildRow('npm run build', 'module: nextjs');
+  passes(push(npm, 'proposal', undefined, { plugin }));
+  fails(checked(npm), /^Set the Source of build in proposal\.md to a module that offers its command\. The Source is "module: nextjs", and module nextjs offers another build command\./);
+  // A module file that breaks its schema exits 3 in the check too.
+  const broken = checked(npm, { plugin: commandModules({ nextjs: '{"kind": ' }) });
+  assert.equal(broken.status, 3, broken.out);
+  assert.match(broken.findings[0], /^Write check-commands\.json as valid JSON\./, broken.out);
+});
+
+test('commands: a check in a checkout takes the rows whose when applies, end --offline none', () => {
+  const { LIBRARY } = require('../modules/core/skills/running-a-workflow/lib/registry.cjs');
+  const { moduleSource } = require(path.join(MODULES,
+    'software-factory/skills/running-a-software-workflow/lib/check-commands.cjs'))(LIBRARY);
+  const plugin = commandModules({ nextjs: COMMAND_ROWS.nextjs });
+  const context = (fields) => ({ plugin, extensions: () => ({}), ...fields });
+  const checkout = commandCheckout(['pnpm-lock.yaml']);
+  const inCheckout = context({ mode: 'check', workingFolder: checkout });
+  assert.equal(moduleSource(inCheckout, 'build', 'nextjs', 'pnpm run build'), null);
+  assert.equal(moduleSource(inCheckout, 'build', 'nextjs', 'npm run build'),
+    'module nextjs offers another build command');
+  // A push check takes every row; end --offline reads no checkout and checks no Source.
+  assert.equal(moduleSource(context({ mode: 'push', workingFolder: checkout }), 'build',
+    'nextjs', 'npm run build'), null);
+  assert.equal(moduleSource(context({ mode: 'check', offline: true, workingFolder: checkout }),
+    'build', 'remix', 'npm run build'), null);
+});
+
+test('commands: a locked row is the targeted command of its module and a folder', () => {
+  const { LIBRARY } = require('../modules/core/skills/running-a-workflow/lib/registry.cjs');
+  const { moduleSource } = require(path.join(MODULES,
+    'software-factory/skills/running-a-software-workflow/lib/check-commands.cjs'))(LIBRARY);
+  const context = { workingFolder: null, plugin: commandModules({ vitest: COMMAND_ROWS.vitest }),
+    extensions: () => ({}) };
+  assert.equal(moduleSource(context, 'locked', 'vitest', `${VITEST_NPM} checks/`), null);
+  assert.equal(moduleSource(context, 'targeted', 'vitest', VITEST_NPM), null);
+  assert.match(moduleSource(context, 'locked', 'vitest', VITEST_NPM),
+    /^the command is not the targeted command of vitest followed by a folder$/);
+  assert.match(moduleSource(context, 'locked', 'vitest', `${VITEST_NPM}x checks/`),
+    /followed by a folder$/);
+  // The check of a session reads the modules of the home of its plugin folder, and no
+  // QORY_HARNESS_HOME of this process: in no home, vitest offers nothing.
+  const home = path.dirname(path.dirname(context.plugin));
+  const homeless = { ...context, moduleOffers: undefined,
+    plugin: path.join(tmp, `no-home-${++folders}`, 'plugin') };
+  assert.match(withHome(home, () => moduleSource(homeless, 'targeted', 'vitest', VITEST_NPM)),
+    /vitest/);
+  assert.equal(withHome(home, () => moduleSource({ ...context, moduleOffers: undefined },
+    'targeted', 'vitest', VITEST_NPM)), null);
 });
 
 // ---- Inputs that the checks cannot use -----------------------------------------------------
@@ -5940,10 +6995,13 @@ test('questions: in a check with a Blocked: line on the criterion, a new questio
   fails(ask(), /^Give q7 3 options: Change AC-N, Make it met another way and Withdraw AC-N\. q7 has 2\.$/);
   fails(ask({ report: 'acceptance-check-writer-2.md' }),
     /^Give q7 1 option with the title "Change AC-N"\. q7 has 0\.$/);
-  // No line, the line of another agent, a line on another criterion, the record of matrix of
-  // Verify, which asks no question, and a kept question are not read.
+  // No line, the line of another agent in a harness home, a line on another criterion, the
+  // record of matrix of Verify, which asks no question, and a kept question are not read.
   passes(ask({ report: null }));
-  passes(ask({ report: 'decision-writer-1.md' }));
+  passes(fromHome(harnessHome(), () => ask({ report: 'decision-writer-1.md' })));
+  // With no home, the line of any agent is read.
+  fails(fromHome(null, () => ask({ report: 'decision-writer-1.md' })),
+    /^Give q7 3 options: Change AC-N, Make it met another way and Withdraw AC-N\. q7 has 2\.$/);
   passes(ask({ text: BLOCKED.replace('ac-3', 'ac-2') }));
   passes(ask({ report: 'matrix-record.json', text: '{"commit": "c", "matrix": []}' }));
   passes(ask({ stored: true }));
@@ -6018,18 +7076,27 @@ test('blocked-criterion: the question quotes the criterion, has the proof and th
     action: 'run_again' }] });
   write(later, '.reports/build-planner-2.md', 'What you read:\n- a\n\ndone\n');
   passes(points(later));
-  // The line of an agent of another workflow needs no such point.
-  passes(points(blockedRun({ report: 'decision-writer-1.md', points: [{ text: 'The run could ' +
-    'not write the decision record.', action: 'run_again' }] })));
+  // In a harness home, the line of an agent of another workflow needs no such point; with no
+  // home, it does.
+  const other = blockedRun({ report: 'decision-writer-1.md', points: [{ text: 'The run could ' +
+    'not write the decision record.', action: 'run_again' }] });
+  passes(fromHome(harnessHome(), () => points(other)));
+  exactly(fromHome(null, () => points(other)),
+    'Add an answer point for ac-3.\n  decision-writer-1.md has a Blocked: line for it.');
 });
 
 // A blocked report of a writer of a build step ends the run as a failure, and review-changes
 // finds the step not built, so its line on a criterion needs no question and no answer point.
+// With no harness home the agents of the roles are not known, so the line of any agent counts.
 test('blocked-criterion: a Blocked: line of a developer or the debugger leaves check points passing', () => {
+  const home = harnessHome();
   for (const report of ['software-developer-1.md', 'software-debugger-2.md']) {
     const root = blockedRun({ report, question: null, points: [{ text: 'The run could not ' +
       'build the step.', action: 'run_again' }] });
-    passes(check(root, 'points', path.join(root, 'points.json')));
+    const points = () => check(root, 'points', path.join(root, 'points.json'));
+    fromHome(home, () => passes(points()));
+    exactly(fromHome(null, points),
+      `Add an answer point for ac-3.\n  ${report} has a Blocked: line for it.`);
   }
 });
 
@@ -6050,7 +7117,451 @@ test('blocked-criterion: the end check stops a session with the line and no poin
   started(other, {});
   passes(reportIn(other, 'decision-writer', 'decision-writer-1.md', 'Blocked: needs a change ' +
     'to criterion ac-3\nblocked\n'));
-  passes(end(other, stub().env));
+  passes(endFrom(other, harnessHome()));
+  // With no home, the line of decision-writer counts too, also with QORY_HARNESS_HOME set to
+  // a home.
+  assert.equal(end(other, { ...stub().env, QORY_HARNESS_HOME: harnessHome() }).status, 1);
+});
+
+// rolesHome returns a harness home whose roles.json has rows, each { role, agent, ... } with
+// the role without agents/, as qory writes them; text replaces the file.
+function rolesHome(rows, text) {
+  const home = path.join(tmp, `home-${++folders}`);
+  fs.mkdirSync(home);
+  fs.writeFileSync(path.join(home, 'roles.json'), text ?? JSON.stringify({ roles: rows
+    .map((row) => ({ ...row, role: `agents/${row.role}`, from: 'bind' })) }));
+  return home;
+}
+
+// endFrom runs the end check of root with the script started from <home>/modules/core, and
+// QORY_HARNESS_HOME set to a home that binds planner and check-writer to decoy-agent.
+function endFrom(root, home) {
+  return call({ cwd: tmp, plugin: path.join(home, 'modules', 'core'),
+    env: { ...stub().env, QORY_HARNESS_HOME: DECOY_ROLES() } }, ['end', root]);
+}
+
+// DECOY_ROLES returns a harness home whose roles.json binds planner and check-writer to
+// decoy-agent, which no report has.
+const DECOY_ROLES = () => boundHome([{ role: 'planner', agent: 'decoy-agent' },
+  { role: 'check-writer', agent: 'decoy-agent' }]);
+
+// homelessPlugin returns a plugin folder in no harness home, with the skill
+// running-a-software-workflow linked, as a runtime has it.
+function homelessPlugin() {
+  const plugin = path.join(tmp, `no-home-${++folders}`, 'plugin');
+  fs.mkdirSync(path.join(plugin, 'skills'), { recursive: true });
+  fs.symlinkSync(path.join(MODULES, 'software-factory/skills/running-a-software-workflow'),
+    path.join(plugin, 'skills', 'running-a-software-workflow'));
+  return plugin;
+}
+
+// fromHome runs fn with check started from <home>/modules/core, or with home null from a
+// plugin folder in no home, as a session in a home or outside one starts it. QORY_HARNESS_HOME
+// of this process is set to DECOY_ROLES the while, so a check that reads it reads the wrong
+// agents. It sets both back after.
+function fromHome(home, fn) {
+  const before = checkPlugin;
+  checkPlugin = home ? path.join(home, 'modules', 'core') : homelessPlugin();
+  try {
+    return withHome(DECOY_ROLES(), fn);
+  } finally {
+    checkPlugin = before;
+  }
+}
+
+// withHome runs fn with QORY_HARNESS_HOME of this process set to home, as in a session that
+// qory started, and sets it back after.
+function withHome(home, fn) {
+  const before = process.env.QORY_HARNESS_HOME;
+  process.env.QORY_HARNESS_HOME = home;
+  try {
+    return fn();
+  } finally {
+    if (before === undefined) delete process.env.QORY_HARNESS_HOME;
+    else process.env.QORY_HARNESS_HOME = before;
+  }
+}
+
+test('roles: roles.json of the harness home sets the agent of a role, else the factory', () => {
+  const { LIBRARY } = require(path.join(MODULES,
+    'core/skills/running-a-workflow/lib/registry.cjs'));
+  const { READ, agentOf, homeOf } = require(path.join(MODULES,
+    'software-factory/skills/running-a-software-workflow/lib/roles.cjs'))(LIBRARY);
+  const of = (home) => agentOf(home ?? null, 'planner', 'build-planner');
+  // A row of the role binds it; a group row of the same name does not.
+  assert.equal(of(rolesHome([{ role: 'planner', agent: 'typed-planner' }])), 'typed-planner');
+  assert.equal(of(rolesHome([{ role: 'planner', agent: 'typed-planner', group: true }])),
+    'build-planner');
+  // No home, a home with no roles.json, and no row of the role keep the factory's agent.
+  assert.equal(of(), 'build-planner');
+  const empty = path.join(tmp, `home-${++folders}`);
+  fs.mkdirSync(empty);
+  assert.equal(of(empty), 'build-planner');
+  assert.equal(of(rolesHome([{ role: 'developer', agent: 'typed-developer' }])), 'build-planner');
+  // A file in another form stops the check with the fix to compose again.
+  const broken = (home, line) => assert.throws(() => of(home),
+    (error) => error instanceof LIBRARY.Missing && error.message === line);
+  const folder = path.join(tmp, `home-${++folders}`);
+  fs.mkdirSync(path.join(folder, 'roles.json'), { recursive: true });
+  broken(folder, 'Compose the harness with qory again: roles.json cannot be read.');
+  broken(rolesHome([], '{'), 'Compose the harness with qory again: roles.json is not valid JSON.');
+  broken(rolesHome([], '{"rows": []}'),
+    'Compose the harness with qory again: roles.json is not in the form qory writes.');
+  broken(rolesHome([{ role: 'planner', agent: 7 }]),
+    'Compose the harness with qory again: a row of roles.json has no agent name.');
+  // A row of another role with no agent name stops the check too; a group row does not.
+  broken(rolesHome([{ role: 'explorer', agent: '' }]),
+    'Compose the harness with qory again: a row of roles.json has no agent name.');
+  // A role that a check reads needs an agent name of the form of a report's name; another
+  // role may have any name that qory allows.
+  // A bad character, a leading -, and 65 characters each break the rule of the name.
+  for (const agent of ['typed.writer', '-typed-writer', 'w'.repeat(65)]) {
+    assert.throws(() => agentOf(rolesHome([{ role: 'check-writer', agent }]), 'check-writer',
+      'acceptance-check-writer'), (error) => error instanceof LIBRARY.Missing &&
+      error.message === 'Set the agent of check-writer to one whose name the harness ' +
+      'accepts.' && error.more[0] === `"${agent}" can't be used: a name has only a-z, 0-9 ` +
+      'and -, starts with a letter or digit, and has at most 64 characters.');
+  }
+  assert.throws(() => agentOf(rolesHome([{ role: 'spec-review', agent: 'typed.reviewer' }]),
+    'spec-review', 'spec-reviewer'), /Set the agent of spec-review to one whose name/);
+  // READ holds each role whose agent a check reads, as the files that read it list it.
+  const factory = (file) => require(path.join(MODULES,
+    'software-factory/skills/running-a-software-workflow', file));
+  for (const role of [...factory('lib/blocked-criterion.cjs').ROLES.map(([name]) => name),
+    factory('types/spec.cjs').REVIEW_ROLE, factory('types/acceptance-lock.cjs').WRITER_ROLE]) {
+    assert.ok(READ.has(`agents/${role}`), role);
+  }
+  assert.equal(of(rolesHome([{ role: 'planner', agent: 'p'.repeat(64) }])), 'p'.repeat(64));
+  assert.equal(of(rolesHome([{ role: 'explorer', agent: 'code.explorer' }])), 'build-planner');
+  assert.equal(of(rolesHome([{ role: 'reviewers', agent: 'Typed Reviewer', group: true }])),
+    'build-planner');
+  // The home is that of the plugin folder, as pluginHome reads it, in a session and in end
+  // --offline alike. A QORY_HARNESS_HOME of another home changes nothing.
+  const home = harnessHome();
+  const plugin = path.join(home, 'modules', 'core');
+  assert.equal(homeOf(plugin), home);
+  assert.equal(withHome(DECOY_ROLES(), () => homeOf(plugin)), home);
+  assert.equal(homeOf(null), null);
+  assert.equal(withHome(home, () => homeOf(path.join(tmp, `no-home-${++folders}`))), null);
+});
+
+// composedHome composes a harness with qory, the binary that QORY names, as scripts/check.sh
+// sets it, from a copy of this repository, and returns { root, source, checkout, home }.
+// With harness false, the copy is the folder source beside the checkout, and the checkout
+// extends its stack software. With harness true, the checkout is the copy, a harness
+// repository, which extends the stack stack of itself. With outside true, the home is in
+// <root>/homes, outside the checkout, so qory copies each module of the checkout into it, as
+// it copies every module for a walled run or a hidden harness. under is a new folder that
+// takes the home in place of <root>/homes.
+function composedHome({ runtime = 'codex', harness = false, stack = 'core', outside = false,
+  under = null }) {
+  const { execFileSync } = require('node:child_process');
+  const qory = process.env.QORY;
+  assert.ok(qory, 'Set QORY to the qory binary, as scripts/check.sh does.');
+  const root = path.join(tmp, `composed-${++folders}`);
+  const checkout = path.join(root, 'checkout');
+  const source = harness ? checkout : path.join(root, 'source');
+  fs.mkdirSync(checkout, { recursive: true });
+  for (const name of ['qory.yaml', 'modules', 'stacks']) {
+    fs.cpSync(path.join(__dirname, '..', name), path.join(source, name), { recursive: true });
+  }
+  const config = path.join(checkout, 'qory.yaml');
+  fs.writeFileSync(config, harness
+    ? fs.readFileSync(config, 'utf8').replace('stack: core}', `stack: ${stack}}`)
+    : `harness: {extends: {path: '${source}', stack: software}}\n`);
+  const env = { ...process.env, HOME: root, XDG_CONFIG_HOME: root };
+  for (const dir of new Set([source, checkout])) {
+    execFileSync('git', ['init', '-q'], { cwd: dir, env });
+  }
+  const homes = under || (outside ? path.join(root, 'homes') : null);
+  const args = ['harness', 'compose', '--runtime', runtime];
+  if (homes) args.push('--home', homes);
+  execFileSync(qory, args, { cwd: checkout, env, stdio: 'pipe' });
+  if (!homes) return { root, source, checkout, home: path.join(checkout, '.qory', 'harness') };
+  const [name] = fs.readdirSync(homes).filter((one) => /^checkout-[0-9a-f]+$/.test(one));
+  return { root, source, checkout, home: path.join(homes, name) };
+}
+
+// The path of checks.cjs below a plugin folder, and of the script that a push check starts.
+const CHECKS = path.join('skills', 'running-a-workflow', 'checks.cjs');
+const PUSH = path.join('modules', 'software-factory', 'skills', 'running-a-software-workflow',
+  'workflow-checks.cjs');
+
+// homeFrom returns the home that pluginHome finds from script, the path that started it.
+function homeFrom(script) {
+  const { pluginFolder, pluginHome } = require(path.join(MODULES,
+    'core/skills/running-a-workflow/lib/plugin.cjs'));
+  return pluginHome(pluginFolder(script));
+}
+
+// Each runtime starts checks.cjs from its place in the checkout or the home. A push check
+// starts from <home>/modules/software-factory, and the tool guard from <home>/modules/core,
+// which are links to the module's source.
+test('plugin: each start path of a composed harness finds its home', () => {
+  const decoy = harnessHome();
+  for (const [runtime, places] of [
+    ['claude', ['.claude', '.qory/harness/claude/plugin']],
+    ['codex', ['.agents', '.qory/harness/codex']],
+    ['copilot', ['.agents', '.qory/harness/copilot/workspace/.github']],
+    ['any', ['.agents']],
+    ['gemini', ['.gemini', '.qory/harness/gemini']]]) {
+    const { checkout, home } = composedHome({ runtime });
+    for (const place of places) {
+      const script = path.join(checkout, place, CHECKS);
+      assert.ok(fs.existsSync(script), `${runtime}: ${place}`);
+      assert.equal(homeFrom(script), home, `${runtime}: ${place}`);
+      // A QORY_HARNESS_HOME of another home changes nothing.
+      assert.equal(withHome(decoy, () => homeFrom(script)), home, `${runtime}: ${place}`);
+    }
+    assert.ok(fs.existsSync(path.join(home, PUSH)), runtime);
+    assert.equal(homeFrom(path.join(home, PUSH)), home, runtime);
+    assert.equal(homeFrom(path.join(home, 'modules', 'core', CHECKS)), home, runtime);
+  }
+});
+
+// qory copies the modules into a home outside the checkout when they lie in the checkout, and
+// every module for a walled run or a hidden harness: modules/core is then a folder.
+test('plugin: a home with copies of the modules is found from each start path', () => {
+  for (const stack of ['core', 'software']) {
+    const { checkout, home } = composedHome({ harness: true, stack, outside: true });
+    assert.ok(!fs.lstatSync(path.join(home, 'modules', 'core')).isSymbolicLink(), stack);
+    assert.ok(!fs.existsSync(path.join(checkout, '.agents')), stack);
+    const scripts = [path.join(home, 'codex', CHECKS), path.join(home, CHECKS),
+      path.join(home, 'modules', 'core', CHECKS)];
+    if (stack === 'software') scripts.push(path.join(home, PUSH));
+    for (const script of scripts) {
+      assert.ok(fs.existsSync(script), `${stack}: ${script}`);
+      assert.equal(homeFrom(script), home, `${stack}: ${script}`);
+    }
+  }
+});
+
+// A walk tries the start and up to 6 folders above it, from a plugin folder with no skill.
+test('plugin: a walk tries the start and 6 folders above it', () => {
+  const { pluginHome } = require(path.join(MODULES,
+    'core/skills/running-a-workflow/lib/plugin.cjs'));
+  const { home } = composedHome({ runtime: 'claude' });
+  const deep = path.join(home, 'a', 'b', 'c', 'd', 'e', 'f', 'g');
+  fs.mkdirSync(deep, { recursive: true });
+  assert.equal(pluginHome(path.dirname(deep)), home);
+  assert.equal(pluginHome(deep), null);
+  // A folder whose modules is a link, or has no modules/core/qory-module.yaml, is no home, so
+  // the walk goes on to the home above it.
+  const linked = path.join(home, 'linked', 'claude', 'plugin');
+  fs.mkdirSync(linked, { recursive: true });
+  fs.symlinkSync(path.join(home, 'modules'), path.join(home, 'linked', 'modules'));
+  assert.equal(pluginHome(linked), home);
+  const bare = path.join(home, 'bare', 'claude', 'plugin');
+  fs.mkdirSync(bare, { recursive: true });
+  fs.mkdirSync(path.join(home, 'bare', 'modules', 'core'), { recursive: true });
+  assert.equal(pluginHome(bare), home);
+  fs.mkdirSync(path.join(home, 'bare', 'modules', 'core', 'qory-module.yaml'));
+  assert.equal(pluginHome(bare), home);
+});
+
+// The harness repository, or a fork, as the checkout holds modules/core/qory-module.yaml: the
+// walk from .agents stops at its .git and skips it for its qory.yaml. A checkout with the
+// modules and no qory.yaml is no home either, for its .git, and the walk does not go on to
+// the home above it.
+test('plugin: a checkout with the modules of a harness is never the home', () => {
+  const { spawnSync } = require('node:child_process');
+  const { checkout, home } = composedHome({ harness: true });
+  fs.mkdirSync(path.join(checkout, 'modules', 'decoy-module'));
+  fs.writeFileSync(path.join(checkout, 'modules', 'decoy-module', 'surface-rules.json'),
+    JSON.stringify(DECOY_RULES['decoy-module']));
+  const script = path.join(checkout, '.agents', CHECKS);
+  assert.equal(homeFrom(script), home);
+  fs.writeFileSync(path.join(checkout, 'files.txt'), 'a.ts\n');
+  const run = spawnSync(process.execPath, [script, 'surfaces', '--files', 'files.txt'],
+    { cwd: checkout, env: { ...process.env, QORY_HARNESS_HOME: checkout }, encoding: 'utf8',
+      timeout: 20000 });
+  assert.equal(run.status, 0, `${run.stdout}${run.stderr}`);
+  assert.match(run.stdout, /: no module has surface rules, so each file is unknown\.\n$/);
+  // A checkout with the modules and no qory.yaml.
+  const plain = composedHome({ runtime: 'codex' });
+  fs.cpSync(path.join(plain.source, 'modules'), path.join(plain.checkout, 'modules'),
+    { recursive: true });
+  fs.renameSync(path.join(plain.checkout, 'qory.yaml'), path.join(plain.root, 'moved.yaml'));
+  fs.cpSync(path.join(plain.source, 'modules'), path.join(plain.root, 'modules'),
+    { recursive: true });
+  assert.equal(homeFrom(path.join(plain.checkout, '.agents', CHECKS)), plain.home);
+});
+
+// A start through the link of modules/core may reach the module's source: with no .git, its
+// qory.yaml keeps it from being the home, and so does the same file named harness.yaml.
+test('plugin: a harness source with no .git is no home', () => {
+  const { pluginHome } = require(path.join(MODULES,
+    'core/skills/running-a-workflow/lib/plugin.cjs'));
+  const { source, home } = composedHome({ runtime: 'codex' });
+  fs.renameSync(path.join(source, '.git'), path.join(source, 'git-moved'));
+  const real = fs.realpathSync(path.join(home, 'modules', 'core'));
+  assert.equal(real, path.join(source, 'modules', 'core'));
+  assert.equal(pluginHome(real), null);
+  fs.renameSync(path.join(source, 'qory.yaml'), path.join(source, 'harness.yaml'));
+  assert.equal(pluginHome(real), null);
+});
+
+// qory links modules/<module> of a home to the clone of a git source with no path, which has
+// .git: the walk goes on past a link. A real folder with .git still ends the walk.
+test('plugin: a module linked to a folder with .git finds its home', () => {
+  const { pluginHome } = require(path.join(MODULES,
+    'core/skills/running-a-workflow/lib/plugin.cjs'));
+  const { root, source, home } = composedHome({ runtime: 'codex' });
+  const clone = path.join(root, 'clone');
+  fs.cpSync(path.join(source, 'modules', 'core'), clone, { recursive: true });
+  fs.mkdirSync(path.join(clone, '.git'));
+  const linked = path.join(home, 'modules', 'cloned');
+  fs.symlinkSync(clone, linked);
+  assert.equal(homeFrom(path.join(linked, CHECKS)), home);
+  const real = path.join(home, 'modules', 'real');
+  fs.cpSync(clone, real, { recursive: true });
+  assert.ok(fs.statSync(path.join(real, '.git')).isDirectory());
+  assert.equal(pluginHome(real), null);
+});
+
+// A home inside another home: the walk finds the inner one first.
+test('plugin: a home inside a home finds the inner home', () => {
+  const outer = composedHome({ harness: true, stack: 'software', outside: true });
+  const inner = composedHome({ runtime: 'codex', under: path.join(outer.home, 'inner') });
+  assert.ok(inner.home.startsWith(`${outer.home}${path.sep}`));
+  for (const script of [path.join(inner.home, 'codex', CHECKS),
+    path.join(inner.home, 'modules', 'core', CHECKS), path.join(inner.home, PUSH)]) {
+    assert.equal(homeFrom(script), inner.home, script);
+  }
+});
+
+// qory copies the skills of a walled Codex run into the Codex home, out of the harness home:
+// no home lies above them, so the walk finds none, and each verb that needs the home stops. A
+// file qory-harness-home beside skills/ changes nothing.
+test('plugin: the Codex home of a walled run finds no home', () => {
+  const { spawnSync } = require('node:child_process');
+  const { root, home } = composedHome({ harness: true, stack: 'software', outside: true });
+  const codex = path.join(root, 'codex-home');
+  fs.cpSync(path.join(home, 'codex', 'skills'), path.join(codex, 'skills'),
+    { recursive: true, dereference: true });
+  const script = path.join(codex, CHECKS);
+  assert.equal(homeFrom(script), null);
+  fs.writeFileSync(path.join(codex, 'qory-harness-home'), `${home}\n`);
+  assert.equal(homeFrom(script), null);
+  fs.writeFileSync(path.join(root, 'files.txt'), 'a.ts\n');
+  for (const [verb, ...args] of [['surfaces'], ['panel', '--names', 'a-reviewer'],
+    ['notes', 'a-reviewer']]) {
+    const run = spawnSync(process.execPath, [script, verb, ...args, '--files', 'files.txt'],
+      { cwd: root, encoding: 'utf8', timeout: 20000,
+        env: { ...process.env, QORY_HARNESS_HOME: home } });
+    assert.notEqual(run.status, 0, `${verb}: ${run.stdout}${run.stderr}`);
+    assert.equal(`${run.stdout}${run.stderr}`.split('\n')[0], `Run ${verb} in a session that ` +
+      'qory launched: this checks.cjs is in no harness home.', verb);
+  }
+  // A modules/core/qory-module.yaml beside skills/ makes the Codex home pass as a home. A
+  // session can write it there, and the checks that it starts are no boundary against it.
+  fs.mkdirSync(path.join(codex, 'modules', 'core'), { recursive: true });
+  fs.writeFileSync(path.join(codex, 'modules', 'core', 'qory-module.yaml'), 'name: core\n');
+  assert.equal(homeFrom(script), codex);
+});
+
+// plantModule writes modules/core/qory-module.yaml in folder, as a session could.
+function plantModule(folder) {
+  fs.mkdirSync(path.join(folder, 'modules', 'core'), { recursive: true });
+  fs.writeFileSync(path.join(folder, 'modules', 'core', 'qory-module.yaml'), 'name: core\n');
+}
+
+// The walk goes up the real path of the skill folder from .agents, .claude and .gemini, and
+// skips a linked module: a module file or a qory-harness-home off that path changes nothing.
+test('plugin: a module file or qory-harness-home off the walked path changes nothing', () => {
+  const decoy = harnessHome();
+  for (const [runtime, place] of [['codex', '.agents'], ['claude', '.claude'],
+    ['gemini', '.gemini']]) {
+    const { checkout, home } = composedHome({ runtime });
+    const plugin = path.join(checkout, place);
+    assert.ok(!fs.lstatSync(plugin).isSymbolicLink(), runtime);
+    plantModule(plugin);
+    for (const folder of [plugin, checkout, home]) {
+      fs.writeFileSync(path.join(folder, 'qory-harness-home'), `${decoy}\n`);
+    }
+    assert.equal(homeFrom(path.join(plugin, CHECKS)), home, runtime);
+  }
+  // The source of a linked module, at the root of the link that a push check starts from.
+  const { home } = composedHome({ runtime: 'codex' });
+  const linked = path.join(home, 'modules', 'software-factory');
+  assert.ok(fs.lstatSync(linked).isSymbolicLink());
+  plantModule(fs.realpathSync(linked));
+  fs.writeFileSync(path.join(fs.realpathSync(linked), 'qory-harness-home'), `${decoy}\n`);
+  assert.equal(homeFrom(path.join(home, PUSH)), home);
+});
+
+// The walk has no second start: a skill link to a folder in no home gives no home, also from
+// a plugin folder of the home.
+test('plugin: a skill link to a folder in no home gives no home', () => {
+  const { root, checkout, home } = composedHome({ runtime: 'codex' });
+  const elsewhere = skillLinks(fs.realpathSync(path.join(home, 'skills', 'running-a-workflow')),
+    path.join(root, 'elsewhere', 'skills', 'running-a-workflow'));
+  for (const plugin of [path.join(checkout, '.agents'), path.join(home, 'codex')]) {
+    const skill = path.join(plugin, 'skills', 'running-a-workflow');
+    assert.equal(homeFrom(path.join(plugin, CHECKS)), home, plugin);
+    fs.renameSync(skill, path.join(root, `moved-${++folders}`));
+    fs.symlinkSync(elsewhere, skill);
+    assert.equal(homeFrom(path.join(plugin, CHECKS)), null, plugin);
+  }
+});
+
+// A session can replace a skill link of the checkout with a folder, or with a link into
+// another home, and the walk then reads the folder that it chose. The checks that a session
+// starts are no boundary against it: this test pins what the walk returns.
+test('plugin: a skill link that a session replaces leads the walk to its folder', () => {
+  const { root, checkout } = composedHome({ runtime: 'codex' });
+  const other = composedHome({ runtime: 'codex' });
+  const plugin = path.join(checkout, '.agents');
+  const skill = path.join(plugin, 'skills', 'running-a-workflow');
+  const real = fs.realpathSync(skill);
+  fs.renameSync(skill, path.join(root, 'moved-skill'));
+  fs.symlinkSync(path.join(other.home, 'skills', 'running-a-workflow'), skill);
+  assert.equal(homeFrom(path.join(plugin, CHECKS)), other.home);
+  fs.renameSync(skill, path.join(root, 'moved-link'));
+  fs.cpSync(real, skill, { recursive: true, dereference: true });
+  assert.equal(homeFrom(path.join(plugin, CHECKS)), null);
+  plantModule(plugin);
+  assert.equal(homeFrom(path.join(plugin, CHECKS)), plugin);
+});
+
+// A runtime of .agents/skills starts checks.cjs through the link of the skill: the script
+// finds the home through that link, as a process with a QORY_HARNESS_HOME of another home.
+test('plugin: checks.cjs started from .agents/skills reads the home of the link', () => {
+  const { spawnSync } = require('node:child_process');
+  const decoy = surfaceSetup({ files: ['a.ts'], rules: DECOY_RULES });
+  for (const runtime of ['codex', 'copilot', 'any']) {
+    const { checkout } = composedHome({ runtime });
+    fs.writeFileSync(path.join(checkout, 'files.txt'), 'a.ts\n');
+    const run = spawnSync(process.execPath, [path.join(checkout, '.agents', CHECKS), 'surfaces',
+      '--files', 'files.txt'], { cwd: checkout, encoding: 'utf8', timeout: 20000,
+      env: { ...process.env, QORY_HARNESS_HOME: decoy.home } });
+    assert.equal(run.status, 0, `${runtime}: ${run.stdout}${run.stderr}`);
+    assert.match(run.stdout, /: no module has surface rules, so each file is unknown\.\n$/,
+      runtime);
+  }
+});
+
+// A stack or a checkout may bind planner or check-writer to another agent: the line of that
+// agent counts, and the line of the factory's agent no longer does.
+test('blocked-criterion: the Blocked: line of the agent bound to the role counts', () => {
+  const points = (root) => check(root, 'points', path.join(root, 'points.json'));
+  const again = [{ text: 'The run could not plan the build.', action: 'run_again' }];
+  for (const [role, agent, factory] of [['planner', 'typed-planner', 'build-planner'],
+    ['check-writer', 'typed-check-writer', 'acceptance-check-writer']]) {
+    const home = boundHome([{ role, agent }]);
+    fromHome(home, () => {
+      exactly(points(blockedRun({ report: `${agent}-1.md`, points: again })),
+        `Add an answer point for ac-3.\n  ${agent}-1.md has a Blocked: line for it.`);
+      passes(points(blockedRun({ report: `${factory}-1.md`, points: again })));
+    });
+    // The end check reads the home of its plugin folder, and no QORY_HARNESS_HOME.
+    const root = blockedRun({ report: `${agent}-1.md`, points: null });
+    started(root, {});
+    const result = endFrom(root, home);
+    assert.equal(result.status, 1, result.out);
+    assert.ok(result.lines.includes(`  ${agent}-1.md has a Blocked: line for it, and the ` +
+      'session has no points.json.'), result.out);
+  }
 });
 
 test('questions: an about names an output that the run can read, and a criterion it has', () => {
@@ -6855,7 +8366,7 @@ module.exports = (lib) => ({
   write(root, 'notes.md', '');
   fails(call(deps, ['check', 'notes', path.join(root, 'notes.md')]), /^Write notes\./);
   assert.deepEqual(call(deps, ['hello']).lines, ['Checked hello.']);
-  assert.match(call(deps, ['nothing']).err, /^Start with a verb that the usage of checks\.cjs lists\.\n  The verbs are check, push, report, starts, begin, panel, fixes, destinations, findings, lock, end, step, resume, notes and hello\./);
+  assert.match(call(deps, ['nothing']).err, /^Start with a verb that the usage of checks\.cjs lists\.\n  The verbs are check, push, report, starts, begin, panel, fixes, destinations, findings, lock, end, step, resume, notes, surfaces and hello\./);
 });
 
 test('workflow-checks.cjs push runs the push of checks.cjs from the harness home', () => {
@@ -9080,6 +10591,123 @@ test('end --offline: two drafts of one reviewer name the reviewer once', () => {
   assert.match(points[0].text, /^The drafts of the (?:spec and the acceptance criteria|acceptance criteria and the spec) have no review, because the spec reviewer returned no report, and another round starts the spec reviewer again\.$/);
 });
 
+// boundHome returns a harness home as harnessHome makes it, with roles.json of rows, each
+// { role, agent } with the role without agents/; text replaces the file.
+function boundHome(rows, text) {
+  const home = harnessHome();
+  fs.writeFileSync(path.join(home, 'roles.json'), text ?? JSON.stringify({ roles: rows
+    .map((row) => ({ ...row, role: `agents/${row.role}`, from: 'bind' })) }));
+  return home;
+}
+
+// offlineFrom runs end --offline of run from the harness home home, as qory starts it.
+const offlineFrom = (run, home, env = { HOME: '/tmp' }) => call({ cwd: tmp,
+  plugin: path.join(home, 'modules', 'core'), env, home: '/tmp' }, run.args);
+
+// aside moves the first report of agent out of the artifact folder of run.
+const aside = (run, agent) => fs.renameSync(path.join(run.artifacts, '.reports',
+  `${agent}-1.md`), path.join(tmp, `aside-${++folders}.md`));
+
+// The reviewer of the spec is the agent of the role spec-review, which a stack or a checkout
+// may bind to another agent: end --offline then looks for the report of that agent. It reads
+// roles.json of the home that it runs from, and no variable.
+test('end --offline: the spec draft needs the report of the agent bound to spec-review', () => {
+  const typed = boundHome([{ role: 'spec-review', agent: 'typed-spec-reviewer' }]);
+  fails(offlineFrom(offlineRun(), typed),
+    /^Start typed-spec-reviewer on the spec draft\. The folder has no report of typed-spec-re/);
+  // Bound to proposal-reviewer, an agent of the harness with a report in the folder, the spec
+  // draft needs no report of spec-reviewer.
+  const bound = offlineRun();
+  aside(bound, 'spec-reviewer');
+  const result = offlineFrom(bound, boundHome([{ role: 'spec-review',
+    agent: 'proposal-reviewer' }]));
+  assert.ok(!result.lines.some((line) => /^Start \S+ on the spec draft/.test(line)), result.out);
+  // A bind in QORY_HARNESS_HOME, and none in the home of the script: spec-reviewer.
+  const unbound = offlineRun();
+  aside(unbound, 'spec-reviewer');
+  fails(withHome(typed, () => offlineFrom(unbound, harnessHome(),
+    { HOME: '/tmp', QORY_HARNESS_HOME: typed })), /^Start spec-reviewer on the spec draft/);
+  // A roles.json that is not valid JSON exits 3 with the fix to compose again.
+  const broken = offlineFrom(offlineRun(), boundHome([], '{'));
+  assert.equal(broken.status, 3, broken.out);
+  assert.ok(broken.lines.includes('Compose the harness with qory again: roles.json is not ' +
+    'valid JSON.'), broken.out);
+});
+
+// linkLayout links the skills and agents of core and software-factory into folder, as qory
+// links them into the plugin of a runtime or into <home>/skills, and returns folder. The
+// folder of running-a-workflow is real, with a link to each entry, as qory writes it.
+function linkLayout(folder) {
+  for (const kind of ['skills', 'agents']) {
+    fs.mkdirSync(path.join(folder, kind), { recursive: true });
+    for (const module of ['core', 'software-factory']) {
+      for (const entry of fs.readdirSync(path.join(MODULES, module, kind))) {
+        const source = path.join(MODULES, module, kind, entry);
+        if (entry === 'running-a-workflow') skillLinks(source, path.join(folder, kind, entry));
+        else fs.symlinkSync(source, path.join(folder, kind, entry));
+      }
+    }
+  }
+  return folder;
+}
+
+// end --offline reads roles.json of the home only in a layout that qory composes. Started from
+// the plugin of a runtime it finds the home; started from <home>/skills it finds none, and a
+// roles.json of the checkout that holds .qory/harness, two folders above, binds nothing.
+test('end --offline: the home of the plugin of a runtime binds, and <home>/skills has none', () => {
+  const rows = JSON.stringify({ roles: [{ role: 'agents/spec-review',
+    agent: 'typed-spec-reviewer', from: 'bind' }] });
+  const from = (run, plugin) => call({ cwd: tmp, plugin, env: { HOME: '/tmp' }, home: '/tmp' },
+    run.args);
+  const typed = boundHome([{ role: 'spec-review', agent: 'typed-spec-reviewer' }]);
+  fails(from(offlineRun(), linkLayout(path.join(typed, 'claude', 'plugin'))),
+    /^Start typed-spec-reviewer on the spec draft\. The folder has no report of typed-spec-re/);
+  const outer = path.join(tmp, `outer-${++folders}`);
+  const home = linkLayout(path.join(outer, '.qory', 'harness'));
+  fs.mkdirSync(path.join(home, 'modules'));
+  fs.mkdirSync(path.join(outer, 'modules'));
+  fs.writeFileSync(path.join(outer, 'roles.json'), rows);
+  passes(from(offlineRun(), home));
+  const unbound = offlineRun();
+  aside(unbound, 'spec-reviewer');
+  fails(from(unbound, home), /^Start spec-reviewer on the spec draft/);
+});
+
+// A broken roles.json exits 3 whichever drafts changed: also when only the questions did, and
+// when the bad row is of a role that no draft of the run needs.
+test('end --offline: a broken roles.json exits 3 when only the questions changed', () => {
+  const dotted = boundHome([{ role: 'planner', agent: 'typed.planner' }]);
+  for (const [home, line] of [[boundHome([], '{'), 'Compose the harness with qory again: '],
+    [dotted, 'Set the agent of planner to one whose name the harness accepts.']]) {
+    const result = offlineFrom(offlineRun({ changed: ['questions'] }), home);
+    assert.equal(result.status, 3, result.out);
+    assert.ok(result.lines.some((one) => one.startsWith(line)), result.out);
+  }
+});
+
+// In end --offline, a new question about a criterion with the Blocked: line of the agent that
+// the home binds to planner needs the three answers.
+test('end --offline: a Blocked: line of the agent bound to planner needs the three answers', () => {
+  const draft = () => {
+    const run = offlineRun();
+    const top = JSON.parse(fs.readFileSync(path.join(run.artifacts, 'questions.json'), 'utf8'));
+    top.questions.push(acQuestion({ options: q7().options }));
+    write(run.artifacts, 'questions.json', top);
+    write(run.artifacts, '.reports/typed-planner-1.md', BLOCKED);
+    return run;
+  };
+  const three = (result) => result.lines.some((line) => /Give q7 3 options: /.test(line));
+  const bound = offlineFrom(draft(), boundHome([{ role: 'planner', agent: 'typed-planner' }]));
+  assert.ok(three(bound), bound.out);
+  const unbound = offlineFrom(draft(), harnessHome());
+  assert.ok(!three(unbound), unbound.out);
+  // Started from <home>/skills, end --offline has no home, so the line of any agent counts.
+  const skills = linkLayout(path.join(tmp, `outer-${++folders}`, '.qory', 'harness'));
+  const none = call({ cwd: tmp, plugin: skills, env: { HOME: '/tmp' }, home: '/tmp' },
+    draft().args);
+  assert.ok(three(none), none.out);
+});
+
 test('end and end --offline: a draft question takes the id prefixes of the modules', () => {
   const bare = { ...EXPORT_LIMIT, context: 'AC-3 asks for 50,000 rows.' };
   const finding = /^\s*Quote the words of AC-3 beside it in the context\.$/;
@@ -9568,7 +11196,14 @@ test('registry: starts, begin, panel, fixes and end outside a run do not load it
   assert.equal(call(deps, ['begin']).status, 0);
   assert.equal(call(deps, ['starts', 'local', 'questions-reviewer', '2']).status, 0);
   const panelled = panelSetup({ members: [['a-reviewer']] });
-  assert.equal(call({ ...panelled.deps, plugin }, ['panel', '--names', 'a-reviewer', '--files', 'files.txt']).status, 0);
+  // The broken plugin, written in the home of the panel as qory writes a plugin, so that
+  // panel finds that home.
+  const linked = path.join(panelled.home, 'broken-plugin');
+  skillLinks(path.dirname(SCRIPT), path.join(linked, 'skills', 'running-a-workflow'));
+  fs.cpSync(path.join(plugin, 'skills', 'broken'), path.join(linked, 'skills', 'broken'),
+    { recursive: true });
+  assert.equal(call({ ...panelled.deps, plugin: linked },
+    ['panel', '--names', 'a-reviewer', '--files', 'files.txt']).status, 0);
   const unread = call({ ...deps, env: { ...process.env, PATH: path.join(tmp, 'no-such-folder') } },
     ['fixes']);
   assert.equal(unread.status, 3, unread.out);
@@ -10162,7 +11797,7 @@ test('check and end: every finding of the extensions is reported, each with its 
     'Write name of area 1 of add_sensitive_areas in qory.yaml as text of at least 1 character.',
     '  It has 0 characters.',
     'Remove the key "other" from harness.extensions.software-factory in qory.yaml.',
-    '  The schema has no such key. Its keys are remove_kinds, remove_sensitive_areas, add_sensitive_areas, command_limits_minutes.']);
+    '  The schema has no such key. Its keys are remove_kinds, remove_sensitive_areas, add_sensitive_areas, check_commands, command_limits_minutes.']);
   // The end check counts each of them as a finding of the proposal draft.
   const root = fastWith('docs/opening-hours.md');
   started(root, {});

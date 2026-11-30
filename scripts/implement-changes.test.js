@@ -120,8 +120,8 @@ function inOrder(text, ...phrases) {
 
 test('the session starts the developer twice and the debugger once per step, then ends', () => {
   assert.match(WORKFLOW, /\nThis workflow requires subagents\.\n/);
-  contains(WORKFLOW, 'The developer is ${qory:agents/developer}, and the debugger is ' +
-    '${qory:agents/debugger}.');
+  contains(WORKFLOW, 'The developer is ${qory:agents/developer}, the debugger is ' +
+    '${qory:agents/debugger}, and `<agent>` is the one of the two that you start;');
   const step = section(WORKFLOW, 'A step');
   contains(step, 'Do the attempts of the step, at most 3. The first and the second start the ' +
     'developer, and the third starts the debugger.');
