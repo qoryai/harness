@@ -475,11 +475,11 @@ function liftStore({ v1 = [AC1, AC4], v2 = [AC1, AC4_NEW], v2By = 'person', appr
   return root;
 }
 
-// liftCase returns { dir, a, b, helper, call } for a new working folder, with the files of the
-// checks and the store of liftStore, which qory pulls into .qory/artifacts, as qory does; that
-// folder has a copy of the whole store first, as earlier pulls and an agent can leave it.
+// liftCase returns { dir, a, b, helper, call, home } for a new working folder, with the files of
+// the checks and the store of liftStore, which qory pulls into .qory/artifacts, as qory does;
+// that folder has a copy of the whole store first, as earlier pulls and an agent can leave it.
 // call(input, runtime, env) runs the guard with the lock read from that store, as in a run, from
-// a harness home of a run, and no file of change mode exists.
+// home, a harness home of a run, and no file of change mode exists.
 function liftCase(options = {}, pulls = {}) {
   const dir = working();
   for (const file of [OTHER_PATH, HELPER_PATH]) {
@@ -497,7 +497,8 @@ function liftCase(options = {}, pulls = {}) {
     input: { ...input, cwd: dir }, env: { ...env, ...extra }, runtime, root: dir,
     script: path.join(home, 'hooks', 'tool-guard.cjs'), ...more });
   return { dir, a: path.join(dir, CHECK_PATH), b: path.join(dir, OTHER_PATH),
-    helper: path.join(dir, HELPER_PATH), call, from, store: path.join(dir, '.qory', 'artifacts') };
+    helper: path.join(dir, HELPER_PATH), call, from, store: path.join(dir, '.qory', 'artifacts'),
+    home };
 }
 
 // fakeTime returns { clock, spawn, pulls } for the options `now` and `spawn` of a call of the
@@ -1125,6 +1126,20 @@ function rolesGuardHome(rows, text) {
   }
   return { home, script: path.join(home, 'hooks', 'tool-guard-claude.cjs') };
 }
+
+// In a run that a person starts, qory writes inputs.json in the harness home with qory.run_id,
+// qory.start_artifacts "" and no destinations: the guard reads the run and pulls the lock from
+// it, as in a run that Qory Apiary dispatched.
+test('the guard reads the lock in a run that a person starts', () => {
+  const one = liftCase();
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(one.home, 'inputs.json'), 'utf8')),
+    { qory: { run_id: 'run_1', harness_extensions: {}, start_commits: [], start_artifacts: '' } });
+  // The guard pulled and read the lock: the main session stays denied, and the writer gets the
+  // lift of the changed criterion.
+  firstLine(one.call(writeOf(one.a, null)), LOCKED_START);
+  firstLine(one.call(writeOf(one.b)), LOCKED_START);
+  assert.equal(one.call(writeOf(one.a)), null);
+});
 
 // A stack or a checkout may bind the role check-writer to another agent in roles.json of the
 // harness home that the hook runs from: the lift follows that agent, and the factory's writer

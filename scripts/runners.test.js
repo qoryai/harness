@@ -252,6 +252,22 @@ test('run targeted: a run with zero tests is red', () => {
   assert.equal(lastRecord(dir).state, 'red');
 });
 
+test('run targeted: in a run that a person starts, it reads the inputs.json of the home', () => {
+  // Catches: a person's run, for which qory writes inputs.json in the harness home with
+  // qory.start_artifacts "", no destinations and no records, read as a dispatched run.
+  const dir = checkout();
+  const home = fs.mkdtempSync(path.join(tmp, 'person-'));
+  const plugin = composed.runHome(home);
+  const inputs = path.join(home, 'inputs.json');
+  assert.deepEqual(JSON.parse(fs.readFileSync(inputs, 'utf8')), { qory: { run_id: 'run_1',
+    harness_extensions: {}, start_commits: [], start_artifacts: '' } });
+  const got = call(dir, ['run', 'targeted', '--inputs', inputs, 'tests/a.test.js'],
+    { plugin, env: { QORY_RUN_ID: 'run_1' } });
+  assert.equal(got.status, 0, got.out);
+  assert.match(got.lines.at(-1), /^Ran targeted on [0-9a-f]{12}: green, 1 test\.$/);
+  assert.equal(lastRecord(dir).state, 'green');
+});
+
 test('run targeted: green with one test, and a record of the commit, limit and counts', () => {
   const dir = checkout();
   const got = call(dir, ['run', 'targeted', 'tests/a.test.js']);
