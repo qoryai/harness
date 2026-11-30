@@ -17,6 +17,7 @@ workflows:
   write-acceptance-checks: {tier: balanced, access: write, plan: build-plan}
   implement-changes: {tier: balanced, access: write, plan: build-plan, judges: false}
   review-changes: {tier: thinking, access: read, review_group: reviewers}
+  make-a-small-change: {tier: balanced, access: write, plan: proposal, judges: false}
   verify-a-ticket: {tier: thinking, access: write-no-push, review_group: verify-reviewers}
   capture-demos: {tier: light, access: write-no-push}
 extending:

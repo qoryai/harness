@@ -1,0 +1,204 @@
+---
+name: workflow-make-a-small-change
+description: "Orchestrate the change of one ticket on the fast track in a Build run: the developer makes the exact change that the approved proposal states, or fixes the open findings of the work item, as the one step small-change of the build ledger. The session takes pictures of the pages that show the change, commits the change, proves the commits against the kind of the proposal, and runs lint and build with the commands of the proposal. Then the submission writer writes the text of the change, and report-build writes the short build report, which the session checks and pushes. A check that is red ends the run with a point. The session records no verdict: the review session comes next. Use in a headless run of the workflow make-a-small-change."
+---
+
+# Make a small change
+
+This workflow requires subagents.
+
+- ${qory:skills/run-artifacts}: before step 1, in every run.
+- ${qory:skills/running-a-workflow}: before step 1, in every run. There, `<workflow>` is
+  `make-a-small-change`, and `<output>` is the build report, `build-report`, which the
+  session pushes after it committed the change. In a point and in the last line, the plain
+  words of `build-report` are "build report".
+- ${qory:skills/running-a-software-workflow}: before step 1, in every run, after
+  `running-a-workflow`.
+
+When your runtime offers no way to load a skill, read each `SKILL.md` where your runtime
+lists it. When one of the three cannot be loaded, start nothing and end with "The run could
+not load the rules it needs, so it changed no code."
+
+Each command of this skill that starts with `<skill folder>/checks.cjs` is the checks script
+of `running-a-workflow`. `<inputs>` is the path of the input file from the prompt, which
+ends in `/in/inputs.json`, and `<in>` is the folder of that file. `<folder>` is the
+artifact folder that the pull prints, and `<start>` is the folder in
+`qory.start_artifacts` of the input file. Give each Bash call of `run` the timeout
+3600000 ms, and run no other command in the same call.
+
+The developer is ${qory:agents/developer}. In a report path, a `notes` call and `--attempt`,
+`<agent>` is the name of the agent that you start.
+
+The work item is on the fast track: a member approved the proposal with that track, so the
+run has no spec, no build plan and no acceptance checks. The approved proposal states the
+exact change, and the checks script proves that the commits of the run are of its kind.
+
+## The order of the run
+
+1. Pull, then run `<qory> work-item show`. Run the `find` of "Further repositories" of
+   `running-a-software-workflow`. Then run `<skill folder>/checks.cjs resume` once, as "The
+   build ledger" of that skill lists.
+2. Read the approved proposal that the run started with. In `<start>/index.json`, take the
+   entry of `artifacts` whose `type` is `proposal`, and `<N>`, the `number` of the version
+   in its `versions` whose `id` is its `approved_version`. Read
+   `<start>/proposal/main/v<N>/proposal.md` with a read form of `run-artifacts`. Take the
+   first line of `## Track`, "Fast track: <kind>. <exact change>", the line "Reason:" after
+   it, and each path that the first line has in a code span. `## Commands` has the commands
+   that `run lint` and `run build` read: type none of them.
+3. Run `findings open <in>/open-findings.json`, as "Open findings of a review" of
+   `running-a-workflow` lists. Each line that starts with `Fix first: <id>` is one open
+   finding of the work item. When the file does not exist, no finding is open.
+4. Do "The step".
+5. Do "The submission", then "The end".
+
+## The step
+
+The session has one step of the build ledger, `small-change`: the exact change of the
+proposal, and the fix of each open finding.
+
+1. Run `step begin small-change make-a-small-change --inputs <inputs> <file>...`, as "The
+   build ledger" lists. Its files are the proposal of step 2 of "The order of the run", the
+   `SKILL.md` of this skill, the agent file of the developer, and `<in>/open-findings.json`
+   when it exists. With "Replay small-change", an earlier session made this change: skip
+   the rest of this section, and go on with "The submission".
+2. Write each path of step 2 of "The order of the run" to
+   `<folder>/.notes/<agent>-files.txt`, one path per line, and run
+   `notes <agent> --files <that file>`.
+3. Start the developer with the input file's path, the artifact folder, the path of the
+   proposal, the run's number, the notes, the line "Further repositories: yes" or "no" as
+   "Further repositories" lists it, the step's id, and the first line of `## Track` with its
+   "Reason:" line, quoted. For each open finding, also pass its `Fix first:` line, its
+   `replies` and `disputed` from the file, and the path of `open-findings.json`.
+4. Write its report to `<folder>/.reports/<agent>-<n>.md` and check it, as "Check each
+   report" of `running-a-workflow` lists. A `blocked` report ends the run as "Failures"
+   lists: run `step end small-change failed --report <file>` first.
+5. Do "Pictures".
+6. Commit the change with the two commands of "The end", with the exact change as the
+   message. The proof reads only commits, so the checks of step 7 need the commit. When
+   the checkout has no change, make no commit and go on: step 7 judges the commits since
+   the start of the run.
+7. Run these calls, each in a separate Bash call, in this order:
+   `<skill folder>/checks.cjs prove --inputs <inputs>`, `run lint --inputs <inputs>`,
+   `run build --inputs <inputs>` and `freeze small-change --inputs <inputs>`. On the fast
+   track, `freeze` makes no commit: it proves the commits and scans them for keys. A call
+   that exits with 1 is red: do "A step that fails", and run no later call. With 2 or 3, end
+   as "Failures" of `running-a-workflow` lists for the checks script.
+8. Run `step end small-change done --report <file>`, as "The build ledger" lists, with the
+   report of the developer and `--attempt <agent>,developer,thinking`.
+
+## Pictures
+
+A change that shows on a screen never stops this workflow. The developer lists the pages
+that show the change in the line "Pages:" of its report.
+
+1. With `Pages: none`, or with no such line, skip this section.
+2. Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>`, with each
+   address path of that line, such as `film pages /orders /settings --inputs <inputs>`. It
+   starts the app and takes a picture of each page at three widths.
+3. With 0, the pictures are in `<folder>/.film/pages/`. With any other exit, the run has no
+   picture: write the first line that the call printed in your output, and go on. No exit
+   of this call ends the run or fails the step.
+
+## A step that fails
+
+Run `step end small-change failed --report <file>`, with the report of the developer and
+`--attempt <agent>,developer,thinking`. Start no agent again, and skip "The submission". The
+commit of the step stays on the branch.
+
+End as "Failures" of `running-a-workflow` lists, with its line of the case "Any other case",
+where the work is "The change" and the cause is the red call in one clause: "its proof of
+the kind fails" for `prove` and `freeze`, "its lint check fails" for `run lint`, and "its
+build check fails" for `run build`. Write each line that the red call printed in your output
+before the last line.
+
+## The submission
+
+Do this section after `step end small-change done`, and after "Replay small-change".
+
+1. Start ${qory:agents/submission-writer} in the foreground, as "Starting agents" of
+   `running-a-workflow` lists, with the input file's path, `<folder>` and the path of the
+   proposal of step 2 of "The order of the run". Write its report to
+   `<folder>/.reports/submission-writer-1.md` and check it, as "Check each report" lists.
+   A runtime with no tool that starts an agent, a start that fails, a report that still
+   fails its check after two fixes and a report whose last word is `blocked` end the run as
+   "Failures" of `running-a-workflow` lists.
+2. Run `<skill folder>/checks.cjs report-build --fast --inputs <inputs>`. It proves the
+   commits of the run against the kind again, and writes `build-report.md` in `<folder>`
+   and the outbox file `<outbox>/pull-request/pull-request.json`, which qory pushes after
+   the session. `<outbox>` is the folder in `qory.outbox` of `<inputs>`. On each non-zero
+   exit it removes an earlier outbox file.
+   - With 0, go on with step 3.
+   - With exit 1 and a last line that starts with "Wrote no file: the proof", the commits
+     of the run fail the proof: start no agent. After "Replay small-change", when the first
+     line starts with "Commit the change of the fast track", this run made no commit: write
+     no report, and do "The end". Otherwise end as "A step that fails" lists for `prove`,
+     without its `step end`.
+   - With any other exit 1, a rule of the text broke. Start
+     ${qory:agents/submission-writer} again with each line that `report-build` printed
+     quoted, at most twice, check its report as step 1 lists, and run `report-build --fast`
+     again after each start. When it still exits with 1 after the second start, end as
+     "Points" of `running-a-workflow` lists, with one `run_again` point: "The change is not
+     ready, because the text of the change still breaks the rules for it." Print the first
+     line of `report-build` in your output.
+   - With exit 2, 3 or 4, end as "Failures" lists for the checks script, where the step is
+     "the build report".
+3. Run `<skill folder>/checks.cjs check build-report --inputs <inputs>
+   <folder>/build-report.md`.
+   - With exit 1, the script wrote the file, so a finding is a defect: start no agent. Run
+     `<skill folder>/checks.cjs report-build --drop --inputs <inputs>`, which removes the
+     outbox file of step 2. Then end as "Points" of `running-a-workflow` lists, with one
+     `run_again` point: "The change is not ready, because the build report differs from the
+     records of the run." Print the first line of the check in your output. When `--drop`
+     exits with 3, end as "Failures" lists for the checks script instead.
+   - With exit 2, 3 or 4, end as "Failures" lists for the checks script, where the step is
+     "the build report".
+4. Push `build-report` as "Push only what changed" and "Check before each push" of
+   `running-a-workflow` list, with step 3 as the `check`:
+
+   ```
+   <qory> artifact push build-report <folder>/build-report.md
+   ```
+
+   When the push exits with 4 or fails, run steps 2 and 3 again, then push again, at most
+   twice more. When the third push also fails, run
+   `<skill folder>/checks.cjs report-build --drop --inputs <inputs>`, so that qory's push
+   reads no text of a change whose report was not pushed. Then end with "The run could not
+   push its build report." as "Points" of `running-a-workflow` lists. When `--drop` exits
+   with 3, end as "Failures" lists for the checks script instead. No agent wrote the file,
+   so start no agent to fix it.
+
+## The end
+
+Do "The end" of `running-a-workflow`, and run no verdict command: the review session of
+the round comes next, and qory sends the verdict of the round after it. Write no
+`points.json` for an end of this section.
+
+Commit every change before you end. In each checkout with a change, run these two commands,
+with what changed as the message:
+
+```
+git add -A -- ':/' ':!/[.]qory' ':!/[.]qory/*'
+git -c user.name=qory -c user.email=qory@localhost -c core.hooksPath=/dev/null \
+  -c commit.gpgSign=false commit -m "<what changed>" -- ':/' ':!/[.]qory' ':!/[.]qory/*'
+```
+
+The commit needs the first two `-c` options where git has no identity. With the other two,
+no hook and no signing key of the checkout stops the commit. Both commands leave out `.qory`
+at the top of the checkout, also when it is a link.
+
+A commit with a file that is not of the kind of the proposal, with a file of a sensitive
+area or with a key fails the scope check of qory's push, and qory pushes no commit of the
+run.
+
+When this session ends without `points.json`, the end check stops the end while a checkout
+of `qory.start_commits` has a change that no commit contains, because the full suite and the
+review read only committed work. It prints `Commit these changes, then end the session: the
+suite and the review read only committed work.`, then `Not committed:` with the paths.
+
+## Failures
+
+A failure of an agent, a missing report, a report that still fails its check after two
+fixes, and an exit of the checks script with 2, 3 or 4 end the run as "Failures" of
+`running-a-workflow` lists. There, the work is "The change". After `step begin` and before
+`step end`, run `step end small-change failed` before you end the run on a failure. When
+`step begin` prints "Start no new step", end as "The build ledger" lists.

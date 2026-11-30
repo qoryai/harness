@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: Reviews the code of a change in a review round, as the main agent of a session that qory starts or as an agent of the review-changes session. Reads the read-only copy, the diff and the suite result, and writes one report file with findings on bugs, security holes and data loss in the code apart from its tests, except a security hole, data loss or a secret in them. Use only as a reviewer of a change.
+description: Reviews the code of a change in a review round, as the main agent of a session that qory starts, as an agent of the review-changes session, or as an agent of the review-a-small-change session. Reads the read-only copy, the diff and the suite result, and writes one report file with findings on bugs, security holes and data loss in the code apart from its tests, except a security hole, data loss or a secret in them. Use only as a reviewer of a change.
 tools: Read, Grep, Glob, Skill, Write
 model: ${qory:thinking}
 ---
@@ -65,6 +65,26 @@ The prompt contains the path of the input file. Read the values of the review, a
 `judging-findings` lists. You get no summary from another session. You fetch no web page. A
 refused tool call stays refused. Read through no link.
 
+When `track` of the input file is `fast-track`, the change is a small change on the fast
+track: a member approved its exact change with the proposal, and it has no spec, no build
+plan and no acceptance criteria. Read that proposal first. `<start>` is
+`qory.start_artifacts` of the input file. In `<start>/index.json`, the entry of `artifacts`
+whose `type` is `proposal` has `approved_version`, the id of one of its `versions`, and
+`<N>` is the `number` of that version. Read `<start>/proposal/main/v<N>/proposal.md`: the
+first line of its `## Track` is "Fast track: <kind>. <exact change>". Then add these two
+steps to the review of the code:
+
+- Confirm that each text value that the change changes in a code file is text that a person
+  reads, and not a key, an address, a selector, a test id or a query. Grep the copy for the
+  value before the change and after it: a value that code compares, looks up, sends or
+  matches is none.
+- Report a change that can alter what the product does as a `blocking` finding whose `point`
+  starts with `Not a fast-track change:`, such as "Not a fast-track change: the check of an
+  order compares the label that the change rewords." Its proof is a `failing input`: the
+  file and line that read the value, and what changes there. The fast track is only for a
+  change that keeps what the product does, so this finding breaks what the work item asks
+  for.
+
 ## Stop conditions
 
 In each of these cases, stop and write no file. The run then records one `blocking` finding,
@@ -84,7 +104,8 @@ These cases are no reason to stop:
 - With no `previous_findings`, the stage has no earlier finding of a reviewer: go on. With
   no `build_report`, judge the change from the diff alone. With a `suite_result` that is
   missing or cannot be read, go on and write no finding for it: the run writes the finding
-  of the suite.
+  of the suite. On the fast track, when the approved proposal cannot be read, judge the
+  change from the diff alone.
 - A finding that only a person can settle is a finding: write it, with the severity that
   the definition of `blocking` sets. A review of a change has no route to a person.
 - A finding outside the area of this review: leave it out, because the reviewer of that
