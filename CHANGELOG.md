@@ -1565,8 +1565,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   and every lock when the store has no build plan or the plan has no `targeted` command.
 - `lock` takes `--inputs <file>` and writes the `command` of each check, a kept one too,
   from the build plan that the run started with: its targeted command, a space, and the
-  path of the check. A kept check is compared with the newest lock without its command,
-  and a lock that differs from the newest lock only in its commands passes. The reviewed
+  path of the check. A kept check is compared with the newest lock without its command.
+  A lock that differs from the newest lock only in its commands passes when it has the
+  same criteria version and the same checks, and each command is the one the newest build
+  plan builds; any other change needs a new version of a member. The reviewed
   hash of the draft leaves the commands out, as `lock` writes them. Before, the writer wrote
   each command, and a kept check kept the command of the newest lock.
 - `changes` prints "Commands to lock again: <ids>." when a check of the newest lock has a

@@ -298,7 +298,7 @@ module.exports = (lib) => {
     const state = facts(context, all, locks, approved, target, same);
     const { entry, opens, reachable } = state;
     const { version } = data.criteria;
-    if (same || relocks(data, state) || (version === target && opens(target, locks))) {
+    if (same || relocks(context, data, state) || (version === target && opens(target, locks))) {
       tests(run, data, state);
       return;
     }
@@ -339,17 +339,30 @@ module.exports = (lib) => {
     return rest;
   }) });
 
-  // relocks reports whether data, a lock of the target, is the newest lock again with only
-  // other commands in its checks. A run locks again when the build plan changes its targeted
-  // command (verbs/changes.cjs), with no criterion that changed, so the commands of the lock
-  // that Verify runs are those of the plan; the push check holds each command to the plan
-  // (commands), and every other member stays as the newest lock has it.
-  function relocks(data, state) {
+  // relocks reports whether data passes as the newest lock again with only other commands in
+  // its checks. A run locks again when the build plan changes its targeted command
+  // (verbs/changes.cjs), with no criterion that changed, so the commands of the lock that
+  // Verify runs are those of the plan. It passes only when all four hold; any other lock of a
+  // locked criteria version needs a member's new version:
+  // 1. the criteria version of the newest lock, which is the target;
+  // 2. the same checks, none dropped and none added;
+  // 3. every member other than command as the newest lock has it;
+  // 4. every command the one that the newest build plan of context builds: its targeted
+  //    command, a space, and the path of the check (lockedCommand), as commands holds it.
+  // 1 and 2 are also part of 3, which compares the whole lock but for the commands.
+  function relocks(context, data, state) {
     const { newest, target } = state;
-    if (!newest || newest.criteria !== target || data.criteria.version !== target) return false;
+    if (!newest || newest.criteria !== target || data.criteria.version !== newest.criteria) {
+      return false;
+    }
     const { doc } = newest;
-    return isObject(doc) && Array.isArray(doc.checks) && Array.isArray(data.checks) &&
-      isDeepStrictEqual(bare(doc), bare(data));
+    if (!isObject(doc) || !Array.isArray(doc.checks) || !Array.isArray(data.checks) ||
+      doc.checks.length !== data.checks.length) return false;
+    if (!isDeepStrictEqual(bare(doc), bare(data))) return false;
+    const plan = context.newest('build-plan', 'build-plan.md');
+    const targeted = plan ? lib.commandsOf(plan.text).targeted : null;
+    return data.checks.every((check) => isObject(check) &&
+      check.command === lockedCommand(targeted && targeted.command, check.path));
   }
 
   // tests finds each check of a criterion that criteria version /criteria/version does not
@@ -462,8 +475,8 @@ module.exports = (lib) => {
   // cloned finds, in a push with the folder of push --clone, each locked file whose bytes in
   // that clone of the pushed commit differ from its sha256 in data, or that the clone lacks.
   // It reads the files with lockReader.hashes, which follows no link, and runs nothing. With
-  // no clone it finds nothing. A file of a further repository lies outside the clone, so it is
-  // missing there.
+  // no clone it finds nothing. A file with repository is read at .qory/repositories/<path> of
+  // the clone, where qory clones each further repository at its start commit.
   function cloned(run, data) {
     const { clone } = run.context;
     if (!clone) return;

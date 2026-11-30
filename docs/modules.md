@@ -3113,16 +3113,19 @@ find:
   `repository`, `failed_with` and `criterion_sha256` each, so that a changed check is
   refused, and so is a second check that the new lock drops. The `command` is left out:
   `lock` writes it from the build plan, so a kept check takes the targeted command of a
-  newer plan, and the push check holds every command to the plan. A lock that is the newest
-  lock again but for its commands, at the same criteria version, which is the target,
-  passes as a new lock: a run locks again when the build plan changes its targeted
-  command, with no criterion that changed. A support file of the
-  newest lock keeps its hash: a new lock that lists its path (with `//` collapsed and the
-  repository in lower case) with other bytes is refused, so a helper that changes gets a
-  new path, and a new lock that leaves it out is refused while the lock keeps a check of an
-  unchanged criterion. The lock links a support file to no criterion, so every support file
-  stays listed. When the store lacks the newest lock, the check fails closed with "Report to
-  a member: the store lacks acceptance-lock version <N>.". A finding has the
+  newer plan, and the push check holds every command to the plan. The newest lock again with
+  other commands passes as a new lock only when all four hold: it has the criteria version
+  of the newest lock, which is the target; it has the same checks, none dropped and none
+  added; every member other than `command` is as the newest lock has it; and every `command`
+  is the targeted command of the newest build plan, a space, and the path of its check. Any
+  other lock of that criteria version needs a new version of a member. A run locks again
+  when the build plan changes its targeted command, with no criterion that changed. A
+  support file of the newest lock keeps its hash: a new lock that lists its path (with `//`
+  collapsed and the repository in lower case) with other bytes is refused, so a helper that
+  changes gets a new path, and a new lock that leaves it out is refused while the lock keeps
+  a check of an unchanged criterion. The lock links a support file to no criterion, so every
+  support file stays listed. When the store lacks the newest lock, the check fails closed
+  with "Report to a member: the store lacks acceptance-lock version <N>.". A finding has the
   fix to set the criteria version only to the target, and only when a lock of the target
   passes: a new lock, or the newest lock again when it locks the target. Else, with an
   approved version, the finding opens with its one action, "Ask a member to write the change

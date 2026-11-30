@@ -1416,11 +1416,14 @@ test('lock writes each command from the build plan; a lock new only in commands 
   const second = pushed(more, { root, plan: vitest });
   exitsWith(second, 1);
   assert.equal(second.lines[0], ASK);
-  // In a run, lock reads the build plan of qory.start_artifacts only.
-  const file = path.join(root, 'acceptance-lock.json');
+  // In a run, lock reads the build plan of qory.start_artifacts only, not the one of the
+  // artifact folder. The first lock of a work item shows it, as its check reads no command.
+  const first = artifacts();
+  writeJson(path.join(first, 'build-plan', 'main', 'v1', 'build-plan.md'), vitest);
+  const file = path.join(first, 'acceptance-lock.json');
   writeJson(file, LOCK);
   const inRun = fakeQory({ run: true });
-  const bare = call({ cwd: work, artifacts: [root], env: inRun.env }, ['lock', file]);
+  const bare = call({ cwd: work, artifacts: [first], env: inRun.env }, ['lock', file]);
   exitsWith(bare, 3);
   assert.equal(bare.lines[0], 'Give --inputs, the input file of the run, to read the build ' +
     'plan that the run started with.');
@@ -1432,7 +1435,7 @@ test('lock writes each command from the build plan; a lock new only in commands 
   writeJson(inputs, { qory: { harness_extensions: {}, start_commits: [],
     start_artifacts: start } });
   writeJson(file, LOCK);
-  const pinned = call({ cwd: work, artifacts: [root], env: inRun.env },
+  const pinned = call({ cwd: work, artifacts: [first], env: inRun.env },
     ['lock', file, '--inputs', inputs]);
   exitsWith(pinned, 0);
   assert.equal(readJson(file).checks[0].command, `pnpm vitest ${CHECK_PATH}`);
@@ -2566,6 +2569,59 @@ test('a criterion that did not change keeps all of its checks, as a whole list',
     assert.equal(result.lines[0], 'Restore check 3 of acceptance-lock.json as ' +
       'acceptance-lock version 1 has it.');
   }
+});
+
+// relockRoot returns a folder whose newest lock, version 1, is doc, a lock of criteria
+// version 1 with TWO applied, the target, with PLAN as its build plan.
+function relockRoot(doc) {
+  const root = artifacts();
+  const file = path.join(root, 'acceptance-criteria', 'main', 'v1', 'acceptance-criteria.json');
+  const first = readJson(file);
+  TWO(first);
+  writeJson(file, first);
+  stored(root, 1, doc);
+  writeJson(path.join(root, 'build-plan', 'main', 'v1', 'build-plan.md'), PLAN);
+  return root;
+}
+
+test('a lock new only in commands passes only with all four of the relock rule', () => {
+  // The newest lock has the commands of an older plan; PLAN builds `npm test -- <path>`.
+  const old = twoLock(1);
+  for (const check of old.checks) check.command = `node old-runner.js ${check.path}`;
+  const make = () => relockRoot(old);
+  const relock = twoLock(1);
+  assert.deepEqual(both(make, relock).map((one) => one.status), [0, 0]);
+  const stopped = (doc, why) => {
+    for (const result of both(make, doc)) assert.equal(result.status, 1, `${why}: ${result.out}`);
+  };
+  // 1. Another criteria version is no relock.
+  const version = clone(relock);
+  version.criteria.version = 2;
+  stopped(version, 'criteria version');
+  // 2. A check dropped, or a check added, is no relock.
+  const dropped = clone(relock);
+  dropped.checks.pop();
+  stopped(dropped, 'dropped');
+  const added = clone(relock);
+  added.checks.push({ ...relock.checks[1], path: 'checks/hours-2.check.ts',
+    command: 'npm test -- checks/hours-2.check.ts', sha256: sha('the third check') });
+  stopped(added, 'added');
+  // 3. Any other member that differs is no relock: a hash, an exit, a support file, the commit.
+  for (const [what, edit] of [['sha256', (doc) => { doc.checks[0].sha256 = sha('other'); }],
+    ['failed_with', (doc) => { doc.checks[1].failed_with = 2; }],
+    ['support', (doc) => { doc.support[0].sha256 = sha('other'); }],
+    ['commit', (doc) => { doc.commit = 'c'.repeat(40); }]]) {
+    const doc = clone(relock);
+    edit(doc);
+    stopped(doc, what);
+  }
+  // 4. A command that the plan does not build is no relock, in the check as in the push.
+  const foreign = clone(relock);
+  foreign.checks[0].command = `npx other-runner ${foreign.checks[0].path}`;
+  const [checked, pushedToo] = both(make, foreign);
+  assert.equal(checked.status, 1, checked.out);
+  assert.ok(checked.lines.includes(ASK), checked.out);
+  assert.equal(pushedToo.status, 1, pushedToo.out);
 });
 
 test('a newest lock that the push store lacks fails the kept-check rule closed', () => {
