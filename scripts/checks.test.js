@@ -5705,6 +5705,15 @@ test('surfaces: a home whose modules is a link, or is missing, stops with exit 3
   stops(missing.deps, 'runtime, no modules');
 });
 
+test('surfaces: a workflow-checks.cjs gets readRules, reach and changed in the library', () => {
+  const { LIBRARY } = require('../modules/core/skills/running-a-workflow/lib/registry.cjs');
+  const surfaces = require('../modules/core/skills/running-a-workflow/lib/surfaces.cjs');
+  assert.equal(LIBRARY.readRules, surfaces.readRules);
+  assert.equal(LIBRARY.reach, surfaces.reach);
+  assert.equal(LIBRARY.changed,
+    require('../modules/core/skills/running-a-workflow/verbs/panel.cjs').changed);
+});
+
 test('panel: surface rules skip no member of a surface module', () => {
   // screen-reviewer comes from the module browser-screens, and the rules of example-web map
   // the route to program-interface alone. panel selects by paths, so each member starts, and

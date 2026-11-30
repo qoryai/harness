@@ -1186,8 +1186,9 @@ skill is in a module of the harness home, from the skills of each module beside 
 `<home>/modules/<name>/skills/`, in the order of the module names. Of two skills with one
 name, it loads the first. The file exports a function that takes the library of
 `checks.cjs`, the exports of its `lib/` files, `lockReader`, the reader of the lock of
-`verbs/lock.cjs`, and `pointCheck`, `pointRules` and `MAX_POINTS` of `types/points.cjs`,
-the check of a point of `points.json`, and returns `types`, the patterns of "Blocked:"
+`verbs/lock.cjs`, `changed` of `verbs/panel.cjs`, the reader of the paths of `--files`, and
+`pointCheck`, `pointRules` and `MAX_POINTS` of `types/points.cjs`, the check of a point of
+`points.json`, and returns `types`, the patterns of "Blocked:"
 lines as `stops`, the prefixes of its item ids as `ids`, such as `ac` of `ac-3`, `items`,
 the readers of the ids of a type that the questions check reads for the `item` of an
 `about`, `questionRules`, the rules for the questions whose `about` is an output of a type,
