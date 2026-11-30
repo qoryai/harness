@@ -4657,11 +4657,14 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   The key shapes are the default list in `key-shapes.json` of
   `running-a-software-workflow`, a copy of Forager's `contracts/forager/v1/key-shapes.json`
   with its schema in `key-shapes.schema.json`, and the shapes that the deployment adds. qory
-  is to write those in `$QORY_HARNESS_HOME/key-shapes.json` and set `qory.key_shapes` of
-  `inputs.json` to the file name. The harness uses its defaults, the default list, until
-  qory writes these members. With the member, the scan uses both lists. A file is
-  `{"shapes": [...]}` with at least 1 shape, and each shape has all of `name`, `prefix`,
-  `any_case`, `blank`, `word_start`, `alphabet`, `min` and `max`:
+  is to write those in `key-shapes.json` of the harness home and set `qory.key_shapes` of
+  the `inputs.json` of the home to the file name. The checks read `inputs.json` from the
+  harness home that the walk of `preflight` below finds above the plugin folder of the verb.
+  qory also names that folder in `$QORY_HARNESS_HOME`, but the variable on an agent's
+  command changes neither the module rows nor the lists. The harness uses its defaults, the
+  default list, until qory writes these members. With the member, the scan uses both
+  lists. A file is `{"shapes": [...]}` with at least 1 shape, and each shape has all of
+  `name`, `prefix`, `any_case`, `blank`, `word_start`, `alphabet`, `min` and `max`:
   - the name, the id of the shape: 1 to 64 lower-case letters and digits in parts that
     single hyphens join, such as `github-personal-access-token`;
   - the prefix, 1 to 64 characters of printable ASCII without a space; `any_case` matches
@@ -4694,8 +4697,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   "$QORY_HARNESS_HOME/inputs.json is no JSON." or "qory.key_shapes in inputs.json is set to
   "../k.json", which is no file name."; so do `preflight`, `film` and `demo run`, which read
   `qory.credential_variables`. Every other verb that scans or shows a path with the key
-  shapes, such as `diff`, `run` and `probe`, stops the same way. With no `inputs.json` or no
-  `qory.key_shapes`, the scan uses the default shapes and prints nothing more.
+  shapes, such as `diff`, `run` and `probe`, stops the same way. With no harness home, no
+  `inputs.json` or no `qory.key_shapes`, the scan uses the default shapes and prints nothing
+  more.
 - `diff --from <commit>`: on a checkout with no change, writes the diff from the commit to
   HEAD, without `.qory`, to `.reports/diff/` of the artifact folder, through a folder of a
   random name. A session has no start commit to read, so `--from` is required.
@@ -4825,10 +4829,12 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   folder and, when the plugin folder is a module of the harness home, from each module
   beside it, and in a composed run from each folder in `<home>/modules` of the harness home
   of the copy and of the plugin folder of the verb, where qory links or copies each module.
-  `$QORY_HARNESS_HOME`, which an agent can set for a command, gives no module. The third is
-  `qory.credential_variables` of `inputs.json`, for the names of the runtime and those that
-  the deployment adds; the harness uses its defaults, the first two lists, until qory writes
-  these members. An entry is the exact name of a variable or a prefix that ends in `*`, as
+  The third is `qory.credential_variables` of the `inputs.json` of the harness home of the
+  plugin folder of the verb, for the names of the runtime and those that the deployment
+  adds; the harness uses its defaults, the first two lists, until qory writes these
+  members, and with no harness home. qory also names that home in `$QORY_HARNESS_HOME`, but
+  the variable on an agent's command changes neither the module rows nor the lists. An
+  entry is the exact name of a variable or a prefix that ends in `*`, as
   `^[A-Za-z_][A-Za-z0-9_]*\*?$` matches it, so a bare `*` is no entry. One matcher reads the
   three lists, and a name matches an entry in any case, as Forager matches it. A bad entry
   exits 3 with "Fix qory.credential_variables in inputs.json." and the line "<entry> is no
