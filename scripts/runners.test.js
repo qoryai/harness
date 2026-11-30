@@ -6673,6 +6673,23 @@ test('check build-report: renders the tables again and refuses a table with one 
   assert.equal(noInputs.status, 0);
   assert.match(noInputs.err, /^Summary, Review rounds and Counts were not checked: pass --inputs with the inputs\.json of the session\.$/m);
   assert.doesNotMatch(noInputs.err, /tables from the records/);
+  // A person's run, whose qory.start_artifacts is "", has no records of its rounds: the three
+  // tables are not compared, even beside an open-findings.json.
+  const person = putRound(ROUND(1));
+  fs.writeFileSync(person, JSON.stringify({ qory: { run_id: 'run-1', harness_extensions: {},
+    start_commits: [], start_artifacts: '' } }));
+  for (const [from, to] of [['| f2: A second point |', '| f2: A third point |'],
+    ['Review rounds: 1.', 'Review rounds: 3.'], ['| Returns | 1 |', '| Returns | 0 |']]) {
+    fs.writeFileSync(file, text.replace(from, to));
+    const got = call(dir, ['check', 'build-report', '--inputs', person, file]);
+    assert.equal(got.status, 0, from + got.out + got.err);
+    assert.ok(got.err.split('\n').includes('Summary, Review rounds and Counts were not checked: ' +
+      'a run that a person starts has no records of review rounds.'), got.err);
+    assert.doesNotMatch(got.err, /tables from the records/);
+  }
+  // The other tables are still compared.
+  fs.writeFileSync(file, text.replace('| red | green |\n| ac-2', '| red | red |\n| ac-2'));
+  assert.equal(call(dir, ['check', 'build-report', '--inputs', person, file]).status, 1);
   fs.writeFileSync(file, text.replace('| Returns | 1 |', '| Returns | 0 |'));
   fs.rmSync(path.join(dir, '.qory/artifacts/.reports/build-ledger.json'));
   const noLedger = check();

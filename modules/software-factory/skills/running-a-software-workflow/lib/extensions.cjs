@@ -28,5 +28,16 @@ module.exports = (lib) => {
     return changes;
   }
 
-  return { factoryExtensions, extensionsFix };
+  // personRun reports whether inputs, the path of the inputs.json of --inputs, is of a run
+  // with no store, such as a run that a person starts with qory run: its qory.start_artifacts
+  // is "". qory writes the folder of the pulled artifacts there for a run that Qory Apiary
+  // dispatched, whose inputs have its destinations and records. A file that cannot be read is
+  // no such run: the check of its extensions reports it.
+  function personRun(inputs) {
+    if (!inputs) return false;
+    const got = repositorySettings.readQory(process.cwd(), inputs, process.env);
+    return !got.problem && repositorySettings.isMap(got.qory) && got.qory.start_artifacts === '';
+  }
+
+  return { factoryExtensions, extensionsFix, personRun };
 };

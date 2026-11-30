@@ -8,8 +8,8 @@
 
 module.exports = (lib) => {
   const {
-    cut, gatherReport, headings, markdownText, registryOf, renderReport, same, sectionTitles,
-    splitReport,
+    cut, gatherReport, headings, markdownText, personRun, registryOf, renderReport, same,
+    sectionTitles, splitReport,
   } = lib;
 
   const FILE = 'build-report.md';
@@ -22,19 +22,26 @@ module.exports = (lib) => {
 
   // rendered finds each section of the standard track whose raw text differs from the render
   // of the records. The rounds come from open-findings.json beside --inputs, so without it
-  // Summary, Review rounds and Counts are left out, and the check prints that.
+  // Summary, Review rounds and Counts are left out, and the check prints that. A run with no
+  // store, such as a person's run (personRun), has no records of its rounds: they are left
+  // out too.
   function rendered(run) {
     const { context } = run;
     if (context.mode !== 'check' || context.offline || !context.workingFolder) return;
+    const person = Boolean(context.inputs) && personRun(context.inputs);
+    const inputs = person ? null : context.inputs;
     const data = gatherReport({ context, cwd: context.workingFolder, env: process.env,
-      inputs: context.inputs, kinds: registryOf(context.plugin).finding_kinds });
+      inputs, kinds: registryOf(context.plugin).finding_kinds });
     if (!data) {
       run.tell('The tables of the report were not checked: the artifact folder has no ' +
         'build-ledger.json.');
       return;
     }
-    if (context.inputs) {
+    if (inputs) {
       run.did('tables from the records');
+    } else if (person) {
+      run.tell('Summary, Review rounds and Counts were not checked: a run that a person starts ' +
+        'has no records of review rounds.');
     } else {
       run.tell('Summary, Review rounds and Counts were not checked: pass --inputs with the ' +
         'inputs.json of the session.');
@@ -42,7 +49,7 @@ module.exports = (lib) => {
     const want = splitReport(renderReport(data));
     const have = splitReport(run.raw.get(FILE));
     const rounds = ['Summary', 'Review rounds', 'Counts'];
-    for (const title of FULL.filter((one) => context.inputs || !rounds.includes(one))) {
+    for (const title of FULL.filter((one) => inputs || !rounds.includes(one))) {
       if (have.get(title) === want.get(title)) continue;
       const a = want.get(title).split('\n');
       const b = have.get(title).split('\n');

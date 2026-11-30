@@ -1368,6 +1368,18 @@ test('proposal: an empty destinations list is none, and a tg_ container must be 
     `"${destinationId(7)}" is none of them.`);
   // With no inputs, a container is not checked against a list.
   passes(checkTargets(root));
+  // The inputs of a dispatched run, with the snapshot path, stop a tg_ container with an empty
+  // list and with no destinations at all; the destinations of targets.json are then none either.
+  const dispatched = (more) => inputsFile(JSON.stringify({ ...more, qory: { run_id: 'run-1',
+    harness_extensions: {}, start_commits: [], start_artifacts: path.join(tmp, 'snapshot') } }));
+  for (const inputs of [dispatched({ destinations: [] }), dispatched({})]) {
+    const got = checkTargets(root, inputs);
+    fails(got, /^Write an id of destinations in the inputs as the container of source 1 in /);
+    assert.ok(got.out.includes(`The container "${destinationId(7)}" is none of them.`), got.out);
+  }
+  // A person's run, whose qory.start_artifacts is "", has no destinations: it stops none.
+  passes(checkTargets(root, inputsFile(JSON.stringify({ qory: { run_id: 'run-1',
+    harness_extensions: {}, start_commits: [], start_artifacts: '' } }))));
 });
 
 test('machine paths: the core pattern finds the folder of the copied destinations', () => {
