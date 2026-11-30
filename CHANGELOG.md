@@ -18,7 +18,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - A test checks that, in every stack with roles, the Claude Code settings allow each agent
   that a role names in `roles.json`, of a single or a group role. A stack has roles when it
   binds one or one of its modules provides one, so a stack or a module added later is
-  checked too. Whether Claude Code starts an agent with no allow rule is untested.
+  checked too. In a test on Claude Code 2.1.332 with a scripted API, an agent with no
+  allow rule started under `dontAsk`, and an agent with a deny rule was denied.
 - `checks.cjs notes <agent> --tree` picks the role notes for the files of the whole working
   folder, as the listers of the registry list them: each skill may add one, and the first
   that returns a list sets the files. `running-a-software-workflow` adds a lister of the

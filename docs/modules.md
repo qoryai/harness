@@ -5916,8 +5916,9 @@ the rule passes on that file.
    that the settings match the entries: a skill with an `allowed-tools` key needs its allow
    rule, and the list stays complete. In a test on Claude Code 2.1.316 under `dontAsk`, with
    a scripted API and no real model, a skill with no such key loaded with no allow rule, and
-   a skill with the key was denied. No skill here has the key. Whether Claude Code starts an
-   agent with no allow rule is untested, so `scripts/demo-scripts.test.js` checks each
+   a skill with the key was denied. No skill here has the key. In the same kind of test on
+   Claude Code 2.1.332, an agent with no allow rule started, and an agent with a deny rule
+   was denied. To keep the list complete, `scripts/demo-scripts.test.js` checks each
    stack under `stacks/` that has roles: a stack that binds a role or has a module that
    provides one. For each such stack, the settings composed on `claude` allow each agent
    that a role names in its `roles.json`, of a single or a group role. A stack or a module
