@@ -414,8 +414,8 @@ thirty-two agents and the settings for a run of those workflows:
   contains nine rules: how small a change is, and what it never cuts.
 - `software-developer`: an agent that changes the code of one step in the paths of the
   build plan by `changing-code` and `making-small-changes`, runs the targeted checks, and
-  reports what it left out. In `make-a-small-change`, it makes the exact change in `## Track`
-  of the approved proposal, and meets each note of a member. It fills the role `developer`.
+  reports what it left out. In `make-a-small-change`, its approved plan is `## Track` of the
+  approved proposal together with the notes of members. It fills the role `developer`.
 - `software-debugger`: an agent that finds and fixes the cause of the red checks of a step
   by `debugging-failures`, as the third and last start of the step. It fills the role
   `debugger`.

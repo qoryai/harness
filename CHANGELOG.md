@@ -20,10 +20,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   change did not pass the check of the Fast track" for a red `prove`, "its lint check
   failed" or "its build check failed". For a red `freeze`, it is "a check changed a file
   after the run committed the change", "a commit of the change did not pass the scan for
-  keys", or the cause of `prove`. After the step, `submission-writer` writes the text of
-  the change, `report-build --fast` writes the short build report and the outbox file, and
-  the session checks and pushes `build-report`. It records no verdict: the review session
-  comes next.
+  keys", or the cause of `prove`. A note of a member, such as the note of Request changes at
+  Verify's gate, runs the step again: the session runs `step begin --notes`, so a new note
+  starts a new pass, and `software-developer` changes the work to meet each note, also in
+  another file of the same kind. `prove` checks that the commits are still of the kind. A
+  note that asks for more than the kind stops the developer before any change, and the cause
+  is "your note asks for more than the Fast track allows". After the step,
+  `submission-writer` writes the text of the change, `report-build --fast` writes the short
+  build report and the outbox file, and the session checks and pushes `build-report`. It
+  records no verdict: the review session comes next.
 - In `make-a-small-change`, a session with no commit since its start commit is no failed
   proof. qory writes the start commit before each session, so a later session that changes
   no file has nothing to prove, and `prove` exits 1 with "Commit the change of the fast
@@ -32,14 +37,6 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   review session runs again, and Qory Apiary passes the open findings to a member at its
   limit of rounds. With no open finding, the step fails with the cause "the session changed
   no file".
-- In `make-a-small-change`, a member's note runs the step again. After Request changes at
-  Verify's gate on the fast track, Build ran `make-a-small-change` again, but its step
-  replayed: no agent read the note, and the member got the same draft back. The session now
-  runs `step begin --notes`, which counts the id of each note of a member in
-  `work-item show` with the files of the step, so a new note runs the step as a new pass.
-  `software-developer` gets each note and changes the work to meet it, also in a file that
-  `## Track` does not list. The proof still holds the commits to the kind of the proposal,
-  so a note that asks for more than that kind ends the run as a red `prove` does.
 - `step begin` of `running-a-workflow` takes `--notes`. With it, the call runs
   `qory work-item show`, and the key of the step also has the id of each note of a person
   with a text that is not blank: `request_changes`, `move` and `escalation`. A new note then
@@ -75,14 +72,18 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   value that the change changes in a code file is text that a person reads, and not a key,
   an address, a selector, a test id or a query, and reports a change that can alter what the
   product does as a `blocking` finding whose `point` starts with `Not a fast-track change:`.
-- In `make-a-small-change`, `software-developer` takes the exact change in `## Track` of the
-  approved proposal as the approved plan, changes only the files that the line or a note of
-  a member lists, and runs only `run lint` and `run build`. `submission-writer` reads the
-  proposal in place of the build plan there, as the section "The fast track" of
-  `writing-submissions` lists.
+  It gets each note of a member, and counts the notes with `## Track` as what the work item
+  asks for.
+- In `make-a-small-change`, `software-developer` takes `## Track` of the approved proposal
+  together with the notes of members as the approved plan, changes only the files that the
+  line lists and the files of the same kind that a note needs, meets the newer of two notes
+  that ask for different things, and runs only `run lint` and `run build`.
+  `submission-writer` reads the proposal in place of the build plan there, as the section
+  "The fast track" of `writing-submissions` lists. After notes, `## Change` states the whole
+  change from the base with its final values.
 - Build's stage in the `process.yaml` of `software-factory` runs its workflows as sessions
   of one run (`shared_run: true`): `plan-the-build`, then `write-acceptance-checks`, each
-  with no condition but `unless: {track: fast-track}`, then a loop of at most 3 rounds of
+  with the one condition `unless: {track: fast-track}`, then a loop of at most 3 rounds of
   `implement-changes` and `review-changes`. Each of the first two ends `passed` and pushes
   nothing when no criterion changed since the newest acceptance lock. Build needs a
   `proposal`, a `spec` and `acceptance-criteria`, and reads `demo-scenarios` when they

@@ -3157,27 +3157,26 @@ call that exits 0. The guard of `.reports/*.json` denies an agent a write to eit
   at the start of the run. With `--inputs`, a file without `qory.start_commits` or
   `qory.start_artifacts` exits 3 with "Give --inputs the inputs.json that qory wrote for the
   run." Without either flag, the build plan is the newest pulled version in the artifact
-  folder of the session, never a draft.
-  `<id>` is the row's id, such as `deliverable:d-2`, `<workflow>` the session's workflow,
-  and `<file>...` the step's inputs, its skill file and its role's agent file. `inputs` is
-  the SHA-256 of the JSON list of the SHA-256 of each file, in the order given, so a path on
-  one machine or another counts for nothing. With `--notes`, `step begin` runs
-  `qory work-item show`, and the list also has `note <id>` for each note whose `kind` is
-  `request_changes`, `move` or `escalation` and whose text is not blank, in the order of
-  `notes`, so a new note of a person starts a new pass. With no such note, the list is that
-  of the files alone. When `work-item show` fails, prints no list `notes`, or prints such a
-  note with no `id`, `step begin` starts no row, prints "Start no agent: step begin could not
-  read the notes of the work item." with the cause, and exits 3. The row of `<id>` with the highest `pass`
-  replays when it has the same `inputs`, the state `done`, and a `commit` that the head has:
-  `step begin` prints its report, then "Replay <id> from pass <N>: start no agent and push
-  nothing again; its report is above.", and exits 0. With `--notes` and no such note, the
-  done row of `<id>` with the highest `pass` among those with the same `inputs` replays in
-  the same way: a note that closed asks for nothing new. It adds 1 to the row's `replays`,
-  up to 100, once per session, and only in a session that did not start the row. Else it adds a
-  `running` row with the next `pass`, prints "Run <id> as pass <N>: start its agent, then
-  run step end.", and exits 0. It adds no row, and exits 1, while a row is `running`, when
-  the checkout has a change or the head breaks the chain of `base` below, and when the
-  ledger has 100 rows.
+  folder of the session, never a draft. `<id>` is the row's id, such as `deliverable:d-2`,
+  `<workflow>` the session's workflow, and `<file>...` the step's inputs, its skill file and
+  its role's agent file. `inputs` is the SHA-256 of the JSON list of the SHA-256 of each
+  file, in the order given, so a path on one machine or another counts for nothing. With
+  `--notes`, `step begin` runs `qory work-item show`, and the list also has `note <id>` for
+  each note whose `kind` is `request_changes`, `move` or `escalation` and whose text is not
+  blank, in the order of `notes`, so a new note of a person starts a new pass. With no such
+  note, the list is that of the files alone. When `work-item show` fails, prints no list
+  `notes`, or prints such a note with no `id`, `step begin` starts no row, prints "Start no
+  agent: step begin could not read the notes of the work item." with the cause, and exits 3.
+  The row of `<id>` with the highest `pass` replays when it has the same `inputs`, the state
+  `done`, and a `commit` that the head has: `step begin` prints its report, then "Replay
+  <id> from pass <N>: start no agent and push nothing again; its report is above.", and
+  exits 0. With `--notes` and no such note, the done row of `<id>` with the highest `pass`
+  among those with the same `inputs` replays in the same way: a note that closed asks for
+  nothing new. It adds 1 to the row's `replays`, up to 100, once per session, and only in a
+  session that did not start the row. Else it adds a `running` row with the next `pass`,
+  prints "Run <id> as pass <N>: start its agent, then run step end.", and exits 0. It adds
+  no row, and exits 1, while a row is `running`, when the checkout has a change or the head
+  breaks the chain of `base` below, and when the ledger has 100 rows.
 - At 100 rows, `step begin` prints "Start no new step: the ledger has 100 rows, its limit.
   End the session with escalate." and exits 1, before any agent starts or any commit is
   made. It adds to `points.json` one point with the action `run_again`. Its text starts "The
@@ -4271,17 +4270,18 @@ small-change-reviewers`. `software-factory` declares that group role with one me
 `code-reviewer`, which is also a member of `reviewers`. The session reads no build plan, no
 acceptance lock and no build ledger, and runs no `resume`, no `lock --verify` and no
 `panel`. It stops when the input file has no `qory.review_session`, starts `code-reviewer`
-once, with the path of the input file and each note of a member, and runs `findings round <reports> --reviewers
-code-reviewer --suite <suite>`, with `--previous` when qory wrote the earlier findings. It
-ends with the last line of `findings round` and records no verdict: qory sends
-`changes-requested` while a blocking finding of the stage is open, else `passed`.
+once, with the path of the input file and each note of a member, and runs `findings round
+<reports> --reviewers code-reviewer --suite <suite>`, with `--previous` when qory wrote the
+earlier findings. It ends with the last line of `findings round` and records no verdict:
+qory sends `changes-requested` while a blocking finding of the stage is open, else `passed`.
 
 On the fast track, which `code-reviewer` reads from `track` of the input file, the reviewer
 reads the approved proposal first. `## Track` together with the notes of members is what the
-work item asks for, so a change that follows a note is no departure from `## Track`. It confirms that each text value that the change changes
-in a code file is text that a person reads, and not a key, an address, a selector, a test
-id or a query. It reports a change that can alter what the product does as a `blocking`
-finding whose `point` starts with `Not a fast-track change:`, with a `failing input` proof.
+work item asks for, so a change that follows a note is no departure from `## Track`. It
+confirms that each text value that the change changes in a code file is text that a person
+reads, and not a key, an address, a selector, a test id or a query. It reports a change that
+can alter what the product does as a `blocking` finding whose `point` starts with `Not a
+fast-track change:`, with a `failing input` proof.
 
 ## The high-level workflow, shape-a-ticket
 
