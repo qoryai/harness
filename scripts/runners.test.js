@@ -2524,6 +2524,115 @@ test('junit: one pass over a file of unclosed elements, and a > inside an attrib
       cases: [{ key: '\na>b', state: 'failed' }, { key: '\nc', state: 'passed' }], mismatch: null });
 });
 
+// ---- the readers of result files, by format -------------------------------------------------
+
+// runnerOf returns the runner of lib/runner.cjs, with readers in place of the table of
+// lib/result-readers.cjs when it is given.
+const runnerOf = (readers) => {
+  const { quote } = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/base.cjs'));
+  return require(path.join(SKILL, 'lib/runner.cjs'))({ quote }, readers);
+};
+// judgeOf returns the judgement of a run that exited exit and wrote text to out/junit.xml, read
+// by the reader of format.
+const judgeOf = (format, text, exit = 0, readers = undefined) => runnerOf(readers).judge({
+  result: { exit }, before: null, after: { time: '1', sha256: 'a', text },
+  resultFile: 'out/junit.xml', format, minutes: 5 });
+const PASSED = '<testsuite><testcase name="a"/><testcase name="b"/></testsuite>';
+const MISMATCH = '<testsuite failures="1"><testcase name="a"/></testsuite>';
+const MISMATCH_WHY = 'The run is red: a testsuite element counts 1 for failures and errors, and ' +
+  'the testcase elements count 0.';
+
+test('result readers: junit keeps the verdicts of the JUnit reader', () => {
+  const reader = require(path.join(SKILL, 'lib/result-readers.cjs')).readerOf('junit');
+  assert.equal(reader.counts, require(path.join(SKILL, 'lib/junit.cjs')).counts);
+  const green = judgeOf('junit', PASSED);
+  assert.equal(green.state, 'green');
+  assert.deepEqual(green.findings, []);
+  assert.equal(green.counts.tests, 2);
+  const red = judgeOf('junit', '<testsuite><testcase name="a"><failure/></testcase>' +
+    '<testcase name="b"/></testsuite>', 1);
+  assert.equal(red.state, 'red');
+  assert.deepEqual(red.findings, [['Fix the code or the test of each failed test, then run ' +
+    'targeted again.\n1 of 2 tests failed.']]);
+});
+
+test('result readers: a format with no reader is red with the line of a missing reader', () => {
+  for (const [format, shown] of [['tap', '"tap"'], ['toString', '"toString"']]) {
+    const judged = judgeOf(format, PASSED);
+    assert.equal(judged.state, 'red', String(format));
+    assert.equal(judged.counts, null);
+    assert.deepEqual(judged.findings, [['Set the Result format of targeted in build-plan.md to ' +
+      'a format that the harness reads: junit.', `The harness has no reader for ${shown}.`]]);
+    assert.ok(judged.findings[0][0].length <= 100);
+  }
+  // A missing format is a fault of the code that calls judge, so judge throws.
+  for (const format of [undefined, '', null, 3]) {
+    assert.throws(() => judgeOf(format, PASSED), /^Error: The format of a result file is /);
+  }
+});
+
+test('result readers: the lines of no suite and of a mismatch keep their JUnit words', () => {
+  const none = judgeOf('junit', '<results><result name="a"/></results>');
+  assert.equal(none.state, 'red');
+  assert.deepEqual(none.findings, [['Make the targeted command write JUnit XML to its Result ' +
+    'file.', 'The Result file out/junit.xml has no testsuite element, so no test counts.']]);
+  const mismatch = judgeOf('junit', MISMATCH, 1);
+  assert.equal(mismatch.state, 'red');
+  assert.deepEqual(mismatch.findings, [['Fix the JUnit XML that the targeted command writes to ' +
+    'its Result file.', 'The Result file is out/junit.xml. ' + MISMATCH_WHY]]);
+});
+
+test('result readers: judge reads the file with the reader of its format', () => {
+  const fake = { name: 'Fake Lines', empty: 'has no fake line',
+    counts: (text) => (text === 'none' ? null : { tests: 3, failed: 0, skipped: 0, failures: [],
+      cases: [], mismatch: text === 'bad' ? 'a fake line is cut' : null }) };
+  const readers = { FORMATS: ['junit', 'fake'], readerOf: (format) => (format === 'fake' ? fake
+    : null) };
+  const green = judgeOf('fake', 'three fake lines', 0, readers);
+  assert.equal(green.state, 'green');
+  assert.equal(green.counts.tests, 3);
+  assert.deepEqual(judgeOf('fake', 'none', 0, readers).findings, [['Make the targeted command ' +
+    'write Fake Lines to its Result file.', 'The Result file out/junit.xml has no fake line, so ' +
+    'no test counts.']]);
+  assert.deepEqual(judgeOf('fake', 'bad', 0, readers).findings, [['Fix the Fake Lines that the ' +
+    'targeted command writes to its Result file.', 'The Result file is out/junit.xml. The run is ' +
+    'red: a fake line is cut.']]);
+  assert.equal(judgeOf('junit', PASSED, 0, readers).findings[0][0], 'Set the Result format of ' +
+    'targeted in build-plan.md to a format that the harness reads: junit, fake.');
+});
+
+test('result readers: run locked judges a check by its format, and an unknown one is red', () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'locked-'));
+  fs.mkdirSync(path.join(dir, 'out'));
+  const lockedOf = (at, format, text) => runnerOf().locked({ cwd: dir, criterion: 'ac-3',
+    command: `printf '%s' '${text}' > out/r${at}.xml`, resultFile: `out/r${at}.xml`, format,
+    minutes: 1, log: path.join(dir, `log-${at}.txt`), env: process.env });
+  const unknown = lockedOf(1, 'tap', PASSED);
+  assert.equal(unknown.state, 'red');
+  assert.deepEqual(unknown.findings, [['Ask a workspace member to fix the check for ac-3: Qory ' +
+    'can\'t read its "tap" results.']]);
+  assert.throws(() => lockedOf(5, undefined, PASSED), /^Error: The format of a result file is /);
+  assert.equal(fs.existsSync(path.join(dir, 'out/r5.xml')), false);
+  assert.equal(lockedOf(2, 'junit', PASSED).state, 'green');
+  assert.deepEqual(lockedOf(3, 'junit', '<results/>').findings, [['Report to a member: the ' +
+    'locked check of ac-3 wrote no JUnit XML to the Result file.', 'The Result file out/r3.xml ' +
+    'has no testsuite element, so no test counts.']]);
+  assert.deepEqual(lockedOf(4, 'junit', MISMATCH).findings, [['Report to a member: the locked ' +
+    'check of ac-3 wrote invalid JUnit XML.', MISMATCH_WHY]]);
+});
+
+test('result readers: the formats of result.format in check-commands.json have readers', () => {
+  const { FORMATS } = require(path.join(SKILL, 'lib/result-readers.cjs'));
+  const schema = JSON.parse(fs.readFileSync(path.join(SKILL,
+    'schemas/check-commands.schema.json'), 'utf8'));
+  const found = [];
+  JSON.stringify(schema, (key, value) => {
+    if (key === 'format' && value && Array.isArray(value.enum)) found.push(value.enum);
+    return value;
+  });
+  assert.deepEqual(found, [FORMATS]);
+});
+
 // ---- the build plan's Files ----------------------------------------------------------------
 
 test('the build plan check refuses a Files cell that is no list of paths', () => {
