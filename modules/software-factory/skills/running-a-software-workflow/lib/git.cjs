@@ -388,6 +388,6 @@ function checkout(Missing, io) {
 }
 
 module.exports = {
-  SAFE, COMMIT, git, ok, top, head, resolve, changes, changedSince, unpushed, emptyTree,
+  SAFE, COMMIT, MAX_LIST, git, ok, top, head, resolve, changes, changedSince, unpushed, emptyTree,
   emptyBlob, names, isQory, checkout,
 };

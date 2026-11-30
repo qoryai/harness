@@ -120,8 +120,8 @@ function inOrder(text, ...phrases) {
 
 test('the session starts the developer twice and the debugger once per step, then ends', () => {
   assert.match(WORKFLOW, /\nThis workflow requires subagents\.\n/);
-  contains(WORKFLOW, 'The developer is ${qory:agents/developer}, and the debugger is ' +
-    '${qory:agents/debugger}.');
+  contains(WORKFLOW, 'The developer is ${qory:agents/developer}, the debugger is ' +
+    '${qory:agents/debugger}, and `<agent>` is the one of the two that you start;');
   const step = section(WORKFLOW, 'A step');
   contains(step, 'Do the attempts of the step, at most 3. The first and the second start the ' +
     'developer, and the third starts the debugger.');
@@ -333,7 +333,7 @@ test('each new agent has guardrails, stop conditions, expected output and tier t
   assert.doesNotMatch(agent('software-developer'), /debugging-failures/);
 });
 
-test('the stack declares implement-changes, and the module fills developer and debugger', () => {
+test('the stack declares implement-changes, and binds developer and debugger', () => {
   const stack = read(ROOT, 'stacks/software/qory-stack.yaml');
   assert.ok(stack.includes(
     '\n  implement-changes: {tier: balanced, access: write, plan: build-plan, judges: false}\n'));
@@ -344,8 +344,15 @@ test('the stack declares implement-changes, and the module fills developer and d
     'Agent(harness:software-debugger)']) {
     assert.ok(settings.permissions.allow.includes(rule), rule);
   }
+  // The stack binds the roles that a technology module may replace, and the module provides
+  // none of them, so a technology module's provides replaces the stack's agent.
+  assert.ok(stack.includes('\nbind:\n  agents:\n    explorer: code-explorer\n' +
+    '    developer: software-developer\n    debugger: software-debugger\nworkflows:\n'));
   const manifest = read(SOFTWARE, 'qory-module.yaml');
-  assert.match(manifest, /\n {4}developer: software-developer\n {4}debugger: software-debugger\n/);
+  const provided = /\nprovides:\n {2}agents:\n((?: {4}.*\n| {6}.*\n)+)/.exec(manifest)[1];
+  assert.doesNotMatch(provided, /^ {4}(explorer|developer|debugger):/m);
+  // The report check at a run's end expects spec-reviewer, so the module keeps spec-review.
+  assert.match(provided, /^ {4}spec-review: spec-reviewer$/m);
   contains(manifest, 'the workflow-implement-changes skill, which builds one ticket\'s planned ' +
     'changes');
 });

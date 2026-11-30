@@ -19,13 +19,19 @@ When your runtime offers no way to load a skill, read each `SKILL.md` where your
 lists it. When one of the three cannot be loaded, push nothing and end with "The run could
 not load the rules it needs, so it pushed no spec."
 
+Give the line "Working folder: read" at each start of the spec writer, the questions writer,
+the questions reviewer and the reply writer, whatever its reason: the checkout is the target
+also of a run whose input file has no `target`.
+
 ## The order of the run
 
 1. Pull, then run `<qory> work-item show`.
 2. Copy the newest `spec` and `acceptance-criteria`, as "Copy the newest version" lists.
    Then start ${qory:agents/spec-writer} with the input file's path, the artifact folder,
-   the run's number, the notes and any fact or finding that a higher workflow gives.
-3. Do the first item of "Questions and replies".
+   the line "Working folder: read", the run's number, the notes and any fact or finding
+   that a higher workflow gives.
+3. Do the first item of "Questions and replies", with the line "Working folder: read" at
+   each start.
 4. Start ${qory:agents/spec-review} with the input file's path, the artifact folder, the
    run's number, the notes, any such fact or finding, the writer's newest lists "What only a
    person can settle" and "Review comments", the lines under "Checks:" that "Check before
@@ -41,4 +47,5 @@ not load the rules it needs, so it pushed no spec."
    <qory> artifact push acceptance-criteria <folder>/acceptance-criteria.json
    ```
 
-6. Do the other items of "Questions and replies", then "The end".
+6. Do the other items of "Questions and replies", with the line "Working folder:
+   read" at each start, then "The end".

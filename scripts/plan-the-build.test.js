@@ -56,12 +56,15 @@ function fenced(text) {
 
 test('the skill starts the code explorer, the build planner and the plan reviewer in that order', () => {
   const text = skill('workflow-plan-the-build');
-  const at = ['agents/explorer', 'agents/build-planner', 'agents/plan-reviewer']
+  const at = ['agents/explorer', 'agents/planner', 'agents/plan-reviewer']
     .map((name) => text.search(new RegExp(`start \\$\\{qory:${name}\\}`, 'i')));
   assert.ok(at.every((place) => place > 0), `a reference is missing: ${at}`);
   assert.deepEqual([...at].sort((a, b) => a - b), at);
-  // The role explorer is the agent code-explorer.
-  assert.match(read(SOFTWARE, 'qory-module.yaml'), /\n {4}explorer: code-explorer\n/);
+  // The stack binds the role explorer to the agent code-explorer, and the role planner is
+  // build-planner.
+  assert.match(read(ROOT, 'stacks/software/qory-stack.yaml'),
+    /\nbind:\n {2}agents:\n {4}explorer: code-explorer\n/);
+  assert.match(read(SOFTWARE, 'qory-module.yaml'), /\n {4}planner: build-planner\n/);
   assert.match(text, /This workflow requires subagents\./);
 });
 
@@ -249,15 +252,18 @@ test('each stack workflow has a tier, and only a write workflow has the plan bui
   assert.deepEqual(workflowProblems('name: sample\n'), ['Add the workflows key to the stack.']);
 });
 
-// SCOPE_CHECK is the command of the scope check of build-plan under scope_checks in the
+// manifestScopeCheck returns the command of the scope check of type under scope_checks in the
 // manifest of software-factory, as a list of words, or null when the manifest has none.
-const SCOPE_CHECK = ((match) => match && match[1].split(',').map((word) => word.trim()))(
-  /\nscope_checks:\n {2}build-plan: \[([^\]\n]*)\]\n/.exec(read(SOFTWARE, 'qory-module.yaml')));
+const manifestScopeCheck = (type) => ((match) => match &&
+  match[1].split(',').map((word) => word.trim()))(new RegExp(`\\nscope_checks:\\n(?: {2}[a-z-]+: \\[[^\\]\\n]*\\]\\n)*? {2}${type}: ` +
+    '\\[([^\\]\\n]*)\\]\\n').exec(read(SOFTWARE, 'qory-module.yaml')));
+const SCOPE_CHECK = manifestScopeCheck('build-plan');
 
 test('software-factory declares the scope check of build-plan, the plan of each write ' +
-  'workflow', () => {
+  'workflow, and the same check of proposal', () => {
   assert.deepEqual(SCOPE_CHECK,
     ['skills/running-a-software-workflow/workflow-checks.cjs', 'scope', '--plan']);
+  assert.deepEqual(manifestScopeCheck('proposal'), SCOPE_CHECK);
   assert.equal(path.join(SOFTWARE, SCOPE_CHECK[0]), PUSH);
   assert.ok(fs.statSync(PUSH).isFile());
 });
@@ -271,6 +277,57 @@ test('exploring-code keeps the form of its Report, so checking-proposals still r
   // proposal-reviewer reads the places from "Facts:" of this report.
   assert.match(skill('checking-proposals'), /report lists under "Facts:"/);
   assert.match(skill('exploring-code'), /\n## For a build plan\n/);
+});
+
+test('plan-the-build has code-explorer, build-planner and plan-reviewer read the checkout', () => {
+  const flat = (text) => text.replace(/\s+/g, ' ');
+  // The checkout is the target also of a run with no target in the input file.
+  const workflow = flat(skill('workflow-plan-the-build'));
+  assert.match(workflow,
+    /Then start \$\{qory:agents\/explorer\} with [^.]*, the line "Working folder: read", and/);
+  // Also each start that a section of running-a-workflow asks for, such as a fix.
+  assert.ok(workflow.includes('Give the line "Working folder: read" at each start of the code ' +
+    'explorer, the planner, the plan reviewer and the questions writer, whatever its reason'));
+  // Every start of an agent that loads exploring-code has the line, also a start once more.
+  // The agents of the roles that software-factory provides and that the stack binds.
+  const provided = Object.fromEntries([read(SOFTWARE, 'qory-module.yaml'),
+    read(ROOT, 'stacks/software/qory-stack.yaml')].flatMap((text) => [...text
+    .matchAll(/^ {4}([a-z-]+): ([a-z-]+)$/gm)]).map((match) => [match[1], match[2]]));
+  const explores = (name) => {
+    const file = path.join(SOFTWARE, 'agents', `${provided[name] || name}.md`);
+    return fs.existsSync(file) && read(file).includes('${qory:skills/exploring-code}');
+  };
+  const starts = [...workflow.matchAll(/start \$\{qory:agents\/([a-z-]+)\}([^.]*)/gi)]
+    .filter((match) => explores(match[1]))
+    .concat([...workflow.matchAll(/start the planner once more([^.]*)/gi)]
+      .map((match) => [match[0], 'planner', match[1]]));
+  assert.deepEqual(starts.map((match) => match[1]).sort(),
+    ['explorer', 'plan-reviewer', 'planner', 'planner']);
+  for (const [start, , rest] of starts) {
+    assert.ok(rest.includes('the line "Working folder: read"'), start);
+  }
+  // reading-the-work, which these agents load before exploring-code, makes the same exception.
+  assert.ok(flat(read(CORE, 'skills/reading-the-work/SKILL.md')).includes('read nothing in ' +
+    'the working folder, unless your start gives the line "Working folder: read".'));
+  const files = flat(section(skill('exploring-code'), "The target's files"));
+  for (const rule of ['With "Working folder: read", read it.', 'With "Working folder: only ' +
+    'with a target", or with no such line, read nothing in it when the input file has no ' +
+    '`target`.']) assert.ok(files.includes(rule), rule);
+  assert.ok(flat(agent('code-explorer')).includes('When you got a line "Working folder:", ' +
+    'follow it on what to read, as `exploring-code` lists.'));
+  assert.ok(files.includes('Any other value counts as no such line.'));
+  const stops = flat(section(agent('code-explorer'), 'Stop conditions'));
+  const none = 'If you read nothing in the working folder, as `exploring-code` lists for the ' +
+    'line "Working folder:" or for no such line, and you got no line under "Destinations:", ';
+  assert.ok(stops.includes(`${none}list \`- nothing: no target\` under "What you searched:".`));
+  assert.ok(stops.includes(`${none}or the target has no files, report that under "What the ` +
+    'files cannot show", and do not report `blocked`.'));
+  for (const name of ['build-planner', 'plan-reviewer']) {
+    assert.ok(flat(agent(name)).includes('the line "Working folder:",'), name);
+  }
+  // The caller sets the rule: the skill and the agent name no workflow.
+  assert.doesNotMatch(skill('exploring-code'), /plan-the-build|\bExplore\b/);
+  assert.doesNotMatch(agent('code-explorer'), /plan-the-build|\bExplore\b/);
 });
 
 test('planning-builds states the form of the Criteria cell, the Files rule and the App address', () => {
@@ -524,22 +581,30 @@ const overTheLimit = (count) => (count <= 7 ? '- none' : CHANGES.slice(0, count)
 const plannerReport = (count) => `What you read:\n- /tmp/qory-artifacts/in/inputs.json\n\nFiles:\n` +
   `- build-plan.md\n\nOver the limit:\n${overTheLimit(count)}\n\ndone\n`;
 
-// begin starts the step plan, after resume, as the skill lists.
-function begin(w, call) {
-  const resumed = call('resume');
-  assert.equal(resumed.status, 0, resumed.out);
+// inputsOf writes the inputs file of a session of w, and returns its path.
+function inputsOf(w) {
   const inputs = path.join(fresh('in'), 'inputs.json');
   fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {},
     start_commits: [{ path: w.repo, commit: git(w.repo, w.env, 'rev-parse', 'HEAD') }],
     start_artifacts: fresh('start') } }));
-  const begun = call('step', 'begin', 'plan', 'plan-the-build', '--inputs', inputs, ...stepFiles());
+  return inputs;
+}
+
+// begin starts the step plan, after resume, as the skill lists.
+function begin(w, call) {
+  const resumed = call('resume');
+  assert.equal(resumed.status, 0, resumed.out);
+  const begun = call('step', 'begin', 'plan', 'plan-the-build', '--inputs', inputsOf(w),
+    ...stepFiles());
   assert.equal(begun.status, 0, begun.out);
   assert.match(begun.lines[0], /^Run plan as pass 1: start its agent, then run step end\.$/);
 }
 
 // ---- A session of 7 deliverables, and one of 8 ---------------------------------------------
 
-test('a session on a test work item stores build-plan and ends passed', () => {
+// planned runs a session that stores build-plan version 1 and ends passed, and returns its
+// work.
+function planned() {
   const w = work();
   const call = session(w);
   begin(w, call);
@@ -576,6 +641,64 @@ test('a session on a test work item stores build-plan and ends passed', () => {
   assert.deepEqual(ledger.steps[0].pushed, [{ type: 'build-plan', name: 'main', version: 1 }]);
   assert.deepEqual(ledger.steps[0].attempts.map((one) => one.agent),
     ['code-explorer', 'build-planner', 'plan-reviewer']);
+  return w;
+}
+
+test('a session on a test work item stores build-plan and ends passed', () => {
+  planned();
+});
+
+// changesOf runs `checks.cjs changes` in the checkout of w, outside a run, so that it reads the
+// artifact folder as it is, and returns what it printed.
+function changesOf(w) {
+  const env = { ...w.env };
+  delete env.QORY_RUN_ID;
+  delete env.QORY_SESSION;
+  let out = '';
+  let err = '';
+  const first = watch();
+  const status = main(['changes'], { cwd: w.repo, artifacts: [w.artifacts], env,
+    plugin: PLUGIN, qory: w.qory, out: { write: (text) => { out += text; } },
+    err: { write: (text) => { err += text; } }, firstLine: first.firstLine });
+  first.check(status, err);
+  assert.equal(status, 0, out + err);
+  return out;
+}
+
+// The fixture has no acceptance lock, as a work item with no criterion planned as Tests has
+// none. So `changes` prints "Full run", and the ledger shows that the plan is done.
+test('with no lock, a later session replays the plan and stores one version of the ledger', () => {
+  const text = skill('workflow-plan-the-build').replace(/\s+/g, ' ');
+  assert.ok(text.includes('With "Replay plan", start no agent and push nothing: the earlier ' +
+    'plan stands, so go to "The end".'));
+  // The session then ends with "The build plan did not change, so the run pushed no new
+  // version.": the line of "The end", with the words of the skill for `<output>`.
+  assert.ok(text.includes('In the lines of its sections "Failures" and "The end", `<output>` ' +
+    'stands for "build plan".'));
+  assert.ok(read(CORE, 'skills/running-a-workflow/SKILL.md').replace(/\s+/g, ' ').includes(
+    'When the run pushed nothing, because no file changed, end with "The <output> did not ' +
+    'change, so the run pushed no new version."'));
+  const w = planned();
+  const pushes = () => logOf(w).filter((line) =>
+    line.startsWith('artifact push build-ledger ')).length;
+  const before = pushes();
+  // The pull of the later session: the index and the build plan of the store.
+  fs.copyFileSync(path.join(w.store, 'index.json'), path.join(w.artifacts, 'index.json'));
+  fs.cpSync(path.join(w.store, 'build-plan'), path.join(w.artifacts, 'build-plan'),
+    { recursive: true });
+  const call = session(w);
+  assert.equal(call('resume').status, 0);
+  assert.equal(changesOf(w), 'Full run: no acceptance lock counts, so every criterion is new.\n');
+  const begun = call('step', 'begin', 'plan', 'plan-the-build', '--inputs', inputsOf(w),
+    ...stepFiles());
+  assert.equal(begun.status, 0, begun.out);
+  assert.match(begun.lines.at(-1),
+    /^Replay plan from pass 1: start no agent and push nothing again; its report is above\.$/);
+  // The replay starts no row, and stores one version of the ledger, which counts the replay.
+  const ledger = latestLedger(w);
+  assert.deepEqual(ledger.steps.map((row) => [row.id, row.state, row.pass, row.replays]),
+    [['plan', 'done', 1, 1]]);
+  assert.equal(pushes(), before + 1);
 });
 
 test('with no criterion changed since the lock, the skill starts no agent and keeps a newer plan', () => {
@@ -589,8 +712,9 @@ test('with no criterion changed since the lock, the skill starts no agent and ke
   const none = flat(section(text, 'No criterion changed'));
   assert.ok(none.includes('run no `step begin`, start no agent, and push nothing. The build ' +
     'plan stays as it is, also when it is newer than the lock.'), none);
-  assert.ok(none.includes('"No criterion changed since acceptance-lock version <N>, so the ' +
-    'run changed no plan and wrote no checks."'), none);
+  assert.ok(none.includes('When the run is alone, run `<qory> run verdict passed`, and end ' +
+    'with "No criterion changed since acceptance-lock version <N>, so the run changed no ' +
+    'plan and wrote no checks."'), none);
 });
 
 test('with no criterion changed since the lock, a newer build plan starts no agent and pushes nothing', () => {
@@ -602,18 +726,7 @@ test('with no criterion changed since the lock, a newer build plan starts no age
   withLock(w);
   version(w.artifacts, 'build-plan', 2, 'build-plan.md', planOf(4));
   listVersion(index, 'build-plan', 2, 'run-0');
-  const env = { ...w.env };
-  delete env.QORY_RUN_ID;
-  delete env.QORY_SESSION;
-  let out = '';
-  let err = '';
-  const first = watch();
-  const status = main(['changes'], { cwd: w.repo, artifacts: [w.artifacts], env,
-    plugin: PLUGIN, qory: w.qory, out: { write: (text) => { out += text; } },
-    err: { write: (text) => { err += text; } }, firstLine: first.firstLine });
-  first.check(status, err);
-  assert.equal(status, 0, out + err);
-  assert.equal(out, 'No criterion changed since acceptance-lock version 1.\n');
+  assert.equal(changesOf(w), 'No criterion changed since acceptance-lock version 1.\n');
   const record = JSON.parse(fs.readFileSync(path.join(w.repo, '.qory', 'build', 'changes.json'),
     'utf8'));
   assert.equal(record.mode, 'none');

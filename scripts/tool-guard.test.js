@@ -281,8 +281,34 @@ test('a command whose writes the guard does not read is denied when it reaches a
       'Leave .qory/build/ as it is');
     firstLine(guard(codex('Bash', { command: 'rm -rf {c..c}hecks' }, 'implementer')),
       'Leave the locked file as it is');
+    // zsh reads a group in a word as a glob, as chec(k|x)s, for an agent and the main session.
+    // A redirect to such a group can write more than one file.
+    for (const command of ['rm -rf chec(k|x)s', 'rm -rf (c|x)hecks', 'mv chec(ks) x',
+      `echo y > ${CHECK_PATH.replace('checks', 'chec(k|x)s')}`]) {
+      const start = command.startsWith('echo') ? 'Write each file with a separate redirect'
+        : 'Leave the locked file as it is';
+      firstLine(guard(codex('Bash', { command }, 'implementer')), start);
+      firstLine(guard(codex('Bash', { command })), start);
+    }
+    // A subshell, a command of zsh such as =(ls) or <(ls), and an array stay commands.
+    for (const command of ['(cd src && ls)', '(ls)', 'diff =(ls) <(ls src)', 'a=(b) ls',
+      'ls $(echo src)', 'echo y > notes/a.txt', 'ls >(cat)', 'ls 2>(cat) | wc -l',
+      // In quotes a group is text, so the redirect writes one file.
+      'echo y > "notes/(a|b).txt"', "echo y > 'notes/(a|b).txt'"]) {
+      assert.equal(guard(codex('Bash', { command }, 'implementer')), null, command);
+    }
+    // A backslash that a backslash escapes escapes no ;: the rm after a\; runs. A ; that one
+    // backslash escapes is a word of echo.
+    for (const command of ['echo a\\\\; rm checks/corrected-reply.check.ts',
+      'echo a\\\\\\\\; rm checks/corrected-reply.check.ts']) {
+      firstLine(guard(codex('Bash', { command }, 'implementer')), 'Leave the locked file as it is');
+      firstLine(guard(codex('Bash', { command })), 'Leave the locked file as it is');
+    }
+    assert.equal(guard(codex('Bash', { command: 'echo a\\; rm checks/corrected-reply.check.ts' },
+      'implementer')), null);
     // xargs and parallel run a writer or an opaque command with words from their input.
     for (const command of ['echo checks | xargs rm -rf', 'echo checks | parallel rm -rf',
+      'echo checks | gxargs grm -rf',
       `printf '%s' ${file} | xargs -n1 node x.js`]) {
       firstLine(guard(codex('Bash', { command }, 'implementer')), opaque);
     }
@@ -1050,6 +1076,74 @@ test('on Codex the guard lifts a changed check for the role acceptance-check-wri
   firstLine(run('check-reviewer'), 'Leave the locked file as it is');
 });
 
+// rolesGuardHome returns a harness home with modules/core and modules/software-factory linked
+// to the source, hooks/ linked to the hooks of core, and roles.json with rows, each
+// { role, agent } with the role without agents/, as qory writes them; a string text replaces
+// the file, and null makes it a folder. script is the path of a hook of that home, as the
+// runtime starts it.
+function rolesGuardHome(rows, text) {
+  const home = next('home');
+  fs.mkdirSync(path.join(home, 'modules'), { recursive: true });
+  for (const module of ['core', 'software-factory']) {
+    fs.symlinkSync(path.join(MODULES, module), path.join(home, 'modules', module));
+  }
+  fs.symlinkSync(HOOKS, path.join(home, 'hooks'));
+  const roles = path.join(home, 'roles.json');
+  if (text === null) fs.mkdirSync(roles);
+  else {
+    fs.writeFileSync(roles, text ?? JSON.stringify({ roles: rows
+      .map(({ role, agent }) => ({ role: `agents/${role}`, agent, from: 'bind' })) }));
+  }
+  return { home, script: path.join(home, 'hooks', 'tool-guard-claude.cjs') };
+}
+
+// A stack or a checkout may bind the role check-writer to another agent in roles.json of the
+// harness home that the hook runs from: the lift follows that agent, and the factory's writer
+// no longer gets it. A QORY_HARNESS_HOME of another home changes nothing.
+test('the guard lifts a changed check for the agent that roles.json binds to check-writer', () => {
+  const bound = rolesGuardHome([{ role: 'check-writer', agent: 'typed-check-writer' }]);
+  const decoy = rolesGuardHome([{ role: 'check-writer', agent: 'decoy-check-writer' }]);
+  const one = liftCase();
+  // The decoy is in the env of the call and in the env of this process alike.
+  const run = (agent, home = bound, file = one.a) => {
+    const before = process.env.QORY_HARNESS_HOME;
+    process.env.QORY_HARNESS_HOME = decoy.home;
+    try {
+      return one.call(writeOf(file, agent), 'claude', { QORY_HARNESS_HOME: decoy.home },
+        { script: home.script });
+    } finally {
+      if (before === undefined) delete process.env.QORY_HARNESS_HOME;
+      else process.env.QORY_HARNESS_HOME = before;
+    }
+  };
+  assert.equal(run('harness:typed-check-writer'), null);
+  firstLine(run(WRITER), LOCKED_START);
+  firstLine(run('harness:decoy-check-writer'), LOCKED_START);
+  // The locked check of an unchanged criterion stays locked for the bound agent.
+  firstLine(run('harness:typed-check-writer', bound, one.b), LOCKED_START);
+  // A roles.json that is no JSON lifts nothing.
+  const broken = rolesGuardHome([], '{');
+  firstLine(run('harness:typed-check-writer', broken), LOCKED_START);
+  firstLine(run(WRITER, broken), LOCKED_START);
+  // Nor does a roles.json that cannot be read, such as a folder.
+  const folder = rolesGuardHome([], null);
+  for (const agent of ['harness:typed-check-writer', WRITER]) {
+    firstLine(run(agent, folder), LOCKED_START);
+  }
+  // A hook in no home binds nothing: the writer of software-factory lifts, whatever
+  // QORY_HARNESS_HOME is set to. Its modules/core has no qory-module.yaml, so it is no home.
+  const top = next('no-home');
+  fs.mkdirSync(path.join(top, 'modules', 'core', 'skills'), { recursive: true });
+  fs.symlinkSync(path.join(MODULES, 'core', 'skills', 'running-a-workflow'),
+    path.join(top, 'modules', 'core', 'skills', 'running-a-workflow'));
+  fs.symlinkSync(path.join(MODULES, 'software-factory'),
+    path.join(top, 'modules', 'software-factory'));
+  fs.symlinkSync(HOOKS, path.join(top, 'hooks'));
+  const homeless = { script: path.join(top, 'hooks', 'tool-guard-claude.cjs') };
+  assert.equal(run(WRITER, homeless), null);
+  firstLine(run('harness:typed-check-writer', homeless), LOCKED_START);
+});
+
 test('the guard denies the verb changes to an agent, and lets the main session run it', () => {
   const { dir, call } = liftCase();
   const verb = path.join(HOOKS, '..', 'skills', 'running-a-workflow', 'checks.cjs');
@@ -1115,6 +1209,41 @@ test('the guard denies a write to a hard link of a locked file, also after the l
   // A read through the link stays allowed.
   assert.equal(one.call(claude('Bash', { command: 'cat notes-b.txt' }, 'harness:implementer')),
     null);
+  // A hard link outside the working folder is the locked file too. A file there with one link,
+  // or with a second link to a file that is not locked, stays open.
+  const outside = next('outside');
+  fs.mkdirSync(outside);
+  fs.linkSync(one.b, path.join(outside, 'b.txt'));
+  fs.writeFileSync(path.join(outside, 'one.txt'), 'x');
+  fs.writeFileSync(path.join(outside, 'two-1.txt'), 'x');
+  fs.linkSync(path.join(outside, 'two-1.txt'), path.join(outside, 'two-2.txt'));
+  locked(path.join(outside, 'b.txt'));
+  firstLine(one.call(claude('Edit', { file_path: path.join(outside, 'b.txt') }, WRITER)),
+    'Leave the locked file as it is');
+  for (const file of ['one.txt', 'two-2.txt', 'fresh.txt']) free(path.join(outside, file));
+  // A path whose folder is a file names no file and stays open; a path that the guard cannot
+  // read, as in a folder with no rights, can be a hard link, so the guard checks the lock.
+  fs.writeFileSync(path.join(outside, 'plain.txt'), 'x');
+  free(path.join(outside, 'plain.txt', 'x'));
+  if (!(process.getuid && process.getuid() === 0)) {
+    const shut = path.join(outside, 'shut');
+    fs.mkdirSync(shut);
+    fs.linkSync(one.b, path.join(shut, 'b.txt'));
+    fs.chmodSync(shut, 0);
+    try {
+      locked(path.join(shut, 'b.txt'));
+    } finally {
+      fs.chmodSync(shut, 0o755);
+    }
+  }
+  // A shell write to that link is a write of the locked file, for an agent and the main session.
+  for (const command of [`echo x > ${outside}/b.txt`, `cp /etc/hosts ${outside}/b.txt`]) {
+    firstLine(one.call(claude('Bash', { command }, 'harness:implementer')),
+      'Leave the locked file as it is');
+    firstLine(one.call(claude('Bash', { command })), 'Leave the locked file as it is');
+  }
+  assert.equal(one.call(claude('Bash', { command: `echo x > ${outside}/one.txt` },
+    'harness:implementer')), null);
 });
 
 test('the guard keeps a lifted check locked when a locked support file is the same file', () => {
@@ -1161,6 +1290,12 @@ test('the guard denies a redirect to a brace list of more than one word, as zsh 
     firstLine(guard(claude('Bash', { command }, 'implementer')), start);
   }
   // A brace group of one word, a quoted or escaped brace and no brace write one path.
+  // The file that a brace of one word expands to is the file of the redirect.
+  for (const command of [`echo y > ${CHECK_PATH.replace('.ts', '.{t..t}s')}`,
+    `echo y > ${CHECK_PATH.replace('checks', '{c..c}hecks')}`]) {
+    firstLine(guard(claude('Bash', { command }, 'implementer')), 'Leave the locked file as it is');
+    firstLine(guard(claude('Bash', { command })), 'Leave the locked file as it is');
+  }
   for (const command of ['echo y > notes/{a}.txt', 'echo y > notes/{1..1}.txt',
     'echo y > "notes/{a,b}.txt"', 'echo y > notes/\\{a,b\\}.txt', 'echo y > notes/a.txt',
     'echo {a,b}']) {
@@ -1176,12 +1311,14 @@ test('the guard denies a redirect to a brace list of more than one word, as zsh 
   for (const command of ['cat <<EOF > notes/{a,b}.txt\nx\nEOF',
     `cat <<EOF > out.md\n$(echo y > notes/{a,b}.txt)\nEOF`,
     `cat <<EOF > out.md\nfirst\n$(\n${body.replace('run: x', 'echo y')}\n)\nEOF`,
+    // Arithmetic in ${...} or $[...] can run the command in the value of a variable, so the
+    // lines from there on are read.
+    `cat <<EOF > out.md\nfirst\n\${y:x}\n${body}\nEOF`, `cat <<EOF > out.md\n$[x]\n${body}\nEOF`,
     `bash <<EOF\n${body.replace('run: x', 'echo y')}\nEOF`]) {
     firstLine(guard(claude('Bash', { command }, 'implementer')), start);
   }
-  // The rule is for an agent: the main session passes it, and another rule reads the call.
-  const main = guard(claude('Bash', { command: 'echo y > notes/{a,b}.txt' }));
-  assert.ok(main === null || !main.startsWith(start), main);
+  // The rule reads the main session too.
+  firstLine(guard(claude('Bash', { command: 'echo y > notes/{a,b}.txt' })), start);
 });
 
 test('a write to .qory/build/ is denied, on Claude Code and on Codex', () => {
@@ -1217,6 +1354,27 @@ test('an agent in the background is denied on Claude Code; spawn_agent runs on C
   }
   // The call that the probe recorded: Codex has no agent in the foreground, so it runs.
   assert.equal(guard(codex('spawn_agent', { message: 'say done' })), null);
+});
+
+test('an agent whose type ends in -reviewer starts no agent, in any session', () => {
+  const start = 'Start no agent: report in your text what an agent would do.';
+  for (const type of ['harness:code-reviewer', 'harness:check-reviewer', 'my-reviewer']) {
+    for (const [tool, args] of [['Agent', { prompt: 'x', subagent_type: 'spec-writer' }],
+      ['Task', { prompt: 'x' }]]) {
+      const reason = firstLine(guard(claude(tool, args, type)), start);
+      assert.ok(reason.endsWith(`The agent type is ${type}.`), reason);
+    }
+    firstLine(guard(codex('spawn_agent', { message: 'x' }, type)), start);
+  }
+  // Other agents and the main session start agents; a type that only has -reviewer inside does.
+  for (const type of ['harness:spec-writer', 'implementer', 'harness:reviewer-helper']) {
+    assert.equal(guard(claude('Agent', { prompt: 'x' }, type)), null, type);
+    assert.equal(guard(codex('spawn_agent', { message: 'x' }, type)), null, type);
+  }
+  assert.equal(guard(claude('Agent', { prompt: 'x' })), null);
+  // The background rule still comes first.
+  firstLine(guard(claude('Agent', { prompt: 'x', run_in_background: true },
+    'harness:code-reviewer')), 'Start the agent with run_in_background false');
 });
 
 test('no rule covers qory.yaml, .qory/ outside .qory/build/, the hooks or the modules', () => {
@@ -1272,6 +1430,63 @@ test('on a disk that ignores case, a path in another case is the same path', { s
     'points.json') })), null);
 });
 
+test('foldCase reads names as APFS does: one case, ſ as s, ß as ss, both forms of é',
+  () => {
+    const { foldCase } = require(path.join(HOOKS, 'reports-guard.cjs'));
+    for (const [one, other] of [['STEP', 'step'], ['\u017f', 's'], ['\u00df', 'ss'],
+      ['\u1e9e', 'ss'], ['\ufb06', 'st'], ['\u212a', 'k'], ['\u03c2', '\u03c3'],
+      ['caf\u00e9', 'cafe\u0301'], ['\u01c5', '\u01c6'], ['\u0130', 'i\u0307']]) {
+      assert.equal(foldCase(one), foldCase(other), `${one} ${other}`);
+    }
+    // Near misses stay apart: dotless i is no i, and e with an accent is no e.
+    for (const [one, other] of [['\u0131', 'i'], ['\u00e9', 'e'], ['\u0130', 'i']]) {
+      assert.notEqual(foldCase(one), foldCase(other), `${one} ${other}`);
+    }
+  });
+
+test('on a disk that ignores case, a name with ſ, ß, U+FB06 or a decomposed letter is the name',
+  { skip: CASELESS ? false : 'the disk of the temporary folder reads case' }, () => {
+    const dir = working();
+    // A locked file that does not exist yet, so that no inode compare finds it.
+    const gone = (name) => () => ({ what: 'acceptance-lock version 1',
+      files: [path.join(dir, 'checks', name)] });
+    const run = (input, name) => decide({ input: { ...input, cwd: dir }, env: RUN, root: dir,
+      locked: gone(name) });
+    const start = 'Leave the locked file as it is: acceptance-lock version 1 locks it.';
+    for (const [name, written] of [['gone.check.ts', 'gone.check.t\u017f'],
+      ['class.ts', 'cla\u00df.ts'], ['first.ts', 'fir\ufb06.ts'],
+      ['caf\u00e9.ts', 'cafe\u0301.ts']]) {
+      firstLine(run(claude('Write', { file_path: path.join(dir, 'checks', written), content: 'x' },
+        'implementer'), name), start);
+      firstLine(run(codex('Bash', { command: `echo x > checks/${written}` }, 'default'), name),
+        start);
+      firstLine(run(codex('Bash', { command: `cp a checks/${written.slice(0, 2)}*` }, 'default'),
+        name), start);
+    }
+    // One ? or [é] matches one letter é or ß, as the shell reads the name, and a decomposed é
+    // is the same letter, whether the locked file exists or not.
+    for (const [name, pattern] of [['caf\u00e9.ts', 'caf?.ts'], ['caf\u00e9.ts', 'caf[\u00e9].ts'],
+      ['\u00e9.ts', '?.ts'], ['stra\u00dfe.ts', 'stra?e.ts'], ['cafe\u0301.ts', 'caf?.ts']]) {
+      for (const exists of [false, true]) {
+        const file = path.join(dir, 'checks', name);
+        if (exists) fs.writeFileSync(file, 'x');
+        firstLine(run(codex('Bash', { command: `rm checks/${pattern}` }, 'default'), name), start);
+        if (exists) fs.unlinkSync(file);
+      }
+    }
+    // The folder of the step reports, by a ligature, a long s and a decomposed letter.
+    const artifacts = path.join(dir, '.qory', 'artifacts');
+    for (const folder of ['.\ufb06ep-reports', '.\u017ftep-reports', '.STEP-reports']) {
+      firstLine(run(claude('Write', { file_path: path.join(artifacts, folder, 'x.json'),
+        content: '{}' }, 'implementer'), 'none'), 'Leave .step-reports/ to check-reviewer');
+      firstLine(run(codex('Bash', { command: `touch ${folder}/x.json` }, 'default'), 'none'),
+        'Leave .step-reports/ to check-reviewer');
+    }
+    // A name that differs in more than case stays open.
+    assert.equal(run(claude('Write', { file_path: path.join(dir, 'checks', 'gone.check.tz'),
+      content: 'x' }, 'implementer'), 'gone.check.ts'), null);
+  });
+
 test('the reasons say what the code does', () => {
   const reason = guard(claude('Agent', { prompt: 'p', run_in_background: true }));
   assert.equal(reason.split('\n')[1],
@@ -1296,7 +1511,9 @@ test('the guard reads a command of 1 MB in under 2 seconds', () => {
   const MB = 1 << 20;
   const code = 'a.b(c);d&&e||f(g)/h.i>j;k=(l|m);'.repeat(Math.ceil(MB / 33));
   for (const command of [`cat > src/min.js <<'EOF'\n${code}\nEOF`, '('.repeat(MB),
-    `sh ${'--a '.repeat(MB / 4)}x`, `sh -${'c'.repeat(MB)}`, 'sh -c "'.repeat(MB / 7)]) {
+    `sh ${'--a '.repeat(MB / 4)}x`, `sh -${'c'.repeat(MB)}`, 'sh -c "'.repeat(MB / 7),
+    // A group of zsh in each word, as f(g) of a minified script that is no here-document.
+    `echo ${'f(g)/h '.repeat(MB / 7)}`]) {
     const start = process.hrtime.bigint();
     guard(codex('Bash', { command }, 'default'));
     const ms = Number(process.hrtime.bigint() - start) / 1e6;
@@ -2061,6 +2278,137 @@ test('a harness home below the working folder cannot be written, and its links e
     for (let step = 1; step <= steps.LIMIT; step += 1) claudeStep(hook, who, [READ]);
     firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...READ }), LIMITED);
   });
+
+// linkedHome makes the home of a linked compose at .qory/harness of root: qory links each
+// module of the home to its source, here source, a folder that holds the agents of the
+// software factory.
+function linkedHome(root, source = next('sf-source')) {
+  const home = path.join(root, '.qory', 'harness');
+  fs.mkdirSync(path.join(home, 'modules'), { recursive: true });
+  fs.cpSync(path.join(MODULES, 'software-factory', 'agents'), path.join(source, 'agents'),
+    { recursive: true });
+  fs.symlinkSync(source, path.join(home, 'modules', 'sf'));
+  return { home, source };
+}
+
+test('a wildcard follows at most LINKED_MOST links that it matches', () => {
+  const { linkedAll, LINKED_MOST } = require(path.join(HOOKS, 'tool-guard.cjs'));
+  const dir = next('many-links');
+  fs.mkdirSync(path.join(dir, 'target'), { recursive: true });
+  for (let one = 0; one < 3; one += 1) {
+    fs.symlinkSync(path.join(dir, 'target'), path.join(dir, `few-${one}`));
+  }
+  assert.equal(linkedAll(path.join(dir, 'few-*', 'x'), false, false).length, 4);
+  for (let one = 0; one < LINKED_MOST + 36; one += 1) {
+    fs.symlinkSync(path.join(dir, 'target'), path.join(dir, `many-${one}`));
+  }
+  assert.equal(linkedAll(path.join(dir, 'many-*', 'x'), false, false).length, LINKED_MOST);
+});
+
+test('a file tool that writes through a link of a home below the working folder is denied',
+  () => {
+    const { root, env } = stepRun();
+    const { home, source } = linkedHome(root);
+    const run = { ...env, ...RUN, QORY_HARNESS_HOME: home };
+    const decideAs = (input) => decide({ input: { ...input, cwd: root }, env: run, root,
+      locked: () => ({ files: [] }) });
+    const start = 'Leave the composed harness as it is';
+    const file = 'modules/sf/agents/spec-reviewer.md';
+    // The path as written: absolute, relative, with .. and . parts and a doubled slash, and in
+    // another case on a disk that ignores case. The link of the module moves its real path to
+    // the source, outside the working folder.
+    const forms = [`${home}/${file}`, `.qory/harness/${file}`,
+      `${home}/../harness/${file}`, `${home}//modules/./sf/agents/spec-reviewer.md`];
+    if (fs.existsSync(path.join(root, '.QORY', 'HARNESS'))) {
+      forms.push(`${root}/.QORY/HARNESS/${file}`);
+    }
+    for (const form of forms) {
+      for (const agent of ['implementer', undefined]) {
+        for (const input of [claude('Write', { file_path: form, content: 'x' }, agent),
+          claude('Edit', { file_path: form, old_string: 'a', new_string: 'b' }, agent),
+          claude('MultiEdit', { file_path: form, edits: [] }, agent),
+          claude('NotebookEdit', { notebook_path: form, new_source: 'x' }, agent),
+          codex('apply_patch', patch(form), agent),
+          codex('Bash', { command: `apply_patch <<'EOF'\n${patch(form).command}EOF` }, agent)]) {
+          firstLine(decideAs(input), start);
+        }
+      }
+    }
+    // A shell command decides by the text, and so cannot replace the link or write through it.
+    for (const command of ['ln -sfn /tmp/x .qory/harness/modules/sf',
+      `ln -sfn /tmp/x ${home}/modules/sf`, 'mv /tmp/x .qory/harness/modules/sf',
+      'rm .qory/harness/modules/sf && ln -s /tmp/x .qory/harness/modules/sf',
+      'rm .qory/harness/modules/sf', `echo x > .qory/harness/${file}`,
+      `cp /tmp/x .qory/harness/${file}`]) {
+      for (const agent of ['implementer', undefined]) {
+        firstLine(decideAs(codex('Bash', { command }, agent)), start);
+      }
+    }
+    // A path that does not exist yet, and a path longer than PATH_MAX, reach no home.
+    const homed = (file) => {
+      const reason = decideAs(claude('Write', { file_path: file, content: 'x' }, 'implementer'));
+      return reason !== null && reason.startsWith(start);
+    };
+    assert.equal(homed(path.join(root, 'fresh', 'sub', 'a.ts')), false);
+    assert.equal(homed(path.join(root, 'src', `${'a/'.repeat(600)}b.ts`)), false);
+    // The file tools take no path longer than PATH_MAX, so throughHome is read alone for one.
+    const { throughHome } = require(path.join(HOOKS, 'tool-guard.cjs'));
+    const long = path.join(home, 'modules', `${'a/'.repeat(2100)}b.md`);
+    assert.equal(throughHome([long], home, (one) => one), undefined);
+    assert.equal(throughHome([path.join(home, file)], home, (one) => one), path.join(home, file));
+    // The file of the source, written by its real path outside the working folder, is not
+    // kept: a session that runs with no wall can write what its user can. A walled run, or a
+    // run that hides the harness, copies the modules into the home, where the guard keeps them.
+    assert.equal(decideAs(claude('Write', { file_path: path.join(source, 'agents',
+      'spec-reviewer.md'), content: 'x' }, 'implementer')), null);
+  });
+
+test('in a linked compose, the step limit and the writes key read the agent file of the source',
+  () => {
+    const { root, env, hook } = stepRun();
+    const { home } = linkedHome(root);
+    // A reviewer whose file lists only read tools is exempt from the step limit, as in a home
+    // that holds copies of its modules; an agent that writes counts its steps.
+    assert.equal(steps.readOnly(home, 'harness:spec-reviewer', 'claude', root), true);
+    assert.equal(steps.readOnly(home, 'harness:spec-writer', 'claude', root), false);
+    env.QORY_HARNESS_HOME = home;
+    const reviewer = claudeAgent('harness:spec-reviewer');
+    for (let step = 1; step <= steps.LIMIT; step += 1) claudeStep(hook, reviewer, [READ]);
+    assert.equal(hook('claude', { ...reviewer, hook_event_name: 'PreToolUse', ...READ }), null);
+    const writer = { ...claudeAgent('harness:spec-writer'), agent_id: 'b1' };
+    for (let step = 1; step <= steps.LIMIT; step += 1) claudeStep(hook, writer, [READ]);
+    firstLine(hook('claude', { ...writer, hook_event_name: 'PreToolUse', ...READ }), LIMITED);
+    // walkthrough-writer writes only the file of its writes key.
+    assert.deepEqual(steps.writesOf(home, 'walkthrough-writer', root), ['walkthrough.md']);
+    const runFolder = next('linked-artifacts');
+    fs.mkdirSync(runFolder);
+    const write = (name) => decide({ input: { ...claude('Write', { file_path: path.join(
+      runFolder, name), content: 'x' }, WALKER), cwd: root }, env: { ...RUN,
+      QORY_HARNESS_HOME: home }, root, runFolder, runtime: 'claude',
+    locked: () => ({ files: [] }) });
+    assert.equal(write('walkthrough.md'), null);
+    firstLine(write('notes.md'), SCOPED_START);
+  });
+
+test('a module source in the working folder outside the home gives no limit from its file', () => {
+  // The harness repository, or a fork of it, as the checkout: the source of each module lies
+  // in the working folder outside the home, where a session can write as its user can. Neither
+  // the exemption of the step limit nor the writes key reads such a file, and a deny there
+  // would add no boundary, so the agent counts and writes as an agent with no file.
+  const { root, env, hook } = stepRun();
+  const { home } = linkedHome(root, path.join(root, 'modules', 'software-factory'));
+  assert.equal(steps.readOnly(home, 'harness:spec-reviewer', 'claude', root), false);
+  assert.equal(steps.writesOf(home, 'walkthrough-writer', root), null);
+  env.QORY_HARNESS_HOME = home;
+  const reviewer = claudeAgent('harness:spec-reviewer');
+  for (let step = 1; step <= steps.LIMIT; step += 1) claudeStep(hook, reviewer, [READ]);
+  firstLine(hook('claude', { ...reviewer, hook_event_name: 'PreToolUse', ...READ }), LIMITED);
+  const runFolder = next('source-artifacts');
+  fs.mkdirSync(runFolder);
+  assert.equal(decide({ input: { ...claude('Write', { file_path: path.join(runFolder,
+    'notes.md'), content: 'x' }, WALKER), cwd: root }, env: { ...RUN, QORY_HARNESS_HOME: home },
+  root, runFolder, runtime: 'claude', locked: () => ({ files: [] }) }), null);
+});
 
 test('each agent has a separate count file, and the end check removes them', () => {
   const { root, home, env, hook } = stepRun();
@@ -4648,6 +4996,15 @@ const SHELL_ALLOWED = ['cat f', 'cat -n file', 'head -5 f', 'head -n 5 f', 'tail
   "grep -n '^foo' f", "grep -n 'a~b' f", 'cat a~b', 'ls a~b', 'cat x~', '', '   ', ';',
   'cat a; cat b', 'cat a && cat b', 'cat a || cat b', 'cat a\ncat b', "cat 'a b'", 'cat "a b"',
   'sort f | head -n 5'];
+// The options that each git of a reviewer's shell has before its subcommand, which turn off
+// what the configuration of the folder could run, and offGit, which adds them to the git of
+// command, with --no-ext-diff --no-textconv after diff, show and log.
+const GIT_OFF_WORDS = '--no-pager --no-optional-locks -c core.hooksPath=/dev/null ' +
+  '-c core.fsmonitor=false -c log.showSignature=false';
+const offGit = (command) => command.replace(
+  /(^|\| )git (diff|show|log|status|blame|ls-files|rev-parse|grep)(?![\w-])/g,
+  (_, before, sub) => `${before}git ${GIT_OFF_WORDS} ${sub}` +
+    (['diff', 'show', 'log'].includes(sub) ? ' --no-ext-diff --no-textconv' : ''));
 const SHELL_GIT_ALLOWED = ['git diff HEAD~1', "git diff 'HEAD~1'", 'git show HEAD~2 -- f',
   'git log HEAD~3..HEAD', 'git diff --stat', "git diff -U3 'HEAD~1'",
   'git diff -U 3', 'git diff --name-only', 'git diff --cached --name-status',
@@ -4656,7 +5013,8 @@ const SHELL_GIT_ALLOWED = ['git diff HEAD~1', "git diff 'HEAD~1'", 'git show HEA
   "git log --format='%h %s'", 'git show HEAD', 'git show HEAD:path', 'git show --stat HEAD',
   'git status', 'git status -s', 'git blame -L 1,5 f', 'git blame -w f', 'git ls-files',
   'git rev-parse HEAD', 'git rev-parse --show-toplevel', 'git grep -n x',
-  "git diff 'HEAD~1' | head -n 50", "git log --format='%x25GG'", 'git log --oneline | grep fix'];
+  "git diff 'HEAD~1' | head -n 50", "git log --format='%x25GG'", 'git log --oneline | grep fix',
+  'git show --stat HEAD | git grep -n x'].map(offGit);
 // The commands that may write, run a program, follow a file or expand to files, in any folder.
 const SHELL_DENIED = [
   `echo x > victim`, 'echo x >f', 'tee victim', 'echo x | tee victim', 'sed -i s/a/b/ victim',
@@ -4724,7 +5082,21 @@ const SHELL_GIT_DENIED = [
   "git log --format='%+GG'", "git log --format='%-GG'", "git log --format='% GG'",
   "git log --pretty='%+G?'", "git show --format='%-GS'", "git log --format='%+G'",
   "git log --format='%%GG'", "git log --format='%h %+GK'", 'git log --format=%+GG',
-  'git worktree add x', 'git submodule update', 'git gc', 'git log -S x', 'git log -G x'];
+  'git worktree add x', 'git submodule update', 'git gc', 'git log -S x', 'git log -G x',
+  // A git with no option that turns off what the configuration of the folder runs.
+  'git diff --stat', 'git status', 'git log --oneline', 'git grep -n x',
+  `git ${GIT_OFF_WORDS.replace('--no-pager ', '')} diff --no-ext-diff --no-textconv`,
+  `git ${GIT_OFF_WORDS.replace('-c core.fsmonitor=false ', '')} status`,
+  `git ${GIT_OFF_WORDS.replace(' -c log.showSignature=false', '')} log --no-ext-diff --no-textconv`,
+  `git ${GIT_OFF_WORDS} diff --stat`, `git ${GIT_OFF_WORDS} show --no-ext-diff HEAD`,
+  `git ${GIT_OFF_WORDS} log --no-textconv`,
+  `git ${GIT_OFF_WORDS} diff -- --no-ext-diff --no-textconv`,
+  `git ${GIT_OFF_WORDS} -c core.pager=sh diff --no-ext-diff --no-textconv`,
+  `git ${GIT_OFF_WORDS} --no-pager status`, `git ${GIT_OFF_WORDS} -C . status`,
+  `git ${GIT_OFF_WORDS.replace('core.hooksPath=/dev/null', 'core.hooksPath=hooks')} status`,
+].map((command) => (/^git (?!-)/.test(command) &&
+  !/^git (diff --stat|status|log --oneline|grep -n x)$/.test(command) ? offGit(command)
+  : command));
 
 test("a reviewer session's shell, of the main session and of each agent, may only read", () => {
   const { env } = reviewSetup();
@@ -4759,16 +5131,18 @@ test("a reviewer session's shell, of the main session and of each agent, may onl
   const noGit = guard(run('touch f', plain), env).split('\n');
   const withGit = guard(run('touch f', repo), env).split('\n');
   assert.ok(!noGit[0].includes('git') && !noGit.join('\n').includes('git'), noGit.join('\n'));
-  assert.ok(withGit[0].includes('git diff, git log, git show'), withGit[0]);
+  assert.equal(withGit[0], 'Run only read commands: cat, head, tail, ls, wc, grep, rg, find, ' +
+    'and git with the options below.');
   assert.ok(noGit[0].length <= 100 && withGit[0].length <= 100);
   assert.ok(withGit.join('\n').includes('sort -u'));
   // A folder below a folder with git has git too.
   const below = path.join(repo, 'a', 'b');
   fs.mkdirSync(below, { recursive: true });
-  assert.equal(guard(run('git diff --stat', below), env), null);
+  assert.equal(guard(run(offGit('git diff --stat'), below), env), null);
   // The same on Codex, where the shell tool arrives as Bash.
   firstLine(guard({ ...codex('Bash', { command: 'echo x > victim' }), cwd: repo }, env), READ_SHELL);
-  assert.equal(guard({ ...codex('Bash', { command: 'git diff --stat' }), cwd: repo }, env), null);
+  assert.equal(guard({ ...codex('Bash', { command: offGit('git diff --stat') }), cwd: repo }, env),
+    null);
     // Outside a reviewer session a shell command is allowed.
   for (const command of ['touch f', 'echo x > victim', 'npm run build', 'uniq a b', 'cat *.log']) {
     assert.equal(guard(claude('Bash', { command }), RUN), null, command);
@@ -4871,10 +5245,14 @@ test('the deny of a reviewer shell names the word that it refused', () => {
   assert.equal(second('touch f'), 'Refused: the command touch.');
   assert.equal(second('cat -x f'), 'Refused: the option -x of cat.');
   assert.equal(second('cat a | tail +1f f'), 'Refused: the option +1f of tail.');
-  assert.equal(second('git diff --output=x'), 'Refused: the option --output=x of git diff.');
-  assert.equal(second('git push'), 'Refused: the git subcommand push.');
-  assert.equal(second('git'), 'Refused: git with no subcommand.');
-  assert.equal(second('git -C . log'), 'Refused: the git subcommand -C.');
+  assert.equal(second(offGit('git diff --output=x')),
+    'Refused: the option --output=x of git diff.');
+  assert.equal(second(`git ${GIT_OFF_WORDS} push`), 'Refused: the git subcommand push.');
+  assert.equal(second(`git ${GIT_OFF_WORDS}`), 'Refused: git with no subcommand.');
+  assert.equal(second('git -C . log'), 'Refused: the git option -C.');
+  assert.equal(second('git status'), 'Refused: git without --no-pager.');
+  assert.equal(second(`git ${GIT_OFF_WORDS} diff --no-textconv`),
+    'Refused: git diff without --no-ext-diff.');
   assert.equal(second('find . -delete'), 'Refused: the word -delete of find.');
   assert.equal(second('echo $HOME'), 'Refused: the character $ outside quotes.');
   assert.equal(second('cat ^x'), 'Refused: the character ^ outside quotes.');
@@ -5916,7 +6294,7 @@ test('in a review session only checks.cjs matrix writes verification.json and it
     assert.equal(call(bashAs(command, 'worker')), null, command);
   }
   // A read, and a command that names neither, run; a session of another kind runs all of them.
-  for (const command of [`ls ${runFolder}`, `grep -n x ${draft}`, 'git status']) {
+  for (const command of [`ls ${runFolder}`, `grep -n x ${draft}`, offGit('git status')]) {
     assert.equal(call(bashAs(command)), null, command);
   }
   for (const command of [...tools.filter((one) => !one.includes('.reports')),
@@ -6422,6 +6800,8 @@ function aboveSetup(name = 'step-above') {
   const artifacts = path.join(above, 'qory-artifacts');
   fs.mkdirSync(path.join(artifacts, STEP_DIR), { recursive: true });
   fs.symlinkSync(path.join(artifacts, STEP_DIR), path.join(artifacts, 'link'));
+  // A link next to the folder above, to the artifact folder, for a wildcard that matches it.
+  fs.symlinkSync(artifacts, `${above}-link`);
   const call = (command) => decide({ input: bashAs(command, 'implementer'), env, locked,
     root: WORK, runFolder: artifacts, script: SESSION_SCRIPT, runtime: 'claude' });
   return { above, artifacts, call };
@@ -6491,10 +6871,9 @@ test('a glob below a folder named with [ reaches the step reports and .reports',
 test('a copy or a move of a named file into a folder above the artifact folder passes', () => {
   const { above, artifacts, call } = aboveSetup();
   for (const command of [`mv a ${above}`, `mv a b ${above}/`, `mv -f -- a ${above}`,
-    `mv -t ${above} a`, `mv --target-directory=${above} a`, `ls | xargs mv -t ${above}`,
+    `mv -t ${above} a`, `mv --target-directory=${above} a`,
     `sudo mv *.ts ${above}`, `cp a ${above}`, `cp -R src ${above}/`, `cp a ${above}/../step-abov*`,
     `install -m 644 a ${above}`, `ln -s a ${above}/`, `rsync -a src ${above}/`,
-    `find src -exec cp -R {} ${above} \\;`, `find src -exec mv -t ${above} {} +`,
     `mv -f -t ${above} a`, `mv -S .b a ${above}`, `mv a ${above}/../step-abov*`,
     `mv --verbose --target-directory=${above} a`, `mv --no-clobber -t ${above} a`,
     `mv --strip-trailing-slashes -t ${above} a`,
@@ -6506,8 +6885,22 @@ test('a copy or a move of a named file into a folder above the artifact folder p
     `mv a ${artifacts} 2>/dev/null`, `mv a ${above} 2>&1 >/dev/null`, `mv a ${above} 2>"$log"`,
     `mv a ${above} 2> "err.log"`, `mv a ${above} > 'x.log'`, `mv a ${above} 2>&1 > /dev/null`,
     // A file of another name moves into the artifact folder, as a copy of it does.
-    `mv a ${artifacts}`, `mv a.md b.md ${artifacts}/`, `cp a ${artifacts}`]) {
+    `mv a ${artifacts}`, `mv a.md b.md ${artifacts}/`, `cp a ${artifacts}`,
+    // The guard reads these moves of a named file: after if or while, before a comment, with
+    // a quoted redirect file, with -t in a group of options, in sh -c, and as a subcommand.
+    `if mv a ${above}; then echo x; fi`, `while mv a ${above}; do :; done`,
+    `mv a ${above} # a note`, `mv a ${above} > "a b"`, `mv -vt ${above} a`, `mv -t${above} a`,
+    `sh -c 'mv a ${above}'`, `git mv a ${above}`, `mv a ${above} 2>&1 > "a b"`,
+    `mv a ${above} 2>&1 >"$log"`, `gmv a ${above}`, `gcp a ${above}`, `ditto a ${artifacts}/x`,
+    `cp -vt ${above} a`, `ditto -c -k src ${above}/a.zip`]) {
     assert.equal(call(command), null, command);
+  }
+  // The same forms with the artifact folder or the step reports as the source are denied.
+  for (const command of [`if mv ${artifacts} /x; then echo x; fi`,
+    `while mv ${artifacts} /x; do :; done`, `mv ${artifacts} /x # a note`,
+    `mv ${artifacts} /x > "a b"`, `mv -vt /x ${artifacts}`, `git mv ${artifacts} /x`,
+    `mv ${artifacts} /x 2>&1 > "a b"`, `gmv ${artifacts} /x`]) {
+    firstLine(call(command), STEP_KEPT);
   }
   // A move or a removal of the folder or of one above it, and a write in .step-reports.
   for (const command of [`mv ${artifacts} /x`, `mv -t /x ${artifacts}`, `mv ${above} /x`,
@@ -6532,6 +6925,15 @@ test('a copy or a move of a named file into a folder above the artifact folder p
     `ln -s "$f" ${above}/`, `rsync -a src/ ${above}/`, `rsync -a "$f" ${above}`,
     `mv -f -- "$f" ${above}`, `mv src/. ${above}`, `cp -R qory-artifacts ${above}`,
     `cp -R src/. ${above} 2>/dev/null`, `rsync -a src/ ${above}/ > log.txt`,
+    // A ; after a backslash that a backslash escapes ends the echo, and the copy runs.
+    `echo a\\\\; cp -R src/. ${above}`,
+    // A long option with no value takes no word: --partial of rsync is no --partial-dir, and
+    // --strip of install is no --strip-program. -S of BSD install takes no value either.
+    `rsync -a --partial src/ ${above}/`, `rsync -a --backup src/ ${above}/`,
+    `rsync -a --compress src/ ${above}/`, `rsync -a --checksum src/ ${above}/`,
+    `install --strip "$f" ${above}`, `install -S "$f" ${above}`,
+    // GNU cp reads --suf as --suffix, which takes the next word, after the destination too.
+    `cp -R src/. ${above} --suf x`,
     // The forms that the docs list as denied, with .step-reports or a link to it as the source.
     ...[`${artifacts}/.step-reports`, `${artifacts}/link`].flatMap((source) => [
       `sh -c 'mv ${source} /x'`, `find ${source}/ -exec mv {} /x \\;`,
@@ -6539,20 +6941,37 @@ test('a copy or a move of a named file into a folder above the artifact folder p
       `mv ${source}/x /x 2>&1 >"$log"`]),
     `mv a ${artifacts} > "a;b" /x`, `mv a ${artifacts} <(echo) /x`, `mv a ${artifacts} \`ls\``,
     `mv a ${artifacts} >\\; /x`,
+    // The other names of cp, mv and install, ditto, which copies the contents of a folder, the
+    // sources that find and xargs add, a copy after a copy of a stream, a copy of . or .., and
+    // -t in a group of options or as a start of --target-directory.
+    `gcp -R src/. ${above}`, `gcp --parents qory-artifacts/.step-report?/x.json ${above}`,
+    `/opt/homebrew/bin/gcp -R stage/. ${above}`, `ginstall -m 644 "$f" ${above}`,
+    `gmv src/. ${artifacts}`, `gln -s "$f" ${above}/`, `ditto stage ${above}`,
+    `ditto src ${artifacts}`, `ditto --keepParent src ${above}`,
+    `find src -exec cp -R {} ${above} \\;`, `find src -exec mv -t ${above} {} +`,
+    `gfind src -exec gcp -R {} ${above} \\;`, `ls | xargs mv -t ${above}`,
+    `ls | xargs cp -R -t ${above}`, `ls | xargs -I{} cp -R {} ${above}`,
+    `cp -R src/. /x 2>&1 ${above}`, `cp -R src/x . <&3 ${above}`, `cp -R . ${above}`,
+    `cp -R .. ${above}`, `cp -R src/.. ${above}`, `cp -Rt ${above} stage/.`,
+    `cp -at ${above} stage/.`, `cp -Rt${above} stage/.`, `cp --target=${above} -R stage/.`,
+    `cp --t ${above} -R stage/.`, `cp -R --target ${above} stage/.`,
+    `install -t ${above} -m 644 "$f"`,
+    // A copy after if, while or until, which the guard reads as the command after them.
+    `if cp -R src/. ${above}; then :; fi`, `while gcp -R stage/. ${above}; do :; done`,
+    `until ! cp -R . ${above}; do :; done`,
+    // A wildcard that matches a link to the artifact folder or to the step reports.
+    `cp x ${path.join(path.dirname(above), `${path.basename(above)}-lin?`)}/.step-report?/`,
+    `cp -R src/. ${path.join(path.dirname(above), `${path.basename(above)}-l*`)}/.step*`,
+    `cp x ${artifacts}/lin?/`, `cp -R src/. ${above}/qory-*/lin*`,
     `mv -T a ${artifacts}`, `mv a ${artifacts} -S .b`, `sh -c 'mv ${artifacts} /x'`,
     `cp a ${artifacts}/.step-reports/x`, `mv x ${artifacts}/.step-reports/`,
     `rsync -a src/ ${artifacts}/.step-reports/`, `mv x ${artifacts}/link`,
     `cp x ${artifacts}/link/`, `mv x ${artifacts}/.step*`, `cp -R src/. ${artifacts}`,
     `cp -R src/. ${above}/q*`, `mv src/. ${artifacts}`, `mv "$f" ${artifacts}`]) {
+    assert.ok(typeof call(command) === 'string', command);
     firstLine(call(command), STEP_KEPT);
   }
   assert.ok(call(`mv a ${artifacts} 2>"&1" /x`));
-  // These moves are denied, since the guard reads if or while as the command, and the words of
-  // a comment or of a quoted file with a space as paths of the move.
-  for (const command of [`if mv a ${above}; then echo x; fi`, `while mv a ${above}; do :; done`,
-    `mv a ${above} # a note`, `mv a ${above} > "a b"`]) {
-    firstLine(call(command), STEP_KEPT);
-  }
   // The destination of a move still counts for .qory/build/.
   firstLine(call('mv src/a .'), 'Leave .qory/build/ as it is');
 });
@@ -7321,7 +7740,7 @@ test('each hook command of the five runtimes starts node through env -u of the s
   }
 });
 
-test('Gemini CLI settings list excludedEnvVars and clear the 22 names in each hook', () => {
+test('Gemini CLI settings list excludedEnvVars and clear the 25 names in each hook', () => {
   const settings = JSON.parse(fs.readFileSync(path.join(MODULES,
     'core/settings/gemini/settings.json'), 'utf8'));
   assert.deepEqual(settings.advanced.excludedEnvVars,
@@ -7335,9 +7754,32 @@ test('Gemini CLI settings list excludedEnvVars and clear the 22 names in each ho
       DYLD_LIBRARY_PATH: '', DYLD_FRAMEWORK_PATH: '', DYLD_FALLBACK_LIBRARY_PATH: '',
       DYLD_FALLBACK_FRAMEWORK_PATH: '', DYLD_IMAGE_SUFFIX: '', DYLD_VERSIONED_LIBRARY_PATH: '',
       DYLD_VERSIONED_FRAMEWORK_PATH: '', DYLD_SHARED_REGION: '', DYLD_SHARED_CACHE_DIR: '',
-      DYLD_ROOT_PATH: '', DYLD_OVERLAY_PATH: '', DYLD_PRINT_TO_FILE: '' }, hook.name);
+      DYLD_ROOT_PATH: '', DYLD_OVERLAY_PATH: '', DYLD_PRINT_TO_FILE: '', DYLD_SKIP_MAIN: '',
+      DYLD_CLOSURE_DIR: '', DYLD_FORCE_PLATFORM: '' }, hook.name);
   }
 });
+
+// On Linux, the loader reads an empty LD_PRELOAD, LD_AUDIT or LD_LIBRARY_PATH as no library and
+// no folder, so the hook still starts with the env of its settings; macOS has no such names.
+test('on Linux, each hook of Gemini CLI starts bash and node with the empty names of its env',
+  { skip: process.platform !== 'linux' && 'the LD_ names are read on Linux only' }, () => {
+    const settings = JSON.parse(fs.readFileSync(path.join(MODULES,
+      'core/settings/gemini/settings.json'), 'utf8'));
+    const home = harnessHome();
+    const work = next('gemini-env');
+    fs.mkdirSync(path.join(work, '.reports'), { recursive: true });
+    const hook = settings.hooks.BeforeTool[0].hooks[0];
+    for (const name of ['LD_PRELOAD', 'LD_AUDIT', 'LD_LIBRARY_PATH']) {
+      assert.equal(hook.env[name], '', name);
+    }
+    const input = JSON.stringify({ tool_name: 'write_file', cwd: work,
+      tool_input: { file_path: path.join(work, '.reports', 'x.json'), content: '{}' } });
+    const ran = childProcess.spawnSync('bash', ['-c', hook.command], { input, cwd: work,
+      encoding: 'utf8', timeout: 30000,
+      env: { ...process.env, QORY_RUN_ID: 'run-1', QORY_HARNESS_HOME: home, ...hook.env } });
+    assert.equal(ran.status, 0, ran.stderr);
+    assert.equal(JSON.parse(ran.stdout).decision, 'deny', ran.stdout);
+  });
 
 test('a preload in NODE_OPTIONS loads in a registered hook command only without /usr/bin/env -u', () => {
   const home = harnessHome();
@@ -7692,4 +8134,112 @@ test('Gemini CLI 0.68.0 runs a registered hook with no preload and no BASH_ENV f
 
 test('the checks that wait for a clock of the guard', { concurrency: true }, async (t) => {
   await Promise.all(waited.map(([name, fn]) => t.test(name, fn)));
+});
+
+// scopedSetup returns a run with an agent file of walkthrough-writer in a harness home, with a
+// writes key that lists walkthrough.md, and a Codex role of that agent.
+function scopedSetup() {
+  const home = next('scoped-home');
+  const runFolder = next('scoped-artifacts');
+  fs.mkdirSync(runFolder);
+  fs.mkdirSync(path.join(home, 'modules', 'factory', 'agents'), { recursive: true });
+  fs.mkdirSync(path.join(home, 'codex', 'agents'), { recursive: true });
+  fs.writeFileSync(path.join(home, 'modules', 'factory', 'agents', 'walkthrough-writer.md'),
+    '---\nname: walkthrough-writer\ntools: Read, Write\nwrites: walkthrough.md\n---\n\nx\n');
+  fs.writeFileSync(path.join(home, 'modules', 'factory', 'agents', 'implementer.md'),
+    '---\nname: implementer\ntools: Read, Write, Bash\n---\n\nx\n');
+  fs.writeFileSync(path.join(home, 'codex', 'agents', 'walkthrough-writer.toml'),
+    'name = "walkthrough-writer"\n');
+  const env = { ...RUN, QORY_HARNESS_HOME: home };
+  const call = (input) => decide({ input, env, locked, root: WORK, runFolder,
+    runtime: input.turn_id ? 'codex' : 'claude' });
+  return { home, runFolder, call };
+}
+
+const SCOPED_START = 'Write only walkthrough.md in the artifact folder, with Write or apply_patch.';
+const SCOPED_SHELL_START = 'Run only read commands, such as cat or ls, and write walkthrough.md ' +
+  'with Write or apply_patch.';
+const WALKER = 'harness:walkthrough-writer';
+
+test('an agent whose file has a writes key writes those files of the artifact folder only', () => {
+  const { runFolder, call } = scopedSetup();
+  const walkthrough = path.join(runFolder, 'walkthrough.md');
+  assert.equal(call(writeAs(walkthrough, WALKER)), null);
+  assert.equal(call(codex('apply_patch', patch(walkthrough), 'walkthrough-writer')), null);
+  for (const file of [path.join(runFolder, 'notes.md'), path.join(WORK, 'src', 'a.ts'),
+    path.join(runFolder, 'sub', 'walkthrough.md')]) {
+    firstLine(call(writeAs(file, WALKER)), SCOPED_START);
+    firstLine(call(codex('apply_patch', patch(file), 'walkthrough-writer')), SCOPED_START);
+  }
+  // Each file tool of Claude Code writes the listed file only.
+  for (const [tool, args] of [['Edit', { old_string: 'a', new_string: 'b' }],
+    ['MultiEdit', { edits: [] }]]) {
+    assert.equal(call(claude(tool, { file_path: walkthrough, ...args }, WALKER)), null, tool);
+    firstLine(call(claude(tool, { file_path: path.join(runFolder, 'notes.md'), ...args },
+      WALKER)), SCOPED_START);
+  }
+  firstLine(call(claude('NotebookEdit', { notebook_path: path.join(runFolder, 'a.ipynb'),
+    new_source: 'x' }, WALKER)), SCOPED_START);
+  // On Codex, apply_patch in the shell is a shell command, and the agent starts no agent.
+  firstLine(call(codex('Bash', { command: `apply_patch <<'EOF'\n${patch(walkthrough).command}EOF` },
+    'walkthrough-writer')), SCOPED_SHELL_START);
+  firstLine(call(codex('spawn_agent', { message: 'x' }, 'walkthrough-writer')),
+    'Start no agent');
+  // A link at the name, or a second hard link of the file, writes another file.
+  const elsewhere = next('scoped-target');
+  fs.writeFileSync(elsewhere, 'x');
+  fs.symlinkSync(elsewhere, walkthrough);
+  firstLine(call(writeAs(walkthrough, WALKER)), SCOPED_START);
+  fs.unlinkSync(walkthrough);
+  fs.writeFileSync(walkthrough, 'x');
+  assert.equal(call(writeAs(walkthrough, WALKER)), null);
+  fs.linkSync(walkthrough, `${elsewhere}-2`);
+  firstLine(call(writeAs(walkthrough, WALKER)), SCOPED_START);
+  // A shell command only reads, and the agent starts no agent.
+  assert.equal(call(bashAs('cat README.md', WALKER)), null);
+  firstLine(call(bashAs(`echo x > ${path.join(runFolder, 'notes.md')}`, WALKER)),
+    SCOPED_SHELL_START);
+  firstLine(call(claude('Agent', { subagent_type: 'general-purpose', prompt: 'x' }, WALKER)),
+    'Start no agent');
+  // An agent with no writes key, and an agent of the project with the same name, have no scope.
+  const notes = path.join(runFolder, 'notes.md');
+  const other = call(writeAs(notes, 'harness:implementer'));
+  assert.ok(other === null || !other.startsWith(SCOPED_START), other);
+  const project = call(writeAs(notes, 'walkthrough-writer'));
+  assert.ok(project === null || !project.startsWith(SCOPED_START), project);
+});
+
+test('a deny of an agent with a long writes key keeps its first line within 100 characters',
+  () => {
+    const { home, runFolder, call } = scopedSetup();
+    const files = ['acceptance-walkthrough.md', 'release-notes-draft.md', 'screens/before.md',
+      'screens/after.md'];
+    fs.writeFileSync(path.join(home, 'modules', 'factory', 'agents', 'walkthrough-writer.md'),
+      `---\nname: walkthrough-writer\ntools: Read, Write\nwrites: [${files.join(', ')}]\n---\n`);
+    const write = call(writeAs(path.join(runFolder, 'notes.md'), WALKER));
+    const shell = call(bashAs(`echo x > ${path.join(runFolder, 'notes.md')}`, WALKER));
+    firstLine(write, 'Write only the files that your agent file lists under writes, with Write');
+    firstLine(shell, 'Run only read commands, and write the files under writes with Write or ' +
+      'apply_patch.');
+    for (const text of [write, shell]) {
+      assert.ok(text.split('\n')[1].startsWith(`The writes key lists ${files.join(', ')}, `),
+        text);
+    }
+    // A listed file passes.
+    assert.equal(call(writeAs(path.join(runFolder, 'screens', 'after.md'), WALKER)), null);
+  });
+
+test('the agent file of walkthrough-writer lists walkthrough.md in its writes key', () => {
+  assert.deepEqual(steps.writesOf(path.join(MODULES, '..'), 'walkthrough-writer', WORK),
+    ['walkthrough.md']);
+  // A key with a path that leaves the artifact folder lists no file.
+  const home = next('scoped-bad');
+  fs.mkdirSync(path.join(home, 'modules', 'a', 'agents'), { recursive: true });
+  for (const [value, want] of [['../x.md', []], ['/tmp/x.md', []], ['a//b.md', []],
+    ['[a.md, b/c.md]', ['a.md', 'b/c.md']], ['', []]]) {
+    fs.writeFileSync(path.join(home, 'modules', 'a', 'agents', 'w.md'),
+      `---\nname: w\nwrites: ${value}\n---\n`);
+    assert.deepEqual(steps.writesOf(home, 'w', WORK), want, value);
+  }
+  assert.equal(steps.writesOf(home, 'none', WORK), null);
 });

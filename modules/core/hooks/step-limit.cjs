@@ -86,37 +86,64 @@ function filesOf(root, input) {
 // in the real folder of the home, below root, where tool-guard.cjs denies each write; else
 // an agent could edit its `tools` key.
 function readOnly(home, agentType, runtime, root) {
-  if (typeof home !== 'string' || home === '') return false;
   if (typeof agentType !== 'string' || agentType === '') return false;
   if (runtime !== 'claude' || !agentType.startsWith(PLUGIN)) return false;
   const name = agentType.slice(PLUGIN.length);
-  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(name)) return false;
+  const front = agentFront(home, name, root);
+  const tools = front && listOf(front, 'tools');
+  return Boolean(tools && tools.length) && !tools.some((one) => WRITING.has(one) &&
+    !(one === 'Write' && STEP_REVIEWERS.has(name)));
+}
+
+// agentFront returns the front matter of the file of the agent name under
+// <home>/modules/*/agents/, in the first module in name order that has the file, or null: for
+// no home, a name that is no agent name, no file, no front matter, or a file that an agent
+// could change, as guarded reads it.
+function agentFront(home, name, root) {
+  if (typeof home !== 'string' || home === '') return null;
+  if (typeof name !== 'string' || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(name)) return null;
   let modules;
   try {
     modules = fs.readdirSync(path.join(home, 'modules')).sort();
   } catch {
-    return false;
+    return null;
   }
   for (const module of modules) {
+    const file = path.join(home, 'modules', module, 'agents', `${name}.md`);
     let text;
     try {
-      text = fs.readFileSync(path.join(home, 'modules', module, 'agents', `${name}.md`), 'utf8');
+      text = fs.readFileSync(file, 'utf8');
     } catch {
       continue;
     }
-    if (!guarded(home, path.join(home, 'modules', module, 'agents', `${name}.md`), root)) {
-      return false;
-    }
-    const front = /^﻿?---\r?\n([\s\S]*?)\r?\n---/.exec(text);
-    const tools = front && toolsOf(front[1]);
-    return Boolean(tools && tools.length) && !tools.some((one) => WRITING.has(one) &&
-      !(one === 'Write' && STEP_REVIEWERS.has(name)));
+    if (!guarded(home, file, root)) return null;
+    const front = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text);
+    return front ? front[1] : null;
   }
-  return false;
+  return null;
 }
 
-// guarded reports whether an agent cannot change file, the file of an agent under home: home
-// and file lie outside root, or file lies in homeBelow(home, root).
+// writesOf returns the files that the `writes` key of the file of the agent name lists, as
+// agentFront finds the file, each a path below the artifact folder, or null with no file or
+// no key. A key with no file, or a file with a part that is empty, . or .., or a path that
+// starts with /, lists that the agent writes no file at all: an empty list.
+function writesOf(home, name, root) {
+  const front = agentFront(home, name, root);
+  const files = front && listOf(front, 'writes');
+  if (!files) return null;
+  const plain = (file) => !path.isAbsolute(file) &&
+    file.split(/[\\/]/).every((part) => part !== '' && part !== '.' && part !== '..');
+  return files.every(plain) ? files : [];
+}
+
+// guarded reports whether the guard keeps file, the file of an agent under home, from a
+// change through the home: file lies in homeBelow(home, root), or its real path lies outside
+// root, the working folder, with home also outside root or below it. qory links each module
+// of a home to its source, so in a home below root the file of an agent is the file of the
+// source, outside root, and tool-guard.cjs denies a write through the link. A file whose real
+// path lies in root outside the home, as a module source that is the checkout, is no file
+// that the guard keeps: no limit reads it, since a session can write what its user can, and
+// a limit read from it would add no boundary.
 function guarded(home, file, root) {
   const inside = (full) => typeof root === 'string' && root !== '' &&
     (full === root || full.startsWith(`${root}${path.sep}`));
@@ -127,7 +154,7 @@ function guarded(home, file, root) {
     return false;
   }
   const denied = homeBelow(home, root);
-  if (denied) return real.startsWith(`${denied}${path.sep}`);
+  if (denied) return real.startsWith(`${denied}${path.sep}`) || !inside(real);
   return !inside(real) && !inside(path.resolve(home));
 }
 
@@ -146,14 +173,14 @@ function homeBelow(home, root) {
   return real === root || real.startsWith(`${root}${path.sep}`) ? real : null;
 }
 
-// toolsOf returns the tools that the `tools` key of front matter lists, or null with no key:
+// listOf returns the items that the key of front matter lists, or null with no key, as in
 // `tools: Read, Grep`, `tools: [Read, Grep]`, or `tools:` with `- Read` on each line after.
-function toolsOf(front) {
+function listOf(front, key) {
   const lines = front.split(/\r?\n/);
-  const at = lines.findIndex((line) => /^tools:/.test(line));
+  const at = lines.findIndex((line) => line.startsWith(`${key}:`));
   if (at < 0) return null;
   const strip = (one) => one.trim().replace(/^['"]|['"]$/g, '');
-  const inline = lines[at].slice('tools:'.length).replace(/#.*$/, '').trim();
+  const inline = lines[at].slice(key.length + 1).replace(/#.*$/, '').trim();
   if (inline !== '') {
     return inline.replace(/^\[|\]$/g, '').split(',').map(strip).filter(Boolean);
   }
@@ -362,6 +389,6 @@ function clear(root, session) {
   }
 }
 
-module.exports = { LIMIT, REASON, UNWRITABLE, STEP_REVIEWERS, readOnly, limited, endStep,
+module.exports = { LIMIT, REASON, UNWRITABLE, STEP_REVIEWERS, readOnly, writesOf, limited, endStep,
   stepWithoutCalls, appendCall, takeCalls, appendDenied, takeDenied, clear, folderOf, rootOf,
   homeBelow };

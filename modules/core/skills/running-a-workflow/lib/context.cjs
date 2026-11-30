@@ -480,5 +480,5 @@ function baseVersions(index, runs) {
 
 module.exports = {
   BadQuestions, Context, DESTINATION_ID, HARNESS_REPORT, baseVersions, counts,
-  inputsDestinations, lacks, withdrawn,
+  inputsDestinations, lacks, readObject, withdrawn,
 };

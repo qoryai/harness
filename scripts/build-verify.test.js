@@ -156,9 +156,9 @@ App address: \`http://localhost:3000/\`
 | full | \`npm test\` | \`reports/junit.xml\` | found: \`package.json:12\` |
 | locked | \`npm test -- tests/acceptance\` | \`reports/junit.xml\` | repository: \`qory.yaml\` |
 | lint | none | none | The storefront has no linter. |
-| types | \`npx tsc --noEmit\` | none | module: typescript |
+| types | \`npx tsc --noEmit\` | none | found: \`package.json:9\` |
 | build | none | none | \`package.json\` has no build script. |
-| serve | \`npm run dev\` | none | module: typescript |
+| serve | \`npm run dev\` | none | found: \`package.json:6\` |
 `;
 
 const section = (title) => `## ${title}\n\nNone.\n`;
@@ -629,7 +629,7 @@ test('process.yaml lists the eight custom types of Build and Verify last, with t
   // The standard types stay listed by name alone.
   const yaml = fs.readFileSync(PROCESS, 'utf8');
   for (const name of ['acceptance-criteria', 'verification', 'screenshot', 'demo-video',
-    'walkthrough']) {
+    'walkthrough', 'questions']) {
     assert.match(yaml, new RegExp(`\\n  - name: ${name}\\n  - name: `));
   }
 });
@@ -645,9 +645,12 @@ test('process.yaml declares the track standard, and Explore\'s gate offers it al
     '- id: standard name: Standard description: >- Shape writes a spec and acceptance ' +
     'criteria. Build then plans, tests and reviews the change in up to 3 rounds.');
   const gates = yaml.split('\n').filter((line) => /^ {6}gate: /.test(line));
+  // Build's gate has kind none: Qory Apiary records its approval with no member.
   assert.deepEqual(gates, [
     '      gate: {kind: person, approvers: members, tracks: [standard]}',
-    ...Array(4).fill('      gate: {kind: person, approvers: members}'),
+    '      gate: {kind: person, approvers: members}',
+    '      gate: {kind: none}',
+    ...Array(2).fill('      gate: {kind: person, approvers: members}'),
   ]);
 });
 
@@ -738,10 +741,47 @@ test('both copies of the build-ledger schema take a reply of a fix, and reject a
   }
 });
 
+// types returns the type of each input and output in text, a part of a stage.
+const types = (text) => [...text.matchAll(/^\s+- type: ([a-z-]+)$/gm)].map((one) => one[1]);
+
+// stagesOf returns the text of each stage of the template yaml, by the stage's name.
+function stagesOf(yaml) {
+  const stages = yaml.slice(yaml.indexOf('\n  stages:\n'), yaml.indexOf('\nartifact_types:\n'));
+  return Object.fromEntries(stages.split(/\n    - id: /).slice(1)
+    .map((block) => [/^      name: (.+)$/m.exec(block)[1], `    - id: ${block}\n`]));
+}
+
+test('Verify runs its two workflows in one run, on outputs of the stages before it', () => {
+  const { Explore, Shape, Build, Verify } = stagesOf(fs.readFileSync(PROCESS, 'utf8'));
+  const text = [
+    'Agents record each demo scenario as a demo video or pictures on the approved commit.',
+    'They run the acceptance checks from Build, which only a member can change. Then they',
+    'give each acceptance criterion a state: Met or Not met. A criterion that is not met',
+    'returns the work item to Build, at most 2 times. The stage changes no code. It ends',
+    'with the verification and the recorded demos.'].map((line) => `        ${line}\n`).join('');
+  // A save in Qory Apiary fails for a description of more than 500 characters.
+  assert.ok(text.replace(/\s+/g, ' ').trim().length <= 500);
+  const item = (required) => (type) => `        - type: ${type}\n          required: ${required}\n`;
+  const inputs = [...['pull-request', 'spec', 'acceptance-criteria'].map(item(true)),
+    ...['acceptance-lock', 'build-ledger', 'build-plan', 'demo-scenarios', 'demo-script']
+      .map(item(false))].join('');
+  const outputs = [item(true)('verification'), ...['demo-evidence', 'demo-video', 'screenshot',
+    'walkthrough'].map(item(false))].join('');
+  assert.equal(Verify, '    - id: st_m1mqbeywdg\n      name: Verify\n' +
+    `      description: >-\n${text}      shared_run: true\n      inputs:\n${inputs}      sequence:\n` +
+    '        - workflow: capture-demos\n          when: {input: demo-scenarios}\n' +
+    '        - workflow: verify-a-ticket\n          return: {stage: st_6ns22c4pav, limit: 2}\n' +
+    `      outputs:\n${outputs}      gate: {kind: person, approvers: members}\n`);
+  // Each input is an output of an earlier stage, and the return is to an earlier stage.
+  const earlier = [Explore, Shape, Build].flatMap((stage) =>
+    types(stage.slice(stage.indexOf('\n      outputs:'))));
+  assert.deepEqual(types(inputs).filter((type) => !earlier.includes(type)), []);
+  assert.ok(Build.startsWith('    - id: st_6ns22c4pav\n'));
+});
+
 test('each type that a stage names has an entry in artifact_types, proposal by name only', () => {
   const yaml = fs.readFileSync(PROCESS, 'utf8');
-  const stages = yaml.slice(0, yaml.indexOf('\nartifact_types:\n'));
-  const named = new Set([...stages.matchAll(/^\s+- type: ([a-z-]+)$/gm)].map((one) => one[1]));
+  const named = new Set(Object.values(stagesOf(yaml)).flatMap(types));
   const entries = artifactEntries();
   const listed = new Set(entries.map((entry) => entry.name));
   assert.deepEqual([...named].filter((name) => !listed.has(name)), []);
@@ -1141,6 +1181,200 @@ test('process.yaml has no submit step, lists pull-request as an output of Build'
   assert.equal(entry.base_view, 'structured');
 });
 
+// Build runs as one run: a save of a stage with shared_run: true fails in Qory Apiary when its
+// entries mix access levels other than read beside write, or differ in machine type.
+test('process.yaml runs Build as one shared run of its four workflows, with the gate none', () => {
+  const yaml = fs.readFileSync(PROCESS, 'utf8');
+  const from = yaml.indexOf('    - id: st_6ns22c4pav\n');
+  const build = yaml.slice(from, yaml.indexOf('    - id: st_m1mqbeywdg\n'));
+  const keys = build.slice(build.indexOf('      shared_run:'));
+  assert.equal(keys, [
+    '      shared_run: true',
+    '      inputs:',
+    ...['proposal', 'spec', 'acceptance-criteria'].flatMap((type) =>
+      [`        - type: ${type}`, '          required: true']),
+    '        - type: demo-scenarios', '          required: false',
+    '      sequence:',
+    '        - workflow: plan-the-build',
+    '        - workflow: write-acceptance-checks',
+    '        - loop:',
+    '            rounds: 3',
+    '            body:',
+    '              - workflow: implement-changes',
+    '              - workflow: review-changes',
+    '      outputs:',
+    ...[['pull-request', true], ['questions', false], ['build-report', true],
+      ['build-plan', false], ['acceptance-lock', false], ['build-ledger', false],
+      ['demo-script', false]].flatMap(([type, required]) =>
+      [`        - type: ${type}`, `          required: ${required}`]),
+    '      gate: {kind: none}',
+    '',
+  ].join('\n'));
+  // No entry sets machine, so every entry runs on the process's machine type.
+  assert.doesNotMatch(build, /machine:/);
+  const stack = fs.readFileSync(path.join(__dirname, '../stacks/software/qory-stack.yaml'),
+    'utf8');
+  const levels = ['plan-the-build', 'write-acceptance-checks', 'implement-changes',
+    'review-changes'].map((name) => {
+    const entry = new RegExp(`\\n {2}${name}: \\{[^}\\n]*access: ([a-z-]+)`).exec(stack);
+    assert.ok(entry, name);
+    return entry[1];
+  });
+  assert.deepEqual(levels, ['write', 'write', 'write', 'read']);
+});
+
+// ---- Build's stage on a qory stub ---------------------------------------------------------
+
+const { stageOf, workItem, store, runStage } = require('./stage-runner.cjs');
+
+// The types that each workflow of Build stores in a clean run.
+const BUILD_PUSHES = {
+  'plan-the-build': ['build-plan', 'build-ledger'],
+  'write-acceptance-checks': ['acceptance-lock'],
+  'implement-changes': ['build-ledger', 'pull-request', 'build-report'],
+  'review-changes': [],
+};
+
+// buildStub returns a qory stub for Build: review-changes records the next verdict of
+// reviews, passed when none is left; implement-changes records none, as with judges: false;
+// the other two record passed. No run stores a type of skip.
+function buildStub(reviews = [], skip = []) {
+  const left = [...reviews];
+  return (workflow) => {
+    const push = BUILD_PUSHES[workflow].filter((type) => !skip.includes(type));
+    if (workflow === 'review-changes') return { verdict: left.shift() || 'passed', push };
+    return { verdict: workflow === 'implement-changes' ? null : 'passed', push };
+  };
+}
+
+// A work item after Shape's gate, and the runs of a result, with the round of each loop run.
+const shaped = () => workItem({ proposal: 1, spec: 1, 'acceptance-criteria': 1 });
+const runsOf = (result) => result.runs.map(({ workflow, round }) =>
+  (round ? `${workflow} ${round}` : workflow));
+const ROUND = (n) => [`implement-changes ${n}`, `review-changes ${n}`];
+const PLANNED = ['plan-the-build', 'write-acceptance-checks'];
+
+// Each of the two workflows reads in its session what is due, with `checks.cjs changes` and
+// the build ledger. An entry with a condition on the criteria would not start on a run that
+// has work for it and no new version of the criteria: a new version of the spec on a work
+// item with no acceptance lock, whose `spec.md` is a file of the step `plan`.
+test('Build on a qory stub: the plan and the checks have no condition, before the loop', () => {
+  const build = stageOf('Build');
+  assert.deepEqual(build.sequence.slice(0, 2), PLANNED.map((workflow) => ({ workflow })));
+  assert.deepEqual(Object.keys(build.sequence[2]), ['loop']);
+  const item = shaped();
+  assert.deepEqual(runsOf(runStage(build, item, buildStub())), [...PLANNED, ...ROUND(1)]);
+  // Build again on the same criteria, as after a return from Verify: neither entry is passed
+  // over. A session that finds nothing due ends passed and stores no version, and the loop
+  // follows.
+  const idle = (workflow) => (PLANNED.includes(workflow) ? { verdict: 'passed', push: [] }
+    : buildStub()(workflow));
+  const again = runStage(build, item, idle);
+  assert.deepEqual([runsOf(again), again.end], [[...PLANNED, ...ROUND(1)], 'approved']);
+  // A session of the plan that records no verdict stops the stage before the checks start.
+  const silent = runStage(build, item, (workflow) => (workflow === PLANNED[0] ? {}
+    : buildStub()(workflow)));
+  assert.deepEqual([runsOf(silent), silent.end, silent.cause],
+    [[PLANNED[0]], 'escalated', 'run_stopped']);
+});
+
+test('Build on a qory stub: the loop runs at most 3 rounds and ends after a clean review', () => {
+  const build = stageOf('Build');
+  const run = (reviews) => runStage(build, shaped(), buildStub(reviews));
+  const clean = run([]);
+  assert.deepEqual(runsOf(clean), [...PLANNED, ...ROUND(1)]);
+  assert.equal(clean.end, 'approved');
+  const third = run(['changes-requested', 'changes-requested']);
+  assert.deepEqual(runsOf(third), [...PLANNED, ...ROUND(1), ...ROUND(2), ...ROUND(3)]);
+  assert.equal(third.end, 'approved');
+  const over = run(Array(3).fill('changes-requested'));
+  assert.deepEqual(runsOf(over), [...PLANNED, ...ROUND(1), ...ROUND(2), ...ROUND(3)]);
+  assert.deepEqual([over.end, over.cause], ['escalated', 'round_limit']);
+});
+
+test('Build on a qory stub: the gate is none, and the outputs are as declared', () => {
+  const build = stageOf('Build');
+  assert.equal(build.shared_run, true);
+  assert.deepEqual(build.gate, { kind: 'none' });
+  assert.deepEqual(build.outputs.map(({ type, required }) => [type, required]), [
+    ['pull-request', true], ['questions', false], ['build-report', true],
+    ['build-plan', false], ['acceptance-lock', false], ['build-ledger', false],
+    ['demo-script', false]]);
+  // A clean build that asks no question is approved with no member.
+  const clean = runStage(build, shaped(), buildStub());
+  assert.deepEqual([clean.end, clean.automatic], ['approved', true]);
+  // A required output that no run stores runs the loop again, until its limit.
+  for (const type of ['pull-request', 'build-report']) {
+    const gap = runStage(build, shaped(), buildStub([], [type]));
+    assert.deepEqual(runsOf(gap), [...PLANNED, ...ROUND(1), ...ROUND(2), ...ROUND(3)], type);
+    assert.deepEqual([gap.end, gap.cause, gap.gaps], ['escalated', 'round_limit', [type]]);
+  }
+  // Build waits for each required input of Shape and Explore, and runs nothing before.
+  for (const type of ['proposal', 'spec', 'acceptance-criteria']) {
+    const item = workItem(Object.fromEntries(['proposal', 'spec', 'acceptance-criteria']
+      .filter((one) => one !== type).map((one) => [one, 1])));
+    assert.deepEqual(runStage(build, item, buildStub()), { runs: [], end: 'waiting_inputs' },
+      type);
+  }
+});
+
+test('stage-runner: the rules that Build does not reach, and the keys that it cannot run', () => {
+  const stage = (sequence, more = {}) => ({ name: 'S', sequence, gate: { kind: 'person' },
+    ...more });
+  const ring = { loop: { rounds: 2, body: [{ workflow: 'a' }, { workflow: 'b' }] } };
+  const stub = (verdicts) => (workflow) => ({ verdict: verdicts[workflow] ?? null });
+  // escalate in a loop escalates; no verdict outside a loop stops the run.
+  const loopEscalates = runStage(stage([ring]), workItem(), stub({ a: 'escalate' }));
+  assert.deepEqual([runsOf(loopEscalates), loopEscalates.cause], [['a 1'], 'escalate']);
+  const stopped = runStage(stage([{ workflow: 'a' }]), workItem(), stub({}));
+  assert.deepEqual([stopped.end, stopped.cause], ['escalated', 'run_stopped']);
+  // A person's gate waits; a missing output of a stage with no loop fails its check.
+  assert.equal(runStage(stage([{ workflow: 'a' }]), workItem(), stub({ a: 'passed' })).end,
+    'at_gate');
+  const unchecked = runStage(stage([{ workflow: 'a' }], {
+    outputs: [{ type: 'spec', required: true }] }), workItem(), stub({ a: 'passed' }));
+  assert.deepEqual([unchecked.cause, unchecked.gaps], ['check_failed', ['spec']]);
+  // A loop whose every entry is passed over is passed over; {input: T} needs a non-empty file.
+  const over = { loop: { rounds: 2, body: [{ workflow: 'a', when: { input: 'spec' } }] } };
+  const passedOver = runStage(stage([over]), workItem({ spec: 0 }), stub({}));
+  assert.deepEqual([runsOf(passedOver), passedOver.end], [[], 'at_gate']);
+  assert.deepEqual(runsOf(runStage(stage([over]), workItem({ spec: 5 }), stub({ a: 'passed' }))),
+    ['a 1']);
+  // {input: T, changed: true} starts an entry with no passed run, and then only after a new
+  // version of T.
+  const onChange = stage([{ workflow: 'a', when: { input: 'spec', changed: true } },
+    { workflow: 'b' }]);
+  const specced = workItem({ spec: 1 });
+  const passed = stub({ a: 'passed', b: 'passed' });
+  assert.deepEqual(runsOf(runStage(onChange, specced, passed)), ['a', 'b']);
+  assert.deepEqual(runsOf(runStage(onChange, specced, passed)), ['b']);
+  store(specced, 'spec');
+  assert.deepEqual(runsOf(runStage(onChange, specced, passed)), ['a', 'b']);
+  assert.deepEqual(runsOf(runStage(onChange, workItem(), passed)), ['b']);
+  // A required output counts when the stage made a version of it on the work item, also in
+  // an earlier entry into the stage; a version of another stage does not count.
+  const outputs = { outputs: [{ type: 'spec', required: true }] };
+  for (const [from, end] of [['st_0000000001', 'at_gate'], [null, 'escalated']]) {
+    const item = workItem();
+    store(item, 'spec', 1, from);
+    const result = runStage(stage([{ workflow: 'a' }], { id: 'st_0000000001', ...outputs }),
+      item, stub({ a: 'passed' }));
+    assert.equal(result.end, end, `a version made in ${from}`);
+  }
+  // A line that the process cannot place stops the read, with its line number.
+  const yaml = fs.readFileSync(PROCESS, 'utf8');
+  const at = yaml.split('\n').indexOf('      name: Verify');
+  const shifted = yaml.replace('\n      name: Verify\n', '\n       name: Verify\n');
+  assert.throws(() => stageOf('Build', shifted),
+    new RegExp(`^Error: Indent line ${at + 1} of process\\.yaml as its block:  {7}name: Verify$`));
+  // A key or a condition that the file does not run throws.
+  assert.throws(() => runStage(stage([{ workflow: 'a', first_attempt: true }]), workItem(),
+    stub({})), /^Error: Add first_attempt of the entry at 0 to scripts\/stage-runner\.cjs\.$/);
+  assert.throws(() => runStage(stage([{ workflow: 'a', when: { feedback: 'new' } }]),
+    workItem(), stub({})), /^Error: Add the condition \{"feedback":"new"\} to /);
+  assert.throws(() => stageOf('Deploy'), /^Error: Add the stage Deploy to process\.yaml\.$/);
+});
+
 test('pull-request: every member that qory fills is marked, and no other member is', () => {
   const { properties } = schema.load('pull-request').schema;
   const marks = Object.fromEntries(Object.entries(properties)
@@ -1333,7 +1567,7 @@ test('build-plan: each kind of command once, its source, and serve for a Demo cr
   /^Give the kind locked one row in ## Commands of build-plan.md\.$/);
   fails(push(fixture(), 'build-plan', planFile(PLAN.replace('| lint |', '| full |'))),
     /^Give the kind full one row in ## Commands of build-plan.md\.$/);
-  fails(push(fixture(), 'build-plan', planFile(`${PLAN}| serve | \`npm start\` | none | module: typescript |\n`)),
+  fails(push(fixture(), 'build-plan', planFile(`${PLAN}| serve | \`npm start\` | none | found: \`package.json:7\` |\n`)),
     /^Give the kind serve one row in ## Commands of build-plan.md\.$/);
   fails(push(fixture(), 'build-plan', planFile(PLAN.replace('found: `package.json:12`', 'package.json'))),
     /^Write the Source of full in build-plan.md in one of its four forms\. The forms are "repository: <file>", "module: <name>", "found: <file>:<line>" and "plan: d-<N>"\. The Source is "package.json"\.$/);
@@ -4387,12 +4621,41 @@ test('no schema decodes to a control character, but tab, line feed and carriage 
   };
   const files = [...fs.readdirSync(path.join(SKILL, 'schemas')).map((name) => `schemas/${name}`),
     'extensions.schema.json'].filter((name) => name.endsWith('.json'));
-  assert.equal(files.length, 10, files.join(' '));
+  assert.equal(files.length, 11, files.join(' '));
   for (const name of files) {
     const doc = JSON.parse(fs.readFileSync(path.join(SKILL, name), 'utf8'));
     assert.deepEqual(hold(doc), [], name);
   }
   for (const entry of artifactEntries()) {
     assert.deepEqual(hold(entry.json_schema || {}), [], `process.yaml ${entry.name}`);
+  }
+});
+
+// The texts that a member reads about Build: the template's description and the descriptions
+// of Build and Release, as the review of the texts approved them.
+test('process.yaml describes Build and its approval as approved', () => {
+  const yaml = fs.readFileSync(PROCESS, 'utf8');
+  const template = yaml.split('\ndescription: |-\n')[1].split('\ntype: ')[0]
+    .split('\n').map((line) => line.replace(/^ {2}/, '')).join('\n');
+  const approval = 'with no member after a clean review, or with the member who accepts an ' +
+    'escalation';
+  assert.deepEqual([template, stageOf('Build').description, stageOf('Release').description], [
+    'Each ticket comes from a work source, such as an issue tracker. Agents take the ticket ' +
+      'through the stages. A member approves the result of each stage before the next stage ' +
+      'starts, except Build, whose approval Qory Apiary records ' + approval +
+      '. Changes go to your repositories through the destination you connect.\n\n' +
+      'You connect: where work comes from, where changes go, and a model.',
+    'Agents plan the change and write acceptance checks that fail on the code as it is. Then ' +
+      'they change the code and review it, with at most 3 rounds of review and fixes. Before ' +
+      'each review, the full test suite runs. The stage ends with a draft at the destination ' +
+      `you connect and a build report. Qory Apiary then records the stage's approval ${approval}.`,
+    'Build sends the change to the destination you connect, as a draft in each repository. A ' +
+      'member reviews each draft there and merges it. The stage ends when the destination has ' +
+      'the change for each repository.',
+  ]);
+  // The README, the docs and the CHANGELOG say the same of Build's approval.
+  for (const file of ['README.md', 'docs/modules.md', 'CHANGELOG.md']) {
+    const text = fs.readFileSync(path.join(__dirname, '..', file), 'utf8').replace(/\s+/g, ' ');
+    assert.ok(text.includes(`records the stage's approval ${approval}`), file);
   }
 });

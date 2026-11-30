@@ -8,6 +8,48 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A role note can name the roles `planner` and `check-writer`. `plan-the-build` gives such a
+  note to `build-planner`, and `write-acceptance-checks` to `acceptance-check-writer`.
+  Before, the compose stopped on such a note.
+- When your harness binds `planner`, `check-writer` or `spec-review` to another agent, a
+  run's checks use that agent's output: its `Blocked:` lines, its changes to locked checks,
+  and its review report. They read the bind from `roles.json` of the harness home that the
+  checks or the tool guard run from, and none from `QORY_HARNESS_HOME`.
+- A test checks that, in every stack with roles, the Claude Code settings allow each agent
+  that a role names in `roles.json`, of a single or a group role. A stack has roles when it
+  binds one or one of its modules provides one, so a stack or a module added later is
+  checked too. In a test on Claude Code 2.1.332 with a scripted API, an agent with no
+  allow rule started under `dontAsk`, and an agent with a deny rule was denied.
+- `checks.cjs notes <agent> --tree` picks the role notes for the files of the whole working
+  folder, as the listers of the registry list them: each skill may add one, and the first
+  that returns a list sets the files. `running-a-software-workflow` adds a lister of the
+  files that `git ls-files` lists. plan-the-build and Explore run it before each start of
+  the code explorer that reads files. Explore adds `--inputs <input file>`, so for a run
+  with no `target` in the input file the script reads nothing in the working folder, and the
+  start gets `No role note: the run has no target, so <agent> starts with no files.` With no
+  lister, the line is `No role note: no module of the stack lists files.`, and when no
+  lister lists the working folder it is `No role note: no module lists files in this working
+  folder.`
+- A technology module can offer default check commands in `check-commands.json`, one row
+  per kind of check and tool, such as a package manager. The build planner uses a module's
+  command for a kind, such as `targeted`, only where the repository has no command that fits
+  that kind. When two modules offer commands for one kind, set
+  `harness.extensions.software-factory.check_commands` in `qory.yaml`, such as
+  `{targeted: vitest}`; without it, the run of `plan-the-build` stops with that fix. The
+  rows come from the modules of the harness home that the checks run from, and none from
+  `QORY_HARNESS_HOME`. See "Default check commands" in `docs/modules.md`.
+- Build's stage in the `process.yaml` of `software-factory` runs its workflows as sessions
+  of one run (`shared_run: true`): `plan-the-build`, then `write-acceptance-checks`, each
+  with no condition, then a loop of at most 3 rounds of `implement-changes` and
+  `review-changes`. Each of the first two ends `passed` and pushes nothing when no criterion
+  changed since the newest acceptance lock. Build needs a `proposal`, a `spec` and
+  `acceptance-criteria`, and reads `demo-scenarios` when they exist. Its outputs are
+  `pull-request` and `build-report`, both required, and `questions`, `build-plan`,
+  `acceptance-lock`, `build-ledger` and `demo-script`, which are optional. Its gate has the
+  kind `none`, so Qory Apiary records the stage's approval with no member after a clean
+  review, or with the member who accepts an escalation, and the draft pull request opens
+  after that approval. `artifact_types` lists `questions` by its name. The descriptions of
+  the template, of Build and of Release say so.
 - Reviewers, the builder and Verify work on one list of findings of the work item, which
   Qory Apiary keeps. Each finding has an id `f<n>`. Run **Update from harness** in each
   workspace: Qory Apiary checks a pushed build ledger against the schema that it stored, and
@@ -279,9 +321,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `## Track` is the fast track, which has no build plan. `run targeted` and `run types`
   exit 3 there with "Run lint or build: the fast track has no <kind> command.", and the
   record of a run has `build_plan` set to null. A proposal that is not approved, has no file
-  in the folder, or has another track leaves the build plan as the source. The track is the
-  one in `## Track` of the approved proposal: it is still "Fast track" after a switch to
-  the standard track, until the track comes from `inputs.json`.
+  in the folder, or has another track leaves the build plan as the source, and so does a run
+  whose `inputs.json` does not have `track` set to `fast-track`.
+- `software-factory` declares the scope check of `proposal`, the same command as that of
+  `build-plan`, so qory runs `scope --plan` before the push of a session whose plan is the
+  proposal, with `--inputs <inputs.json>` before `--base`.
+- On the fast track, `freeze` proves the commits since the start against the kind of the
+  approved proposal, as `scope --plan` does, and needs no build plan. It commits nothing
+  there, because the proof reads only commits: an uncommitted change exits 1 with "Commit
+  the change, then freeze again."
 - The verb `revert-attempt --base <commit>` of `running-a-software-workflow`. It makes one
   commit, with HEAD as its parent, whose tree is the tree of the base, and moves HEAD, the index
   and the files to it, so that nothing is left uncommitted and no push needs a force. When HEAD
@@ -528,7 +576,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   takes `--suite` as optional: with no flag the round has no suite finding, and a given file
   that is missing, unreadable, failed or all skipped is still one blocking finding. The
   check of `scripts/check.sh` for the group of Verify reads `review_group` of the stack
-  entry. Verify's stage in `process.yaml` is not built yet.
+  entry.
+- Verify's stage in `process.yaml` of `software-factory`. Its workflows run as sessions of
+  one run (`shared_run: true`). `capture-demos` runs first, when the work item has
+  `demo-scenarios`. Then `verify-a-ticket` runs. After its `changes-requested`, the work
+  item returns to Build, at most 2 times. The stage needs `pull-request`, `spec` and
+  `acceptance-criteria`, and reads `acceptance-lock`, `build-ledger`, `build-plan`,
+  `demo-scenarios` and `demo-script` when they exist. `verification` is the required output;
+  `demo-evidence`, `demo-video`, `screenshot` and `walkthrough` are optional. The stage ends
+  at a gate at which a member approves the result. Before, the stage ran no workflow.
 - `checks.cjs destinations --inputs <file> <id>...`, a verb of `running-a-workflow`. It
   checks the ids of the destinations that a session reads against `destinations` of the
   inputs.json at `--inputs`: each id is `tg_` and 16 characters, listed there with a
@@ -1470,14 +1526,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   does a citation that crosses a line break, which the rule would otherwise skip.
 - `checks.cjs panel --names <names> --files <file> [--group <group>] [--after <count>]`: the
   members of a group role that start for the paths of a change. It reads the group's rows
-  from `$QORY_HARNESS_HOME/roles.json`. The names pair with the rows by position, and it
-  exits 3 when a name is neither the row's agent nor `<prefix>:<agent>`. A member starts
-  only when one of its `paths` globs matches a path of the change; a member with no `paths`
-  gets every path. A leading `/` of a glob changes nothing, and a trailing `/` matches as
-  `/**` does. At most 4 members start together, and fewer when the disk has less free than
-  twice the size of the copy of the working folder for a reviewer, without `.git` and
-  `.qory`, for each; the rest wait, and `--after` lists the next batch. It exits 1 when the
-  disk has room for no member, and writes no file.
+  from `roles.json` of the harness home that `checks.cjs` finds. The names pair with the
+  rows by position, and it exits 3 when a name is neither the row's agent nor
+  `<prefix>:<agent>`. A member starts only when one of its `paths` globs matches a path of
+  the change; a member with no `paths` gets every path. A leading `/` of a glob changes
+  nothing, and a trailing `/` matches as `/**` does. At most 4 members start together, and
+  fewer when the disk has less free than twice the size of the copy of the working folder
+  for a reviewer, without `.git` and `.qory`, for each; the rest wait, and `--after` lists
+  the next batch. It exits 1 when the disk has room for no member, and writes no file.
 - `checks.cjs starts` reads and writes the counts under the lock `.reports/starts.json.lock`,
   so that starts at once count each start once. A call makes the lock with the flag `wx` and
   writes its process id. It removes a lock whose process no longer runs, or an empty lock
@@ -1542,9 +1598,79 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   limit, the finding is "Plan at most <m> separate changes, or ask a member whether to
   build all <n>: the plan has <n>, and no member's answer allows more than <m>.", and when
   the notes cannot be read, a later line says why and the limit stays 7.
+- Surface rules: a module can ship `surface-rules.json`, rows that map a glob to a surface
+  such as `browser-screens`. `checks.cjs surfaces --files <file>` prints each surface that
+  the files of a change reach, with the module of its rule, and each file that no rule
+  matches as unknown. It reads the rules only of the harness home that `checks.cjs` finds
+  from the path that started it. It walks up to 6 levels from one start, with no second
+  start: from the plugin folder of the real path of `skills/running-a-workflow` when that
+  differs from the real path of the plugin folder, as for `.agents`, `.claude` and
+  `.gemini`, whose skills link into the home; else from the plugin folder as it was started.
+  The walk skips a folder that is a link, such as a linked module. The first folder that
+  holds `modules`, no link, with `modules/core/qory-module.yaml`, and has no `qory.yaml` or
+  `harness.yaml` is the home, and a real folder with `.git` ends the walk, so the harness
+  repository or a fork as your checkout is never the home. In a walled Codex run, the copied
+  skills have no home above them, so each check that needs the home stops there.
+  `checks.cjs` reads none from `QORY_HARNESS_HOME`. A session can still change a skill link
+  of the checkout or the root of the Codex home, and the walk then reads the folder it
+  chose.
+- The skill `simple-communication` has a rule for UI text, CLI output and error messages:
+  write for the person who reads them, never for agents or for the team that built the
+  product, with only words that person knows. Internal parts and edge-case rules go to
+  the docs. UI text, CLI output or an error message that only an agent reads inside a run
+  is written for that agent. Self-check question 28 checks the rule, and "Read aloud"
+  becomes question 29.
 
 ### Changed
 
+- The checks read a Result file by its format, through the table of readers in
+  `lib/result-readers.cjs` of `running-a-software-workflow`. JUnit XML, `junit`, is the one
+  format, so `run targeted`, `probe` and `run locked` keep their verdicts. A new format is
+  a new reader in that table, a change to the harness; a module adds none.
+- `checks.cjs panel` reads `roles.json`, and `checks.cjs notes` reads `roles.json` and
+  `role-notes.json`, of the harness home that `checks.cjs` finds from the path that started
+  it, as "The harness home of the checks" in `docs/modules.md` describes, and none from
+  `QORY_HARNESS_HOME`. Before, a call that set the variable could choose the role notes of
+  an agent or the members of a panel; a session can still choose them through a skill link
+  of the checkout or the root of the Codex home, as the entry of surface rules lists. With
+  no home, `panel` stops with "Run panel in a session that qory launched: this checks.cjs is
+  in no harness home.", and `notes` with the same line for notes.
+- An agent that follows `exploring-code` reads the working folder as the line
+  "Working folder:" of its start says. plan-the-build gives "Working folder: read" to
+  `code-explorer`, `build-planner` and `plan-reviewer`, so they read the checkout also for a
+  run with no `target` in the input file. Explore gives "Working folder: only with a target"
+  to `code-explorer`, which keeps the earlier rule: no `target`, nothing read in the working
+  folder. A start with no such line, or with any other value, keeps that rule too.
+  `reading-the-work` makes the same exception for "Working folder: read".
+- In a run with no `target` in the input file, such as a local run, more agents read the
+  checkout. Each workflow outside Explore, `running-a-software-workflow` and
+  `scripting-demos` give "Working folder: read" at each start of an agent that reads the
+  line: the code explorer, the designer,
+  the decision writer and reviewer, the spec writer, the scenario writer, the shape
+  planner, the feedback triager, the acceptance check writer, `check-reviewer`, the
+  developer, the debugger, the questions writer and reviewer, and the reply writer. A
+  decision's "Today:" then comes from the working folder, `checking-questions` searches it,
+  and `spec-writer` loads `exploring-code` with that line too. A test derives the agents of
+  each workflow from its starts and the skills that each agent loads.
+- The `software` stack sets the agents of the roles `explorer`, `developer` and `debugger`
+  under `bind`, and `software-factory` no longer provides them. A technology module that
+  provides one of these roles replaces the stack's agent for it, where the compose stopped
+  before with two providers of the role. On Claude Code, such a module adds the allow rule
+  of its agent, such as `Agent(harness:typed-developer)`, under `permissions.allow` in its
+  `settings/claude/settings.json`.
+- The fast track counts only when `track` in the run's `inputs.json` is `fast-track` and
+  `## Track` of the approved proposal has a kind. Qory Apiary sets `track` for a Build
+  run, and an agent cannot write `inputs.json`. Before, `## Track` of the newest proposal
+  alone made the fast track, and it still read "Fast track" after the work item moved to
+  the standard track. A call with no `--inputs`, an `inputs.json` with no `track`, any other
+  value, and a fast track with no kind are the standard track, which judges the commits by
+  the build plan. This holds for `scope --plan`, `freeze`, `run`, `prove` and the proof in
+  `check` and `end`. `prove` with no `--inputs` proves nothing and says so ("Proved
+  nothing: no --inputs, so the run is on the standard track."), and `check pull-request`
+  with no `--inputs` runs no proof, where it had the finding "Give --inputs the inputs.json
+  that qory wrote for the run".
+- `.github/workflows/check.yml` builds qory at `688b3fdd`, in place of `05ef56eb`: its
+  scope check gets `--inputs`.
 - `.github/workflows/check.yml` builds qory at `05ef56eb`, in place of `64e700db`.
 - The check of reply phrases, such as "you are correct", runs on every artifact type, where
   it ran on `proposal.md` alone. Core lists the 16 phrases in
@@ -2468,6 +2594,55 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The tool guard reads names as a disk that ignores case does, with full case folding and
+  either form of an accented letter: `.ſtep-reports` and `.ﬆep-reports` are `.step-reports`
+  on such a disk. Before, it lowered the case only, and such a name passed.
+- An agent whose type ends in `-reviewer` starts no agent in any session, with "Start no
+  agent: report in your text what an agent would do." Before, it could start an agent with
+  no limit on the files that it writes.
+- The step folder rule reads a copy or a move by its form, from a table of the guard, not by
+  the name of its program. `gcp`, `gmv`, `ginstall`, `ditto`, the sources that `find -exec`
+  and `xargs` add, a copy after `2>&1`, a copy of `.` or `..`, `-t` in a combined option and
+  a wildcard that matches a link reach `.step-reports`. A move of a named file passes in
+  `if` or `while`, before a comment, with a quoted redirect file, in `sh -c` and as
+  `git mv`, where the guard denied it before. A long option with no value, as `--partial` of
+  rsync or `--strip` of install, takes no path as its value, `gxargs` adds sources as
+  `xargs` does, and a `;` after two backslashes ends the command.
+- A hard link outside the working folder to a locked file is that file, for the file tools
+  and for a shell command. A redirect target of one brace word, as `> a.chec{k..k}`, is the
+  file that it expands to, and the rule for a brace list of more than one word reads the
+  main session too. The body of a here-document keeps a line with `${` or `$[` as a
+  command.
+- The step limit and the `writes` key read the agent file of a linked compose, where qory
+  links each module of a home in the working folder to its source outside it. Before, they
+  read no agent file there, so a read-only agent counted its steps and no `writes` key held.
+  A module source in the working folder outside the home stays unread, since a session can
+  write there as its user can. A file tool decides by the path as written too: a write
+  through the link of a module in the home is denied, also when the link moves its real
+  path out of the home.
+- An agent file may list the files that the agent writes in a `writes` key, below the
+  artifact folder. `walkthrough-writer` lists `walkthrough.md`, and the guard denies its
+  write of any other file and its shell commands other than reads. A deny whose first line
+  would pass 100 characters with the files lists them on its second line. Before, it could
+  write any file of the artifact folder.
+- The hook of Gemini CLI sets `DYLD_SKIP_MAIN`, `DYLD_CLOSURE_DIR` and `DYLD_FORCE_PLATFORM`
+  to `""` too, 25 names in all. The tool guard command of Claude Code and Codex starts with
+  `case` and runs its fallback with `/usr/bin/env -i`, so no function of the environment,
+  such as one named `[`, skips the guard. `scripts/hook-commands.js` fails a hook command
+  that names a program without a path, also after a variable setting.
+- `checks.cjs` alone runs only when the first word of the command has no `$` other than
+  `$QORY_HARNESS_HOME` at its start, no glob, brace, parenthesis or quote, and the other
+  words set no variable and have no parenthesis outside quotes, as `${x:=a}` and the `=(ls)`
+  of zsh do.
+  The reports guard and the tool guard read a group of zsh, as in `.(r|x)eports` or
+  `rm -rf chec(k|x)s`, as a glob, and the Cursor matcher sends a command with `(` to the
+  guard.
+- Each git of a reviewer's shell runs with `--no-pager --no-optional-locks -c
+  core.hooksPath=/dev/null -c core.fsmonitor=false -c log.showSignature=false`, and `git
+  diff`, `git show` and `git log` with `--no-ext-diff --no-textconv`. A git without them is
+  denied, and the first line of the deny says "Run only read commands: cat, head, tail, ls,
+  wc, grep, rg, find, and git with the options below.". Before, the git configuration of the
+  reviewed folder could run a program, and `git status` wrote the index.
 - The descriptions of 14 skills, such as `workflow-implement-changes`, are in double quotes,
   so their front matter parses as strict YAML, and GitHub shows it as a table. Before, a
   `: ` in the plain value stopped the parse, and GitHub showed "Error in user YAML". Rule 15
