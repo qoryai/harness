@@ -1548,10 +1548,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   from the path that started it. It walks up to 6 levels from the plugin folder, and from
   the real path of `skills/running-a-workflow`, which `.agents/skills` links into the home.
   The first folder that holds `modules`, no link, with `modules/core/qory-module.yaml`, and
-  has no `qory.yaml` is the home, and a folder with `.git` ends the walk, so the harness
-  repository or a fork as your checkout is never the home. A walled Codex run reads the home
-  from `qory-harness-home` beside the skills of its Codex home. It reads none from
-  `QORY_HARNESS_HOME` or the working folder.
+  has no `qory.yaml` or `harness.yaml` is the home, and a real folder with `.git` ends the
+  walk, so the harness repository or a fork as your checkout is never the home. A walled
+  Codex run reads the home from `qory-harness-home` beside the skills of its Codex home. It
+  reads none from `QORY_HARNESS_HOME` or the working folder.
 
 ### Changed
 

@@ -7186,6 +7186,24 @@ test('plugin: a harness source with no .git is no home', () => {
   assert.equal(pluginHome(real), null);
 });
 
+// qory links modules/<module> of a home to the clone of a git source with no path, which has
+// .git: the walk goes on past a link. A real folder with .git still ends the walk.
+test('plugin: a module linked to a folder with .git finds its home', () => {
+  const { pluginHome } = require(path.join(MODULES,
+    'core/skills/running-a-workflow/lib/plugin.cjs'));
+  const { root, source, home } = composedHome({ runtime: 'codex' });
+  const clone = path.join(root, 'clone');
+  fs.cpSync(path.join(source, 'modules', 'core'), clone, { recursive: true });
+  fs.mkdirSync(path.join(clone, '.git'));
+  const linked = path.join(home, 'modules', 'cloned');
+  fs.symlinkSync(clone, linked);
+  assert.equal(homeFrom(path.join(linked, CHECKS)), home);
+  const real = path.join(home, 'modules', 'real');
+  fs.cpSync(clone, real, { recursive: true });
+  assert.ok(fs.statSync(path.join(real, '.git')).isDirectory());
+  assert.equal(pluginHome(real), null);
+});
+
 // A home inside another home: the walk finds the inner one first.
 test('plugin: a home inside a home finds the inner home', () => {
   const outer = composedHome({ harness: true, stack: 'software', outside: true });

@@ -37,14 +37,15 @@ const HOME_FILE_BYTES = 4096;
 // home wins:
 // 1. plugin itself, with no realpath, which finds the home from <home>/claude/plugin,
 //    <home>/codex, the plugin folder below <home>/copilot and <home>/modules/<module>, where
-//    the start of a push check and of the tool guard is: modules/<module> is a link to the
-//    module's source, which is in no home.
+//    the start of a push check and of the tool guard is: modules/<module> is a copy of the
+//    module or a link to its source, which is in no home. For a git source with no path,
+//    the link leads to the folder of the clone, which has .git.
 // 2. The real path of plugin/skills/running-a-workflow, the skill of this script, which every
 //    runtime has: the skills of .agents/skills in the checkout are links to <home>/skills, and
 //    .claude/skills and .gemini/skills are links to a folder of the home. The plugin folder
 //    of that path is the start.
-// A walk tries the start and up to HOME_LEVELS folders above it. A folder with a .git entry
-// ends the walk, so it never climbs out of a checkout. The first folder that isHome accepts
+// A walk tries the start and up to HOME_LEVELS folders above it. A .git entry in a real folder
+// ends the walk, so a walk never goes up out of a checkout. The first folder that isHome accepts
 // is the home. A folder with HOME_FILE ends the search: its path is the home if isHome
 // accepts it, else there is none. pluginHome reads no variable, such as QORY_HARNESS_HOME,
 // and nothing in the working folder.
@@ -65,11 +66,12 @@ function pluginHome(plugin) {
 }
 
 // walk returns { home } for the first home from start, with home null when a HOME_FILE
-// leads to no home, or null when the walk finds none.
+// leads to no home, or null when the walk finds none. A folder that is a link, such as
+// <home>/modules/<module> linked to the clone of a git source, goes on past its .git.
 function walk(start) {
   let folder = start;
   for (let level = 0; level <= HOME_LEVELS; level += 1) {
-    if (holds(folder, '.git')) return null;
+    if (holds(folder, '.git') && !isLink(folder)) return null;
     if (isHome(folder)) return { home: folder };
     if (holds(folder, HOME_FILE)) return { home: homeFile(path.join(folder, HOME_FILE)) };
     const parent = path.dirname(folder);
@@ -91,6 +93,15 @@ function homeFile(file) {
     return path.isAbsolute(home) && isHome(home) ? home : null;
   } catch {
     return null;
+  }
+}
+
+// isLink returns whether folder is a link.
+function isLink(folder) {
+  try {
+    return fs.lstatSync(folder).isSymbolicLink();
+  } catch {
+    return false;
   }
 }
 
