@@ -10,7 +10,8 @@
 //   the start. run, probe, scope and freeze read the build plan from it, as --artifacts
 //   does, so that a version that an agent writes into the artifact folder of the session
 //   counts as none. An empty string is a run that pulled no build plans at the start: the
-//   build plan then comes from the artifact folder of the session, as without --inputs.
+//   build plan then comes from the artifact folder of the session, as without --inputs. In a
+//   run, the verbs that call startOnly exit 3 there, as without --inputs.
 // With --inputs, a file without either member exits 3, as one without harness_extensions
 // does: qory writes both in every run. Without --inputs, the base is --base, and the build
 // plan comes from --artifacts, else from the artifact folder of the session.
@@ -96,6 +97,26 @@ module.exports = (lib) => {
     return { commits, artifacts: qory.start_artifacts };
   }
 
+  // startOnly throws Missing in a run, with QORY_RUN_ID set, when the build plan would come
+  // from a folder other than qory.start_artifacts: with no --inputs, the undefined inputs, or
+  // with an empty qory.start_artifacts in start, as readStart returns it. A member of the run
+  // can write the artifact folder of the session, so a verb that runs a command of the build
+  // plan, or types a secret, reads only the folder that qory pulled. more is the lines after
+  // the cause of an empty start_artifacts.
+  function startOnly(io, inputs, start, more = []) {
+    if (!io.env.QORY_RUN_ID) return;
+    if (inputs === undefined) {
+      throw new Missing('Give --inputs, the input file of the run, to read the build plan that ' +
+        'the run started with.', ['In a run, the build plan comes from qory.start_artifacts ' +
+        'only, so no other folder counts.']);
+    }
+    if (!start.artifacts) {
+      throw new Missing('Plan the build, so that a run pushes the build plan, then start the ' +
+        'run again.', ['qory.start_artifacts in inputs.json is empty: the run pulled no build ' +
+        'plans at its start.', ...more]);
+    }
+  }
+
   // planIo returns io with the artifact folder that readPlan reads the build plan from: the
   // folder of artifacts, the --artifacts argument, else start.artifacts, else io as it is.
   // Both, when their real paths differ, exit 3. pinned marks such a folder for readPlan.
@@ -163,7 +184,7 @@ module.exports = (lib) => {
     return base;
   }
 
-  return { readStart, planIo, baseOf };
+  return { readStart, startOnly, planIo, baseOf };
 };
 
 module.exports.ARTIFACTS_USAGE = ARTIFACTS_USAGE;

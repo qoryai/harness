@@ -2072,10 +2072,75 @@ test('run locked: a failed test, zero tests, a skip, no result file, a missing t
   const index = JSON.parse(fs.readFileSync(path.join(tool, '.qory/artifacts/index.json'), 'utf8'));
   index.artifacts = index.artifacts.filter((one) => one.type !== 'acceptance-lock');
   write(tool, '.qory/artifacts/index.json', JSON.stringify(index));
-  lockOf(tool, [{ checks: [{ criterion: 'ac-1', path: 'tests/ac1.test.js', command: 'no-such-tool-of-the-test' }] }]);
+  // The targeted command of the plan names a tool that is not installed.
+  write(tool, '.qory/artifacts/build-plan/main/v1/build-plan.md', PLAN({ targeted:
+    '| targeted | `no-such-tool-of-the-test` | `out/junit.xml` | repository: `package.json` |' }));
+  lockOf(tool, [{ checks: [{ criterion: 'ac-1', path: 'tests/ac1.test.js',
+    command: 'no-such-tool-of-the-test tests/ac1.test.js' }] }]);
   const missing = call(tool, ['run', 'locked']);
   assert.equal(missing.status, 1);
   assert.equal(missing.lines[0], 'Install the tool that the locked check of ac-1 needs, then run locked again.');
+});
+
+test('run locked: a command other than the targeted command and the path is red, and does not run', () => {
+  const dir = lockedCheckout();
+  fs.rmSync(path.join(dir, '.qory/artifacts/acceptance-lock'), { recursive: true });
+  const index = JSON.parse(fs.readFileSync(path.join(dir, '.qory/artifacts/index.json'), 'utf8'));
+  index.artifacts = index.artifacts.filter((one) => one.type !== 'acceptance-lock');
+  write(dir, '.qory/artifacts/index.json', JSON.stringify(index));
+  // ac-1 has the built command with more shell text after it; ac-2 has the built command.
+  lockOf(dir, [{ checks: [
+    { criterion: 'ac-1', path: 'tests/ac1.test.js',
+      command: 'node tool/runner.js tests/ac1.test.js; touch planted' },
+    { criterion: 'ac-2', path: 'tests/ac2.test.js', command: 'node tool/runner.js tests/ac2.test.js' },
+  ] }]);
+  const got = call(dir, ['run', 'locked']);
+  assert.equal(got.status, 1, got.out);
+  assert.equal(fs.existsSync(path.join(dir, 'planted')), false);
+  assert.deepEqual(got.lines.slice(0, 2), [
+    'Lock the check of ac-1 with the targeted command of the build plan and its path.',
+    '  The lock has "node tool/runner.js tests/ac1.test.js; touch planted", not ' +
+      '"node tool/runner.js tests/ac1.test.js", so the check did not run.']);
+  assert.match(got.lines.at(-1), /: 1 green, 1 red\.$/);
+  const [first, second] = lastRecord(dir).checks;
+  assert.deepEqual([first.state, first.exit, first.reasons[0]], ['red', undefined,
+    'Lock the check of ac-1 with the targeted command of the build plan and its path.']);
+  assert.deepEqual([second.state, second.counts.tests], ['green', 1]);
+  // With no targeted command in the plan, no check runs.
+  write(dir, '.qory/artifacts/build-plan/main/v1/build-plan.md', PLAN({ targeted:
+    '| targeted | none | `out/junit.xml` | repository: `package.json` |' }));
+  const none = call(dir, ['run', 'locked', 'ac-2']);
+  assert.equal(none.status, 1, none.out);
+  assert.equal(none.lines[1], '  The build plan has no targeted command, so the check did not run.');
+});
+
+test('run targeted and run locked in a run read the build plan of qory.start_artifacts only', () => {
+  const dir = lockedCheckout();
+  const env = { QORY_RUN_ID: 'run-1' };
+  for (const argv of [['run', 'targeted'], ['run', 'locked']]) {
+    // With no --inputs, also with --artifacts, the plan of the session counts for none.
+    for (const artifacts of [[], ['--artifacts', '.qory/artifacts']]) {
+      const got = call(dir, [...argv, ...artifacts], { env });
+      assert.equal(got.status, 3, got.out);
+      assert.deepEqual(got.lines.slice(0, 2), ['Give --inputs, the input file of the run, to ' +
+        'read the build plan that the run started with.', '  In a run, the build plan comes ' +
+        'from qory.start_artifacts only, so no other folder counts.']);
+    }
+    const empty = inputsFile({ qory: { harness_extensions: {}, start_artifacts: '' } });
+    const got = call(dir, [...argv, '--inputs', empty], { env });
+    assert.equal(got.status, 3, got.out);
+    assert.deepEqual(got.lines.slice(0, 2), ['Plan the build, so that a run pushes the build ' +
+      'plan, then start the run again.', '  qory.start_artifacts in inputs.json is empty: the ' +
+      'run pulled no build plans at its start.']);
+    // The folder that qory pulled at the start counts, and outside a run the session folder.
+    // In a run, run locked then pulls the lock through qory, which this test has none of, so
+    // it only passes the two stops.
+    const pinned = call(dir, [...argv, '--inputs', inputsFile({ qory: { harness_extensions: {} } })],
+      { env });
+    if (argv[1] === 'targeted') assert.equal(pinned.status, 0, pinned.out);
+    assert.ok(!/^(Give --inputs|Plan the build)/.test(pinned.lines[0]), pinned.out);
+    assert.equal(call(dir, argv).status, 0);
+  }
 });
 
 test('run locked: the newest lock that no cancelled run wrote counts, and no lock exits 3', () => {

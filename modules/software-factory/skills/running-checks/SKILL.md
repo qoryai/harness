@@ -41,9 +41,9 @@ In a run, the prompt contains the path of the run's inputs, a file that ends in
   with its commit at the start; a read-only repository has no entry;
 - `qory.start_artifacts`, the folder of the build plans that qory pulled at the start of
   the run, which every verb reads the build plan from, in place of the artifact folder.
-  `preflight`, `film` and `demo run` read no other folder in a run: each exits 3 without
-  `--inputs`, with an empty `qory.start_artifacts`, and with an `--artifacts` that is another
-  folder.
+  `run targeted`, `run locked`, `preflight`, `film` and `demo run` read no other folder in
+  a run: each exits 3 without `--inputs`, with an empty `qory.start_artifacts`, and with an
+  `--artifacts` that is another folder.
   When it is `""`, the run pulled no build plans at the start, and every verb reads the
   build plan from the artifact folder of the session.
 
@@ -137,8 +137,10 @@ the path of a locked file.
    the call is red: restore the file. The script hashes the file of each check and the
    support files again just before that check runs, and every locked file after the last
    check: a change makes the call red, and no later check runs.
-2. Each check runs the command of the lock once, in the top folder of the checkout, with no
-   path and no rerun, with the limit of the targeted checks.
+2. Each check runs once, in the top folder of the checkout, with no path and no rerun, with
+   the limit of the targeted checks. Its command is the `targeted` command of the build
+   plan, a space, and the path of the check. A check whose command in the lock is other
+   text is red and does not run.
 3. A check is green only when its command exits 0 and writes the Result file of targeted
    of the build plan anew, with 1 test or more, none skipped or failed. Every other result
    is red, as for `run targeted`.

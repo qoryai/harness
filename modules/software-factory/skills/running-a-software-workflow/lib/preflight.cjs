@@ -196,16 +196,7 @@ module.exports = (lib) => {
   function serveOf(io, given) {
     const starts = startOf(lib);
     const start = starts.readStart(io.cwd, given.inputs, io.env);
-    if (io.env.QORY_RUN_ID && given.inputs === undefined) {
-      throw new Missing('Give --inputs, the input file of the run, to read the build plan that ' +
-        'the run started with.', ['In a run, the build plan comes from qory.start_artifacts ' +
-        'only, so no other folder counts.']);
-    }
-    if (io.env.QORY_RUN_ID && !start.artifacts) {
-      throw new Missing('Plan the build, so that a run pushes the build plan, then start the ' +
-        'run again.', ['qory.start_artifacts in inputs.json is empty: the run pulled no build ' +
-        'plans at its start.', 'Cause: the build plan is missing.']);
-    }
+    starts.startOnly(io, given.inputs, start, ['Cause: the build plan is missing.']);
     const pinned = starts.planIo(io, given.artifacts, start);
     const plan = withCause('the build plan is missing', () => lib.readPlan(pinned));
     const row = plan.commands.serve;

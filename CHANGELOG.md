@@ -1551,6 +1551,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `run locked` runs each locked check with the `targeted` command of the build plan, a
+  space, and the path of the check, as `run targeted` composes it. A check whose `command`
+  in the lock is other text, such as the same command with more shell text after it, is
+  red and does not run. Before, `run locked` ran the `command` of the lock as written.
+- In a run, with `QORY_RUN_ID` set, `run targeted` and `run locked` read the build plan only
+  from `qory.start_artifacts`: without `--inputs`, or with an empty `start_artifacts`, they
+  exit 3, as `preflight`, `demo run` and `film` do. Before, they read the build plan from
+  the artifact folder of the session then.
 - An agent that follows `exploring-code` reads the working folder as the line
   "Working folder:" of its start says. plan-the-build gives "Working folder: read" to
   `code-explorer`, `build-planner` and `plan-reviewer`, so they read the checkout also for a

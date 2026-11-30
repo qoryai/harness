@@ -4672,40 +4672,46 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     pages under <App address>, as paths that start with /." and takes no picture. The setup
     of the first demo script that counts is the sign-in; with no script, the pages open
     with no sign-in.
-- `run locked [<criterion>...] [--inputs <path>] [--artifacts <folder>]`: runs the checks
-  of the acceptance lock that counts, the newest `acceptance-lock` version that no
-  cancelled run wrote, which it reads with `lockReader.readLock` of core's
-  `verbs/lock.cjs`, the reader of `lock --verify`; with criteria, the checks of those
-  criteria only, and a criterion that the lock does not have exits 3. Before any run, each
-  file of a check and each support file must have the SHA-256 of the lock, by
-  `lockReader.changedFiles`: a missing or changed file is red, and no check runs. The file
-  of each check and the support files are hashed again just before that check runs, and
-  every locked file after the last check: a change makes the call red, and no later check
-  runs. Each check runs its command of the lock once, in the top folder of the checkout,
-  with no path and no rerun, under the limit of `targeted_checks`, and is green only when
-  the command exits 0 and writes the targeted Result file of the build plan anew, with at
-  least 1 test and no skipped or failed test. The build plan comes from the same folder as
-  for `run targeted`. No lock that counts exits 3, and so does a commit in which git tracks
-  a file under `.reports/` of the checkout, with the first line "Remove <file> from the
-  commit, then run locked again." and a second line that lists up to 3 files. One record has
-  every check, and `run_id`, the `QORY_RUN_ID` of the call or null, shows the run that wrote
-  it. In Build, the session runs it beside `lock --verify` as an early warning, because both
-  read a store that the agent can change; Verify runs the locked checks that bind, on the
-  clean checkout of the submitted commit. Code under test runs inside the check, so it can
-  change a locked file and restore it within one check, and the hashes after the check see
-  only a change still on disk. The only guard against that in this repository is the stop at
-  the end of each check: the script stops the process group of the command and, on Linux,
-  each marked process, so a process left running by accident does not change a file during a
-  later check. Before the lock, `check-reviewer` of `write-acceptance-checks` reports a
-  check whose command or files change the setup of the tests, and a command that runs, or a
-  check that imports, a file whose only use is the tests, such as a helper, that the lock
-  lists neither as a check nor under `support[]`. It reads the files before the lock and
-  watches no run, so no check here looks at what code under test does to a locked file
-  during a check. A change that a check leaves on disk and that a commit takes in counts at
-  the push: the scope check of `build-plan` exits 1 on a committed path outside the Files of
-  the build plan. After the lock, `tamper-reviewer` of Verify reads the diff for a locked
-  file that a change edited, and for a test that it newly skips; it reads only the diff, so
-  it does not see a file that a check changes and restores within one run.
+- `run locked [<criterion>...] [--inputs <path>] [--artifacts <folder>]`: runs the checks of
+  the acceptance lock that counts, the newest `acceptance-lock` version that no cancelled
+  run wrote, which it reads with `lockReader.readLock` of core's `verbs/lock.cjs`, the
+  reader of `lock --verify`; with criteria, the checks of those criteria only, and a
+  criterion that the lock does not have exits 3. Before any run, each file of a check and
+  each support file must have the SHA-256 of the lock, by `lockReader.changedFiles`: a
+  missing or changed file is red, and no check runs. The file of each check and the support
+  files are hashed again just before that check runs, and every locked file after the last
+  check: a change makes the call red, and no later check runs. Each check runs once, in the
+  top folder of the checkout, with no path and no rerun, under the limit of
+  `targeted_checks`, and is green only when the command exits 0 and writes the targeted
+  Result file of the build plan anew, with at least 1 test and no skipped or failed test.
+  The command that runs is the one that `run targeted` composes: the `targeted` command of
+  the build plan, a space, and the path of the check, which must be a path that
+  `run targeted` takes. The writer of the lock wrote its `command`, so a check whose
+  `command` differs from that text, such as one with more shell text after the path, is red
+  and does not run, with the line "Lock the check of ac-1 with the targeted command of the
+  build plan and its path." and a second line with both commands. The build plan comes from
+  the same folder as for `run targeted`. No lock that counts exits 3, and so does a commit
+  in which git tracks a file under `.reports/` of the checkout, with the first line "Remove
+  <file> from the commit, then run locked again." and a second line that lists up to 3
+  files. One record has every check, and `run_id`, the `QORY_RUN_ID` of the call or null,
+  shows the run that wrote it. In Build, the session runs it beside `lock --verify` as an
+  early warning, because both read a store that the agent can change; Verify runs the locked
+  checks that bind, on the clean checkout of the submitted commit. Code under test runs
+  inside the check, so it can change a locked file and restore it within one check, and the
+  hashes after the check see only a change still on disk. The only guard against that in
+  this repository is the stop at the end of each check: the script stops the process group
+  of the command and, on Linux, each marked process, so a process left running by accident
+  does not change a file during a later check. Before the lock, `check-reviewer` of
+  `write-acceptance-checks` reports a check whose command or files change the setup of the
+  tests, and a command that runs, or a check that imports, a file whose only use is the
+  tests, such as a helper, that the lock lists neither as a check nor under `support[]`. It
+  reads the files before the lock and watches no run, so no check here looks at what code
+  under test does to a locked file during a check. A change that a check leaves on disk and
+  that a commit takes in counts at the push: the scope check of `build-plan` exits 1 on a
+  committed path outside the Files of the build plan. After the lock, `tamper-reviewer` of
+  Verify reads the diff for a locked file that a change edited, and for a test that it newly
+  skips; it reads only the diff, so it does not see a file that a check changes and restores
+  within one run.
 - `scope <step> | --plan [--base <commit>] [--inputs <path>] [--artifacts <folder>]`: each
   changed path, untracked files, both paths of a rename and, with a base, the paths of the
   commits since then, against the Files of the step's deliverable, or of every deliverable
@@ -5202,9 +5208,13 @@ writes before the session, set the base and the build plan that the checks use i
   `--artifacts` when `--artifacts` is not given; both, with different real paths, exit 3.
   An empty string is a run that pulled no build plans at the start: the build plan then
   comes from the artifact folder of the session, as without `--inputs`. Any other relative
-  path exits 3. In a run, where `QORY_RUN_ID` is set, `preflight`, `demo run` and `film` read
-  the build plan from `start_artifacts` only: without `--inputs`, with an empty string, or
-  with another `--artifacts` they exit 3.
+  path exits 3. In a run, where `QORY_RUN_ID` is set, `run targeted`, `run locked`,
+  `preflight`, `demo run` and `film` read the build plan from `start_artifacts` only:
+  without `--inputs`, with an empty string, or with another `--artifacts` they exit 3. The
+  first line is "Give --inputs, the input file of the run, to read the build plan that the
+  run started with." or "Plan the build, so that a run pushes the build plan, then start the
+  run again.". `run lint`, `run types` and `run build` keep the folder of the session in
+  those cases.
 
 When the folder of `--artifacts` or `start_artifacts` has an `index.json` that lists no
 version of `build-plan`, or lists `build-plan` only as withdrawn, the session started with
