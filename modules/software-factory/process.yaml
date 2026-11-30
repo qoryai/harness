@@ -108,7 +108,7 @@ process:
         They run the acceptance checks from Build, which only a member can change. Then they
         give each acceptance criterion a state: Met or Not met. A criterion that is not met
         returns the work item to Build, at most 2 times. The stage changes no code. It ends
-        with the verification and the demo videos.
+        with the verification and the recorded demos.
       shared_run: true
       inputs:
         - type: pull-request

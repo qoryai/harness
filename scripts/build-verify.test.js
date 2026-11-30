@@ -746,7 +746,7 @@ const types = (text) => [...text.matchAll(/^\s+- type: ([a-z-]+)$/gm)].map((one)
 
 // stagesOf returns the text of each stage of the template yaml, by the stage's name.
 function stagesOf(yaml) {
-  const stages = yaml.slice(0, yaml.indexOf('\nartifact_types:\n'));
+  const stages = yaml.slice(yaml.indexOf('\n  stages:\n'), yaml.indexOf('\nartifact_types:\n'));
   return Object.fromEntries(stages.split(/\n    - id: /).slice(1)
     .map((block) => [/^      name: (.+)$/m.exec(block)[1], `    - id: ${block}\n`]));
 }
@@ -758,7 +758,7 @@ test('Verify runs its two workflows in one run, on outputs of the stages before 
     'They run the acceptance checks from Build, which only a member can change. Then they',
     'give each acceptance criterion a state: Met or Not met. A criterion that is not met',
     'returns the work item to Build, at most 2 times. The stage changes no code. It ends',
-    'with the verification and the demo videos.'].map((line) => `        ${line}\n`).join('');
+    'with the verification and the recorded demos.'].map((line) => `        ${line}\n`).join('');
   // A save in Qory Apiary fails for a description of more than 500 characters.
   assert.ok(text.replace(/\s+/g, ' ').trim().length <= 500);
   const item = (required) => (type) => `        - type: ${type}\n          required: ${required}\n`;

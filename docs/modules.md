@@ -5540,14 +5540,14 @@ template that a software-factory workspace starts with. The file sets these keys
   `acceptance-lock`, `build-ledger` and `demo-script`, which are optional. Verify has
   `shared_run: true`, so its workflows run as sessions of one run: `capture-demos`, when the
   work item has `demo-scenarios`, then `verify-a-ticket`. When `verify-a-ticket` ends with
-  `changes-requested`, its `return` key moves the work item back to Build, at most 2 times.
-  The next such end escalates to a member. The table after this list has Verify's inputs and
-  outputs. Release runs no workflow. Each stage but Build ends with a gate at which a member
-  approves the result. Build's gate has the kind `none`: Qory Apiary records the stage's
-  approval with no member after a clean review, or with the member who accepts an
-  escalation, and the draft pull request opens after that approval. Each stage has a
-  `description`: one paragraph of plain text, at most 500 characters, on what the stage does
-  and what exists when it ends.
+  `changes-requested`, Qory Apiary moves the work item back to Build, at most 2 times. After
+  the third `changes-requested`, Qory Apiary escalates the work item to a member. The table
+  "The inputs and outputs of Verify" lists both. Release runs no workflow. Each stage but
+  Build ends with a gate at which a member approves the result. Build's gate has the kind
+  `none`: Qory Apiary records the stage's approval with no member after a clean review, or
+  with the member who accepts an escalation, and the draft pull request opens after that
+  approval. Each stage has a `description`: one paragraph of plain text, at most 500
+  characters, on what the stage does and what exists when it ends.
 - `artifact_types`, an optional list of the artifact types that the template's workspaces
   use. `acceptance-criteria`, `verification`, `mockup`, `screenshot`, `demo-video`,
   `walkthrough`, `decision-record`, `proposal` and `questions` are standard types, each with
@@ -5609,8 +5609,9 @@ for that key, with the same notice next to the **Machine type** picker on the st
 An approval at a gate covers, for each type in the stage's `outputs`, the newest version
 made in that stage, and no other type. A later stage reads an approved version only for a
 type in its `inputs`. In this template Build's approval, which Qory Apiary records at its
-gate of the kind `none`, covers the newest version of each of Build's outputs, and Verify
-has the input `pull-request`, so it reads the approved version.
+gate of the kind `none`, covers the newest version of each of Build's outputs. Verify has
+five of them as inputs (`pull-request`, `acceptance-lock`, `build-ledger`, `build-plan` and
+`demo-script`), so it reads the approved version of each.
 
 ## AGENTS.md
 
