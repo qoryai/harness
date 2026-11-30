@@ -289,8 +289,10 @@ test('plan-the-build has code-explorer, build-planner and plan-reviewer read the
   assert.ok(workflow.includes('Give the line "Working folder: read" at each start of the code ' +
     'explorer, the planner, the plan reviewer and the questions writer, whatever its reason'));
   // Every start of an agent that loads exploring-code has the line, also a start once more.
-  const provided = Object.fromEntries([...read(SOFTWARE, 'qory-module.yaml')
-    .matchAll(/^ {4}([a-z-]+): ([a-z-]+)$/gm)].map((match) => [match[1], match[2]]));
+  // The agents of the roles that software-factory provides and that the stack binds.
+  const provided = Object.fromEntries([read(SOFTWARE, 'qory-module.yaml'),
+    read(ROOT, 'stacks/software/qory-stack.yaml')].flatMap((text) => [...text
+    .matchAll(/^ {4}([a-z-]+): ([a-z-]+)$/gm)]).map((match) => [match[1], match[2]]));
   const explores = (name) => {
     const file = path.join(SOFTWARE, 'agents', `${provided[name] || name}.md`);
     return fs.existsSync(file) && read(file).includes('${qory:skills/exploring-code}');

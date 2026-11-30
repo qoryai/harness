@@ -980,6 +980,17 @@ test('each workflow outside Explore has its agents read the checkout with no tar
       provided[role] = value.split(/[\s,[\]]+/).filter(Boolean);
     }
   }
+  // The roles that a stack binds, as the stack software binds explorer, developer and debugger.
+  const STACKS = path.join(__dirname, '..', 'stacks');
+  for (const stack of fs.readdirSync(STACKS)) {
+    const file = path.join(STACKS, stack, 'qory-stack.yaml');
+    if (!fs.existsSync(file)) continue;
+    const block = (/^bind:\n([\s\S]*?)(?=^\S|(?![\s\S]))/m.exec(fs.readFileSync(file, 'utf8')) ||
+      ['', ''])[1];
+    for (const [, role, agent] of block.matchAll(/^ {4}([a-z-]+): ([a-z-]+)$/gm)) {
+      provided[role] = [...new Set([...(provided[role] || []), agent])];
+    }
+  }
   const members = (ref) => provided[ref] || (agents[ref] ? [ref] : []);
   const refs = (text) => [...text.matchAll(/\$\{qory:agents\/([a-z-]+)\}/g)]
     .flatMap((match) => members(match[1]));

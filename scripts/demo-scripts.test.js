@@ -322,8 +322,8 @@ test('a composed harness takes the stack\'s agents, or the one that a module pro
     { ...stack, 'agents/developer': 'typed-developer from provides developers' });
   const skill = fs.readFileSync(path.join(checkout,
     '.claude/skills/workflow-implement-changes/SKILL.md'), 'utf8');
-  assert.ok(skill.includes('The developer is typed-developer, and the debugger is ' +
-    'software-debugger.'));
+  assert.ok(skill.includes('The developer is typed-developer, the debugger is ' +
+    'software-debugger, and'));
   // The allow rule that the module ships reaches the settings of the checkout and of a run.
   for (const file of ['.claude/settings.json', '.qory/harness/claude/settings.json']) {
     const allow = JSON.parse(fs.readFileSync(path.join(checkout, file), 'utf8')).permissions.allow;
