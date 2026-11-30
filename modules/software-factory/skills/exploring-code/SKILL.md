@@ -43,7 +43,8 @@ no Glob. Without that line, write `.qory/repositories` in no tool call, and sear
 working folder and the folders under "Destinations:".
 
 With a shell, after the listing, list the links once in the working folder, also when you
-have Glob:
+have Glob, unless your guardrails name the only commands you run and this `find` is not one
+of them:
 
 ```sh
 find . \( -name .git -o -name .qory \) -prune -o -type l -print
@@ -56,7 +57,8 @@ Never read a path that the command printed, or a path that goes through one of t
 link can lead outside the target.
 
 An agent with Glob lists with Glob, also when it has a shell, and runs no `ls`; with a shell
-it runs `find` only to list the links, as above. An agent with no shell lists no links.
+it runs `find` only to list the links, as above. An agent with no shell, or whose guardrails
+leave out this `find`, lists no links.
 Pattern `*` lists every file at any depth: ignore what is under `.git` and `.qory`. With the
 line "Further repositories: yes", also use pattern `*` with `path: ".qory/repositories"`.
 Use it with `path: "<folder>"` for each folder under "Destinations:" too.

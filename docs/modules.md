@@ -4033,8 +4033,8 @@ characters, the quote of the criterion is cut in both to its first 8 words and "
   and fixtures only below a folder of the check scope of the same row, and runs each check
   with `checks.cjs run targeted <path> --inputs <path>` until it fails with a failed test.
   The writer lists, searches and reads files with Glob, Grep and Read, so it runs only the
-  checks script and the `find` of `exploring-code` that lists the links; only a runtime
-  with no such tools uses the shell forms of `run-artifacts`. The command of a check is the
+  checks script, and lists no links; only a runtime with no such tools uses the shell forms
+  of `run-artifacts`. The command of a check is the
   `targeted` command of the plan, a space and the path: `lock` writes it, and `run locked`
   and the push check of `acceptance-lock` take no other. The writer drafts
   `acceptance-lock.json`, with `failed_with` set to the `exit` of the record of the last

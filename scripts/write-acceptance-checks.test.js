@@ -153,16 +153,19 @@ test('each new agent has guardrails, stop conditions, expected output and tier t
   // The writer lists, searches and reads with Glob, Grep and Read, so its shell runs only the
   // checks script.
   assert.match(writer, /\ntools: Read, Grep, Glob, Skill, Write, Edit, Bash\n/);
-  says(section(writer, 'Guardrails'), 'You run no `ls` or `grep`, and no other `find`: you list, ' +
-    'search and read with Glob, Grep and Read.');
+  says(section(writer, 'Guardrails'), 'You run no `ls`, `grep` or `find`, and list no links: you ' +
+    'list, search and read with Glob, Grep and Read.');
+  assert.doesNotMatch(writer, /`find`[^.]*lists the links|the `find` of `exploring-code`/);
   // exploring-code, which the writer loads, keeps the shell forms for an agent without them.
   const explore = read(SOFTWARE, 'skills/exploring-code/SKILL.md');
   says(explore, 'An agent with Glob lists with Glob, also when it has a shell, and runs no ' +
-    '`ls`; with a shell it runs `find` only to list the links, as above. An agent with no shell ' +
-    'lists no links.');
-  // The links are listed by every agent with a shell, so that it never reads through one.
+    '`ls`; with a shell it runs `find` only to list the links, as above. An agent with no ' +
+    'shell, or whose guardrails leave out this `find`, lists no links.');
+  // The links are listed by every agent with a shell whose guardrails allow the find, so that
+  // it never reads through one. The writer's guardrails name the only command it runs.
   says(explore, 'With a shell, after the listing, list the links once in the working folder, ' +
-    'also when you have Glob:');
+    'also when you have Glob, unless your guardrails name the only commands you run and this ' +
+    '`find` is not one of them:');
   says(explore, 'An agent with Grep and Glob searches with Grep, `glob: "!.env*"`, also when it ' +
     'has a shell, and runs no `grep`, and no `find` to search.');
   for (const tool of ['Bash', 'Write', 'Edit']) {
