@@ -276,12 +276,15 @@ const FACTORY = path.join(MODULES, 'software-factory');
 const read = (...parts) => fs.readFileSync(path.join(FACTORY, ...parts), 'utf8');
 
 test('the agents of the walkthrough have their tier, tools, guardrails and stops', () => {
-  const cases = { 'walkthrough-writer': ['balanced', 'Read, Grep, Glob, Skill, Write'],
-    'walkthrough-reviewer': ['thinking', 'Read, Grep, Glob, Skill'] };
-  for (const [name, [tier, tools]] of Object.entries(cases)) {
+  // The writer lists the one file that it writes, which the tool guard holds it to.
+  const cases = {
+    'walkthrough-writer': ['balanced', 'Read, Grep, Glob, Skill, Write', 'writes: walkthrough.md'],
+    'walkthrough-reviewer': ['thinking', 'Read, Grep, Glob, Skill', null] };
+  for (const [name, [tier, tools, writes]] of Object.entries(cases)) {
     const text = read('agents', `${name}.md`);
     assert.match(text, new RegExp(`^---\\nname: ${name}\\n`));
-    assert.match(text, new RegExp(`\\ntools: ${tools}\\nmodel: \\$\\{qory:${tier}\\}\\n---\\n`));
+    assert.match(text, new RegExp(`\\ntools: ${tools}\\nmodel: \\$\\{qory:${tier}\\}\\n` +
+      `${writes ? `${writes}\\n` : ''}---\\n`));
     for (const heading of ['## Guardrails', '## Stop conditions', '## Expected output']) {
       assert.ok(text.includes(`\n${heading}\n`), `${name}: ${heading}`);
     }
