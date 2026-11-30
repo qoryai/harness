@@ -37,7 +37,7 @@ module.exports = {
         const def = typeOf(io, 'check', what);
         const { findings, last, told } = checkFiles('check', folderOf(io, rest[0]), def, rest,
           io.home, io.plugin, undefined, null,
-          { workingFolder: path.resolve(io.cwd), inputs: io.inputs,
+          { workingFolder: path.resolve(io.cwd), inputs: io.inputs, env: io.env,
             phraseFiles: phraseFiles(io, def) });
         io.print(findings, last);
         // io.print wrote the findings to stdout and the line of what the script checked to

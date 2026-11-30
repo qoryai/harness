@@ -15,11 +15,11 @@
 // lock <file> fills entry.sha256 of each listed file from the working folder, calls fill of the
 // type with the parsed draft, the artifact folder and io, whose inputs is the path of
 // lock --inputs or null, so that the type fills what it derives from other artifacts, writes
-// <file>, checks it as `check` does, with what fill returns as context.filled, so that the
-// check reads what fill read, and pushes it with `<qory> artifact push <type> <file>`.
-// In a walled run, qory runs the push check of the type before Qory Apiary stores the lock, and a
-// lock that the check refuses is not stored. lock --verify reads the version that counts,
-// and finds each listed file that differs from its SHA-256.
+// <file>, checks it as `check --inputs` does, with the same inputs, and pushes it with
+// `<qory> artifact push <type> <file>`. In a walled run, qory runs the push check of the type
+// before Qory Apiary stores the lock, and a lock that the check refuses is not stored.
+// lock --verify reads the version that counts, and finds each listed file that differs from
+// its SHA-256.
 'use strict';
 
 const childProcess = require('node:child_process');
@@ -337,10 +337,11 @@ function lockFile(io, def, draft) {
       `Locked nothing: ${plural(problems.length, 'finding')} on the listed files.`);
     return 1;
   }
-  const filled = typeof def.lock.fill === 'function' ? def.lock.fill(data, root, io) : undefined;
+  if (typeof def.lock.fill === 'function') def.lock.fill(data, root, io);
   writeJson(draft, data);
   const checked = checkFiles('check', root, def, [draft], io.home, io.plugin, root, null,
-    { phraseFiles: io.registry().phraseFiles, filled });
+    { phraseFiles: io.registry().phraseFiles, workingFolder: path.resolve(io.cwd),
+      inputs: io.inputs, env: io.env });
   if (checked.findings.length) {
     io.print(checked.findings, `Locked nothing: ${checked.last}`);
     return 1;

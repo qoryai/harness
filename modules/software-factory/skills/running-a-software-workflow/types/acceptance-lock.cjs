@@ -348,10 +348,10 @@ module.exports = (lib) => {
   // 2. the same checks, none dropped and none added;
   // 3. every member other than command as the newest lock has it;
   // 4. every command the one that the newest build plan builds: its targeted command, a
-  //    space, and the path of the check (lockedCommand), as commands holds it. In the check
-  //    that lock runs on the draft, the plan is the one that fillLock wrote the commands from,
-  //    context.filled.plan, so lock never stops on what it wrote; any other check reads the
-  //    plan of context. The push check holds the commands to the plan of the store.
+  //    space, and the path of the check (lockedCommand), as commands holds it. A check of a
+  //    draft reads the plan of draftPlan, the one that lock writes the commands from, so that
+  //    lock, check and the end check agree on the same draft; a check of end --offline reads
+  //    the plan of context, and the push check holds the commands to the plan of the store.
   // 1 and 2 are also part of 3, which compares the whole lock but for the commands.
   function relocks(context, data, state) {
     const { newest, target } = state;
@@ -362,8 +362,11 @@ module.exports = (lib) => {
     if (!isObject(doc) || !Array.isArray(doc.checks) || !Array.isArray(data.checks) ||
       doc.checks.length !== data.checks.length) return false;
     if (!isDeepStrictEqual(bare(doc), bare(data))) return false;
-    const filled = isObject(context.filled) && 'plan' in context.filled;
-    const plan = filled ? context.filled.plan : context.newest('build-plan', 'build-plan.md');
+    const plan = context.mode === 'check' && !context.offline
+      ? draftPlan({ cwd: context.workingFolder || process.cwd(),
+        inputs: context.inputs || undefined, env: context.env || process.env,
+        folder: context.root })
+      : context.newest('build-plan', 'build-plan.md');
     const targeted = plan ? lib.commandsOf(plan.text).targeted : null;
     // With no plan, no targeted command, or a path that run targeted does not take, no
     // command is built, so no check matches and nothing passes as a relock.
@@ -581,36 +584,46 @@ module.exports = (lib) => {
   }
 
   // fillLock fills a draft of the lock for lock <file>: the criterion hashes (fillCriteria),
-  // and the command of each check (fillCommands). It returns { plan }, the build plan that
-  // fillCommands read, which the check of the draft gets as context.filled (relocks), or
-  // undefined when it read none.
+  // and the command of each check (fillCommands), both from folder, the artifact folder of
+  // the draft.
   function fillLock(data, folder, io) {
     fillCriteria(data, folder);
-    return fillCommands(data, io);
+    fillCommands(data, io, folder);
   }
 
-  // fillCommands writes into each check of data, a draft of the lock, the command that run
-  // locked builds: the targeted command of the newest build plan, as the push check reads it
-  // (commands), a space, and the path of the check (lockedCommand), also for a check that the
-  // newest lock keeps. The build plan is the
-  // one of qory.start_artifacts in the inputs.json of lock --inputs, and outside a run without
-  // --inputs the one of the artifact folder (lib/start.cjs); in a run, no --inputs or an
-  // empty start_artifacts exits 3. A check whose path run targeted does not take, or a plan
-  // with no targeted command, keeps the command of the draft, and the push check finds it.
-  // It returns { plan }: the newest build plan of that folder, { number, text }, or null.
-  function fillCommands(data, io) {
+  // draftPlan returns the build plan that lock writes the commands of a draft from, and that
+  // every check of a draft compares them with (relocks), or null: with inputs, the path of
+  // --inputs from cwd, the newest plan of qory.start_artifacts in that file, else that of
+  // folder, the artifact folder of the draft. In a run, with QORY_RUN_ID in env, an empty
+  // start_artifacts throws Missing (startOnly), and so does a missing inputs when strict is
+  // set, as for lock; a check then reports the same fault as lock. env is the environment of
+  // the call.
+  function draftPlan({ cwd, inputs, env, folder, strict = false }) {
+    const start = starts.readStart(cwd, inputs, env);
+    if (strict || inputs !== undefined) starts.startOnly({ env }, inputs, start);
+    const from = artifactFolder(starts.planIo({ cwd, env, artifacts: [folder] }, undefined,
+      start));
+    return new Context(from, 'check', null).newest('build-plan', 'build-plan.md') || null;
+  }
+
+  // fillCommands writes into each check of data, a draft of the lock in the artifact folder
+  // folder, the command that run locked builds: the targeted command of the newest build
+  // plan, as the push check reads it (commands), a space, and the path of the check
+  // (lockedCommand), also for a check that the newest lock keeps. The build plan is the one
+  // of draftPlan: that of qory.start_artifacts in the inputs.json of lock --inputs, and
+  // outside a run without --inputs the one of the artifact folder; in a run, no --inputs or
+  // an empty start_artifacts exits 3. A check whose path run targeted does not take, or a
+  // plan with no targeted command, keeps the command of the draft, and the push check finds
+  // it.
+  function fillCommands(data, io, folder) {
     if (!io || !isObject(data) || !Array.isArray(data.checks)) return;
-    const inputs = io.inputs === null ? undefined : io.inputs;
-    const start = starts.readStart(io.cwd, inputs, io.env);
-    starts.startOnly(io, inputs, start);
-    const folder = artifactFolder(starts.planIo(io, undefined, start));
-    const plan = new Context(folder, 'check', io.home).newest('build-plan', 'build-plan.md');
+    const plan = draftPlan({ cwd: io.cwd, inputs: io.inputs === null ? undefined : io.inputs,
+      env: io.env, folder, strict: true });
     const targeted = plan ? lib.commandsOf(plan.text).targeted : null;
     for (const check of data.checks.filter(isObject)) {
       const built = lockedCommand(targeted && targeted.command, check.path);
       if (built !== null) check.command = built;
     }
-    return { plan: plan || null };
   }
 
   // fillCriteria writes criterion_sha256 into each check of data, a draft of the lock, and the

@@ -5578,10 +5578,12 @@ modes, and `write-acceptance-checks` locks again: with no criterion that changed
 session copies the newest lock as the draft, starts no agent, and runs `lock`, which
 writes each command from the build plan. `changes` reads the newest build plan of the
 artifact folder of the session. `lock` writes the commands from the build plan of
-`qory.start_artifacts` in the input file of `--inputs`, and the check that `lock` runs on
-the draft compares them with that plan, so `lock` never stops on what it wrote; `check` and
-the end check read the plan of the artifact folder. The push check reads the store and
-judges the commands. qory takes the start artifacts of each
+`qory.start_artifacts` in the input file of `--inputs`, and every check of the draft with
+`--inputs` compares them with that plan: the check that `lock` runs, `check` and the end
+check. So `lock` and the end check agree on a draft, and in a run whose `start_artifacts`
+is empty both stop on the same line. Without `--inputs`, and in `end --offline`, a check
+reads the plan of the artifact folder. The push check reads the store and judges the
+commands. qory takes the start artifacts of each
 session when the session starts, so a later session of the run reads the build plan that an
 earlier session pushed, and `changes` and `lock` read the same plan. The verb
 pulls both criteria versions in a run, so that a file in the artifact folder cannot change

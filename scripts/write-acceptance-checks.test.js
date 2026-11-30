@@ -822,7 +822,7 @@ test('changes and lock read the same build plan in a later session of the run', 
   assert.deepEqual(after.lines, ['No criterion changed since acceptance-lock version 2.']);
 });
 
-test('lock checks its draft with the plan of its start artifacts, and the push with the store', () => {
+test('lock and the end check read the plan of the start artifacts, and the push the store', () => {
   const VERBOSE = 'node check-runner.cjs --verbose';
   // planIn writes, as version 2 of the build plan in folder, a plan whose targeted command is
   // VERBOSE.
@@ -847,6 +847,49 @@ test('lock checks its draft with the plan of its start artifacts, and the push w
     assert.equal(locks(w), 2);
     assert.equal(newest(w, 'acceptance-lock', 'acceptance-lock.json').checks[0].command,
       `${QUIET} tests/lines.check.cjs`);
+    // The end check with --inputs reads the plan of the start artifacts too, so it passes
+    // the draft that lock wrote.
+    const ended = call('end', next.artifacts, '--inputs', next.inputs);
+    assert.equal(ended.status, 0, ended.out);
+    assert.equal(ended.err, 'Checked the drafts and reports at the end: 0 findings.\n');
+  }
+  // A draft whose commands follow the plan of the artifact folder, not that of the start
+  // artifacts, is stopped by the end check with --inputs.
+  {
+    const { next, call } = relocked();
+    planIn(next.artifacts);
+    const doc = JSON.parse(fs.readFileSync(path.join(next.artifacts, 'acceptance-lock', 'main',
+      'v1', 'acceptance-lock.json'), 'utf8'));
+    for (const check of doc.checks) check.command = `${VERBOSE} ${check.path}`;
+    fs.writeFileSync(path.join(next.artifacts, 'acceptance-lock.json'),
+      JSON.stringify(doc, null, 2));
+    const ended = call('end', next.artifacts, '--inputs', next.inputs);
+    assert.equal(ended.status, 1, ended.out);
+    assert.deepEqual(ended.lines, ['Fix the 1 finding of the acceptance-lock draft in the ' +
+      'lines after this one:', '  The acceptance-lock draft has 1 file: acceptance-lock.json.',
+    'Ask a member to write the change in a request for changes.', '  Then lock that version: ' +
+      'acceptance-lock version 1 already locks criteria version 1.']);
+  }
+  // In a run whose inputs have an empty start_artifacts, the end check stops a relock draft on
+  // the fault that lock stops on.
+  {
+    const { next, call } = relocked();
+    const doc = JSON.parse(fs.readFileSync(path.join(next.artifacts, 'acceptance-lock', 'main',
+      'v1', 'acceptance-lock.json'), 'utf8'));
+    for (const check of doc.checks) check.command = `${QUIET} ${check.path}`;
+    fs.writeFileSync(path.join(next.artifacts, 'acceptance-lock.json'),
+      JSON.stringify(doc, null, 2));
+    const empty = path.join(fresh('in'), 'inputs.json');
+    fs.writeFileSync(empty, JSON.stringify({ qory: { harness_extensions: {},
+      start_commits: [{ path: next.repo, commit: next.start }], start_artifacts: '' } }));
+    const draft = path.join(next.artifacts, 'acceptance-lock.json');
+    const locked = call('lock', draft, '--inputs', empty);
+    assert.equal(locked.status, 3, locked.out + locked.err);
+    const fault = 'Plan the build, so that a run pushes the build plan, then start the run again.';
+    assert.equal(locked.lines[0], fault, locked.out);
+    const ended = call('end', next.artifacts, '--inputs', empty);
+    assert.equal(ended.status, 1, ended.out);
+    assert.ok(ended.lines.includes(fault), ended.out);
   }
   // The start artifacts have another plan than the store: the draft check passes, and the
   // push check stops the commands, so nothing is stored.
