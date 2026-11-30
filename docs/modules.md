@@ -581,11 +581,11 @@ checkout of the work, with the access `write-no-push` and no `plan`: the stack e
 `plan` and an access other than `write`, so `film`, `preflight` and `demo run` read the build
 plan from the folder of `qory.start_artifacts` of the input file, whose `build-plan` is the
 approved version; with no `build-plan` there, `preflight` exits 3 with the cause "the build
-plan is missing". In a run, where `QORY_RUN_ID` is set, these verbs read no other folder: they
-exit 3 without `--inputs`, when `qory.start_artifacts` is the empty string (the run pulled no
-build plans at the start), and when `--artifacts` is another folder than
-`qory.start_artifacts`. The demo scripts come from the artifact folder of the session, as
-before. The session pushes `demo-video`, `screenshot` and
+plan is missing". In a run, where `QORY_RUN_ID` is set, these verbs exit 3 without
+`--inputs`, and when `--artifacts` is another folder than `qory.start_artifacts`. When
+`qory.start_artifacts` is the empty string, a run with no store, they read the build plan
+from the artifact folder of the session. The demo scripts come from the artifact folder of
+the session, as before. The session pushes `demo-video`, `screenshot` and
 `demo-evidence`, and writes no outbox file and no commit. It starts only `demo-reviewer`,
 never the role `demo-author`, and loads no `scripting-demos`, so a stack without
 `browser-screens` composes it. Its steps, in order:
@@ -1554,8 +1554,8 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   of each check and each support file. `acceptance-lock` also writes the `command` of each
   check, a kept one too: the targeted command of the build plan, a space, and the path of
   the check. The build plan is the one of `qory.start_artifacts` in the inputs.json of
-  `--inputs`, and outside a run without `--inputs` the one of the artifact folder; in a run,
-  no `--inputs` or an empty `start_artifacts` exits 3, as `run` does. A plan with no
+  `--inputs`, and without `--inputs` outside a run, or with an empty `start_artifacts`, the
+  one of the artifact folder; in a run, no `--inputs` exits 3, as `run` does. A plan with no
   targeted command, or a path that `run targeted` does not take, leaves the command of the
   draft, and the push check finds it. The working folder is the working directory, where
   qory starts each session; core makes no other test of it. A type may refuse the folder:

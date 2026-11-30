@@ -1677,9 +1677,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   then locks again, also with no criterion that changed: it copies the newest lock with the
   criteria version that `changes` read as the target, and writes no check.
 - In a run, with `QORY_RUN_ID` set, every kind of `run` reads the build plan only from
-  `qory.start_artifacts`: without `--inputs`, or with an empty `start_artifacts`, it exits
-  3, as `preflight`, `demo run` and `film` do. Before, it read the build plan from the
-  artifact folder of the session then. `probe` keeps that folder.
+  `qory.start_artifacts`: without `--inputs` it exits 3, as `preflight`, `demo run` and
+  `film` do. With an empty `start_artifacts`, a run with no store, it reads the build plan
+  from the artifact folder of the session, as they do. Before, it read the artifact folder
+  of the session without `--inputs` too. `probe` keeps that folder.
 - `acceptance-check-writer` has Grep and Glob, and lists, searches and reads files with
   Glob, Grep and Read, so it runs only the checks script, and no `find` that lists the
   links. `exploring-code` tells an agent with Grep and Glob to use them also when it has a

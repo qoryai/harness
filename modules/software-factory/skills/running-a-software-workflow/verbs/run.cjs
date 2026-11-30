@@ -3,9 +3,10 @@
 // the acceptance lock that counts. The build plan is the one of the folder of --artifacts, or
 // of qory.start_artifacts in inputs.json, else of the artifact folder of the session
 // (lib/start.cjs). In a run, with QORY_RUN_ID set, every kind reads only
-// qory.start_artifacts: with no --inputs, or with an empty start_artifacts, run exits 3. The
-// records go to the artifact folder of the session. See running-checks (SKILL.md) for when a
-// session and an agent run each kind.
+// qory.start_artifacts: with no --inputs, run exits 3, and an empty start_artifacts, a run
+// with no store, reads the artifact folder of the session. The records go to the artifact
+// folder of the session. See running-checks (SKILL.md) for when a session and an agent run
+// each kind.
 //
 // run locked is an early warning in Build: it reads the lock from a store that the agent can
 // change, as checks.cjs lock --verify does in Build. Verify runs the locked checks that bind,

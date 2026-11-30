@@ -615,8 +615,8 @@ module.exports = (lib) => {
   // plan, as the push check reads it (commands), a space, and the path of the check
   // (lockedCommand), also for a check that the newest lock keeps. The build plan is the one
   // of draftPlan: that of qory.start_artifacts in the inputs.json of lock --inputs, and
-  // outside a run without --inputs the one of the artifact folder; in a run, no --inputs or
-  // an empty start_artifacts exits 3. A check whose path run targeted does not take, or a
+  // without --inputs outside a run, or with an empty start_artifacts, the one of the artifact
+  // folder; in a run, no --inputs exits 3. A check whose path run targeted does not take, or a
   // plan with no targeted command, keeps the command of the draft, and the push check finds
   // it.
   function fillCommands(data, io, folder) {
