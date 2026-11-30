@@ -7811,3 +7811,76 @@ test('Gemini CLI 0.68.0 runs a registered hook with no preload and no BASH_ENV f
 test('the checks that wait for a clock of the guard', { concurrency: true }, async (t) => {
   await Promise.all(waited.map(([name, fn]) => t.test(name, fn)));
 });
+
+// scopedSetup returns a run with an agent file of walkthrough-writer in a harness home, with a
+// writes key that lists walkthrough.md, and a Codex role of that agent.
+function scopedSetup() {
+  const home = next('scoped-home');
+  const runFolder = next('scoped-artifacts');
+  fs.mkdirSync(runFolder);
+  fs.mkdirSync(path.join(home, 'modules', 'factory', 'agents'), { recursive: true });
+  fs.mkdirSync(path.join(home, 'codex', 'agents'), { recursive: true });
+  fs.writeFileSync(path.join(home, 'modules', 'factory', 'agents', 'walkthrough-writer.md'),
+    '---\nname: walkthrough-writer\ntools: Read, Write\nwrites: walkthrough.md\n---\n\nx\n');
+  fs.writeFileSync(path.join(home, 'modules', 'factory', 'agents', 'implementer.md'),
+    '---\nname: implementer\ntools: Read, Write, Bash\n---\n\nx\n');
+  fs.writeFileSync(path.join(home, 'codex', 'agents', 'walkthrough-writer.toml'),
+    'name = "walkthrough-writer"\n');
+  const env = { ...RUN, QORY_HARNESS_HOME: home };
+  const call = (input) => decide({ input, env, locked, root: WORK, runFolder,
+    runtime: input.turn_id ? 'codex' : 'claude' });
+  return { home, runFolder, call };
+}
+
+const SCOPED_START = 'Write only walkthrough.md in the artifact folder, with Write or apply_patch.';
+const SCOPED_SHELL_START = 'Run only read commands, such as cat, grep or ls, and write';
+const WALKER = 'harness:walkthrough-writer';
+
+test('an agent whose file has a writes key writes those files of the artifact folder only', () => {
+  const { runFolder, call } = scopedSetup();
+  const walkthrough = path.join(runFolder, 'walkthrough.md');
+  assert.equal(call(writeAs(walkthrough, WALKER)), null);
+  assert.equal(call(codex('apply_patch', patch(walkthrough), 'walkthrough-writer')), null);
+  for (const file of [path.join(runFolder, 'notes.md'), path.join(WORK, 'src', 'a.ts'),
+    path.join(runFolder, 'sub', 'walkthrough.md')]) {
+    firstLine(call(writeAs(file, WALKER)), SCOPED_START);
+    firstLine(call(codex('apply_patch', patch(file), 'walkthrough-writer')), SCOPED_START);
+  }
+  // A link at the name, or a second hard link of the file, writes another file.
+  const elsewhere = next('scoped-target');
+  fs.writeFileSync(elsewhere, 'x');
+  fs.symlinkSync(elsewhere, walkthrough);
+  firstLine(call(writeAs(walkthrough, WALKER)), SCOPED_START);
+  fs.unlinkSync(walkthrough);
+  fs.writeFileSync(walkthrough, 'x');
+  assert.equal(call(writeAs(walkthrough, WALKER)), null);
+  fs.linkSync(walkthrough, `${elsewhere}-2`);
+  firstLine(call(writeAs(walkthrough, WALKER)), SCOPED_START);
+  // A shell command only reads, and the agent starts no agent.
+  assert.equal(call(bashAs('cat README.md', WALKER)), null);
+  firstLine(call(bashAs(`echo x > ${path.join(runFolder, 'notes.md')}`, WALKER)),
+    SCOPED_SHELL_START);
+  firstLine(call(claude('Agent', { subagent_type: 'general-purpose', prompt: 'x' }, WALKER)),
+    'Start no agent');
+  // An agent with no writes key, and an agent of the project with the same name, have no scope.
+  const notes = path.join(runFolder, 'notes.md');
+  const other = call(writeAs(notes, 'harness:implementer'));
+  assert.ok(other === null || !other.startsWith(SCOPED_START), other);
+  const project = call(writeAs(notes, 'walkthrough-writer'));
+  assert.ok(project === null || !project.startsWith(SCOPED_START), project);
+});
+
+test('the agent file of walkthrough-writer lists walkthrough.md in its writes key', () => {
+  assert.deepEqual(steps.writesOf(path.join(MODULES, '..'), 'walkthrough-writer', WORK),
+    ['walkthrough.md']);
+  // A key with a path that leaves the artifact folder lists no file.
+  const home = next('scoped-bad');
+  fs.mkdirSync(path.join(home, 'modules', 'a', 'agents'), { recursive: true });
+  for (const [value, want] of [['../x.md', []], ['/tmp/x.md', []], ['a//b.md', []],
+    ['[a.md, b/c.md]', ['a.md', 'b/c.md']], ['', []]]) {
+    fs.writeFileSync(path.join(home, 'modules', 'a', 'agents', 'w.md'),
+      `---\nname: w\nwrites: ${value}\n---\n`);
+    assert.deepEqual(steps.writesOf(home, 'w', WORK), want, value);
+  }
+  assert.equal(steps.writesOf(home, 'none', WORK), null);
+});

@@ -2382,7 +2382,7 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
     if (call.reason || reviewer) {
       return call.reason || (reviewer.hook ? HOOK_NO_AGENT : REVIEW_NO_AGENT);
     }
-    return confined(input) ? `${CONFINED_NO_AGENT}The agent type is ` +
+    return confined(input, runtime, env, start) ? `${CONFINED_NO_AGENT}The agent type is ` +
       `${reviewShown(input.agent_type)}.` : null;
   }
   // A reviewer session allows the tools of REVIEW_TOOLS and no other that is no write or shell:
@@ -2452,6 +2452,12 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   const reviewer = agent && /-reviewer$/.test(String(input.agent_type));
   const artifacts = artifactFolder(root, env, runFolder);
   const kept = keptFiles(env, session, nocase, root, artifacts);
+  // An agent whose file has a writes key writes those files of the artifact folder only.
+  const scope = agent ? scopeOf(input, runtime, env, root) : null;
+  if (scope !== null) {
+    const refused = scopedDeny({ call, scope, artifacts, walked, reads, fold });
+    if (refused !== null) return refused;
+  }
   const refusedStart = call.kind === 'shell' && agent ? refusedShell(typeOf(), call.command)
     : null;
   if (refusedStart !== null) return `${refusedStart}The command is ${reviewShown(call.command)}.`;
@@ -3156,8 +3162,47 @@ const CONFINED_NO_AGENT = 'Start no agent: report in your text what an agent wou
   'have no such limit. ';
 // confined reports whether input is a call of an agent whose writes the guard limits in every
 // session: an agent whose type ends in -reviewer, which writes no file but a report.
-const confined = (input) => typeof input.agent_id === 'string' && input.agent_id !== '' &&
-  /-reviewer$/.test(String(input.agent_type));
+const confined = (input, runtime, env, root) => typeof input.agent_id === 'string' &&
+  input.agent_id !== '' && (/-reviewer$/.test(String(input.agent_type)) ||
+    scopeOf(input, runtime, env, typeof root === 'string' && root !== '' ? real(root) : '') !==
+      null);
+
+// scopeOf returns the files that the agent of input writes, as the writes key of its agent
+// file lists them, each a path below the artifact folder, or null for an agent with no such
+// key. The agent file is the one that reportName finds by the agent type, read as
+// steps.writesOf reads it, so an agent of the project with the same name has no scope.
+function scopeOf(input, runtime, env, root) {
+  if (typeof input.agent_id !== 'string' || input.agent_id === '') return null;
+  const name = reportName(input.agent_type, runtime, env.QORY_HARNESS_HOME);
+  if (name === null) return null;
+  return steps.writesOf(env.QORY_HARNESS_HOME, name, root);
+}
+
+// The first lines of the denies of an agent with a scope, for a write of another file and for
+// a shell command that is no read.
+const SCOPED = (files) => `Write only ${files} in the artifact folder, with Write or ` +
+  'apply_patch.\nThe writes key of the file of this agent names each file that it writes. ';
+const SCOPED_SHELL = (files) => 'Run only read commands, such as cat, grep or ls, and write ' +
+  `${files} with Write.\nThe writes key of the file of this agent names each file that it ` +
+  'writes, and the guard does not read the files that a shell command writes. ';
+
+// scopedDeny returns the deny of call by an agent whose writes key lists scope, or null: a
+// shell call passes when it only reads, as reads tells, and a write passes when each of its
+// paths, walked, is a file of scope in artifacts, the artifact folder, through no link and
+// no .., and a regular file with one link when it exists. fold compares the paths.
+function scopedDeny({ call, scope, artifacts, walked, reads, fold }) {
+  const files = scope.length ? scope.join(', ') : 'no file';
+  if (call.kind === 'shell') {
+    return reads ? null : `${SCOPED_SHELL(files)}The command is ${reviewShown(call.command)}.`;
+  }
+  const wanted = artifacts ? scope.map((one) => fold(path.join(artifacts, one))) : [];
+  const out = walked.length === 0 ? { real: 'no path' } : walked.find((one) => {
+    if (one.unsure || !wanted.includes(fold(one.real))) return true;
+    const stat = disk.lstat(one.real);
+    return Boolean(stat) && !(stat.isFile() && stat.nlink === 1);
+  });
+  return out === undefined ? null : `${SCOPED(files)}The call writes ${out.real}.`;
+}
 // The denies of a hook session, as those of a reviewer for the member HOOK of inputs.json.
 const HOOK = `qory.${HOOK_SESSION}`;
 const HOOK_ONLY = `Write only ${HOOK}.report, with Write or apply_patch: a hook ` +
@@ -4038,7 +4083,8 @@ function run({ runtime, before } = {}) {
 // The fixed texts that start a deny, for the check of their first lines.
 const REASONS = { BACKGROUND, BUILT, MAIN, CRASHED, HOMED, MODED, LINKED, MULTI, NO_ROOT,
   TOO_MUCH, OPAQUE, LOST, LINK_MADE, UNSURE, NOT_JSON, SESSION_NONE, SESSION_NAME, SESSION_SHELL,
-  SESSION_ONLY, REPORTS_KEPT, INPUTS_KEPT, HOME_KEPT, STEP_KEPT, STEP_ONLY, CONFINED_NO_AGENT };
+  SESSION_ONLY, REPORTS_KEPT, INPUTS_KEPT, HOME_KEPT, STEP_KEPT, STEP_ONLY, CONFINED_NO_AGENT,
+  SCOPED: SCOPED('walkthrough.md'), SCOPED_SHELL: SCOPED_SHELL('walkthrough.md') };
 
 module.exports = { decide, budget, lockedFiles, patchPaths, countsAsWrite, deny, run, reportName,
   REASONS };
