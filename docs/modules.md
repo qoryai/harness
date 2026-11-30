@@ -4578,7 +4578,7 @@ replace ref, a graft or a commit graph file changes nothing that they read.
 - `scope <step> | --plan [--base <commit>] [--inputs <path>] [--artifacts <folder>]`: each
   changed path, untracked files, both paths of a rename and, with a base, the paths of the
   commits since then, against the Files of the step's deliverable, or of every deliverable
-  for `fix:f<N>` and for `--plan`. For `checks`, the step of `write-acceptance-checks`, they
+  for `fix:f<N>`, `small-change` and `--plan`. For `checks`, the step of `write-acceptance-checks`, they
   count against the check scope of each deliverable whose Check is a check path: that path,
   and each folder of its Files that is the first folder of the Check path or lies below it
   (`src/` and `src/test/resources/` for `src/test/java/x/FooTest.java`), unless the folder
@@ -5111,8 +5111,8 @@ version of `build-plan`, or lists `build-plan` only as withdrawn, the session st
 no build plan. `scope` and `freeze`, with a step or `--plan`, then count every changed path
 as outside, and print a line for each and then "Push a build plan before you change files:
 this session started with none, so its scope is empty." On the fast track, `freeze` and
-`scope --plan` prove the commits in place of that check (see [The proof of the fast
-track](#the-proof-of-the-fast-track)). An uncommitted path under `.qory`
+`scope`, with a step or `--plan`, prove the commits in place of that check (see [The proof
+of the fast track](#the-proof-of-the-fast-track)). An uncommitted path under `.qory`
 counts as none, as with a build plan, since qory keeps further repositories under
 `.qory/repositories`; a path under `.qory` in a commit since the base is outside. A missing
 folder, a missing `index.json`, or a listed build plan that cannot be read or fails its form
@@ -5205,11 +5205,13 @@ are judged by the build plan. The fast track has two ids: `track` of `short-path
   place of the Files of a build plan, which the fast track has none of. A failed proof
   exits 1 with its findings, and no push follows. On the standard track, `scope --plan`
   judges the Files as before;
-- `freeze`, in a session on the fast track, in place of the Files of a build plan. The proof
-  reads only commits, so `freeze` commits nothing there: commit the change first. An
-  uncommitted change exits 1 with "Commit the change, then freeze again.", and otherwise
-  `freeze` checks the commits as `scope --plan` does. On the fast track, give `--inputs`,
-  or `freeze` judges the change by the build plan;
+- `freeze` and `scope <step>`, in a session on the fast track, in place of the Files of a
+  build plan. The proof reads only commits, so `freeze` commits nothing there: commit the
+  change first. An uncommitted change exits 1 with "Commit the change, then freeze again."
+  or "Commit the change, then scope again.", and otherwise both check the commits as
+  `scope --plan` does. On the fast track, give `--inputs`, or they judge the change by the
+  build plan. The step of the fast track is `small-change`; on the standard track, the
+  Files of every deliverable judge that step, as they judge a fix;
 - `check` and `end`, with the check of `pull-request`, in a checkout, with `--inputs`. The
   files that need a parser, with `/opt/qory/parsers` missing, get no finding there: the call
   writes "Run the push step: it proves <kind>." on stderr, with the line "The parsers in

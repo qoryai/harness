@@ -15,11 +15,12 @@
 // freeze scans every commit that no remote branch has. freeze requests no push: qory pushes
 // after each session. On a checkout with no change, such as qory's clean copy of the commits,
 // freeze makes no commit, and exits by the checks of the commits alone. When the run is on the
-// fast track, scope --plan and freeze prove the commits against the kind of ## Track of the
-// approved proposal, in place of the Files of a build plan (lib/proof.cjs). The run is on the
-// fast track only when the member track of the inputs.json of --inputs is fast-track and that
+// fast track, scope and freeze prove the commits against the kind of ## Track of the approved
+// proposal, in place of the Files of a build plan (lib/proof.cjs). The run is on the fast
+// track only when the member track of the inputs.json of --inputs is fast-track and that
 // ## Track has a kind (lib/plan.cjs). The proof reads only commits, so freeze commits nothing
-// on the fast track, and an uncommitted change is a finding.
+// on the fast track, and for freeze and for scope <step> an uncommitted change is a finding.
+// scope --plan, the call of qory's push step on a clean copy, reads only the commits.
 'use strict';
 
 const fs = require('node:fs');
@@ -96,15 +97,15 @@ module.exports = (lib) => {
       } else {
         // The cause prints indented by two spaces, so it has at most 98 characters.
         const shown = secrets.shown(String(arg), secrets.secretValues(io.env));
-        // The first line has at most 100 characters with freeze.
-        return { problem: `Give ${verb} deliverable:d-<N>, fix:f<N>, checks or --plan, and only ` +
-          '--base, --inputs or --artifacts.\n' +
-          `${fitted(shown, (name) => `${name} is none of them.`, 98)}` };
+        return { problem: `Give ${verb} deliverable:d-<N>, fix:f<N>, checks, small-change or ` +
+          '--plan.\n' +
+          `${fitted(shown, (name) => `${name} is none of them, nor --base, --inputs or ` +
+            '--artifacts.', 98)}` };
       }
     }
     if ((got.step === null) === !got.plan) {
-      return { problem: `Give ${verb} either the id of a step, deliverable:d-<N>, fix:f<N> or ` +
-        'checks, or --plan.' };
+      return { problem: `Give ${verb} either the id of a step, deliverable:d-<N>, fix:f<N>, ` +
+        'checks or small-change, or --plan.' };
     }
     return got;
   }
@@ -282,6 +283,7 @@ module.exports = (lib) => {
     const fast = given.plan ? fastTrack(io, given) : null;
     if (fast) return scopeFast(io, given, fast);
     const found = inScope(io, 'scope', given);
+    if (found.plan.fast) return stepFast(io, given, found, 'scope');
     const keys = found.base ? scanHistory(io, found.work.top, found.base, 'scope') : null;
     const red = found.outside.length || found.work.excluded || (keys && keys.lines.length);
     // A passing call prints one line of at most 100 characters.
@@ -453,22 +455,24 @@ module.exports = (lib) => {
     return secrets.scanLine(line, secrets.secretValues(io.env)) ? step : line;
   }
 
-  // freezeFast is freeze on the fast track, with found, what inScope returns: the proof reads
-  // only commits, so freeze commits nothing, refuses an uncommitted change, and checks the
-  // commits since the base as scope --plan does.
-  function freezeFast(io, given, found) {
+  // stepFast is freeze, and scope <step>, on the fast track, with found, what inScope returns:
+  // the proof reads only commits, so the verb commits nothing, refuses an uncommitted change,
+  // and checks the commits since the base as scope --plan does.
+  function stepFast(io, given, found, verb) {
     if (found.changedNow.size) {
-      io.print(['Commit the change, then freeze again.\nOn the fast track, freeze commits ' +
-        'nothing: it proves the commits since the start against the kind.'],
-      `Froze nothing: ${plural(found.changedNow.size, 'changed path')} not committed.`);
+      const [does, did] = verb === 'freeze' ? ['freeze commits nothing: it', 'Froze']
+        : ['scope reads only commits: it', 'Checked'];
+      io.print([`Commit the change, then ${verb} again.\nOn the fast track, ${does} proves ` +
+        'the commits since the start against the kind.'],
+      `${did} nothing: ${plural(found.changedNow.size, 'changed path')} not committed.`);
       return 1;
     }
-    return scopeFast(io, given, fastTrack(io, given), 'freeze');
+    return scopeFast(io, given, fastTrack(io, given), verb);
   }
 
   function freeze(io, given) {
     const found = inScope(io, 'freeze', given);
-    if (found.plan.fast) return freezeFast(io, given, found);
+    if (found.plan.fast) return stepFast(io, given, found, 'freeze');
     const { step } = given;
     const label = step || 'the build plan';
     if (found.outside.length || found.work.excluded) {

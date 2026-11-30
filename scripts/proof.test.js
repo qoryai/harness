@@ -482,6 +482,50 @@ test('freeze: on the fast track it proves the commits, needs no build plan and c
   assert.match(refused.out, NO_PLAN);
 });
 
+test('scope <step>: on the fast track it proves the commits, and an uncommitted change is a finding', () => {
+  const run = scene(BASE, DOCUMENT, fastTrack(DOCUMENT) + COMMANDS);
+  const step = (id) => call(run.dir, ['scope', id, '--inputs', run.inputs()]);
+  commit(run.dir, { 'docs/hours.md': 'Open from 9 to 20.\n' });
+  // The step of the fast track, and any other step id, read the proof, not a build plan.
+  for (const id of ['small-change', 'deliverable:d-1', 'fix:f1']) {
+    const got = step(id);
+    passes(got);
+    assert.equal(got.lines.at(-1), 'Passed: 1 changed path prove "a document", 1 commit with no key.');
+  }
+  passes(freeze(run, 'small-change'));
+  // A change that no commit has is a finding: the proof would not read it.
+  fs.writeFileSync(path.join(run.dir, 'README'), 'Hello again.\n');
+  const open = step('small-change');
+  assert.equal(open.status, 1, open.out);
+  assert.deepEqual(open.lines, ['Commit the change, then scope again.',
+    '  On the fast track, scope reads only commits: it proves the commits since the start against the kind.',
+    'Checked nothing: 1 changed path not committed.']);
+  sh(run.dir, 'checkout', '--', 'README');
+  // A committed change of code fails the proof.
+  commit(run.dir, { 'src/app.js': 'exports.a = 2;\n' });
+  const bad = step('small-change');
+  fails(bad, NOT_DOCUMENT);
+  assert.match(bad.lines.at(-1), /^Checked 2 changed paths against "a document": 1 finding\.$/);
+});
+
+test('scope and freeze small-change: on the standard track the build plan judges the step', () => {
+  // After a switch to the standard track, the run has no build plan yet, so each path is outside.
+  const standard = scene(BASE);
+  standard.track = 'standard';
+  fs.writeFileSync(path.join(standard.dir, 'docs/hours.md'), 'Open from 9 to 20.\n');
+  for (const verb of ['scope', 'freeze']) {
+    const got = call(standard.dir, [verb, 'small-change', '--inputs', standard.inputs()]);
+    assert.equal(got.status, 1, got.out);
+    assert.match(got.out, NO_PLAN);
+  }
+  // The usage of both verbs lists the step.
+  const wrong = call(standard.dir, ['scope', 'small-change:a', '--inputs', standard.inputs()]);
+  assert.equal(wrong.status, 2);
+  assert.deepEqual(`${wrong.out}${wrong.err}`.split('\n').slice(0, 2), [
+    'Give scope deliverable:d-<N>, fix:f<N>, checks, small-change or --plan.',
+    '  "small-change:a" is none of them, nor --base, --inputs or --artifacts.']);
+});
+
 test('prove: a proposal on the standard track proves nothing, and none exits 3', () => {
   const standard = scene(BASE, DOCUMENT, proposal('Standard track.'));
   commit(standard.dir, { 'src/app.js': 'exports.a = 2;\n' });
