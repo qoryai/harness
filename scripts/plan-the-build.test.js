@@ -471,7 +471,13 @@ case "$1 $2" in
   *) exit 9;;
   esac
   cd '${w.store}' || exit 1
-  '${process.execPath}' "$program" push "$3" "$4" >&2 || exit 1
+  # qory gives the push check of a run the copy of inputs.json, here push-inputs.json.
+  if [ -f '${w.bin}/push-inputs.json' ]; then
+    '${process.execPath}' "$program" push "$3" --inputs '${w.bin}/push-inputs.json' "$4" >&2 ||
+      exit 1
+  else
+    '${process.execPath}' "$program" push "$3" "$4" >&2 || exit 1
+  fi
   n=0
   for dir in "$3"/main/v*; do [ -d "$dir" ] && n=$((n + 1)); done
   n=$((n + 1))
@@ -608,6 +614,73 @@ function begin(w, call) {
   assert.equal(begun.status, 0, begun.out);
   assert.match(begun.lines[0], /^Run plan as pass 1: start its agent, then run step end\.$/);
 }
+
+// pushInputs writes the copy of inputs.json that the stub gives the push check, with qory as
+// its member qory and no extensions, or no copy when qory is null.
+function pushInputs(w, qory) {
+  const file = path.join(w.bin, 'push-inputs.json');
+  if (qory === null) {
+    if (fs.existsSync(file)) fs.renameSync(file, `${file}.off-${++folders}`);
+    return;
+  }
+  fs.writeFileSync(file, JSON.stringify({ qory: { harness_extensions: {}, ...qory } }));
+}
+
+// ---- The workflow that may push a build plan -----------------------------------------------
+
+test('only a session of plan-the-build pushes a build plan: another workflow is stopped', () => {
+  const w = work();
+  const call = session(w);
+  const file = path.join(w.artifacts, 'build-plan.md');
+  fs.writeFileSync(file, planOf(7));
+  const versions = () => {
+    const dir = path.join(w.store, 'build-plan', 'main');
+    return fs.existsSync(dir) ? fs.readdirSync(dir).length : 0;
+  };
+  const push = () => qory(w, call, 'artifact', 'push', 'build-plan', file);
+  for (const name of ['implement-changes', 'review-changes', 'triage-review',
+    'write-acceptance-checks']) {
+    pushInputs(w, { workflow: { name, judges: true } });
+    const stopped = push();
+    assert.notEqual(stopped.status, 0, stopped.err);
+    assert.equal(stopped.err.split('\n')[0], `Leave the build plan to plan-the-build: ${name} ` +
+      'may not push one.');
+    assert.equal(versions(), 0);
+  }
+  // A copy of inputs.json that names no workflow fails closed.
+  for (const qory of [{}, { workflow: {} }, { workflow: { name: 7 } }, { workflow: 'x' }]) {
+    pushInputs(w, qory);
+    const stopped = push();
+    assert.notEqual(stopped.status, 0, stopped.err);
+    assert.deepEqual(stopped.err.split('\n').slice(0, 2), ['Leave the build plan to ' +
+      'plan-the-build: only its session may push one.', '  The inputs have no workflow name, ' +
+      'so the push check cannot tell which workflow pushes it.']);
+    assert.equal(versions(), 0);
+  }
+  // A copy of inputs.json that cannot be read fails closed, with a cause that says so.
+  fs.writeFileSync(path.join(w.bin, 'push-inputs.json'), '{ not json');
+  const unread = push();
+  assert.notEqual(unread.status, 0, unread.err);
+  const [fix, cause] = unread.err.split('\n');
+  assert.equal(fix, 'Leave the build plan to plan-the-build: only its session may push one.');
+  assert.match(cause, /^ {2}The inputs file cannot be read: .+, so the push check cannot tell /);
+  assert.equal(versions(), 0);
+  // A push of plan-the-build is stored, and so is a push without the copy, outside a run.
+  pushInputs(w, { workflow: { name: 'plan-the-build', judges: true } });
+  const planned = push();
+  assert.equal(planned.status, 0, planned.err);
+  assert.equal(versions(), 1);
+  pushInputs(w, null);
+  const outside = push();
+  assert.equal(outside.status, 0, outside.err);
+  assert.equal(versions(), 2);
+  // The check of a session reads no workflow: check build-plan with --inputs finds nothing.
+  const inputs = path.join(fresh('in'), 'inputs.json');
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {},
+    workflow: { name: 'implement-changes' } } }));
+  const checked = call('check', 'build-plan', '--inputs', inputs, file);
+  assert.equal(checked.status, 0, checked.out);
+});
 
 // ---- A session of 7 deliverables, and one of 8 ---------------------------------------------
 
@@ -766,8 +839,9 @@ function withPlan(w) {
 // folder of w.
 function withLock(w) {
   const lock = { criteria: { version: 1 }, start_commit: 'a'.repeat(40), commit: 'b'.repeat(40),
-    checks: [{ criterion: 'ac-1', path: 'tests/part-1.test.ts', command: 'npm test',
-      failed_with: 1, sha256: H, criterion_sha256: H }] };
+    checks: [{ criterion: 'ac-1', path: 'tests/part-1.test.ts',
+      command: 'npm test -- tests/part-1.test.ts', failed_with: 1, sha256: H,
+      criterion_sha256: H }] };
   version(w.artifacts, 'acceptance-lock', 1, 'acceptance-lock.json', JSON.stringify(lock));
   listVersion(path.join(w.artifacts, 'index.json'), 'acceptance-lock', 1, 'run-0');
 }

@@ -4,6 +4,11 @@
 'use strict';
 
 const changeRecord = require('../lib/change-record.cjs');
+const { readQory, isMap } = require('../lib/repository-settings.cjs');
+
+// PLAN_WRITER is the workflow of this module that writes the build plan, the only one whose
+// session may push one. A technology module that replaces the plan writer replaces it here.
+const PLAN_WRITER = 'plan-the-build';
 
 module.exports = (lib) => {
   const {
@@ -207,9 +212,39 @@ module.exports = (lib) => {
     }
   }
 
+  // writer finds, in a push with --inputs, a build plan that a session of a workflow other
+  // than PLAN_WRITER pushes. qory writes the name of the session's workflow as
+  // qory.workflow.name in the copy of inputs.json that the push check reads, a value that no
+  // agent of the session can write. A copy with no such name is a finding too, so that a run
+  // fails closed. Without --inputs, outside a run, and in a check of a session, it finds
+  // nothing. It returns whether it found something.
+  function writer(run) {
+    const { context } = run;
+    if (context.mode !== 'push' || !context.inputs) return false;
+    run.did('writer');
+    const got = readQory(context.workingFolder || process.cwd(), context.inputs, process.env);
+    const workflow = got.qory && isMap(got.qory.workflow) ? got.qory.workflow.name : undefined;
+    if (workflow === PLAN_WRITER) return false;
+    if (got.problem) {
+      run.find(`Leave the build plan to ${PLAN_WRITER}: only its session may push one.\n` +
+        `The inputs file cannot be read: ${got.problem}, so the push check cannot tell which ` +
+        'workflow pushes it.');
+    } else if (typeof workflow !== 'string' || !workflow) {
+      run.find(`Leave the build plan to ${PLAN_WRITER}: only its session may push one.\n` +
+        'The inputs have no workflow name, so the push check cannot tell which workflow ' +
+        'pushes it.');
+    } else {
+      run.find(`Leave the build plan to ${PLAN_WRITER}: ${brief(workflow, 40)} may not push ` +
+        'one.\nOnly the workflow that writes the build plan pushes it.');
+    }
+    return true;
+  }
+
   // buildPlan reads the criteria first: a finding of that read is the one finding, so that
-  // the line for a member comes before any finding of the format.
+  // the line for a member comes before any finding of the format. A push of another workflow
+  // than PLAN_WRITER (writer) is the one finding before them.
   function buildPlan(run, files) {
+    if (writer(run)) return;
     const md = files.get(FILE);
     const live = liveCriteria(run, WORDS);
     if (!live) return;

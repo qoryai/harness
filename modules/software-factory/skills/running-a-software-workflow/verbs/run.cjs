@@ -2,8 +2,12 @@
 // the newest pulled build plan lists for the kind, and the locked checks, with the commands of
 // the acceptance lock that counts. The build plan is the one of the folder of --artifacts, or
 // of qory.start_artifacts in inputs.json, else of the artifact folder of the session
-// (lib/start.cjs). The records go to the artifact folder of the session. See running-checks
-// (SKILL.md) for when a session and an agent run each kind.
+// (lib/start.cjs). In a run, whose inputs.json in the harness home has qory.run_id, every kind
+// but locked reads only qory.start_artifacts: with no --inputs, run exits 3 (startOnly), and an
+// empty start_artifacts, a run with no store, reads the artifact folder of the session. The
+// records go to the artifact
+// folder of the session. See running-checks (SKILL.md) for when a session and an agent run
+// each kind.
 //
 // run locked is an early warning in Build: it reads the lock from a store that the agent can
 // change, as checks.cjs lock --verify does in Build. In Verify, qory runs each locked check in
@@ -41,6 +45,16 @@ const { CRITERION_ID: CRITERION } = require('../lib/criterion.cjs');
 const PATH = /^[A-Za-z0-9._@+][A-Za-z0-9._/@+-]*$/;
 const isPath = (text) => PATH.test(text) &&
   text.split('/').every((part) => part && part !== '.' && part !== '..');
+// TAKES is the cause of a check whose path is no such path: the rule, for the line after a fix
+// that names the path.
+const TAKES = 'run targeted takes a path of letters, digits and . _ / @ + -, with no part . ' +
+  'or ..';
+
+// lockedCommand returns the command of a locked check, as run targeted composes it: targeted,
+// the targeted command of the build plan, a space, and file, the path of the check. It
+// returns null with no targeted command, or with a path that run targeted does not take.
+const lockedCommand = (targeted, file) => (typeof targeted === 'string' && targeted &&
+  typeof file === 'string' && isPath(file) ? `${targeted} ${file}` : null);
 
 // takeAgain returns { again, rest }: again is true for --second-run in args, null when it is
 // there twice, else false, and rest the other arguments.
@@ -62,7 +76,8 @@ const NO_STEPS = ['Run Verify on a qory that runs the locked checks before the s
 const FURTHER = '.qory/repositories';
 
 module.exports = (lib) => {
-  const { Missing, cut, isObject, plural, quote } = lib;
+  const { Missing, cut, isObject, plural, quote, quoteBoth } = lib;
+  const brief = lib.short;
   const runner = require('../lib/runner.cjs')(lib);
   const { newRecord } = require('../lib/records.cjs')(lib);
   const starts = require('../lib/start.cjs')(lib);
@@ -238,8 +253,10 @@ module.exports = (lib) => {
   // the call is red. The code that one check runs can change the file of a later check, so
   // the file of each check and the support files are hashed again just before that check
   // runs, and every locked file once more after the last check: a change makes the call red,
-  // and no later check runs. Each check runs its command of the lock once, in the top folder of the
-  // checkout, with no path and no rerun, for at most the limit of the targeted checks, and is
+  // and no later check runs. Each check runs once, in the top folder of the checkout, with no
+  // path and no rerun, for at most the limit of the targeted checks, and only when its command
+  // of the lock is the one that lockedCommand builds from the build plan: the writer of the
+  // lock wrote that text, so another command is red and does not run. A check is
   // green only when the command exits 0 and wrote the Result file of targeted of the build
   // plan with 1 test or more, none skipped or failed. One record has every check. pinned is
   // io with the folder of the build plan, as start.planIo returns it. again is the start of
@@ -359,7 +376,7 @@ module.exports = (lib) => {
     const minutes = limit.minutes[KINDS.locked];
     const checks = lock.data.checks.filter((check) => !criteria.length ||
       criteria.includes(check.criterion));
-    const ran = { io, def, lock, record, resultFile, minutes, values, steps, work,
+    const ran = { io, def, lock, record, resultFile, minutes, values, steps, work, row,
       limited: limitOf(lock, steps, minutes, limit) };
     if (again) return runAgain({ ...ran, work, where, folders, done });
     const { results, byCheck, swapped } = steps ? readChecks(ran, 'first', checks)
@@ -536,8 +553,9 @@ module.exports = (lib) => {
   // the record, the findings of each check that ran by its place in results, and the findings
   // on the locked files of a change during the call. All checks of the call share the time
   // before the cap of the Bash call: a check that the call has no time left for does not run,
-  // and is red.
-  function runChecks({ io, def, lock, record, resultFile, minutes, values }, cwd, checks) {
+  // and is red. row is the targeted row of the build plan, from whose command lockedCommand
+  // builds the command of each check.
+  function runChecks({ io, def, lock, record, resultFile, minutes, values, row }, cwd, checks) {
     const { changedFiles } = lib.lockReader;
     const at = { ...io, cwd };
     const cap = runner.capOf(io);
@@ -546,6 +564,22 @@ module.exports = (lib) => {
       files: lock.files.filter((one) => entries.includes(one.entry)) }, 'run locked again',
     'run locked');
     const support = lock.data.support || [];
+    // otherCommand returns the finding of a check whose command of the lock is not command,
+    // the one that lockedCommand builds, null when it builds none: such a check does not run.
+    const otherCommand = (check, command) => {
+      const shown = (text) => secrets.shown(String(text), values);
+      if (command === null && row && row.command) {
+        return [`Rename ${brief(shown(check.path))}, the check of ${check.criterion}, to ` +
+          'a path that run targeted takes.', `${TAKES}, so the check did not run.`];
+      }
+      let cause = 'The build plan has no targeted command';
+      if (command !== null) {
+        const [has, want] = quoteBoth(shown(check.command), shown(command));
+        cause = `The lock has ${has}, not ${want}`;
+      }
+      return [`Lock the check of ${check.criterion} with the targeted command of the build plan ` +
+        'and its path.', `${cause}, so the check did not run.`];
+    };
     let swapped = [];
     const byCheck = [];
     const results = checks.map((check, place) => {
@@ -553,13 +587,19 @@ module.exports = (lib) => {
         path: secrets.shown(check.path, values), command: check.command, state: 'red',
         reasons: [reason] });
       if (swapped.length) return notRun(UNSAFE);
+      const command = lockedCommand(row && row.command, check.path);
+      if (check.command !== command) {
+        const finding = otherCommand(check, command);
+        byCheck[place] = [finding];
+        return { ...notRun(finding[0]), reasons: finding };
+      }
       if (Date.now() >= cap) return notRun(NOT_RUN);
       swapped = changes([check, ...support]);
       if (swapped.length) return notRun(UNSAFE);
       // shortcut: the file is read as JUnit XML, until the lock has the format of each check.
-      const got = runner.locked({ cwd, criterion: check.criterion,
-        command: check.command, resultFile, format: 'junit', minutes, log: record.log(place),
-        env: io.env, minuteMs: io.minuteMs, cap, proc: io.proc });
+      const got = runner.locked({ cwd, criterion: check.criterion, command, resultFile,
+        format: 'junit', minutes, log: record.log(place), env: io.env, minuteMs: io.minuteMs,
+        cap, proc: io.proc });
       byCheck[place] = got.findings;
       return {
         criterion: check.criterion, path: secrets.shown(check.path, values),
@@ -769,4 +809,6 @@ module.exports = (lib) => {
 };
 
 module.exports.isPath = isPath;
+module.exports.TAKES = TAKES;
+module.exports.lockedCommand = lockedCommand;
 module.exports.INPUTS_USAGE = INPUTS_USAGE;

@@ -3,14 +3,19 @@
 // the criteria version that lock locks, compares it with the criteria version that
 // criteriaTarget returns (lib/build.cjs), prints the ids and writes
 // .qory/build/changes.json in the working folder:
-//   { mode, lock, criteria, target, changed, added, removed, unchanged, tests, leaves, paths }
+//   { mode, lock, criteria, target, changed, added, removed, unchanged, tests, leaves, paths,
+//     commands }
 // mode is `changes` or `none` when a lock and a build plan count, else `full`, with `reason`
 // and no other member. lock is the number of the lock, criteria its criteria version and
 // target the version that the run compares it with. tests lists the changed and added
 // criteria planned as Tests, which need a new check. leaves lists the criteria of the lock
 // that the target does not plan as Tests, whose checks leave the draft. paths lists the
 // check files of the changed Tests criteria, each as the lock lists it, except a path that
-// another locked check or a support file has too. The workflows print it, and the check of a
+// another locked check or a support file has too. commands lists the criteria of each check of
+// the lock whose command is not the one that run locked builds from the newest build plan:
+// its targeted command, a space, and the path of the check (lockedCommand of verbs/run.cjs).
+// Such a lock is older than its plan, and the run locks again, also with no criterion that
+// changed; mode stays as the criteria give it. The workflows print it, and the check of a
 // build plan in a session reads it; the tool guard reads none of it: `lock.writable` of the
 // type acceptance-lock decides the lift from the lock and the criteria.
 'use strict';
@@ -18,12 +23,13 @@
 const path = require('node:path');
 
 const { FILE } = require('../lib/change-record.cjs');
+const { lockedCommand } = require('./run.cjs');
 
 module.exports = (lib) => {
   const starts = require('../lib/start.cjs')(lib);
   const {
-    Context, Missing, artifactFolder, countedOf, criteria, criteriaDiff, criteriaFile,
-    criteriaTarget, liveIn, lockReader, readFile, writeJson,
+    Context, Missing, artifactFolder, commandsOf, countedOf, criteria, criteriaDiff,
+    criteriaFile, criteriaTarget, liveIn, lockReader, readFile, writeJson,
   } = lib;
 
   // pathOf returns the path of a listed file of the lock below the working folder.
@@ -100,16 +106,26 @@ module.exports = (lib) => {
       !rewrite.has(file.entry.criterion)).map(pathOf));
     const paths = [...new Set(lock.files.filter((file) => lock.data.checks.includes(file.entry) &&
       rewrite.has(file.entry.criterion)).map(pathOf))].filter((one) => !kept.has(one));
+    // The command of each check is compared as text, with the one that the newest build plan
+    // builds; a plan with no targeted command, or a path that run targeted does not take,
+    // builds none, and no new lock would change it.
+    const plan = context.newest('build-plan', 'build-plan.md');
+    const targeted = plan ? commandsOf(plan.text).targeted : null;
+    const commands = [...new Set(lock.data.checks.filter((check) => {
+      const built = lockedCommand(targeted && targeted.command, check.path);
+      return built !== null && built !== check.command;
+    }).map((check) => check.criterion))];
     const none = !diff.changed.length && !diff.added.length && !diff.removed.length;
     const record = { mode: none ? 'none' : 'changes', lock: lock.number, criteria: was, target,
       changed: diff.changed, added: diff.added, removed: diff.removed,
-      unchanged: diff.unchanged, tests, leaves, paths };
+      unchanged: diff.unchanged, tests, leaves, paths, commands };
     const words = `acceptance-lock version ${lock.number}`;
-    if (none) return done(record, [], `No criterion changed since ${words}.`);
+    const relock = commands.length ? [`Commands to lock again: ${commands.join(', ')}.`] : [];
+    if (none) return done(record, relock, `No criterion changed since ${words}.`);
     const lines = [['Changed', diff.changed], ['Added', diff.added],
       ['Removed', diff.removed], ['Checks to write', tests],
-      ['Checks to drop', leaves]].filter(([, ids]) => ids.length)
-      .map(([name, ids]) => `${name}: ${ids.join(', ')}.`);
+      ['Checks to drop', leaves], ['Commands to lock again', commands]]
+      .filter(([, ids]) => ids.length).map(([name, ids]) => `${name}: ${ids.join(', ')}.`);
     return done(record, lines, `Changes since ${words}: ${diff.changed.length} changed, ` +
       `${diff.added.length} added, ${diff.removed.length} removed.`);
   }

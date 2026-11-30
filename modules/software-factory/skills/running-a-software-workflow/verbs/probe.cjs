@@ -195,7 +195,6 @@ module.exports = (lib) => {
   function run(io, patch, [, check], inputs, artifacts) {
     const member = starts.reviewOf(io, 'probe');
     if (member) throw starts.inReview('probe', member);
-    starts.startOnly(io, inputs, 'probe');
     const start = starts.readStart(io.cwd, inputs, io.env);
     if (start.review) throw starts.inReview('probe', start.review, true);
     // Off the base, the last line names the rule, as no input of the probe is at fault.

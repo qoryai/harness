@@ -158,6 +158,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   its file has, on a step manifest with no `put_back`, and on a repository of the manifest
   with no locked file. The lock schema requires `step_manifest` after the other members, so
   a bad `commit` of a draft is its first finding.
+- The push check of `acceptance-lock` takes `--clone <folder>`, a read-only clone of the
+  pushed commit, and fails a lock whose check file or support file differs from its
+  SHA-256 there, or is missing there. It reads the files without following a link and runs
+  nothing from the clone. A file with `repository` is read in the clone of that further
+  repository, at `.qory/repositories/<path>`. Without `--clone` it compares no file.
 - A role note can name the roles `planner` and `check-writer`. `plan-the-build` gives such a
   note to `build-planner`, and `write-acceptance-checks` to `acceptance-check-writer`.
   Before, the compose stopped on such a note.
@@ -639,10 +644,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   lists the `demo-evidence`, `demo-video` and `screenshot` of removed scenarios, which the
   session withdraws. The stack entry is `capture-demos: {tier: light, access: write-no-push}`,
   with no `plan`: `film`, `preflight` and `demo run` read the approved `build-plan` from
-  `qory.start_artifacts` only in a run, where `QORY_RUN_ID` is set. They exit 3 without
-  `--inputs`, with an empty `qory.start_artifacts`, or with an `--artifacts` that is another
-  folder. Outside a run, `preflight` reads the artifact folder of the session when it has
-  neither flag, and `film` reads the plan from `--inputs` or `--artifacts` only. The workflow
+  `qory.start_artifacts` only in a run, whose `inputs.json` in the harness home has
+  `qory.run_id`. They exit 3 without `--inputs`, or with an `--artifacts` that is another
+  folder; with an empty
+  `qory.start_artifacts`, a run with no store, they read the artifact folder of the session.
+  Outside a run, `preflight` reads the artifact folder of the session when it has neither
+  flag, and `film` reads the plan from `--inputs` or `--artifacts` only. The workflow
   never starts `demo-author`, so a stack without `browser-screens` composes it;
   `scripts/check.sh` uses a test workflow `fixture-demos` for the compose failure of a role with
   no agent.
@@ -1833,6 +1840,52 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   of the checkout or the root of the Codex home, as the entry of surface rules lists. With
   no home, `panel` stops with "Run panel in a session that qory launched: this checks.cjs is
   in no harness home.", and `notes` with the same line for notes.
+- `run locked` runs each locked check with the `targeted` command of the build plan, a
+  space, and the path of the check, as `run targeted` composes it. A check whose `command`
+  in the lock is other text, such as the same command with more shell text after it, is
+  red and does not run. Before, `run locked` ran the `command` of the lock as written.
+- In a run, a verb that reads the build plan without `--inputs` exits 3 with "Give --inputs
+  $QORY_HARNESS_HOME/inputs.json to read the build plan the run started with.". An empty
+  `qory.start_artifacts` is a run with no store, and the verbs read the build plan from the
+  artifact folder of the session, as before. An entry of `qory.start_commits` with
+  `read_only: true` is a read target: no verb counts its folder as a checkout, the end check
+  looks for no uncommitted work there, and a `read_only` that is not `true` or `false` exits
+  3.
+- Only the workflow that writes the build plan, `plan-the-build`, may push one: the push
+  check of `build-plan` with `--inputs` stops a plan from a session of another workflow, or
+  of none in `qory.workflow.name`. Before, any session could push a build plan.
+- The push check of `acceptance-lock` also reads `build-plan`, and fails a lock with a
+  `command` other than the `targeted` command of the build plan and the path of its check,
+  and every lock when the store has no build plan or the plan has no `targeted` command.
+- `lock` takes `--inputs <file>` and writes the `command` of each check, a kept one too,
+  from the build plan that the run started with: its targeted command, a space, and the
+  path of the check. A kept check is compared with the newest lock without its command.
+  A lock that differs from the newest lock only in its commands passes when it has the
+  same criteria version and the same checks, and each command is the one the newest build
+  plan builds; any other change needs a criteria version that a member stores. Every check
+  of a draft with `--inputs`, the one that `lock` runs, `check` and the end check, reads
+  the build plan of `qory.start_artifacts` that `lock` writes the commands from. The
+  reviewed hash of the draft leaves the commands out, as `lock` writes them. Before, the
+  writer wrote each command, and a kept check kept the command of the newest lock.
+- `changes` prints "Commands to lock again: <ids>." when a check of the newest lock has a
+  command other than the one the newest build plan builds, and `write-acceptance-checks`
+  then locks again, also with no criterion that changed: it copies the newest lock with the
+  criteria version that `changes` read as the target, and writes no check.
+- In a run, whose `inputs.json` in the harness home has `qory.run_id`, every kind of `run`
+  but `locked` reads the build plan only from `qory.start_artifacts`: without `--inputs` it
+  exits 3, as `preflight`, `demo run` and `film` do; `run locked` reads the copy in the
+  harness home. With an empty `start_artifacts`, a run with no store, it reads the build
+  plan from the artifact folder of the session, as they do. Before, it read the artifact
+  folder of the session without `--inputs` too. `probe` keeps that folder.
+- `acceptance-check-writer` has Grep and Glob, and lists, searches and reads files with
+  Glob, Grep and Read, so it runs only the checks script, and no `find` that lists the
+  links. `exploring-code` tells an agent with Grep and Glob to use them also when it has a
+  shell; an agent with no such tools keeps the shell forms. Every other agent with a shell
+  still lists the links with `find`, so it never reads through one.
+- `step begin` prints the full id of the base in "Run git reset --keep <base>.", 40 or 64
+  hexadecimal digits, so a rule that allows only that command with a full commit id takes
+  it. The line after it starts with "Then run step begin again:". Before, the line had the
+  first 12 digits.
 - An agent that follows `exploring-code` reads the working folder as the line
   "Working folder:" of its start says. plan-the-build gives "Working folder: read" to
   `code-explorer`, `build-planner` and `plan-reviewer`, so they read the checkout also for a
@@ -2841,13 +2894,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   which `checks.cjs` does not have; a hook in no home lifted the lock for the check writer.
 - In a run, every verb that reads the build plan exits 3 with no `--inputs`: "Give --inputs
   $QORY_HARNESS_HOME/inputs.json to read the build plan the run started with.". These are
-  `run` of each kind but `locked`, `probe`, `scope` without `--plan`, `freeze`, `prove`,
-  `step begin`, `preflight`, `demo run`, `film`, and `demo check` for a scenario. Before,
+  `run` of each kind but `locked`, `scope` without `--plan`, `freeze`, `prove`, `step
+  begin`, `preflight`, `demo run`, `film`, and `demo check` for a scenario. Before,
   only `preflight`, `demo run` and `film` stopped, with "Give --inputs, the input file of
   the run, to read the build plan that the run started with.", and the others read the
   build plan of the artifact folder of the session, which a member of the run can write.
-  `scope --plan` runs before the run has a build plan, so it does not stop. `run locked`
-  reads the copy in the harness home, as before.
+  `scope --plan` runs before the run has a build plan, and `probe` in the session that
+  writes one, so neither stops. `run locked` reads the copy in the harness home, as before.
 - A run that a person starts, whose `qory.start_artifacts` is `""`, reads the build plan of
   the artifact folder of the session. Before, `preflight`, `demo run` and `film` stopped it
   with "Plan the build, so that a run pushes the build plan, then start the run again.".

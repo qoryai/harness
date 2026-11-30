@@ -1,6 +1,8 @@
 // The check of the type acceptance-lock: acceptance-lock.json, against
 // schemas/acceptance-lock.schema.json, with the approval of the criteria in index.json, the
-// locks in index.json and the acceptance criteria of the version that the lock has.
+// locks in index.json and the acceptance criteria of the version that the lock has. A push
+// also checks each command against the build plan, and each locked file against the clone of
+// the pushed commit in the folder of push --clone.
 'use strict';
 
 const childProcess = require('node:child_process');
@@ -11,6 +13,7 @@ const { isDeepStrictEqual } = require('node:util');
 const git = require('../lib/git.cjs');
 const { MOST, limits } = require('../lib/limits.cjs');
 const { FULL } = require('../lib/start.cjs');
+const { lockedCommand, TAKES } = require('../verbs/run.cjs');
 
 // The role whose agent writes the checks of a lock in change mode, and the agent of
 // software-factory that fills it.
@@ -22,13 +25,14 @@ module.exports = (lib) => {
     Context, Missing, approvedNumber, artifactFolder, askAbove, byPerson, criteria, criteriaFile,
     criteriaReads, criteriaTarget, criterionHash, criterionHashes, CRITERIA_HASHES, hashOf,
     inside, isObject, jsonFile, liveIn, linked, linkProblem, countedOf, lockReader,
-    newestCriteria, noCriteria, num, parseJson, plural, pullCriteria, readFile, short, timeOf,
+    newestCriteria, noCriteria, num, parseJson, plural, pullCriteria, quote, quoteBoth, readFile,
+    short, timeOf,
     versionsOf,
   } = lib;
   const { agentOf, homeOf } = require('../lib/roles.cjs')(lib);
+  const starts = require('../lib/start.cjs')(lib);
 
   const FILE = 'acceptance-lock.json';
-  const starts = require('../lib/start.cjs')(lib);
   const runner = require('../lib/runner.cjs')(lib);
   const secondRuns = require('../lib/second-run.cjs')(lib);
   const branches = require('../lib/branch-commits.cjs')(lib);
@@ -294,10 +298,14 @@ module.exports = (lib) => {
     }
     const data = jsonFile(run, 'acceptance-lock', FILE, files.get(FILE));
     if (!data) return;
+    if (context.mode === 'push') {
+      commands(run, data);
+      cloned(run, data);
+    }
     const state = facts(context, all, locks, approved, target, same);
     const { entry, opens, reachable } = state;
     const { version } = data.criteria;
-    if (same || (version === target && opens(target, locks))) {
+    if (same || relocks(context, data, state) || (version === target && opens(target, locks))) {
       tests(run, data, state);
       return;
     }
@@ -329,6 +337,51 @@ module.exports = (lib) => {
       run.find(`Set /criteria/version of ${FILE} to ${num(target)}.\n${targetWords(state)}\n` +
         `No person stored version ${num(version)}.`);
     }
+  }
+
+  // bare returns a lock with no command in its checks.
+  const bare = (doc) => ({ ...doc, checks: doc.checks.map((check) => {
+    if (!isObject(check)) return check;
+    const { command, ...rest } = check;
+    return rest;
+  }) });
+
+  // relocks reports whether data passes as the newest lock again with only other commands in
+  // its checks. A run locks again when the build plan changes its targeted command
+  // (verbs/changes.cjs), with no criterion that changed, so the commands of the lock that
+  // Verify runs are those of the plan. It passes only when all four hold; any other lock of a
+  // locked criteria version needs a member's new version:
+  // 1. the criteria version of the newest lock, which is the target;
+  // 2. the same checks, none dropped and none added;
+  // 3. every member other than command as the newest lock has it;
+  // 4. every command the one that the newest build plan builds: its targeted command, a
+  //    space, and the path of the check (lockedCommand), as commands holds it. A check of a
+  //    draft reads the plan of draftPlan, the one that lock writes the commands from, so that
+  //    lock, check and the end check agree on the same draft; a check of end --offline reads
+  //    the plan of context, and the push check holds the commands to the plan of the store.
+  // 1 and 2 are also part of 3, which compares the whole lock but for the commands.
+  function relocks(context, data, state) {
+    const { newest, target } = state;
+    if (!newest || newest.criteria !== target || data.criteria.version !== newest.criteria) {
+      return false;
+    }
+    const { doc } = newest;
+    if (!isObject(doc) || !Array.isArray(doc.checks) || !Array.isArray(data.checks) ||
+      doc.checks.length !== data.checks.length) return false;
+    if (!isDeepStrictEqual(bare(doc), bare(data))) return false;
+    const plan = context.mode === 'check' && !context.offline
+      ? draftPlan({ cwd: context.workingFolder || process.cwd(),
+        inputs: context.inputs || undefined, env: context.env || process.env,
+        folder: context.root })
+      : context.newest('build-plan', 'build-plan.md');
+    const targeted = plan ? lib.commandsOf(plan.text).targeted : null;
+    // With no plan, no targeted command, or a path that run targeted does not take, no
+    // command is built, so no check matches and nothing passes as a relock.
+    return data.checks.every((check) => {
+      const built = isObject(check) ? lockedCommand(targeted && targeted.command, check.path)
+        : null;
+      return built !== null && check.command === built;
+    });
   }
 
   // tests finds each check of a criterion that criteria version /criteria/version does not
@@ -408,15 +461,80 @@ module.exports = (lib) => {
     }
   }
 
+  // commands finds, in a push, each check of data whose command is not the one that run locked
+  // builds: the targeted command of the newest build plan in the store, a space, and the path
+  // of the check (lockedCommand of verbs/run.cjs). lock writes each command from the build
+  // plan that the run started with, and run locked runs no other. A store with no build plan,
+  // or a plan with no targeted command, fails every lock.
+  function commands(run, data) {
+    const { context } = run;
+    run.did('commands');
+    const plan = context.newest('build-plan', 'build-plan.md');
+    if (!plan) {
+      run.find(`Store the build plan before you push ${FILE}.\nThe push check found no ` +
+        'version of it.');
+      return;
+    }
+    const targeted = lib.commandsOf(plan.text).targeted;
+    if (!targeted || !targeted.command) {
+      run.find('Set a targeted command in ## Commands of the build plan, then push it.\n' +
+        `Build plan version ${num(plan.number)} has none, so no check of ${FILE} can run.`);
+      return;
+    }
+    data.checks.forEach((check, place) => {
+      const built = lockedCommand(targeted.command, check.path);
+      if (check.command === built) return;
+      if (built === null) {
+        run.find(`Rename ${short(check.path)}, check ${place + 1}, to a path that run ` +
+          `targeted takes.\n${TAKES}, so the check cannot run.`);
+        return;
+      }
+      const [want, has] = quoteBoth(built, check.command);
+      run.find(`Set the command of check ${place + 1} of ${FILE} to the targeted command and ` +
+        `its path.\nWith build plan version ${num(plan.number)}, the command is ${want}, and ` +
+        `the check has ${has}.`);
+    });
+  }
+
+  // cloned finds, in a push with the folder of push --clone, each locked file whose bytes in
+  // that clone of the pushed commit differ from its sha256 in data, or that the clone lacks.
+  // It reads the files with lockReader.hashes, which follows no link, and runs nothing. With
+  // no clone it finds nothing. A file with repository is read at .qory/repositories/<path> of
+  // the clone, where qory clones each further repository at its start commit.
+  function cloned(run, data) {
+    const { clone } = run.context;
+    if (!clone) return;
+    if (!fs.existsSync(clone) || !fs.statSync(clone).isDirectory()) {
+      throw new Missing('Give --clone the folder of the clone of the pushed commit.\n' +
+        `${quote(clone)} is no folder.`);
+    }
+    run.did('files in the clone');
+    const where = (file) => (file.folder ? `${file.folder}/${file.path}` : file.path);
+    const { found, problems } = lockReader.hashes(clone, lockedFiles(data, {}, 'push'), {
+      missing: (file) => `Commit ${short(where(file))}, then lock the checks again.\n` +
+        `${FILE} locks ${quote(where(file))}, and the pushed commit has no such file.`,
+      unreadable: (file) => 'Ask a workspace member for help: a locked file in the pushed ' +
+        `commit cannot be read.\n${quote(where(file))} cannot be read.`,
+    });
+    for (const problem of problems) run.find([].concat(problem).join('\n'));
+    for (const [file, hash] of found) {
+      if (hash === file.entry.sha256) continue;
+      run.find(`Lock the checks again: ${short(where(file))} differs in the pushed ` +
+        `commit.\n${FILE} has the sha256 ${file.entry.sha256}, and the file in the commit has ` +
+        `${hash}.`);
+    }
+  }
+
   // spelled returns the identity of a listed file: its path with `//` and `.` parts collapsed,
   // and its repository in lower case, as lockedFiles reads them, so that a respelling of a
   // path or of a repository is the same file.
   const spelled = (file) => ({ ...file, path: path.posix.normalize(String(file.path)),
     repository: typeof file.repository === 'string' ? file.repository.toLowerCase() : undefined });
 
-  // The members of a check that a lock keeps for a criterion that did not change.
-  const KEPT = ['sha256', 'path', 'repository', 'command', 'failed_with', 'not_run',
-    'criterion_sha256'];
+  // The members of a check that a lock keeps for a criterion that did not change. The command
+  // is left out: lock writes the one that the build plan gives, so a kept check takes the
+  // targeted command of a newer build plan, and the push check holds it to that plan.
+  const KEPT = ['sha256', 'path', 'repository', 'failed_with', 'not_run', 'criterion_sha256'];
 
   // keptFiles finds each check of data, a new lock, that does not keep what the newest lock
   // has for the same criterion hash, and each support file that has the path of one of the
@@ -453,7 +571,7 @@ module.exports = (lib) => {
         } else {
           run.find(`Restore check ${data.checks.indexOf(check) + 1} of ${FILE} as ` +
             `acceptance-lock version ${number} has it.\n${criterion} did not change, so its ` +
-            'checks keep their sha256, path, command, and failed_with or not_run.');
+            'checks keep their sha256, path, and failed_with or not_run.');
         }
       });
       if (now.length < old.length) {
@@ -514,6 +632,49 @@ module.exports = (lib) => {
       }
     });
     return found;
+  }
+
+  // fillLock fills a draft of the lock for lock <file>: the criterion hashes (fillCriteria),
+  // and the command of each check (fillCommands), both from folder, the artifact folder of
+  // the draft.
+  function fillLock(data, folder, io) {
+    fillCriteria(data, folder);
+    fillCommands(data, io, folder);
+  }
+
+  // draftPlan returns the build plan that lock writes the commands of a draft from, and that
+  // every check of a draft compares them with (relocks), or null: with inputs, the path of
+  // --inputs from cwd, the newest plan of qory.start_artifacts in that file, else that of
+  // folder, the artifact folder of the draft, also with a start_artifacts of "", a run with
+  // no store. With io, the io of lock, a run, whose inputs.json in the harness home has
+  // qory.run_id, throws Missing for a missing inputs (startOnly). env is the environment of the
+  // call.
+  function draftPlan({ cwd, inputs, env, folder, io = null }) {
+    const start = starts.readStart(cwd, inputs, env);
+    if (io) starts.startOnly(io, inputs, 'lock');
+    const from = artifactFolder(starts.planIo({ cwd, env, artifacts: [folder] }, undefined,
+      start));
+    return new Context(from, 'check', null).newest('build-plan', 'build-plan.md') || null;
+  }
+
+  // fillCommands writes into each check of data, a draft of the lock in the artifact folder
+  // folder, the command that run locked builds: the targeted command of the newest build
+  // plan, as the push check reads it (commands), a space, and the path of the check
+  // (lockedCommand), also for a check that the newest lock keeps. The build plan is the one
+  // of draftPlan: that of qory.start_artifacts in the inputs.json of lock --inputs, and
+  // without --inputs outside a run, or with an empty start_artifacts, the one of the artifact
+  // folder; in a run, no --inputs exits 3. A check whose path run targeted does not take, or a
+  // plan with no targeted command, keeps the command of the draft, and the push check finds
+  // it.
+  function fillCommands(data, io, folder) {
+    if (!io || !isObject(data) || !Array.isArray(data.checks)) return;
+    const plan = draftPlan({ cwd: io.cwd, inputs: io.inputs === null ? undefined : io.inputs,
+      env: io.env, folder, io });
+    const targeted = plan ? lib.commandsOf(plan.text).targeted : null;
+    for (const check of data.checks.filter(isObject)) {
+      const built = lockedCommand(targeted && targeted.command, check.path);
+      if (built !== null) check.command = built;
+    }
   }
 
   // fillCriteria writes criterion_sha256 into each check of data, a draft of the lock, and the
@@ -1288,7 +1449,7 @@ module.exports = (lib) => {
     reviewer: null,
     check: acceptanceLock,
     lock: { files: lockedFiles, folder: lockFolder, record: recordPlan, verify: verifyPlan,
-      fill: fillCriteria, gate, writable, refused, source: pinnedSource },
+      fill: fillLock, gate, writable, refused, source: pinnedSource },
     // The step manifest of a lock and the test of its rules, which the tests call alone.
     manifest: { of: manifestOf, problem: manifestProblem },
   };

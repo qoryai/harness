@@ -40,6 +40,10 @@ class Context {
     this.inputs = null;
     // The io.spawn of the call, which replaces spawnSync for the calls of qory, or null.
     this.spawn = null;
+    // The folder of the read-only clone of the pushed work, the value of push --clone, or null.
+    this.clone = null;
+    // The environment of the call, or null for that of the process.
+    this.env = null;
     this.extensionsRead = null;
     this.destinationsRead = undefined;
     // A set of "<type>/<name>/<number>", the versions that the pulls of one call returned, or

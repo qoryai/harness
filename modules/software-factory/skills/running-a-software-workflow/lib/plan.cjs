@@ -408,6 +408,6 @@ module.exports = (lib) => {
 
   return {
     filesCell, covers, plainCell, isPath, appAddress, readPlan, writeScope, changesOf, STEP,
-    planAt, planHash, planListed, newestPulled, sectionRows, approvedTrack,
+    planAt, planHash, planListed, newestPulled, sectionRows, approvedTrack, commandsOf,
   };
 };

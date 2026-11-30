@@ -87,7 +87,8 @@ const git = require('../lib/git.cjs');
 const { CALL_MS, RUN_BUDGET_MS, START_MS } = require('../lib/budget.cjs');
 const { FILM_HEIGHT } = require('../lib/capture.cjs');
 const { takeInputs, takeValue } = require('../lib/limits.cjs');
-const { ARTIFACTS_USAGE } = require('../lib/start.cjs');
+const startOf = require('../lib/start.cjs');
+const { ARTIFACTS_USAGE } = startOf;
 const { SCHEMAS } = require('../lib/template.cjs');
 const { INPUTS_USAGE } = require('./run.cjs');
 
@@ -222,9 +223,9 @@ module.exports = (lib) => {
   function serveOf(io, given, verb) {
     if (given.inputs === undefined && given.artifacts === undefined) {
       require('../lib/start.cjs')(lib).startOnly(io, undefined, verb);
-      throw new Missing('Give --inputs, the input file of the run, to read the build plan that ' +
-        'the run started with.\nWithout --inputs or --artifacts, film would read the build ' +
-        'plan from the artifact folder of the session.');
+      throw new Missing('Give film --inputs or --artifacts, the folder of the pulled build ' +
+        'plans.\nWithout either, film would read the build plan from the artifact folder of ' +
+        'the session.');
     }
     return checks.serveOf(io, given, verb, 'capture-demos');
   }

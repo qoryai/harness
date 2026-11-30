@@ -35,7 +35,8 @@ run whose input file has no `target`.
    build ledger" of that skill lists, and `<skill folder>/checks.cjs changes` once, as
    "Change mode" of that skill lists. With the line "No criterion changed since", do "No
    criterion changed" and go no further in this list: read no build plan and run no later
-   step.
+   step. With a line "Commands to lock again:" too, do "Commands to lock again" in its
+   place.
 2. Read the newest build plan and the newest acceptance criteria:
    - The plan: take `<N>`, the `newest_version` of `build-plan` in `index.json`, and read
      `<folder>/build-plan/main/v<N>/build-plan.md` with `grep -a -n -- '' <path>`, as
@@ -123,28 +124,31 @@ run whose input file has no `target`.
    The reviewer reads files only, so it judges the changes by these lists. The first command
    lists each new file, not only its folder. Then run `<skill folder>/checks.cjs step end
    checks done` for the path of the report file, as "The build ledger" lists, also when no
-   file changed. The SHA-256 in the path covers the draft, but for `commit` and each
-   `sha256`, and the files that it lists, so any other edit of them needs a new review. When
-   it prints a line on the draft or on a listed file, such as "Write acceptance-lock.json as
-   valid JSON." or `Write "tests/orders.check.cjs", then end the step again.`, do with it as
-   step 8 lists for a line of `lock`. Start ${qory:agents/check-reviewer} with the input
-   file's path, the artifact folder, the line "Working folder: read", the run's number, the
-   notes, the path of the report file, the writer's newest report, unchanged, and the two
-   outputs under "Changed paths:", unchanged. Give it no "Checks:": the draft has no
-   `sha256` until `lock` fills it, so you run no `check` on it. After each review, run the
-   same call again for the report that the reviewer wrote, as "The build ledger" lists, and
-   do no step 7 or 8 while it prints a line that starts with "Start check-reviewer" or "Fix
-   the blocking findings". Decide on each report as "Findings" lists. After a start of the
-   writer for a finding, do step 5 again before the next review. A finding left that fails a
-   push ends the run with no lock, as "Findings" lists.
+   file changed. The SHA-256 in the path covers the draft, but for `commit`, each `sha256`
+   and each `command`, which `lock` writes, and the files that it lists, so any other edit
+   of them needs a new review. When it prints a line on the draft or on a listed file, such
+   as "Write acceptance-lock.json as valid JSON." or `Write "tests/orders.check.cjs", then
+   end the step again.`, do with it as step 8 lists for a line of `lock`.
+   Start ${qory:agents/check-reviewer} with the input file's path, the artifact folder, the
+   line "Working folder: read", the run's number, the notes, the path of the report file,
+   the writer's newest report, unchanged, and the two outputs under "Changed paths:",
+   unchanged. Give it no "Checks:": the draft has no `sha256` until `lock` fills it, so you
+   run no `check` on it. After each review, run the same call again for the report that the
+   reviewer wrote, as "The build ledger" lists, and do no step 7 or 8 while it prints a line
+   that starts with "Start check-reviewer" or "Fix the blocking findings". Decide on each
+   report as "Findings" lists. After a start of the writer for a finding, do step 5 again
+   before the next review. A finding left that fails a push ends the run with no lock, as
+   "Findings" lists.
 7. Run `<skill folder>/checks.cjs freeze checks --inputs <inputs>`. It commits the checks
    and prints a line that starts with "Froze checks as commit <commit>:". Set `commit` in
    `<folder>/acceptance-lock.json` to that `<commit>`, and change nothing else in the file:
    it is the one draft of an agent that you change. When `freeze` prints a line that starts
    with "Froze no new commit for checks", keep `commit` as it is: no check changed since the
    last `freeze`. When `freeze` exits with 1, end as "Failures" lists.
-8. Run `<skill folder>/checks.cjs lock <folder>/acceptance-lock.json` from the working
-   folder, as "Locked files" of `running-a-workflow` lists. Its last line has the number of
+8. Run `<skill folder>/checks.cjs lock <folder>/acceptance-lock.json --inputs <inputs>` from
+   the working folder, as "Locked files" of `running-a-workflow` lists. It writes the
+   command of each check: the targeted command of the build plan, a space, and the path of
+   the check. Its last line has the number of
    the version that the push stored. When it exits with 1, do as "Locked files" lists: give
    the writer every line that does not start with "Ask a member", at most twice, then do
    steps 5 to 8 again. With no start of the reviewer left, start no writer, and end as
@@ -232,12 +236,30 @@ criteria, written in a request for changes, opens a new lock.
 
 ## No criterion changed
 
-When `changes` prints "No criterion changed since acceptance-lock version <N>.", read no
-build plan, run no `step begin`, start no agent, and push nothing: the lock stays as it is,
-also when the build plan is newer than the lock. When the run is alone, run
-`<qory> run verdict passed`, and end with "No criterion changed since acceptance-lock
-version <N>, so the run changed no plan and wrote no checks." Under a higher workflow,
-return that line as the report.
+When `changes` prints "No criterion changed since acceptance-lock version <N>." and no line
+"Commands to lock again:", read no build plan, run no `step begin`, start no agent, and
+push nothing: the lock stays as it is, also when the build plan is newer than the lock.
+When the run is alone, run `<qory> run verdict passed`, and end with "No criterion changed
+since acceptance-lock version <N>, so the run changed no plan and wrote no checks." Under a
+higher workflow, return that line as the report.
+
+## Commands to lock again
+
+When `changes` prints "No criterion changed since acceptance-lock version <N>." and a line
+"Commands to lock again:", the build plan has a targeted command that the commands of lock
+version `<N>` do not have. Start no agent, write no check and run no `step begin`. Write
+`<folder>/acceptance-lock.json` as a copy of
+`<folder>/acceptance-lock/main/v<N>/acceptance-lock.json`, with Read and Write, with
+`criteria.version` set to `target` of `.qory/build/changes.json` in the working folder,
+the criteria version that `changes` read as the target, and nothing else changed. Run
+`lock` as step 8 lists. It writes the command of each check from the build plan, so the
+new lock differs from version `<N>` only in its commands and its criteria version. When it
+exits with 1, start no writer and push nothing more: a line that starts with "Ask a member"
+ends the run as "Locked files" of `running-a-workflow` lists, and any other line ends it
+as "Failures" lists. When the run is alone, run
+`<qory> run verdict passed`, and end with "No criterion changed. The plan's test command
+changed, so the run locked the checks again with it." Under a higher workflow, return that
+line as the report.
 
 ## No check to write
 

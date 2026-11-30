@@ -6,14 +6,17 @@
 //   checkout, and use its commit as the base. So a remote-tracking ref that an agent writes
 //   moves no base, and a --base other than that commit exits 3: an older one widens the
 //   range of commits, and a newer one hides commits.
-// - start_artifacts, the absolute path of the folder of the build plans that qory pulled at
-//   the start. run, probe, scope and freeze read the build plan from it, as --artifacts
-//   does, so that a version that an agent writes into the artifact folder of the session
-//   counts as none. An empty string is a run that pulled no build plans at the start: the
-//   build plan then comes from the artifact folder of the session, as without --inputs.
+// - start_artifacts, the absolute path of the folder of the build plans that qory took at the
+//   start of a run that Qory Apiary started. run, probe, scope and freeze read the build plan
+//   from it, as --artifacts does, so that a version that an agent writes into the artifact
+//   folder of the session counts as none; a folder with no build plan stops where a verb
+//   reads the plan. An empty string is a run with no store, such as a person's run: the build
+//   plan then comes from the artifact folder of the session, as without --inputs.
+// - an entry of start_commits with read_only true is a read target, a repository that the
+//   run only reads: readStart leaves it out, so no verb counts its folder as a checkout.
 // - step_results, the absolute path of the folder of the results of the locked checks that
 //   qory ran in step containers before a Verify session; homeStart reads it (stepsOf).
-// With --inputs, a file without either of the first two members exits 3, as one without
+// With --inputs, a file without start_commits or start_artifacts exits 3, as one without
 // harness_extensions does: qory writes both in every run. Without --inputs, the base is
 // --base, and the build plan comes from --artifacts, else from the artifact folder of the
 // session.
@@ -80,12 +83,15 @@ module.exports = (lib) => {
 
   // readStart returns { commits, artifacts, review, track } of the file inputs, the path of
   // --inputs from the folder cwd, or of none when inputs is undefined. commits is the list
-  // start_commits, each { path, commit }; artifacts is start_artifacts, null when it is empty;
-  // review is the member that makes the session a review session, review_session or
+  // start_commits, each { path, commit }, without the entries of read targets, read_only
+  // true: no verb commits there, so a folder of a read target is no checkout of the run.
+  // artifacts is start_artifacts, null when it is "": the run has no store, as in a person's
+  // run. review is the member that makes the session a review session, review_session or
   // step_results, as reviewOf returns it, else null. All three are null without inputs. track
   // is the member track when it is a text, else null. A file without a member of qory or with a
-  // bad one throws Missing. No line shows a secret value of env. With bytes, the bytes of
-  // inputs that the caller read, it reads no file.
+  // bad one, such as a read_only that is not true or false, throws Missing. No line shows a
+  // secret value of env. With bytes, the bytes of inputs that the caller read, it reads no
+  // file.
   function readStart(cwd, inputs, env, bytes) {
     if (inputs === undefined) return { commits: null, artifacts: null, review: null, track: null };
     const got = bytes ? extensions.parseQory(bytes, inputs, env)
@@ -114,8 +120,12 @@ module.exports = (lib) => {
         throw fault(`entry ${at + 1} of qory.start_commits has no commit of 40 or 64 ` +
           'lower-case hexadecimal digits');
       }
-      return { path: entry.path, commit: entry.commit };
-    });
+      if (entry.read_only !== undefined && typeof entry.read_only !== 'boolean') {
+        throw fault(`entry ${at + 1} of qory.start_commits has a read_only that is not true ` +
+          'or false');
+      }
+      return { path: entry.path, commit: entry.commit, read: entry.read_only === true };
+    }).filter((entry) => !entry.read).map(({ path: where, commit }) => ({ path: where, commit }));
     let review = qory.step_results === undefined ? null : 'step_results';
     if (extensions.isMap(qory.review_session)) review = 'review_session';
     if (qory.start_artifacts === '') return { commits, artifacts: null, review, track };
