@@ -5255,14 +5255,18 @@ writes before the session, set the base and the build plan that the checks use i
 - `start_artifacts`, the absolute path of the folder of the build plans that qory pulled.
   `run`, `probe`, `scope`, `freeze`, `preflight`, `demo run` and `film` use it as
   `--artifacts` when `--artifacts` is not given; both, with different real paths, exit 3.
-  An empty string is a run that pulled no build plans at the start: the build plan then
-  comes from the artifact folder of the session, as without `--inputs`. Any other relative
-  path exits 3. In a run, where `QORY_RUN_ID` is set, every kind of `run`, `preflight`,
-  `demo run` and `film` read the build plan from `start_artifacts` only: without
-  `--inputs`, with an empty string, or with another `--artifacts` they exit 3. The first
-  line is "Give --inputs, the input file of the run, to read the build plan that the run
-  started with." or "Plan the build, so that a run pushes the build plan, then start the run
-  again.". `probe` keeps the folder of the session in those cases: the session that writes a
+  qory writes a folder in a run that Qory Apiary started, and an empty string in a person's
+  run, which has no store: the build plan then comes from the artifact folder of the
+  session, as without `--inputs`. Any other relative path exits 3. In a run, where
+  `QORY_RUN_ID` is set, every kind of `run`, `preflight`, `demo run` and `film` read the
+  build plan from `start_artifacts`, or from the session's folder with an empty string:
+  without `--inputs`, or with another `--artifacts`, they exit 3 with the first line "Give
+  --inputs $QORY_HARNESS_HOME/inputs.json to read the build plan the run started with.". A
+  folder with no build plan stops each verb that reads one. An entry of `start_commits`
+  with `read_only: true` is a read target, a repository the run only reads: the verbs leave
+  it out, so a verb in its folder exits 3 as in a folder that the list lacks, and the end
+  check looks for no uncommitted work there; a `read_only` that is not `true` or `false`
+  exits 3. `probe` keeps the folder of the session in those cases: the session that writes a
   build plan probes it before qory pulls it.
 
 When the folder of `--artifacts` or `start_artifacts` has an `index.json` that lists no

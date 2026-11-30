@@ -594,13 +594,12 @@ module.exports = (lib) => {
   // draftPlan returns the build plan that lock writes the commands of a draft from, and that
   // every check of a draft compares them with (relocks), or null: with inputs, the path of
   // --inputs from cwd, the newest plan of qory.start_artifacts in that file, else that of
-  // folder, the artifact folder of the draft. In a run, with QORY_RUN_ID in env, an empty
-  // start_artifacts throws Missing (startOnly), and so does a missing inputs when strict is
-  // set, as for lock; a check then reports the same fault as lock. env is the environment of
-  // the call.
+  // folder, the artifact folder of the draft, also with a start_artifacts of "", a run with
+  // no store. In a run, with QORY_RUN_ID in env, a missing inputs throws Missing (startOnly)
+  // when strict is set, as for lock. env is the environment of the call.
   function draftPlan({ cwd, inputs, env, folder, strict = false }) {
     const start = starts.readStart(cwd, inputs, env);
-    if (strict || inputs !== undefined) starts.startOnly({ env }, inputs, start);
+    if (strict) starts.startOnly({ env }, inputs);
     const from = artifactFolder(starts.planIo({ cwd, env, artifacts: [folder] }, undefined,
       start));
     return new Context(from, 'check', null).newest('build-plan', 'build-plan.md') || null;

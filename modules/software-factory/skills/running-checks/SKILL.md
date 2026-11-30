@@ -38,14 +38,15 @@ In a run, the prompt contains the path of the run's inputs, a file that ends in
 - the time limits, when the file has them;
 - `qory.start_commits`, which `scope` and `freeze` use as the base, so that they check
   every commit since the start. `start_commits` lists each repository the run may push,
-  with its commit at the start; a read-only repository has no entry;
-- `qory.start_artifacts`, the folder of the build plans that qory pulled at the start of
-  the run, which every verb reads the build plan from, in place of the artifact folder.
-  Every kind of `run`, `preflight`, `film` and `demo run` read no other folder in a run:
-  each exits 3 without `--inputs`, with an empty `qory.start_artifacts`, and with an
-  `--artifacts` that is another folder.
-  When it is `""`, the run pulled no build plans at the start, and every verb reads the
-  build plan from the artifact folder of the session.
+  with its commit at the start. An entry with `read_only: true` is a repository the run
+  only reads: no verb counts its folder as a checkout of the run;
+- `qory.start_artifacts`, the folder of the build plans that qory took at the start of a
+  run that Qory Apiary started, which every verb reads the build plan from, in place of the
+  artifact folder. In a run, every kind of `run`, `preflight`, `film` and `demo run` exits
+  3 without `--inputs`, and with an `--artifacts` that is another folder; a folder with no
+  build plan stops each verb that needs one. When it is `""`, the run has no store, as in a
+  person's run, and every verb reads the build plan from the artifact folder of the
+  session.
 
 Both start members are required: with `--inputs`, a file without `qory.start_commits` or
 `qory.start_artifacts` exits 3 ("inputs.json has no member qory.start_commits, which qory

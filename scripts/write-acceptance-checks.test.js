@@ -870,10 +870,10 @@ test('lock and the end check read the plan of the start artifacts, and the push 
     'Ask a member to write the change in a request for changes.', '  Then lock that version: ' +
       'acceptance-lock version 1 already locks criteria version 1.']);
   }
-  // In a run whose inputs have an empty start_artifacts, the end check stops a relock draft on
-  // the fault that lock stops on.
+  // In a run whose inputs have an empty start_artifacts, a run with no store, lock and the
+  // end check read the plan of the session's folder.
   {
-    const { next, call } = relocked();
+    const { w, next, call } = relocked();
     const doc = JSON.parse(fs.readFileSync(path.join(next.artifacts, 'acceptance-lock', 'main',
       'v1', 'acceptance-lock.json'), 'utf8'));
     for (const check of doc.checks) check.command = `${QUIET} ${check.path}`;
@@ -884,12 +884,10 @@ test('lock and the end check read the plan of the start artifacts, and the push 
       start_commits: [{ path: next.repo, commit: next.start }], start_artifacts: '' } }));
     const draft = path.join(next.artifacts, 'acceptance-lock.json');
     const locked = call('lock', draft, '--inputs', empty);
-    assert.equal(locked.status, 3, locked.out + locked.err);
-    const fault = 'Plan the build, so that a run pushes the build plan, then start the run again.';
-    assert.equal(locked.lines[0], fault, locked.out);
+    assert.equal(locked.status, 0, locked.out + locked.err);
+    assert.equal(locks(w), 2);
     const ended = call('end', next.artifacts, '--inputs', empty);
-    assert.equal(ended.status, 1, ended.out);
-    assert.ok(ended.lines.includes(fault), ended.out);
+    assert.equal(ended.status, 0, ended.out);
   }
   // The start artifacts have another plan than the store: the draft check passes, and the
   // push check stops the commands, so nothing is stored.

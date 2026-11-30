@@ -1425,8 +1425,8 @@ test('lock writes each command from the build plan; a lock new only in commands 
   const inRun = fakeQory({ run: true });
   const bare = call({ cwd: work, artifacts: [first], env: inRun.env }, ['lock', file]);
   exitsWith(bare, 3);
-  assert.equal(bare.lines[0], 'Give --inputs, the input file of the run, to read the build ' +
-    'plan that the run started with.');
+  assert.equal(bare.lines[0], 'Give --inputs $QORY_HARNESS_HOME/inputs.json to read the build ' +
+    'plan the run started with.');
   assert.deepEqual(inRun.calls(), []);
   const start = next('start');
   writeJson(path.join(start, 'build-plan', 'main', 'v1', 'build-plan.md'),

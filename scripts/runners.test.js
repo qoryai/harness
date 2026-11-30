@@ -2124,16 +2124,15 @@ test('every kind of run in a run reads the build plan of qory.start_artifacts on
     for (const artifacts of [[], ['--artifacts', '.qory/artifacts']]) {
       const got = call(dir, [...argv, ...artifacts], { env });
       assert.equal(got.status, 3, got.out);
-      assert.deepEqual(got.lines.slice(0, 2), ['Give --inputs, the input file of the run, to ' +
-        'read the build plan that the run started with.', '  In a run, the build plan comes ' +
+      assert.deepEqual(got.lines.slice(0, 2), ['Give --inputs $QORY_HARNESS_HOME/inputs.json ' +
+        'to read the build plan the run started with.', '  In a run, the build plan comes ' +
         'from qory.start_artifacts only, so no other folder counts.']);
     }
+    // An empty start_artifacts is a run with no store: the plan of the session counts.
     const empty = inputsFile({ qory: { harness_extensions: {}, start_artifacts: '' } });
     const got = call(dir, [...argv, '--inputs', empty], { env });
-    assert.equal(got.status, 3, got.out);
-    assert.deepEqual(got.lines.slice(0, 2), ['Plan the build, so that a run pushes the build ' +
-      'plan, then start the run again.', '  qory.start_artifacts in inputs.json is empty: the ' +
-      'run pulled no build plans at its start.']);
+    if (kind === 'targeted') assert.equal(got.status, 0, got.out);
+    assert.ok(!stop.test(got.lines[0]), got.out);
     // The folder that qory pulled at the start counts, and outside a run the session folder.
     // In a run, run locked then pulls the lock through qory, which this test has none of, so
     // it only passes the two stops.
@@ -2145,6 +2144,37 @@ test('every kind of run in a run reads the build plan of qory.start_artifacts on
     if (kind === 'targeted' || kind === 'locked') assert.equal(outside.status, 0, outside.out);
     assert.ok(!stop.test(outside.lines[0]), outside.out);
   }
+});
+
+test('a run reads the plan of its snapshot, and a snapshot with no plan stops', () => {
+  const dir = lockedCheckout();
+  const env = { QORY_RUN_ID: 'run-1' };
+  // The snapshot has the plan; the session's folder has another targeted command, which
+  // counts for none.
+  const snap = snapshot(dir);
+  const failing = '`node -e "process.exit(7)"`';
+  write(dir, '.qory/artifacts/build-plan/main/v1/build-plan.md', PLAN({ targeted:
+    `| targeted | ${failing} | \`out/junit.xml\` | repository: \`package.json\` |` }));
+  const pinned = call(dir, ['run', 'targeted', '--inputs',
+    inputsFile({ qory: { harness_extensions: {}, start_artifacts: snap } })], { env });
+  assert.equal(pinned.status, 0, pinned.out);
+  // A snapshot whose index lists no artifact, as a dispatched run with no run API gets, has
+  // no build plan, and the run stops.
+  const bare = path.join(tmp, `start-bare-${++count}`);
+  fs.mkdirSync(bare, { recursive: true });
+  fs.writeFileSync(path.join(bare, 'index.json'), JSON.stringify({ version: 1, artifacts: [] }));
+  const none = call(dir, ['run', 'targeted', '--inputs',
+    inputsFile({ qory: { harness_extensions: {}, start_artifacts: bare } })], { env });
+  assert.equal(none.status, 3, none.out);
+  assert.equal(none.lines[0], 'Push the build plan, then pull the artifacts: index.json lists ' +
+    'no version of build-plan.');
+  // A file without the member start_artifacts is a fault.
+  const missing = call(dir, ['run', 'targeted', '--inputs', inputsFile({ qory: {
+    harness_extensions: {}, start_commits: [] } }, { bare: true })], { env });
+  assert.equal(missing.status, 3, missing.out);
+  assert.deepEqual(missing.lines.slice(0, 2), ['Give --inputs the inputs.json that qory wrote ' +
+    'for the run.', '  inputs.json has no member qory.start_artifacts, which qory writes, so the ' +
+    'start of the run is unknown.']);
 });
 
 test('run locked: the newest lock that no cancelled run wrote counts, and no lock exits 3', () => {
@@ -2800,6 +2830,20 @@ test('start_commits: a --base other than the start commit, no entry, a bad commi
     assert.equal(got.lines[0], 'Leave out --base, or give it the start commit in inputs.json.');
     assert.match(got.lines[1], new RegExp(`^  "${base}" is not ${start}, and another base widens`));
   }
+  // A read target, read_only true, is no checkout of the run; a read_only that is no boolean
+  // is a fault.
+  const target = (readOnly) => inputsFile({ qory: { harness_extensions: {},
+    start_commits: [{ path: dir, commit: start, read_only: readOnly }] } });
+  const read = call(dir, ['freeze', 'deliverable:d-1', '--inputs', target(true)]);
+  assert.equal(read.status, 3, read.out);
+  assert.equal(read.lines[0], 'Run freeze in a checkout that qory.start_commits in inputs.json ' +
+    'lists.');
+  assert.equal(call(dir, ['scope', 'deliverable:d-1', '--inputs', target(false)]).status, 0);
+  const bad = call(dir, ['scope', 'deliverable:d-1', '--inputs', target('yes')]);
+  assert.equal(bad.status, 3, bad.out);
+  assert.deepEqual(bad.lines.slice(0, 2), ['Give --inputs the inputs.json that qory wrote for ' +
+    'the run.', '  entry 1 of qory.start_commits has a read_only that is not true or false, so ' +
+    'the start of the run is unknown.']);
   const none = call(dir, ['freeze', 'deliverable:d-1', '--inputs', started(path.join(tmp, 'other'), start)]);
   assert.equal(none.status, 3);
   assert.equal(none.lines[0], 'Run freeze in a checkout that qory.start_commits in inputs.json lists.');

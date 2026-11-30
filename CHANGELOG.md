@@ -440,9 +440,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   session withdraws. The stack entry is `capture-demos: {tier: light, access: write-no-push}`,
   with no `plan`: `film`, `preflight` and `demo run` read the approved `build-plan` from
   `qory.start_artifacts` only in a run, where `QORY_RUN_ID` is set. They exit 3 without
-  `--inputs`, with an empty `qory.start_artifacts`, or with an `--artifacts` that is another
-  folder. Outside a run, `preflight` reads the artifact folder of the session when it has
-  neither flag, and `film` reads the plan from `--inputs` or `--artifacts` only. The workflow
+  `--inputs`, or with an `--artifacts` that is another folder; with an empty
+  `qory.start_artifacts`, a run with no store, they read the artifact folder of the session.
+  Outside a run, `preflight` reads the artifact folder of the session when it has neither
+  flag, and `film` reads the plan from `--inputs` or `--artifacts` only. The workflow
   never starts `demo-author`, so a stack without `browser-screens` composes it;
   `scripts/check.sh` uses a test workflow `fixture-demos` for the compose failure of a role with
   no agent.
@@ -1560,6 +1561,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   space, and the path of the check, as `run targeted` composes it. A check whose `command`
   in the lock is other text, such as the same command with more shell text after it, is
   red and does not run. Before, `run locked` ran the `command` of the lock as written.
+- In a run, a verb that reads the build plan without `--inputs` exits 3 with "Give --inputs
+  $QORY_HARNESS_HOME/inputs.json to read the build plan the run started with.". An empty
+  `qory.start_artifacts` is a run with no store, and the verbs read the build plan from the
+  artifact folder of the session, as before. An entry of `qory.start_commits` with
+  `read_only: true` is a read target: no verb counts its folder as a checkout, the end check
+  looks for no uncommitted work there, and a `read_only` that is not `true` or `false` exits
+  3.
 - Only the workflow that writes the build plan, `plan-the-build`, may push one: the push
   check of `build-plan` with `--inputs` stops a plan from a session of another workflow, or
   of none in `qory.workflow.name`. Before, any session could push a build plan.

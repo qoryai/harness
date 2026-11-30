@@ -196,7 +196,7 @@ module.exports = (lib) => {
   function serveOf(io, given) {
     const starts = startOf(lib);
     const start = starts.readStart(io.cwd, given.inputs, io.env);
-    starts.startOnly(io, given.inputs, start, ['Cause: the build plan is missing.']);
+    starts.startOnly(io, given.inputs);
     const pinned = starts.planIo(io, given.artifacts, start);
     const plan = withCause('the build plan is missing', () => lib.readPlan(pinned));
     const row = plan.commands.serve;

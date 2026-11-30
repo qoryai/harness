@@ -82,7 +82,7 @@ module.exports = (lib) => {
 
   function run(io, kind, paths, inputs, artifacts) {
     const start = starts.readStart(io.cwd, inputs, io.env);
-    starts.startOnly(io, inputs, start);
+    starts.startOnly(io, inputs);
     const pinned = starts.planIo(io, artifacts, start);
     if (kind === 'locked') return runLocked(io, pinned, paths, inputs);
     const plan = lib.readPlan(pinned);
