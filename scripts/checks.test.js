@@ -8535,17 +8535,24 @@ test('reports-guard denies writes of .reports/*.json in a run, except through ch
   // reads, as a folder named ${x:=a} does, and an expansion that sets a variable can change
   // what node runs: neither runs checks.cjs alone. A word ${NAME} does.
   fs.mkdirSync(path.join(copy, '${x:=a}'));
+  // A folder named [a] holds a copy of checks.cjs, and the glob [a] in the shell is the folder a.
+  fs.mkdirSync(path.join(copy, '[a]'));
+  fs.copyFileSync(path.join(copy, 'checks.cjs'), path.join(copy, '[a]', 'checks.cjs'));
   fs.mkdirSync(path.join(copy, 'a'));
-  fs.writeFileSync(path.join(copy, 'a', 'checks.cjs'), 'require("fs").writeFileSync(".reports/end.json", "{}");\n');
+  fs.writeFileSync(path.join(copy, 'a', 'checks.cjs'),
+    'require("fs").writeFileSync(".reports/end.json", "{}");\n');
   for (const command of [`node ${copy}/\${x:=a}/../checks.cjs report a .reports/a-1.md`,
     `node ${copy}/checks.cjs report a .reports/a-1.md \${NODE_OPTIONS:=--require=x}`,
     `node ${copy}/checks.cjs report a .reports/a-1.md \${x:-\${y=z}}`,
-    `node ${copy}/checks.cjs report a .reports/a-1.md $[x]`, `node ${copy}/check?.cjs report a .reports/a-1.md`,
-    `node ${copy}/{checks,a}.cjs report a .reports/a-1.md`]) {
-    assert.match(denied('shell', { command }), /^Write to \.reports\/ only through checks\.cjs\.\n/, command);
+    `node ${copy}/checks.cjs report a .reports/a-1.md $[x]`,
+    `node ${copy}/check?.cjs report a .reports/a-1.md`,
+    `node ${copy}/{checks,a}.cjs report a .reports/a-1.md`,
+    `node ${copy}/[a]/checks.cjs report a .reports/a-1.md`]) {
+    assert.match(denied('shell', { command }),
+      /^Write to \.reports\/ only through checks\.cjs\.\n/, command);
   }
-  assert.equal(denied('shell', { command: `node ${copy}/checks.cjs report a .reports/a-1.md \${QORY_RUN_ID}` }),
-    null);
+  const named = `node ${copy}/checks.cjs report a .reports/a-1.md \${QORY_RUN_ID}`;
+  assert.equal(denied('shell', { command: named }), null);
   // Outside a run, and for any other tool, it denies nothing.
   assert.equal(decide({ kind: 'write', args: { file_path: '.reports/end.json' }, env: {}, script }), null);
   assert.equal(denied(undefined, { file_path: '.reports/end.json' }), null);
@@ -8627,7 +8634,8 @@ test('reports-guard denies a shell command that reaches .reports through a glob,
     'rm .rep(o)rts/starts.json', 'cat .((r))eports/starts.json', 'cat .rep*(N)/starts.json']) {
     assert.match(shell(command), /\nThe glob .* matches \.reports\/starts\.json\.$/, command);
   }
-  for (const command of ['(cd src && ls)', 'cat a.(md|txt)', 'ls src(/)', 'f() { ls; }', 'echo $(ls)', '((x=1))']) {
+  for (const command of ['(cd src && ls)', 'cat a.(md|txt)', 'ls src(/)', 'f() { ls; }',
+    'echo $(ls)', '((x=1))']) {
     assert.equal(shell(command), null, command);
   }
   // A glob that matches nothing under .reports, a quoted glob character and a $ without .r pass.
@@ -8817,8 +8825,8 @@ test('each reports-guard adapter writes the deny of its runtime', () => {
   for (const denied of ['rm .reports/end.json', 'cat .rep*/starts.json', 'ls .r?ports', 'cat {.reports,x}/starts.json',
     'cat .[r]eports/starts.json', `cat '.rep''orts/starts.json'`, 'cat .rep\\orts/starts.json', 'cat .rep\\\norts/starts.json',
     "cat $'.\\x72eports/starts.json'", 'd=.rep; cat $d/x', 'cat `echo .rep`orts/starts.json', 'eval cat .re"p"x',
-    'cat ~/.rep*', 'cat .R*/starts.json', 'cat .{r,x}eports/starts.json', 'cat .(r|x)eports/starts.json',
-    'cat (.r|.x)eports/starts.json']) {
+    'cat ~/.rep*', 'cat .R*/starts.json', 'cat .{r,x}eports/starts.json',
+    'cat .(r|x)eports/starts.json', 'cat (.r|.x)eports/starts.json']) {
     assert.match(denied, matcher, denied);
   }
   for (const command of ['npm test', 'git status', 'ls src']) assert.doesNotMatch(command, matcher, command);
