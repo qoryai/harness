@@ -679,7 +679,7 @@ test('process.yaml: the stage Shape has unless on the fast track, and no entry h
 });
 
 // Build's description tells a member who reads the Workflows page that the Fast track takes
-// one session. The track is declared in the same file, by the name the sentence uses.
+// two sessions. The track is declared in the same file, by the name the sentence uses.
 test('process.yaml: the description of Build names the Fast track, and the file declares it', () => {
   const yaml = fs.readFileSync(PROCESS, 'utf8');
   const build = /\n {4}- id: st_6ns22c4pav\n {6}name: Build\n {6}description: >-\n((?: {8}.*\n)+)/
@@ -687,7 +687,7 @@ test('process.yaml: the description of Build names the Fast track, and the file 
   assert.ok(build, 'the stage Build has a description');
   const text = build[1].replace(/\s+/g, ' ').trim();
   assert.ok(text.includes("A change on the Fast track, which a member picks when they " +
-    "approve Explore's proposal, takes one session."));
+    "approve Explore's proposal, takes two sessions: one makes the change and one reviews it."));
   assert.ok(text.length <= 500, `${text.length} characters`);
   assert.match(yaml, /\n {4}- id: fast-track\n {6}name: Fast track\n/);
 });
