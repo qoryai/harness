@@ -5232,13 +5232,13 @@ writes before the session, set the base and the build plan that the checks use i
   `--artifacts` when `--artifacts` is not given; both, with different real paths, exit 3.
   An empty string is a run that pulled no build plans at the start: the build plan then
   comes from the artifact folder of the session, as without `--inputs`. Any other relative
-  path exits 3. In a run, where `QORY_RUN_ID` is set, `run targeted`, `run locked`,
-  `preflight`, `demo run` and `film` read the build plan from `start_artifacts` only:
-  without `--inputs`, with an empty string, or with another `--artifacts` they exit 3. The
-  first line is "Give --inputs, the input file of the run, to read the build plan that the
-  run started with." or "Plan the build, so that a run pushes the build plan, then start the
-  run again.". `run lint`, `run types` and `run build` keep the folder of the session in
-  those cases.
+  path exits 3. In a run, where `QORY_RUN_ID` is set, every kind of `run`, `preflight`,
+  `demo run` and `film` read the build plan from `start_artifacts` only: without
+  `--inputs`, with an empty string, or with another `--artifacts` they exit 3. The first
+  line is "Give --inputs, the input file of the run, to read the build plan that the run
+  started with." or "Plan the build, so that a run pushes the build plan, then start the run
+  again.". `probe` keeps the folder of the session in those cases: the session that writes a
+  build plan probes it before qory pulls it.
 
 When the folder of `--artifacts` or `start_artifacts` has an `index.json` that lists no
 version of `build-plan`, or lists `build-plan` only as withdrawn, the session started with

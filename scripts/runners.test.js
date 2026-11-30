@@ -2114,10 +2114,12 @@ test('run locked: a command other than the targeted command and the path is red,
   assert.equal(none.lines[1], '  The build plan has no targeted command, so the check did not run.');
 });
 
-test('run targeted and run locked in a run read the build plan of qory.start_artifacts only', () => {
+test('every kind of run in a run reads the build plan of qory.start_artifacts only', () => {
   const dir = lockedCheckout();
   const env = { QORY_RUN_ID: 'run-1' };
-  for (const argv of [['run', 'targeted'], ['run', 'locked']]) {
+  const stop = /^(Give --inputs|Plan the build)/;
+  for (const kind of ['targeted', 'locked', 'lint', 'types', 'build']) {
+    const argv = ['run', kind];
     // With no --inputs, also with --artifacts, the plan of the session counts for none.
     for (const artifacts of [[], ['--artifacts', '.qory/artifacts']]) {
       const got = call(dir, [...argv, ...artifacts], { env });
@@ -2137,9 +2139,11 @@ test('run targeted and run locked in a run read the build plan of qory.start_art
     // it only passes the two stops.
     const pinned = call(dir, [...argv, '--inputs', inputsFile({ qory: { harness_extensions: {} } })],
       { env });
-    if (argv[1] === 'targeted') assert.equal(pinned.status, 0, pinned.out);
-    assert.ok(!/^(Give --inputs|Plan the build)/.test(pinned.lines[0]), pinned.out);
-    assert.equal(call(dir, argv).status, 0);
+    if (kind === 'targeted') assert.equal(pinned.status, 0, pinned.out);
+    assert.ok(!stop.test(pinned.lines[0]), pinned.out);
+    const outside = call(dir, argv);
+    if (kind === 'targeted' || kind === 'locked') assert.equal(outside.status, 0, outside.out);
+    assert.ok(!stop.test(outside.lines[0]), outside.out);
   }
 });
 

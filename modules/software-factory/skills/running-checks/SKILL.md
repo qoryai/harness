@@ -41,8 +41,8 @@ In a run, the prompt contains the path of the run's inputs, a file that ends in
   with its commit at the start; a read-only repository has no entry;
 - `qory.start_artifacts`, the folder of the build plans that qory pulled at the start of
   the run, which every verb reads the build plan from, in place of the artifact folder.
-  `run targeted`, `run locked`, `preflight`, `film` and `demo run` read no other folder in
-  a run: each exits 3 without `--inputs`, with an empty `qory.start_artifacts`, and with an
+  Every kind of `run`, `preflight`, `film` and `demo run` read no other folder in a run:
+  each exits 3 without `--inputs`, with an empty `qory.start_artifacts`, and with an
   `--artifacts` that is another folder.
   When it is `""`, the run pulled no build plans at the start, and every verb reads the
   build plan from the artifact folder of the session.

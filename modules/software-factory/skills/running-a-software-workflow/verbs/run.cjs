@@ -2,8 +2,8 @@
 // the newest pulled build plan lists for the kind, and the locked checks, with the commands of
 // the acceptance lock that counts. The build plan is the one of the folder of --artifacts, or
 // of qory.start_artifacts in inputs.json, else of the artifact folder of the session
-// (lib/start.cjs). In a run, with QORY_RUN_ID set, run targeted and run locked read only
-// qory.start_artifacts: with no --inputs, or with an empty start_artifacts, they exit 3. The
+// (lib/start.cjs). In a run, with QORY_RUN_ID set, every kind reads only
+// qory.start_artifacts: with no --inputs, or with an empty start_artifacts, run exits 3. The
 // records go to the artifact folder of the session. See running-checks (SKILL.md) for when a
 // session and an agent run each kind.
 //
@@ -82,7 +82,7 @@ module.exports = (lib) => {
 
   function run(io, kind, paths, inputs, artifacts) {
     const start = starts.readStart(io.cwd, inputs, io.env);
-    if (kind === 'targeted' || kind === 'locked') starts.startOnly(io, inputs, start);
+    starts.startOnly(io, inputs, start);
     const pinned = starts.planIo(io, artifacts, start);
     if (kind === 'locked') return runLocked(io, pinned, paths, inputs);
     const plan = lib.readPlan(pinned);

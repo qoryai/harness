@@ -1562,10 +1562,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - The push check of `acceptance-lock` also reads `build-plan`, and fails a lock with a
   `command` other than the `targeted` command of the build plan and the path of its check,
   and every lock when the store has no build plan or the plan has no `targeted` command.
-- In a run, with `QORY_RUN_ID` set, `run targeted` and `run locked` read the build plan only
-  from `qory.start_artifacts`: without `--inputs`, or with an empty `start_artifacts`, they
-  exit 3, as `preflight`, `demo run` and `film` do. Before, they read the build plan from
-  the artifact folder of the session then.
+- In a run, with `QORY_RUN_ID` set, every kind of `run` reads the build plan only from
+  `qory.start_artifacts`: without `--inputs`, or with an empty `start_artifacts`, it exits
+  3, as `preflight`, `demo run` and `film` do. Before, it read the build plan from the
+  artifact folder of the session then. `probe` keeps that folder.
 - `acceptance-check-writer` has Grep and Glob, and lists, searches and reads files with
   Glob, Grep and Read, so the checks script is the only command it runs. `exploring-code`
   tells an agent with Grep and Glob to use them also when it has a shell; an agent with no
