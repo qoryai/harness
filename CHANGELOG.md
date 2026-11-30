@@ -2395,8 +2395,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   goes on with the findings. At its third failed check, counted in `.reports/end.json`, it
   writes `points.json` with one point `run_again` for each kind of problem and runs
   `qory run verdict escalate --points`, and the session ends. An `end.json` that cannot be
-  read counts as the last check. Outside a run, when `QORY_RUN_ID` is not set, it checks
-  nothing. With `points.json` and no report or draft newer than it, it checks only
+  read counts as the last check. Outside a run, when the harness home has no `inputs.json`,
+  it checks nothing. With `points.json` and no report or draft newer than it, it checks only
   `points.json`, runs `qory run verdict escalate --points` itself, ignores a failure of that
   command, and exits 0, so a session that writes `points.json` and runs no verdict still
   ends with `escalate`. When the run has `points.json` and stored a verdict already, it
@@ -2651,7 +2651,22 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `preflight`, `demo run` and `film` read the build plan only from the start of the run, and
   whether `changes` and the lift of locked files for the acceptance check writer pull the
   criteria. Before, an agent that set `QORY_RUN_ID` on its command chose the run, or left
-  it. With no home, or no `qory.run_id`, the verbs work as outside a run.
+  it. Only a home with no `inputs.json` is outside a run, as the next entry lists.
+- `end`, `lock`, `lock --verify`, `notes`, `report`, `step` and `resume` of `checks.cjs`
+  take the run's ID from `qory.run_id` of `inputs.json` in the harness home too, through
+  `runId` of `lib/run-id.cjs` in core, which the verbs of software-factory call as well.
+  Before, they read `QORY_RUN_ID`, so an agent that set or cleared it on its command chose
+  whether `end` checks the drafts, whether `lock --verify` pulls the lock, the key of the
+  record of role notes and the id of a session of the build ledger. Only a home with no
+  `inputs.json` is outside a run. A start from a plugin folder in no harness home exits 3
+  with "Run <verb> in a session that qory launched: this checks.cjs is in no harness
+  home.". An `inputs.json` that is a link, no regular file, larger than 16 MiB, no JSON
+  object, with no map `qory`, or with no `qory.run_id` of at least one character exits 3
+  with "Restore $QORY_HARNESS_HOME/inputs.json as qory wrote it, then <verb> again.". The
+  hooks still read `QORY_RUN_ID`. Outside a run, `end` ends with "Checked nothing: the
+  session runs outside a run that qory started.", and `step` and `resume` exit 3 with "The
+  session is in no run that qory started, so the ledger cannot tell one session from the
+  next." on the second line, in place of "QORY_RUN_ID is not set".
 - A run with no work branch passes the rule for Build's commits and the base of `scope` and
   `freeze`. qory writes such a run with an empty `qory.start_commits` and no
   `qory.branch_base`. Before, the rule put it off the base, so `run targeted`, `run locked`,

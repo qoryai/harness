@@ -910,20 +910,23 @@ output.
 script, not an agent's prose, decides it, and a run cannot skip it. It reads no network;
 only `end`, `fixes`, `lock` and the verbs `step` and `resume` reach it, through qory:
 `lock` pushes the lock, and `lock --verify` pulls it in a run. Of the environment it reads
-`HOME`, the home folder. `end` and `lock --verify` read `QORY_RUN_ID`, `step` and `resume`
-read it with `QORY_SESSION`, and `lock` and `lock --verify` of `acceptance-lock` read
-`QORY_RUN_ID` and `QORY_RUN_REPOSITORIES`. `panel` reads `QORY_HARNESS_HOME`, the folder
-with `roles.json`. Each verb that runs qory passes it the environment. The check of
-machine paths refuses the home folder when it has two or more parts, such as `/home/sam`,
-or is `/root`. A general folder such as `/tmp`, or no `HOME`, adds no refused folder. It
-writes only `.reports/starts.json` and its lock `.reports/starts.json.lock`,
-`.reports/local.json`, `.reports/results.json` and its lock `.reports/results.json.lock`,
-`.reports/end.json` and, in a Build write session, `.reports/uncommitted.json`, from `end`,
-`points.json`, which `end --offline` writes to its `--out`
-folder only, from `lock`, the draft of the lock, with the SHA-256 of each listed file, and,
-from the verbs `step` and `resume`, the files that the build ledger lists below. `check`
-and `push` exit 3 for a file that is a link, and `report` for a report whose real path is
-outside `.reports`. A draft file above 256 KB gets one finding, so that no check runs long.
+`HOME`, the home folder. `step` and `resume` read `QORY_SESSION`, and `lock` and
+`lock --verify` of `acceptance-lock` read `QORY_RUN_REPOSITORIES`. `end`, `lock`,
+`lock --verify`, `notes`, `report`, `step` and `resume` take the run's ID from
+`qory.run_id` of `inputs.json` in the harness home, never from `QORY_RUN_ID`, as
+`runId` of `lib/run-id.cjs` reads it; the section on the harness home further down lists
+its rules. `panel` reads `QORY_HARNESS_HOME`, the folder with `roles.json`. Each verb that
+runs qory passes it the environment. The check of machine paths refuses the home folder when
+it has two or more parts, such as `/home/sam`, or is `/root`. A general folder such as
+`/tmp`, or no `HOME`, adds no refused folder. It writes only `.reports/starts.json` and its
+lock `.reports/starts.json.lock`, `.reports/local.json`, `.reports/results.json` and its
+lock `.reports/results.json.lock`, `.reports/end.json` and, in a Build write session,
+`.reports/uncommitted.json`, from `end`, `points.json`, which `end --offline` writes to its
+`--out` folder only, from `lock`, the draft of the lock, with the SHA-256 of each listed
+file, and, from the verbs `step` and `resume`, the files that the build ledger lists below.
+`check` and `push` exit 3 for a file that is a link, and `report` for a report whose real
+path is outside `.reports`. A draft file above 256 KB gets one finding, so that no check
+runs long.
 
 `checks.cjs` has the verbs of every kind of work. Each verb is a file under `verbs/`, the
 shared code is under `lib/`, and the types `questions`, `review-comments` and `points` are
@@ -1352,13 +1355,14 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   a cancelled run wrote, or that is not the version that `approved_version` of the lock is
   set to, with "Pass --version the acceptance-lock version that a member approved." and a
   second line with the cause, such as "index.json lists no version 7." or "Version 1 is the
-  approved one, not 2.". In a run, when `QORY_RUN_ID` is set, it runs `qory artifact pull
-  <type>` and then `qory artifact pull <type> --version <N>`, and compares the SHA-256 of
-  the stored file with the one in `index.json`, so a lock or an `index.json` that an agent
-  changed in the store before the call counts for nothing. When the second pull changes the
-  id of version N in `index.json`, removes it or marks it cancelled, it exits 3 with "Verify
-  the lock again: acceptance-lock version N changed in index.json during the pull.". Outside
-  a run, it reads the first artifact folder that exists, and compares the SHA-256 when
+  approved one, not 2.". In a run, when the harness home has `qory.run_id`, it runs
+  `qory artifact pull <type>` and then `qory artifact pull <type> --version <N>`, and
+  compares the SHA-256 of the stored file with the one in `index.json`, so a lock or an
+  `index.json` that an agent changed in the store before the call counts for nothing. When
+  the second pull changes the id of version N in `index.json`, removes it or marks it
+  cancelled, it exits 3 with "Verify the lock again: acceptance-lock version N changed in
+  index.json during the pull.". Outside a run, it reads the first artifact folder that
+  exists, and compares the SHA-256 when
   `index.json` lists one. In a session whose `inputs.json` has `qory.step_results`, as in
   Verify, it reads the lock version that `source.json` there names instead, as `run locked`
   does. It prints one finding for each listed file that is missing, cannot
@@ -1393,8 +1397,8 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   second line with the value, such as "QORY_RUN_REPOSITORIES is not set.". Outside a run,
   they leave the test of `repository` out.
 - `checks.cjs end <folder>`: a hook runs it when the session tries to end. Outside a run,
-  when `QORY_RUN_ID` is not set, or when the folder does not exist, it checks nothing and
-  exits 0. With `points.json`, it runs `work-item show` for the run's id and
+  when the harness home has no `inputs.json`, or when the folder does not exist, it checks
+  nothing and exits 0. With `points.json`, it runs `work-item show` for the run's id and
   `artifact pull verdict`. When the pulled `index.json` lists a version of `verdict` that
   this run wrote, the run has ended: it only compares a `proposal.md` at the top with that
   verdict, as described further down, and with no finding it exits 0. So a Shape run that
@@ -3112,11 +3116,12 @@ such as a row marked `done`, changes no row that the verbs read.
 The verbs also write `.reports/ledger.json`, the mark of the session, which no push sends,
 and `points.json` at the 101st row. The mark contains the id of the session, the head at
 which the session started, and the rows that crashed in a session of the same run. The id
-is the pair of `QORY_RUN_ID`, the run id that every session of a run shares, and
-`QORY_SESSION`, the number of the session in the run, 1 for the first. An unset or empty
+is the pair of `qory.run_id` of `inputs.json` in the harness home, the run id that every
+session of a run shares, and `QORY_SESSION`, the number of the session in the run, 1 for
+the first. An unset or empty
 `QORY_SESSION` counts as 1, because qory 0e02282 sets none. Only `checks.cjs` writes the
 mark: the guard of `.reports/*.json` denies an agent any write to it.
-Without `QORY_RUN_ID`, or with a `QORY_SESSION` that is not a whole number from 1 to 999999,
+Without that run id, or with a `QORY_SESSION` that is not a whole number from 1 to 999999,
 `step` and `resume` exit 3. The line of a failed command shows the name of the program,
 `qory`, not its path.
 
@@ -3324,7 +3329,7 @@ submodule hides, and `scope` does.
 
 The verbs exit 0 as each one lists, 1 as each one lists, 2 for wrong arguments, 3 when an
 input is missing or unreadable, such as a ledger that breaks its schema, a missing or
-earlier mark of the session, no `QORY_RUN_ID`, a working folder that is no git checkout, a
+earlier mark of the session, no run id, a working folder that is no git checkout, a
 report of `step end done` or an input that cannot be read, or a failed pull or push, and 4
 when the verb crashes, with the fix and the error on stderr. A fault of the registry is a
 crash of `step` and `resume` too. `scripts/ledger.test.js` tests them on a checkout with a
@@ -4608,20 +4613,28 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   there, the home copy, and never `QORY_HARNESS_HOME`: an agent can set that variable on its
   command, and with it name another `inputs.json`.
   The run's ID comes from `qory.run_id` of the home copy too, never from `QORY_RUN_ID`, for
-  the same reason: with no home copy, or no `qory.run_id` in it, these verbs work as outside
-  a run. qory writes `qory.run_id` with the value of `QORY_RUN_ID` in every run.
+  the same reason. `runId` of `lib/run-id.cjs` in core reads it, for these verbs and for
+  `end`, `lock`, `lock --verify`, `notes`, `report`, `step` and `resume` of `checks.cjs`.
+  Only a home with no `inputs.json` is a session outside a run. A start from a plugin
+  folder in no home exits 3 with "Run <verb> in a session that qory launched: this
+  checks.cjs is in no harness home.". A home copy that is a link, no regular file, larger
+  than 16 MiB, no JSON object, with no map `qory`, or with no `qory.run_id` of at least one
+  character exits 3 with "Restore $QORY_HARNESS_HOME/inputs.json as qory wrote it, then
+  <verb> again." and the cause, such as "inputs.json has no member qory.run_id, which qory
+  writes, so the start of the run is unknown.". qory writes `qory.run_id` with the value of
+  `QORY_RUN_ID` whenever it writes the home copy.
   In a run, with `qory.run_id` in the home copy, `run locked`, also with `--second-run`,
   reads the inputs only from the home copy: qory writes it with the bytes of the file of the
   prompt, and the tool guard keeps it from a write in a session with `qory.review` or
   `qory.review_session`. The time limits, the start commits and the folder of the build
-  plans come from it. A home copy that is missing, a link or no regular file, or a start
-  from a plugin folder in no home that qory composed, exits 3 with "Run run locked in a run
-  that Qory Apiary dispatched: this run has no inputs from Qory Apiary." and the cause. qory
-  writes the home copy only for a run that Qory Apiary dispatched, so a walled run that a
-  person starts, which sets `QORY_RUN_ID` too, stops there. An `--inputs` counts only when
-  its real path is the real path of the home copy or its bytes are the bytes of the home
-  copy; any other file exits 3 with "Leave out --inputs, or give it
-  $QORY_HARNESS_HOME/inputs.json or a file with its bytes.". An `--artifacts` must be the
+  plans come from it. A home copy that is a link or no regular file exits 3 with "Run run
+  locked in a run that Qory Apiary dispatched: this run has no inputs from Qory Apiary." and
+  the cause, and a start from a plugin folder in no home exits 3 with the line of `runId`.
+  qory writes the home copy only for a run that Qory Apiary dispatched, so a walled run that
+  a person starts, which sets `QORY_RUN_ID` too, runs `run locked` as outside a run. An
+  `--inputs` counts only when its real path is the real path of the home copy or its bytes
+  are the bytes of the home copy; any other file exits 3 with "Leave out --inputs, or give
+  it $QORY_HARNESS_HOME/inputs.json or a file with its bytes.". An `--artifacts` must be the
   folder of `qory.start_artifacts` of the home copy, or, when that member is `""`, the
   artifact folder of the session: any other folder exits 3 with "Leave out --artifacts, or
   give it the artifact folder of the session.". Outside a run, `run locked` reads `--inputs`
