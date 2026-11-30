@@ -2833,6 +2833,28 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `probe`, `preflight` and the other verbs under the rule stopped, and `scope` and `freeze`
   with `--inputs` exited 3 with "Run freeze in a checkout that qory.start_commits in
   inputs.json lists.". A branch whose base qory could not find stays off the base.
+- When the tool guard cannot read the run of its harness home, it denies a write to a locked
+  file with "Restore $QORY_HARNESS_HOME/inputs.json, then try again: the guard could not
+  read the lock." and the cause, and a hook in no harness home denies it with "Start the
+  session with qory, then try again: the guard could not read the lock.". Before, both
+  began with "Run `qory artifact pull acceptance-lock`", and the cause named the verb write,
+  which `checks.cjs` does not have; a hook in no home lifted the lock for the check writer.
+- In a run, `scope` without `--plan`, `freeze`, `prove`, `demo check`, `step begin`,
+  `preflight`, `demo run` and `film` exit 3 with no `--inputs`: "Give --inputs
+  $QORY_HARNESS_HOME/inputs.json to read the build plan the run started with.". Before,
+  only the last three stopped, with "Give --inputs, the input file of the run, to read the
+  build plan that the run started with.", and the others read the build plan of the
+  artifact folder of the session, which a member of the run can write. `scope --plan` runs
+  before the run has a build plan, so it does not stop.
+- A run that a person starts, whose `qory.start_artifacts` is `""`, reads the build plan of
+  the artifact folder of the session. Before, `preflight`, `demo run` and `film` stopped it
+  with "Plan the build, so that a run pushes the build plan, then start the run again.".
+  With such inputs, the check of `proposal` stops no `tg_` container, and the check of
+  `build-report` prints "Summary, Review rounds and Counts were not checked: a run that a
+  person starts has no records of review rounds." in place of comparing those tables.
+  Before, the end hook gave them the inputs.json of the run, so every `tg_` container
+  stopped, as the run has no destinations, and the tables were compared with records the
+  run does not have.
 - The tool guard reads names as a disk that ignores case does, with full case folding and
   either form of an accented letter: `.ſtep-reports` and `.ﬆep-reports` are `.step-reports`
   on such a disk. Before, it lowered the case only, and such a name passed.
