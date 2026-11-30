@@ -38,6 +38,8 @@ class Context {
     // gives, or null: extensions reads them.
     this.workingFolder = null;
     this.inputs = null;
+    // The io.spawn of the call, which replaces spawnSync for the calls of qory, or null.
+    this.spawn = null;
     this.extensionsRead = null;
     this.destinationsRead = undefined;
     // A set of "<type>/<name>/<number>", the versions that the pulls of one call returned, or

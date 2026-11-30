@@ -20,8 +20,11 @@ const SOFTWARE = path.join(MODULES, 'software-factory');
 const SCRIPT = path.join(CORE, 'skills/running-a-workflow/checks.cjs');
 const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');
+const { shSpawn } = require('./sh-fakes.js');
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'review-changes-test-')));
+// viaSh starts each fake program in tmp through /bin/sh; see scripts/sh-fakes.js.
+const viaSh = shSpawn(tmp);
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 let folders = 0;
@@ -292,7 +295,7 @@ function session(w) {
     let err = '';
     const first = watch();
     const status = main(argv, {
-      cwd: w.repo, artifacts: [w.artifacts], env, plugin: PLUGIN, qory: w.qory,
+      cwd: w.repo, artifacts: [w.artifacts], env, plugin: PLUGIN, qory: w.qory, spawn: viaSh,
       out: { write: (text) => { out += text; } },
       err: { write: (text) => { err += text; } },
       firstLine: first.firstLine,
@@ -304,10 +307,10 @@ function session(w) {
   return call;
 }
 
-// qory runs a command of the stub, as the session runs `<qory> ...`.
+// qory runs a command of the stub, as the session runs `<qory> ...`, through /bin/sh.
 function qory(w, call, ...argv) {
-  const ran = childProcess.spawnSync(w.qory, argv, { cwd: w.repo, encoding: 'utf8',
-    env: call.env });
+  const ran = childProcess.spawnSync('/bin/sh', [w.qory, ...argv], { cwd: w.repo,
+    encoding: 'utf8', env: call.env });
   return { status: ran.status, out: ran.stdout, err: ran.stderr };
 }
 

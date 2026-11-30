@@ -13,8 +13,11 @@ const test = require('node:test');
 const MODULES = path.join(__dirname, '../modules');
 const { main } = require(path.join(MODULES, 'core/skills/running-a-workflow/checks.cjs'));
 const { watch } = require('./first-line.js');
+const { shSpawn } = require('./sh-fakes.js');
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'walkthrough-test-')));
+// viaSh starts each fake program in tmp through /bin/sh; see scripts/sh-fakes.js.
+const viaSh = shSpawn(tmp);
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 let folders = 0;
@@ -104,6 +107,7 @@ function files(wk) {
     env: { PATH: `${wk.bin}:${process.env.PATH}`, HOME: process.env.HOME,
       QORY_RUN_ID: 'run_1' },
     firstLine: first.firstLine,
+    spawn: viaSh,
   });
   first.check(status, err);
   return { status, out, err, lines: out.split('\n').filter(Boolean) };

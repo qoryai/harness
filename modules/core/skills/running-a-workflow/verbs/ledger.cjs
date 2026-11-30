@@ -257,10 +257,11 @@ function writeMark(root, mark, verb) {
 
 // qory runs `<qory> artifact <action> <type> [<file>]`, or throws the line to run: for a
 // push, resume and the verb again, because the push may have stored the version.
+// io.spawn, when a caller sets it, replaces spawnSync.
 function qory(io, ledger, action, verb, file) {
   const program = io.qory || qoryPath();
   const args = ['artifact', action, ledger.type, ...(file ? [file] : [])];
-  const ran = childProcess.spawnSync(program, args,
+  const ran = (io.spawn || childProcess.spawnSync)(program, args,
     { env: io.env, encoding: 'utf8', timeout: 100000 });
   // The name of the program, not its path, so that the line keeps room for the error.
   const command = `${path.basename(program)} artifact ${action} ${ledger.type}`;

@@ -32,9 +32,12 @@ const replay = require(path.join(SKILL, 'lib/replay.cjs'));
 
 const { signInSetups } = replay;
 const { watch } = require('./first-line.js');
+const { shSpawn } = require('./sh-fakes.js');
 const composed = require('./composed-home.js');
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'preflight-test-')));
+// viaSh starts each fake program in tmp through /bin/sh; see scripts/sh-fakes.js.
+const viaSh = shSpawn(tmp);
 // DECOY is the QORY_HARNESS_HOME of every call with an env: its inputs.json has a review session
 // and a workflow under the rule of Build's commits.
 const DECOY = composed.decoy(path.join(tmp, 'decoy-home'), {
@@ -198,7 +201,7 @@ function call(argv, deps = {}) {
   const status = main(argv, {
     out: { write: (chunk) => { out += chunk; } },
     err: { write: (chunk) => { err += chunk; } },
-    plugin: composed.pluginOf(deps.env, PLUGIN), cwd: tmp, ...deps,
+    plugin: composed.pluginOf(deps.env, PLUGIN), cwd: tmp, spawn: viaSh, ...deps,
     ...(deps.env ? { env: { ...deps.env, QORY_HARNESS_HOME: DECOY } } : {}),
   });
   return { status, out, err };

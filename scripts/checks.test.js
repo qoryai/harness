@@ -17,9 +17,12 @@ const MODULES = path.join(__dirname, '../modules');
 const SOURCE_PLUGIN = path.join(MODULES, 'core');
 const { main } = require(SCRIPT);
 const { watch, CHILD } = require('./first-line.js');
+const { shSpawn } = require('./sh-fakes.js');
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'checks-test-')));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+// viaSh starts each fake qory in tmp through /bin/sh, for each call of the checks script.
+const viaSh = shSpawn(tmp);
 
 let folders = 0;
 const FILES = {
@@ -123,6 +126,7 @@ function call(deps, argv) {
     err: { write: (text) => { err += text; } },
     plugin: SOURCE_PLUGIN,
     firstLine: first.firstLine,
+    spawn: viaSh,
     ...deps,
   });
   first.check(status, err);
@@ -7015,7 +7019,8 @@ function showing(item, status = 0) {
   fs.writeFileSync(path.join(bin, 'qory'), `#!/bin/sh\nprintf '%s\\n' "$*" >> '${args}'\n` +
     `case "$*" in\n'work-item show') cat '${file}'; exit ${status};;\nesac\nexit 9\n`,
   { mode: 0o755 });
-  return { args, env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` } };
+  return { bin, args, env: { ...process.env,
+    PATH: `${bin}${path.delimiter}${process.env.PATH}` } };
 }
 
 // pulled writes an artifact folder whose index.json lists each [id, stage_id] as a version
@@ -7041,9 +7046,12 @@ const EXPLORE = 'st_r79kph11eg';
 function fixesWith(newest, versions = [...Array(9)].map((_, at) => [`av_${at + 1}`, SHAPE])) {
   const qory = showing({ run: { id: 'run-2', number: 2 }, stage: { id: SHAPE },
     verdict: newest });
-  const result = call({ cwd: tmp, env: qory.env, artifacts: [pulled(versions)] }, ['fixes']);
+  const routed = shSpawn(tmp);
+  const result = call({ cwd: tmp, env: qory.env, artifacts: [pulled(versions)],
+    spawn: routed }, ['fixes']);
   assert.deepEqual(fs.readFileSync(qory.args, 'utf8').split('\n').filter(Boolean),
     ['work-item show']);
+  assert.deepEqual(routed.started, [[path.join(qory.bin, 'qory'), 'work-item', 'show']]);
   return result;
 }
 
@@ -7558,6 +7566,19 @@ test('end: a run that ended with points.json records the verdict escalate, also 
   const again = end(root, failing.env);
   passes(again);
   assert.match(again.lines.at(-1), /, and qory run verdict escalate exited with 1: Recorded/);
+});
+
+test('end starts each call of qory through the spawn option of the script', () => {
+  const root = fixture();
+  started(root, {});
+  write(root, 'points.json', [AGAIN_POINT]);
+  older(root);
+  const qory = stub();
+  const routed = shSpawn(tmp);
+  passes(call({ cwd: tmp, plugin: PLUGIN, env: qory.env, spawn: routed }, ['end', root]));
+  assert.deepEqual(routed.started.map(([file, ...args]) => [file, ...args.slice(0, 3)]),
+    [['work-item', 'show'], ['artifact', 'pull', 'verdict'], ['run', 'verdict', 'escalate']]
+      .map((args) => [path.join(qory.bin, 'qory'), ...args]));
 });
 
 test('end: a runtime that starts no agents ends the run with escalate and its point', () => {

@@ -20,10 +20,11 @@ const SHOW_BYTES = 4 * 1024 * 1024;
 // fixes returns each point run_again of the work item's newest verdict when that verdict is
 // changes-requested and its version has the stage id of the work item, as a line, and the
 // last line; see the top of the script.
+// io.spawn, when a caller sets it, replaces spawnSync.
 function fixes(io) {
   const qory = qoryPath();
   const skip = 'Go on with no point to fix first.\n';
-  const show = childProcess.spawnSync(qory, ['work-item', 'show'],
+  const show = (io.spawn || childProcess.spawnSync)(qory, ['work-item', 'show'],
     { env: io.env, encoding: 'utf8', timeout: 20000, maxBuffer: SHOW_BYTES });
   if (show.error) {
     throw new Missing(`${skip}${qory} work-item show could not run: ${show.error.message}.`);

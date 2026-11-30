@@ -140,8 +140,9 @@ function newerThan(root, file, types) {
 // `<qory> work-item show`, and the writers of the versions from the index.json that
 // `<qory> artifact pull verdict` writes. body is the verdict.json of that version, which the
 // pull writes in verdict/main/v<number>/; a body that cannot be read is a failed lookup too.
+// io.spawn, when a caller sets it, replaces spawnSync.
 function storedVerdict(io, qory) {
-  const run = (args) => childProcess.spawnSync(qory, args,
+  const run = (args) => (io.spawn || childProcess.spawnSync)(qory, args,
     { env: io.env, encoding: 'utf8', timeout: 20000 });
   const exited = (args, ran) => `qory ${args} ` +
     (ran.error ? `could not run: ${ran.error.message}` : `exited ${ran.status}`);
@@ -196,9 +197,11 @@ function verdictBody(found) {
 
 // verdict runs `<qory> run verdict escalate --points <points>` and returns a line on how it
 // went.
+// io.spawn, when a caller sets it, replaces spawnSync.
 function verdict(io, points) {
   const qory = qoryPath();
-  const ran = childProcess.spawnSync(qory, ['run', 'verdict', 'escalate', '--points', points],
+  const ran = (io.spawn || childProcess.spawnSync)(qory,
+    ['run', 'verdict', 'escalate', '--points', points],
     { env: io.env, encoding: 'utf8', timeout: 100000 });
   if (ran.error) return `${qory} run verdict escalate could not run: ${ran.error.message}.`;
   const first = `${ran.stdout || ''}\n${ran.stderr || ''}`.split('\n').find((line) => line.trim());
@@ -334,7 +337,7 @@ function end(io, folder) {
     // moduleEnd is the check at the end that a module of the stack adds, if any.
     found = [...pointResults, ...endDrafts(root, io.home, types, { plugin: io.plugin,
       place: { workingFolder: path.resolve(io.cwd), inputs: io.inputs,
-        phraseFiles: io.registry().phraseFiles }, verdict: body }),
+        phraseFiles: io.registry().phraseFiles, spawn: io.spawn }, verdict: body }),
     ...reportResults, ...outboxDrafts(io),
     ...(moduleEnd ? moduleEnd({ ...io, root, failed: failures(counter) }) : [])];
   }

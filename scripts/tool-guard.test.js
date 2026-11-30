@@ -17,6 +17,7 @@ const HOOKS = path.join(MODULES, 'core', 'hooks');
 const TESTDATA = path.join(MODULES, 'software-factory/testdata');
 const guardModule = require(path.join(HOOKS, 'tool-guard.cjs'));
 const { lockedFiles, patchPaths, countsAsWrite, budget } = guardModule;
+const { shSpawn } = require('./sh-fakes.js');
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'tool-guard-test-')));
 // The folders of the checks go a few at a time: some hold 50,000 files, and the removal of a
@@ -30,7 +31,10 @@ test.after(async () => {
 // The artifact folder of a run, which no test makes, so that a /tmp/qory-artifacts that
 // another run left on this machine changes no test.
 const RUN_FOLDER = path.join(tmp, 'qory-artifacts');
-const decide = (args) => guardModule.decide({ runFolder: RUN_FOLDER, ...args });
+// viaSh starts each fake qory in tmp through /bin/sh; see scripts/sh-fakes.js. A test that
+// sets spawn replaces it.
+const viaSh = shSpawn(tmp);
+const decide = (args) => guardModule.decide({ runFolder: RUN_FOLDER, spawn: viaSh, ...args });
 
 let folders = 0;
 const next = (name) => path.join(tmp, `${name}-${++folders}`);
@@ -1099,7 +1103,7 @@ test('the guard keeps a support file locked, as the lock type lists it with no c
   const home = harnessHome();
   const script = path.join(home, 'hooks', 'tool-guard-claude.cjs');
   const store = server({ support: [{ path: HELPER_PATH, sha256: sha(CHECK_TEXT) }] });
-  const lock = lockedFiles({ root: WORK, env: fakeQory(store), script });
+  const lock = lockedFiles({ root: WORK, env: fakeQory(store), script, spawn: viaSh });
   const support = lock.checks.find((entry) => entry.file.endsWith('helper.ts'));
   assert.ok(support, JSON.stringify(lock));
   assert.deepEqual(Object.keys(support), ['file']);
@@ -1687,15 +1691,17 @@ test('lockedFiles reads the files of the lock with the reader of checks.cjs', ()
   const home = harnessHome();
   const script = path.join(home, 'hooks', 'tool-guard-claude.cjs');
   const env = fakeQory(server());
-  assert.deepEqual(lockedFiles({ root: WORK, env, script }),
+  assert.deepEqual(lockedFiles({ root: WORK, env, script, spawn: viaSh }),
     { what: 'acceptance-lock version 1', files: [LOCKED], number: 1,
       checks: [{ file: LOCKED, criterion: 'ac-4', hash: undefined, version: 1 }] });
   // No version of the lock: nothing is locked.
   const empty = next('server');
   fs.cpSync(TESTDATA, empty, { recursive: true });
-  assert.deepEqual(lockedFiles({ root: WORK, env: fakeQory(empty), script }), { files: [] });
+  assert.deepEqual(lockedFiles({ root: WORK, env: fakeQory(empty), script, spawn: viaSh }),
+    { files: [] });
   // A pull that fails is a problem of the lock's type, which denies a write.
-  const failed = lockedFiles({ root: WORK, env: fakeQory(empty, 3), script });
+  const failed = lockedFiles({ root: WORK, env: fakeQory(empty, 3), script,
+    spawn: viaSh });
   assert.equal(failed.type, 'acceptance-lock');
   assert.equal(failed.problem,
     'Run `qory artifact pull acceptance-lock`, then write again.\nThe pull exited with 3.');

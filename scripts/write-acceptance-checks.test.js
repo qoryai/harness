@@ -27,9 +27,12 @@ const PUSH = path.join(SOFTWARE, 'skills/running-a-software-workflow/workflow-ch
 const CORE_PUSH = path.join(CORE, 'scripts/push-check.cjs');
 const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');
+const { shSpawn } = require('./sh-fakes.js');
 const composed = require('./composed-home.js');
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'write-checks-test-')));
+// viaSh starts each fake program in tmp through /bin/sh; see scripts/sh-fakes.js.
+const viaSh = shSpawn(tmp);
 // DECOY is the QORY_HARNESS_HOME of the calls: its inputs.json has start commits and a start
 // folder of build plans that no test has, and the checks read only the home of the plugin.
 const DECOY = composed.decoy(path.join(tmp, 'decoy-home'), {
@@ -430,7 +433,7 @@ function session(w, extra = {}) {
     const first = watch();
     const status = main(argv, {
       cwd: w.repo, artifacts: [w.artifacts], env: { ...env, QORY_HARNESS_HOME: DECOY },
-      plugin: composed.pluginAt(w.home, PLUGIN), qory: w.qory,
+      plugin: composed.pluginAt(w.home, PLUGIN), qory: w.qory, spawn: viaSh,
       out: { write: (text) => { out += text; } },
       err: { write: (text) => { err += text; } },
       firstLine: first.firstLine, ...extra,
@@ -442,9 +445,9 @@ function session(w, extra = {}) {
   return call;
 }
 
-// qory runs a command of the stub, as the session runs `<qory> ...`.
+// qory runs a command of the stub, as the session runs `<qory> ...`, through /bin/sh.
 function qory(w, call, ...argv) {
-  const ran = childProcess.spawnSync(w.qory, argv, {
+  const ran = childProcess.spawnSync('/bin/sh', [w.qory, ...argv], {
     cwd: w.repo, encoding: 'utf8', env: { ...w.env, ARTIFACTS: w.artifacts, QORY_RUN_ID: call.run },
   });
   return { status: ran.status, out: ran.stdout, err: ran.stderr };

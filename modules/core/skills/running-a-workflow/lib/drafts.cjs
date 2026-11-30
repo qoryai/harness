@@ -46,6 +46,7 @@ function draftFile(mode, root, file) {
 // replyCheck reads with the core list after def.check. phraseFiles is null for points.json,
 // which is no type of the registry, and replyCheck then does not run. A call without
 // phraseFiles is a fault of the harness, so that no caller skips the phrases by mistake.
+// place.spawn, when set, replaces spawnSync for the calls of qory of the check.
 function checkFiles(mode, root, def, given, home, plugin = null, store = root, view = null,
   place = {}) {
   const { type } = def;
@@ -57,6 +58,7 @@ function checkFiles(mode, root, def, given, home, plugin = null, store = root, v
   context.plugin = plugin;
   context.workingFolder = place.workingFolder || null;
   context.inputs = place.inputs || null;
+  context.spawn = place.spawn || null;
   const run = new Run(context);
   const files = new Map();
   const large = new Set();

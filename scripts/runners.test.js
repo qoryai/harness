@@ -14,6 +14,7 @@ const test = require('node:test');
 const MODULES = path.join(__dirname, '../modules');
 const { main } = require(path.join(MODULES, 'core/skills/running-a-workflow/checks.cjs'));
 const { watch } = require('./first-line.js');
+const { shSpawn } = require('./sh-fakes.js');
 const composed = require('./composed-home.js');
 const SKILL = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
 const { limits } = require(path.join(SKILL, 'lib/limits.cjs'));
@@ -21,6 +22,8 @@ const extensions = require(path.join(SKILL, 'lib/repository-settings.cjs'));
 const secrets = require(path.join(SKILL, 'lib/secrets.cjs'));
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'runners-test-')));
+// viaSh starts each fake program in tmp through /bin/sh; see scripts/sh-fakes.js.
+const viaSh = shSpawn(tmp);
 // freeze and probe make their folders in the system's temporary folder: here, this one.
 const temporary = path.join(tmp, 'tmp');
 fs.mkdirSync(temporary);
@@ -212,6 +215,7 @@ function call(dir, argv, { env = {}, minuteMs, cwd = dir, artifacts = ['.qory/ar
     artifacts,
     cwd,
     env: { ...ENV, ...env, QORY_HARNESS_HOME: DECOY },
+    spawn: viaSh,
     minuteMs,
     // A folder in place of /proc, the process table that the supervisor reads.
     proc,

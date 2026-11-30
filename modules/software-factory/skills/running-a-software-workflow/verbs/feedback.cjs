@@ -166,8 +166,11 @@ module.exports = (lib) => {
         if (what === 'amended') return options(rest).why || null;
         return Object.hasOwn(VERBS, what || '') && rest.length === 0 ? null : USAGE;
       },
-      run: (io, what, rest) => VERBS[what](io, new Context(artifactFolder(io), 'check', io.home),
-        rest),
+      run: (io, what, rest) => {
+        const context = new Context(artifactFolder(io), 'check', io.home);
+        context.spawn = io.spawn || null;
+        return VERBS[what](io, context, rest);
+      },
     },
   };
 };

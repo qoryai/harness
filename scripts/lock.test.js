@@ -17,6 +17,7 @@ const SCRIPT = path.join(MODULES, 'core/skills/running-a-workflow/checks.cjs');
 const TESTDATA = path.join(MODULES, 'software-factory/testdata');
 const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');
+const { shSpawn } = require('./sh-fakes.js');
 const composed = require('./composed-home.js');
 
 const C1 = '5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e';
@@ -32,6 +33,8 @@ const SUPPORT_PATH = 'check.config.js';
 const SUPPORT_TEXT = "module.exports = { roots: ['checks'] };\n";
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'lock-test-')));
+// viaSh starts each fake program in tmp through /bin/sh; see scripts/sh-fakes.js.
+const viaSh = shSpawn(tmp);
 
 // DECOY is the QORY_HARNESS_HOME of every call with an env: its inputs.json has step results, a
 // start folder of build plans and start commits that no test has.
@@ -256,6 +259,7 @@ function call(deps, argv) {
     err: { write: (chunk) => { err += chunk; } },
     plugin: composed.pluginOf(deps.env, path.join(MODULES, 'core')),
     firstLine: first.firstLine,
+    spawn: viaSh,
     ...deps,
     ...(deps.env ? { env: { ...deps.env, QORY_HARNESS_HOME: DECOY } } : {}),
   });

@@ -23,9 +23,12 @@ const PLUGIN = path.join(MODULES, 'core');
 const SKILL = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
 const { main } = require(path.join(PLUGIN, 'skills/running-a-workflow/checks.cjs'));
 const composed = require('./composed-home.js');
+const { shSpawn } = require('./sh-fakes.js');
 const filmVerb = require(path.join(SKILL, 'verbs/film.cjs'));
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'capture-demos-test-')));
+// viaSh starts each fake program in tmp through /bin/sh; see scripts/sh-fakes.js.
+const viaSh = shSpawn(tmp);
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 let folders = 0;
@@ -38,7 +41,7 @@ function call(argv, deps = {}) {
   const status = main(argv, {
     out: { write: (chunk) => { out += chunk; } },
     err: { write: (chunk) => { err += chunk; } },
-    plugin: PLUGIN, cwd: tmp, ...deps,
+    plugin: PLUGIN, cwd: tmp, spawn: viaSh, ...deps,
   });
   return { status, out, err };
 }

@@ -25,9 +25,12 @@ const SCRIPT = path.join(CORE, 'skills/running-a-workflow/checks.cjs');
 const PUSH = path.join(SOFTWARE, 'skills/running-a-software-workflow/workflow-checks.cjs');
 const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');
+const { shSpawn } = require('./sh-fakes.js');
 const composed = require('./composed-home.js');
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'implement-changes-test-')));
+// viaSh starts each fake program in tmp through /bin/sh; see scripts/sh-fakes.js.
+const viaSh = shSpawn(tmp);
 // DECOY is the QORY_HARNESS_HOME of the calls: its inputs.json has start commits and a start
 // folder of build plans that no test has, and the checks read only the home of the plugin.
 const DECOY = composed.decoy(path.join(tmp, 'decoy-home'), {
@@ -658,7 +661,7 @@ function session(w) {
     const first = watch();
     const status = main(argv, {
       cwd: w.repo, artifacts: [w.artifacts], env, plugin: composed.pluginAt(home, PLUGIN),
-      qory: w.qory,
+      qory: w.qory, spawn: viaSh,
       out: { write: (text) => { out += text; } },
       err: { write: (text) => { err += text; } },
       firstLine: first.firstLine,
@@ -672,10 +675,10 @@ function session(w) {
   return call;
 }
 
-// qory runs a command of the stub, as the session runs `<qory> ...`.
+// qory runs a command of the stub, as the session runs `<qory> ...`, through /bin/sh.
 function qory(w, call, ...argv) {
-  const ran = childProcess.spawnSync(w.qory, argv, { cwd: w.repo, encoding: 'utf8',
-    env: call.env });
+  const ran = childProcess.spawnSync('/bin/sh', [w.qory, ...argv], { cwd: w.repo,
+    encoding: 'utf8', env: call.env });
   return { status: ran.status, out: ran.stdout, err: ran.stderr };
 }
 
@@ -1605,7 +1608,7 @@ test('the end check finds no change for a session that makes no commit, or with 
     // A stack of core alone has no end check of a module.
     const core = main(['end', w.artifacts, '--inputs', buildInputs(w)], {
       cwd: w.repo, artifacts: [w.artifacts], env: call.env, plugin: CORE_PLUGIN, qory: w.qory,
-      out: { write() {} }, err: { write() {} } });
+      spawn: viaSh, out: { write() {} }, err: { write() {} } });
     assert.equal(core, 0);
     // A checkout that the session cannot write, as qory mounts the checkout of a review.
     if (process.getuid?.() !== 0) {

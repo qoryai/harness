@@ -18,6 +18,7 @@ const FACTORY = path.join(MODULES, 'software-factory');
 const TESTDATA = path.join(FACTORY, 'testdata');
 const { main } = require(path.join(MODULES, 'core/skills/running-a-workflow/checks.cjs'));
 const { watch } = require('./first-line.js');
+const { shSpawn } = require('./sh-fakes.js');
 const composed = require('./composed-home.js');
 const { pluginHome } = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/plugin.cjs'));
 const { familyOf } = require(path.join(FACTORY,
@@ -473,21 +474,8 @@ function proveSteps(steps, record, written) {
   }
 }
 
-// spawnStub replaces spawnSync for the calls of qory of checks.cjs. It finds the program on
-// the PATH of options.env, as spawnSync does, and runs a program of this test, a fake qory
-// in tmp, as `/bin/sh <file> <args>`, with the same options. macOS checks each new program
-// file the first time it starts, and that check can wait on the network for many minutes:
-// the start then blocks the test, and no timeout of spawnSync can end it. /bin/sh is no new
-// file, so no such check runs. A program outside tmp starts as it is.
-function spawnStub(command, args, options) {
-  const found = path.isAbsolute(command) ? command
-    : String(options.env.PATH).split(path.delimiter).map((dir) => path.join(dir, command))
-      .find((file) => fs.existsSync(file));
-  if (!found || !found.startsWith(`${tmp}${path.sep}`)) {
-    return childProcess.spawnSync(command, args, options);
-  }
-  return childProcess.spawnSync('/bin/sh', [found, ...args], options);
-}
+// spawnStub runs each fake qory in tmp through /bin/sh; see scripts/sh-fakes.js.
+const spawnStub = shSpawn(tmp);
 
 // call runs the checks script in wk, from the plugin folder of wk, whose home the checks read.
 // QORY_HARNESS_HOME is DECOY, never the home of wk or of the process that runs the tests.

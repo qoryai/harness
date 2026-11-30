@@ -15,6 +15,7 @@ const SKILL = path.join(MODULES, 'software-factory/skills/running-a-software-wor
 const TESTDATA = path.join(MODULES, 'software-factory/testdata');
 const { main } = require(path.join(CORE, 'checks.cjs'));
 const { watch } = require('./first-line.js');
+const { shSpawn } = require('./sh-fakes.js');
 const registry = require(path.join(CORE, 'lib/registry.cjs'));
 const base = require(path.join(CORE, 'lib/base.cjs'));
 const markdown = require(path.join(CORE, 'lib/markdown.cjs'));
@@ -88,7 +89,8 @@ function call(deps, argv) {
 }
 
 // run calls the checks script on root with a qory first on PATH whose `work-item show` prints
-// notes, or fails with notes null.
+// notes, or fails with notes null. The script starts that qory through /bin/sh, and started
+// lists the arguments of each such start.
 function run(root, notes, argv) {
   const bin = fresh('bin');
   write(path.join(bin, 'qory'), `#!/bin/sh\n[ "$1 $2" = "work-item show" ] || exit 9\n` +
@@ -96,8 +98,10 @@ function run(root, notes, argv) {
   fs.chmodSync(path.join(bin, 'qory'), 0o755);
   const before = process.env.PATH;
   process.env.PATH = `${bin}${path.delimiter}${before}`;
+  const spawn = shSpawn(tmp);
   try {
-    return call({ cwd: tmp, artifacts: [root] }, argv);
+    return { ...call({ cwd: tmp, artifacts: [root], spawn }, argv),
+      started: spawn.started.map(([, ...args]) => args.join(' ')) };
   } finally {
     process.env.PATH = before;
   }
@@ -135,7 +139,9 @@ const changed = (change) => {
 };
 
 test('the feedback of the case passes as a draft and as a push', () => {
-  passes(check(CASE));
+  const checked = check(CASE);
+  passes(checked);
+  assert.deepEqual(checked.started, ['work-item show']);
   passes(push(CASE));
   // A draft has no reply yet, and a push has one for each new point.
   const bare = changed(({ points: [first] }) => { delete first.reply; });
@@ -385,6 +391,7 @@ const sourcesIn = (result) => result.lines.filter((line) => line.startsWith('{')
 test('feedback open prints each note that no version of feedback lists, once', () => {
   const result = open(store(), [GD1]);
   assert.equal(result.status, 1);
+  assert.deepEqual(result.started, ['work-item show']);
   assert.deepEqual(result.lines, [JSON.stringify(S1), 'Words of gd_1: The export has no header row',
     'Open feedback: 1 source; 0 questions not asked; 0 questions with no answer. The next ids ' +
       'are p1 and q1.']);

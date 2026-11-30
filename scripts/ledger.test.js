@@ -20,6 +20,7 @@ const PUSH = path.join(MODULES,
   'software-factory/skills/running-a-software-workflow/workflow-checks.cjs');
 const { main } = require(SCRIPT);
 const { watch, CHILD } = require('./first-line.js');
+const { shSpawn } = require('./sh-fakes.js');
 
 const FULL = 'Start no new step: the ledger has 100 rows, its limit. End the session with escalate.';
 const LIMIT = 'The build is at its limit of 100 build steps, so another round stops at once, and';
@@ -41,6 +42,8 @@ const LONG = `fix:${'a'.repeat(40)}`;
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-test-')));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+// viaSh starts each fake qory in tmp through /bin/sh, for each call of the checks script.
+const viaSh = shSpawn(tmp);
 
 let folders = 0;
 const fresh = (name) => {
@@ -162,7 +165,7 @@ function session(w, { cwd = w.repo, plugin = path.join(MODULES, 'core'),
     let err = '';
     const first = watch();
     const status = main(argv, {
-      cwd, artifacts: [artifacts], env, plugin, qory: w.qory,
+      cwd, artifacts: [artifacts], env, plugin, qory: w.qory, spawn: viaSh,
       ...(lockWait === undefined ? {} : { lockWait }),
       out: { write: (text) => { out += text; } },
       err: { write: (text) => { err += text; } },
@@ -176,11 +179,14 @@ function session(w, { cwd = w.repo, plugin = path.join(MODULES, 'core'),
   return call;
 }
 
-// resumed returns a session that ran resume.
+// resumed returns a session that ran resume, which pulled the ledger through /bin/sh.
 function resumed(w, options) {
   const call = session(w, options);
+  const before = viaSh.started.length;
   const result = call('resume');
   assert.equal(result.status, 0, result.out);
+  assert.ok(viaSh.started.slice(before).some(([file, ...args]) => file === w.qory &&
+    args.join(' ') === 'artifact pull build-ledger'), 'resume pulled the ledger without /bin/sh');
   return call;
 }
 
@@ -855,7 +861,7 @@ test('ledger: a mark of an earlier session is refused until resume runs', () => 
   const first = watch();
   const status = main(['resume'], {
     cwd: w.repo, artifacts: [artifacts], env, plugin: path.join(MODULES, 'core'), qory: w.qory,
-    out: { write: (text) => { out += text; } }, err: { write: () => {} },
+    spawn: viaSh, out: { write: (text) => { out += text; } }, err: { write: () => {} },
     firstLine: first.firstLine,
   });
   first.check(status);
@@ -1991,6 +1997,8 @@ const status = main(${JSON.stringify(argv)}, {
   cwd: ${JSON.stringify(w.repo)}, artifacts: [${JSON.stringify(call.artifacts)}],
   env: ${JSON.stringify(env)}, plugin: ${JSON.stringify(path.join(MODULES, 'core'))},
   qory: ${JSON.stringify(w.qory)}, out: sink,
+  spawn: require(${JSON.stringify(path.join(__dirname, 'sh-fakes.js'))})
+    .shSpawn(${JSON.stringify(tmp)}),
   err: { write: (text) => { out += text; err += text; } }, firstLine: ${CHILD},
 });
 process.stdout.write(JSON.stringify({ status, out, err }));`;
@@ -2127,7 +2135,7 @@ test('ledger: a crash of step or resume exits 4 with the fix first on stderr', (
   const first = watch();
   const status = main(['resume'], {
     cwd: w.repo, artifacts: [artifacts], env: { ...w.env, ARTIFACTS: artifacts, QORY_RUN_ID: 'run-x' },
-    plugin: path.join(MODULES, 'core'), qory: w.qory,
+    plugin: path.join(MODULES, 'core'), qory: w.qory, spawn: viaSh,
     out: { write: () => { throw new Error('boom'); } },
     err: { write: (text) => { err += text; } },
     firstLine: first.firstLine,
