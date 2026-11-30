@@ -1636,8 +1636,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the check of a pull request's text. So does an `inputs.json` that is a link, has more than
   16 MB, is no regular file, cannot be read, is no JSON, is not a JSON object or has a
   `qory` that is no map, which also stops `preflight`, `film` and `demo run`, and every
-  check that scans for keys, such as `diff`, `run` and `probe`. The checks read
-  `inputs.json` from the harness home that they find above their plugin folder. qory also
+  check that scans for keys, such as `diff`, `run` and `probe`. The checks read the lists
+  from the `inputs.json` of the harness home that they find above their plugin folder;
+  `--inputs` still gives the start commits and the limits. qory also
   names that folder in `$QORY_HARNESS_HOME`, but the variable on an agent's command changes
   neither the module rows nor the lists. With no harness home or no `inputs.json`, the
   default lists apply, with no warning. The app of the preflight gets every variable of the

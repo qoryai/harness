@@ -4670,9 +4670,10 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   `running-a-software-workflow`, a copy of Forager's `contracts/forager/v1/key-shapes.json`
   with its schema in `key-shapes.schema.json`, and the shapes that the deployment adds. qory
   is to write those in `key-shapes.json` of the harness home and set `qory.key_shapes` of
-  the `inputs.json` of the home to the file name. The checks read `inputs.json` from the
-  harness home that the walk of `preflight` below finds above the plugin folder of the verb.
-  qory also names that folder in `$QORY_HARNESS_HOME`, but the variable on an agent's
+  the `inputs.json` of the home to the file name. The checks read the lists from the
+  `inputs.json` of the harness home that the walk of `preflight` below finds above the
+  plugin folder of the verb; `--inputs` still gives the start commits and the limits. qory
+  also names that folder in `$QORY_HARNESS_HOME`, but the variable on an agent's
   command changes neither the module rows nor the lists. The harness uses its defaults, the
   default list, until qory writes these members. With the member, the scan uses both
   lists. A file is `{"shapes": [...]}` with at least 1 shape, and each shape has all of
@@ -4834,15 +4835,22 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   `GEMINI_*` in that of `software-factory`, which must be there: in the module of the skill
   when the skill is linked to it, or, when qory copies the skill into a harness home, in
   `<home>/modules/software-factory` of the harness home of the plugin folder of the copy.
-  The harness home of a plugin folder is found by two walks, from the plugin folder and from
-  the real path of its `skills/running-a-workflow`, each over the start and up to 6 folders
-  above it, which ends at a folder with `.git`: the first folder whose `modules` is a
-  folder, not a link, with `modules/core/qory-module.yaml`, and that has no `qory.yaml`. A
-  copy with no harness home above it stops with "Run preflight in a session that qory
-  launched: this checks.cjs is in no harness home." The others are read from the plugin
-  folder and, when the plugin folder is a module of the harness home, from each module
-  beside it, and in a composed run from each folder in `<home>/modules` of the harness home
-  of the copy and of the plugin folder of the verb, where qory links or copies each module.
+  The harness home of a plugin folder is found by one walk up, with no second start. When
+  the real path of `skills/running-a-workflow` in the plugin folder lies in another plugin
+  folder than the real path of the plugin folder, the walk starts from that other plugin
+  folder; else it starts from the plugin folder as it was started, such as
+  `<home>/claude/plugin` or `<home>/modules/core`. The walk tries the start and up to 6
+  folders above it. It skips a folder that is a link, such as a module that qory links to
+  its source, and reads nothing in it; a real folder with a `.git` entry ends the walk. The
+  first folder that holds `modules` as a folder, not a link, with
+  `modules/core/qory-module.yaml` a regular file, and that has no `qory.yaml` and no
+  `harness.yaml`, is the home; when the walk finds none, there is none. The walk reads no
+  `QORY_HARNESS_HOME`. A copy with no harness home above it stops with "Run preflight in a
+  session that qory launched: this checks.cjs is in no harness home." The others are read
+  from the plugin folder and, when the plugin folder is a module of the harness home, from
+  each module beside it, and in a composed run from each folder in `<home>/modules` of the
+  harness home of the copy and of the plugin folder of the verb, where qory links or
+  copies each module.
   The third is `qory.credential_variables` of the `inputs.json` of the harness home of the
   plugin folder of the verb, for the names of the runtime and those that the deployment
   adds; the harness uses its defaults, the first two lists, until qory writes these
