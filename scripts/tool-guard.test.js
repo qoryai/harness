@@ -1313,7 +1313,7 @@ test('on a disk that ignores case, a path in another case is the same path', { s
     'points.json') })), null);
 });
 
-test('foldCase reads names as APFS does: each letter in one case, ſ as s, ß as ss, both forms of é',
+test('foldCase reads names as APFS does: one case, ſ as s, ß as ss, both forms of é',
   () => {
     const { foldCase } = require(path.join(HOOKS, 'reports-guard.cjs'));
     for (const [one, other] of [['STEP', 'step'], ['\u017f', 's'], ['\u00df', 'ss'],
@@ -1337,7 +1337,8 @@ test('on a disk that ignores case, a name with ſ, ß, U+FB06 or a decomposed le
       locked: gone(name) });
     const start = 'Leave the locked file as it is: acceptance-lock version 1 locks it.';
     for (const [name, written] of [['gone.check.ts', 'gone.check.t\u017f'],
-      ['class.ts', 'cla\u00df.ts'], ['first.ts', 'fir\ufb06.ts'], ['caf\u00e9.ts', 'cafe\u0301.ts']]) {
+      ['class.ts', 'cla\u00df.ts'], ['first.ts', 'fir\ufb06.ts'],
+      ['caf\u00e9.ts', 'cafe\u0301.ts']]) {
       firstLine(run(claude('Write', { file_path: path.join(dir, 'checks', written), content: 'x' },
         'implementer'), name), start);
       firstLine(run(codex('Bash', { command: `echo x > checks/${written}` }, 'default'), name),
@@ -4734,6 +4735,15 @@ const SHELL_ALLOWED = ['cat f', 'cat -n file', 'head -5 f', 'head -n 5 f', 'tail
   "grep -n '^foo' f", "grep -n 'a~b' f", 'cat a~b', 'ls a~b', 'cat x~', '', '   ', ';',
   'cat a; cat b', 'cat a && cat b', 'cat a || cat b', 'cat a\ncat b', "cat 'a b'", 'cat "a b"',
   'sort f | head -n 5'];
+// The options that each git of a reviewer's shell has before its subcommand, which turn off
+// what the configuration of the folder could run, and offGit, which adds them to the git of
+// command, with --no-ext-diff --no-textconv after diff, show and log.
+const GIT_OFF_WORDS = '--no-pager --no-optional-locks -c core.hooksPath=/dev/null ' +
+  '-c core.fsmonitor=false -c log.showSignature=false';
+const offGit = (command) => command.replace(
+  /(^|\| )git (diff|show|log|status|blame|ls-files|rev-parse|grep)(?![\w-])/g,
+  (_, before, sub) => `${before}git ${GIT_OFF_WORDS} ${sub}` +
+    (['diff', 'show', 'log'].includes(sub) ? ' --no-ext-diff --no-textconv' : ''));
 const SHELL_GIT_ALLOWED = ['git diff HEAD~1', "git diff 'HEAD~1'", 'git show HEAD~2 -- f',
   'git log HEAD~3..HEAD', 'git diff --stat', "git diff -U3 'HEAD~1'",
   'git diff -U 3', 'git diff --name-only', 'git diff --cached --name-status',
@@ -4742,7 +4752,8 @@ const SHELL_GIT_ALLOWED = ['git diff HEAD~1', "git diff 'HEAD~1'", 'git show HEA
   "git log --format='%h %s'", 'git show HEAD', 'git show HEAD:path', 'git show --stat HEAD',
   'git status', 'git status -s', 'git blame -L 1,5 f', 'git blame -w f', 'git ls-files',
   'git rev-parse HEAD', 'git rev-parse --show-toplevel', 'git grep -n x',
-  "git diff 'HEAD~1' | head -n 50", "git log --format='%x25GG'", 'git log --oneline | grep fix'];
+  "git diff 'HEAD~1' | head -n 50", "git log --format='%x25GG'", 'git log --oneline | grep fix',
+  'git show --stat HEAD | git grep -n x'].map(offGit);
 // The commands that may write, run a program, follow a file or expand to files, in any folder.
 const SHELL_DENIED = [
   `echo x > victim`, 'echo x >f', 'tee victim', 'echo x | tee victim', 'sed -i s/a/b/ victim',
@@ -4810,7 +4821,21 @@ const SHELL_GIT_DENIED = [
   "git log --format='%+GG'", "git log --format='%-GG'", "git log --format='% GG'",
   "git log --pretty='%+G?'", "git show --format='%-GS'", "git log --format='%+G'",
   "git log --format='%%GG'", "git log --format='%h %+GK'", 'git log --format=%+GG',
-  'git worktree add x', 'git submodule update', 'git gc', 'git log -S x', 'git log -G x'];
+  'git worktree add x', 'git submodule update', 'git gc', 'git log -S x', 'git log -G x',
+  // A git with no option that turns off what the configuration of the folder runs.
+  'git diff --stat', 'git status', 'git log --oneline', 'git grep -n x',
+  `git ${GIT_OFF_WORDS.replace('--no-pager ', '')} diff --no-ext-diff --no-textconv`,
+  `git ${GIT_OFF_WORDS.replace('-c core.fsmonitor=false ', '')} status`,
+  `git ${GIT_OFF_WORDS.replace(' -c log.showSignature=false', '')} log --no-ext-diff --no-textconv`,
+  `git ${GIT_OFF_WORDS} diff --stat`, `git ${GIT_OFF_WORDS} show --no-ext-diff HEAD`,
+  `git ${GIT_OFF_WORDS} log --no-textconv`,
+  `git ${GIT_OFF_WORDS} diff -- --no-ext-diff --no-textconv`,
+  `git ${GIT_OFF_WORDS} -c core.pager=sh diff --no-ext-diff --no-textconv`,
+  `git ${GIT_OFF_WORDS} --no-pager status`, `git ${GIT_OFF_WORDS} -C . status`,
+  `git ${GIT_OFF_WORDS.replace('core.hooksPath=/dev/null', 'core.hooksPath=hooks')} status`,
+].map((command) => (/^git (?!-)/.test(command) &&
+  !/^git (diff --stat|status|log --oneline|grep -n x)$/.test(command) ? offGit(command)
+  : command));
 
 test("a reviewer session's shell, of the main session and of each agent, may only read", () => {
   const { env } = reviewSetup();
@@ -4851,10 +4876,11 @@ test("a reviewer session's shell, of the main session and of each agent, may onl
   // A folder below a folder with git has git too.
   const below = path.join(repo, 'a', 'b');
   fs.mkdirSync(below, { recursive: true });
-  assert.equal(guard(run('git diff --stat', below), env), null);
+  assert.equal(guard(run(offGit('git diff --stat'), below), env), null);
   // The same on Codex, where the shell tool arrives as Bash.
   firstLine(guard({ ...codex('Bash', { command: 'echo x > victim' }), cwd: repo }, env), READ_SHELL);
-  assert.equal(guard({ ...codex('Bash', { command: 'git diff --stat' }), cwd: repo }, env), null);
+  assert.equal(guard({ ...codex('Bash', { command: offGit('git diff --stat') }), cwd: repo }, env),
+    null);
     // Outside a reviewer session a shell command is allowed.
   for (const command of ['touch f', 'echo x > victim', 'npm run build', 'uniq a b', 'cat *.log']) {
     assert.equal(guard(claude('Bash', { command }), RUN), null, command);
@@ -4957,10 +4983,14 @@ test('the deny of a reviewer shell names the word that it refused', () => {
   assert.equal(second('touch f'), 'Refused: the command touch.');
   assert.equal(second('cat -x f'), 'Refused: the option -x of cat.');
   assert.equal(second('cat a | tail +1f f'), 'Refused: the option +1f of tail.');
-  assert.equal(second('git diff --output=x'), 'Refused: the option --output=x of git diff.');
-  assert.equal(second('git push'), 'Refused: the git subcommand push.');
-  assert.equal(second('git'), 'Refused: git with no subcommand.');
-  assert.equal(second('git -C . log'), 'Refused: the git subcommand -C.');
+  assert.equal(second(offGit('git diff --output=x')),
+    'Refused: the option --output=x of git diff.');
+  assert.equal(second(`git ${GIT_OFF_WORDS} push`), 'Refused: the git subcommand push.');
+  assert.equal(second(`git ${GIT_OFF_WORDS}`), 'Refused: git with no subcommand.');
+  assert.equal(second('git -C . log'), 'Refused: the git option -C.');
+  assert.equal(second('git status'), 'Refused: git without --no-pager.');
+  assert.equal(second(`git ${GIT_OFF_WORDS} diff --no-textconv`),
+    'Refused: git diff without --no-ext-diff.');
   assert.equal(second('find . -delete'), 'Refused: the word -delete of find.');
   assert.equal(second('echo $HOME'), 'Refused: the character $ outside quotes.');
   assert.equal(second('cat ^x'), 'Refused: the character ^ outside quotes.');
@@ -6002,7 +6032,7 @@ test('in a review session only checks.cjs matrix writes verification.json and it
     assert.equal(call(bashAs(command, 'worker')), null, command);
   }
   // A read, and a command that names neither, run; a session of another kind runs all of them.
-  for (const command of [`ls ${runFolder}`, `grep -n x ${draft}`, 'git status']) {
+  for (const command of [`ls ${runFolder}`, `grep -n x ${draft}`, offGit('git status')]) {
     assert.equal(call(bashAs(command)), null, command);
   }
   for (const command of [...tools.filter((one) => !one.includes('.reports')),
@@ -7439,7 +7469,7 @@ test('each hook command of the five runtimes starts node through env -u of the s
   }
 });
 
-test('Gemini CLI settings list excludedEnvVars and clear the 22 names in each hook', () => {
+test('Gemini CLI settings list excludedEnvVars and clear the 25 names in each hook', () => {
   const settings = JSON.parse(fs.readFileSync(path.join(MODULES,
     'core/settings/gemini/settings.json'), 'utf8'));
   assert.deepEqual(settings.advanced.excludedEnvVars,
@@ -7453,9 +7483,32 @@ test('Gemini CLI settings list excludedEnvVars and clear the 22 names in each ho
       DYLD_LIBRARY_PATH: '', DYLD_FRAMEWORK_PATH: '', DYLD_FALLBACK_LIBRARY_PATH: '',
       DYLD_FALLBACK_FRAMEWORK_PATH: '', DYLD_IMAGE_SUFFIX: '', DYLD_VERSIONED_LIBRARY_PATH: '',
       DYLD_VERSIONED_FRAMEWORK_PATH: '', DYLD_SHARED_REGION: '', DYLD_SHARED_CACHE_DIR: '',
-      DYLD_ROOT_PATH: '', DYLD_OVERLAY_PATH: '', DYLD_PRINT_TO_FILE: '' }, hook.name);
+      DYLD_ROOT_PATH: '', DYLD_OVERLAY_PATH: '', DYLD_PRINT_TO_FILE: '', DYLD_SKIP_MAIN: '',
+      DYLD_CLOSURE_DIR: '', DYLD_FORCE_PLATFORM: '' }, hook.name);
   }
 });
+
+// On Linux, the loader reads an empty LD_PRELOAD, LD_AUDIT or LD_LIBRARY_PATH as no library and
+// no folder, so the hook still starts with the env of its settings; macOS has no such names.
+test('on Linux, each hook of Gemini CLI starts bash and node with the empty names of its env',
+  { skip: process.platform !== 'linux' && 'the LD_ names are read on Linux only' }, () => {
+    const settings = JSON.parse(fs.readFileSync(path.join(MODULES,
+      'core/settings/gemini/settings.json'), 'utf8'));
+    const home = harnessHome();
+    const work = next('gemini-env');
+    fs.mkdirSync(path.join(work, '.reports'), { recursive: true });
+    const hook = settings.hooks.BeforeTool[0].hooks[0];
+    for (const name of ['LD_PRELOAD', 'LD_AUDIT', 'LD_LIBRARY_PATH']) {
+      assert.equal(hook.env[name], '', name);
+    }
+    const input = JSON.stringify({ tool_name: 'write_file', cwd: work,
+      tool_input: { file_path: path.join(work, '.reports', 'x.json'), content: '{}' } });
+    const ran = childProcess.spawnSync('bash', ['-c', hook.command], { input, cwd: work,
+      encoding: 'utf8', timeout: 30000,
+      env: { ...process.env, QORY_RUN_ID: 'run-1', QORY_HARNESS_HOME: home, ...hook.env } });
+    assert.equal(ran.status, 0, ran.stderr);
+    assert.equal(JSON.parse(ran.stdout).decision, 'deny', ran.stdout);
+  });
 
 test('a preload in NODE_OPTIONS loads in a registered hook command only without /usr/bin/env -u', () => {
   const home = harnessHome();

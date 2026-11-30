@@ -3254,14 +3254,23 @@ const REVIEW_OPTIONS = {
 // %G, %+G, %-G or % G starts gpg, so it is refused.
 const GIT_STAT = ['stat', 'name-only', 'name-status', 'shortstat', 'numstat', 'no-color'];
 const GIT_GPG = /%[-+ ]?G/;
+// The global options that each git of a reviewer's shell has before its subcommand, each once,
+// which turn off what the configuration of the folder could run or write: the pager, the
+// write of the index that a read may make, the hooks, the fsmonitor command and the signature
+// check, which starts gpg. off of a subcommand lists the options that it must have too, which
+// turn off an external diff and a textconv command of the attributes.
+const REVIEW_GIT_OFF = ['--no-pager', '--no-optional-locks', '-c core.hooksPath=/dev/null',
+  '-c core.fsmonitor=false', '-c log.showSignature=false'];
+const GIT_OFF = ['no-ext-diff', 'no-textconv'];
 const REVIEW_GIT = {
-  diff: { flags: 'wbp', valued: 'U',
-    long: [...GIT_STAT, 'cached', 'staged', 'exit-code', 'quiet'], longValued: ['diff-filter'] },
-  show: { flags: 'wsp', valued: 'U', long: [...GIT_STAT, 'oneline', 'no-patch'],
-    longValued: ['format', 'pretty'] },
-  log: { flags: 'p0123456789', valued: 'nU',
-    long: [...GIT_STAT, 'oneline', 'graph', 'all', 'no-merges', 'merges', 'follow', 'patch',
-      'reverse'],
+  diff: { flags: 'wbp', valued: 'U', off: GIT_OFF,
+    long: [...GIT_STAT, ...GIT_OFF, 'cached', 'staged', 'exit-code', 'quiet'],
+    longValued: ['diff-filter'] },
+  show: { flags: 'wsp', valued: 'U', off: GIT_OFF,
+    long: [...GIT_STAT, ...GIT_OFF, 'oneline', 'no-patch'], longValued: ['format', 'pretty'] },
+  log: { flags: 'p0123456789', valued: 'nU', off: GIT_OFF,
+    long: [...GIT_STAT, ...GIT_OFF, 'oneline', 'graph', 'all', 'no-merges', 'merges', 'follow',
+      'patch', 'reverse'],
     longValued: ['max-count', 'since', 'until', 'author', 'grep', 'diff-filter', 'format',
       'pretty', 'skip'] },
   status: { flags: 'sb', long: ['short', 'porcelain'] },
@@ -3463,6 +3472,24 @@ function reviewHasGit(folder) {
   return false;
 }
 
+// reviewGitOff returns the count of the words of args, the words after git, that are the
+// options of REVIEW_GIT_OFF, as -c and its value in two words, when they are each of them
+// once, or else the part of the deny that names what is missing or not allowed.
+function reviewGitOff(args) {
+  const seen = new Set();
+  let at = 0;
+  while (at < args.length && args[at].startsWith('-')) {
+    const one = args[at] === '-c' ? `-c ${args[at + 1]}` : args[at];
+    if (!REVIEW_GIT_OFF.includes(one) || seen.has(one)) {
+      return `the git option ${reviewShown(one)}`;
+    }
+    seen.add(one);
+    at += one.startsWith('-c ') ? 2 : 1;
+  }
+  const missing = REVIEW_GIT_OFF.find((one) => !seen.has(one));
+  return missing === undefined ? at : `git without ${missing}`;
+}
+
 // reviewShell returns null when command only reads, and else what it refuses, as text. Each
 // command is one of REVIEW_OPTIONS, find, or git when git is true, with the listed options.
 // An empty command runs nothing and is allowed. folder is the working folder.
@@ -3473,12 +3500,19 @@ function reviewShell(command, git, folder) {
     let refused = null;
     if (name === 'git') {
       if (!git) return `the command ${reviewShown(name)}`;
-      if (!Object.hasOwn(REVIEW_GIT, args[0])) {
-        return args.length ? `the git subcommand ${reviewShown(args[0])}`
+      const off = reviewGitOff(args);
+      if (typeof off === 'string') return off;
+      const [sub, ...rest] = args.slice(off);
+      if (!Object.hasOwn(REVIEW_GIT, sub)) {
+        return sub !== undefined ? `the git subcommand ${reviewShown(sub)}`
           : 'git with no subcommand';
       }
-      refused = reviewArgs(args.slice(1), REVIEW_GIT[args[0]]);
-      if (refused !== null) return `the option ${reviewShown(refused)} of git ${args[0]}`;
+      refused = reviewArgs(rest, REVIEW_GIT[sub]);
+      if (refused !== null) return `the option ${reviewShown(refused)} of git ${sub}`;
+      const end = rest.indexOf('--');
+      const missing = (REVIEW_GIT[sub].off || []).find((one) =>
+        !rest.slice(0, end < 0 ? rest.length : end).includes(`--${one}`));
+      if (missing !== undefined) return `git ${sub} without --${missing}`;
     } else if (name === 'find') {
       refused = reviewFind(args);
       if (refused !== null) return `the word ${reviewShown(refused)} of find`;
@@ -3506,7 +3540,9 @@ const reviewShellDeny = (git, refused, hook) => 'Run only read commands: cat, he
   'a * ? [ ^ outside quotes, and a ~ that starts a word or follows = or : outside quotes. The ' +
   'commands are cat, head, tail, ' +
   `ls, wc, grep, rg, find, sort, cut, diff and pwd${git ? ', and git diff, show, log, ' +
-  'status, blame, ls-files, rev-parse and grep' : ''}. For unique lines use sort -u.`;
+  'status, blame, ls-files, rev-parse and grep, each as git ' +
+  `${REVIEW_GIT_OFF.join(' ')} <subcommand>, with --no-ext-diff --no-textconv for diff, ` +
+  'show and log' : ''}. For unique lines use sort -u.`;
 
 // reviewDeny returns the deny of a write from a reviewer, or null for the one write that the
 // main session of a reviewer may make: a Write, with one path, or an apply_patch of the form
