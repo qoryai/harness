@@ -954,6 +954,7 @@ test('each workflow outside Explore has its agents read the checkout with no tar
   const GIVES = `Give the line ${LINE} at each start of `;
   const flat = (text) => text.replace(/\s+/g, ' ');
   const skills = {};
+  const sources = {};
   const core = new Set();
   const agents = {};
   const provided = {};
@@ -964,7 +965,8 @@ test('each workflow outside Explore has its agents read the checkout with no tar
     for (const name of list('skills')) {
       const file = path.join(dir, 'skills', name, 'SKILL.md');
       if (!fs.existsSync(file)) continue;
-      skills[name] = flat(fs.readFileSync(file, 'utf8'));
+      sources[name] = fs.readFileSync(file, 'utf8');
+      skills[name] = flat(sources[name]);
       if (module === 'core') core.add(name);
     }
     for (const file of list('agents')) {
@@ -986,6 +988,9 @@ test('each workflow outside Explore has its agents read the checkout with no tar
     (skills[skill] || '').includes(LINE) && !skills[skill].includes(GIVES));
   const section = (skill, heading) => skills[skill].split(` ## ${heading} `)[1].split(' ## ')[0];
   const questions = refs(section('running-a-workflow', 'Questions and replies'));
+  // The agents that each item of "Questions and replies" starts, in the order of the items.
+  const items = sources['running-a-workflow'].split('\n## Questions and replies\n')[1]
+    .split('\n## ')[0].split(/^- /m).slice(1).map((item) => refs(item));
   const points = refs(section('running-a-workflow', 'Points'));
   // The agents that a start names: a reference, an agent or a role in code, or a placeholder
   // that a sentence of the skill sets, such as "`<writer>` is ${qory:agents/spec-writer} ...".
@@ -994,8 +999,8 @@ test('each workflow outside Explore has its agents read the checkout with no tar
     if (named) return members(named[1]);
     const code = start.slice(1, -1);
     if (!code.startsWith('<')) return members(code);
-    return [...text.matchAll(new RegExp(`\`${code}\` (?:is|are) ([^.]*)\\.`, 'g'))]
-      .flatMap((match) => refs(match[1]));
+    return [...text.matchAll(new RegExp(`[^.]*\`${code}\` (?:is|are) [^.]*\\.`, 'g'))]
+      .flatMap((match) => refs(match[0]));
   };
   const exempt = [];
   const seen = [];
@@ -1013,12 +1018,19 @@ test('each workflow outside Explore has its agents read the checkout with no tar
       'target also of a run whose input file has no `target`\\.').exec(text);
     assert.ok(sentence, `${name}: no sentence that gives the line ${LINE}`);
     const listed = sentence[1].split(/, | and /);
+    // An agent's full names are its name or a role of it, in code or as "the <words>". A short
+    // name, such as "the planner" for shape-planner, counts only when it fits one agent that
+    // needs the line.
+    const ids = (agent) => [agent,
+      ...Object.keys(provided).filter((ref) => members(ref).includes(agent))];
+    const full = (agent) => ids(agent).flatMap((id) => [`\`${id}\``,
+      `the ${id.replace(/-/g, ' ')}`]);
+    const short = (agent) => ids(agent).flatMap((id) => id.split('-').slice(1)
+      .map((_, at, words) => `the ${words.slice(at).join(' ')}`));
     for (const agent of need) {
-      const ids = [agent, ...Object.keys(provided).filter((ref) => members(ref).includes(agent))];
-      const names = ids.flatMap((id) => [`\`${id}\``, ...id.split('-')
-        .map((_, at, words) => `the ${words.slice(at).join(' ')}`)]);
-      assert.ok(names.some((one) => listed.includes(one)),
-        `${name}: give ${agent} the line ${LINE} at each start`);
+      assert.ok(listed.some((one) => full(agent).includes(one) || (short(agent).includes(one) &&
+        need.filter((other) => short(other).includes(one) || full(other).includes(one))
+          .length === 1)), `${name}: give ${agent} the line ${LINE} at each start`);
       seen.push(`${name} ${agent}`);
     }
     for (const { start, rest, agents: started } of starts) {
@@ -1026,18 +1038,24 @@ test('each workflow outside Explore has its agents read the checkout with no tar
       assert.ok(rest.includes(`the line ${LINE}`), `${name}: start ${start}${rest}`);
       seen.push(`${name} ${start}`);
     }
-    if (questions.some((agent) => need.includes(agent))) {
-      const first = /Do the first item of "Questions and replies"([^.]*)/g;
-      for (const [, rest] of text.matchAll(first)) {
-        assert.ok(rest.includes(`the line ${LINE}`), `${name}: "Questions and replies"${rest}`);
-      }
+    // Each item of "Questions and replies" that the skill does and that starts such an agent.
+    const doItems = /Do the ([a-z ]+) of "Questions and replies"([^.]*)/g;
+    for (const [, which, rest] of text.matchAll(doItems)) {
+      const done = which === 'first item' ? items.slice(0, 1)
+        : which === 'other items' ? items.slice(1) : items;
+      if (!done.flat().some((agent) => need.includes(agent))) continue;
+      assert.ok(rest.includes(`the line ${LINE}`), `${name}: do the ${which}${rest}`);
+      seen.push(`${name} ${which}`);
     }
   }
-  assert.deepEqual(exempt, ['workflow-explore-a-ticket']);
+  // A skill is left out only when it gives the line "Destinations:" in place of the checkout.
+  assert.ok(exempt.length > 0);
+  for (const name of exempt) assert.ok(skills[name].includes('the line "Destinations:'), name);
   for (const pair of ['workflow-make-mockups designer', 'workflow-write-specs questions-reviewer',
     'workflow-shape-a-ticket questions-writer', 'scripting-demos check-reviewer',
     'workflow-implement-changes `<agent>`', 'workflow-triage-review `<writer>`',
-    'running-a-software-workflow `questions-writer`']) {
+    'running-a-software-workflow `questions-writer`', 'workflow-write-specs other items',
+    'workflow-shape-a-ticket shape-planner']) {
     assert.ok(seen.includes(pair), pair);
   }
   const read = (file) => flat(fs.readFileSync(path.join(MODULES, file), 'utf8'));

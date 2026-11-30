@@ -28,9 +28,9 @@ artifact folder that the pull prints, and `<start>` is the folder in
 pulled no build plans at the start, and `<start>` is `<folder>`. Give each Bash call of
 `run` the timeout 3600000 ms, and run no other command in the same call.
 
-The developer is ${qory:agents/developer}, and the debugger is ${qory:agents/debugger}.
-`<agent>` is ${qory:agents/developer} or ${qory:agents/debugger}, the agent that you start;
-in a report path, a `notes` call and `--attempt`, it stands for the name of that agent.
+The developer is ${qory:agents/developer}, the debugger is ${qory:agents/debugger}, and
+`<agent>` is the one of the two that you start; in a report path, a `notes` call and
+`--attempt`, `<agent>` stands for its name.
 
 Give the line "Working folder: read" at each start of the developer, the debugger and the
 questions writer, whatever its reason: the checkout is the target also of a run whose input

@@ -50,4 +50,5 @@ also of a run whose input file has no `target`.
    <qory> artifact push acceptance-criteria <folder>/acceptance-criteria.json
    ```
 
-6. Do the other items of "Questions and replies", then "The end".
+6. Do the other items of "Questions and replies", with the line "Working folder:
+   read" at each start, then "The end".

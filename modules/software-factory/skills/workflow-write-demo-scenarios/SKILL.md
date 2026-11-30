@@ -66,4 +66,5 @@ the target also of a run whose input file has no `target`.
    `<the note>` is the items of that list, in order, each without its `- `, joined with one
    space into one line. Write each `'` in the note as `'\''`.
 
-6. Do the other items of "Questions and replies", then "The end".
+6. Do the other items of "Questions and replies", with the line "Working folder:
+   read" at each start, then "The end".

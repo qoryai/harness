@@ -49,7 +49,8 @@ no `target`.
    <qory> artifact push decision-record <folder>/decision-record.md
    ```
 
-7. Do the other items of "Questions and replies", then "The end".
+7. Do the other items of "Questions and replies", with the line "Working folder:
+   read" at each start, then "The end".
 
 ## Failures
 

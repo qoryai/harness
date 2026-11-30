@@ -54,7 +54,8 @@ checkout is the target also of a run whose input file has no `target`.
    lists, with "The design step listed files that the run cannot push, so it pushed no
    mockup."
 
-7. Do the other items of "Questions and replies", then "The end".
+7. Do the other items of "Questions and replies", with the line "Working folder:
+   read" at each start, then "The end".
 
 ## Lines that end the run
 
