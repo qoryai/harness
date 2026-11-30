@@ -1492,6 +1492,16 @@ test('credential names: a copied skill finds its home in each layout, up to six 
     path.join(home, 'modules', 'software-factory', 'credential-variables.json'));
   assert.equal(secrets.runKey('GEMINI_X',
     six.lists.credentialNames({}, [], pluginHome, six.plugin).names), true);
+  // The modules of the home of the copy add their names with no plugin folder of the verb, or
+  // with one in another home: the rows are those of both homes.
+  fs.mkdirSync(path.join(home, 'modules', 'vendor'));
+  fs.writeFileSync(path.join(home, 'modules', 'vendor', 'credential-variables.json'),
+    JSON.stringify({ credential_variables: ['ACME_*'] }));
+  for (const plugin of [null, path.join(composedHome('codex'), 'codex')]) {
+    const both = six.lists.credentialNames({}, [], pluginHome, plugin);
+    assert.equal(secrets.runKey('ACME_KEY', both.names), true, String(plugin));
+    assert.equal(secrets.runKey('GEMINI_X', both.names), true, String(plugin));
+  }
   assert.deepEqual(seven.lists.credentialNames({}, [], pluginHome, seven.plugin),
     { problem: [runLists.NO_HOME] });
 });
