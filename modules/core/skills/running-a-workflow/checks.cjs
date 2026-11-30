@@ -179,9 +179,9 @@
 // no member, and its first line then is the fix: start no member, and end the run as
 // "Failures" of SKILL.md lists. panel writes no file.
 //
-// notes picks the role notes that an agent gets at its start. A role note is a skill that
-// has a list of roles, a list of path globs and a layer, as role-notes.json of the harness
-// home that panel reads lists, which qory writes; with no such file, no role note applies.
+// notes picks the role notes that an agent gets at its start. A role note is a skill with a
+// list of roles, a list of path globs and a layer, which qory lists in role-notes.json of the
+// harness home; with no such file, no role note applies.
 // --files is read as for panel; without it, the start has no file of its work and gets no
 // role note. The roles of <agent>, the name as a session starts it, are the role of each
 // row of roles.json whose agent it is. A role note applies when one of its roles is one of

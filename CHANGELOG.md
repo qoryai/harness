@@ -1469,14 +1469,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   does a citation that crosses a line break, which the rule would otherwise skip.
 - `checks.cjs panel --names <names> --files <file> [--group <group>] [--after <count>]`: the
   members of a group role that start for the paths of a change. It reads the group's rows
-  from `$QORY_HARNESS_HOME/roles.json`. The names pair with the rows by position, and it
-  exits 3 when a name is neither the row's agent nor `<prefix>:<agent>`. A member starts
-  only when one of its `paths` globs matches a path of the change; a member with no `paths`
-  gets every path. A leading `/` of a glob changes nothing, and a trailing `/` matches as
-  `/**` does. At most 4 members start together, and fewer when the disk has less free than
-  twice the size of the copy of the working folder for a reviewer, without `.git` and
-  `.qory`, for each; the rest wait, and `--after` lists the next batch. It exits 1 when the
-  disk has room for no member, and writes no file.
+  from `roles.json` of the harness home that `checks.cjs` finds. The names pair with the
+  rows by position, and it exits 3 when a name is neither the row's agent nor
+  `<prefix>:<agent>`. A member starts only when one of its `paths` globs matches a path of
+  the change; a member with no `paths` gets every path. A leading `/` of a glob changes
+  nothing, and a trailing `/` matches as `/**` does. At most 4 members start together, and
+  fewer when the disk has less free than twice the size of the copy of the working folder
+  for a reviewer, without `.git` and `.qory`, for each; the rest wait, and `--after` lists
+  the next batch. It exits 1 when the disk has room for no member, and writes no file.
 - `checks.cjs starts` reads and writes the counts under the lock `.reports/starts.json.lock`,
   so that starts at once count each start once. A call makes the lock with the flag `wx` and
   writes its process id. It removes a lock whose process no longer runs, or an empty lock
@@ -1549,9 +1549,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the real path of `skills/running-a-workflow`, which `.agents/skills` links into the home.
   The first folder that holds `modules`, no link, with `modules/core/qory-module.yaml`, and
   has no `qory.yaml` or `harness.yaml` is the home, and a real folder with `.git` ends the
-  walk, so the harness repository or a fork as your checkout is never the home. A walled
-  Codex run reads the home from `qory-harness-home` beside the skills of its Codex home. It
-  reads none from `QORY_HARNESS_HOME` or the working folder.
+  walk, so the harness repository or a fork as your checkout is never the home. In a walled
+  Codex run, the walk reads the home from `qory-harness-home` beside the skills of its Codex
+  home. qory at the commit that CI builds does not write that file, so until it does, each
+  check that needs the home stops in a walled Codex run. `checks.cjs` reads none from
+  `QORY_HARNESS_HOME` or the working folder.
 
 ### Changed
 

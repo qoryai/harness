@@ -321,11 +321,12 @@ source or a fork has one of them, and qory writes neither in a home. The module 
 qory makes in the home count, and so do the copies of the modules that qory writes for a
 walled run.
 
-A walled Codex run copies the skills into its Codex home, outside the harness home, and qory
-writes the file `qory-harness-home` beside `skills/` there: the absolute path of the harness
-home and a line break. When a walk reaches a folder with that file, the folder at the path
-in the file is the home if it passes the rule above; else there is no home. With no such
-file, a walled Codex run finds no home, and each check that needs one stops.
+A walled Codex run copies the skills into its Codex home, outside the harness home. When a
+walk reaches a folder with the file `qory-harness-home`, the folder at the path in the file
+is the home if it passes the rule above; else there is no home. The file is to lie beside
+`skills/` in the Codex home and hold the absolute path of the harness home and a line break.
+qory at the commit `QORY_COMMIT` of `.github/workflows/check.yml` does not write it, so
+until qory writes it, a walled Codex run finds no home, and each check that needs one stops.
 
 `checks.cjs` reads no `QORY_HARNESS_HOME` for this, and never starts from the working
 folder: a walk from `.agents` reaches the checkout, which has `.git`, and stops there.
@@ -402,7 +403,8 @@ with the rules of that schema, as the section on `findings` lists. The test of t
 report in `reviewing-changes` reads `contracts/harness/v1/review-report.schema.json` of qory
 at the commit `QORY_CONTRACTS_COMMIT` of `.github/workflows/check.yml`, from the folder
 `QORY_SOURCE`. `scripts/checks.test.js` reads the same file from `QORY_SOURCE`, for the
-example reports of the eight reviewers. `scripts/check.sh` compares the three copies
+example reports of the eight reviewers, and composes the harness homes of its tests with
+the qory binary at `QORY`. `scripts/check.sh` compares the three copies
 `primitives`, `verification` and `acceptance-criteria` in `schemas/` of `software-factory`
 byte for byte with the files of the same names in `contracts/harness/v1/` at `QORY_SOURCE`.
 After a round with a `blocking` finding, qory writes `open-findings.json` from the reports
@@ -4292,7 +4294,10 @@ replacement is a verb that runs the round and records the verdict.
   - `qory.review_session.outputs` in the `inputs.json` of the session: the outputs that
     passed the check of their schema, inline, keyed by type, with the title and the text of
     the draft pull request in the member `pull-request`. Until qory writes it,
-    `acceptance-reviewer` checks no text of a pull request.
+    `acceptance-reviewer` checks no text of a pull request;
+  - the file `qory-harness-home` in the Codex home of a walled Codex run: at qory `64e700db`
+    no code writes it, so the checks there find no harness home, as "The harness home of the
+    checks" lists.
   Build's `sequence` in `process.yaml` is still empty.
 
 ## The high-level workflow, shape-a-ticket
