@@ -188,7 +188,8 @@ function workflowProblems(text) {
         `${TIERS.at(-1)}: it is ${tier || 'missing'}.`);
     }
     if (member('access') === 'write' && !PLANS.includes(member('plan'))) {
-      problems.push(`Add plan: build-plan to ${entry[1]}: its access is write.`);
+      problems.push(`Set the plan of ${entry[1]} to ${PLANS.join(' or ')}: its access is ` +
+        'write.');
     } else if (member('access') !== 'write' && member('plan') !== undefined) {
       problems.push(`Remove plan from ${entry[1]}: its access is ${member('access') || 'read'}.`);
     }
@@ -222,7 +223,7 @@ test('each stack workflow has a tier, and only a write workflow has a plan', () 
     ['Set the tier of write-specs to light, balanced or thinking: it is missing.']);
   assert.deepEqual(changed('write-acceptance-checks: {tier: balanced, access: write, plan: ' +
     'build-plan}', 'write-acceptance-checks: {tier: balanced, access: write}'),
-  ['Add plan: build-plan to write-acceptance-checks: its access is write.']);
+  ['Set the plan of write-acceptance-checks to build-plan or proposal: its access is write.']);
   // The review session is read only, and qory refuses a plan on a read workflow.
   assert.deepEqual(changed('review-changes: {tier: thinking, access: read, ',
     'review-changes: {tier: thinking, access: read, plan: build-plan, '),
@@ -237,18 +238,18 @@ test('each stack workflow has a tier, and only a write workflow has a plan', () 
   assert.deepEqual(
     changed('  review-changes: ', '\n  extra-flow: {access: write}\n  review-changes: '),
     ['Set the tier of extra-flow to light, balanced or thinking: it is missing.',
-      'Add plan: build-plan to extra-flow: its access is write.']);
+      'Set the plan of extra-flow to build-plan or proposal: its access is write.']);
   // A nested value: its members are not the entry's.
   assert.deepEqual(changed('make-mockups: {tier: balanced, access: read}',
     'make-mockups: {tier: balanced, access: read, hook_points: {x: {at: end}}}'), []);
   assert.deepEqual(changed('make-mockups: {tier: balanced, access: read}',
     'make-mockups: {access: write, hook_points: {x: {tier: light, plan: build-plan}}}'),
   ['Set the tier of make-mockups to light, balanced or thinking: it is missing.',
-    'Add plan: build-plan to make-mockups: its access is write.']);
+    'Set the plan of make-mockups to build-plan or proposal: its access is write.']);
   // The session of the fast track reads its commands from the approved proposal.
   assert.match(stack, /\n {2}make-a-small-change: \{tier: balanced, access: write, plan: proposal, /);
   assert.deepEqual(changed('access: write, plan: proposal, ', 'access: write, plan: spec, '),
-    ['Add plan: build-plan to make-a-small-change: its access is write.']);
+    ['Set the plan of make-a-small-change to build-plan or proposal: its access is write.']);
   // judges is true or false; implement-changes records no verdict, so it is false there.
   assert.match(stack, /\n {2}implement-changes: \{[^\n]*, judges: false\}\n/);
   assert.deepEqual(changed('judges: false}', 'judges: true}'), []);
