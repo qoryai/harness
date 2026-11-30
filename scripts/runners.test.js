@@ -1894,6 +1894,22 @@ test('run lists: the home bound to the env gives the lists, and $QORY_HARNESS_HO
   }
 });
 
+test('workflow checks: a wrapped type reads process.yaml for maxBytes only when asked', () => {
+  // A copy of the skill in a plugin folder with no process.yaml above it: the size limits
+  // cannot be read, so a copy of a type that read its maxBytes at load would throw there,
+  // and the registry would not load.
+  const plugin = path.join(tmp, `no-process-${++homes}`);
+  const skill = path.join(plugin, 'skills', path.basename(SKILL));
+  fs.cpSync(SKILL, skill, { recursive: true });
+  const loaded = require(path.join(skill, 'workflow-checks.cjs'))(CORE);
+  const def = loaded.types.find((one) => one.type === 'pull-request');
+  assert.equal(typeof Object.getOwnPropertyDescriptor(def, 'maxBytes').get, 'function');
+  assert.throws(() => def.maxBytes, { code: 'ENOENT', path: path.join(plugin, 'process.yaml') });
+  // In this tree, the getter reads the limit of process.yaml.
+  const here = workflow.types.find((one) => one.type === 'pull-request');
+  assert.equal(typeof here.maxBytes, 'number');
+});
+
 test('run lists: a read with an env that no call bound is a fault of the harness', () => {
   const fault = 'Fix the call that reads the lists of the run: bind the env of the verb with ' +
     'bindHome first.';

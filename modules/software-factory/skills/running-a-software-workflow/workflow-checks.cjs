@@ -185,11 +185,9 @@ function workflowChecks(core) {
       const keys = keyShapesEnd(io);
       return [...(keys.length ? [] : uncommitted(io)), ...blocked.end(io), ...keys];
     }),
-    // The rule of points.json: an answer point for each criterion with a Blocked: line.
-    points: [(run, list, context) => {
-      bind(context.env, context.plugin);
-      return blocked.points(run, list, context, acQuestion);
-    }],
+    // The rule of points.json: an answer point for each criterion with a Blocked: line. It
+    // reads no list of the run, so it binds no home.
+    points: [(run, list, context) => blocked.points(run, list, context, acQuestion)],
     // The record of the track at the end of a report of proposal-reviewer, which the report
     // check reads for an agent whose Expected output has the line "Track read:".
     records: [{
