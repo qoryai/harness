@@ -1294,7 +1294,7 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
 
 // ---- Build's stage on a qory stub ---------------------------------------------------------
 
-const { stageOf, workItem, store, runStage } = require('./stage-runner.cjs');
+const { stageOf, workItem, store, runStage, requestChanges } = require('./stage-runner.cjs');
 
 // The types that each workflow of Build stores in a clean run.
 const BUILD_PUSHES = {
@@ -1441,10 +1441,10 @@ test('Verify on a qory stub: on the fast track verify-a-ticket does not run, and
     { type: 'acceptance-criteria', required: true, unless: { track: 'fast-track' } }]);
   assert.deepEqual(verify.outputs.filter((one) => one.required),
     [{ type: 'verification', required: true, unless: { track: 'fast-track' } }]);
-  // The stub runs no return, so the test takes the key off the entry. On the fast track the
-  // entry is passed over before any verdict of it could return the work item.
-  const { return: back, ...entry } = verify.sequence[1];
-  const stage = { ...verify, sequence: [verify.sequence[0], entry] };
+  // On the fast track the entry with the return key is passed over before any verdict of it
+  // could return the work item.
+  const back = verify.sequence[1].return;
+  const stage = verify;
   const stub = (push) => () => ({ verdict: 'passed', push });
   // After Build on the fast track: the proposal and the draft, no spec and no criteria.
   const item = fast({ proposal: 1, 'pull-request': 1 });
@@ -1469,6 +1469,35 @@ test('Verify on a qory stub: on the fast track verify-a-ticket does not run, and
   const shown = runStage(stage, fast({ 'pull-request': 1, 'demo-scenarios': 1 }), stub([]));
   assert.deepEqual([runsOf(shown), shown.end], [['capture-demos'], 'at_gate']);
   assert.deepEqual(back, { stage: stageOf('Build').id, limit: 2 });
+  // On the standard track a criterion that is not met returns the work item to Build, at
+  // most 2 times; the third escalates for a member.
+  const unmet = workItem(types, 'standard');
+  const requested = () => ({ verdict: 'changes-requested', push: ['verification'] });
+  for (let n = 0; n < 2; n += 1) {
+    assert.deepEqual(runStage(stage, unmet, requested), { runs: [{ workflow:
+      'verify-a-ticket', round: 0 }], end: 'returned', stage: back.stage });
+  }
+  const third = runStage(stage, unmet, requested);
+  assert.deepEqual([third.end, third.cause], ['escalated', 'return_limit']);
+});
+
+test('Request changes at Verify\'s gate on the fast track runs make-a-small-change again', () => {
+  const build = stageOf('Build');
+  const verify = stageOf('Verify');
+  const item = fast();
+  assert.deepEqual(runsOf(runStage(build, item, buildStub())), SMALL(1));
+  assert.equal(runStage(verify, item, () => ({})).end, 'at_gate');
+  // Request changes at the gate returns the work item to Build, as the return key of
+  // verify-a-ticket names, though the fast track passes that entry over. Qory Apiary counts
+  // no return for it.
+  assert.equal(requestChanges(verify), build.id);
+  assert.deepEqual(item.returns, {});
+  // Build starts at its first entry: the plan and the checks are passed over again, and the
+  // loop of the small change runs from round 1. Its session reads the member's note in
+  // `work-item show` (scripts/make-a-small-change.test.js).
+  const again = runStage(build, item, buildStub());
+  assert.deepEqual([runsOf(again), again.end], [SMALL(1), 'approved']);
+  assert.equal(runStage(verify, item, () => ({})).end, 'at_gate');
 });
 
 test('stage-runner: the rules that Build does not reach, and the keys that it cannot run', () => {
@@ -1520,6 +1549,14 @@ test('stage-runner: the rules that Build does not reach, and the keys that it ca
   assert.throws(() => runStage(stage([{ workflow: 'a', when: { feedback: 'new' } }]),
     workItem(), stub({})), /^Error: Add the condition \{"feedback":"new"\} to /);
   assert.throws(() => stageOf('Deploy'), /^Error: Add the stage Deploy to process\.yaml\.$/);
+  // Request changes at a gate with no return key runs the stage's first loop again, which the
+  // stub does not run.
+  assert.throws(() => requestChanges(stageOf('Build')),
+    /^Error: Add Request changes at the gate of Build to scripts\/stage-runner\.cjs\.$/);
+  // A return key to a stage that is not earlier is no return: the sequence goes on.
+  const later = stage([{ workflow: 'a', return: { stage: 'st_k9kpv17xmy' } }],
+    { id: stageOf('Build').id });
+  assert.equal(runStage(later, workItem(), stub({ a: 'changes-requested' })).end, 'at_gate');
 });
 
 test('pull-request: every member that qory fills is marked, and no other member is', () => {
