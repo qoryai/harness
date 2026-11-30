@@ -114,6 +114,8 @@ const { folder, inputsFile, qoryInputs, HOOK_SESSION } = require('./end-gate.cjs
 const steps = require('./step-limit.cjs');
 const reportsGuard = require('./reports-guard.cjs');
 
+const { foldCase } = reportsGuard;
+
 // The tools that write files, with the keys of their input that contain a path.
 const WRITE_TOOLS = { Write: ['file_path'], Edit: ['file_path'], MultiEdit: ['file_path'],
   NotebookEdit: ['notebook_path'] };
@@ -306,9 +308,57 @@ const UNSURE = 'Write the path without a .. after a folder that does not exist y
 const NOT_JSON = 'Report this error in your output: the tool guard got hook input that is ' +
   'not JSON.\nIn a run, the guard denies a call whose input it cannot read.';
 
+// The other names of the commands that the guard reads, by the command that each one is: a
+// Homebrew install of the GNU tools on macOS adds them with a g before the name, and bsdtar is
+// tar. commandWords and findParts read a command by this table, so each rule of a command
+// covers its other names. Another name joins with a line here.
+const ALIASES = { gcp: 'cp', gmv: 'mv', gln: 'ln', glink: 'link', ginstall: 'install',
+  grm: 'rm', grmdir: 'rmdir', gunlink: 'unlink', gtouch: 'touch', gtruncate: 'truncate',
+  gdd: 'dd', gtee: 'tee', gchmod: 'chmod', gchown: 'chown', gchgrp: 'chgrp', gmkdir: 'mkdir',
+  gsed: 'sed', gtar: 'tar', bsdtar: 'tar', gfind: 'find', gxargs: 'xargs', genv: 'env',
+  gnice: 'nice', gtimeout: 'timeout', gnohup: 'nohup', gstdbuf: 'stdbuf' };
+// toolOf returns word, the name of a command, with the name of the command that ALIASES gives
+// for its last part, in the same folder, as in /opt/homebrew/bin/gcp for /opt/homebrew/bin/cp.
+function toolOf(word) {
+  const name = path.basename(word);
+  if (!Object.hasOwn(ALIASES, name)) return word;
+  return word === name ? ALIASES[name] : path.join(path.dirname(word), ALIASES[name]);
+}
+// The commands that copy or move files, by the form of their words, as copyParts reads them:
+// target is the short option whose value is the folder to write to, as -t of cp, valued the
+// other short options that take a value, and long the long options that take a value as the
+// next word. shortens: the command reads a long option by getopt_long, which takes any start
+// of a name that no other option has, as --suf for --suffix; rsync and ditto read only whole
+// names. flags: the long options with no value whose name is a start of a name of long, as
+// --strip of install, which getopt_long reads as itself. either: the short options of valued
+// that another system reads with no value, as -S of BSD install, so the next word is read as
+// a path too.
+// contents: a copy of a folder writes the contents of the folder into the destination, as
+// ditto does. archive: the short options that make the command make or extract an archive in
+// place of a copy, as ditto -c and -x do; the guard reads that as tar. move: the command
+// removes its sources. A copy or move command joins with a line
+// here, and every rule of copies and moves then reads it.
+const COPY_FORMS = {
+  cp: { target: 't', valued: 'S', long: ['suffix', 'sparse', 'target-directory'],
+    shortens: true },
+  install: { target: 't', valued: 'gmoS', long: ['group', 'mode', 'owner', 'suffix',
+    'target-directory', 'strip-program'], shortens: true, flags: ['strip'], either: 'S' },
+  ln: { target: 't', valued: 'S', long: ['suffix', 'target-directory'], shortens: true },
+  link: {},
+  rsync: { valued: 'eBfTM', long: ['rsh', 'rsync-path', 'filter', 'exclude', 'include',
+    'exclude-from', 'include-from', 'files-from', 'temp-dir', 'partial-dir', 'backup-dir',
+    'suffix', 'chmod', 'chown', 'usermap', 'groupmap', 'log-file', 'log-file-format',
+    'compare-dest', 'copy-dest', 'link-dest', 'block-size', 'max-size', 'min-size',
+    'bwlimit', 'timeout', 'contimeout', 'port', 'password-file', 'out-format', 'iconv',
+    'remote-option', 'skip-compress', 'checksum-choice', 'compress-choice', 'info', 'debug'] },
+  ditto: { contents: true, long: ['arch', 'bom'], archive: 'cx' },
+  mv: { target: 't', valued: 'S', long: ['suffix', 'target-directory'], move: true,
+    shortens: true },
+};
 // The commands that write the files they name.
-const WRITERS = new Set(['tee', 'cp', 'mv', 'rm', 'rmdir', 'unlink', 'touch', 'ln', 'install',
-  'truncate', 'dd', 'chmod', 'chown', 'chgrp', 'chflags', 'mkdir', 'rsync', 'patch']);
+const WRITERS = new Set(['tee', 'rm', 'rmdir', 'unlink', 'touch', 'truncate', 'dd', 'chmod',
+  'chown', 'chgrp', 'chflags', 'mkdir', 'patch', ...Object.keys(COPY_FORMS)
+    .filter((one) => one !== 'link')]);
 // The commands that change the mode, owner or flags of the files they name.
 const MODES = new Set(['chmod', 'chown', 'chgrp', 'chflags']);
 // The subcommands that make a command write the files it names, as in `<tool> rm <path>` or
@@ -333,9 +383,13 @@ const PREFIXES = { env: ['-u', '--unset', '-C', '--chdir', '-S', '--split-string
 // as no write.
 const FOLDER_ONLY = new Set(['mkdir', 'rmdir', 'chmod', 'chown', 'chgrp', 'chflags']);
 // The commands that write only their last path, as cp writes the copy and reads the rest.
-const LAST_WRITTEN = new Set(['cp', 'install', 'ln', 'rsync']);
+const LAST_WRITTEN = new Set(Object.keys(COPY_FORMS)
+  .filter((one) => !COPY_FORMS[one].move && one !== 'link'));
 // A command that runs another command with words from its input, as in `ls | xargs rm`.
-const FED = /(^|[\s/])(xargs|parallel)(?=\s|$)/;
+// FED_TOOLS lists such commands, and ALIASES adds their other names, as gxargs.
+const FED_TOOLS = ['xargs', 'parallel'];
+const FED = new RegExp(`(^|[\\s/])(${[...FED_TOOLS, ...Object.keys(ALIASES)
+  .filter((name) => FED_TOOLS.includes(ALIASES[name]))].join('|')})(?=\\s|$)`);
 // readsOnlyCall reports whether each simple command of command, from cwd, is a command of
 // READ_ONLY with only the options of its list, and writes no file, as in `ls .reports` or
 // `tail .reports/runs/<n>.log`, so that the call reads and writes nothing.
@@ -358,7 +412,7 @@ function shellArgs(segment) {
 // The commands that make or move entries at a destination, any of which can be a link: a
 // path through it leads where the guard does not read. An opaque command counts too; mkdir
 // and touch make no link.
-const MAKERS = new Set(['cp', 'mv', 'rsync', 'ln', 'link', 'mklink', 'install', 'tar', 'unzip']);
+const MAKERS = new Set([...Object.keys(COPY_FORMS), 'mklink', 'tar', 'unzip']);
 // The words that open a group, or the then, do or else part, before a command, as in
 // `{ cp a b; }`.
 const GROUPS = new Set(['{', '}', 'then', 'do', 'else', '!']);
@@ -564,6 +618,18 @@ function sameFile(target, locked) {
   }
 }
 
+// linkedFile reports whether full is a file with more than one link. A read that fails for
+// another reason than a missing entry counts as such a file, so that the guard fails closed.
+function linkedFile(full) {
+  charge(1 + (full.length >> 6), true);
+  try {
+    const stat = fs.statSync(full, { throwIfNoEntry: false });
+    return Boolean(stat) && stat.isFile() && stat.nlink > 1;
+  } catch (error) {
+    return !(error && error.code === 'ENOTDIR');
+  }
+}
+
 // walkPath reads full, an absolute path that may contain . and .. parts, as the system does,
 // and returns { real, unsure }. It reads the parts from the top once: it reads a link
 // through to its target and applies a .. to the real path of the folder before it, so
@@ -610,6 +676,28 @@ function walkPath(full) {
   const rest = todo.reverse();
   return { real: rest.length ? path.resolve(base, rest.join(path.sep)) : base,
     unsure: rest.includes('..') };
+}
+
+// throughHome returns the first path of written, absolute paths of a call as the call names
+// them, whose folders reach home: with . and .. read as text and doubled slashes dropped, a
+// folder of the path whose real path is home or below it, before a link on the way moves the
+// real path out of home, as .qory/harness/modules/<module>/ does, which qory links to the
+// source of the module. fold compares the paths. A path longer than PATH_MAX names no file.
+function throughHome(written, home, fold) {
+  const folded = fold(home);
+  return written.find((full) => {
+    if (full.length > PATH_MAX) return false;
+    const resolved = path.resolve(full);
+    const { root } = path.parse(resolved);
+    let at = root;
+    for (const part of resolved.slice(root.length).split(path.sep).filter(Boolean)) {
+      at = path.join(at, part);
+      const one = disk.realpath(at);
+      if (one === null) return false;
+      if (under(fold(one), folded)) return true;
+    }
+    return false;
+  });
 }
 
 // real returns the path that full names, as walkPath reads it.
@@ -1074,12 +1162,13 @@ function commandWords(words) {
   let at = 0;
   while (at < words.length) {
     const word = unquote(words[at]);
-    if (GROUPS.has(word) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(word)) {
-      vars = vars || !GROUPS.has(word);
+    const group = GROUPS.has(word) || CONDITIONS.has(word);
+    if (group || /^[A-Za-z_][A-Za-z0-9_]*=/.test(word)) {
+      vars = vars || !group;
       at += 1;
       continue;
     }
-    const prefix = path.basename(word);
+    const prefix = path.basename(toolOf(word));
     if (!Object.hasOwn(PREFIXES, prefix)) break;
     if (prefix === 'sudoedit') edit = true;
     const start = at;
@@ -1102,7 +1191,7 @@ function commandWords(words) {
     if (edit) break;
   }
   const rest = words.slice(blind >= 0 && at >= words.length ? blind : at);
-  if (rest.length) rest[0] = unquote(rest[0]);
+  if (rest.length) rest[0] = toolOf(unquote(rest[0]));
   return { words: rest, dirs, outputs: edit ? outputs.concat(rest) : outputs,
     vars: vars && rest.length > 0, blind: blind >= 0 };
 }
@@ -1116,6 +1205,52 @@ function plainRedirects(text) {
     .replace(/>(>?)[|!]/g, '>$1');
 }
 
+// zshGroups returns text with each group of zsh in a word, as zshGroup of the reports guard
+// reads it, as its braces: chec(k|x)s as chec{k,x,}s. A ( after =, <, > or $ starts a command
+// of zsh or an array, as in =(ls), <(ls), $(ls) or a=(b), and stays. zshCloses finds the ) of
+// each ( in one pass, so that a command of many (, as in a minified script, takes time in its
+// length, not in its square. A ( in quotes or after a backslash is text: zsh reads no glob
+// there, as in python3 -c "f(a)".
+function zshGroups(text) {
+  if (!text.includes('(')) return text;
+  const closes = reportsGuard.zshCloses(text);
+  const quoted = new Set();
+  let quote = null;
+  for (let at = 0; at < text.length; at += 1) {
+    const ch = text[at];
+    if (quote === "'") {
+      if (ch === "'") quote = null;
+    } else if (ch === '\\') {
+      at += 1;
+      if (quote === null && text[at] === '(') quoted.add(at);
+    } else if (ch === quote) quote = null;
+    else if (quote === null && (ch === "'" || ch === '"')) quote = ch;
+    if (quote !== null && text[at] === '(') quoted.add(at);
+  }
+  const parts = [];
+  let from = 0;
+  for (const at of [...closes.keys()].sort((a, b) => a - b)) {
+    const before = text[at - 1];
+    if (at < from || quoted.has(at) || /[=<>$]/.test(before || '')) continue;
+    const group = reportsGuard.zshGroup(text, at,
+      before !== undefined && !/[\s;&|()`]/.test(before), closes);
+    if (group === null) continue;
+    parts.push(text.slice(from, at), group.value);
+    from = group.end + 1;
+  }
+  parts.push(text.slice(from));
+  return parts.join('');
+}
+
+// escaped returns text with each character that which matches and a backslash escapes, the
+// backslash and the character, as put returns it. A backslash escapes the character after it
+// when an even count of backslashes stands before it, as in \; but not in \\;. The match of
+// a backslash and the character after it, from the left, takes each pair once; a replace
+// keeps the work linear, as adding one character at a time to a string of 1 MB does not.
+function escaped(text, which, put) {
+  return text.replace(/\\([\s\S])/g, (pair, next) => (which.test(next) ? put(next) : pair));
+}
+
 // segments returns the simple commands of a shell command and of the text of each shell in
 // it that commands finds: each text split at ; & | ( ) ` and line breaks, but not at the |
 // or & of a redirect, which plainRedirects reads, so that a group such as `( cp a b )` or
@@ -1127,7 +1262,15 @@ function plainRedirects(text) {
 function segments(command, cwd = process.cwd(), keep = () => true) {
   const texts = commands(dropBodies(command)).map((one, index) => {
     // An escaped parenthesis, as in `find . \( -name a \) -delete`, is a word of the command.
-    const pieces = plainRedirects(one).replace(/\\[()]/g, ' ').split(/([;&|\n()`]+)/);
+    // The & of a copy of a stream, as in 2>&1, <&3 or >&-, ends no command: the copy is a word
+    // of the command, so `cp a /x 2>&1 /y` reads as one copy into /y. An escaped ; ends no
+    // command either: it is the word ;, as in `find . -exec cp {} /x \;`.
+    // A group of zsh in a word, as in chec(k|x)s, is a glob: it reads as the braces of zshGroups.
+    // A backslash escapes the character after it only when no backslash escapes it: in a\\;
+    // the ; ends the command.
+    const pieces = escaped(zshGroups(escaped(plainRedirects(one), /[()]/, () => ' '))
+      .replace(/([<>])&/g, '$1\u0001'), /;/, () => '\u0002').split(/([;&|\n()`]+)/)
+      .map((piece) => piece.replace(/\u0001/g, '&').replace(/\u0002/g, ';'));
     const out = [];
     for (let at = 0; at < pieces.length; at += 2) {
       const after = pieces[at + 1] || '';
@@ -1360,8 +1503,9 @@ const PLAIN = new Set(['echo', 'ls', 'mkdir', 'true']);
 // tee that reads, because it could run a file that cat or tee writes, or when those lines
 // define a function, which can be named cat.
 // With loose true, the body of a here-document whose end word is not quoted is dropped too,
-// up to the first line that could run a command or hide one: a line with $(, a backtick, a
-// backslash, or a $ at its end. That line and each line after it in the body stay.
+// up to the first line that could run a command or hide one: a line with $(, ${, $[, a
+// backtick, a backslash, or a $ at its end, since arithmetic in ${...} or $[...] can run the
+// command in the value of a variable. That line and each line after it in the body stay.
 function dropBodies(command, loose = false) {
   if (!command.includes('<<')) return command;
   const kept = [];
@@ -1375,7 +1519,7 @@ function dropBodies(command, loose = false) {
       const one = pending[head];
       const { end, dash } = one;
       if ((dash ? line.replace(/^\t+/, '') : line) === end) head += 1;
-      if (loose && one.loose && !one.runs && /`|\$\(|\\|\$$/.test(line)) one.runs = true;
+      if (loose && one.loose && !one.runs && /`|\$[([{]|\\|\$$/.test(line)) one.runs = true;
       if (one.drop || (loose && one.loose && !one.runs)) dropped = true;
       else kept.push(line);
       continue;
@@ -1593,34 +1737,31 @@ function readSubIndex(words) {
 
 // writes reports whether a simple command writes a file and contains name: a redirect to
 // name, a command of WRITERS or with a subcommand of SUB_WRITERS, or sed -i or perl -i.
-// With nocase, name matches in any case.
+// With nocase, name and the text match as foldCase reads them.
 function writes(segment, name, nocase = false) {
-  const { at, target } = namePatterns(name, nocase);
-  if (!segment.text.includes(nocase ? '' : path.basename(name)) || !at.test(segment.text)) {
-    return false;
-  }
+  const fold = (one) => (nocase ? foldCase(one) : one);
+  const { at, target } = namePatterns(fold(name));
+  const text = fold(segment.text);
+  if (!text.includes(path.basename(fold(name))) || !at.test(text)) return false;
   const tool = path.basename(segment.words[0]);
   if (WRITERS.has(tool) || subWrites(segment.words)) return true;
   if (inPlace(tool, segment.words) || findParts(segment.words).writes) return true;
-  if ((segment.outputs || []).some((word) => at.test(word))) return true;
-  return REDIRECT.test(segment.text) && target.test(segment.text);
+  if ((segment.outputs || []).some((word) => at.test(fold(word)))) return true;
+  return REDIRECT.test(segment.text) && target.test(text);
 }
 
 // The patterns of namePatterns, by name and case.
 const NAMED = new Map();
 
 // namePatterns returns { at, target } for name: at matches name as a word of a command, and
-// target as the target of a redirect. With nocase, they match in any case. They are made once
-// for each name.
-function namePatterns(name, nocase) {
-  const key = `${nocase ? 'i' : ''}:${name}`;
-  if (!NAMED.has(key)) {
-    const flags = nocase ? 'i' : '';
+// target as the target of a redirect. They are made once for each name.
+function namePatterns(name) {
+  if (!NAMED.has(name)) {
     const text = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    NAMED.set(key, { at: new RegExp(`(^|[\\s'"=(:>])(\\./)?${text}(?=$|[\\s'")<>;|&/])`, flags),
-      target: new RegExp(`>>?\\s*['"]?(\\./)?${text}`, flags) });
+    NAMED.set(name, { at: new RegExp(`(^|[\\s'"=(:>])(\\./)?${text}(?=$|[\\s'")<>;|&/])`),
+      target: new RegExp(`>>?\\s*['"]?(\\./)?${text}`) });
   }
-  return NAMED.get(key);
+  return NAMED.get(name);
 }
 
 // A redirect target that is no file.
@@ -1650,8 +1791,9 @@ function redirectTargets(segment) {
     plain.some((word) => /^-[A-Za-z]*c[A-Za-z]*$/.test(word));
   const words = shell ? [...segment.text.matchAll(/(?:^|[^>0-9&])&?[0-9]?>>?(?![>&])\s*(\S*)/g)]
     .map((match) => match[1]) : redirectWords(segment.text);
-  return words.filter((target) => target !== '' && !NO_FILE.test(target)).concat(outputs)
-    .map(patternOf);
+  // The shell expands the braces of a redirect target, as in > {b..b}, to the file it writes.
+  return words.filter((target) => target !== '' && !NO_FILE.test(target)).flatMap(braces)
+    .concat(outputs).map(patternOf);
 }
 
 // redirectWords returns the word after each redirect of text that writes a file: >, >>, and
@@ -1769,7 +1911,7 @@ function findParts(words) {
       while (end < plain.length && plain[end] !== ';' && plain[end] !== '+') end += 1;
       if (end === plain.length) end = -1;
       const exec = plain.slice(at + 1, end < 0 ? plain.length : end)
-        .filter((one) => one !== '{}');
+        .filter((one) => one !== '{}').map((one, index) => (index === 0 ? toolOf(one) : one));
       const tool = path.basename(exec[0] || '');
       // A shell that an -exec runs gets each path as $0 or $1 and on, which it can write.
       if (WRITERS.has(tool) || subWrites(exec) || inPlace(tool, exec) || SHELL_NAMES.test(tool)) {
@@ -1925,19 +2067,43 @@ function through(word, segment, made, end, fold) {
   });
 }
 
-// copyParts returns { dest, sources } of a cp, install, ln or rsync of words: the folder of
-// -t or --target-directory, else the last path, and the other paths, as patterns of patternOf.
+// copyParts returns { dest, sources } of a command of COPY_FORMS with words, as patterns of
+// patternOf: dest is the value of its target option, in any form, as -t <folder>, -t<folder>,
+// -Rt <folder>, --target-directory=<folder> or a start of that name such as --target, else
+// its last path; sources are its other paths. The values of its other options are no path,
+// and each word after -- is one. A long option takes the next word as its value only by its
+// whole name, or by a start of it that COPY_FORMS lets the command read, so --partial of
+// rsync and --strip of install take none. A command that COPY_FORMS lacks reads as one with
+// no option that takes a value.
 function copyParts(words) {
   const plain = words.map(patternOf);
+  const { target = '', valued = '', long = [], shortens = false, flags = [], either = '' } =
+    COPY_FORMS[path.basename(plain[0] || '')] || {};
   let dest = null;
   const sources = [];
   for (let at = 1; at < plain.length; at += 1) {
     const word = plain[at];
-    if (word === '-t' || word === '--target-directory') {
-      dest = plain[at + 1] || '';
-      at += 1;
-    } else if (word.startsWith('--target-directory=')) dest = word.slice(19);
-    else if (!word.startsWith('-')) sources.push(word);
+    if (word === '--') {
+      sources.push(...plain.slice(at + 1));
+      break;
+    }
+    if (word.startsWith('--')) {
+      const [name, value] = word.slice(2).split(/=(.*)/s);
+      const named = (one) => name.length > 0 && (one === name || (shortens &&
+        one.startsWith(name) && !flags.some((flag) => flag.startsWith(name))));
+      const valuedName = long.some(named);
+      if (target && named('target-directory') && long.includes('target-directory')) {
+        dest = value === undefined ? plain[(at += 1)] || '' : value;
+      } else if (valuedName && value === undefined) at += 1;
+    } else if (word.startsWith('-') && word !== '-') {
+      for (let one = 1; one < word.length; one += 1) {
+        if (!target.includes(word[one]) && !valued.includes(word[one])) continue;
+        if (either.includes(word[one])) continue;
+        const value = word.slice(one + 1) || plain[(at += 1)] || '';
+        if (target.includes(word[one])) dest = value;
+        break;
+      }
+    } else sources.push(word);
   }
   if (dest === null) dest = sources.pop();
   return { dest, sources };
@@ -1971,26 +2137,87 @@ function keepsPaths(words) {
     /^--files-from(?:=|$)/.test(word) || /^-[^-]*R/.test(word));
 }
 
-// movesInto reports whether words, a mv, move sources into dest, so that it removes the sources
-// only: with -t or --target-directory, or with a source and no xargs or parallel in text, which
-// add words; and with no other option for the destination, as in -ft, --target=x or -T. -t counts
-// only after options with no value, since it is a value in -S -t and a file in -- -t.
+// movesInto reports whether words, a move of COPY_FORMS with dest and sources as copyParts
+// reads them, move the sources into the folder dest, so that dest itself stays where it is:
+// with a source, or with sources that xargs or parallel add, as FED finds in text, and with no
+// -T or --no-target-directory, or a start of that name, which moves a source to dest itself;
+// and with no option after a source, since a move that reads its options up to the first
+// source, as the mv of macOS does, reads such an option as a source, as in mv a <folder> -f.
 function movesInto(text, words, dest, sources) {
-  if (sources.includes(dest)) return false;
-  const first = words.findIndex((word, at) => at > 0 &&
-    !/^(?:-[^-tTS]+|--(?!su|t|no-t)[a-z-]+)$/.test(word));
-  const given = /^(?:-t|--target-directory(?:=.*)?)$/s.test(words[first] || '');
-  return !words.some((word, at) => /^(?:-[^-]*[tT]|--(?:no-)?t)/.test(word) &&
-    !(given && at === first)) && (given || (sources.length > 0 && !FED.test(text)));
+  if (dest === undefined || sources.includes(dest)) return false;
+  const end = words.indexOf('--');
+  const options = words.slice(1, end < 0 ? words.length : end);
+  const first = options.findIndex((word) => !word.startsWith('-') || word === '-');
+  if (first >= 0 && options.slice(first).some((word) => word.startsWith('-') && word !== '-')) {
+    return false;
+  }
+  if (options.some((word) => (/^-[^-]/.test(word) && /^-[A-Za-z]*T/.test(word)) ||
+    (word.length > 4 && '--no-target-directory'.startsWith(word.split('=')[0])))) return false;
+  return sources.length > 0 || FED.test(text);
 }
 
-// unredirected returns words, as written, with no redirect and no file of one, as in 2>x or > x.
-// A word with a quote or a backslash stays, unless the file is one whole quoted word, since a
-// split can have left out a part of it.
+// copyWords returns the words of the copy or move of segment, a simple command, as the step
+// rule reads them: from the subcommand mv of a tool, as in `<tool> mv a <folder>`, and else
+// from the command; without a comment, which starts with a word that starts with #, and
+// without the words of its redirects, as unredirected leaves them out. It returns null for a
+// command that is neither a copy nor a move.
+function copyWords(segment) {
+  const plain = plainWords(segment.words);
+  const sub = subWrites(segment.words) ? subIndex(plain) : -1;
+  const from = sub > 0 && plain[sub] === 'mv' ? sub : 0;
+  const tool = from > 0 ? 'mv' : path.basename(plain[0] || '');
+  if (!Object.hasOwn(COPY_FORMS, tool) || tool === 'link' || archives(plain)) return null;
+  const cut = segment.words.findIndex((word, at) => at > from && word.startsWith('#'));
+  return unredirected(segment.words.slice(from, cut < 0 ? segment.words.length : cut));
+}
+
+// archives reports whether words, plain words of a command of COPY_FORMS, have a short option
+// of its archive letters before --, as in ditto -x -k a.zip <folder>.
+function archives(words) {
+  const { archive = '' } = COPY_FORMS[path.basename(words[0] || '')] || {};
+  const end = words.indexOf('--');
+  return archive !== '' && words.slice(1, end < 0 ? words.length : end).some((word) =>
+    /^-[^-]/.test(word) && [...word.slice(1)].some((one) => archive.includes(one)));
+}
+
+// unredirected returns words, as written, with no redirect and no file of one, as in 2>x, > x,
+// > "a b" or 2>&1. The file of a redirect ends at the first word after which its quotes are
+// closed. A redirect whose quote stays open to the end of words stays, with its words, since
+// the split of the command at a ; or | in the quote can have left out the rest.
 function unredirected(words) {
-  const odd = (word) => /['"\\]/.test(word.replace(/^(\d*[<>]+)?(["'])[^"'\\]*\2$/, ''));
-  return words.filter((word, at) => odd(word) || (!/^\d*[<>]/.test(word) &&
-    !(at > 0 && /^\d*[<>]+$/.test(words[at - 1]))));
+  const out = [];
+  for (let at = 0; at < words.length; at += 1) {
+    if (!/^\d*[<>]/.test(words[at])) {
+      out.push(words[at]);
+      continue;
+    }
+    let end = at;
+    let file = words[at].replace(/^\d*[<>]+[&|!]?/, '');
+    if (file === '' && end + 1 < words.length) file = words[(end += 1)];
+    while (openQuote(file) && end + 1 < words.length) file += ` ${words[(end += 1)]}`;
+    if (openQuote(file)) out.push(...words.slice(at, end + 1));
+    at = end;
+  }
+  return out;
+}
+
+// openQuote reports whether text ends inside a quote, as the shell reads ' and ", or after a
+// backslash outside single quotes, which escapes a character that the split left out.
+function openQuote(text) {
+  let quote = null;
+  for (let at = 0; at < text.length; at += 1) {
+    const char = text[at];
+    if (quote === "'") {
+      if (char === "'") quote = null;
+    } else if (char === '\\') {
+      if (at + 1 === text.length) return true;
+      at += 1;
+    }
+    else if (quote === '"') {
+      if (char === '"') quote = null;
+    } else if (char === "'" || char === '"') quote = char;
+  }
+  return quote !== null;
 }
 
 // pathHits reports whether a simple command that writes changes full, as its words read once
@@ -2014,8 +2241,9 @@ function pathHits(segment, full, folder, how, step = false) {
   if (find.writes) {
     // find writes the paths below each start that its -name options match.
     // The redirects of the text are find's, so an -exec command is read by its words.
+    // found tells that find adds paths to the words of the command.
     return find.exec.some((exec) => pathHits({ ...segment, words: exec, text: exec.join(' '),
-      outputs: [] }, full, folder, how, step)) ||
+      outputs: [], found: true }, full, folder, how, step)) ||
       segment.cwds.some((cwd) => find.starts.some((start) => {
         spend();
         const at = fold(realOf(joined(cwd, start)));
@@ -2026,25 +2254,34 @@ function pathHits(segment, full, folder, how, step = false) {
       }));
   }
   // A copy into a folder above full writes full when a source has the name of the part of
-  // full's path below that folder, or a source is vague or ends with /. A recursive cp with
-  // -T or --no-target-directory copies the contents of its source into that folder.
-  const tool = path.basename(words[0]);
-  const copies = LAST_WRITTEN.has(tool);
-  const moving = step && tool === 'mv';
-  const args = step ? unredirected(segment.words) : segment.words;
-  const { dest, sources } = copies || moving ? copyParts(args) : {};
+  // full's path below that folder, or a source is vague, is . or .., or ends with /, /. or
+  // /... A recursive cp with -T or --no-target-directory, a command whose form copies the
+  // contents of a folder, and a move with -T write the contents of a source into that folder.
+  // The sources that find or xargs add are vague: find's {} and each word that xargs adds.
+  // For the step reports, the copy and the move read as copyWords reads them.
+  const args = step ? copyWords(segment) : segment.words;
+  const tool = path.basename((args && plainWords(args)[0]) || words[0]);
+  const copies = LAST_WRITTEN.has(tool) && !archives(args ? plainWords(args) : words);
+  const moving = step && args !== null && COPY_FORMS[tool].move === true;
+  const parts = copies || moving ? copyParts(args) : {};
+  const { dest } = parts;
+  const fed = segment.found || FED.test(segment.text);
+  const sources = parts.sources && fed ? [...parts.sources, ''] : parts.sources;
   const moves = moving && !segment.cut && movesInto(segment.text, plainWords(args), dest, sources);
-  if (copies || moves) {
+  const allInto = moving && !moves && !segment.cut && dest !== undefined && sources.length > 0;
+  if (copies || moves || allInto) {
     // A copy that keepsPaths finds writes a source by its path, as a copy of contents does.
-    const into = contentsInto(words) || (step && keepsPaths(words));
+    const plain = plainWords(args);
+    const into = allInto || contentsInto(plain) || (step && keepsPaths(plain)) ||
+      COPY_FORMS[tool].contents === true;
     const named = (first) => into || sources.some((source) => vague(source) ||
-      /\/\.?$/.test(source) ||
+      /(?:^|\/)\.{0,2}$/.test(source) ||
       globMatch(path.basename(source), first, { nocase, dots: segment.dots }));
     if (dest && !vague(dest) && wild(dest) && segment.cwds.some((cwd) => {
       spend();
       const pattern = path.resolve(cwd, dest);
       const depth = pattern.split(path.sep).filter(Boolean).length;
-      return globReach(pattern, target, fold, segment.dots) === 'above' &&
+      return globReach(pattern, full, fold, segment.dots) === 'above' &&
         named(target.split(path.sep).filter(Boolean)[depth]);
     })) return true;
     if (dest && !vague(dest) && !wild(dest) && segment.cwds.some((cwd) => {
@@ -2063,7 +2300,7 @@ function pathHits(segment, full, folder, how, step = false) {
     if (wild(shown)) {
       // A glob writes each path it matches: full, a folder above it for a remover or a
       // restore, or a path below full when full is a folder.
-      const reach = globReach(path.resolve(cwd, shown), target, fold, segment.dots);
+      const reach = globReach(path.resolve(cwd, shown), full, fold, segment.dots);
       return reach === 'equal' || (reach === 'below' && folder) ||
         (reach === 'above' && (removes || (!folder && restorer)));
     }
@@ -2084,9 +2321,8 @@ const MULTI = 'Write each file with a separate redirect.\n';
 // multiRedirect returns the target of the first redirect of a simple command of command whose
 // word has a brace list of more than one word, as in `> checks/{a,b}.check`, or null. zsh with
 // MULTIOS writes to each word of such a target, and the guard reads the redirect as one path.
-// shortcut: a brace range of one word, such as {b..b}, writes the file it expands to, and the
-// rule skips the main session; the same boundary as the hard link outside the root, replace it
-// when ranges are expanded like lists and the main session is read.
+// A target of one word, such as {b..b}, counts as the file that it expands to, as
+// redirectTargets reads it.
 function multiRedirect(command, cwd) {
   for (const one of segments(dropBodies(command, true), cwd)) {
     const found = redirectWords(one.text).find((word) => braceGroups(word)
@@ -2114,6 +2350,7 @@ function multiRedirect(command, cwd) {
 function countsAsWrite(name, input, place, deadline) {
   const spend = budget(deadline);
   setHome(process.env.HOME);
+  linkedPatterns = new Map();
   try {
     return metered(spend, () => countWrite(name, input, place, spend));
   } catch (error) {
@@ -2126,7 +2363,7 @@ function countsAsWrite(name, input, place, deadline) {
 function countWrite(name, input, { cwd, root, artifacts }, spend) {
   const args = input !== null && typeof input === 'object' ? input : {};
   const nocase = caseless(root);
-  const fold = (full) => (nocase ? full.toLowerCase() : full);
+  const fold = (full) => (nocase ? foldCase(full) : full);
   const qory = fold(path.join(root, '.qory'));
   const known = new Map();
   const place = (lexical) => {
@@ -2207,6 +2444,7 @@ function decide(args) {
   const wait = args.wait === undefined ? WAIT_LIMIT : args.wait;
   const spend = budget(deadline, wait, now);
   lockedStats = new Map();
+  linkedPatterns = new Map();
   setHome((args.env || process.env).HOME);
   try {
     return metered(spend, () => decideCall({ ...args, spend, until: deadline + wait, now }));
@@ -2223,10 +2461,15 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   const call = kindOf(input.tool_name, input.tool_input);
   const session = reviewSession(env);
   if (call.kind === 'agent') {
-    // A reviewer session starts no agent, as reviewReport reads it. Any other session starts
-    // one, and an agent in the background is denied.
+    // A reviewer session starts no agent, as reviewReport reads it, and neither does an agent
+    // whose writes the guard confines, as confined reads it. Any other session and agent
+    // start one, and an agent in the background is denied.
     const reviewer = reviewReport(env);
-    return call.reason || (reviewer ? (reviewer.hook ? HOOK_NO_AGENT : REVIEW_NO_AGENT) : null);
+    if (call.reason || reviewer) {
+      return call.reason || (reviewer.hook ? HOOK_NO_AGENT : REVIEW_NO_AGENT);
+    }
+    return confined(input, runtime, env, start) ? `${CONFINED_NO_AGENT}The agent type is ` +
+      `${reviewShown(input.agent_type)}.` : null;
   }
   // A reviewer session allows the tools of REVIEW_TOOLS and no other that is no write or shell:
   // a tool that the guard does not know is denied there, and allowed in any other session.
@@ -2265,7 +2508,7 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   const root = real(start);
   const build = path.join(root, BUILD);
   const nocase = caseless(root);
-  const fold = (full) => (nocase ? full.toLowerCase() : full);
+  const fold = (full) => (nocase ? foldCase(full) : full);
   const inside = (full, dir) => under(fold(full), fold(dir));
   const agent = typeof input.agent_id === 'string' && input.agent_id !== '';
   let typed;
@@ -2295,18 +2538,24 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   const reviewer = agent && /-reviewer$/.test(String(input.agent_type));
   const artifacts = artifactFolder(root, env, runFolder);
   const kept = keptFiles(env, session, nocase, root, artifacts);
+  // An agent whose file has a writes key writes those files of the artifact folder only.
+  const scope = agent ? scopeOf(input, runtime, env, root) : null;
+  if (scope !== null) {
+    const refused = scopedDeny({ call, scope, artifacts, walked, reads, fold });
+    if (refused !== null) return refused;
+  }
   const refusedStart = call.kind === 'shell' && agent ? refusedShell(typeOf(), call.command)
     : null;
   if (refusedStart !== null) return `${refusedStart}The command is ${reviewShown(call.command)}.`;
-  const multi = call.kind === 'shell' && agent ? multiRedirect(call.command, cwd) : null;
+  const multi = call.kind === 'shell' ? multiRedirect(call.command, cwd) : null;
   if (multi !== null) {
     return `${MULTI}The redirect target ${reviewShown(multi)} has a brace list of more than one ` +
       'word, and zsh writes to every word of it.';
   }
   if (call.kind === 'shell' && !reads && !reportsGuard.runsChecks(call.command, env, script)) {
-    const dirs = (name) => [...new Set([artifactFolder(root, env, runFolder),
+    const dirs = (name) => [...new Map([artifactFolder(root, env, runFolder),
       path.join(root, '.qory', 'artifacts')].filter(Boolean)
-      .map((dir) => fold(path.join(dir, name))))];
+      .map((dir) => [fold(path.join(dir, name)), path.join(dir, name)])).values()];
     const reason = reportsGlob(call.command, cwd, dirs('.reports'), fold);
     if (reason) return reason;
     if (STEP_FOLDER.test(args.command)) return `${STEP_KEPT}The command has .step-reports.`;
@@ -2347,15 +2596,17 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
     }
     if (reason || !paths.length) return reason;
   }
-  const homed = home && paths.find((full) => inside(full, home));
+  // A file tool decides by the path as written too: a link on the way, as the link of a
+  // module in the home, can move the real path out of the home that the path goes through.
+  const homed = home && (paths.find((full) => inside(full, home)) ||
+    throughHome(call.paths.map((one) => joined(cwd, one)), home, fold));
   if (homed) return `${HOMED}${home}; the call writes ${homed}.`;
   const built = paths.find((full) => inside(full, build) ||
     fold(full).includes(fold(`${path.sep}${BUILD}${path.sep}`)));
   if (built) return `${BUILT}The call writes ${built}.`;
-  // shortcut: the lock check, sameFile included, applies to paths inside the root only, so a hard
-  // link outside the root to a locked file passes the file tools; keptFiles, the push check and
-  // lock --verify catch it, replace it when every written path is compared by device and inode.
-  if (paths.some((full) => inside(full, root))) {
+  // The lock check reads each path inside the root, and each path outside it that is a file with
+  // more than one link, which can be a hard link to a locked file, as sameFile finds it.
+  if (paths.some((full) => inside(full, root) || linkedFile(full))) {
     const { files = [], what, problem, type, retry } = lockOf();
     if (problem) return unread({ type, problem });
     const file = paths.find((full) => files.some((one) => fold(one) === fold(full) ||
@@ -2561,7 +2812,7 @@ function reaches(parts, files, folder, root, { realOf, fold, spend, cwd }, skip 
         // A wildcard reaches a file that it matches, or a folder above one below root.
         if (pattern.split(path.sep).filter(Boolean).length <= depth) continue;
         const file = targets.find((each) => ['equal', 'above'].includes(
-          globReach(pattern, fold(each), fold, true)));
+          globReach(pattern, each, fold, true)));
         if (file) return { word: token, file };
       }
     }
@@ -2600,7 +2851,7 @@ function readShell(command, { cwd, root, lockOf, nocase, home, spend, kept = [],
     return known.get(full);
   };
   const how = { realOf, spend, cwd, listed: new Map(),
-    fold: (full) => (nocase ? full.toLowerCase() : full) };
+    fold: (full) => (nocase ? foldCase(full) : full) };
   const hit = (full, folder, step) => parts.some((one) => pathHits(one, full, folder, how,
     step)) ||
     names(full, cwds, root).some((name) => parts.some((one) => {
@@ -2779,8 +3030,15 @@ function classEnd(part, at, last) {
 // globMatch reports whether name, one part of a path, matches part, one part of a pattern. It
 // walks both once, and goes back only to the last *, so its time grows with the product of
 // their lengths, never more. Without dots, a name that starts with . needs a . at the start
-// of part, as the shell does without dotglob. With nocase, letters match in any case.
+// of part, as the shell does without dotglob. With nocase, part and name match when they match
+// in one of two readings: composed and in lower case, so one ? or [é] is one letter é and ß is
+// one letter, or as foldCase reads them, so ſ matches s and ß matches ss.
 function globMatch(part, name, { nocase = false, dots = false } = {}) {
+  const wide = /[^\x00-\x7f]/.test(part) || /[^\x00-\x7f]/.test(name);
+  if (nocase && nocase !== 'composed' && wide) {
+    return globMatch(part.normalize('NFC'), name.normalize('NFC'), { nocase: 'composed', dots }) ||
+      globMatch(foldCase(part), foldCase(name), { nocase: false, dots });
+  }
   const tokens = globParts(part);
   charge(1 + ((tokens.length * (name.length + 1)) >> 10));
   const first = tokens[0];
@@ -2831,19 +3089,65 @@ function globMeets(pattern, dir, { realOf, fold }, dots) {
 
 // globReach returns how pattern, a full path with wildcards, meets full: 'equal' when it
 // matches full, 'above' when it matches a folder above full, 'below' when it matches only
-// paths below full, and null when it matches none of them. fold compares the parts, and with
-// dots a wildcard matches a leading dot. The parts before the first wildcard are read through
-// their links, as the shell reads them; a wildcard that matches a link is not followed.
+// paths below full, and null when it matches none of them. full is the path as the disk names
+// it, not as fold reads it: a ? matches one letter ß of full, and fold would make it ss. fold
+// compares the parts, and with dots a wildcard matches a leading dot. The parts before the
+// first wildcard are read through their links, as the shell reads them, and so is each link
+// that a wildcard matches, as linkedAll reads them; of its patterns, the one that comes
+// nearest to full counts.
 function globReach(pattern, full, fold, dots) {
   charge(1 + ((pattern.length + full.length) >> 8));
-  const parts = linked(pattern).split(path.sep).filter(Boolean);
   const wanted = full.split(path.sep).filter(Boolean);
   const nocase = fold('A') === 'a';
-  const meets = parts.slice(0, wanted.length).every((part, at) => (wild(part)
-    ? globMatch(part, wanted[at], { nocase, dots }) : fold(literal(part)) === fold(wanted[at])));
-  if (!meets) return null;
-  if (parts.length === wanted.length) return 'equal';
-  return parts.length < wanted.length ? 'above' : 'below';
+  const rank = { equal: 3, above: 2, below: 1 };
+  let best = null;
+  for (const one of linkedAll(pattern, nocase, dots)) {
+    const parts = one.split(path.sep).filter(Boolean);
+    const meets = parts.slice(0, wanted.length).every((part, at) => (wild(part)
+      ? globMatch(part, wanted[at], { nocase, dots })
+      : fold(literal(part)) === fold(wanted[at])));
+    if (!meets) continue;
+    const how = parts.length === wanted.length ? 'equal'
+      : parts.length < wanted.length ? 'above' : 'below';
+    if (best === null || rank[how] > rank[best]) best = how;
+  }
+  return best;
+}
+
+// The most patterns that linkedAll makes of one pattern, and the most folders that it reads.
+const LINKED_MOST = 64;
+// The answers of linkedAll in the call that runs, by pattern; decide clears it.
+let linkedPatterns = new Map();
+
+// linkedAll returns linked(pattern), and, for each link that a part with a wildcard matches on
+// the disk, the pattern with that part and the parts before it read as the real path of the
+// link, as the shell follows a link that a wildcard matches, as in lin?/x for a link named
+// link. It reads the folders of the wildcard parts in order, each match of a part as a folder
+// for the next part, up to LINKED_MOST patterns; past that, the patterns that it has made count.
+function linkedAll(pattern, nocase, dots) {
+  const key = `${nocase ? 'i' : ''}${dots ? 'd' : ''}:${pattern}`;
+  if (linkedPatterns.has(key)) return linkedPatterns.get(key);
+  const first = linked(pattern);
+  const out = [first];
+  const todo = [first];
+  for (let reads = 0; todo.length && out.length < LINKED_MOST && reads < LINKED_MOST; reads += 1) {
+    const parts = todo.shift().split(path.sep);
+    const at = parts.findIndex((part) => wild(part));
+    if (at <= 0) continue;
+    const dir = literal(parts.slice(0, at).join(path.sep)) || path.sep;
+    for (const entry of disk.readdir(dir)) {
+      if (out.length >= LINKED_MOST) break;
+      charge();
+      if (!globMatch(parts[at], entry.name, { nocase, dots })) continue;
+      const head = path.join(dir, entry.name);
+      const next = entry.isSymbolicLink() ? real(head) : head;
+      const made = [next.replace(/[\\*?[]/g, '\\$&'), ...parts.slice(at + 1)].join(path.sep);
+      if (entry.isSymbolicLink()) out.push(made);
+      if (entry.isSymbolicLink() || entry.isDirectory()) todo.push(made);
+    }
+  }
+  linkedPatterns.set(key, out);
+  return out;
 }
 
 // linked returns pattern, a full path, with its parts before the first wildcard read through
@@ -2947,6 +3251,64 @@ const REVIEW_AGENT = 'Report in your text: the write tools are denied to a revie
   '-reviewer. ';
 const REVIEW_NO_AGENT = 'Start no agent: a reviewer reads the change and writes its report ' +
   'itself.\nThe session has qory.review in inputs.json of the harness home.';
+const CONFINED_NO_AGENT = 'Start no agent: report in your text what an agent would do.\n' +
+  'The guard limits the files that this agent writes, and an agent that it starts would ' +
+  'have no such limit. ';
+// confined reports whether input is a call of an agent whose writes the guard limits in every
+// session: an agent whose type ends in -reviewer, which writes no file but a report.
+const confined = (input, runtime, env, root) => typeof input.agent_id === 'string' &&
+  input.agent_id !== '' && (/-reviewer$/.test(String(input.agent_type)) ||
+    scopeOf(input, runtime, env, typeof root === 'string' && root !== '' ? real(root) : '') !==
+      null);
+
+// scopeOf returns the files that the agent of input writes, as the writes key of its agent
+// file lists them, each a path below the artifact folder, or null for an agent with no such
+// key. The agent file is the one that reportName finds by the agent type, read as
+// steps.writesOf reads it, so an agent of the project with the same name has no scope.
+function scopeOf(input, runtime, env, root) {
+  if (typeof input.agent_id !== 'string' || input.agent_id === '') return null;
+  const name = reportName(input.agent_type, runtime, env.QORY_HARNESS_HOME);
+  if (name === null) return null;
+  return steps.writesOf(env.QORY_HARNESS_HOME, name, root);
+}
+
+// The first lines of the denies of an agent with a scope, for a write of another file and for
+// a shell command that is no read. A first line that would pass FIRST_LINE_MOST characters
+// with the files names the writes key in their place, and the next line lists the files.
+const FIRST_LINE_MOST = 100;
+const SCOPED = (files) => {
+  const first = `Write only ${files} in the artifact folder, with Write or apply_patch.`;
+  return first.length <= FIRST_LINE_MOST ? `${first}\nThe writes key of the file of this ` +
+    'agent names each file that it writes. ' : 'Write only the files that your agent file ' +
+    `lists under writes, with Write or apply_patch.\nThe writes key lists ${files}, in the ` +
+    'artifact folder. ';
+};
+const SCOPED_SHELL = (files) => {
+  const first = `Run only read commands, such as cat or ls, and write ${files} with Write or ` +
+    'apply_patch.';
+  const after = 'and the guard does not read the files that a shell command writes. ';
+  return first.length <= FIRST_LINE_MOST ? `${first}\nThe writes key of the file of this ` +
+    `agent names each file that it writes, ${after}` : 'Run only read commands, and write the ' +
+    `files under writes with Write or apply_patch.\nThe writes key lists ${files}, ${after}`;
+};
+
+// scopedDeny returns the deny of call by an agent whose writes key lists scope, or null: a
+// shell call passes when it only reads, as reads tells, and a write passes when each of its
+// paths, walked, is a file of scope in artifacts, the artifact folder, through no link and
+// no .., and a regular file with one link when it exists. fold compares the paths.
+function scopedDeny({ call, scope, artifacts, walked, reads, fold }) {
+  const files = scope.length ? scope.join(', ') : 'no file';
+  if (call.kind === 'shell') {
+    return reads ? null : `${SCOPED_SHELL(files)}The command is ${reviewShown(call.command)}.`;
+  }
+  const wanted = artifacts ? scope.map((one) => fold(path.join(artifacts, one))) : [];
+  const out = walked.length === 0 ? { real: 'no path' } : walked.find((one) => {
+    if (one.unsure || !wanted.includes(fold(one.real))) return true;
+    const stat = disk.lstat(one.real);
+    return Boolean(stat) && !(stat.isFile() && stat.nlink === 1);
+  });
+  return out === undefined ? null : `${SCOPED(files)}The call writes ${out.real}.`;
+}
 // The denies of a hook session, as those of a reviewer for the member HOOK of inputs.json.
 const HOOK = `qory.${HOOK_SESSION}`;
 const HOOK_ONLY = `Write only ${HOOK}.report, with Write or apply_patch: a hook ` +
@@ -2998,14 +3360,23 @@ const REVIEW_OPTIONS = {
 // %G, %+G, %-G or % G starts gpg, so it is refused.
 const GIT_STAT = ['stat', 'name-only', 'name-status', 'shortstat', 'numstat', 'no-color'];
 const GIT_GPG = /%[-+ ]?G/;
+// The global options that each git of a reviewer's shell has before its subcommand, each once,
+// which turn off what the configuration of the folder could run or write: the pager, the
+// write of the index that a read may make, the hooks, the fsmonitor command and the signature
+// check, which starts gpg. off of a subcommand lists the options that it must have too, which
+// turn off an external diff and a textconv command of the attributes.
+const REVIEW_GIT_OFF = ['--no-pager', '--no-optional-locks', '-c core.hooksPath=/dev/null',
+  '-c core.fsmonitor=false', '-c log.showSignature=false'];
+const GIT_OFF = ['no-ext-diff', 'no-textconv'];
 const REVIEW_GIT = {
-  diff: { flags: 'wbp', valued: 'U',
-    long: [...GIT_STAT, 'cached', 'staged', 'exit-code', 'quiet'], longValued: ['diff-filter'] },
-  show: { flags: 'wsp', valued: 'U', long: [...GIT_STAT, 'oneline', 'no-patch'],
-    longValued: ['format', 'pretty'] },
-  log: { flags: 'p0123456789', valued: 'nU',
-    long: [...GIT_STAT, 'oneline', 'graph', 'all', 'no-merges', 'merges', 'follow', 'patch',
-      'reverse'],
+  diff: { flags: 'wbp', valued: 'U', off: GIT_OFF,
+    long: [...GIT_STAT, ...GIT_OFF, 'cached', 'staged', 'exit-code', 'quiet'],
+    longValued: ['diff-filter'] },
+  show: { flags: 'wsp', valued: 'U', off: GIT_OFF,
+    long: [...GIT_STAT, ...GIT_OFF, 'oneline', 'no-patch'], longValued: ['format', 'pretty'] },
+  log: { flags: 'p0123456789', valued: 'nU', off: GIT_OFF,
+    long: [...GIT_STAT, ...GIT_OFF, 'oneline', 'graph', 'all', 'no-merges', 'merges', 'follow',
+      'patch', 'reverse'],
     longValued: ['max-count', 'since', 'until', 'author', 'grep', 'diff-filter', 'format',
       'pretty', 'skip'] },
   status: { flags: 'sb', long: ['short', 'porcelain'] },
@@ -3207,6 +3578,24 @@ function reviewHasGit(folder) {
   return false;
 }
 
+// reviewGitOff returns the count of the words of args, the words after git, that are the
+// options of REVIEW_GIT_OFF, as -c and its value in two words, when they are each of them
+// once, or else the part of the deny that names what is missing or not allowed.
+function reviewGitOff(args) {
+  const seen = new Set();
+  let at = 0;
+  while (at < args.length && args[at].startsWith('-')) {
+    const one = args[at] === '-c' ? `-c ${args[at + 1]}` : args[at];
+    if (!REVIEW_GIT_OFF.includes(one) || seen.has(one)) {
+      return `the git option ${reviewShown(one)}`;
+    }
+    seen.add(one);
+    at += one.startsWith('-c ') ? 2 : 1;
+  }
+  const missing = REVIEW_GIT_OFF.find((one) => !seen.has(one));
+  return missing === undefined ? at : `git without ${missing}`;
+}
+
 // reviewShell returns null when command only reads, and else what it refuses, as text. Each
 // command is one of REVIEW_OPTIONS, find, or git when git is true, with the listed options.
 // An empty command runs nothing and is allowed. folder is the working folder.
@@ -3217,12 +3606,19 @@ function reviewShell(command, git, folder) {
     let refused = null;
     if (name === 'git') {
       if (!git) return `the command ${reviewShown(name)}`;
-      if (!Object.hasOwn(REVIEW_GIT, args[0])) {
-        return args.length ? `the git subcommand ${reviewShown(args[0])}`
+      const off = reviewGitOff(args);
+      if (typeof off === 'string') return off;
+      const [sub, ...rest] = args.slice(off);
+      if (!Object.hasOwn(REVIEW_GIT, sub)) {
+        return sub !== undefined ? `the git subcommand ${reviewShown(sub)}`
           : 'git with no subcommand';
       }
-      refused = reviewArgs(args.slice(1), REVIEW_GIT[args[0]]);
-      if (refused !== null) return `the option ${reviewShown(refused)} of git ${args[0]}`;
+      refused = reviewArgs(rest, REVIEW_GIT[sub]);
+      if (refused !== null) return `the option ${reviewShown(refused)} of git ${sub}`;
+      const end = rest.indexOf('--');
+      const missing = (REVIEW_GIT[sub].off || []).find((one) =>
+        !rest.slice(0, end < 0 ? rest.length : end).includes(`--${one}`));
+      if (missing !== undefined) return `git ${sub} without --${missing}`;
     } else if (name === 'find') {
       refused = reviewFind(args);
       if (refused !== null) return `the word ${reviewShown(refused)} of find`;
@@ -3242,7 +3638,7 @@ function reviewShell(command, git, folder) {
 // reviewShellDeny returns the deny for a shell command with the refusal that reviewShell
 // returned. Its fixed text contains git only when the working folder has git.
 const reviewShellDeny = (git, refused, hook) => 'Run only read commands: cat, head, tail, ls, ' +
-  `wc, grep, rg, find, ${git ? 'git diff, git log, git show.' : 'sort, cut, diff.'}\n` +
+  `wc, grep, rg, find, ${git ? 'and git with the options below.' : 'sort, cut, diff.'}\n` +
   `Refused: ${refused}.\n` +
   `A ${hook ? 'hook' : 'reviewer'} session writes only its report file, so each other ` +
   'command is denied, and so ' +
@@ -3250,7 +3646,9 @@ const reviewShellDeny = (git, refused, hook) => 'Run only read commands: cat, he
   'a * ? [ ^ outside quotes, and a ~ that starts a word or follows = or : outside quotes. The ' +
   'commands are cat, head, tail, ' +
   `ls, wc, grep, rg, find, sort, cut, diff and pwd${git ? ', and git diff, show, log, ' +
-  'status, blame, ls-files, rev-parse and grep' : ''}. For unique lines use sort -u.`;
+  'status, blame, ls-files, rev-parse and grep, each as git ' +
+  `${REVIEW_GIT_OFF.join(' ')} <subcommand>, with --no-ext-diff --no-textconv for diff, ` +
+  'show and log' : ''}. For unique lines use sort -u.`;
 
 // reviewDeny returns the deny of a write from a reviewer, or null for the one write that the
 // main session of a reviewer may make: a Write, with one path, or an apply_patch of the form
@@ -3282,7 +3680,7 @@ function reviewDeny({ call, input, paths, env, root, nocase, agent = false }) {
     const named = walkPath(report);
     if ((!stat || (stat.isFile() && stat.nlink === 1)) && !named.unsure) {
       const folded = nocase || caseless(path.dirname(named.real));
-      const fold = (full) => (folded ? full.toLowerCase() : full);
+      const fold = (full) => (folded ? foldCase(full) : full);
       const kept = ['.git', '.claude'].some((name) =>
         under(fold(named.real), fold(path.join(root, name))));
       if (!kept && fold(asked) === fold(named.real)) return null;
@@ -3356,7 +3754,7 @@ function keptFiles(env, session, nocase, root, artifacts) {
     out.push({ full, folder: false, inputs: true, head: INPUTS_KEPT,
       nocase: nocase || caseless(path.dirname(full)) });
     const top = real(home);
-    const fold = (one) => (nocase ? one.toLowerCase() : one);
+    const fold = (one) => (nocase ? foldCase(one) : one);
     if (!under(fold(top), fold(root))) {
       const left = reviewer ? reviewer.report : session && session.reports;
       out.push({ full: top, folder: true, inputs: true, home: true, head: HOME_KEPT,
@@ -3456,7 +3854,7 @@ function pushedFrom(command) {
 // shortcut: a push that another program makes passes; the push check of qory is the control.
 function pushDeny(command, artifacts, nocase, words) {
   const text = String(command);
-  const fold = (one) => (nocase ? one.toLowerCase() : one);
+  const fold = (one) => (nocase ? foldCase(one) : one);
   const pushes = /(?:^|[^\w-])push(?:[^\w-]|$)/.test(text) || words.includes('push');
   const named = /verification/i.test(text) || words.some((one) => /verification/i.test(one));
   if (!pushes || !(named || /[$`]/.test(text))) return null;
@@ -3471,7 +3869,7 @@ function pushDeny(command, artifacts, nocase, words) {
 // artifact folder, .reports in it, or a folder above them, or a path inside it, from the
 // folder of its segment, or contains the path of artifacts; and a call that runs in artifacts.
 function artifactNamed(segs, artifacts, nocase) {
-  const fold = (one) => (nocase ? one.toLowerCase() : one);
+  const fold = (one) => (nocase ? foldCase(one) : one);
   const folder = fold(artifacts);
   for (const segment of segs) {
     const inside = segment.cwds.find((from) => under(fold(real(from)), folder));
@@ -3511,7 +3909,7 @@ const VERSION_FILE = /^[a-z-]+[/\\][^/\\]+[/\\]v[0-9]+[/\\][^/\\]/;
 // that is an entry of kept or lies in a kept folder, or null.
 function keptWrite(kept, paths) {
   for (const one of kept) {
-    const fold = (full) => (one.nocase ? full.toLowerCase() : full);
+    const fold = (full) => (one.nocase ? foldCase(full) : full);
     const hit = paths.find((full) => (one.folder ? under(fold(full), fold(one.full))
       : fold(full) === fold(one.full)) &&
       (!one.deep || VERSION_FILE.test(path.relative(fold(one.full), fold(full)))) &&
@@ -3643,10 +4041,18 @@ function reportPath(call, input, cwd) {
 }
 
 // The folder of the reports of STEP_REVIEWERS in the artifact folder, and that folder in a path
-// or a command, with the u flag for U+017F (long s), as in reports-guard.cjs. The name of a
-// report is the SHA-256 of what the agent reviewed.
+// or a command, as foldCase reads a name: with U+017F (long s) or the ligature U+FB06 (st), it
+// is that folder on a disk that ignores case. The name of a report is the SHA-256 of what the
+// agent reviewed.
 const STEP_REPORTS = '.step-reports';
-const STEP_FOLDER = /(?<![\w.-])\.step-reports(?![\w.-])/iu;
+const STEP_NAME = /(?<![\w.-])\.step-reports(?![\w.-])/;
+// FoldedPattern matches as its pattern does, on the text as foldCase reads it.
+class FoldedPattern extends RegExp {
+  exec(text) {
+    return super.exec(foldCase(String(text)));
+  }
+}
+const STEP_FOLDER = new FoldedPattern(STEP_NAME.source);
 const STEP_REPORT = /^[0-9a-f]{64}\.json$/;
 const STEP_KEPT = 'Leave .step-reports/ to check-reviewer and plan-reviewer.\nEach of them ' +
   'writes only its report there, with Write or with an apply_patch that adds it. ';
@@ -3686,7 +4092,7 @@ function sessionReport({ call, input, cwd, reports, name, root, nocase }) {
   const above = walkPath(path.dirname(given));
   if (base.unsure || above.unsure) return false;
   const folded = nocase || caseless(base.real);
-  const fold = (full) => (folded ? full.toLowerCase() : full);
+  const fold = (full) => (folded ? foldCase(full) : full);
   if (under(fold(base.real), fold(root))) return false;
   const target = path.join(base.real, `${name}.json`);
   if (fold(path.join(above.real, path.basename(given))) !== fold(target)) return false;
@@ -3819,7 +4225,8 @@ function run({ runtime, before } = {}) {
 // The fixed texts that start a deny, for the check of their first lines.
 const REASONS = { BACKGROUND, BUILT, MAIN, CRASHED, HOMED, MODED, LINKED, MULTI, NO_ROOT,
   TOO_MUCH, OPAQUE, LOST, LINK_MADE, UNSURE, NOT_JSON, SESSION_NONE, SESSION_NAME, SESSION_SHELL,
-  SESSION_ONLY, REPORTS_KEPT, INPUTS_KEPT, HOME_KEPT, STEP_KEPT, STEP_ONLY };
+  SESSION_ONLY, REPORTS_KEPT, INPUTS_KEPT, HOME_KEPT, STEP_KEPT, STEP_ONLY, CONFINED_NO_AGENT,
+  SCOPED: SCOPED('walkthrough.md'), SCOPED_SHELL: SCOPED_SHELL('walkthrough.md') };
 
 module.exports = { decide, budget, lockedFiles, patchPaths, countsAsWrite, deny, run, reportName,
-  REASONS };
+  linkedAll, LINKED_MOST, throughHome, REASONS };

@@ -1966,7 +1966,11 @@ all,
 more than 16 `*` and `?` in one path part, or more than 32 in all, and a glob with a `(`
 after `*`,
 `?`, `+`, `@` or `!`, an extended glob, which bash reads from a quoted `(` as text and
-`fs.globSync` reads as a group. It counts each pair of braces as its largest alternative,
+`fs.globSync` reads as a group. zsh reads a group in a word as a glob, as in `.(r|x)eports`,
+with `|` between its alternatives, and a group at the end of a word can be a qualifier, as
+in `.rep*(N)`. The guard reads such a group as braces with one more alternative that is
+empty, as `.{r,x,}eports`, so it expands to every name that zsh can match and more.
+It counts each pair of braces as its largest alternative,
 with
 each alternative counted from the text before the braces: `{src/*,lib/*}` and
 `{*.ts,*.js,*.md,*.json}` have 1 `*`, and `x{*a,*b}y{*c,*d}*e*` has 4. A `/` inside an
@@ -2144,7 +2148,15 @@ open. `/dev/zero` as the first word made the hook grow to 44.8 GB, and a FIFO wo
 block it. A command whose first word is a path to a device, a pipe or a socket is denied
 with the first line "Start the command with a program or a script, not a device, pipe or
 socket." and the word on the second line. A file of another size, a folder and a path that
-is not there are decided by the other rules of the guard.
+is not there are decided by the other rules of the guard. A first word that the shell
+expands runs no `checks.cjs` alone: one with a `$` other than `$QORY_HARNESS_HOME` at its
+start, a backtick, a glob character, a brace, a parenthesis, a backslash or a quote inside
+it. The guard reads the path as written, and the shell can make another path of it, as a
+folder named `${x:=a}` shows. Neither does a command whose other words set a variable, run
+arithmetic or have a parenthesis, as `${NODE_OPTIONS:=...}`, `$[x]` and the `=(ls)` or
+`*(e:ls:)` of zsh, which runs `ls`, can, since that can change what `node` runs. A word
+`${NAME}` passes, and so does text that quotes keep from the shell: a `${` or `$[` in single
+quotes, and a parenthesis in quotes or after a backslash, as in `".reports/a (1).md"`.
 
 The first line of a deny for the last three cases is "Leave .reports/ to checks.cjs, and
 name other files with no `$`, backtick, eval or glob." The second line contains the part of
@@ -2186,7 +2198,8 @@ never prints `allow`, for the reason in the paragraph after the list of hooks. T
   It denies with `decision: deny` and `reason`.
 - Cursor: the `preToolUse` hook for `Write` and `Delete`, and the `beforeShellExecution`
   hook for a command that the guard can deny: one with `.r`, `.env`, `*`, `?`, `[`, `{`,
-  `$`, a backtick, a quote, a backslash, `~` or `eval`. So an ordinary command, such as
+  `(`, `$`, a backtick, a quote, a backslash, `~` or `eval`. The `(` is there for a group
+  of zsh, as in `cat .(r|x)eports/starts.json`. So an ordinary command, such as
   `ls -la`, starts no hook. It denies with `permission: deny` and exit code 2.
 - Copilot CLI: the `preToolUse` hook, for `create`, `edit`, `apply_patch`,
   `str_replace_editor`, `bash` and `powershell`, and for `write_bash` and
@@ -2227,6 +2240,14 @@ names are the ones that Linux reads. The shell that starts `/usr/bin/env` still 
 `DYLD_` names: System Integrity Protection does not cover a shell outside the system
 folders, such as `/opt/homebrew/bin/bash`.
 
+The tool guard command of Claude Code and Codex starts with `case "$QORY_RUN_ID" in '') ;;`,
+and its fallback runs in `/usr/bin/env -i /bin/sh -c '...'`. bash runs a function of the
+environment, such as `BASH_FUNC_echo%%`, in place of a command that has no `/` in its name,
+and such a function in place of `[` could skip the guard. A reserved word such as `case`,
+and a program named by its path, are never replaced. `scripts/hook-commands.js` fails a
+hook command that names a program without a path outside such a fallback, also after a
+variable setting, as in `X=/a echo`.
+
 On a Linux host where `node` needs `LD_LIBRARY_PATH` to start, the hooks stop, and on Claude
 Code and Codex every tool call in a run is then blocked.
 
@@ -2247,8 +2268,11 @@ its command, so `/usr/bin/env -u` clears them only for `node`, not for the shell
   another folder, or a file with a suffix in place of a library, into that shell.
   `DYLD_SHARED_REGION`, `DYLD_SHARED_CACHE_DIR`, `DYLD_ROOT_PATH` and `DYLD_OVERLAY_PATH`
   replace the shared cache or the root folder of the loader. `DYLD_PRINT_TO_FILE` writes a
-  file at the path in it. The effects of `DYLD_ROOT_PATH` and `DYLD_OVERLAY_PATH` are read
-  from their names in `/usr/lib/dyld` and were not tested.
+  file at the path in it. `DYLD_CLOSURE_DIR` names a folder of the start data of the
+  loader, `DYLD_FORCE_PLATFORM` changes the platform that the loader reads, and
+  `DYLD_SKIP_MAIN` keeps the loader from starting the program. The effects of
+  `DYLD_ROOT_PATH`, `DYLD_OVERLAY_PATH`, `DYLD_CLOSURE_DIR`, `DYLD_FORCE_PLATFORM` and
+  `DYLD_SKIP_MAIN` are read from their names in `/usr/lib/dyld` and were not tested.
 
 Gemini CLI 0.68.0 starts each hook as `bash -c <command>`, with the first `bash` on `PATH`
 and the environment of Gemini CLI. Gemini CLI loads one `.env` file into that environment.
@@ -2257,9 +2281,11 @@ It walks up from the working folder to the home folder, and in each folder it ta
 `.gemini/.env` ran its script before a hook command. So `settings/gemini/settings.json` does
 two things:
 
-- It sets 22 names to `""` in `env` of each hook: `BASH_ENV`, `ENV`, `SHELLOPTS`,
-  `BASHOPTS`, `PS4`, `LD_PRELOAD`, `LD_AUDIT`, `LD_LIBRARY_PATH`, `GCONV_PATH` and the 13
-  `DYLD_` names.
+- It sets 25 names to `""` in `env` of each hook: `BASH_ENV`, `ENV`, `SHELLOPTS`,
+  `BASHOPTS`, `PS4`, `LD_PRELOAD`, `LD_AUDIT`, `LD_LIBRARY_PATH`, `GCONV_PATH` and the 16
+  `DYLD_` names. A test on Linux starts each hook with that `env`; it skips on macOS.
+  Claude Code, Codex, Cursor and Copilot CLI have no `env` field for a hook, so on those
+  runtimes these names reach the shell of a hook as the session sets them.
   Gemini CLI 0.68.0 adds that field to the environment of the hook after the other
   variables. bash reads no file for an empty `BASH_ENV`, and turns on no option for an empty
   `SHELLOPTS` or `BASHOPTS`. With bash 5.3.15 on macOS, on 2026-11-25, when this setting was
@@ -2364,26 +2390,60 @@ tool's error. The first line of each reason starts with what to do. The guard de
   `cp --parents`, also as `--path` or a prefix of either from `--pa`, and `rsync -R`,
   `--relative` or `--files-from`, which implies `-R`. So is a move or a removal of such a
   folder. A glob reaches the folder through a link to the artifact folder, as in
-  `rm -rf link/.step*`. A move whose source the guard cannot tell from its destination is
-  denied too: `find ... -exec mv {} /tmp \;`, `xargs -I{} mv {} /tmp`, `sh -c 'mv a /tmp'`
-  and `git mv a /tmp`. So is a move in `if` or `while`, with a comment after it, with a
-  quoted redirect file that has a space, as in `> "a b"`, with a quoted or `$` redirect file
-  after `2>&1`, or with the target in a combined or shortened option, as in `mv -vt /tmp a`.
-  The guard reads a shell command as it does for `.reports/`, so a script that a later call
-  runs still reaches the folder, and so do an archive that `tar`, `unzip` or `ditto`
-  extracts into the artifact folder, a copy of the sources that `find -exec` or `xargs` add,
-  as in `find src -exec cp -R {} /tmp \;`, a copy that the guard splits at a redirect, as in
-  `cp -R src/. /x 2>&1 /tmp`, a copy of `.`, as in `cp -R . /tmp`, a copy with `-t` in a
-  combined option, as in `cp -Rt /tmp stage/.` or `cp -at /tmp stage/.`, a copy by `ditto`,
-  as in `ditto stage /tmp`, a glob whose wildcard matches a link, as in
-  `cp x lin?/.step-report?/`, and a copy by `gcp`, the name of GNU cp in a Homebrew install,
-  as in `gcp --parents a/b /tmp`. On Gemini CLI, Cursor and Copilot CLI no guard protects
+  `rm -rf link/.step*`, and through a link that a wildcard matches, as in
+  `cp x lin?/.step-report?/`. A copy or a move reads by its form, not by the name of its
+  program: a table in the guard lists each form, its options with a value and its option
+  for the destination, and the other names of a program, such as `gcp`, `gmv` and
+  `ginstall` of a Homebrew install of GNU coreutils. So `ditto stage /tmp`, which copies the
+  contents of a folder, is denied, and so are a copy of `.` or `..`, as in `cp -R . /tmp`,
+  `-t` in a combined option, as in `cp -Rt /tmp stage/.`, a copy after `2>&1`, as in
+  `cp -R src/. /x 2>&1 /tmp`, and a copy or a move of the sources that `find -exec`,
+  `xargs` or `parallel` add, as in `find src -exec cp -R {} /tmp \;`. A move of a named file
+  passes in `if` or `while`, before a comment, with a quoted redirect file, in `sh -c` and
+  as `git mv`, as in `if mv a /tmp; then ...; fi`. A move with an option after a source, as
+  in `mv a /tmp -f`, counts as a move of each word, since the `mv` of macOS reads that
+  option as a source. A long option takes the next word as its value only by its whole name,
+  or, for the GNU tools, by a start of it that no option without a value shares: so
+  `rsync -a --partial src/ /tmp` is a copy of `src/`, as `--partial` is no `--partial-dir`,
+  and so is `install --strip a /tmp`. `-S` of `install` takes a value on GNU and none on
+  BSD, so the guard reads the word after it as a path too. `xargs`, `parallel` and their
+  other names in the table, as `gxargs`, add sources. A `;` after two backslashes, as in
+  `echo a\\; cp ...`, ends the command, since the first backslash escapes the second. The
+  guard reads a shell command as it does for `.reports/`, so a script that a later call runs
+  still reaches the folder, and so does an archive that `tar`, `unzip` or `ditto` extracts
+  into the artifact folder. On Gemini CLI, Cursor and Copilot CLI no guard protects
   `.step-reports`, so any agent can write a report there.
   Outside a reviewer session the guard does not apply the read-only shell rule of a
   reviewer session to a `-reviewer` agent; its shell is limited only by the other rules of
   the guard. An agent of any other type in a session that is no reviewer's writes as it does
   outside a review. The main session of a reviewer starts no agent (`Agent`, `Task` and
-  `spawn_agent`, also for an agent of that session). In a reviewer session, the main session
+  `spawn_agent`, also for an agent of that session). In any session, an agent whose type
+  ends in `-reviewer`, or whose file has a `writes` key, starts no agent either, with
+  "Start no agent: report in your text what an agent would do.": the guard limits the files
+  that it writes, and an agent that it starts would have no such limit.
+  An agent whose file under `modules/<module>/agents/` has a `writes` key writes only the
+  files that the key lists, each a path below the artifact folder, as
+  `writes: walkthrough.md` of `walkthrough-writer`. The guard finds the file by the agent
+  type, `harness:<name>` on Claude Code or a role of the composed home on Codex, so an agent
+  of the project with the same name has no such limit. Write, Edit, MultiEdit and
+  apply_patch of a listed file pass. A write of another file, or through a link, or of a
+  file with a second hard link, gets "Write only <files> in the artifact folder, with Write
+  or apply_patch.", and a shell command that is no read, `apply_patch` in the shell of Codex
+  too, gets "Run only read commands, such as cat or ls, and write <files> with Write or
+  apply_patch." When the files make that first line longer than 100 characters, it says
+  "Write only the files that your agent file lists under writes, with Write or apply_patch."
+  or "Run only read commands, and write the files under writes with Write or apply_patch.",
+  and the next line lists the files. The key lists names, not globs: a `*` in it is a name
+  with a `*`. A `#` ends the value, as a comment does in YAML, so a name cannot have one. A
+  key with a path that starts with `/` or has an empty, `.` or `..` part lists no file. The
+  guard reads the key where the step limit reads the tools: in the home, or outside the
+  working folder, as the module source of a linked compose, and not in a module source in
+  the working folder outside the home (see the step limit below). The tool guard reads the
+  names of these rules as a disk that ignores case does, as `reports-guard.cjs` does, so
+  `.ſtep-reports` is `.step-reports` on such a disk. A `?` or a `[...]` matches one letter
+  as the shell reads the name, so `caf?.ts` matches `café.ts` and `stra?e.ts` matches
+  `straße.ts`, in either form of the `é`.
+  In a reviewer session, the main session
   and each agent deny by default. They may use only: the tools `Read`, `Grep`, `Glob` and
   `Skill`; the planning tools `TodoWrite` and `update_plan`, which change no file and run no
   program; the one report write; on Codex, the three tools of the qory review server,
@@ -2476,8 +2536,19 @@ tool's error. The first line of each reason starts with what to do. The guard de
   `git log -p`, `git show` and `git blame`; a hook such as `post-index-change` runs on `git
   status`; `core.pager` runs for `git log` when the output is a terminal. A nested `.git` at
   a path that the index lists as a submodule can run `core.fsmonitor` from the configuration
-  of the submodule for `git status` and `git diff`. A partial clone fetches missing objects
-  over the network. `git status` writes the index file. The guard does not read the git
+  of the submodule for `git status` and `git diff`. So each git of a reviewer's shell turns
+  these off: it runs as `git --no-pager --no-optional-locks -c core.hooksPath=/dev/null -c
+  core.fsmonitor=false -c log.showSignature=false <subcommand>`, each option once and in
+  any order, and `git diff`, `git show` and `git log` also have `--no-ext-diff` and
+  `--no-textconv`. A git without one of them is denied, as "Refused: git without
+  --no-pager.". The first line of the deny of a reviewer's shell in a folder with git is
+  "Run only read commands: cat, head, tail, ls, wc, grep, rg, find, and git with the options
+  below.", and its last line lists the options. The list is `REVIEW_GIT_OFF` and the `off`
+  field of `REVIEW_GIT`. Still open: a clean filter of the attributes,
+  `filter.<driver>.clean`, runs on `git status`, `git diff` and `git blame`, and a textconv
+  runs for `git blame`, since git has no option that turns either off; and a partial clone
+  fetches missing objects over the network, unless the session sets `GIT_NO_LAZY_FETCH`. The
+  guard does not read the git
   configuration. A reviewer session whose working folder is a copy with an empty git
   configuration and no attributes file does not have these limits. (2) When `inputs.json`
   cannot be read (it is missing, unreadable, over 1 MB, a link or not valid JSON,
@@ -2628,7 +2699,10 @@ reads the command after `env`, `command`, `exec`, `nice`, `timeout`, `sudo`, `no
 `time`, `stdbuf`, `xargs`, `doas`, `ionice` and `busybox` with their options, and reads the
 file of `time -o`, `--output` or `--output=`, and each file after `sudo -e`, `sudo --edit`
 or `sudoedit`, as a file that the command writes, and in a group such as `( ... )`,
-`{ ...; }`, `then ...`, `$( ... )` or backticks. It reads each redirect of bash and zsh that
+`{ ...; }`, `then ...`, `$( ... )` or backticks. A group of zsh in a word outside quotes,
+as in `rm -rf chec(k|x)s`, is a glob, and the guard reads it as braces, as `chec{k,x,}s`,
+as the reports guard does; a `(` after `=`, `<`, `>` or `$`, as in `=(ls)`, `<(ls)` or
+`$(ls)`, starts a command. It reads each redirect of bash and zsh that
 writes a file as `>` or `>>`: `>|`, `>!`, `>>|`, `>>!`, `&>`, `&>>`, and `>&` or `>>&` to a
 word that is not a number, `-` or `p`, each also with `|` or `!` after it. It skips the body
 of a here-document whose end word is quoted, such as `<<'EOF'`, only when the command of the
@@ -2668,21 +2742,27 @@ folder above a locked file or above `.qory/build/`, such as `rm -rf checks` or
 `rm -rf .qory`, as a write of that file. A path that is a hard link of a locked file is that
 file: the guard compares the device and the inode of a written path with each locked file that
 has more than one link, so `ln checks/a.check notes.txt` and a later write to `notes.txt` is a
-write of `checks/a.check`. A path that does not exist yet, or whose parent is a file, is no locked
-file, and a locked file that is gone is no link; any other failed read of either path denies
-the call. The guard reads each locked file once in a call. Its reads of the lock and of the
+write of `checks/a.check`. The guard reads a path outside the working folder too when it is
+a file with more than one link, so a hard link there to a locked file is that file, for the
+file tools and for a shell command. A path that does not exist yet, or whose parent is a
+file, is no locked file, and a locked file that is gone is no link; any other failed read
+of either path denies the call. The guard reads each locked file once in a call. Its reads
+of the lock and of the
 lift run `qory artifact pull`: the pulls of one call share one budget, and none runs past 80 s
 after the call started (20 s of work and 60 s of waiting), so the hook ends before the runtime
 ends it at 120 s. A pull that has no time left, or does not finish in the time left, fails: the
 lock cannot be read, or nothing lifts, and the write is denied. The time of the pulls moves the
 limit of 20 s of the guard later, by 60 s at most. It reads a `restore` of a folder above a
 locked file, and a `checkout` of such a folder, after `--` or as a path that exists, such as
-`git checkout .`, the same way; `git checkout <name>` of a name that is no path passes. An
-agent's redirect to a brace list of more than one word, such as `> checks/{a,b}.check`, is
-denied: zsh with MULTIOS writes to each word, and the guard reads the redirect as one path. A
-brace list of one word, a quoted brace and a command with no brace pass, and so does a brace
-list in the body of a here-document that `cat` or `tee` reads, up to the first line with `$(`,
-a backtick, a backslash or a final `$`. A path with the wildcards `*`, `?` or `[...]` counts
+`git checkout .`, the same way; `git checkout <name>` of a name that is no path passes. A
+redirect to a brace list of more than one word, such as `> checks/{a,b}.check`, is denied,
+for an agent and for the main session: zsh with MULTIOS writes to each word, and the guard
+reads the redirect as one path. A brace of one word counts as the file that it expands to,
+so `> checks/a.chec{k..k}` is a write of `checks/a.check`. A quoted brace and a command with
+no brace pass, and so does a brace list in the body of a here-document that `cat` or `tee`
+reads, up to the first line with `$(`, `${`, `$[`, a backtick, a backslash or a final `$`:
+arithmetic in `${...}` or `$[...]` can run the command in the value of a variable.
+A path with the wildcards `*`, `?` or `[...]` counts
 as each path it can match, so
 `rm -rf .q*`, `rm -rf */build`, `mv chec* old` and `git checkout -- ch*` are writes of the
 locked files and of `.qory/build/` below the folders they match. As in the shell, a wildcard
@@ -2754,9 +2834,18 @@ whatever its file lists.
 
 When `$QORY_HARNESS_HOME` lies below the working folder, as `.qory/harness/` does, the
 guard denies each write below it, with the reason "Leave the composed harness as it is: the
-step limit reads the tools of each agent from it." A read-only agent is then exempt only
-when its file, read through its links, lies in that home. A file that a link leads to
-elsewhere in the working folder could be changed, so its agent counts.
+step limit reads the tools of each agent from it." The file tools decide by the path as
+written too: a write whose folders reach the home is denied, also when a link on the way,
+such as the link of a module, moves its real path out of the home. A read-only agent is then
+exempt when its file, read through its links, lies in that home or outside the working
+folder. qory links each module of the home to its source, so in a linked compose the file
+that the step limit and the `writes` key read is the file of the module source. A session
+that runs with no wall can write that file by its real path, as its user can; a walled run,
+or a run that hides the harness, copies the modules into the home, where the guard keeps
+them. In one layout both are off: a module source in the working folder outside the home,
+as when the harness repository or a fork of it is the checkout. A session writes there as
+its user can, so a limit read from it would add no boundary, and its agents count and write
+as agents with no file.
 
 The count of an agent is in `.qory/build/steps/<session_id>--<agent_id>.json` of the working
 folder. The guard denies an agent's write to `.qory/build/`, so an agent cannot set its
@@ -5766,13 +5855,6 @@ folder. These limits stay:
 - A forged `.qory/build/changes.json` can steer what `plan-the-build` plans, and the guard no
   longer reads it. `keptFiles` and `lock --verify` reject a wrong result. The limit ends when
   the record is written where no agent call can write.
-- The lock check, `sameFile` included, applies to paths inside the working folder only, so a
-  hard link outside it to a locked file passes the file tools; `keptFiles`, the push check and
-  `lock --verify` catch it. The limit ends when every written path is compared by device and
-  inode.
-- A brace range of one word, such as `{b..b}`, writes the file that it expands to, and the brace
-  rule skips the main session. The limit ends when ranges are expanded like lists and the main
-  session is read.
 
 The guard does not know these rules: the type `acceptance-lock` of `running-a-software-workflow`
 has them in `lock.writable` and `lock.refused`, next to `lock.files` and `lock.fill`. The
