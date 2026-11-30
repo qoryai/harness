@@ -781,11 +781,12 @@ Glob or Grep on a missing path fails, and one with no path leaves that folder ou
 that follows `exploring-code` searches `.qory/repositories` only with the line
 "Further repositories: yes". It reads the working folder with the line
 "Working folder: read", because the checkout is the target also of a run whose input file
-has no `target`. These workflows give the line at each start of these agents, whatever the
-reason for the start, also a start that a section of `running-a-workflow` asks for:
-
-In the third column, "all three" stands for `questions-writer`, `questions-reviewer` and
-`reply-writer`, which "Questions and replies" of `running-a-workflow` starts.
+has no `target`. The table lists the skills that give the line, and the agents that get it
+at each start, whatever the reason for the start, also a start that a section of
+`running-a-workflow` asks for. In the third column, "all three" stands for
+`questions-writer`, `questions-reviewer` and `reply-writer`, which "Questions and replies"
+of `running-a-workflow` starts. A workflow that can end with an `answer` point starts
+`questions-writer` through "Points".
 
 | Workflow or skill | Agents | Agents of questions |
 |---|---|---|
@@ -794,16 +795,21 @@ In the third column, "all three" stands for `questions-writer`, `questions-revie
 | write-technical-decisions | `code-explorer`, `decision-writer`, `decision-reviewer` | all three |
 | write-specs | `spec-writer` | all three |
 | write-demo-scenarios | `scenario-writer` | all three |
-| shape-a-ticket | `shape-planner` | none |
+| shape-a-ticket | `shape-planner` | `questions-writer` |
 | triage-review | `feedback-triager`, `spec-writer`, `scenario-writer` | `questions-writer`, `reply-writer` |
 | write-acceptance-checks | `acceptance-check-writer`, `check-reviewer` | `questions-writer` |
 | implement-changes | `software-developer`, `software-debugger` | `questions-writer` |
+| `running-a-software-workflow` | none | `questions-writer` |
 | `scripting-demos` | `check-reviewer` | none |
 
-`scripts/checks.test.js` derives this list: each workflow skill outside Explore, and
-`scripting-demos`, gives the line to each agent that it starts and whose file loads a skill
-that reads the line, or contains the line. With "Questions and replies" of
-`running-a-workflow`, that section's agents count too.
+A test in `scripts/checks.test.js` reads the skills and agents under `modules/` and fails
+when a skill that starts agents gives the line to fewer agents than these rules require. An
+agent needs the line when its file contains it, or loads a skill that contains it and gives
+it to no agent. The skill needs one sentence that names each such agent, and the line at
+each start of it. Explore, which gives "Working folder: only with a target", and the skills
+of `core` are left out; a workflow that does a section of `running-a-workflow` covers the
+agents of that section.
+
 Core's `reading-the-work` and `checking-questions` make the same exception, and so do
 `writing-decisions` and `checking-decisions` for "Today:", and `spec-writer` for when it
 loads `exploring-code`.

@@ -28,9 +28,9 @@ artifact folder that the pull prints, and `<start>` is the folder in
 pulled no build plans at the start, and `<start>` is `<folder>`. Give each Bash call of
 `run` the timeout 3600000 ms, and run no other command in the same call.
 
-The developer is ${qory:agents/developer}, and the debugger is ${qory:agents/debugger}. In
-a report path, a `notes` call and `--attempt`, `<agent>` is the name of the agent that you
-start.
+The developer is ${qory:agents/developer}, and the debugger is ${qory:agents/debugger}.
+`<agent>` is ${qory:agents/developer} or ${qory:agents/debugger}, the agent that you start;
+in a report path, a `notes` call and `--attempt`, it stands for the name of that agent.
 
 Give the line "Working folder: read" at each start of the developer, the debugger and the
 questions writer, whatever its reason: the checkout is the target also of a run whose input
@@ -167,7 +167,7 @@ stay, and qory pushes them.
    1. For a deliverable, write its Files to `<folder>/.notes/<agent>-files.txt`, one path
       per line, and run `notes <agent> --files <that file>`. For a finding with a file,
       write that file instead. For a finding with none, run `notes <agent>`.
-   2. Start the agent with the input file's path, the artifact folder, the line "Working
+   2. Start `<agent>` with the input file's path, the artifact folder, the line "Working
       folder: read", the path of the build plan, the run's number, the notes, the line
       "Further repositories: yes" or "no" as "Further repositories" lists it, the step's id,
       and the row of the deliverable or the finding, quoted: for a finding of the review,

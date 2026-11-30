@@ -34,7 +34,8 @@ checkout is the target also of a run whose input file has no `target`.
    ends the run as "Points" lists, with "The run stopped before it pushed its questions or
    replies, and the spec states no screen change, so it pushed no mockup." In "The end", the
    last line is "The spec states no screen change, so the run pushed no mockup."
-4. Do the first item of "Questions and replies".
+4. Do the first item of "Questions and replies", with the line "Working folder: read" at
+   each start.
 5. Start ${qory:agents/mockup-reviewer} with those paths, the run's number, the notes, any
    such fact or finding, the designer's lists "What only a person can settle",
    "Style sources" and "Review comments" and, when listed, the path of `declines.md`. Decide

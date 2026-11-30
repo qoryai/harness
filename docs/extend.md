@@ -79,8 +79,9 @@ ship:
   `settings.json`, so they apply to Claude Code; put them in
   `settings/claude/settings.json`.
 
-If your repository binds a role to an agent of your module, or your module provides a role
-with such an agent, add `Agent(harness:<name>)` to `permissions.allow` in
+If your repository [binds a role](modules.md#agents) to an agent of your module with
+`bind`, or your module [fills a role](modules.md#agents) with such an agent through
+`provides`, add `Agent(harness:<name>)` to `permissions.allow` in
 `settings/claude/settings.json` of that module, with the agent's name for `<name>`. A
 workflow starts the agent of a role on Claude Code under `dontAsk`, and whether an agent
 with no allow rule starts there is untested.

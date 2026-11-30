@@ -33,7 +33,8 @@ also of a run whose input file has no `target`.
    Then start ${qory:agents/spec-writer} with the input file's path, the artifact folder,
    the line "Working folder: read", the run's number, the notes, the surface line and any
    fact or finding that a higher workflow gives.
-3. Do the first item of "Questions and replies".
+3. Do the first item of "Questions and replies", with the line "Working folder: read" at
+   each start.
 4. Start ${qory:agents/spec-review} with the input file's path, the artifact folder, the
    run's number, the notes, the surface line, any such fact or finding, the writer's newest
    lists "What only a person can settle" and "Review comments", the lines under "Checks:"

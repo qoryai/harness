@@ -41,8 +41,9 @@ This run drafts every output that the work needs, in the recommended direction. 
 "Decide or ask", which each writer loads, decide every point that the rule allows, and ask
 only what a person must answer by it, such as a change of scope or a split of the work item.
 
-Give the line "Working folder: read" at each start of the shape planner, whatever its
-reason: the checkout is the target also of a run whose input file has no `target`.
+Give the line "Working folder: read" at each start of the planner and the questions writer,
+whatever its reason: the checkout is the target also of a run whose input file has no
+`target`.
 
 ## The order of the run
 

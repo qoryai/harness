@@ -23,6 +23,10 @@ not load the rules it needs, so it pushed no feedback."
 note of a person, a comment, a reply or an answer to a question. A point is one thing that the
 person asks for in a source.
 
+Give the line "Working folder: read" at each start of the feedback triager, the spec writer,
+the scenario writer, the questions writer and the reply writer, whatever its reason: the
+checkout is the target also of a run whose input file has no `target`.
+
 ## The order of the run
 
 1. Pull, then run `<qory> work-item show`.
@@ -114,14 +118,11 @@ that output makes. A group has these members:
   writer of the group raised, or a question about the output with no item, asked at or after
   the time of the source.
 
-Take the groups one at a time, in the order of the lines. `<writer>` and `<reviewer>` are
-${qory:agents/spec-writer} and ${qory:agents/spec-reviewer} for `acceptance-criteria`, and
-${qory:agents/scenario-writer} and ${qory:agents/scenario-reviewer} for `demo-scenarios`.
-`<file>` is `acceptance-criteria.json` or `demo-scenarios.md`.
-
-Give the line "Working folder: read" at each start of the feedback triager, the spec writer,
-the scenario writer, the questions writer and the reply writer, whatever its reason: the
-checkout is the target also of a run whose input file has no `target`.
+Take the groups one at a time, in the order of the lines. `<writer>` is
+${qory:agents/spec-writer} for `acceptance-criteria` and ${qory:agents/scenario-writer} for
+`demo-scenarios`. `<reviewer>` is ${qory:agents/spec-reviewer} for `acceptance-criteria` and
+${qory:agents/scenario-reviewer} for `demo-scenarios`. `<file>` is
+`acceptance-criteria.json` or `demo-scenarios.md`.
 
 1. Skip a group with `waiting`: `feedback open` in step 10 prints a line "Waiting for an
    answer:" for each of its questions, so they end the run.

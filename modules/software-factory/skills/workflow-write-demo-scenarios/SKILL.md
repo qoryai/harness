@@ -40,7 +40,8 @@ the target also of a run whose input file has no `target`.
    replies, and no acceptance criterion is shown in a demo, so it pushed no demo scenarios."
    In "The end", the last line is "No acceptance criterion is shown in a demo, so the run
    pushed no demo scenarios."
-3. Do the first item of "Questions and replies".
+3. Do the first item of "Questions and replies", with the line "Working folder: read" at
+   each start.
 4. Start ${qory:agents/scenario-reviewer} with the same paths, the run's number, the notes,
    any such fact or finding, the writer's newest lists "What only a person can settle",
    "Review comments" and, when the report has it, "Version note:", the lines under "Checks:"

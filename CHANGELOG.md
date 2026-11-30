@@ -1563,8 +1563,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   folder. A start with no such line, or with any other value, keeps that rule too.
   `reading-the-work` makes the same exception for "Working folder: read".
 - In a run with no `target` in the input file, such as a local run, more agents read the
-  checkout. Each workflow outside Explore, and `scripting-demos`, gives "Working folder:
-  read" at each start of an agent that reads the line: the code explorer, the designer,
+  checkout. Each workflow outside Explore, `running-a-software-workflow` and
+  `scripting-demos` give "Working folder: read" at each start of an agent that reads the
+  line: the code explorer, the designer,
   the decision writer and reviewer, the spec writer, the scenario writer, the shape
   planner, the feedback triager, the acceptance check writer, `check-reviewer`, the
   developer, the debugger, the questions writer and reviewer, and the reply writer. A

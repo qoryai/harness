@@ -8,6 +8,9 @@ description: Load in the main session of a small or high-level workflow of the s
 This skill adds to `running-a-workflow` the parts of a run that use the words of software.
 Each section names the section of `running-a-workflow` that it adds to.
 
+Give the line "Working folder: read" at each start of `questions-writer`, whatever its
+reason: the checkout is the target also of a run whose input file has no `target`.
+
 ## Further repositories
 
 Besides the commands that "What you do" of `running-a-workflow` lists, you run this `find`.
@@ -146,9 +149,10 @@ starts with `needs a change to criterion <ac-N>` ends the run as this section li
 place of "Stops on the spec": the agent cannot meet that criterion as a member approved it.
 
 1. Run `step end <id> failed` for the step that ran the agent, as your workflow lists.
-2. Start `questions-writer` as "Points" of `running-a-workflow` lists, with one
-   "Add:" item for each such criterion that has no open question with the three answers in
-   the newest `questions`, with `about.item` set to its id. The item quotes the "Blocked:"
+2. Start `questions-writer` as "Points" of `running-a-workflow` lists, with the line
+   "Working folder: read" and one "Add:" item for each such criterion that has no open
+   question with the three answers in the newest `questions`, with `about.item` set to its
+   id. The item quotes the "Blocked:"
    line and what the agent checked: the files, the command and its result. The question of
    each item has these members:
    - `question`: "What do you want to do with AC-3, "<first sentence>"?"

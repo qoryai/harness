@@ -252,16 +252,19 @@ test('a composed harness has a row in roles.json for each role of one agent', ()
 // stack has roles when it binds one or one of its modules provides one, so a stack or a module
 // added later is checked too.
 const STACKS = path.join(__dirname, '../stacks');
-const stacksWithRoles = () => fs.readdirSync(STACKS).filter((name) => {
+function hasRoles(name) {
   const stack = fs.readFileSync(path.join(STACKS, name, 'qory-stack.yaml'), 'utf8');
   const modules = [...stack.matchAll(/^ {2}- name: ([a-z0-9-]+)$/gm)].map((match) => match[1]);
   return /^bind:/m.test(stack) || modules.some((module) => /^provides:/m.test(
     fs.readFileSync(path.join(MODULES, module, 'qory-module.yaml'), 'utf8')));
-});
+}
+const stacksWithRoles = () => fs.readdirSync(STACKS, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && hasRoles(entry.name)).map((entry) => entry.name);
 
 test('a composed harness allows each agent that roles.json names, in each stack', () => {
   const names = stacksWithRoles();
   assert.ok(names.includes('software'), names.join(', '));
+  const all = [];
   for (const name of names) {
     const checkout = composed(true, name);
     const rows = JSON.parse(fs.readFileSync(path.join(checkout, '.qory/harness/roles.json'),
@@ -270,11 +273,14 @@ test('a composed harness allows each agent that roles.json names, in each stack'
     const allowed = fs.existsSync(settings)
       ? JSON.parse(fs.readFileSync(settings, 'utf8')).permissions?.allow ?? [] : [];
     assert.ok(rows.length > 0, name);
+    all.push(...rows);
     for (const { role, agent } of rows) {
       assert.ok(allowed.includes(`Agent(harness:${agent})`), `Add "Agent(harness:${agent})" ` +
         `to permissions.allow: roles.json of the stack ${name} binds ${role} to it.`);
     }
   }
+  // The stacks have rows of a single role and rows of a group role, so the test covers both.
+  assert.ok(all.some((row) => row.group) && all.some((row) => !row.group));
 });
 
 test('demo surface in a composed harness: the line follows the module browser-screens', () => {
