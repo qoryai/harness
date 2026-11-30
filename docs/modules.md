@@ -3025,7 +3025,10 @@ find:
   IPv6 address in brackets, where an http address goes in
   backticks, such as ``App address: `http://localhost:3000/` ``, because the check of links
   finds a bare http link; and, in `## Deliverables` or `## Commands`, a table with other
-  columns than those that the check reads, or a second table with them;
+  columns than those that the check reads, or a second table with them. Only the workflow
+  that writes the plan, `plan-the-build`, may push one: in a push with `--inputs`, a plan
+  of a session whose `qory.workflow.name` is another workflow, or none, is stopped with
+  "Leave the build plan to plan-the-build: <workflow> may not push one.";
 - `build-report`: sections other than those of the standard track, `## Summary`,
   `## Steps`, `## Review rounds`, `## Checks`, `## Counts`, `## Not run` and `## Left out`,
   or those of the fast track, `## Summary`, `## Change`, `## Proofs`, `## Criterion`,

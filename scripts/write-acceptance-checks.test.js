@@ -347,13 +347,19 @@ printf '%s\\n' "$*" >> '${w.log}'
 case "$1 $2" in
 'artifact push')
   case "$3" in
-  build-ledger|acceptance-lock) program='${PUSH}';;
+  build-ledger|acceptance-lock|build-plan) program='${PUSH}';;
   questions) program='${CORE_PUSH}';;
   *) exit 9;;
   esac
   cd '${w.store}' || exit 1
-  out=$('${process.execPath}' "$program" push "$3" "$4" 2>&1) ||
-    { printf '%s\n' "$out" >&2; exit 4; }
+  # qory gives the push check of a build plan the copy of inputs.json, push-inputs.json.
+  if [ "$3" = build-plan ] && [ -f '${w.bin}/push-inputs.json' ]; then
+    out=$('${process.execPath}' "$program" push "$3" --inputs '${w.bin}/push-inputs.json' "$4" \
+      2>&1) || { printf '%s\n' "$out" >&2; exit 4; }
+  else
+    out=$('${process.execPath}' "$program" push "$3" "$4" 2>&1) ||
+      { printf '%s\n' "$out" >&2; exit 4; }
+  fi
   n=0
   for dir in "$3"/main/v*; do [ -d "$dir" ] && n=$((n + 1)); done
   n=$((n + 1))
@@ -764,9 +770,14 @@ function relocked() {
   const plan = PLAN.replace('| targeted | `node check-runner.cjs` |',
     `| targeted | \`${QUIET}\` |`);
   assert.notEqual(plan, PLAN);
-  version(w.store, 'build-plan', 2, 'build-plan.md', plan);
-  listVersion(path.join(w.store, 'index.json'), 'build-plan', 2, first.run,
-    path.join(w.store, 'build-plan', 'main', 'v2', 'build-plan.md'));
+  // A session of plan-the-build pushes the plan, with its workflow in the copy of inputs.json.
+  const planFile = path.join(fresh('plan'), 'build-plan.md');
+  fs.writeFileSync(planFile, plan);
+  fs.writeFileSync(path.join(w.bin, 'push-inputs.json'), JSON.stringify({ qory: {
+    harness_extensions: {}, workflow: { name: 'plan-the-build', judges: true } } }));
+  const planned = qory(w, first, 'artifact', 'push', 'build-plan', planFile);
+  assert.equal(planned.status, 0, planned.err);
+  assert.equal(planned.out, 'Pushed build-plan version 2.\n');
   const next = { ...w, artifacts: fresh('artifacts') };
   fs.cpSync(w.store, next.artifacts, { recursive: true });
   next.inputs = startOf(w);

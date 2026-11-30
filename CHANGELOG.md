@@ -1560,6 +1560,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   space, and the path of the check, as `run targeted` composes it. A check whose `command`
   in the lock is other text, such as the same command with more shell text after it, is
   red and does not run. Before, `run locked` ran the `command` of the lock as written.
+- Only the workflow that writes the build plan, `plan-the-build`, may push one: the push
+  check of `build-plan` with `--inputs` stops a plan from a session of another workflow, or
+  of none in `qory.workflow.name`. Before, any session could push a build plan.
 - The push check of `acceptance-lock` also reads `build-plan`, and fails a lock with a
   `command` other than the `targeted` command of the build plan and the path of its check,
   and every lock when the store has no build plan or the plan has no `targeted` command.
