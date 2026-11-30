@@ -5573,7 +5573,12 @@ a plan with no targeted command, or a path that `run targeted` does not take, li
 With an id, the line "Commands to lock again: <ids>." comes before the last line, in both
 modes, and `write-acceptance-checks` locks again: with no criterion that changed, the
 session copies the newest lock as the draft, starts no agent, and runs `lock`, which
-writes each command from the build plan. The verb
+writes each command from the build plan. `changes` reads the newest build plan of the
+artifact folder of the session, and so does the check that `lock` runs on the draft; `lock`
+writes the commands from the build plan of `qory.start_artifacts` in the input file of
+`--inputs`, and the push check reads the store. qory takes the start artifacts of each
+session when the session starts, so a later session of the run reads the build plan that an
+earlier session pushed, and `changes` and `lock` read the same plan. The verb
 pulls both criteria versions in a run, so that a file in the artifact folder cannot change
 the diff, and exits 3 with "Report to a member: acceptance-lock was withdrawn..." when the
 acceptance lock is withdrawn. A record whose lock number or target differs from the

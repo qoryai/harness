@@ -730,6 +730,169 @@ test('in change mode, the skill passes the writer the changed Tests criteria onl
   says(drafting, 'Leave out the `checks` entry of each criterion on "Checks to drop:".');
 });
 
+// ---- Locking again with the commands of a newer build plan ---------------------------------
+
+const GUARD = require(path.join(CORE, 'hooks', 'tool-guard.cjs'));
+// A script of the hooks of a harness home whose modules are those of this repository: the
+// guard finds the checks script from it.
+const GUARD_SCRIPT = path.join(ROOT, 'hooks', 'tool-guard-claude.cjs');
+// The targeted command of the build plan that Plan the build pushes again in the run.
+const QUIET = 'node check-runner.cjs --quiet';
+
+// startOf returns an input file of a session whose qory.start_artifacts is a copy of the store
+// as it is, as qory takes the start artifacts of each session when the session starts.
+function startOf(w) {
+  const start = fresh('start');
+  fs.cpSync(w.store, start, { recursive: true });
+  const inputs = path.join(fresh('in'), 'inputs.json');
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {},
+    start_commits: [{ path: w.repo, commit: w.start }], start_artifacts: start } }));
+  return inputs;
+}
+
+// relocked returns a run of Build after its first lock. first is the input file of a session
+// that started before plan-the-build pushed build plan version 2, whose targeted command is
+// QUIET; next is a later session of write-acceptance-checks, with an artifact folder and start
+// artifacts that qory pulled after that push, and call runs its checks script.
+function relocked() {
+  const w = work();
+  const first = session(w);
+  begin(w, first);
+  writeChecks(w, first);
+  assert.equal(lockChecks(w, first).locked.status, 0);
+  const before = startOf(w);
+  const plan = PLAN.replace('| targeted | `node check-runner.cjs` |', `| targeted | \`${QUIET}\` |`);
+  assert.notEqual(plan, PLAN);
+  version(w.store, 'build-plan', 2, 'build-plan.md', plan);
+  listVersion(path.join(w.store, 'index.json'), 'build-plan', 2, first.run,
+    path.join(w.store, 'build-plan', 'main', 'v2', 'build-plan.md'));
+  const next = { ...w, artifacts: fresh('artifacts') };
+  fs.cpSync(w.store, next.artifacts, { recursive: true });
+  next.inputs = startOf(w);
+  return { w, first: before, next, call: session(next) };
+}
+
+// locks returns the number of versions of the lock in the store.
+const locks = (w) => fs.readdirSync(path.join(w.store, 'acceptance-lock', 'main')).length;
+
+test('changes and lock read the same build plan in a later session of the run', () => {
+  const { w, first, next, call } = relocked();
+  const listed = call('changes');
+  assert.equal(listed.status, 0, listed.out + listed.err);
+  assert.deepEqual(listed.lines, ['Commands to lock again: ac-1, ac-2.',
+    'No criterion changed since acceptance-lock version 1.']);
+  const draft = path.join(next.artifacts, 'acceptance-lock.json');
+  const copy = () => fs.copyFileSync(path.join(next.artifacts, 'acceptance-lock', 'main', 'v1',
+    'acceptance-lock.json'), draft);
+  // With the start artifacts of a session that started before the plan was pushed, lock
+  // writes the commands of build plan version 1, and the push check stops them.
+  // The stub prints every line of the push check, its last line too, where qory prints only
+  // the findings below its own line, so this call does not watch the first lines.
+  copy();
+  const stale = session(next, { firstLine: () => {} })('lock', draft, '--inputs', first);
+  assert.equal(stale.status, 1, stale.out);
+  assert.equal(stale.lines[0], 'Set the command of check 1 of acceptance-lock.json to the ' +
+    'targeted command and its path.');
+  assert.equal(stale.lines[1], `  With build plan version 2, the command is "${QUIET} ` +
+    'tests/lines.check.cjs", and the check has "node check-runner.cjs tests/lines.check.cjs".');
+  assert.equal(locks(w), 1);
+  // With the start artifacts of the later session, lock writes the commands that changes
+  // compared with, and the push passes.
+  copy();
+  const relock = call('lock', draft, '--inputs', next.inputs);
+  assert.equal(relock.status, 0, relock.out);
+  assert.equal(locks(w), 2);
+  assert.deepEqual(newest(w, 'acceptance-lock', 'acceptance-lock.json').checks
+    .map((check) => check.command), ['tests/lines.check.cjs', 'tests/header.check.cjs']
+    .map((file) => `${QUIET} ${file}`));
+  const after = call('changes');
+  assert.equal(after.status, 0, after.out + after.err);
+  assert.deepEqual(after.lines, ['No criterion changed since acceptance-lock version 2.']);
+});
+
+// guarded returns the answer of the tool guard to a call of tool with args by the main
+// session of next, in its checkout: null when the guard allows it.
+function guarded(next, call, tool, args) {
+  const env = { ...next.env, ARTIFACTS: next.artifacts, QORY_RUN_ID: call.run,
+    PATH: `${next.bin}${path.delimiter}${process.env.PATH}` };
+  return GUARD.decide({ env, root: next.repo, runFolder: next.artifacts, script: GUARD_SCRIPT,
+    locked: (args2) => GUARD.lockedFiles({ ...args2, artifacts: [next.artifacts],
+      plugin: PLUGIN }),
+    input: { session_id: 's-1', transcript_path: '/t.jsonl', cwd: next.repo,
+      permission_mode: 'dontAsk', hook_event_name: 'PreToolUse', tool_name: tool,
+      tool_input: args, tool_use_id: 'toolu_1' } });
+}
+
+// relockSession runs the session of "Commands to lock again" through the tool guard, with
+// edit as the change that the session makes to the copy of the newest lock, and returns the
+// call of lock and of the end check.
+function relockSession(next, call, edit = () => {}) {
+  const stored = path.join(next.artifacts, 'acceptance-lock', 'main', 'v1',
+    'acceptance-lock.json');
+  const draft = path.join(next.artifacts, 'acceptance-lock.json');
+  const shell = (command) => guarded(next, call, 'Bash', { command });
+  assert.equal(shell(`${SCRIPT} changes`), null);
+  assert.equal(guarded(next, call, 'Read', { file_path: stored }), null);
+  const doc = JSON.parse(fs.readFileSync(stored, 'utf8'));
+  edit(doc);
+  const content = JSON.stringify(doc, null, 2);
+  assert.equal(guarded(next, call, 'Write', { file_path: draft, content }), null);
+  fs.writeFileSync(draft, content);
+  assert.equal(shell(`${SCRIPT} lock ${draft} --inputs ${next.inputs}`), null);
+  const locked = call('lock', draft, '--inputs', next.inputs);
+  if (locked.status === 0) {
+    assert.equal(shell('qory run verdict passed'), null);
+    assert.equal(qory(next, call, 'run', 'verdict', 'passed').status, 0);
+  }
+  return { locked, ended: call('end', next.artifacts, '--inputs', next.inputs) };
+}
+
+test('a session locks again with the commands of a newer plan, past the tool guard and the end check', () => {
+  const { w, next, call } = relocked();
+  assert.deepEqual(call('changes').lines[0], 'Commands to lock again: ac-1, ac-2.');
+  const { locked, ended } = relockSession(next, call);
+  assert.equal(locked.status, 0, locked.out);
+  assert.equal(locks(w), 2);
+  assert.ok(logOf(w).includes('run verdict passed'), logOf(w));
+  assert.equal(ended.status, 0, ended.out);
+  assert.equal(ended.err, 'Checked the drafts and reports at the end: 0 findings.\n');
+  says(oneLine(section(WORKFLOW, 'Commands to lock again')), 'end with "No criterion ' +
+    'changed. The plan\'s test command changed, so the run locked the checks again with it."');
+});
+
+test('a session that locks again with a changed check or a dropped check is stopped', () => {
+  const ask = ['Ask a member to write the change in a request for changes.',
+    '  Then lock that version: acceptance-lock version 1 already locks criteria version 1.'];
+  // lock pushes nothing, the store keeps one lock, and the end check stops the session.
+  const stopped = (w, { locked, ended }) => {
+    assert.equal(locked.status, 1, locked.out);
+    assert.deepEqual(locked.lines, [...ask, 'Locked nothing: Checked acceptance-lock ' +
+      '(acceptance-lock.json): approval, schema, phrases; 1 finding.']);
+    assert.equal(locks(w), 1);
+    assert.ok(!logOf(w).includes('run verdict passed'), logOf(w));
+    assert.equal(ended.status, 1, ended.out);
+    assert.deepEqual(ended.lines, ['Fix the 1 finding of the acceptance-lock draft in the ' +
+      'lines after this one:', '  The acceptance-lock draft has 1 file: acceptance-lock.json.',
+    ...ask]);
+  };
+  // The guard denies a write of a locked check. A check whose bytes change anyway gets a new
+  // sha256 from lock, which makes the lock more than the newest lock with other commands.
+  {
+    const { w, next, call } = relocked();
+    const check = path.join(next.repo, 'tests', 'lines.check.cjs');
+    const denied = guarded(next, call, 'Write', { file_path: check, content: 'changed\n' });
+    assert.equal(String(denied).split('\n')[0], 'Leave the locked file as it is: ' +
+      'acceptance-lock version 1 locks it.');
+    fs.writeFileSync(check, `${CHECK_1}// changed\n`);
+    stopped(w, relockSession(next, call));
+  }
+  // A copy of the newest lock that drops a check.
+  {
+    const { w, next, call } = relocked();
+    stopped(w, relockSession(next, call, (doc) => { doc.checks.pop(); }));
+  }
+});
+
 // ---- The lock refusal ----------------------------------------------------------------------
 
 test('lock refuses a lock with no check of a criterion planned as Tests, and names it', () => {
