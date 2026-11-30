@@ -135,27 +135,28 @@ thirty-two agents and the settings for a run of those workflows:
   the process, and the artifact types that its workspaces use. The process has the stages
   Explore, Shape, Build, Verify and Release. Explore runs `explore-a-ticket` once per run,
   with no loop, and needs a `proposal`. Explore's gate offers the tracks `standard` and
-  `fast-track`, which `tracks` of the process declares. Shape runs `shape-a-ticket` once
-  per run, with no loop, and needs a `spec` and `acceptance-criteria`. Build runs its
-  workflows as sessions of one run (`shared_run: true`): `plan-the-build`, then
-  `write-acceptance-checks`, each with no condition, then a loop of at most 3 rounds of
-  `implement-changes` and `review-changes`. Each of the first two ends `passed` and pushes
-  nothing when the last line of `checks.cjs changes` starts with "No criterion changed
-  since". Build needs a `pull-request` and a `build-report`, and its gate has the kind
-  `none`, so Qory Apiary records the stage's approval with no member after a clean review,
-  or with the member who accepts an escalation. Verify runs `capture-demos`, when the work
-  item has `demo-scenarios`, then `verify-a-ticket`, in one run, and needs a
+  `fast-track`, which `tracks` of the process declares. Shape runs `shape-a-ticket` once per
+  run, with no loop, and needs a `spec` and `acceptance-criteria`. Build runs its workflows
+  as sessions of one run (`shared_run: true`): `plan-the-build`, then
+  `write-acceptance-checks`, each held back only on the fast track, then a loop of at most 3
+  rounds of `implement-changes` and `review-changes`. Each of the first two ends `passed`
+  and pushes nothing when the last line of `checks.cjs changes` starts with "No criterion
+  changed since". Build needs a `pull-request` and a `build-report`, and its gate has the
+  kind `none`, so Qory Apiary records the stage's approval with no member after a clean
+  review, or with the member who accepts an escalation. Verify runs `capture-demos`, when
+  the work item has `demo-scenarios`, then `verify-a-ticket`, in one run, and needs a
   `verification`. Release runs no workflow. Every workflow runs on `machine: default`, the
   instance's default machine type.
 
   A work item on the fast track passes over Shape. Build does not wait for the `spec` and
-  the `acceptance-criteria` there, and runs a loop of at most 2 rounds of
-  `make-a-small-change` and `review-a-small-change` in place of the standard loop. Verify
-  does not wait for those two inputs either, does not run `verify-a-ticket` and needs no
-  `verification`. With no `demo-scenarios`, which Shape makes, it runs no workflow: the
-  stage waits at its gate, where a member approves the change from the draft pull
-  request. Request changes there returns the work item to Build, whose loop of the small
-  change runs again with the member's note.
+  the `acceptance-criteria` there, runs neither `plan-the-build` nor
+  `write-acceptance-checks`, and runs a loop of at most 2 rounds of `make-a-small-change`
+  and `review-a-small-change` in place of the standard loop. Verify does not wait for those
+  two inputs either, does not run `verify-a-ticket` and needs no `verification`. With no
+  `demo-scenarios`, which Shape makes, it runs no workflow: the stage waits at its gate,
+  where a member approves the change from the draft pull request. Request changes there
+  returns the work item to Build, whose loop of the small change runs again with the
+  member's note.
 - `workflow-explore-a-ticket`: orchestrate the exploration of one ticket. The workflow
   requires subagents: the session runs `qory` commands, the versions and checks scripts of
   `running-a-workflow` and, for files, the read forms of `run-artifacts`, starts agents,

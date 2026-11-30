@@ -1231,8 +1231,8 @@ test('process.yaml has no submit step, lists pull-request as an output of Build'
 // is not waited for while the condition holds it back, so Build starts on a work item that
 // passed over Shape. A loop takes its condition beside the key loop, never inside it. The two
 // loops are in one sequence, and the track decides which one runs. plan-the-build and
-// write-acceptance-checks keep their when alone, because an item with when and unless is
-// refused: with no version of the criteria, they are passed over.
+// write-acceptance-checks have unless on the track and no other condition, because an item
+// with when and unless is refused.
 test('process.yaml runs Build as one shared run, with one loop for each track and the gate none', () => {
   const yaml = fs.readFileSync(PROCESS, 'utf8');
   const from = yaml.indexOf('    - id: st_6ns22c4pav\n');
@@ -1247,7 +1247,9 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
     '        - type: demo-scenarios', '          required: false',
     '      sequence:',
     '        - workflow: plan-the-build',
+    '          unless: {track: fast-track}',
     '        - workflow: write-acceptance-checks',
+    '          unless: {track: fast-track}',
     '        - loop:',
     '            rounds: 3',
     '            body:',
@@ -1284,6 +1286,8 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
   const offer = yaml.indexOf(
     '\n      gate: {kind: person, approvers: members, tracks: [standard, fast-track]}\n');
   assert.ok(offer > 0 && offer < yaml.indexOf('\n    - id: st_6ns22c4pav\n'));
+  assert.deepEqual(stageOf('Build').sequence.slice(0, 2), ['plan-the-build',
+    'write-acceptance-checks'].map((workflow) => ({ workflow, unless: { track: 'fast-track' } })));
   assert.deepEqual(stageOf('Build').sequence.slice(2).map((entry) => [Object.keys(entry),
     Object.keys(entry.loop), entry.unless || entry.when]), [
     [['loop', 'unless'], ['rounds', 'body'], { track: 'fast-track' }],
@@ -1329,10 +1333,11 @@ const PLANNED = ['plan-the-build', 'write-acceptance-checks'];
 // the build ledger. An entry with a condition on the criteria would not start on a run that
 // has work for it and no new version of the criteria: a new version of the spec on a work
 // item with no acceptance lock, whose `spec.md` is a file of the step `plan`.
-test('Build on a qory stub: the plan and the checks have no condition, before the loop', () => {
+test('Build on a qory stub: the plan and the checks have no condition on the criteria, before the loop', () => {
   const build = stageOf('Build');
-  assert.deepEqual(build.sequence.slice(0, 2), PLANNED.map((workflow) => ({ workflow })));
-  assert.deepEqual(Object.keys(build.sequence[2]), ['loop']);
+  assert.deepEqual(build.sequence.slice(0, 2), PLANNED.map((workflow) =>
+    ({ workflow, unless: { track: 'fast-track' } })));
+  assert.deepEqual(Object.keys(build.sequence[2]), ['loop', 'unless']);
   const item = shaped();
   assert.deepEqual(runsOf(runStage(build, item, buildStub())), [...PLANNED, ...ROUND(1)]);
   // Build again on the same criteria, as after a return from Verify: neither entry is passed
@@ -1397,7 +1402,7 @@ const SMALL = (n) => [`make-a-small-change ${n}`, `review-a-small-change ${n}`];
 test('Build on a qory stub: on the fast track only the loop of the small change runs, at most 2 rounds', () => {
   const build = stageOf('Build');
   // Build does not wait for the spec and the criteria, and the plan and the checks are passed
-  // over, because no version of the criteria exists.
+  // over by their unless on the track.
   const clean = runStage(build, fast(), buildStub());
   assert.deepEqual(runsOf(clean), SMALL(1));
   assert.deepEqual([clean.end, clean.automatic], ['approved', true]);
@@ -1435,10 +1440,10 @@ test('Build on a qory stub: the standard track and a work item with no track run
     assert.deepEqual([gap.end, gap.cause, gap.gaps], ['escalated', 'round_limit',
       ['build-report']], track);
   }
-  // If a work item on the fast track has criteria, the plan and the checks still run before
-  // the loop of the small change: their entries have when alone.
+  // A work item on the fast track runs neither the plan nor the checks, also when it has
+  // criteria: the track holds both entries back, whatever the work item has.
   const moved = fast({ proposal: 1, spec: 1, 'acceptance-criteria': 1 });
-  assert.deepEqual(runsOf(runStage(build, moved, buildStub())), [...PLANNED, ...SMALL(1)]);
+  assert.deepEqual(runsOf(runStage(build, moved, buildStub())), SMALL(1));
 });
 
 test('Verify on a qory stub: on the fast track verify-a-ticket does not run, and the stage waits at its gate', () => {
@@ -1504,11 +1509,12 @@ test('Request changes at Verify\'s gate on the fast track runs make-a-small-chan
   // no return for it.
   assert.equal(requestChanges(verify), build.id);
   assert.deepEqual(item.returns, {});
-  // Build starts at its first entry: the plan and the checks are passed over again, and the
-  // loop of the small change runs from round 1. Its session reads the member's note in
-  // `work-item show` (scripts/make-a-small-change.test.js).
+  // Build starts at its first entry: the plan and the checks are passed over again by their
+  // unless on the track, and the loop of the small change runs from round 1. Its session
+  // reads the member's note in `work-item show` (scripts/make-a-small-change.test.js).
   const again = runStage(build, item, buildStub());
   assert.deepEqual([runsOf(again), again.end], [SMALL(1), 'approved']);
+  for (const workflow of PLANNED) assert.ok(!runsOf(again).includes(workflow), workflow);
   assert.equal(runStage(verify, item, () => ({})).end, 'at_gate');
 });
 

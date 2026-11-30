@@ -58,9 +58,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     item that passed over Shape.
   - Build's loop of `implement-changes` and `review-changes` has `unless`. A second loop has
     `when`: at most 2 rounds of `make-a-small-change` and `review-a-small-change`.
-    `plan-the-build` and `write-acceptance-checks` keep `when: {input: acceptance-criteria,
-    changed: true}` alone, and are passed over while the work item has no acceptance
-    criteria.
+    `plan-the-build` and `write-acceptance-checks` have `unless`, so a fast-track Build
+    runs neither, also after Request changes at Verify's gate.
   - Verify's inputs `spec` and `acceptance-criteria`, its entry `verify-a-ticket` and its
     output `verification` have `unless`. On a work item that passed over Shape, Verify then
     runs no workflow and waits at its gate, where a member approves the change from the
@@ -73,20 +72,21 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   product does as a `blocking` finding whose `point` starts with `Not a fast-track change:`.
 - In `make-a-small-change`, `software-developer` takes the exact change in `## Track` of the
   approved proposal as the approved plan, changes only the files that the line or a note of
-  a member lists, and runs only `run lint` and `run build`. `submission-writer` reads the proposal in place of
-  the build plan there, as the section "The fast track" of `writing-submissions` lists.
+  a member lists, and runs only `run lint` and `run build`. `submission-writer` reads the
+  proposal in place of the build plan there, as the section "The fast track" of
+  `writing-submissions` lists.
 - Build's stage in the `process.yaml` of `software-factory` runs its workflows as sessions
   of one run (`shared_run: true`): `plan-the-build`, then `write-acceptance-checks`, each
-  with no condition, then a loop of at most 3 rounds of `implement-changes` and
-  `review-changes`. Each of the first two ends `passed` and pushes nothing when no criterion
-  changed since the newest acceptance lock. Build needs a `proposal`, a `spec` and
-  `acceptance-criteria`, and reads `demo-scenarios` when they exist. Its outputs are
-  `pull-request` and `build-report`, both required, and `questions`, `build-plan`,
-  `acceptance-lock`, `build-ledger` and `demo-script`, which are optional. Its gate has the
-  kind `none`, so Qory Apiary records the stage's approval with no member after a clean
-  review, or with the member who accepts an escalation, and the draft pull request opens
-  after that approval. `artifact_types` lists `questions` by its name. The descriptions of
-  the template, of Build and of Release say so.
+  with no condition but `unless: {track: fast-track}`, then a loop of at most 3 rounds of
+  `implement-changes` and `review-changes`. Each of the first two ends `passed` and pushes
+  nothing when no criterion changed since the newest acceptance lock. Build needs a
+  `proposal`, a `spec` and `acceptance-criteria`, and reads `demo-scenarios` when they
+  exist. Its outputs are `pull-request` and `build-report`, both required, and `questions`,
+  `build-plan`, `acceptance-lock`, `build-ledger` and `demo-script`, which are optional. Its
+  gate has the kind `none`, so Qory Apiary records the stage's approval with no member after
+  a clean review, or with the member who accepts an escalation, and the draft pull request
+  opens after that approval. `artifact_types` lists `questions` by its name. The
+  descriptions of the template, of Build and of Release say so.
 - Reviewers, the builder and Verify work on one list of findings of the work item, which
   Qory Apiary keeps. Each finding has an id `f<n>`. Run **Update from harness** in each
   workspace: Qory Apiary checks a pushed build ledger against the schema that it stored, and

@@ -5672,7 +5672,8 @@ template that a software-factory workspace starts with. The file sets these keys
   reads `demo-scenarios` when they exist. `demo-scenarios` is an optional input because
   `implement-changes` reads the approved scenarios, and a stage reads approved versions only
   of its `inputs`. Build runs `plan-the-build`, then `write-acceptance-checks`, each with
-  no `when`: Qory Apiary passes over neither entry. Each session runs
+  no `when` and with `unless: {track: fast-track}`: on the standard track Qory Apiary passes
+  over neither entry. Each session runs
   `checks.cjs changes` after `resume`, as "The verb changes and change mode" lists. When its
   last line is "No criterion changed since acceptance-lock version <N>.", the session ends
   `passed` and pushes nothing. After those two entries, Build runs a loop of at most 3
@@ -5739,11 +5740,10 @@ condition because Explore's gate offers it:
   condition of a loop is a key of its entry, beside `loop`. A clean review leaves the loop,
   and a second review with a blocking finding open ends the stage with `round_limit`, for
   a member.
-- `plan-the-build` and `write-acceptance-checks` have no track condition, because Qory
-  Apiary takes one condition on an entry, and both have `when: {input:
-  acceptance-criteria, changed: true}`. With no version of the acceptance criteria, both
-  are passed over. If a work item on the fast track has acceptance criteria, both run
-  before the loop of the small change.
+- `plan-the-build` and `write-acceptance-checks` have `unless`, their one condition. A
+  fast-track Build runs neither, also when the work item has acceptance criteria, and also
+  after Request changes at Verify's gate. `make-a-small-change` is then the first session
+  that reads a member's note.
 - When no run stored a required output of Build, Qory Apiary runs another round of the
   last loop that no condition passes over: the loop of the track.
 - Request changes at Verify's gate returns the work item to Build's first entry, because
