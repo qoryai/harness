@@ -327,7 +327,7 @@ Write one table with the columns `Kind`, `Command`, `Test files`, `Result file`,
 - **Command:** a command that the code explorer's report, a file or a module line shows.
   For `lint` and `build` with no such command, write `none` in Command and in the three
   cells after it, and the reason in Source, such as "The repository has no linter." Never
-  write `none` in `full`, or a command that no report, no file and no module line shows.
+  write `none` in `full`. Never write a command that no report, file or module line shows.
 - **Source:** where the command comes from, in one of three forms: `repository: <file>`,
   when a file of the repository declares it; `module: <name>`, when a module line offers
   it; or `found: <file>:<line>`, the file and line that state it.
