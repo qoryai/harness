@@ -345,14 +345,17 @@ function changes() {
 test('the pattern of add takes a registry name with a version and refuses other sources', () => {
   const { argumentProblem } = changes();
   const add = { module: 'pnpm', row: readJson(path.join(MODULES, 'pnpm/change-commands.json'))[0] };
-  for (const one of ['react', 'react@19', 'react@^19.1.0', '@types/node', '@types/node@~22.5',
-    'zod@latest', 'next@15.0.0-canary.3', 'lodash.merge', 'x@1.x', 'a@>=1.2', 'a@^1||^2',
-    'drizzle-kit@*']) {
+  for (const one of ['zod', 'zod@3.23.8', '@scope/pkg@^1.2.0', 'react@latest', 'react@^19.1.0',
+    '@types/node', '@types/node@~22.5', 'next@15.0.0-canary.3', 'lodash.merge', 'x@1.x',
+    'a@>=1.2', 'a@^1||^2', 'drizzle-kit@*']) {
     assert.equal(argumentProblem(add, [one], []), null, one);
   }
   assert.equal(argumentProblem(add, ['a', 'b', 'c', 'd', 'e'], []), null);
-  for (const one of ['user/repo', 'github:user/repo', 'git+ssh://git@example.com/a/b.git',
-    'https://registry.example/a.tgz', 'file:../a', 'link:../a', 'workspace:*', 'a@workspace:*',
+  // One of each other source: a URL, git, a git host, the short form of a git host, file:,
+  // link:, workspace:, an alias and a path; then more ways to write them.
+  for (const one of ['http://registry.example/a', 'https://registry.example/a.tgz',
+    'git://example.com/a/b.git', 'git+ssh://git@example.com/a/b.git', 'git+https://example.com/a',
+    'github:user/repo', 'user/repo', 'file:../a', 'link:../a', 'workspace:*', 'a@workspace:*',
     'alias@npm:react', './pkg', '../pkg', '/abs/pkg', '~/pkg', 'pkg.tgz', 'pkg.tar',
     'a@1.0.0.tgz', 'a@./x', 'a@.1', 'a@user/repo', 'a@1.0 <2', 'c:pkg', 'React', '@scope',
     '@scope/', 'a@', 'a'.repeat(251)]) {
