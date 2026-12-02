@@ -31,7 +31,9 @@ lists. A deliverable whose criteria did not change keeps its id. A deliverable t
 change in its Change, Criteria, Files or Check gets a new id, the next unused number above
 the highest id in the newest `build-plan`, so that two changed deliverables get two ids,
 and keeps its place in the table. Build builds each id once, so
-a changed deliverable that keeps its id is not built again.
+a changed deliverable that keeps its id is not built again. In a change by
+`implement-changes`, a path added to the Files of a row that is not built keeps the id, as
+"A change to the build plan" lists.
 
 ## The sections
 

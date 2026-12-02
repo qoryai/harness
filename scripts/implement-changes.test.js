@@ -704,6 +704,33 @@ function session(w, earlier, number) {
   return call;
 }
 
+// screens runs `checks.cjs screens --inputs <inputs> --plan` of w, as the session runs it, from
+// a harness home with the modules of the repository and, with rules, a module whose
+// surface-rules.json is rules.
+function screens(w, env, rules) {
+  const home = fresh('home-screens');
+  fs.mkdirSync(path.join(home, 'modules'));
+  for (const module of ['core', 'software-factory']) {
+    fs.symlinkSync(path.join(MODULES, module), path.join(home, 'modules', module));
+  }
+  if (rules) {
+    fs.mkdirSync(path.join(home, 'modules', 'example-web'));
+    fs.writeFileSync(path.join(home, 'modules', 'example-web', 'surface-rules.json'),
+      JSON.stringify(rules));
+  }
+  let out = '';
+  let err = '';
+  const first = watch();
+  const status = main(['screens', '--inputs', w.inputs, '--plan'], {
+    cwd: w.repo, artifacts: [w.artifacts], env, plugin: path.join(home, 'modules', 'core'),
+    out: { write: (text) => { out += text; } },
+    err: { write: (text) => { err += text; } },
+    firstLine: first.firstLine,
+  });
+  first.check(status, err);
+  return { status, out, err };
+}
+
 // qory runs a command of the stub, as the session runs `<qory> ...`.
 function qory(w, call, ...argv) {
   const ran = childProcess.spawnSync(w.qory, argv, { cwd: w.repo, encoding: 'utf8',
@@ -1453,6 +1480,45 @@ test('the session fixes a finding of open-findings.json in the inputs folder', (
     reason: 'The export writes one line per order.' }]);
 });
 
+test('a fix of a non-blocking finding that needs a change to the build plan fails, and the ' +
+  'session goes on with the next step and changes no plan', () => {
+  inOrder(section(WORKFLOW, 'A change to the build plan'), '1. Run `step end <id> failed',
+    '2. When the step fixes a finding that counts as `non-blocking`, change no plan, and go ' +
+      'on with the next step: the finding stays open.');
+  const w = work();
+  const call = session(w);
+  lockFirst(w, call);
+  assert.equal(call('resume').status, 0);
+  const file = path.join(path.dirname(w.inputs), 'open-findings.json');
+  const finding = (id, line) => ({ id, stage: 'review', severity: 'non-blocking',
+    source: { kind: 'reviewer', name: 'code-reviewer' }, state: 'open', quote: 'id',
+    problem: 'The header is not in a shared file.', fix: 'Move the header to src/csv.cjs.',
+    proof: 'AC-2, "The export starts with a header line"', point: 'The header is inline.',
+    file: 'src/orders.cjs', line });
+  fs.writeFileSync(file, JSON.stringify({ round: 2, findings: [finding('f3', 2),
+    finding('f4', 3)] }));
+  const begun = call('step', 'begin', 'fix:f3', 'implement-changes', '--inputs', w.inputs,
+    ...stepFiles(w), file);
+  assert.equal(begun.status, 0, begun.out);
+  const blocked = report(w, 'software-developer', 'Blocked: needs a change to the build ' +
+    'plan: the header needs `src/csv.cjs`, which no Files cell lists.\nblocked\n');
+  assert.equal(call('report', 'software-developer', blocked).status, 0);
+  assert.equal(call('step', 'end', 'fix:f3', 'failed', '--report', blocked, '--attempt',
+    DEVELOPER).status, 0);
+  // The row has the severity of open-findings.json, so the review session leaves it out.
+  const failed = newest(w, 'build-ledger', 'build-ledger.json').steps.at(-1);
+  assert.deepEqual([failed.id, failed.state, failed.severity],
+    ['fix:f3', 'failed', 'non-blocking']);
+  // The next step begins, and the session starts no step plan.
+  const next = call('step', 'begin', 'fix:f4', 'implement-changes', '--inputs', w.inputs,
+    ...stepFiles(w), file);
+  assert.equal(next.status, 0, next.out);
+  assert.match(next.lines.at(-1), /^Run fix:f4 as pass 1: start its agent/);
+  const rows = newest(w, 'build-ledger', 'build-ledger.json').steps;
+  assert.deepEqual(rows.filter((row) => row.id === 'plan'), []);
+  assert.equal(fs.existsSync(path.join(w.store, 'build-plan/main/v2')), false);
+});
+
 test('a writer\'s stop on the build plan changes the plan for the next round, with no point',
   () => {
   const change = section(WORKFLOW, 'A change to the build plan');
@@ -1506,6 +1572,15 @@ test('a writer\'s stop on the build plan changes the plan for the next round, wi
   fs.writeFileSync(file, draft);
   const checked = call('check', 'build-plan', '--inputs', w.inputs, file);
   assert.equal(checked.status, 0, checked.out + checked.err);
+  // screens --plan reads the draft at the top of the artifact folder. With no module that
+  // lists screens, it passes. When a module maps src/csv.cjs to a screen, the added path
+  // needs a demo criterion, and no criterion has one, so it exits 1 and nothing is pushed.
+  assert.equal(screens(w, call.env, null).status, 0);
+  const screen = screens(w, call.env, { rules: [{ glob: 'src/csv.cjs',
+    surface: 'browser-screens' }], screens: ['browser-screens'] });
+  assert.equal(screen.status, 1, screen.out);
+  assert.equal(screen.out.split('\n')[0],
+    'needs a demo criterion for a screen change: src/csv.cjs');
   // A changed command of the Commands table fails the check: it keeps the version before it.
   const commands = draft.replace('| full | `node check-runner.cjs` |',
     '| full | `node check-runner.cjs --all` |');

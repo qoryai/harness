@@ -88,7 +88,8 @@ table; and the characters of the text. Judge the rest of the check list.
   read.
 - The `serve` row and the `App address:` line go together.
 - A deliverable that differs from the row of its id in the newest `build-plan` version has
-  a new id.
+  a new id, except a path that `implement-changes` adds to the Files of a row that is not
+  built.
 - The plan has no code and no secret. Each change and each file is one that a criterion or
   the explorer's report calls for.
 - Each finding has its three marks, and is plain text with no backticks and no asterisks.

@@ -1986,9 +1986,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `non-blocking`, from the `open-findings.json` beside the input file. `built` and the
   ledger check of `review-changes` leave out a failed non-blocking fix whose report needs a
   change to the build plan.
-- The sections "More than 7 deliverables" and "More than a member allowed" move unchanged
-  from `workflow-plan-the-build` to `running-a-software-workflow`, which
-  `implement-changes` loads too. `planning-builds` has the section "A change to the build
+- The sections "More than 7 deliverables" and "More than a member allowed" move from
+  `workflow-plan-the-build` to `running-a-software-workflow`, which `implement-changes`
+  loads too. Their text is the same, except that they name `questions-writer` with no
+  `${qory:...}`: a compose writes a skill with one as a folder of links, and the checks
+  script refuses the checks of such a folder. `planning-builds` has the section "A change to the build
   plan", and `checking-build-plans` reads a plan change against the writer's report.
 
 - Build's stage in the `process.yaml` of `software-factory` lists `feedback` as an optional

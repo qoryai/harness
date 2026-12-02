@@ -65,7 +65,7 @@ yourself, start no reviewer, and push no build plan.
    `- none`, start the planner once more with the line "Working folder: read" and the lines
    of the check quoted, and tell it to change nothing but that list.
 2. Run `step end plan failed`, as "The build ledger" lists, with the planner's last report.
-3. Start ${qory:agents/questions-writer} as "Points" of `running-a-workflow` lists, with the
+3. Start `questions-writer` as "Points" of `running-a-workflow` lists, with the
    line "Working folder: read", for one `answer` point, with `none` as the list "Decided",
    and this one item under "What only a person can settle":
 
@@ -130,7 +130,7 @@ steps in place of its steps 3 and 4:
    newer of the two, as `2026-11-16`: the date of the feedback or the answer that led to
    this plan. When neither note has an `at` that starts with `YYYY-MM-DD`, push nothing
    and end the run as "Failures" of `running-a-workflow` lists.
-2. Start ${qory:agents/questions-writer} as in step 3 of "More than 7 deliverables", with
+2. Start `questions-writer` as in step 3 of "More than 7 deliverables", with
    the line "Working folder: read" and with this one item under "What only a person can
    settle", and with `<k>` set to `<m>` and `<j>` set to `<n>` minus `<m>` in the rules
    there, where "7" stands for `<m>`:

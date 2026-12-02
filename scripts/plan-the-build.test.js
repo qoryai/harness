@@ -1084,9 +1084,13 @@ test('the two sections on more than 7 deliverables are in running-a-software-wor
   'unchanged', () => {
   const text = MORE.slice(MORE.indexOf('## More than 7 deliverables\n'),
     MORE.indexOf('## Checks per type\n'));
-  // The SHA-256 of the two sections as workflow-plan-the-build had them.
+  // The SHA-256 of the two sections as workflow-plan-the-build had them, with each
+  // `${qory:agents/questions-writer}` written as `questions-writer`.
   assert.equal(require('node:crypto').createHash('sha256').update(text).digest('hex'),
-    '572ef3d734ccd5b7ad587829df458d4526a3164406734000c98caeb82e18be59');
+    'a22a0b87647c8f4afc09dc668fbc2ccd51a1b7ddb44fa653f19ca4fda071b869');
+  // The skill has no ${qory:...}: a compose writes a skill with one as a folder of links to
+  // its files, and the checks script refuses the checks of a folder with a link.
+  assert.doesNotMatch(MORE, /\$\{qory:/);
   const plan = skill('workflow-plan-the-build');
   assert.doesNotMatch(plan, /^## More than/m);
   assert.ok(plan.replace(/\s+/g, ' ').includes('do "More than 7 deliverables" of ' +
