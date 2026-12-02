@@ -4841,9 +4841,9 @@ verdict, because the review session judges the round. In this order:
    of them, which reads the `serve` row and the App address of the approved proposal, and
    pushes the pictures with `<qory> artifact push screenshot --name pages
    <folder>/.film/pages/pages-*.png`. One `screenshot` version has at most 10 files in Qory
-   Apiary, and each page has 3 pictures, so the developer lists at most 3 pages. A push that
-   exits with 4 is not tried again; after a third push that fails, the session removes
-   `.film/pages/`. A change with no screen file takes no picture. No exit of
+   Apiary, and each page has 3 pictures, so the developer lists at most 3 pages. After a
+   push that exits with 4, which is not tried again, or a third push that fails, the
+   session removes `.film/pages/`. A change with no screen file takes no picture. No exit of
    `screens`, `film pages` or the push ends the run or fails the step: a change that shows
    on a screen does not stop the fast track. For each picture that is not taken, the
    session writes the reason in its output, such as "The run took no picture of the
@@ -5395,10 +5395,11 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     which `report-build --fast` reads. There it exits 3 with "Add a serve row with a command
     to ## Commands of the proposal, then get it approved." when the proposal has no `serve`
     command, and with "Add the line "App address: <url>" to ## Commands of the proposal,
-    then get it approved." when it has no http or https address. On both tracks, after the
-    run, it puts back each path of the checkout that the app changed, as `git status`
+    then get it approved." when it has no http or https address. On the fast track, after
+    the run, it puts back each path of the checkout that the app changed, as `git status`
     compares it before and after the run: a changed file gets its content again, a new file
-    goes, and the call prints "Restored <n> paths that the app changed: <paths>." The
+    goes, and the call prints "Restored <n> paths that the app changed: <paths>.", with at
+    most 5 paths: on a failure in the finding after the fix, else before the last line. The
     artifact folder and `.qory` are left as they are. A path starts with `/` and is a page
     under the `App address:`, by the rule of `demo check`; otherwise the call exits 1 with
     "Open only pages under <App address>, as paths that start with /." and takes no picture.
@@ -5854,7 +5855,8 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     whose pictures exist at each width, such as "Check the pictures of the changed page
     /orders at 360, 768 and 1280 pixels wide." With no such file, or a page with a picture
     missing, there is no line for it, and neither is there for a line that the check of the
-    report refuses, such as one with a path of the machine or a link. The report of `--escalate` has the same lines;
+    report refuses, such as one with a path of the machine or a link. The report of
+    `--escalate` has the same lines;
   - `## Not run`: the three fixed lines "Shape: a member picked the Fast track in Explore,
     for a change that is <kind>.", "The build plan and the acceptance checks: the checks of
     the kind replace them." and "Verify's run: a member approves the change from the draft.";

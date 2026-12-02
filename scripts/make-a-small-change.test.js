@@ -288,7 +288,8 @@ test('a change that shows on a screen never stops the run, and the session takes
     'changed while it ran.',
     '<qory> artifact push screenshot --name pages <folder>/.film/pages/pages-*.png',
     'When the push exits with 4, the check refused the pictures: push them no more. With any ' +
-    'other exit than 0, push again, at most twice more.',
+    'other exit than 0, push again, at most twice more. After a push that exits with 4, or a ' +
+    'third push that fails, remove the folder `<folder>/.film/pages/`',
     'remove the folder `<folder>/.film/pages/`, so that the build report lists no picture');
   // Each picture that is not taken has its reason in the output of the session.
   for (const line of ['"The run took no picture of the changed pages: " and the last line of ' +
@@ -1313,7 +1314,8 @@ function screenPlugin(screen) {
 // PAGES_RUNNER takes the place of the runner of film pages: it starts no app and no browser,
 // and writes a small file for each picture that the runner names, at each width of the capture.
 // As an app may do, it writes in the checkout: a new dev.log, a changed README.md, and a
-// change to locales/en.json, which the developer changed before.
+// change to locales/en.json, which the developer changed before. The page /broken fails to
+// load, so the run fails in its step.
 const PAGES_RUNNER = path.join(tmp, 'pages-runner.cjs');
 fs.writeFileSync(PAGES_RUNNER, `const fs = require('fs');
 const spec = JSON.parse(fs.readFileSync(0, 'utf8'));
@@ -1325,7 +1327,11 @@ const { capture, steps } = spec.runs[0];
 const files = steps.flatMap((step, at) => capture.widths.map((width) =>
   'pages-' + (at + 1) + '-' + width + '.png'));
 for (const file of files) fs.writeFileSync(capture.dir + '/' + file, 'png');
-const run = { ok: true, step: null, why: null, outside: null, capture: { kind: 'pages', files } };
+const broken = steps.findIndex((step) => JSON.stringify(step).includes('/broken'));
+const run = broken < 0
+  ? { ok: true, step: null, why: null, outside: null, capture: { kind: 'pages', files } }
+  : { ok: false, step: broken + 1, why: 'action 1 (open /broken) failed: no page',
+    outside: null };
 fs.writeFileSync(spec.resultFile, JSON.stringify({ app: { started: true, ran: true, why: null },
   signIns: [], runs: [run], unfinished: null }) + '\\n', { flag: 'wx' });
 `);
@@ -1429,6 +1435,16 @@ test('a fast-track change with a screen file: the session takes pictures of its 
     '1280 pixels wide.']);
   fs.writeFileSync(listed, '{"paths": [');
   assert.deepEqual(lines(), []);
+  // A run that fails prints the fix first, and the paths that it put back in the finding.
+  const failed = call('film', 'pages', '/broken', ...I(w));
+  assert.equal(failed.status, 1, failed.out + failed.err);
+  assert.equal(failed.lines[0], 'Check step 1 against the app, then run film pages again.');
+  assert.deepEqual(failed.lines.slice(-2).map((line) => line.trim()), ['Restored 3 paths ' +
+    'that the app changed: ' +
+    '"README.md", "dev.log", "locales/en.json".', 'Stored no pictures of pages: it failed in ' +
+    'step 1.']);
+  assert.equal(fs.existsSync(path.join(w.repo, 'dev.log')), false);
+  assert.equal(read(w.repo, 'README.md'), 'The shop.\n');
 });
 
 test('a session that takes no picture lists none, also with pictures that an earlier ' +
@@ -1440,7 +1456,9 @@ test('a session that takes no picture lists none, also with pictures that an ear
   assert.equal(begin(w, call).status, 0);
   const stale = path.join(w.artifacts, '.film', 'pages');
   fs.mkdirSync(stale, { recursive: true });
-  for (const width of PAGE_WIDTHS) fs.writeFileSync(path.join(stale, `pages-1-${width}.png`), 'png');
+  for (const width of PAGE_WIDTHS) {
+    fs.writeFileSync(path.join(stale, `pages-1-${width}.png`), 'png');
+  }
   fs.writeFileSync(path.join(stale, 'pages.json'), JSON.stringify({ paths: ['/orders'] }));
   const written = changed(w, call, LABELS, '/orders');
   assert.equal(pictures(w, call, '/orders').screens.status, 0);
@@ -1552,8 +1570,8 @@ test('the type screenshot accepts the pictures of pages, and still checks those 
   const many = check(...most);
   assert.equal(many.status, 1, many.out);
   assert.match(many.out, new RegExp(`Give the screenshot version the pictures of at most ` +
-    `${MOST_PAGES} pages\\.\\s+A version has at most ${SCREENSHOT_MOST_FILES} files, and each page ` +
-    `has ${PAGE_WIDTHS.length} pictures\\. The version has page ${MOST_PAGES + 1}\\.`));
+    `${MOST_PAGES} pages\\.\\s+A version has at most ${SCREENSHOT_MOST_FILES} files, and ` +
+    `each page has ${PAGE_WIDTHS.length} pictures\\. The version has page ${MOST_PAGES + 1}\\.`));
   // The pictures of a scenario still need its demo script, and a name of no form is refused.
   const scenario = check('scenario-1-step-1.png');
   assert.equal(scenario.status, 1, scenario.out);

@@ -208,9 +208,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   at most 10 files in Qory Apiary. The session first removes `.film/pages/`, so that the
   report lists only the pictures of that session, and a line that the check of the report
   refuses, such as one with a path of the machine or a link, is left out.
-- `film pages` puts back each path of the checkout that the app changed while it ran, on
-  both tracks, and prints "Restored <n> paths that the app changed: <paths>.", so that a
-  file that the app writes, such as a log, goes into no commit of the run.
+- On the fast track, `film pages` puts back each path of the checkout that the app changed
+  while it ran, and prints "Restored <n> paths that the app changed: <paths>." after the
+  fix of a failure, so that a file that the app writes, such as a log, goes into no commit of
+  the run.
 - The fast-track proposal may have a `serve` row in `## Commands`, with the line
   `App address: <url>` under the table. `check proposal` finds a `serve` command with no
   App address, with an address that is no http or https URL, or with a host other than

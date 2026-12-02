@@ -140,8 +140,9 @@ screen. A picture that cannot be taken ends nothing.
    a tool timeout of at least 600 s. One screenshot version has at most 10 files, and each
    page has 3 pictures. The call reads the `serve` row and the line `App address:` of
    `## Commands` of the approved proposal, and puts back each file of the checkout that the
-   app changed while it ran. With an exit other than 0, write "The run took no picture of the changed pages: " and the
-   first line of `film pages` in your output, and skip the rest of this section.
+   app changed while it ran. With an exit other than 0, write "The run took no picture of
+   the changed pages: " and the first line of `film pages` in your output, and skip the
+   rest of this section.
 4. Push the pictures:
 
    ```
@@ -149,10 +150,10 @@ screen. A picture that cannot be taken ends nothing.
    ```
 
    When the push exits with 4, the check refused the pictures: push them no more. With any
-   other exit than 0, push again, at most twice more. When the push still fails, remove the
-   folder `<folder>/.film/pages/`, so that the build report lists no picture, and write "The
-   run took pictures of the changed pages and could not push them: " and the first line of
-   the push in your output.
+   other exit than 0, push again, at most twice more. After a push that exits with 4, or a
+   third push that fails, remove the folder `<folder>/.film/pages/`, so that the build
+   report lists no picture, and write "The run took pictures of the changed pages and could
+   not push them: " and the first line of the push in your output.
 5. Go on with the step, whatever the exit of each call of this section. No exit of
    `screens`, `film pages` or the push ends the run or fails the step. `report-build --fast`
    of "The submission" lists each page with pictures in the first section of the build

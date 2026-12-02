@@ -64,10 +64,11 @@
 //                         track, which has no build plan, the serve row and the line "App
 //                         address: <url>" come from ## Commands of the approved proposal, and
 //                         the call also writes pages.json, the list { paths } that
-//                         report-build --fast reads. On both tracks, each path of the checkout
-//                         that the app changed while it ran is put back as it was before the
-//                         call: a changed file gets its content again, and a new file goes.
-//                         The call prints a line with those paths. The artifact folder and
+//                         report-build --fast reads. There, each path of the checkout that
+//                         the app changed while it ran is put back as it was before the call,
+//                         as the commit of the change comes after it: a changed file gets its
+//                         content again, and a new file goes. The call prints a line with
+//                         those paths, after the fix of a failure. The artifact folder and
 //                         .qory are left as they are.
 //
 // A call takes one scenario, and ends within CALL_MS of lib/budget.cjs, 585 s: the runner ends
@@ -344,20 +345,23 @@ module.exports = (lib) => {
   }
 
   // failure prints the finding of a run that failed in a step, with the fix first, and returns 1.
+  // A line of more, such as the paths that film pages put back, goes into the finding, before
+  // its line Kind.
   // A sign-in that failed gets the line "Kind: setup", and a variable with no value in the
   // workspace the line "Kind: outside", for the session to sort. The schema of a demo script
   // allows a variable name of 64 characters; the cut to 31 keeps the first line within 100.
-  function failure(io, run, what, again) {
+  function failure(io, run, what, again, more = null) {
+    const after = more ? `\n${more}` : '';
     const where = run.step === 0 ? 'the sign-in' : `step ${run.step}`;
     const last = `Stored no ${what}: it failed in ${where}.`;
     if (run.variable) {
       io.print([`Add AGENT_${cut(String(run.variable), 31)} in Workspace settings > Secrets ` +
         'and variables > Variables.\n' +
-        `Then run ${again} again.\n${run.why}.\nKind: outside`], last);
+        `Then run ${again} again.\n${run.why}.${after}\nKind: outside`], last);
       return 1;
     }
     io.print([`Check ${where} against the app, then run ${again} again.\n${run.why}.` +
-      `${run.step === 0 ? '\nKind: setup' : ''}`], last);
+      `${after}${run.step === 0 ? '\nKind: setup' : ''}`], last);
     return 1;
   }
 
@@ -922,9 +926,10 @@ module.exports = (lib) => {
   }
 
   // changes returns a Map from each path of `git status` of the checkout top, from the top, to
-  // { code, id }: the two letters of the status, and the id of the content of a file, which
+  // { code, id, mode }: the two letters of the status, the id of the content of a file, which
   // write stores in the object store of the checkout, `link:<target>` for a link, or null for
-  // no file. Paths under the artifact folder root and under .qory are left out.
+  // no file, and the permission bits of the path. Paths under the artifact folder root and
+  // under .qory are left out.
   function changes(io, top, root, write) {
     const fix = 'Run film pages in the checkout of the work';
     const out = git.ok(Missing, top, ['status', '--porcelain=v1', '-z', '--untracked-files=all',
@@ -946,7 +951,8 @@ module.exports = (lib) => {
       }
       const id = stat && stat.isSymbolicLink()
         ? `link:${fs.readlinkSync(path.join(top, file))}` : null;
-      found.set(file, { code: entry.slice(0, 2), id });
+      const mode = stat ? stat.mode & 0o777 : null;
+      found.set(file, { code: entry.slice(0, 2), id, mode });
       if (stat && stat.isFile()) files.push(file);
     }
     if (files.length) {
@@ -958,9 +964,9 @@ module.exports = (lib) => {
   }
 
   // putBack puts each path of the checkout top that changed since before, what changes
-  // returned before the app ran, back as it was, and prints a line with those paths. A path
-  // with no change before gets the content of the index when git tracks it, and goes when it is
-  // new.
+  // returned before the app ran, back as it was, and returns a line with those paths, or null
+  // with none. A path with no change before gets the content of the index when git tracks it,
+  // and goes when it is new.
   function putBack(io, top, root, before) {
     const after = changes(io, top, root, false);
     const moved = [...new Set([...before.keys(), ...after.keys()])].filter((file) =>
@@ -974,7 +980,7 @@ module.exports = (lib) => {
           { env: io.env });
         continue;
       }
-      fs.rmSync(full, { force: true });
+      fs.rmSync(full, { force: true, recursive: true });
       if (!was || was.id === null) continue;
       if (was.id.startsWith('link:')) {
         fs.symlinkSync(was.id.slice('link:'.length), full);
@@ -983,12 +989,12 @@ module.exports = (lib) => {
       fs.mkdirSync(path.dirname(full), { recursive: true });
       fs.writeFileSync(full, git.ok(Missing, top, ['cat-file', 'blob', was.id],
         'Restore the files that the app changed', { env: io.env, raw: true }));
+      fs.chmodSync(full, was.mode);
     }
-    if (moved.length) {
-      const shown = moved.slice(0, 5).map((one) => short(plainLine(one), 60)).join(', ');
-      io.out.write(`Restored ${plural(moved.length, 'path')} that the app changed: ${shown}` +
-        `${moved.length > 5 ? ', ...' : ''}.\n`);
-    }
+    if (!moved.length) return null;
+    const shown = moved.slice(0, 5).map((one) => short(plainLine(one), 60)).join(', ');
+    return `Restored ${plural(moved.length, 'path')} that the app changed: ${shown}` +
+      `${moved.length > 5 ? ', ...' : ''}.`;
   }
 
   // pagesOf takes the pictures of the pages that paths open.
@@ -1012,27 +1018,48 @@ module.exports = (lib) => {
     checks.typedKey(io, script, keyFix);
     browserOf(io);
     const dir = freshFolder(root, 'pages');
-    const top = git.top(Missing, io.cwd, io.env);
-    const before = changes(io, top, root, true);
+    // On the fast track the commit of the change comes after the pictures, so what the app
+    // writes in the checkout is put back; the line of those paths follows the other lines.
+    const top = serve.fast ? git.top(Missing, io.cwd, io.env) : null;
+    const before = top ? changes(io, top, root, true) : null;
+    let restored = null;
+    // told puts the line of restored into the finding of a thrown Missing, before its line Kind.
+    const told = (error) => {
+      if (!restored || !(error instanceof Missing) || error.listed) return error;
+      const all = [error.message, ...(error.more || [])].join('\n').split('\n');
+      all.splice(/^Kind: /.test(all.at(-1)) ? all.length - 1 : all.length, 0, restored);
+      error.message = all[0];
+      error.more = all.slice(1);
+      return error;
+    };
     return cleaned(dir, () => {
       const capture = { kind: 'pages', dir, name: 'pages', widths: WIDTHS };
       let ran;
       try {
         ran = checks.runScript(io, root, { serve, script, capture, keyFix });
-      } finally {
-        putBack(io, top, root, before);
+      } catch (error) {
+        if (before) restored = putBack(io, top, root, before);
+        throw told(error);
       }
-      const run = ended(ran, serve, 'film pages');
+      if (before) restored = putBack(io, top, root, before);
+      let run;
+      try {
+        run = ended(ran, serve, 'film pages');
+      } catch (error) {
+        throw told(error);
+      }
       if (!run.ok) {
         fs.rmSync(dir, { recursive: true, force: true });
-        return failure(io, run, 'pictures of pages', 'film pages');
+        return failure(io, run, 'pictures of pages', 'film pages', restored);
       }
       // On the fast track, report-build --fast lists the pages of this file whose pictures
       // exist.
       if (serve.fast) writeJson(path.join(dir, PAGES_FILE), { paths });
-      io.print([], `Took ${plural(run.capture.files.length, 'picture')} of ` +
+      const took = `Took ${plural(run.capture.files.length, 'picture')} of ` +
         `${plural(paths.length, 'page')} in ${path.join(FOLDER, 'pages')}/ at ` +
-        `${WIDTHS.join(', ')} px: pages-<N>-<width>.png is the Nth path.`);
+        `${WIDTHS.join(', ')} px: pages-<N>-<width>.png is the Nth path.`;
+      if (restored) io.out.write(`${restored}\n`);
+      io.print([], took);
       return 0;
     });
   }
