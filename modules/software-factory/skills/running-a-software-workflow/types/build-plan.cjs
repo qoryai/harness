@@ -222,7 +222,7 @@ module.exports = (lib) => {
     const { context } = run;
     if (context.mode !== 'push' || !context.inputs) return false;
     run.did('writer');
-    const got = readQory(context.workingFolder || process.cwd(), context.inputs, process.env);
+    const got = readQory(context.workingFolder || process.cwd(), context.inputs, context.env);
     const workflow = got.qory && isMap(got.qory.workflow) ? got.qory.workflow.name : undefined;
     if (workflow === PLAN_WRITER) return false;
     if (got.problem) {
