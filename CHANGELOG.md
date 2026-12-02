@@ -14,6 +14,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `checks.cjs screens` lists the screen files of a change, or of a draft build plan, that no
   demo criterion covers, each as `needs a demo criterion for a screen change: <path>`. See
   "The check runners" in `docs/modules.md`.
+- The acceptance review reports a screen change with no demo as `blocking`. When no live
+  criterion has a check that starts with `Demo: `, `checking-acceptance` has the reviewer
+  write one finding for each file whose lines change what a person sees on a screen, with
+  the point "The change alters a screen that the acceptance criteria plan no demo for:
+  <path>." `software-developer` and `software-debugger` change no file for such a finding
+  and report `Blocked: needs a demo criterion for a screen change: <path>`, which
+  `checks.cjs report` accepts: only a member adds the criterion or decides that the screen
+  stays as it was. See "Small workflows" in `docs/modules.md`.
 - The questions check reads the question about a screen change that no demo criterion
   covers. It has 2 options: `Add AC-N: "Demo: <what the demo shows>"` with the text of the
   new criterion and the steps of its demo in `proposal`, two parts with a blank line between

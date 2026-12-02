@@ -4439,7 +4439,13 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   comment, and the line `# End`, so that `step end done` reads the list up to that line.
 - **The stop on the build plan.** A writer that cannot build the step as the build plan
   states it changes no file and reports `Blocked: needs a change to the build plan: <the
-  change>`, which `checks.cjs report` accepts. The session runs `step end failed`, starts
+  change>`, which `checks.cjs report` accepts. A writer that gets the finding of a screen
+  change that the acceptance criteria plan no demo for changes no file and reports
+  `Blocked: needs a demo criterion for a screen change: <path>`, with the `file` of the
+  finding, which `checks.cjs report` accepts too: only a member adds the criterion or
+  decides that the screen stays as it was. The skill of the workflow has no step for that
+  line yet, so the session ends as for any other `blocked` report. For the stop on the
+  build plan, the session runs `step end failed`, starts
   `questions-writer` for one question, and writes `points.json` with one `answer` point:
   "The build plan needs a change before the run can build <the step>: <the change>.", with
   the first sentence of the change. The session runs
@@ -4546,7 +4552,11 @@ replacement is a check of the list against the group in `findings round`.
   `code-reviewer` reports the bug behind such a failing test. Only `acceptance-reviewer`
   reports a criterion that the change does not meet; it also reports a planned change that
   is not in the diff, a changed path that no Files cell of the build plan lists, and work
-  that no rule of the spec requires. It reads the acceptance criteria, the spec and the
+  that no rule of the spec requires. With no live `Demo:` criterion, it reports each file
+  whose lines change what a person sees on a screen as `blocking`, with the point "The
+  change alters a screen that the acceptance criteria plan no demo for: <path>." The
+  reviewer runs no command, so it judges by the lines of the diff, not by the surface rules
+  that `checks.cjs screens` reads. It reads the acceptance criteria, the spec and the
   build plan from the folder of `qory.start_artifacts`, each at the `newest_version` of its
   entry `main`, or of its one entry, in `index.json`, with withdrawn entries left out. A bug
   that also breaks a criterion gets two findings: the cause from `code-reviewer`, and the
@@ -5740,7 +5750,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   the criteria cannot be read, when a Files cell is not a list of paths, when the table of
   `## Deliverables` of the draft has no row, and when the session has no harness home, and
   2 on wrong arguments. It writes no file. No skill of the
-  harness has a step that runs it.
+  harness has a step that runs it. `software-developer` and `software-debugger` report its
+  line "needs a demo criterion for a screen change: <path>" as their `Blocked:` line for
+  the finding of the acceptance review on such a screen change.
 - `matrix --version <N>`: writes the draft `verification.json` of Verify, and
   `.reports/matrix-record.json`, to the artifact folder, so that no agent types a state. It
   exits 3 when `QORY_RUN_ID` is not set, because nothing can be pulled, and when the

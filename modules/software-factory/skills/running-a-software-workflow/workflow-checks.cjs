@@ -58,12 +58,15 @@ const secrets = require('./lib/secrets.cjs');
 // The Blocked: lines that this skill lists by their start:
 // running-a-software-workflow (SKILL.md:34: "starts with `needs a change to criterion`"),
 // and the stop of the agents of a build step that the last line matches:
-// workflow-implement-changes (SKILL.md:253: "reports `Blocked: needs a change to the build plan").
+// workflow-implement-changes (SKILL.md:253: "reports `Blocked: needs a change to the build plan"),
+// and the stop of the writer of the fix of a screen change that no demo criterion covers
+// (checking-acceptance, "Blocking in this area"), which is the line of verbs/screens.cjs.
 const STOPS = [
   /^needs a change to criterion (?:ac-\d+|`ac-\d+`)(?![\w`-])/,
   /^needs a new criterion\b/,
   /^needs a change to the spec\b/,
   /^needs a change to the build plan: \S/,
+  /^needs a demo criterion for a screen change: \S/,
 ];
 
 // The types of Build and Verify, each in types/<type>.cjs.

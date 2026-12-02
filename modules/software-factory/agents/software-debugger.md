@@ -83,6 +83,11 @@ page.
 - If the step cannot be built as the build plan states it, such as a change that needs a
   path that no Files cell of the step lists, change no file, and report
   `Blocked: needs a change to the build plan: <the change>`.
+- If the finding to fix is a screen change that the acceptance criteria plan no demo for,
+  and the finding is true, change no file, and report
+  `Blocked: needs a demo criterion for a screen change: <path>`, with the `file` of the
+  finding as `<path>`. Only a member adds the criterion or decides that the screen stays as
+  it was.
 - If writing a file fails, report `blocked` with the file and the state of the folders.
 
 ## Expected output
@@ -105,6 +110,7 @@ Change: <one sentence: what you changed, or why the finding is not true>
 Reply: <fixed or disputed>: <what changed, or why the finding is not true>
 
 Blocked: needs a change to the build plan: <the change>
+Blocked: needs a demo criterion for a screen change: <path>
 Blocked: <what you tried, why it failed, and the state it left>
 Left out: none
 <done or blocked>
@@ -114,7 +120,7 @@ List under "Files:" every file you changed, added or removed, or `- none`. List 
 "Checks:" the last run of each check you ran, with its record. The line "Left out:" is
 `Left out: none`, or the list of what you left out in the form that `changing-code` lists,
 which ends with the line `# End`. Only `blocked` has one "Blocked:" line, in one of these
-two forms, and a blocked report needs no other line. The last line is one word.
+forms, and a blocked report needs no other line. The last line is one word.
 
 Only a fix of a finding has "Reply:", one line that qory posts to the finding as your reply:
 `Reply: fixed: <what changed>` when you changed the code for it, or

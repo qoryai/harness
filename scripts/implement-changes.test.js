@@ -324,6 +324,14 @@ test('each new agent has guardrails, stop conditions, expected output and tier t
       'Change only the paths that the build plan lists for the deliverable');
     contains(section(text, 'Stop conditions'),
       'report `Blocked: needs a change to the build plan: <the change>`');
+    // The fix of a screen change with no demo criterion is a member's choice: the writer
+    // changes no file and reports the line of `screens`, with the file of the finding.
+    contains(section(text, 'Stop conditions'), 'If the finding to fix is a screen change that ' +
+      'the acceptance criteria plan no demo for, and the finding is true, change no file, and ' +
+      'report `Blocked: needs a demo criterion for a screen change: <path>`, with the `file` ' +
+      'of the finding as `<path>`.');
+    assert.match(section(text, 'Expected output'),
+      /\nBlocked: needs a demo criterion for a screen change: <path>\n/);
     assert.match(section(text, 'Expected output'), /\nLeft out: none\n<done or blocked>\n```/);
     // The guardrail forbids a change under .qory/, so no sentence sends a writer there.
     contains(text, 'the line "Further repositories: yes" or "no"');

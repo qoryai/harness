@@ -130,6 +130,37 @@ test('the stack lists review-changes read only, with its review group and no pla
   for (const name of GROUP) assert.match(agent(name), /\npaths: \[\n/, name);
 });
 
+test('the acceptance review sorts a screen change with no live Demo: criterion as blocking',
+  () => {
+  const checking = skill('checking-acceptance');
+  const steps = section(checking, 'Review of the acceptance');
+  // The live criteria and the Demo: check are those of step 1; the review judges the lines
+  // of the diff, and no list of file kinds decides what a screen is.
+  inOrder(steps, 'Take the live criteria: each entry of `criteria` with no `removed` member',
+    '8. A screen change with no demo. When no live criterion has a `check` that starts with ' +
+    '`Demo: `, find each file of the change whose lines change what a person sees on a screen',
+    'Judge by the lines of the diff, not by the name or the kind of the file.',
+    '9. A change that meets every criterion, builds every deliverable and changes no screen ' +
+    'of step 8 gets an empty `findings` list.');
+  assert.doesNotMatch(checking, /\.(?:tsx|jsx|html|vue|svelte)\b/);
+  const sorted = section(checking, 'Blocking in this area');
+  const [blocking, rest] = oneLine(sorted).split('- `non-blocking`: ');
+  says(blocking, '- `blocking`: a screen change of step 8.');
+  assert.doesNotMatch(rest, /step 8/);
+  // A blocking finding passes the check of a report only with this form of proof.
+  says(blocking, 'The proof is a `failing input`: the path, the lines of the diff that change ' +
+    'what a person sees, and the version of the acceptance criteria');
+  says(blocking, 'The `point` is "The change alters a screen that the acceptance criteria plan ' +
+    'no demo for: <path>."');
+  says(blocking, 'the writer of the fix changes no file and reports `Blocked: needs a demo ' +
+    'criterion for a screen change: <path>`, the line that `checks.cjs screens` prints');
+  says(section(checking, 'Check list'), 'With no live `Demo:` criterion, each file that ' +
+    'changes what a person sees on a screen has a `blocking` finding.');
+  // The reviewer runs no command, so the skill has no step that runs the script.
+  assert.doesNotMatch(checking, /Run `[^`]*screens/);
+  assert.doesNotMatch(agent('acceptance-reviewer'), /\ntools: [^\n]*Bash/);
+});
+
 test('each reviewer reads qory.review, or qory.review_session in a review session', () => {
   const judging = skill('judging-findings');
   says(judging, 'When `inputs.json` has the member `qory.review`, qory started you as the main ' +
