@@ -4511,8 +4511,9 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   deliverable or, for a fix, of any deliverable, is inside the Files: the step goes on, and
   after the last step and "The submission" the session asks about it in place of the line
   "The change is ready for review". Any other path is outside the Files: the session runs
-  `git add -- <path>...` and `git restore -s <base> -SW -- <path>...`, which brings each
-  path back as it was at the base of the step and removes a new one, runs `step end
+  `git --literal-pathspecs add -- <path>...` and
+  `git --literal-pathspecs restore -s <base> -SW -- <path>...`, which brings each path back
+  as it was at the base of the step and removes a new one, with no path read as a pattern, runs `step end
   failed`, does no later step, skips "The submission", and asks. The question, its point and
   the last line are those of "A screen change with no demo" of
   `running-a-software-workflow`, as plan-the-build has them. Then it runs `scope`, `run

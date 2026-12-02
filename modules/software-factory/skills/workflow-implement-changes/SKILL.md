@@ -323,12 +323,13 @@ case has its paths: those of the lines of `screens`, or the path of the writer's
      `<base>` of step 2.4 of "A step":
 
      ```
-     git add -- <path>...
-     git restore -s <base> -SW -- <path>...
+     git --literal-pathspecs add -- <path>...
+     git --literal-pathspecs restore -s <base> -SW -- <path>...
      ```
 
      `git add` comes first, so that `git restore` also removes a new file that `<base>`
-     does not have.
+     does not have. `--literal-pathspecs` reads each path as it is, so that
+     `app/[id]/page.tsx` never matches `app/i/page.tsx`.
   2. Run `step end <id> failed --report <file>`, with the newest report of the agent and
      one `--attempt` per start of an attempt of the step.
   3. Ask as "A screen change with no demo" lists, with these paths and each path kept for

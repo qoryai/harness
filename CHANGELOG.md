@@ -133,7 +133,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the Files: the step and the later steps go on, and after "The submission" the run ends
   with the question about a screen change in place of "The change is ready for review". Any
   other screen file is outside the Files: the session restores each such path with
-  `git add -- <path>...` and `git restore -s <base> -SW -- <path>...`, ends the step
+  `git --literal-pathspecs add -- <path>...` and
+  `git --literal-pathspecs restore -s <base> -SW -- <path>...`, ends the step
   `failed`, skips "The submission", and asks the same question. A writer's line
   `Blocked: needs a demo criterion for a screen change: <path>` ends the same way, with no
   path to restore. `screens --files` counts no screen file that the change leaves as it is

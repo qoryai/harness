@@ -1579,6 +1579,23 @@ test('a screen file outside the Files: the paths are restored, and the step ends
   }
   assert.equal(read(w.repo, 'app/orders/page.tsx'),
     'export default function Orders() { return null; }\n');
+  // Each path is read as it is: the restore of app/[id]/page.tsx leaves app/i/page.tsx, which
+  // the pattern [id] would match.
+  writeFile(w, 'app/[id]/page.tsx', 'export default function Order() { return null; }\n');
+  writeFile(w, 'app/i/page.tsx', 'export default function Index() { return null; }\n');
+  git(w.repo, w.env, 'add', '-A');
+  git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Add the pages');
+  const pages = git(w.repo, w.env, 'rev-parse', 'HEAD');
+  writeFile(w, 'app/[id]/page.tsx', 'export default function Order() { return 1; }\n');
+  writeFile(w, 'app/i/page.tsx', 'export default function Index() { return 1; }\n');
+  for (const command of block[1].split('\n').map((one) => one.trim())) {
+    const ran = shell(w, command.replace('<base>', pages).replace('<path>...',
+      "'app/[id]/page.tsx'"));
+    assert.equal(ran.status, 0, ran.stderr);
+  }
+  assert.equal(read(w.repo, 'app/[id]/page.tsx'),
+    'export default function Order() { return null; }\n');
+  assert.equal(read(w.repo, 'app/i/page.tsx'), 'export default function Index() { return 1; }\n');
   git(w.repo, w.env, 'reset', '-q', base);
   fs.rmSync(path.join(w.repo, 'app'), { recursive: true, force: true });
   // The step ends failed, with the report of the developer.
