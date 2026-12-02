@@ -838,13 +838,17 @@ function liftedLock(lock, { io, name, fold, type }) {
 }
 
 // refusedShell returns the start of the reason that `lock.refused` of the type of the lock
-// returns for a shell command of an agent, else null. It is null when the type has no
-// `lock.refused`, when it throws, or when it returns no text.
-function refusedShell(type, command) {
+// returns for a shell command of the main session or of an agent, else null. call is
+// { command, main, agent, io, words }: the text of the command, true for the main session,
+// the name of the agent as reportName reads it or null, a function that returns the io of the
+// lock reader, and a function that returns the words of each command of the call, as segments
+// reads them, without quotes. It is null when the type has no `lock.refused`, when it throws,
+// or when it returns no text.
+function refusedShell(type, call) {
   const refused = type && type.lock && type.lock.refused;
   if (typeof refused !== 'function') return null;
   try {
-    const start = refused({ command });
+    const start = refused(call);
     return typeof start === 'string' && start !== '' ? start : null;
   } catch {
     return null;
@@ -2561,8 +2565,13 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
     const refused = scopedDeny({ call, scope, artifacts, walked, reads, fold });
     if (refused !== null) return refused;
   }
-  const refusedStart = call.kind === 'shell' && agent ? refusedShell(typeOf(), call.command)
-    : null;
+  // The type of the lock judges each shell command, of the main session too.
+  const refusedStart = call.kind === 'shell' ? refusedShell(typeOf(), {
+    command: call.command, main: !agent,
+    agent: agent ? reportName(input.agent_type, runtime, env.QORY_HARNESS_HOME) : null,
+    io: () => lockSetup({ root, env, script, until, now, spawn }).io,
+    words: () => segments(call.command, cwd).map((one) => plainWords(one.words)),
+  }) : null;
   if (refusedStart !== null) return `${refusedStart}The command is ${reviewShown(call.command)}.`;
   const multi = call.kind === 'shell' ? multiRedirect(call.command, cwd) : null;
   if (multi !== null) {

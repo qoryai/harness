@@ -295,10 +295,20 @@ class Run {
   }
 }
 
+// The path of qory inside the wall of a run, which qory mounts in the containers of the agent,
+// of the setup and of the work after it, and in no other place.
+const WALLED_QORY = '/qory/qory';
+
+// walled reports whether this process runs inside the wall of a run, by WALLED_QORY. Every
+// check of the wall calls it, so that a new sign of the wall changes this function alone.
+function walled() {
+  return fs.existsSync(WALLED_QORY);
+}
+
 // qoryPath returns /qory/qory in a run and qory from PATH outside one, as run-artifacts
 // lists.
 function qoryPath() {
-  return fs.existsSync('/qory/qory') ? '/qory/qory' : 'qory';
+  return walled() ? WALLED_QORY : 'qory';
 }
 
 // The most bytes that workItemShow reads of `work-item show`: the snapshot's comments, ticket
@@ -482,5 +492,5 @@ module.exports = {
   CONTROL, CONTROL_ALL, HIDDEN, plain, hex, cut, short, given, plainLine, findingLines, quote, quoteBoth, fullQuote, plural, inside,
   lexists,
   readFile, parseJson, writeJson, sha256, isObject, jsonKind, valueText, ID, label, entries,
-  characterCount, sized, Run, qoryPath, workItemShow, folderOf, artifactFolder, withLock,
+  characterCount, sized, Run, walled, qoryPath, workItemShow, folderOf, artifactFolder, withLock,
 };

@@ -46,7 +46,9 @@
 // the files that git tracks in the working folder, which the verb notes --tree of core reads.
 //
 // The verb commands prints the check commands that the composed modules offer for the checkout,
-// which plan-the-build gives the code explorer and the build planner.
+// which plan-the-build gives the code explorer and the build planner. The verb command runs a
+// change command that a module offers, such as the one that adds a package, for the developer
+// and the debugger (verbs/command.cjs).
 //
 // With the verb built, a review session of Build checks whether the last implement-changes
 // session of the run built nothing, and then records changes-requested with one point.
@@ -181,7 +183,7 @@ function workflowChecks(core) {
     ...require('./verbs/changes.cjs')(lib), ...require('./verbs/files.cjs')(lib),
     ...require('./verbs/feedback.cjs')(lib), ...require('./verbs/screens.cjs')(lib),
     ...require('./verbs/revert-attempt.cjs')(lib), ...require('./verbs/built.cjs')(lib),
-    ...require('./verbs/commands.cjs')(lib),
+    ...require('./verbs/commands.cjs')(lib), ...require('./verbs/command.cjs')(lib),
   };
   const ledger = require('./lib/ledger.cjs')(lib);
   const trackedFiles = require('./lib/tracked-files.cjs')(lib);
