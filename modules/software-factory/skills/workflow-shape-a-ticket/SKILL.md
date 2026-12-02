@@ -52,6 +52,14 @@ whatever its reason: the checkout is the target also of a run whose input file h
    step 1 then only pulls, and reuses the run's number and the notes, which you keep with
    the log. Run the command again only when you lost them. After "Nothing pulled", follow
    only `write-specs`, as a session alone, and end as its skill lists.
+   Also take each entry of `inputs` whose `type` is `build-report` and whose `from` is
+   `move`: the report of a build that a member moved the work item out of, such as a Fast
+   track attempt after Switch to Standard. With one, `<N>` is its `version.number`, the
+   largest with several: run `<qory> artifact pull build-report --version <N>`, and give
+   the line "Moved build report: <folder>/build-report/main/v<N>/build-report.md" at each
+   start of the planner and, with the notes, to `write-specs`, which gives it to the spec
+   writer. Give the line to no other small workflow. Give the path, and copy no text of the
+   report.
 2. Pull, except right after step 1, and start ${qory:agents/shape-planner} with the input
    file's path, the artifact folder, the line "Working folder: read", `run.id`, the newest
    verdict, the notes, and the log: each small workflow you followed, with its report, and

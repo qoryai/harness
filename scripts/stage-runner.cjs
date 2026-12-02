@@ -8,8 +8,9 @@
 // escalates; at the end, a required output with no version made in the stage on the work
 // item runs another round of the last loop that was not passed over, and the gate follows.
 // Outside a loop, changes-requested from an entry with a return key to an earlier stage
-// returns the work item there, and escalates at the key's limit of returns. requestChanges
-// returns the stage that Request changes at a gate enters. A
+// returns the work item there, and escalates at the key's limit of returns. The limit applies
+// to the returns of that entry, not of the stage, as returns/3 of lib/apiary/stages.ex
+// counts them. requestChanges returns the stage that Request changes at a gate enters. A
 // condition {track: <id>} is met when the track of the work item is that id, so a work item
 // with no track meets none. A condition {feedback: new} on a workflow entry is met while the
 // work item has feedback that no run of an entry with that condition handled: note adds
@@ -319,11 +320,12 @@ function runStage(stage, item, qory) {
     if (verdict === WAITS) return { runs, end: 'waiting_answers' };
     const back = returnOf(stage, entry);
     if (verdict === 'changes-requested' && back) {
-      const returns = item.returns[stage.id] || 0;
+      const counted = `${stage.id} ${at}`;
+      const returns = item.returns[counted] || 0;
       if (returns >= (entry.return.limit || 2)) {
         return { runs, end: 'escalated', cause: 'return_limit' };
       }
-      item.returns[stage.id] = returns + 1;
+      item.returns[counted] = returns + 1;
       return { runs, end: 'returned', stage: back };
     }
     if (verdict !== 'passed' && verdict !== 'changes-requested') {

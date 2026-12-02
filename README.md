@@ -146,8 +146,9 @@ thirty-two agents and the settings for a run of those workflows:
   kind `none`, so Qory Apiary records the stage's approval with no member after a clean
   review, or with the member who accepts an escalation. Verify runs `capture-demos`, when
   the work item has `demo-scenarios`, then `verify-a-ticket`, in one run, and needs a
-  `verification`. Release runs no workflow. Every workflow runs on `machine: default`, the
-  instance's default machine type.
+  `verification`. A `changes-requested` of either workflow returns the work item to Build,
+  at most 2 times for each workflow. Release runs no workflow. Every workflow runs on
+  `machine: default`, the instance's default machine type.
 
   A work item on the fast track passes over Shape. Build does not wait for the `spec` and
   the `acceptance-criteria` there, runs neither `plan-the-build` nor
@@ -316,7 +317,9 @@ thirty-two agents and the settings for a run of those workflows:
   through in Qory Apiary. The pictures that the run renders are for its review only.
 - `workflow-shape-a-ticket`: orchestrate the Shape stage of one ticket. The session starts
   `shape-planner`, follows every small workflow it lists in one run, in the order spec,
-  technical decision, mockups, demo scenarios, and starts `shape-reviewer`. Shape writes
+  technical decision, mockups, demo scenarios, and starts `shape-reviewer`. When a member
+  moved the work item out of a build, such as with Switch to Standard, the session gives
+  the planner and the spec writer the path of the build report of that build. Shape writes
   demo scenarios for a ticket that changes what people see on a screen, and none for a
   ticket that changes nothing people see on a screen. Shape is in the first round until a
   person writes a `questions` version in the Shape stage. The run ends
@@ -349,9 +352,13 @@ thirty-two agents and the settings for a run of those workflows:
   a change of a criterion, or a question.
 - `workflow-plan-the-build`: orchestrate the build plan of one ticket. The session starts
   `code-explorer`, `build-planner` and `plan-reviewer` in that order, and pushes
-  `build-plan` after a review with no finding left. A plan of more than 7 deliverables,
-  with no member's answer that allows more, ends with `qory run verdict escalate` and one
-  question to a member about the criteria of the first 7 changes and of the others.
+  `build-plan` after a review with no finding left. When the build ledger has a step
+  `small-change` of the Fast track with no done step `revert` after it, the session first
+  takes the commits of that attempt back, with one commit that has the files of the commit
+  where the branch was cut, as the ledger step `revert`. A plan of more than 7
+  deliverables, with no member's answer that allows more, ends with `qory run verdict
+  escalate` and one question to a member about the criteria of the first 7 changes and of
+  the others.
 - `planning-builds`: load it before you draft a build plan. The skill contains the three
   sections, the form of each cell, the Files rule for check files, the address of the app
   and an example plan.
@@ -431,7 +438,13 @@ thirty-two agents and the settings for a run of those workflows:
   and `freeze`, and runs lint and build with the commands of the proposal. Then
   `submission-writer` writes the text of the change, and `report-build --fast` writes the
   short build report, which the session checks and pushes. A red check ends the run with a
-  point, and the session records no verdict.
+  point, and the session records no verdict. A change that is not for the fast track goes
+  to a member: a commit that fails the proof of the kind, a changed file in a sensitive
+  area, or an open finding whose `point` starts with `Not a fast-track change:`. A note
+  that a member writes after such a finding went to them runs the developer again with
+  the finding and the note. A session that goes to a member sends no draft.
+  `report-build --fast --escalate` writes the short build report with `## Escalation` at
+  its end and the one point, whose `fix` names the other track of the process.
 - `workflow-review-a-small-change`: the review session of the fast track. It reads no build
   plan, no acceptance lock and no build ledger. It starts `code-reviewer`, the one member of
   the group role `small-change-reviewers`, and prints the findings of the round from its
@@ -471,7 +484,10 @@ thirty-two agents and the settings for a run of those workflows:
 - `checking-acceptance`: load it before you review a change against its acceptance
   criteria and build plan, after `reviewing-changes` and `judging-findings`. The skill
   contains what the review reads, the area it covers, the steps, what is blocking in that
-  area, and the check list.
+  area, and the check list. Each screen file that `checks.cjs screens` lists for the
+  change, with no demo criterion, is a `blocking` finding. When no module has rules that
+  find screens, or no rule matches any path of the change, the reviewer judges the change
+  from the diff.
 - `writing-submissions`: load it before you write the title and the text of the
   draft pull request of a Build run. The skill contains the file, the title, the four
   parts, their limits, what `## Disclosed` contains and the check list.
