@@ -7,10 +7,12 @@ const path = require('node:path');
 
 // The words that start the line of a failure to read roles.json.
 const COMPOSE = 'Compose the harness with qory again';
-// The roles whose agent the checks read: planner and check-writer in lib/blocked-criterion.cjs,
-// spec-review in types/spec.cjs. The report of such an agent is .reports/<agent>-<n>.md, so
-// its name needs the form of NAME, while qory allows more, such as a dot.
-const READ = new Set(['agents/planner', 'agents/check-writer', 'agents/spec-review']);
+// The roles whose agent the checks read: planner, check-writer, developer and debugger in
+// lib/blocked-criterion.cjs, spec-review in types/spec.cjs. The report of such an agent is
+// .reports/<agent>-<n>.md, so its name needs the form of NAME, while qory allows more, such
+// as a dot.
+const READ = new Set(['agents/planner', 'agents/check-writer', 'agents/developer',
+  'agents/debugger', 'agents/spec-review']);
 
 module.exports = (lib) => {
   const { Missing, NAME, isObject, plainLine, pluginHome } = lib;

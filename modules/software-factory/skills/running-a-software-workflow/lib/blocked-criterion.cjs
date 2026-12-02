@@ -1,9 +1,9 @@
-// A criterion that the agent of the role planner or check-writer cannot meet as approved: the
-// report of the agent has the line "Blocked: needs a change to criterion <ac-N>: <the
-// change>". Each such criterion needs one question with the three answers that
-// lib/ac-question.cjs checks, and an `answer` point on it. The rule of points.json checks that
-// point, and the check at the end finds a session that ends with such a line and no
-// points.json.
+// A criterion that the agent of the role planner, check-writer, developer or debugger cannot
+// meet as approved: the report of the agent has the line "Blocked: needs a change to
+// criterion <ac-N>: <the change>". Each such criterion needs one question with the three
+// answers that lib/ac-question.cjs checks, and an `answer` point on it. The rule of
+// points.json checks that point, and the check at the end finds a session that ends with such
+// a line and no points.json.
 'use strict';
 
 const fs = require('node:fs');
@@ -11,9 +11,10 @@ const path = require('node:path');
 
 // The roles of Build whose agent's line ends the run with the question, each with the agent
 // of software-factory that fills it, and each report as .reports/<agent>-<n>.md of the
-// artifact folder. A blocked report of software-developer or software-debugger ends the run of
-// workflow-implement-changes as a failure, and review-changes finds the step not built.
-const ROLES = [['planner', 'build-planner'], ['check-writer', 'acceptance-check-writer']];
+// artifact folder: the planner and the check writer of plan-the-build and
+// write-acceptance-checks, and the developer and the debugger of implement-changes.
+const ROLES = [['planner', 'build-planner'], ['check-writer', 'acceptance-check-writer'],
+  ['developer', 'software-developer'], ['debugger', 'software-debugger']];
 const REPORT = /^([a-z0-9][a-z0-9-]*)-([0-9]{1,9})\.md$/;
 const LINE = /^Blocked: needs a change to criterion `?(ac-[1-9][0-9]*)`?(?![\w`-])/m;
 
@@ -95,7 +96,32 @@ module.exports = (lib) => {
     }));
   }
 
-  return { blocked, points, end };
+  // stop returns the stop of the Blocked: lines that form matches, with the finding of such a
+  // line in the step small-change of the fast track, the newest row of the build ledger of
+  // root: the fast track has no acceptance criteria, so no question on one can end its run.
+  // The developer reports the line of a note that asks for more than the Fast track.
+  function stop(form) {
+    return {
+      test: (reason) => form.test(reason),
+      finding(reason, root) {
+        let rows;
+        try {
+          rows = JSON.parse(fs.readFileSync(path.join(root, '.reports', 'build-ledger.json'),
+            'utf8')).steps;
+        } catch {
+          return null;
+        }
+        const row = Array.isArray(rows) ? rows.at(-1) : null;
+        if (!isObject(row) || row.id !== 'small-change') return null;
+        const item = LINE.exec(`Blocked: ${reason}`);
+        return 'Report "Blocked: the note asks for more than the Fast track: <what it asks ' +
+          'for>".\nThe step small-change has no acceptance criteria, so no question on ' +
+          `${item ? item[1] : 'a criterion'} can end the run.`;
+      },
+    };
+  }
+
+  return { blocked, points, end, stop };
 };
 
 // The roles, for the test that lib/roles.cjs checks the name of each of their agents.

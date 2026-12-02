@@ -1388,7 +1388,7 @@ test('the answer to a question about a criterion that Build cannot meet gets a p
 // about, answered with answer, in the words of the question of Build: Add AC-4 proposes the
 // criterion, then the steps of its demo.
 const ADD_AC4 = 'Add AC-4: "Demo: A member filters the order list by status"';
-const KEEP = 'Keep the screen as it is';
+const UNDO = 'Undo the screen change';
 const FILTER = 'A member filters the order list by status, and the list shows only the orders ' +
   'of that status.';
 const STEPS = '| Step | Action | What the viewer sees | Screen |\n|---|---|---|---|\n' +
@@ -1405,7 +1405,7 @@ function screen(answer) {
     options: [{ title: ADD_AC4, explanation: 'Build plans against the new criterion, and ' +
       'Verify records a demo of the order list. Recommended, because members see this change.',
     proposal: `${FILTER}\n\n${STEPS}`, recommended: true },
-    { title: KEEP, explanation: 'Build undoes the change to app/orders/page.tsx in its next ' +
+    { title: UNDO, explanation: 'Build undoes the change to app/orders/page.tsx in its next ' +
       'round, and adds no demo.' }],
     state: 'answered', asked: { run: 2, at: AT },
     answer: { option: ADD_AC4, by: SAM, at: AT, ...answer } };
@@ -1422,9 +1422,12 @@ test('the group of a question answered with Add AC-N has the criterion of the pr
   const group = (answer) => groupOfAnswer(answerStore([screen(answer)],
     picked(ADD_AC4, 'criterion-change'), { 'acceptance-criteria': [{ data: CRITERIA_3 }] }));
   assert.equal(group({}).wording, FILTER);
-  // The member's edit after the label "Add AC-4:", up to a blank line.
+  // The member's edit after the label "Add:", as Qory Apiary writes it, or "Add AC-4:", up
+  // to a blank line. Another label is a note, and the proposal applies.
   const edited = 'A member filters the order list by one or more statuses.';
   assert.equal(group({ note: `Add AC-4: ${edited}\n\n${STEPS}` }).wording, edited);
+  assert.equal(group({ note: `Add: ${edited}\n\n${STEPS}` }).wording, edited);
+  assert.equal(group({ note: `Add AC-5: ${edited}` }).wording, FILTER);
   // The group has the id of the title, and the writer adds the criterion at the end with it.
   const root = answerStore([screen({})], picked(ADD_AC4, 'criterion-change'),
     { 'acceptance-criteria': [{ data: CRITERIA_3 }] });
@@ -1441,11 +1444,108 @@ test('the group of a question answered with Add AC-N has the criterion of the pr
   assert.ok(onItem, 'a group of an_1');
   assert.equal(onItem.adds, undefined);
   assert.ok(!('adds' in onItem));
-  // When the newest criteria have ac-4, the run pushes nothing for the answer.
+  // When the newest criteria have ac-4, the run pushes version 1 again, linked to the answer,
+  // and the line after the first is the text of its run_again point, as the skill lists it.
   const taken = answerStore([screen({})], picked(ADD_AC4, 'criterion-change'));
-  assert.deepEqual(amendedFor(taken, CRITERIA).lines, ['Push nothing for an_1: ' +
-    'acceptance-criteria version 1 has ac-4, the id it adds.', '  A new criterion needs a ' +
-    'free id, so a member answers again.', 'Checked nothing of acceptance-criteria.json.']);
+  const point = 'The new criterion that the answer adds has an id that the acceptance ' +
+    'criteria already use, so the run added no criterion.';
+  const takenLines = ['Push version 1 again with --decision an_1: it has ac-4.', `  ${point}`,
+    'Checked nothing of acceptance-criteria.json.'];
+  assert.deepEqual(amendedFor(taken, CRITERIA).lines, takenLines);
+  // The check reads no draft for a taken id, so the session runs it before the writer starts.
+  fs.rmSync(path.join(taken, 'acceptance-criteria.json'));
+  const before = run(taken, [], ['feedback', 'amended', 'acceptance-criteria', '--decision',
+    'an_1']);
+  assert.equal(before.status, 1, before.out + before.err);
+  assert.deepEqual(before.lines, takenLines);
+  assert.ok(flat(WORKFLOW).includes('When the group has `adds`, run `<skill folder>/checks.cjs ' +
+    'feedback amended <output> --decision <decision>` before the writer starts: for the id ' +
+    'that the answer adds, the check reads no draft. With 1 and a first line that starts with ' +
+    '`Push version <N> again with --decision <decision>`, the newest criteria already have ' +
+    'the id of the criterion that the answer adds, and no start of the writer can change ' +
+    'that. Start no writer, and run `<qory> artifact push acceptance-criteria ' +
+    '<folder>/acceptance-criteria/main/v<N>/acceptance-criteria.json --decision ' +
+    '<decision>`, with the `<N>` of that line'));
+  assert.ok(flat(WORKFLOW).includes('end as "Points" of `running-a-workflow` lists, with each ' +
+    `\`answer\` point of this section and one \`run_again\` point. Its text is "${point}"`));
+});
+
+test('a newer answer to the question keeps the group of a taken id, and the link of the ' +
+  'taken-id end leaves only the newer one', () => {
+  // The member picked Add AC-4 with ac-4 taken, then answered again in words: the writer
+  // adds the next free id, ac-5.
+  const again = 'Add the status filter as a new criterion, with its demo.';
+  const later = '2026-11-25T11:00:00Z';
+  const first = screen({});
+  const question = { ...first, answer: { note: again, by: SAM, at: later },
+    history: [first.answer] };
+  const data = picked(ADD_AC4, 'criterion-change', 'acceptance-criteria', [{ id: 'p4',
+    source: 'an_2', quote: again, sort: 'criterion-change', output: 'acceptance-criteria',
+    change: 'Add the criterion of the status filter.', reply: 'The run adds the criterion.' }]);
+  data.sources.push(sourceOf('an_2', 'answer', again, later));
+  const groups = (versions) => sourcesIn(points(answerStore([question], data,
+    { 'acceptance-criteria': versions }))).filter((one) => one.output === 'acceptance-criteria' &&
+    one.decision.startsWith('an_')).map((one) => one.decision);
+  // Each answer is a source with a separate group: the newer answer does not replace the
+  // older, so with no link the group of an_1 stays, and its taken id ends each round.
+  assert.deepEqual(groups([{ data: CRITERIA }]), ['an_1', 'an_2']);
+  // The taken-id end pushes version 1 again, linked to an_1: only the group of an_2 is left.
+  const linked = [{ data: CRITERIA }, { data: CRITERIA, decision: 'an_1' }];
+  assert.deepEqual(groups(linked), ['an_2']);
+  const root = answerStore([question], data, { 'acceptance-criteria': linked });
+  const group = sourcesIn(points(root)).find((one) => one.decision === 'an_2');
+  assert.ok(group && !('adds' in group), JSON.stringify(group));
+  const draft = CRITERIA.replace(/("check": "Tests"\})\n/, '$1,\n    {"id": "ac-5", "text": ' +
+    `${JSON.stringify(FILTER)}, "check": "Demo: A member filters the order list by status"}\n`);
+  assert.notEqual(draft, CRITERIA);
+  write(path.join(root, 'acceptance-criteria.json'), draft);
+  const checked = run(root, [], ['feedback', 'amended', 'acceptance-criteria', '--decision',
+    'an_2']);
+  assert.equal(checked.status, 0, checked.out);
+  // The push of that draft, linked to an_2, ends the group.
+  assert.deepEqual(groups([...linked, { data: draft, decision: 'an_2' }]), []);
+});
+
+test('the question about a screen change cuts <paths> after 3, and <N> counts a removed id', () => {
+  const offer = flat(fs.readFileSync(path.join(MODULES,
+    'software-factory/skills/running-a-software-workflow/SKILL.md'), 'utf8'));
+  // <paths>, as the skill states it: each once, and past the cap, the first paths and the
+  // count of the rest.
+  const cap = new RegExp('each once, joined by ", ": with more than (\\d+), the first ' +
+    '(\\d+) and ", and <m> more", where `<m>` counts the rest\\.').exec(offer);
+  assert.ok(cap && cap[1] === cap[2], offer);
+  const most = Number(cap[1]);
+  const pathsOf = (list) => {
+    const once = [...new Set(list)];
+    return once.length > most ? `${once.slice(0, most).join(', ')}, and ${once.length - most} ` +
+      'more' : once.join(', ');
+  };
+  const pages = ['a', 'b', 'c', 'd', 'e'].map((one) => `app/${one}/page.tsx`);
+  assert.equal(pathsOf([...pages, pages[0]]), 'app/a/page.tsx, app/b/page.tsx, ' +
+    'app/c/page.tsx, and 2 more');
+  assert.equal(pathsOf(pages.slice(0, 3)), 'app/a/page.tsx, app/b/page.tsx, app/c/page.tsx');
+  // <N>, as the skill states it, beside the newest criteria, whose ac-4 is removed: the id
+  // that the answer adds must be free there, or feedback amended ends the group.
+  const removedCounts = offer.includes('`<N>` is one more than the largest number of an id in ' +
+    'the newest acceptance criteria, a removed criterion included.');
+  const removed = CRITERIA.replace(/("id": "ac-4"[^\n]*"check": "Tests")\}/,
+    '$1, "removed": {"reason": "The member asked for it."}}');
+  assert.notEqual(removed, CRITERIA);
+  const ids = JSON.parse(removed).criteria.filter((one) => removedCounts || !one.removed)
+    .map((one) => Number(one.id.slice(3)));
+  const n = Math.max(...ids) + 1;
+  const title = `Add AC-${n}: "Demo: A member filters the order list by status"`;
+  const question = screen({ option: title });
+  question.options[0] = { ...question.options[0], title };
+  const root = answerStore([question], picked(title, 'criterion-change'),
+    { 'acceptance-criteria': [{ data: removed }] });
+  assert.equal(groupOfAnswer(root).adds, `ac-${n}`);
+  const draft = removed.replace(/("removed": \{"reason": "The member asked for it\."\}\})\n/,
+    `$1,\n    {"id": "ac-${n}", "text": ${JSON.stringify(FILTER)}, "check": "Demo: A member ` +
+    'filters the order list by status"}\n');
+  assert.notEqual(draft, removed);
+  const checked = amendedFor(root, draft);
+  assert.equal(checked.status, 0, checked.out);
 });
 
 test('the answer to a question about a screen change gets one point of its pick', () => {
@@ -1480,21 +1580,21 @@ test('the answer to a question about a screen change gets one point of its pick'
   // A fix of the note beside the option is no change, so it stays.
   passes(sortedAs(ADD_AC4, 'criterion-change', undefined, { more: [{ ...P1, id: 'p4',
     source: 'an_1', quote: ADD_AC4 }] }));
-  // Keep the screen as it is: a fix, and no line of a kept criterion.
-  passes(sortedAs(KEEP, 'fix'));
-  assert.deepEqual(sortedAs(KEEP, 'criterion-change').lines,
-    ['Add a fix point for an_1.', '  The member picked Keep the screen as it is in q3.',
+  // Undo the screen change: a fix, and no line of a kept criterion.
+  passes(sortedAs(UNDO, 'fix'));
+  assert.deepEqual(sortedAs(UNDO, 'criterion-change').lines,
+    ['Add a fix point for an_1.', '  The member picked Undo the screen change in q3.',
       'Remove point p3, or quote the change from the note beside the option.',
-      '  The member picked Keep the screen as it is in q3, which adds no criterion.']);
-  // Keep adds no criterion: a change that adds one needs a quote from the note beside the
+      '  The member picked Undo the screen change in q3, which adds no criterion.']);
+  // Undo adds no criterion: a change that adds one needs a quote from the note beside the
   // option, in which the member asks for it, as after Make it met another way.
   const added = (quote) => ({ more: [{ id: 'p4', source: 'an_1', quote, sort: 'criterion-change',
     output: 'acceptance-criteria', change: 'Add a criterion.', reply: 'The run adds it.' }],
-  question: screen({ option: KEEP, note: 'Also list the empty state.' }) });
-  assert.deepEqual(sortedAs(KEEP, 'fix', undefined, added(KEEP)).lines, ['Remove point p4, or ' +
-    'quote the change from the note beside the option.', '  The member picked Keep the screen ' +
-    'as it is in q3, which adds no criterion.']);
-  passes(sortedAs(KEEP, 'fix', undefined, added('Also list the empty state.')));
+  question: screen({ option: UNDO, note: 'Also list the empty state.' }) });
+  assert.deepEqual(sortedAs(UNDO, 'fix', undefined, added(UNDO)).lines, ['Remove point p4, or ' +
+    'quote the change from the note beside the option.', '  The member picked Undo the screen ' +
+    'change in q3, which adds no criterion.']);
+  passes(sortedAs(UNDO, 'fix', undefined, added('Also list the empty state.')));
   // On a question with an item, the two picks need no point of a pick.
   const withItem = { ...screen({ option: ADD_AC4 }), about: { type: 'acceptance-criteria',
     name: 'main', item: 'ac-3' } };
@@ -1603,6 +1703,19 @@ test('the skill starts the triager, the questions writer and the reply writer in
   assert.ok(at[2] < push[0] && push[0] < push[1], push.join(' '));
 });
 
+test('the skill checks a taken id before any start of the writer of a group', () => {
+  const text = flat(WORKFLOW.slice(WORKFLOW.indexOf('## Criterion changes'),
+    WORKFLOW.indexOf('### A change that the run could not write')));
+  const at = ['When the group has `adds`, run', 'starts with `Push version <N> again',
+    'Start no writer', '3. Start `<writer>`', '4. Run `<skill folder>/checks.cjs feedback ' +
+    'amended', 'With 1, start the writer again'].map((phrase) => text.indexOf(phrase));
+  assert.ok(at.every((place, n) => place >= 0 && (n === 0 || place > at[n - 1])), at.join(' '));
+  // After the first start of the writer, no case of a taken id is left: the writer never
+  // starts for a change that no draft can make.
+  assert.equal(text.slice(at[3]).includes('Push version'), false);
+  assert.equal(text.slice(at[3]).includes('Push nothing for'), false);
+});
+
 test('the settings allow the skills and the agent of the workflow', () => {
   const settings = JSON.parse(read('software-factory/settings/claude/settings.json'));
   for (const rule of ['Skill(harness:workflow-triage-review)', 'Skill(harness:sorting-feedback)',
@@ -1633,6 +1746,8 @@ test('each text that the skill ends with passes the check of the text of a point
     ['The run could not write the change to AC-2, "<first sentence>", that you asked for.',
       'Run Build again.'],
     ['The run could not write the change to the <words> that you asked for.', 'Run Build again.'],
+    ['The new criterion that the answer adds has an id that the acceptance criteria already ' +
+      'use, so the run added no criterion.'],
   ];
   for (const [text, fix] of texts) {
     for (const one of [text, fix].filter(Boolean)) {
@@ -1696,7 +1811,7 @@ test('the skill writes each group as one linked version that feedback amended an
     '## A pick on a screen change',
     '- "Add AC-N": a `criterion-change` with the `output` `acceptance-criteria` and no `item`',
     'Write no point that adds a scenario, a point on `demo-scenarios` with no `item`',
-    '- "Keep the screen as it is": a `fix`',
+    '- "Undo the screen change": a `fix`',
     'those are the options of the question of Build about a screen change.']) {
     assert.ok(flat(SORTING).includes(line), line);
   }

@@ -86,6 +86,11 @@ page.
 - If the step cannot be built as the build plan states it, such as a change that needs a
   path that no Files cell of the step lists, change no file, and report
   `Blocked: needs a change to the build plan: <the change>`.
+- In a step `deliverable:<id>` or `fix:<id>`, if the step cannot meet a criterion as a
+  member approved it, change no file, and report
+  `Blocked: needs a change to criterion <ac-N>: <the change>`, with the id of the criterion
+  in lower case, such as `ac-3`, and the change that it needs. Only a member changes the
+  criterion.
 - In a step `fix:<id>`, if the finding to fix is a screen change that the acceptance
   criteria plan no demo for, change no file, and report
   `Blocked: needs a demo criterion for a screen change: <path>`, with the `file` of the
@@ -112,6 +117,7 @@ Cause: <one sentence with the file and line of the cause, or "not found:" and th
 Change: <one sentence: what you changed, or why the finding is not true>
 Reply: <fixed or disputed>: <what changed, or why the finding is not true>
 
+Blocked: needs a change to criterion <ac-N>: <the change>
 Blocked: needs a change to the build plan: <the change>
 Blocked: needs a demo criterion for a screen change: <path>
 Blocked: <what you tried, why it failed, and the state it left>

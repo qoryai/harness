@@ -1407,10 +1407,12 @@ name, it loads the first. The file exports a function that takes the library of
 `checks.cjs`, the exports of its `lib/` files, `lockReader`, the reader of the lock of
 `verbs/lock.cjs`, `changed` of `verbs/panel.cjs`, the reader of the paths of `--files`, and
 `pointCheck`, `pointRules` and `MAX_POINTS` of `types/points.cjs`, the check of a point of
-`points.json`, and returns `types`, the patterns of "Blocked:"
-lines as `stops`, the prefixes of its item ids as `ids`, such as `ac` of `ac-3`, `items`,
-the readers of the ids of a type that the questions check reads for the `item` of an
-`about`, `questionRules`, the rules for the questions whose `about` is an output of a type,
+`points.json`, and returns `types`, the patterns of "Blocked:" lines as `stops`, each with
+`test(reason)` and, optionally, `finding(reason, root)`, a finding of `report` on that line
+in the artifact folder `root`, the prefixes of its item ids as `ids`, such as `ac` of
+`ac-3`, `items`, the readers of the ids of a type that the questions check reads for the
+`item` of an `about`, `questionRules`, the rules for the questions whose `about` is an
+output of a type,
 each `{type, check(question, who, {context, earlier})}` with `check` returning the findings
 as lines of two lines, `verbs`, `ledger`, the rules of the build ledger, `points`, the
 rules of `points.json`, each `(run, list, context)`, which the check of points runs after
@@ -3386,7 +3388,7 @@ The checks:
   a question about a criterion with none of those titles, such as a question of the spec,
   has no such rule. The same skill adds a second rule for `acceptance-criteria`, for the
   question about a screen change that no demo criterion covers. It reads a question with an
-  option titled `Keep the screen as it is`, or `Add AC-N: ` and more words. Such a question
+  option titled `Undo the screen change`, or `Add AC-N: ` and more words. Such a question
   fails with other than 2 options, with other than one option of each title, with an Add
   title whose words after the id do not start with `Demo: `, in quotes or not, with an Add
   option whose `proposal` is empty or has no second part after a blank line, with a
@@ -3800,7 +3802,7 @@ find:
   beside the option; a new answer to the question about a screen change in which the member
   picked `Add AC-N` with no `criterion-change` of `acceptance-criteria` with no item, or
   with a second such point or a `criterion-change` of `demo-scenarios` with no item, which
-  adds a scenario, or picked `Keep the screen as it is` with no `fix`, or with a
+  adds a scenario, or picked `Undo the screen change` with no `fix`, or with a
   `criterion-change` of `acceptance-criteria` with no item whose `quote` is not in the note
   beside the option; a question of two points, or one that the newest questions have; in a
   check with a draft `questions.json`, a point whose question it lacks, and a new question
@@ -4533,16 +4535,19 @@ source into points by `sorting-feedback`: a `fix` inside the approved criteria, 
 group that `feedback points` prints, it starts `spec-writer` or `scenario-writer` with that
 group alone, checks the draft with `feedback amended`, at most 3 times, starts `spec-reviewer`
 or `scenario-reviewer`, at most 3 times, and pushes one version linked to the source with
-`--decision`, also when its bytes are the same as the newest version. A group with `waiting`
-waits for its questions. A writer that needs a person adds a question and keeps an `answer`
-point; a change that the writers cannot write ends with `escalate` and a `run_again` point,
-and earlier pushes stay. The session ends with `escalate` and one `answer` point per open
-question, else with `passed`. A point outside the kind of the fast track ends with `escalate`
-and one `run_again` point. The stack lists the workflow with `tier: thinking`, `access: write`
-and `plan: build-plan`. Build's `sequence` in `process.yaml` lists it first, as the one
-entry of a loop of 1 round, with `when: {feedback: new}`: see "The process template,
-process.yaml" for when Qory Apiary runs it. `implement-changes` then builds each `fix`
-point as a step `fix:p<N>`.
+`--decision`, also when its bytes are the same as the newest version. For a group with
+`adds`, it runs `feedback amended` before the writer starts. On the line of a taken id, it
+starts no writer, pushes the version that counts again, unchanged, linked to the answer, and
+ends with a `run_again` point: the link ends the group, so the next round reads only a newer
+answer of the member. A group with `waiting` waits for its questions. A writer that needs a
+person adds a question and keeps an `answer` point; a change that the writers cannot write
+ends with `escalate` and a `run_again` point, and earlier pushes stay. The session ends with
+`escalate` and one `answer` point per open question, else with `passed`. A point outside the
+kind of the fast track ends with `escalate` and one `run_again` point. The stack lists the
+workflow with `tier: thinking`, `access: write` and `plan: build-plan`. Build's `sequence`
+in `process.yaml` lists it first, as the one entry of a loop of 1 round, with
+`when: {feedback: new}`: see "The process template, process.yaml" for when Qory Apiary runs
+it. `implement-changes` then builds each `fix` point as a step `fix:p<N>`.
 Where the spec and a newer criterion differ, `planning-builds`,
 `checking-build-plans`, `writing-acceptance-checks` and `checking-code` apply the criterion.
 An answer to a question is a source with the id `an_` of its note, which a version can link
@@ -4553,7 +4558,7 @@ as a `criterion-change`, whose group's `wording` the writer writes,
 removes the criterion, with the question of a removed criterion when a built part is not
 mentioned. It sorts an answer to the question about a screen change the same way: `Add AC-N`
 as a `criterion-change` of `acceptance-criteria` with no item, which adds the criterion, and
-`Keep the screen as it is` as a `fix`. After it, `feedback open` prints a line `Question of
+`Undo the screen change` as a `fix`. After it, `feedback open` prints a line `Question of
 <id>: <question>` with the question whose answer has the text and the time of the note, and
 a line `Note of <id>: <note>` with the note that the member wrote beside the option, which
 the note of the work item lacks. A point may quote the text of its source or that note.
@@ -4658,13 +4663,33 @@ the workflow with `tier: thinking`, `access: write` and `plan: build-plan`.
   proposed wording in `proposal`, `Make it met another way` and `Withdraw AC-3, "…"`. The
   point is "AC-3, "<first sentence>", cannot be met as approved: <the cause>." `check
   points` exits with 1 for a `points.json` with no `answer` point on such a question for
-  each criterion of such a line in the newest report of the agent of `planner` or
-  `check-writer`, and the check at the end stops a session that ends with such a
-  line and no `points.json`. With no harness home, the line of any agent counts. A line of
-  `software-developer` or `software-debugger` needs no such point:
-  `workflow-implement-changes` ends the run as "Failures" lists, and
-  `review-changes` finds the step not built. `write-acceptance-checks` ends the same way for
-  a line of `acceptance-check-writer`.
+  each criterion of such a line in the newest report of the agent of `planner`,
+  `check-writer`, `developer` or `debugger`, and the check at the end stops a session that
+  ends with such a line and no `points.json`. With no harness home, the line of any agent
+  counts. `write-acceptance-checks` ends the same way for a line of
+  `acceptance-check-writer`, and `implement-changes` for a line of `software-developer` or
+  `software-debugger`, after `step end failed` for the step.
+- **A screen change with no demo.** At step 5, when `check build-plan` passes, the session
+  runs `checks.cjs screens --inputs <input file> --plan`. With 1, a file of the Files of
+  the draft is a screen file and no live criterion is checked by `Demo:`: the session runs
+  `step end plan failed`, pushes no build plan, and ends as "A screen change with no demo"
+  of `running-a-software-workflow` lists. `build-planner` reports
+  `Blocked: needs a demo criterion for a screen change: <path>` for such a file, and that
+  line ends the run the same way, through "Stops on the spec". The session starts
+  `questions-writer` for one question, unless an open one has the option
+  `Undo the screen change`: "Add a demo of the changed <screen> to the acceptance
+  criteria?", with the `**Why:**` and `**Checked:**` paragraphs, an `about` of the
+  acceptance criteria with no `item`, and two options. The first,
+  `Add AC-<N>: "Demo: <what the demo shows>"`, is recommended and has a `proposal` with the
+  new criterion and the steps of its demo; `<N>` is one more than the largest id number of
+  the newest criteria, a removed criterion included. The second, `Undo the screen change`,
+  has none, and the explanation "Build undoes the change to <paths> in its next round, and
+  adds no demo." The `**Why:**` paragraph reads "The build plan changes <paths>" at this
+  step, and "Build changed <paths>" in `implement-changes`. The one `answer`
+  point is "The change alters a screen that the acceptance criteria plan no demo for:
+  <paths>.", and the run records `escalate` and ends with "Answer the question on the
+  screen change, so that Build can go on: <paths>." `<paths>` joins the paths, each once,
+  with ", ", and past 3 ends with ", and <m> more".
 
 `workflow-write-acceptance-checks`, process entry `write-acceptance-checks`, writes and
 locks the acceptance checks of one ticket, after its build plan and before any step changes
@@ -4810,7 +4835,25 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   `debugger`) for the third, with the row of the deliverable or the finding, for an open
   finding its `replies` and `disputed` from `open-findings.json`, the line "Further
   repositories: yes" or "no" and, from the second attempt on, the red lines of the attempt
-  before. After each start, it runs `scope`, `run lint`, `run types`, `run build`
+  before. After each start, it writes the paths that the step changed, from
+  `git diff --name-only --no-renames <base>` and
+  `git ls-files --others --exclude-standard -- ':!/[.]qory' ':!/[.]qory/*'`, to
+  `.notes/step-files.txt`, and runs `screens --inputs <input file> --files` with that file.
+  Each line "needs a demo criterion for a screen change: <path>" is a screen file that no
+  demo criterion covers. A path below a Files cell that ends in `/`, of the step's
+  deliverable or, for a fix, of any deliverable, is inside the Files: the step goes on, and
+  after the last step and "The submission" the session asks about it in place of the line
+  "The change is ready for review". Any other path is outside the Files: the session runs
+  `git --literal-pathspecs add -- <path>...` and
+  `git --literal-pathspecs restore -s <base> -SW -- <path>...`, which brings each path back
+  as it was at the base of the step and removes a new one, with no path read as a pattern.
+  `screens` prints the paths outside the Files first, so the session lists the paths and
+  runs `screens` again until it prints no such path that it has not restored; a path whose
+  `git add` exits with 128, as one with a control character, stays as it is. Then the
+  session runs `step end failed`, does no later step, skips "The submission", and asks.
+  The question, its point and the last line are those of "A screen change with no demo" of
+  `running-a-software-workflow`, as plan-the-build has them. Then it runs `scope`, `run
+  lint`, `run types`, `run build`
   and the targeted checks of the step: `run locked <criterion>` for a Check cell that is a
   locked check, `run targeted <path>` for another check path, and for a fix, `run
   targeted` with each check path that is not locked and `run locked` with no criterion.
@@ -4856,12 +4899,18 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   finding of a screen change that the acceptance criteria plan no demo for changes no file
   and reports `Blocked: needs a demo criterion for a screen change: <path>`, with the
   `file` of the finding, which `checks.cjs report` accepts too: only a member adds the
-  criterion or decides that the screen stays as it was. The skill of the workflow has no
-  step for that line, so the session ends as for any other `blocked` report. For the stop
-  on the build plan, the session runs `step end failed`, starts
-  `questions-writer` for one question, and writes `points.json` with one `answer` point:
-  "The build plan needs a change before the run can build <the step>: <the change>.", with
-  the first sentence of the change. The session runs
+  criterion or decides that the screen stays as it was. The session ends that line as a
+  screen file outside the Files, with no path to restore. A writer that cannot meet a
+  criterion as approved changes no file and reports
+  `Blocked: needs a change to criterion <ac-N>: <the change>`: the session runs `step end
+  failed`, does no later step, skips "The submission", and ends as "A blocked criterion" of
+  `running-a-software-workflow` lists, with one question and one `answer` point on it. For
+  the stop on the build plan, the session runs `step end failed`, starts `questions-writer`
+  for one question, and writes `points.json` with one `answer` point: "The build plan needs
+  a change before the run can build <the step>: <the change>.", with the first sentence of
+  the change. When a step kept a screen file inside the Files, both stops also ask the
+  question about a screen change, in the same start of `questions-writer`, and its `answer`
+  point comes after the others. The session runs
   `qory run verdict escalate --points <folder>/points.json`, does no later step and starts
   no other workflow. It writes no `pull-request` output, and the end check passes: an end
   through `points.json` checks no output.
@@ -5234,7 +5283,10 @@ commits are still of the kind. A note that asks for more than that kind stops th
 before any change: it reports `Blocked: the note asks for more than the Fast track: <what
 the note asks for>`, and the step fails with the cause "your note asks for more than the
 Fast track allows". The note stays open until Verify's next approval, so a later session
-with the same note fails the same way.
+with the same note fails the same way. In the step `small-change`, `checks.cjs report` fails
+the line `Blocked: needs a change to criterion <ac-N>: <the change>` with the first line
+`Report "Blocked: the note asks for more than the Fast track: <what it asks for>".`: the
+fast track has no acceptance criteria, so no question on one can end its run.
 
 `workflow-review-a-small-change`, process entry `review-a-small-change`, is the review
 session. The stack lists it with `tier: thinking`, `access: read` and `review_group:
@@ -6587,9 +6639,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   option to change the criterion of the question, the first option with a `proposal`: the
   text after "Change AC-4: ", with the item of the question's `about` in upper case, in the
   note beside the option, up to a blank line, else the `proposal`. For a question about an
-  output with no item, such as the question about a screen change, the label is the id of
-  the title of the picked option, as "Add AC-5: ", and the `proposal` is read up to its
-  first blank line; such a group also has `adds`, that id in lower case, such as `ac-5`.
+  output with no item, such as the question about a screen change, the label is "Add: ",
+  as Qory Apiary writes it, or the id of the title of the picked option, as "Add AC-5: ",
+  and the `proposal` is read up to its first blank line; such a group also has `adds`, that id in lower case, such as `ac-5`.
   While a source has a group of
   `acceptance-criteria` with no `waiting`, its group of `demo-scenarios` is left out, so
   that the group after the criteria version has both kinds of points. A criterion change has
@@ -6616,13 +6668,15 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   point of it on another criterion keeps that criterion as it is, with the finding "Remove
   the change of ac-4." for a change. With an `about` that has no item, the group changes no
   criterion, as the check of `feedback` requires. A group with `adds` needs that id free in
-  the newest version: else it exits with 1 and "Push nothing for <id>: acceptance-criteria
-  version <N> has ac-5, the id it adds." with the line "A new criterion needs a free id, so
-  a member answers again."; and the first criterion that the draft adds has that id, else
-  the finding is "Give the new criterion the id ac-5 in acceptance-criteria.json." An answer
-  that pairs with no question is not compared. It exits with 1 for each finding, as "Restore
-  ac-3 in acceptance-criteria.json." or "Change ac-2 in acceptance-criteria.json, or add
-  --same p2.", and with 0 and the line "Checked nothing" when the output has no version. For
+  the newest version: else it exits with 1 and "Push version <N> again with --decision
+  <id>: it has ac-5." with the line "The new
+  criterion that the answer adds has an id that the acceptance criteria already use, so the
+  run added no criterion.", which the session of `triage-review` writes as a `run_again`
+  point; and the first criterion that the draft adds has that id, else the finding is
+  "Give the new criterion the id ac-5 in acceptance-criteria.json." An answer that pairs
+  with no question is not compared. It exits with 1 for each finding, as "Restore ac-3 in
+  acceptance-criteria.json." or "Change ac-2 in acceptance-criteria.json, or add --same
+  p2.", and with 0 and the line "Checked nothing" when the output has no version. For
   a draft over 256 KB, it exits with 1 and the finding "Cut acceptance-criteria.json to at
   most 256 KB." before it reads the draft, with the last line "No part of
   acceptance-criteria.json was checked."
@@ -6638,7 +6692,14 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     when a file cell of the Files of a deliverable is its path, or when a folder cell, which
     ends in `/`, contains it and a live criterion checked by `Demo: <title>` exists. A file
     cell covers no file beside it: with `app/a/page.tsx` in the Files, a changed
-    `app/a/new.tsx` is not covered.
+    `app/a/new.tsx` is not covered. A screen file that the change leaves as it is at
+    `qory.branch_base.commit` of `inputs.json`, the commit where the work branch was cut,
+    counts as none: a file with the bytes and the mode that it has there, or a deleted path
+    that the commit does not have. So the step that undoes a screen change after a member
+    picked `Undo the screen change` passes, and the round ends. qory reviews the change from
+    the base that Qory Apiary stores for the target, the start of the first run that pushed
+    the branch, which is that commit when no run pushed before the branch was cut. With no
+    `branch_base`, or with a base that the checkout lacks, every screen file counts.
   - With `--plan`, for plan-the-build, the paths are the file cells of the Files of the
     draft `build-plan.md` at the top of the artifact folder, never of a pulled version. Each
     screen file needs a live `Demo:` criterion. A folder cell maps to no surface, so the
@@ -6662,8 +6723,8 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   `review-changes` runs it with `--files`, and the acceptance review reports each of its
   lines on a screen file as a `blocking` finding. After a line "Check the review for screen
   changes: ...", the acceptance review judges the change from the diff.
-  `software-developer` and `software-debugger` report that line, "needs a demo criterion for a screen change:
-  <path>", as their `Blocked:` line for such a finding.
+  `software-developer` and `software-debugger` report that line, "needs a demo criterion
+  for a screen change: <path>", as their `Blocked:` line for such a finding.
 - `matrix --version <N>`: writes the draft `verification.json` of Verify, and
   `.reports/matrix-record.json`, to the artifact folder, so that no agent types a state. It
   exits 3 with no `qory.run_id` in `inputs.json` of the harness home, because nothing can be

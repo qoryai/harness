@@ -8539,3 +8539,32 @@ test('the agent file of walkthrough-writer lists walkthrough.md in its writes ke
   }
   assert.equal(steps.writesOf(home, 'none', WORK), null);
 });
+
+test('the guard passes the restore of a screen file in implement-changes', () => {
+  const skill = fs.readFileSync(path.join(MODULES,
+    'software-factory/skills/workflow-implement-changes/SKILL.md'), 'utf8');
+  // The two commands that list the paths of a step, with .qory left out in brackets, as the
+  // guard stops a git call with the name.
+  const step = skill.slice(skill.indexOf('## A step\n'), skill.indexOf('## A step that fails'))
+    .replace(/\s+/g, ' ');
+  const lists = [...step.matchAll(/`(git -c core\.quotePath=false [^`]+)`/g)]
+    .map((one) => one[1].replace('<base>', 'a'.repeat(40)));
+  assert.equal(lists.length, 2, step);
+  for (const command of lists) {
+    for (const agent of [undefined, 'software-developer']) {
+      assert.equal(guard(claude('Bash', { command }, agent)), null, `${command} ${agent}`);
+    }
+  }
+  const screen = skill.slice(skill.indexOf('## A screen file with no demo'));
+  const block = /```\n([\s\S]*?)\n *```/.exec(screen);
+  assert.ok(block, 'no block');
+  const commands = block[1].split('\n').map((one) => one.trim().replace('<base>', 'a'.repeat(40))
+    .replace('<path>...', "'app/[id]/page.tsx' app/i/page.tsx"));
+  assert.equal(commands.length, 2);
+  for (const command of commands) {
+    assert.match(command, /^git --literal-pathspecs (add|restore) /);
+    for (const agent of [undefined, 'software-developer', 'software-debugger']) {
+      assert.equal(guard(claude('Bash', { command }, agent)), null, `${command} ${agent}`);
+    }
+  }
+});

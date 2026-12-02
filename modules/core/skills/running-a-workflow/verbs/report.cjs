@@ -34,7 +34,7 @@ function report(io, agent, file) {
     ? [`Cut the report to at most ${MAX_BYTES / 1024} KB.\nThe report of ${agent} has ${size} ` +
       'bytes.']
     : reportCheck(text, agent, shape, agentNames(io.plugin), io.registry().stops,
-      io.registry(), startNotes(root, run, agent, mine));
+      io.registry(), startNotes(root, run, agent, mine), root);
   let checked = 'size, last word, lists and Blocked: line';
   if (size > MAX_BYTES) {
     checked = 'its size';

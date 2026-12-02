@@ -1512,6 +1512,31 @@ test('a note that asks for more than the kind fails the step before any change, 
   assert.equal(versions(w, 'build-report'), 1);
 });
 
+test('a criterion line fails its report in the step small-change, with the line to report', () => {
+  const w = work();
+  passes(w, TEXT_KIND, [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]],
+    'Change the label "Go" to "OK"');
+  writeNotes(w, [{ ...REQUEST, note: 'Also make the button open the order in a new tab.' },
+    RETURN]);
+  const call = laterSession(w);
+  begin(w, call);
+  // The fast track has no acceptance criteria, so no question on one can end the run.
+  const written = report(w, 'software-developer', 'What you read:\n- proposal.md\n\nBlocked: ' +
+    'needs a change to criterion ac-1: the button opens the order in a new tab.\nblocked\n');
+  const reported = call('report', 'software-developer', written);
+  assert.equal(reported.status, 1, reported.out + reported.err);
+  const fix = 'Report "Blocked: the note asks for more than the Fast track: <what it asks for>".';
+  assert.ok(fix.length <= 100);
+  assert.ok((reported.out + reported.err).includes(`${fix}\n`), reported.out + reported.err);
+  assert.ok((reported.out + reported.err).includes('The step small-change has no acceptance ' +
+    'criteria, so no question on ac-1 can end the run.'), reported.out);
+  const again = report(w, 'software-developer', 'What you read:\n- proposal.md\n\nBlocked: ' +
+    'the note asks for more than the Fast track: the button opens the order in a new tab.\n' +
+    'blocked\n');
+  const fixed = call('report', 'software-developer', again);
+  assert.equal(fixed.status, 0, fixed.out + fixed.err);
+});
+
 test('after a replay in a later session with no commit, the submission writes no report', () => {
   const w = work();
   passes(w, TEXT_KIND, [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]],

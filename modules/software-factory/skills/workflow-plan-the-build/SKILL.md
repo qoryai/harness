@@ -68,7 +68,13 @@ of a run whose input file has no `target`.
 5. Run `check build-plan --inputs <input file> <folder>/build-plan.md`, as "Check before
    each review" lists. When a line starts with "Plan at most", the plan has more
    deliverables than the check allows, which is 7 unless a member's answer allows more: do
-   "More than 7 deliverables", and go no further in this list.
+   "More than 7 deliverables", and go no further in this list. When `check` exits with 0,
+   run `<skill folder>/checks.cjs screens --inputs <input file> --plan`. With 1, a file of
+   the Files of the plan is a screen file that no demo criterion covers: run
+   `step end plan failed`, push nothing, and end as "Stops on the spec" of
+   `running-a-software-workflow` lists for each line that starts with `needs a demo
+   criterion for a screen change: `. With 2 or 3, end as "Failures" lists for the checks
+   script.
 6. Run `<skill folder>/checks.cjs step end plan done` for the path of the report file, as
    "The build ledger" lists. Start ${qory:agents/plan-reviewer} with the input file's path,
    the artifact folder, the run's number, the notes, the line "Working folder: read", the

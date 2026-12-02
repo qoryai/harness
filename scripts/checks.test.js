@@ -7646,7 +7646,7 @@ function screenQuestion(changes = {}) {
           'order list. Recommended, because members see this change.', recommended: true,
         proposal: 'A member filters the order list by status, and the list shows only the ' +
           `orders of that status.\n\n${SCREEN_STEPS}` },
-      { title: 'Keep the screen as it is', explanation: 'Build undoes the change to ' +
+      { title: 'Undo the screen change', explanation: 'Build undoes the change to ' +
         'app/orders/page.tsx in its next round, and adds no demo.' },
     ],
     ...changes,
@@ -7663,22 +7663,22 @@ function screenAfter(changes) {
   return push(root, 'questions');
 }
 
-test('questions: a question about a screen change has Add AC-N with a proposal, and Keep', () => {
+test('questions: a question about a screen change has Add AC-N with a proposal, and Undo', () => {
   const add = screenAfter;
   passes(add());
-  const [adds, keep] = screenQuestion().options;
-  exactly(add({ options: [adds] }), 'Give q7 2 options: Add AC-N and Keep the screen as it ' +
-    'is.\n  q7 has 1.\nGive q7 1 option with the title "Keep the screen as it is".\n  q7 has 0.');
-  exactly(add({ options: [keep, { title: 'Wait', explanation: 'Wait for a person.' }] }),
+  const [adds, undo] = screenQuestion().options;
+  exactly(add({ options: [adds] }), 'Give q7 2 options: Add AC-N and Undo the screen ' +
+    'change.\n  q7 has 1.\nGive q7 1 option with the title "Undo the screen change".\n  q7 has 0.');
+  exactly(add({ options: [undo, { title: 'Wait', explanation: 'Wait for a person.' }] }),
     'Give q7 1 option with the title "Add AC-N".\n  q7 has 0.');
   const bare = { ...adds };
   delete bare.proposal;
-  exactly(add({ options: [bare, keep] }), 'Write the criterion and the steps of its demo in ' +
+  exactly(add({ options: [bare, undo] }), 'Write the criterion and the steps of its demo in ' +
     'proposal of option 1 of q7.\n  The option has no proposal.');
   // The proposal has the criterion, a blank line, and the steps; a line of spaces counts.
   const onePart = 'Write the steps of the demo after a blank line in proposal of option 1 of ' +
     'q7.\n  The proposal has no blank line, so it has the criterion alone.';
-  const proposal = (text) => ({ options: [{ ...adds, proposal: text }, keep] });
+  const proposal = (text) => ({ options: [{ ...adds, proposal: text }, undo] });
   exactly(add(proposal('A member filters the order list by status.')), onePart);
   exactly(add(proposal(`A member filters the order list by status.\n${SCREEN_STEPS}`)), onePart);
   exactly(add(proposal('A member filters the order list by status.\n\n \n')), onePart);
@@ -7691,10 +7691,11 @@ test('questions: a question about a screen change has Add AC-N with a proposal, 
   exactly(add({ context: '**Why:** Build changed app/orders/page.tsx.' }), 'Add a paragraph ' +
     'that starts with **Checked:** to the context of q7.\n  Write what you checked in it. The ' +
     'context has no such paragraph.');
-  exactly(add({ options: [adds, { ...keep, proposal: 'The list stays.' }] }), 'Remove the ' +
-    'proposal of option 2 of q7.\n  The option keeps the screen, so it proposes no criterion.');
+  exactly(add({ options: [adds, { ...undo, proposal: 'The list stays.' }] }), 'Remove the ' +
+    'proposal of option 2 of q7.\n  The option undoes the screen change, so it proposes no ' +
+    'criterion.');
   // The words of the Add title after the id start with Demo:, the check of the new criterion.
-  const titled = (title) => ({ options: [{ ...adds, title }, keep] });
+  const titled = (title) => ({ options: [{ ...adds, title }, undo] });
   exactly(add(titled('Add AC-4: "A member filters the order list"')), 'Write Demo: after the ' +
     'id in the title of option 1 of q7, as Add AC-N: "Demo: <what the demo shows>".\n  The ' +
     'new criterion is checked by its demo, and the title has no Demo: after the id.');
@@ -7788,33 +7789,59 @@ test('blocked-criterion: the question quotes the criterion, has the proof and th
     'Add an answer point for ac-3.\n  decision-writer-1.md has a Blocked: line for it.');
 });
 
-// A blocked report of a writer of a build step ends the run as a failure, and review-changes
-// finds the step not built, so its line on a criterion needs no question and no answer point.
-// With no harness home the agents of the roles are not known, so the line of any agent counts.
-test('blocked-criterion: a Blocked: line of a developer or the debugger leaves check points passing', () => {
+// A writer of a build step that cannot meet a criterion ends the run of implement-changes with
+// the question of "A blocked criterion" and an answer point on it, as the planner does, in a
+// harness home and with none.
+test('blocked-criterion: a Blocked: line of a developer or the debugger needs its question ' +
+  'and an answer point', () => {
   const home = harnessHome();
   for (const report of ['software-developer-1.md', 'software-debugger-2.md']) {
-    const root = blockedRun({ report, question: null, points: [{ text: 'The run could not ' +
+    const missing = `Add an answer point for ac-3.\n  ${report} has a Blocked: line for it.`;
+    const failed = blockedRun({ report, question: null, points: [{ text: 'The run could not ' +
       'build the step.', action: 'run_again' }] });
-    const points = () => check(root, 'points', path.join(root, 'points.json'));
-    fromHome(home, () => passes(points()));
-    exactly(fromHome(null, points),
-      `Add an answer point for ac-3.\n  ${report} has a Blocked: line for it.`);
+    const points = (root) => () => check(root, 'points', path.join(root, 'points.json'));
+    exactly(fromHome(home, points(failed)), missing);
+    exactly(fromHome(null, points(failed)), missing);
+    // The question with its three answers and the answer point on it pass.
+    const asked = blockedRun({ report });
+    fromHome(home, () => passes(points(asked)()));
+    fromHome(home, () => passes(check(asked, 'questions', path.join(asked, 'questions.json'))));
   }
 });
 
-// A plan-the-build or write-acceptance-checks session has no step that a later review finds
-// unbuilt, so the end check stops a session that ends after such a line with no points.json.
+// A step that kept a screen file inside the Files adds the question about a screen change to
+// the end of a blocked criterion, and its answer point comes after that of the criterion.
+test('blocked-criterion: the end of the line passes with the question about a screen change',
+  () => {
+  const screen = screenQuestion({ id: 'q8' });
+  screen.options[0] = { ...screen.options[0],
+    title: 'Add AC-5: "Demo: A member filters the order list by status"' };
+  const root = blockedRun({ report: 'software-developer-1.md', points: [BLOCKED_POINT,
+    { text: 'The change alters a screen that the acceptance criteria plan no demo for: ' +
+      'app/orders/page.tsx.', action: 'answer', question: 'q8' }] });
+  const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
+  data.questions.push(screen);
+  write(root, 'questions.json', data);
+  const home = harnessHome();
+  fromHome(home, () => passes(check(root, 'questions', path.join(root, 'questions.json'))));
+  fromHome(home, () => passes(check(root, 'points', path.join(root, 'points.json'))));
+});
+
+// A plan-the-build, write-acceptance-checks or implement-changes session that ends after such a
+// line with no points.json is stopped by the end check: it asked no question about it.
 test('blocked-criterion: the end check stops a session with the line and no points.json', () => {
-  for (const agent of ['build-planner', 'acceptance-check-writer']) {
+  for (const agent of ['build-planner', 'acceptance-check-writer', 'software-developer',
+    'software-debugger']) {
     const root = blockedRun({ report: null, points: null });
     started(root, {});
     passes(reportIn(root, agent, `${agent}-1.md`, BLOCKED));
-    const result = end(root, stub().env);
-    assert.equal(result.status, 1, result.out);
-    assert.ok(result.lines.includes('Add an answer point for ac-3.'), result.out);
-    assert.ok(result.lines.includes(`  ${agent}-1.md has a Blocked: line for it, and the ` +
-      'session has no points.json.'), result.out);
+    // With no harness home and in one, as roles.json binds the roles.
+    for (const result of [end(root, stub().env), endFrom(root, harnessHome())]) {
+      assert.equal(result.status, 1, result.out);
+      assert.ok(result.lines.includes('Add an answer point for ac-3.'), result.out);
+      assert.ok(result.lines.includes(`  ${agent}-1.md has a Blocked: line for it, and the ` +
+        'session has no points.json.'), result.out);
+    }
   }
   const other = blockedRun({ report: null, points: null });
   started(other, {});
