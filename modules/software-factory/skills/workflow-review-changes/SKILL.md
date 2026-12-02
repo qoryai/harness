@@ -141,7 +141,17 @@ each other member starts only when a path of the change matches its paths.
    Write those paths, one per line, to `<folder>/.notes/changed-files.txt`, which is
    `<paths>`. When the diff cannot be read, end as "Failures" lists, with "The review of
    the change did not start, because its diff could not be read."
-2. Run `<skill folder>/checks.cjs panel --names "${qory:agents/reviewers}" --files <paths>`,
+2. Run `<skill folder>/checks.cjs screens --inputs <inputs> --files <paths>`. It prints a
+   line "needs a demo criterion for a screen change: <path>" for each screen file of the
+   change that no demo criterion covers. When no module has rules that find screens, or no
+   rule matches any path of the change, it prints one line that starts with `Check the
+   review for screen changes: ` instead: the script checked no file, so the reviewer judges
+   the change from the diff. With 0 or 1, keep each line that starts with `needs a
+   demo criterion for a screen change: ` or `Check the review for screen changes: `, and
+   pass those lines, unchanged, to `acceptance-reviewer` after the path of the input file
+   when step 3 starts it: they are the one thing that a reviewer gets besides that path.
+   With 1 and no such line, or with 2 or 3, end as "Failures" lists for the checks script.
+3. Run `<skill folder>/checks.cjs panel --names "${qory:agents/reviewers}" --files <paths>`,
    with `<previous>` at the end. A member with an open finding in the file of `<previous>`
    starts, also when no path of the change matches its paths. Start each member of a
    `Start:` line in turn, each in the foreground. When panel prints a line "Run panel again
@@ -154,7 +164,8 @@ agents" and "Count the starts" of `running-a-workflow` list, with `review-change
 as `<name>`. When `starts` exits with 1, start no reviewer for that name: its missing report
 counts in "The round".
 
-Pass each reviewer the path of the input file, `<inputs>`, and nothing else. Each reviewer
+Pass each reviewer the path of the input file, `<inputs>`, and nothing else, except the
+lines of step 2, which `acceptance-reviewer` gets after that path. Each reviewer
 reads every value of the review from `qory.review_session` of the input file, which qory
 writes: the commit, the diff, the earlier findings, `<reports>` and `<suite>`. It writes
 `<reports>/<agent>.json`, such as `<reports>/code-reviewer.json`. Read no report of a

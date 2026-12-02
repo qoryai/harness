@@ -1710,7 +1710,7 @@ test('ledger: wrong arguments exit 2 with the usage, and show no undefined', () 
     [['step', 'end', 'plan', 'done', '--report'], /^Give --report a value\./],
     [['step', 'end', 'plan', 'done', '--report', 'a', '--report', 'b'], /^Give --report once\./],
     [['step', 'end', 'plan', 'done', '--script-sha256', 'ABC'], /^Give --script-sha256 64 lower-case hex digits\.\n  "ABC" is not\./],
-    [['step', 'end', 'plan', 'done', '--ot\u0007her', 'x'], /^Give step end only the flags that its usage lists\.\n  The flags are --report, --attempt, --pushed, --script-sha256, and "--ot her" is none of them\./],
+    [['step', 'end', 'plan', 'done', '--ot\u0007her', 'x'], /^Give step end only the flags that its usage lists\.\n  The flags are --report, --attempt, --pushed, --script-sha256, --escalated, and "--ot her" is none of them\./],
     [['resume', 'now'], /^Give resume no argument\./],
     [['step', 'begin', 'plan', 'implement-changes', 'x', '--inputs'],
       /^Give --inputs once, with the path of inputs\.json from the prompt\./],

@@ -3978,7 +3978,8 @@ function sessionExempt(command, env, script) {
 // run there. None of them writes a file that a word of the call names. No review skill runs
 // run locked or lock --verify: a review session has no checkout to run a check in. The verbs
 // of ARTIFACT_VERBS are not listed: they pass when the call has no path of the home.
-const REVIEW_VERBS = [['resume'], ['panel'], ['findings', 'round'], ['check', 'points']];
+const REVIEW_VERBS = [['resume'], ['panel'], ['findings', 'round'], ['check', 'points'],
+  ['screens']];
 
 // The verbs of the checks script that a review session may run with the artifact folder in the
 // call, beside REVIEW_VERBS: they read it, or write it as only the checks script does.

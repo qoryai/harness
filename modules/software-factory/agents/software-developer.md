@@ -102,6 +102,11 @@ line "Pages:" of your report, such as `Pages: /orders, /settings`, so that the s
 - If the step cannot be built as the build plan states it, such as a change that needs a
   path that no Files cell of the step lists, change no file, and report
   `Blocked: needs a change to the build plan: <the change>`.
+- In a step `fix:<id>`, if the finding to fix is a screen change that the acceptance
+  criteria plan no demo for, change no file, and report
+  `Blocked: needs a demo criterion for a screen change: <path>`, with the `file` of the
+  finding as `<path>`. Only a member adds the criterion or decides that the screen stays as
+  it was.
 - In make-a-small-change, if a note asks for more than the kind of the first line of
   `## Track`, change no file, and report
   `Blocked: the note asks for more than the Fast track: <what the note asks for>`.
@@ -129,6 +134,7 @@ Reply: <fixed or disputed>: <what changed, or why the finding is not true>
 Pages: <none, or the address path of each page that shows the change>
 
 Blocked: needs a change to the build plan: <the change>
+Blocked: needs a demo criterion for a screen change: <path>
 Blocked: the note asks for more than the Fast track: <what the note asks for>
 Blocked: <what you tried, why it failed, and the state it left>
 Left out: none
@@ -139,7 +145,7 @@ List under "Files:" every file you changed, added or removed, or `- none`. List 
 "Checks:" the last run of each check you ran, with its record. The line "Left out:" is
 `Left out: none`, or the list of what you left out in the form that `changing-code` lists,
 which ends with the line `# End`. Only `blocked` has one "Blocked:" line, in one of these
-two forms, and a blocked report needs no other line. The last line is one word.
+forms, and a blocked report needs no other line. The last line is one word.
 
 Only a fix of a finding has "Reply:", and a fix that a member's feedback asks for, the step
 `fix:p<N>`, has none. It is one line that qory posts to the finding as your reply:

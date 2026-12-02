@@ -1994,3 +1994,14 @@ test('a walkthrough session: a reviewer that is blocked stops the section with n
   assert.equal(fake(wk, 'run', 'verdict', 'passed').status, 0);
   assert.deepEqual(logged(wk), ['run verdict passed']);
 });
+
+test('the verification is pushed in every round, also when compare would find no change', () => {
+  // The session records no verdict, so the push does not depend on one: every round pushes.
+  const order = oneLine(section(WORKFLOW, 'The order of the run'));
+  inOrder(order, '8. Push the draft with `<qory> artifact push verification ' +
+    '<folder>/verification.json`, in every round.',
+  'This push is the one exception to "Push only what changed" of `running-a-workflow`',
+  'push also a draft that equals the newest version.',
+  'after a return Build gets only the versions made in the run of that round');
+  assert.doesNotMatch(order, /changes-requested`, because|compare` exits with 0/);
+});

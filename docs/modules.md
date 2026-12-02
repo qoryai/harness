@@ -397,7 +397,9 @@ both:
   Each reviewer reads `commit`, `commit_folder`, `diff`, `previous_findings` when the stage
   has an earlier finding of a reviewer, `build_report` and `outputs` when qory writes them,
   and the two other members from `qory.review_session`, and the prompt passes only the path
-  of the input file, so the session cannot point a reviewer at another commit.
+  of the input file, so the session cannot point a reviewer at another commit. The one
+  exception is `acceptance-reviewer`, which also gets the lines of `checks.cjs screens` on
+  the screen files of the change, or its line "Check the review for screen changes: ...".
 - **A separate session per reviewer.** qory starts the reviewer as the main agent of a
   session, with the tools Read, Grep, Glob, Skill and Write, no shell and no network. The
   values are in the member `qory.review` of the `inputs.json` that qory writes: `commit`,
@@ -573,7 +575,10 @@ records no verdict. Its steps, in order:
    then `matrix --version <N>`, and runs `check verification` on the draft. `matrix` writes
    `failed_scenarios`: each scenario whose newest `demo-evidence` on the commit has a
    `verdict` other than `passed`, with the cause, also one that no criterion rests on.
-5. It pushes `verification`, whatever its states. A run that ends before this step pushes
+5. It pushes `verification`, whatever its states, in every round and with no `compare`,
+   also when the draft is the same as the newest version, because after a return Build gets
+   only the versions made in the run of that round; this is the one exception to "Push
+   only what changed" of `running-a-workflow`. A run that ends before this step pushes
    nothing: each `run_again` end, the end of step 3 for a lock that differs and each end as
    "Failures" lists.
 6. It makes the walkthrough, as the section "The walkthrough of Verify" lists, and pushes
@@ -696,18 +701,22 @@ never the role `demo-author`, and loads no `scripting-demos`, so a stack without
    the points that the failed one wrote to `points.json`. When it fails again, the session
    records failed `demo-evidence` with the class `setup` for each scenario of "To film"
    that has none for this commit, also when `preflight` failed, runs `run verdict
-   changes-requested` with no point and ends with a line that lists the scenarios with no
-   film, the failed step and the repair. No Build session reads that line: Qory Apiary
-   starts `verify-a-ticket` after `changes-requested`, and Verify reads the evidence. The
-   matrix row of a criterion that rests on such a scenario is `not_met`, with "The demo of
-   <scenario> failed in step <N> (setup): <finding>.", which Build reads in its next round,
-   and a new run films the scenarios of the class `setup` again. A cause that no change to
-   the repository repairs ends with `run verdict escalate` and one `run_again` point whose
-   `fix` is the person's action: no browser or no ffmpeg in the dev container, ffmpeg that
-   runs out of time, a full disk, and a variable that the workspace lacks, which the
-   script finds when a `type` action has a `variable` with no value. A full disk or an ffmpeg
-   timeout gets one retry first, then the session escalates. A `preflight` that
-   exits 1 has written its points to `points.json`, and the session uses them.
+   changes-requested --points <folder>/points.json` and ends with a line that lists the
+   scenarios with no film, the failed step and the repair. The points are those that a
+   failed `preflight` wrote, or one `run_again` point whose `fix` is what Build changes. Its
+   `text` is "The run could not film <id>, "<title>", because <cause>." for a call of
+   `film`, and "The demo of <id>, "<title>", failed in step <k> in the setup: <finding>."
+   for a report, with the title of the newest demo script of the scenario. Verify's entry
+   `capture-demos` has a return key to Build, so Qory Apiary returns the work item to Build
+   after this `changes-requested` and starts no `verify-a-ticket` on the commit. `implement-changes` reads each point of the verdict in
+   its next round, and a new run films the scenarios of the class `setup` again. A cause
+   that no change to the repository repairs ends with `run verdict escalate` and one
+   `run_again` point. For a call of `film`, the `text` of that point has the same form, and
+   its `fix` is the person's action: no browser or no ffmpeg in the dev container, ffmpeg
+   that runs out of time, a full disk, and a variable that the workspace lacks, which the
+   script finds when a `type` action has a `variable` with no value. A full disk or an
+   ffmpeg timeout gets one retry first, then the session escalates. A `preflight` that exits
+   1 has written its points to `points.json`, and the session uses them.
 6. Otherwise it records `passed`, also when a scenario failed with the class `product` or
    `script`: that failure is a fact of the `demo-evidence` that Verify reads.
 
@@ -2793,8 +2802,8 @@ tool's error. The first line of each reason starts with what to do. The guard de
   rules there. A command whose writes the guard cannot read, such
   as `python3 -c`, `node -e`, `tar -C` or `unzip -d`, is denied when it runs in the home or
   contains a path that reaches it, outside that working folder. The checks script passes
-  with a verb that a review session runs (`resume`, `panel`, `findings round` and
-  `check points`), and so does
+  with a verb that a review session runs (`resume`, `panel`, `findings round`,
+  `check points` and `screens`), and so does
   a run of a file of the home, as `node <home>/tool.cjs a b`, in a call with no other word
   that reaches the home and no quotes, parentheses or `$`. A redirect or a chained command
   with a path of the home is still denied after such a verb. `run locked` and
@@ -2822,8 +2831,9 @@ tool's error. The first line of each reason starts with what to do. The guard de
   "Leave the artifact folder". A call that has a folder above them as another argument, such
   as `cp a.ts /tmp/`, runs. The guard lists no tool: `tar`, `bsdtar`, `ditto`, `7z`, `pax`,
   `cpio` and `jar` fall under this rule alike. Two kinds of call may name the folder: the
-  checks script alone with `resume`, `run locked`, `matrix`, `files`, `check`, `notes`,
-  `starts`, `panel` or `findings round`, or `versions.cjs compare` alone; and the push of an
+  checks script alone with `resume`, `matrix`, `files`, `check`, `notes`, `starts`,
+  `panel`, `screens` or `findings round`, or `versions.cjs compare` alone; and the push of
+  an
   artifact. No other call runs `versions.cjs`: `copy` would write a
   stored version over the draft. No call writes a file of a stored version, `<artifact
   folder>/<type>/<name>/v<N>/<file>`, by a write tool or a shell command, with a first line
@@ -3421,7 +3431,14 @@ find:
   escalated; text before the first `##` heading of the standard track; a heading of the
   fast track's first section that does not start with "Checks that the change is " and
   some text. The fast track has its opening before the first heading, and the check
-  compares neither the opening nor the rows of its sections with anything. In a session
+  compares neither the opening nor the rows of its sections with anything. In a report
+  with `## Escalation`, the check finds a first line other than `# Build report: not a
+  Fast track change`, a first line of the section other than the line of what a member can
+  pick, a section with no line that starts with "The run sent no draft to the
+  destination.", and a section without `### Why the change is not for the Fast track` and
+  a line under it. The lines have the ids of the tracks of `process.yaml` as names, as
+  `trackName` builds them, such as "Fast track" from `fast-track`, and the names of its
+  stages. The check compares neither the point nor the lines under the heading. In a session
   with the build ledger, the check renders each section of the standard track from the
   records again, as `report-build` lists, and `none` is a valid body of `## Left out`;
 - `build-ledger`: a file other than one line of compact JSON, the text that
@@ -3657,8 +3674,8 @@ resumes where it stopped, and a step that is done replays and does not run again
 `running-a-workflow`: the pass of each id, the state, the agent starts, the report, the
 replays, the 101st row and the escalation `ledger-full`. `ledger` of
 `running-a-software-workflow/workflow-checks.cjs`, in `lib/ledger.cjs`, adds the type
-`build-ledger` and its schema, the ids, the members `base`, `commit`, `script_sha256` and
-`reply`, and the checks of edits made outside a step. In a stack with no such rules, the
+`build-ledger` and its schema, the ids, the members `base`, `commit`, `script_sha256`,
+`escalated` and `reply`, and the checks of edits made outside a step. In a stack with no such rules, the
 verbs `step` and `resume` exit 3.
 
 Each change of the ledger pushes a new `build-ledger` version with
@@ -3753,6 +3770,7 @@ call that exits 0. The guard of `.reports/*.json` denies an agent a write to eit
   was open has no row with the `inputs` of the files alone, so when every note has closed, a
   new pass runs. It adds 1 to the row's `replays`, up to 100, once per session, and only in a
   session that did not start the row. Else it adds a `running` row with the next `pass`,
+  and with `--notes` the row has `notes`, the sorted ids of the notes of the pass. It
   prints "Run <id> as pass <N>: start its agent, then run step end.", and exits 0. It adds
   no row, and exits 1, while a row is `running`, when the checkout has a change or the head
   breaks the chain of `base` below, and when the ledger has 100 rows.
@@ -3800,7 +3818,9 @@ call that exits 0. The guard of `.reports/*.json` denies an agent a write to eit
   another runtime, so each of them gets the model of `config.toml`. `step end` exits 2 for
   a value with other than 3 parts, such as a model as a fourth part, and line 2 of its error
   has the cause: the number of parts, the agent or role that is no name, or the tier;
-  `--pushed <type>/<name>/<version>`, once per version the step stored, at most 4 times; and
+  `--pushed <type>/<name>/<version>`, once per version the step stored, at most 4 times;
+  `--escalated finding`, as `escalated`, for a pass of the fast track that went to a member
+  for a finding of a review with no start of an agent; and
   `--script-sha256 <sha256>`, as `script_sha256`, which a `script:` step needs to end
   `done`. It must be the SHA-256 of `.demo/<scenario>.json`, the reviewed file; another one
   is the finding "Run demo run <scenario> again, and give --script-sha256 the SHA-256 it
@@ -4622,7 +4642,13 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   comment, and the line `# End`, so that `step end done` reads the list up to that line.
 - **The stop on the build plan.** A writer that cannot build the step as the build plan
   states it changes no file and reports `Blocked: needs a change to the build plan: <the
-  change>`, which `checks.cjs report` accepts. The session runs `step end failed`, starts
+  change>`, which `checks.cjs report` accepts. In a step `fix:<id>`, a writer that gets the
+  finding of a screen change that the acceptance criteria plan no demo for changes no file
+  and reports `Blocked: needs a demo criterion for a screen change: <path>`, with the
+  `file` of the finding, which `checks.cjs report` accepts too: only a member adds the
+  criterion or decides that the screen stays as it was. The skill of the workflow has no
+  step for that line, so the session ends as for any other `blocked` report. For the stop
+  on the build plan, the session runs `step end failed`, starts
   `questions-writer` for one question, and writes `points.json` with one `answer` point:
   "The build plan needs a change before the run can build <the step>: <the change>.", with
   the first sentence of the change. The session runs
@@ -4734,8 +4760,23 @@ replacement is a check of the list against the group in `findings round`.
   `code-reviewer` reports the bug behind such a failing test. Only `acceptance-reviewer`
   reports a criterion that the change does not meet; it also reports a planned change that
   is not in the diff, a changed path that no Files cell of the build plan lists, and work
-  that no rule of the spec requires. It reads the acceptance criteria, the spec and the
-  build plan from the folder of `qory.start_artifacts`, each at the `newest_version` of its
+  that no rule of the spec requires. The session runs `checks.cjs screens --inputs <inputs>
+  --files <paths>` before it starts the reviewers, and passes each line "needs a demo
+  criterion for a screen change: <path>" to `acceptance-reviewer`, after the path of the
+  input file. `checks.cjs screens` lists the screen files: the reviewer reports each such
+  line as `blocking`, with a `failing check` proof, the point "The change alters a screen
+  that the acceptance criteria plan no demo for: <path>." and the fix "Either a member adds
+  a demo of the screen in <path> to the acceptance criteria, or the change to <path> is
+  undone." The script checks only the files that the surface rules match. When no
+  module has rules that find screens, or no rule matches any path of the change, `screens`
+  exits 0 with one line "Check the review for screen changes: ...", and the session passes
+  that line too. The reviewer then judges each file from the diff: with no live `Demo:`
+  criterion, a file whose lines change what a person sees on a screen is a `blocking`
+  finding with a `failing input` proof, which quotes those lines of the diff and the
+  version of the criteria. Limit: a path that no rule matches, in a change with a path that
+  a rule matches, gets neither a line of `screens` nor a judgement, because `screens`
+  prints no line for it. The reviewer reads the acceptance criteria, the spec and the build
+  plan from the folder of `qory.start_artifacts`, each at the `newest_version` of its
   entry `main`, or of its one entry, in `index.json`, with withdrawn entries left out. A bug
   that also breaks a criterion gets two findings: the cause from `code-reviewer`, and the
   criterion from `acceptance-reviewer`. A red suite is a finding that `findings round`
@@ -4866,25 +4907,72 @@ verdict, because the review session judges the round. In this order:
 The session ends with the line of the pushed version, such as "The run pushed version 1 of
 the build report."
 
-A red call of step 7 ends the step as failed and the run with one `run_again` point, the
-line of "Failures" of `running-a-workflow` for any other case: "The change did not finish,
-because <cause>, so the run pushed no build report." The cause is:
+A change that is not for the fast track goes to a member, in place of the rest of the
+session, in the first of three cases:
 
-- a red `prove`: "the change did not pass the check of the Fast track";
+- an open finding of step 2 whose `point` starts with `Not a fast-track change:`. The
+  session reads no finding for it. With any open finding and no replay, it runs step 3,
+  then asks `report-build --fast --escalate` before any agent starts. With exit 0 it
+  starts no agent, changes no file, and ends the step with `step end small-change failed
+  --escalated finding`. With exit 1 it goes on with step 4, and the developer gets each
+  finding and each note: no open finding has that start, or a member asked for another
+  try, as `report-build --fast --escalate` lists below;
+- a red `prove` of step 7 with a first line other than "Commit the change of the fast
+  track": a changed file is in a sensitive area, or the change is not of the kind;
+- a red `freeze` of step 7 with none of the two lines below, which is the same proof.
+
+The session runs `step end small-change failed`, then `report-build --fast --escalate`,
+which finds the case and writes `build-report.md` and `points.json`. The session checks the
+report with `check build-report`, pushes `build-report`, checks the point with `check
+points`, and ends: the end check sends the point with the verdict `escalate`. The session
+sends no draft, and its commits stay on the branch. The one `run_again` point is:
+
+- for a change that is not of the kind: "The change is not <kind>: <n> of its changes are
+  of another kind, listed under 'Why the change is not for the Fast track' in the build
+  report.", or "1 of its changes is" for one, with the `fix` "Pick Switch to Standard to
+  build this change on the Standard track, because the Fast track is only for <kind>.";
+- for a file in a sensitive area: "The change touches <area>, a sensitive area: the Fast
+  track changes no file in a sensitive area.", with the `fix` "Pick Switch to Standard to
+  build this change on the Standard track, because a change to a sensitive area needs that
+  track.";
+- for a proof that could not finish: "The check of the change could not finish:
+  <reason>.", with the `fix` "Run another round to check the change again, or pick Switch
+  to Standard to build this change on the Standard track." The reason is "it took more
+  than <n> seconds", "a tool that the check needs is not installed on the machine", "the
+  git of the machine is older than the check needs" or "the change has <n> files, and the
+  check reads at most <m>". The rows of the table of the report that the proof did not
+  check read `did not finish`;
+- for a finding of the review: "The review shows that the change can alter what the product
+  does: <the words of the finding>.", with the `fix` "Pick Switch to Standard so that Shape
+  writes a spec first: the Fast track is only for changes that keep what the product does."
+
+"Standard" and "Fast track" are the ids of the tracks of `process.yaml` as `trackName`
+writes them: the first letter in upper case, and a space for each hyphen. "Shape" is the
+name of the first stage after the gate that the other track runs. The point of a finding
+has the words of the finding only when it then passes `check points` and the check of the
+report; else it is "The review shows that the change can alter what the product does."
+
+Any other red call of step 7 ends the step as failed and the run with one `run_again` point,
+the line of "Failures" of `running-a-workflow` for any other case: "The change did not
+finish, because <cause>, so the run pushed no build report." The cause is:
+
+- a red `prove` or `freeze` for which `report-build --fast --escalate` found none of the
+  three cases: "the change did not pass the check of the Fast track";
 - a red `run lint`: "its lint check failed";
 - a red `run build`: "its build check failed";
 - a red `freeze` whose first line is "Commit the change, then freeze again.": "a check
   changed a file after the run committed the change";
 - a red `freeze` whose line "Scanned ... for keys:" has 1 finding or more: "a commit of the
-  change did not pass the scan for keys";
-- any other red `freeze`: the cause of `prove`.
+  change did not pass the scan for keys".
 
 A report of the developer whose `Blocked:` line starts with `Blocked: the note asks for more
 than the Fast track:` ends the step in the same way, before any change, with the cause "your
-note asks for more than the Fast track allows".
+note asks for more than the Fast track allows". Only this point has a `fix`: "Pick Switch to
+Standard to build this change on the Standard track."
 
 The session starts no agent again, writes no text of the change and no report, and the commit
-stays on the branch. qory's scope check stops the push of a commit that fails the proof.
+stays on the branch. qory's scope check stops the push of a commit that fails the proof, so
+the report of an escalation names a commit of the branch only in the case of the finding.
 
 A session with no commit since its start commit has nothing to prove: `prove` exits 1 with
 "Commit the change of the fast track: the commits since the base change no file." The
@@ -4934,7 +5022,8 @@ work item asks for, so a change that follows a note is no departure from `## Tra
 confirms that each text value that the change changes in a code file is text that a person
 reads, and not a key, an address, a selector, a test id or a query. It reports a change that
 can alter what the product does as a `blocking` finding whose `point` starts with
-`Not a fast-track change:`, with a `failing input` proof.
+`Not a fast-track change:`, with a `failing input` proof. The next session of
+`make-a-small-change` sends a change with that open finding to a member.
 
 ## The high-level workflow, shape-a-ticket
 
@@ -5994,7 +6083,8 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   the cause for the line that ends the run, as `running-checks` lists it; after a check that
   did not finish, the session ends the run. The session then checks the points with `check
   points` and ends: the end check sends them with the verdict `escalate`.
-- `report-build --inputs <path>`, `report-build --fast --inputs <path>` and
+- `report-build --inputs <path>`, `report-build --fast --inputs <path>`,
+  `report-build --fast --escalate --inputs <path>` and
   `report-build --drop --inputs <path>`: the first writes
   `build-report.md` of the standard track to the artifact folder, with every table rendered
   from records, so no agent types a result, and writes the outbox file that qory's push
@@ -6077,7 +6167,45 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   - `## Left out`: the items of the ledger rows, as the standard track writes them, or
     `none`.
 
-  The verb always writes the outbox file `<outbox>/pull-request/pull-request.json`, as
+  `report-build --fast --escalate` writes the report of a session that goes to a member,
+  and `points.json` with the one point, both in the artifact folder. It reads no
+  `submission.md`, writes no outbox file and removes an earlier one, so qory sends no
+  draft. It finds the first of three cases: an open finding of `open-findings.json` whose
+  `point` starts with "Not a <track> change:", where `<track>` is `track` of
+  `short-path.json`; a changed file in a sensitive area; a proof that could not finish;
+  any other finding of the proof, but not commits that change no file. With none, it writes no file and exits 1 with
+  "Wrote no file: the run has no cause for an escalation." While the newest row of the
+  ledger is `running`, the agent of the pass has not run, and only a finding is a case.
+  A finding is no case when a member asked for another try. The verb reads that from the
+  rows of the step in the build ledger, and both must hold: the newest pass has the id of
+  a note in `notes` that the newest pass with `escalated` does not have, and no pass
+  ended `done` since that pass. `step begin --notes` writes `notes`, and `step end
+  --escalated finding` writes `escalated`. So another round with no new note goes to the
+  member again, and so does a finding that the review writes again after a change that
+  is done. Its last line is "Wrote
+  build-report.md and points.json for the case <case>.", where the case is `review`,
+  `area`, `check` or `kind`. The report has these parts:
+  - the line `# Build report: not a Fast track change`, and no opening;
+  - `## Checks that the change is <kind>`, with `failed` in the row of the check that
+    failed, then `## Not run` and `## Left out` as above;
+  - `## Escalation`: the line "Choose one: **Switch to Standard** to start Shape or
+    **Close** to end the work item, under Build; or **Run another round**, under the
+    note, to make the change on the Fast track again.", the text of the point, and "The run
+    sent no draft to the destination." For a finding of the review, that line goes on with
+    "Its commits are on the work item's branch; the last one is <id>.", where `<id>` is the
+    first 12 characters of HEAD. In the two other cases qory pushed no commit of the
+    session, and the line ends after its first sentence. Then `### Why the change is not
+    for the Fast track`, with the finding and its evidence, or one line for each finding of
+    the proof, at most 20.
+
+  The first line of `## Escalation` has one "**Switch to <name>**" for each other track in
+  `tracks` of `process.yaml`, with the first stage after the gate that the track runs, and
+  names the stage whose sequence has the condition of the fast track. The name of a track
+  is its id as `trackName` writes it. The point has the texts that "Fast track" lists for
+  `workflow-make-a-small-change`, and a `fix` that names the first other track.
+
+  Without `--escalate`, the verb always writes the outbox file
+  `<outbox>/pull-request/pull-request.json`, as
   JSON `{"title", "text", "steps", "draft"}`. `<outbox>` is `qory.outbox` of the
   `inputs.json` that `--inputs` takes, the absolute path of the outbox folder. The verb
   writes no file and exits 3 with the fix on the first line in each of these cases: no
@@ -6262,8 +6390,12 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   never makes it exit 1. It exits 3 when `--inputs`, `--files`, the draft, the build plan or
   the criteria cannot be read, when a Files cell is not a list of paths, when the table of
   `## Deliverables` of the draft has no row, and when the session has no harness home, and
-  2 on wrong arguments. It writes no file. No skill of the
-  harness has a step that runs it.
+  2 on wrong arguments. It writes no file. The session of
+  `review-changes` runs it with `--files`, and the acceptance review reports each of its
+  lines on a screen file as a `blocking` finding. After a line "Check the review for screen
+  changes: ...", the acceptance review judges the change from the diff.
+  `software-developer` and `software-debugger` report that line, "needs a demo criterion for a screen change:
+  <path>", as their `Blocked:` line for such a finding.
 - `matrix --version <N>`: writes the draft `verification.json` of Verify, and
   `.reports/matrix-record.json`, to the artifact folder, so that no agent types a state. It
   exits 3 with no `qory.run_id` in `inputs.json` of the harness home, because nothing can be
@@ -6907,10 +7039,14 @@ template that a software-factory workspace starts with. The file sets these keys
   `pull-request` and `build-report`, both required, and `questions`, `build-plan`,
   `acceptance-lock`, `build-ledger` and `demo-script`, which are optional. Verify has
   `shared_run: true`, so its workflows run as sessions of one run: `capture-demos`, when the
-  work item has `demo-scenarios`, then `verify-a-ticket`, then `review-verification`. When
-  the review ends with `changes-requested`, Qory Apiary moves the work item back to Build,
-  at most 2 times. After the third `changes-requested`, Qory Apiary escalates the work item
-  to a member. The table "The inputs and outputs of Verify" lists both. The list "The fast
+  work item has `demo-scenarios`, then `verify-a-ticket`, then `review-verification`. The
+  entries `capture-demos` and `review-verification` each have the return key
+  `{stage: st_6ns22c4pav, limit: 2}`. When `capture-demos` ends with `changes-requested`,
+  after a setup fault, or the review does, Qory Apiary moves the work item back to Build.
+  Qory Apiary counts the returns of each entry apart, so each of the two entries returns
+  the work item at most 2 times. At the third `changes-requested` of the same entry, Qory
+  Apiary escalates the work item to a member. The table "The inputs and outputs of Verify"
+  lists the inputs and the outputs of the stage. The list "The fast
   track in Build and Verify" has the conditions of both stages. Release runs no workflow.
   Each stage but Build ends with a gate at which a member approves the result. Build's gate
   has the kind `none`: Qory Apiary records the stage's approval with no member after a clean
@@ -6973,17 +7109,19 @@ condition because Explore's gate offers it:
 - When no run stored a required output of Build, Qory Apiary runs another round of the
   last loop that no condition passes over: the loop of the track.
 - Request changes at Verify's gate returns the work item to Build's first entry, because
-  `review-verification` has a return key to Build, `{stage: st_6ns22c4pav, limit: 2}`. Qory
-  Apiary reads that key whatever the condition of the entry, and counts no return for
-  Request changes. Build then runs the loop of the small change from round 1, and
-  `make-a-small-change` reads the member's note.
+  `capture-demos` and `review-verification` each have a return key to Build,
+  `{stage: st_6ns22c4pav, limit: 2}`. Qory Apiary reads the first such key whatever the
+  condition of the entry, and counts no return for Request changes. Build then runs the
+  loop of the small change from round 1, and `make-a-small-change` reads the member's
+  note.
 - Verify's inputs `spec` and `acceptance-criteria` have `unless`, and so have the entries
   `verify-a-ticket` and `review-verification` and the output `verification`. `capture-demos`
   has no track condition: it runs only with `demo-scenarios`, which Shape makes. So on a
   work item that passed over Shape, Verify runs no workflow, fails no check of an output,
   and waits at its gate for a member, who approves the change from the draft pull request.
-  If a work item on the fast track has demo scenarios, `capture-demos` runs, and the stage
-  then waits at its gate.
+  If a work item on the fast track has demo scenarios, `capture-demos` runs and ends
+  `passed` with nothing to film, because no workflow of the fast track writes a demo
+  script. The stage then waits at its gate.
 
 `qory config` checks the file: each required key is set, the texts are within their
 limits, `exports.stacks` lists the stack, the stack declares every workflow of the

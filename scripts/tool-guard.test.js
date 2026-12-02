@@ -6438,7 +6438,11 @@ test('the checks script runs each verb of a review session there', () => {
     'notes tamper-reviewer', 'starts run-1 verify-a-ticket-1-tamper-reviewer 3',
     `notes code-reviewer --files ${folder}/.notes/changed-files.txt`,
     `panel --names code-reviewer,test-reviewer --files ${folder}/.notes/changed-files.txt`,
-    `notes code-reviewer --files ${folder}/.notes/code-reviewer-files.txt`];
+    `notes code-reviewer --files ${folder}/.notes/code-reviewer-files.txt`,
+    // review-changes lists the screen files of the change, with the input file of the home.
+    `screens --inputs ${inHome} --files ${folder}/.notes/changed-files.txt`,
+    `screens --inputs ${path.join(next('session-in'), 'in', 'inputs.json')} --files ` +
+      `${folder}/.notes/changed-files.txt`];
   for (const verb of verbs) {
     assert.equal(review.call(bashAs(`node ${SESSION_CHECKS} ${verb}`)), null, verb);
   }
