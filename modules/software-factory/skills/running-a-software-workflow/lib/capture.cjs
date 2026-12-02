@@ -22,6 +22,10 @@ const WIDTH = 1280;
 const PAGE_WIDTHS = [360, 768, WIDTH];
 // The file of film pages beside the pictures of pages: { paths }, the Nth path for page N.
 const PAGES_FILE = 'pages.json';
+// The most files of one version of the standard type screenshot in Qory Apiary, and so the
+// most pages whose pictures at every width of PAGE_WIDTHS fit one version.
+const SCREENSHOT_MOST_FILES = 10;
+const MOST_PAGES = Math.floor(SCREENSHOT_MOST_FILES / PAGE_WIDTHS.length);
 const HOLD_MS = 1000;
 
 const frameName = (number) => `f${String(number).padStart(6, '0')}.jpg`;
@@ -108,4 +112,7 @@ function diskFault(error) {
   return line.startsWith(error.code) ? line : `${error.code}: ${line}`;
 }
 
-module.exports = { FILM_HEIGHT, HOLD_MS, PAGE_WIDTHS, PAGES_FILE, capture, diskFault };
+module.exports = {
+  FILM_HEIGHT, HOLD_MS, MOST_PAGES, PAGE_WIDTHS, PAGES_FILE, SCREENSHOT_MOST_FILES, capture,
+  diskFault,
+};

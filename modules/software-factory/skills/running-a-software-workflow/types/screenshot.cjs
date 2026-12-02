@@ -1,10 +1,11 @@
 // The check of the standard type screenshot, one artifact per demo scenario: one picture
 // scenario-<N>-step-<S>.png per step of the newest demo script of a scenario whose evidence is
 // pictures. The artifact pages of the fast track has the pictures that film pages takes:
-// pages-<N>-<width>.png for the Nth page, at each width of PAGE_WIDTHS of lib/capture.cjs.
+// pages-<N>-<width>.png for the Nth page, at each width of PAGE_WIDTHS of lib/capture.cjs, for
+// at most MOST_PAGES pages, so that the version fits the file limit of the type.
 'use strict';
 
-const { PAGE_WIDTHS } = require('../lib/capture.cjs');
+const { MOST_PAGES, PAGE_WIDTHS, SCREENSHOT_MOST_FILES } = require('../lib/capture.cjs');
 
 module.exports = (lib) => {
   const { newestNamed, parseJson, plural } = lib;
@@ -13,7 +14,8 @@ module.exports = (lib) => {
   const PAGE = /^pages-([1-9][0-9]?)-([1-9][0-9]{1,3})\.png$/;
 
   // pages finds, in a version of the pictures of pages, a width that film pages does not take,
-  // and a page from 1 to the highest number that lacks a picture at a width.
+  // a page past MOST_PAGES, and a page from 1 to the highest number that lacks a picture at a
+  // width.
   function pages(run, names) {
     run.did('pages');
     const found = names.map((name) => PAGE.exec(name));
@@ -23,6 +25,12 @@ module.exports = (lib) => {
       return;
     }
     const count = Math.max(...found.map((one) => Number(one[1])));
+    if (count > MOST_PAGES) {
+      run.find(`Give the screenshot version the pictures of at most ${MOST_PAGES} pages.\nA ` +
+        `version has at most ${SCREENSHOT_MOST_FILES} files, and each page has ` +
+        `${PAGE_WIDTHS.length} pictures. The version has page ${count}.`);
+      return;
+    }
     for (let page = 1; page <= count; page += 1) {
       for (const width of PAGE_WIDTHS) {
         if (!names.includes(`pages-${page}-${width}.png`)) {

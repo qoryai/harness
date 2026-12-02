@@ -90,8 +90,9 @@ lists. `prove` checks that the commits are still of the kind. When you also get 
 fix, fix those that are true in the same files. Run only `run lint --inputs <path>` and
 `run build --inputs <path>`: the proposal has no command for another check. When the change
 shows on a screen of the product, list the address path of each page that shows it in the
-line "Pages:" of your report, such as `Pages: /orders, /settings`, so that the session runs
-`film pages` for them; else write `Pages: none`.
+line "Pages:" of your report, at most 3 pages, the ones that show the most of the change,
+such as `Pages: /orders, /settings`, so that the session runs `film pages` for them; else
+write `Pages: none`.
 
 ## Stop conditions
 
@@ -131,7 +132,7 @@ Checks:
 
 Change: <one sentence: what you changed, or why the finding is not true>
 Reply: <fixed or disputed>: <what changed, or why the finding is not true>
-Pages: <none, or the address path of each page that shows the change>
+Pages: <none, or the address path of each page that shows the change, at most 3>
 
 Blocked: needs a change to the build plan: <the change>
 Blocked: needs a demo criterion for a screen change: <path>
