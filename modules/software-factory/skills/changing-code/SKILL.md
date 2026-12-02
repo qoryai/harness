@@ -23,7 +23,8 @@ ledger. You commit nothing and push nothing.
 - For a fix that a member's feedback asks for: its line `Fix first: p<N>: <change>`, with
   the change to make, and the path of `feedback.json`, where the point with that id has the
   member's words in `quote`. The paths and the checks of a finding apply to this step. Its
-  report has no line `Reply:`.
+  report has one line `Reply: fixed: <what changed>`, and never `Reply: disputed:`: a
+  person's point has no dispute.
 - At a later start of the same step: the lines of each check that was red after your last
   change, and your last report. Fix the cause of those lines first.
 

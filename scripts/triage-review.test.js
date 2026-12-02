@@ -663,8 +663,9 @@ const ledger = (...steps) => [{ data: { steps } }];
 test('feedback points prints each point that has not ended, and one group per source and output', () => {
   const result = points(store({ feedback: [{ data: CASE }] }));
   assert.equal(result.status, 1);
-  assert.deepEqual(result.lines, [FIX, JSON.stringify(GROUP),
-    'Open points: 1 to fix; 1 group of criterion changes.']);
+  // The words of the point's quote follow its line, for the line of review-changes.
+  assert.deepEqual(result.lines, [FIX, 'Words of p1: The export has no header row',
+    JSON.stringify(GROUP), 'Open points: 1 to fix; 1 group of criterion changes.']);
   const none = points(store());
   assert.deepEqual([none.status, none.lines],
     [0, ['Open points: 0 to fix; 0 groups of criterion changes.']]);
