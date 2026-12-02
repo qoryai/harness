@@ -7315,7 +7315,8 @@ test('blocked-criterion: the question quotes the criterion, has the proof and th
 // A writer of a build step that cannot meet a criterion ends the run of implement-changes with
 // the question of "A blocked criterion" and an answer point on it, as the planner does, in a
 // harness home and with none.
-test('blocked-criterion: a Blocked: line of a developer or the debugger needs its question and an answer point', () => {
+test('blocked-criterion: a Blocked: line of a developer or the debugger needs its question ' +
+  'and an answer point', () => {
   const home = harnessHome();
   for (const report of ['software-developer-1.md', 'software-debugger-2.md']) {
     const missing = `Add an answer point for ac-3.\n  ${report} has a Blocked: line for it.`;

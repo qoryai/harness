@@ -4255,15 +4255,15 @@ or `scenario-reviewer`, at most 3 times, and pushes one version linked to the so
 `adds`, it runs `feedback amended` before the writer starts. On the line of a taken id, it
 starts no writer, pushes the version that counts again, unchanged, linked to the answer, and
 ends with a `run_again` point: the link ends the group, so the next round reads only a newer
-answer of the member. A group with `waiting` waits for its questions. A writer that needs
-a person adds a question and keeps an `answer` point; a change that the writers cannot
-write ends with `escalate` and a `run_again` point, and earlier pushes stay. The session
-ends with `escalate` and one `answer` point per open question, else with `passed`. A point outside the kind of the fast track ends with `escalate`
-and one `run_again` point. The stack lists the workflow with `tier: thinking`, `access: write`
-and `plan: build-plan`. Build's `sequence` in `process.yaml` lists it first, as the one
-entry of a loop of 1 round, with `when: {feedback: new}`: see "The process template,
-process.yaml" for when Qory Apiary runs it. `implement-changes` then builds each `fix`
-point as a step `fix:p<N>`.
+answer of the member. A group with `waiting` waits for its questions. A writer that needs a
+person adds a question and keeps an `answer` point; a change that the writers cannot write
+ends with `escalate` and a `run_again` point, and earlier pushes stay. The session ends with
+`escalate` and one `answer` point per open question, else with `passed`. A point outside the
+kind of the fast track ends with `escalate` and one `run_again` point. The stack lists the
+workflow with `tier: thinking`, `access: write` and `plan: build-plan`. Build's `sequence`
+in `process.yaml` lists it first, as the one entry of a loop of 1 round, with
+`when: {feedback: new}`: see "The process template, process.yaml" for when Qory Apiary runs
+it. `implement-changes` then builds each `fix` point as a step `fix:p<N>`.
 Where the spec and a newer criterion differ, `planning-builds`,
 `checking-build-plans`, `writing-acceptance-checks` and `checking-code` apply the criterion.
 An answer to a question is a source with the id `an_` of its note, which a version can link
@@ -6004,8 +6004,8 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   `review-changes` runs it with `--files`, and the acceptance review reports each of its
   lines on a screen file as a `blocking` finding. After a line "Check the review for screen
   changes: ...", the acceptance review judges the change from the diff.
-  `software-developer` and `software-debugger` report that line, "needs a demo criterion for a screen change:
-  <path>", as their `Blocked:` line for such a finding.
+  `software-developer` and `software-debugger` report that line, "needs a demo criterion
+  for a screen change: <path>", as their `Blocked:` line for such a finding.
 - `matrix --version <N>`: writes the draft `verification.json` of Verify, and
   `.reports/matrix-record.json`, to the artifact folder, so that no agent types a state. It
   exits 3 when `QORY_RUN_ID` is not set, because nothing can be pulled, and when the
