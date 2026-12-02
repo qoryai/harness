@@ -18,8 +18,8 @@ const path = require('node:path');
 module.exports = (lib) => {
   const {
     COMMAND_COLUMNS, Context, Missing, artifactFolder, brief, globs, isObject, isRow, lines,
-    oneRowStop, placeholders, plainLine, quote, readFile, rowNumbers, sections, table,
-    testFiles,
+    oneRowStop, PLACEHOLDER, placeholders, plainLine, quote, readFile, rowNumbers, sections,
+    table, testFiles,
   } = lib;
 
   const FILE = 'build-plan.md';
@@ -171,13 +171,13 @@ module.exports = (lib) => {
     return commands;
   }
 
-  // oneRow returns the row of kind in commands, as commandsOf returns them, that a run or
-  // the lock takes: the first row with a command, else the first row, or undefined.
-  // shortcut: a caller that runs or locks a kind reads one row and adds the paths at the end
-  // of its command. So the rows that oneRowStop of lib/check-commands.cjs finds exit 3 here,
-  // for a plan that no check of the table read; replace each call for targeted with
-  // rowsFor, and take this stop out, when the runs and the lock pick the row of a path and
-  // fill its command.
+  // oneRow returns the row of kind in commands, as commandsOf returns them, that a caller
+  // takes: the first row with a command, else the first row, or undefined.
+  // shortcut: the lock, lock --verify, run locked and changes read one targeted row and add
+  // the path at the end of its command. So the rows that oneRowStop of
+  // lib/check-commands.cjs finds exit 3 here, for a plan that no check of the table read;
+  // replace each call for targeted with rowsFor and fill, as run targeted and probe do, and
+  // take this stop out. The kinds with one row, such as lint and serve, keep the pick.
   function oneRow(commands, kind) {
     const rows = commands[kind] || [];
     const stop = oneRowStop(kind, rows, 'the build plan');
@@ -185,17 +185,44 @@ module.exports = (lib) => {
     return rows.find((row) => row.command) || rows[0];
   }
 
+  // valuesOf returns what fills command, the command of a targeted row, for paths: the
+  // paths, or their folders when command has {folder}, with . for a file at the top, each
+  // once.
+  function valuesOf(command, paths) {
+    const folder = placeholders(command || '').includes('{folder}');
+    return [...new Set(folder ? paths.map((one) => path.posix.dirname(one)) : paths)];
+  }
+
+  // fill returns command, the command of a targeted row, with values, as valuesOf returns
+  // them: each word of command with {path} or {folder} repeats once per value, with the
+  // value in place of the placeholder, so `go test ./{folder}/...` with a and b is `go test
+  // ./a/... ./b/...`. With no placeholder the values go at the end. With no value, the word
+  // with the placeholder goes. The rest of the text stays as it is: no cd and no quotes are
+  // added, so each value is a path of letters, digits and . _ / @ + -, as isPath of
+  // verbs/run.cjs and relative of lib/runner.cjs take it.
+  function fill(command, values) {
+    if (!placeholders(command).length) return [command, ...values].join(' ');
+    const out = [];
+    for (const part of command.split(/(\s+)/)) {
+      if (!placeholders(part).length) out.push(part);
+      else if (values.length) {
+        out.push(values.map((value) => part.replace(PLACEHOLDER, () => value)).join(' '));
+      } else if (out.length) out.pop();
+    }
+    return out.join('').trim();
+  }
+
   // rowsFor returns { row, values } for each targeted row of plan, as readPlan returns it,
   // that matches a path of entries, in the order of the table. An entry is { repository, path
   // }, with path relative to the folder of its repository, and repository is not read: give
-  // the entries of one repository in one call. values is the paths of the row, or their
-  // folders without repeats when the command of the row has {folder}. A path that no row or
-  // two rows match exits 3. A row with the Command none and Test files, which the check of
-  // a plan finds, matches as any row, and is returned with the command null.
+  // the entries of one repository in one call. values is what valuesOf returns for the paths
+  // of the row. A path that no row or two rows match exits 3. A row with the Command none
+  // and Test files, which the check of a plan finds, matches as any row, and is returned
+  // with the command null.
   function rowsFor(plan, entries) {
     const rows = plan.commands.targeted || [];
     const compiled = rows.map((row) => globs.compileGlobs(row.tests || []));
-    const values = rows.map(() => []);
+    const paths = rows.map(() => []);
     for (const entry of entries) {
       const at = rows.flatMap((row, place) => (globs.matchesAny(compiled[place], entry.path)
         ? [place] : []));
@@ -209,11 +236,9 @@ module.exports = (lib) => {
           `that one matches each path.\n${shown} matches rows ` +
           `${rowNumbers(at.map((place) => rows[place].row))}.`);
       }
-      const folder = placeholders(rows[at[0]].command || '').includes('{folder}');
-      const value = folder ? path.posix.dirname(entry.path) : entry.path;
-      if (!values[at[0]].includes(value)) values[at[0]].push(value);
+      paths[at[0]].push(entry.path);
     }
-    return rows.map((row, place) => ({ row, values: values[place] }))
+    return rows.map((row, place) => ({ row, values: valuesOf(row.command, paths[place]) }))
       .filter((one) => one.values.length);
   }
 
@@ -376,6 +401,6 @@ module.exports = (lib) => {
 
   return {
     filesCell, covers, plainCell, isPath, appAddress, readPlan, writeScope, changesOf, STEP,
-    sectionRows, approvedTrack, commandsOf, oneRow, rowsFor,
+    sectionRows, approvedTrack, commandsOf, oneRow, rowsFor, valuesOf, fill,
   };
 };

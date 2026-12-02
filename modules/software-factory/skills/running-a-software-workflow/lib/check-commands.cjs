@@ -190,10 +190,11 @@ module.exports = (lib) => {
 
   // oneRowStop returns the finding on rows, the rows of kind in ## Commands of where, each
   // { row, command }, when two of them or more have a command, or the command of the one that
-  // has one holds a placeholder. Else it returns null.
-  // shortcut: the runs and the lock read one row of a kind and add the paths at the end of
-  // its command. Take this rule out, with its two callers, commandsTable of lib/build.cjs
-  // and oneRow of lib/plan.cjs, when they pick the row of a path and fill its command.
+  // has one has a placeholder. Else it returns null.
+  // shortcut: the lock, lock --verify, run locked and changes read one targeted row and add
+  // the path at the end of its command. Take this rule out, with its two callers,
+  // commandsTable of lib/build.cjs and oneRow of lib/plan.cjs, when those verbs pick the row
+  // of a path and fill its command, as run targeted and probe do.
   function oneRowStop(kind, rows, where) {
     const run = rows.filter((row) => row.command);
     const held = run.length ? placeholders(run[0].command) : [];
@@ -343,7 +344,7 @@ module.exports = (lib) => {
 
   return {
     offeredCommands, lineText, moduleSource, checkoutFiles, sharedFile, placeholders, testsRule,
-    testFiles, COMMAND_COLUMNS, oneRowStop,
+    testFiles, COMMAND_COLUMNS, oneRowStop, PLACEHOLDER,
     // The kinds whose row may have Test files, and the kinds whose command may have a
     // placeholder, each in words with a verb, as kindWords returns them.
     testKinds: (verb) => kindWords([...BY_TESTS, ...MAY_TEST], verb),

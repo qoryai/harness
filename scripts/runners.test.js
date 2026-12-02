@@ -255,21 +255,174 @@ test('run targeted: a run with zero tests is red', () => {
   assert.equal(lastRecord(dir).state, 'red');
 });
 
-test('run targeted: a plan with two targeted commands, or a placeholder, stops the run', () => {
-  const targeted = (command, tests) => `| targeted | \`${command}\` | \`${tests}\` | ` +
-    '`out/junit.xml` | junit | repository: `package.json` |';
-  const stop = ['Write one targeted row with no {path} or {folder} in ## Commands of the ' +
-    'build plan.', '  The runs read one targeted row and add the paths at the end of its ' +
-    'command. '];
-  const two = call(checkout(PLAN({ targeted: `${targeted('node tool/runner.js', 'tests/**')}\n` +
-    targeted('node tool/runner.js --e2e', 'e2e/**') })), ['run', 'targeted']);
+// ARGS is a test tool of a targeted row: `node tool/args.js <name> <argument>...` adds its
+// arguments as one line to calls-<name>.log, and writes one test per argument that is no
+// option to out/<name>.xml, or one test with no such argument. The test of a .js file fails
+// when the file throws, and the test of the argument in FAKE_FLAKY fails in the first call of
+// <name>.
+const ARGS = `
+const fs = require('fs');
+const path = require('path');
+const [name, ...args] = process.argv.slice(2);
+const log = 'calls-' + name + '.log';
+const first = !fs.existsSync(log);
+fs.appendFileSync(log, JSON.stringify(args) + '\\n');
+const named = args.filter((one) => !one.startsWith('--'));
+const cases = (named.length ? named : ['all']).map((one) => {
+  let failed = first && one === process.env.FAKE_FLAKY;
+  if (one.endsWith('.js')) {
+    try { require(path.resolve(one)); } catch { failed = true; }
+  }
+  return '<testcase name="' + one + '" file="' + one + '">' + (failed ? '<failure message="x"/>' : '') + '</testcase>';
+});
+fs.mkdirSync('out', { recursive: true });
+fs.writeFileSync('out/' + name + '.xml', '<testsuites><testsuite name="t">' + cases.join('') + '</testsuite></testsuites>');
+process.exitCode = cases.some((one) => one.includes('<failure')) ? 1 : 0;
+`;
+
+// targetedRow returns a targeted row of the Commands table that runs ARGS as name.
+const targetedRow = (name, tests, command = `node tool/args.js ${name}`, format = 'junit') =>
+  `| targeted | \`${command}\` | \`${tests}\` | \`out/${name}.xml\` | ${format} | found: \`package.json:7\` |`;
+
+// tools makes a checkout whose plan has the targeted rows of rows, with ARGS and the files
+// of files in its one commit, and returns its folder.
+function tools(rows, files = {}) {
+  const dir = checkout(PLAN({ targeted: rows.join('\n') }));
+  const all = { 'tool/args.js': ARGS, 'tests/b.test.js': '\n', 'e2e/a.spec.js': '\n',
+    'e2e/b.spec.js': '\n', ...files };
+  for (const [file, text] of Object.entries(all)) write(dir, file, text);
+  sh(dir, 'add', '-A');
+  sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'tools');
+  return dir;
+}
+
+// calls returns the arguments of each call of the tool name in dir, oldest first.
+const calls = (dir, name) => (fs.existsSync(path.join(dir, `calls-${name}.log`))
+  ? fs.readFileSync(path.join(dir, `calls-${name}.log`), 'utf8').split('\n').filter(Boolean)
+    .map((line) => JSON.parse(line)) : []);
+
+const UNIT = targetedRow('unit', 'tests/**');
+const E2E = targetedRow('e2e', 'e2e/**', 'node tool/args.js e2e {path} --trace');
+
+test('run targeted: the paths of two rows run each row once, and one red row makes the run red', () => {
+  const dir = tools([UNIT, E2E], { 'e2e/bad.spec.js': "throw new Error('bad');\n" });
+  const green = call(dir, ['run', 'targeted', 'e2e/a.spec.js', 'tests/a.test.js', 'e2e/b.spec.js']);
+  assert.equal(green.status, 0, green.out);
+  assert.match(green.lines.at(-1), /^Ran targeted on [0-9a-f]{12}: green, 3 tests\.$/);
+  // Each row ran once with the paths that its Test files match, in the order of the table.
+  assert.deepEqual(calls(dir, 'unit'), [['tests/a.test.js']]);
+  assert.deepEqual(calls(dir, 'e2e'), [['e2e/a.spec.js', 'e2e/b.spec.js', '--trace']]);
+  const record = lastRecord(dir);
+  assert.equal(Object.hasOwn(record, 'command'), false);
+  assert.deepEqual(record.groups, [
+    { command: 'node tool/args.js unit tests/a.test.js', result_file: 'out/unit.xml',
+      format: 'junit', exit: 0, state: 'green' },
+    { command: 'node tool/args.js e2e e2e/a.spec.js e2e/b.spec.js --trace',
+      result_file: 'out/e2e.xml', format: 'junit', exit: 0, state: 'green' }]);
+  assert.deepEqual([record.state, record.counts, record.logs.length],
+    ['green', { tests: 3, failed: 0, skipped: 0 }, 2]);
+  // A red second row makes the run red, and the green first row still counts its test.
+  const red = call(dir, ['run', 'targeted', 'tests/a.test.js', 'e2e/bad.spec.js']);
+  assert.equal(red.status, 1, red.out);
+  assert.deepEqual(red.lines.slice(0, 2), ['Fix the failed tests of one file, then run targeted again.',
+    '  The tests of "e2e/bad.spec.js" failed again when run alone.']);
+  assert.deepEqual(lastRecord(dir).groups.map((one) => [one.exit, one.state]),
+    [[0, 'green'], [1, 'red']]);
+  assert.deepEqual([lastRecord(dir).state, lastRecord(dir).exit, lastRecord(dir).counts],
+    ['red', 1, { tests: 2, failed: 1, skipped: 0 }]);
+});
+
+test('run targeted: each row is judged by its Result format', () => {
+  // The second row has a format with no reader, so its run is red, and the first is green.
+  const dir = tools([UNIT, targetedRow('e2e', 'e2e/**', 'node tool/args.js e2e {path}', 'tap')]);
+  const got = call(dir, ['run', 'targeted', 'tests/a.test.js', 'e2e/a.spec.js']);
+  assert.equal(got.status, 1, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), ['Set the Result format of targeted in build-plan.md ' +
+    'to a format that the harness reads: junit.', '  The harness has no reader for "tap".']);
+  assert.deepEqual(lastRecord(dir).groups.map((one) => [one.format, one.state]),
+    [['junit', 'green'], ['tap', 'red']]);
+  // One row of the paths keeps the record of a run of one row: its filled command.
+  const one = call(dir, ['run', 'targeted', 'e2e/a.spec.js']);
+  assert.equal(one.status, 1, one.out);
+  assert.equal(lastRecord(dir).command, 'node tool/args.js e2e e2e/a.spec.js');
+  assert.equal(Object.hasOwn(lastRecord(dir), 'groups'), false);
+});
+
+test('run targeted: with no path, each targeted row runs once with no path', () => {
+  const dir = tools([UNIT, '| targeted | none | none | none | none | The tool runs no file. |', E2E]);
+  const got = call(dir, ['run', 'targeted']);
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual([calls(dir, 'unit'), calls(dir, 'e2e')], [[[]], [['--trace']]]);
+  assert.deepEqual(lastRecord(dir).groups.map((one) => one.command),
+    ['node tool/args.js unit', 'node tool/args.js e2e --trace']);
+});
+
+test('run targeted: a path of no row, and of two rows, exits 3 and runs no row', () => {
+  const dir = tools([UNIT, E2E, targetedRow('all', 'e2e/a.*')]);
+  const none = call(dir, ['run', 'targeted', 'tests/a.test.js', 'src/a.js']);
+  assert.equal(none.status, 3, none.out);
+  assert.deepEqual(none.lines.slice(0, 2), ['Give run targeted paths that the Test files of a ' +
+    'targeted row match.', '  src/a.js matches no targeted row of build-plan version 1.']);
+  const two = call(dir, ['run', 'targeted', 'e2e/a.spec.js']);
   assert.equal(two.status, 3, two.out);
-  assert.deepEqual(two.lines.slice(0, 2), [stop[0], `${stop[1]}Rows 1 and 2 have a command.`]);
-  const held = call(checkout(PLAN({ targeted: targeted('node tool/runner.js {path}', '**') })),
-    ['run', 'targeted', 'tests/a.test.js']);
-  assert.equal(held.status, 3, held.out);
-  assert.deepEqual(held.lines.slice(0, 2),
-    [stop[0], `${stop[1]}The command of row 1 has {path}.`]);
+  assert.deepEqual(two.lines.slice(0, 2), ['Change the Test files of the targeted rows in the ' +
+    'build plan so that one matches each path.', '  e2e/a.spec.js matches rows 2 and 3.']);
+  assert.deepEqual([calls(dir, 'unit'), calls(dir, 'e2e'), calls(dir, 'all')], [[], [], []]);
+});
+
+test('run targeted: two files of one folder fill {folder} once, and the word repeats per folder', () => {
+  const go = targetedRow('go', '**/*_test.go', 'node tool/args.js go ./{folder}/...');
+  const dir = tools([UNIT, go], { 'pkg/a/a_test.go': '\n', 'pkg/a/b_test.go': '\n',
+    'pkg/b/c_test.go': '\n' });
+  const one = call(dir, ['run', 'targeted', 'pkg/a/a_test.go', 'pkg/a/b_test.go']);
+  assert.equal(one.status, 0, one.out);
+  assert.deepEqual(calls(dir, 'go'), [['./pkg/a/...']]);
+  assert.equal(lastRecord(dir).command, 'node tool/args.js go ./pkg/a/...');
+  const two = call(dir, ['run', 'targeted', 'pkg/a/a_test.go', 'pkg/b/c_test.go', 'pkg/a/b_test.go']);
+  assert.equal(two.status, 0, two.out);
+  assert.deepEqual(calls(dir, 'go')[1], ['./pkg/a/...', './pkg/b/...']);
+});
+
+test('run targeted: a failed file of the second row runs again with the command of that row', () => {
+  const dir = tools([UNIT, E2E]);
+  const got = call(dir, ['run', 'targeted', 'tests/a.test.js', 'e2e/a.spec.js', 'e2e/b.spec.js'],
+    { env: { FAKE_FLAKY: 'e2e/a.spec.js' } });
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), ['Make one file pass when run with the other tests.',
+    '  "e2e/a.spec.js" passed only when run alone.']);
+  // The file ran alone with the command of its row, and the first row did not run again.
+  assert.deepEqual(calls(dir, 'e2e'), [['e2e/a.spec.js', 'e2e/b.spec.js', '--trace'],
+    ['e2e/a.spec.js', '--trace']]);
+  assert.deepEqual(calls(dir, 'unit'), [['tests/a.test.js']]);
+  const record = lastRecord(dir);
+  assert.deepEqual(record.reruns, [{ file: 'e2e/a.spec.js', state: 'green' }]);
+  assert.deepEqual([record.groups.map((one) => one.state), record.logs.length],
+    [['green', 'green'], 3]);
+});
+
+test('run targeted: with no placeholder, the paths go at the end of the command', () => {
+  const dir = tools([UNIT, E2E]);
+  const got = call(dir, ['run', 'targeted', 'tests/a.test.js', 'tests/b.test.js']);
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual(calls(dir, 'unit'), [['tests/a.test.js', 'tests/b.test.js']]);
+  assert.equal(lastRecord(dir).command, 'node tool/args.js unit tests/a.test.js tests/b.test.js');
+  assert.deepEqual(lastRecord(dir).paths, ['tests/a.test.js', 'tests/b.test.js']);
+});
+
+test('probe: the check runs with the command of the targeted row of its path', () => {
+  // The first row has a tool that does not exist, so a probe that ran it would prove nothing.
+  const dir = tools([targetedRow('unit', 'tests/**', 'node tool/none.js'), E2E], {
+    'e2e/a.spec.js': "if (require('../src/a.js').add(1, 2) !== 3) throw new Error('add');\n",
+    '.qory/artifacts/.reports/caught.patch': PATCH('exports.add = (a, b) => a + b;', 'exports.add = (a, b) => a - b;'),
+  });
+  const caught = call(dir, ['probe', '.qory/artifacts/.reports/caught.patch', 'targeted', 'e2e/a.spec.js']);
+  assert.equal(caught.status, 0, caught.out);
+  assert.match(caught.lines.at(-1), /^The tests catch the planted fault: "e2e\/a\.spec\.js" turns red with the patch on [0-9a-f]{12}\./);
+  assert.deepEqual([lastRecord(dir).before, lastRecord(dir).after, lastRecord(dir).state], ['green', 'red', 'caught']);
+  // A check that no targeted row matches exits 3, before any run.
+  const none = call(dir, ['probe', '.qory/artifacts/.reports/caught.patch', 'targeted', 'src/a.js']);
+  assert.equal(none.status, 3, none.out);
+  assert.equal(none.lines[1], '  src/a.js matches no targeted row of build-plan version 1.');
 });
 
 test('run targeted: green with one test, and a record of the commit, limit and counts', () => {

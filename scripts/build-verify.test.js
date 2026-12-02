@@ -1933,6 +1933,15 @@ test('the plan reader returns the rows of each kind, and rowsFor the rows of the
   assert.deepEqual(picked('pkg/a/a_test.go', 'pkg/a/b_test.go', 'pkg/b/c_test.go', 'main_test.go'),
     [[3, ['pkg/a', 'pkg/b', '.']]]);
   assert.deepEqual(picked(), []);
+  // The word with the placeholder repeats once per value, and goes with no value; with no
+  // placeholder the values go at the end. ${path} of a shell is no placeholder.
+  assert.equal(lib.fill('go test ./{folder}/... -run X', ['a', 'b']), 'go test ./a/... ./b/... -run X');
+  assert.equal(lib.fill('go test ./{folder}/... -run X', []), 'go test -run X');
+  assert.equal(lib.fill('npm run e2e {path}', []), 'npm run e2e');
+  assert.equal(lib.fill('npm test --', ['a.test.ts', 'b.test.ts']), 'npm test -- a.test.ts b.test.ts');
+  assert.equal(lib.fill('npm test --', []), 'npm test --');
+  assert.equal(lib.fill('OUT=${path}  npm run e2e {path}', ['e2e/a.ts']), 'OUT=${path}  npm run e2e e2e/a.ts');
+  assert.deepEqual(lib.valuesOf('go test ./{folder}/...', ['a/x_test.go', 'a/y_test.go', 'z_test.go']), ['a', '.']);
   // A row with the Command none and Test files matches as any row, with the command null.
   const idle = lib.rowsFor({ version: 4, commands: lib.commandsOf(targetedRows(
     '| targeted | none | `docs/**` | none | none | The tool runs no folder. |')) },
