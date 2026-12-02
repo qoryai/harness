@@ -45,6 +45,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `{targeted: vitest}`; without it, the run of `plan-the-build` stops with that fix. The
   rows come from the modules of the harness home that the checks run from, and none from
   `QORY_HARNESS_HOME`. See "Default check commands" in `docs/modules.md`.
+- A repository can use the `targeted` commands of two modules or more, one per test tool. A
+  `targeted` row of `check-commands.json` has `tests`, the globs of the test files that its
+  command runs, and its command may have `{path}` or `{folder}` where the paths of the
+  test files or their folders go. `checks.cjs commands` prints a `targeted` line for each
+  module, and each line of the verb has the test files and the format of the Result file:
+  `<kind> | <command> | <test files> | <result file> | <format> | module: <name>`. When a
+  tracked file matches the `tests` of two modules, set
+  `harness.extensions.software-factory.check_commands.targeted` in `qory.yaml` to one of
+  them. A `check-commands.json` whose `targeted` row has no `tests` breaks the schema: add
+  the globs. A Source `module: <name>` on the `locked` row of a build plan is a finding,
+  because no module offers that kind.
 - Build's stage in the `process.yaml` of `software-factory` runs its workflows as sessions
   of one run (`shared_run: true`): `plan-the-build`, then `write-acceptance-checks`, each
   with no condition, then a loop of at most 3 rounds of `implement-changes` and

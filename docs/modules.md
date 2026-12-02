@@ -203,11 +203,19 @@ A module may offer commands for the kinds of checks of a build plan, in
 `check-commands.json` at the top of the module. `schemas/check-commands.schema.json` of
 `running-a-software-workflow` defines the form: a list of rows, each with these members.
 
-- `kind`: `targeted`, `lint`, `types`, `build`, `full` or `serve`. `locked` has no row: it
-  is the `targeted` command followed by the folder of the locked checks.
+- `kind`: `targeted`, `lint`, `types`, `build`, `full` or `serve`.
 - `when`: a list of globs. The row applies when each glob matches a file that
   `git ls-files` lists, matched as `lib/globs.cjs` of `running-a-workflow` matches.
-- `command`: one line with no `|` and no backtick, so that it fits in a table cell.
+- `command`: one line with no `|` and no backtick, so that it fits in a table cell. A
+  `targeted` command may have one placeholder: `{path}`, where the paths of the test files
+  go, or `{folder}`, where their folders go, as in `go test ./{folder}/...`. With neither,
+  the paths go at the end of the command. A `{` after `$`, as in `${path}`, is no
+  placeholder. A command with two placeholders, and a command of another kind with one,
+  breaks the schema.
+- `tests`: a list of 1 to 50 globs of the test files that the command runs, such as
+  `**/*.test.ts`, matched as `when` is, so `{` is a literal character. A glob has no `|`
+  and no backtick. `targeted` needs it. `full` may have it, and nothing reads it there. No
+  other kind has it.
 - `result`: only `targeted` and `full` have it, and both need it. It is the result file that
   the command writes: `file`, a path below the top of the checkout, as `lib/runner.cjs`
   reads it, and `format`, which is `junit` for JUnit XML. `lib/runner.cjs` judges the file
@@ -219,20 +227,25 @@ A module may offer commands for the kinds of checks of a build plan, in
 ```json
 [{"kind": "targeted", "when": ["pnpm-lock.yaml"],
   "command": "pnpm exec vitest run --reporter=junit --outputFile.junit=reports/junit.xml",
+  "tests": ["**/*.test.ts", "**/*.test.tsx"],
   "result": {"file": "reports/junit.xml", "format": "junit"}}]
 ```
 
 A module lists one row per kind and tool, such as a package manager. Of the rows of one kind
-in one module, only the first row whose `when` applies counts.
+in one module, only the first row whose `when` applies counts. A repository with two test
+tools, such as one for unit tests and one for browser tests, gets the `targeted` row of the
+module of each tool.
 
 `checks.cjs commands [--inputs <path> [--only-with-target]]` reads the file of each composed
 module. It finds the modules with `moduleFolders` of `lib/module-folders.cjs` of
 `running-a-workflow`: the folders in `modules/` of the harness home that "The harness home
 of the checks" describes, and none with no home. It reads no `QORY_HARNESS_HOME`. A
 runtime's plugin folder has the skills of the modules, and none of their other files. The
-verb prints one line per kind that a module offers:
-`<kind> | <command> | <result file> | module: <name>`, with `none` for no result file, and
-`App address: <url>` after a `serve` line. With no line, it prints
+verb prints one line per kind that a module offers, and for `targeted` one line per module:
+`<kind> | <command> | <test files> | <result file> | <format> | module: <name>`. The test
+files are the globs of `tests`, each in backticks, with a comma and a space between them.
+A member that the row lacks is `none`. `App address: <url>` comes after a `serve` line.
+With no line, it prints
 `No module offers check commands.`. A file that is no regular file, has more than 256 KB, is
 no valid JSON or breaks the schema exits 3, with each finding of the schema. A first line
 that names the file cuts the module name, so that the line keeps at most 100 characters. A
@@ -240,7 +253,8 @@ finding of the schema with a cut name has the whole path on its second line:
 `The file is modules/<name>/check-commands.json.`. Three names or more take a serial comma,
 such as `ava, jest, or vitest`.
 
-When two modules offer one kind, the repository picks one in its `qory.yaml`:
+When two modules offer one kind other than `targeted`, the repository picks one in its
+`qory.yaml`:
 
 ```yaml
 harness:
@@ -256,6 +270,19 @@ finding for each such kind:
 Set harness.extensions.software-factory.check_commands.<kind> in qory.yaml to <a> or <b>.
   <a> and <b> offer <kind> check commands.
 ```
+
+For `targeted`, the row of each module counts while no file that `git ls-files` lists
+matches the `tests` of two modules. When a file matches the `tests` of two modules or more,
+the verb needs a pick, and the pick keeps one module for every `targeted` file. The finding
+has the modules of the first such file, and the file:
+
+```
+Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to <a> or <b>.
+  <a> and <b> offer targeted commands for the same files, such as <path>.
+```
+
+A pick of `targeted` counts also when no file matches two modules: the verb then prints the
+`targeted` line of that module only.
 
 When the names would make the first line longer than 100 characters, it ends with
 `to one module.` in their place. A pick of a module that offers no command for its kind is a
@@ -293,8 +320,8 @@ when it meets that kind's rules; else the planner copies the module's line, with
 
 The check of `## Commands` of a build plan and of a proposal reads the same files for each
 Source `module: <name>`. The Source holds when that module offers the kind with that
-command, and no pick names another module for the kind. For `locked`, the command is the
-module's `targeted` command, a space and the folder. In the check of a session, only the
+command, and no pick names another module for the kind. No module offers a kind that has
+no row, such as `locked` of a build plan. In the check of a session, only the
 first row of each module whose `when` applies to its checkout counts; when its folder is in
 no checkout, a row of any `when` counts. A push check runs in a folder with no checkout, so
 there a row of any `when` counts too. When two modules offer the kind and nothing picks one,

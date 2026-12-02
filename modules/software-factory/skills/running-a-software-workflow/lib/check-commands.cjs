@@ -3,7 +3,8 @@
 // that moduleFolders of core returns. The verb commands prints them for the build planner, and
 // the check of ## Commands of a build plan and a proposal reads them for a Source of the form
 // "module: <name>". A repository picks one module for a kind under
-// harness.extensions.software-factory.check_commands of its qory.yaml.
+// harness.extensions.software-factory.check_commands of its qory.yaml. The kind targeted takes
+// a row of each module, one per test tool, while no tracked file matches the tests of two.
 'use strict';
 
 const fs = require('node:fs');
@@ -19,9 +20,13 @@ const KEY = 'check_commands';
 const MAX_BYTES = 256 * 1024;
 // The most characters of the first line of a finding: the fix.
 const LINE = 100;
+// The kinds that take the row of each module, each for the files of its tests. Another kind
+// takes the row of one module.
+const BY_TESTS = new Set(['targeted']);
 
 module.exports = (lib) => {
-  const { Missing, cut, globs, moduleFolders, parseJson, readFile, schema } = lib;
+  const { Missing, cut, globs, moduleFolders, parseJson, plainLine, readFile, schema,
+    short } = lib;
 
   let loaded;
   // rowSchema returns the schema of check-commands.json, read once.
@@ -124,6 +129,20 @@ module.exports = (lib) => {
     return byKind;
   }
 
+  // shared returns { modules, path } of the first of files that the tests of the rows of two
+  // or more of offered match: the modules of those rows and the file. It returns null when no
+  // file matches the tests of two, and with files null, which lists no file.
+  function shared(offered, files) {
+    if (files === null || offered.length < 2) return null;
+    const compiled = offered.map((one) => globs.compileGlobs(one.row.tests));
+    for (const file of files) {
+      const modules = offered.filter((one, at) => globs.matchesAny(compiled[at], file))
+        .map((one) => one.module);
+      if (modules.length > 1) return { modules, path: file };
+    }
+    return null;
+  }
+
   // picks returns the object check_commands of settings, the object software-factory, or {}.
   // A value in another form exits 3 with the findings of the schema, as limits of
   // lib/limits.cjs does for its key.
@@ -156,8 +175,10 @@ module.exports = (lib) => {
   // choose returns { lines, findings } for the offers of byKind and the picks of chosen: one
   // { kind, module, row } per kind that a module offers. A pick wins for its kind. Two modules
   // or more for a kind with no pick, and a pick of a module that offers no command for its
-  // kind, are findings, the fix first. The line after the fix names the modules.
-  function choose(byKind, chosen) {
+  // kind, are findings, the fix first. The line after the fix names the modules. A kind of
+  // BY_TESTS with no pick gets one line per module, and a finding only when one of files, the
+  // tracked files of the checkout, matches the tests of two modules.
+  function choose(byKind, chosen, files) {
     const lines = [];
     const findings = [];
     for (const kind of kinds()) {
@@ -179,6 +200,15 @@ module.exports = (lib) => {
         }
       } else if (offered.length === 1) {
         lines.push({ kind, ...offered[0] });
+      } else if (BY_TESTS.has(kind)) {
+        const both = shared(offered, files);
+        if (both) {
+          const example = short(plainLine(both.path), 80);
+          findings.push(`${pickLine(kind, both.modules).line}\n${names(both.modules, 'and')} ` +
+            `offer ${kind} commands for the same files, such as ${example}.`);
+        } else {
+          for (const one of offered) lines.push({ kind, ...one });
+        }
       } else if (offered.length > 1) {
         findings.push(`${pickLine(kind, modules).line}\n${names(modules, 'and')} offer ` +
           `${kind} check commands.`);
@@ -187,11 +217,13 @@ module.exports = (lib) => {
     return { lines, findings };
   }
 
-  // lineText returns the line of a command as the verb prints it, and the App address of serve
-  // on the line after it.
-  const lineText = ({ kind, module, row }) =>
-    `${kind} | ${row.command} | ${row.result ? row.result.file : 'none'} | module: ${module}` +
-    (row.address ? `\nApp address: ${row.address}` : '');
+  // lineText returns the line of a command as the verb prints it: the kind, the command, the
+  // globs of tests, each in backticks, the result file, its format and the module, with none
+  // for a member that the row lacks. The App address of serve is on the line after it.
+  const lineText = ({ kind, module, row }) => [kind, row.command,
+    row.tests ? row.tests.map((glob) => `\`${glob}\``).join(', ') : 'none',
+    row.result ? row.result.file : 'none', row.result ? row.result.format : 'none',
+    `module: ${module}`].join(' | ') + (row.address ? `\nApp address: ${row.address}` : '');
 
   // offeredCommands returns { lines, findings } of the modules of plugin for the checkout whose
   // top folder is top, with the picks of settings, the object software-factory. A failed
@@ -199,7 +231,7 @@ module.exports = (lib) => {
   function offeredCommands({ plugin, env, top, settings }) {
     const files = listed(git.ok(Missing, top, ['ls-files', '-z'],
       'Run commands in the checkout of the work', { env, raw: true }));
-    return choose(offers(moduleRows(plugin), files), picks(settings));
+    return choose(offers(moduleRows(plugin), files), picks(settings), files);
   }
 
   // moduleSource returns null when module offers command for kind, as offers reads the files of
@@ -208,7 +240,7 @@ module.exports = (lib) => {
   // is in no checkout, take a row of any when. end --offline checks nothing here.
   // shortcut: a push check has no checkout, so a row of any when counts there; replace it when
   // qory gives the push check the list of files.
-  // locked is the targeted command of the module followed by the folder of the locked checks.
+  // A kind that has no row, such as locked of a build plan, is a kind that no module offers.
   function moduleSource(context, kind, module, command) {
     // end --offline runs no program and reads no variable but HOME, so it checks no such
     // Source: the push check of the version checked it.
@@ -221,23 +253,17 @@ module.exports = (lib) => {
         chosen: picks(settings === undefined ? {} : settings) };
     }
     const { byKind, chosen } = context.moduleOffers;
-    const base = kind === 'locked' ? 'targeted' : kind;
-    const pick = Object.hasOwn(chosen, base) ? chosen[base] : undefined;
-    const rows = byKind.get(base).filter((one) => one.module === module &&
+    const pick = Object.hasOwn(chosen, kind) ? chosen[kind] : undefined;
+    const rows = (byKind.get(kind) || []).filter((one) => one.module === module &&
       (pick === undefined || pick === module)).map((one) => one.row.command);
-    const fits = (offered) => (kind === 'locked'
-      ? command.startsWith(`${offered} `) && command.length > offered.length + 1
-      : command === offered);
-    if (rows.some(fits)) return null;
+    if (rows.includes(command)) return null;
     if (pick !== undefined && pick !== module) {
-      return `${setting(base)} picks ${cut(pick, 40)}`;
+      return `${setting(kind)} picks ${cut(pick, 40)}`;
     }
     if (!rows.length) {
-      return `module ${cut(module, 40)} offers no ${base} command for this checkout`;
+      return `module ${cut(module, 40)} offers no ${kind} command for this checkout`;
     }
-    return kind === 'locked'
-      ? `the command is not the targeted command of ${cut(module, 40)} followed by a folder`
-      : `module ${cut(module, 40)} offers another ${kind} command`;
+    return `module ${cut(module, 40)} offers another ${kind} command`;
   }
 
   return { offeredCommands, lineText, moduleSource };

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Check commands of a module, version 1",
-  "description": "check-commands.json at the top of a module: the commands that the module offers for the kinds of checks of a build plan, one row per kind and tool, such as a package manager. A row applies when each glob of its when matches at least one file that git ls-files lists, as lib/globs.cjs of core matches globs. Of the rows of one kind in one file, the first row that applies counts.",
+  "description": "check-commands.json at the top of a module: the commands that the module offers for the kinds of checks of a build plan, one row per kind and tool, such as a package manager. A row applies when each glob of its when matches at least one file that git ls-files lists, as lib/globs.cjs of core matches globs. Of the rows of one kind in one file, the first row that applies counts. A targeted command may have one placeholder, {path} or {folder}, where the paths of the test files or their folders go. A { after $, as in ${path}, is no placeholder.",
   "type": "array",
   "items": {
     "type": "object",
@@ -13,7 +13,7 @@
     "additionalProperties": false,
     "properties": {
       "kind": {
-        "description": "The kind of check. locked has no row: it is the targeted command followed by the folder of the locked checks.",
+        "description": "The kind of check.",
         "enum": [
           "targeted",
           "lint",
@@ -39,6 +39,19 @@
         "minLength": 1,
         "pattern": "^[^|`]+$",
         "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/line"
+      },
+      "tests": {
+        "description": "Globs of the test files that the command runs, matched from the top of the checkout, such as **/*.test.ts. targeted needs it, full may have it, and no other kind has it.",
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 50,
+        "items": {
+          "description": "One glob with no | and no backtick, so that it fits in a cell of the Commands table.",
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^|`]+$",
+          "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/line"
+        }
       },
       "result": {
         "description": "The result file that the command writes. Only targeted and full have it.",
@@ -69,6 +82,49 @@
       }
     },
     "allOf": [
+      {
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "targeted"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "tests"
+          ],
+          "properties": {
+            "command": {
+              "description": "A command has {path} or {folder} at most once.",
+              "pattern": "^(?!.*(?<!\\$)\\{(?:path|folder)\\}.*(?<!\\$)\\{(?:path|folder)\\})"
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "kind": {
+              "enum": [
+                "lint",
+                "types",
+                "build",
+                "full",
+                "serve"
+              ]
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "command": {
+              "description": "Only a targeted command has {path} or {folder}.",
+              "pattern": "^(?!.*(?<!\\$)\\{(?:path|folder)\\})"
+            }
+          }
+        }
+      },
       {
         "if": {
           "properties": {
@@ -106,6 +162,9 @@
           "properties": {
             "result": {
               "not": {}
+            },
+            "tests": {
+              "not": {}
             }
           }
         }
@@ -128,6 +187,9 @@
               "not": {}
             },
             "address": {
+              "not": {}
+            },
+            "tests": {
               "not": {}
             }
           }
