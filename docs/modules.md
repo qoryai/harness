@@ -513,9 +513,14 @@ it declares `reviewers`. The members set no `paths`.
   report records the lowering. A criterion in a finding has the form
   `AC-3, "<first sentence>"`.
 
-`shortcut:` on a qory that writes no `put-back.json`, `tamper-reviewer` stops with no
-report, and each round of Verify has one `blocking` finding for it. The limit goes with the
-qory change that writes the file.
+qory builds what these parts read. Before Verify's steps, it fetches, in the run's
+repository, the history from the lock's `commit` to the head, and in each repository of
+`put_back.base` the history from its base commit, at most 2000 commits deep; a commit
+deeper than that stops the run before the session. So `lock --verify` and `run locked
+--second-run` find those commits in the checkout. In a checkout that lacks one, the second
+run ends with no check run a second time, such as "The checkout has no commit 9f3a01c2b7de
+of the lock, so no check ran a second time.". Before the review session, qory writes
+`second/put-back.json` into the step results, which `tamper-reviewer` reads.
 
 The parts of Verify are the skills `checking-tampering` and `judging-criteria`, the two
 agents, the verb `matrix` of the check runners, the skills `workflow-verify-a-ticket` and
@@ -4910,15 +4915,7 @@ replacement is a check of the list against the group in `findings round`.
     `acceptance-reviewer` checks no text of a pull request;
   - the harness home in a walled Codex run: the copied skills have no home above them, so
     the verbs that need the home stop. qory will write a file that names the home, and the
-    walk will read it, in one change with the qory pin;
-  - the history that Verify's checkout needs. `shortcut:` qory fetches each checkout of
-    Verify at depth 1, so the checkout has neither the commit of the lock nor the history
-    from each commit of `put_back.base` of the step manifest to the head. `lock --verify`
-    then stops, and `run locked --second-run` ends with no check run a second time, such as
-    "The checkout has no commit 9f3a01c2b7de of the lock, so no check ran a second time.".
-    Before the session, qory is to fetch, in the run's repository, the lock's `commit`, and
-    in each repository of `put_back.base` its base commit, each with the history up to the
-    head.
+    walk will read it, in one change with the qory pin.
 
 ### The workflows of the fast track
 

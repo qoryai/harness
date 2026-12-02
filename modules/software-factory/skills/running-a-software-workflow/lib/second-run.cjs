@@ -236,8 +236,8 @@ module.exports = (lib) => {
   // whose second line is the reason that matrix gives. The base of a further repository is
   // its start commit in commits, the start of the run; in a session with step results, where
   // the start of the run is the head, it is its commit in locked, as lockBases returns it.
-  // shortcut: the base must be a commit of the checkout, and qory does not build the checkout
-  // of Verify yet; fetch the base when a checkout of Verify lacks it.
+  // The base must be a commit of the checkout: before Verify's steps, qory fetches the history
+  // from each base of the lock to the head, and a checkout that lacks one gives a problem.
   function baseOf(io, repo, commits, locked = null) {
     const again = 'then run locked --second-run again';
     if (repo.folder === '') {
