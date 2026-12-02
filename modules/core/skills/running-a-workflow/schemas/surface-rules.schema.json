@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Surface rules, version 1",
-  "description": "The surface rules of one module, in surface-rules.json at the top of the module's folder: rows that each map a glob to a surface, the part of the product that a file of a change reaches. A glob matches a path from the top of the working folder, as lib/globs.cjs lists, and has no braces: write one row for each name. The first row that matches a file sets the surface of that file by this module's rules. A rule says only what a file reaches: a file that no row matches is unknown.",
+  "description": "The surface rules of one module, in surface-rules.json at the top of the module's folder: rows that each map a glob to a surface, the part of the product that a file of a change reaches. A glob matches a path from the top of the working folder, as lib/globs.cjs lists, and has no braces: write one row for each name. The first row that matches a file sets the surface of that file by this module's rules. A rule says only what a file reaches: a file that no row matches is unknown. screens lists the surfaces that are screens, the parts of the product that people see. A surface is a screen when the file of any module lists it under screens, whichever module's row set the surface of a file.",
   "type": "object",
   "required": [
     "rules"
@@ -33,6 +33,17 @@
             "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
           }
         }
+      }
+    },
+    "screens": {
+      "description": "The surfaces that are screens, the parts of the product that people see, each once. A surface is a screen when the file of any module lists it here, whichever module's row set the surface of a file.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "description": "The name of a surface, such as browser-screens: lower-case letters, digits and hyphens, as a module name is written.",
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
       }
     }
   }

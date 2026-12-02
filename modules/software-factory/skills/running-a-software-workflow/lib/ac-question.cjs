@@ -19,13 +19,27 @@ const TITLE = /^(Change|Withdraw) AC-([1-9][0-9]*)(?![0-9])/;
 const ANOTHER = 'Make it met another way';
 const LABELS = { Change: 'Change AC-N', Another: ANOTHER, Withdraw: 'Withdraw AC-N' };
 
+// paragraph returns whether text has a paragraph that starts with label.
+const paragraph = (text, label) => (typeof text === 'string' ? text : '')
+  .split(/\n[ \t]*\n/).some((part) => part.trimStart().startsWith(label));
+
+// contextFinds returns the findings of the context of question, named who: a paragraph that
+// starts with **Why:**, with why in it, and one that starts with **Checked:**. The rule of
+// lib/screen-question.cjs reads its context so too.
+function contextFinds(question, who, why) {
+  const finds = [];
+  for (const [label, what] of [['**Why:**', why], ['**Checked:**', 'what you checked']]) {
+    if (!paragraph(question.context, label)) {
+      finds.push(`Add a paragraph that starts with ${label} to the context of ${who}.\n` +
+        `Write ${what} in it. The context has no such paragraph.`);
+    }
+  }
+  return finds;
+}
+
 module.exports = (lib) => {
   const { blockedCriteria, isObject, short } = lib;
   const { homeOf } = require('./roles.cjs')(lib);
-
-  // paragraph returns whether text has a paragraph that starts with label.
-  const paragraph = (text, label) => (typeof text === 'string' ? text : '')
-    .split(/\n[ \t]*\n/).some((part) => part.trimStart().startsWith(label));
 
   // valueOf shows a value that is no id: a string quoted, else its kind.
   function valueOf(value) {
@@ -80,13 +94,7 @@ module.exports = (lib) => {
       finds.push(`Write the proposed wording of the criterion in proposal of option ` +
         `${change.place + 1} of ${who}.\nThe option has no proposal.`);
     }
-    for (const [label, what] of [['**Why:**', 'the reason it cannot be met'],
-      ['**Checked:**', 'what you checked']]) {
-      if (!paragraph(question.context, label)) {
-        finds.push(`Add a paragraph that starts with ${label} to the context of ${who}.\n` +
-          `Write ${what} in it. The context has no such paragraph.`);
-      }
-    }
+    finds.push(...contextFinds(question, who, 'the reason it cannot be met'));
     const item = question.about && question.about.item;
     const found = typeof item === 'string' ? ITEM.exec(item) : null;
     if (!found) {
@@ -105,3 +113,5 @@ module.exports = (lib) => {
 
   return { type: 'acceptance-criteria', check };
 };
+
+module.exports.contextFinds = contextFinds;

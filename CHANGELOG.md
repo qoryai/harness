@@ -14,14 +14,35 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   a process has one condition. Qory Apiary starts the session only on new feedback, which a
   member's note or a return by a run of Verify makes, and never on the fast track.
   With no new feedback it passes the loop over. Before, no run started `triage-review`.
-- `implement-changes` builds each point of the feedback that `triage-review` sorts as a
-  fix. After the demo
-  scripts and before the open findings, the session runs `checks.cjs feedback points` and
-  runs one step `fix:p<N>` for each line "Fix first: p<N>: <change>". The file of the step
-  is the stored `feedback.json`, the developer gets the line, and the report needs no line
-  `Reply:`. `scope` and `freeze` take `fix:p<N>` as they take `fix:f<N>`. When the session
-  built such a fix, its last line ends with ", <p> fixes from feedback built."
-
+- `implement-changes` builds each point of the feedback that `triage-review` sorts as a fix.
+  After the demo scripts and before the open findings, the session runs `checks.cjs feedback
+  points` and runs one step `fix:p<N>` for each line "Fix first: p<N>: <change>". The file
+  of the step is the stored `feedback.json`, the developer gets the line, and the report
+  needs no line `Reply:`. `scope` and `freeze` take `fix:p<N>` as they take `fix:f<N>`. When
+  the session built such a fix, its last line ends with ", <p> fixes from feedback built."
+- `surface-rules.json` of a module can list under `screens` the surfaces that are screens,
+  the parts of the product that people see, such as `browser-screens`. A surface is a
+  screen when the file of any module lists it. See "Surface rules" in `docs/modules.md`.
+- `checks.cjs screens` lists the screen files of a change, or of a draft build plan, that no
+  demo criterion covers, each as `needs a demo criterion for a screen change: <path>`. See
+  "The check runners" in `docs/modules.md`.
+- The questions check reads the question about a screen change that no demo criterion
+  covers. It has 2 options: `Add AC-N: "Demo: <what the demo shows>"` with the text of the
+  new criterion and the steps of its demo in `proposal`, two parts with a blank line between
+  them, and `Keep the screen as it is` with no `proposal`. Its `context` has the paragraphs
+  `**Why:**` and `**Checked:**`, and its `about` is the acceptance criteria with no `item`.
+- The triager sorts an answer to that question by the option that the member picked:
+  `Add AC-N` as a `criterion-change` of `acceptance-criteria` with no item, and
+  `Keep the screen as it is` as a `fix`. The check of `feedback` fails a new answer with no
+  point of that sort, and, for an Add pick, a second point that adds a criterion or a
+  `criterion-change` of `demo-scenarios` with no item, which adds a scenario, and, for a
+  Keep pick, a `criterion-change` of `acceptance-criteria` with no item whose `quote` is not
+  in the note beside the option. The group of an Add pick has `wording`, the member's edit
+  after "Add AC-N: " in the note beside the option, else the first part of the `proposal`,
+  and `adds`, the id of the title in lower case, such as `ac-4`. `feedback amended` pushes
+  nothing when the newest criteria version has that id, so a member answers again, and fails
+  a draft whose first new criterion has another id. See "Small workflows" in
+  `docs/modules.md`.
 - The workflow `make-a-small-change` of `software-factory`, the Build session of the fast
   track. The stack lists it with `tier: balanced`, `access: write`, `plan: proposal` and
   `judges: false`. Its skill reads the approved proposal that the run started with, and runs
@@ -2166,9 +2187,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `running-a-software-workflow` adds one for the acceptance criteria, so the check refuses
   an `item` that the criteria do not have. An `item` of any other type is 1 to 32
   characters on one line. An output has only `type`, `name` and `item`, with the forms of
-  the format. The check also refuses an option with a `proposal` in a question whose
-  `about` is not an output with an `item`, and, in a new question, a `proposal` that is
-  not text of 1 to 2000 characters.
+  the format. The check also fails an option with a `proposal` in a question about the
+  work item, and, in a new question, a `proposal` that is not text of 1 to 2000
+  characters. With an `item`, a `proposal` is the new wording of that entry; with an
+  output and no `item`, it is the wording of a new entry of that output.
 - A criterion id is `ac-` and a number from 1 to 9999 with no leading zero, the one form of
   qory's contract, in the schema of `acceptance-lock`, in `checks.cjs run locked`, and in
   the section headings and matrix rows of the explainer check, in place of a number from 1

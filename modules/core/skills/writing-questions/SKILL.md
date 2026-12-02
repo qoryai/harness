@@ -82,9 +82,10 @@ question, in its order, with all its members as they are, except for these four 
     that the newest artifacts or a draft in the artifact folder contain, such as
     `{"type": "proposal", "name": "main"}`. Add `"item"` for one entry of that output, by
     its id of 1 to 32 characters on one line, such as `"item": "screen-2"` for a screen of
-    a mockup. The check refuses an option with a `proposal` in a question whose `about`
-    is not an output with an `item`, and, in a new question, a `proposal` that is not text
-    of 1 to 2000 characters.
+    a mockup. With an `item`, the `proposal` of an option is the new wording of that
+    entry; with an output and no `item`, it is the wording of a new entry of that output.
+    The check finds a `proposal` in a question about the work item, and, in a new question,
+    a `proposal` that is not text of 1 to 2000 characters.
   - `context`: what the person needs to answer that question, and nothing more, as
     Markdown of 1 to 20000 characters and at most 120 words. Its first sentence is the fact
     that the answer depends on, such as "The export service returns at most 10,000 rows per
@@ -177,8 +178,7 @@ A push fails, and Qory Apiary stores nothing, when the version does one of these
   1 to 64 characters on one line;
 - has an `item` that is not 1 to 32 characters on one line, or, for an output whose ids a
   module reads, an id that the output does not have;
-- has an option with a `proposal` in a question whose `about` is not an output with an
-  `item`;
+- has an option with a `proposal` in a question about the work item;
 - adds a question with an option whose `proposal` is not text of 1 to 2000 characters.
 
 The check compares numbers by value, so `3.0` is the same run number as `3`.
