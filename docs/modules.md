@@ -6680,8 +6680,8 @@ lists `vitest-tests` as left out.
 
 The agents that get these notes run only the commands that their files allow: a developer
 runs the checks of the checks script, and no `pnpm add` or `drizzle-kit generate`. So a note
-states which files change together and the command that writes them, such as `package.json`
-with `pnpm-lock.yaml`, and gives the agent no order to run that command.
+lists which files change together and the command that writes them, such as `package.json`
+with `pnpm-lock.yaml`, and has no order to run that command.
 
 `nextjs-reviewer` has the form of `data-reviewer`: the tools Read, Grep, Glob, Skill and
 Write with the exception line of a reviewer, the tier `thinking`, the sections Guardrails,
@@ -6695,33 +6695,41 @@ path, and a render that differs between the server and the browser. Its paths ar
 members of `agents/reviewers`. The `settings/claude/settings.json` of `nextjs` allows
 `Skill(harness:checking-nextjs)` and `Agent(harness:nextjs-reviewer)`.
 
-The check commands of the three modules, each with `when: ["pnpm-lock.yaml"]`, so they
-apply to a checkout that tracks that file:
+The check commands of the three modules have one set of rows per package manager: pnpm,
+with `when: ["pnpm-lock.yaml"]` and the prefix `pnpm exec`; npm, with
+`when: ["package-lock.json"]` and `npx`; and Yarn, with `when: ["yarn.lock"]` and `yarn`.
+The table shows the pnpm rows:
 
 | Module | Kind | Command |
 |---|---|---|
 | `typescript` | `types` | `pnpm exec tsc --noEmit` |
-| `typescript` | `lint` | `pnpm exec eslint .`, only when `eslint.config.*` is at the top of the checkout too |
+| `typescript` | `lint` | `pnpm exec eslint .`, only when `eslint.config.*` or `.eslintrc.*` is at the top of the checkout too |
 | `nextjs` | `build` | `pnpm exec next build` |
 | `nextjs` | `serve` | `pnpm exec next dev`, with the address `http://localhost:3000` |
 | `vitest` | `targeted`, `full` | `pnpm exec vitest run --reporter=default --reporter=junit --outputFile.junit=node_modules/.cache/qory/junit.xml` |
 
-Both rows of `vitest` have the result file `node_modules/.cache/qory/junit.xml` in the
-format `junit`, because `vitest run` writes no JUnit file unless the command asks for one.
-The `targeted` row has no placeholder, so the runs add the paths of the test files at the
-end of the command. Its `tests` are the default `include` of Vitest,
-`**/*.{test,spec}.?(c|m)[jt]s?(x)`, written out as 24 globs, such as `**/*.test.ts` and
-`**/*.spec.mjs`, because the glob matcher reads braces, brackets and parentheses as
-characters. The `pnpm` module offers no command: the rows of the other modules run with
-pnpm. The modules offer no row for npm or Yarn.
+In each file, the rows of one kind come in the order pnpm, npm, Yarn, and only the first row
+whose `when` applies counts. So a checkout that tracks two lockfiles, such as
+`pnpm-lock.yaml` and `package-lock.json`, gets the pnpm rows, and one with
+`package-lock.json` and `yarn.lock` gets the npm rows. A checkout with no lockfile at the
+top gets no row of these modules.
 
-`surface-rules.json` of `nextjs` maps `**/app/**/route.<ext>` and `**/pages/api/**` to
-`program-interface`, then `**/app/**/<name>.<ext>` to `browser-screens` for each `<name>` of
-`page`, `layout`, `loading`, `error`, `not-found` and `template`, then `**/pages/**` to
-`browser-screens`. `<ext>` is `tsx`, `jsx`, `ts` or `js`, written out one row each, so the
-file has 30 rows. It lists `browser-screens` under `screens`. A change to
-`app/orders/route.ts` alone reaches `program-interface`, and a change to
-`components/AddressField.tsx` alone is unknown.
+The rows of `vitest` have the result file `node_modules/.cache/qory/junit.xml` in the format
+`junit`, because `vitest run` writes no JUnit file unless the command asks for one. A
+`targeted` row has no placeholder, so the runs add the paths of the test files at the end of
+the command. Its `tests` are `**/*.test.ts` and `**/*.test.tsx`: a `*.spec.ts` file, which
+the `playwright-tests` note covers, matches no `targeted` row of `vitest`. The `pnpm` module
+offers no command: the rows of the other modules run with pnpm.
+
+`surface-rules.json` of `nextjs` maps `**/app/**/route.<ext>`, `pages/api/**` and
+`src/pages/api/**` to `program-interface`, then `**/app/**/<name>.<ext>` to
+`browser-screens` for each `<name>` of `page`, `layout`, `loading`, `error`, `not-found`
+and `template`, then `pages/**` and `src/pages/**` to `browser-screens`. `<ext>` is `tsx`,
+`jsx`, `ts` or `js`, written out one row each, so the file has 32 rows. Next.js reads pages
+only from `pages/` and `src/pages/` at the top of the app, so a folder named `pages`
+elsewhere, such as `e2e/pages/`, is unknown. The file lists `browser-screens` under
+`screens`. A change to `app/orders/route.ts` alone reaches `program-interface`, and a change
+to `components/AddressField.tsx` alone is unknown.
 
 `scripts/check.sh` checks each `check-commands.json` of a module against its schema, and
 runs `scripts/technology-modules.test.js`. The test checks the manifests and the exports,
