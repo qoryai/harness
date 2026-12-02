@@ -151,7 +151,7 @@ test('the session runs screens and passes its lines to the acceptance reviewer, 
     'the colon is a screen file of the change that no demo criterion covers. The script ' +
     'found that file: write its finding, and do not judge it from the diff.',
     '- A line that starts with `Check the review for screen changes: `',
-    '- With neither line, judge no file from the diff, and write no finding of this step.',
+    '- With neither line, write no new finding of this step.',
     '9. A change that meets every criterion and builds every deliverable, with no finding of ' +
     'step 8, gets an empty `findings` list.');
   const sorted = section(checking, 'Blocking in this area');
@@ -171,7 +171,14 @@ test('the session runs screens and passes its lines to the acceptance reviewer, 
   says(steps, 'With a line `needs a demo criterion for a screen change: ` for its `file`, ' +
     'repeat it.');
   says(steps, 'In a review session, where the input file has `qory.review_session` and no ' +
-    '`qory.review`, with neither line, close it as `fixed`.');
+    '`qory.review`, with no such line for its `file`:');
+  // A judged finding is judged again, also when a later change has a path that a rule
+  // matches and screens prints no line; only a finding of the script closes with no line.
+  says(steps, '- With the line `Check the review for screen changes: `, or with a `failing ' +
+    'input` proof, judge its `file` from the diff again, and repeat it or close it as ' +
+    '`fixed`. - Else, with a `failing check` proof, close it as `fixed`.');
+  says(steps, 'Judge from the diff only the `file` of an earlier finding of this step whose ' +
+    'proof is a `failing input`.');
   says(steps, 'In a session that qory starts for this review alone, you get no lines, so ' +
     'neither repeat nor close an earlier finding of this step: it stays open.');
   // The check list agrees with step 8 on such a finding.
@@ -852,8 +859,8 @@ test('with no rules that find screens, or a file that no rule matches, the sessi
     '`check` that starts with `Demo: `, find each file whose lines change what a person sees ' +
     'on a screen of the product, such as a text, a field or a button. Judge by the lines of ' +
     'the diff, not by the name or the kind of the file.');
-  says(steps, 'With the line `Check the review for screen changes: `, judge its `file` from the ' +
-    'diff again, and repeat it or close it as `fixed`.');
+  says(steps, '- With the line `Check the review for screen changes: `, or with a `failing ' +
+    'input` proof, judge its `file` from the diff again');
   // A judged finding is blocking with a failing input, never judgement alone.
   const [blocking] = oneLine(section(checking, 'Blocking in this area'))
     .split('- `non-blocking`: ');

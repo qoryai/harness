@@ -108,15 +108,19 @@ report.
      `check` that starts with `Demo: `, find each file whose lines change what a person sees
      on a screen of the product, such as a text, a field or a button. Judge by the lines of
      the diff, not by the name or the kind of the file.
-   - With neither line, judge no file from the diff, and write no finding of this step.
+   - With neither line, write no new finding of this step. Judge from the diff only the
+     `file` of an earlier finding of this step whose proof is a `failing input`.
 
    An earlier finding of this step follows the line that your prompt has now. With a line
-   `needs a demo criterion for a screen change: ` for its `file`, repeat it. With the line
-   `Check the review for screen changes: `, judge its `file` from the diff again, and
-   repeat it or close it as `fixed`. In a review session, where the input file has
-   `qory.review_session` and no `qory.review`, with neither line, close it as `fixed`. In a
-   session that qory starts for this review alone, you get no lines, so neither repeat nor
-   close an earlier finding of this step: it stays open.
+   `needs a demo criterion for a screen change: ` for its `file`, repeat it. In a review
+   session, where the input file has `qory.review_session` and no `qory.review`, with no
+   such line for its `file`:
+   - With the line `Check the review for screen changes: `, or with a `failing input`
+     proof, judge its `file` from the diff again, and repeat it or close it as `fixed`.
+   - Else, with a `failing check` proof, close it as `fixed`.
+
+   In a session that qory starts for this review alone, you get no lines, so neither repeat
+   nor close an earlier finding of this step: it stays open.
 9. A change that meets every criterion and builds every deliverable, with no finding of
    step 8, gets an empty `findings` list. Write no finding to show that you reviewed.
 
