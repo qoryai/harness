@@ -200,9 +200,9 @@ cause".
 After `changes-requested`, Qory Apiary returns the work item to Build, because the entry
 `capture-demos` of Verify has a return key to Build, and starts no `verify-a-ticket` on
 this commit. `implement-changes` reads each point of the verdict in its next round, also
-for a failed scenario that no criterion rests on. After 2 returns from Verify, Qory Apiary
-passes the points to a member instead. A new run of `capture-demos` films the scenarios of
-the class `setup` again, also for the same commit.
+for a failed scenario that no criterion rests on. After 2 returns of `capture-demos`, Qory
+Apiary passes the points to a member instead. A new run of `capture-demos` films the
+scenarios of the class `setup` again, also for the same commit.
 
 ## An outside cause
 
@@ -217,13 +217,16 @@ go on. When it fails again, do the steps below.
 
 1. For a failed `preflight`, `<folder>/points.json` has its points already: go to step 2.
    For `film`, write `<folder>/points.json` as "Points" of `running-a-workflow` lists, with
-   one `run_again` point. Its `text` is "The run could not film <ids>, because <the cause in
-   plain words>." Its `fix` is the action of the person: the first line of the output up to
-   the comma or its final period, then ", then run another round.", such as "Add ffmpeg to
-   the dev container, then run another round." or "Add AGENT_<name> in Workspace settings >
-   Secrets and variables > Variables, then run another round." For the fix "Add
-   AGENT_<name>", take `<name>` whole from the line of the output with "the variable <name>
-   has no value": the first line cuts a name of more than 31 characters to 28 and `...`.
+   one `run_again` point. Its `text` is "The run could not film <id>, "<title>", because <the
+   cause in plain words>.", with the `<id>` of the scenario that failed and the `title` of
+   its newest demo script, `<folder>/demo-script/<id>/v<V>/<id>.json`, with `<V>` as step 2
+   of "The review" lists. Its `fix` is the action of the person: the first line of the
+   output up to the comma or its final period, then ", then run another round.", such as
+   "Add ffmpeg to the dev container, then run another round." or "Add AGENT_<name> in
+   Workspace settings > Secrets and variables > Variables, then run another round." For the
+   fix "Add AGENT_<name>", take `<name>` whole from the line of the output with "the
+   variable <name> has no value": the first line cuts a name of more than 31 characters to
+   28 and `...`.
 2. Run `<skill folder>/checks.cjs check points <folder>/points.json`. With 1, correct the
    lines it prints, at most twice.
 3. Run `<qory> run verdict escalate --points <folder>/points.json`, and end with the text

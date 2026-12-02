@@ -1787,9 +1787,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   recorded `changes-requested` with no point, `verify-a-ticket` ran on the same commit, and
   Build read the cause only from the row of a criterion that rests on the scenario. An
   outside cause still ends with `escalate`, and a run with nothing to film, or with a
-  scenario that failed with the class `product` or `script`, still ends `passed`. In
-  Verify's description, a demo that fails in the app's setup also returns the work item
-  to Build.
+  scenario that failed with the class `product` or `script`, still ends `passed`. Qory
+  Apiary counts the returns of each entry apart, so Verify's description is "If a criterion
+  is not met, or a demo fails in the app's setup, the work item returns to Build, at most 2
+  times for each reason." Before, the description had only a criterion that is not met as
+  the reason, with at most 2 returns. The stand-in stage runner of the tests,
+  `scripts/stage-runner.cjs`, counts the returns of each entry apart too.
+- The point of an outside cause in `capture-demos` has the id of the scenario that failed
+  and its title in quotes, "The run could not film <id>, "<title>", because <cause>.", with
+  the title from the newest demo script of the scenario. Before, the text had the bare ids,
+  and `check points` exited 1 with "Quote the words of scenario-1 beside it in the text of
+  point 1."
 - `plan-the-build` gives `step begin` the `acceptance-criteria.json` of the target version,
   `acceptance-criteria/main/v<T>/acceptance-criteria.json`, and passes its path to the code
   explorer and the planner. A criteria version that `triage-review` pushed for a member's

@@ -800,10 +800,10 @@ test('Verify runs its two workflows in one run, on outputs of the stages before 
   const text = [
     'Agents record each demo scenario as a demo video or pictures on the approved commit.',
     'They run the acceptance checks from Build, which only a member can change. Then they',
-    'give each acceptance criterion a state: Met or Not met. When a criterion is not met,',
-    'or a demo fails in the app\'s setup, the work item returns to Build, at most 2 times.',
-    'The stage changes no code. It ends with the verification and the recorded demos. On',
-    'the Fast track, no agent runs here: you check the draft and approve it.'].map((line) => `        ${line}\n`).join('');
+    'mark each acceptance criterion Met or Not met. If a criterion is not met, or a demo',
+    'fails in the app\'s setup, the work item returns to Build, at most 2 times for each',
+    'reason. The stage changes no code. It ends with the verification and the recorded',
+    'demos. On the Fast track, no agent runs here: you check the draft and approve it.'].map((line) => `        ${line}\n`).join('');
   // A save in Qory Apiary fails for a description of more than 500 characters.
   assert.ok(text.replace(/\s+/g, ' ').trim().length <= 500);
   const item = (required) => (type) => `        - type: ${type}\n          required: ${required}\n`;
@@ -1653,14 +1653,21 @@ test('Verify on a qory stub: on the fast track verify-a-ticket does not run, and
     : { verdict: 'changes-requested', push: ['verification'] });
   assert.deepEqual(runStage(stage, filmed, fault), { runs: [{ workflow: 'capture-demos',
     round: 0 }], end: 'returned', stage: back.stage });
-  // The returns of both entries count against the one limit of 2, so both keys have it: a
-  // return of verify-a-ticket after one of capture-demos is the second, and the third
-  // changes-requested escalates, whichever entry records it.
+  // Qory Apiary counts the returns of each entry apart, so each reason returns the work item
+  // at most 2 times: after one return of capture-demos, verify-a-ticket still returns it 2
+  // times, and capture-demos once more, before either escalates.
   const film = (workflow) => (workflow === 'capture-demos' ? { verdict: 'passed',
     push: ['demo-evidence'] } : { verdict: 'changes-requested', push: ['verification'] });
-  const second = runStage(stage, filmed, film);
-  assert.deepEqual([runsOf(second), second.end], [['capture-demos', 'verify-a-ticket'],
-    'returned']);
+  for (let n = 0; n < 2; n += 1) {
+    const again = runStage(stage, filmed, film);
+    assert.deepEqual([runsOf(again), again.end], [['capture-demos', 'verify-a-ticket'],
+      'returned']);
+  }
+  const unverified = runStage(stage, filmed, film);
+  assert.deepEqual([runsOf(unverified), unverified.end, unverified.cause],
+    [['capture-demos', 'verify-a-ticket'], 'escalated', 'return_limit']);
+  const second = runStage(stage, filmed, fault);
+  assert.deepEqual([runsOf(second), second.end], [['capture-demos'], 'returned']);
   const last = runStage(stage, filmed, fault);
   assert.deepEqual([runsOf(last), last.end, last.cause], [['capture-demos'], 'escalated',
     'return_limit']);

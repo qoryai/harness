@@ -1641,3 +1641,36 @@ test('the skill: the points of a setup fault of film and of a review pass the ch
     assert.equal(checked.status, 0, checked.out + checked.err);
   }
 });
+
+test('the skill: the point of an outside cause for film passes the check of points', () => {
+  const outside = section('An outside cause');
+  const TEXT = 'The run could not film <id>, "<title>", because <the cause in plain words>.';
+  const SOURCE = 'the `title` of its newest demo script, ' +
+    '`<folder>/demo-script/<id>/v<V>/<id>.json`';
+  const FIXES = ['Add ffmpeg to the dev container, then run another round.',
+    'Add AGENT_<name> in Workspace settings > Secrets and variables > Variables, then run ' +
+      'another round.'];
+  for (const words of [`"${TEXT}"`, SOURCE, ...FIXES.map((fix) => `"${fix}"`)]) {
+    assert.ok(outside.includes(words), words);
+  }
+  assert.doesNotMatch(outside, /<ids>/);
+  // The point as the skill tells it: the id of the scenario and the title of its demo script.
+  const one = script('scenario-1');
+  const here = checkout([one]);
+  const file = path.join(here.root, 'points.json');
+  const check = (text, fix) => {
+    fs.writeFileSync(file, JSON.stringify([{ text, fix, action: 'run_again' }]));
+    return call(['check', 'points', file], here.deps);
+  };
+  const filled = (title) => TEXT.replace('<id>', 'scenario-1').replace('<title>', title)
+    .replace('<the cause in plain words>', 'the dev container has no ffmpeg');
+  for (const fix of [FIXES[0], FIXES[1].replace('<name>', 'SHOP_PASSWORD')]) {
+    const checked = check(filled(one.title), fix);
+    assert.equal(checked.status, 0, checked.out + checked.err);
+  }
+  // The text before, with the bare id, fails the rule of points.cjs.
+  const bare = check('The run could not film scenario-1, because the dev container has no ' +
+    'ffmpeg.', FIXES[0]);
+  assert.equal(bare.status, 1);
+  assert.match(bare.out, /^Quote the words of scenario-1 beside it in the text of point 1\.$/m);
+});
