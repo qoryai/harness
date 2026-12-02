@@ -1,10 +1,9 @@
 // Tests of the verb demo of running-a-software-workflow and of the module browser-screens:
-// demo check, which fails a stack with a demo scenario and no skill scripting-demos, and
-// demo surface, which tells Shape whether the stack has a surface module, and so whether Shape
-// writes demo scenarios, and demo write, which builds the demo script of a scenario from the
-// actions of the demo author and the approved scenario, so that no agent types a title or an
-// expected result; the rows of roles.json of a composed harness for each role of one agent;
-// and the allow rule of each agent that roles.json names. scripts/check.sh runs them.
+// demo check, which fails a stack with a demo scenario and no skill scripting-demos, and demo
+// write, which builds the demo script of a scenario from the actions of the demo author and the
+// approved scenario, so that no agent types a title or an expected result; the rows of
+// roles.json of a composed harness for each role of one agent; and the allow rule of each agent
+// that roles.json names. scripts/check.sh runs them.
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -31,6 +30,12 @@ const AT = '2026-11-15T09:00:00Z';
 const ACTIONS_2 = '\\.demo\\/scenario-2\\.actions\\.json';
 const FIX_SCENARIO_2 =
   'Fix the scenario scenario-2 in the demo scenarios, then run another round.';
+// NO_MODULE is the fix of demo check when no module of the stack ships scripting-demos.
+const NO_MODULE = 'Add a module that writes demo scripts, such as browser-screens, then run ' +
+  'another round.';
+// ONE_SCENARIO is the demo scenarios with scenario-2 removed, so one scenario is left.
+const ONE_SCENARIO = SCENARIOS.replace(/### scenario-2[\s\S]*$/,
+  '### scenario-2: Read the closed day\n\nRemoved, because the day moved to tests.\n');
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'demo-scripts-test-')));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -83,18 +88,19 @@ function pushScript(root, name, text) {
   fs.copyFileSync(path.join(side, '.demo', `${name}.json`), path.join(dir, `${name}.json`));
 }
 
-// call runs the checks script on root with the plugin folder plugin, by default OUTSIDE.
-function call(root, argv, plugin = OUTSIDE, deps = {}) {
+// call runs the checks script on root with the plugin folder plugin, by default OUTSIDE: main
+// of this repository, or the main that deps gives.
+function call(root, argv, plugin = OUTSIDE, { main: run = main, ...deps } = {}) {
   let out = '';
   let err = '';
   const first = watch();
-  const status = main(argv, {
+  const status = run(argv, {
     out: { write: (chunk) => { out += chunk; } },
     err: { write: (chunk) => { err += chunk; } },
     plugin, cwd: tmp, artifacts: [root], firstLine: first.firstLine, ...deps,
   });
   first.check(status, err);
-  return { status, out, lines: out.split('\n').filter(Boolean) };
+  return { status, out, err, lines: out.split('\n').filter(Boolean) };
 }
 
 // withoutScreens returns a plugin folder with core and software-factory beside it, as the home
@@ -162,7 +168,7 @@ test('demo check fails with the fix when a scenario exists and no module ships s
     const got = call(artifacts(), ['demo', 'check'], withoutScreens());
     assert.equal(got.status, 1, got.out);
     assert.deepEqual(got.lines, [
-      'Add the module browser-screens to the stack, then run another round.',
+      NO_MODULE,
       '  The approved demo scenarios, version 1, have 2 scenarios, and no module of the ' +
         'composed harness ships the skill scripting-demos.',
       'Wrote no demo script.']);
@@ -181,46 +187,35 @@ test('demo check passes with no scenario left, also with no module that ships th
   assert.equal(call(fresh(), ['demo', 'check'], withoutScreens()).status, 0);
 });
 
-// shape returns what a Shape run of a change with screens does in the stack of plugin: it
-// runs demo surface, and follows write-demo-scenarios only when the line says the stack has
-// the module, as workflow-shape-a-ticket lists. This proves the verb, the text of the skill
-// and the Build demo check. It does not run a Shape session: the skipped workflow is modeled
-// here by the surface line, and the agents are not started. The Build round then runs demo
-// check on the artifacts that the run pushed.
-function shape(plugin) {
-  const shapeText = fs.readFileSync(path.join(MODULES,
-    'software-factory/skills/workflow-shape-a-ticket/SKILL.md'), 'utf8')
-    .replace(/\s+/g, ' ');
-  assert.match(shapeText, /run `<skill folder>\/checks\.cjs demo surface`/);
-  assert.match(shapeText,
-    /Follow `write-demo-scenarios` only when the surface line says the stack has a surface module/);
-  const line = call(fresh(), ['demo', 'surface'], plugin).lines;
-  const follows = line[0].startsWith('The stack has a surface module');
-  const root = follows ? artifacts() : fresh();
-  if (!follows) {
-    fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify({ artifacts: [] }));
+// Shape decides by the ticket whether it gets a demo, as writing-specs lists, and no workflow of
+// Shape reads the stack. So a ticket that changes a screen gets a Demo criterion in any stack,
+// and Build stops on it with the fix of demo check when no module ships scripting-demos.
+test('Shape plans a demo by the ticket, and no workflow of Shape reads the stack', () => {
+  const read = (skill) => fs.readFileSync(path.join(MODULES, 'software-factory/skills', skill,
+    'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  const agent = (name) => fs.readFileSync(path.join(MODULES, 'software-factory/agents',
+    `${name}.md`), 'utf8').replace(/\s+/g, ' ');
+  const texts = [
+    ...['workflow-shape-a-ticket', 'workflow-write-specs', 'workflow-write-demo-scenarios',
+      'planning-shape', 'writing-specs', 'checking-specs', 'checking-shape']
+      .map((skill) => [skill, read(skill)]),
+    ...['shape-planner', 'shape-reviewer'].map((name) => [name, agent(name)]),
+  ];
+  for (const [name, text] of texts) {
+    assert.doesNotMatch(text, /demo surface|surface line|surface module/, name);
   }
-  return { line, follows, build: call(root, ['demo', 'check'], plugin) };
-}
-
-test('a stack without browser-screens: Shape writes no scenarios and Build passes demo check',
-  () => {
-    const got = shape(withoutScreens());
-    assert.deepEqual(got.line, ['The stack has no surface module: Shape writes no demo ' +
-      'scenarios, and plans each criterion as Tests.']);
-    assert.equal(got.follows, false);
-    assert.equal(got.build.status, 0, got.build.out);
-    assert.match(got.build.lines[0], /^No demo script to write/);
-  });
-
-test('a stack with browser-screens: Shape still writes demo scenarios', () => {
-  // The plugin of a home outside a run: demo check reads the build plan for a scenario, and a
-  // checks.cjs in no home is no proof of a session outside a run.
-  const got = shape(OUTSIDE);
-  assert.deepEqual(got.line,
-    ['The stack has a surface module: Shape writes demo scenarios.']);
-  assert.equal(got.follows, true);
-  assert.match(got.build.lines[0], /^Write the demo script of scenario-1, scenario-2/);
+  assert.ok(read('writing-specs').includes('**Check:** a ticket that changes what people see ' +
+    'on a screen has at least one criterion with `Demo: <title>`, on the change that a ' +
+    'person sees. There, each criterion a person can see in the UI gets `Demo: <title>`, the ' +
+    'rest `Tests`. A ticket that changes nothing people see on a screen gets `Tests` on each ' +
+    'criterion.'));
+  // The two reviews of Shape flag a check that breaks the rule.
+  assert.ok(read('checking-specs').includes('A ticket that changes what people see on a ' +
+    'screen with no `Demo` criterion, or a ticket that changes nothing people see on a ' +
+    'screen with one, is a finding.'));
+  assert.ok(read('checking-shape').includes('A ticket that changes what people see on a ' +
+    'screen with no check "Demo", or a ticket that changes nothing people see on a screen ' +
+    'with one, is a finding for `write-specs`.'));
 });
 
 // The allow rule on Claude Code of the agent of the module developers.
@@ -352,23 +347,31 @@ test('a composed harness takes the stack\'s agents, or the one that a module pro
   }
 });
 
-test('demo surface in a composed harness: the line follows the module browser-screens', () => {
-  for (const withModule of [true, false]) {
-    const checkout = composed(withModule);
-    // The checks script of the runtime folder, and of the harness folder of the compose.
-    for (const folder of ['.claude', '.qory/harness']) {
-      const out = execFileSync('node', [path.join(checkout, folder,
-        'skills/running-a-workflow/checks.cjs'), 'demo', 'surface'], { cwd: checkout })
-        .toString().trim();
-      assert.equal(out, withModule
-        ? 'The stack has a surface module: Shape writes demo scenarios.'
-        : 'The stack has no surface module: Shape writes no demo scenarios, and plans each ' +
-          'criterion as Tests.', `${folder}, with the module ${withModule}`);
+// The test calls main of the checks script of the composed copy in this process, with the
+// plugin folder that the script finds from its path, and the artifact folder root. So it reads
+// no default artifact folder.
+test('demo check in a composed harness with one scenario: the exit follows browser-screens',
+  () => {
+    for (const withModule of [true, false]) {
+      const checkout = composed(withModule);
+      const root = artifacts(ONE_SCENARIO);
+      // The checks script of the runtime folder, and of the harness folder of the compose.
+      for (const folder of ['.claude', '.qory/harness']) {
+        const skill = path.join(checkout, folder, 'skills/running-a-workflow');
+        const { pluginFolder } = require(path.join(skill, 'lib/plugin.cjs'));
+        const plugin = pluginFolder(path.join(skill, 'checks.cjs'));
+        const got = call(root, ['demo', 'check'], plugin,
+          { main: require(path.join(skill, 'checks.cjs')).main, cwd: checkout });
+        const where = `${folder}, with the module ${withModule}`;
+        assert.equal(got.status, withModule ? 0 : 1, `${where}\n${got.out}${got.err}`);
+        assert.equal(got.lines[0], withModule
+          ? 'Write the demo script of scenario-1, from version 1 of the demo scenarios.'
+          : NO_MODULE, where);
+      }
     }
-  }
-});
+  });
 
-test('demo surface reads no folder beside a plugin folder that is no module of the home', () => {
+test('demo check reads no folder beside a plugin folder that is no module of the home', () => {
   const root = fresh();
   const plugin = path.join(root, 'plugin');
   fs.mkdirSync(path.join(plugin, 'skills'), { recursive: true });
@@ -378,11 +381,25 @@ test('demo surface reads no folder beside a plugin folder that is no module of t
   }
   fs.mkdirSync(path.join(root, 'other/skills/scripting-demos'), { recursive: true });
   fs.writeFileSync(path.join(root, 'other/skills/scripting-demos/SKILL.md'), 'x\n');
-  const surface = () => call(fresh(), ['demo', 'surface'], plugin).lines[0];
-  assert.match(surface(), /^The stack has no surface module/);
+  const check = () => call(artifacts(ONE_SCENARIO), ['demo', 'check'], plugin);
+  const without = check();
+  assert.equal(without.status, 1, without.out);
+  assert.equal(without.lines[0], NO_MODULE);
   fs.mkdirSync(path.join(plugin, 'skills/scripting-demos'));
   fs.writeFileSync(path.join(plugin, 'skills/scripting-demos/SKILL.md'), 'x\n');
-  assert.match(surface(), /^The stack has a surface module/);
+  const within = check();
+  assert.equal(within.status, 0, within.out);
+  assert.match(within.lines[0], /^Write the demo script of scenario-1/);
+});
+
+// --artifacts gives the folder of the pulled build plans, so demo check reads the build plan
+// from it, and the demo scenarios from the artifact folder of the session.
+test('demo check with --artifacts reads the scenarios of the session folder', () => {
+  const plans = artifacts('');
+  const got = call(artifacts(ONE_SCENARIO), ['demo', 'check', '--artifacts', plans]);
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual(got.lines,
+    ['Write the demo script of scenario-1, from version 1 of the demo scenarios.']);
 });
 
 test('demo write builds the title, the expected results and the evidence from the scenario', () => {
@@ -566,8 +583,16 @@ test('a session on a test application writes one script per scenario, with made 
     ['No demo script to write: each scenario has one.']);
 });
 
-test('demo takes surface, check, write or run with a scenario id, and no other argument', () => {
-  for (const argv of [['demo'], ['demo', 'surface', 'x'], ['demo', 'check', 'x'], ['demo', 'write'],
+test('demo surface is no verb: it exits 2 with the usage of demo', () => {
+  const got = call(artifacts(), ['demo', 'surface']);
+  assert.equal(got.status, 2, got.err);
+  assert.equal(got.out, '');
+  assert.match(got.err, /^Give demo check, or demo write or demo run with a scenario id\.\n/);
+  assert.doesNotMatch(got.err, /demo surface/);
+});
+
+test('demo takes check, write or run with a scenario id, and no other argument', () => {
+  for (const argv of [['demo'], ['demo', 'surface'], ['demo', 'check', 'x'], ['demo', 'write'],
     ['demo', 'run'], ['demo', 'run', 'x'], ['demo', 'check', 'scenario-1', 'scenario-2'],
     ['demo', 'write', 'scenario-0'], ['demo', 'write', 'scenario-1', 'x'], ['demo', 'other']]) {
     assert.equal(call(artifacts(), argv).status, 2, argv.join(' '));

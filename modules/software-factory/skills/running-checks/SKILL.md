@@ -86,8 +86,9 @@ If the run started with no build plan, its folder lists none. Then `scope` and `
 count every changed path as outside, and exit 1 with "Push a build plan before you change
 files". An uncommitted path under `.qory` counts as none, as with a build plan, and a path
 under `.qory` in one of your commits is outside. With no changed path, they pass. On the
-fast track, `freeze` proves your commits in place of that check: see "The proof of the fast
-track". On the fast track, give `--inputs`, or `freeze` judges the change by the build plan.
+fast track, `scope <step>` and `freeze` prove your commits in place of that check: see "The
+proof of the fast track". On the fast track, give `--inputs`, or they judge the change by
+the build plan.
 
 Before qory pushes, it runs `scope --plan` on a clean copy of your commits, outside your
 container, with a copy of `inputs.json`, the start commit and the build plan that it pulled.
@@ -102,7 +103,9 @@ The script runs git with replace objects (`--no-replace-objects`), grafts
 replace ref, a graft or a commit graph file changes nothing that the verbs read.
 
 `<step>` is the id of a step of the build ledger that changes files: `deliverable:d-<N>`,
-`fix:f<N>` or `checks`, the step that writes the acceptance checks. `<commit>` is a full
+`fix:f<N>`, `checks`, the step that writes the acceptance checks, or `small-change`, the
+step of the fast track. Off the fast track, `scope` and `freeze` exit 2 for `small-change`.
+`<commit>` is a full
 commit id, 40 or 64 lower-case hexadecimal digits. Each verb prints each finding as a line
 with its fix, at times with a second line with the reason, then one line that states what it
 did. It exits with 0 when the check passed, with 1 when it is red or found something, with 2
@@ -477,10 +480,11 @@ standard track, and the build plan counts.
 `prove` is the one entry point of the proof of a fast-track run. qory's push step runs
 `scope --plan` before the first push, and on the fast track `scope --plan` proves the
 commits against the kind of `## Track` in place of the Files of a build plan; a failed
-proof exits 1 and stops every push. `freeze` runs the same check in your session: it commits
-nothing on the fast track, so commit your change first, and an uncommitted change exits 1
-with "Commit the change, then freeze again." `check pull-request` and the end check run it
-in your session, and `prove` runs it by hand.
+proof exits 1 and stops every push. `scope <step>` and `freeze` run the same check in your
+session: neither commits on the fast track, so commit your change first, and an uncommitted
+change exits 1 with "Commit the change, then scope again." or "Commit the change, then
+freeze again." `check pull-request` and the end check run it in your session, and `prove`
+runs it by hand.
 The start commit is `--base`, else `qory.start_commits` of `inputs.json`: pass the
 `--inputs` path of the prompt, and no other `--base`. Run `prove` after your last commit.
 With the parsers missing from your machine, `check` and `end` write one line on stderr,

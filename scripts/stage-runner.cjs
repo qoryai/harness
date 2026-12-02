@@ -6,9 +6,14 @@
 // any workflow leaves the loop, escalate escalates, and another verdict or none runs the next
 // workflow; outside a loop, passed and changes-requested go on, and another verdict or none
 // escalates; at the end, a required output with no version made in the stage on the work
-// item runs another round of the last loop, and the gate follows. The stub models no
-// cancelled run and no withdrawn version, which the check of Qory Apiary leaves out. A key or
-// a condition that this file does not run throws, so a test cannot pass over it.
+// item runs another round of the last loop that was not passed over, and the gate follows.
+// Outside a loop, changes-requested from an entry with a return key to an earlier stage
+// returns the work item there, and escalates at the key's limit of returns. requestChanges
+// returns the stage that Request changes at a gate enters. A
+// condition {track: <id>} is met when the track of the work item is that id, so a work item
+// with no track meets none. The stub models no cancelled run and no withdrawn version, which
+// the check of Qory Apiary leaves out. A key or a condition that this file does not run
+// throws, so a test cannot pass over it.
 'use strict';
 
 const fs = require('node:fs');
@@ -136,10 +141,10 @@ function stageOf(name, text) {
 }
 
 // workItem returns the state of a work item for runStage: the versions of each type, each
-// with the time it was stored, its size and the stage it was made in, and the newest passed
-// run of each entry.
-function workItem(types = {}) {
-  const item = { clock: 0, versions: {}, passed: {} };
+// with the time it was stored, its size and the stage it was made in, the newest passed
+// run of each entry, and the id of its track, null before a gate recorded one.
+function workItem(types = {}, track = null) {
+  const item = { clock: 0, versions: {}, passed: {}, returns: {}, track };
   for (const [type, size] of Object.entries(types)) store(item, type, size);
   return item;
 }
@@ -157,6 +162,7 @@ const newest = (item, type) => (item.versions[type] || []).at(-1);
 // v1.schema.json of Qory Apiary defines it.
 function met(item, condition, key) {
   const keys = Object.keys(condition).sort().join(',');
+  if (keys === 'track') return item.track === condition.track;
   const version = newest(item, condition.input);
   if (keys === 'changed,input' && condition.changed === true) {
     return Boolean(version) && (!(key in item.passed) || version.at > item.passed[key]);
@@ -167,6 +173,33 @@ function met(item, condition, key) {
 
 const holds = (item, entry, key) => (!entry.when || met(item, entry.when, key)) &&
   (!entry.unless || !met(item, entry.unless, key));
+
+// earlierOf returns the ids of the stages before stage in process.yaml, the stages that a
+// return key may name (facts.earlier of runner.ex); none for a stage that is not in it.
+function earlierOf(stage) {
+  const ids = processOf().stages.map((one) => one.id);
+  const at = ids.indexOf(stage.id);
+  return at < 0 ? [] : ids.slice(0, at);
+}
+
+// returnOf returns the stage of the return key of entry when that stage is earlier, else
+// null, as return_key/3 of runner.ex reads it: the condition of the entry plays no part.
+const returnOf = (stage, entry) => (entry.return && earlierOf(stage).includes(entry.return.stage)
+  ? entry.return.stage : null);
+
+// requestChanges returns the id of the stage that Request changes at the gate of stage enters,
+// as step/4 of runner.ex does with :request_changes: the stage of the first entry with a
+// return key (gate_return/2), which the work item enters at its first entry, with no return
+// counted. A stage with no such key runs its sequence again from its first loop, which this
+// file does not run, so it throws.
+function requestChanges(stage) {
+  const entry = (stage.sequence || []).find((one) => !one.loop && returnOf(stage, one));
+  if (!entry) {
+    throw new Error(`Add Request changes at the gate of ${stage.name} to ` +
+      'scripts/stage-runner.cjs.');
+  }
+  return entry.return.stage;
+}
 
 // only throws when object has a key that keys does not list.
 function only(object, keys, what) {
@@ -179,7 +212,8 @@ function only(object, keys, what) {
 // runStage runs the sequence of stage for item. qory(workflow, round) returns what the run
 // did: { verdict, push }, the verdict (passed, changes-requested, escalate, or null for none)
 // and the types that it stored. The result has the runs, as { workflow, round }, and end:
-// waiting_inputs, escalated (with cause), at_gate, or approved (with automatic: true).
+// waiting_inputs, escalated (with cause), at_gate, approved (with automatic: true), or
+// returned (with stage, the id of the earlier stage that the work item enters).
 function runStage(stage, item, qory) {
   only(stage, ['id', 'name', 'description', 'shared_run', 'inputs', 'sequence', 'outputs',
     'gate'], `stage ${stage.name}`);
@@ -225,14 +259,26 @@ function runStage(stage, item, qory) {
       only(entry, ['loop', 'when', 'unless'], `the loop at ${at}`);
       only(entry.loop, ['rounds', 'body'], `the loop at ${at}`);
       if (!holds(item, entry, `${at}`)) continue;
+      // A loop whose every body entry is held back is passed over, as in Qory Apiary.
+      if (!entry.loop.body.some((one, place) => holds(item, one, `${at}.${place}`))) continue;
       lastLoop = [entry, at];
       const cause = loop(entry, at, 1);
       if (cause) return { runs, end: 'escalated', cause };
       continue;
     }
-    only(entry, ['workflow', 'when', 'unless'], `the entry at ${at}`);
+    only(entry, ['workflow', 'when', 'unless', 'return'], `the entry at ${at}`);
+    if (entry.return) only(entry.return, ['stage', 'limit'], `the return of the entry at ${at}`);
     if (!holds(item, entry, `${at}`)) continue;
     const verdict = start(entry.workflow, `${at}`, rounds);
+    const back = returnOf(stage, entry);
+    if (verdict === 'changes-requested' && back) {
+      const returns = item.returns[stage.id] || 0;
+      if (returns >= (entry.return.limit || 2)) {
+        return { runs, end: 'escalated', cause: 'return_limit' };
+      }
+      item.returns[stage.id] = returns + 1;
+      return { runs, end: 'returned', stage: back };
+    }
     if (verdict !== 'passed' && verdict !== 'changes-requested') {
       return { runs, end: 'escalated', cause: verdict === 'escalate' ? 'escalate' : 'run_stopped' };
     }
@@ -254,4 +300,4 @@ function runStage(stage, item, qory) {
     : { runs, end: 'at_gate' };
 }
 
-module.exports = { processOf, stageOf, workItem, store, runStage };
+module.exports = { processOf, stageOf, workItem, store, runStage, requestChanges };

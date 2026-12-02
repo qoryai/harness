@@ -487,6 +487,68 @@ test('freeze: on the fast track it proves the commits, needs no build plan and c
   assert.match(refused.out, NO_PLAN);
 });
 
+test('scope <step>: on the fast track it proves the commits, and an uncommitted change is a finding', () => {
+  const run = scene(BASE, DOCUMENT, fastTrack(DOCUMENT) + COMMANDS);
+  const step = (id) => call(run.dir, ['scope', id, '--inputs', run.inputs()]);
+  commit(run.dir, { 'docs/hours.md': 'Open from 9 to 20.\n' });
+  // The step of the fast track, and any other step id, read the proof, not a build plan.
+  for (const id of ['small-change', 'deliverable:d-1', 'fix:f1']) {
+    const got = step(id);
+    passes(got);
+    assert.equal(got.lines.at(-1), 'Passed: 1 changed path prove "a document", 1 commit with no key.');
+  }
+  passes(freeze(run, 'small-change'));
+  // A change that no commit has is a finding: the proof would not read it.
+  fs.writeFileSync(path.join(run.dir, 'README'), 'Hello again.\n');
+  const open = step('small-change');
+  assert.equal(open.status, 1, open.out);
+  assert.deepEqual(open.lines, ['Commit the change, then scope again.',
+    '  On the fast track, scope reads only commits: it proves the commits since the start against the kind.',
+    'Checked nothing: 1 changed path not committed.']);
+  sh(run.dir, 'checkout', '--', 'README');
+  // A committed change of code fails the proof.
+  commit(run.dir, { 'src/app.js': 'exports.a = 2;\n' });
+  const bad = step('small-change');
+  fails(bad, NOT_DOCUMENT);
+  assert.match(bad.lines.at(-1), /^Checked 2 changed paths against "a document": 1 finding\.$/);
+});
+
+test('scope and freeze small-change: off the fast track both exit 2 and judge nothing', () => {
+  // After a switch to the standard track, the approved proposal still has the fast track.
+  const standard = scene(BASE);
+  standard.track = 'standard';
+  fs.writeFileSync(path.join(standard.dir, 'docs/hours.md'), 'Open from 9 to 20.\n');
+  const lines = (got) => `${got.out}${got.err}`.split('\n').slice(0, 2);
+  for (const verb of ['scope', 'freeze']) {
+    const got = call(standard.dir, [verb, 'small-change', '--inputs', standard.inputs()]);
+    assert.equal(got.status, 2, got.out);
+    assert.deepEqual(lines(got), [`Give ${verb} small-change only on the fast track.`,
+      '  The run is on the standard track: track of inputs.json is not fast-track, or ## Track has no kind.']);
+    // A call with no --inputs reads no track, so it is on the standard track too.
+    const bare = call(standard.dir, [verb, 'small-change']);
+    assert.equal(bare.status, 2, bare.out);
+    assert.deepEqual(lines(bare), [`Give ${verb} small-change only on the fast track.`,
+      '  With no --inputs, the run is on the standard track.']);
+    // A step of a build plan is still judged by the build plan, which this run has none of.
+    const planned = call(standard.dir, [verb, 'fix:f1', '--inputs', standard.inputs()]);
+    assert.equal(planned.status, 1, planned.out);
+    assert.match(planned.out, NO_PLAN);
+  }
+  // The usage of both verbs lists the step with its track.
+  const wrong = call(standard.dir, ['scope', 'small-change:a', '--inputs', standard.inputs()]);
+  assert.equal(wrong.status, 2);
+  assert.deepEqual(lines(wrong), [
+    'Give scope deliverable:d-<N>, fix:f<N>, checks, --plan or, on the fast track, small-change.',
+    '  "small-change:a" is none of them, nor --base, --inputs or --artifacts.']);
+  // A step and --plan together, and neither, get the line of the two forms.
+  for (const [verb, argv] of [['scope', ['fix:f1', '--plan']], ['freeze', []]]) {
+    const both = call(standard.dir, [verb, ...argv]);
+    assert.equal(both.status, 2, both.out);
+    assert.deepEqual(lines(both), [`Give ${verb} either the id of a step or --plan.`,
+      '  A step is deliverable:d-<N>, fix:f<N>, checks or, on the fast track, small-change.']);
+  }
+});
+
 test('prove: a proposal on the standard track proves nothing, and none exits 3', () => {
   const standard = scene(BASE, DOCUMENT, proposal('Standard track.'));
   commit(standard.dir, { 'src/app.js': 'exports.a = 2;\n' });

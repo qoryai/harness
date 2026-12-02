@@ -1,8 +1,5 @@
 // demo: the demo scripts of Build, one for each approved demo scenario.
 //
-//   demo surface          prints whether the composed harness has the skill scripting-demos,
-//                         the test of a surface module, and exits 0. A Shape run writes demo
-//                         scenarios only where the line says the stack has the module.
 //   demo check [<scenario>] [--inputs <path>] [--artifacts <folder>]
 //                         reads the approved demo scenarios. With a scenario that is not
 //                         removed and no skill scripting-demos in the composed harness, it
@@ -49,7 +46,7 @@ const { INPUTS_USAGE } = require('./run.cjs');
 
 // The skill that the module browser-screens ships, which starts the demo author.
 const SKILL = 'scripting-demos';
-const USAGE = 'Give demo surface, demo check, or demo write or demo run with a scenario id.';
+const USAGE = 'Give demo check, or demo write or demo run with a scenario id.';
 
 module.exports = (lib) => {
   const { Context, DEMO_FOLDER: FOLDER, MAX_BYTES, MOST_ROWS, Missing, approved, artifactFolder,
@@ -75,15 +72,6 @@ module.exports = (lib) => {
   // the skills folders. No other folder beside the plugin folder counts.
   const hasSkill = (io) => checks.moduleFolders(io)
     .some((folder) => fs.existsSync(path.join(folder, 'skills', SKILL, 'SKILL.md')));
-
-  // surface prints the line that a Shape run reads: the test of check, without a scenario.
-  function surface(io) {
-    io.print([], hasSkill(io)
-      ? 'The stack has a surface module: Shape writes demo scenarios.'
-      : 'The stack has no surface module: Shape writes no demo scenarios, and plans each ' +
-        'criterion as Tests.');
-    return 0;
-  }
 
   // scripted returns the ids of the scenarios of root that have a demo script that counts.
   function scripted(root, io) {
@@ -263,7 +251,8 @@ module.exports = (lib) => {
       return 0;
     }
     if (!hasSkill(io)) {
-      io.print(['Add the module browser-screens to the stack, then run another round.\n' +
+      io.print(['Add a module that writes demo scripts, such as browser-screens, then run ' +
+        'another round.\n' +
         `The approved demo scenarios, version ${number}, have ` +
         `${plural(live.length, 'scenario')}, and no module of the composed harness ships the ` +
         `skill ${SKILL}.`], 'Wrote no demo script.');
@@ -442,10 +431,9 @@ module.exports = (lib) => {
 
   return {
     demo: {
-      usage: ['demo surface', 'demo check [<scenario>] [--inputs <path>] [--artifacts <folder>]',
+      usage: ['demo check [<scenario>] [--inputs <path>] [--artifacts <folder>]',
         'demo write <scenario>', 'demo run <scenario> [--inputs <path>] [--artifacts <folder>]'],
       args: (io, what, rest) => {
-        if (what === 'surface' && !rest.length) return null;
         if (what === 'write' && rest.length === 1 && ID.test(rest[0])) return null;
         if (what === 'check' || what === 'run') {
           const given = options(rest);
@@ -456,7 +444,6 @@ module.exports = (lib) => {
         return USAGE;
       },
       run: (io, what, rest) => {
-        if (what === 'surface') return surface(io);
         if (what === 'write') return write(io, rest[0]);
         const given = options(rest);
         return what === 'check' ? check(io, given, given.rest[0])

@@ -1,21 +1,17 @@
 // fixes: the points of the newest verdict that a round fixes first.
 'use strict';
 
-const childProcess = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const {
   CONTROL_ALL, Missing, REFUSED_ALL, artifactFolder, cut, isObject, plainLine, plural, qoryPath,
+  workItemShow,
 } = require('../lib/base.cjs');
 const { POINT_TEXT } = require('../types/points.cjs');
 
 // Each point that fixes prints starts with this.
 const FIX_FIRST = 'Fix first: ';
-
-// The most bytes that fixes reads from `work-item show`: the snapshot's comments, ticket and
-// instruction stay within 768 KiB, and the rest of it is small.
-const SHOW_BYTES = 4 * 1024 * 1024;
 
 // fixes returns each point run_again of the work item's newest verdict when that verdict is
 // changes-requested and its version has the stage id of the work item, as a line, and the
@@ -24,19 +20,12 @@ const SHOW_BYTES = 4 * 1024 * 1024;
 function fixes(io) {
   const qory = qoryPath();
   const skip = 'Go on with no point to fix first.\n';
-  const show = (io.spawn || childProcess.spawnSync)(qory, ['work-item', 'show'],
-    { env: io.env, encoding: 'utf8', timeout: 20000, maxBuffer: SHOW_BYTES });
+  const { ran: show, item } = workItemShow(qory, io.env, io.spawn);
   if (show.error) {
     throw new Missing(`${skip}${qory} work-item show could not run: ${show.error.message}.`);
   }
   if (show.status !== 0) {
     throw new Missing(`${skip}${qory} work-item show exited with ${show.status}.`);
-  }
-  let item;
-  try {
-    item = JSON.parse(show.stdout);
-  } catch {
-    item = null;
   }
   if (!isObject(item)) {
     throw new Missing(`${skip}${qory} work-item show printed no JSON object.`);

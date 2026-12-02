@@ -36,4 +36,19 @@ function sizeLimit(type) {
   return limits.get(type);
 }
 
-module.exports = { SCHEMAS, sizeLimit };
+// trackIds returns the id of each track under tracks of the process template text, in order:
+// the tracks that a gate offers and that a condition names. text is process.yaml unless a test
+// gives another.
+function trackIds(text = fs.readFileSync(PROCESS, 'utf8')) {
+  const all = text.replace(/\r\n?/g, '\n');
+  const start = all.indexOf('\n  tracks:\n');
+  const ids = [];
+  for (const line of start < 0 ? [] : all.slice(start + 1).split('\n').slice(1)) {
+    if (/^ {0,2}\S/.test(line)) break;
+    const entry = /^ {4}- id: ([a-z0-9-]+)$/.exec(line);
+    if (entry) ids.push(entry[1]);
+  }
+  return ids;
+}
+
+module.exports = { SCHEMAS, sizeLimit, trackIds };

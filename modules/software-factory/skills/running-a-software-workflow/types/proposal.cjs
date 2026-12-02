@@ -12,9 +12,8 @@ module.exports = (lib) => {
     factoryExtensions,
     firstFilled, folderRef, headingLevel, headings, INLINE, isObject, isRow, jsonKind,
     lines, markdownText, Missing, parseJson, paths, personRun, plural, points, quote, readFile,
-    REPORT_FILE,
-    results, same, sections, sentences, sha256, table, topSections, TRACK_LISTS, trackLine,
-    trackLists, trackRecordOf, words,
+    REPORT_FILE, results, same, sections, sentences, sha256, table, topSections, TRACK_LISTS,
+    trackHead, trackLine, trackLists, trackName, trackRecordOf, words,
   } = lib;
 
   // The words of a proposal whose last full stop ends no sentence, and those whose full stop
@@ -57,13 +56,13 @@ module.exports = (lib) => {
   // writing-proposals (SKILL.md:230: "whole change is of one of the kinds")
   // and checking-proposals list them, each area with the patterns of its files, as the
   // repository changes them. The form: the line "<Name> track." alone for a track that takes
-  // no kind, or, for the track of short-path.json, the line "<Name> track: <kind>. <exact
-  // change>" and the line "Reason: <why>". The id is the name in lower case, such as fast
-  // for "Fast track". Only that track uses the lists; proposal reads and checks the
-  // extensions for every track. As for the line "No public page and no file." under
-  // ## Sources, a line may have spaces around it and blank lines around it. Whether the
-  // change fits its kind, touches no sensitive area and keeps what the product does, as the
-  // reason states, is for the reviewer to judge.
+  // no kind, or, for the track of short-path.json, the line "<Name>: <kind>. <exact
+  // change>" and the line "Reason: <why>". The id is the name in lower case with a hyphen
+  // for each space, such as fast-track for "Fast track". Only that track uses the lists;
+  // proposal reads and checks the extensions for every track. As for the line "No public
+  // page and no file." under ## Sources, a line may have spaces around it and blank lines
+  // around it. Whether the change fits its kind, touches no sensitive area and keeps what
+  // the product does, as the reason states, is for the reviewer to judge.
   function trackForm(run, list) {
     run.did('## Track');
     const part = sections(list, 2).slice(1).find((one) => one.title === 'Track');
@@ -71,17 +70,15 @@ module.exports = (lib) => {
     // The lines of a code block are no line of ## Track, as trackLine reads them.
     const body = part.lines.filter((line) => !blank(line) && !line.fenced);
     const first = body.length ? body[0].text.trim() : '';
-    const named = /^([A-Za-z][A-Za-z0-9-]*) track(?=[.:])/.exec(first);
+    const named = trackHead(first);
     if (!named) {
       run.find('Start ## Track of proposal.md with "Standard track." or "Fast track: <kind>. ' +
         '<change>".');
       return null;
     }
-    const id = named[1].toLowerCase();
-    const { track } = TRACK_LISTS;
-    const fast = `${track[0].toUpperCase()}${track.slice(1)} track`;
-    const rest = first.slice(named[0].length);
-    if (id !== track) {
+    const { id, rest } = named;
+    const fast = trackName(TRACK_LISTS.track);
+    if (id !== TRACK_LISTS.track) {
       if (rest !== '.') {
         run.find('Write the name of the track alone, such as "Standard track.", under ## Track ' +
           `of proposal.md.\nOnly "${fast}" takes a kind and a change. The line is ` +
@@ -765,8 +762,8 @@ module.exports = (lib) => {
 
   // verdictTrack returns the fixes for the track of verdict, the body of the verdict that the
   // run recorded, against ## Track of text, the proposal.md at the top of the artifact folder:
-  // the same id, fast or the lower-case name before " track", and on the fast track the text
-  // after "Reason: " as the reason, compared exactly. A proposal with no ## Track, or one
+  // the same id, fast-track or the lower-case word before " track", and on the fast track the
+  // text after "Reason: " as the reason, compared exactly. A proposal with no ## Track, or one
   // whose first line starts with no track, gives none: the check of the draft reports it.
   function verdictTrack(text, verdict) {
     const found = trackLine(text);
@@ -776,7 +773,7 @@ module.exports = (lib) => {
     // The id of a track is one word of ## Track; a long one goes on the line of the cause.
     const flag = id.length > 20 ? '--track <id>' : `--track ${id}`;
     const again = `Record the verdict again with ${flag}` +
-      (reason ? ' and --track-reason "<text after Reason: in ## Track>".' : '.') +
+      (reason ? ' and --track-reason "<text after Reason:>".' : '.') +
       (id.length > 20 ? `\nThe id is ${quote(id)}.` : '');
     const { track } = verdict;
     if (track === undefined) return [`${again}\nThe verdict has no track.`];

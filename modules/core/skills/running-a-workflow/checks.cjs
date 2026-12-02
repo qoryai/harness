@@ -29,8 +29,8 @@
 //                --run <id> [--continues <id>[,<id>...]] [--inputs <file>]
 //                                           after the session, in a container that qory starts
 //   checks.cjs resume                        once, at the start of a session with a ledger
-//   checks.cjs step begin <id> <workflow> [--inputs <path>] [--artifacts <folder>] <file>...
-//                                           before each step of the ledger
+//   checks.cjs step begin <id> <workflow> [--inputs <path>] [--artifacts <folder>] [--notes]
+//                <file>...                  before each step of the ledger
 //   checks.cjs step end <id> done|failed [<flag> <value>]...   after each step of the ledger
 //
 // resume, step begin and step end keep the ledger of a session's steps, as verbs/ledger.cjs

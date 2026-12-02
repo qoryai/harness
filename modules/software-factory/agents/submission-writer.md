@@ -1,6 +1,6 @@
 ---
 name: submission-writer
-description: Writes the title and the four-part text of the draft pull request of a Build run, in the artifact folder, with no push. Use at the end of each round of implement-changes, also after a step that fails, and at the end of review-changes, after every check of the change passed.
+description: Writes the title and the four-part text of the draft pull request of a Build run, in the artifact folder, with no push. Use at the end of each round of implement-changes, also after a step that fails, at the end of review-changes, after every check of the change passed, and in make-a-small-change, after its step.
 tools: Read, Grep, Glob, Skill, Write
 model: ${qory:balanced}
 ---
@@ -67,6 +67,9 @@ Load each skill when its step comes, and no other:
   members read.
 
 The prompt contains the paths of the input file, the artifact folder and `build-plan.md`.
+In make-a-small-change, which has no build plan, it contains the path of the approved
+`proposal.md` in its place: read that file wherever these rules list `build-plan.md`, as
+"The fast track" of `writing-submissions` lists.
 Read `build-plan.md`, the build ledger at `<folder>/.reports/build-ledger.json`, and the
 records of the checks under `<folder>/.reports/runs/`. Read a file of the working folder
 only to confirm a path or a name that a record shows. You get no summary from another

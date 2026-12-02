@@ -105,18 +105,20 @@ stops a compose on any other value. A workflow takes `thinking` where the sessio
 decisions on findings shape the result, `balanced` where the findings go to agents on the
 tier `thinking` or to the checks of qory, and `light` where a script does the work. `plan`
 is the artifact type whose version at the run's start sets what the session may push: each
-entry with `access: write` sets `plan: build-plan`, and a module of the stack declares the
+entry with `access: write` sets `plan: build-plan`, or `plan: proposal` for
+`make-a-small-change`, the session of the fast track, and a module of the stack declares the
 scope check of that type under `scope_checks` (see [The manifest,
 qory-module.yaml](#the-manifest-qory-moduleyaml)). In the `software` stack,
 `explore-a-ticket`, `shape-a-ticket`, `write-specs`, `write-technical-decisions`,
-`triage-review`, `plan-the-build`, `review-changes` and `verify-a-ticket` run on
-`thinking`, and `make-mockups`, `write-demo-scenarios`, `write-acceptance-checks` and
-`implement-changes` on `balanced`, and `capture-demos` on `light`: the checks script films,
+`triage-review`, `plan-the-build`, `review-changes`, `review-a-small-change` and
+`verify-a-ticket` run on `thinking`, and `make-mockups`, `write-demo-scenarios`,
+`write-acceptance-checks`, `implement-changes` and `make-a-small-change` on `balanced`, and
+`capture-demos` on `light`: the checks script films,
 encodes and records the evidence, and `demo-reviewer`, which runs on `balanced`, judges the
 frames.
 Each entry of this repository's stacks is one line, as `scripts/plan-the-build.test.js`
 reads it: the test fails on an entry with no tier, a tier that is not one of the three, and
-a write entry with no `plan: build-plan`.
+a write entry whose `plan` is neither `build-plan` nor `proposal`.
 
 The compose takes the skill's directory as one entry, so every file in the directory is
 composed with `SKILL.md`. The `simple-communication` skill has its longer material in
@@ -918,7 +920,7 @@ states why the work exists, while Qory Apiary folds the rest, today's facts in a
 words, behind "Read more"; `## Proposed solution`, which opens with the recommendation in 1
 sentence of at most 30 words and a table of 0 to 3 alternatives with the columns
 "Alternative" and "Why not", then has a `###` heading for each part of the work; `## Track`,
-standard or fast, as the section "The track" of `writing-proposals` lists; on the fast
+Standard or Fast track, as the section "The track" of `writing-proposals` lists; on the fast
 track, `## Commands`, a table of the commands of `lint`, `build` and `full`, as the section
 "The commands" of `writing-proposals` lists, which `checks.cjs run` reads from the approved
 proposal because the fast track has no build plan; and `## Sources`. Each part starts with
@@ -1747,21 +1749,22 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   except a copy that has the same files and bytes as the newest version of its type. For a
   `proposal.md` at the top, changed or not, it compares `## Track` with the `track` of the
   newest verdict that this run stored, read from `verdict/main/v<N>/verdict.json` of the
-  pull: the same id, `fast` or `standard`, and on the fast track the text after "Reason: "
-  as the `reason`. A verdict with no `track`, another id or another reason is a finding of
-  the proposal draft. An `escalate` verdict or no verdict of this run compares nothing. A
-  lookup that fails, or a `verdict.json` that cannot be read, is a finding, which tells the
-  session to run `end` again. It checks that the newest report `<agent>-<n>.md` of each
-  agent passed `report`, as that agent, with the text it has now, and that each agent that
-  `starts.json` counts has a report: the name itself, such as `proposal-reviewer`, or the
-  part after `<workflow>-<n>-`. A `results.json` or `starts.json` that cannot be read is a
-  finding. With a finding, it exits 1. It counts its failed checks in `.reports/end.json`,
-  and a passing check sets the count to 0. An `end.json` that cannot be read, or whose
-  count is not a whole number of 0 or more, counts as the last check. At the third, it
-  writes `points.json`, runs `run verdict escalate --points <folder>/points.json`, and
-  exits 0. The end check runs that `escalate` whatever `inputs.json` contains, also for a
-  workflow whose stack entry sets `judges: false`. It writes one point
-  `run_again` for each kind of problem. Each point is
+  pull: the same id, `fast-track` or `standard`, and on the fast track the text after
+  "Reason: " as the `reason`. A verdict with no `track`, another id or another reason is a
+  finding of the proposal draft. An `escalate` verdict or no verdict of this run compares
+  nothing. A lookup that fails, or a `verdict.json` that cannot be read, is a finding,
+  which tells the session to run `end` again. It checks that the newest report
+  `<agent>-<n>.md` of each agent passed `report`, as that agent, with the text it has now,
+  and that each agent that `starts.json` counts has a report: the name itself, such as
+  `proposal-reviewer`, or the part after `<workflow>-<n>-`. A `results.json` or
+  `starts.json` that cannot be read is a finding. With a finding, it exits 1. It counts
+  its failed checks in `.reports/end.json`, and a passing check sets the count to 0. An
+  `end.json` that cannot be read, or whose count is not a whole number of 0 or more,
+  counts as the last check. At the third, it writes `points.json`, runs
+  `run verdict escalate --points <folder>/points.json`, and exits 0. The end check runs
+  that `escalate` whatever `inputs.json` contains, also for a workflow whose stack entry
+  sets `judges: false`. It writes one point `run_again` for each kind of problem. Each
+  point is
   one sentence: what failed, why, and another round as the step, with each agent in plain
   words and no step for the session, such as "The draft of the spec breaks 2 format rules,
   which the output of the run on the Run page lists, and another round starts the writer of
@@ -3344,11 +3347,14 @@ find:
   "Leave the build plan to plan-the-build: <workflow> may not push one.";
 - `build-report`: sections other than those of the standard track, `## Summary`,
   `## Steps`, `## Review rounds`, `## Replies`, `## Checks`, `## Counts`, `## Not run` and
-  `## Left out`, or those of the fast track, `## Summary`, `## Change`, `## Proofs`,
-  `## Criterion`, `## Not run` and `## Left out`, with `## Escalation` after them when the
-  session escalated. In a session with the build ledger, the check renders each section of
-  the standard track from the records again, as `report-build` lists, and `none` is a
-  valid body of `## Left out`;
+  `## Left out`, or those of the fast track, `## Checks that the change is <kind words>`,
+  `## Not run` and `## Left out`, with `## Escalation` after them when the session
+  escalated; text before the first `##` heading of the standard track; a heading of the
+  fast track's first section that does not start with "Checks that the change is " and
+  some text. The fast track has its opening before the first heading, and the check
+  compares neither the opening nor the rows of its sections with anything. In a session
+  with the build ledger, the check renders each section of the standard track from the
+  records again, as `report-build` lists, and `none` is a valid body of `## Left out`;
 - `build-ledger`: a file other than one line of compact JSON, the text that
   `JSON.stringify` writes for its value, with at most one newline at its end; an id outside
   `plan`, `checks`, `small-change`, `deliverable:d-<N>`, `fix:<id>` and
@@ -3642,7 +3648,7 @@ call that exits 0. The guard of `.reports/*.json` denies an agent a write to eit
   each such row it prints "Run <id> again." and the line "Its pass <N> of <id> stopped
   while it ran, so step begin starts pass <N+1>.", then a line with the counts of rows,
   done rows and escalations.
-- `checks.cjs step begin <id> <workflow> [--inputs <path>] [--artifacts <folder>]
+- `checks.cjs step begin <id> <workflow> [--inputs <path>] [--artifacts <folder>] [--notes]
   <file>...`: before each step, after `resume`. With no mark, or a mark of an earlier
   session, it exits 3 with "Run checks.cjs resume first". `--inputs` and `--artifacts` may
   stand anywhere after `<workflow>`, each once. Before any change, `step begin` takes the
@@ -3651,19 +3657,31 @@ call that exits 0. The guard of `.reports/*.json` denies an agent a write to eit
   at the start of the run. With `--inputs`, a file without `qory.start_commits` or
   `qory.start_artifacts` exits 3 with "Give --inputs the inputs.json that qory wrote for the
   run." Without either flag, the build plan is the newest pulled version in the artifact
-  folder of the session, never a draft.
-  `<id>` is the row's id, such as `deliverable:d-2`, `<workflow>` the session's workflow,
-  and `<file>...` the step's inputs, its skill file and its role's agent file. `inputs` is
-  the SHA-256 of the JSON list of the SHA-256 of each file, in the order given, so a path on
-  one machine or another counts for nothing. The row of `<id>` with the highest `pass`
-  replays when it has the same `inputs`, the state `done`, and a `commit` that the head has:
-  `step begin` prints its report, then "Replay <id> from pass <N>: start no agent and push
-  nothing again; its report is above.", and exits 0. It adds 1 to the row's `replays`, up to
-  100, once per session, and only in a session that did not start the row. Else it adds a
-  `running` row with the next `pass`, prints "Run <id> as pass <N>: start its agent, then
-  run step end.", and exits 0. It adds no row, and exits 1, while a row is `running`, when
-  the checkout has a change or the head breaks the chain of `base` below, and when the
-  ledger has 100 rows.
+  folder of the session, never a draft. `<id>` is the row's id, such as `deliverable:d-2`,
+  `<workflow>` the session's workflow, and `<file>...` the step's inputs, its skill file and
+  its role's agent file. `inputs` is the SHA-256 of the JSON list of the SHA-256 of each
+  file, in the order given, so a path on one machine or another counts for nothing. With
+  `--notes`, `step begin` runs `qory work-item show`, and the list also has `note <id>` for
+  each note whose `kind` is `request_changes`, `move` or `escalation` and whose text is not
+  blank, sorted by id, so a new note of a person starts a new pass and the order of `notes`
+  counts for nothing. With no such
+  note, the list is that of the files alone. When `work-item show` fails, prints no list
+  `notes`, or prints such a note with no `id`, `step begin` starts no row, prints "Start no
+  agent: step begin could not read the notes of the work item." with the cause, such as the
+  first line that the command printed, and exits 3.
+  The row of `<id>` with the highest `pass` replays when it has the same `inputs`, the state
+  `done`, and a `commit` that the head has: `step begin` prints its report, then "Replay
+  <id> from pass <N>: start no agent and push nothing again; its report is above.", and
+  exits 0. With `--notes`, when the row with the highest `pass` is `done`, the done row of
+  `<id>` with the highest `pass` among those with the same `inputs` replays in the same way,
+  also below it: a note that closed asks for nothing new. After a `failed` row, no row
+  replays, because the work of that pass may be on the head. A pass that ran while a note
+  was open has no row with the `inputs` of the files alone, so when every note has closed, a
+  new pass runs. It adds 1 to the row's `replays`, up to 100, once per session, and only in a
+  session that did not start the row. Else it adds a `running` row with the next `pass`,
+  prints "Run <id> as pass <N>: start its agent, then run step end.", and exits 0. It adds
+  no row, and exits 1, while a row is `running`, when the checkout has a change or the head
+  breaks the chain of `base` below, and when the ledger has 100 rows.
 - At 100 rows, `step begin` prints "Start no new step: the ledger has 100 rows, its limit.
   End the session with escalate." and exits 1, before any agent starts or any commit is
   made. It adds to `points.json` one point with the action `run_again`. Its text starts "The
@@ -4455,11 +4473,12 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   approved demo scenarios, or with a demo script that counts and no fault for each of
   them, it does nothing more. With a scenario and no skill `scripting-demos` in the
   composed harness, it starts no agent and ends with one `run_again` point: "The demo
-  scenarios need a module that scripts browser screens, which the stack of this workspace
-  lacks, so the run wrote no demo script.", with the fix "Add the module browser-screens to
-  the stack, then run another round." Otherwise it loads `scripting-demos` by name, which
-  scripts each scenario that has no script and corrects each script that `demo check`
-  refuses or whose draft changes a frozen script, as "The module browser-screens" lists.
+  scenarios need a module that scripts demos, and this workspace has none, so the run wrote
+  no demo script.", with the fix "Add a module that writes demo scripts, such as
+  browser-screens, then run another round." Otherwise it loads
+  `scripting-demos` by name, which scripts each scenario that has no script and corrects
+  each script that `demo check` refuses or whose draft changes a frozen script, as "The
+  module browser-screens" lists.
   The name is no `${qory:...}` reference, so a stack without the module still composes
   `implement-changes`.
 - **A step.** The session runs `step begin` with the build plan, the skill, the two agent
@@ -4665,7 +4684,7 @@ replacement is a check of the list against the group in `findings round`.
   report that repeats or closes a finding of another role counts as no report.
 - **Not built yet.** These parts are not built yet:
   - the run of the `locked` row of the build plan: qory is to run it after the session as it
-    runs `full`, and at qory `05ef56eb` `FullRow` reads only the `full` row;
+    runs `full`, and at qory `688b3fdd` `FullRow` reads only the `full` row;
   - `qory.review_session.outputs` in the `inputs.json` of the session: the outputs that
     passed the check of their schema, inline, keyed by type, with the title and the text of
     the draft pull request in the member `pull-request`. Until qory writes it,
@@ -4673,6 +4692,127 @@ replacement is a check of the list against the group in `findings round`.
   - the harness home in a walled Codex run: the copied skills have no home above them, so
     the verbs that need the home stop. qory will write a file that names the home, and the
     walk will read it, in one change with the qory pin.
+
+### The workflows of the fast track
+
+A work item is on the fast track when a member picks that track at Explore's gate. It has
+no spec, no build plan and no acceptance checks: the approved proposal states the exact
+change in `## Track` and the commands in `## Commands`. Build then runs a loop of at most 2
+rounds of `make-a-small-change` and `review-a-small-change` in place of the standard loop,
+as the section on `process.yaml` lists. A clean review leaves the loop. After the second
+round with a blocking finding open, the stage goes to a member with the newest findings.
+Verify then does not run `verify-a-ticket`, and a member approves the change from the draft
+pull request at its gate.
+
+`workflow-make-a-small-change`, process entry `make-a-small-change`, is the write session.
+The stack lists it with `tier: balanced`, `access: write`, `plan: proposal` and `judges:
+false`: qory checks its push with the scope check of `proposal`, and the session records no
+verdict, because the review session judges the round. In this order:
+
+1. It pulls, runs `checks.cjs resume`, and reads the approved proposal in the folder of
+   `qory.start_artifacts`: the version whose id is `approved_version`.
+2. It runs `findings open` on `open-findings.json` of the inputs folder, and takes each
+   note of a member in `work-item show`: the notes of `running-a-workflow` whose text is not
+   blank.
+3. It runs `step begin small-change make-a-small-change --notes`, with the proposal, its
+   skill file, the agent file of the developer and, when it exists, `open-findings.json`.
+   With `--notes`, the ids of those notes count with the files. A second session with the
+   same files and notes replays the step. With a new or changed `open-findings.json`, or a
+   new note, the step runs as a new pass. When a note closes, such as at Verify's approval,
+   and the highest pass is done, the pass with the notes that stay open replays.
+4. It starts `software-developer` once, with each note. The developer makes the exact
+   change of the first line of `## Track` in the files that the line lists, meets each note,
+   and fixes the open findings. It runs only `run lint` and `run build`, and ends its report
+   with the list `Left out:`.
+5. When the report has a line `Pages:` with address paths, the session runs `film pages`
+   for them. No exit of that call ends the run or fails the step: a change that shows on a
+   screen does not stop the fast track. `film pages` exits 3 there, because a proposal has
+   no `serve` row and no App address, so the run takes no picture yet.
+6. It commits the change. On the fast track, `prove` and `freeze` read only commits, and
+   `freeze` makes none. They read the commits since the start commit of the session in
+   `qory.start_commits`, which qory writes before each session as the newest commit that it
+   pushed. So the session of a later round proves only its fix.
+7. It runs `prove`, `run lint`, `run build` and `freeze small-change`, each with
+   `--inputs`, and stops at the first call that exits 1.
+8. It runs `step end small-change done` with the report of the developer.
+9. It starts `submission-writer`, which reads the proposal in place of the build plan, then
+   runs `report-build --fast` and `check build-report`, and pushes `build-report`. The
+   submission writer also gets each note. Then `## Change` of the text states the whole
+   change from the base with its final values, `## Track` as the notes changed it, and the
+   files of every `done` row `small-change`.
+
+The session ends with the line of the pushed version, such as "The run pushed version 1 of
+the build report."
+
+A red call of step 7 ends the step as failed and the run with one `run_again` point, the
+line of "Failures" of `running-a-workflow` for any other case: "The change did not finish,
+because <cause>, so the run pushed no build report." The cause is:
+
+- a red `prove`: "the change did not pass the check of the Fast track";
+- a red `run lint`: "its lint check failed";
+- a red `run build`: "its build check failed";
+- a red `freeze` whose first line is "Commit the change, then freeze again.": "a check
+  changed a file after the run committed the change";
+- a red `freeze` whose line "Scanned ... for keys:" has 1 finding or more: "a commit of the
+  change did not pass the scan for keys";
+- any other red `freeze`: the cause of `prove`.
+
+A report of the developer whose `Blocked:` line starts with `Blocked: the note asks for more
+than the Fast track:` ends the step in the same way, before any change, with the cause "your
+note asks for more than the Fast track allows".
+
+The session starts no agent again, writes no text of the change and no report, and the commit
+stays on the branch. qory's scope check stops the push of a commit that fails the proof.
+
+A session with no commit since its start commit has nothing to prove: `prove` exits 1 with
+"Commit the change of the fast track: the commits since the base change no file." The
+session reads that first line, and not whether step 6 made a commit: a session that starts
+again after the commit has nothing to commit, and the commit of the lost session still
+needs its proof and its report.
+
+- With an open finding, the developer fixed none. The session ends the step as `done`,
+  writes no report and ends with "The build report did not change, so the run pushed no new
+  version." The review session reads the same commits again, and Qory Apiary passes the
+  findings that stay open to a member at its limit of rounds.
+- With no open finding, the step fails with the cause "the session changed no file".
+
+qory's push step runs no scope check for a session with no commit (qory `cmd/scopecheck.go`
+at `688b3fdd`), so the `scope --plan` call, which would exit 1 with the same line, never
+runs there.
+
+When a member picks Request changes at Verify's gate, Qory Apiary returns the work item to
+Build, and the loop of the small change runs again from round 1. The session reads the
+member's note in `notes` of `work-item show`: the note stays open until Verify's gate has
+an approval after it. The fast track has no `feedback` version, because no workflow of the
+track sorts the feedback, so Build lists no `feedback` input. `step begin --notes` reads the
+new note, so the step runs as a new pass, and the developer changes the work to meet the
+note. `## Track` together with the notes is the approved plan of the developer. A note may
+change the exact change of `## Track` or need another file of the same kind, and when two
+notes ask for different things, the developer meets the newer one. `prove` checks that the
+commits are still of the kind. A note that asks for more than that kind stops the developer
+before any change: it reports `Blocked: the note asks for more than the Fast track: <what
+the note asks for>`, and the step fails with the cause "your note asks for more than the
+Fast track allows". The note stays open until Verify's next approval, so a later session
+with the same note fails the same way.
+
+`workflow-review-a-small-change`, process entry `review-a-small-change`, is the review
+session. The stack lists it with `tier: thinking`, `access: read` and `review_group:
+small-change-reviewers`. `software-factory` declares that group role with one member,
+`code-reviewer`, which is also a member of `reviewers`. The session reads no build plan, no
+acceptance lock and no build ledger, and runs no `resume`, no `lock --verify` and no
+`panel`. It stops when the input file has no `qory.review_session`, starts `code-reviewer`
+once, with the path of the input file and each note of a member, and runs `findings round
+<reports> --reviewers code-reviewer --suite <suite>`, with `--previous` when qory wrote the
+earlier findings. It ends with the last line of `findings round` and records no verdict:
+qory sends `changes-requested` while a blocking finding of the stage is open, else `passed`.
+
+On the fast track, which `code-reviewer` reads from `track` of the input file, the reviewer
+reads the approved proposal first. `## Track` together with the notes of members is what the
+work item asks for, so a change that follows a note is no departure from `## Track`. It
+confirms that each text value that the change changes in a code file is text that a person
+reads, and not a key, an address, a selector, a test id or a query. It reports a change that
+can alter what the product does as a `blocking` finding whose `point` starts with
+`Not a fast-track change:`, with a `failing input` proof.
 
 ## The high-level workflow, shape-a-ticket
 
@@ -4692,25 +4832,13 @@ pull -> shape-planner -> write-specs -> shape-planner -> write-technical-decisio
      -> make-mockups -> write-demo-scenarios -> shape-reviewer -> verdict
 ```
 
-The session runs `checks.cjs demo surface` at step 1, and gives its line, the surface line,
-to the planner, to each small workflow and to `shape-reviewer`. When the line says the stack
-has no surface module, the planner lists `write-demo-scenarios` under "Not run" with the
-reason "The stack has no surface module.", and the session never follows it. `write-specs`
-then plans each criterion as `Tests`, never as `Demo: <title>`, and `checking-specs` and
-`checking-shape` flag a `Demo` check, and a missing scenario is no finding. A change with
-screens produces no `demo-scenarios` there, starts no workflow for them and ends with no
-point, and the Build round of that ticket passes `demo check` with "No demo script to
-write". Verify reads demo evidence only for a criterion whose check is `Demo: <title>`, so
-in such a stack it has no demo video or pictures for those criteria.
-
-`workflow-write-specs` and `workflow-write-demo-scenarios` run `checks.cjs demo surface` at
-step 1 too, when a run follows one of them alone, as the stack lets each of them run. Under
-`shape-a-ticket` their step 1 only pulls, and the surface line is the one that the session
-gives. `workflow-write-specs` gives the line to `spec-writer` and `spec-review`, so each
-criterion is planned as `Tests` in a stack without the module. With that line,
-`workflow-write-demo-scenarios` starts no agent, pushes nothing and ends with "The stack has
-no surface module, so the run pushed no demo scenarios.", with no point and no fix; it gives
-the line to `scenario-writer` otherwise.
+Shape decides whether a ticket gets a demo. When the ticket changes what people see on a
+screen, `write-specs` plans at least one criterion as `Demo: <title>`, and
+`write-demo-scenarios` writes a scenario for each title. A ticket that changes nothing
+people see on a screen gets `Tests` on each criterion: Shape writes no demo scenarios for
+it, and Verify films nothing. When a ticket has demo scenarios and the stack has no module
+that scripts demos, Build stops with "Add a module that writes demo scripts, such as
+browser-screens, then run another round."
 
 The order is fixed: spec and acceptance criteria, technical decision, mockups, demo
 scenarios. Demo scenarios come last because they cite criteria and screens. Every writer
@@ -4877,19 +5005,15 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   and the reruns share one time limit. A missing tool, exit 127 or 126, and a timeout are
   red. Each call writes a record and the output of its commands to `.reports/runs/` of the
   artifact folder.
-- `demo surface`, `demo check [<scenario>]`, `demo write <scenario>` and `demo run
-  <scenario>`: the demo scenarios of Shape and the demo scripts of Build, in
-  `verbs/demo.cjs`. `demo surface` reads no artifact and always exits 0. It prints "The
-  stack has a surface module: Shape writes demo scenarios." when a skills folder of the
-  composed harness has `scripting-demos`, which `demo check` also tests, and otherwise "The
-  stack has no surface module: Shape writes no demo scenarios, and plans each criterion as
-  Tests." `demo check`, `demo write` and `demo run` read the approved version of the demo
-  scenarios, else the newest, as the push check of `demo-script` does, and skip a removed
-  scenario.
+- `demo check [<scenario>]`, `demo write <scenario>` and `demo run <scenario>`: the demo
+  scenarios of Shape and the demo scripts of Build, in `verbs/demo.cjs`. The three verbs
+  read the approved version of the demo scenarios, else the newest, as the push check of
+  `demo-script` does, and skip a removed scenario.
   - `demo check [<scenario>] [--inputs <path>] [--artifacts <folder>]` exits 1 with the fix
-    "Add the module browser-screens to the stack, then run another round." when a scenario
-    exists and no skills folder of the composed harness has `scripting-demos`. Otherwise it
-    reads the script of each scenario, or of `<scenario>` alone: the draft
+    "Add a module that writes demo scripts, such as browser-screens, then run another
+    round." when a scenario exists and no skills folder of the composed harness
+    has `scripting-demos`. Otherwise it reads the script of each scenario, or of
+    `<scenario>` alone: the draft
     `.demo/<scenario>.json` of the artifact folder, else the newest pushed version that
     counts, a regular file of at most 262144 bytes. It exits 1, with the fix first in each
     finding, for a script that does not parse, that has another action than open, click,
@@ -5421,7 +5545,7 @@ replace ref, a graft or a commit graph file changes nothing that they read.
 - `scope <step> | --plan [--base <commit>] [--inputs <path>] [--artifacts <folder>]`: each
   changed path, untracked files, both paths of a rename and, with a base, the paths of the
   commits since then, against the Files of the step's deliverable, or of every deliverable
-  for `fix:f<N>` and for `--plan`. For `checks`, the step of `write-acceptance-checks`, they
+  for `fix:f<N>` and `--plan`. For `checks`, the step of `write-acceptance-checks`, they
   count against the check scope of each deliverable whose Check is a check path: that path,
   and each folder of its Files that is the first folder of the Check path or lies below it
   (`src/` and `src/test/resources/` for `src/test/java/x/FooTest.java`), unless the folder
@@ -5730,10 +5854,12 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   the cause for the line that ends the run, as `running-checks` lists it; after a check that
   did not finish, the session ends the run. The session then checks the points with `check
   points` and ends: the end check sends them with the verdict `escalate`.
-- `report-build --inputs <path>` and `report-build --drop --inputs <path>`: the first writes
+- `report-build --inputs <path>`, `report-build --fast --inputs <path>` and
+  `report-build --drop --inputs <path>`: the first writes
   `build-report.md` of the standard track to the artifact folder, with every table rendered
   from records, so no agent types a result, and writes the outbox file that qory's push
-  reads. A fast-track report is written elsewhere. The second removes the regular file
+  reads. The second does the same for the fast track, as the next paragraph lists. The third
+  removes the regular file
   `<outbox>/pull-request/pull-request.json` and nothing else, prints one line, and
   exits 0; it exits 3 with a fix line when the file cannot be removed, or when the outbox
   folder cannot be read from `--inputs`, as the first form lists. The sections come
@@ -5787,6 +5913,29 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   finding is cut to 500 characters, and a proof that is empty or only spaces is `none`.
   The same records give the same bytes, and the file ends with one newline. Without a
   ledger, the verb exits 3.
+
+  `report-build --fast` takes the kind from `## Track` of the approved proposal in the folder
+  of `qory.start_artifacts` of the `inputs.json`, never from the artifact folder of the
+  session, and proves the commits since the start commit against that kind, as `prove` does.
+  It writes no file, removes an earlier outbox file and exits 1 with the findings of the
+  proof. It exits 3 with "Run report-build without --fast." for a run on the standard track:
+  `track` of the `inputs.json` is not `fast-track`, or `## Track` has no kind. It exits 3
+  with "Pull the proposal, then run report-build --fast again." when the folder has no
+  approved proposal, and with "Run report-build --fast in a run that pulled its artifacts."
+  when `qory.start_artifacts` is empty. With a proof that passes, it
+  writes `build-report.md` with these parts, where `<kind>` is the kind words of `## Track`,
+  such as `a document`:
+  - the line `# Build report: Fast track`, and the line "The change is <kind>, made on commit
+    <id>.", where `<id>` is the first 12 characters of HEAD. The report has no line with the
+    link to the draft, because qory sends the draft after the gate, and no sentence on the
+    review;
+  - `## Checks that the change is <kind>`: the table Check and Result, with the rows "The
+    change is <kind>" and "No changed file is in a sensitive area", each `passed`;
+  - `## Not run`: the three fixed lines "Shape: a member picked the Fast track in Explore,
+    for a change that is <kind>.", "The build plan and the acceptance checks: the checks of
+    the kind replace them." and "Verify's run: a member approves the change from the draft.";
+  - `## Left out`: the items of the ledger rows, as the standard track writes them, or
+    `none`.
 
   The verb always writes the outbox file `<outbox>/pull-request/pull-request.json`, as
   JSON `{"title", "text", "steps", "draft"}`. `<outbox>` is `qory.outbox` of the
@@ -6091,8 +6240,8 @@ version of `build-plan`, or lists `build-plan` only as withdrawn, the session st
 no build plan. `scope` and `freeze`, with a step or `--plan`, then count every changed path
 as outside, and print a line for each and then "Push a build plan before you change files:
 this session started with none, so its scope is empty." On the fast track, `freeze` and
-`scope --plan` prove the commits in place of that check (see [The proof of the fast
-track](#the-proof-of-the-fast-track)). An uncommitted path under `.qory`
+`scope`, with a step or `--plan`, prove the commits in place of that check (see [The proof
+of the fast track](#the-proof-of-the-fast-track)). An uncommitted path under `.qory`
 counts as none, as with a build plan, since qory keeps further repositories under
 `.qory/repositories`; a path under `.qory` in a commit since the base is outside. A missing
 folder, a missing `index.json`, or a listed build plan that cannot be read or fails its form
@@ -6175,7 +6324,7 @@ track with no kind are the standard track, the stricter check. So when the track
 work item becomes standard, the approved proposal still has the fast track, and the commits
 are judged by the build plan. The fast track has two ids: `track` of `short-path.json` is
 `fast`, the id of "Fast track" in `## Track`, and the member `track` of `inputs.json` is
-`fast-track`, the id of the process.
+`fast-track`, the id of the track "Fast track" in `tracks` of `process.yaml`.
 
 `prove` is the one entry point of the proof, and these calls run it:
 
@@ -6185,11 +6334,13 @@ are judged by the build plan. The fast track has two ids: `track` of `short-path
   place of the Files of a build plan, which the fast track has none of. A failed proof
   exits 1 with its findings, and no push follows. On the standard track, `scope --plan`
   judges the Files as before;
-- `freeze`, in a session on the fast track, in place of the Files of a build plan. The proof
-  reads only commits, so `freeze` commits nothing there: commit the change first. An
-  uncommitted change exits 1 with "Commit the change, then freeze again.", and otherwise
-  `freeze` checks the commits as `scope --plan` does. On the fast track, give `--inputs`,
-  or `freeze` judges the change by the build plan;
+- `freeze` and `scope <step>`, in a session on the fast track, in place of the Files of a
+  build plan. The proof reads only commits, so `freeze` commits nothing there: commit the
+  change first. An uncommitted change exits 1 with "Commit the change, then freeze again."
+  or "Commit the change, then scope again.", and otherwise both check the commits as
+  `scope --plan` does. On the fast track, give `--inputs`, or they judge the change by the
+  build plan. The step of the fast track is `small-change`; on the standard track, both
+  verbs exit 2 for that step, with "Give <verb> small-change only on the fast track.";
 - `check` and `end`, with the check of `pull-request`, in a checkout, with `--inputs`. The
   files that need a parser, with `/opt/qory/parsers` missing, get no finding there: the call
   writes "Run the push step: it proves <kind>." on stderr, with the line "The parsers in
@@ -6546,7 +6697,8 @@ template that a software-factory workspace starts with. The file sets these keys
   reads `demo-scenarios` when they exist. `demo-scenarios` is an optional input because
   `implement-changes` reads the approved scenarios, and a stage reads approved versions only
   of its `inputs`. Build runs `plan-the-build`, then `write-acceptance-checks`, each with
-  no `when`: Qory Apiary passes over neither entry. Each session runs
+  no `when` and with `unless: {track: fast-track}`: on the standard track Qory Apiary passes
+  over neither entry. Each session runs
   `checks.cjs changes` after `resume`, as "The verb changes and change mode" lists. When its
   last line is "No criterion changed since acceptance-lock version <N>.", the session ends
   `passed` and pushes nothing. After those two entries, Build runs a loop of at most 3
@@ -6557,7 +6709,8 @@ template that a software-factory workspace starts with. The file sets these keys
   work item has `demo-scenarios`, then `verify-a-ticket`. When `verify-a-ticket` ends with
   `changes-requested`, Qory Apiary moves the work item back to Build, at most 2 times. After
   the third `changes-requested`, Qory Apiary escalates the work item to a member. The table
-  "The inputs and outputs of Verify" lists both. Release runs no workflow. Each stage but
+  "The inputs and outputs of Verify" lists both. The list "The fast track in Build and
+  Verify" has the conditions of both stages. Release runs no workflow. Each stage but
   Build ends with a gate at which a member approves the result. Build's gate has the kind
   `none`: Qory Apiary records the stage's approval with no member after a clean review, or
   with the member who accepts an escalation, and the draft pull request opens after that
@@ -6596,6 +6749,39 @@ The inputs and outputs of Verify:
 |---|---|---|
 | Inputs | `pull-request`, `spec`, `acceptance-criteria` | `acceptance-lock`, `build-ledger`, `build-plan`, `demo-scenarios`, `demo-script` |
 | Outputs | `verification` | `demo-evidence`, `demo-video`, `screenshot`, `walkthrough` |
+
+On the fast track, `spec`, `acceptance-criteria` and `verification` are not required.
+
+The fast track in Build and Verify. A work item is on the fast track when a member picks
+that track at Explore's gate, and Shape, which has `unless: {track: fast-track}`, is passed
+over. Each condition below is `{track: fast-track}`. A process may name that track in a
+condition because Explore's gate offers it:
+
+- Build's inputs `spec` and `acceptance-criteria` have `unless`. Qory Apiary does not wait
+  for an input that its condition holds back, so Build starts on a work item with a
+  proposal alone.
+- Build's loop of `implement-changes` and `review-changes` has `unless`, and a second loop
+  has `when`: at most 2 rounds of `make-a-small-change` and `review-a-small-change`. The
+  condition of a loop is a key of its entry, beside `loop`. A clean review leaves the loop,
+  and a second review with a blocking finding open ends the stage with `round_limit`, for
+  a member.
+- `plan-the-build` and `write-acceptance-checks` have `unless`, their one condition. A
+  fast-track Build runs neither, also when the work item has acceptance criteria, and also
+  after Request changes at Verify's gate. `make-a-small-change` is then the first session
+  that reads a member's note.
+- When no run stored a required output of Build, Qory Apiary runs another round of the
+  last loop that no condition passes over: the loop of the track.
+- Request changes at Verify's gate returns the work item to Build's first entry, because
+  `verify-a-ticket` has a return key to Build, `{stage: st_6ns22c4pav, limit: 2}`. Qory
+  Apiary reads that key whatever the condition of the entry, and counts no return for
+  Request changes. Build then runs the loop of the small change from round 1, and
+  `make-a-small-change` reads the member's note.
+- Verify's inputs `spec` and `acceptance-criteria` have `unless`, and so have the entry
+  `verify-a-ticket` and the output `verification`. `capture-demos` has no track condition:
+  it runs only with `demo-scenarios`, which Shape makes. So on a work item that passed over
+  Shape, Verify runs no workflow, fails no check of an output, and waits at its gate for a
+  member, who approves the change from the draft pull request. If a work item on the fast
+  track has demo scenarios, `capture-demos` runs, and the stage then waits at its gate.
 
 `qory config` checks the file: each required key is set, the texts are within their
 limits, `exports.stacks` lists the stack, the stack declares every workflow of the
@@ -6726,11 +6912,12 @@ when a script needs a third correction, or when a step of `scripting-demos` fail
 No entry of `software-factory` references the role `demo-author` or the skill
 `scripting-demos` with `${qory:...}`: a reference to a role that no agent fills fails the
 compose, and a stack has no optional role. So a stack without `browser-screens` composes,
-`implement-changes` included, and has no agent in the role `demo-author`. In a stack of that
-kind, Shape writes no demo scenarios, as "The high-level workflow, shape-a-ticket" lists,
-and `workflow-implement-changes` writes no demo script. When approved demo scenarios have a
-scenario anyway, such as from a run in a stack that had the module, `demo check` exits 1
-with the fix "Add the module browser-screens to the stack, then run another round." A
+`implement-changes` included, and has no agent in the role `demo-author`. In a stack with
+no module that ships `scripting-demos`, Shape still writes demo scenarios for a ticket that
+changes what people see on a screen, as "The high-level workflow, shape-a-ticket" lists,
+and `workflow-implement-changes` writes no demo script. For such a ticket, `demo check`
+exits 1 with the fix "Add a module that writes demo scripts, such as browser-screens, then
+run another round." A
 workflow that starts the role in a stack without the module fails the compose with "Add a
 module that fills agents/demo-author, or drop <workflow> from the workflows and process."
 The workflow `capture-demos` of `software-factory` starts no `demo-author`, so it composes
