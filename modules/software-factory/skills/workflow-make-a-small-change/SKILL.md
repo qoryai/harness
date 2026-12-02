@@ -52,8 +52,8 @@ exact change, and the checks script proves that the commits of the run are of it
    `running-a-workflow` lists. Each line that starts with `Fix first: <id>` is one open
    finding of the work item. When the file does not exist, no finding is open. When the
    text after the last `): ` of such a line starts with `Not a fast-track change:`, the
-   review found that the change can alter what the product does: skip steps 4 to 6, and do
-   "Escalation".
+   review found that the change can alter what the product does: after step 4, do the
+   first case of "Escalation" before step 5.
 4. Take the notes of the work item: "the notes" of `running-a-workflow`, each whose `note`
    is not blank. A note of a member asks for a change after the member saw the work, such
    as the note of Request changes at Verify's gate.
@@ -175,8 +175,12 @@ with the short build report and one point. Do this section in place of the rest 
 in the first of these cases:
 
 - an open finding whose point starts with `Not a fast-track change:`, as step 3 of "The
-  order of the run" lists. Start no agent and change no file. Run step 1 of "The step"
-  first, so that the ledger has a row of this session;
+  order of the run" lists. Run step 1 of "The step", then step 2 of this section, before
+  any agent starts. With exit 0, start no agent, change no file, and do steps 1 to 4 of
+  this section: step 2 runs again after the `step end`, so that `points.json` is the
+  newest file. With exit 1, a member wrote a note after the session that went to a member
+  for this finding, and asks for another try: leave this section, and go on with step 2
+  of "The step" and the rest of the run, with the finding and each note;
 - a red `prove` of step 7 of "The step" with any other first line than "Commit the change
   of the fast track": a changed file is in a sensitive area, or the change is not of the
   kind of the proposal;
@@ -189,8 +193,9 @@ in the first of these cases:
    finds the case from the open findings and the commits, writes `build-report.md` in
    `<folder>` with `## Escalation` at its end, writes `<folder>/points.json` with the one
    point, and removes an earlier outbox file.
-   - With exit 1, the script found none of the three cases: end as "A step that fails"
-     lists for the clause of `prove`, without its `step end`.
+   - With exit 1 after a red `prove` or `freeze`, the script found none of the three
+     cases: end as "A step that fails" lists for the clause of `prove`, without its
+     `step end`.
    - With exit 2, 3 or 4, end as "Failures" lists for the checks script, where the step is
      "the build report".
 3. Run `<skill folder>/checks.cjs check build-report --inputs <inputs>

@@ -11,7 +11,8 @@
 // report-build --fast --escalate writes the report of a session of the fast track that goes to
 // a member, with ## Escalation at its end, and points.json with the one point of the
 // escalation, both in the artifact folder. It finds the cause itself (lib/report-build.cjs,
-// escalation): an open finding of a review that the change is not for the track, a changed
+// escalation): an open finding of a review that the change is not for the track, unless a
+// member wrote a note after the pass that went to a member for it, a changed
 // file in a sensitive area, or any other finding of the proof. It reads no submission.md,
 // writes no output file and removes an earlier one. With no cause it writes no file and
 // exits 1.
@@ -267,7 +268,9 @@ module.exports = (lib) => {
     if (!found) {
       io.print(['End the session as the workflow lists for a change of the fast track.\n' +
         'The proof of the kind has no finding, and no open finding of a review says that the ' +
-        'change is not for the track.'], 'Wrote no file: the run has no cause for an escalation.');
+        'change is not for the track' + (lib.answered(data) ? ', or a member wrote a note ' +
+        'after the pass that went to a member for it.' : '.')],
+      'Wrote no file: the run has no cause for an escalation.');
       return 1;
     }
     if (dropOutput(io, inputs) === 'failed') return 3;

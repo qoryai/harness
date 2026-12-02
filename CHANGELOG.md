@@ -17,7 +17,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   developer and with no change to a file; a changed file in a sensitive area; a commit that
   fails the proof of the kind in `prove` or `freeze`. It runs `step end small-change
   failed`, sends no draft, pushes the short build report with `## Escalation` at its end,
-  and ends with one `run_again` point:
+  and ends with one `run_again` point. An open finding goes to a member once for each
+  review: when the member then writes a note and runs another round, the developer runs
+  again with the finding and the note, and `prove` and the review judge the result. With
+  no new note, the next session goes to the member again. The points:
   - "The change is not <kind>: the check of that kind found <n> problems in the commits of
     the run.", with the `fix` "Pick Switch to Standard to build this change on the Standard
     track, because the Fast track is only for <kind>.";

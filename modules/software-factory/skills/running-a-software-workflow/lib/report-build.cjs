@@ -401,6 +401,20 @@ module.exports = (lib) => {
   // that can alter what the product does (agents/code-reviewer.md).
   const outside = () => `Not a ${lib.TRACK_LISTS.track} change:`;
 
+  // answered is true when a member wrote a note after the pass that went to a member for a
+  // finding of a review. That pass is the one before the newest pass of the step: it failed
+  // with no start of an agent. step begin --notes puts the ids of the notes in the inputs of
+  // a pass, so the two passes have other inputs when a note is new.
+  function answered(data) {
+    const rows = data.ledger.steps;
+    const now = rows.at(-1);
+    if (!now) return false;
+    const before = rows.filter((row) => row.id === now.id && row.pass < now.pass)
+      .sort((a, b) => b.pass - a.pass)[0];
+    return Boolean(before && before.state === 'failed' && !before.attempts.length &&
+      before.inputs !== now.inputs);
+  }
+
   // escalation returns why a session of the fast track goes to a member, or null with no
   // cause: { cause, text, fix, pushed, kind, area, why }. data is what gather returned, kind
   // the kind words of the proposal, and proof what lib.prove returned for the commits of the
@@ -410,11 +424,13 @@ module.exports = (lib) => {
   // check of the commits failed; pushed is true when qory pushed every commit of the work
   // item, which holds only while the proof finds nothing in the commits of the session; why
   // has the lines under the ### heading.
+  // A finding of a review is no cause while answered(data) holds: the member asked for
+  // another try with a note.
   function escalation(data, kind, proof) {
     const words = escalationWords();
     const areas = proof.areas || [];
     const failed = proof.empty ? [] : proof.findings;
-    const review = ((data.round && data.round.findings) || [])
+    const review = answered(data) ? [] : ((data.round && data.round.findings) || [])
       .filter((one) => one.point.startsWith(outside()));
     const shown = (line) => {
       const text = cut(plainText(line), POINT_TEXT);
@@ -472,7 +488,8 @@ module.exports = (lib) => {
     return out;
   }
 
-  return { BUILD_REPORT_FILE: FILE, NO_DRAFT, chooseLine, escalation, escalationTitle,
+  return { BUILD_REPORT_FILE: FILE, NO_DRAFT, answered, chooseLine, escalation,
+    escalationTitle,
     gatherReport: gather, leftOut, readLedger, readRecords, renderFast, renderReport: render,
     repliesText, splitReport: split, whyHeading };
 };

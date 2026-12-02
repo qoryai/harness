@@ -4643,7 +4643,10 @@ A change that is not for the fast track goes to a member, in place of the rest o
 session, in the first of three cases:
 
 - an open finding of step 2 whose `point` starts with `Not a fast-track change:`. The
-  session runs step 3, starts no agent and changes no file;
+  session runs step 3, then asks `report-build --fast --escalate` before any agent starts.
+  With exit 0 it starts no agent and changes no file. With exit 1, a member wrote a note
+  after the session that went to a member for the finding: the session goes on with step 4,
+  and the developer gets the finding and each note;
 - a red `prove` of step 7 with a first line other than "Commit the change of the fast
   track": a changed file is in a sensitive area, or the change is not of the kind;
 - a red `freeze` of step 7 with none of the two lines below, which is the same proof.
@@ -5563,7 +5566,11 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   `point` starts with "Not a <track> change:", where `<track>` is `track` of
   `short-path.json`; a changed file in a sensitive area; any other finding of the proof,
   but not commits that change no file. With none, it writes no file and exits 1 with
-  "Wrote no file: the run has no cause for an escalation." Its last line is "Wrote
+  "Wrote no file: the run has no cause for an escalation." A finding is no case when a
+  member wrote a note after the pass that went to a member for it. The verb reads that
+  from the build ledger: the pass before the newest pass of the step failed with no start
+  of an agent, and has other `inputs` than the newest pass. `step begin --notes` puts the
+  ids of the notes in `inputs`, so a new note changes them. Its last line is "Wrote
   build-report.md and points.json: <the text of the point>". The report has these parts:
   - the line `# Build report: not a Fast track change`, and no opening;
   - `## Checks that the change is <kind>`, with `failed` in the row of the check that
