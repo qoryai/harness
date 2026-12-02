@@ -1875,6 +1875,24 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `demo check`, `demo write`, `film todo` and the check of `demo-script` in a session read
+  only a version of the demo scenarios that a person accepted: the approved version, or a
+  newer version whose `decision` is the `decision` of a criteria version above the approved
+  one whose link to a note passes. Before, they read the newest version when no version was
+  approved or the store lacked the approved one. A version that Build proposes before a
+  member answers has no link, so its scenarios get no demo script and no film. When the
+  store lacks the version, or a lock, the questions or the criteria version that the
+  question rule reads for the link, the read exits 3 with the pull. In a run, the three
+  verbs pull what they read. The push check of `demo-script` still reads the newest version
+  when its store lacks the approved one. See "Small workflows" in `docs/modules.md`.
+- `demo write` records in a demo script, as the optional `source.sha256`, the SHA-256 of the
+  scenarios file that it read. The push check of `demo-script` passes a script whose
+  `source.sha256` is the `sha256` that `index.json` lists for the approved version of the
+  demo scenarios, while a newer version is not the approved one. For such a script the push
+  check compares no title, Evidence line or step, and does not see whether the scenario
+  exists or is removed, because its store has only the files of the newest version. A script
+  with no hash, or with another hash, is compared with the newest version as before. See
+  "Small workflows" in `docs/modules.md`.
 - A setup fault in `capture-demos` returns the work item to Build with the points to fix.
   Verify's entry `capture-demos` in the `process.yaml` of `software-factory` has the
   return key `{stage: st_6ns22c4pav, limit: 2}`, the key of `verify-a-ticket`, and the
@@ -2951,6 +2969,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `workflow-verify-a-ticket` pushes `verification` after a `changes-requested` round even
+  when the draft has the same bytes as the newest version, because Build gets only the
+  verification that this run pushed. It is the one
+  exception to "Push only what changed".
 - `step begin` prints "Run git reset --keep <base>" with no full stop after the commit id.
   With the full stop, a rule that allows only `git reset --keep` with a full commit id
   denied the command as the session copied it.

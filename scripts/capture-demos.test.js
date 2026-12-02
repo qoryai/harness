@@ -1008,6 +1008,52 @@ test('film todo: a rerun lists the scenario with no evidence for the commit, and
     ['To film: none.', 'To withdraw: none.']);
 });
 
+test('film todo lists only a scenario of the demo scenarios that a person accepted', () => {
+  // Version 1 of the demo scenarios is approved. Version 2 adds scenario-5, and the store has
+  // a demo script of scenario-1 and of scenario-5.
+  const added = SCENARIO_TEXT.replace('### scenario-4:', `${SCENARIO_TEXT.slice(
+    SCENARIO_TEXT.indexOf('### scenario-2:'), SCENARIO_TEXT.indexOf('### scenario-4:'))
+    .replace('scenario-2: Read the date', 'scenario-5: Read the date again')}### scenario-4:`);
+  const at = '2026-11-15T10:00:00Z';
+  const todo = (fields, criteria = null, approve = true) => {
+    const here = checkout([]);
+    committed(here.dir);
+    const scenarios = stored(here.root, 'demo-scenarios', 'main',
+      { 'demo-scenarios.md': SCENARIO_TEXT }, approve);
+    fs.mkdirSync(path.join(here.root, 'demo-scenarios', 'main', 'v2'));
+    fs.writeFileSync(path.join(here.root, 'demo-scenarios', 'main', 'v2', 'demo-scenarios.md'),
+      added);
+    scenarios.versions.push({ id: 'av_demo-scenarios_main_2', number: 2, at, ...fields });
+    scenarios.newest_version = 2;
+    const entries = [scenarios, ...['scenario-1', 'scenario-5'].map((id) => stored(here.root,
+      'demo-script', id, { [`${id}.json`]: JSON.stringify(script(id)) }))];
+    if (criteria) {
+      entries.push({ ...artifact('acceptance-criteria', 'main', [1]),
+        approved_version: 'av_acceptance-criteria_main_1' });
+      entries.at(-1).versions.push({ id: 'av_acceptance-criteria_main_2', number: 2, at,
+        ...criteria });
+      entries.at(-1).newest_version = 2;
+    }
+    fs.writeFileSync(path.join(here.root, 'index.json'), JSON.stringify({ artifacts: entries }));
+    return call(['film', 'todo'], here.deps);
+  };
+  const answer = { decision: 'an_1', decision_at: at };
+  // Build proposed scenario-5 before any person answered: version 2 has no link, so the
+  // scenario gets no film, though it has a script.
+  assert.equal(todo({}).out.split('\n')[0], 'To film: scenario-1.');
+  // A link to a note that no criteria version has counts for nothing.
+  assert.equal(todo(answer).out.split('\n')[0], 'To film: scenario-1.');
+  assert.equal(todo(answer, { decision: 'an_2', decision_at: at }).out.split('\n')[0],
+    'To film: scenario-1.');
+  // The criteria version of the same answer passed: scenario-5 is filmed.
+  assert.equal(todo(answer, answer).out.split('\n')[0], 'To film: scenario-1, scenario-5.');
+  // With no approved version and no link, nothing is filmed, and a pull changes nothing.
+  const none = todo({}, null, false);
+  assert.equal(none.status, 3, none.out + none.err);
+  assert.equal((none.out + none.err).split('\n')[0], 'End the run, and film nothing: no ' +
+    'version of the demo scenarios is accepted yet.');
+});
+
 test('film todo: a scenario that failed in the setup on this commit is filmed again, and a product or script fault stands', () => {
   const here = checkout([]);
   const head = committed(here.dir);
@@ -1217,6 +1263,33 @@ test('push check of demo-script: a changed frozen script needs the next step in 
   assert.equal(pushing(ledgered(begun), changed).status, 0);
   const other = [...rows, row('script:scenario-1#2', 'running')];
   assert.equal(pushing(ledgered(other), changed).status, 1);
+});
+
+test('push check of demo-script: a script with the hash of the approved scenarios keeps the ' +
+  'ledger rule', () => {
+  // The push store has version 2 of the demo scenarios, which renames scenario-2, and not the
+  // approved version 1. The script has the hash of version 1, so the check compares no title.
+  const root = ledgered([done('script:scenario-2',
+    JSON.stringify(scriptTwo('text=Delayed order')))]);
+  const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+  const scenarios = index.artifacts.find((one) => one.type === 'demo-scenarios');
+  scenarios.versions[0].files = [{ filename: 'demo-scenarios.md', sha256: sha256(SCENARIOS) }];
+  scenarios.versions.push({ id: 'av_demo-scenarios_main_2', number: 2 });
+  scenarios.newest_version = 2;
+  fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
+  fs.mkdirSync(path.join(root, 'demo-scenarios', 'main', 'v2'));
+  fs.writeFileSync(path.join(root, 'demo-scenarios', 'main', 'v2', 'demo-scenarios.md'),
+    SCENARIOS.replace('scenario-2: Read the closed day', 'scenario-2: Read the day'));
+  fs.rmSync(path.join(root, 'demo-scenarios', 'main', 'v1'), { recursive: true });
+  const failed = pushing(root, { ...scriptTwo('text=Delayed order reply'),
+    source: { version: 1, sha256: sha256(SCENARIOS) } });
+  assert.equal(failed.status, 1, failed.out);
+  // The ledger finding is the one finding: the title of version 2 is not compared.
+  assert.match(failed.err, /; 1 finding\.$/m);
+  assert.deepEqual(failed.out.split('\n').filter(Boolean), [
+    'Run the step script:scenario-2#2, then push scenario-2.json again.',
+    '  scenario-2.json has another sha256 than the done step script:scenario-2, and the build ' +
+      'ledger has no step script:scenario-2#2.']);
 });
 
 // The qory stub of step begin, with a store: a push of build-ledger runs its push check in the

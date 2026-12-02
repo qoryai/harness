@@ -31,9 +31,9 @@
 //                         of the script, which the session passes to step end as the freeze of
 //                         the script. It exits 1 with the fix first for an action that fails.
 //
-// The verbs read the same version as the push check of demo-script: the approved version of the
-// demo scenarios, else the newest. Only demo run runs a browser. Exit 3 means that the
-// artifacts are missing or unreadable, or that the app or the browser did not run.
+// demo check and demo write read the newest version of the demo scenarios that a person
+// accepted, as the check of demo-script in a session does. Only demo run runs a browser. Exit 3
+// means that the artifacts are missing or unreadable, or that the app or the browser did not run.
 'use strict';
 
 const fs = require('node:fs');
@@ -49,22 +49,21 @@ const SKILL = 'scripting-demos';
 const USAGE = 'Give demo check, or demo write or demo run with a scenario id.';
 
 module.exports = (lib) => {
-  const { Context, DEMO_FOLDER: FOLDER, MAX_BYTES, MOST_ROWS, Missing, approved, artifactFolder,
-    boundedText, cut, doneRows, draftScript, evidenceOf, isObject, newestNamed, plural,
-    readLedger, schema, scenarios, scriptFindings, sha256, short, stepRows, within,
+  const { Context, DEMO_FOLDER: FOLDER, MAX_BYTES, MOST_ROWS, Missing, acceptedScenarios,
+    artifactFolder, boundedText, cut, doneRows, draftScript, evidenceOf, isObject, newestNamed,
+    plural, readLedger, schema, scenarios, scriptFindings, sha256, short, stepRows, within,
     writeJson } = lib;
   const checks = require('../lib/preflight.cjs')(lib);
 
-  // readScenarios returns { root, number, live } of the approved demo scenarios in the
-  // artifact folder: the version number and each scenario that is not removed, or null for
-  // number and [] when no version exists.
+  // readScenarios returns { root, number, sha256, live } of the demo scenarios that a person
+  // accepted, as acceptedScenarios reads them: the version number, the SHA-256 of its file and
+  // each scenario that is not removed, or null for number and [] when no version exists.
   function readScenarios(io) {
     const root = artifactFolder(io);
-    const version = approved(new Context(root, 'check', io.home), 'demo-scenarios',
-      'demo-scenarios.md');
+    const version = acceptedScenarios(io);
     if (!version) return { root, number: null, live: [] };
     const live = scenarios(version.text).filter((one) => one.id && !one.removed);
-    return { root, number: version.number, live };
+    return { root, number: version.number, sha256: version.sha256, live };
   }
 
   // hasSkill reports whether a composed skills folder has SKILL: the plugin folder, or, when the
@@ -333,7 +332,7 @@ module.exports = (lib) => {
   }
 
   function write(io, id) {
-    const { root, number, live } = readScenarios(io);
+    const { root, number, sha256: hash, live } = readScenarios(io);
     const scenario = live.find((one) => one.id === id);
     if (!scenario) {
       io.print([`Write a script for a scenario of the approved demo scenarios.\n${id} is not ` +
@@ -358,7 +357,8 @@ module.exports = (lib) => {
       scenario: id,
       title: scenario.title,
       evidence,
-      source: { version: number },
+      // The push check of demo-script compares the hash with index.json, never the number.
+      source: { version: number, sha256: hash },
       setup: read.actions.setup,
       steps: rows.map((row, place) => ({ step: place + 1, title: row.action, expected: row.sees,
         actions: read.actions.steps[place] })),
