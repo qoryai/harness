@@ -239,6 +239,13 @@ test('demo check in a run pulls the index and the accepted version before it rea
   assert.equal(lacked.status, 3, lacked.out);
   assert.equal((lacked.out + lacked.err).split('\n')[0],
     'Run `qory artifact pull demo-scenarios --version 1`, then check again.');
+  // A work item with no demo scenarios has nothing to script, and one pull.
+  const none = fresh();
+  fs.writeFileSync(path.join(none, 'index.json'), JSON.stringify({ artifacts: [] }));
+  const empty = pulls(none);
+  assert.deepEqual(call(none, ['demo', 'check'], CORE, empty.deps).lines,
+    ['No demo script to write: the approved demo scenarios have no scenario.']);
+  assert.deepEqual(empty.calls, ['artifact pull demo-scenarios']);
   // A pull that fails exits 3, and no scenario is read.
   const failed = call(bare, ['demo', 'check'], CORE, pulls(bare, 1).deps);
   assert.equal(failed.status, 3, failed.out);

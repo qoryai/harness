@@ -1763,6 +1763,61 @@ test('approved reads the newest version with none approved, but not with accepte
   assert.equal(offline(lacking()).number, 2);
 });
 
+test('acceptedScenarios in a run pulls what the link of a scenarios version reads', () => {
+  // Lock 1 locks criteria version 1. Criteria version 2 and scenarios version 2 are linked to
+  // the answer an_1, and the scenarios version 1 is approved.
+  const file = (filename) => ({ files: [{ filename }] });
+  const make = (approve = null) => {
+    const root = questionsVersion(linkedRoot({ decision: 'an_1',
+      fields: file('acceptance-criteria.json') }), 1, []);
+    indexed(root, (index) => {
+      const questions = index.artifacts.find((one) => one.type === 'questions');
+      questions.versions[0].files = file('questions.json').files;
+      if (approve) {
+        index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version =
+          approve;
+      }
+    });
+    for (const number of [1, 2]) {
+      listed(root, 'demo-scenarios', number, { at: LATEST, ...file('demo-scenarios.md'),
+        ...(number === 2 ? { decision: 'an_1', decision_at: LATEST } : {}) });
+      writeJson(path.join(root, 'demo-scenarios', 'main', `v${number}`, 'demo-scenarios.md'),
+        `Version ${number}.`);
+    }
+    indexed(root, (index) => {
+      index.artifacts.find((one) => one.type === 'demo-scenarios').approved_version =
+        'av_demo-scenarios1';
+    });
+    return root;
+  };
+  const read = (root, skip = null) => {
+    const calls = [];
+    const lib = { ...LIB, artifactFolder: () => root, lockReader: { pull: (io, type, number) => {
+      const call = number === null ? type : `${type} ${number}`;
+      calls.push(call);
+      if (call === skip) throw new LIB.Missing(`The pull of ${call} failed.`);
+      return root;
+    } } };
+    const { acceptedScenarios } = require(path.join(MODULES,
+      'software-factory/skills/running-a-software-workflow/lib/demo-script.cjs'))(lib);
+    const io = { env: { QORY_RUN_ID: 'run-1' }, home: '/tmp' };
+    return { calls, read: () => acceptedScenarios(io) };
+  };
+  const linked = read(make());
+  assert.equal(linked.read().number, 2);
+  assert.deepEqual(linked.calls, ['demo-scenarios', 'questions 1', 'acceptance-lock 1',
+    'acceptance-criteria 2', 'demo-scenarios 2']);
+  // A pull that fails stops the read.
+  for (const skip of linked.calls) {
+    assert.throws(() => read(make(), skip).read(), { message: `The pull of ${skip} failed.` });
+  }
+  // A gate approved criteria version 2: no link is read, so nothing of it is pulled, and the
+  // approved scenarios version 1 is read.
+  const gate = read(make('av_acceptance-criteria2'));
+  assert.equal(gate.read().number, 1);
+  assert.deepEqual(gate.calls, ['demo-scenarios', 'demo-scenarios 1']);
+});
+
 test('a version of a named type that a cancelled run wrote is no newest version', () => {
   const root = artifacts();
   for (const number of [1, 2]) {

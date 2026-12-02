@@ -570,16 +570,19 @@ module.exports = (lib) => {
   // acceptedNumber returns { number, pull } of type, a type whose versions follow the
   // criteria, such as the demo scenarios. number is the newest version that a person accepted,
   // or null for none: the approved version, or a newer version that counts and whose
-  // `decision` is the `decision` of a criteria version that no person stored and whose link
-  // passed in criteriaCounted. A link to any other note counts for nothing, and so does a
-  // version that a person stored and no gate approved. pull is null, or { version, command }
-  // when a version above number has the `decision` of a criteria version whose link did not
-  // pass because the store lacks what the question rule reads: command is the pull of bound.
+  // `decision` is the `decision` of a criteria version above the approved one that no person
+  // stored and whose link passed in criteriaCounted. A link to any other note counts for
+  // nothing, and so does a version that a person stored and no gate approved. A criteria
+  // version at or below the approved one passes no link on, as criteriaReads lists no read
+  // for it. pull is null, or { version, command } when a version above number has the
+  // `decision` of such a criteria version whose link did not pass because the store lacks
+  // what the question rule reads: command is the pull of bound.
   function acceptedNumber(context, type) {
     const base = approvedNumber(context, type);
     const criteria = criteriaCounted(context, `the ${type.replace(/-/g, ' ')}`);
-    const passed = new Set((criteria ? criteria.versions : [])
-      .filter((one) => !byPerson(one)).map((one) => one.decision));
+    const above = (one) => one.number > criteria.approved && !byPerson(one);
+    const passed = new Set((criteria ? criteria.versions : []).filter(above)
+      .map((one) => one.decision));
     const newer = countedOf(context, type).filter((one) => linked(one) && !byPerson(one) &&
       one.number > (base ?? 0));
     const number = Math.max(base ?? 0, ...newer.filter((one) => passed.has(one.decision))
@@ -587,7 +590,7 @@ module.exports = (lib) => {
     let pull = null;
     for (const one of newer.filter((each) => each.number > (number ?? 0))) {
       const entry = criteria === null ? null : countedOf(context, 'acceptance-criteria')
-        .find((each) => each.decision === one.decision && linked(each) && !byPerson(each) &&
+        .find((each) => each.decision === one.decision && linked(each) && above(each) &&
           ANSWER.test(each.decision) && !Number.isNaN(timeOf(each.at)));
       const lacks = entry
         ? bound(context, entry, lockBefore(context, criteria.locks, entry).last) : null;

@@ -2142,6 +2142,14 @@ test('demo-script: a scenarios version that no person accepted gets no script', 
     NO_SCENARIO(3));
   // A version that a person stored, and no gate approved, does not count.
   exactly(thirdScript(addedScenario(fixture(), { writer: PERSON })), NO_SCENARIO(3));
+  // A gate approved the criteria version of the answer, and not the scenarios: a criteria
+  // version at or below the approved one passes no link on.
+  const gate = answerStore('an_1');
+  indexed(gate, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version =
+      'av_ac2';
+  });
+  exactly(thirdScript(addedScenario(gate, LINK())), NO_SCENARIO(3));
   // The criteria version of the answer is one of a cancelled run.
   const cancelled = answerStore('an_1');
   indexed(cancelled, (index) => {

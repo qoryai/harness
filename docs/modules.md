@@ -3168,11 +3168,12 @@ a list of types as `type`.
 `demo check`, `demo write`, `film todo` and the check of `demo-script` in a session read one
 version of the demo scenarios, the newest version that a person accepted: the version that
 `approved_version` in `index.json` is set to, or a newer version whose `decision` is the
-`decision` of a criteria version that a note links and that the check passes, as the target
-of the criteria counts it (see the next paragraph). No other version counts: not a version
-with no `decision`, as when Build proposes a scenario before a member answers, not a
-version with the `decision` of another note, and not a version that a person stored and no
-gate approved. So its scenarios get no demo script and no film. With no version that
+`decision` of a criteria version above the approved one that a note links and that the
+check passes, as the target of the criteria counts it (see the next paragraph). No other
+version counts: not a version with no `decision`, as when Build proposes a scenario before
+a member answers, not a version with the `decision` of another note or of a criteria
+version at or below the approved one, and not a version that a person stored and no gate
+approved. So its scenarios get no demo script and no film. With no version that
 counts, the read has no scenario. When the store lacks that version, the read exits 3 with
 the pull, "Run `qory artifact pull demo-scenarios --version <N>`, then check again." When
 the store lacks a lock or the questions that the question rule reads for a newer version,
