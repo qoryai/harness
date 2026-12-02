@@ -447,18 +447,19 @@ thirty-two agents and the settings for a run of those workflows:
   the loop, `changes-requested` runs `implement-changes` again. qory runs the full suite
   on the pushed commit after the session before it, and writes `qory.review_session`. With
   no build plan, the session ends with a `run_again` point. While a planned change is not
-  built, or a locked file differs from the acceptance lock, it ends with `qory run verdict
-  changes-requested`. Otherwise it starts each member of the group role `reviewers` that
-  `checks.cjs panel` starts for the paths of the change, in turn: `code-reviewer`,
-  `test-reviewer` and `acceptance-reviewer` for every change, and the others for a change in
-  their paths, or that have an open finding of the stage. Each writes one report into the
-  report folder, with new findings, and each earlier finding of its role repeated or closed
-  by its id. `checks.cjs findings round --previous` prints the open findings of the round
-  from the reports, the earlier findings and the result of the full suite: a blocking
-  finding, a reviewer with no valid report and a red suite. The session records no verdict
-  after the round: qory posts the reports to the findings of the work item and sends
-  `changes-requested` while a blocking finding of the stage is open, else `passed`. It
-  writes nothing into the checkout, and no build report or submission text.
+  built, the build stopped at a step that did not finish, or a locked file differs from the
+  acceptance lock, it ends with `qory run verdict changes-requested`. Otherwise it starts
+  each member of the group role `reviewers` that `checks.cjs panel` starts for the paths of
+  the change, in turn: `code-reviewer`, `test-reviewer` and `acceptance-reviewer` for every
+  change, and the others for a change in their paths, or that have an open finding of the
+  stage. Each writes one report into the report folder, with new findings, and each earlier
+  finding of its role repeated or closed by its id. `checks.cjs findings round --previous`
+  prints the open findings of the round from the reports, the earlier findings and the
+  result of the full suite: a blocking finding, a reviewer with no valid report and a red
+  suite. The session records no verdict after the round: qory posts the reports to the
+  findings of the work item and sends `changes-requested` while a blocking finding of the
+  stage is open, else `passed`. It writes nothing into the checkout, and no build report or
+  submission text.
 - `workflow-verify-a-ticket`: the review session of Verify. It verifies the acceptance lock
   at the version that a member approved, runs `run locked` and `matrix --version <N>`,
   starts `tamper-reviewer` and `verification-reviewer` in turn, and decides the round with
