@@ -137,16 +137,17 @@ ${qory:agents/scenario-reviewer} for `demo-scenarios`. `<file>` is
    of the newest version, as its skill lists in "A change from a person's feedback", and
    lists under "Already so:" each point that the newest version already meets.
 3. Run `<skill folder>/checks.cjs feedback amended <output> --decision <decision>`, with
-   `--same <id>` for each point on the writer's list "Already so:". With 1, start the
-   writer again with each finding quoted, then run `feedback amended` again. Start the
-   writer at most twice for these findings. When it still exits with 1, do "A change that
-   the run could not write". With 2 or 3, end as "Failures" lists for the checks script.
-   With 1 and a first line that starts with `Push nothing for <decision>: `, the newest
-   criteria already have the id of the criterion that the answer adds, and no start of
-   the writer can change that: start no writer, push nothing for the group, and end as
-   "Points" of `running-a-workflow` lists, with each `answer` point of this section and
-   one `run_again` point. Its text is "The new criterion that the answer adds has an id
-   that the acceptance criteria already use, so the run added no criterion."
+   `--same <id>` for each point on the writer's list "Already so:". With 1 and a first
+   line that starts with `Push nothing for <decision>: `, the newest criteria already have
+   the id of the criterion that the answer adds, and no start of the writer can change
+   that: start no writer, push nothing for the group, and end as "Points" of
+   `running-a-workflow` lists, with each `answer` point of this section and one
+   `run_again` point. Its text is "The new criterion that the answer adds has an id that
+   the acceptance criteria already use, so the run added no criterion." With 1 and another
+   first line, start the writer again with each finding quoted, then run `feedback
+   amended` again. Start the writer at most twice for these findings. When it still exits
+   with 1, do "A change that the run could not write". With 2 or 3, end as "Failures"
+   lists for the checks script.
 4. Run `check <output>` as "Check before each review" lists, and count the start of
    `<reviewer>` as "Count the starts" lists, with `triage-review-<n>-<reviewer>-<decision>`
    as `<name>`. Start `<reviewer>` with the input file's path, the artifact folder, the run's
