@@ -21,8 +21,12 @@ const PUSH = path.join(SOFTWARE, 'skills/running-a-software-workflow/workflow-ch
 const CORE_PUSH = path.join(CORE, 'scripts/push-check.cjs');
 const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');
+const { shSpawn } = require('./sh-fakes.js');
+const composed = require('./composed-home.js');
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'plan-the-build-test-')));
+// viaSh starts each fake program in tmp through /bin/sh; see scripts/sh-fakes.js.
+const viaSh = shSpawn(tmp);
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 let folders = 0;
@@ -221,15 +225,28 @@ const PLANS = ['build-plan', 'proposal'];
 // workflowProblems returns a line for each workflow of the stack text whose tier is not one of
 // TIERS, for each workflow with access write and no plan of PLANS, for each other
 // workflow with a plan, which qory refuses, and for each workflow whose judges is neither
-// true nor false. Each entry of the workflows key is one line with a flow mapping: an entry
-// in another form is a line too, on its first line. A blank line inside the key ends no
-// entry. tier, access, plan and judges count only
+// true nor false. Each entry of the workflows key is a flow mapping, on one line or wrapped
+// onto lines of 4 or more spaces until its braces close: an entry in another form is a line
+// too, on its first line. A blank line inside the key ends no entry. tier, access, plan and
+// judges count only
 // at the top of the entry's mapping, not inside a nested value such as hook_points.
 function workflowProblems(text) {
   const block = /\nworkflows:\n((?:(?: {2}.*)?\n)+)/.exec(text);
   if (!block) return ['Add the workflows key to the stack.'];
   const problems = [];
+  // open reports whether the braces of text are not all closed.
+  const open = (text) => text.split('{').length > text.split('}').length;
+  const lines = [];
   for (const line of block[1].split('\n')) {
+    // A line of a flow mapping that is still open goes on the line of its entry.
+    if (lines.length && /^ {4}/.test(line) && /^ {2}[a-z0-9-]+: \{/.test(lines.at(-1)) &&
+      open(lines.at(-1))) {
+      lines[lines.length - 1] += ` ${line.trim()}`;
+    } else {
+      lines.push(line);
+    }
+  }
+  for (const line of lines) {
     // A blank line, or a member line of an entry written over several lines.
     if (!line.trim() || /^ {3}/.test(line)) continue;
     const entry = /^ {2}([a-z0-9-]+): \{(.*)\}$/.exec(line);
@@ -293,6 +310,13 @@ test('each stack workflow has a tier, and only a write workflow has a plan', () 
   assert.deepEqual(changed('shape-a-ticket: {tier: thinking, access: read}',
     'shape-a-ticket:\n    tier: thinking'),
   ['Write shape-a-ticket on one line, as <name>: {<key>: <value>, ...}.']);
+  // An entry wrapped onto lines of 4 or more spaces is read as one: its members count.
+  assert.match(stack, /\n {2}verify-a-ticket: \{[^\n]*,\n {4}before_session: \{/);
+  assert.deepEqual(changed('verify-a-ticket: {tier: thinking, ', 'verify-a-ticket: {tier: fast, '),
+    ['Set the tier of verify-a-ticket to light, balanced or thinking: it is fast.']);
+  assert.deepEqual(changed('      pushed_by: write-acceptance-checks}}\n  review-verification',
+    '      pushed_by: write-acceptance-checks}, plan: spec}\n  review-verification'),
+  ['Remove plan from verify-a-ticket: its access is write-no-push.']);
   // A blank line inside the key, and an entry after it.
   assert.deepEqual(
     changed('  review-changes: ', '\n  extra-flow: {access: write}\n  review-changes: '),
@@ -587,18 +611,23 @@ fs.cpSync(path.join(CORE, 'skills/reviewing-drafts'), path.join(PLUGIN, 'skills/
 fs.cpSync(path.join(SOFTWARE, 'skills/running-a-software-workflow'),
   path.join(PLUGIN, 'skills/running-a-software-workflow'), { recursive: true });
 
-// session returns a call of the checks script in a run of the stub, from the checkout.
+// session returns a call of the checks script in a run of the stub, from the checkout. The
+// script starts from PLUGIN in a harness home of the run, whose inputs.json has the run's ID,
+// which the checks read.
 let runs = 0;
 function session(w, artifacts = w.artifacts) {
   const run = `run-${++runs}`;
   const env = { ...w.env, ARTIFACTS: w.artifacts, QORY_RUN_ID: run };
   delete env.QORY_SESSION;
+  const home = fresh('home');
+  composed.runHome(home, { run_id: run });
+  const plugin = composed.pluginAt(home, PLUGIN);
   const call = (...argv) => {
     let out = '';
     let err = '';
     const first = watch();
     const status = main(argv, {
-      cwd: w.repo, artifacts: [artifacts], env, plugin: PLUGIN, qory: w.qory,
+      cwd: w.repo, artifacts: [artifacts], env, plugin, qory: w.qory, spawn: viaSh,
       out: { write: (text) => { out += text; } },
       err: { write: (text) => { err += text; } },
       firstLine: first.firstLine,
@@ -610,9 +639,9 @@ function session(w, artifacts = w.artifacts) {
   return call;
 }
 
-// qory runs a command of the stub, as the session runs `<qory> ...`.
+// qory runs a command of the stub, as the session runs `<qory> ...`, through /bin/sh.
 function qory(w, call, ...argv) {
-  const ran = childProcess.spawnSync(w.qory, argv, {
+  const ran = childProcess.spawnSync('/bin/sh', [w.qory, ...argv], {
     cwd: w.repo, encoding: 'utf8', env: { ...w.env, ARTIFACTS: w.artifacts, QORY_RUN_ID: call.run },
   });
   return { status: ran.status, out: ran.stdout, err: ran.stderr };
@@ -795,8 +824,10 @@ function changesOf(w) {
   let out = '';
   let err = '';
   const first = watch();
+  // A harness home with no inputs.json: the session runs outside a run.
   const status = main(['changes'], { cwd: w.repo, artifacts: [w.artifacts], env,
-    plugin: PLUGIN, qory: w.qory, out: { write: (text) => { out += text; } },
+    plugin: composed.pluginAt(fresh('home'), PLUGIN), qory: w.qory, spawn: viaSh,
+    out: { write: (text) => { out += text; } },
     err: { write: (text) => { err += text; } }, firstLine: first.firstLine });
   first.check(status, err);
   assert.equal(status, 0, out + err);
@@ -1796,7 +1827,7 @@ function screensSetup({ rules = SCREEN_RULES, check = 'Tests', plan = null, draf
   const env = { ...process.env, HOME: fresh('home') };
   delete env.QORY_HARNESS_HOME;
   delete env.QORY_RUN_ID;
-  return (...argv) => {
+  const call = (...argv) => {
     let out = '';
     let err = '';
     const first = watch();
@@ -1809,6 +1840,8 @@ function screensSetup({ rules = SCREEN_RULES, check = 'Tests', plan = null, draf
     first.check(status, err);
     return { status, out, err, lines: out.split('\n').filter(Boolean) };
   };
+  call.home = home;
+  return call;
 }
 
 const needs = (file) => `needs a demo criterion for a screen change: ${file}`;
@@ -1996,4 +2029,19 @@ test('screens: a line of a screen file has no hidden character of its path', () 
     files: ['app/a\u202e/page.tsx'] })('--files', 'files.txt');
   assert.equal(result.status, 1, result.out);
   assert.equal(result.lines[0], needs('app/a/page.tsx'));
+});
+
+test('screens for a step in a run reads the build plan the run started with', () => {
+  // Catches: a file of --inputs with no start artifacts in a run that started with a build
+  // plan, which would read the plan of the session folder, which a member can write.
+  const call = screensSetup({ files: ['app/orders/page.tsx'] });
+  fs.writeFileSync(path.join(call.home, 'inputs.json'), JSON.stringify({ qory: {
+    run_id: 'run_1', harness_extensions: {}, start_commits: [],
+    start_artifacts: path.join(call.home, 'start') } }));
+  const got = call('--files', 'files.txt');
+  assert.equal(got.status, 3, got.out);
+  assert.equal(got.lines[0], 'Give --inputs $QORY_HARNESS_HOME/inputs.json to read the build ' +
+    'plan the run started with.');
+  assert.match(got.lines[1],
+    /^ {2}qory\.start_artifacts in .* is empty, and the run started with a build plan\.$/);
 });

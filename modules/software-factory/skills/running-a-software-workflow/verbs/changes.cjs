@@ -26,6 +26,7 @@ const { FILE } = require('../lib/change-record.cjs');
 const { lockedCommand } = require('./run.cjs');
 
 module.exports = (lib) => {
+  const starts = require('../lib/start.cjs')(lib);
   const {
     Context, Missing, artifactFolder, commandsOf, countedOf, criteria, criteriaDiff,
     criteriaFile, criteriaTarget, liveIn, lockReader, readFile, writeJson,
@@ -85,7 +86,7 @@ module.exports = (lib) => {
     const was = lock.data.criteria.version;
     // In a run, both criteria versions are pulled, so that a file in the artifact folder that
     // an agent wrote cannot change the diff.
-    const inRun = Boolean(io.env && io.env.QORY_RUN_ID);
+    const inRun = Boolean(starts.runId(io, 'run changes'));
     const textOf = (number) => criteriaText(inRun
       ? pull(io, 'acceptance-criteria', number, 'run changes') : artifactFolder(io), number);
     const after = textOf(target);

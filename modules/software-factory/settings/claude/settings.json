@@ -34,6 +34,7 @@
       "Skill(harness:checking-acceptance-checks)",
       "Skill(harness:workflow-review-changes)",
       "Skill(harness:workflow-verify-a-ticket)",
+      "Skill(harness:workflow-review-verification)",
       "Skill(harness:checking-code)",
       "Skill(harness:checking-tests)",
       "Skill(harness:checking-acceptance)",

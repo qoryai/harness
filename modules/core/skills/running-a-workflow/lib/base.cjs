@@ -317,9 +317,9 @@ const SHOW_BYTES = 4 * 1024 * 1024;
 
 // workItemShow runs `<program> work-item show` with env, and returns { ran, item }: the result
 // of the run, and the JSON value that it printed, or null when it printed none. The caller
-// states each failure in its own lines.
-function workItemShow(program, env) {
-  const ran = childProcess.spawnSync(program, ['work-item', 'show'],
+// states each failure in its own lines. spawn, when given, replaces spawnSync.
+function workItemShow(program, env, spawn = childProcess.spawnSync) {
+  const ran = (spawn || childProcess.spawnSync)(program, ['work-item', 'show'],
     { env, encoding: 'utf8', timeout: 20000, maxBuffer: SHOW_BYTES });
   let item = null;
   if (!ran.error && ran.status === 0) {

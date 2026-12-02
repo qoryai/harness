@@ -213,7 +213,10 @@ module.exports = (lib) => {
 
   function run(io, given) {
     // inputs.json is read in both forms, so that a wrong file exits 3 before any rule counts.
+    // For a step, the build plan comes from --inputs, so in a run it follows the start rule
+    // (startOnly of lib/start.cjs), as scope does.
     const start = starts.readStart(io.cwd, given.inputs, io.env);
+    if (!given.plan) starts.startOnly(io, given.inputs, 'screens');
     const paths = given.plan ? [...new Set(draftCells(io).filter((one) => !one.endsWith('/')))]
       : changed(path.resolve(io.cwd, given.files));
     const rules = readRules(io.plugin);

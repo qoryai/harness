@@ -2,19 +2,31 @@
 // the newest pulled build plan lists for the kind, and the locked checks, with the commands of
 // the acceptance lock that counts. The build plan is the one of the folder of --artifacts, or
 // of qory.start_artifacts in inputs.json, else of the artifact folder of the session
-// (lib/start.cjs). In a run, with QORY_RUN_ID set, every kind reads only
-// qory.start_artifacts: with no --inputs, run exits 3, and an empty start_artifacts, a run
-// with no store, reads the artifact folder of the session. The records go to the artifact
+// (lib/start.cjs). In a run, whose inputs.json in the harness home has qory.run_id, every kind
+// but locked reads only qory.start_artifacts: with no --inputs, run exits 3 (startOnly), and an
+// empty start_artifacts, a run with no store, reads the artifact folder of the session. The
+// records go to the artifact
 // folder of the session. See running-checks (SKILL.md) for when a session and an agent run
 // each kind.
 //
 // run locked is an early warning in Build: it reads the lock from a store that the agent can
-// change, as checks.cjs lock --verify does in Build. Verify runs the locked checks that bind,
-// on the clean checkout of the submitted commit.
+// change, as checks.cjs lock --verify does in Build. In Verify, qory runs each locked check in
+// a step container before the session, and again in a copy with the unlisted files beside the
+// checks as on their base commit, and writes the results to the folder of qory.step_results.
+// There `run locked` judges the first results, and `run locked --second-run` the second
+// (lib/second-run.cjs), and no check runs in the session. In a run, whose inputs.json in the
+// harness home has qory.run_id (lib/start.cjs, runId), run locked reads the start of the run
+// only from that file (homeStart), with or without --second-run, as it does in a review
+// session with no run ID. QORY_RUN_ID counts for nothing. A session whose
+// inputs.json has qory.review_session and no qory.step_results exits 3, and
+// in a review session run targeted, lint, types and build exit 3. Under the rule of
+// lib/branch-commits.cjs, every kind exits 3 off the base, after the stops of a review
+// session and before any command runs.
 'use strict';
 
-const git = require('../lib/git.cjs');
 const path = require('node:path');
+
+const git = require('../lib/git.cjs');
 
 const { limits, takeInputs, takeValue } = require('../lib/limits.cjs');
 const secrets = require('../lib/secrets.cjs');
@@ -44,15 +56,33 @@ const TAKES = 'run targeted takes a path of letters, digits and . _ / @ + -, wit
 const lockedCommand = (targeted, file) => (typeof targeted === 'string' && targeted &&
   typeof file === 'string' && isPath(file) ? `${targeted} ${file}` : null);
 
+// takeAgain returns { again, rest }: again is true for --second-run in args, null when it is
+// there twice, else false, and rest the other arguments.
+function takeAgain(args) {
+  const rest = args.filter((one) => one !== '--second-run');
+  const count = args.length - rest.length;
+  return { again: count > 1 ? null : count === 1, rest };
+}
+
 // The line of an --inputs without a path, or given twice.
 const INPUTS_USAGE = 'Give --inputs once, with the path of inputs.json from the prompt.';
 
+// The fix and the cause of a call of run locked in Verify with no step results.
+const NO_STEPS = ['Run Verify on a qory that runs the locked checks before the session.',
+  '$QORY_HARNESS_HOME/inputs.json has no member qory.step_results, so the locked checks have ' +
+  'no results.'];
+
+// The folder of the further repositories of a run, below the working folder.
+const FURTHER = '.qory/repositories';
+
 module.exports = (lib) => {
-  const { Missing, cut, plural, quote, quoteBoth } = lib;
+  const { Missing, cut, isObject, plural, quote, quoteBoth } = lib;
   const brief = lib.short;
   const runner = require('../lib/runner.cjs')(lib);
   const { newRecord } = require('../lib/records.cjs')(lib);
   const starts = require('../lib/start.cjs')(lib);
+  const secondRuns = require('../lib/second-run.cjs')(lib);
+  const branches = require('../lib/branch-commits.cjs')(lib);
 
   // short returns the first 12 digits of a commit, or the words for none.
   const short = (commit) => (commit ? commit.slice(0, 12) : 'a checkout with no commit');
@@ -86,11 +116,35 @@ module.exports = (lib) => {
     return null;
   }
 
-  function run(io, kind, paths, inputs, artifacts) {
-    const start = starts.readStart(io.cwd, inputs, io.env);
-    starts.startOnly(io, inputs);
+  // In a review session, whose inputs.json in the harness home or file of --inputs has the
+  // object qory.review_session, in a run or not, no kind starts a
+  // command from the checkout: targeted, lint, types and build exit 3, and run locked reads
+  // the step results, from the home copy only.
+  function run(io, kind, paths, given, artifacts, again = false) {
+    const member = starts.reviewOf(io, kind === 'locked' ? 'run locked' : `run ${kind}`);
+    if (member && kind !== 'locked') throw starts.inReview(kind, member);
+    const fromHome = kind === 'locked' && (starts.runId(io, 'run locked') || member);
+    const read = fromHome ? null : starts.readStart(io.cwd, given, io.env);
+    if (read && read.review && kind !== 'locked') throw starts.inReview(kind, read.review, true);
+    // A review session with no step results ends on NO_STEPS before the rule: its run locked
+    // reads no results, on the base or off it.
+    if (member === 'review_session' && !starts.sessionOf(io, 'run locked').folder) {
+      throw new Missing(NO_STEPS[0], [NO_STEPS[1]]);
+    }
+    branches.stopOff(io, `run ${kind}`);
+    // run locked in a run reads the home copy; any other kind reads the build plan of --inputs.
+    if (!fromHome) starts.startOnly(io, given, `run ${kind}`);
+    const home = fromHome || (read && read.review) ? starts.homeStart(io, given, artifacts)
+      : null;
+    const inputs = home ? home.inputs : given;
+    const start = home ? home.start : read;
+    if (home && home.steps.review && !home.steps.folder) {
+      throw new Missing(NO_STEPS[0], [NO_STEPS[1]]);
+    }
     const pinned = starts.planIo(io, artifacts, start);
-    if (kind === 'locked') return runLocked(io, pinned, paths, inputs);
+    if (kind === 'locked') {
+      return runLocked(io, pinned, paths, inputs, again && start, home && home.steps.folder);
+    }
     const plan = lib.readPlan(pinned);
     const row = plan.commands[kind];
     if (!row && plan.fast) {
@@ -205,11 +259,16 @@ module.exports = (lib) => {
   // lock wrote that text, so another command is red and does not run. A check is
   // green only when the command exits 0 and wrote the Result file of targeted of the build
   // plan with 1 test or more, none skipped or failed. One record has every check. pinned is
-  // io with the folder of the build plan, as start.planIo returns it.
-  function runLocked(io, pinned, criteria, inputs) {
+  // io with the folder of the build plan, as start.planIo returns it. again is the start of
+  // the run, as start.readStart returns it, for the second run of `--second-run`, else false.
+  // steps is the folder of qory.step_results in Verify, else null: then no check runs, and
+  // readChecks judges the result of each check that qory ran before the session. In Verify
+  // the call reads no build plan, which the start of Verify lacks: the Result files and the
+  // kept files come from the step manifest of the lock, and the record has the build-plan
+  // version that the lock records.
+  function runLocked(io, pinned, criteria, inputs, again, steps) {
     const { lockType, readLock, changedFiles } = lib.lockReader;
-    const plan = lib.readPlan(pinned);
-    const row = plan.commands.targeted;
+    const plan = steps ? null : lib.readPlan(pinned);
     const work = git.checkout(Missing, io);
     // A record under .reports/ that git tracks is no record of this call, and matrix ignores
     // it; the call refuses a commit that tracks one, so the writer learns it at once.
@@ -226,7 +285,10 @@ module.exports = (lib) => {
       throw new Missing(limit.problem, limit.more, limit.listed);
     }
     const def = lockType(io);
-    const lock = readLock(io, def, null, 'run locked');
+    // In Verify, the lock is the version that qory ran, as source.json of the step results
+    // names it.
+    const lock = readLock(io, def, null, again ? 'run locked --second-run' : 'run locked',
+      { pinned: true });
     if (!lock.version) {
       throw new Missing('Pull the artifacts, then run locked again.\nindex.json lists no ' +
         `${def.type} version that counts.`);
@@ -237,14 +299,29 @@ module.exports = (lib) => {
       throw new Missing(`Give run locked a criterion that ${lock.what} locks.\n${unknown[0]} ` +
         'has no check.');
     }
-    const changed = lib.changesOf(work, plan);
+    // The Result file of the checks: of each step of the step manifest in Verify, else of
+    // targeted in the build plan.
+    const stepFiles = steps && !lock.differs ? [...secondRuns.manifestOf(lock).results.values()]
+      : [];
+    const row = plan && plan.commands.targeted;
+    const planned = steps ? stepFiles[0] : row && row.resultFile;
+    const changed = steps ? lib.changesOf(work, null, stepFiles) : lib.changesOf(work, plan);
+    // Each further repository of the lock counts for a clean run too, with its paths under
+    // .qory.
+    const further = [...new Set(lock.files.map((one) => one.folder).filter(Boolean))];
+    const dirty = further.flatMap((folder) => secondRuns.dirtyOf(path.join(work.top, folder),
+      io.env, folder.split('/').slice(2).join('/'),
+      again ? 'run locked --second-run' : 'run locked'));
     const record = newRecord(lib.artifactFolder(io));
     const values = secrets.secretValues(io.env);
     const base = {
-      verb: 'run', kind: 'locked', run_id: io.env.QORY_RUN_ID || null, criteria,
+      verb: 'run', kind: 'locked', run_id: starts.runId(io, 'run locked'), criteria,
       lock: lock.version.number, commit: work.commit,
-      clean: changed.length === 0 && !work.excluded, build_plan: plan.version,
-      at: new Date().toISOString(),
+      clean: changed.length === 0 && dirty.length === 0 && !work.excluded,
+      build_plan: plan ? plan.version
+        : (isObject(lock.data) && isObject(lock.data.build_plan) &&
+          lock.data.build_plan.version) || null,
+      at: new Date().toISOString(), ...(again ? { second_run: true } : {}),
     };
     // done writes the record with the entries of findings in one list, and prints each
     // finding as one text.
@@ -253,8 +330,9 @@ module.exports = (lib) => {
       io.print([...findings.map(whole), record.line], last);
       return state === 'red' ? 1 : 0;
     };
-    const where = `on ${short(work.commit)}${changed.length ? ' with uncommitted changes' : ''}`;
-    const none = `Ran no locked check ${where}.`;
+    const where = `on ${short(work.commit)}${changed.length || dirty.length
+      ? ' with uncommitted changes' : ''}`;
+    const none = `Ran no ${again ? 'locked check again' : 'locked check'} ${where}.`;
     if (work.excluded) return done('red', [work.excluded.split('\n')], none);
     if (lock.differs) {
       return done('red', [`Pull ${lock.what} again: the stored ${def.main} differs from ` +
@@ -265,7 +343,26 @@ module.exports = (lib) => {
       return done('red', problems, `Ran no locked check ${where}: ` +
         `${plural(problems.length, 'finding')} on the files of ${lock.what}.`);
     }
-    const resultFile = row && row.resultFile && runner.relative(work.top, row.resultFile);
+    // shortcut: the review list leaves out the Result file of the first step only, as the
+    // lock gives every step one Result file; take each when steps can differ.
+    const resultFile = planned && runner.relative(work.top, planned);
+    // The second run writes the folders and the changed files for the tamper review first, so
+    // that the review has them also when no check runs again.
+    const folders = again ? secondRuns.layout(io, { top: work.top, lock, commits: again.commits,
+      kept: secondRuns.manifestOf(lock).kept, resultFile: resultFile || null,
+      shown: (file) => secrets.shown(file, values), record: record.id,
+      topFolder: Boolean(steps), locked: steps ? secondRuns.lockBases(lock) : null }) : null;
+    // Each record of the second run from here on has the bases that it read, which matrix
+    // computes again from the run's start.
+    if (again) {
+      Object.assign(base, { bases: folders.map((repo) => ({ folder: repo.folder,
+        commit: repo.base || null })) });
+    }
+    if (!resultFile && steps) {
+      return done('red', [['Lock the checks again: the lock has no step manifest.', 'qory ' +
+        'runs the locked checks from the step manifest of the lock, so no check has a ' +
+        'result.']], none);
+    }
     if (!resultFile) {
       return done('red', [['Set the Result file of targeted in the build plan to a path in the ' +
         'checkout, then push it.', 'Without it no test of a locked check counts, so the ' +
@@ -279,13 +376,191 @@ module.exports = (lib) => {
     const minutes = limit.minutes[KINDS.locked];
     const checks = lock.data.checks.filter((check) => !criteria.length ||
       criteria.includes(check.criterion));
-    // All checks of the call share the time before the cap of the Bash call: a check that
-    // the call has no time left for does not run, and is red.
+    const ran = { io, def, lock, record, resultFile, minutes, values, steps, work, row,
+      limited: limitOf(lock, steps, minutes, limit) };
+    if (again) return runAgain({ ...ran, work, where, folders, done });
+    const { results, byCheck, swapped } = steps ? readChecks(ran, 'first', checks)
+      : runChecks(ran, work.top, checks);
+    const red = results.filter((one) => one.state !== 'green');
+    const notRun = (reason) => red.filter((one) => one.reasons[0] === reason)
+      .map((one) => one.criterion);
+    const skipped = notRun(NOT_RUN);
+    const unsafe = notRun(UNSAFE);
+    const failed = results.flatMap((one, at) => (one.state !== 'green' &&
+      ![NOT_RUN, UNSAFE].includes(one.reasons[0]) ? byCheck[at] : []));
+    return done(red.length || swapped.length ? 'red' : 'green',
+      [...swapped, ...failed, ...notRunLines(skipped, unsafe)],
+      `Ran ${plural(results.length, 'locked check')} of ${lock.what} ${where}: ` +
+      `${results.length - red.length} green, ${red.length} red` +
+      `${swapped.length ? `, and ${plural(swapped.length, 'finding')} on the files of ` +
+      `${lock.what}` : ''}.`,
+      { ...ran.limited, checks: results,
+        ...(swapped.length ? { changed: swapped.flat() } : {}) });
+  }
+
+  // limitOf returns the members limit_minutes and limit_source of a record of the checks of
+  // lock. In Verify, with steps set, they are the most minutes of a step in the step manifest
+  // of the lock, which qory ran the steps with, and step_manifest; else minutes and the
+  // source of limit, the settings.
+  function limitOf(lock, steps, minutes, limit) {
+    const given = [...secondRuns.manifestOf(lock).minutes.values()];
+    return steps && given.length ? { limit_minutes: Math.max(...given),
+      limit_source: 'step_manifest' } : { limit_minutes: minutes, limit_source: limit.source };
+  }
+
+  // The first reason of a check that did not run.
+  const NOT_RUN = 'not run: the call ran out of time';
+  const UNSAFE = 'not run: a locked file changed during the call';
+
+  // notRunLines returns the findings of the checks of skipped, which did not run because the
+  // call ran out of time, and of unsafe, which did not run because a locked file changed.
+  function notRunLines(skipped, unsafe) {
+    return [...(skipped.length ? [[`Run locked again for ${cut(skipped.join(' '), 40)}, in ` +
+      'fewer checks per call.', `${plural(skipped.length, 'check')} did not run: the call ran ` +
+      `out of time, ${runner.RESERVE_MS / 1000} seconds before the cap of the Bash call.`]] : []),
+    ...(unsafe.length ? [`Run locked again: ${plural(unsafe.length, 'check')} ` +
+      'did not run, because a locked file changed during the call.'] : [])];
+  }
+
+  // readChecks judges checks, entries of the lock, from the results of pass, first or second,
+  // in steps, the folder of the step results, and returns { results, byCheck, swapped }, as
+  // runChecks does. The result of checks[i] is in <steps>/<pass>/<id>/, with the id of
+  // secondRuns.stepIds. Each entry of results has the id as step and the SHA-256 of the
+  // result.json that it judged as result_sha256, which matrix compares with the step
+  // results. The hashes of the locked files come from read_only of each result.json: the file
+  // of the check and each support file must be listed. swapped has every finding on them. The
+  // limit of a check is the minutes of its step in the step manifest, else minutes, and its
+  // Result file the result_file of that step, which qory copied, else resultFile.
+  // A check whose Result file the commit under review has is red (committedOf), and so is a
+  // check whose Result file git cannot look up, or whose step has a repository with no locked
+  // file (foreignOf), with no result.
+  function readChecks({ io, lock, record, resultFile, minutes, values, steps, work }, pass,
+    checks) {
+    const ids = new Map(secondRuns.stepIds(lock.data.checks)
+      .map((id, at) => [lock.data.checks[at], id]));
+    const { minutes: limits, results: files, repositories } = secondRuns.manifestOf(lock);
+    const support = lock.data.support || [];
+    const shown = (file) => secrets.shown(file, values);
+    const swapped = [];
+    const byCheck = [];
+    // A first line has the path of a file shortened, as lock --verify has it.
+    const locked = lock.files.map((file) => {
+      const full = shown(file.folder ? `${file.folder}/${file.path}` : file.path);
+      // The manifest, and qory with it, names a further repository as the folder of the file.
+      return { path: file.entry.path, entry: file.entry,
+        repository: file.folder ? file.folder.split('/').slice(2).join('/') : null,
+        sha256: file.entry.sha256, shown: quote(full), brief: quote(secondRuns.brief(full)) };
+    });
+    const results = checks.map((check, place) => {
+      const id = ids.get(check);
+      const file = files.has(id) ? files.get(id) : resultFile;
+      const foreign = foreignOf(lock, repositories.get(id), file);
+      const seen = committedOf(io.env, work, lock, file);
+      // shortcut: the file is read as JUnit XML, until the lock has the format of each check.
+      const got = runner.readStep({ dir: path.join(steps, pass, id), place: `${pass}/${id}`,
+        id, pass, criterion: check.criterion, resultFile: shown(file), format: 'junit',
+        committed: seen === true ? quote(secondRuns.brief(shown(file))) : null,
+        unread: typeof seen === 'string' ? seen : null, foreign,
+        minutes: limits.get(id) || minutes, fromLock: limits.has(id),
+        what: lock.what,
+        locked: locked.map((file) => ({ ...file,
+          required: file.entry === check || support.includes(file.entry) })),
+        log: record.log(place) });
+      byCheck[place] = got.findings;
+      swapped.push(...got.changed);
+      return {
+        criterion: check.criterion, path: shown(check.path), command: check.command,
+        state: got.state, reasons: got.reasons, step: id, result_sha256: got.sha256,
+        ...(got.noResult ? { no_result: true } : {}), ...(got.stopped ? { stopped: true } : {}),
+        exit: got.result.exit, signal: got.result.signal,
+        timed_out: Boolean(got.result.timedOut),
+        ...(got.result.oomKilled ? { oom_killed: true } : {}),
+        seconds: Math.round((got.result.ms || 0) / 1000),
+        counts: got.counts && { tests: got.counts.tests, failed: got.counts.failed,
+          skipped: got.counts.skipped },
+        ...(got.log ? { log: got.log.split('/').pop() } : {}),
+      };
+    });
+    return { results, byCheck, swapped };
+  }
+
+  // committedOf returns true when the commit under review of work has file, a Result file
+  // below the top folder, or a link on a folder of its path, false when it has neither, and
+  // the cause of a git fault as a text: a git ls-tree that fails, or a further repository
+  // whose HEAD git cannot read. A file of the further repository of the lock whose folder has
+  // it counts at the HEAD of that repository, and any other file at the commit of work. git
+  // ls-tree of the file lists nothing for an absent file and descends through no link, so a
+  // link such as out -> fake/, beside a committed fake/results.xml, is found by the mode
+  // 120000 that git ls-tree lists for a folder of the path. The path is normalized first, with
+  // no / at its end, so that a path with // or ./ has the folder of its further repository.
+  function committedOf(env, work, lock, given) {
+    const file = trimmed(given);
+    const further = lock.files.map((one) => one.folder)
+      .find((folder) => folder && file.startsWith(`${folder}/`));
+    const top = further ? path.join(work.top, further) : work.top;
+    const commit = further ? git.head(top, env) : work.commit;
+    if (!commit && further) {
+      return `The HEAD of ${further.split('/').slice(2).join('/')} could not be read`;
+    }
+    if (!commit) return false;
+    // list returns the entries of git ls-tree of paths at commit, or the cause of its failure.
+    const list = (paths) => {
+      const ran = git.git(top, ['ls-tree', '-z', commit, '--', ...paths], { env });
+      // spawnSync sets error only with a null status, which did not finish covers.
+      if (ran.status !== 0) {
+        return `git ls-tree on ${commit.slice(0, 12)} ${ran.status === null ? 'did not finish'
+          : `exited ${ran.status}`}`;
+      }
+      return ran.stdout.split('\0').filter(Boolean);
+    };
+    const rel = further ? file.slice(further.length + 1) : file;
+    const entries = list([rel]);
+    if (typeof entries === 'string') return entries;
+    if (entries.length) return true;
+    const parts = rel.split('/');
+    const folders = parts.slice(0, -1).map((part, at) => parts.slice(0, at + 1).join('/'));
+    if (!folders.length) return false;
+    const listed = list(folders);
+    if (typeof listed === 'string') return listed;
+    return listed.some((entry) => entry.startsWith('120000 '));
+  }
+
+  // trimmed returns file, a Result file of the step manifest, normalized and with no / at its
+  // end.
+  const trimmed = (file) => path.posix.normalize(file).replace(/\/+$/, '');
+
+  // foreignOf returns the cause of a step of the step manifest, of the repository repository
+  // and the Result file file, that the lock has no locked file of the repository for, or
+  // null: a step whose repository is no repository of a locked file, or whose Result file
+  // lies below the folder of the further repositories and in no folder of a locked file. The
+  // lock writes no such step, so qory ran one of a manifest that no lock wrote.
+  function foreignOf(lock, repository, file) {
+    const folders = lock.files.map((one) => one.folder).filter(Boolean);
+    // A name matches byte for byte, as manifestProblem of the lock type compares it.
+    const names = new Set(folders.map((one) => one.split('/').slice(2).join('/')));
+    if (typeof repository === 'string' && !names.has(repository)) {
+      return `Its step runs in ${repository}, and no locked file has that repository`;
+    }
+    const at = trimmed(file);
+    if (at.startsWith(`${FURTHER}/`) && !folders.some((one) => at.startsWith(`${one}/`))) {
+      return `${file} lies in no repository of a locked file`;
+    }
+    return null;
+  }
+
+  // runChecks runs checks, entries of the lock, in the folder cwd, a checkout whose locked
+  // files it hashes, and returns { results, byCheck, swapped }: the entry of each check for
+  // the record, the findings of each check that ran by its place in results, and the findings
+  // on the locked files of a change during the call. All checks of the call share the time
+  // before the cap of the Bash call: a check that the call has no time left for does not run,
+  // and is red. row is the targeted row of the build plan, from whose command lockedCommand
+  // builds the command of each check.
+  function runChecks({ io, def, lock, record, resultFile, minutes, values, row }, cwd, checks) {
+    const { changedFiles } = lib.lockReader;
+    const at = { ...io, cwd };
     const cap = runner.capOf(io);
-    const NOT_RUN = 'not run: the call ran out of time';
-    const UNSAFE = 'not run: a locked file changed during the call';
     // changes returns the findings on the listed files of the lock whose entry is in entries.
-    const changes = (entries) => changedFiles(io, def, { ...lock,
+    const changes = (entries) => changedFiles(at, def, { ...lock,
       files: lock.files.filter((one) => entries.includes(one.entry)) }, 'run locked again',
     'run locked');
     const support = lock.data.support || [];
@@ -306,9 +581,8 @@ module.exports = (lib) => {
         'and its path.', `${cause}, so the check did not run.`];
     };
     let swapped = [];
-    // The findings of each check that ran, by its place in results, for the print.
     const byCheck = [];
-    const results = checks.map((check, at) => {
+    const results = checks.map((check, place) => {
       const notRun = (reason) => ({ criterion: check.criterion,
         path: secrets.shown(check.path, values), command: check.command, state: 'red',
         reasons: [reason] });
@@ -316,17 +590,17 @@ module.exports = (lib) => {
       const command = lockedCommand(row && row.command, check.path);
       if (check.command !== command) {
         const finding = otherCommand(check, command);
-        byCheck[at] = [finding];
+        byCheck[place] = [finding];
         return { ...notRun(finding[0]), reasons: finding };
       }
       if (Date.now() >= cap) return notRun(NOT_RUN);
       swapped = changes([check, ...support]);
       if (swapped.length) return notRun(UNSAFE);
       // shortcut: the file is read as JUnit XML, until the lock has the format of each check.
-      const got = runner.locked({ cwd: work.top, criterion: check.criterion, command, resultFile,
-        format: 'junit', minutes, log: record.log(at), env: io.env, minuteMs: io.minuteMs, cap,
-        proc: io.proc });
-      byCheck[at] = got.findings;
+      const got = runner.locked({ cwd, criterion: check.criterion, command, resultFile,
+        format: 'junit', minutes, log: record.log(place), env: io.env, minuteMs: io.minuteMs,
+        cap, proc: io.proc });
+      byCheck[place] = got.findings;
       return {
         criterion: check.criterion, path: secrets.shown(check.path, values),
         command: check.command, state: got.state, reasons: got.reasons,
@@ -338,45 +612,197 @@ module.exports = (lib) => {
         log: got.log.split('/').pop(),
       };
     });
-    // A change during the last check, or by a process that it left, shows only now.
-    if (!swapped.length) swapped = changedFiles(io, def, lock, 'run locked again', 'run locked');
-    const red = results.filter((one) => one.state !== 'green');
-    const notRun = (reason) => red.filter((one) => one.reasons[0] === reason)
+    // A change during the last check, or by a process that it left, shows only at the end.
+    if (!swapped.length) {
+      swapped = changedFiles(at, def, lock, 'run locked again', 'run locked');
+    }
+    return { results, byCheck, swapped };
+  }
+
+  // runAgain runs the second run, after the checks of the call passed the tests of runLocked: it
+  // compares each locked check with the newest first run of the lock on the commit, in a copy
+  // of the checkout made by lib/second-run.cjs. Each check runs again only when the copy
+  // differs from the checkout in a check folder; then every check runs, because a file beside
+  // one check can change the result of another. The temporary folder of the copy is removed
+  // at the end of the call, also when it fails. In Verify, with steps set, no copy is made:
+  // each check of put_back.steps of the step manifest of the lock is judged from its second
+  // result in the step results, and every other check did not run again. A second result that
+  // qory stopped, or that is missing or unreadable, is no result.
+  // shortcut: a call that a signal stops leaves its temporary folder; remove old ones at the
+  // start of a call when a machine keeps many.
+  // shortcut: a cache that the first run writes outside the check folders reaches the copy,
+  // and a dependency that has the absolute path of the checkout reads the checkout; give each
+  // run a new checkout when such a case gives a false result.
+  function runAgain({ io, lock, record, work, where, folders, done, ...ran }) {
+    const values = ran.values;
+    const shown = (file) => secrets.shown(file, values);
+    const runId = starts.runId(io, 'run locked --second-run');
+    const first = secondRuns.firstRun(lib.artifactFolder(io), lock.number, work.commit, runId);
+    const extra = { ...ran.limited, ...(first ? { first: first.id } : {}) };
+    // stop ends the call with no check run: each Tests criterion is not verified, for reason.
+    const stop = (finding, last) => done('red', [finding], last,
+      { ...extra, not_run: [].concat(finding).at(-1) });
+    if (!first) {
+      return stop(['Run run locked with no criterion first, then run locked --second-run again.',
+        `The newest record of run locked of ${lock.what} ${where} is no clean run of every ` +
+        'check, so no check ran a second time.'], `Ran no locked check again ${where}.`);
+    }
+    const problem = folders.find((repo) => repo.problem);
+    if (problem) return stop(problem.problem, `Ran no locked check again ${where}.`);
+    const full = (repo, file) => shown(repo.folder ? `${repo.folder}/${file}` : file);
+    const entryOf = (repo, one) => ({ repo, checks: one.checks, untracked:
+      one.status === 'untracked', deleted: one.status === 'D', path: full(repo, one.path) });
+    // A committed or uncommitted change comes before an untracked file, such as a cache that
+    // a runner writes beside its tests, so that a finding names a change of the work first.
+    const back = folders.flatMap((repo) => repo.files.filter((one) => one.put_back)
+      .map((one) => entryOf(repo, one))).sort((a, b) => a.untracked - b.untracked);
+    const binary = folders.flatMap((repo) => repo.files.filter((one) => one.binary &&
+      one.where === 'check').map((one) => entryOf(repo, one)));
+    // A file that changes how git writes the copy, in a check folder or a folder above.
+    const config = folders.flatMap((repo) => repo.files.filter((one) => one.tree_config)
+      .map((one) => entryOf(repo, one)));
+    // A file that the review copy lacks, other than a binary file of a check folder, which has
+    // its line.
+    const unread = folders.flatMap((repo) => repo.files.filter((one) => one.unread &&
+      !(one.binary && one.where === 'check')).map((one) => entryOf(repo, one)));
+    // beside returns the entries of list in a check folder of check: the folder of its file
+    // or of a support file, in the same repository, as layout found it by real path.
+    const support = lock.files.filter((one) => (lock.data.support || []).includes(one.entry));
+    const beside = (check, list) => {
+      const near = [...lock.files.filter((one) => one.entry === check), ...support];
+      return list.filter((one) => near.some((file) => file.folder === one.repo.folder &&
+        one.checks.includes(secondRuns.folderOf(path.posix.normalize(file.path)))));
+    };
+    const firstOf = (check) => first.checks.find((one) => isObject(one) &&
+      one.criterion === check.criterion && one.path === shown(check.path));
+    const checks = lock.data.checks;
+    const base = folders[0].base;
+    // A first line has its path shortened, so that it keeps its fix within 100 characters,
+    // and a line after the cause has the path whole when it is shortened.
+    const whole = (line, file) => (line.includes(secondRuns.printable(file)) ? []
+      : [`The path is ${secondRuns.printable(file)}.`]);
+    const linesOf = (list, text) => checks.flatMap((check) => beside(check, list).map((one) => {
+      const line = secondRuns.fit((file) => text(file, check.criterion, one.deleted), one.path);
+      return [line, ...whole(line, one.path)];
+    }));
+    const binaryLines = [...linesOf(binary, secondRuns.binaryText),
+      ...linesOf(config, secondRuns.configText), ...linesOf(unread, secondRuns.unreadText)];
+    // configOf returns the members of the record of check for the files of config and of
+    // unread beside it.
+    const configOf = (check) => {
+      const near = beside(check, config);
+      return { tree_config: near.map((one) => one.path),
+        tree_config_deleted: near.filter((one) => one.deleted).map((one) => one.path),
+        unread: beside(check, unread).map((one) => one.path) };
+    };
+    if (!back.length && !ran.steps) {
+      const results = checks.map((check) => ({ criterion: check.criterion,
+        path: shown(check.path), command: check.command, ran: false, put_back: [],
+        binary: beside(check, binary).map((one) => one.path), ...configOf(check) }));
+      return done(binaryLines.length ? 'red' : 'green', binaryLines,
+        `Ran no locked check again ${where}: no file beside the checks differs from ` +
+        `${folders.length > 1 ? 'its base commit' : short(base)}.`, { ...extra, checks: results });
+    }
+    const got = ran.steps ? readAgain({ io, lock, record, work, ...ran }, checks)
+      : copyAndRun({ io, lock, record, folders, ...ran }, checks);
+    const results = got.results.map((one, at) => {
+      const fields = { binary: beside(checks[at], binary).map((entry) => entry.path),
+        ...configOf(checks[at]) };
+      if (one.ran === false) return { ...one, ...fields };
+      const near = new Set(beside(checks[at], back));
+      // Each change of the work first, then each untracked file; in each, those beside the
+      // check first.
+      const ordered = [...back].sort((a, b) => a.untracked - b.untracked ||
+        near.has(b) - near.has(a));
+      return { ...one, ran: true, put_back: ordered.map((entry) => entry.path), ...fields };
+    });
+    const before = (one) => firstOf(checks[results.indexOf(one)]);
+    const again = results.filter((one) => one.ran);
+    const noState = again.filter((one) => one.timed_out || one.no_result ||
+      one.reasons[0] === NOT_RUN || one.reasons[0] === UNSAFE || !before(one));
+    const differs = again.filter((one) => !noState.includes(one) &&
+      one.state !== before(one).state);
+    // In Verify a result can differ with no file put back.
+    const putBack = differs.map((one) => {
+      const line = one.put_back.length ? secondRuns.fit((file) => secondRuns.putBackText([file,
+        ...one.put_back.slice(1)], one.criterion), one.put_back[0])
+        : secondRuns.putBackText([], one.criterion);
+      return [line, `Locked check ${one.criterion} is ${before(one).state} on ` +
+        `${short(work.commit)} and ${one.state} with each file beside the checks as on its ` +
+        'base commit, where a file that the base lacks is removed.',
+      ...(one.put_back.length ? whole(line, one.put_back[0]) : [])];
+    });
+    const slow = results.flatMap((one, at) => (one.timed_out || one.no_result
+      ? got.byCheck[at] : []));
+    const notRun = (reason) => again.filter((one) => one.reasons[0] === reason)
       .map((one) => one.criterion);
-    const skipped = notRun(NOT_RUN);
-    const unsafe = notRun(UNSAFE);
-    const ran = results.flatMap((one, at) => (one.state !== 'green' &&
-      ![NOT_RUN, UNSAFE].includes(one.reasons[0]) ? byCheck[at] : []));
-    const ranOut = skipped.length ? [[`Run locked again for ${cut(skipped.join(' '), 40)}, in ` +
-      'fewer checks per call.', `${plural(skipped.length, 'check')} did not run: the call ran ` +
-      `out of time, ${runner.RESERVE_MS / 1000} seconds before the cap of the Bash call.`]] : [];
-    const notSafe = unsafe.length ? [`Run locked again: ${plural(unsafe.length, 'check')} ` +
-      'did not run, because a locked file changed during the call.'] : [];
-    return done(red.length || swapped.length ? 'red' : 'green',
-      [...swapped, ...ran, ...ranOut, ...notSafe],
-      `Ran ${plural(results.length, 'locked check')} of ${lock.what} ${where}: ` +
-      `${results.length - red.length} green, ${red.length} red` +
-      `${swapped.length ? `, and ${plural(swapped.length, 'finding')} on the files of ` +
-      `${lock.what}` : ''}.`,
-      { limit_minutes: minutes, limit_source: limit.source, checks: results,
-        ...(swapped.length ? { changed: swapped.flat() } : {}) });
+    const same = again.length - differs.length - noState.length;
+    return done(differs.length || noState.length || binaryLines.length || got.swapped.length
+      ? 'red' : 'green',
+    [...got.swapped, ...putBack, ...binaryLines, ...slow,
+      ...notRunLines(notRun(NOT_RUN), notRun(UNSAFE))],
+    `Ran ${plural(again.length, 'locked check')} again ${where} with ` +
+      `${plural(back.length, 'file')} put back: ${same} same, ${differs.length} different` +
+      `${noState.length ? `, ${noState.length} with no result` : ''}.`,
+    { ...extra, put_back: back.map((one) => one.path), checks: results,
+      ...(got.swapped.length ? { changed: got.swapped.flat() } : {}) });
+  }
+
+  // copyAndRun runs checks again in a copy of the checkout with each file of folders that the
+  // second run puts back as on its base commit, and removes the copy, also when a check fails.
+  function copyAndRun({ io, lock, record, folders, ...ran }, checks) {
+    const copy = secondRuns.makeCopy(io, folders, ran.resultFile);
+    try {
+      copy.fill();
+      return runChecks({ io, lock, record, ...ran }, copy.folder, checks);
+    } finally {
+      // An error of the removal is one line, and an error of the copy or the checks stays.
+      const left = secondRuns.removeCopy(copy.folder);
+      if (left) io.err.write(`${left}\n`);
+    }
+  }
+
+  // readAgain judges each check of checks whose step id is in put_back.steps of the step
+  // manifest of lock from its second result in the step results, as readChecks does, and
+  // returns { results, byCheck, swapped } with an entry for each check of checks: ran false
+  // for a check that did not run again.
+  function readAgain(ran, checks) {
+    const { again } = secondRuns.manifestOf(ran.lock);
+    const ids = secondRuns.stepIds(ran.lock.data.checks);
+    const listed = checks.filter((check) => again.has(ids[ran.lock.data.checks.indexOf(check)]));
+    const got = readChecks(ran, 'second', listed);
+    return { swapped: got.swapped,
+      byCheck: checks.map((check) => (listed.includes(check)
+        ? got.byCheck[listed.indexOf(check)] : [])),
+      results: checks.map((check) => (listed.includes(check)
+        ? got.results[listed.indexOf(check)] : { criterion: check.criterion,
+          path: secrets.shown(check.path, ran.values), command: check.command,
+          step: ids[ran.lock.data.checks.indexOf(check)], ran: false, put_back: [] })) };
   }
 
   return {
     run: {
       usage: ['run targeted [<path>...] [--inputs <path>] [--artifacts <folder>]',
         'run lint | run types | run build [--inputs <path>] [--artifacts <folder>]',
-        'run locked [<criterion>...] [--inputs <path>] [--artifacts <folder>]'],
+        'run locked [<criterion>...] [--second-run] [--inputs <path>] [--artifacts <folder>]'],
       args: (io, kind, rest) => {
         const { inputs, rest: other } = takeInputs(rest);
-        const { value: artifacts, rest: paths } = takeValue(other, '--artifacts');
+        const { value: artifacts, rest: more } = takeValue(other, '--artifacts');
+        const { again, rest: paths } = takeAgain(more);
         if (inputs === null) return INPUTS_USAGE;
-        return artifacts === null ? ARTIFACTS_USAGE : args(io, kind, paths);
+        if (artifacts === null) return ARTIFACTS_USAGE;
+        if (again === null) return 'Give --second-run once.';
+        if (again && kind !== 'locked') return 'Give --second-run only to run locked.';
+        if (again && paths.length) {
+          return 'Give run locked --second-run no criterion: it runs every locked check again.';
+        }
+        return args(io, kind, paths);
       },
       run: (io, kind, rest) => {
         const { inputs, rest: other } = takeInputs(rest);
-        const { value: artifacts, rest: paths } = takeValue(other, '--artifacts');
-        return run(io, kind, paths, inputs, artifacts);
+        const { value: artifacts, rest: more } = takeValue(other, '--artifacts');
+        const { again, rest: paths } = takeAgain(more);
+        return run(io, kind, paths, inputs, artifacts, again);
       },
     },
   };

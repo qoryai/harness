@@ -22,6 +22,7 @@ const MODULES = path.join(__dirname, '../modules');
 const CORE = path.join(MODULES, 'core');
 const { main } = require(path.join(CORE, 'skills/running-a-workflow/checks.cjs'));
 const { watch } = require('./first-line.js');
+const homes = require('./composed-home.js');
 
 const SCENARIOS = fs.readFileSync(path.join(MODULES, 'software-factory/testdata/demo-scenarios.md'),
   'utf8');
@@ -38,6 +39,8 @@ const ONE_SCENARIO = SCENARIOS.replace(/### scenario-2[\s\S]*$/,
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'demo-scripts-test-')));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+// OUTSIDE is the plugin folder of a harness home with no inputs.json: a session outside a run.
+const OUTSIDE = homes.compose(path.join(tmp, 'outside-home'));
 
 let folders = 0;
 const fresh = () => {
@@ -85,9 +88,9 @@ function pushScript(root, name, text) {
   fs.copyFileSync(path.join(side, '.demo', `${name}.json`), path.join(dir, `${name}.json`));
 }
 
-// call runs the checks script on root with the plugin folder plugin: main of this repository,
-// or the main that deps gives.
-function call(root, argv, plugin = CORE, { main: run = main, ...deps } = {}) {
+// call runs the checks script on root with the plugin folder plugin, by default OUTSIDE: main
+// of this repository, or the main that deps gives.
+function call(root, argv, plugin = OUTSIDE, { main: run = main, ...deps } = {}) {
   let out = '';
   let err = '';
   const first = watch();
@@ -142,6 +145,30 @@ test('demo check lists the scenarios that have no demo script', () => {
   assert.deepEqual(
     call(artifacts(SCENARIOS, ['scenario-1', 'scenario-2']), ['demo', 'check']).lines,
     ['No demo script to write: each scenario has one.']);
+});
+
+test('demo check in a run reads the App address of the build plan only with --inputs', () => {
+  // Catches: a demo check in a run that compares the sign-in with the App address of a build
+  // plan in the artifact folder of the session, which a member of the run can write.
+  const root = artifacts(SCENARIOS, ['scenario-2']);
+  // A read of pulled versions takes only a file that index.json lists, as the run API does.
+  const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+  for (const one of index.artifacts.find((entry) => entry.type === 'demo-scenarios').versions) {
+    one.files = [{ filename: 'demo-scenarios.md' }];
+  }
+  fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
+  const home = fs.mkdtempSync(path.join(tmp, 'run-home-'));
+  const plugin = homes.runHome(home, { start_artifacts: root });
+  // In a run the verb pulls the demo scenarios first; the pull of this run prints root.
+  const got = call(root, ['demo', 'check'], plugin, pulls(root).deps);
+  assert.equal(got.status, 3, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), ['Give --inputs $QORY_HARNESS_HOME/inputs.json to ' +
+    'read the build plan the run started with.', '  In a run, the build plan comes from ' +
+    'qory.start_artifacts only, so no other folder counts.']);
+  const given = call(root, ['demo', 'check', '--inputs', path.join(home, 'inputs.json')], plugin,
+    pulls(root).deps);
+  assert.deepEqual(given.lines,
+    ['Write the demo script of scenario-1, from version 1 of the demo scenarios.'], given.out);
 });
 
 // THREE is the demo scenarios with scenario-3 added, a copy of scenario-2.
@@ -203,11 +230,18 @@ test('demo check and demo write read only the demo scenarios that a person accep
     ['No demo script to write: the approved demo scenarios have no scenario.']);
 });
 
+// RUN is the plugin folder of a home in a run: its inputs.json has qory.run_id, and a start
+// folder of "", so that demo check reads no build plan of the start.
+const RUN = homes.runHome(path.join(tmp, 'pulls-home'));
+// CHECK is demo check with the input file of that home, which a verb needs in a run.
+const CHECK = ['demo', 'check', '--inputs', path.join(tmp, 'pulls-home', 'inputs.json')];
+
 // pulls returns the call dependencies of a run whose `qory artifact pull` prints root, and the
-// list of the arguments of each call. With status, each pull exits with it.
+// list of the arguments of each call. With status, each pull exits with it. The run is that
+// of the home of RUN; no QORY_RUN_ID is set, because the verbs do not read it.
 function pulls(root, status = 0) {
   const calls = [];
-  return { calls, deps: { env: { ...process.env, QORY_RUN_ID: 'run-1' },
+  return { calls, deps: { env: { ...process.env },
     spawn: (program, args) => {
       calls.push(args.join(' '));
       return { status, stdout: `${root}\n`, stderr: '' };
@@ -217,14 +251,14 @@ function pulls(root, status = 0) {
 test('demo check in a run pulls the index and the accepted version before it reads them', () => {
   const linked = proposed(ANSWER, ANSWER);
   const run = pulls(linked);
-  assert.deepEqual(call(linked, ['demo', 'check'], CORE, run.deps).lines,
+  assert.deepEqual(call(linked, CHECK, RUN, run.deps).lines,
     each(2, 'scenario-1', 'scenario-2', 'scenario-3'));
   assert.deepEqual(run.calls, ['artifact pull demo-scenarios',
     'artifact pull demo-scenarios --version 2']);
   // The approved version is pulled when the newest version does not count.
   const bare = proposed();
   const older = pulls(bare);
-  assert.deepEqual(call(bare, ['demo', 'check'], CORE, older.deps).lines,
+  assert.deepEqual(call(bare, CHECK, RUN, older.deps).lines,
     each(1, 'scenario-1', 'scenario-2'));
   assert.deepEqual(older.calls, ['artifact pull demo-scenarios',
     'artifact pull demo-scenarios --version 1']);
@@ -235,7 +269,7 @@ test('demo check in a run pulls the index and the accepted version before it rea
   for (const one of index.artifacts[0].versions) one.files = [];
   fs.writeFileSync(path.join(unlisted, 'index.json'), JSON.stringify(index));
   assert.deepEqual(call(unlisted, ['demo', 'check']).lines, each(1, 'scenario-1', 'scenario-2'));
-  const lacked = call(unlisted, ['demo', 'check'], CORE, pulls(unlisted).deps);
+  const lacked = call(unlisted, CHECK, RUN, pulls(unlisted).deps);
   assert.equal(lacked.status, 3, lacked.out);
   assert.equal((lacked.out + lacked.err).split('\n')[0],
     'Run `qory artifact pull demo-scenarios --version 1`, then run the verb again.');
@@ -253,11 +287,11 @@ test('demo check in a run pulls the index and the accepted version before it rea
   const none = fresh();
   fs.writeFileSync(path.join(none, 'index.json'), JSON.stringify({ artifacts: [] }));
   const empty = pulls(none);
-  assert.deepEqual(call(none, ['demo', 'check'], CORE, empty.deps).lines,
+  assert.deepEqual(call(none, CHECK, RUN, empty.deps).lines,
     ['No demo script to write: the approved demo scenarios have no scenario.']);
   assert.deepEqual(empty.calls, ['artifact pull demo-scenarios']);
   // A pull that fails exits 3, and no scenario is read.
-  const failed = call(bare, ['demo', 'check'], CORE, pulls(bare, 1).deps);
+  const failed = call(bare, CHECK, RUN, pulls(bare, 1).deps);
   assert.equal(failed.status, 3, failed.out);
   assert.equal((failed.out + failed.err).split('\n')[0],
     'Run `qory artifact pull demo-scenarios`, then run the verb again.');
@@ -506,13 +540,20 @@ test('demo check in a composed harness with one scenario: the exit follows brows
   });
 
 test('demo check reads no folder beside a plugin folder that is no module of the home', () => {
-  const root = fresh();
+  // The plugin folder is in a home that qory composed with no inputs.json, outside a run: a
+  // checks.cjs in no home is no proof of a session outside a run. running-a-workflow is a real
+  // folder with a link to each entry of its source, as qory places a skill with a reference,
+  // so the walk to the home starts from the plugin folder.
+  const root = fs.mkdtempSync(path.join(tmp, 'beside-home-'));
+  homes.compose(root);
   const plugin = path.join(root, 'plugin');
-  fs.mkdirSync(path.join(plugin, 'skills'), { recursive: true });
-  for (const [module, skill] of [['core', 'running-a-workflow'],
-    ['software-factory', 'running-a-software-workflow']]) {
-    fs.symlinkSync(path.join(MODULES, module, 'skills', skill), path.join(plugin, 'skills', skill));
+  const core = path.join(MODULES, 'core', 'skills', 'running-a-workflow');
+  fs.mkdirSync(path.join(plugin, 'skills', 'running-a-workflow'), { recursive: true });
+  for (const entry of fs.readdirSync(core)) {
+    fs.symlinkSync(path.join(core, entry), path.join(plugin, 'skills/running-a-workflow', entry));
   }
+  fs.symlinkSync(path.join(MODULES, 'software-factory', 'skills', 'running-a-software-workflow'),
+    path.join(plugin, 'skills', 'running-a-software-workflow'));
   fs.mkdirSync(path.join(root, 'other/skills/scripting-demos'), { recursive: true });
   fs.writeFileSync(path.join(root, 'other/skills/scripting-demos/SKILL.md'), 'x\n');
   const check = () => call(artifacts(ONE_SCENARIO), ['demo', 'check'], plugin);
@@ -764,7 +805,8 @@ test('the report of browser-demo-author follows the shape of its Expected output
     const file = path.join(root, '.reports', 'browser-demo-author-1.md');
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, text);
-    return call(root, ['report', 'browser-demo-author', file], plugin);
+    return call(root, ['report', 'browser-demo-author', file],
+      homes.pluginAt(path.join(tmp, 'report-home'), plugin));
   };
   const body = (blocked) => `What you read:\n- src/views/replies.html\n\nFiles:\n- ` +
     `${path.join(root, '.demo/scenario-1.actions.json')}\n\nTargets:\n- 1: text=Delayed order, ` +
@@ -1191,7 +1233,7 @@ test('demo run exits 3 with the fix when the machine has no browser', () => {
   plan(root, 'http://localhost:3000');
   const git = fs.mkdtempSync(path.join(tmp, 'git-'));
   execFileSync('git', ['init', '-q'], { cwd: git });
-  const none = call(root, ['demo', 'run', 'scenario-1'], CORE, { cwd: git,
+  const none = call(root, ['demo', 'run', 'scenario-1'], OUTSIDE, { cwd: git,
     preflight: { browsers: [] } });
   assert.equal(none.status, 3, none.out);
   assert.equal(none.lines[0], 'Add a browser to the dev container, then run preflight again.');
@@ -1219,19 +1261,19 @@ test('demo run: no serve row, an app that does not start, and a browser that fai
   const root = drafted();
   plan(root, 'http://127.0.0.1:9', null);
   const deps = { cwd: here.dir, preflight: { browsers: [process.execPath], startMs: 1500 } };
-  const none = call(root, ['demo', 'run', 'scenario-1'], CORE, deps);
+  const none = call(root, ['demo', 'run', 'scenario-1'], OUTSIDE, deps);
   assert.equal(none.status, 3, none.out);
   assert.equal(none.lines[0], 'Add a serve row with a command to ## Commands of the build plan, ' +
     'then plan the build again.');
   const down = drafted();
   plan(down, 'http://127.0.0.1:9', 'node app/missing.cjs');
-  const stopped = call(down, ['demo', 'run', 'scenario-1'], CORE, deps);
+  const stopped = call(down, ['demo', 'run', 'scenario-1'], OUTSIDE, deps);
   assert.equal(stopped.status, 3, stopped.out);
   assert.match(stopped.lines[0],
     /^Make "node app\/missing\.cjs" start the app in the dev container, /);
   const up = drafted();
   plan(up, `http://127.0.0.1:${here.port}/`);
-  const started = call(up, ['demo', 'run', 'scenario-1'], CORE, { ...deps,
+  const started = call(up, ['demo', 'run', 'scenario-1'], OUTSIDE, { ...deps,
     env: { ...process.env, APP_PORT: String(here.port) } });
   assert.equal(started.status, 3, started.out);
   assert.equal(started.lines[0], 'End the run: the browser did not finish the script.');

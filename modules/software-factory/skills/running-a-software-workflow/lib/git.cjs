@@ -3,7 +3,8 @@
 // commit graph and the config that leaves a repository inside the checkout out of a diff,
 // and a scan reads blobs with no text conversion. The calls run with LC_ALL=C, so that
 // the lines of git are in English. It compares every file by its full stat data and turns
-// off the untracked cache, and it reads no global excludes file. git compares the change
+// off the untracked cache, and it reads no global excludes file and no attributes file
+// outside the repository, such as $XDG_CONFIG_HOME/git/attributes. git compares the change
 // time by the second, so a file that an agent writes and whose times it restores within
 // that second keeps its stat data: changes hashes each tracked file whose stat data
 // differs from its index entry by a nanosecond. It passes the environment without the
@@ -28,6 +29,9 @@ const SAFE = [
   '-c', 'commit.gpgSign=false', '-c', 'core.quotePath=false',
   '-c', 'core.trustctime=true', '-c', 'core.checkStat=default', '-c', 'core.ignoreStat=false',
   '-c', 'core.untrackedCache=false', '-c', 'core.excludesFile=/dev/null',
+  // No attributes file outside the repository changes how git writes or compares a file: with
+  // GIT_ATTR_NOSYSTEM of git below, git reads only the attributes of the repository.
+  '-c', 'core.attributesFile=/dev/null',
   '-c', 'diff.ignoreSubmodules=none', '-c', 'core.commitGraph=false',
   // No signature check runs a program: log.showSignature and the gpg programs of the config of
   // the checkout, which a session can write, never start one.
@@ -94,6 +98,7 @@ function git(cwd, args, {
     .filter(([name]) => !name.startsWith('GIT_')));
   clean.GIT_CONFIG_NOSYSTEM = '1';
   clean.GIT_CONFIG_GLOBAL = '/dev/null';
+  clean.GIT_ATTR_NOSYSTEM = '1';
   clean.GIT_GRAFT_FILE = '/dev/null';
   // A missing object is an error, not a fetch (git 2.44 and later), and nothing asks a person.
   clean.GIT_NO_LAZY_FETCH = '1';
@@ -388,6 +393,7 @@ function checkout(Missing, io) {
 }
 
 module.exports = {
-  SAFE, COMMIT, MAX_LIST, git, ok, top, head, resolve, changes, changedSince, unpushed, emptyTree,
+  SAFE, COMMIT, OWNER, MAX_LIST, git, ok, top, head, resolve, changes, changedSince, unpushed,
+  emptyTree,
   emptyBlob, names, isQory, checkout,
 };

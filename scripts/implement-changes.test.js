@@ -11,6 +11,7 @@
 
 const assert = require('node:assert/strict');
 const childProcess = require('node:child_process');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -24,8 +25,17 @@ const SCRIPT = path.join(CORE, 'skills/running-a-workflow/checks.cjs');
 const PUSH = path.join(SOFTWARE, 'skills/running-a-software-workflow/workflow-checks.cjs');
 const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');
+const { shSpawn } = require('./sh-fakes.js');
+const composed = require('./composed-home.js');
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'implement-changes-test-')));
+// viaSh starts each fake program in tmp through /bin/sh; see scripts/sh-fakes.js.
+const viaSh = shSpawn(tmp);
+// DECOY is the QORY_HARNESS_HOME of the calls: its inputs.json has start commits and a start
+// folder of build plans that no test has, and the checks read only the home of the plugin.
+const DECOY = composed.decoy(path.join(tmp, 'decoy-home'), {
+  start_commits: [{ path: path.join(tmp, 'decoy-work'), commit: 'f'.repeat(40) }],
+  start_artifacts: path.join(tmp, 'decoy-artifacts') });
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 let folders = 0;
@@ -547,7 +557,8 @@ const SCRIPT_STATES = {
 // work returns a new checkout with the runner and the code in its start commit, an artifact
 // folder and a store with the criteria, the build plan, two versions of the demo scenarios and
 // a demo script of each scenario, the demo script of scenario-2 in the state script, a qory
-// stub, and the input file with the start members and qory.workflow.judges set to false.
+// stub, and the input file with the start members, qory.workflow.name set to the bare name
+// of the workflow, as qory writes it, and qory.workflow.judges set to false.
 function work({ script } = {}) {
   const w = { repo: fresh('repo'), artifacts: fresh('artifacts'), store: fresh('store'),
     bin: fresh('bin') };
@@ -557,6 +568,9 @@ function work({ script } = {}) {
     entry('build-plan', 1), entry('demo-scenarios', 2),
     entry('demo-script', 1, 'scenario-1'), entry('demo-script', 1, 'scenario-2')] };
   if (script) SCRIPT_STATES[script](index.artifacts.at(-1));
+  // lock records the SHA-256 of the build plan that index.json lists.
+  index.artifacts.find((one) => one.type === 'build-plan').versions[0].files = [{
+    filename: 'build-plan.md', sha256: crypto.createHash('sha256').update(PLAN).digest('hex') }];
   for (const root of [w.artifacts, w.store]) {
     fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
     version(root, 'acceptance-criteria', 1, 'acceptance-criteria.json', CRITERIA);
@@ -629,7 +643,7 @@ exit 9
   w.start = git(w.repo, w.env, 'rev-parse', 'HEAD');
   w.inputs = path.join(fresh('in'), 'inputs.json');
   const qory = { harness_extensions: {}, start_commits: [{ path: w.repo, commit: w.start }],
-    start_artifacts: w.artifacts, workflow: { judges: false } };
+    start_artifacts: w.artifacts, workflow: { name: 'implement-changes', judges: false } };
   fs.writeFileSync(w.inputs, JSON.stringify({ qory }));
   return w;
 }
@@ -657,13 +671,21 @@ function session(w) {
     PATH: `${w.bin}${path.delimiter}${process.env.PATH}` };
   const outbox = path.join(w.repo, '.qory/outbox', run);
   const data = JSON.parse(read(w.inputs));
-  fs.writeFileSync(w.inputs, JSON.stringify({ ...data, qory: { ...data.qory, outbox } }));
+  fs.writeFileSync(w.inputs, JSON.stringify({ ...data, qory: { ...data.qory, outbox,
+    run_id: run } }));
+  // As qory does, the harness home of the run has a copy of the inputs with the same bytes,
+  // which run locked reads in a run, and whose qory.run_id is the run that the checks read.
+  // The session starts from the plugin in that home, and QORY_HARNESS_HOME is DECOY.
+  const home = fresh('home');
+  fs.copyFileSync(w.inputs, path.join(home, 'inputs.json'));
+  env.QORY_HARNESS_HOME = DECOY;
   const call = (...argv) => {
     let out = '';
     let err = '';
     const first = watch();
     const status = main(argv, {
-      cwd: w.repo, artifacts: [w.artifacts], env, plugin: PLUGIN, qory: w.qory,
+      cwd: w.repo, artifacts: [w.artifacts], env, plugin: composed.pluginAt(home, PLUGIN),
+      qory: w.qory, spawn: viaSh,
       out: { write: (text) => { out += text; } },
       err: { write: (text) => { err += text; } },
       firstLine: first.firstLine,
@@ -677,10 +699,10 @@ function session(w) {
   return call;
 }
 
-// qory runs a command of the stub, as the session runs `<qory> ...`.
+// qory runs a command of the stub, as the session runs `<qory> ...`, through /bin/sh.
 function qory(w, call, ...argv) {
-  const ran = childProcess.spawnSync(w.qory, argv, { cwd: w.repo, encoding: 'utf8',
-    env: call.env });
+  const ran = childProcess.spawnSync('/bin/sh', [w.qory, ...argv], { cwd: w.repo,
+    encoding: 'utf8', env: call.env });
   return { status: ran.status, out: ran.stdout, err: ran.stderr };
 }
 
@@ -1956,14 +1978,18 @@ test('an implement-changes session whose end check fails three times records esc
   escalates(w, endThrice(w, call, 'software-developer', w.inputs));
 });
 
+// The qory.workflow of a review-changes session, as qory writes it.
+const REVIEW_WORKFLOW = { judges: true, name: 'review-changes' };
+
 test('a review-changes session whose end check fails three times records escalate', () => {
   const w = work();
   const call = session(w);
   assert.equal(call('resume').status, 0);
-  // review-changes has no judges in its stack entry, so qory.workflow has none.
+  // review-changes has no judges in its stack entry, so qory writes the default, true, beside
+  // the name of the workflow.
   const inputs = path.join(fresh('in'), 'inputs.json');
   const qory = JSON.parse(read(w.inputs)).qory;
-  fs.writeFileSync(inputs, JSON.stringify({ qory: { ...qory, workflow: {} } }));
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { ...qory, workflow: REVIEW_WORKFLOW } }));
   escalates(w, endThrice(w, call, 'submission-writer', inputs));
 });
 
@@ -1976,16 +2002,18 @@ for (const reviewers of [true, 'reviewers']) {
     assert.equal(call('resume').status, 0);
     const inputs = path.join(fresh('in'), 'inputs.json');
     const qory = JSON.parse(read(w.inputs)).qory;
-    fs.writeFileSync(inputs, JSON.stringify({ qory: { ...qory, workflow: {},
+    fs.writeFileSync(inputs, JSON.stringify({ qory: { ...qory, workflow: REVIEW_WORKFLOW,
       stage: { reviewers } } }));
     escalates(w, endThrice(w, call, 'submission-writer', inputs));
   });
 }
 
 // CORE_PLUGIN is a composed plugin of the module core alone, whose registry has no end check
-// of a module.
-const CORE_PLUGIN = path.join(tmp, 'core-plugin');
-fs.cpSync(path.join(CORE, 'agents'), path.join(CORE_PLUGIN, 'agents'), { recursive: true });
+// of a module, at <home>/claude/plugin of a harness home of a run.
+const CORE_FOLDER = path.join(tmp, 'core-plugin');
+fs.cpSync(path.join(CORE, 'agents'), path.join(CORE_FOLDER, 'agents'), { recursive: true });
+composed.runHome(path.join(tmp, 'core-home'));
+const CORE_PLUGIN = composed.pluginAt(path.join(tmp, 'core-home'), CORE_FOLDER);
 
 // notCommitted returns the line after COMMIT_FIX in the output of an end check, or null.
 function notCommitted(ended) {
@@ -2072,7 +2100,7 @@ test('the end check finds no change for a session that makes no commit, or with 
     // A stack of core alone has no end check of a module.
     const core = main(['end', w.artifacts, '--inputs', buildInputs(w)], {
       cwd: w.repo, artifacts: [w.artifacts], env: call.env, plugin: CORE_PLUGIN, qory: w.qory,
-      out: { write() {} }, err: { write() {} } });
+      spawn: viaSh, out: { write() {} }, err: { write() {} } });
     assert.equal(core, 0);
     // A checkout that the session cannot write, as qory mounts the checkout of a review.
     if (process.getuid?.() !== 0) {

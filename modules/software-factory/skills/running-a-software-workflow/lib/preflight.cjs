@@ -147,6 +147,7 @@ const cause = (words) => `Cause: ${words}.`;
 module.exports = (lib) => {
   const { Context, Missing, Run, agentNames, isObject, lacks, parseJson, plural, pointCheck,
     pointRules, readFile, schema, short, writeJson, MAX_POINTS } = lib;
+  const branches = require('./branch-commits.cjs')(lib);
 
   // withCause returns what read returns. A Missing that read throws gets the line of the
   // cause words after its other lines.
@@ -191,14 +192,24 @@ module.exports = (lib) => {
   // serveOf returns { command, url, cwd } of the serve row and the line "App address:" of the
   // build plan that the preflight reads, or null when the plan has no serve row with a command.
   // The plan comes from the folder of given.artifacts, or of qory.start_artifacts in the
-  // inputs.json of given.inputs, else from the artifact folder of the session. In a run, with
-  // QORY_RUN_ID set, it comes from qory.start_artifacts only: the verbs that type a secret or
-  // start the app never read a build plan that a member of the run wrote. A serve row with
-  // a host that the browser cannot take, or with no address, throws Missing with the cause.
-  function serveOf(io, given) {
+  // inputs.json of given.inputs, else from the artifact folder of the session. In a run, whose
+  // inputs.json in the harness home has qory.run_id, it comes from --inputs only, as startOnly
+  // of lib/start.cjs reads it: the verbs that type a secret or start the app never read a build
+  // plan that a member of the run wrote. A serve row with a host that the browser cannot take,
+  // or with no address, throws Missing with the cause. serve runs a command of the checkout,
+  // so verb, the verb of the call as its lines name it, such as demo run, exits 3 first in a
+  // review session, whose
+  // inputs.json in the harness home or file of --inputs has the object qory.review_session,
+  // and then off the base under the rule of lib/branch-commits.cjs. workflow
+  // is the workflow that runs verb.
+  function serveOf(io, given, verb, workflow = 'Build') {
     const starts = startOf(lib);
+    const member = starts.reviewOf(io, verb);
+    if (member) throw starts.inReview(verb, member, false, workflow);
     const start = starts.readStart(io.cwd, given.inputs, io.env);
-    starts.startOnly(io, given.inputs);
+    if (start.review) throw starts.inReview(verb, start.review, true, workflow);
+    branches.stopOff(io, verb);
+    starts.startOnly(io, given.inputs, verb);
     const pinned = starts.planIo(io, given.artifacts, start);
     const plan = withCause('the build plan is missing', () => lib.readPlan(pinned));
     const row = plan.commands.serve;

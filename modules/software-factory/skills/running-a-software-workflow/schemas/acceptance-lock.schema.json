@@ -54,8 +54,35 @@
       "items": {
         "$ref": "#/$defs/file"
       }
+    },
+    "build_plan": {
+      "type": "object",
+      "required": [
+        "version",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "step_manifest": {
+      "$ref": "#/$defs/step_manifest"
     }
   },
+  "allOf": [
+    {
+      "required": [
+        "step_manifest"
+      ]
+    }
+  ],
   "$defs": {
     "check": {
       "type": "object",
@@ -63,8 +90,19 @@
         "criterion",
         "path",
         "sha256",
-        "command",
-        "failed_with"
+        "command"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "failed_with"
+          ]
+        },
+        {
+          "required": [
+            "not_run"
+          ]
+        }
       ],
       "additionalProperties": false,
       "properties": {
@@ -98,6 +136,9 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 255
+        },
+        "not_run": {
+          "const": "branch-commits"
         }
       }
     },
@@ -150,6 +191,190 @@
       "description": "One line of text: no control character, no U+2028 or U+2029, and no Cf character but U+200C and U+200D (emoji joiners).",
       "type": "string",
       "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\u00ad\u0600-\u0605\u061c\u06dd\u070f\u0890\u0891\u08e2\u180e\u200b\u200e\u200f\u2028-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\ud804\udcbd\ud804\udccd\ud80d\udc30-\ud80d\udc3f\ud82f\udca0-\ud82f\udca3\ud834\udd73-\ud834\udd7a\udb40\udc01\udb40\udc20-\udb40\udc7f]*$"
+    },
+    "step_manifest": {
+      "title": "Step manifest, version 1",
+      "description": "The steps that qory runs in step containers before a workflow's session.",
+      "type": "object",
+      "required": [
+        "steps"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/manifest_step"
+          }
+        },
+        "put_back": {
+          "$ref": "#/$defs/manifest_put_back"
+        }
+      }
+    },
+    "manifest_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,64}$"
+    },
+    "manifest_repository": {
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$",
+      "not": {
+        "pattern": "(^|/)\\.\\.?(/|$)"
+      }
+    },
+    "manifest_path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "pattern": "^[^/\\x00-\\x1f\\x7f\\\\][^\\x00-\\x1f\\x7f\\\\]*$",
+      "not": {
+        "anyOf": [
+          {
+            "pattern": "(^|/)\\.\\.?(/|$)"
+          },
+          {
+            "pattern": "/$"
+          }
+        ]
+      }
+    },
+    "manifest_commit": {
+      "type": "string",
+      "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+    },
+    "manifest_place": {
+      "type": "object",
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "repository": {
+          "$ref": "#/$defs/manifest_repository"
+        },
+        "path": {
+          "$ref": "#/$defs/manifest_path"
+        }
+      }
+    },
+    "manifest_folder": {
+      "type": "object",
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "repository": {
+          "$ref": "#/$defs/manifest_repository"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "const": "."
+            },
+            {
+              "$ref": "#/$defs/manifest_path"
+            }
+          ]
+        }
+      }
+    },
+    "manifest_step": {
+      "type": "object",
+      "required": [
+        "id",
+        "command",
+        "result_file",
+        "minutes",
+        "read_only"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/manifest_id"
+        },
+        "repository": {
+          "$ref": "#/$defs/manifest_repository"
+        },
+        "command": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "result_file": {
+          "$ref": "#/$defs/manifest_path"
+        },
+        "minutes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "read_only": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/$defs/manifest_place"
+          }
+        }
+      }
+    },
+    "manifest_put_back": {
+      "type": "object",
+      "required": [
+        "base",
+        "folders",
+        "keep",
+        "steps"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "required": [
+              "commit"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "repository": {
+                "$ref": "#/$defs/manifest_repository"
+              },
+              "commit": {
+                "$ref": "#/$defs/manifest_commit"
+              }
+            }
+          }
+        },
+        "folders": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/$defs/manifest_folder"
+          }
+        },
+        "keep": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/$defs/manifest_place"
+          }
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/manifest_id"
+          }
+        }
+      }
     }
   }
 }

@@ -66,10 +66,11 @@ description: >-
   write and review the walkthrough of Verify, where the group role walkthrough-reviewers has
   the reviewer; the verb matrix of the checks script, which writes the draft verification of
   Verify from the records of the run; the verb files, which writes the list of the changed
-  files of the pull request; the skill workflow-verify-a-ticket, which runs Verify as a
-  review session; and the skill workflow-capture-demos, which films the demo scenarios and
-  stores their demo evidence, with the skill checking-demos and the agent demo-reviewer,
-  which judges the frames.
+  files of the pull request; the skill workflow-verify-a-ticket, which judges the locked
+  checks and pushes the verification; the skill workflow-review-verification, the review
+  session of Verify, which starts the two reviewers; and the skill workflow-capture-demos,
+  which films the demo scenarios and stores their demo evidence, with the skill
+  checking-demos and the agent demo-reviewer, which judges the frames.
 roles:
   agents:
     reviewers: many

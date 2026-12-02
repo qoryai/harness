@@ -33,8 +33,23 @@ const replay = require(path.join(SKILL, 'lib/replay.cjs'));
 
 const { signInSetups } = replay;
 const { watch } = require('./first-line.js');
+const { shSpawn } = require('./sh-fakes.js');
+const composed = require('./composed-home.js');
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'preflight-test-')));
+// OUTSIDE is the plugin folder of a home that qory composed with no inputs.json: a session
+// outside a run, as the checks read it. The checkout's modules/core is in no home.
+const OUTSIDE = composed.compose(path.join(tmp, 'outside-home'));
+// RUN_PLUGIN is the plugin folder of a home whose inputs.json has run_id run_1: a session in
+// that run.
+const RUN_PLUGIN = composed.runHome(path.join(tmp, 'run-home'));
+// viaSh starts each fake program in tmp through /bin/sh; see scripts/sh-fakes.js.
+const viaSh = shSpawn(tmp);
+// DECOY is the QORY_HARNESS_HOME of every call with an env: its inputs.json has a review session
+// and a workflow under the rule of Build's commits.
+const DECOY = composed.decoy(path.join(tmp, 'decoy-home'), {
+  review_session: { reports: path.join(tmp, 'decoy-r') },
+  workflow: { name: 'write-acceptance-checks' } });
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 // harnessHome returns a new harness home whose inputs.json has the members of qory.
@@ -193,7 +208,7 @@ function freePort() {
 }
 
 // run runs the preflight in the checkout dir with root as its artifact folder.
-function run({ dir, root }, parts, { env = {}, plugin = PLUGIN, ...options } = {}) {
+function run({ dir, root }, parts, { env = {}, plugin = OUTSIDE, ...options } = {}) {
   const io = { cwd: dir, home: process.env.HOME, plugin,
     env: { ...process.env, ...env }, preflight: { startMs: 5000, ...options } };
   const done = preflight.preflight(io, root, { scripts: [], ...parts });
@@ -204,14 +219,18 @@ function run({ dir, root }, parts, { env = {}, plugin = PLUGIN, ...options } = {
   return done;
 }
 
-// call runs the checks script with argv, and returns { status, out, err }.
+// call runs the checks script with argv, and returns { status, out, err }. A QORY_HARNESS_HOME
+// of deps.env names the home of the session, as qory sets it, so the script starts from
+// <home>/modules/core of that home, composed; deps.plugin gives another plugin folder. The call
+// itself gets DECOY as QORY_HARNESS_HOME: the checks read only the home of the plugin folder.
 function call(argv, deps = {}) {
   let out = '';
   let err = '';
   const status = main(argv, {
     out: { write: (chunk) => { out += chunk; } },
     err: { write: (chunk) => { err += chunk; } },
-    plugin: PLUGIN, cwd: tmp, ...deps,
+    plugin: composed.pluginOf(deps.env, OUTSIDE), cwd: tmp, spawn: viaSh, ...deps,
+    ...(deps.env ? { env: { ...deps.env, QORY_HARNESS_HOME: DECOY } } : {}),
   });
   return { status, out, err };
 }
@@ -265,7 +284,7 @@ test('preflight: with the app stopped, the session ends escalate with the point 
   const checked = call(['check', 'points', file], { cwd: here.dir });
   assert.equal(checked.status, 0, checked.out + checked.err);
   const { args, env } = stub();
-  const ended = call(['end', here.root], { env });
+  const ended = call(['end', here.root], { env, plugin: RUN_PLUGIN });
   assert.equal(ended.status, 0, ended.out + ended.err);
   assert.match(ended.err, new RegExp('^Checked points\\.json: the run ended with it, and ' +
     'qory run verdict escalate exited with 0'));
@@ -596,7 +615,7 @@ async function runSteps(actions, value) {
   const port = await freePort();
   const env = { ...process.env, APP_PORT: String(port), APP_SECRET: 'parcel-blue-41',
     DEMO_PASSWORD: value };
-  const io = { cwd: here.dir, home: process.env.HOME, plugin: PLUGIN, env,
+  const io = { cwd: here.dir, home: process.env.HOME, plugin: OUTSIDE, env,
     preflight: { browsers: [BROWSER], startMs: 10000, actionMs: 3000, signedInMs: 3000,
       browserMs: BROWSER_MS } };
   const one = script('scenario-1', SIGN_IN);
@@ -626,7 +645,7 @@ test('runScript: a step that fails ends the run with its number, and a failed si
 
 test('runScript: with no browser on the machine, it runs nothing', () => {
   const here = checkout();
-  const io = { cwd: here.dir, home: process.env.HOME, plugin: PLUGIN, env: process.env,
+  const io = { cwd: here.dir, home: process.env.HOME, plugin: OUTSIDE, env: process.env,
     preflight: { browsers: [path.join(tmp, 'no-browser')] } };
   const given = { serve: { command: 'true', url: 'http://127.0.0.1:9/', cwd: here.dir },
     script: script('scenario-1', SIGN_IN) };
@@ -1477,7 +1496,7 @@ test('preflight verb: with the app stopped, the session ends escalate, and the p
   assert.equal(fs.existsSync(path.join(pinned, 'points.json')), false);
   assert.equal(call(['check', 'points', file], { cwd: here.dir }).status, 0);
   const { args, env } = stub();
-  const ended = call(['end', here.root], { env });
+  const ended = call(['end', here.root], { env, plugin: RUN_PLUGIN });
   assert.equal(ended.status, 0, ended.out + ended.err);
   assert.deepEqual(fs.readFileSync(args, 'utf8').split('\n')
     .filter((line) => line.startsWith('run verdict')), [`run verdict escalate --points ${file}`]);
@@ -2574,4 +2593,121 @@ test('capture: pictures take the page after each step, and pages at each width',
   assert.deepEqual(wide.calls, ['resize 360', 'screenshot png', 'resize 1280', 'screenshot png',
     'resize 1280']);
   assert.deepEqual((await pages.finish()).files, ['pages-1-360.png', 'pages-1-1280.png']);
+});
+
+// serveHome writes inputs.json with qory in a new home, and returns the env of a session in it.
+function serveHome(qory) {
+  const home = path.join(tmp, `home-${++folders}`);
+  fs.mkdirSync(home, { recursive: true });
+  fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: {
+    run_id: 'run_1', harness_extensions: {}, start_artifacts: '', ...qory } }));
+  return { ...process.env, QORY_RUN_ID: '', QORY_HARNESS_HOME: home };
+}
+
+// serveCalls returns the checkout of a call of preflight, demo run, film and film pages, with
+// a draft of scenario-1 and a build plan with a serve command and no App address, and the
+// verb, the argv and the workflow of each.
+function serveCalls() {
+  const here = checkout();
+  assert.equal(childProcess.spawnSync('git', ['-C', here.dir, 'init', '-q']).status, 0);
+  fs.mkdirSync(path.join(here.root, '.demo'), { recursive: true });
+  fs.writeFileSync(path.join(here.root, '.demo', 'scenario-1.json'),
+    JSON.stringify(script('scenario-1', SIGN_IN)));
+  const pinned = pinnedPlan([], 'node app/server.cjs');
+  return { here, calls: [['preflight', ['preflight', '--artifacts', pinned], 'Build'],
+    ['demo run', ['demo', 'run', 'scenario-1', '--artifacts', pinned], 'Build'],
+    ['film', ['film', 'scenario-1', '--artifacts', pinned], 'capture-demos'],
+    ['film pages', ['film', 'pages', '/', '--artifacts', pinned], 'capture-demos']] };
+}
+
+const NO_ADDRESS = 'Add the line "App address: <url>" to ## Summary of the build plan, then ' +
+  'push it.';
+
+test('preflight, demo run, film and film pages in a review session start no serve command',
+  () => {
+  // Catches: a review session that starts the serve command of the checkout under review, and
+  // a line that names another workflow than the one that runs the verb. Only the object
+  // review_session marks a review session; step results beside it change nothing.
+  const { here, calls } = serveCalls();
+  const deps = { cwd: here.dir, artifacts: [here.root] };
+  for (const [verb, argv, workflow] of calls) {
+    for (const steps of [{}, { step_results: path.join(tmp, 'steps') }]) {
+      const qory = { review_session: { reports: path.join(tmp, 'r') }, ...steps };
+      const got = call(argv, { ...deps, env: serveHome(qory) });
+      assert.equal(got.status, 3, `${verb}: ${got.out}`);
+      assert.deepEqual(got.out.split('\n').slice(0, 2), [`Run ${verb} in ${workflow}: a ` +
+        'review session runs no command from the checkout.', '  $QORY_HARNESS_HOME/inputs.json ' +
+        'has qory.review_session, so the session reviews the change and runs no code from it.']);
+    }
+    // Started outside a home, the file of --inputs marks it.
+    const home = serveHome({ review_session: { reports: path.join(tmp, 'r') },
+      start_commits: [{ path: here.dir, commit: 'a'.repeat(40) }] });
+    const inputs = path.join(home.QORY_HARNESS_HOME, 'inputs.json');
+    const given = call([...argv, '--inputs', inputs],
+      { ...deps, env: { ...home, QORY_HARNESS_HOME: '' } });
+    assert.equal(given.status, 3, `${verb}: ${given.out}`);
+    assert.deepEqual(given.out.split('\n').slice(0, 2), [`Run ${verb} in ${workflow}: a ` +
+      'review session runs no command from the checkout.', '  The file of --inputs has ' +
+      'qory.review_session, so the session reviews the change and runs no code from it.']);
+  }
+});
+
+test('preflight, demo run, film and film pages off the base start no serve command', () => {
+  // Catches: a later round of write-acceptance-checks that starts the app of Build's commits.
+  const { here, calls } = serveCalls();
+  const env = serveHome({ workflow: { name: 'write-acceptance-checks' },
+    branch_base: { commit: 'b'.repeat(40), tree: 'c'.repeat(40) },
+    start_commits: [{ path: here.dir, commit: 'a'.repeat(40) }] });
+  for (const [verb, argv] of calls) {
+    const got = call(argv, { cwd: here.dir, artifacts: [here.root], env });
+    assert.equal(got.status, 3, `${verb}: ${got.out}`);
+    assert.deepEqual(got.out.split('\n').slice(0, 2), [`Run no ${verb} on this checkout: ` +
+      'Verify runs the locked checks first.', `  The start commit is ${'a'.repeat(12)}, and ` +
+      `the commit where the work branch was cut is ${'b'.repeat(12)}: the checkout can have ` +
+      'Build\'s commits.']);
+  }
+});
+
+test('preflight, demo run, film and film pages stop in a review session before the rule for ' +
+  'Build\'s commits', () => {
+  // Catches: the rule's stop before the stop of a review session, which run and probe check
+  // first.
+  const { here, calls } = serveCalls();
+  const env = serveHome({ review_session: { reports: path.join(tmp, 'r') },
+    workflow: { name: 'write-acceptance-checks' },
+    branch_base: { commit: 'b'.repeat(40), tree: 'c'.repeat(40) },
+    start_commits: [{ path: here.dir, commit: 'a'.repeat(40) }] });
+  for (const [verb, argv, workflow] of calls) {
+    const got = call(argv, { cwd: here.dir, artifacts: [here.root], env });
+    assert.equal(got.status, 3, `${verb}: ${got.out}`);
+    assert.equal(got.out.split('\n')[0], `Run ${verb} in ${workflow}: a review session runs ` +
+      'no command from the checkout.');
+  }
+});
+
+test('preflight, film and film pages in capture-demos run as outside a session, off the base ' +
+  'too', () => {
+  // Catches: a stop that also applies to capture-demos, which films the app of the change, and
+  // step results taken as the mark of a review session: as the first session of a Verify run,
+  // capture-demos has qory.step_results and no qory.review_session.
+  // In the run, the build plan is the one of qory.start_artifacts, which --inputs gives; outside
+  // a run, a home with no inputs.json, the same call reads the same plan.
+  const { here, calls } = serveCalls();
+  const pinned = calls[0][1].at(-1);
+  for (const steps of [{}, { step_results: path.join(tmp, 'steps') }]) {
+    const env = serveHome({ workflow: { name: 'capture-demos' },
+      branch_base: { commit: 'b'.repeat(40), tree: 'c'.repeat(40) },
+      start_commits: [{ path: here.dir, commit: 'a'.repeat(40) }], start_artifacts: pinned,
+      ...steps });
+    const inputs = path.join(env.QORY_HARNESS_HOME, 'inputs.json');
+    for (const [verb, given] of calls.filter(([one]) => one !== 'demo run')) {
+      const argv = [...given, '--inputs', inputs];
+      const deps = { cwd: here.dir, artifacts: [here.root] };
+      const got = call(argv, { ...deps, env });
+      const outside = call(argv, { ...deps, env: { ...env, QORY_HARNESS_HOME: '' } });
+      assert.equal(got.status, 3, `${verb}: ${got.out}`);
+      assert.equal(got.out.split('\n')[0], NO_ADDRESS);
+      assert.deepEqual([got.status, got.out], [outside.status, outside.out]);
+    }
+  }
 });

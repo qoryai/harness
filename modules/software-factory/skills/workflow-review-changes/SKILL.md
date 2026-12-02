@@ -1,14 +1,14 @@
 ---
 name: workflow-review-changes
-description: "Review the change of a Build run as a review session: read the build ledger, end with changes requested while a planned deliverable or a point of feedback is not built or the build stopped at a step that did not finish, verify the acceptance lock, start code-reviewer, test-reviewer, acceptance-reviewer and the members of the group role reviewers whose paths match or that have an open finding, each of which writes one report into the report folder, and print the findings of the round from the reports, the earlier findings and the result of the full suite. qory sends the verdict of the round; the session records changes-requested only when the change cannot be reviewed. Use in a headless run of the workflow review-changes."
+description: "Review the change of a Build run as a review session: read the build ledger, end with changes requested while a planned deliverable or a point of feedback is not built or the build stopped at a step that did not finish, start code-reviewer, test-reviewer, acceptance-reviewer and the members of the group role reviewers whose paths match or that have an open finding, each of which writes one report into the report folder, and print the findings of the round from the reports, the earlier findings and the result of the full suite. qory sends the verdict of the round; the session records changes-requested only when the change cannot be reviewed. Use in a headless run of the workflow review-changes."
 ---
 
 # Review changes
 
 This workflow requires subagents. The session is a review session: it reviews the change
 that `implement-changes` committed, in a checkout that it cannot write, and prints the
-findings of the round. qory runs the full suite and the locked checks before the session,
-and sends the verdict of the round after it.
+findings of the round. qory runs the full suite before the session, and sends the verdict
+of the round after it.
 
 - ${qory:skills/run-artifacts}: before step 1, in every run.
 - ${qory:skills/running-a-workflow}: before step 1, in every run. There, `<workflow>` is
@@ -54,26 +54,17 @@ not a reviewer. The tool guard lets a reviewer write only `<reports>/<agent>.jso
 3. When `work-item show` printed a `run.id`, run
    `<skill folder>/checks.cjs built --inputs <inputs>` from the working folder. It reads the
    rows of the last session of `implement-changes` in this run from
-   `<folder>/.reports/build-ledger.json`. With no `run.id`, skip this step, as step 5 skips
-   `lock --verify`.
+   `<folder>/.reports/build-ledger.json`. With no `run.id`, skip this step.
    - With 0, go on: `built` found no session of this run that built nothing.
    - With 1, that session built nothing: `built` recorded `changes-requested` with one point,
      or printed that `qory run verdict` failed. Start no reviewer, run no verdict, and end
      with the first line that `built` printed, the point.
    - With 2 or 3, end as "Failures" lists for the checks script.
 4. Do "The ledger check".
-5. When `work-item show` printed a `run.id`, run `<skill folder>/checks.cjs lock --verify`
-   from the working folder, as "Locked files" of `running-a-workflow` lists. With no
-   `run.id`, skip this step: outside a run, `lock --verify` reads the local artifact folder.
-   - With 0, go on.
-   - With 1, a locked file is missing or changed since the lock. End as "Changes
-     requested" lists, with the line "<k> locked files differ from the acceptance lock, so
-     the change was not reviewed: <paths>." `<paths>` is the path in each line of
-     `lock --verify` that starts with "Restore" or "Make", joined by ", ". With one file,
-     write "1 locked file differs". When no line contains a path, use "The stored
-     acceptance lock differs from its record, so the change was not reviewed."
-   - With 2, 3 or 4, end as "Failures" lists for the checks script.
-6. Do "The reviewers", then "The round".
+5. Do "The reviewers", then "The round".
+
+Run no `lock --verify` in this session: the verb reads the checkout of the work with git,
+and the session has a copy of the commit with no git folder.
 
 ## The ledger check
 
@@ -126,9 +117,9 @@ Then decide, in this order, and go no further when a case ends the run:
   is "Plan the build, so that a run pushes the build plan."
 - When the ledger of item 2 exists and cannot be read, end as "Failures" lists, with "The
   review of the change did not start, because the build ledger could not be read."
-- When one or more deliverables are not built, or the build has an open step, run no
-  `lock --verify`, and end as "Changes requested" lists, with the line of each of these two
-  cases that applies, on separate lines, the line of the deliverables first:
+- When one or more deliverables are not built, or the build has an open step, end as
+  "Changes requested" lists, with the line of each of these two cases that applies, on
+  separate lines, the line of the deliverables first:
   - One or more deliverables are not built: the line "<k> of <n> planned changes are not
     built: <list>." `<n>` counts the rows of `## Deliverables`, and `<k>` those that are
     not built. `<list>` is each of them in the order of the plan, as its id and its Change
@@ -138,17 +129,17 @@ Then decide, in this order, and go no further when a case ends the run:
     with "and <m> more", where `<m>` counts the items left out.
   - The build has an open step, and it is not the step `deliverable:d-<N>` of a deliverable
     of the plan: the line "The build stopped at the step <id>, which did not finish."
-    `<id>` is the `id` of the row as it is, such as `fix:f1`. When the open step is the step of a deliverable of the plan, that
-    deliverable is not built and the first line reports it, so write no second line.
-- When one or more points of feedback of item 5 are not built, run no `lock --verify`, and
-  end as "Changes requested" lists, with the line "<k> of <n> points of feedback are not
-  built: <list>." `<n>` counts the points of the newest feedback whose `sort` is `fix`, and
-  `<k>` the lines `Fix first: p<N>`. `<list>` is each of them in the order of
-  `feedback points`, as its id and its words in quotes, joined by ", ", such as
-  `p1, "Add a header row"`. With one, write "1 of <n> points of feedback is not built".
-  While the line has more than 500 characters, cut the words of each point to their first 8
-  words and "...", then leave out the last item and end with "and <m> more", where `<m>`
-  counts the items left out.
+    `<id>` is the `id` of the row as it is, such as `fix:f1`. When the open step is the
+    step of a deliverable of the plan, that deliverable is not built and the first line
+    reports it, so write no second line.
+- When one or more points of feedback of item 5 are not built, end as "Changes requested"
+  lists, with the line "<k> of <n> points of feedback are not built: <list>." `<n>` counts
+  the points of the newest feedback whose `sort` is `fix`, and `<k>` the lines `Fix first:
+  p<N>`. `<list>` is each of them in the order of `feedback points`, as its id and its
+  words in quotes, joined by ", ", such as `p1, "Add a header row"`. With one, write "1 of
+  <n> points of feedback is not built". While the line has more than 500 characters, cut
+  the words of each point to their first 8 words and "...", then leave out the last item
+  and end with "and <m> more", where `<m>` counts the items left out.
 
 ## The reviewers
 

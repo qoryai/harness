@@ -13,17 +13,28 @@ const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
-// A run of Build sets QORY_RUN_ID, which changes where the verbs read the build plan from.
-// Only the tests of a run set it.
+// A run of Build has qory.run_id in inputs.json of the harness home, which changes where the
+// verbs read the build plan from; QORY_RUN_ID counts for nothing. Only the tests of a run
+// start from such a home.
 delete process.env.QORY_RUN_ID;
 
 const MODULES = path.join(__dirname, '../modules');
 const PLUGIN = path.join(MODULES, 'core');
 const SKILL = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
 const { main } = require(path.join(PLUGIN, 'skills/running-a-workflow/checks.cjs'));
+const composed = require('./composed-home.js');
+const { shSpawn } = require('./sh-fakes.js');
 const filmVerb = require(path.join(SKILL, 'verbs/film.cjs'));
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'capture-demos-test-')));
+// OUTSIDE is the plugin folder of a home that qory composed with no inputs.json: a session
+// outside a run, as the checks read it. The checkout's modules/core is in no home.
+const OUTSIDE = composed.compose(path.join(tmp, 'outside-home'));
+// RUN_PLUGIN is the plugin folder of a home whose inputs.json has run_id run-1: a session in
+// that run.
+const RUN_PLUGIN = composed.runHome(path.join(tmp, 'run-home'), { run_id: 'run-1' });
+// viaSh starts each fake program in tmp through /bin/sh; see scripts/sh-fakes.js.
+const viaSh = shSpawn(tmp);
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 let folders = 0;
@@ -36,7 +47,7 @@ function call(argv, deps = {}) {
   const status = main(argv, {
     out: { write: (chunk) => { out += chunk; } },
     err: { write: (chunk) => { err += chunk; } },
-    plugin: PLUGIN, cwd: tmp, ...deps,
+    plugin: OUTSIDE, cwd: tmp, spawn: viaSh, ...deps,
   });
   return { status, out, err };
 }
@@ -729,13 +740,20 @@ test('preflight: the points of two failed calls are all removed by a call that p
 test('film, preflight and demo run in a run read the build plan of qory.start_artifacts only', () => {
   const ffmpeg = sized(100);
   const here = checkout([script('scenario-1')]);
-  here.deps.env = { ...process.env, QORY_RUN_ID: 'run-1' };
-  here.deps.preflight = { ...here.deps.preflight, runner: FAKE_RUNNER, ffmpegs: [ffmpeg.file],
-    filmLimit: MIB };
+  // The session starts from the home of a run, whose inputs.json has a run ID and the folder
+  // of the start artifacts; a QORY_RUN_ID alone makes no run.
+  const outside = { ...here.deps, env: { ...process.env, QORY_RUN_ID: 'run-1' },
+    preflight: { ...here.deps.preflight, runner: FAKE_RUNNER, ffmpegs: [ffmpeg.file],
+      filmLimit: MIB } };
+  here.deps = { ...outside, env: { ...process.env },
+    plugin: composed.runHome(next('home'), { start_artifacts: here.plan }) };
   fs.mkdirSync(path.join(here.root, '.demo'));
   fs.writeFileSync(path.join(here.root, '.demo', 'scenario-1.json'),
     JSON.stringify(script('scenario-1')));
   const verbs = [['film', 'scenario-1'], ['preflight'], ['demo', 'run', 'scenario-1']];
+  // Outside a run, with QORY_RUN_ID set, --artifacts is read.
+  const read = call(['film', 'scenario-1', '--artifacts', here.plan], outside);
+  assert.equal(read.status, 0, read.out + read.err);
   // With no --inputs, even with --artifacts, no verb reads a plan.
   for (const verb of verbs) {
     const done = call([...verb, '--artifacts', here.plan], here.deps);
@@ -743,8 +761,15 @@ test('film, preflight and demo run in a run read the build plan of qory.start_ar
     assert.equal(done.out.split('\n')[0], 'Give --inputs $QORY_HARNESS_HOME/inputs.json to ' +
       'read the build plan the run started with.', verb[0]);
   }
-  // An empty qory.start_artifacts is a run with no store: the artifact folder of the session
-  // counts.
+  // film with neither flag stops with the same line.
+  for (const verb of [['film', 'scenario-1']]) {
+    const done = call(verb, here.deps);
+    assert.equal(done.status, 3, `${verb[0]}: ${done.out}${done.err}`);
+    assert.equal(done.out.split('\n')[0], 'Give --inputs $QORY_HARNESS_HOME/inputs.json to ' +
+      'read the build plan the run started with.', verb[0]);
+  }
+  // An empty qory.start_artifacts is a run with no store, such as a person's run: the artifact
+  // folder of the session counts.
   fs.cpSync(path.join(here.plan, 'build-plan'), path.join(here.root, 'build-plan'),
     { recursive: true });
   const index = JSON.parse(fs.readFileSync(path.join(here.root, 'index.json'), 'utf8'));
@@ -752,8 +777,9 @@ test('film, preflight and demo run in a run read the build plan of qory.start_ar
     'utf8')).artifacts);
   fs.writeFileSync(path.join(here.root, 'index.json'), JSON.stringify(index));
   const empty = inputsOf(here, '');
+  const person = { ...here.deps, plugin: composed.runHome(next('home')) };
   for (const verb of verbs) {
-    const done = call([...verb, '--inputs', empty], here.deps);
+    const done = call([...verb, '--inputs', empty], person);
     assert.doesNotMatch(done.out, /the build plan is missing|^Give --inputs/m, verb[0]);
     if (verb[0] === 'film') assert.equal(done.status, 0, done.out);
   }
@@ -1358,18 +1384,24 @@ test('demo-script: the check of the draft passes after step begin pushed the row
   const env = { ...process.env, ARTIFACTS: artifacts, QORY_RUN_ID: 'run-1' };
   delete env.QORY_SESSION;
   const session = (...argv) => call(argv, { cwd: dir, artifacts: [artifacts], env,
-    qory: stubbed(store, bin), plugin: PLUGIN });
+    qory: stubbed(store, bin), plugin: RUN_PLUGIN });
   const files = ['plan.md', 'skill.md', 'agent.md'].map((name) => {
     fs.writeFileSync(path.join(inputs, name), `The ${name} of the step.\n`);
     return path.join(inputs, name);
   });
+  // In a run, step begin reads the build plan from --inputs only: a run with no store reads the
+  // artifact folder of the session.
+  const given = path.join(inputs, 'inputs.json');
+  fs.writeFileSync(given, JSON.stringify({ qory: { run_id: 'run-1', harness_extensions: {},
+    start_commits: [], start_artifacts: '' } }));
   const draft = path.join(artifacts, '.demo', 'scenario-2.json');
   fs.mkdirSync(path.dirname(draft), { recursive: true });
   fs.writeFileSync(draft, frozenText);
   // The first pass: begin the step, end it done with the sha256 of the frozen script, which
   // check-reviewer passed in its report for that sha256. Then the author changes the draft.
   assert.equal(session('resume').status, 0);
-  const first = session('step', 'begin', 'script:scenario-2', 'implement-changes', ...files);
+  const first = session('step', 'begin', 'script:scenario-2', 'implement-changes',
+    '--inputs', given, ...files);
   assert.equal(first.status, 0, first.out + first.err);
   const report = path.join(artifacts, '.step-reports', 'check-reviewer',
     `${sha256(frozenText)}.json`);
@@ -1385,7 +1417,8 @@ test('demo-script: the check of the draft passes after step begin pushed the row
   for (const type of ['demo-scenarios', 'demo-script']) {
     fs.cpSync(path.join(store, type), path.join(artifacts, type), { recursive: true });
   }
-  const begun = session('step', 'begin', 'script:scenario-2#2', 'implement-changes', ...files);
+  const begun = session('step', 'begin', 'script:scenario-2#2', 'implement-changes',
+    '--inputs', given, ...files);
   assert.equal(begun.status, 0, begun.out + begun.err);
   const pulled = JSON.parse(fs.readFileSync(path.join(artifacts, 'build-ledger', 'main',
     fs.readdirSync(path.join(artifacts, 'build-ledger', 'main')).sort().at(-1),
@@ -1498,7 +1531,7 @@ function reviewed(text) {
   const file = path.join(root, '.reports', 'demo-reviewer-1.md');
   fs.writeFileSync(file, text);
   return call(['report', 'demo-reviewer', file], { cwd: tmp, artifacts: [root],
-    plugin: PLUGIN_COPY });
+    plugin: composed.pluginAt(path.join(tmp, 'report-home'), PLUGIN_COPY) });
 }
 
 test('report: demo-reviewer ends with done or blocked, and its step lines are the lines that film record reads', () => {
@@ -1677,7 +1710,7 @@ test('the skill: a setup fault ends changes-requested with points, and no other 
   assert.ok(outside.includes(`\`<qory> run verdict escalate ${POINTS}\``));
   assert.doesNotMatch(outside, /changes-requested/);
   // Nothing to film, and a scenario that failed with the class product or script, end passed
-  // with no point: verify-a-ticket reads the evidence and decides the return.
+  // with no point: verify-a-ticket reads the evidence, and the review decides the return.
   const end = section('The end');
   assert.ok(end.includes('`<qory> run verdict passed`.'));
   assert.doesNotMatch(end, /--points|changes-requested|escalate/);

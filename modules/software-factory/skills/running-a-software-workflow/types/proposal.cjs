@@ -11,9 +11,9 @@ module.exports = (lib) => {
     DESTINATION_ID,
     factoryExtensions,
     firstFilled, folderRef, headingLevel, headings, INLINE, isObject, isRow, jsonKind,
-    lines, markdownText, Missing, parseJson, paths, plural, points, quote, readFile, REPORT_FILE,
-    results, same, sections, sentences, sha256, table, topSections, TRACK_LISTS, trackHead,
-    trackLine, trackLists, trackName, trackRecordOf, words,
+    lines, markdownText, Missing, parseJson, paths, personRun, plural, points, quote, readFile,
+    REPORT_FILE, results, same, sections, sentences, sha256, table, topSections, TRACK_LISTS,
+    trackHead, trackLine, trackLists, trackName, trackRecordOf, words,
   } = lib;
 
   // The words of a proposal whose last full stop ends no sentence, and those whose full stop
@@ -698,12 +698,14 @@ module.exports = (lib) => {
     }
   }
 
-  // unlistedContainer refuses a container that starts with tg_ and that the inputs do not
+  // unlistedContainer finds a container that starts with tg_ and that the inputs do not
   // list, as checking-proposals (SKILL.md:41-42: "A `container` that starts with `tg_`")
-  // lists. With no inputs, it refuses nothing.
+  // lists. With no inputs, or with the inputs of a run with no store, such as a person's run
+  // (personRun), which has no destinations, it finds nothing.
   function unlistedContainer(run, where, container) {
     if (typeof container !== 'string' || !container.startsWith('tg_')) return;
-    if (!run.context.inputs) return;
+    if (!run.context.inputs || personRun(run.context.inputs, run.context.env,
+      run.context.workingFolder)) return;
     const listed = run.context.destinations() || [];
     if (!listed.some((one) => one.id === container)) {
       run.find(`Write an id of destinations in the inputs as the container of ${where} in ` +

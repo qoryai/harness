@@ -216,10 +216,11 @@ module.exports = (lib) => {
   }
 
   // lockSha returns { sha, problems } of the lock of text: the SHA-256 of its content with no
-  // commit, no `/criteria/sha256`, and no `criterion_sha256` and no `command` of a check (the
-  // members that `lock` fills from the criteria and the build plan), and with the sha256 of
-  // each listed file from the working folder, so that it is the same before and after freeze
-  // and lock, and the findings of a text or a file with no hash.
+  // commit, no build_plan and no step_manifest, which lock sets, no `/criteria/sha256`, and no
+  // `criterion_sha256` and no `command` of a check (the members that `lock` fills from the
+  // criteria and the build plan), and with the sha256 of each listed file from the working
+  // folder, so that it is the same before and after freeze and lock, and the findings of a text
+  // or a file with no hash.
   function lockSha(io, text) {
     const { lockType, fill } = lib.lockReader;
     let data;
@@ -232,6 +233,8 @@ module.exports = (lib) => {
     const { problems } = fill(io, lockType(io), data, 'step end', 'end the step again');
     if (isObject(data)) {
       delete data.commit;
+      delete data.build_plan;
+      delete data.step_manifest;
       if (isObject(data.criteria)) delete data.criteria[lib.CRITERIA_HASHES];
       if (Array.isArray(data.checks)) {
         for (const check of data.checks.filter(isObject)) {
@@ -482,7 +485,9 @@ module.exports = (lib) => {
     point,
     // The build plan of the point: from the folder of --artifacts, or of qory.start_artifacts
     // in the inputs.json of --inputs, as lib/start.cjs reads it.
-    pin: (io, { inputs, artifacts }) =>
-      starts.planIo(io, artifacts, starts.readStart(io.cwd, inputs, io.env)),
+    pin: (io, { inputs, artifacts }) => {
+      starts.startOnly(io, inputs, 'step begin');
+      return starts.planIo(io, artifacts, starts.readStart(io.cwd, inputs, io.env));
+    },
   };
 };

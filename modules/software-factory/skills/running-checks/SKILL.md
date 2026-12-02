@@ -54,6 +54,16 @@ Both start members are required: with `--inputs`, a file without `qory.start_com
 `qory.start_artifacts` exits 3 ("inputs.json has no member qory.start_commits, which qory
 writes").
 
+qory writes the same bytes to `$QORY_HARNESS_HOME/inputs.json`. In a run, `run locked`, also
+with `--second-run`, reads the inputs only from that copy. Its `--inputs` must be that file
+or a file with its bytes; any other file exits 3 ("Leave out --inputs, or give it
+$QORY_HARNESS_HOME/inputs.json or a file with its bytes."). With an empty
+`qory.start_artifacts`, its `--artifacts` must be the artifact folder of the session. When
+the copy is missing, is a link or is no regular file, the call exits 3 ("Run run locked in
+a run that Qory Apiary dispatched: this run has no inputs from Qory Apiary."). qory writes
+the copy for every run, a run that a person starts too, whose `qory.start_artifacts` is
+`""`.
+
 `--artifacts <folder>` is the folder of the pulled build plans, for a call with no
 `--inputs`; qory's push step gives both. In a run, give none, as `--inputs` has the folder.
 `--plan` checks against the Files of every deliverable.
@@ -120,9 +130,11 @@ the section "Diff and probe".
    `run types`, `run build` and `run targeted`, then `freeze <step>`.
 4. A reviewer runs `diff --from <commit>`, with the commit that the session passes, and
    reads the file whose path the line prints.
-5. A reviewer that proves a planted fault writes the patch to a file in the artifact
-   folder, then runs `probe <patch> targeted <path>`.
-6. In Build, the session runs `run locked` beside `lock --verify`, as an early warning.
+5. `probe <patch> targeted <path>` proves a planted fault, with the patch in a file in the
+   artifact folder. It runs only outside a review session: in a review session, such as
+   `review-changes` of Build or `review-verification` of Verify, `probe` exits 3 and runs
+   nothing, as `run targeted` does.
+6. In Build, the session runs `run locked`, as an early warning.
 
 The full suite runs after the session, started by qory; a red or missing result reaches the
 next session as a finding.
@@ -157,12 +169,69 @@ the path of a locked file.
    of the build plan anew, with 1 test or more, none skipped or failed. Every other result
    is red, as for `run targeted`.
 4. One record lists every check of the call, with its state, exit and counts.
+5. `run locked --second-run`, which Verify runs after `run locked`, compares every locked
+   check with its run in a copy of the checkout. A check folder is the folder of a locked
+   file, with each folder below it. In Build the top folder of a repository is never one;
+   in Verify a locked file at the top folder makes it one, as qory then puts back the whole
+   repository. In the copy,
+   each file of a check folder that the change adds, changes or deletes is as on its base
+   commit: the lock's `commit`, or, for a further repository, its start commit in Build
+   and its commit of `put_back.base` in the step manifest of the lock in Verify. The locked
+   files and each file of `put_back.keep` in the step manifest of the lock, the Files
+   cells of the build-plan version that the lock records, stay as the change has them, and
+   an untracked file of a check folder is left out. A check whose result differs between
+   the two runs, a binary file that the change adds or changes in a check folder, a file
+   beside the checks that the review copy lacks (`unread`), and a `.gitattributes` or
+   `.gitmodules` file that changes how git writes the copy, make its criterion not met in
+   the matrix.
 
 You cannot change a locked check or its command: fix the code, or report to a member when
 the line starts with "Report to a member". `run locked` reads the lock from a store that
 the agent can change, so its result is an early warning, as the result of `lock --verify`
-is in Build. Verify runs the locked checks that bind, on the clean checkout of the
-submitted commit.
+is in Build. In Verify, qory runs the locked checks that bind, and their second run in the
+copy, in step containers before the session, and writes the results to the folder in
+`qory.step_results` of the input file. There `run locked` and `run locked --second-run` run
+no check: they judge those results, and the hashes of the locked files before and after each
+check come from qory. The change wrote the checkout: a file there can make the call red or
+its record unclean, and no file there makes a check green. A check that ran past the minutes
+that the lock gives its step gets "Make the code that the locked check of ac-1 runs faster,
+or report to a member." In Verify, both calls read no build plan: the Result file of each
+check is the one of its step in the step manifest of the lock. They read the lock version
+that `source.json` of the step results names, and stop when its bytes have another SHA-256
+than `source.json` lists. A Result file that the commit under review has is red with `Remove
+"out/junit.xml" from the commit: the locked checks write it.`, because its bytes show no run
+of the check, and so is a committed link on a folder of its path. A git fault in that
+look-up, a failed `git ls-tree` or a further repository whose HEAD git cannot read, is red
+with no result: "Report to a member: git failed on the commit under review for the locked
+check of ac-1." So is a step whose `repository` has no locked file, or a Result file below
+`.qory/repositories/` in no repository of a locked file: "Report to a member: the locked
+check of ac-1 runs in a repository with no locked file." In a review session, whose input
+file or file of `--inputs` has the object `qory.review_session`, every other kind of `run`
+exits 3 with its kind in "Run lint in Build: a review session runs no command
+from the checkout.", and `probe` with "Run probe in Build: a review session runs no command
+from the checkout." `run locked` then reads only the `inputs.json` of the harness home that
+`checks.cjs` starts from, and exits 3 without it.
+
+In a later round of a workflow that `branch-commits.json` of `running-a-software-workflow`
+lists, such as `write-acceptance-checks`, the checkout can have Build's commits: its start
+commit differs from the commit where the work branch was cut. Then, after the stops of a
+review session, `run targeted` and `probe` exit 3 with "Write each check with "not_run":
+"branch-commits", and run none: Verify runs each check first.", `run lint`, `run types` and
+`run build` with the kind of the call in "Run no lint on this checkout: Verify runs the
+locked checks first.", and `run locked` with "Run no check on this checkout: Verify runs the
+locked checks first.". `probe` then ends with "Checked nothing: the rule for Build's commits
+stops probe.". `preflight`, `demo run`, `film` and `film pages` start the `serve` command of
+the build plan, so they stop in the same order, with the verb of the call: in a review
+session with "Run preflight in Build: a review session runs no command from the checkout.",
+for `film` and `film pages` "Run film in capture-demos: a review session runs no command
+from the checkout.", and then with "Run no preflight on this checkout: Verify runs the
+locked checks first.". `capture-demos` is not on the list, and its `preflight` and `film`
+run off the base. A `qory.workflow` with no `name` puts every workflow under the rule, and
+in Verify, off the base, each of these verbs then exits 3 with its name in the line, such as
+"Run Verify on a qory that sets qory.workflow.name: the rule for Build's commits stops run
+locked." A review session with no
+`qory.step_results` ends `run locked` on "Run Verify on a qory that runs the locked checks
+before the session." first.
 
 ## Preflight
 

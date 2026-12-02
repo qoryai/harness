@@ -10,7 +10,16 @@
 // the tool guard passes to writable for the file. folder, which a type may leave
 // out, returns the line, or the lines, that refuse dir as the working folder, or null.
 // env is the environment of the call, and verb is `lock`, `lock --verify` or `step end`, as a
-// line of the type shows it.
+// line of the type shows it. A type may also have record(data, folder, io), which sets the
+// members of data that the lock records from folder, the artifact folder of the draft, after
+// fill and before lock writes it, and verify(data, store, io), which returns the findings of
+// lock --verify on those members against store, the folder of the pulled lock: each a line or
+// a list of lines.
+// gate(data, folder, io), which a type may leave out, returns the findings of lock on a draft
+// that passed its check, each a line or a list of lines: with any, lock pushes nothing.
+// source(io, verb), which a type may leave out, returns null, or { version, sha256 }: the
+// version of the type that qory ran before the session, and the SHA-256 of its main file,
+// which a read with pinned set reads in its place (readPinned).
 //
 // lock <file> fills entry.sha256 of each listed file from the working folder, calls fill of the
 // type with the parsed draft, the artifact folder and io, whose inputs is the path of
@@ -33,6 +42,7 @@ const {
 } = require('../lib/base.cjs');
 const { Context } = require('../lib/context.cjs');
 const { checkFiles } = require('../lib/drafts.cjs');
+const { runId } = require('../lib/run-id.cjs');
 
 // A SHA-256 as the lock lists it, and a version number of --version.
 const HASH = /^[0-9a-f]{64}$/;
@@ -40,6 +50,9 @@ const VERSION = /^[1-9][0-9]{0,8}$/;
 
 // The bytes that one read of a listed file takes, so that a large file needs no large buffer.
 const CHUNK = 1024 * 1024;
+
+// The most bytes of a main file of a version that readPinned reads.
+const MAX_PINNED = 16 * 1024 * 1024;
 
 // The milliseconds that one call of qory may take, as end allows its verdict.
 const QORY_TIME = 100000;
@@ -106,7 +119,7 @@ const PROBLEM_LINES = 5;
 // for verb, `lock`, `lock --verify` or `step end`. A problem that is not a list of 1 to
 // PROBLEM_LINES lines is a defect of def: it exits 3.
 function filesOf(io, def, data, verb) {
-  const files = def.lock.files(data, io.env || {}, verb);
+  const files = def.lock.files(data, io.env || {}, verb, io);
   if (!Array.isArray(files) || !files.every((file) => isObject(file) &&
     typeof file.folder === 'string' && typeof file.path === 'string' && isObject(file.entry))) {
     return null;
@@ -337,13 +350,21 @@ function lockFile(io, def, draft) {
       `Locked nothing: ${plural(problems.length, 'finding')} on the listed files.`);
     return 1;
   }
+  // fill first: what record derives, such as a step manifest, reads the filled members.
   if (typeof def.lock.fill === 'function') def.lock.fill(data, root, io);
+  if (typeof def.lock.record === 'function') def.lock.record(data, root, io);
   writeJson(draft, data);
   const checked = checkFiles('check', root, def, [draft], io.home, io.plugin, root, null,
     { phraseFiles: io.registry().phraseFiles, workingFolder: path.resolve(io.cwd),
       inputs: io.inputs, env: io.env });
   if (checked.findings.length) {
     io.print(checked.findings, `Locked nothing: ${checked.last}`);
+    return 1;
+  }
+  const gated = typeof def.lock.gate === 'function' ? def.lock.gate(data, root, io) : [];
+  if (gated.length) {
+    printFindings(io, gated, 'lock again',
+      `Locked nothing: ${plural(gated.length, 'finding')} on the draft.`);
     return 1;
   }
   const ran = qory(io, ['artifact', 'push', def.type, draft]);
@@ -369,10 +390,7 @@ function lockFile(io, def, draft) {
 // a person approved, so a withdrawal never reads as no lock, and an agent that withdraws it
 // verifies nothing.
 function counted(context, def, number) {
-  if (context.withdrawn(def.type)) {
-    throw new Missing(`Report to a member: ${def.type} was withdrawn, so the locked checks ` +
-      'cannot be verified.');
-  }
+  notWithdrawn(context, def);
   const artifact = context.index.artifacts.find((one) => one.type === def.type &&
     (one.name || 'main') === 'main');
   const versions = artifact ? artifact.versions : [];
@@ -395,6 +413,15 @@ function counted(context, def, number) {
       `${number} is older.`);
   }
   return chosen;
+}
+
+// notWithdrawn exits 3, with the line for a member, when the index of context lists def as
+// withdrawn.
+function notWithdrawn(context, def) {
+  if (context.withdrawn(def.type)) {
+    throw new Missing(`Report to a member: ${def.type} was withdrawn, so the locked checks ` +
+      'cannot be verified.');
+  }
 }
 
 // approvedOnly throws Missing, as counted does, when number is not the version that
@@ -438,18 +465,129 @@ function repulled(context, def, chosen, id) {
   return version;
 }
 
+// sha256Of returns the SHA-256 of bytes in lower-case hexadecimal digits.
+const sha256Of = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
+
+// gate exits 3, as readLock does, when number is no version of def that counts and that a
+// member approved, as the index.json of a pull in a run, or of the artifact folder outside a
+// run, lists it.
+function gate(io, def, number, verb) {
+  const context = indexOf(io, def, verb);
+  counted(context, def, number);
+  approvedOnly(context, def, number);
+}
+
+// indexOf returns the Context of the index.json of a pull of def in a run, or of the artifact
+// folder outside a run, as runId of lib/run-id.cjs reads the run. A failed pull, and a folder
+// with no index.json, exit 3 with the fix to run verb again.
+function indexOf(io, def, verb) {
+  const store = runId(io, verbName(verb)) ? pull(io, def.type, null, verb)
+    : artifactFolder(io);
+  const context = new Context(store, 'check', io.home);
+  if (!context.index) {
+    throw new Missing(`Run \`qory artifact pull\`, then ${verb} again.\n${store} has no ` +
+      'index.json.');
+  }
+  return context;
+}
+
+// sourceGate exits 3, with the line for a member, when the index.json that indexOf reads lists
+// def as withdrawn, or lists chosen, the version that qory ran, as no version, as a version
+// that a cancelled run wrote, or as a withdrawal: the rules of counted on a version. It skips
+// the rule of counted on an older version, because qory picks the version by the pin rule.
+function sourceGate(io, def, chosen, verb) {
+  const context = indexOf(io, def, verb);
+  notWithdrawn(context, def);
+  const artifact = context.index.artifacts.find((one) => one.type === def.type &&
+    (one.name || 'main') === 'main');
+  const version = artifact ? artifact.versions.find((one) => one.number === chosen) : null;
+  const what = `${def.type} version ${chosen}`;
+  if (!version) {
+    throw new Missing(`Report to a member: qory ran ${what}, and index.json lists no such ` +
+      'version.');
+  }
+  if (version.cancelled === true) {
+    throw new Missing(`Report to a member: qory ran ${what}, which a cancelled run wrote.`,
+      ['A version that a cancelled run wrote counts for nothing, so its checks cannot be ' +
+        'verified.']);
+  }
+  if (version.withdrawn === true) {
+    throw new Missing(`Report to a member: qory ran ${what}, which is a withdrawal.`,
+      ['A withdrawal has no locked files, so no check can be verified against it.']);
+  }
+}
+
+// readPinned reads, for verb, version source.version of def, which qory ran before the
+// session, as source(io, verb) of the type returns it: from the artifact folder, or from a pull
+// of that version when the folder lacks its main file or has other bytes there. The bytes of
+// that file must have source.sha256: they are the bytes that it parses. number, the version
+// that the call was given, or null, passes the gates of readLock first and must be
+// source.version. With no number, sourceGate checks source.version. It returns what readLock
+// returns. A fault exits 3: a call again reads the same version, so each line but that of a
+// failed pull sends the session to a member.
+function readPinned(io, def, number, verb, source) {
+  const chosen = source.version;
+  const what = `${def.type} version ${chosen}`;
+  if (number === null) {
+    sourceGate(io, def, chosen, verb);
+  } else {
+    gate(io, def, number, verb);
+    if (number !== chosen) {
+      throw new Missing(`Report to a member: qory ran ${what}, and ` +
+        `${verbName(verb)} was given version ${number}.`,
+      [`The results of the session are of version ${chosen}, so version ${number} cannot be ` +
+        'checked against them.']);
+    }
+  }
+  const at = (store) => fileBytes(store, path.join(def.type, 'main', `v${chosen}`, def.main),
+    MAX_PINNED);
+  let store = artifactFolder(io);
+  let bytes = at(store);
+  if (!bytes || sha256Of(bytes) !== source.sha256) {
+    store = pull(io, def.type, chosen, verb);
+    bytes = at(store);
+  }
+  if (!bytes) {
+    throw new Missing(`Report to a member: the pull of ${what} has no ${def.main}.`,
+      [`qory ran ${what}, and the pull has no regular file ${def.main} of at most ` +
+      `${MAX_PINNED / 1024 / 1024} MiB.`]);
+  }
+  const sha256 = sha256Of(bytes);
+  if (sha256 !== source.sha256) {
+    throw new Missing(`Report to a member: ${what} differs from the version that qory ran.`,
+      [`The pulled ${def.main} has the SHA-256 ${sha256.slice(0, 12)}, and qory ran one with ` +
+      `${source.sha256.slice(0, 12)}.`]);
+  }
+  const data = parseJson(bytes.toString('utf8'), def.main);
+  const files = filesOf(io, def, data, 'lock --verify');
+  if (!files || !files.length || !files.every((one) => HASH.test(one.entry.sha256 || ''))) {
+    throw new Missing(`Report to a member: ${what} lists a file with no SHA-256.`);
+  }
+  return { version: { number: chosen }, what, number: chosen, data, files, store };
+}
+
+// verbName returns the command of verb in a line: lock --verify for verify, else verb.
+const verbName = (verb) => (verb === 'verify' ? 'lock --verify' : verb);
+
 // readLock reads the version of def that counts, or version number, for verb, a word of the
-// lines, such as `verify` or `run the locked checks`. In a run, it pulls index.json and that
+// lines, such as `verify` or `run the locked checks`. In a run, as runId of lib/run-id.cjs
+// reads it from the harness home, never from QORY_RUN_ID, it pulls index.json and that
 // version first, so a store that an agent changed before the call counts for nothing. The
 // agent can still change the store during the call, so a check that reads it warns early;
 // the verify of a later run on another machine, as Verify runs it, is the one that binds.
 // It returns { version: null } when no version counts; { what, differs: true } when the
-// stored lock file differs from index.json; else { what, number, data, files }, with data
-// the parsed lock and files its listed files, each with a SHA-256. Any other fault exits 3.
+// stored lock file differs from index.json; else { what, number, data, files, store }, with
+// data the parsed lock, files its listed files, each with a SHA-256, and store the folder it
+// was read from. Any other fault exits 3.
 // checks.cjs lock --verify and the locked checks of another module read the lock with it.
-function readLock(io, def, number, verb = 'verify') {
-  const inRun = Boolean(io.env && io.env.QORY_RUN_ID);
-  let store = inRun ? pull(io, def.type, null) : artifactFolder(io);
+// With pinned set, and source of the type returning a version, it reads that version instead
+// (readPinned); else, and outside a type with source, it reads as above.
+function readLock(io, def, number, verb = 'verify', { pinned = false } = {}) {
+  const source = pinned && typeof def.lock.source === 'function' ? def.lock.source(io, verb)
+    : null;
+  if (source) return readPinned(io, def, number, verb, source);
+  const inRun = Boolean(runId(io, verbName(verb)));
+  let store = inRun ? pull(io, def.type, null, verb) : artifactFolder(io);
   let context = new Context(store, 'check', io.home);
   if (!context.index) {
     throw new Missing(`Run \`qory artifact pull\`, then ${verb} again.\n${store} has no ` +
@@ -460,7 +598,7 @@ function readLock(io, def, number, verb = 'verify') {
   if (number !== null) approvedOnly(context, def, number);
   const { number: chosen, id } = version;
   if (inRun) {
-    store = pull(io, def.type, chosen);
+    store = pull(io, def.type, chosen, verb);
     context = new Context(store, 'check', io.home);
     version = repulled(context, def, chosen, id);
   }
@@ -483,13 +621,13 @@ function readLock(io, def, number, verb = 'verify') {
   if (!files || !files.length || !files.every((one) => HASH.test(one.entry.sha256 || ''))) {
     throw new Missing(`Pull ${what} again: the stored lock lists a file with no SHA-256.`);
   }
-  return { version, what, number: chosen, data, files };
+  return { version, what, number: chosen, data, files, store };
 }
 
 // verifyLock verifies the listed files of the version of def that counts, or of version
 // number, as readLock reads it.
 function verifyLock(io, def, number) {
-  const lock = readLock(io, def, number);
+  const lock = readLock(io, def, number, 'verify', { pinned: true });
   if (!lock.version) {
     io.print([], `Verified nothing: index.json lists no ${def.type} version that counts.`);
     return 0;
@@ -500,7 +638,11 @@ function verifyLock(io, def, number) {
       `Verified nothing: the stored ${what} is not the version in index.json.`);
     return 1;
   }
-  const problems = changedFiles(io, def, lock, 'verify again');
+  // The findings on the listed files come first: a changed file is the cause to fix first.
+  const changed = changedFiles(io, def, lock, 'verify again');
+  const recorded = typeof def.lock.verify === 'function'
+    ? def.lock.verify(lock.data, lock.store, io) : [];
+  const problems = [...changed, ...recorded];
   printFindings(io, problems, 'verify again', `Verified ${what}: ` +
     `${plural(files.length, 'locked file')}, ${plural(problems.length, 'finding')}.`);
   return problems.length ? 1 : 0;
