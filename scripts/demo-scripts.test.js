@@ -564,6 +564,20 @@ test('demo write builds the title, the expected results and the evidence from th
   assert.equal(checked.status, 0, checked.out);
 });
 
+test('demo write hashes the bytes of a scenarios file with CRLF line ends', () => {
+  // index.json lists the hash of the bytes of a file, so the read text, with LF line ends,
+  // gives another hash.
+  const crlf = SCENARIOS.replace(/\n/g, '\r\n');
+  const root = artifacts(crlf);
+  actions(root, 'scenario-1', ONE);
+  assert.equal(call(root, ['demo', 'write', 'scenario-1']).status, 0);
+  const script = JSON.parse(fs.readFileSync(path.join(root, '.demo/scenario-1.json'), 'utf8'));
+  const hash = (text) => crypto.createHash('sha256').update(text).digest('hex');
+  assert.equal(script.source.sha256, hash(crlf));
+  assert.notEqual(hash(crlf), hash(SCENARIOS));
+  assert.equal(script.title, 'Read the new hours');
+});
+
 test('demo write types no title: a title in the actions file is a fault', () => {
   const root = artifacts();
   actions(root, 'scenario-2', { ...TWO, title: 'Another title' });

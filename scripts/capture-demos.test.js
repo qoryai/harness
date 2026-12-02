@@ -1265,6 +1265,33 @@ test('push check of demo-script: a changed frozen script needs the next step in 
   assert.equal(pushing(ledgered(other), changed).status, 1);
 });
 
+test('push check of demo-script: a script with the hash of the approved scenarios keeps the ' +
+  'ledger rule', () => {
+  // The push store has version 2 of the demo scenarios, which renames scenario-2, and not the
+  // approved version 1. The script has the hash of version 1, so the check compares no title.
+  const root = ledgered([done('script:scenario-2',
+    JSON.stringify(scriptTwo('text=Delayed order')))]);
+  const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+  const scenarios = index.artifacts.find((one) => one.type === 'demo-scenarios');
+  scenarios.versions[0].files = [{ filename: 'demo-scenarios.md', sha256: sha256(SCENARIOS) }];
+  scenarios.versions.push({ id: 'av_demo-scenarios_main_2', number: 2 });
+  scenarios.newest_version = 2;
+  fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
+  fs.mkdirSync(path.join(root, 'demo-scenarios', 'main', 'v2'));
+  fs.writeFileSync(path.join(root, 'demo-scenarios', 'main', 'v2', 'demo-scenarios.md'),
+    SCENARIOS.replace('scenario-2: Read the closed day', 'scenario-2: Read the day'));
+  fs.rmSync(path.join(root, 'demo-scenarios', 'main', 'v1'), { recursive: true });
+  const refused = pushing(root, { ...scriptTwo('text=Delayed order reply'),
+    source: { version: 1, sha256: sha256(SCENARIOS) } });
+  assert.equal(refused.status, 1, refused.out);
+  // The ledger finding is the one finding: the title of version 2 is not compared.
+  assert.match(refused.err, /; 1 finding\.$/m);
+  assert.deepEqual(refused.out.split('\n').filter(Boolean), [
+    'Run the step script:scenario-2#2, then push scenario-2.json again.',
+    '  scenario-2.json has another sha256 than the done step script:scenario-2, and the build ' +
+      'ledger has no step script:scenario-2#2.']);
+});
+
 // The qory stub of step begin, with a store: a push of build-ledger runs its push check in the
 // store and stores the version, and a pull copies build-ledger and index.json into ARTIFACTS.
 const PUSH = path.join(SKILL, 'workflow-checks.cjs');
