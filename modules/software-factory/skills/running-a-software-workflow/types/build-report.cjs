@@ -30,7 +30,7 @@ module.exports = (lib) => {
     if (context.mode !== 'check' || context.offline || !context.workingFolder) return;
     const person = Boolean(context.inputs) && personRun(context.inputs);
     const inputs = person ? null : context.inputs;
-    const data = gatherReport({ context, cwd: context.workingFolder, env: process.env,
+    const data = gatherReport({ context, cwd: context.workingFolder, env: context.env,
       inputs, kinds: registryOf(context.plugin).finding_kinds });
     if (!data) {
       run.tell('The tables of the report were not checked: the artifact folder has no ' +

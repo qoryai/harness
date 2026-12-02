@@ -26,6 +26,7 @@ const path = require('node:path');
 const git = require('../lib/git.cjs');
 const { KEY, MOST, limits, takeInputs, takeValue } = require('../lib/limits.cjs');
 const { setting } = require('../lib/repository-settings.cjs');
+const runLists = require('../lib/run-lists.cjs');
 const secrets = require('../lib/secrets.cjs');
 const { ARTIFACTS_USAGE } = require('../lib/start.cjs');
 const { INPUTS_USAGE, isPath } = require('./run.cjs');
@@ -263,6 +264,8 @@ module.exports = (lib) => {
       const env = Object.fromEntries(Object.entries(io.env || {})
         .filter(([name]) => !name.startsWith('GIT_')));
       env.GIT_CEILING_DIRECTORIES = temporary;
+      // The runs read the lists of the run with this copy, from the home of io.env.
+      runLists.bindHome(env, runLists.boundHome(io.env));
       // Both runs share one limit, as the first run and the reruns of run targeted do.
       const minutes = limit.minutes.targeted_checks;
       const deadline = Date.now() + minutes * (io.minuteMs || 60000);

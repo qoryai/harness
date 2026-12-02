@@ -409,7 +409,7 @@ module.exports = (lib) => {
     if (!isDeepStrictEqual(bare(doc), bare(data))) return false;
     const plan = context.mode === 'check' && !context.offline
       ? draftPlan({ cwd: context.workingFolder || process.cwd(),
-        inputs: context.inputs || undefined, env: context.env || process.env,
+        inputs: context.inputs || undefined, env: context.env,
         folder: context.root })
       : context.newest('build-plan', 'build-plan.md');
     const targeted = plan ? lib.commandsOf(plan.text).targeted : null;
@@ -419,8 +419,7 @@ module.exports = (lib) => {
       const built = isObject(check) ? lockedCommand(targeted && targeted.command, check.path)
         : null;
       return built !== null && check.command === built;
-    }) && sameManifest(data, doc, plan, context.env || process.env,
-      context.workingFolder || process.cwd());
+    }) && sameManifest(data, doc, plan, context.env, context.workingFolder || process.cwd());
   }
 
   // tests finds each check of a criterion that criteria version /criteria/version does not

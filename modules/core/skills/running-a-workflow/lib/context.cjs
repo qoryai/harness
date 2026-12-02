@@ -42,7 +42,7 @@ class Context {
     this.spawn = null;
     // The folder of the read-only clone of the pushed work, the value of push --clone, or null.
     this.clone = null;
-    // The environment of the call, or null for that of the process.
+    // The environment of the check, from which a check of a type reads the key shapes.
     this.env = null;
     this.extensionsRead = null;
     this.destinationsRead = undefined;

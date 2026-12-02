@@ -215,7 +215,7 @@ module.exports = (lib) => {
     if (context.offline) return null;
     if (!context.moduleOffers) {
       const files = context.mode === 'check' && context.workingFolder
-        ? trackedFiles(context.workingFolder, process.env) : null;
+        ? trackedFiles(context.workingFolder, context.env) : null;
       const settings = context.extensions()['software-factory'];
       context.moduleOffers = { byKind: offers(moduleRows(context.plugin), files),
         chosen: picks(settings === undefined ? {} : settings) };
