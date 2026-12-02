@@ -148,7 +148,14 @@ each other member starts only when a path of the change matches its paths.
    Write those paths, one per line, to `<folder>/.notes/changed-files.txt`, which is
    `<paths>`. When the diff cannot be read, end as "Failures" lists, with "The review of
    the change did not start, because its diff could not be read."
-2. Run `<skill folder>/checks.cjs panel --names "${qory:agents/reviewers}" --files <paths>`,
+2. Run `<skill folder>/checks.cjs screens --inputs <inputs> --files <paths>`. It prints a
+   line "needs a demo criterion for a screen change: <path>" for each screen file of the
+   change that no demo criterion covers. With 0, go on. With 1, keep each line that starts
+   with `needs a demo criterion for a screen change: `, and pass those lines, unchanged, to
+   `acceptance-reviewer` after the path of the input file when step 3 starts it: they are
+   the one thing that a reviewer gets besides that path. With 2 or 3, end as "Failures"
+   lists for the checks script.
+3. Run `<skill folder>/checks.cjs panel --names "${qory:agents/reviewers}" --files <paths>`,
    with `<previous>` at the end. A member with an open finding in the file of `<previous>`
    starts, also when no path of the change matches its paths. Start each member of a
    `Start:` line in turn, each in the foreground. When panel prints a line "Run panel again

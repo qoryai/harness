@@ -2657,7 +2657,7 @@ tool's error. The first line of each reason starts with what to do. The guard de
   as `python3 -c`, `node -e`, `tar -C` or `unzip -d`, is denied when it runs in the home or
   contains a path that reaches it, outside that working folder. The checks script passes
   with a verb that a review session runs (`resume`, `lock --verify`, `panel`,
-  `findings round`, `check points` and `run locked`), and so does a run of a file of the
+  `findings round`, `check points`, `run locked` and `screens`), and so does a run of a file of the
   home, as `node <home>/tool.cjs a b`, in a call with no other word that reaches the home
   and no quotes, parentheses or `$`. A redirect or a chained command with a path of the home
   is still denied after such a verb. The other verbs of `workflow-verify-a-ticket`
@@ -4552,11 +4552,13 @@ replacement is a check of the list against the group in `findings round`.
   `code-reviewer` reports the bug behind such a failing test. Only `acceptance-reviewer`
   reports a criterion that the change does not meet; it also reports a planned change that
   is not in the diff, a changed path that no Files cell of the build plan lists, and work
-  that no rule of the spec requires. With no live `Demo:` criterion, it reports each file
-  whose lines change what a person sees on a screen as `blocking`, with the point "The
-  change alters a screen that the acceptance criteria plan no demo for: <path>." The
-  reviewer runs no command, so it judges by the lines of the diff, not by the surface rules
-  that `checks.cjs screens` reads. It reads the acceptance criteria, the spec and the
+  that no rule of the spec requires. The session runs `checks.cjs screens --inputs <inputs>
+  --files <paths>` before it starts the reviewers, and passes each line "needs a demo
+  criterion for a screen change: <path>" to `acceptance-reviewer`, after the path of the
+  input file. The reviewer reports each such line as `blocking`, with a `failing check`
+  proof and the point "The change alters a screen that the acceptance criteria plan no demo
+  for: <path>." It does not judge from the diff whether a screen changed: the script
+  decides, as in Build. It reads the acceptance criteria, the spec and the
   build plan from the folder of `qory.start_artifacts`, each at the `newest_version` of its
   entry `main`, or of its one entry, in `index.json`, with withdrawn entries left out. A bug
   that also breaks a criterion gets two findings: the cause from `code-reviewer`, and the
@@ -5749,10 +5751,11 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   never makes it exit 1. It exits 3 when `--inputs`, `--files`, the draft, the build plan or
   the criteria cannot be read, when a Files cell is not a list of paths, when the table of
   `## Deliverables` of the draft has no row, and when the session has no harness home, and
-  2 on wrong arguments. It writes no file. No skill of the
-  harness has a step that runs it. `software-developer` and `software-debugger` report its
-  line "needs a demo criterion for a screen change: <path>" as their `Blocked:` line for
-  the finding of the acceptance review on such a screen change.
+  2 on wrong arguments. It writes no file. The session of
+  `review-changes` runs it with `--files`, and the acceptance review reports each of its
+  lines on a screen file as a `blocking` finding. `software-developer` and
+  `software-debugger` report that line, "needs a demo criterion for a screen change:
+  <path>", as their `Blocked:` line for such a finding.
 - `matrix --version <N>`: writes the draft `verification.json` of Verify, and
   `.reports/matrix-record.json`, to the artifact folder, so that no agent types a state. It
   exits 3 when `QORY_RUN_ID` is not set, because nothing can be pulled, and when the

@@ -94,13 +94,14 @@ or closes them counts as no report.
    claim in them that the diff or the records of the run do not show.
 7. A criterion whose `check` is `Demo: <title>`: check its code path only. The Verify stage
    runs the demo.
-8. A screen change with no demo. When no live criterion has a `check` that starts with
-   `Demo: `, find each file of the change whose lines change what a person sees on a screen
-   of the product, such as a text, a field or a button. Judge by the lines of the diff, not
-   by the name or the kind of the file. The acceptance criteria plan no demo for that
-   screen, so no member approved a demo of the change.
-9. A change that meets every criterion, builds every deliverable and changes no screen of
-   step 8 gets an empty `findings` list. Write no finding to show that you reviewed.
+8. Screen files with no demo criterion: each line of your prompt that starts with `needs a
+   demo criterion for a screen change: `. The session of `review-changes` copies those
+   lines from `checks.cjs screens`, and the path after the colon is a screen file of the
+   change that no demo criterion covers. Do not judge from the diff whether a screen
+   changed: with no such line, as in a session that qory starts for this review alone,
+   write no finding of this step.
+9. A change that meets every criterion and builds every deliverable, with no line of step
+   8, gets an empty `findings` list. Write no finding to show that you reviewed.
 
 ## Blocking in this area
 
@@ -112,17 +113,16 @@ These lists sort the kinds of finding of this area under the definition of `bloc
   `failing check` when `output_tail` of `suite_result` shows a test of the criterion fail.
   A red locked check needs no finding, because qory writes it. Also a deliverable of step 3
   whose change is missing, when a criterion of its Criteria cell is not met.
-- `blocking`: a screen change of step 8. A member approves each change of a screen as a
-  `Demo:` criterion, so a screen that changes with none differs from the approved
-  acceptance criteria, and counts as a broken acceptance criterion. Write one finding per
-  file, with its path as `file`. The proof is a `failing input`: the path, the lines of the
-  diff that change what a person sees, and the version of the acceptance criteria, in which
-  no live criterion has a `check` that starts with `Demo: `. The `point` is "The change
-  alters a screen that the acceptance criteria plan no demo for: <path>." The `fix` is "The
-  acceptance criteria plan a demo of the screen in <path>, or the change leaves that screen
-  as it was." Only a member decides which of the two, so the writer of the fix changes no
-  file and reports `Blocked: needs a demo criterion for a screen change: <path>`, the line
-  that `checks.cjs screens` prints for a screen file.
+- `blocking`: a screen file of step 8, one finding per line, with its path as `file`. The
+  members approved no demo of that screen, so the change differs from the approved
+  acceptance criteria: a broken acceptance criterion. The script found it, not your
+  judgement, so the proof is a `failing check`: "failing check: `checks.cjs screens`
+  printed "needs a demo criterion for a screen change: <path>" for the paths of the
+  change." The `quote` is that line. The `point` is "The change alters a screen that the
+  acceptance criteria plan no demo for: <path>." The `fix` is "The acceptance criteria plan
+  a demo of the screen in <path>, or the change leaves that screen as it was." Only a
+  member decides which of the two, so the writer of the fix changes no file and reports
+  `Blocked: needs a demo criterion for a screen change: <path>`.
 - `non-blocking`: a deliverable of step 3 whose change is missing while its criteria are
   met; work of step 4, with a `broken rule` proof that quotes the spec, unless it also
   breaks a criterion; a path of step 5, with a `broken rule` proof that quotes the Files
@@ -137,8 +137,8 @@ These lists sort the kinds of finding of this area under the definition of `bloc
 - Each deliverable of the build plan has its change in the diff, or a finding.
 - Each behaviour that no rule of the spec requires has a finding.
 - Each changed path that no Files cell of the build plan lists has a finding.
-- With no live `Demo:` criterion, each file that changes what a person sees on a screen has
-  a `blocking` finding.
+- Each line of your prompt that starts with `needs a demo criterion for a screen change: `
+  has a `blocking` finding, and no other finding is about a screen with no demo.
 - No finding is about the cause of a bug in the code, a test or the test setup.
 - No finding is made up: a change that meets every criterion has an empty `findings` list.
 - Each open finding of this area in `previous_findings` is repeated with its `id` while it
