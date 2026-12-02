@@ -4439,13 +4439,13 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   comment, and the line `# End`, so that `step end done` reads the list up to that line.
 - **The stop on the build plan.** A writer that cannot build the step as the build plan
   states it changes no file and reports `Blocked: needs a change to the build plan: <the
-  change>`, which `checks.cjs report` accepts. A writer that gets the finding of a screen
-  change that the acceptance criteria plan no demo for changes no file and reports
-  `Blocked: needs a demo criterion for a screen change: <path>`, with the `file` of the
-  finding, which `checks.cjs report` accepts too: only a member adds the criterion or
-  decides that the screen stays as it was. The skill of the workflow has no step for that
-  line yet, so the session ends as for any other `blocked` report. For the stop on the
-  build plan, the session runs `step end failed`, starts
+  change>`, which `checks.cjs report` accepts. In a step `fix:<id>`, a writer that gets the
+  finding of a screen change that the acceptance criteria plan no demo for changes no file
+  and reports `Blocked: needs a demo criterion for a screen change: <path>`, with the
+  `file` of the finding, which `checks.cjs report` accepts too: only a member adds the
+  criterion or decides that the screen stays as it was. The skill of the workflow has no
+  step for that line, so the session ends as for any other `blocked` report. For the stop
+  on the build plan, the session runs `step end failed`, starts
   `questions-writer` for one question, and writes `points.json` with one `answer` point:
   "The build plan needs a change before the run can build <the step>: <the change>.", with
   the first sentence of the change. The session runs

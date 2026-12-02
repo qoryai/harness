@@ -83,8 +83,8 @@ page.
 - If the step cannot be built as the build plan states it, such as a change that needs a
   path that no Files cell of the step lists, change no file, and report
   `Blocked: needs a change to the build plan: <the change>`.
-- If the finding to fix is a screen change that the acceptance criteria plan no demo for,
-  and the finding is true, change no file, and report
+- In a step `fix:<id>`, if the finding to fix is a screen change that the acceptance
+  criteria plan no demo for, and the finding is true, change no file, and report
   `Blocked: needs a demo criterion for a screen change: <path>`, with the `file` of the
   finding as `<path>`. Only a member adds the criterion or decides that the screen stays as
   it was.

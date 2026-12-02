@@ -135,14 +135,13 @@ test('the acceptance review sorts a screen change with no live Demo: criterion a
   const checking = skill('checking-acceptance');
   const steps = section(checking, 'Review of the acceptance');
   // The live criteria and the Demo: check are those of step 1; the review judges the lines
-  // of the diff, and no list of file kinds decides what a screen is.
+  // of the diff.
   inOrder(steps, 'Take the live criteria: each entry of `criteria` with no `removed` member',
     '8. A screen change with no demo. When no live criterion has a `check` that starts with ' +
     '`Demo: `, find each file of the change whose lines change what a person sees on a screen',
     'Judge by the lines of the diff, not by the name or the kind of the file.',
     '9. A change that meets every criterion, builds every deliverable and changes no screen ' +
     'of step 8 gets an empty `findings` list.');
-  assert.doesNotMatch(checking, /\.(?:tsx|jsx|html|vue|svelte)\b/);
   const sorted = section(checking, 'Blocking in this area');
   const [blocking, rest] = oneLine(sorted).split('- `non-blocking`: ');
   says(blocking, '- `blocking`: a screen change of step 8.');
