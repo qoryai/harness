@@ -19,15 +19,20 @@
 
 module.exports = (lib) => {
   const {
-    ESCALATION, NO_DRAFT, chooseLine, cut, escalationTitle, fastTitles, gatherReport, headings,
-    markdownText, registryOf, renderReport, same, sectionTitles, splitReport, whyHeading,
+    NO_DRAFT, chooseLine, cut, escalationTitle, gatherReport, headings, lines, markdownText,
+    registryOf, renderReport, same, sectionTitles, sections, splitReport, whyHeading,
   } = lib;
 
   const FILE = 'build-report.md';
-  // The sections of the standard track. fastTitles of lib/report-build.cjs has those of the
-  // fast track.
+  // The sections of the standard track (FULL), and those of the fast track (SHORT).
   const FULL = ['Summary', 'Steps', 'Review rounds', 'Replies', 'Checks', 'Counts',
     'Not run', 'Left out'];
+  // The heading of the first section of the fast track ends with the kind words, so a heading
+  // that starts with CHECKS stands for it.
+  const CHECKS = 'Checks that the change is ';
+  const SHORT = [CHECKS, 'Not run', 'Left out'];
+  // A fast-track session that escalated adds this section at the end.
+  const ESCALATION = 'Escalation';
 
   // rendered finds each section of the standard track whose raw text differs from the render
   // of the records. The rounds come from open-findings.json beside --inputs, so without it
@@ -91,14 +96,17 @@ module.exports = (lib) => {
     run.did('sections');
     // The fast track has text before its first ## heading, so only another form gets the
     // finding of sectionTitles for it.
-    const stands = fastTitles(md);
-    const titles = stands ? [] : sectionTitles(run, FILE, md).map((part) => part.title);
-    if (!stands && !same(titles, FULL)) {
+    const found = sections(lines(md), 2).slice(1).map((part) => part.title);
+    const stands = found.map((title, at) =>
+      (at === 0 && title.startsWith(CHECKS) ? CHECKS : title));
+    const fast = [SHORT, [...SHORT, ESCALATION]].some((form) => same(stands, form));
+    const titles = fast ? found : sectionTitles(run, FILE, md).map((part) => part.title);
+    if (!fast && !same(titles, FULL)) {
       run.find(`Give ${FILE} the sections of the standard track or of the fast track, in order.` +
         `\nIt has ${cut(headings(titles), 120)}.`);
     }
-    if (!stands && same(titles, FULL)) rendered(run);
-    if (stands && stands.at(-1) === ESCALATION) escalated(run, md);
+    if (same(titles, FULL)) rendered(run);
+    if (fast && stands.at(-1) === ESCALATION) escalated(run, md);
     markdownText(run, FILE, md);
   }
 
