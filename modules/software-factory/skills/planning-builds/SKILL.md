@@ -116,12 +116,12 @@ or "No module offers check commands.". A command of the repository wins for its 
 meets the rules of that kind in "The commands". Else copy the module line into the row: its
 command, its test files, its result file, its format, and `module: <name>` as Source. When
 the module lines give two `targeted` lines or more, or a `targeted` line with `{path}` or
-`{folder}`, and no command of the repository wins, write no plan: report `blocked` with
-the line "Blocked: <what you tried, why it failed, and the state it left>", since the runs
-read one `targeted` row. A line `App address: <url>` after the `serve` line is the address
-for "The app address". With no module line for a kind, "The commands" and "No full test
-suite" apply as they are. `check build-plan` finds a `module: <name>` Source whose module
-offers no such command.
+`{folder}`, and no command of the repository wins, write no plan: report `blocked` with the
+line "Blocked: <what you tried, why it failed, and the state it left>", since the lock,
+`lock --verify`, `run locked` and `changes` read one `targeted` row. A line
+`App address: <url>` after the `serve` line is the address for "The app address". With no
+module line for a kind, "The commands" and "No full test suite" apply as they are.
+`check build-plan` finds a `module: <name>` Source whose module offers no such command.
 
 ## No full test suite
 
