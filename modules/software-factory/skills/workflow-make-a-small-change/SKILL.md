@@ -1,6 +1,6 @@
 ---
 name: workflow-make-a-small-change
-description: "Orchestrate the change of one ticket on the fast track in a Build run: the developer makes the exact change that the approved proposal states, or fixes the open findings of the work item and meets the notes of members, as the one step small-change of the build ledger. The session runs film pages for the pages that show the change, commits the change, proves the commits against the kind of the proposal, and runs lint and build with the commands of the proposal. Then the submission writer writes the text of the change, and report-build writes the short build report, which the session checks and pushes. A check that is red ends the run with a point. The session records no verdict: the review session comes next. Use in a headless run of the workflow make-a-small-change."
+description: "Orchestrate the change of one ticket on the fast track in a Build run: the developer makes the exact change that the approved proposal states, or fixes the open findings of the work item and meets the notes of members, as the one step small-change of the build ledger. The session runs film pages for the pages that show the change, commits the change, proves the commits against the kind of the proposal, and runs lint and build with the commands of the proposal. Then the submission writer writes the text of the change, and report-build writes the short build report, which the session checks and pushes. A check that is red ends the run with a point. A change that is not for the fast track goes to a member with the short build report and one point: a commit that fails the proof of the kind, a changed file in a sensitive area, or an open finding of the review that the change can alter what the product does. The session records no verdict: the review session comes next. Use in a headless run of the workflow make-a-small-change."
 ---
 
 # Make a small change
@@ -50,7 +50,10 @@ exact change, and the checks script proves that the commits of the run are of it
    that `run lint` and `run build` read: type none of them.
 3. Run `findings open <in>/open-findings.json`, as "Open findings of a review" of
    `running-a-workflow` lists. Each line that starts with `Fix first: <id>` is one open
-   finding of the work item. When the file does not exist, no finding is open.
+   finding of the work item. When the file does not exist, no finding is open. When the
+   text after the last `): ` of such a line starts with `Not a fast-track change:`, the
+   review found that the change can alter what the product does: skip steps 4 to 6, and do
+   "Escalation".
 4. Take the notes of the work item: "the notes" of `running-a-workflow`, each whose `note`
    is not blank. A note of a member asks for a change after the member saw the work, such
    as the note of Request changes at Verify's gate.
@@ -97,6 +100,8 @@ fix of each open finding.
    - When `prove` exits with 1 and its first line starts with "Commit the change of the
      fast track", no commit lies between the start commit of this session and the head: do
      "A session with no commit", and run no later call.
+   - Any other `prove` that exits with 1 is red: the change is not for the Fast track. Do
+     "Escalation", and run no later call.
    - Any other call that exits with 1 is red: do "A step that fails", and run no later call.
    - With 2 or 3, end as "Failures" of `running-a-workflow` lists for the checks script.
 8. Run `step end small-change done --report <file>`, as "The build ledger" lists, with the
@@ -133,6 +138,9 @@ its proof and its report.
 
 ## A step that fails
 
+A red `freeze` with none of the two lines that this section lists for `freeze` is the proof
+inside it: do "Escalation" in place of this section.
+
 Run `step end small-change failed --report <file>`, with the report of the developer and
 `--attempt <agent>,developer,thinking`. Start no agent again, and skip "The submission". The
 commit of the step stays on the branch.
@@ -140,22 +148,77 @@ commit of the step stays on the branch.
 End as "Failures" of `running-a-workflow` lists, with its line of the case "Any other case",
 where the work is "The change" and the cause is one of these clauses:
 
-- a red `prove`, whatever it printed: "the change did not pass the check of the Fast track";
+- a red `prove` or `freeze` for which "Escalation" found no cause: "the change did not pass
+  the check of the Fast track";
 - a red `run lint`: "its lint check failed";
 - a red `run build`: "its build check failed";
 - a red `freeze` whose first line is "Commit the change, then freeze again.": "a check
   changed a file after the run committed the change";
 - a red `freeze` whose line "Scanned ... for keys:" ends with 1 finding or more: "a commit
   of the change did not pass the scan for keys";
-- any other red `freeze`: the clause of `prove`;
 - a session with no commit and no open finding: "the session changed no file";
 - a report of the developer whose `Blocked:` line starts with `Blocked: the note asks for
-  more than the Fast track:`: "your note asks for more than the Fast track allows".
+  more than the Fast track:`: "your note asks for more than the Fast track allows". Only
+  the point of this clause has a `fix`: "Pick Switch to Standard to build this change on
+  the Standard track."
 
 Write each line that the red call printed, or the `Blocked:` line of the developer, in your
 output before the last line. A red line
 may print a fix, such as "Commit the change, then freeze again.": this workflow has one
 attempt, so run no call of the step again.
+
+## Escalation
+
+A change that is not for the Fast track goes to a member, who picks the other track, another
+round or the end of the work item. The session keeps its commits, sends no draft, and ends
+with the short build report and one point. Do this section in place of the rest of the run
+in the first of these cases:
+
+- an open finding whose point starts with `Not a fast-track change:`, as step 3 of "The
+  order of the run" lists. Start no agent and change no file. Run step 1 of "The step"
+  first, so that the ledger has a row of this session;
+- a red `prove` of step 7 of "The step" with any other first line than "Commit the change
+  of the fast track": a changed file is in a sensitive area, or the change is not of the
+  kind of the proposal;
+- a red `freeze` with none of the two lines that "A step that fails" lists for it.
+
+1. Run `step end small-change failed`, as "The build ledger" lists. When the developer ran,
+   add `--report <file>` with its report and `--attempt <agent>,developer,thinking`. Start
+   no agent after it.
+2. Run `<skill folder>/checks.cjs report-build --fast --escalate --inputs <inputs>`. It
+   finds the case from the open findings and the commits, writes `build-report.md` in
+   `<folder>` with `## Escalation` at its end, writes `<folder>/points.json` with the one
+   point, and removes an earlier outbox file.
+   - With exit 1, the script found none of the three cases: end as "A step that fails"
+     lists for the clause of `prove`, without its `step end`.
+   - With exit 2, 3 or 4, end as "Failures" lists for the checks script, where the step is
+     "the build report".
+3. Run `<skill folder>/checks.cjs check build-report --inputs <inputs>
+   <folder>/build-report.md`. With exit 0, push `build-report` as step 4 of "The
+   submission" lists, at most three times. With any other exit, or when the third push
+   fails, push no report and go on: the point still reaches the member.
+4. End as "Points" of `running-a-workflow` lists, from its `check points` on, with the
+   `points.json` of step 2: write no other point. The last line of step 2 has the text of
+   the point after "Wrote build-report.md and points.json: ".
+
+The script writes one of these points, with the kind of the proposal, the name of the
+sensitive area and the words of the finding. It takes "Standard", the name of the other
+track, "Fast track" and "Shape", the first stage of the other track, from `process.yaml`:
+
+- a change that is not of the kind: "The change is not <kind>: the check of that kind
+  found <n> problems in the commits of the run." Its `fix` is "Pick Switch to Standard to
+  build this change on the Standard track, because the Fast track is only for <kind>."
+- a file in a sensitive area: "The change touches <area>, which is on the list of
+  sensitive areas." Its `fix` is "Pick Switch to Standard to build this change on the
+  Standard track, because a change to a sensitive area needs that track."
+- a finding of the review: "The review shows that the change can alter what the product
+  does: <the words of the finding>." Its `fix` is "Pick Switch to Standard so that Shape
+  writes a spec first: the Fast track is only for changes that keep what the product
+  does."
+
+qory pushes no commit of a session whose commits fail the proof, as "The end" lists. So
+only the report of the third case says that the commits are on the branch of the work
+item.
 
 ## The submission
 
@@ -219,7 +282,7 @@ Do this section after `step end small-change done`, and after "Replay small-chan
 
 Do "The end" of `running-a-workflow`, and run no verdict command: the review session of
 the round comes next, and qory sends the verdict of the round after it. Write no
-`points.json` for an end of this section.
+`points.json` for an end of this section. An end of "Escalation" is no end of this section.
 
 Commit every change before you end. In each checkout with a change, run these two commands,
 with what changed as the message:
@@ -249,5 +312,6 @@ A failure of an agent, a missing report, a report that still fails its check aft
 fixes, and an exit of the checks script with 2, 3 or 4 end the run as "Failures" of
 `running-a-workflow` lists. There, the work is "The change". The one exception is the call
 `film pages` of "Pictures": no exit of it ends the run. After `step begin` and before
-`step end`, run `step end small-change failed` before you end the run on a failure. When
+`step end`, run `step end small-change failed` before you end the run on a failure. A
+failure after the `step end` of "Escalation" needs no second one. When
 `step begin` prints "Start no new step", end as "The build ledger" lists.
