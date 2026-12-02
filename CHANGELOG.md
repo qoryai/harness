@@ -112,9 +112,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   in the note beside the option. The group of an Add pick has `wording`, the member's edit
   after "Add: " or "Add AC-N: " in the note beside the option, else the first part of the
   `proposal`, and `adds`, the id of the title in lower case, such as `ac-4`. `feedback
-  amended` pushes nothing when the newest criteria version has that id, with no draft to
-  read, so the triage session runs it before the writer starts and ends with a point to run
-  Build again; it fails a draft whose first new criterion has another id. See "Small workflows" in `docs/modules.md`.
+  amended` exits with 1 when the newest criteria version has that id, with no draft to
+  read, so the triage session runs it before the writer starts. The session then pushes
+  that version again, unchanged, linked to the answer, which ends its group, and ends with
+  a point to run Build again; the next round reads only a newer answer of the member.
+  `feedback amended` fails a draft whose first new criterion has another id. See "Small
+  workflows" in `docs/modules.md`.
 - `plan-the-build` runs `checks.cjs screens --inputs <input file> --plan` at its step 5,
   when `check build-plan` passes and before the plan review. A screen file in the Files of
   the draft with no live `Demo:` criterion ends the run with the question about a screen

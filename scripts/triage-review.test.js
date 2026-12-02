@@ -1399,13 +1399,13 @@ test('the group of a question answered with Add AC-N has the criterion of the pr
   assert.ok(onItem, 'a group of an_1');
   assert.equal(onItem.adds, undefined);
   assert.ok(!('adds' in onItem));
-  // When the newest criteria have ac-4, the run pushes nothing for the answer, and the line
-  // after the first is the text of its run_again point, as the skill lists it.
+  // When the newest criteria have ac-4, the run pushes version 1 again, linked to the answer,
+  // and the line after the first is the text of its run_again point, as the skill lists it.
   const taken = answerStore([screen({})], picked(ADD_AC4, 'criterion-change'));
   const point = 'The new criterion that the answer adds has an id that the acceptance ' +
     'criteria already use, so the run added no criterion.';
-  const takenLines = ['Push nothing for an_1: acceptance-criteria version 1 has ac-4, the id ' +
-    'it adds.', `  ${point}`, 'Checked nothing of acceptance-criteria.json.'];
+  const takenLines = ['Push version 1 again with --decision an_1: it has ac-4.', `  ${point}`,
+    'Checked nothing of acceptance-criteria.json.'];
   assert.deepEqual(amendedFor(taken, CRITERIA).lines, takenLines);
   // The check reads no draft for a taken id, so the session runs it before the writer starts.
   fs.rmSync(path.join(taken, 'acceptance-criteria.json'));
@@ -1416,11 +1416,49 @@ test('the group of a question answered with Add AC-N has the criterion of the pr
   assert.ok(flat(WORKFLOW).includes('When the group has `adds`, run `<skill folder>/checks.cjs ' +
     'feedback amended <output> --decision <decision>` before the writer starts: for the id ' +
     'that the answer adds, the check reads no draft. With 1 and a first line that starts with ' +
-    '`Push nothing for <decision>: `, the newest criteria already have the id of the ' +
-    'criterion that the answer adds, and no start of the writer can change that: start no ' +
-    'writer, push nothing for the group, and end as "Points" of `running-a-workflow` lists, ' +
-    'with each `answer` point of this section and one `run_again` point. Its text is ' +
-    `"${point}"`));
+    '`Push version <N> again with --decision <decision>`, the newest criteria already have ' +
+    'the id of the criterion that the answer adds, and no start of the writer can change ' +
+    'that. Start no writer, and run `<qory> artifact push acceptance-criteria ' +
+    '<folder>/acceptance-criteria/main/v<N>/acceptance-criteria.json --decision ' +
+    '<decision>`, with the `<N>` of that line'));
+  assert.ok(flat(WORKFLOW).includes('end as "Points" of `running-a-workflow` lists, with each ' +
+    `\`answer\` point of this section and one \`run_again\` point. Its text is "${point}"`));
+});
+
+test('a newer answer to the question keeps the group of a taken id, and the link of the ' +
+  'taken-id end leaves only the newer one', () => {
+  // The member picked Add AC-4 with ac-4 taken, then answered again in words: the writer
+  // adds the next free id, ac-5.
+  const again = 'Add the status filter as a new criterion, with its demo.';
+  const later = '2026-11-25T11:00:00Z';
+  const first = screen({});
+  const question = { ...first, answer: { note: again, by: SAM, at: later },
+    history: [first.answer] };
+  const data = picked(ADD_AC4, 'criterion-change', 'acceptance-criteria', [{ id: 'p4',
+    source: 'an_2', quote: again, sort: 'criterion-change', output: 'acceptance-criteria',
+    change: 'Add the criterion of the status filter.', reply: 'The run adds the criterion.' }]);
+  data.sources.push(sourceOf('an_2', 'answer', again, later));
+  const groups = (versions) => sourcesIn(points(answerStore([question], data,
+    { 'acceptance-criteria': versions }))).filter((one) => one.output === 'acceptance-criteria' &&
+    one.decision.startsWith('an_')).map((one) => one.decision);
+  // Each answer is a source with a separate group: the newer answer does not replace the
+  // older, so with no link the group of an_1 stays, and its taken id ends each round.
+  assert.deepEqual(groups([{ data: CRITERIA }]), ['an_1', 'an_2']);
+  // The taken-id end pushes version 1 again, linked to an_1: only the group of an_2 is left.
+  const linked = [{ data: CRITERIA }, { data: CRITERIA, decision: 'an_1' }];
+  assert.deepEqual(groups(linked), ['an_2']);
+  const root = answerStore([question], data, { 'acceptance-criteria': linked });
+  const group = sourcesIn(points(root)).find((one) => one.decision === 'an_2');
+  assert.ok(group && !('adds' in group), JSON.stringify(group));
+  const draft = CRITERIA.replace(/("check": "Tests"\})\n/, '$1,\n    {"id": "ac-5", "text": ' +
+    `${JSON.stringify(FILTER)}, "check": "Demo: A member filters the order list by status"}\n`);
+  assert.notEqual(draft, CRITERIA);
+  write(path.join(root, 'acceptance-criteria.json'), draft);
+  const checked = run(root, [], ['feedback', 'amended', 'acceptance-criteria', '--decision',
+    'an_2']);
+  assert.equal(checked.status, 0, checked.out);
+  // The push of that draft, linked to an_2, ends the group.
+  assert.deepEqual(groups([...linked, { data: draft, decision: 'an_2' }]), []);
 });
 
 test('the answer to a question about a screen change gets one point of its pick', () => {

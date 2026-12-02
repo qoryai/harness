@@ -4250,11 +4250,13 @@ group that `feedback points` prints, it starts `spec-writer` or `scenario-writer
 group alone, checks the draft with `feedback amended`, at most 3 times, starts `spec-reviewer`
 or `scenario-reviewer`, at most 3 times, and pushes one version linked to the source with
 `--decision`, also when its bytes are the same as the newest version. For a group with
-`adds`, it runs `feedback amended` before the writer starts, and the line of a taken id ends
-the run with no writer. A group with `waiting` waits for its questions. A writer that needs a person adds a question and keeps an `answer`
-point; a change that the writers cannot write ends with `escalate` and a `run_again` point,
-and earlier pushes stay. The session ends with `escalate` and one `answer` point per open
-question, else with `passed`. A point outside the kind of the fast track ends with `escalate`
+`adds`, it runs `feedback amended` before the writer starts. On the line of a taken id, it
+starts no writer, pushes the version that counts again, unchanged, linked to the answer, and
+ends with a `run_again` point: the link ends the group, so the next round reads only a newer
+answer of the member. A group with `waiting` waits for its questions. A writer that needs
+a person adds a question and keeps an `answer` point; a change that the writers cannot
+write ends with `escalate` and a `run_again` point, and earlier pushes stay. The session
+ends with `escalate` and one `answer` point per open question, else with `passed`. A point outside the kind of the fast track ends with `escalate`
 and one `run_again` point. The stack lists the workflow with `tier: thinking`, `access: write`
 and `plan: build-plan`. Build's `sequence` in `process.yaml` lists it first, as the one
 entry of a loop of 1 round, with `when: {feedback: new}`: see "The process template,
@@ -5935,8 +5937,8 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   point of it on another criterion keeps that criterion as it is, with the finding "Remove
   the change of ac-4." for a change. With an `about` that has no item, the group changes no
   criterion, as the check of `feedback` requires. A group with `adds` needs that id free in
-  the newest version: else it exits with 1 and "Push nothing for <id>:
-  acceptance-criteria version <N> has ac-5, the id it adds." with the line "The new
+  the newest version: else it exits with 1 and "Push version <N> again with --decision
+  <id>: it has ac-5." with the line "The new
   criterion that the answer adds has an id that the acceptance criteria already use, so the
   run added no criterion.", which the session of `triage-review` writes as a `run_again`
   point; and the first criterion that the draft adds has that id, else the finding is

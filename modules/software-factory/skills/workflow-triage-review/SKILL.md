@@ -133,13 +133,17 @@ ${qory:agents/scenario-reviewer} for `demo-scenarios`. `<file>` is
    answer:" for each of its questions, so they end the run.
 2. When the group has `adds`, run `<skill folder>/checks.cjs feedback amended <output>
    --decision <decision>` before the writer starts: for the id that the answer adds, the
-   check reads no draft. With 1 and a first line that starts with `Push nothing for
-   <decision>: `, the newest criteria already have the id of the criterion that the answer
-   adds, and no start of the writer can change that: start no writer, push nothing for the
-   group, and end as "Points" of `running-a-workflow` lists, with each `answer` point of
-   this section and one `run_again` point. Its text is "The new criterion that the answer
-   adds has an id that the acceptance criteria already use, so the run added no
-   criterion." With any other exit or first line, go on: step 4 checks the draft.
+   check reads no draft. With 1 and a first line that starts with `Push version <N> again
+   with --decision <decision>`, the newest criteria already have the id of the criterion
+   that the answer adds, and no start of the writer can change that. Start no writer, and
+   run `<qory> artifact push acceptance-criteria
+   <folder>/acceptance-criteria/main/v<N>/acceptance-criteria.json --decision <decision>`,
+   with the `<N>` of that line: the version, unchanged, links the answer and ends its group,
+   so the next round reads only a newer answer of the member. "Push only what changed" does
+   not apply to this push. Then end as "Points" of `running-a-workflow` lists, with each
+   `answer` point of this section and one `run_again` point. Its text is "The new criterion
+   that the answer adds has an id that the acceptance criteria already use, so the run added
+   no criterion." With any other exit or first line, go on: step 4 checks the draft.
 3. Start `<writer>` with the input file's path, the artifact folder, the line "Working
    folder: read", the run's number, the line "A change from a person's feedback:" and the
    group's JSON line after it, unchanged, and no other source or note. It changes the copy
