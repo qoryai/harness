@@ -10,18 +10,19 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 - With `checks.cjs built --inputs <inputs>`, a verb of `running-a-software-workflow`, the
   review session of Build checks whether the last session of `implement-changes` in the run
-  built nothing: a failed row, no done row, and a first row whose base is the commit of the
-  review. It reads the rows of `.reports/build-ledger.json` whose `run` is this run, of the
-  highest `session` below `QORY_SESSION`. It then runs `qory run verdict changes-requested
-  --points` with one `run_again` point, such as "Nothing was built: the run could not build
-  the planned change d-1, "Send the refund": <reason>.", with the reason from the report of
-  the last failed row, and exits 1. `review-changes` runs it before the ledger check in a run, and
-  with exit 1 starts no reviewer. The tool guard lets a review session run `built` with the
-  path of the input file. A row with no `run` or `session` counts for none.
+  built nothing. `built` reads the rows of `.reports/build-ledger.json` whose `run` is this
+  run, of the highest `session` below `QORY_SESSION`. That session built nothing when it
+  has a failed row, no done row, and a first row whose base is the commit of the review.
+  Then `built` runs `qory run verdict changes-requested --points` with one `run_again`
+  point, such as "Nothing was built: the run could not build the planned change d-1, "Send
+  the refund": <reason>.", with the reason from the report of the last failed row, and
+  exits 1. In a run, `review-changes` runs `built` before the ledger check, and with exit 1
+  starts no reviewer. The tool guard lets a review session run `built` with the path of
+  the input file. A row with no `run` or no `session` counts for none.
 - `review-changes` ends with changes requested and the line "<k> of <n> points of feedback
   are not built: p1, "<words>"." while a `fix` point of the newest feedback has no done row
-  `fix:p<N>`, after the cases of the ledger check. `feedback points` prints the line "Words
-  of <id>: <words>" after each line "Fix first:", for that line.
+  `fix:p<N>`, after the other cases of the ledger check. For that line, `feedback points`
+  prints the line "Words of <id>: <words>" after each line "Fix first:".
 - A session of `make-a-small-change` sends a change that is not for the fast track to a
   member, in place of its normal end. Before, a red `prove` ended the run with the point
   "The change did not finish, because the change did not pass the check of the Fast track,
@@ -85,23 +86,25 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   a process has one condition. Qory Apiary starts the session only on new feedback, which a
   member's note or a return by a run of Verify makes, and never on the fast track.
   With no new feedback it passes the loop over. Before, no run started `triage-review`.
-- `implement-changes` builds each point of the feedback that `triage-review` sorts as a fix.
-  After the demo scripts and before the open findings, the session runs `checks.cjs feedback
-  points` and runs one step `fix:p<N>` for each line "Fix first: p<N>: <change>". The file
-  of the step is the stored `feedback.json`, and the developer gets the line. `scope` and
-  `freeze` take `fix:p<N>` as they take `fix:f<N>`. When
-  the session built such a fix, its last line ends with ", and <p> points of feedback fixed."
+- `implement-changes` builds each point of the feedback that `triage-review` sorts as a
+  fix. After the demo scripts and before the open findings, the session runs `checks.cjs
+  feedback points` and runs one step `fix:p<N>` for each line "Fix first: p<N>: <change>".
+  The file of the step is the stored `feedback.json`, and the developer gets the line.
+  `scope` and `freeze` take `fix:p<N>` as they take `fix:f<N>`. When the session built such
+  a fix, its last line ends with ", and <p> points of feedback fixed."
 - The report of a step `fix:p<N>` needs one line `Reply: fixed: <what changed>`, which
   `step end done` records as the reply of the row. Without it, `done` exits 1 with "Add one
   line Reply: fixed: <what changed> to the report of fix:p<N>.", and with
   `Reply: disputed:` with "Write Reply: fixed: <reason> in the report of fix:p<N>." and "A
-  person's point has no dispute.". qory posts no such reply: `## Replies` of the build
+  person's point has no dispute.". qory posts no such reply. `## Replies` of the build
   report lists each point of the newest `feedback` after the replies to findings, as
-  `- p<N>, "<words>", <word>: <text>`. `<word>` is `fixed`, with the reply of the row of the
-  highest pass when it is done, or `not built` for a fix; `criterion changed`, `scenario changed` or `not changed` for a
-  criterion change; `answered` or `not answered` for a question. `<text>` of the other words
-  is the point's `reply`, else its `change`. The line of a wrong step id of `step` lists
-  `fix:p1` too.
+  `- p<N>, "<words>", <word>: <text>`. For a fix, `<word>` is `fixed`, with the reply of
+  its row of the highest pass when that row is done, else `not built`. For a criterion
+  change, it is `criterion changed`, `scenario changed` or `not changed`. For a question,
+  it is `answered` or `not answered`. `<text>` of the other words is the point's `reply`,
+  else its `change`. A line that the check of the report refuses has "…" in place of the
+  words, and "a reply that this report cannot show" in place of a refused reply. The line
+  of a wrong step id of `step` lists `fix:p1` too.
 - `surface-rules.json` of a module can list under `screens` the surfaces that are screens,
   the parts of the product that people see, such as `browser-screens`. A surface is a
   screen when the file of any module lists it. See "Surface rules" in `docs/modules.md`.
