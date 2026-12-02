@@ -3179,9 +3179,45 @@ that depth; the deepest schema needs 5 levels. The pointer escapes each key, as 
 Pointer does and then as JSON text does, so a line feed in a key shows as `\n`. The check
 of a schema throws for a keyword, or a form of a keyword, that it does not apply, such as
 a list of types as `type`.
-The approved demo scenarios are the version that `approved_version` in `index.json` is set
-to, when the store has that version, else the newest version. A push store has only the
-newest version of each type that the check reads.
+`demo check`, `demo write`, `film todo` and the check of `demo-script` in a session read one
+version of the demo scenarios, the newest version that a person accepted: the version that
+`approved_version` in `index.json` is set to, or a newer version whose `decision` is the
+`decision` of a criteria version above the approved one that a note links and that the
+check passes, as the target of the criteria counts it (see the next paragraph). No other
+version counts: not a version with no `decision`, as when Build proposes a scenario before
+a member answers, not a version with the `decision` of another note or of a criteria
+version at or below the approved one, and not a version that a person stored and no gate
+approved. So its scenarios get no demo script and no film. With no version that
+counts, the read has no scenario. When the store lacks that version, the read exits 3 with
+the pull, "Run `qory artifact pull demo-scenarios --version <N>`, then check again." When
+the store lacks a lock, the questions or the criteria version that the question rule reads
+for a newer version, it exits 3 with the pull of that lock, of the questions or of that
+criteria version. In the three verbs, each of these pull lines ends with "then run the verb
+again." In a run, the three verbs pull the index, then the questions, the locks and the
+criteria versions that a link needs, then that version of the demo scenarios, and read only
+a file that these pulls returned and that `index.json` lists. Two reads cannot tell which
+version a person accepted, and stay as they were: `end --offline` reads the base of the
+run, and a folder with no `index.json` its highest version folder.
+
+The push check of `demo-script` reads the version that `approved_version` is set to when the
+store has that version, else the newest version: a push store has only the newest version of
+each type that the check reads, and the check cannot pull. `demo write` records in the
+script, as `source.sha256`, the SHA-256 of the scenarios file that it read. When the
+approved version is not the newest version, which is all that the push check can tell from
+`index.json`, and `source.sha256` is the `sha256` that `index.json` lists for
+`demo-scenarios.md` of the approved version, the script passes with no compare against the
+scenarios: the check compares no title, Evidence line or step, and does not see whether the
+scenario exists or is removed, because the store has only the files of the newest version.
+It still checks the schema, the file name, the waits and the build ledger. This also holds
+when a person accepted the newest version by a link, which the push check cannot read. The
+check never reads `source.version`. A script with no `source.sha256`, or with another hash,
+such as the one of the newest version, is compared with the newest version. So when a newer
+version that does not count changes a scenario, a script of that scenario with no
+`source.sha256`, written from the approved version, does not pass the push until the newer
+version counts. The hash is a value of `index.json` that an agent can read, so it shows
+which version a script states, not who wrote the script. A pull writes a hidden character in
+a file as `<U+XXXX>`, so the hash of such a scenarios file differs from the one in
+`index.json`, and its scripts are compared with the newest version.
 
 `build-plan`, `verification`, `walkthrough` and `acceptance-lock` read one criteria version,
 the target: the approved version, or the newest version that a person stored after it (a
@@ -5089,9 +5125,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   red. Each call writes a record and the output of its commands to `.reports/runs/` of the
   artifact folder.
 - `demo check [<scenario>]`, `demo write <scenario>` and `demo run <scenario>`: the demo
-  scenarios of Shape and the demo scripts of Build, in `verbs/demo.cjs`. The three verbs
-  read the approved version of the demo scenarios, else the newest, as the push check of
-  `demo-script` does, and skip a removed scenario.
+  scenarios of Shape and the demo scripts of Build, in `verbs/demo.cjs`. `demo check`
+  and `demo write` read the newest version of the demo scenarios that a person accepted, as
+  the check of `demo-script` in a session does, and skip a removed scenario.
   - `demo check [<scenario>] [--inputs <path>] [--artifacts <folder>]` exits 1 with the fix
     "Add a module that writes demo scripts, such as browser-screens, then run another
     round." when a scenario exists and no skills folder of the composed harness
@@ -5154,8 +5190,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     regular file of at most 262144 bytes that is no link, and a JSON object with the lists
     `setup` and `steps`, one list of actions for each row of the scenario's table. It writes
     `.demo/<scenario>.json`, through a temporary file, with the title, the evidence line,
-    `source.version`, and the title and expected result of each step, which are the Action
-    and the What the viewer sees of the scenario word for word, so no agent types them. It
+    `source.version`, `source.sha256` (the SHA-256 of the scenarios file that it read), and
+    the title and expected result of each step, which are the Action and the What the
+    viewer sees of the scenario word for word, so no agent types them. It
     checks the result against `demo-script.schema.json`, which allows the actions open,
     click, type, press and wait and no other, and exits 1 with a finding for each fault, its
     place named by the actions file. A script that `demo write` builds passes the push check
@@ -5266,9 +5303,12 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   - `film frames <scenario>` writes `.film/<scenario>/frames/step-<N>-start.png` and
     `step-<N>-reached.png` from the film, for `demo-reviewer`.
   - `film todo` prints "To film: <ids>." and "To withdraw: <type> <id>, ....", and lists a
-    scenario whose evidence for this commit has the class `setup`. When the
-    store has no approved `demo-scenarios`, it exits 3 with "Pull the artifacts again." and
-    prints no list, so no artifact is withdrawn.
+    scenario whose evidence for this commit has the class `setup`. When no
+    version of `demo-scenarios` is one that a person accepted, as `demo check` reads them,
+    it exits 3 and prints no list, so no artifact is withdrawn. The first line is "End the
+    run, and film nothing: no version of the demo scenarios is accepted yet." when
+    `index.json` lists a version that counts, where a pull changes nothing, and "Pull the
+    artifacts again." when it lists none.
   - `film record <scenario> --review <file> [--media <N>]` or `film record <scenario> --class
     <class> --cause <text> [--step <N>]` writes `<scenario>.json`, the demo evidence, for
     the commit of the checkout and the newest demo script that counts. The first form reads
