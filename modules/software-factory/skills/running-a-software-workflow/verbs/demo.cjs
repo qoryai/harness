@@ -31,9 +31,9 @@
 //                         of the script, which the session passes to step end as the freeze of
 //                         the script. It exits 1 with the fix first for an action that fails.
 //
-// The verbs read the same version as the push check of demo-script: the approved version of the
-// demo scenarios, else the newest. Only demo run runs a browser. Exit 3 means that the
-// artifacts are missing or unreadable, or that the app or the browser did not run.
+// demo check and demo write read the newest version of the demo scenarios that a person
+// accepted, as the check of demo-script in a session does. Only demo run runs a browser. Exit 3
+// means that the artifacts are missing or unreadable, or that the app or the browser did not run.
 'use strict';
 
 const fs = require('node:fs');
