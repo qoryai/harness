@@ -15,9 +15,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   demo criterion covers, each as `needs a demo criterion for a screen change: <path>`. See
   "The check runners" in `docs/modules.md`.
 - The questions check reads the question about a screen change that no demo criterion
-  covers. It has 2 options: `Add AC-N: ` with the text of the new criterion and the steps of
-  its demo in `proposal`, two parts with a blank line between them, and
-  `Keep the screen as it is` with no `proposal`. Its `context` has the paragraphs
+  covers. It has 2 options: `Add AC-N: "Demo: <what the demo shows>"` with the text of the
+  new criterion and the steps of its demo in `proposal`, two parts with a blank line between
+  them, and `Keep the screen as it is` with no `proposal`. Its `context` has the paragraphs
   `**Why:**` and `**Checked:**`, and its `about` is the acceptance criteria with no `item`.
 - The triager sorts an answer to that question by the option that the member picked:
   `Add AC-N` as a `criterion-change` of `acceptance-criteria` with no item, and

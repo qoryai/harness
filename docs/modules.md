@@ -3095,6 +3095,7 @@ The checks:
   question about a screen change that no demo criterion covers. It reads a question with an
   option titled `Keep the screen as it is`, or `Add AC-N: ` and more words. Such a question
   fails with other than 2 options, with other than one option of each title, with an Add
+  title whose words after the id do not start with `Demo: `, in quotes or not, with an Add
   option whose `proposal` is empty or has no second part after a blank line, with a
   `proposal` on the Keep option, with a `context` that has no paragraph starting `**Why:**`
   or none starting `**Checked:**`, and with an `about.item`, since the Add option adds a

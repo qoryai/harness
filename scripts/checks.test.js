@@ -7143,6 +7143,15 @@ test('questions: a question about a screen change has Add AC-N with a proposal, 
     'context has no such paragraph.');
   exactly(add({ options: [adds, { ...keep, proposal: 'The list stays.' }] }), 'Remove the ' +
     'proposal of option 2 of q7.\n  The option keeps the screen, so it proposes no criterion.');
+  // The words of the Add title after the id start with Demo:, the check of the new criterion.
+  const titled = (title) => ({ options: [{ ...adds, title }, keep] });
+  exactly(add(titled('Add AC-4: "A member filters the order list"')), 'Write Demo: after the ' +
+    'id in the title of option 1 of q7, as Add AC-N: "Demo: <what the demo shows>".\n  The ' +
+    'new criterion is checked by its demo, and the title has no Demo: after the id.');
+  // Without quotes the title is an Add title with Demo:, and the rule of core on ids finds it.
+  exactly(add(titled('Add AC-4: Demo: A member filters the order list by status')), 'Quote the ' +
+    'words of AC-4 beside it in the title of option 1.\n  The id AC-4 is in the title of option ' +
+    '1 of q7.');
   // An item in about names a criterion that exists, and the question adds one.
   fails(add({ about: { type: 'acceptance-criteria', name: 'main', item: 'ac-3' } }),
     /^Remove about\.item of q7: the question adds a criterion\. It is "ac-3"\.$/);

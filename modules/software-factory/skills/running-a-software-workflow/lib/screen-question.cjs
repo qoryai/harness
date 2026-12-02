@@ -1,19 +1,22 @@
-// The rule for the question about a change of a screen that the acceptance criteria plan no
-// demo for, which the questions check runs for each question whose about is an
-// acceptance-criteria output. The question has two options, written by the agent, one of
-// each: "Add AC-N: <criterion>" with a proposal, and "Keep the screen as it is" with none. The
-// proposal has two parts with a blank line between them, as the paragraphs of a context: the
-// text of the new criterion, whose check is the Demo: line of the title, then the steps of its
-// demo scenario, as the step table of writing-demo-scenarios has them. The about has no item,
-// since the criterion is new: with no item, the proposal is the wording of a new criterion, and
-// lib/amended.cjs gives it the id of the title. Its context is two Markdown paragraphs,
-// `**Why:**` and `**Checked:**`, as lib/ac-question.cjs reads them. The rule reads any question
-// with an option titled like one of the two answers.
+// The rule for the question about a change of a screen that the acceptance criteria plan no demo
+// for, which the questions check runs for each question whose about is an acceptance-criteria
+// output. The question has two options, written by the agent, one of each: "Add AC-N: <criterion>"
+// with a proposal, and "Keep the screen as it is" with none. The words of the Add title after the
+// id start with Demo:, in quotes or not, as the check of the new criterion. The proposal has two
+// parts with a blank line between them, as the paragraphs of a context: the text of the new
+// criterion, whose check is the Demo: line of the title, then the steps of its demo scenario, as
+// the step table of writing-demo-scenarios has them. The about has no item, since the criterion is
+// new: with no item, the proposal is the wording of a new criterion, and lib/amended.cjs gives it
+// the id of the title. Its context is two Markdown paragraphs, `**Why:**` and `**Checked:**`, as
+// lib/ac-question.cjs reads them. The rule reads any question with an option titled like one of the
+// two answers.
 'use strict';
 
 const { contextFinds } = require('./ac-question.cjs');
 
 const ADD = /^Add AC-[1-9][0-9]*: \S/;
+// The words of an Add title after the id: the check of the new criterion, in quotes or not.
+const DEMO = /^Add AC-[1-9][0-9]*: "?Demo: \S/;
 // The blank line between the two parts of a proposal.
 const PARTS = /\n[ \t]*\n/;
 const KEEP = 'Keep the screen as it is';
@@ -46,6 +49,13 @@ module.exports = (lib) => {
       if (found.length !== 1) {
         finds.push(`Give ${who} 1 option with the title "${LABELS[kind]}".\n${who} has ` +
           `${found.length}.`);
+      }
+    }
+    for (const { option, place } of kinds.Add) {
+      if (!DEMO.test(option.title)) {
+        finds.push(`Write Demo: after the id in the title of option ${place + 1} of ${who}, as ` +
+          `Add AC-N: "Demo: <what the demo shows>".\nThe new criterion is checked by its demo, ` +
+          'and the title has no Demo: after the id.');
       }
     }
     const [add] = kinds.Add;
