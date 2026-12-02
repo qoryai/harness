@@ -29,6 +29,9 @@ artifact folder that the pull prints, and `<start>` is the folder in
 The developer is ${qory:agents/developer}. In a report path, a `notes` call and `--attempt`,
 `<agent>` is the name of the agent that you start.
 
+Give the line "Working folder: read" at each start of the developer, whatever its reason: the
+checkout is the target also of a run whose input file has no `target`.
+
 The work item is on the fast track: a member approved the proposal with that track, so the
 run has no spec, no build plan and no acceptance checks. The approved proposal states the
 exact change, and the checks script proves that the commits of the run are of its kind.
@@ -70,10 +73,10 @@ fix of each open finding.
 2. Write each path of step 2 of "The order of the run" to
    `<folder>/.notes/<agent>-files.txt`, one path per line, and run
    `notes <agent> --files <that file>`.
-3. Start the developer with the input file's path, the artifact folder, the path of the
-   proposal, the run's number, the notes file of step 2, the line "Further repositories:
-   yes" or "no" as "Further repositories" lists it, the step's id, and the first line of
-   `## Track` with its "Reason:" line, quoted. Also pass each note of step 4 of "The order
+3. Start the developer with the input file's path, the artifact folder, the line "Working
+   folder: read", the path of the proposal, the run's number, the notes file of step 2, the
+   line "Further repositories: yes" or "no" as "Further repositories" lists it, the step's
+   id, and the first line of `## Track` with its "Reason:" line, quoted. Also pass each note of step 4 of "The order
    of the run", unchanged. For each open finding, also pass its `Fix first:` line, its
    `replies` and `disputed` from the file, and the path of `open-findings.json`.
 4. Write its report to `<folder>/.reports/<agent>-<n>.md` and check it, as "Check each
