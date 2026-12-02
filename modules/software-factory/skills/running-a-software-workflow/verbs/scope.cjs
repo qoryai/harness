@@ -15,11 +15,12 @@
 // freeze scans every commit that no remote branch has. freeze requests no push: qory pushes
 // after each session. On a checkout with no change, such as qory's clean copy of the commits,
 // freeze makes no commit, and exits by the checks of the commits alone. When the run is on the
-// fast track, scope --plan and freeze prove the commits against the kind of ## Track of the
-// approved proposal, in place of the Files of a build plan (lib/proof.cjs). The run is on the
-// fast track only when the member track of the inputs.json of --inputs is fast-track and that
+// fast track, scope and freeze prove the commits against the kind of ## Track of the approved
+// proposal, in place of the Files of a build plan (lib/proof.cjs). The run is on the fast
+// track only when the member track of the inputs.json of --inputs is fast-track and that
 // ## Track has a kind (lib/plan.cjs). The proof reads only commits, so freeze commits nothing
-// on the fast track, and an uncommitted change is a finding.
+// on the fast track, and for freeze and for scope <step> an uncommitted change is a finding.
+// scope --plan, the call of qory's push step on a clean copy, reads only the commits.
 'use strict';
 
 const fs = require('node:fs');
@@ -58,6 +59,10 @@ const VALUES = {
   '--inputs': INPUTS_USAGE,
   '--artifacts': ARTIFACTS_USAGE,
 };
+
+// STEPS returns the first line of wrong arguments of verb, scope or freeze: the ids of a step.
+const STEPS = (verb) => `Give ${verb} deliverable:d-<N>, fix:f<N>, fix:p<N>, checks, --plan or, ` +
+  'fast track only, small-change.';
 
 module.exports = (lib) => {
   const { Missing, cut, plural, quote } = lib;
@@ -106,17 +111,28 @@ module.exports = (lib) => {
       } else {
         // The cause prints indented by two spaces, so it has at most 98 characters.
         const shown = secrets.shown(String(arg), secrets.secretValues(io.env));
-        // The first line has at most 100 characters with freeze.
-        return { problem: `Give ${verb} deliverable:d-<N>, fix:f<N>, checks or --plan, and only ` +
-          '--base, --inputs or --artifacts.\n' +
-          `${fitted(shown, (name) => `${name} is none of them.`, 98)}` };
+        return { problem: `${STEPS(verb)}\n` +
+          `${fitted(shown, (name) => `${name} is none of them, nor --base, --inputs or ` +
+            '--artifacts.', 98)}` };
       }
     }
     if ((got.step === null) === !got.plan) {
-      return { problem: `Give ${verb} either the id of a step, deliverable:d-<N>, fix:f<N> or ` +
-        'checks, or --plan.' };
+      return { problem: `Give ${verb} either the id of a step or --plan.\n` +
+        'A step is deliverable:d-<N>, fix:f<N>, fix:p<N>, checks or, fast track only, ' +
+        'small-change.' };
     }
     return got;
+  }
+
+  // offTrack returns the line of wrong arguments for the step small-change in a run that is
+  // not on the fast track, else null. Only the fast track has that step: on the standard
+  // track, no row of a build plan has it, so no Files judge it.
+  function offTrack(io, verb, given) {
+    if (given.step !== 'small-change' || fastTrack(io, given)) return null;
+    return `Give ${verb} small-change only on the fast track.\n` +
+      (given.inputs === undefined ? 'With no --inputs, the run is on the standard track.'
+        : 'The run is on the standard track: track of inputs.json is not fast-track, or ' +
+          '## Track has no kind.');
   }
 
   // inScope returns { work, plan, scope, committedScope, counted, outside, committedOutside,
@@ -292,6 +308,7 @@ module.exports = (lib) => {
     const fast = given.plan ? fastTrack(io, given) : null;
     if (fast) return scopeFast(io, given, fast);
     const found = inScope(io, 'scope', given);
+    if (found.plan.fast) return stepFast(io, given, found, 'scope');
     // Without a base no commit is scanned, but a bad file of key shapes still stops scope.
     keyValues(io);
     const keys = found.base ? scanHistory(io, found.work.top, found.base, 'scope') : null;
@@ -470,22 +487,24 @@ module.exports = (lib) => {
     return secrets.scanLine(line, secrets.secretValues(io.env)) ? step : line;
   }
 
-  // freezeFast is freeze on the fast track, with found, what inScope returns: the proof reads
-  // only commits, so freeze commits nothing, refuses an uncommitted change, and checks the
-  // commits since the base as scope --plan does.
-  function freezeFast(io, given, found) {
+  // stepFast is freeze, and scope <step>, on the fast track, with found, what inScope returns:
+  // the proof reads only commits, so the verb commits nothing, exits 1 for an uncommitted
+  // change, and checks the commits since the base as scope --plan does.
+  function stepFast(io, given, found, verb) {
     if (found.changedNow.size) {
-      io.print(['Commit the change, then freeze again.\nOn the fast track, freeze commits ' +
-        'nothing: it proves the commits since the start against the kind.'],
-      `Froze nothing: ${plural(found.changedNow.size, 'changed path')} not committed.`);
+      const [does, did] = verb === 'freeze' ? ['freeze commits nothing: it', 'Froze']
+        : ['scope reads only commits: it', 'Checked'];
+      io.print([`Commit the change, then ${verb} again.\nOn the fast track, ${does} proves ` +
+        'the commits since the start against the kind.'],
+      `${did} nothing: ${plural(found.changedNow.size, 'changed path')} not committed.`);
       return 1;
     }
-    return scopeFast(io, given, fastTrack(io, given), 'freeze');
+    return scopeFast(io, given, fastTrack(io, given), verb);
   }
 
   function freeze(io, given) {
     const found = inScope(io, 'freeze', given);
-    if (found.plan.fast) return freezeFast(io, given, found);
+    if (found.plan.fast) return stepFast(io, given, found, 'freeze');
     const { step } = given;
     const label = step || 'the build plan';
     if (found.outside.length || found.work.excluded) {
@@ -596,7 +615,10 @@ module.exports = (lib) => {
     return {
       usage: [`${name} <step> | --plan [--base <commit>] [--inputs <path>] ` +
         '[--artifacts <folder>]'],
-      args: (io, what, rest) => options(io, name, all(what, rest)).problem || null,
+      args: (io, what, rest) => {
+        const given = options(io, name, all(what, rest));
+        return given.problem || offTrack(io, name, given);
+      },
       run: (io, what, rest) => run(io, options(io, name, all(what, rest))),
     };
   };

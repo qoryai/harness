@@ -334,13 +334,14 @@ module.exports = (lib) => {
   }
 
   // moduleLists returns the track id, the kinds, the areas and the kind data of
-  // short-path.json. The track id is one word in lower case, which a proposal writes with a
-  // capital first letter, such as fast in "Fast track". A file in another form is a fault of
-  // the module: the Error contains the file.
+  // short-path.json. The track id is words in lower case joined by hyphens, which a proposal
+  // writes as the name of the track, such as fast-track in "Fast track", in the form of the
+  // track_id of the process schema of Qory Apiary. A file in another form is a fault of the
+  // module: the Error contains the file.
   function moduleLists() {
     const data = JSON.parse(fs.readFileSync(FILE, 'utf8'));
-    const why = typeof data.track !== 'string' || !/^[a-z][a-z0-9-]*$/.test(data.track)
-      ? 'track is no id of one word in lower case'
+    const why = typeof data.track !== 'string' || !/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(data.track)
+      ? 'track is no id of words in lower case joined by hyphens'
       : !Array.isArray(data.kinds) || !data.kinds.every((kind) => typeof kind === 'string')
         ? 'kinds is no list of texts'
         : !Array.isArray(data.sensitive_areas) ? 'sensitive_areas is no list'
@@ -436,22 +437,51 @@ module.exports = (lib) => {
     };
   }
 
-  // trackLine returns { id, rest, body } for the proposal text: id is the id of the track that
-  // the first line of ## Track names, in lower case, such as fast for "Fast track"; rest is
-  // what follows "<Name> track" on that line; body is the lines of the section that are not
-  // blank or fenced, each trimmed. It returns null for a proposal with no ## Track, or one
-  // whose first line starts with no track.
+  // trackFix returns the finding for a track of short-path.json that ids, the track ids that
+  // process.yaml declares, do not list, else null: Qory Apiary returns 422 for a verdict with a
+  // track that the process does not declare.
+  function trackFix(ids) {
+    return ids.includes(MODULE.track) ? null :
+      `Set \`track\` in \`short-path.json\` to a track id of \`process.yaml\`: ${ids.join(', ')}`;
+  }
+
+  // trackId returns the id of the track that has name: the name in lower case, with a hyphen
+  // for each space, so "Fast track" has the id fast-track and "Standard" has standard.
+  // trackName is the name of an id, such as "Fast track" for fast-track. trackId is the one
+  // rule from a name to an id.
+  const trackId = (name) => name.toLowerCase().replace(/ /g, '-');
+  const trackName = (id) => `${id[0].toUpperCase()}${id.slice(1).replace(/-/g, ' ')}`;
+
+  // trackHead returns { id, rest } for the first line of ## Track, or null when the line starts
+  // with no track: id is the id of the track that the line starts with, and rest is the text
+  // after the name. The line of the track of short-path.json starts with its name, such as
+  // "Fast track:"; the line of any other track starts with a word and " track", such as
+  // "Standard track.". A hyphen in that word matches no track: "Fast-track track:" returns null.
+  function trackHead(first) {
+    const fast = trackName(MODULE.track);
+    if (first.slice(0, fast.length).toLowerCase() === fast.toLowerCase() &&
+      /^[.:]/.test(first.slice(fast.length))) {
+      return { id: trackId(first.slice(0, fast.length)), rest: first.slice(fast.length) };
+    }
+    const named = /^([A-Za-z][A-Za-z0-9]*) track(?=[.:])/.exec(first);
+    return named ? { id: trackId(named[1]), rest: first.slice(named[0].length) } : null;
+  }
+
+  // trackLine returns { id, rest, body } for the proposal text: id and rest are those of
+  // trackHead for the first line of ## Track, such as fast-track for "Fast track"; body is the
+  // lines of the section that are not blank or fenced, each trimmed. It returns null for a
+  // proposal with no ## Track, or one whose first line starts with no track.
   function trackLine(text) {
     const part = sections(lines(text), 2).slice(1).find((one) => one.title === 'Track');
     if (!part) return null;
     const body = part.lines.filter((line) => !blank(line) && !line.fenced)
       .map((line) => line.text.trim());
-    const named = /^([A-Za-z][A-Za-z0-9-]*) track(?=[.:])/.exec(body[0] || '');
-    if (!named) return null;
-    return { id: named[1].toLowerCase(), rest: body[0].slice(named[0].length), body };
+    const head = trackHead(body[0] || '');
+    return head && { ...head, body };
   }
 
   return {
-    TRACK_LISTS: MODULE, areaForm, areaOf, folderRef, globRegExp, trackLists, trackLine,
+    TRACK_LISTS: MODULE, areaForm, areaOf, folderRef, globRegExp, trackLists, trackLine, trackHead,
+    trackFix, trackId, trackName,
   };
 };

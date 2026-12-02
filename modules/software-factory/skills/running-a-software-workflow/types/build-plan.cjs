@@ -128,7 +128,10 @@ module.exports = (lib) => {
   // newest build plan, or has no such row, and lists no criterion that the change mode lists as
   // changed, added or removed: with the record of `checks.cjs changes` in the working folder,
   // a plan changes only the rows that a changed criterion touches. A push has no such record,
-  // so only a check of a session reads it.
+  // so only a check of a session reads it. A changed deliverable has a new id, so a row with
+  // no row of its id in the newest plan also counts the criteria of the rows of that plan that
+  // the draft lacks: the row of d-4 that replaces d-3 after a criterion of d-3 was withdrawn
+  // lists none of the changed criteria.
   // shortcut: a row that lists a changed criterion may change in any cell, and a deliverable
   // that the planner removes is not found; replace it when a row of the plan has its reason.
   function changedRows(run, rows) {
@@ -158,11 +161,14 @@ module.exports = (lib) => {
       return;
     }
     run.did('changed rows');
+    const kept = new Set(rows.map((row) => row.id));
+    const gone = before.filter((one) => !kept.has(plainCell(one.Id)))
+      .flatMap((one) => criterionList(one.Criteria));
     rows.forEach((row, place) => {
       const old = before.find((one) => plainCell(one.Id) === row.id);
       const same = old &&
         DELIVERABLE_COLUMNS.every((name, at) => old[name].trim() === row.cells[at]);
-      const listed = [...row.criteria, ...(old ? criterionList(old.Criteria) : [])]
+      const listed = [...row.criteria, ...(old ? criterionList(old.Criteria) : gone)]
         .some((entry) => ids.has(entry.id));
       if (!same && !listed) {
         const { name, more } = nameOf(row.id, place);

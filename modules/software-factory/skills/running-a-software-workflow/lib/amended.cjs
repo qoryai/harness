@@ -1,18 +1,20 @@
 // What the verbs feedback points and feedback amended share: the groups of criterion changes
 // that no version has, and the check of a draft that makes the changes of one group.
 //
-// A group is { decision, at, output, points[], wording?, waiting? }: the points of one source
-// for one output, with the id and the time of the source. A point is { id, quote, item, change } of the
-// feedback, or, in a group of demo-scenarios, a ripple point { id, quote: { before, after },
-// item }: a Demo criterion that a criteria version linked to the source added, changed or
-// removed, with its id, its row before and after ({ text, check }, or null), and the scenario
-// that shows it, or no item when a new scenario must show it. waiting lists the questions with
-// no answer of the source about the output, the open questions about a point of the group,
-// and the open questions about the output with no item that were asked at or after the time
-// of the source: the run changes nothing of such a group. wording is only in a group of the
-// acceptance criteria whose source is an answer in which the member picked the option to
-// change the criterion of the question: the wording of that criterion that the member
-// approved (wordingOf).
+// A group is { decision, at, output, points[], wording?, adds?, waiting? }: the points of one
+// source for one output, with the id and the time of the source. A point is { id, quote, item,
+// change } of the feedback, or, in a group of demo-scenarios, a ripple point { id, quote: {
+// before, after }, item }: a Demo criterion that a criteria version linked to the source added,
+// changed or removed, with its id, its row before and after ({ text, check }, or null), and the
+// scenario that shows it, or no item when a new scenario must show it. waiting lists the questions
+// with no answer of the source about the output, the open questions about a point of the group,
+// and the open questions about the output with no item that were asked at or after the time of the
+// source: the run changes nothing of such a group. wording is only in a group of the acceptance
+// criteria whose source is an answer in which the member picked the option to change the criterion
+// of the question, or to add a criterion: the wording of that criterion that the member approved
+// (wordingOf). adds is only in such a group whose question has no item, and whose picked option
+// has the title "Add AC-5: ...": the id of the new criterion, ac-5, which feedback amended gives
+// it (addsOf).
 'use strict';
 
 const fs = require('node:fs');
@@ -30,6 +32,10 @@ module.exports = (lib) => {
   // The output whose groups come first: a scenario follows the criteria.
   const ORDER = ['acceptance-criteria', 'demo-scenarios'];
   const DEMO = /^Demo: \S/;
+  // The title of the option that adds a criterion, as lib/screen-question.cjs checks it, and
+  // the blank line between the criterion and the steps of its demo in its proposal.
+  const ADD = /^Add (AC-[1-9][0-9]*): /;
+  const PARTS = /\n[ \t]*\n/;
 
   // byRun reports whether version, an entry of index.json, is a version that a run wrote.
   const byRun = (version) => !(isObject(version.writer) && version.writer.kind === 'person');
@@ -90,33 +96,58 @@ module.exports = (lib) => {
     ])];
   }
 
-  // wordingOf returns the wording of the criterion of question that the member approved with
-  // the answer paired, as questionsOf returns it, or undefined. The option that changes the
-  // criterion is the first option with a proposal, and its label is "Change AC-4:", with the
-  // item of the about in upper case, as ApiaryWeb.WorkItemComponents.change_option/1 of Qory
-  // Apiary makes them. When a member edits the wording, with_wording/3 of the work item page
-  // writes the note: the label, a space, the wording, then a blank line before any note of the
-  // member. With no edit, the wording is the proposal. A pick of another option has none.
-  function wordingOf(question, paired) {
-    const item = isObject(question.about) ? question.about.item : undefined;
+  // proposed returns the option with the proposal of question when the answer paired, as
+  // questionsOf returns it, picks it, or undefined: the first option with a proposal, as
+  // ApiaryWeb.WorkItemComponents.change_option/1 of Qory Apiary reads it.
+  function proposed(question, paired) {
     const options = Array.isArray(question.options) ? question.options.filter(isObject) : [];
     const change = options.find((option) => typeof option.proposal === 'string');
-    if (typeof item !== 'string' || !change || paired.option !== change.title) return undefined;
+    return change && paired.option === change.title ? change : undefined;
+  }
+
+  // wordingOf returns the wording of the criterion of question that the member approved with
+  // the answer paired, or undefined. With an item in the about, the proposal is the new wording
+  // of that criterion, and the label is "Change AC-4:", with the item in upper case, as
+  // change_option/1 makes it. When a member edits the wording, with_wording/3 of the work item
+  // page writes the note: the label, a space, the wording, then a blank line before any note
+  // of the member. With no edit, the wording is the proposal. With no item, the proposal is the
+  // wording of a new criterion: the part before the first blank line, as the steps of a demo
+  // may follow it, and the label of an edit is "Add AC-5:" of an option titled so. A pick of
+  // another option has none.
+  function wordingOf(question, paired) {
+    const item = isObject(question.about) ? question.about.item : undefined;
+    const change = proposed(question, paired);
+    if (!change || (item !== undefined && typeof item !== 'string')) return undefined;
+    const added = item === undefined ? ADD.exec(change.title) : null;
     // shortcut: the label is matched in English, as Qory Apiary writes it today; a translated
     // label makes the proposal apply. Replace when the answer stores the wording in a separate
     // member.
-    const label = `Change ${item.toUpperCase()}: `;
-    const edited = paired.note !== undefined && paired.note.startsWith(label)
-      ? paired.note.slice(label.length).split(/\n[ \t]*\n/)[0].trim() : '';
-    const wording = edited || change.proposal.replace(/\r\n?/g, '\n').trim();
+    let label = null;
+    if (item !== undefined) label = `Change ${item.toUpperCase()}: `;
+    else if (added) label = `Add ${added[1]}: `;
+    const edited = label && paired.note !== undefined && paired.note.startsWith(label)
+      ? paired.note.slice(label.length).split(PARTS)[0].trim() : '';
+    const proposal = change.proposal.replace(/\r\n?/g, '\n').trim();
+    const wording = edited || (item === undefined ? proposal.split(PARTS)[0].trim() : proposal);
     return wording || undefined;
   }
 
-  // answerOf returns { about, wording } for group when it is a group of the acceptance criteria
-  // whose source is an answer (an_) that questionsOf pairs with a question of questions, as the
-  // check of feedback pairs it, else null: about is the item of the question's about, or null
-  // for an about with no item, as the check of feedback compares it, and wording that of
-  // wordingOf. questionsOf pairs only a source of the kind answer.
+  // addsOf returns the id of the criterion that the answer paired to question adds, or
+  // undefined: with no item in the about, the id that the title of the picked option names,
+  // "Add AC-5: ..." for ac-5.
+  function addsOf(question, paired) {
+    const change = proposed(question, paired);
+    const added = change && !(isObject(question.about) && 'item' in question.about)
+      ? ADD.exec(change.title) : null;
+    return added ? added[1].toLowerCase() : undefined;
+  }
+
+  // answerOf returns { about, wording, adds } for group when it is a group of the acceptance
+  // criteria whose source is an answer (an_) that questionsOf pairs with a question of
+  // questions, as the check of feedback pairs it, else null: about is the item of the
+  // question's about, or null for an about with no item, as the check of feedback compares
+  // it, wording that of wordingOf, and adds that of addsOf. questionsOf pairs only a source of
+  // the kind answer.
   function answerOf(group, data, questions) {
     if (group.output !== 'acceptance-criteria') return null;
     const paired = questionsOf(data.sources, questions).get(group.decision);
@@ -124,7 +155,7 @@ module.exports = (lib) => {
     const question = questions.find((one) => one.id === paired.question);
     const item = isObject(question.about) ? question.about.item : undefined;
     return { about: typeof item === 'string' ? item : null,
-      wording: wordingOf(question, paired) };
+      wording: wordingOf(question, paired), adds: addsOf(question, paired) };
   }
 
   // rowOf returns the text and the check of a live criterion, or null.
@@ -204,6 +235,7 @@ module.exports = (lib) => {
     for (const one of groups.values()) {
       const answer = answerOf(one, data, questions);
       if (answer && answer.wording !== undefined) one.wording = answer.wording;
+      if (answer && answer.adds !== undefined) one.adds = answer.adds;
       const waiting = waitingOn(one, data, questions);
       if (waiting.length) one.waiting = waiting;
     }
@@ -362,6 +394,12 @@ module.exports = (lib) => {
     const answer = answerOf(group, data, newestQuestions(context));
     const byItem = new Map();
     const known = new Set(before.items.map((item) => item.id));
+    // The id that the answer adds is free in the newest version, or no draft can give it.
+    if (answer && answer.adds !== undefined && known.has(answer.adds)) {
+      return { findings: [`Push nothing for ${decision}: ${output} version ${number} has ` +
+        `${answer.adds}, the id it adds.\nA new ${noun} needs a free id, so a member answers ` +
+        'again.'], last: `Checked nothing of ${file}.` };
+    }
     const fresh = [];
     for (const point of group.points) {
       if (point.item === undefined || !known.has(point.item)) {
@@ -411,6 +449,10 @@ module.exports = (lib) => {
       if (now.removed && !old.removed) removedKept(findings, old, now, number);
     });
     const added = draft.items.slice(before.items.length);
+    if (answer && answer.adds !== undefined && added.length && added[0].id !== answer.adds) {
+      findings.push(`Give the new ${noun} the id ${answer.adds} in ${file}.\nThe answer of ` +
+        `${decision} adds ${answer.adds}, and the draft adds ${added[0].id || 'no id'}.`);
+    }
     fresh.slice(added.length).forEach((point) => findings.push(`Add one ${noun} at the end ` +
       `for ${point.id}.\n${point.id} adds a ${noun}, and the draft adds none for it.`));
     added.slice(fresh.length).forEach((item) => findings.push(`Remove the new ${noun} ` +

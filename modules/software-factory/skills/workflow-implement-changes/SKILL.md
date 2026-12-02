@@ -1,6 +1,6 @@
 ---
 name: workflow-implement-changes
-description: "Orchestrate the code change of one ticket in a Build run: build each planned change that is not built, then fix each open finding of the work item, of every stage, and each finding of Verify, each as one step of the build ledger, and reply to each. Each step starts the developer at most twice and the debugger once, runs the scope check and the checks of code after each start, and commits the step when every check is green. After the last deliverable, the skill scripting-demos writes the demo script of each approved demo scenario that has none, when the stack has it. After the steps, the submission writer writes the text of the change, and report-build writes the build report, which the session checks and pushes. A change that needs a change to the build plan ends with a question to a member. Use in a headless run of the workflow implement-changes."
+description: "Orchestrate the code change of one ticket in a Build run: build each planned change that is not built, then each fix that a member's feedback asks for, then fix each open finding of the work item, of every stage, and each finding of Verify, each as one step of the build ledger, and reply to each. Each step starts the developer at most twice and the debugger once, runs the scope check and the checks of code after each start, and commits the step when every check is green. After the last deliverable, the skill scripting-demos writes the demo script of each approved demo scenario that has none, when the stack has it. After the steps, the submission writer writes the text of the change, and report-build writes the build report, which the session checks and pushes. A change that needs a change to the build plan ends with a question to a member. Use in a headless run of the workflow implement-changes."
 ---
 
 # Implement changes
@@ -54,10 +54,12 @@ file has no `target`.
 3. Do "The facts of the steps", then "Removed demo scenarios".
 4. Do "A step" for each step, in this order: each deliverable that is not built, in the
    order of the build plan, as the step `deliverable:<id>`, such as `deliverable:d-2`; then
-   do "Demo scripts"; then each finding as the step `fix:<id>`, such as `fix:f3`: the
-   `blocking` open findings in the order that `findings open` prints them, then the
-   findings of Verify, then the `non-blocking` open findings. When a step ends as
-   "A step that fails" or "A stop on the build plan" lists, do no later step.
+   do "Demo scripts"; then each feedback point as the step `fix:<id>`, such as `fix:p2`,
+   in the order that `feedback points` prints them; then each finding as the step
+   `fix:<id>`, such as `fix:f3`: the `blocking` open findings in the order that
+   `findings open` prints them, then the findings of Verify, then the `non-blocking` open
+   findings. When a step ends as "A step that fails" or "A stop on the build plan" lists,
+   do no later step.
 5. Do "The end".
 
 ## The facts of the steps
@@ -83,6 +85,15 @@ Read each fact with the file tool of your runtime or a read form of `run-artifac
   `running-a-workflow` lists. Each line that starts with `Fix first: <id>` is one open
   finding, with that id. With more than 200, read the rest from the file. When the file
   does not exist, no finding is open.
+- **Feedback points:** a feedback point is a fix that a member asked for in feedback on the
+  change, which `triage-review` sorted and stored in `feedback.json`. Run
+  `<skill folder>/checks.cjs feedback points`. Each line `Fix first: p<N>: <change>` is one
+  feedback point that Build has not built, with the id `p<N>` and the change to make. Take
+  no other line: a JSON line is a change to the criteria, which `triage-review` writes. An
+  exit with 1 means that it printed a line, and is no failure. With 2 or 3, end as
+  "Failures" lists for the checks script. With a feedback point, take `<F>`, the largest
+  `number` of the versions of `feedback` in `<folder>/index.json` with no `cancelled` set to
+  `true`: the file of each feedback point is `<folder>/feedback/main/v<F>/feedback.json`.
 - **Findings of Verify:** for each entry of `inputs` that step 1 took, find the entry of
   `artifacts` in `<folder>/index.json` whose `type` is the entry's `type` and whose
   `versions` have the version's `id`. Read
@@ -129,13 +140,14 @@ and has it reviewed, and a stack without that module has no such skill.
 1. Run `<skill folder>/checks.cjs demo check --inputs <inputs>`.
    - With 0 and a last line that starts with "No demo script to write", skip the rest of
      this section.
-   - With 1 and the first line "Add the module browser-screens to the stack, then run
-     another round.", the approved demo scenarios have a scenario, and the harness has no
-     skill `scripting-demos`. Start no agent, and end as "Points" of `running-a-workflow`
-     lists, with one `run_again` point. Its text is "The demo scenarios need a module that
-     scripts browser screens, which the stack of this workspace lacks, so the run wrote no
-     demo script." and its `fix` is "Add the module browser-screens to the stack, then run
-     another round." Print the first line of `demo check` in your output.
+   - With 1 and the first line "Add a module that writes demo scripts, such as
+     browser-screens, then run another round.", the approved demo scenarios have a
+     scenario, and the harness has no skill `scripting-demos`. Start no agent, and end as
+     "Points" of `running-a-workflow` lists, with one `run_again` point. Its text is "The
+     demo scenarios need a module that scripts demos, and this workspace has none, so the
+     run wrote no demo script." and its `fix` is "Add a module that writes demo scripts,
+     such as browser-screens, then run another round." Print the first line of `demo
+     check` in your output.
    - With 1 and another first line, a script that exists breaks a rule: the skill
      `scripting-demos` corrects it.
    - With 0 and a last line that starts with "Review the change to the demo script", a
@@ -161,18 +173,21 @@ stay, and qory pushes them.
    ledger" lists. Its files are the build plan of step 2 of "The order of the run", the
    `SKILL.md` of this skill, the agent files of the developer and the debugger, and, for a
    fix, the file of its finding: `open-findings.json`, or the file of Verify that step 1
-   took. With "Replay <id>", go on to the next step.
+   took, or, for a feedback point, the `feedback.json` of "The facts of the steps". With
+   "Replay <id>", go on to the next step.
 2. Do the attempts of the step, at most 3. The first and the second start the developer,
    and the third starts the debugger. For each attempt:
    1. For a deliverable, write its Files to `<folder>/.notes/<agent>-files.txt`, one path
       per line, and run `notes <agent> --files <that file>`. For a finding with a file,
-      write that file instead. For a finding with none, run `notes <agent>`.
+      write that file instead. For a finding with none, and for a feedback point, run
+      `notes <agent>`.
    2. Start `<agent>` with the input file's path, the artifact folder, the line "Working
       folder: read", the path of the build plan, the run's number, the notes, the line
       "Further repositories: yes" or "no" as "Further repositories" lists it, the step's id,
       and the row of the deliverable or the finding, quoted: for an open finding, its
       `Fix first:` line, its `replies` and `disputed` from the file, and the path of
-      `open-findings.json`, and for a finding of Verify, its text. From the second attempt
+      `open-findings.json`, for a finding of Verify, its text, and for a feedback point,
+      its `Fix first:` line and the path of its `feedback.json`. From the second attempt
       on, also pass every line of each red call of the attempt before, quoted, and the last
       report of each earlier attempt of the step.
    3. Write its report to `<folder>/.reports/<agent>-<n>.md` and check it, as "Check each
@@ -202,9 +217,10 @@ The targeted checks of a step:
 - A deliverable whose Check cell is another check path: `run targeted <path> --inputs
   <inputs>`, with that path.
 - A deliverable with no check path: none.
-- A fix: one `run targeted <path>... --inputs <inputs>`, with each check path of the build
-  plan that is not the path of a locked check, when the plan has one; and one `run locked
-  --inputs <inputs>`, when the acceptance lock has a check.
+- A fix, of a finding or of a feedback point: one `run targeted <path>... --inputs
+  <inputs>`, with each check path of the build plan that is not the path of a locked check,
+  when the plan has one; and one `run locked --inputs <inputs>`, when the acceptance lock
+  has a check.
 
 ## A step that fails
 
@@ -238,14 +254,18 @@ the end check stops each end, and its third stop ends the run with the end check
 
 Then do "The submission". When a case of "The submission" ends the run, end as that case
 lists. Otherwise write no `points.json`, run no verdict command, and do no later step.
-`review-changes` runs next and reports the open step as `blocking`, and the limit of 3
-rounds of Qory Apiary passes it to a member.
+`review-changes` runs next, reads the step at which the build stopped, and ends with
+changes requested and the line "The build stopped at the step <id>, which did not finish.",
+or, for the step of a planned change, the line of the planned changes that are not built.
+It writes no finding on that step, and the limit of 3 rounds of Qory Apiary passes it to a
+member.
 
 End with "The run stopped, because the checks still fail after 3 changes to <the step>."
 
 `<the step>` is the planned change and its Change cell in quotes, such as `the planned
 change d-2, "Send the refund"`, for a deliverable, "the fix of a review finding" for a
-finding of the review, and "the fix of a finding of Verify" for a finding of Verify.
+finding of the review, "the fix of a finding of Verify" for a finding of Verify, and "the
+fix from a member's feedback" for a feedback point.
 
 ## A stop on the build plan
 
@@ -345,8 +365,13 @@ When every step ended done or replayed, do "The submission", then "The end" of
 ready for review: <k> planned changes built, <m> findings fixed, <d> disputed." `<k>` counts
 the steps `deliverable:` that this session ended done, and `<m>` and `<d>` the steps `fix:`
 that it ended done whose report has the line `Reply: fixed:` or `Reply: disputed:`. Write "1
-planned change" and "1 finding" for one. With no such step, end with "The change is ready
-for review: each planned change was built before this run, and no finding is open."
+planned change" and "1 finding" for one. A step `fix:p<N>`, the fix of a feedback point,
+counts in neither `<m>` nor `<d>`. When this session ended such a step done, write ", <p>
+fixes from feedback built" before the full stop, with their number as `<p>`, such as "The
+change is ready for review: 0 planned changes built, 1 finding fixed, 0 disputed, 2 fixes
+from feedback built." Write "1 fix from feedback" for one. With no step of these kinds,
+end with "The change is ready for review: each planned change was built before this run, and
+no finding is open."
 
 Commit every change before you end. In each checkout with a change, run these two commands,
 with what changed as the message:

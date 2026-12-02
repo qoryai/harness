@@ -55,6 +55,12 @@ document" of `reviewing-drafts`, with its parts, pictures and word limit. The re
    reviewer.
 9. A note or a line that starts with "Fix first:" that concerns the plan is applied. A
    change that nobody asked for is a finding.
+10. When `index.json` lists a version of `build-plan`, compare each row with the row of the
+    same id in the newest version, `build-plan/main/v<N>/build-plan.md`. A row that differs
+    in its Change, Criteria, Files or Check and keeps its id is a finding marked `writer`,
+    `no direction` and `break`, so the run pushes no such plan: Build builds each id once,
+    and would not build the changed deliverable. The fix is a new id, the next unused
+    number above the highest id in that version.
 
 ## Check list
 
@@ -75,6 +81,8 @@ table; and the characters of the text. Judge the rest of the check list.
 - Each command and each Source comes from the explorer's report or from a file that you
   read.
 - The `serve` row and the `App address:` line go together.
+- A deliverable that differs from the row of its id in the newest `build-plan` version has
+  a new id.
 - The plan has no code and no secret. Each change and each file is one that a criterion or
   the explorer's report calls for.
 - Each finding has its three marks, and is plain text with no backticks and no asterisks.

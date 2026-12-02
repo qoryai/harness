@@ -158,8 +158,12 @@ test('the stack declares triage-review and plan-the-build with the tier thinking
 // TIERS are the tiers of a workflow's session: `Tiers` in qory's internal/stack/stack.go.
 const TIERS = ['light', 'balanced', 'thinking'];
 
+// PLANS are the plan types of a write workflow: those that software-factory declares a scope
+// check for. `proposal` is the plan of the fast track, which has no build plan.
+const PLANS = ['build-plan', 'proposal'];
+
 // workflowProblems returns a line for each workflow of the stack text whose tier is not one of
-// TIERS, for each workflow with access write and no `plan: build-plan`, for each other
+// TIERS, for each workflow with access write and no plan of PLANS, for each other
 // workflow with a plan, which qory refuses, and for each workflow whose judges is neither
 // true nor false. Each entry of the workflows key is one line with a flow mapping: an entry
 // in another form is a line too, on its first line. A blank line inside the key ends no
@@ -186,8 +190,9 @@ function workflowProblems(text) {
       problems.push(`Set the tier of ${entry[1]} to ${TIERS.slice(0, -1).join(', ')} or ` +
         `${TIERS.at(-1)}: it is ${tier || 'missing'}.`);
     }
-    if (member('access') === 'write' && member('plan') !== 'build-plan') {
-      problems.push(`Add plan: build-plan to ${entry[1]}: its access is write.`);
+    if (member('access') === 'write' && !PLANS.includes(member('plan'))) {
+      problems.push(`Set the plan of ${entry[1]} to ${PLANS.join(' or ')}: its access is ` +
+        'write.');
     } else if (member('access') !== 'write' && member('plan') !== undefined) {
       problems.push(`Remove plan from ${entry[1]}: its access is ${member('access') || 'read'}.`);
     }
@@ -199,7 +204,7 @@ function workflowProblems(text) {
   return problems;
 }
 
-test('each stack workflow has a tier, and only a write workflow has the plan build-plan', () => {
+test('each stack workflow has a tier, and only a write workflow has a plan', () => {
   const stack = read(ROOT, 'stacks/software/qory-stack.yaml');
   assert.deepEqual(workflowProblems(stack), []);
   for (const [name, tier] of [['explore-a-ticket', 'thinking'], ['shape-a-ticket', 'thinking'],
@@ -221,7 +226,7 @@ test('each stack workflow has a tier, and only a write workflow has the plan bui
     ['Set the tier of write-specs to light, balanced or thinking: it is missing.']);
   assert.deepEqual(changed('write-acceptance-checks: {tier: balanced, access: write, plan: ' +
     'build-plan}', 'write-acceptance-checks: {tier: balanced, access: write}'),
-  ['Add plan: build-plan to write-acceptance-checks: its access is write.']);
+  ['Set the plan of write-acceptance-checks to build-plan or proposal: its access is write.']);
   // The review session is read only, and qory refuses a plan on a read workflow.
   assert.deepEqual(changed('review-changes: {tier: thinking, access: read, ',
     'review-changes: {tier: thinking, access: read, plan: build-plan, '),
@@ -236,14 +241,18 @@ test('each stack workflow has a tier, and only a write workflow has the plan bui
   assert.deepEqual(
     changed('  review-changes: ', '\n  extra-flow: {access: write}\n  review-changes: '),
     ['Set the tier of extra-flow to light, balanced or thinking: it is missing.',
-      'Add plan: build-plan to extra-flow: its access is write.']);
+      'Set the plan of extra-flow to build-plan or proposal: its access is write.']);
   // A nested value: its members are not the entry's.
   assert.deepEqual(changed('make-mockups: {tier: balanced, access: read}',
     'make-mockups: {tier: balanced, access: read, hook_points: {x: {at: end}}}'), []);
   assert.deepEqual(changed('make-mockups: {tier: balanced, access: read}',
     'make-mockups: {access: write, hook_points: {x: {tier: light, plan: build-plan}}}'),
   ['Set the tier of make-mockups to light, balanced or thinking: it is missing.',
-    'Add plan: build-plan to make-mockups: its access is write.']);
+    'Set the plan of make-mockups to build-plan or proposal: its access is write.']);
+  // The session of the fast track reads its commands from the approved proposal.
+  assert.match(stack, /\n {2}make-a-small-change: \{tier: balanced, access: write, plan: proposal, /);
+  assert.deepEqual(changed('access: write, plan: proposal, ', 'access: write, plan: spec, '),
+    ['Set the plan of make-a-small-change to build-plan or proposal: its access is write.']);
   // judges is true or false; implement-changes records no verdict, so it is false there.
   assert.match(stack, /\n {2}implement-changes: \{[^\n]*, judges: false\}\n/);
   assert.deepEqual(changed('judges: false}', 'judges: true}'), []);
@@ -808,6 +817,30 @@ test('with no criterion changed since the lock, a newer build plan starts no age
   assert.equal(read(w.artifacts, 'build-plan', 'main', 'v2', 'build-plan.md'), planOf(4));
 });
 
+// A criteria version from a member's feedback starts a new pass of the plan, and Build builds
+// a changed deliverable again, only with these three texts.
+test('the plan pins the criteria file, and a changed deliverable gets a new id', () => {
+  const flat = (text) => text.replace(/\s+/g, ' ').trim();
+  const order = flat(section(skill('workflow-plan-the-build'), 'The order of the run'));
+  assert.ok(order.includes('Its files are the `acceptance-criteria.json` of the target ' +
+    'version, `<folder>/acceptance-criteria/main/v<T>/acceptance-criteria.json`'), order);
+  assert.ok(order.includes('`<T>` is the `target` of `.qory/build/changes.json` in the ' +
+    'working folder'), order);
+  assert.ok(order.includes('`<T>` is the largest `number` of the versions of ' +
+    '`acceptance-criteria` in `<folder>/index.json` with no `cancelled` set to `true`'), order);
+  const planning = flat(skill('planning-builds'));
+  assert.ok(planning.includes('Plan from the `acceptance-criteria.json` whose path the run ' +
+    'gives you'), planning);
+  assert.ok(planning.includes('A deliverable that you change in its Change, Criteria, Files ' +
+    'or Check gets a new id, the next unused number above the highest id in the newest ' +
+    '`build-plan`'), planning);
+  const checking = flat(skill('checking-build-plans'));
+  assert.ok(checking.includes('A row that differs in its Change, Criteria, Files or Check ' +
+    'and keeps its id is a finding marked `writer`, `no direction` and `break`'), checking);
+  assert.ok(checking.includes('The fix is a new id, the next unused number above the ' +
+    'highest id in that version.'), checking);
+});
+
 // ---- The check of a plan in change mode -----------------------------------------------------
 
 // changed writes the record of `checks.cjs changes` in the checkout of w, as that verb does.
@@ -867,6 +900,41 @@ test('in change mode, the check of a plan finds a changed deliverable that lists
   assert.equal(call('check', 'build-plan', file).status, 0);
   changed(w, { mode: 'full', reason: 'no acceptance lock counts' });
   assert.equal(call('check', 'build-plan', file).status, 0);
+});
+
+// Feedback withdraws AC-4, which d-3 lists beside AC-1 and AC-3. The planner changes the row,
+// so the row gets a new id, d-4, and lists the two criteria that are left. The draft has no
+// row d-3, and the newest plan has no row d-4: the criteria of the row that the draft lacks
+// count for the new row.
+test('in change mode, a new id passes after its old row lost a criterion', () => {
+  const w = work();
+  withPlan(w);
+  withLock(w);
+  const criteria = JSON.parse(CRITERIA_JSON);
+  criteria.criteria.find((one) => one.id === 'ac-4').removed = { reason: 'A member withdrew it.' };
+  const index = path.join(w.artifacts, 'index.json');
+  version(w.artifacts, 'acceptance-criteria', 2, 'acceptance-criteria.json',
+    `${JSON.stringify(criteria, null, 2)}\n`);
+  const listed = JSON.parse(fs.readFileSync(index, 'utf8'));
+  const entry = listed.artifacts.find((one) => one.type === 'acceptance-criteria');
+  entry.versions.push({ id: 'av_ac2', number: 2, writer: { kind: 'person', user_id: 'us_1' },
+    at: '2026-11-19T10:00:00Z', files: [], approvals: [] });
+  entry.newest_version = 2;
+  fs.writeFileSync(index, JSON.stringify(listed));
+  changed(w, { mode: 'changes', lock: 1, criteria: 1, target: 2, changed: [], added: [],
+    removed: ['ac-4'], unchanged: ['ac-1', 'ac-2', 'ac-3'], tests: [], leaves: ['ac-4'],
+    paths: [] });
+  const call = session(w);
+  const file = path.join(w.artifacts, 'build-plan.md');
+  const draft = planOf(3).replace('| d-3 |', '| d-4 |').replace(`; ${quoted('ac-4')}`, '');
+  assert.notEqual(draft, planOf(3).replace('| d-3 |', '| d-4 |'));
+  fs.writeFileSync(file, draft);
+  const checked = call('check', 'build-plan', file);
+  assert.equal(checked.status, 0, checked.out + checked.err);
+  // A row that keeps its id and lists no changed criterion still may not change.
+  fs.writeFileSync(file, draft.replace('Add the export service.', 'Add the CSV service.'));
+  assert.match(call('check', 'build-plan', file).out,
+    /Restore d-1 of build-plan.md as the newest version has it\.\n/);
 });
 
 test('in change mode, the check of a plan reads no record that has a second link', () => {
@@ -1447,4 +1515,291 @@ test('blocked-criterion: a Blocked: line of build-planner on a criterion ends wi
     'code has no such state.', action: 'answer', question: 'q1' }]));
   const answered = call('check', 'points', points);
   assert.equal(answered.status, 0, answered.out);
+});
+
+// ---- The screen files of a plan and of a step (screens) ------------------------------------
+
+// The surface rules of a module: a page and the other .tsx files under app/ are screens, a
+// route under app/ is not.
+const SCREEN_RULES = { rules: [{ glob: 'app/**/route.ts', surface: 'program-interface' },
+  { glob: 'app/**/*.tsx', surface: 'browser-screens' }], screens: ['browser-screens'] };
+const DEMO = 'Demo: A member filters the order list by status';
+
+// screensPlan returns a build plan of one deliverable with the Files cell files.
+const screensPlan = (files) => `## Summary
+
+The order list gets a status filter.
+
+## Deliverables
+
+| Id | Change | Criteria | Files | Check |
+|---|---|---|---|---|
+| d-1 | Add the status filter. | ${quoted('ac-1')} | ${files} | \`tests/part-1.test.ts\` |
+
+${COMMANDS}`;
+
+// screensFolder writes to folder an index.json, the criteria version 1, approved unless
+// approved is false, with ac-1 checked by check and removed when removed is set, and plan as
+// build plan version 1 when it is given.
+function screensFolder(folder, { check = 'Tests', plan = null, approved = true,
+  removed = false }) {
+  const entries = [{ type: 'acceptance-criteria', name: 'main', stage_id: 'st_1',
+    approved_version: approved ? 'av_ac1' : null, newest_version: 1,
+    changed_after_approval: false,
+    versions: [{ id: 'av_ac1', number: 1, writer: { kind: 'run', run_id: 'run_0' }, at: T,
+      files: [], approvals: [] }] }];
+  if (plan) {
+    entries.push({ type: 'build-plan', name: 'main', approved_version: null, newest_version: 1,
+      versions: [{ id: 'ver_1', number: 1, writer: { kind: 'run', run_id: 'run_1' }, at: T,
+        files: [] }] });
+    version(folder, 'build-plan', 1, 'build-plan.md', plan);
+  }
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, 'index.json'), JSON.stringify({ version: 1,
+    artifacts: entries }));
+  version(folder, 'acceptance-criteria', 1, 'acceptance-criteria.json',
+    `${JSON.stringify({ summary: 'Four criteria cover the order list.',
+      criteria: CRITERIA.map(([id, text]) => ({ id, text,
+        check: id === 'ac-1' ? check : 'Tests',
+        ...(id === 'ac-1' && removed ? { removed: { reason: 'A member dropped it.' } } : {}) })) },
+    null, 2)}\n`);
+}
+
+// screensSetup returns a call of the checks script from a working folder whose harness home has the
+// modules of this repository and the module example-web with the surface rules rules, null for no
+// file, and a module of each name of more with those surface rules. The artifact folder of the
+// session is filled by screensFolder with check, plan, approved and removed, and has draft as the
+// draft build-plan.md when it is given. The working folder has files.txt with files, and
+// inputs.json, whose start artifacts are a folder that screensFolder fills with start when it is
+// given, else none.
+function screensSetup({ rules = SCREEN_RULES, check = 'Tests', plan = null, draft = null,
+  approved = true, start = null, files = [], more = {}, removed = false }) {
+  const root = fresh('screens');
+  const home = path.join(root, 'home');
+  const work = path.join(root, 'work');
+  const artifacts = path.join(root, 'artifacts');
+  fs.mkdirSync(path.join(home, 'modules'), { recursive: true });
+  fs.mkdirSync(work);
+  for (const module of ['core', 'software-factory']) {
+    fs.symlinkSync(path.join(MODULES, module), path.join(home, 'modules', module));
+  }
+  if (rules) {
+    fs.mkdirSync(path.join(home, 'modules', 'example-web'));
+    fs.writeFileSync(path.join(home, 'modules', 'example-web', 'surface-rules.json'),
+      JSON.stringify(rules));
+  }
+  for (const [name, one] of Object.entries(more)) {
+    fs.mkdirSync(path.join(home, 'modules', name));
+    fs.writeFileSync(path.join(home, 'modules', name, 'surface-rules.json'), JSON.stringify(one));
+  }
+  screensFolder(artifacts, { check, plan, approved, removed });
+  if (draft) fs.writeFileSync(path.join(artifacts, 'build-plan.md'), draft);
+  const pinned = start ? path.join(root, 'start') : '';
+  if (start) screensFolder(pinned, start);
+  fs.writeFileSync(path.join(work, 'files.txt'), files.map((one) => `${one}\n`).join(''));
+  fs.writeFileSync(path.join(work, 'inputs.json'), JSON.stringify({ qory: {
+    harness_extensions: {}, start_commits: [], start_artifacts: pinned } }));
+  const env = { ...process.env, HOME: fresh('home') };
+  delete env.QORY_HARNESS_HOME;
+  delete env.QORY_RUN_ID;
+  return (...argv) => {
+    let out = '';
+    let err = '';
+    const first = watch();
+    const status = main(['screens', '--inputs', 'inputs.json', ...argv], {
+      cwd: work, artifacts: [artifacts], env, plugin: path.join(home, 'modules', 'core'),
+      out: { write: (text) => { out += text; } },
+      err: { write: (text) => { err += text; } },
+      firstLine: first.firstLine,
+    });
+    first.check(status, err);
+    return { status, out, err, lines: out.split('\n').filter(Boolean) };
+  };
+}
+
+const needs = (file) => `needs a demo criterion for a screen change: ${file}`;
+
+test('screens --plan: a screen file in the Files of the draft needs a live Demo: criterion', () => {
+  const draft = screensPlan('`app/orders/page.tsx`, `app/orders/route.ts`, `tests/part-1.test.ts`');
+  const tests = screensSetup({ draft })('--plan');
+  assert.equal(tests.status, 1, tests.out);
+  assert.deepEqual(tests.lines, [needs('app/orders/page.tsx'), 'Checked 1 screen file against ' +
+    'the Files of build-plan.md: 1 with no demo criterion.']);
+  const demo = screensSetup({ draft, check: DEMO })('--plan');
+  assert.equal(demo.status, 0, demo.out);
+  assert.deepEqual(demo.lines,
+    ['Passed: 1 screen file of 3 changed files, with a demo criterion.']);
+  // A removed criterion is not live, so its Demo: covers nothing.
+  const removed = screensSetup({ draft, check: DEMO, removed: true })('--plan');
+  assert.equal(removed.status, 1, removed.out);
+  assert.equal(removed.lines[0], needs('app/orders/page.tsx'));
+  // A file in the Files of two deliverables is one changed file.
+  const twice = draft.replace(/^(\| d-1 .*)\n/m, '$1\n| d-2 | Add the empty list. | ' +
+    `${quoted('ac-1')} | \`app/orders/page.tsx\` | \`tests/part-2.test.ts\` |\n`);
+  assert.match(twice, /\| d-2 /);
+  const both = screensSetup({ draft: twice })('--plan');
+  assert.equal(both.status, 1, both.out);
+  assert.deepEqual(both.lines, [needs('app/orders/page.tsx'), 'Checked 1 screen file against ' +
+    'the Files of build-plan.md: 1 with no demo criterion.']);
+  const shown = screensSetup({ draft: twice, check: DEMO })('--plan');
+  assert.deepEqual(shown.lines,
+    ['Passed: 1 screen file of 3 changed files, with a demo criterion.']);
+  // The draft counts, not the pulled plan: a pulled plan with no screen file changes nothing.
+  const pulled = screensSetup({ draft, plan: screensPlan('`tests/part-1.test.ts`') })('--plan');
+  assert.equal(pulled.status, 1, pulled.out);
+  assert.equal(pulled.lines[0], needs('app/orders/page.tsx'));
+});
+
+test('screens: a changed screen file that no Files cell lists exits 1, also with Demo:', () => {
+  const call = screensSetup({ plan: screensPlan('`app/orders/page.tsx`'), check: DEMO,
+    files: ['app/orders/page.tsx', 'app/settings/page.tsx'] });
+  const result = call('--files', 'files.txt');
+  assert.equal(result.status, 1, result.out);
+  assert.deepEqual(result.lines, [needs('app/settings/page.tsx'), 'Checked 2 screen files ' +
+    'against build plan version 1: 1 with no demo criterion.']);
+});
+
+test('screens: a file cell covers its path alone, never a file beside it', () => {
+  const call = screensSetup({ plan: screensPlan('`app/a/page.tsx`'), check: DEMO,
+    files: ['app/a/page.tsx', 'app/a/new.tsx'] });
+  const result = call('--files', 'files.txt');
+  assert.equal(result.status, 1, result.out);
+  assert.deepEqual(result.lines, [needs('app/a/new.tsx'),
+    'Checked 2 screen files against build plan version 1: 1 with no demo criterion.']);
+  // The file cell alone covers its path, with no Demo: criterion.
+  const listed = screensSetup({ plan: screensPlan('`app/a/page.tsx`'),
+    files: ['app/a/page.tsx', 'app/a/route.ts'] })('--files', 'files.txt');
+  assert.equal(listed.status, 0, listed.out);
+  assert.deepEqual(listed.lines,
+    ['Passed: 1 screen file of 2 changed files, each covered by build plan version 1.']);
+});
+
+test('screens: a folder cell covers a screen file below it only with a live Demo:', () => {
+  const files = ['app/a/page.tsx', 'app/a/new.tsx'];
+  const demo = screensSetup({ plan: screensPlan('`app/a/`'), check: DEMO, files })(
+    '--files', 'files.txt');
+  assert.equal(demo.status, 0, demo.out);
+  assert.deepEqual(demo.lines,
+    ['Passed: 2 screen files of 2 changed files, each covered by build plan version 1.']);
+  // A removed Demo: criterion is not live.
+  const dropped = screensSetup({ plan: screensPlan('`app/a/`'), check: DEMO, removed: true,
+    files })('--files', 'files.txt');
+  assert.equal(dropped.status, 1, dropped.out);
+  const tests = screensSetup({ plan: screensPlan('`app/a/`'), files })('--files', 'files.txt');
+  assert.equal(tests.status, 1, tests.out);
+  assert.deepEqual(tests.lines, [needs('app/a/page.tsx'), needs('app/a/new.tsx'),
+    'Checked 2 screen files against build plan version 1: 2 with no demo criterion.']);
+  // A folder cell of the draft maps to no surface: the check of the step covers its files.
+  const draft = screensSetup({ draft: screensPlan('`app/a/`, `app/a/route.ts`') })('--plan');
+  assert.equal(draft.status, 0, draft.out);
+  assert.deepEqual(draft.lines, ['Passed: no screen file among 1 changed file.']);
+});
+
+test('screens: with no rules that find screens, or only files that no rule matches, exit 0 ' +
+  'with a line', () => {
+  const plan = screensPlan('`lib/a.ts`');
+  const noScreens = 'Check the review for screen changes: no module has rules that find screens.';
+  for (const rules of [null, { rules: SCREEN_RULES.rules }]) {
+    const result = screensSetup({ rules, plan, files: ['app/a/page.tsx'] })(
+      '--files', 'files.txt');
+    assert.equal(result.status, 0, result.out);
+    assert.deepEqual(result.lines, [noScreens]);
+  }
+  const files = ['lib/a.ts', 'lib/b.ts', 'lib/c.ts', 'lib/d.ts'];
+  const four = screensSetup({ plan, files })('--files', 'files.txt');
+  assert.equal(four.status, 0, four.out);
+  assert.deepEqual(four.lines,
+    ['Check the review for screen changes: no screen rule matches 4 changed files.']);
+  const one = screensSetup({ plan, files: ['lib/a.ts'] })('--files', 'files.txt');
+  assert.deepEqual(one.lines,
+    ['Check the review for screen changes: no screen rule matches 1 changed file.']);
+  // An unknown file beside a screen file is no finding: only the screen file counts.
+  const mixed = screensSetup({ plan, files: ['lib/a.ts', 'app/a/page.tsx'] })(
+    '--files', 'files.txt');
+  assert.equal(mixed.status, 1, mixed.out);
+  assert.deepEqual(mixed.lines, [needs('app/a/page.tsx'),
+    'Checked 1 screen file against build plan version 1: 1 with no demo criterion.']);
+});
+
+test('screens: a surface is a screen when any module lists it, not only the module of its row',
+  () => {
+    // example-web maps app/**/*.tsx to browser-screens and lists no screens; example-look lists
+    // browser-screens and maps no file of the change to it.
+    const look = { rules: [{ glob: 'docs/**', surface: 'docs' }], screens: ['browser-screens'] };
+    const call = screensSetup({ rules: { rules: SCREEN_RULES.rules },
+      plan: screensPlan('`lib/a.ts`'), files: ['app/a/page.tsx', 'app/a/route.ts'],
+      more: { 'example-look': look } });
+    const result = call('--files', 'files.txt');
+    assert.equal(result.status, 1, result.out);
+    assert.deepEqual(result.lines, [needs('app/a/page.tsx'),
+      'Checked 1 screen file against build plan version 1: 1 with no demo criterion.']);
+  });
+
+test('screens: past 20 screen files with no demo criterion, one line counts the rest', () => {
+  const files = Array.from({ length: 25 }, (one, at) => `app/page-${at + 1}/page.tsx`);
+  const result = screensSetup({ plan: screensPlan('`lib/a.ts`'), files })('--files', 'files.txt');
+  assert.equal(result.status, 1, result.out);
+  assert.equal(result.lines.length, 22);
+  assert.deepEqual(result.lines.slice(0, 20), files.slice(0, 20).map(needs));
+  assert.equal(result.lines[20], '5 more screen files with no demo criterion.');
+  assert.equal(result.lines[21],
+    'Checked 25 screen files against build plan version 1: 25 with no demo criterion.');
+});
+
+test('screens: a missing file, no draft and wrong arguments exit 3 or 2 with the fix', () => {
+  const call = screensSetup({ plan: screensPlan('`lib/a.ts`') });
+  const missing = call('--files', 'none.txt');
+  assert.equal(missing.status, 3, missing.out);
+  assert.equal(missing.lines[0], 'Name a file that exists and can be read: the file of --files ' +
+    'cannot be read.');
+  const noDraft = call('--plan');
+  assert.equal(noDraft.status, 3, noDraft.out);
+  assert.equal(noDraft.lines[0],
+    'Write build-plan.md at the top of the artifact folder, then run screens --plan again.');
+  for (const argv of [[], ['--plan', '--files', 'files.txt'], ['--files'], ['--other']]) {
+    const wrong = call(...argv);
+    assert.equal(wrong.status, 2, argv.join(' '));
+    assert.match(wrong.err, new RegExp('^Give (screens --inputs <path> with --files <file>, the ' +
+      'paths of the change, or with --plan|--files once, with the file that lists the paths ' +
+      'of the change)\\.\n'));
+  }
+});
+
+test('screens --plan: a draft whose Deliverables table has no row exits 3 with the fix', () => {
+  const draft = screensPlan('`app/orders/page.tsx`').replace(/^\| d-1 .*\n/m, '');
+  assert.doesNotMatch(draft, /\| d-1 /);
+  const result = screensSetup({ draft, check: DEMO })('--plan');
+  assert.equal(result.status, 3, result.out);
+  assert.deepEqual(result.lines.slice(0, 2), ['Fix ## Deliverables of build-plan.md as check ' +
+    'build-plan lists, then run screens again.', '  build-plan.md has no row in the table under ' +
+    '## Deliverables.']);
+});
+
+test('screens: a step reads the Files of the start artifacts and the criteria of the session',
+  () => {
+    // The start artifacts have the plan of the run and criteria with no Demo:; the artifact
+    // folder of the session has another plan and the criteria with Demo:.
+    const files = ['app/a/page.tsx', 'app/c/new.tsx'];
+    const call = screensSetup({ plan: screensPlan('`app/b/page.tsx`'), check: DEMO, files,
+      start: { plan: screensPlan('`app/a/page.tsx`, `app/c/`') } });
+    const result = call('--files', 'files.txt');
+    assert.equal(result.status, 0, result.out);
+    assert.deepEqual(result.lines,
+      ['Passed: 2 screen files of 2 changed files, each covered by build plan version 1.']);
+  });
+
+test('screens: criteria with no approved version exit 3 with the words of check build-plan',
+  () => {
+    const draft = screensPlan('`app/orders/page.tsx`');
+    const result = screensSetup({ draft, approved: false })('--plan');
+    assert.equal(result.status, 3, result.out);
+    assert.equal(result.lines[0],
+      'Write the build plan after a person approves the acceptance criteria.');
+  });
+
+test('screens: a line of a screen file has no hidden character of its path', () => {
+  const result = screensSetup({ plan: screensPlan('`lib/a.ts`'),
+    files: ['app/a\u202e/page.tsx'] })('--files', 'files.txt');
+  assert.equal(result.status, 1, result.out);
+  assert.equal(result.lines[0], needs('app/a/page.tsx'));
 });
