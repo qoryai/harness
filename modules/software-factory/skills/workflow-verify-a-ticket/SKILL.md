@@ -1,13 +1,15 @@
 ---
 name: workflow-verify-a-ticket
-description: "Verify the change of a Build run as a review session: verify the acceptance lock, judge the results of the locked checks and of their second run, which qory ran before the session, write the verification matrix from their records with the matrix verb, start tamper-reviewer and verification-reviewer, each of which writes one report into the report folder, decide the round from the reports, push the verification, write, check, review and push the walkthrough, and record passed or changes-requested. Use in a headless run of the workflow verify-a-ticket."
+description: "Verify the change of a Build run: verify the acceptance lock, judge the results of the locked checks and of their second run, which qory ran before the session, write the verification matrix from their records with the matrix verb, push the verification, and write, check, review and push the walkthrough. The session starts no reviewer of the verification and records no verdict: the session of review-verification runs after it, and qory sends the verdict. Use in a headless run of the workflow verify-a-ticket."
 ---
 
 # Verify a ticket
 
-This workflow requires subagents. The session is a review session: it checks the change that
-Build committed against the acceptance criteria, in a checkout that it cannot push from, and
-records the verdict of Verify. It changes no code.
+This workflow requires subagents. The session checks the change that Build committed against
+the acceptance criteria, in a checkout that it cannot push from. It changes no code, starts
+no reviewer of the verification and records no verdict: the session of `review-verification`
+runs after it and starts the reviewers, and qory sends the verdict of Verify after that
+review.
 
 - ${qory:skills/run-artifacts}: before step 1, in every run.
 - ${qory:skills/running-a-workflow}: before step 1, in every run. There, `<workflow>` is
@@ -26,39 +28,30 @@ ends in `/in/inputs.json`. qory writes the same bytes to `$QORY_HARNESS_HOME/inp
 `run locked` reads only that copy in a run, and takes as `--inputs` only that file or a file
 with its bytes. `<folder>` is the artifact folder that the pull prints. `<start>`
 is the folder in `qory.start_artifacts` of the input file. When `qory.start_artifacts` is
-`""`, the run pulled no artifacts at the start, and `<start>` is `<folder>`. `<reports>` is
-the report folder, `qory.review_session.reports`. `<suite>` is the result of the full suite,
-`qory.review_session.suite_result`, a member that qory may leave out. `<N>` is the number
-of the acceptance-lock version that a member approved, as step 3 finds it.
+`""`, the run pulled no artifacts at the start, and `<start>` is `<folder>`. `<N>` is the
+number of the acceptance-lock version that a member approved, as step 3 finds it.
 
 ## What the session writes
 
 Write nothing in the checkout: Verify changes no file of the change. The files are:
 
-- `<reports>/<agent>.json`, the report of each reviewer, which only that reviewer writes;
 - `<folder>/verification.json` and `<folder>/.reports/matrix-record.json`, which `matrix`
   writes, so that no agent types a state;
-- `<folder>/.reports/check-folders.json`, which `run locked --second-run` writes for
-  tamper-reviewer: the changed files beside the checks of each repository, which
-  tamper-reviewer reads in the copy, and in the review copy of each further repository;
-- `<folder>/walkthrough.md`, which only walkthrough-writer writes, in step 11;
+- `<folder>/walkthrough.md`, which only walkthrough-writer writes, in step 9;
 - the other files under `<folder>/.reports/` that the checks script writes.
 
 Push only `verification` and `walkthrough`. Write `points.json` in `<folder>`
 only for an end through "Points" of `running-a-workflow`, and write no outbox file, no build
-report and no submission text. Start no agent that is not one of the two reviewers or one of
-the two walkthrough agents.
+report and no submission text. Start no agent that is not one of the two walkthrough agents.
 
 ## The order of the run
 
 1. Pull, then run `<qory> work-item show`. Then run `<skill folder>/checks.cjs resume` once,
    as item 1 of "The build ledger" of `running-a-software-workflow` lists. Verify runs no
    ledger step, so it runs no `step begin` and no `step end`.
-2. When `work-item show` printed no `run.id`, or the input file has no
-   `qory.review_session`, or `<reports>`, `qory.review_session.commit`,
-   `qory.review_session.diff` or `qory.start_artifacts` is missing, start nothing and end as
-   "Failures" lists, with "The change was not verified, because the run has no id or the
-   input file has no review session."
+2. When `work-item show` printed no `run.id`, or the input file has no `qory.step_results`
+   or no `qory.start_artifacts`, start nothing and end as "Failures" lists, with "The change
+   was not verified, because the run has no id or the input file has no step results."
 3. Find `<N>`. Read `<start>/index.json` with the file tool of your runtime. In its entry of
    `artifacts` whose `type` is `acceptance-lock`, `approved_version` is the `id` of a
    version of `versions`: `<N>` is the `number` of that version. Otherwise start nothing and
@@ -73,14 +66,15 @@ the two walkthrough agents.
    "Locked files" of `running-a-workflow` lists. `<V>` is the `version` of `source.json` in
    the folder of `qory.step_results` of the input file: the lock version that qory ran
    before the session, which the checks script reads in Verify. Read the file with the file
-   tool of your runtime. When the input file has no `qory.step_results`, when the file
-   cannot be read, or when its `version` is no whole number from 1, end as "Failures"
+   tool of your runtime. When the file cannot be read, or when its `version` is no whole
+   number from 1, end as "Failures"
    lists, with "The change was not verified, because the step results name no lock
    version." This is the verify that binds: it checks the SHA-256 of version
    `<V>`, and that a member approved it.
    - With 0, go on.
    - With 1, a locked file is missing or changed since the lock. Start no agent, push
-     nothing, and run `<qory> run verdict changes-requested` with no point. End with the
+     nothing, and run no verdict command. qory then finds no verification of the commit
+     after the review, and sends `changes-requested`. End with the
      line "<k> locked files differ from the acceptance lock, so the change was not
      verified: <paths>." `<paths>` is the path in each line of `lock --verify` that starts
      with "Restore" or "Make", joined by ", ". With one file, write "1 locked file
@@ -113,79 +107,40 @@ the two walkthrough agents.
    as "Failures" lists for the checks script.
    - 5a. Run `<skill folder>/checks.cjs run locked --second-run --inputs <inputs>` from the
      working folder, once, in a Bash call after the call of step 5. It judges each result of
-     qory's second run and compares it with the first, and runs no check. It also writes
-     `<folder>/.reports/check-folders.json` for tamper-reviewer. Its record has the base
-     commit of each repository: the lock's `commit` for the run's repository, and the start
-     commit in the `inputs.json` of the harness home for a further one. With 0 or 1, go on:
+     qory's second run and compares it with the first, and runs no check. Its record has
+     the base commit of each repository: the lock's `commit` for the run's repository, and
+     the start commit in the `inputs.json` of the harness home for a further one. With 0 or
+     1, go on:
      `matrix` reads every record of the second run, and a check whose result differs between
      the two runs in any of them makes its criterion not met. With 2, 3 or 4, end as
      "Failures" lists for the checks script.
 6. Run `<skill folder>/checks.cjs matrix --version <N>` once. It pulls the criteria, the
    demo evidence and the build ledger from the run, and writes `<folder>/verification.json`
-   and its record. It prints one last line, "Wrote verification.json for <commit>: <m> met,
+   and its record. `failed_scenarios` of the file has each demo scenario whose newest
+   evidence on the commit did not pass, with the cause, also one that no criterion rests
+   on. It prints one last line, "Wrote verification.json for <commit>: <m> met,
    <n> not met, <k> not verified." Keep the three counts. With a status other than 0, end as
    "Failures" lists for the checks script.
-7. Read the demo evidence of the run, with the file tool of your runtime only. Read
-   `<folder>/index.json`. For each entry of `artifacts` whose `type` is `demo-evidence`,
-   leave out the entry when its version with the largest `number` in `versions`, of those
-   with no `cancelled` set to `true`, has `withdrawn` set to `true`. Read
-   `<folder>/demo-evidence/<name>/v<D>/<name>.json` of each entry left, where `<D>` is its
-   `newest_version`. A scenario is failed when its `commit` is
-   `qory.review_session.commit` and its `verdict` is not `passed`. Keep the names of the
-   failed scenarios, also when no criterion rests on them.
-8. Run `<skill folder>/checks.cjs check verification <folder>/verification.json`. A script
+7. Run `<skill folder>/checks.cjs check verification <folder>/verification.json`. A script
    wrote the draft, so no agent can fix it: with 1, 2 or 3, end as "Failures" lists for the
    checks script.
-9. Do "The reviewers", then "The round".
-10. Push the draft with `<qory> artifact push verification <folder>/verification.json`,
-    after "Push only what changed" of `running-a-workflow`: run
-    `<skill folder>/versions.cjs compare verification <V> <folder>/verification.json`,
-    where `<V>` is the `newest_version` of `verification` in `<folder>/index.json`, and push
-    when it exits with a status other than 0 or the type has no version. Push the matrix
-    for each verdict that step 11 records, so that the members read what the verdict rests
-    on. A run that ends before this step pushes nothing: each `run_again` end, the
-    `changes-requested` end of step 4 and each end as "Failures" lists. When the push is
-    still refused after the third attempt, end with "The run could not push its
-    verification." and record no verdict.
-11. Do "The walkthrough", then "The end".
-
-## The reviewers
-
-The reviewers are the members of the group role `verify-reviewers`, which have no `paths`:
-${qory:agents/tamper-reviewer} and ${qory:agents/verification-reviewer} both start in every
-run. Start `tamper-reviewer` first, then `verification-reviewer`, each in the foreground.
-
-Before each start, run `<skill folder>/checks.cjs notes <agent>` with no `--files`, and
-count the start, as "Starting agents" and "Count the starts" of `running-a-workflow` list,
-with `verify-a-ticket-1-<agent>` as `<name>`. When `starts` exits with 1, start no reviewer
-for that name: its missing report counts in "The round".
-
-Pass each reviewer the path of the input file, `<inputs>`, and nothing else. Each reviewer
-reads every value of the review from `qory.review_session` of the input file, which qory
-writes. `verification-reviewer` also reads the draft `verification.json` at the top of the
-artifact folder. Each reviewer writes `<reports>/<agent>.json`, such as
-`<reports>/verification-reviewer.json`. Read no report of a reviewer, start no reviewer
-again, and fix no report: "The round" decides.
-
-## The round
-
-Run `<skill folder>/checks.cjs findings round <reports> --reviewers
-tamper-reviewer,verification-reviewer` once. Add `--suite <suite>` only when the member
-`qory.review_session.suite_result` exists. With no `--suite`, the round has no suite
-finding. Add `--previous <file>` only when the member
-`qory.review_session.previous_findings` exists, with its path as `<file>`: the earlier
-findings of the stage. Each earlier finding of a reviewer that its report neither repeats
-nor closes stays open. It reads each report once. A reviewer that wrote no valid report is
-one blocking finding. It prints a line per finding, with its proof on the next line.
-
-- With 1, a finding is blocking. Go on to step 10; the verdict is `changes-requested`.
-- With 0, no finding is blocking. Go on to step 10.
-- With 2 or 3, end as "Failures" lists for the checks script.
+8. Push the draft with `<qory> artifact push verification <folder>/verification.json`,
+   after "Push only what changed" of `running-a-workflow`: run
+   `<skill folder>/versions.cjs compare verification <V> <folder>/verification.json`,
+   where `<V>` is the `newest_version` of `verification` in `<folder>/index.json`, and push
+   when it exits with a status other than 0 or the type has no version. Push the matrix
+   whatever its states: the reviewers of `review-verification` read the pushed version, and
+   qory raises one finding for each criterion that is not met or not verified and for each
+   failed scenario. A run that ends before this step pushes nothing: each `run_again` end,
+   the end of step 4 for a lock that differs and each end as "Failures" lists. When the
+   push is still refused after the third attempt, end with "The run could not push its
+   verification."
+9. Do "The walkthrough", then "The end".
 
 ## The walkthrough
 
 The walkthrough guides a member through the change before the member approves it. It
-blocks nothing: it changes no verdict, and the verdict stays the last command of the run.
+blocks nothing: it changes no state of the matrix and no verdict.
 Its two agents load the skills for its layout. No stage requires it.
 
 A step that says "keep the reason" ends this section: go to "The end", and push no
@@ -198,19 +153,20 @@ is the write after the findings of round 2.
    other than 0, keep the reason "the list of changed files was not written".
 2. Start the writer: round 1 here, and the rounds that 6a and 6c name. Run
    `<skill folder>/checks.cjs notes walkthrough-writer` with no `--files`, and count the
-   start with `starts`, as "The reviewers" lists, with
-   `verify-a-ticket-1-walkthrough-writer` as `<name>`. When `notes` exits with a status
-   other than 0, or `starts` exits with a status other than 0, keep the reason "an agent or
-   the check script failed". Otherwise start ${qory:agents/walkthrough-writer} in the
-   foreground. Pass it `<inputs>` and `<folder>`, and nothing else. It writes
+   start with `starts`, as "Starting agents" and "Count the starts" of
+   `running-a-workflow` list, with `verify-a-ticket-1-walkthrough-writer` as `<name>`. When
+   `notes` exits with a status other than 0, or `starts` exits with a status other than 0,
+   keep the reason "an agent or the check script failed". Otherwise start
+   ${qory:agents/walkthrough-writer} in the foreground. Pass it `<inputs>` and `<folder>`,
+   and nothing else. It writes
    `<folder>/walkthrough.md`. When the start fails, or the file does not exist after it,
    keep the same reason.
 3. Run `<skill folder>/checks.cjs check walkthrough <folder>/walkthrough.md`. With 0, go
    on to 4. With 1, the lines that it printed are the findings of the round: after round 1
    go to 6a, and after round 2 go to 6b, and start no reviewer. With 2, 3 or 4, keep the
    reason "an agent or the check script failed".
-4. Run `notes walkthrough-reviewer` with no `--files`, and count the start, as "The
-   reviewers" lists, with `verify-a-ticket-1-walkthrough-reviewer` as `<name>`. When
+4. Run `notes walkthrough-reviewer` with no `--files`, and count the start, as step 2
+   does, with `verify-a-ticket-1-walkthrough-reviewer` as `<name>`. When
    `notes` exits with a status other than 0, or `starts` exits with a status other than 0,
    keep the reason "the review of the walkthrough did not finish". Otherwise start
    ${qory:agents/walkthrough-reviewer} in the foreground, with `<inputs>` and `<folder>`
@@ -235,36 +191,26 @@ is the write after the findings of round 2.
    When the push is still refused after the third attempt, keep the reason "the push was
    refused 3 times". Go on to "The end" in either case: a refused push ends nothing.
 
-A reviewer finding never enters "The round", the verdict or the findings ledger. Start no
-agent of this section after "The end" begins.
+A finding of walkthrough-reviewer never enters the round of `review-verification`, the
+verdict or the findings ledger. Start no agent of this section after "The end" begins.
 
 ## The end
 
-Record the verdict once, as the last command, with `<qory> run verdict` and no point:
-
-- `passed`, when all of these hold: the verify of step 4 exited with 0; `matrix` printed
-  "0 not met, 0 not verified"; step 7 found no failed scenario; and `findings round` exited
-  with 0. Every criterion is then met, or a person withdrew it and it has no row.
-- `changes-requested`, when any of them fails: a criterion is not met or not verified, step
-  7 found a failed scenario, or a finding is blocking. Never record `passed` while step 7
-  has a failed scenario.
-
-qory posts the reports to the findings of the work item before it records the verdict, and
-the next session of `implement-changes` gets each open finding. When the command fails, the
-run ends with no verdict.
+Run no verdict command: the stack's entry of the workflow sets `judges: false`. The session
+of `review-verification` starts next. After it, qory posts the reports of the reviewers,
+raises one blocking finding for each criterion that is not met or not verified and for each
+failed scenario of the pushed verification, and sends the verdict: `passed` when no blocking
+finding of the stage is open, else `changes-requested`. The next session of
+`implement-changes` gets each open finding.
 
 End with one line, and a second line when "The walkthrough" kept a reason: "The walkthrough
-was not stored: <reason>." The first line, after `passed`: "The change passed Verify: <m>
-criteria are met and no finding is blocking.", or, with one criterion, "The change passed
-Verify: 1 criterion is met and no finding is blocking." After `changes-requested`, the line
-of `matrix` and the last line of `findings round`, and, when step 7 kept names, "Failed
-scenarios: <names>." with the names joined by ", ". Such a line reads "Wrote
-verification.json for 4e1c9b0a21ff: 3 met, 1 not met, 0 not verified. Checked 2 reports: 1
-blocking, 0 non-blocking open findings; 0 closed. Failed scenarios: scenario-2."
+was not stored: <reason>." The first line is the line of `matrix` and "The review of the
+verification runs next.", such as "Wrote verification.json for 4e1c9b0a21ff: 3 met, 1 not
+met, 0 not verified. The review of the verification runs next."
 
 ## Failures
 
-A checks script exit of 2, 3 or 4, a skill that does not load, an input file with no review
-session, step results that name no lock version, and a push that fails end the run as
+A checks script exit of 2, 3 or 4, a skill that does not load, an input file with no step
+results, step results that name no lock version, and a push that fails end the run as
 "Failures" of `running-a-workflow` lists, with the lines that this skill lists. No agent can
 fix a file that a script wrote, so no step of this skill starts an agent to fix one.

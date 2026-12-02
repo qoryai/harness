@@ -8,6 +8,49 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The workflow `review-verification` of `software-factory`, the review session of Verify.
+  Before, the session of `verify-a-ticket`, at `write-no-push`, started `tamper-reviewer`
+  and `verification-reviewer`, ran the round and recorded `passed` or `changes-requested`.
+  qory stops a run whose workflow at `write-no-push` has a `review_group`, so one round of
+  Verify is three sessions of one run: `capture-demos`, when the work item has demo
+  scenarios, `verify-a-ticket`, then `review-verification`.
+  - The stack entry `verify-a-ticket` has `judges: false` and no `review_group`. Its
+    session verifies the lock, judges the locked checks, writes and pushes the
+    verification and the walkthrough, starts no reviewer and records no verdict. With a
+    locked file that differs from the lock, it pushes nothing and ends with the same line
+    as before. It ends with the line of `matrix` and "The review of the verification runs
+    next."
+  - The stack entry `review-verification` has `tier: thinking`, `access: read` and
+    `review_group: verify-reviewers`. Its session reads a read-only copy of the commit,
+    starts the two reviewers and runs `findings round`. It ends with "The review of the
+    verification found no blocking finding.", or with the last line of `findings round`. An
+    input file with no review session or no step results ends it with "The verification was
+    not reviewed, because the input file has no review session or no step results."
+  - After the review, qory posts the reports, raises one blocking finding for each
+    criterion that is not met or not verified, for each failed scenario and for each
+    locked check that did not succeed, and sends the verdict. A workflow with `judges:
+    false` runs no verdict command because a later workflow of the stage judges, inside a
+    loop or not.
+  - In `process.yaml`, Verify's sequence has `review-verification` after `verify-a-ticket`,
+    with `unless: {track: fast-track}` and the return to Build, `{stage: st_6ns22c4pav,
+    limit: 2}`, which `verify-a-ticket` had.
+  - `verification-reviewer` reads the pushed verification at
+    `qory.review_session.verification`. `tamper-reviewer` reads the changed files beside
+    the locked checks in `second/put-back.json` of the step results, and a further
+    repository in the read-only copy at its `review_copy`. With no such file, or with no
+    entry for a repository of the lock's step manifest, it writes no report, which is one
+    blocking finding of the round.
+  - The tool guard keeps `verification.json` and `.reports/matrix-record.json` for the
+    verb `matrix` in a session with `qory.step_results` too, and holds a push of
+    `verification` there to the one form. No reviewer writes a report named
+    `verification`, a name under which qory writes findings.
+- `matrix` writes `failed_scenarios` into `verification.json`, which qory's verification
+  format requires: each demo scenario whose newest evidence on the verified commit did not
+  pass, as `{scenario, cause}`, and an empty list when none failed. `check verification`
+  fails on a failed scenario of the record of `matrix` that the file lacks.
+- `workflow-review-changes` runs no `lock --verify`. The verb reads the checkout of the
+  work with git, and a review session has a copy of the commit with no git folder, so the
+  call could not pass there.
 - `surface-rules.json` of a module can list under `screens` the surfaces that are screens,
   the parts of the product that people see, such as `browser-screens`. A surface is a
   screen when the file of any module lists it. See "Surface rules" in `docs/modules.md`.
@@ -1410,7 +1453,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the file as data, and what to do on exit 3.
 - The verdict at the end of a session follows `qory.workflow.judges` of `inputs.json`, the
   inputs file that qory writes. A workflow whose stack entry sets `judges: false` runs no
-  `qory run verdict passed` at its end, and the next workflow of the loop judges the change;
+  `qory run verdict passed` at its end, and a later workflow of the stage judges the change;
   `running-a-workflow` states this in "The end". An end through "Points" still runs
   `escalate`, and so does `checks.cjs end` with `points.json`, whatever `inputs.json`
   contains. Every other workflow runs `passed`.

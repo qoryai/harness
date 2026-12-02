@@ -16,7 +16,8 @@
 // the session wrote before the results counts for nothing; a check with no result in the step
 // results is not verified. A record of a second run is never a first record. A
 // criterion with a demo check reads the newest demo-evidence of the scenario with that
-// title. The criteria, the
+// title. failed_scenarios has each scenario whose newest demo-evidence on that commit did not
+// pass, with the cause, also one that no criterion rests on. The criteria, the
 // demo-evidence and the build ledger are pulled from the run API, as lock --verify pulls the
 // lock, because an agent can change the local store; a type that cannot be pulled gives no
 // state to a criterion that rests on it. The records of `run locked` are read from the
@@ -122,9 +123,9 @@ module.exports = (lib) => {
       text: cut(own.map(sentence).join(' '), 2000) };
   }
 
-  // demoNamed returns the newest demo-evidence of each scenario in the store, as { scenario,
-  // data }, for the title that title names.
-  function demoNamed(context, title) {
+  // demosOf returns the newest demo-evidence of each scenario in the store, as { scenario,
+  // data }, in the order of the scenario names. A withdrawn scenario has none.
+  function demosOf(context) {
     let names = [];
     try {
       names = fs.readdirSync(path.join(context.store, 'demo-evidence'));
@@ -134,9 +135,22 @@ module.exports = (lib) => {
     return names.filter((name) => /^scenario-[1-9][0-9]?$/.test(name)).sort().flatMap((name) => {
       const found = lib.newestNamed(context, 'demo-evidence', name, `${name}.json`);
       const data = found ? parseJson(found.text, `demo-evidence ${name}`) : null;
-      return isObject(data) && data.title === title ? [{ scenario: name, data }] : [];
+      return isObject(data) ? [{ scenario: name, data }] : [];
     });
   }
+
+  // demoNamed returns the entries of demosOf for the title that title names.
+  const demoNamed = (context, title) => demosOf(context)
+    .filter((one) => one.data.title === title);
+
+  // failedScenarios returns failed_scenarios of the verification: { scenario, cause } of each
+  // scenario whose newest demo-evidence is of commit and has a verdict other than passed, also
+  // one that no criterion rests on. The cause is the sentence of failedText.
+  // shortcut: with no context, because the demo-evidence could not be pulled, the list is
+  // empty, as for a work item with no demo; replace it when a pull tells the two apart.
+  const failedScenarios = (context, commit) => (context ? demosOf(context) : [])
+    .filter((one) => one.data.commit === commit && one.data.verdict !== 'passed')
+    .map((one) => ({ scenario: one.scenario, cause: failedText(one) }));
 
   // failedText returns the sentence for a demo that failed, such as "The demo of scenario-1
   // failed in step 2 (setup): The app did not start." Build reads it in the row of the matrix.
@@ -249,7 +263,8 @@ module.exports = (lib) => {
         [approved === null ? 'acceptance-lock has no approved version.'
           : `Version ${approved} is the approved one, not ${number}.`]);
     }
-    // The demo evidence is pulled once, when a criterion has a demo check.
+    // The demo evidence is pulled once, for a criterion with a demo check and for the failed
+    // scenarios.
     let demos;
     const evidence = () => {
       if (demos === undefined) demos = pulled('demo-evidence', false);
@@ -295,11 +310,14 @@ module.exports = (lib) => {
       if (got.state) matrix.push({ criterion: criterion.id, state: got.state, evidence: got.text });
       else notVerified.push({ criterion: criterion.id, reason: got.reason });
     }
+    const failed = failedScenarios(evidence(), commit);
     writeJson(path.join(root, FILE), { target_version: commit, matrix, not_verified: notVerified,
+      failed_scenarios: failed,
       model_families: families(pulled('build-ledger', false), io.plugin, io.env) });
     writeJson(path.join(root, MATRIX_RECORD), { commit, lock: number,
       matrix: matrix.map(({ criterion, state }) => ({ criterion, state })),
-      not_verified: notVerified.map((one) => one.criterion) });
+      not_verified: notVerified.map((one) => one.criterion),
+      failed_scenarios: failed.map((one) => one.scenario) });
     const met = matrix.filter((row) => row.state === 'met').length;
     io.print([], `Wrote ${FILE} for ${commit.slice(0, 12)}: ${met} met, ${matrix.length - met} ` +
       `not met, ${notVerified.length} not verified.`);

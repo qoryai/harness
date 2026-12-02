@@ -26,7 +26,7 @@ SOFTWARE_ENTRY=skills/workflow-explore-a-ticket
 # The other entries that every compose of the core stack lists.
 CORE_ENTRIES="hooks/end-gate.cjs hooks/reports-guard.cjs hooks/tool-guard.cjs skills/run-artifacts skills/running-a-workflow skills/reading-the-work skills/artifact-text skills/writing-questions skills/checking-questions skills/replying-to-comments skills/reviewing-drafts agents/questions-writer agents/questions-reviewer agents/reply-writer"
 # The other entries that only a compose of the software stack lists.
-SOFTWARE_ENTRIES="skills/writing-proposals skills/checking-proposals skills/exploring-code agents/code-explorer agents/proposal-writer agents/proposal-reviewer skills/workflow-write-specs skills/running-a-software-workflow skills/running-checks skills/writing-specs skills/checking-specs agents/spec-writer agents/spec-reviewer skills/workflow-write-technical-decisions skills/writing-decisions skills/checking-decisions agents/decision-writer agents/decision-reviewer skills/workflow-make-mockups skills/designing-mockups skills/checking-mockups agents/designer agents/mockup-reviewer skills/workflow-write-demo-scenarios skills/writing-demo-scenarios skills/checking-demo-scenarios agents/scenario-writer agents/scenario-reviewer skills/workflow-shape-a-ticket skills/planning-shape skills/checking-shape agents/shape-planner agents/shape-reviewer skills/workflow-triage-review skills/sorting-feedback agents/feedback-triager skills/workflow-plan-the-build skills/planning-builds skills/checking-build-plans skills/judging-findings agents/build-planner agents/plan-reviewer skills/workflow-write-acceptance-checks skills/writing-acceptance-checks skills/checking-acceptance-checks agents/acceptance-check-writer agents/check-reviewer skills/workflow-review-changes skills/checking-code skills/checking-tests skills/checking-acceptance agents/code-reviewer agents/test-reviewer agents/acceptance-reviewer skills/checking-security skills/checking-data-changes skills/checking-failure-handling agents/security-reviewer agents/data-reviewer agents/failure-reviewer skills/writing-submissions agents/submission-writer skills/workflow-implement-changes skills/workflow-make-a-small-change skills/workflow-review-a-small-change skills/changing-code skills/debugging-failures skills/making-small-changes agents/software-developer agents/software-debugger skills/scripting-demos agents/browser-demo-author skills/checking-tampering skills/judging-criteria agents/tamper-reviewer agents/verification-reviewer skills/workflow-verify-a-ticket skills/checking-demos agents/demo-reviewer skills/workflow-capture-demos skills/writing-walkthroughs skills/checking-walkthroughs agents/walkthrough-writer agents/walkthrough-reviewer"
+SOFTWARE_ENTRIES="skills/writing-proposals skills/checking-proposals skills/exploring-code agents/code-explorer agents/proposal-writer agents/proposal-reviewer skills/workflow-write-specs skills/running-a-software-workflow skills/running-checks skills/writing-specs skills/checking-specs agents/spec-writer agents/spec-reviewer skills/workflow-write-technical-decisions skills/writing-decisions skills/checking-decisions agents/decision-writer agents/decision-reviewer skills/workflow-make-mockups skills/designing-mockups skills/checking-mockups agents/designer agents/mockup-reviewer skills/workflow-write-demo-scenarios skills/writing-demo-scenarios skills/checking-demo-scenarios agents/scenario-writer agents/scenario-reviewer skills/workflow-shape-a-ticket skills/planning-shape skills/checking-shape agents/shape-planner agents/shape-reviewer skills/workflow-triage-review skills/sorting-feedback agents/feedback-triager skills/workflow-plan-the-build skills/planning-builds skills/checking-build-plans skills/judging-findings agents/build-planner agents/plan-reviewer skills/workflow-write-acceptance-checks skills/writing-acceptance-checks skills/checking-acceptance-checks agents/acceptance-check-writer agents/check-reviewer skills/workflow-review-changes skills/checking-code skills/checking-tests skills/checking-acceptance agents/code-reviewer agents/test-reviewer agents/acceptance-reviewer skills/checking-security skills/checking-data-changes skills/checking-failure-handling agents/security-reviewer agents/data-reviewer agents/failure-reviewer skills/writing-submissions agents/submission-writer skills/workflow-implement-changes skills/workflow-make-a-small-change skills/workflow-review-a-small-change skills/changing-code skills/debugging-failures skills/making-small-changes agents/software-developer agents/software-debugger skills/scripting-demos agents/browser-demo-author skills/checking-tampering skills/judging-criteria agents/tamper-reviewer agents/verification-reviewer skills/workflow-verify-a-ticket skills/workflow-review-verification skills/checking-demos agents/demo-reviewer skills/workflow-capture-demos skills/writing-walkthroughs skills/checking-walkthroughs agents/walkthrough-writer agents/walkthrough-reviewer"
 # The entries that only a compose of the authoring stack lists.
 AUTHORING_ENTRIES="skills/writing-agents skills/writing-skills agents/harness-reviewer"
 # Rule 5: PRD, matched by case, and in any case: whitelist, blacklist, graylist, greylist,
@@ -3180,15 +3180,15 @@ const good = names === "code-reviewer test-reviewer acceptance-reviewer security
   (always.includes(row.agent) ? !("paths" in row) :
     Array.isArray(row.paths) && row.paths.length > 0));
 if (!good) { console.error("members: " + JSON.stringify(members)); process.exit(1); }'
-# The group role that review_group of the stack entry of verify-a-ticket is set to has the
+# The group role that review_group of the stack entry of review-verification is set to has the
 # two reviewers of Verify, with no paths, and roles.json still has the group role reviewers.
 # review-groups.cjs is the one parser of review_group.
-expect "roles.json has tamper-reviewer and verification-reviewer in the group of verify-a-ticket" \
+expect "roles.json has tamper-reviewer and verification-reviewer in the group of review-verification" \
 	0 "$TMP/software" node -e '
 const fs = require("fs");
 const { groupOf, entriesOf } = require(process.argv[1]);
 const entry = entriesOf(fs.readFileSync(process.argv[2], "utf8"))
-  .find(([name]) => name === "verify-a-ticket");
+  .find(([name]) => name === "review-verification");
 const group = entry && groupOf(entry[1]);
 const roles = JSON.parse(fs.readFileSync(".qory/harness/roles.json", "utf8")).roles;
 const rows = (role) => roles.filter((row) => row.role === role && row.group === true);
@@ -3200,18 +3200,18 @@ const good = Boolean(group) && names(role) === "tamper-reviewer verification-rev
     "security-reviewer data-reviewer failure-reviewer";
 if (!good) { console.error("roles: " + JSON.stringify(roles)); process.exit(1); }' \
 	"$ROOT/scripts/review-groups.cjs" "$ROOT/stacks/software/qory-stack.yaml"
-# The agents whose description has "as an agent of the verify-a-ticket session" are the
+# The agents whose description has "as an agent of the review-verification session" are the
 # members of the group that review_group of its stack entry is set to. Rule 13 compares them
 # for each workflow with a group; this check also needs the session to have agents.
-expect "the verify-a-ticket session has the agents of its review group in qory-module.yaml" \
+expect "the review-verification session has the agents of its review group in qory-module.yaml" \
 	0 "$ROOT" node -e '
 const fs = require("fs");
 const { groupOf, entriesOf, groupsOf, sessionAgents } = require(process.argv[1]);
 const entry = entriesOf(fs.readFileSync("stacks/software/qory-stack.yaml", "utf8"))
-  .find(([name]) => name === "verify-a-ticket");
+  .find(([name]) => name === "review-verification");
 const group = entry && groupOf(entry[1]);
 const found = group && groupsOf(".").get(group);
-const agents = sessionAgents(".", "verify-a-ticket");
+const agents = sessionAgents(".", "review-verification");
 const members = found ? [...found.members].sort() : [];
 if (!agents.length || agents.join(" ") !== members.join(" ")) {
   console.error("agents: " + agents.join(" ") + "; members: " + members.join(" "));

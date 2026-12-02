@@ -288,7 +288,7 @@ module.exports = (lib) => {
   // stepsOf returns { folder, review } of qory, the member qory of inputs.json: folder is
   // qory.step_results, the absolute path of the folder of the results of the steps that qory
   // ran in step containers before the session, or null when qory has no such member; review
-  // is true when qory has qory.review_session, as the session of Verify has. A step_results
+  // is true when qory has qory.review_session, the mark of a review session. A step_results
   // that is no absolute path throws the Missing that fail returns for its cause.
   function stepsOf(qory, fail = fault) {
     const review = extensions.isMap(qory.review_session);

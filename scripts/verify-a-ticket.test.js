@@ -94,19 +94,15 @@ test('checking-tampering reads the files outside the lock and each new skip mark
   assert.match(text, /A mark that\s+exists in the state before the change is no finding\./);
   // Each file beside the checks is read, linked or not, and a binary one there is blocking.
   const flat = text.replace(/\s+/g, ' ');
-  assert.ok(flat.includes('`/tmp/qory-artifacts/.reports/check-folders.json`, which ' +
-    '`run locked --second-run` writes before this review starts.'));
+  assert.ok(flat.includes('`<step_results>/second/put-back.json`, which qory writes before ' +
+    'the session, from the commits and the step manifest of the lock.'));
   assert.ok(flat.includes('Read each file of `files` of each repository in ' +
-    '`check-folders.json`, whether an import links it to a locked check or not: a file of the ' +
+    '`put-back.json`, whether an import links it to a locked check or not: a file of the ' +
     'run\'s repository in the copy, and a file of a further repository in its review copy.'));
-  // A further repository is read in its review copy, which the second run writes from HEAD.
-  assert.ok(flat.includes('Each file of `files` of a further repository, at ' +
-    '`<review_copy>/<path>`, in the review copy of that repository'));
-  // No check runs in the session, so no code of a check changes the review copy, whose
-  // folders stay writable; the review reads the log of each check that qory ran.
-  assert.ok(flat.includes('Each file there is read-only, and its folders stay writable. qory ' +
-    'runs the locked checks before the session, so no code that a check runs changes the ' +
-    'review copy.'));
+  // A further repository is read in its review copy, which qory makes at its commit.
+  assert.ok(flat.includes('Each file of a further repository, at `<review_copy>/<path>`: ' +
+    '`review_copy` of its entry is the read-only copy of that repository at its `commit`, ' +
+    'which qory makes.'));
   assert.ok(flat.includes('The log of each locked check: the output of its command when qory ' +
     'ran it in a step container before the session, at `<step_results>/first/<id>/log`, and ' +
     'of its second run at `<step_results>/second/<id>/log`. `<step_results>` is ' +
@@ -115,8 +111,8 @@ test('checking-tampering reads the files outside the lock and each new skip mark
     'each locked check, which qory ran before the session, is below `qory.step_results` of ' +
     'the input file'));
   assert.ok(read('agents', 'tamper-reviewer.md').replace(/\s+/g, ' ').includes('The copy of ' +
-    'the change is read-only, and so is each file of the review copy of a further ' +
-    'repository, which the second run writes from the HEAD commit of that repository.'));
+    'the change is read-only, and so is the review copy of a further repository, which qory ' +
+    'makes at the commit of that repository.'));
   assert.ok(flat.includes('A file with `binary` set to `true` and `where` set to `check` is ' +
     'a finding: the review cannot read it.'));
   assert.ok(flat.includes('each binary file of step 3 in a check folder and each file of step 3 ' +
@@ -124,10 +120,8 @@ test('checking-tampering reads the files outside the lock and each new skip mark
   // A file that the review copy lacks is a finding.
   assert.ok(flat.includes('A file with `unread` set to `true` is a finding: the review copy ' +
     'lacks it, so no review can read it.'));
-  assert.ok(flat.includes('or `check-folders.json` is missing or cannot be read, stop and ' +
-    'write no file.'));
-  assert.ok(read('agents', 'tamper-reviewer.md').replace(/\s+/g, ' ').includes(
-    '`/tmp/qory-artifacts/.reports/check-folders.json` is missing or cannot be read'));
+  assert.ok(!flat.includes('check-folders.json'));
+  assert.ok(!read('agents', 'tamper-reviewer.md').includes('check-folders.json'));
   // The review reads the lock version that qory ran, as source.json names it, not the newest.
   assert.ok(flat.includes('`<N>` is the `version` of `<step_results>/source.json`, the lock ' +
     'version that qory ran'));
@@ -135,6 +129,89 @@ test('checking-tampering reads the files outside the lock and each new skip mark
   assert.ok(flat.includes('when the `version` of `source.json` is no whole number from 1'));
   assert.ok(read('agents', 'tamper-reviewer.md').replace(/\s+/g, ' ').includes('the version ' +
     'of the acceptance lock that `source.json` of `qory.step_results` names cannot be read'));
+});
+
+// PUT_BACK is a `<step_results>/second/put-back.json` in the shape that the tamper review
+// reads: the run's repository, with one file of each kind, and one further repository.
+const PUT_BACK = { repositories: [
+  { base: 'a'.repeat(40), commit: 'b'.repeat(40), check_folders: ['tests/export'],
+    folders_above: ['.', 'tests'], files: [
+      { path: 'tests/export/clock.ts', status: 'M', where: 'check', binary: false,
+        put_back: true },
+      { path: 'tests/export/rows.bin', status: 'A', where: 'check', binary: true,
+        put_back: true },
+      { path: 'tests/export/linked', status: 'T', where: 'check', binary: false,
+        put_back: true, unread: true },
+      { path: '.gitattributes', status: 'D', where: 'above', binary: false, put_back: false,
+        tree_config: true }] },
+  { repository: 'example/billing', base: 'c'.repeat(40), commit: 'd'.repeat(40),
+    review_copy: '/run/review-copy-3/repositories/example/billing', check_folders: ['.'],
+    folders_above: [], files: [] }] };
+
+test('the tamper review reads put-back.json: each member of it, and none of the checkout', () => {
+  const skill = read('skills', 'checking-tampering', 'SKILL.md');
+  const reads = skill.slice(skill.indexOf('## What the review reads'), skill.indexOf('## The area'))
+    .replace(/\s+/g, ' ');
+  const entry = reads.slice(reads.indexOf('`<step_results>/second/put-back.json`'),
+    reads.indexOf('- The log of each locked check'));
+  // Each member of the fixture is named where the skill lists the file, and each status.
+  const members = new Set(['repositories']);
+  for (const one of PUT_BACK.repositories) {
+    Object.keys(one).forEach((key) => members.add(key));
+    one.files.forEach((file) => Object.keys(file).forEach((key) => members.add(key)));
+  }
+  for (const member of members) assert.ok(entry.includes(`\`${member}\``), member);
+  for (const status of new Set(PUT_BACK.repositories.flatMap((one) => one.files)
+    .map((file) => file.status))) {
+    assert.ok(entry.includes(`\`${status}\``), status);
+  }
+  // The run's repository has no repository and no review_copy: its copy is commit_folder.
+  assert.deepEqual(Object.keys(PUT_BACK.repositories[0]).filter((key) =>
+    ['repository', 'review_copy'].includes(key)), []);
+  assert.ok(entry.includes('`repository`, the path of a further repository, which the entry ' +
+    'of the run\'s repository lacks'));
+  assert.ok(entry.includes('The copy of the change has no file of a further repository.'));
+  // Nothing of the checkout of Verify is read: the session has none.
+  const agent = read('agents', 'tamper-reviewer.md');
+  for (const text of [skill, agent]) {
+    assert.doesNotMatch(text, /`checkout`|`untracked`|`uncommitted`|\.reports\/review/);
+  }
+  // Each kind of file of the fixture that no review can read, or that changes how git writes
+  // the files, is blocking.
+  const blocking = skill.slice(skill.indexOf('## Blocking in this area')).replace(/\s+/g, ' ');
+  assert.ok(blocking.includes('each binary file of step 3 in a check folder and each file of ' +
+    'step 3 with `unread` set to `true`, because no review can read it; each file of step 3 ' +
+    'with `tree_config` set to `true`'));
+});
+
+test('a tamper review with no list of the files writes no report, never an empty list', () => {
+  const flat = (...parts) => read(...parts).replace(/\s+/g, ' ');
+  // A missing or unreadable put-back.json, and a repository of put_back.base with no entry in
+  // it, stop the review with no file, which the round counts as one blocking finding.
+  const skill = flat('skills', 'checking-tampering', 'SKILL.md');
+  assert.ok(skill.includes('`put-back.json` is missing or cannot be read, or it has no entry ' +
+    'for a repository of `put_back.base` of `step_manifest` of the lock, stop and write no ' +
+    'file. The run then records one `blocking` finding; never write an empty `findings` list ' +
+    'for a review that could not read the list of the files.'));
+  const agent = flat('agents', 'tamper-reviewer.md');
+  const stops = agent.slice(agent.indexOf('## Stop conditions'),
+    agent.indexOf('These cases are no reason to stop'));
+  assert.ok(stops.includes('In each of these cases, stop and write no file. The run then ' +
+    'records one `blocking` finding, because your session ended with no report.'));
+  assert.ok(stops.includes('- `qory.step_results` is missing from the input file, or ' +
+    '`second/put-back.json` in its folder is missing or cannot be read'));
+  assert.ok(stops.includes('- `put-back.json` has no entry for a repository of ' +
+    '`put_back.base` of the step manifest of the lock: the review then has no list of the ' +
+    'files of that repository.'));
+  // The round: with the report of verification-reviewer alone, the missing report of
+  // tamper-reviewer is one blocking finding, and the round exits 1.
+  const wk = sessionOf({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
+  reviewed(wk, 'verification-reviewer', []);
+  const got = call(wk, [...ROUND, wk.reports, '--reviewers', BOTH]);
+  assert.equal(got.status, 1, got.out + got.err);
+  assert.equal(got.lines[0], 'Blocking finding of tamper-reviewer: Reviewer tamper-reviewer ' +
+    'wrote no report.');
+  assert.match(got.lines.at(-1), /: 1 blocking, 0 non-blocking open findings; 0 closed\.$/);
 });
 
 test('checking-tampering sorts it.only as blocking, and judging-criteria reads demo-evidence', () => {
@@ -160,20 +237,30 @@ test('judging-criteria lowers a state, never raises one, and states the quote fo
   }
 });
 
-test('judging-criteria reads the draft in the artifact folder, not in start_artifacts', () => {
+test('judging-criteria reads the pushed verification of the review session', () => {
   const flat = (...parts) => read(...parts).replace(/\s+/g, ' ');
   const skill = flat('skills', 'judging-criteria', 'SKILL.md');
-  assert.ok(skill.includes('The draft `verification.json` that `matrix` wrote at the top of ' +
-    'the artifact folder of the run, `/tmp/qory-artifacts/verification.json`'));
-  assert.ok(skill.includes('Read no `verification` from `qory.start_artifacts`'));
+  assert.ok(skill.includes('The verification: the file at ' +
+    '`qory.review_session.verification`, a read-only copy of the newest version that the ' +
+    'session of `verify-a-ticket` pushed, which `matrix` wrote. qory reads the same bytes for ' +
+    'the findings of the round.'));
+  assert.ok(skill.includes('Read no `verification` from `qory.start_artifacts` and none at ' +
+    'the top of the artifact folder.'));
   assert.ok(skill.includes(
     'where `<file>` is `acceptance-criteria.json` or `acceptance-lock.json`'));
   assert.ok(!skill.includes('`verification.json`, `acceptance-criteria.json`'));
+  assert.ok(skill.includes('The verification cannot be read when `qory.review_session` has ' +
+    'no `verification`, or when its file does not exist, is a link, or is no JSON.'));
   assert.ok(skill.includes(
-    'When the draft, `qory.start_artifacts`, one of the two files of `<start>`'));
+    'When the verification, `qory.start_artifacts`, one of the two files of `<start>`'));
   const agent = flat('agents', 'verification-reviewer.md');
-  assert.ok(agent.includes('The draft `/tmp/qory-artifacts/verification.json` cannot be read'));
+  assert.ok(agent.includes('- `verification` is missing from `qory.review_session` or its ' +
+    'file cannot be read'));
+  assert.ok(agent.includes('`verification`, when it exists, is the path of a read-only copy ' +
+    'of the verification that the session of `verify-a-ticket` pushed.'));
   assert.ok(!agent.includes('newest version of the verification'));
+  assert.ok(!/verification\.json/.test(agent.slice(agent.indexOf('## The work'),
+    agent.indexOf('## Expected output'))));
 });
 
 test('each reviewer of Verify lists its tools, its tier, its skills and its report', () => {
@@ -203,7 +290,7 @@ test('each agent of Verify is an agent of the session: it writes <reports>/<agen
   for (const name of ['tamper-reviewer', 'verification-reviewer']) {
     const text = read('agents', `${name}.md`);
     const flat = text.replace(/\s+/g, ' ');
-    assert.match(frontOf(text), /as an agent of the verify-a-ticket session/, name);
+    assert.match(frontOf(text), /as an agent of the review-verification session/, name);
     const mapped = text.replace(/\s+/g, ' ').replace('lists a value of `qory.review`,', '');
     assert.ok(!/qory\.review\b(?!_)/.test(mapped), `${name} reads qory.review`);
     assert.ok(flat.includes(`at \`<reports>/${name}.json\`, where \`<reports>\` is ` +
@@ -229,20 +316,20 @@ test('each agent of Verify is an agent of the session: it writes <reports>/<agen
     assert.ok(flat.includes('The prompt contains the path of the input file.'), name);
     assert.ok(flat.includes('Write it once, as your last step, at `<reports>/' + name + '.json`'),
       name);
-    assert.ok(flat.includes("The working folder is the run's checkout, at the same commit; read " +
-      'the change in the read-only folder at `commit_folder`.'), `${name} reads commit_folder`);
+    assert.ok(flat.includes('The working folder is empty; read the change in the read-only ' +
+      'folder at `commit_folder`.'), `${name} reads commit_folder`);
   }
   for (const skill of ['checking-tampering', 'judging-criteria']) {
     const text = read('skills', skill, 'SKILL.md');
     assert.ok(!/qory\.review\b(?!_)/.test(text), skill);
     assert.ok(!/your prompt/.test(text), `${skill} reads the prompt`);
-    // The change is read at commit_folder; the working folder is the run's checkout.
+    // The change is read at commit_folder; the working folder is empty.
     for (const member of ['diff', 'commit_folder', 'previous_findings']) {
       assert.ok(text.includes(`qory.review_session.${member}\``), `${skill} reads ${member}`);
     }
-    assert.ok(text.replace(/\s+/g, ' ').includes("The working folder is the run's checkout, at " +
-      'the same commit; read the change in the read-only folder'), skill);
-    assert.ok(!text.includes('working folder is empty'), skill);
+    assert.ok(text.replace(/\s+/g, ' ').includes('The working folder is empty; read the ' +
+      'change in the read-only folder'), skill);
+    assert.ok(!text.includes("the run's checkout"), skill);
     assert.ok(text.replace(/\s+/g, ' ').includes('The member is missing when the stage has no ' +
       'finding of a reviewer, open or closed by a run.'), skill);
     assert.ok(!text.includes('first round'), skill);
@@ -536,9 +623,11 @@ test('matrix: a green locked check is met, and a demo with film or pictures name
     ['ac-3', 'met', 'Pictures: scenario-2'],
     ['ac-4', 'met', 'Locked check `tests/ac-4.test.js` passed: exit 0, 2 tests.']]);
   assert.deepEqual(doc.not_verified, []);
+  // No scenario failed: the list is there and empty, as the format of qory requires.
+  assert.deepEqual(doc.failed_scenarios, []);
   assert.deepEqual(recordOf(wk), { commit: wk.commit, lock: 1,
     matrix: doc.matrix.map(({ criterion, state }) => ({ criterion, state })),
-    not_verified: [] });
+    not_verified: [], failed_scenarios: [] });
 });
 
 test('matrix: the run ID is qory.run_id of the home, never QORY_RUN_ID', () => {
@@ -562,9 +651,19 @@ test('matrix: a failed locked check or a failed demo is not met, and the draft p
   const wk = work({ records: [{ state: 'red', checks: [check('ac-4', 'red')] }],
     evidence: { ...DEMO_1, 'scenario-2': { title: 'Read the closed day', verdict: 'failed',
       class: 'setup', steps: [{ step: 1, verdict: 'passed' },
-        { step: 2, verdict: 'failed', finding: 'The app did not start.\u200b ' }] } } });
+        { step: 2, verdict: 'failed', finding: 'The app did not start.\u200b ' }] },
+    // No criterion rests on scenario-9: its failure is in failed_scenarios all the same.
+    'scenario-9': { title: 'Print the reply', verdict: 'failed', class: 'product',
+      steps: [{ step: 1, verdict: 'failed', finding: 'The page is empty.' }] } } });
   assert.equal(matrix(wk).status, 0);
   const doc = verification(wk);
+  // Each scenario whose newest evidence on the commit did not pass, with the cause of its row.
+  assert.deepEqual(doc.failed_scenarios, [
+    { scenario: 'scenario-2',
+      cause: 'The demo of scenario-2 failed in step 2 (setup): The app did not start.' },
+    { scenario: 'scenario-9',
+      cause: 'The demo of scenario-9 failed in step 1 (product): The page is empty.' }]);
+  assert.deepEqual(recordOf(wk).failed_scenarios, ['scenario-2', 'scenario-9']);
   assert.deepEqual(rows(doc).map(([id, state]) => [id, state]),
     [['ac-1', 'met'], ['ac-2', 'met'], ['ac-3', 'not_met'], ['ac-4', 'not_met']]);
   // The row has the step, the class and the finding that Build reads, with no hidden character.
@@ -576,6 +675,13 @@ test('matrix: a failed locked check or a failed demo is not met, and the draft p
   const checked = call(wk, ['check', 'verification', path.join(wk.store, 'verification.json')]);
   assert.equal(checked.status, 0, checked.out + checked.err);
   assert.match(checked.err, /Checked verification .*; 0 findings\./);
+  // A draft with a failed scenario of the record taken out fails that check.
+  write(path.join(wk.store, 'verification.json'),
+    { ...doc, failed_scenarios: doc.failed_scenarios.slice(0, 1) });
+  const cut = call(wk, ['check', 'verification', path.join(wk.store, 'verification.json')]);
+  assert.equal(cut.status, 1, cut.out + cut.err);
+  assert.match(cut.out + cut.err,
+    /^Put "scenario-9" back in failed_scenarios of verification\.json, or run matrix again\.$/m);
 });
 
 test('matrix: a criterion with no result, a check that did not run and a stale record are not verified', () => {
@@ -1181,8 +1287,7 @@ test('the skill has its name, a description, its sections and short lines', () =
     /^name: workflow-verify-a-ticket\ndescription: "Verify the change /);
   let at = -1;
   for (const heading of ['## What the session writes', '## The order of the run',
-    '## The reviewers', '## The round', '## The walkthrough', '## The end',
-    '## Failures']) {
+    '## The walkthrough', '## The end', '## Failures']) {
     const place = WORKFLOW.indexOf(`\n${heading}\n`);
     assert.ok(place > at, `${heading} is missing or out of order`);
     at = place;
@@ -1205,10 +1310,8 @@ test('the skill runs the calls in order and verifies the lock at the approved ve
     '5. Run `<skill folder>/checks.cjs run locked --inputs <inputs>`',
     '5a. Run `<skill folder>/checks.cjs run locked --second-run --inputs <inputs>`',
     '6. Run `<skill folder>/checks.cjs matrix --version <N>`',
-    '7. Read the demo evidence of the run',
-    '8. Run `<skill folder>/checks.cjs check verification <folder>/verification.json`',
-    '9. Do "The reviewers", then "The round".', '10. Push the draft',
-    '11. Do "The walkthrough", then "The end".');
+    '7. Run `<skill folder>/checks.cjs check verification <folder>/verification.json`',
+    '8. Push the draft', '9. Do "The walkthrough", then "The end".');
   // The only command that runs lock --verify has --version <V>: the version that source.json
   // of the step results names, which the checks script reads in Verify. The gates of
   // lock --verify still need it to be the approved version.
@@ -1218,14 +1321,17 @@ test('the skill runs the calls in order and verifies the lock at the approved ve
     '`qory.step_results` of the input file: the lock version that qory ran before the session'));
   assert.ok(oneLine(steps).includes('end as "Failures" lists, with "The change was not ' +
     'verified, because the step results name no lock version."'));
-  // An input file with no step results ends the run here, before run locked.
-  assert.ok(oneLine(steps).includes('When the input file has no `qory.step_results`, when the ' +
-    'file cannot be read, or when its `version` is no whole number from 1, end as "Failures"'));
+  // Step results with no lock version end the run here, before run locked.
+  assert.ok(oneLine(steps).includes('When the file cannot be read, or when its `version` is ' +
+    'no whole number from 1, end as "Failures"'));
   assert.ok(oneLine(steps).includes('it checks the SHA-256 of version `<V>`, and that a member ' +
     'approved it.'));
-  // No run id, no review session: nothing starts.
+  // No run id, no step results: nothing starts. The session is no review session.
   assert.ok(oneLine(steps).includes('printed no `run.id`, or the input file has no ' +
-    '`qory.review_session`'));
+    '`qory.step_results` or no `qory.start_artifacts`, start nothing and end as "Failures" ' +
+    'lists, with "The change was not verified, because the run has no id or the input file ' +
+    'has no step results."'));
+  assert.doesNotMatch(WORKFLOW, /qory\.review_session/);
   assert.ok(oneLine(steps).includes('start nothing and end as "Failures" lists'));
   // N is the approved version of the lock, and an unapproved lock is a point.
   assert.ok(oneLine(steps).includes('`<N>` is the `number` of that version'));
@@ -1257,57 +1363,53 @@ test('the skill runs the calls in order and verifies the lock at the approved ve
     'With 2, 4, or 3 with other lines, end as "Failures" lists for the checks script.']) {
     assert.ok(flat.includes(text), text);
   }
-  // The version of a demo evidence is D, and N stays the version of the lock.
-  assert.ok(flat.includes('demo-evidence/<name>/v<D>/<name>.json'));
-  assert.ok(!flat.includes('v<N>/<name>.json'));
-  // The matrix is pushed for each verdict that step 11 records; an end before step 10 pushes
-  // nothing.
+  // The session reads no demo evidence: matrix writes each failed scenario into the file.
+  assert.ok(!flat.includes('demo-evidence/'));
+  assert.ok(flat.includes('`failed_scenarios` of the file has each demo scenario whose newest ' +
+    'evidence on the commit did not pass, with the cause, also one that no criterion rests on.'));
+  // The matrix is pushed whatever its states; an end before step 8 pushes nothing.
+  assert.ok(flat.includes('Push the matrix whatever its states: the reviewers of ' +
+    '`review-verification` read the pushed version'));
   assert.ok(flat.includes('A run that ends before this step pushes nothing: each `run_again` ' +
-    'end, the `changes-requested` end of step 4 and each end as "Failures" lists.'));
+    'end, the end of step 4 for a lock that differs and each end as "Failures" lists.'));
+  // A locked file that differs: no agent, no push and no verdict, and the line of before.
+  assert.ok(flat.includes('With 1, a locked file is missing or changed since the lock. Start ' +
+    'no agent, push nothing, and run no verdict command. qory then finds no verification of ' +
+    'the commit after the review, and sends `changes-requested`. End with the line "<k> ' +
+    'locked files differ from the acceptance lock, so the change was not verified: <paths>."'));
 });
 
-test('the skill starts the two reviewers, pushes the matrix and records the verdict', () => {
-  const reviewers = section(WORKFLOW, 'The reviewers');
-  assert.ok(oneLine(reviewers).includes('${qory:agents/tamper-reviewer} and ' +
-    '${qory:agents/verification-reviewer} both start in every run'));
-  assert.ok(oneLine(reviewers).includes('Pass each reviewer the path of the input file, ' +
-    '`<inputs>`, and nothing else.'));
-  assert.ok(oneLine(reviewers).includes('Read no report of a reviewer, start no reviewer ' +
-    'again, and fix no report'));
-  const round = oneLine(section(WORKFLOW, 'The round'));
-  assert.ok(round.includes('--reviewers tamper-reviewer,verification-reviewer` once. Add ' +
-    '`--suite <suite>` only when the member `qory.review_session.suite_result` exists'));
-  assert.ok(round.includes('With no `--suite`, the round has no suite finding.'));
-  assert.ok(round.includes('Add `--previous <file>` only when the member ' +
-    '`qory.review_session.previous_findings` exists, with its path as `<file>`'));
+test('the skill starts no reviewer and records no verdict: the review session runs next', () => {
+  for (const gone of ['## The reviewers', '## The round']) {
+    assert.ok(!WORKFLOW.includes(gone), gone);
+  }
+  assert.doesNotMatch(WORKFLOW, /\$\{qory:agents\/(?:tamper|verification)-reviewer\}/);
+  assert.doesNotMatch(WORKFLOW, /findings round|run verdict (?:passed|changes-requested)/);
   const end = oneLine(section(WORKFLOW, 'The end'));
-  assert.ok(end.includes('`passed`, when all of these hold'));
-  assert.ok(end.includes('Never record `passed` while step 7 has a failed scenario.'));
-  assert.ok(end.includes('`changes-requested`, when any of them fails: a criterion is not met ' +
-    'or not verified, step 7 found a failed scenario, or a finding is blocking.'));
-  assert.ok(end.includes('"The change passed Verify: 1 criterion is met and no finding is ' +
-    'blocking."'));
-  assert.ok(end.includes('"Failed scenarios: <names>." with the names joined by ", "'));
-  assert.ok(end.includes('qory posts the reports to the findings of the work item before it ' +
-    'records the verdict, and the next session of `implement-changes` gets each open finding.'));
-  assert.ok(end.includes('Checked 2 reports: 1 blocking, 0 non-blocking open findings; 0 ' +
-    'closed.'));
+  assert.ok(end.includes('Run no verdict command: the stack\'s entry of the workflow sets ' +
+    '`judges: false`. The session of `review-verification` starts next.'));
+  assert.ok(end.includes('qory posts the reports of the reviewers, raises one blocking ' +
+    'finding for each criterion that is not met or not verified and for each failed scenario ' +
+    'of the pushed verification, and sends the verdict: `passed` when no blocking finding of ' +
+    'the stage is open, else `changes-requested`. The next session of `implement-changes` ' +
+    'gets each open finding.'));
+  assert.ok(end.includes('The first line is the line of `matrix` and "The review of the ' +
+    'verification runs next.", such as "Wrote verification.json for 4e1c9b0a21ff: 3 met, 1 ' +
+    'not met, 0 not verified. The review of the verification runs next."'));
   assert.doesNotMatch(oneLine(WORKFLOW), /qory writes the findings/);
   // The limit of the verdict is in docs/modules.md: a skill that an agent loads has none.
   assert.doesNotMatch(WORKFLOW, /shortcut:/);
   assert.doesNotMatch(read('skills', 'workflow-review-changes', 'SKILL.md'), /shortcut:/);
-  assert.ok(oneLine(reviewers).includes('`verification-reviewer` also reads the draft ' +
-    '`verification.json` at the top of the artifact folder.'));
   assert.doesNotMatch(WORKFLOW, /changes-requested --points/);
   assert.doesNotMatch(WORKFLOW,
     /submission-writer|QORY_SUBMISSION_HANDOFF|report-build|pull-request\.json/);
   assert.doesNotMatch(WORKFLOW, /qory\.outbox|<outbox>/);
   assert.ok(oneLine(WORKFLOW).includes('Push only `verification` and `walkthrough`.'));
-  assert.ok(oneLine(WORKFLOW).includes('Start no agent that is not one of the two reviewers or ' +
-    'one of the two walkthrough agents.'));
+  assert.ok(oneLine(WORKFLOW).includes('Start no agent that is not one of the two walkthrough ' +
+    'agents.'));
 });
 
-test('the skill asks no question: a criterion that is not met makes the verdict changes-requested', () => {
+test('the skill asks no question: a criterion that is not met is a finding of qory', () => {
   // A question about a criterion comes from Build, as "A blocked criterion" of
   // running-a-software-workflow lists, and the tests of blocked-criterion cover it.
   assert.ok(!WORKFLOW.includes('## The questions'));
@@ -1315,16 +1417,99 @@ test('the skill asks no question: a criterion that is not met makes the verdict 
     'Make it met another way', 'leaves the acceptance criteria', 'Take the time of the version']) {
     assert.ok(!WORKFLOW.includes(text), text);
   }
-  assert.ok(oneLine(section(WORKFLOW, 'The end')).includes('`changes-requested`, when any of ' +
-    'them fails: a criterion is not met or not verified'));
-  assert.match(frontOf(WORKFLOW), /push the walkthrough, and record passed or changes-requested\./);
+  assert.match(frontOf(WORKFLOW),
+    /The session starts no reviewer of the verification and records no verdict: /);
 });
 
-test('the stack lists verify-a-ticket with write-no-push and the group verify-reviewers', () => {
+// ---- The skill workflow-review-verification -----------------------------------------------------
+
+const REVIEW = read('skills', 'workflow-review-verification', 'SKILL.md');
+
+test('review-verification: its name, its sections, short lines and the skills it loads', () => {
+  assert.match(frontOf(REVIEW),
+    /^name: workflow-review-verification\ndescription: "Review the verification /);
+  assert.match(frontOf(REVIEW), /Use in a headless run of the workflow review-verification\."$/);
+  let at = -1;
+  for (const heading of ['## What the session writes', '## The order of the run',
+    '## The reviewers', '## The round', '## Failures']) {
+    const place = REVIEW.indexOf(`\n${heading}\n`);
+    assert.ok(place > at, `${heading} is missing or out of order`);
+    at = place;
+  }
+  for (const line of proseOf(REVIEW)) {
+    assert.ok([...line].length <= 92, `a line of ${[...line].length} characters:\n${line}`);
+  }
+  assert.doesNotMatch(REVIEW, /\bown\b|shortcut:/);
+  const refs = [...REVIEW.matchAll(/\$\{qory:skills\/([a-z0-9-]+)\}/g)].map((one) => one[1]);
+  assert.deepEqual(refs, ['run-artifacts', 'running-a-workflow', 'running-a-software-workflow']);
+  const agents = [...REVIEW.matchAll(/\$\{qory:agents\/([a-z0-9-]+)\}/g)].map((one) => one[1]);
+  assert.deepEqual(agents, ['tamper-reviewer', 'verification-reviewer']);
+});
+
+test('review-verification: no review session or no step results starts nothing', () => {
+  const steps = section(REVIEW, 'The order of the run');
+  inOrder(steps, '1. Pull, then run `<qory> work-item show`', '`<skill folder>/checks.cjs resume`',
+    '2. When the input file has no `qory.review_session`',
+    '3. Do "The reviewers", then "The round".');
+  assert.ok(oneLine(steps).includes('`qory.step_results` or `qory.start_artifacts` is missing, ' +
+    'start nothing and end as "Failures" lists, with "The verification was not reviewed, ' +
+    'because the input file has no review session or no step results."'));
+  // With no pushed verification the review still runs: the missing report is the finding.
+  assert.ok(oneLine(steps).includes('Go on: `verification-reviewer` then writes no report, ' +
+    'which is one blocking finding of the round'));
+  assert.ok(oneLine(REVIEW).includes('end with "The run could not load the rules it needs, so ' +
+    'the verification was not reviewed."'));
+});
+
+test('review-verification: no lock --verify, no write, no push and no verdict', () => {
+  // Catches: a step that runs lock --verify in the copy of the commit, which has no git folder,
+  // and a text that says the review checks the lock.
+  assert.doesNotMatch(REVIEW, /lock --verify|acceptance lock|locked files? differ/);
+  assert.doesNotMatch(REVIEW, /run locked|checks\.cjs matrix|artifact push/);
+  assert.doesNotMatch(REVIEW, /<qory> run verdict/);
+  assert.ok(oneLine(REVIEW).includes('It changes no file, pushes no artifact and records no ' +
+    'verdict: qory sends the verdict of Verify after it.'));
+  assert.ok(oneLine(REVIEW).includes('Start no agent that is not one of the two reviewers.'));
+});
+
+test('review-verification: the two reviewers in turn, then one findings round', () => {
+  const reviewers = oneLine(section(REVIEW, 'The reviewers'));
+  assert.ok(reviewers.includes('${qory:agents/tamper-reviewer} and ' +
+    '${qory:agents/verification-reviewer} both start in every run. Start `tamper-reviewer` ' +
+    'first, then `verification-reviewer`, each in the foreground.'));
+  assert.ok(reviewers.includes('with `review-verification-1-<agent>` as `<name>`'));
+  assert.ok(reviewers.includes('Pass each reviewer the path of the input file, `<inputs>`, ' +
+    'and nothing else.'));
+  assert.ok(reviewers.includes('`verification-reviewer` reads the pushed verification at ' +
+    '`qory.review_session.verification`.'));
+  assert.ok(reviewers.includes('Read no report of a reviewer, start no reviewer again, and ' +
+    'fix no report'));
+  const round = oneLine(section(REVIEW, 'The round'));
+  assert.ok(round.includes('`<skill folder>/checks.cjs findings round <reports> --reviewers ' +
+    'tamper-reviewer,verification-reviewer` once, with `<previous>` at the end, and with no ' +
+    '`--suite`'));
+  assert.ok(oneLine(REVIEW).includes('`<previous>` is `--previous ' +
+    '<qory.review_session.previous_findings>`, the file of the earlier findings of the stage, ' +
+    'when the input file has that member, and nothing when it has none.'));
+  assert.ok(round.includes('A reviewer that wrote no valid report is one blocking finding.'));
+  assert.ok(round.includes('- With 0, run no verdict, and end with "The review of the ' +
+    'verification found no blocking finding."'));
+  assert.ok(round.includes('- With 1, run no verdict, and end with the last line of ' +
+    '`findings round`.'));
+  assert.ok(round.includes('- With 2 or 3, end as "Failures" lists for the checks script.'));
+  assert.ok(round.includes('sends the verdict: `changes-requested` while a blocking finding ' +
+    'of the stage is open, else `passed`.'));
+});
+
+test('the stack lists verify-a-ticket with write-no-push and the review with the group', () => {
   const stack = fs.readFileSync(path.join(__dirname, '../stacks/software/qory-stack.yaml'), 'utf8');
   // qory runs the step manifest of the lock before the session, as before_session declares.
+  // qory stops a run whose workflow at write-no-push has a review_group, so the group is on
+  // the entry at read, which declares no before_session.
+  assert.ok(stack.includes('\n  review-verification: {tier: thinking, access: read, ' +
+    'review_group: verify-reviewers}\n'));
   assert.ok(stack.includes('\n  verify-a-ticket: {tier: thinking, access: write-no-push, ' +
-    'review_group: verify-reviewers, before_session: {artifact: acceptance-lock, member: ' +
+    'judges: false, before_session: {artifact: acceptance-lock, member: ' +
     'step_manifest, pinned_by: {artifact: acceptance-criteria, member: criteria.version}, ' +
     'pushed_by: write-acceptance-checks}}\n'));
   // The entry sets no plan: Verify pushes the matrix and the walkthrough, and no code.
@@ -1338,7 +1523,7 @@ test('the stack lists verify-a-ticket with write-no-push and the group verify-re
   assert.ok(!manifest.includes('verify-reviewers: [tamper-reviewer, verification-reviewer, '));
 });
 
-test('the skill makes the walkthrough after the verification and before the verdict', () => {
+test('the skill makes the walkthrough after the push of the verification', () => {
   const steps = oneLine(section(WORKFLOW, 'The walkthrough'));
   // The order of the calls, which the sessions below run with the real scripts.
   inOrder(steps, '1. Run `<skill folder>/checks.cjs files` once.',
@@ -1373,11 +1558,10 @@ test('the skill makes the walkthrough after the verification and before the verd
     'are the lines that the check printed, or the findings of the reviewer.'));
   assert.ok(steps.includes('With another status, keep the reason "the check still failed ' +
     'after the removal".'));
-  // The step blocks nothing, runs after the push of the verification (steps 10 and 11), and a
+  // The step blocks nothing, runs after the push of the verification (steps 8 and 9), and a
   // refused push ends nothing.
   assert.ok(steps.includes('a refused push ends nothing'));
-  assert.ok(steps.includes('It blocks nothing: it changes no verdict, and the verdict stays ' +
-    'the last command of the run.'));
+  assert.ok(steps.includes('blocks nothing: it changes no state of the matrix and no verdict.'));
   for (const reason of ['the list of changed files was not written',
     'an agent or the check script failed', 'the review of the walkthrough did not finish',
     'the check still failed after the removal', 'the push was refused 3 times']) {
@@ -1409,7 +1593,7 @@ test('the skill makes the walkthrough after the verification and before the verd
     flat('skills', 'writing-walkthroughs', 'SKILL.md')]) {
     assert.ok(text.includes('still red after the removal'));
   }
-  assert.doesNotMatch(section(WORKFLOW, 'The round'), /walkthrough/);
+  assert.doesNotMatch(REVIEW, /walkthrough/);
 });
 
 // ---- A scripted session of the calls that the skill lists ---------------------------------------

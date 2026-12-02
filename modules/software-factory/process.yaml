@@ -152,6 +152,8 @@ process:
         - workflow: capture-demos
           when: {input: demo-scenarios}
         - workflow: verify-a-ticket
+          unless: {track: fast-track}
+        - workflow: review-verification
           return: {stage: st_6ns22c4pav, limit: 2}
           unless: {track: fast-track}
       outputs:

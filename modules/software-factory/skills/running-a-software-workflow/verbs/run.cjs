@@ -18,7 +18,7 @@
 // harness home has qory.run_id (lib/start.cjs, runId), run locked reads the start of the run
 // only from that file (homeStart), with or without --second-run, as it does in a review
 // session with no run ID. QORY_RUN_ID counts for nothing. A session whose
-// inputs.json has qory.review_session, as Verify's has, and no qory.step_results exits 3, and
+// inputs.json has qory.review_session and no qory.step_results exits 3, and
 // in a review session run targeted, lint, types and build exit 3. Under the rule of
 // lib/branch-commits.cjs, every kind exits 3 off the base, after the stops of a review
 // session and before any command runs.

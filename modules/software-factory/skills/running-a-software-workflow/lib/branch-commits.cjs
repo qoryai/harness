@@ -109,8 +109,8 @@ module.exports = (lib) => {
 
   // stopOff throws the Missing of verb, a key of FIXES, when the rule applies to the session
   // of io and the session is off the base. A session whose inputs.json has
-  // qory.step_results under a workflow with no name gets UNNAMED: only run locked reaches the
-  // stop there, as every other verb stops first in a review session.
+  // qory.step_results under a workflow with no name gets UNNAMED: film, preflight, demo run
+  // and each kind of run reach the stop there, since such a session is no review session.
   function stopOff(io, verb) {
     const qory = starts.homeQory(io, verb);
     const state = stateOf(qory, io.cwd);

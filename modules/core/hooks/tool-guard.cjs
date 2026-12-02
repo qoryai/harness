@@ -66,6 +66,10 @@
 //   unless it is PUSH_FORM and, for verification, from <artifacts>/verification.json. The
 //   limits of the next entry apply: a path that a variable or code makes passes, except in a
 //   push;
+//   - in a session with qory.step_results and no review session, as stepsSession reads it,
+//     which writes its checkout: of this entry, only the deny of a write of the two files,
+//     and of a push whose text has the word verification. The other denies of this entry
+//     would stop a session that films a demo in the artifact folder;
 //   - shortcut: in Verify, no locked check runs in the session, and matrix counts a record of
 //     .reports/runs/ only when each result that it judged is in the step results of qory;
 //     code that the session runs other than a locked check, such as a script that a call
@@ -2582,6 +2586,13 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   }
   const segs = call.kind === 'shell' && session && artifacts && !reads
     ? segments(call.command, cwd) : null;
+  // A session of stepsSession pushes the verification only as a review session does.
+  if (!segs && call.kind === 'shell' && artifacts && !reads && stepsSession(env) &&
+    /verification/i.test(call.command)) {
+    const refused = pushDeny(call.command, artifacts, nocase,
+      segments(call.command, cwd).flatMap((one) => plainWords(one.words)));
+    if (refused) return refused;
+  }
   if (segs) {
     const refused = pushDeny(call.command, artifacts, nocase,
       segs.flatMap((one) => plainWords(one.words)));
@@ -3718,6 +3729,17 @@ function reviewSession(env) {
   return { reports: normalPath(reports) ? reports : null };
 }
 
+// stepsSession reports whether the session has the results of the steps that qory ran before
+// it: inputs.json has qory.step_results as a string. Such a session may run the verb matrix.
+function stepsSession(env) {
+  const qory = qoryInputs(env);
+  return Boolean(qory) && typeof qory.step_results === 'string';
+}
+
+// The names that qory reserves for an entry of the findings that it writes: no agent writes a
+// report under one.
+const RESERVED = new Set(['full-suite', 'verification']);
+
 // The form of the name of a report file of a review session.
 const REPORT_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 // The prefix of an agent of the harness's Claude Code plugin in agent_type, as step-limit.cjs
@@ -3729,8 +3751,8 @@ const PLUGIN = 'harness:';
 // the name, as Claude Code sends an agent of the harness's plugin; a bare name can be an agent
 // of the working folder. On Codex it is the name of a role that the composed home defines, as
 // a regular file <home>/codex/agents/<name>.toml, where qory writes each role. It returns null
-// for any other type or runtime, for a name that does not match REPORT_NAME, and for
-// full-suite, a name that qory reserves for an entry that it writes.
+// for any other type or runtime, for a name that does not match REPORT_NAME, and for a name
+// of RESERVED.
 function reportName(agentType, runtime, home) {
   if (typeof agentType !== 'string') return null;
   let name = null;
@@ -3739,7 +3761,7 @@ function reportName(agentType, runtime, home) {
   } else if (runtime === 'codex' && typeof home === 'string' && path.isAbsolute(home)) {
     name = agentType;
   }
-  if (name === null || !REPORT_NAME.test(name) || name === 'full-suite') return null;
+  if (name === null || !REPORT_NAME.test(name) || RESERVED.has(name)) return null;
   if (runtime === 'claude') return name;
   const role = disk.stat(path.join(home, 'codex', 'agents', `${name}.toml`));
   return role && role.isFile() ? name : null;
@@ -3748,7 +3770,8 @@ function reportName(agentType, runtime, home) {
 // keptFiles returns the entries that no call writes, except as decideCall allows: in a session
 // with qory.review or qory.review_session, the file inputs.json of the harness home, wherever
 // the home lies, and the home itself when it lies outside root, the working folder; in a
-// review session, the report folder, read through its links, and verification.json and
+// review session, the report folder, read through its links, and the version store; in a
+// review session and in a session of stepsSession, verification.json and
 // .reports/matrix-record.json of the artifact folder, which only checks.cjs matrix writes; and
 // in every session, .step-reports of the artifact folder.
 // Each entry is { full, folder, inputs, nocase, head, except }, with head the first two lines
@@ -3791,12 +3814,14 @@ function keptFiles(env, session, nocase, root, artifacts) {
   // or a path that code joins from parts, passes; a verification.json that the main session
   // writes in a call whose text has no such path is out of its reach. Replace it with a
   // check at the push if qory ever runs that check where the record is.
-  if (session && artifacts) {
+  if ((session || stepsSession(env)) && artifacts) {
     for (const file of [path.join(artifacts, MATRIX_FILE), path.join(artifacts, MATRIX_RECORD)]) {
       const full = real(file);
       out.push({ full, folder: false, inputs: false, matrix: true, head: MATRIX_KEPT,
         nocase: nocase || caseless(path.dirname(full)) });
     }
+  }
+  if (session && artifacts) {
     // The version store: a file below <artifacts>/<type>/, which only qory pulls writes.
     const store = real(artifacts);
     out.push({ full: store, folder: true, deep: true, inputs: false, head: STORE_KEPT,
@@ -3990,7 +4015,7 @@ const SESSION_NONE = 'Report in your text and write no file: qory.review_session
 const SESSION_NAME = 'Report in your text and write no file: the name of this agent is no ' +
   'report name.\nOn Claude Code the type must be harness:<name>, and on Codex a role in ' +
   'codex/agents/ of the harness home; the name must match ' +
-  `${REPORT_NAME.source} and must not be full-suite. `;
+  `${REPORT_NAME.source} and must not be full-suite or verification. `;
 const SESSION_SHELL = 'Run only read commands, such as cat, grep or ls: a reviewer writes its ' +
   'report with Write.\nIn a review session, a reviewer agent writes only ' +
   '<reports>/<agent name>.json, with Write or apply_patch, so each other command is denied. ';
@@ -4000,14 +4025,15 @@ const REPORTS_KEPT = 'Leave the report folder to the reviewers.\n' +
 const MATRIX_FILE = 'verification.json';
 const MATRIX_RECORD = path.join('.reports', 'matrix-record.json');
 const MATRIX_KEPT = 'Leave verification.json and .reports/matrix-record.json of the artifact ' +
-  'folder to checks.cjs matrix.\nIn a review session only the verb matrix writes them. ';
+  'folder to checks.cjs matrix.\nIn a review session and in Verify only the verb matrix ' +
+  'writes them. ';
 const ARTIFACTS_KEPT = 'Leave the artifact folder to the file tools and the checks script.\n' +
   'In a review session a shell command names neither the artifact folder, .reports nor a ' +
   'folder above them, except checks.cjs with a verb of the session and the push of an ' +
   'artifact by its full path. ';
 const PUSH_KEPT = 'Push verification only from verification.json of the artifact folder, with ' +
-  'its path written out.\nIn a review session a push of that type from another file or from ' +
-  'standard input is denied. ';
+  'its path written out.\nIn a review session and in Verify a push of that type from another ' +
+  'file or from standard input is denied. ';
 const VERSIONS_KEPT = 'Run versions.cjs only with compare.\nIn a review session versions.cjs ' +
   'copy is denied: it writes a stored version over verification.json. ';
 const STORE_KEPT = 'Leave the version store of the artifact folder to qory.\nIn a review session ' +

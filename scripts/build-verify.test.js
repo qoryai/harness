@@ -188,6 +188,7 @@ const VERIFICATION = {
   ],
   not_verified: [{ criterion: 'ac-3', reason: 'The run could not record the demo video of ' +
     '"Read the closed day": the app\'s setup failed.' }],
+  failed_scenarios: [],
   model_families: ['claude', 'deepseek'],
 };
 
@@ -266,8 +267,14 @@ const MORE_SAMPLES = {
         }) },
       { why: 'a version that is no commit fits the grammar of any target',
         doc: verified((doc) => { doc.target_version = 'release/2026.11'; }) },
+      { why: 'a failed scenario with its cause', doc: verified((doc) => {
+        doc.failed_scenarios = [{ scenario: 'scenario-2', cause: 'The demo failed in step 2.' }];
+      }) },
     ],
     invalid: [
+      { why: 'no failed_scenarios', doc: verified((doc) => { delete doc.failed_scenarios; }) },
+      { why: 'a failed scenario with no cause',
+        doc: verified((doc) => { doc.failed_scenarios = [{ scenario: 'scenario-2' }]; }) },
       { why: 'a state other than met and not_met',
         doc: verified((doc) => { doc.matrix[0].state = 'needs a person'; }) },
       { why: 'a model family twice', doc: verified((doc) => doc.model_families.push('claude')) },
@@ -853,7 +860,7 @@ function stagesOf(yaml) {
 // verify-a-ticket has the condition. Its required output has the same condition, so the stage
 // fails no check and waits at its gate for a member. The spec and the criteria, which Shape
 // did not make, have it too, so the stage does not wait for them.
-test('Verify runs its two workflows in one run, on outputs of the stages before it', () => {
+test('Verify runs its three workflows in one run, on outputs of the stages before it', () => {
   const { Explore, Shape, Build, Verify } = stagesOf(fs.readFileSync(PROCESS, 'utf8'));
   const text = [
     'Agents record each demo scenario as a demo video or pictures on the approved commit.',
@@ -875,7 +882,9 @@ test('Verify runs its two workflows in one run, on outputs of the stages before 
   assert.equal(Verify, '    - id: st_m1mqbeywdg\n      name: Verify\n' +
     `      description: >-\n${text}      shared_run: true\n      inputs:\n${inputs}      sequence:\n` +
     '        - workflow: capture-demos\n          when: {input: demo-scenarios}\n' +
-    '        - workflow: verify-a-ticket\n          return: {stage: st_6ns22c4pav, limit: 2}\n' +
+    `        - workflow: verify-a-ticket\n${UNLESS}` +
+    '        - workflow: review-verification\n' +
+    '          return: {stage: st_6ns22c4pav, limit: 2}\n' +
     `${UNLESS}` +
     `      outputs:\n${outputs}      gate: {kind: person, approvers: members}\n`);
   // Each input is an output of an earlier stage, and the return is to an earlier stage.
@@ -1556,11 +1565,12 @@ test('Build on a qory stub: the standard track and a work item with no track run
   assert.deepEqual(runsOf(runStage(build, moved, buildStub())), SMALL(1));
 });
 
-test('Verify on a qory stub: on the fast track verify-a-ticket does not run, and the stage waits at its gate', () => {
+test('Verify on a qory stub: the fast track runs no verification and waits at its gate', () => {
   const verify = stageOf('Verify');
   assert.deepEqual(verify.sequence, [
     { workflow: 'capture-demos', when: { input: 'demo-scenarios' } },
-    { workflow: 'verify-a-ticket', return: { stage: 'st_6ns22c4pav', limit: 2 },
+    { workflow: 'verify-a-ticket', unless: { track: 'fast-track' } },
+    { workflow: 'review-verification', return: { stage: 'st_6ns22c4pav', limit: 2 },
       unless: { track: 'fast-track' } }]);
   assert.deepEqual(verify.inputs.filter((one) => one.required), [
     { type: 'pull-request', required: true },
@@ -1570,21 +1580,25 @@ test('Verify on a qory stub: on the fast track verify-a-ticket does not run, and
     [{ type: 'verification', required: true, unless: { track: 'fast-track' } }]);
   // On the fast track the entry with the return key is passed over before any verdict of it
   // could return the work item.
-  const back = verify.sequence[1].return;
+  assert.equal(verify.sequence[1].return, undefined);
+  const back = verify.sequence[2].return;
   const stage = verify;
-  const stub = (push) => () => ({ verdict: 'passed', push });
+  // verify-a-ticket stores the verification and records no verdict, as with judges: false.
+  const stub = (push) => (workflow) => (workflow === 'verify-a-ticket'
+    ? { verdict: null, push } : { verdict: 'passed', push: [] });
   // After Build on the fast track: the proposal and the draft, no spec and no criteria.
   const item = fast({ proposal: 1, 'pull-request': 1 });
   assert.deepEqual(runStage(stage, item, stub(['verification'])), { runs: [], end: 'at_gate' });
   assert.deepEqual(runStage(stage, fast(), stub([])), { runs: [], end: 'waiting_inputs' });
-  // On the standard track the stage waits for the spec and the criteria, runs verify-a-ticket,
-  // and fails its check when no run stored the verification.
+  // On the standard track the stage waits for the spec and the criteria, runs verify-a-ticket
+  // and then review-verification, and fails its check when no run stored the verification.
   const types = { 'pull-request': 1, spec: 1, 'acceptance-criteria': 1 };
   for (const track of [null, 'standard']) {
     assert.deepEqual(runStage(stage, workItem({ 'pull-request': 1 }, track), stub([])),
       { runs: [], end: 'waiting_inputs' }, track);
     const ran = runStage(stage, workItem(types, track), stub(['verification']));
-    assert.deepEqual([runsOf(ran), ran.end], [['verify-a-ticket'], 'at_gate'], track);
+    assert.deepEqual([runsOf(ran), ran.end],
+      [['verify-a-ticket', 'review-verification'], 'at_gate'], track);
     const none = runStage(stage, workItem(types, track), stub([]));
     assert.deepEqual([none.cause, none.gaps], ['check_failed', ['verification']], track);
   }
@@ -1592,18 +1606,23 @@ test('Verify on a qory stub: on the fast track verify-a-ticket does not run, and
   // Shape makes. If a work item on the fast track has them, it runs alone.
   const demos = runStage(stage, workItem({ ...types, 'demo-scenarios': 1 }, 'standard'),
     stub(['verification']));
-  assert.deepEqual(runsOf(demos), ['capture-demos', 'verify-a-ticket']);
+  assert.deepEqual(runsOf(demos), ['capture-demos', 'verify-a-ticket', 'review-verification']);
   const shown = runStage(stage, fast({ 'pull-request': 1, 'demo-scenarios': 1 }), stub([]));
   assert.deepEqual([runsOf(shown), shown.end], [['capture-demos'], 'at_gate']);
   assert.deepEqual(back, { stage: stageOf('Build').id, limit: 2 });
   // On the standard track a criterion that is not met returns the work item to Build, at
   // most 2 times; the third escalates for a member.
   const unmet = workItem(types, 'standard');
-  const requested = () => ({ verdict: 'changes-requested', push: ['verification'] });
+  const requested = (workflow) => (workflow === 'verify-a-ticket'
+    ? { verdict: null, push: ['verification'] } : { verdict: 'changes-requested', push: [] });
   for (let n = 0; n < 2; n += 1) {
     assert.deepEqual(runStage(stage, unmet, requested), { runs: [{ workflow:
-      'verify-a-ticket', round: 0 }], end: 'returned', stage: back.stage });
+      'verify-a-ticket', round: 0 }, { workflow: 'review-verification', round: 0 }],
+    end: 'returned', stage: back.stage });
   }
+  // A workflow with no judges: false that records no verdict stops the run.
+  assert.deepEqual(runStage(stage, workItem(types, 'standard'), () => ({ verdict: null })).cause,
+    'run_stopped');
   const third = runStage(stage, unmet, requested);
   assert.deepEqual([third.end, third.cause], ['escalated', 'return_limit']);
 });
@@ -1615,7 +1634,7 @@ test('Request changes at Verify\'s gate on the fast track runs make-a-small-chan
   assert.deepEqual(runsOf(runStage(build, item, buildStub())), SMALL(1));
   assert.equal(runStage(verify, item, () => ({})).end, 'at_gate');
   // Request changes at the gate returns the work item to Build, as the return key of
-  // verify-a-ticket names, though the fast track passes that entry over. Qory Apiary counts
+  // review-verification names, though the fast track passes that entry over. Qory Apiary counts
   // no return for it.
   assert.equal(requestChanges(verify), build.id);
   assert.deepEqual(item.returns, {});
@@ -3388,7 +3407,8 @@ test('verification: the members and values of its schema', () => {
       exactly(mode(fixture(), 'verification', verificationFile(verified(change))), line);
     }
   };
-  for (const member of ['target_version', 'matrix', 'not_verified', 'model_families']) {
+  for (const member of ['target_version', 'matrix', 'not_verified', 'failed_scenarios',
+    'model_families']) {
     schemaLine((doc) => { delete doc[member]; }, `Add the member ${member} to verification.json.`);
   }
   schemaLine((doc) => { doc.matrix[0].state = 'Met'; }, 'Set /matrix/0/state of ' +
@@ -3597,6 +3617,15 @@ test('verification: in a check, no state is above the record of matrix', () => {
   exactly(check(recorded(fixture(), (record) => { record.matrix.pop(); }), 'verification', file),
     'Put ac-4 in not_verified of verification.json, or run matrix again.\n' +
     'The record of matrix has no result for ac-4.');
+  // A failed scenario of the record stays in failed_scenarios: one that the file lacks is a
+  // finding, and one that the file has passes.
+  const failing = (record) => { record.failed_scenarios = ['scenario-2']; };
+  exactly(check(recorded(fixture(), failing), 'verification', file),
+    'Put "scenario-2" back in failed_scenarios of verification.json, or run matrix again.\n' +
+    'The record of matrix has "scenario-2" as a failed scenario.');
+  passes(check(recorded(fixture(), failing), 'verification', verificationFile(verified((doc) => {
+    doc.failed_scenarios = [{ scenario: 'scenario-2', cause: 'The demo failed in step 2.' }];
+  }))), 'verification');
   // A record of another commit gives no ceiling.
   exactly(check(recorded(fixture(), (record) => { record.commit = C1; }), 'verification', file),
     'Run matrix again, or set target_version of verification.json to the commit of its record.' +

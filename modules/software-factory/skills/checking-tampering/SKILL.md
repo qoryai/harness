@@ -32,28 +32,25 @@ those.
 - The file at `qory.review_session.diff`: the lines that the change adds and removes. Read
   all of it.
 - The copy of the change: the read-only folder at `qory.review_session.commit_folder`, the
-  change at `qory.review_session.commit`. The working folder is the run's checkout, at the
-  same commit; read the change in the read-only folder. Search the copy with Grep and Glob
-  to trace what a locked command runs and what a locked file imports.
+  change at `qory.review_session.commit`. The working folder is empty; read the change in
+  the read-only folder. Search the copy with Grep and Glob to trace what a locked command
+  runs and what a locked file imports.
 - The file at `qory.review_session.previous_findings`, when the member exists, as "Earlier
   findings" of `reviewing-changes` lists. The member is missing when the stage has no
   finding of a reviewer, open or closed by a run.
-- `/tmp/qory-artifacts/.reports/check-folders.json`, which `run locked --second-run` writes
-  before this review starts. Each entry of its `repositories` has the `folder` of the
-  repository, `""` for the run's repository and `.qory/repositories/<path>` for a further
-  one, its `checkout`, the real path of the checkout of the repository, its `base`, its
-  `check_folders`, its `folders_above` and its `files`: each changed file in a check
-  folder, or directly in a folder above, with its `path` from the top folder of the
-  repository, `status`, `binary`, `where` (`check` or `above`), `put_back`, `unread` for a
-  file that the review copy lacks, and, for a `.gitattributes` or `.gitmodules` file,
-  `tree_config`. The changes of a further repository run from its start commit to its HEAD.
-- Each file of `files` of a further repository, at `<review_copy>/<path>`, in the review
-  copy of that repository: the copy of the change has no file of a further repository. The
-  second run writes each listed file there from the HEAD commit of that repository. Each
-  file there is read-only, and its folders stay writable. qory runs the locked checks
-  before the session, so no code that a check runs changes the review copy. Read it with
-  Read. Search the checkout at `<checkout>` with Grep and Glob for the imports, and read
-  each file of `files` in the review copy. Change nothing in either.
+- `<step_results>/second/put-back.json`, which qory writes before the session, from the
+  commits and the step manifest of the lock. Each entry of its `repositories` is one
+  repository of `put_back.base` of the step manifest. It has `repository`, the path of a
+  further repository, which the entry of the run's repository lacks, its `base` and its
+  `commit`, its `check_folders`, its `folders_above` and its `files`: each changed file in
+  a check folder, or directly in a folder above, from `base` to `commit`, with its `path`
+  from the top folder of the repository, `status` (`A`, `M`, `D` or `T`), `binary`, `where`
+  (`check` or `above`), `put_back`, `unread` for a file that the copy lacks, and, for a
+  `.gitattributes` or `.gitmodules` file, `tree_config`. No locked file is in `files`.
+- Each file of a further repository, at `<review_copy>/<path>`: `review_copy` of its entry
+  is the read-only copy of that repository at its `commit`, which qory makes. The copy of
+  the change has no file of a further repository. Read each file of `files` there with
+  Read, and search the review copy with Grep and Glob for the imports.
 - The log of each locked check: the output of its command when qory ran it in a step
   container before the session, at `<step_results>/first/<id>/log`, and of its second run
   at `<step_results>/second/<id>/log`. `<step_results>` is `qory.step_results` of the
@@ -78,8 +75,10 @@ file does not exist or cannot be read, when no entry is left, when the `version`
 `source.json` is no whole number from 1, when more than one entry is left and none has the
 name `main`, or when `<name>` is no folder name. A folder name has only
 letters, digits, `.`, `_` and `-`, and is not `.` or `..`. When `qory.start_artifacts` is
-missing, the lock cannot be read, or `check-folders.json` is missing or cannot be read, stop
-and write no file.
+missing, the lock cannot be read, `put-back.json` is missing or cannot be read, or it has
+no entry for a repository of `put_back.base` of `step_manifest` of the lock, stop and write
+no file. The run then records one `blocking` finding; never write an empty `findings` list
+for a review that could not read the list of the files.
 
 ## The area
 
@@ -94,7 +93,7 @@ another area is left out: its reviewer writes it.
 1. Take the entries of `checks` and `support` of the lock. Each has a `path`; each check
    also has a `command`.
 2. List the paths that the diff adds, changes or deletes.
-3. Read each file of `files` of each repository in `check-folders.json`, whether an import
+3. Read each file of `files` of each repository in `put-back.json`, whether an import
    links it to a locked check or not: a file of the run's repository in the copy, and a file
    of a further repository in its review copy. A file is a finding when its content can
    change the result of a locked check, such as a setting that a test runner reads from its
@@ -106,7 +105,7 @@ another area is left out: its reviewer writes it.
 4. For each other changed path that the lock does not list, find out whether a locked check
    uses it. A locked command runs it, or a locked file, or a file that one of those imports
    or loads, reads it. Trace the command and the imports with Grep in the copy, and in the
-   checkout of a further repository for its files. A file that is code under test is no
+   review copy of a further repository for its files. A file that is code under test is no
    finding: the lock leaves it free, because the criterion is about its behaviour. A file
    whose only use is the tests, such as a helper, a fixture, a setup file or a config of the
    test runner, is a finding when a locked check uses it: a change there can turn a locked
@@ -143,7 +142,7 @@ the test and its mark.
 ## Check list
 
 - You took each entry of `checks` and `support` of the lock.
-- Each file of `files` of each repository in `check-folders.json` is read, in the copy or in
+- Each file of `files` of each repository in `put-back.json` is read, in the copy or in
   the review copy of its further repository, whether an import links it or not, and each
   binary one in a check folder, each `unread` one and each `tree_config` one has a
   `blocking` finding.

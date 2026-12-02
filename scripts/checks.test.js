@@ -10036,8 +10036,8 @@ test('The end: a workflow runs verdict passed, unless qory.workflow.judges is fa
   assert.ok(text.includes('When the run is alone and no case in this skill ended it, run ' +
     '`<qory> run verdict passed`, with questions open or not. When `qory.workflow.judges` of ' +
     '`inputs.json`, the inputs file whose path the prompt contains, is `false`, run no verdict ' +
-    'command: the stack\'s entry of the workflow sets `judges: false`, and the next workflow of ' +
-    'the loop judges the change. A case of "Points" still runs its `escalate` there.'));
+    'command: the stack\'s entry of the workflow sets `judges: false`, and a later workflow of ' +
+    'the stage judges the change. A case of "Points" still runs its `escalate` there.'));
   assert.doesNotMatch(text, /stage\.reviewers|stage that has reviewers/);
 });
 

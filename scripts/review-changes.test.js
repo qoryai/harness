@@ -494,8 +494,8 @@ test('a planned deliverable that is not built gives changes-requested with no po
   inOrder(ledger, 'Then decide, in this order, and go no further when a case ends the run:',
     'the work item has no build plan. Start nothing and end as "Points" lists',
     'When the ledger of item 2 exists and cannot be read, end as "Failures" lists',
-    'When one or more deliverables are not built, or the build has an open step, run no ' +
-      '`lock --verify`, and end as "Changes requested" lists');
+    'When one or more deliverables are not built, or the build has an open step, end as ' +
+      '"Changes requested" lists');
   says(ledger, 'the line "<k> of <n> planned changes are not built: <list>."');
   says(ledger, 'With one, write "1 of <n> planned changes is not built".');
   says(ledger, 'While the line has more than 500 characters, cut each Change cell to its ' +
@@ -510,20 +510,13 @@ test('a planned deliverable that is not built gives changes-requested with no po
   assert.deepEqual(written(w, []), { checkout: '', reports: [] });
 });
 
-// shortcut: the session reads the lines of lock --verify itself, so this test checks the text
-// of the skill only; replace it with a run of the verb when a verb prints the end line.
-test('a line on the history of a repository counts as a repository, not a locked file', () => {
-  // Catches: "Restore the history of <repository>" read as a locked file, as Verify step 4 read
-  // it before.
+test('the session runs no lock --verify: its copy of the commit has no git folder', () => {
+  // Catches: a step that runs the verb in the review copy, where it exits 3.
   const order = section(WORKFLOW, 'The order of the run');
-  says(order, '`<paths>` is the path in each line of `lock --verify` that starts with ' +
-    '"Restore" or "Make", joined by ", ".');
-  says(order, 'A line "Restore the history of <repository> on its HEAD, then verify again." ' +
-    'has a repository, not a path: leave it out of `<k>` and `<paths>`, and add "The history ' +
-    'of <repository> lacks the base of the step manifest." for each, after the line of the ' +
-    'files, or alone when no locked file differs.');
-  says(order, 'When no line contains a path or a repository, use "The stored acceptance lock ' +
-    'differs from its record, so the change was not reviewed."');
+  says(order, 'Run no `lock --verify` in this session: the verb reads the checkout of the ' +
+    'work with git, and the session has a copy of the commit with no git folder.');
+  assert.doesNotMatch(order, /checks\.cjs lock/);
+  assert.doesNotMatch(WORKFLOW, /locked files? differs?/);
 });
 
 test('the session counts a planned deliverable as built only when its newest row is done', () => {

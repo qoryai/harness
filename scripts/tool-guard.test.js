@@ -5983,12 +5983,16 @@ test('reportName reads harness:<name> on Claude Code and a role of the home on C
   const { reportName } = guardModule;
   const { home } = sessionSetup();
   fs.writeFileSync(path.join(home, 'codex', 'agents', 'full-suite.toml'), 'name = "full-suite"\n');
+  fs.writeFileSync(path.join(home, 'codex', 'agents', 'verification.toml'),
+    'name = "verification"\n');
   fs.mkdirSync(path.join(home, 'codex', 'agents', 'dir-reviewer.toml'));
   assert.equal(reportName(REVIEWER, 'claude', home), 'code-reviewer');
   assert.equal(reportName('code-reviewer', 'codex', home), 'code-reviewer');
   assert.equal(reportName(`harness:${'a'.repeat(64)}`, 'claude', home), 'a'.repeat(64));
   for (const [type, runtime] of [['code-reviewer', 'claude'], ['evil:code-reviewer', 'claude'],
     ['a/b:test-reviewer', 'claude'], ['harness:full-suite', 'claude'], ['full-suite', 'codex'],
+    // verification is a name under which qory writes the findings of a pushed verification.
+    ['harness:verification', 'claude'], ['verification', 'codex'],
     [REVIEWER, 'codex'], ['evil:code-reviewer', 'codex'], ['a/b:test-reviewer', 'codex'],
     ['data-reviewer', 'codex'], ['dir-reviewer', 'codex'], [REVIEWER, 'gemini'],
     [REVIEWER, undefined], [`harness:${'a'.repeat(65)}`, 'claude'], ['harness:Code', 'claude'],
@@ -6181,6 +6185,56 @@ test('a session with qory.review or qory.review_session writes no inputs.json of
 
 const PUSH_KEPT = 'Push verification only from verification.json of the artifact folder';
 const MATRIX_KEPT = 'Leave verification.json and .reports/matrix-record.json of the artifact';
+
+test('a session with step results keeps the two files of matrix, and films in its folder', () => {
+  // The session of verify-a-ticket has qory.step_results and no review session. So has the
+  // session of capture-demos, which films in the artifact folder.
+  const { call, runFolder } = sessionSetup((dir) => ({ run: { id: 'r-1' },
+    step_results: path.join(dir, 'steps') }));
+  const draft = path.join(runFolder, 'verification.json');
+  const record = path.join(runFolder, '.reports', 'matrix-record.json');
+  for (const type of [undefined, 'worker']) {
+    firstLine(call(writeAs(draft, type)), MATRIX_KEPT);
+    firstLine(call(claude('Edit', { file_path: draft, old_string: 'a', new_string: 'b' }, type)),
+      MATRIX_KEPT);
+    assert.ok(call(writeAs(record, type)), `${type}: ${record}`);
+    for (const command of [`echo '{}' > ${draft}`, `cp ${LOCKED} ${draft}`, `rm ${draft}`,
+      `cd ${runFolder} && echo x > verification.json`, `python3 -c 'open("${draft}", "w")'`]) {
+      firstLine(call(bashAs(command, type)), MATRIX_KEPT);
+    }
+    assert.ok(call(bashAs(`echo '{}' > ${record}`, type)), `${type}: ${record}`);
+  }
+  // The verbs of the workflow, a read, and the one push of the verification run.
+  const push = 'qory artifact push';
+  for (const command of [`node ${SESSION_CHECKS} matrix --version 1`,
+    `node ${SESSION_CHECKS} check verification ${draft}`, `cat ${draft} ${record}`,
+    `${push} verification ${draft}`, `${push} --note "After the fix." verification ${draft}`]) {
+    assert.equal(call(bashAs(command)), null, command);
+  }
+  // A push of verification from another file or from standard input is denied.
+  for (const command of [`${push} verification /tmp/forged.json`,
+    `echo '{}' | ${push} verification -`, `${push} verification ${runFolder}/other.json`,
+    `cd ${runFolder} && ${push} verification verification.json`,
+    `sh -c '${push} verification /tmp/f.json'`]) {
+    firstLine(call(bashAs(command)), PUSH_KEPT);
+    firstLine(call(bashAs(command, 'worker')), PUSH_KEPT);
+  }
+  // The other rules of a review session do not apply: a session that films writes its
+  // films and pictures into the artifact folder, and pushes them.
+  for (const command of [
+    `node ${SESSION_CHECKS} film record scenario-1 ${runFolder}/.notes/scenario-1`,
+    `${push} demo-video ${runFolder}/.notes/scenario-1/film.webm --name scenario-1`,
+    `${push} walkthrough ${runFolder}/walkthrough.md`, `mkdir -p ${runFolder}/.notes/films`,
+    `cp a.png ${runFolder}/.notes/films/`, `cd ${runFolder} && ls`]) {
+    assert.equal(call(bashAs(command)), null, command);
+    assert.equal(call(bashAs(command, 'worker')), null, command);
+  }
+  assert.equal(call(writeAs(path.join(runFolder, 'walkthrough.md'), 'worker')), null);
+  // step_results of another form marks no such session.
+  const other = sessionSetup(() => ({ run: { id: 'r-1' }, step_results: 7 }));
+  assert.equal(other.call(writeAs(path.join(other.runFolder, 'verification.json'), 'worker')),
+    null);
+});
 
 test('in a review session only checks.cjs matrix writes verification.json and its record', () => {
   const { call, runFolder } = sessionSetup();
