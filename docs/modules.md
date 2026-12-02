@@ -3100,7 +3100,7 @@ The checks:
   a question about a criterion with none of those titles, such as a question of the spec,
   has no such rule. The same skill adds a second rule for `acceptance-criteria`, for the
   question about a screen change that no demo criterion covers. It reads a question with an
-  option titled `Keep the screen as it is`, or `Add AC-N: ` and more words. Such a question
+  option titled `Undo the screen change`, or `Add AC-N: ` and more words. Such a question
   fails with other than 2 options, with other than one option of each title, with an Add
   title whose words after the id do not start with `Demo: `, in quotes or not, with an Add
   option whose `proposal` is empty or has no second part after a blank line, with a
@@ -3471,7 +3471,7 @@ find:
   beside the option; a new answer to the question about a screen change in which the member
   picked `Add AC-N` with no `criterion-change` of `acceptance-criteria` with no item, or
   with a second such point or a `criterion-change` of `demo-scenarios` with no item, which
-  adds a scenario, or picked `Keep the screen as it is` with no `fix`, or with a
+  adds a scenario, or picked `Undo the screen change` with no `fix`, or with a
   `criterion-change` of `acceptance-criteria` with no item whose `quote` is not in the note
   beside the option; a question of two points, or one that the newest questions have; in a
   check with a draft `questions.json`, a point whose question it lacks, and a new question
@@ -4213,7 +4213,7 @@ as a `criterion-change`, whose group's `wording` the writer writes,
 removes the criterion, with the question of a removed criterion when a built part is not
 mentioned. It sorts an answer to the question about a screen change the same way: `Add AC-N`
 as a `criterion-change` of `acceptance-criteria` with no item, which adds the criterion, and
-`Keep the screen as it is` as a `fix`. After it, `feedback open` prints a line `Question of
+`Undo the screen change` as a `fix`. After it, `feedback open` prints a line `Question of
 <id>: <question>` with the question whose answer has the text and the time of the note, and
 a line `Note of <id>: <note>` with the note that the member wrote beside the option, which
 the note of the work item lacks. A point may quote the text of its source or that note.

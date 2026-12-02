@@ -7169,8 +7169,8 @@ function screenQuestion(changes = {}) {
           'order list. Recommended, because members see this change.', recommended: true,
         proposal: 'A member filters the order list by status, and the list shows only the ' +
           `orders of that status.\n\n${SCREEN_STEPS}` },
-      { title: 'Keep the screen as it is', explanation: 'Build undoes the change to ' +
-        'app/orders/page.tsx in its next round, and adds no demo.' },
+      { title: 'Undo the screen change', explanation: 'Build changes app/orders/page.tsx ' +
+        'back in its next round, and adds no demo.' },
     ],
     ...changes,
   });
@@ -7186,22 +7186,22 @@ function screenAfter(changes) {
   return push(root, 'questions');
 }
 
-test('questions: a question about a screen change has Add AC-N with a proposal, and Keep', () => {
+test('questions: a question about a screen change has Add AC-N with a proposal, and Undo', () => {
   const add = screenAfter;
   passes(add());
-  const [adds, keep] = screenQuestion().options;
-  exactly(add({ options: [adds] }), 'Give q7 2 options: Add AC-N and Keep the screen as it ' +
-    'is.\n  q7 has 1.\nGive q7 1 option with the title "Keep the screen as it is".\n  q7 has 0.');
-  exactly(add({ options: [keep, { title: 'Wait', explanation: 'Wait for a person.' }] }),
+  const [adds, undo] = screenQuestion().options;
+  exactly(add({ options: [adds] }), 'Give q7 2 options: Add AC-N and Undo the screen ' +
+    'change.\n  q7 has 1.\nGive q7 1 option with the title "Undo the screen change".\n  q7 has 0.');
+  exactly(add({ options: [undo, { title: 'Wait', explanation: 'Wait for a person.' }] }),
     'Give q7 1 option with the title "Add AC-N".\n  q7 has 0.');
   const bare = { ...adds };
   delete bare.proposal;
-  exactly(add({ options: [bare, keep] }), 'Write the criterion and the steps of its demo in ' +
+  exactly(add({ options: [bare, undo] }), 'Write the criterion and the steps of its demo in ' +
     'proposal of option 1 of q7.\n  The option has no proposal.');
   // The proposal has the criterion, a blank line, and the steps; a line of spaces counts.
   const onePart = 'Write the steps of the demo after a blank line in proposal of option 1 of ' +
     'q7.\n  The proposal has no blank line, so it has the criterion alone.';
-  const proposal = (text) => ({ options: [{ ...adds, proposal: text }, keep] });
+  const proposal = (text) => ({ options: [{ ...adds, proposal: text }, undo] });
   exactly(add(proposal('A member filters the order list by status.')), onePart);
   exactly(add(proposal(`A member filters the order list by status.\n${SCREEN_STEPS}`)), onePart);
   exactly(add(proposal('A member filters the order list by status.\n\n \n')), onePart);
@@ -7214,10 +7214,11 @@ test('questions: a question about a screen change has Add AC-N with a proposal, 
   exactly(add({ context: '**Why:** Build changed app/orders/page.tsx.' }), 'Add a paragraph ' +
     'that starts with **Checked:** to the context of q7.\n  Write what you checked in it. The ' +
     'context has no such paragraph.');
-  exactly(add({ options: [adds, { ...keep, proposal: 'The list stays.' }] }), 'Remove the ' +
-    'proposal of option 2 of q7.\n  The option keeps the screen, so it proposes no criterion.');
+  exactly(add({ options: [adds, { ...undo, proposal: 'The list stays.' }] }), 'Remove the ' +
+    'proposal of option 2 of q7.\n  The option undoes the screen change, so it proposes no ' +
+    'criterion.');
   // The words of the Add title after the id start with Demo:, the check of the new criterion.
-  const titled = (title) => ({ options: [{ ...adds, title }, keep] });
+  const titled = (title) => ({ options: [{ ...adds, title }, undo] });
   exactly(add(titled('Add AC-4: "A member filters the order list"')), 'Write Demo: after the ' +
     'id in the title of option 1 of q7, as Add AC-N: "Demo: <what the demo shows>".\n  The ' +
     'new criterion is checked by its demo, and the title has no Demo: after the id.');

@@ -44,14 +44,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - The questions check reads the question about a screen change that no demo criterion
   covers. It has 2 options: `Add AC-N: "Demo: <what the demo shows>"` with the text of the
   new criterion and the steps of its demo in `proposal`, two parts with a blank line between
-  them, and `Keep the screen as it is` with no `proposal`. Its `context` has the paragraphs
+  them, and `Undo the screen change` with no `proposal`. Its `context` has the paragraphs
   `**Why:**` and `**Checked:**`, and its `about` is the acceptance criteria with no `item`.
 - The triager sorts an answer to that question by the option that the member picked:
   `Add AC-N` as a `criterion-change` of `acceptance-criteria` with no item, and
-  `Keep the screen as it is` as a `fix`. The check of `feedback` fails a new answer with no
+  `Undo the screen change` as a `fix`. The check of `feedback` fails a new answer with no
   point of that sort, and, for an Add pick, a second point that adds a criterion or a
   `criterion-change` of `demo-scenarios` with no item, which adds a scenario, and, for a
-  Keep pick, a `criterion-change` of `acceptance-criteria` with no item whose `quote` is not
+  Undo pick, a `criterion-change` of `acceptance-criteria` with no item whose `quote` is not
   in the note beside the option. The group of an Add pick has `wording`, the member's edit
   after "Add AC-N: " in the note beside the option, else the first part of the `proposal`,
   and `adds`, the id of the title in lower case, such as `ac-4`. `feedback amended` pushes

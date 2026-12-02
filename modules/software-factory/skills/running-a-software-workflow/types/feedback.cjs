@@ -33,7 +33,7 @@ module.exports = (lib) => {
     { title: /^Make it met another way$/, sort: 'fix' },
     { title: /^Withdraw AC-[1-9][0-9]*(?![0-9])/, sort: 'criterion-change' },
     { title: /^Add AC-[1-9][0-9]*(?=:)/, sort: 'criterion-change', add: true },
-    { title: /^Keep the screen as it is$/, sort: 'fix', add: true },
+    { title: /^Undo the screen change$/, sort: 'fix', add: true },
   ];
 
   // kept finds each entry of the list key of before, the newest version, that data changes or
@@ -234,7 +234,7 @@ module.exports = (lib) => {
   // pick only on one with an item. A pick of "Make it met another way" keeps that criterion as
   // approved, so a criterion-change of the source on it needs a quote from the note beside
   // the option, in which the member asks for the change. So does a criterion-change with no
-  // item after a pick of "Keep the screen as it is", which adds no criterion.
+  // item after a pick of "Undo the screen change", which adds no criterion.
   function picks(run, data, before, asks) {
     for (const source of data.sources.slice(before.sources.length)) {
       const ask = asks.get(source.id);

@@ -1343,7 +1343,7 @@ test('the answer to a question about a criterion that Build cannot meet gets a p
 // about, answered with answer, in the words of the question of Build: Add AC-4 proposes the
 // criterion, then the steps of its demo.
 const ADD_AC4 = 'Add AC-4: "Demo: A member filters the order list by status"';
-const KEEP = 'Keep the screen as it is';
+const UNDO = 'Undo the screen change';
 const FILTER = 'A member filters the order list by status, and the list shows only the orders ' +
   'of that status.';
 const STEPS = '| Step | Action | What the viewer sees | Screen |\n|---|---|---|---|\n' +
@@ -1360,8 +1360,8 @@ function screen(answer) {
     options: [{ title: ADD_AC4, explanation: 'Build plans against the new criterion, and ' +
       'Verify records a demo of the order list. Recommended, because members see this change.',
     proposal: `${FILTER}\n\n${STEPS}`, recommended: true },
-    { title: KEEP, explanation: 'Build undoes the change to app/orders/page.tsx in its next ' +
-      'round, and adds no demo.' }],
+    { title: UNDO, explanation: 'Build changes app/orders/page.tsx back in its next round, ' +
+      'and adds no demo.' }],
     state: 'answered', asked: { run: 2, at: AT },
     answer: { option: ADD_AC4, by: SAM, at: AT, ...answer } };
 }
@@ -1435,21 +1435,21 @@ test('the answer to a question about a screen change gets one point of its pick'
   // A fix of the note beside the option is no change, so it stays.
   passes(sortedAs(ADD_AC4, 'criterion-change', undefined, { more: [{ ...P1, id: 'p4',
     source: 'an_1', quote: ADD_AC4 }] }));
-  // Keep the screen as it is: a fix, and no line of a kept criterion.
-  passes(sortedAs(KEEP, 'fix'));
-  assert.deepEqual(sortedAs(KEEP, 'criterion-change').lines,
-    ['Add a fix point for an_1.', '  The member picked Keep the screen as it is in q3.',
+  // Undo the screen change: a fix, and no line of a kept criterion.
+  passes(sortedAs(UNDO, 'fix'));
+  assert.deepEqual(sortedAs(UNDO, 'criterion-change').lines,
+    ['Add a fix point for an_1.', '  The member picked Undo the screen change in q3.',
       'Remove point p3, or quote the change from the note beside the option.',
-      '  The member picked Keep the screen as it is in q3, which adds no criterion.']);
-  // Keep adds no criterion: a change that adds one needs a quote from the note beside the
+      '  The member picked Undo the screen change in q3, which adds no criterion.']);
+  // Undo adds no criterion: a change that adds one needs a quote from the note beside the
   // option, in which the member asks for it, as after Make it met another way.
   const added = (quote) => ({ more: [{ id: 'p4', source: 'an_1', quote, sort: 'criterion-change',
     output: 'acceptance-criteria', change: 'Add a criterion.', reply: 'The run adds it.' }],
-  question: screen({ option: KEEP, note: 'Also list the empty state.' }) });
-  assert.deepEqual(sortedAs(KEEP, 'fix', undefined, added(KEEP)).lines, ['Remove point p4, or ' +
-    'quote the change from the note beside the option.', '  The member picked Keep the screen ' +
-    'as it is in q3, which adds no criterion.']);
-  passes(sortedAs(KEEP, 'fix', undefined, added('Also list the empty state.')));
+  question: screen({ option: UNDO, note: 'Also list the empty state.' }) });
+  assert.deepEqual(sortedAs(UNDO, 'fix', undefined, added(UNDO)).lines, ['Remove point p4, or ' +
+    'quote the change from the note beside the option.', '  The member picked Undo the screen ' +
+    'change in q3, which adds no criterion.']);
+  passes(sortedAs(UNDO, 'fix', undefined, added('Also list the empty state.')));
   // On a question with an item, the two picks need no point of a pick.
   const withItem = { ...screen({ option: ADD_AC4 }), about: { type: 'acceptance-criteria',
     name: 'main', item: 'ac-3' } };
@@ -1651,7 +1651,7 @@ test('the skill writes each group as one linked version that feedback amended an
     '## A pick on a screen change',
     '- "Add AC-N": a `criterion-change` with the `output` `acceptance-criteria` and no `item`',
     'Write no point that adds a scenario, a point on `demo-scenarios` with no `item`',
-    '- "Keep the screen as it is": a `fix`',
+    '- "Undo the screen change": a `fix`',
     'those are the options of the question of Build about a screen change.']) {
     assert.ok(flat(SORTING).includes(line), line);
   }
