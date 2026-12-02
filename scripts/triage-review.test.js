@@ -989,6 +989,13 @@ test('feedback points prints the scenarios of a linked criteria version that cha
   const [fresh] = groupsOf(criteria({ data: demo, decision: 'gd_1' }));
   assert.deepEqual(fresh.points, [{ id: 'ac-5', quote: { before: null, after: {
     text: 'The reply shows the hours in bold.', check: 'Demo: Read the bold hours' } } }]);
+  // A removed Demo criterion changes the scenario that shows it: the row after is null.
+  const cut = edit(CRITERIA, ['"check": "Demo: Read the new hours"},\n    {"id": "ac-3"',
+    '"check": "Demo: Read the new hours", "removed": {"reason": "The member asked for it."}},' +
+    '\n    {"id": "ac-3"']);
+  const [gone] = groupsOf(criteria({ data: cut, decision: 'gd_1' }));
+  assert.deepEqual(gone.points, [{ id: 'ac-2', quote: { before: ripple.quote.before,
+    after: null }, item: 'scenario-1' }]);
 });
 
 test('a note with points on the scenarios too has one group with both kinds of points', () => {
