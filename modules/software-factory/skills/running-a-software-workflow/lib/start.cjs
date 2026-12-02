@@ -29,6 +29,10 @@
 // qory writes the same bytes to the file of the prompt and to $QORY_HARNESS_HOME/inputs.json,
 // which the tool guard keeps from a write in a review session. In a run, run locked reads only
 // the second file (homeStart): --inputs counts only as that file or a file with its bytes.
+// The member branch_base of qory, {"commit": "<full id>", "tree": "<full id>"}, is the commit
+// where the work branch was cut and the id of its tree. qory leaves it out when it cannot
+// compute it. revert-attempt restores that tree, and scope and freeze allow the one commit
+// that has it (verbs/scope.cjs).
 'use strict';
 
 const fs = require('node:fs');
@@ -86,21 +90,25 @@ module.exports = (lib) => {
   const homeFault = (why) => new Missing(runLists.FIX,
     [`${why}, so the start of the run is unknown.`]);
 
-  // readStart returns { commits, artifacts, review, track, branched } of the file inputs, the
-  // path of --inputs from the folder cwd, or of none when inputs is undefined. commits is the
-  // list start_commits, each { path, commit }, without the entries of read targets, read_only
+  // readStart returns { commits, artifacts, review, track, branched, branchBase } of the file
+  // inputs, the path of --inputs from the folder cwd, or of none when inputs is undefined.
+  // commits is the list start_commits, each { path, commit }, without the entries of read
+  // targets, read_only
   // true: no verb commits there, so a folder of a read target is no checkout of the run.
   // branched is true when start_commits lists an entry, a read target too, so that a list of
   // read targets only is no run with no work branch (baseOf).
   // artifacts is start_artifacts, null when it is "": the run has no store, as in a person's
   // run. review is review_session when qory has that object, the mark of a review session, as
   // reviewOf returns it, else null. All three are null without inputs. track
-  // is the member track when it is a text, else null. A file without a member of qory or with a
+  // is the member track when it is a text, else null. branchBase is { commit, tree } of
+  // qory.branch_base, null without the member. A file without a member of qory or with a
   // bad one, such as a read_only that is not true or false, throws Missing. No line shows a
   // secret value of env. With bytes, the bytes of inputs that the caller read, it reads no
   // file. fail returns the Missing of a cause: fault, or homeFault for the file of the home.
   function readStart(cwd, inputs, env, bytes, fail = fault) {
-    if (inputs === undefined) return { commits: null, artifacts: null, review: null, track: null };
+    if (inputs === undefined) {
+      return { commits: null, artifacts: null, review: null, track: null, branchBase: null };
+    }
     const got = bytes ? extensions.parseQory(bytes, inputs, env)
       : extensions.readQory(cwd, inputs, env);
     if (got.problem) throw fail(got.problem);
@@ -135,13 +143,20 @@ module.exports = (lib) => {
     }).filter((entry) => !entry.read).map(({ path: where, commit }) => ({ path: where, commit }));
     const review = extensions.isMap(qory.review_session) ? 'review_session' : null;
     const branched = qory.start_commits.length > 0;
+    const cut = qory.branch_base;
+    if (cut !== undefined && !(extensions.isMap(cut) && [cut.commit, cut.tree].every((id) =>
+      typeof id === 'string' && FULL.test(id)))) {
+      throw fail('qory.branch_base in inputs.json has no commit and tree of 40 or 64 ' +
+        'lower-case hexadecimal digits');
+    }
+    const branchBase = cut === undefined ? null : { commit: cut.commit, tree: cut.tree };
     if (qory.start_artifacts === '') {
-      return { commits, artifacts: null, review, track, branched };
+      return { commits, artifacts: null, review, track, branched, branchBase };
     }
     if (typeof qory.start_artifacts !== 'string' || !path.isAbsolute(qory.start_artifacts)) {
       throw fail('qory.start_artifacts in inputs.json is not an absolute path');
     }
-    return { commits, artifacts: qory.start_artifacts, review, track, branched };
+    return { commits, artifacts: qory.start_artifacts, review, track, branched, branchBase };
   }
 
   // startOnly throws Missing for verb in a run, whose inputs.json in the harness home has

@@ -3319,9 +3319,45 @@ that depth; the deepest schema needs 5 levels. The pointer escapes each key, as 
 Pointer does and then as JSON text does, so a line feed in a key shows as `\n`. The check
 of a schema throws for a keyword, or a form of a keyword, that it does not apply, such as
 a list of types as `type`.
-The approved demo scenarios are the version that `approved_version` in `index.json` is set
-to, when the store has that version, else the newest version. A push store has only the
-newest version of each type that the check reads.
+`demo check`, `demo write`, `film todo` and the check of `demo-script` in a session read one
+version of the demo scenarios, the newest version that a person accepted: the version that
+`approved_version` in `index.json` is set to, or a newer version whose `decision` is the
+`decision` of a criteria version above the approved one that a note links and that the
+check passes, as the target of the criteria counts it (see the next paragraph). No other
+version counts: not a version with no `decision`, as when Build proposes a scenario before
+a member answers, not a version with the `decision` of another note or of a criteria
+version at or below the approved one, and not a version that a person stored and no gate
+approved. So its scenarios get no demo script and no film. With no version that
+counts, the read has no scenario. When the store lacks that version, the read exits 3 with
+the pull, "Run `qory artifact pull demo-scenarios --version <N>`, then check again." When
+the store lacks a lock, the questions or the criteria version that the question rule reads
+for a newer version, it exits 3 with the pull of that lock, of the questions or of that
+criteria version. In the three verbs, each of these pull lines ends with "then run the verb
+again." In a run, the three verbs pull the index, then the questions, the locks and the
+criteria versions that a link needs, then that version of the demo scenarios, and read only
+a file that these pulls returned and that `index.json` lists. Two reads cannot tell which
+version a person accepted, and stay as they were: `end --offline` reads the base of the
+run, and a folder with no `index.json` its highest version folder.
+
+The push check of `demo-script` reads the version that `approved_version` is set to when the
+store has that version, else the newest version: a push store has only the newest version of
+each type that the check reads, and the check cannot pull. `demo write` records in the
+script, as `source.sha256`, the SHA-256 of the scenarios file that it read. When the
+approved version is not the newest version, which is all that the push check can tell from
+`index.json`, and `source.sha256` is the `sha256` that `index.json` lists for
+`demo-scenarios.md` of the approved version, the script passes with no compare against the
+scenarios: the check compares no title, Evidence line or step, and does not see whether the
+scenario exists or is removed, because the store has only the files of the newest version.
+It still checks the schema, the file name, the waits and the build ledger. This also holds
+when a person accepted the newest version by a link, which the push check cannot read. The
+check never reads `source.version`. A script with no `source.sha256`, or with another hash,
+such as the one of the newest version, is compared with the newest version. So when a newer
+version that does not count changes a scenario, a script of that scenario with no
+`source.sha256`, written from the approved version, does not pass the push until the newer
+version counts. The hash is a value of `index.json` that an agent can read, so it shows
+which version a script states, not who wrote the script. A pull writes a hidden character in
+a file as `<U+XXXX>`, so the hash of such a scenarios file differs from the one in
+`index.json`, and its scripts are compared with the newest version.
 
 `build-plan`, `verification`, `walkthrough` and `acceptance-lock` read one criteria version,
 the target: the approved version, or the newest version that a person stored after it (a
@@ -3443,7 +3479,7 @@ find:
   records again, as `report-build` lists, and `none` is a valid body of `## Left out`;
 - `build-ledger`: a file other than one line of compact JSON, the text that
   `JSON.stringify` writes for its value, with at most one newline at its end; an id outside
-  `plan`, `checks`, `small-change`, `deliverable:d-<N>`, `fix:<id>` and
+  `plan`, `checks`, `small-change`, `revert`, `deliverable:d-<N>`, `fix:<id>` and
   `script:scenario-<N>`, with `#2` or `#3` for a script's correction; an `id` and `pass`
   twice, or a `pass` other than one more than the highest `pass` of its `id`; a `report` of
   more than 8,192 bytes or a `detail` of more than 1,000 bytes as written in the file, where
@@ -4401,6 +4437,34 @@ new review, and after the last review the session starts the planner no more.
 Both agents run on the tier `thinking`, and `code-explorer` on `balanced`. The stack lists
 the workflow with `tier: thinking`, `access: write` and `plan: build-plan`.
 
+- **The revert of a Fast track attempt.** After a member picks Switch to Standard, the
+  commits of the Fast track attempt can still be on the branch. Right after `resume`, and
+  before `changes` and any agent, the session runs `checks.cjs revert-attempt --inputs
+  <path> --due`, which reads the build ledger that `resume` pulled and changes nothing. A
+  revert is due when the ledger has a step `small-change`, the step of the Fast track, and
+  no step `revert` after the newest one counts as done. A done `revert` counts unless it
+  made a commit and the head is still the `base` of its row, the commit it began on: then
+  qory did not push that commit. The rule reads no history, since qory fetches the work
+  branch at depth 1. When none is due, the script prints a line that starts with "Nothing to
+  revert", and the session skips the step: a work item that never took the Fast track, such
+  as a standard build that a member moved back, keeps its commits, and so does a run after a
+  done revert. When one is due, the script prints a line that starts with "Revert the
+  attempt", and the session runs `step begin revert plan-the-build` with the build ledger of
+  the session, `.reports/build-ledger.json`, as its one file. The ledger has other rows each
+  time a revert is due, so the step never replays an earlier revert, and a second attempt
+  after a later switch is reverted as pass 2. Then the session runs `checks.cjs
+  revert-attempt --inputs <path>`, which makes one commit with the files of
+  `qory.branch_base`, the commit where the branch was cut, and `step end revert done`. qory
+  pushes that commit after the session, without force. The script makes no commit when the
+  branch already has those files. When `inputs.json` has no `qory.branch_base`, the script
+  exits 1 and reverts nothing, and the session runs `step end revert failed` and ends with
+  one `run_again` point: "The run could not take the Fast track change off the work item's
+  branch, because it did not find the commit where that branch started.", with the `fix`
+  "Run another round, and if this point comes back, pick Close and take the change in again
+  as a new work item." qory leaves `qory.branch_base` out when the branch has no merge base
+  with its target, or several, so another round can end the same way. A failed step, and a
+  done one that qory did not push, count for nothing, so the next run tries again.
+
 - **The form of the plan.** Each Criteria cell is `AC-<N>, "<the criterion's first
   sentence>"`, with `; ` between criteria, and never an id alone. The Commands table keeps
   its four columns. When it has a `serve` row, the Summary has the line
@@ -5030,13 +5094,20 @@ can alter what the product does as a `blocking` finding whose `point` starts wit
 `workflow-shape-a-ticket`, process entry `shape-a-ticket`, is Shape's one run. Its session
 pulls and runs `qory work-item show` once, at step 1, and again only after it lost the log.
 That command prints the ticket, and the session takes only `run.number`, `run.id`,
-`run.workflow`, `stage.id` and `notes`. A small workflow under Shape reuses the run's number
-and the notes, and the log keeps them. The session starts `shape-planner`, follows the skill
-of each small workflow that the planner lists, starts `shape-reviewer`, and writes the
-verdict. It loads `run-artifacts` and `running-a-workflow` once, and each small workflow's
-skill once, when it first follows that workflow, and loads them again after a lost session.
-`running-a-workflow` supports one level: a high-level workflow's skill follows
-small ones, and a small one follows no other.
+`run.workflow`, `stage.id` and `notes`, and each entry of `inputs` whose `type` is
+`build-report` and whose `from` is `move`: the report of a build that a member moved the
+work item out of, such as a Fast track attempt after Switch to Standard. It pulls that
+version, and gives its path in the line "Moved build report: <path>" to `shape-planner`
+and to `write-specs`, whose `spec-writer` reads the file; no other small workflow gets the
+line. `spec-writer` reads in its
+`## Escalation` why the change left the Fast track, and writes the spec and the criteria
+so that they cover that reason. No text of the report is copied. A small workflow under
+Shape reuses the run's number and the notes, and the log keeps them. The session starts
+`shape-planner`, follows the skill of each small workflow that the planner lists, starts
+`shape-reviewer`, and writes the verdict. It loads `run-artifacts` and `running-a-workflow`
+once, and each small workflow's skill once, when it first follows that workflow, and loads
+them again after a lost session. `running-a-workflow` supports one level: a high-level
+workflow's skill follows small ones, and a small one follows no other.
 
 ```
 pull -> shape-planner -> write-specs -> shape-planner -> write-technical-decisions
@@ -5219,9 +5290,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   red. Each call writes a record and the output of its commands to `.reports/runs/` of the
   artifact folder.
 - `demo check [<scenario>]`, `demo write <scenario>` and `demo run <scenario>`: the demo
-  scenarios of Shape and the demo scripts of Build, in `verbs/demo.cjs`. The three verbs
-  read the approved version of the demo scenarios, else the newest, as the push check of
-  `demo-script` does, and skip a removed scenario.
+  scenarios of Shape and the demo scripts of Build, in `verbs/demo.cjs`. `demo check`
+  and `demo write` read the newest version of the demo scenarios that a person accepted, as
+  the check of `demo-script` in a session does, and skip a removed scenario.
   - `demo check [<scenario>] [--inputs <path>] [--artifacts <folder>]` exits 1 with the fix
     "Add a module that writes demo scripts, such as browser-screens, then run another
     round." when a scenario exists and no skills folder of the composed harness
@@ -5284,8 +5355,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     regular file of at most 262144 bytes that is no link, and a JSON object with the lists
     `setup` and `steps`, one list of actions for each row of the scenario's table. It writes
     `.demo/<scenario>.json`, through a temporary file, with the title, the evidence line,
-    `source.version`, and the title and expected result of each step, which are the Action
-    and the What the viewer sees of the scenario word for word, so no agent types them. It
+    `source.version`, `source.sha256` (the SHA-256 of the scenarios file that it read), and
+    the title and expected result of each step, which are the Action and the What the
+    viewer sees of the scenario word for word, so no agent types them. It
     checks the result against `demo-script.schema.json`, which allows the actions open,
     click, type, press and wait and no other, and exits 1 with a finding for each fault, its
     place named by the actions file. A script that `demo write` builds passes the push check
@@ -5396,9 +5468,12 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   - `film frames <scenario>` writes `.film/<scenario>/frames/step-<N>-start.png` and
     `step-<N>-reached.png` from the film, for `demo-reviewer`.
   - `film todo` prints "To film: <ids>." and "To withdraw: <type> <id>, ....", and lists a
-    scenario whose evidence for this commit has the class `setup`. When the
-    store has no approved `demo-scenarios`, it exits 3 with "Pull the artifacts again." and
-    prints no list, so no artifact is withdrawn.
+    scenario whose evidence for this commit has the class `setup`. When no
+    version of `demo-scenarios` is one that a person accepted, as `demo check` reads them,
+    it exits 3 and prints no list, so no artifact is withdrawn. The first line is "End the
+    run, and film nothing: no version of the demo scenarios is accepted yet." when
+    `index.json` lists a version that counts, where a pull changes nothing, and "Pull the
+    artifacts again." when it lists none.
   - `film record <scenario> --review <file> [--media <N>]` or `film record <scenario> --class
     <class> --cause <text> [--step <N>]` writes `<scenario>.json`, the demo evidence, for
     the commit of the checkout and the newest demo script that counts. The first form reads
@@ -5928,22 +6003,38 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   track](#the-proof-of-the-fast-track)). It exits 0 for a proof that passes, and for a
   proposal on the standard track, 1 with one finding per fault, 2 for wrong arguments, and
   3 for a missing input, such as a pulled artifact folder with no proposal.
-- `revert-attempt --base <commit>`: on a checkout with no change, makes one commit whose tree is
-  the tree of the base, a full commit id, with HEAD as its parent, as `qory`, and moves HEAD,
-  the index and the files to it, so that nothing is left uncommitted and a push needs no force.
-  Each tracked file that the base lacks is removed, and an untracked ignored file that the base
-  lacks stays. It exits 0 with the new commit on the last line, and 0 with the line "Nothing to
-  revert" and no commit when HEAD has the tree of the base already, so a rerun after a crash
-  goes on. It exits 2 for a `--base` that is no full commit id, and 3, with the fix first, when
-  the checkout has a change that is not committed (also a change to any tracked file under
-  `.qory`, which the other check runners leave out), has no commit, has a rebase in progress, or
-  already has a path that the base adds: an untracked or ignored file, link or folder with such
-  an entry, or a nested repository, found by the file system, whatever its case or normalisation
-  rules; when a path that HEAD and the base have different is a submodule on either side, so a
-  revert across a submodule stops; and when the base is no commit of the checkout. The check for
-  changes comes before the check of the tree, so a change in the checkout never counts as a done
-  revert. It checks no ancestry. A clean filter set in the repository can hide a change from the
-  check for changes.
+- `revert-attempt --base <commit> | --inputs <path> [--due]`: on a checkout with no change,
+  makes one commit whose tree is the tree of the base, a full commit id, with HEAD as its
+  parent, as `qory`, and moves HEAD, the index and the files to it, so that nothing is left
+  uncommitted and a push needs no force. Each tracked file that the base lacks is removed, and
+  an untracked ignored file that the base lacks stays. It exits 0 with the new commit on the
+  last line, and 0 with the line "Nothing to revert" and no commit when HEAD has the tree of the
+  base already, so a rerun after a crash goes on. It exits 2 for a `--base` that is no full
+  commit id, and 3, with the fix first, when the checkout has a change that is not committed
+  (also a change to any tracked file under `.qory`, which the other check runners leave out),
+  has no commit, has a rebase in progress, or already has a path that the base adds: an
+  untracked or ignored file, link or folder with such an entry, or a nested repository, found by
+  the file system, whatever its case or normalisation rules; when a path that HEAD and the base
+  have different is a submodule on either side, so a revert across a submodule stops; and when
+  the base is no commit of the checkout. The check for changes comes before the check of the
+  tree, so a change in the checkout never counts as a done revert. It checks no ancestry. A
+  clean filter set in the repository can hide a change from the check for changes. With
+  `--inputs` in place of `--base`, the form of a run, the base is the commit of
+  `qory.branch_base` in that `inputs.json`, and the call reverts only when a revert is due: the
+  member `track` is not the fast track, the build ledger of the artifact folder,
+  `.reports/build-ledger.json`, has a step `small-change`, and no step `revert` after the newest
+  one counts as done. A done `revert` counts unless it has a `commit` other than its `base` and
+  HEAD is that `base`. Else it gets exit 0, no commit and a line that starts with "Nothing to
+  revert:": "the run is on the Fast track.", "the build ledger has no step small-change." or
+  "the step revert is done after the newest step small-change of the build ledger." A failed
+  `revert` row, one that still runs and such a done one count for nothing. The call reads no
+  history, so a checkout of depth 1 gets the same answer. With `--due` after the path, the call
+  makes no commit in any case: it prints that line, or "Revert the attempt: the build ledger has
+  a step small-change with no done step revert after it.", and exits 0. An `inputs.json` with no
+  `qory.branch_base` gets exit 1, no commit, the finding "Report to a member: the run does not
+  have the commit where the work branch was cut." and the last line "Reverted nothing." It exits
+  3 when the ledger breaks its schema, when `qory.branch_base` has no full commit id and tree
+  id, and when the checkout lacks that commit.
 - `preflight [--inputs <path>] [--artifacts <folder>]`: before the first demo of the app,
   checks the parts of the dev container that a demo of the app needs, and for each missing
   part writes a point `run_again` with its `fix` to `points.json` of the artifact folder of
@@ -6561,7 +6652,15 @@ When the folder of `--artifacts` or `start_artifacts` has an `index.json` that l
 version of `build-plan`, or lists `build-plan` only as withdrawn, the session started with
 no build plan. `scope` and `freeze`, with a step or `--plan`, then count every changed path
 as outside, and print a line for each and then "Push a build plan before you change files:
-this session started with none, so its scope is empty." On the fast track, `freeze` and
+this session started with none, so its scope is empty." One commit still passes with no
+build plan, on a track other than the fast track: the revert of an attempt. It is the only
+commit since the start commit, that commit is its one parent, and its tree id is
+`qory.branch_base.tree` of the `inputs.json` of `--inputs`, which no agent can write. The
+check compares the two ids, so it needs no object of the commit where the branch was cut.
+Its passing line is "Passed: <n> changed paths in the revert of the attempt, 1 commit with
+no key.", and the scan for keys reads that commit as any other. A second commit, a commit
+with another tree, an `inputs.json` with no `qory.branch_base`, and a change that is not
+committed are judged as before. On the fast track, `freeze` and
 `scope`, with a step or `--plan`, prove the commits in place of that check (see [The proof
 of the fast track](#the-proof-of-the-fast-track)). An uncommitted path under `.qory`
 counts as none, as with a build plan, since qory keeps further repositories under

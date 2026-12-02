@@ -327,7 +327,9 @@ run of those workflows:
   through in Qory Apiary. The pictures that the run renders are for its review only.
 - `workflow-shape-a-ticket`: orchestrate the Shape stage of one ticket. The session starts
   `shape-planner`, follows every small workflow it lists in one run, in the order spec,
-  technical decision, mockups, demo scenarios, and starts `shape-reviewer`. Shape writes
+  technical decision, mockups, demo scenarios, and starts `shape-reviewer`. When a member
+  moved the work item out of a build, such as with Switch to Standard, the session gives
+  the planner and the spec writer the path of the build report of that build. Shape writes
   demo scenarios for a ticket that changes what people see on a screen, and none for a
   ticket that changes nothing people see on a screen. Shape is in the first round until a
   person writes a `questions` version in the Shape stage. The run ends
@@ -360,9 +362,13 @@ run of those workflows:
   a change of a criterion, or a question.
 - `workflow-plan-the-build`: orchestrate the build plan of one ticket. The session starts
   `code-explorer`, `build-planner` and `plan-reviewer` in that order, and pushes
-  `build-plan` after a review with no finding left. A plan of more than 7 deliverables,
-  with no member's answer that allows more, ends with `qory run verdict escalate` and one
-  question to a member about the criteria of the first 7 changes and of the others.
+  `build-plan` after a review with no finding left. When the build ledger has a step
+  `small-change` of the Fast track with no done step `revert` after it, the session first
+  takes the commits of that attempt back, with one commit that has the files of the commit
+  where the branch was cut, as the ledger step `revert`. A plan of more than 7
+  deliverables, with no member's answer that allows more, ends with `qory run verdict
+  escalate` and one question to a member about the criteria of the first 7 changes and of
+  the others.
 - `planning-builds`: load it before you draft a build plan. The skill contains the three
   sections, the form of each cell, the Files rule for check files, the address of the app
   and an example plan.

@@ -72,6 +72,62 @@ test('the skill starts the code explorer, the build planner and the plan reviewe
   assert.match(text, /This workflow requires subagents\./);
 });
 
+test('the skill takes a Fast track attempt back before any agent, with the ledger step revert', () => {
+  const text = skill('workflow-plan-the-build');
+  const flat = (part) => part.replace(/\s+/g, ' ');
+  // The revert comes after resume, which the ledger needs, and before changes, which can end
+  // the run early.
+  const order = flat(section(text, 'The order of the run'));
+  const at = ['checks.cjs resume`', 'do "The revert of a Fast track attempt"', 'checks.cjs changes`']
+    .map((words) => order.indexOf(words));
+  assert.ok(at.every((place) => place > 0), `a step is missing: ${at}`);
+  assert.deepEqual([...at].sort((a, b) => a - b), at);
+  assert.ok(at[2] < order.indexOf('start ${qory:agents/explorer}'));
+  const revert = flat(section(text, 'The revert of a Fast track attempt'));
+  for (const words of ['`<skill folder>/checks.cjs revert-attempt --inputs <input file> --due`',
+    'After a line that starts with "Nothing to revert", skip the rest of this section',
+    'After a line that starts with "Revert the attempt", go on.',
+    '`step begin revert plan-the-build --inputs <input file> <folder>/.reports/build-ledger.json`',
+    'Run `<skill folder>/checks.cjs revert-attempt --inputs <input file>`.',
+    'run `step end revert done`', 'Run no `git push`: qory pushes the commit after the session, without force.',
+    'With exit 1, the run does not have the commit where the branch was cut',
+    'Run `step end revert failed`, start no agent, push nothing', 'one `run_again` point',
+    'and its `fix` is "Run another round, and if this point comes back, pick Close and take the ' +
+      'change in again as a new work item."']) {
+    assert.ok(revert.includes(words), words);
+  }
+  // The one file of the step is the ledger, which differs each time a revert is due, so
+  // that the step of a second attempt is no replay of the first.
+  assert.match(revert, /as its one file, and no skill or agent file: the ledger has other rows each time/);
+  // Build lists no moved build report, so the section reads none and the planner gets none.
+  for (const gone of ['build-report', 'from` is `move`', '--report']) {
+    assert.equal(revert.includes(gone), false, gone);
+  }
+});
+
+test('the planner and the spec writer of Shape get the path of the moved build report', () => {
+  const flat = (part) => part.replace(/\s+/g, ' ');
+  const line = 'Moved build report:';
+  const shape = flat(section(skill('workflow-shape-a-ticket'), 'The order of the run'));
+  for (const words of ['whose `type` is `build-report` and whose `from` is `move`',
+    '`<qory> artifact pull build-report --version <N>`',
+    `"${line} <folder>/build-report/main/v<N>/build-report.md" at each start of the planner`,
+    'to `write-specs`, which gives it to the spec writer.',
+    'Give the line to no other small workflow.',
+    'Give the path, and copy no text of the report.']) {
+    assert.ok(shape.includes(words), words);
+  }
+  assert.ok(flat(skill('workflow-write-specs')).includes(`such as the line "${line}"`));
+  for (const name of ['shape-planner', 'spec-writer']) {
+    assert.ok(flat(agent(name)).includes(`With the line "${line} <path>", read that file`), name);
+  }
+  assert.ok(flat(agent('spec-writer')).includes('When it has `## Escalation`, the change left the ' +
+    'Fast track, and that section has the reason.'));
+  // Build lists no such entry, so plan-the-build and its planner have no such line.
+  assert.equal(skill('workflow-plan-the-build').includes(line), false);
+  assert.equal(agent('build-planner').includes(line), false);
+});
+
 test('each new agent has its guardrails, stop conditions and expected output, and a tier', () => {
   for (const [name, tier] of [['build-planner', 'thinking'], ['plan-reviewer', 'thinking'],
     ['code-explorer', 'balanced']]) {
