@@ -38,8 +38,8 @@ as the steps below ask for it.
    or lists other ids, is a finding for `write-demo-scenarios`. A check "Tests" for a
    criterion that a person can see in the UI, or "Demo" for one that no one can see, is a
    finding for `write-specs`. A ticket that changes what people see on a screen with no
-   check "Demo", or a ticket that changes no screen with one, is a finding for
-   `write-specs`. Each screen that a step cites is in `screens.json`.
+   check "Demo", or a ticket that changes nothing people see on a screen with one, is a
+   finding for `write-specs`. Each screen that a step cites is in `screens.json`.
 5. Criterion against page. Compare the `ac-N` ids that each screen lists with what its
    page shows. Where they differ, the criterion applies, and the mockup states that in
    the visible line that `designing-mockups` lists. A difference with no such line is a

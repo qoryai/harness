@@ -525,12 +525,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   module composes, `implement-changes` included. A compose of a stack whose workflow starts
   that role with no module to fill it fails with qory's fix "Add a module that fills
   agents/demo-author, or drop <workflow> from the workflows and process."
-- Shape decides per ticket whether it gets a demo. A ticket that changes what people see
-  on a screen gets at least one criterion checked by a demo, and its demo scenarios. Any
-  other ticket is checked by tests alone, and Verify films nothing for it.
+- Shape decides per ticket whether the ticket gets a demo. A ticket that changes what
+  people see on a screen gets at least one criterion checked by a demo, and its demo
+  scenarios. A ticket that changes nothing people see on a screen is checked by tests
+  alone, and Verify films nothing for it.
 - `checks.cjs demo check` and `checks.cjs demo write <scenario>`, verbs of
   `running-a-software-workflow`. `demo check` exits 1 with the fix "Add a module that
-  ships the skill scripting-demos, such as browser-screens, then run another round." when
+  writes demo scripts, such as browser-screens, then run another round." when
   the approved demo scenarios have a scenario and the composed harness has no skill
   `scripting-demos`, and otherwise lists the scenarios that have no demo script. `demo
   write` builds `.demo/<scenario>.json` from the approved scenario and the actions in

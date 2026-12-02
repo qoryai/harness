@@ -55,10 +55,10 @@ plain text, and `criteria`, a list of at least one criterion. Each criterion has
   has a criterion. A rule whose "After" waits for an answer has no criterion until the
   answer comes.
 - **Check:** a ticket that changes what people see on a screen has at least one criterion
-  with `Demo: <title>`, on what a person sees change. There, each criterion a person can
-  see in the UI gets `Demo: <title>`, the rest `Tests`. A ticket that changes no screen
-  gets `Tests` on each criterion. The demo scenario with that title shows the criterion,
-  and criteria that one scenario shows share a title.
+  with `Demo: <title>`, on the change that a person sees. There, each criterion a person
+  can see in the UI gets `Demo: <title>`, the rest `Tests`. A ticket that changes nothing
+  people see on a screen gets `Tests` on each criterion. The demo scenario with that title
+  shows the criterion, and criteria that one scenario shows share a title.
 - **Ids:** `ac-` and a number from 1 to 9999 with no leading zero, kept in every later
   version. A new criterion takes the next number after the highest. A criterion that no
   longer applies keeps its id, its `text` and its `check`, and gets

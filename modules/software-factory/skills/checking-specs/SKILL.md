@@ -34,8 +34,8 @@ not a word of the system that runs you. `declines.md` is no part of a version.
    answer needs no criterion.
 4. `Demo` on a criterion that no person can see in the UI, or `Tests` on one that a person
    sees on a mockup screen that a part names, is a finding. A ticket that changes what
-   people see on a screen with no `Demo` criterion, or a ticket that changes no screen with
-   one, is a finding.
+   people see on a screen with no `Demo` criterion, or a ticket that changes nothing people
+   see on a screen with one, is a finding.
 5. With more than 7 criteria that are not removed, a missing split question or a criterion
    dropped or merged to stay at 7 is a finding, marked `writer` and `break`. The split
    question is a question in the writer's list that proposes a split into sub-items. The

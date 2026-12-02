@@ -4293,8 +4293,8 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   them, it does nothing more. With a scenario and no skill `scripting-demos` in the
   composed harness, it starts no agent and ends with one `run_again` point: "The demo
   scenarios need a module that scripts demos, and this workspace has none, so the run wrote
-  no demo script.", with the fix "Add a module that ships the skill
-  scripting-demos, such as browser-screens, then run another round." Otherwise it loads
+  no demo script.", with the fix "Add a module that writes demo scripts, such as
+  browser-screens, then run another round." Otherwise it loads
   `scripting-demos` by name, which scripts each scenario that has no script and corrects
   each script that `demo check` refuses or whose draft changes a frozen script, as "The
   module browser-screens" lists.
@@ -4531,10 +4531,11 @@ pull -> shape-planner -> write-specs -> shape-planner -> write-technical-decisio
 
 Shape decides whether a ticket gets a demo. When the ticket changes what people see on a
 screen, `write-specs` plans at least one criterion as `Demo: <title>`, and
-`write-demo-scenarios` writes a scenario for each title. Otherwise each criterion is
-`Tests`, Shape writes no demo scenarios, and Verify films nothing. When the stack has no
-module that scripts demos, Build stops with "Add a module that ships the skill
-scripting-demos, such as browser-screens, then run another round."
+`write-demo-scenarios` writes a scenario for each title. A ticket that changes nothing
+people see on a screen gets `Tests` on each criterion: Shape writes no demo scenarios for
+it, and Verify films nothing. When a ticket has demo scenarios and the stack has no module
+that scripts demos, Build stops with "Add a module that writes demo scripts, such as
+browser-screens, then run another round."
 
 The order is fixed: spec and acceptance criteria, technical decision, mockups, demo
 scenarios. Demo scenarios come last because they cite criteria and screens. Every writer
@@ -4706,8 +4707,8 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   read the approved version of the demo scenarios, else the newest, as the push check of
   `demo-script` does, and skip a removed scenario.
   - `demo check [<scenario>] [--inputs <path>] [--artifacts <folder>]` exits 1 with the fix
-    "Add a module that ships the skill scripting-demos, such as browser-screens, then run
-    another round." when a scenario exists and no skills folder of the composed harness
+    "Add a module that writes demo scripts, such as browser-screens, then run another
+    round." when a scenario exists and no skills folder of the composed harness
     has `scripting-demos`. Otherwise it reads the script of each scenario, or of
     `<scenario>` alone: the draft
     `.demo/<scenario>.json` of the artifact folder, else the newest pushed version that
@@ -6053,11 +6054,12 @@ when a script needs a third correction, or when a step of `scripting-demos` fail
 No entry of `software-factory` references the role `demo-author` or the skill
 `scripting-demos` with `${qory:...}`: a reference to a role that no agent fills fails the
 compose, and a stack has no optional role. So a stack without `browser-screens` composes,
-`implement-changes` included, and has no agent in the role `demo-author`. In a stack of that
-kind, Shape still writes demo scenarios for a ticket that changes what people see on a
-screen, as "The high-level workflow, shape-a-ticket" lists, and `workflow-implement-changes`
-writes no demo script. For such a ticket, `demo check` exits 1 with the fix "Add a module
-that ships the skill scripting-demos, such as browser-screens, then run another round." A
+`implement-changes` included, and has no agent in the role `demo-author`. In a stack with
+no module that ships `scripting-demos`, Shape still writes demo scenarios for a ticket that
+changes what people see on a screen, as "The high-level workflow, shape-a-ticket" lists,
+and `workflow-implement-changes` writes no demo script. For such a ticket, `demo check`
+exits 1 with the fix "Add a module that writes demo scripts, such as browser-screens, then
+run another round." A
 workflow that starts the role in a stack without the module fails the compose with "Add a
 module that fills agents/demo-author, or drop <workflow> from the workflows and process."
 The workflow `capture-demos` of `software-factory` starts no `demo-author`, so it composes

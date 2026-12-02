@@ -30,8 +30,8 @@ const ACTIONS_2 = '\\.demo\\/scenario-2\\.actions\\.json';
 const FIX_SCENARIO_2 =
   'Fix the scenario scenario-2 in the demo scenarios, then run another round.';
 // NO_MODULE is the fix of demo check when no module of the stack ships scripting-demos.
-const NO_MODULE = 'Add a module that ships the skill scripting-demos, such as browser-screens, ' +
-  'then run another round.';
+const NO_MODULE = 'Add a module that writes demo scripts, such as browser-screens, then run ' +
+  'another round.';
 // ONE_SCENARIO is the demo scenarios with scenario-2 removed, so one scenario is left.
 const ONE_SCENARIO = SCENARIOS.replace(/### scenario-2[\s\S]*$/,
   '### scenario-2: Read the closed day\n\nRemoved, because the day moved to tests.\n');
@@ -186,16 +186,17 @@ test('Shape plans a demo by the ticket, and no workflow of Shape reads the stack
     assert.doesNotMatch(text, /demo surface|surface line|surface module/, name);
   }
   assert.ok(read('writing-specs').includes('**Check:** a ticket that changes what people see ' +
-    'on a screen has at least one criterion with `Demo: <title>`, on what a person sees ' +
-    'change. There, each criterion a person can see in the UI gets `Demo: <title>`, the rest ' +
-    '`Tests`. A ticket that changes no screen gets `Tests` on each criterion.'));
+    'on a screen has at least one criterion with `Demo: <title>`, on the change that a ' +
+    'person sees. There, each criterion a person can see in the UI gets `Demo: <title>`, the ' +
+    'rest `Tests`. A ticket that changes nothing people see on a screen gets `Tests` on each ' +
+    'criterion.'));
   // The two reviews of Shape flag a check that breaks the rule.
   assert.ok(read('checking-specs').includes('A ticket that changes what people see on a ' +
-    'screen with no `Demo` criterion, or a ticket that changes no screen with one, is a ' +
-    'finding.'));
+    'screen with no `Demo` criterion, or a ticket that changes nothing people see on a ' +
+    'screen with one, is a finding.'));
   assert.ok(read('checking-shape').includes('A ticket that changes what people see on a ' +
-    'screen with no check "Demo", or a ticket that changes no screen with one, is a finding ' +
-    'for `write-specs`.'));
+    'screen with no check "Demo", or a ticket that changes nothing people see on a screen ' +
+    'with one, is a finding for `write-specs`.'));
 });
 
 // The allow rule on Claude Code of the agent of the module developers.

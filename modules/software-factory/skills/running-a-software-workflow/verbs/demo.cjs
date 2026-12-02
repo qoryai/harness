@@ -250,8 +250,8 @@ module.exports = (lib) => {
       return 0;
     }
     if (!hasSkill(io)) {
-      io.print(['Add a module that ships the skill scripting-demos, such as browser-screens, ' +
-        'then run another round.\n' +
+      io.print(['Add a module that writes demo scripts, such as browser-screens, then run ' +
+        'another round.\n' +
         `The approved demo scenarios, version ${number}, have ` +
         `${plural(live.length, 'scenario')}, and no module of the composed harness ships the ` +
         `skill ${SKILL}.`], 'Wrote no demo script.');

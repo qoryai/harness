@@ -309,8 +309,9 @@ thirty-two agents and the settings for a run of those workflows:
 - `workflow-shape-a-ticket`: orchestrate the Shape stage of one ticket. The session starts
   `shape-planner`, follows every small workflow it lists in one run, in the order spec,
   technical decision, mockups, demo scenarios, and starts `shape-reviewer`. Shape writes
-  demo scenarios only for a ticket that changes what people see on a screen. Shape is in the
-  first round until a person writes a `questions` version in the Shape stage. The run ends
+  demo scenarios for a ticket that changes what people see on a screen, and none for a
+  ticket that changes nothing people see on a screen. Shape is in the first round until a
+  person writes a `questions` version in the Shape stage. The run ends
   with `qory run verdict passed` after a `clean` report, with questions open or not, or with
   `escalate` and its points on a failure.
 - `planning-shape`: load it before you decide which small workflows a Shape run follows.
