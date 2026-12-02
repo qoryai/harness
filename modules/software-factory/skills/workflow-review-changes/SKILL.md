@@ -1,6 +1,6 @@
 ---
 name: workflow-review-changes
-description: "Review the change of a Build run as a review session: read the build ledger, end with changes requested while a planned deliverable is not built, verify the acceptance lock, start code-reviewer, test-reviewer, acceptance-reviewer and the members of the group role reviewers whose paths match or that have an open finding, each of which writes one report into the report folder, and print the findings of the round from the reports, the earlier findings and the result of the full suite. qory sends the verdict of the round; the session records changes-requested only when the change cannot be reviewed. Use in a headless run of the workflow review-changes."
+description: "Review the change of a Build run as a review session: read the build ledger, end with changes requested while a planned deliverable is not built or another step of the build ledger is unfinished, verify the acceptance lock, start code-reviewer, test-reviewer, acceptance-reviewer and the members of the group role reviewers whose paths match or that have an open finding, each of which writes one report into the report folder, and print the findings of the round from the reports, the earlier findings and the result of the full suite. qory sends the verdict of the round; the session records changes-requested only when the change cannot be reviewed. Use in a headless run of the workflow review-changes."
 ---
 
 # Review changes
@@ -67,9 +67,9 @@ not a reviewer. The tool guard lets a reviewer write only `<reports>/<agent>.jso
 
 ## The ledger check
 
-No command prints the planned deliverables that are not built, so read the build plan and
-the ledger with the file tool of your runtime only. Read them with no `grep`: the guards of
-some runtimes deny it.
+No command prints the planned deliverables that are not built or the other steps that are
+unfinished, so read the build plan and the ledger with the file tool of your runtime only.
+Read them with no `grep`: the guards of some runtimes deny it.
 
 1. The plan: the build plan that the run started with. Read `<start>/index.json`. Of its
    entries of `artifacts` whose `type` is `build-plan`, leave out each withdrawn one: an
@@ -86,9 +86,15 @@ some runtimes deny it.
 2. The ledger: read `<folder>/.reports/build-ledger.json`. `resume` writes it from the
    version of `build-ledger` that counts, and removes it when no version exists. When the
    file does not exist, no step has a row yet.
-3. A deliverable `d-<N>` is built when the ledger has a row in `steps` with the `id`
-   `deliverable:d-<N>`, and the row of that id with the highest `pass` has the `state`
-   `done`. Each other deliverable of the plan is not built, also one with no row.
+3. The steps: each `id` of the rows in `steps` is one step, whatever the `kind` of its rows,
+   also a `kind` that this skill does not mention. A step is finished when the row of that
+   id with the highest `pass` has the `state` `done`. With any other `state` in that row,
+   the step is unfinished.
+4. A deliverable `d-<N>` is built when the ledger has the step `deliverable:d-<N>`, and
+   that step is finished. Each other deliverable of the plan is not built, also one with no
+   row.
+5. The other unfinished steps are each unfinished step whose `id` does not start with
+   `deliverable:`, such as `fix:f1`, in the order of the first row of each in `steps`.
 
 Then decide, in this order, and go no further when a case ends the run:
 
@@ -98,14 +104,22 @@ Then decide, in this order, and go no further when a case ends the run:
   is "Plan the build, so that a run pushes the build plan."
 - When the ledger of item 2 exists and cannot be read, end as "Failures" lists, with "The
   review of the change did not start, because the build ledger could not be read."
-- When one or more deliverables are not built, run no `lock --verify`, and end as "Changes
-  requested" lists, with the line "<k> of <n> planned changes are not built: <list>."
-  `<n>` counts the rows of `## Deliverables`, and `<k>` those that are not built. `<list>`
-  is each of them in the order of the plan, as its id and its Change cell in quotes, joined
-  by ", ", such as `d-2, "Send the refund"`. With one, write "1 of <n> planned changes is
-  not built". While the line has more than 500 characters, cut each Change cell to its
-  first 8 words and "...", then leave out the last item and end with "and <m> more", where
-  `<m>` counts the items left out.
+- When one or more deliverables are not built, or item 5 has one or more steps, run no
+  `lock --verify`, and end as "Changes requested" lists, with the line of each of these two
+  cases that applies, on separate lines, the line of the deliverables first:
+  - One or more deliverables are not built: the line "<k> of <n> planned changes are not
+    built: <list>." `<n>` counts the rows of `## Deliverables`, and `<k>` those that are
+    not built. `<list>` is each of them in the order of the plan, as its id and its Change
+    cell in quotes, joined by ", ", such as `d-2, "Send the refund"`. With one, write "1 of
+    <n> planned changes is not built". While the line has more than 500 characters, cut
+    each Change cell to its first 8 words and "...", then leave out the last item and end
+    with "and <m> more", where `<m>` counts the items left out.
+  - Item 5 has one or more steps: the line "<k> steps of the build did not finish: <list>."
+    `<k>` counts the steps of item 5, each id once. `<list>` is the id of each, in the
+    order of item 5, joined by ", ", such as `fix:f1, fix:f2`. A row has no title, so the
+    id is the whole item. With one, write "1 step of the build did not finish: <id>."
+    While the line has more than 500 characters, leave out the last item and end with "and
+    <m> more", where `<m>` counts the items left out.
 
 ## The reviewers
 
@@ -172,9 +186,9 @@ neither repeats nor closes stays open.
 
 Write no `points.json` in `<folder>`: `changes-requested` takes no point, and a
 `points.json` is only for an end through "Points". Run `<qory> run verdict
-changes-requested` with no point, and end with the line that the case lists. The next
+changes-requested` with no point, and end with each line that the case lists. The next
 session of `implement-changes` then builds what is missing. When the command fails, end with
-the same line, and the run ends with no verdict.
+the same lines, and the run ends with no verdict.
 
 ## Failures
 

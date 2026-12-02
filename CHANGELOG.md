@@ -2808,6 +2808,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `review-changes` reads each step of the build ledger by the state of its row with the
+  highest `pass`, whatever the kind of the step. Before, it read only the steps of the
+  deliverables, so a run whose fix of a review finding failed went on to the reviewers.
+  While a step that is no deliverable is unfinished, the session ends with
+  `changes-requested` and the line "<k> steps of the build did not finish: <list>.", such
+  as "1 step of the build did not finish: fix:f1.", after the line of the planned changes
+  that are not built, when both apply. See "Small workflows" in `docs/modules.md`.
 - `film` and `film pages` stop on a demo script that types a secret of the run before they
   look for ffmpeg or a browser, so the key stops on every machine. Before, a machine with
   no ffmpeg stopped on the missing ffmpeg first.

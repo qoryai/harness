@@ -481,18 +481,19 @@ test('a clean change gives no blocking finding, reads the suite result once and 
 });
 
 // shortcut: the session does the ledger check with its file tool, so no harness code computes
-// the line of the deliverables that are not built, and this test checks the text of the skill
-// only; replace it with a run of the verb when a verb prints the line.
+// the line of the deliverables that are not built or the line of the other unfinished steps,
+// and the tests of the ledger check assert the text of the skill only; replace them with a run
+// of the verb when a verb prints the lines.
 test('a planned deliverable that is not built gives changes-requested with no point', () => {
   const ledger = section(WORKFLOW, 'The ledger check');
   // The decisions, in their order: no build plan, a ledger that cannot be read, then a
-  // deliverable that is not built.
+  // deliverable that is not built or another unfinished step.
   inOrder(ledger, 'Then decide, in this order, and go no further when a case ends the run:',
     'the work item has no build plan. Start nothing and end as "Points" lists',
     'When the ledger of item 2 exists and cannot be read, end as "Failures" lists',
-    'When one or more deliverables are not built, run no `lock --verify`, and end as ' +
-      '"Changes requested" lists');
-  says(ledger, 'with the line "<k> of <n> planned changes are not built: <list>."');
+    'When one or more deliverables are not built, or item 5 has one or more steps, run no ' +
+      '`lock --verify`, and end as "Changes requested" lists');
+  says(ledger, 'the line "<k> of <n> planned changes are not built: <list>."');
   says(ledger, 'With one, write "1 of <n> planned changes is not built".');
   says(ledger, 'While the line has more than 500 characters, cut each Change cell to its ' +
     'first 8 words and "...", then leave out the last item and end with "and <m> more"');
@@ -509,8 +510,89 @@ test('a planned deliverable that is not built gives changes-requested with no po
 // shortcut: as in the test above, this test checks the text of the skill only; replace it with a
 // run of the verb when a verb applies the ledger check.
 test('the session counts a planned deliverable as built only when its newest row is done', () => {
+  const ledger = section(WORKFLOW, 'The ledger check');
+  says(ledger, 'A step is finished when the row of that id with the highest `pass` has the ' +
+    '`state` `done`.');
+  says(ledger, 'A deliverable `d-<N>` is built when the ledger has the step ' +
+    '`deliverable:d-<N>`, and that step is finished. Each other deliverable of the plan is ' +
+    'not built, also one with no row.');
+});
+
+// finished applies item 3 of "The ledger check" to the rows of a ledger, and other applies
+// item 5: the test's copy of the rule, which the next tests compare with the text of the skill.
+const row = (id, pass, state) => ({ id, pass, kind: id.split(':')[0], state });
+function other(steps) {
+  const top = new Map();
+  for (const step of steps) {
+    if (!top.has(step.id) || top.get(step.id).pass < step.pass) top.set(step.id, step);
+  }
+  return [...top.values()].filter((step) => step.state !== 'done' &&
+    !step.id.startsWith('deliverable:')).map((step) => step.id);
+}
+function stepsLine(ids) {
+  if (!ids.length) return null;
+  return `${ids.length} ${ids.length === 1 ? 'step' : 'steps'} of the build did not finish: ` +
+    `${ids.join(', ')}.`;
+}
+
+test('a failed step that is no deliverable gives changes-requested with a second line', () => {
+  const ledger = section(WORKFLOW, 'The ledger check');
+  says(ledger, '5. The other unfinished steps are each unfinished step whose `id` does not ' +
+    'start with `deliverable:`, such as `fix:f1`, in the order of the first row of each in ' +
+    '`steps`.');
+  says(ledger, 'Item 5 has one or more steps: the line "<k> steps of the build did not ' +
+    'finish: <list>." `<k>` counts the steps of item 5, each id once. `<list>` is the id of ' +
+    'each, in the order of item 5, joined by ", ", such as `fix:f1, fix:f2`.');
+  says(ledger, 'With one, write "1 step of the build did not finish: <id>."');
+  says(ledger, 'While the line has more than 500 characters, leave out the last item and ' +
+    'end with "and <m> more", where `<m>` counts the items left out.');
+  assert.equal(stepsLine(other([row('deliverable:d-1', 1, 'done'), row('fix:f1', 1, 'failed')])),
+    '1 step of the build did not finish: fix:f1.');
+  assert.equal(stepsLine(other([row('fix:f1', 1, 'failed'), row('fix:f2', 1, 'failed'),
+    row('fix:f1', 2, 'failed')])), '2 steps of the build did not finish: fix:f1, fix:f2.');
+});
+
+test('a step of a kind that the skill does not mention counts by its state', () => {
+  const ledger = section(WORKFLOW, 'The ledger check');
+  says(ledger, 'each `id` of the rows in `steps` is one step, whatever the `kind` of its ' +
+    'rows, also a `kind` that this skill does not mention.');
+  says(ledger, 'With any other `state` in that row, the step is unfinished.');
+  // The rule reads the state, so the text has no list of kinds and no list of states: of the
+  // ids of the ledger, only the two examples, and of the states, only done.
+  assert.deepEqual([...new Set(WORKFLOW.match(/\b[a-z-]+:[a-z]+-?(?:<N>|\d+)/g))].sort(),
+    ['deliverable:d-<N>', 'fix:f1', 'fix:f2']);
+  assert.doesNotMatch(WORKFLOW, /`(?:failed|running|plan|checks|small-change|script)`/);
+  assert.doesNotMatch(WORKFLOW, /`kind` (?:is|of) `/);
+  assert.equal(stepsLine(other([row('other:x1', 1, 'failed')])),
+    '1 step of the build did not finish: other:x1.');
+  assert.equal(stepsLine(other([row('other:x1', 1, 'stopped')])),
+    '1 step of the build did not finish: other:x1.');
+});
+
+test('a fix whose pass 1 failed and whose pass 2 is done is finished', () => {
   says(section(WORKFLOW, 'The ledger check'),
-    'the row of that id with the highest `pass` has the `state` `done`');
+    'A step is finished when the row of that id with the highest `pass` has the `state` `done`.');
+  assert.equal(stepsLine(other([row('fix:f1', 1, 'failed'), row('fix:f1', 2, 'done')])), null);
+  // The order of the rows does not decide: the highest pass does.
+  assert.equal(stepsLine(other([row('fix:f1', 2, 'done'), row('fix:f1', 1, 'failed')])), null);
+});
+
+test('a deliverable that is not built and another unfinished step give both lines', () => {
+  const ledger = section(WORKFLOW, 'The ledger check');
+  inOrder(ledger, 'with the line of each of these two cases that applies, on separate ' +
+    'lines, the line of the deliverables first:',
+  'One or more deliverables are not built: the line "<k> of <n> planned changes are not ' +
+    'built: <list>."',
+  'Item 5 has one or more steps: the line "<k> steps of the build did not finish: <list>."');
+  says(section(WORKFLOW, 'Changes requested'), 'end with each line that the case lists.');
+  says(section(WORKFLOW, 'Changes requested'), 'When the command fails, end with the same ' +
+    'lines, and the run ends with no verdict.');
+  // A failed row of a deliverable is in the first line only.
+  assert.equal(stepsLine(other([row('deliverable:d-1', 1, 'failed'),
+    row('fix:f1', 1, 'failed')])), '1 step of the build did not finish: fix:f1.');
+  const description = WORKFLOW.split('\n')[2];
+  says(description, 'end with changes requested while a planned deliverable is not built or ' +
+    'another step of the build ledger is unfinished');
 });
 
 test('a reviewer that writes no report gives one blocking finding', () => {
