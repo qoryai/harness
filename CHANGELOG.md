@@ -8,6 +8,29 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `revert` is a step id and a kind of the build ledger, in `build-ledger.schema.json`, in
+  the copy of that schema in `process.yaml` and in the check of the type. A `revert` row
+  needs no report of a reviewer, and `check build-ledger` refuses the id under another
+  kind.
+- `revert-attempt` takes `--inputs <path> --report <file>` in place of `--base <commit>`. It
+  reads the commit from `qory.branch_base` of that `inputs.json`. It exits 3 when the
+  report cannot be read, when `qory.branch_base` has no full commit id and tree id, and
+  when the checkout lacks that commit.
+- With no build plan, `scope` and `freeze` let one commit pass on a track other than the
+  fast track: the only commit since the start commit, with that commit as its one parent,
+  whose tree id is `qory.branch_base.tree` of the `inputs.json` of `--inputs`. The check
+  compares the two ids, so it needs no object of the commit where the branch was cut, and
+  the scan for keys reads the commit as any other. Its passing line is "Passed: <n> changed
+  paths in the revert of the attempt, 1 commit with no key." Every other commit with no
+  build plan is refused as before.
+- Shape's writer gets the build report of the build that a member moved the work item out
+  of, such as a Fast track attempt after Switch to Standard. `shape-a-ticket` takes each
+  entry of `inputs` in `qory work-item show` whose `type` is `build-report` and whose `from`
+  is `move`, pulls that version, and gives the line "Moved build report: <path>" to
+  `shape-planner` and to each small workflow for its writer. `spec-writer` reads in
+  `## Escalation` of that report why the change left the Fast track, and no text of the
+  report is copied.
+
 - A session of `make-a-small-change` sends a change that is not for the fast track to a
   member, in place of its normal end. Before, a red `prove` ended the run with the point
   "The change did not finish, because the change did not pass the check of the Fast track,
@@ -504,7 +527,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   repository, found by the file system, whatever its case or normalisation rules), when a path
   that differs is a submodule on either side (a revert across a submodule stops), when a tracked
   file under `.qory` has a change in the checkout, when a rebase is in progress, and when the
-  base is no commit of the checkout. Nothing calls it yet.
+  base is no commit of the checkout.
 - `process.yaml` of `software-factory` declares `tracks` with the track `standard`
   (name "Standard", description "Shape writes a spec and acceptance criteria. Build then
   plans, tests and reviews the change in up to 3 rounds.") and the track `fast-track` (name

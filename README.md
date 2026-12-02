@@ -318,7 +318,9 @@ thirty-two agents and the settings for a run of those workflows:
   through in Qory Apiary. The pictures that the run renders are for its review only.
 - `workflow-shape-a-ticket`: orchestrate the Shape stage of one ticket. The session starts
   `shape-planner`, follows every small workflow it lists in one run, in the order spec,
-  technical decision, mockups, demo scenarios, and starts `shape-reviewer`. Shape writes
+  technical decision, mockups, demo scenarios, and starts `shape-reviewer`. When a member
+  moved the work item out of a build, such as with Switch to Standard, the session gives
+  the planner and each writer the path of the build report of that build. Shape writes
   demo scenarios for a ticket that changes what people see on a screen, and none for a
   ticket that changes nothing people see on a screen. Shape is in the first round until a
   person writes a `questions` version in the Shape stage. The run ends
