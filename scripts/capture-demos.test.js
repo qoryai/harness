@@ -1577,3 +1577,66 @@ test('film outside a run with an empty qory.start_artifacts reads the build plan
   assert.deepEqual(fs.readdirSync(path.join(here.root, '.film', 'scenario-1')).sort(),
     ['scenario-1.mp4', 'scenario-1.vtt']);
 });
+
+// The skill of the workflow, with each run of spaces and line ends as one space.
+const WORKFLOW = fs.readFileSync(path.join(MODULES,
+  'software-factory/skills/workflow-capture-demos/SKILL.md'), 'utf8');
+// section returns the text of the section of the skill under the heading name.
+function section(name) {
+  const part = WORKFLOW.split(/^## /m).find((one) => one.startsWith(`${name}\n`));
+  assert.ok(part, name);
+  return part.replace(/\s+/g, ' ');
+}
+
+test('the skill: a setup fault ends changes-requested with points, and no other end returns the work item', () => {
+  // Verify's entry capture-demos has a return key to Build, so changes-requested returns the
+  // work item. Only a setup fault, which a change to the repository repairs, records it, and
+  // with the points that Build reads.
+  const POINTS = '--points <folder>/points.json';
+  const setup = section('A setup fault');
+  assert.ok(setup.includes(`\`<qory> run verdict changes-requested ${POINTS}\``));
+  assert.ok(setup.includes('checks.cjs check points <folder>/points.json'));
+  assert.equal(WORKFLOW.match(/run verdict changes-requested/g).length, 1);
+  assert.doesNotMatch(WORKFLOW.replace(/\s+/g, ' '), /with no point/);
+  // A cause that no change to the repository repairs goes to a member, not to Build.
+  const outside = section('An outside cause');
+  assert.ok(outside.includes(`\`<qory> run verdict escalate ${POINTS}\``));
+  assert.doesNotMatch(outside, /changes-requested/);
+  // Nothing to film, and a scenario that failed with the class product or script, end passed
+  // with no point: verify-a-ticket reads the evidence and decides the return.
+  const end = section('The end');
+  assert.ok(end.includes('`<qory> run verdict passed`.'));
+  assert.doesNotMatch(end, /--points|changes-requested|escalate/);
+  assert.ok(section('The order of the run').includes('With "To film: none", go to "The end".'));
+  assert.doesNotMatch(section('Failures'), /changes-requested/);
+});
+
+test('the skill: the points of a setup fault of film and of a review pass the check of points', () => {
+  const setup = section('A setup fault');
+  const TEXT = 'The run could not film <id>, "<title>", because <the cause in plain words>.';
+  const REVIEW = 'step <k> failed in the setup:';
+  const FIX = 'Make the app start in the state that the demo scenario starts from, then run ' +
+    'another round.';
+  const SIGN_IN = 'Check the sign-in against the app, then run another round.';
+  for (const words of [TEXT, REVIEW, FIX, SIGN_IN]) assert.ok(setup.includes(`"${words}"`), words);
+  const here = checkout([script('scenario-1')]);
+  const file = path.join(here.root, 'points.json');
+  const check = (point) => {
+    fs.writeFileSync(file, JSON.stringify([{ ...point, action: 'run_again' }]));
+    return call(['check', 'points', file], here.deps);
+  };
+  const text = (cause, title = ', "Send the refund"') => TEXT.replace('<id>', 'scenario-1')
+    .replace(', "<title>"', title).replace('<the cause in plain words>', cause);
+  const points = [{ text: text('the sign-in did not finish'), fix: SIGN_IN },
+    { text: text(`${REVIEW.replace('<k>', '2')} the list of orders was empty at the start`),
+      fix: FIX }];
+  // The check of points refuses the id of a scenario with no words beside it, so the text has
+  // the title of the scenario.
+  const bare = check({ text: text('the sign-in did not finish', ''), fix: SIGN_IN });
+  assert.equal(bare.status, 1);
+  assert.match(bare.out, /^Quote the words of scenario-1 beside it in the text of point 1\.$/m);
+  for (const point of points) {
+    const checked = check(point);
+    assert.equal(checked.status, 0, checked.out + checked.err);
+  }
+});

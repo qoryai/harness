@@ -35,7 +35,7 @@ Write nothing in the checkout. The files are:
 - `<folder>/<id>.json`, which `film record` writes, the demo evidence of the scenario;
 - `<folder>/.reports/demo-reviewer-<n>.md`, the reports that "Check each report" of
   `running-a-workflow` lists;
-- `<folder>/points.json`, only for the end of "An outside cause".
+- `<folder>/points.json`, only for the ends of "A setup fault" and "An outside cause".
 
 Push only `demo-video`, `screenshot` and `demo-evidence`, and withdraw only those three
 types. Start no agent that is not `demo-reviewer`.
@@ -176,20 +176,33 @@ cause".
    `film record <id> --class setup --cause "<cause>" --step 1`, check it, and push it, as
    "One scenario" steps 5 and 6 list. A scenario that has evidence of this run
    already keeps it.
-3. Run `<qory> run verdict changes-requested` with no point.
-4. End with one line: "Setup failed, so <k> demo scenarios have no film: <ids>. <First
+3. Write the points of the next Build round. For a failed `preflight`,
+   `<folder>/points.json` has them already, one for each missing part: keep them. For
+   `film` or a review, write `<folder>/points.json` as "Points" of `running-a-workflow`
+   lists, with one `run_again` point. Its `text` is "The run could not film <id>, "<title>",
+   because <the cause in plain words>.", with the `<id>` of the scenario that failed and
+   the `title` of its `<folder>/<id>.json`. For a review, the cause starts with "step <k>
+   failed in the setup:". Its `fix` is what Build changes. For `film`, it is the first line
+   of the output up to the comma or its final period, then ", then run another round.",
+   such as "Check the sign-in against the app, then run another round." For a review, it
+   is "Make the app start in the state that the demo scenario starts from, then run another
+   round."
+4. Run `<skill folder>/checks.cjs check points <folder>/points.json`. With 1, correct the
+   lines it prints, at most twice. Then run
+   `<qory> run verdict changes-requested --points <folder>/points.json`.
+5. End with one line: "Setup failed, so <k> demo scenarios have no film: <ids>. <First
    line of the cause> Repair: <the fix>." For `film`, the cause is the first two lines of the
    output and the fix is its first line. For `preflight`, they are the `text` and the `fix`
    of the point, as step 5 of "The order of the run" lists. Cut it to 500 characters. With
    one scenario, write "1 demo scenario has no film". The `<ids>` are the scenarios of
    "To film" that have no film pushed, the failed one included, joined by ", ".
 
-No Build session reads the verdict. Qory Apiary starts `verify-a-ticket` after
-`changes-requested`, and Verify reads the failed evidence: a criterion that rests on one of
-these scenarios is `not_met`, with the scenario, the step, the class `setup` and the cause
-in its row, and Build reads that row in its next round. A new run of `capture-demos` films
-the scenarios of the class `setup` again, also for the same commit. A failed scenario that
-no criterion rests on reaches Build only through a later round.
+After `changes-requested`, Qory Apiary returns the work item to Build, because the entry
+`capture-demos` of Verify has a return key to Build, and starts no `verify-a-ticket` on
+this commit. Build reads each point of the verdict in its next round, also for a failed
+scenario that no criterion rests on. After 2 returns from Verify, Qory Apiary passes the
+points to a member instead. A new run of `capture-demos` films the scenarios of the class
+`setup` again, also for the same commit.
 
 ## An outside cause
 

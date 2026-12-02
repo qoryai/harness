@@ -146,7 +146,8 @@ thirty-two agents and the settings for a run of those workflows:
   kind `none`, so Qory Apiary records the stage's approval with no member after a clean
   review, or with the member who accepts an escalation. Verify runs `capture-demos`, when
   the work item has `demo-scenarios`, then `verify-a-ticket`, in one run, and needs a
-  `verification`. Release runs no workflow. Every workflow runs on `machine: default`, the
+  `verification`. A `changes-requested` of either workflow returns the work item to Build,
+  at most 2 times. Release runs no workflow. Every workflow runs on `machine: default`, the
   instance's default machine type.
 
   A work item on the fast track passes over Shape. Build does not wait for the `spec` and

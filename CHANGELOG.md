@@ -1778,6 +1778,18 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A setup fault in `capture-demos` returns the work item to Build with the points to fix.
+  Verify's entry `capture-demos` in the `process.yaml` of `software-factory` has the
+  return key `{stage: st_6ns22c4pav, limit: 2}`, the key of `verify-a-ticket`, and the
+  session ends with `run verdict changes-requested --points <folder>/points.json`. The
+  points are those that a failed `preflight` wrote, or one `run_again` point with the
+  scenario that failed, its title, the cause and what Build changes. Before, the session
+  recorded `changes-requested` with no point, `verify-a-ticket` ran on the same commit, and
+  Build read the cause only from the row of a criterion that rests on the scenario. An
+  outside cause still ends with `escalate`, and a run with nothing to film, or with a
+  scenario that failed with the class `product` or `script`, still ends `passed`. In
+  Verify's description, a demo that fails in the app's setup also returns the work item
+  to Build.
 - `plan-the-build` gives `step begin` the `acceptance-criteria.json` of the target version,
   `acceptance-criteria/main/v<T>/acceptance-criteria.json`, and passes its path to the code
   explorer and the planner. A criteria version that `triage-review` pushed for a member's
