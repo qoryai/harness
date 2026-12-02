@@ -3974,12 +3974,11 @@ function sessionExempt(command, env, script) {
   return Boolean(words) && words[0] === 'findings' && words[1] === 'round';
 }
 
-// The verbs of the checks script that workflow-review-changes and running-a-workflow run in a
-// review session. None of them writes a file that a word of the call names. The other verbs
-// of workflow-verify-a-ticket (matrix, files, check, notes, starts) are not listed: they pass when
-// the call has no path of the home.
-const REVIEW_VERBS = [['resume'], ['panel'], ['findings', 'round'],
-  ['check', 'points'], ['run', 'locked']];
+// The verbs of the checks script that the skills of a review session and running-a-workflow
+// run there. None of them writes a file that a word of the call names. No review skill runs
+// run locked or lock --verify: a review session has no checkout to run a check in. The verbs
+// of ARTIFACT_VERBS are not listed: they pass when the call has no path of the home.
+const REVIEW_VERBS = [['resume'], ['panel'], ['findings', 'round'], ['check', 'points']];
 
 // The verbs of the checks script that a review session may run with the artifact folder in the
 // call, beside REVIEW_VERBS: they read it, or write it as only the checks script does.

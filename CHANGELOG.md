@@ -907,22 +907,23 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   when it is a full, clean run with results; `run locked` exits 3 for a commit that tracks a
   file under `.reports/`. The two agents are the group role `verify-reviewers` of
   `software-factory`, with no `paths`. `workflow-verify-a-ticket` and the stack entry
-  `verify-a-ticket` (`write-no-push`, `review_group: verify-reviewers`) run Verify as a
-  review session: the lock at the approved version, `run locked`, `matrix`, both reviewers,
-  the round, the push of the verification, and the verdict, with no question: a criterion
-  that is not met makes the verdict `changes-requested`. It records `passed` only when every
-  criterion is met, no scenario of the commit has a failed verdict and no finding is
-  blocking. `judging-criteria` and `verification-reviewer` read the draft
-  `verification.json` at the top of the artifact folder, not a `verification` version of
-  `qory.start_artifacts`, and read `suite_result` as optional. `checks.cjs findings round`
+  `verify-a-ticket` (`write-no-push`, `judges: false`) run the first session of Verify: the
+  lock at the approved version, `run locked`, `matrix` and the push of the verification,
+  with no question. The review session `review-verification` then starts both reviewers and
+  runs the round, and qory sends the verdict: a criterion that is not met makes it
+  `changes-requested`, and it is `passed` only when every criterion is met, no scenario of
+  the commit has a failed verdict and no finding is blocking. `judging-criteria` and
+  `verification-reviewer` read the pushed verification at
+  `qory.review_session.verification`, and read `suite_result` as optional. `checks.cjs findings round`
   takes `--suite` as optional: with no flag the round has no suite finding, and a given file
   that is missing, unreadable, failed or all skipped is still one blocking finding. The
   check of `scripts/check.sh` for the group of Verify reads `review_group` of the stack
   entry.
 - Verify's stage in `process.yaml` of `software-factory`. Its workflows run as sessions of
   one run (`shared_run: true`). `capture-demos` runs first, when the work item has
-  `demo-scenarios`. Then `verify-a-ticket` runs. After its `changes-requested`, the work
-  item returns to Build, at most 2 times. The stage needs `pull-request`, `spec` and
+  `demo-scenarios`. Then `verify-a-ticket` runs, and `review-verification` after it. After
+  a `changes-requested` of that review, the work item returns to Build, at most 2 times.
+  The stage needs `pull-request`, `spec` and
   `acceptance-criteria`, and reads `acceptance-lock`, `build-ledger`, `build-plan`,
   `demo-scenarios` and `demo-script` when they exist. `verification` is the required output;
   `demo-evidence`, `demo-video`, `screenshot` and `walkthrough` are optional. The stage ends

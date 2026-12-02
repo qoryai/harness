@@ -7,8 +7,8 @@ description: "Review the change of a Build run as a review session: read the bui
 
 This workflow requires subagents. The session is a review session: it reviews the change
 that `implement-changes` committed, in a checkout that it cannot write, and prints the
-findings of the round. qory runs the full suite and the locked checks before the session,
-and sends the verdict of the round after it.
+findings of the round. qory runs the full suite before the session, and sends the verdict
+of the round after it.
 
 - ${qory:skills/run-artifacts}: before step 1, in every run.
 - ${qory:skills/running-a-workflow}: before step 1, in every run. There, `<workflow>` is
@@ -55,8 +55,7 @@ not a reviewer. The tool guard lets a reviewer write only `<reports>/<agent>.jso
 4. Do "The reviewers", then "The round".
 
 Run no `lock --verify` in this session: the verb reads the checkout of the work with git,
-and the session has a copy of the commit with no git folder. qory runs the locked checks
-before the session.
+and the session has a copy of the commit with no git folder.
 
 ## The ledger check
 

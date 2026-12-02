@@ -2793,13 +2793,14 @@ tool's error. The first line of each reason starts with what to do. The guard de
   rules there. A command whose writes the guard cannot read, such
   as `python3 -c`, `node -e`, `tar -C` or `unzip -d`, is denied when it runs in the home or
   contains a path that reaches it, outside that working folder. The checks script passes
-  with a verb that a review session runs (`resume`, `panel`, `findings round`,
-  `check points` and `run locked`, also with `--second-run`), and so does
+  with a verb that a review session runs (`resume`, `panel`, `findings round` and
+  `check points`), and so does
   a run of a file of the home, as `node <home>/tool.cjs a b`, in a call with no other word
   that reaches the home and no quotes, parentheses or `$`. A redirect or a chained command
-  with a path of the home is still denied after such a verb. The other verbs of
-  `workflow-verify-a-ticket` (`matrix`, `files`, `check`, `notes` and `starts`) are not in
-  that list: they pass when the call has no path of the home. `scripts/tool-guard.test.js`
+  with a path of the home is still denied after such a verb. `run locked` and
+  `lock --verify` are not in that list, because no review skill runs them: Verify runs them
+  in the session of `verify-a-ticket`, which is no review session. The verbs `matrix`,
+  `files`, `check`, `notes` and `starts` are not in that list either: they pass when the call has no path of the home. `scripts/tool-guard.test.js`
   runs each of them. A home that is the working folder or lies inside it gets no such deny,
   so `implement-changes` can change the files of the harness when the target is the harness
   repository. qory's checks use the bytes it wrote to `inputs.json`, not the file.

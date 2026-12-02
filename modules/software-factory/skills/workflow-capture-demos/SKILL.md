@@ -189,7 +189,8 @@ No Build session reads the verdict. Qory Apiary starts `verify-a-ticket` after
 these scenarios is `not_met`, with the scenario, the step, the class `setup` and the cause
 in its row, and Build reads that row in its next round. A new run of `capture-demos` films
 the scenarios of the class `setup` again, also for the same commit. A failed scenario that
-no criterion rests on reaches Build only through a later round.
+no criterion rests on is in `failed_scenarios` of the verification, and qory raises one
+blocking finding for it in the same round.
 
 ## An outside cause
 

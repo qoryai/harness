@@ -6189,8 +6189,9 @@ const MATRIX_KEPT = 'Leave verification.json and .reports/matrix-record.json of 
 test('a session with step results keeps the two files of matrix, and films in its folder', () => {
   // The session of verify-a-ticket has qory.step_results and no review session. So has the
   // session of capture-demos, which films in the artifact folder.
-  const { call, runFolder } = sessionSetup((dir) => ({ run: { id: 'r-1' },
+  const { call, runFolder, home } = sessionSetup((dir) => ({ run: { id: 'r-1' },
     step_results: path.join(dir, 'steps') }));
+  const inHome = path.join(home, 'in', 'inputs.json');
   const draft = path.join(runFolder, 'verification.json');
   const record = path.join(runFolder, '.reports', 'matrix-record.json');
   for (const type of [undefined, 'worker']) {
@@ -6207,6 +6208,9 @@ test('a session with step results keeps the two files of matrix, and films in it
   // The verbs of the workflow, a read, and the one push of the verification run.
   const push = 'qory artifact push';
   for (const command of [`node ${SESSION_CHECKS} matrix --version 1`,
+    `node ${SESSION_CHECKS} lock --verify --version 1`,
+    `node ${SESSION_CHECKS} run locked --inputs ${inHome}`,
+    `node ${SESSION_CHECKS} run locked --second-run --inputs ${inHome}`,
     `node ${SESSION_CHECKS} files`, `node ${SESSION_CHECKS} diff --from ${'a'.repeat(40)}`,
     `node ${SESSION_CHECKS} check verification ${draft}`, `cat ${draft} ${record}`,
     `${push} verification ${draft}`, `${push} --note "After the fix." verification ${draft}`]) {
@@ -6420,16 +6424,13 @@ test('in a review session only checks.cjs matrix writes verification.json and it
   assert.equal(call(writeAs(path.join(runFolder, 'questions.json'), 'worker')), null);
 });
 
-// The commands that the skill of Verify runs from the checks script. run locked takes the path
-// of the input file, `.../in/inputs.json` in a run, which may lie in the harness home.
-test('the checks script runs each verb of Verify in a review session', () => {
+// The commands that the skills of a review session run from the checks script, and the verbs
+// of the artifact folder.
+test('the checks script runs each verb of a review session there', () => {
   const review = sessionSetup();
   const inHome = path.join(review.home, 'in', 'inputs.json');
-  const outside = path.join(next('session-in'), 'in', 'inputs.json');
   const folder = review.runFolder;
-  const verbs = ['resume', 'lock --verify --version 1', `run locked --inputs ${outside}`,
-    `run locked --inputs ${inHome}`, `run locked --second-run --inputs ${inHome}`,
-    'matrix --version 1',
+  const verbs = ['resume', 'matrix --version 1',
     `check verification ${folder}/verification.json`, `check questions ${folder}/questions.json`,
     'files', `check walkthrough ${folder}/walkthrough.md`, 'notes walkthrough-writer',
     'starts run-1 verify-a-ticket-1-walkthrough-reviewer 3',
@@ -6470,10 +6471,13 @@ test('the checks script runs each verb of Verify in a review session', () => {
   firstLine(review.call(bashAs(`node ${SESSION_CHECKS} lock --verify --inputs ${inHome}`)),
     HOME_KEPT);
   assert.ok(review.call(bashAs(`node ${SESSION_CHECKS} lock --verify ${folder}/x.json`)));
-  // run locked with a path of the home writes nothing there by a redirect or a chained command.
+  // run locked is no verb of a review session either: no review skill runs it, so a call
+  // with a path of the home is denied, alone or with a redirect or a chained command.
+  // Catches: run locked kept among the verbs that may name a path of the home.
   const run = `node ${SESSION_CHECKS} run locked --inputs ${inHome}`;
   const guard = path.join(review.home, 'hooks', 'tool-guard.cjs');
-  for (const command of [`${run} > ${guard}`, `${run} 2> ${guard}`, `${run} | tee ${guard}`,
+  for (const command of [run, `node ${SESSION_CHECKS} run locked --second-run --inputs ${inHome}`,
+    `${run} > ${guard}`, `${run} 2> ${guard}`, `${run} | tee ${guard}`,
     `${run}; echo x > ${guard}`, `${run} && python3 -c "open('${guard}','w')"`,
     `${run} --out ${guard}; rm ${guard}`, `${run} $(touch ${guard})`]) {
     firstLine(review.call(bashAs(command)), HOME_KEPT);
