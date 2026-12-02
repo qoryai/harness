@@ -303,21 +303,19 @@ test('a question about one criterion has that criterion as about', () => {
     'Give point p3 the output acceptance-criteria and its item, or neither.');
 });
 
-// The check of core reads an Add title for any output whose type has a reader of its ids,
-// such as the feedback, by the form of the option, not by the name of the type.
-test('an option titled Add <id>: on the feedback needs an id that the feedback lacks', () => {
-  const adding = (title) => (q) => {
+// With no item in the about, a proposal is the wording of a new entry of the output, for any
+// output with entries, such as the feedback; the check of core reads no title.
+test('a proposal on the feedback with no item in the about is the wording of a new point', () => {
+  const proposing = (title) => (q) => {
     delete q.about.item;
     q.options[0] = { ...q.options[0], title, proposal: 'A button on every page.' };
   };
-  const used = 'Write a new id in the title of option 1 of q5.';
-  const noItem = 'Give about of q5 an output and its item: an option of it has a proposal.';
-  const free = asked(adding('Add P4: "A button on every page"'));
-  assert.ok(!free.lines.some((line) => line === used || line === noItem), free.out);
-  const taken = asked(adding('Add P3: "A button on every page"'));
-  fails(taken, used);
-  assert.ok(taken.lines.includes('  feedback main has p3 already, and the option adds it.'),
-    taken.out);
+  for (const title of ['Add P3: "A button on every page"', 'A button on every page.']) {
+    const result = asked(proposing(title));
+    assert.ok(!result.lines.some((line) => line.startsWith('Give about of q5')), result.out);
+  }
+  fails(asked((q) => { proposing('A button.')(q); q.about = { work_item: true }; }),
+    'Give about of q5 an output: an option of it has a proposal.');
 });
 
 test('two points with one question, or a question with an item and no output, fail', () => {
@@ -1201,15 +1199,17 @@ test('the group of a question answered with Change AC-N has the wording of the n
   // The group's JSON line has wording after points.
   assert.deepEqual(Object.keys(groupOfAnswer(answerStore([blocked({})]))),
     ['decision', 'at', 'output', 'points', 'wording']);
-  // No wording: a blank proposal with no edit, a pick of another option, an about with no
-  // item, a proposal on no option, or a group of a gate's note.
+  // No wording: a blank proposal with no edit, a pick of another option, a proposal on no
+  // option, or a group of a gate's note.
   assert.equal(wordingOf({}, { proposal: ' ' }), undefined);
   const other = groupOfAnswer(answerStore([blocked({ option: ANOTHER })],
     answered('ac-4', ANOTHER)));
   assert.equal('wording' in other, false);
+  // With no item, the proposal is the wording of a new criterion, and no title names its id.
   const noItem = blocked({});
   delete noItem.about.item;
-  assert.equal('wording' in groupOfAnswer(answerStore([noItem])), false);
+  assert.deepEqual([groupOfAnswer(answerStore([noItem])).wording,
+    'adds' in groupOfAnswer(answerStore([noItem]))], [PROPOSAL, false]);
   const noProposal = blocked({});
   delete noProposal.options[0].proposal;
   assert.equal('wording' in groupOfAnswer(answerStore([noProposal])), false);
@@ -1380,11 +1380,20 @@ test('the group of a question answered with Add AC-N has the criterion of the pr
   // The member's edit after the label "Add AC-4:", up to a blank line.
   const edited = 'A member filters the order list by one or more statuses.';
   assert.equal(group({ note: `Add AC-4: ${edited}\n\n${STEPS}` }).wording, edited);
-  // The writer adds the criterion at the end, and changes no other.
+  // The group has the id of the title, and the writer adds the criterion at the end with it.
   const root = answerStore([screen({})], picked(ADD_AC4, 'criterion-change'),
     { 'acceptance-criteria': [{ data: CRITERIA_3 }] });
+  assert.equal(groupOfAnswer(root).adds, 'ac-4');
   assert.notEqual(WITH_AC4, CRITERIA_3);
   passes(amendedFor(root, WITH_AC4));
+  assert.deepEqual(amendedFor(root, WITH_AC4.replace('"id": "ac-4"', '"id": "ac-5"')).lines
+    .slice(0, 2), ['Give the new criterion the id ac-4 in acceptance-criteria.json.',
+    '  The answer of an_1 adds ac-4, and the draft adds ac-5.']);
+  // When the newest criteria have ac-4, the run pushes nothing for the answer.
+  const taken = answerStore([screen({})], picked(ADD_AC4, 'criterion-change'));
+  assert.deepEqual(amendedFor(taken, CRITERIA).lines, ['Push nothing for an_1: ' +
+    'acceptance-criteria version 1 has ac-4, the id it adds.', '  A new criterion needs a ' +
+    'free id, so a member answers again.', 'Checked nothing of acceptance-criteria.json.']);
 });
 
 test('the answer to a question about a screen change gets one point of its pick', () => {

@@ -7075,18 +7075,16 @@ test('questions: a question about a screen change has Add AC-N with a proposal, 
   exactly(add({ context: '**Why:** Build changed app/orders/page.tsx.' }), 'Add a paragraph ' +
     'that starts with **Checked:** to the context of q7.\n  Write what you checked in it. The ' +
     'context has no such paragraph.');
-  // Keep with a proposal is no Add option, so the check of core finds the about with no item.
-  exactly(add({ options: [adds, { ...keep, proposal: 'The list stays.' }] }), 'Give about of ' +
-    'q7 an output and its item: an option of it has a proposal.\n  About is an output with no ' +
-    'item.');
+  exactly(add({ options: [adds, { ...keep, proposal: 'The list stays.' }] }), 'Remove the ' +
+    'proposal of option 2 of q7.\n  The option keeps the screen, so it proposes no criterion.');
   // An item in about names a criterion that exists, and the question adds one.
   fails(add({ about: { type: 'acceptance-criteria', name: 'main', item: 'ac-3' } }),
     /^Remove about\.item of q7: the question adds a criterion\. It is "ac-3"\.$/);
   // A question with neither title is not read by the rule.
   passes(add({ options: q7().options }));
-  // The testdata has ac-4, so the check of core finds the id of the title.
-  fails(questionsAfter((byId, data) => { data.questions.push(screenQuestion()); }),
-    /^Write a new id in the title of option 1 of q7\./);
+  // The check of core reads no title: beside the testdata, which has ac-4, the question
+  // passes, and feedback amended finds the id when the answer is applied.
+  passes(questionsAfter((byId, data) => { data.questions.push(screenQuestion()); }));
 });
 
 // The texts of "A blocked criterion" of running-a-software-workflow, as a question and its
@@ -7700,7 +7698,7 @@ test('questions: an about names an output that the run can read, and a criterion
     /^Set about of q7 to an output that the run can read, or to the work item\. The run can /);
 });
 
-test('questions: an option with a proposal needs an output and its item as about', () => {
+test('questions: an option with a proposal needs an output as about, with or without an item', () => {
   const add = (about) => questionsAfter((byId, data) => {
     data.questions.push(q7({ about, options: [
       { title: 'The reply', explanation: 'Only the reply lists them.',
@@ -7709,63 +7707,14 @@ test('questions: an option with a proposal needs an output and its item as about
     ] }));
   });
   const criteria = { type: 'acceptance-criteria', name: 'main' };
+  // With an item, the proposal is the new wording of that entry, which exists.
   passes(add({ ...criteria, item: 'ac-3' }));
-  exactly(add({ work_item: true }), 'Give about of q7 an output and its item: an option of ' +
-    'it has a proposal.\n  About is the work item.');
-  exactly(add(criteria), 'Give about of q7 an output and its item: an option of it has a ' +
-    'proposal.\n  About is an output with no item.');
-});
-
-test('questions: an option titled Add <id>: adds an entry that the output lacks', () => {
-  const criteria = { type: 'acceptance-criteria', name: 'main' };
-  const CLOSED = 'The reply states that support is closed on 26 December.';
-  const option = (title, proposal = CLOSED) => ({ title, explanation: 'The criteria change.',
-    ...(proposal === null ? {} : { proposal }) });
-  // Keep is the second answer of the rule of software-factory for an Add AC-N option, and
-  // other an option that no rule reads.
-  const keep = { title: 'Keep the screen as it is', explanation: 'Nothing changes.' };
-  const other = { title: 'Keep the reply as it is', explanation: 'Nothing changes.' };
-  // The rule of software-factory for an Add AC-N option reads the context and the steps.
-  const context = '**Why:** The reply page changed.\n\n**Checked:** The plan.';
-  const add = (about, options) => questionsAfter((byId, data) => {
-    data.questions.push(q7({ about, options, context }));
-  });
-  const free = option('Add AC-5: "The closed day"', `${CLOSED}\n\n${SCREEN_STEPS}`);
-  const taken = option('Add AC-4: "The closed day"', `${CLOSED}\n\n${SCREEN_STEPS}`);
-  // A free id passes with no item in about. The newest criteria have ac-4.
-  passes(add(criteria, [free, keep]));
-  const used = 'Write a new id in the title of option 1 of q7.\n  acceptance-criteria main has ' +
-    'ac-4 already, and the option adds it.';
-  exactly(add(criteria, [taken, keep]), used);
-  // Beside an item the same holds, and with no proposal the title adds nothing that the check
-  // reads; the rule of software-factory finds the item and the missing proposal.
-  const newId = (result) => result.lines.some((line) => line.startsWith('Write a new id'));
-  const beside = (options) => add({ ...criteria, item: 'ac-3' }, options);
-  assert.equal(newId(beside([free, keep])), false);
-  assert.equal(newId(beside([taken, keep])), true);
-  assert.equal(newId(add(criteria, [option('Add AC-4: "The closed day"', null), keep])), false);
-  // Every other option with a proposal still needs an item: one that changes an entry, and an
-  // Add title whose id has no form of an id of the criteria.
-  const noItem = 'Give about of q7 an output and its item: an option of it has a proposal.\n' +
-    '  About is an output with no item.';
-  exactly(add(criteria, [free, option('Close on 26 December')]), noItem);
-  exactly(add(criteria, [option('Add notes: "The closed day"'), other]), noItem);
-  exactly(add({ work_item: true }, [free, keep]), 'Give about of q7 an output and its item: an ' +
-    'option of it has a proposal.\n  About is the work item.');
-  // A change of an entry that the criteria lack fails, as before.
-  exactly(add({ ...criteria, item: 'ac-9' }, [option('Close on 26 December'), other]),
-    'Set about.item of q7 to an entry that acceptance-criteria main has.\n  It has no ac-9.');
-  // Once the criteria have the added entry, the stored question passes, and a new one fails.
-  const root = fixture(editCriteria((data) => { data.criteria.push(row('ac-5', CLOSED)); }));
-  const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
-  data.questions.push(q7({ about: criteria, options: [free, keep], context }));
-  version(root, 'questions', 2, 'questions.json', data);
-  write(root, 'questions.json', data);
-  passes(push(root, 'questions'));
-  data.questions.push(q7({ id: 'q8', about: criteria, options: [free, keep], context }));
-  write(root, 'questions.json', data);
-  exactly(push(root, 'questions'), 'Write a new id in the title of option 1 of q8.\n  ' +
-    'acceptance-criteria main has ac-5 already, and the option adds it.');
+  exactly(add({ ...criteria, item: 'ac-9' }), 'Set about.item of q7 to an entry that ' +
+    'acceptance-criteria main has.\n  It has no ac-9.');
+  // With no item, the proposal is the wording of a new entry; the title is not read.
+  passes(add(criteria));
+  exactly(add({ work_item: true }), 'Give about of q7 an output: an option of it has a ' +
+    'proposal.\n  About is the work item.');
 });
 
 test('questions: an item of the criteria is one of the name that about is set to', () => {

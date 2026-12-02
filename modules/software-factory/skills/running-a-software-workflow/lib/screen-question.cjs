@@ -5,10 +5,10 @@
 // proposal has two parts with a blank line between them, as the paragraphs of a context: the
 // text of the new criterion, whose check is the Demo: line of the title, then the steps of its
 // demo scenario, as the step table of writing-demo-scenarios has them. The about has no item,
-// since the criterion is new. Its context is two Markdown paragraphs, `**Why:**` and
-// `**Checked:**`, as lib/ac-question.cjs reads them. The questions check of core reads the id
-// of the title, and finds a proposal on Keep, which is no Add option. The rule reads any
-// question with an option titled like one of the two answers.
+// since the criterion is new: with no item, the proposal is the wording of a new criterion, and
+// lib/amended.cjs gives it the id of the title. Its context is two Markdown paragraphs,
+// `**Why:**` and `**Checked:**`, as lib/ac-question.cjs reads them. The rule reads any question
+// with an option titled like one of the two answers.
 'use strict';
 
 const { contextFinds } = require('./ac-question.cjs');
@@ -57,6 +57,12 @@ module.exports = (lib) => {
       finds.push(`Write the steps of the demo after a blank line in proposal of option ` +
         `${add.place + 1} of ${who}.\nThe proposal has no blank line, so it has the ` +
         'criterion alone.');
+    }
+    for (const { option, place } of kinds.Keep) {
+      if ('proposal' in option) {
+        finds.push(`Remove the proposal of option ${place + 1} of ${who}.\nThe option keeps ` +
+          'the screen, so it proposes no criterion.');
+      }
     }
     finds.push(...contextFinds(question, who, 'the changed screen file and the missing demo'));
     const item = isObject(question.about) ? question.about.item : undefined;

@@ -113,6 +113,11 @@ that output makes. A group has these members:
 - `wording`: only for a group of the acceptance criteria whose source is an answer in which
   the member picked the option to change the criterion of the question: the wording of that
   criterion that the member approved, the member's edit or else the option's `proposal`;
+  for an option that adds a criterion, the part of the `proposal` before its first blank
+  line;
+- `adds`: only for a group whose answer adds a criterion with an option titled
+  "Add AC-5: ...": the id of the new criterion, such as `ac-5`, which `feedback amended`
+  checks;
 - `waiting`: only when a question has no answer that the group depends on: a question of
   the source about the output, a question about a point of the group, such as one that a
   writer of the group raised, or a question about the output with no item, asked at or after
