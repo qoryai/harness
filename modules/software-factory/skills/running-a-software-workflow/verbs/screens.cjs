@@ -18,6 +18,16 @@
 // Files of a deliverable is its path, or when a folder cell contains it and a live `Demo: `
 // criterion exists. No folder is inferred from a file cell.
 //
+// With --files, a screen file that the change leaves as it is at the base counts as none: a
+// file with the bytes and the mode that the base has, or a deleted path that the base does
+// not have. So a step that undoes a screen change, as a member asked, ends. The base is
+// qory.branch_base.commit of inputs.json, the commit where the work branch was cut. qory
+// reviews the change from the base that Qory Apiary stores for the target, which is the
+// start of the first run that pushed the branch: that commit, when no run pushed a commit
+// before the branch was cut. shortcut: with no branch_base, a base that the checkout lacks,
+// or no checkout, as in the copy of a review, every screen file counts; replace when
+// inputs.json has the base of the review.
+//
 // The criteria are those of the version that criteriaTarget returns (lib/build.cjs), read in
 // the artifact folder of the session, as check build-plan reads them: the start artifacts
 // list only the versions that a gate approved, not a version that an answer added. A finding
@@ -34,6 +44,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const git = require('../lib/git.cjs');
+const { readQory } = require('../lib/repository-settings.cjs');
 const { INPUTS_USAGE } = require('./run.cjs');
 
 // The file of the draft build plan, at the top of the artifact folder.
@@ -84,8 +96,8 @@ function options(args) {
 
 module.exports = (lib) => {
   const {
-    Context, Missing, artifactFolder, brief, changed, covers, filesCell, liveCriteria, plainText,
-    plural, reach, readFile, readPlan, readRules, sectionRows, writeScope,
+    Context, Missing, artifactFolder, brief, changed, covers, filesCell, isObject, liveCriteria,
+    plainText, plural, reach, readFile, readPlan, readRules, sectionRows, writeScope,
   } = lib;
   const starts = require('../lib/start.cjs')(lib);
 
@@ -137,6 +149,50 @@ module.exports = (lib) => {
     return { screens: paths.filter((one) => hit.has(one)), unknown: found.unknown };
   }
 
+  // unchanged returns the set of files, paths from the top of the checkout of io, that the
+  // change leaves as they are at the base of inputs, as the head of this file lists it.
+  function unchanged(io, inputs, files) {
+    const got = readQory(io.cwd, inputs, io.env);
+    const base = got.qory && isObject(got.qory.branch_base) ? got.qory.branch_base.commit : null;
+    const same = new Set();
+    if (!files.length || typeof base !== 'string' || !git.COMMIT.test(base)) return same;
+    const top = git.git(io.cwd, ['rev-parse', '--show-toplevel'], { env: io.env });
+    if (top.error || top.status !== 0) return same;
+    const dir = top.stdout.trim();
+    const listed = git.git(dir, ['ls-tree', '-z', '--full-tree', base, '--', ...files],
+      { env: io.env, raw: true });
+    if (listed.error || listed.status !== 0) return same;
+    // Each entry is "<mode> <kind> <blob>\t<path>".
+    const had = new Map(git.names(listed.stdout).flatMap(({ text }) => {
+      const found = /^(\d+) blob ([0-9a-f]+)\t/.exec(text);
+      return found ? [[text.slice(found[0].length), { mode: found[1], blob: found[2] }]] : [];
+    }));
+    const present = [];
+    for (const file of files) {
+      let stat = null;
+      try {
+        stat = fs.lstatSync(path.join(dir, file));
+      } catch {
+        if (!had.has(file)) same.add(file);
+        continue;
+      }
+      const old = had.get(file);
+      // A link, a folder or a changed mode differs from the base.
+      const mode = (stat.mode & 0o111) ? '100755' : '100644';
+      if (old && stat.isFile() && old.mode === mode && !file.includes('\n')) present.push(file);
+    }
+    if (!present.length) return same;
+    // With the filters of the path, as git add stores the file.
+    const hashed = git.git(dir, ['hash-object', '--stdin-paths'],
+      { env: io.env, input: `${present.join('\n')}\n` });
+    if (hashed.error || hashed.status !== 0) return same;
+    const blobs = hashed.stdout.split('\n');
+    present.forEach((file, at) => {
+      if (blobs[at] === had.get(file).blob) same.add(file);
+    });
+    return same;
+  }
+
   // stepMissing returns { missing, words }: the screen files of a step that the Files of the
   // build plan do not cover, and the words of that plan. start is what readStart returns.
   function stepMissing(io, start, screens) {
@@ -166,7 +222,10 @@ module.exports = (lib) => {
       io.print([], 'Check the review for screen changes: no module has rules that find screens.');
       return 0;
     }
-    const { screens, unknown } = screenFiles(rules, paths);
+    const found = screenFiles(rules, paths);
+    const { unknown } = found;
+    const same = given.plan ? new Set() : unchanged(io, given.inputs, found.screens);
+    const screens = found.screens.filter((one) => !same.has(one));
     if (paths.length && unknown.length === paths.length) {
       io.print([], 'Check the review for screen changes: no screen rule matches ' +
         `${plural(paths.length, 'changed file')}.`);

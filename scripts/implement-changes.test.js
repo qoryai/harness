@@ -1628,6 +1628,82 @@ test('a screen file inside the Files: the step goes on, and the end is the quest
     .includes('tests/view.tsx'), true);
 });
 
+// withBase sets qory.branch_base of the inputs of w to commit, as qory writes it, or removes
+// it for null.
+function withBase(w, commit) {
+  const data = JSON.parse(read(w.inputs));
+  delete data.qory.branch_base;
+  if (commit) {
+    data.qory.branch_base = { commit, tree: git(w.repo, w.env, 'rev-parse', `${commit}^{tree}`) };
+  }
+  fs.writeFileSync(w.inputs, JSON.stringify(data));
+}
+
+test('a step that undoes a screen change, as a member asked, ends in one round', () => {
+  const w = work();
+  // The work branch was cut at a commit with the page tests/old.tsx.
+  const page = 'export default function Old() { return null; }\n';
+  writeFile(w, 'tests/old.tsx', page);
+  git(w.repo, w.env, 'add', '-A');
+  git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Add the old page');
+  const cut = git(w.repo, w.env, 'rev-parse', 'HEAD');
+  withBase(w, cut);
+  // Round 1: d-1 changes tests/old.tsx and adds tests/view.tsx, both inside the Files with no
+  // criterion checked by Demo:, so the step goes on and the run asks at its end.
+  const first = session(w);
+  const screens = screensOf(w, first);
+  lockFirst(w, first);
+  const criteria = path.join(w.artifacts, 'acceptance-criteria/main/v1/acceptance-criteria.json');
+  fs.writeFileSync(criteria, read(criteria).replace('"Demo: The header"', '"Tests"'));
+  assert.equal(first('resume').status, 0);
+  const id = 'deliverable:d-1';
+  assert.equal(first('step', 'begin', id, 'implement-changes', '--inputs', w.inputs,
+    ...stepFiles(w)).status, 0);
+  writeFile(w, 'src/orders.cjs', LINES);
+  writeFile(w, 'tests/old.tsx', 'export default function Old() { return 1; }\n');
+  writeFile(w, 'tests/view.tsx', 'export default function View() { return null; }\n');
+  const asked = screens(stepPaths(w).file);
+  assert.equal(asked.status, 1, asked.lines.join('\n'));
+  assert.deepEqual(asked.lines.slice(0, 2), [screenLine('tests/old.tsx'),
+    screenLine('tests/view.tsx')]);
+  assert.equal(first('freeze', id, '--inputs', w.inputs).status, 0);
+  const built = report(w, 'software-developer', writerReport(['src/orders.cjs',
+    'tests/old.tsx', 'tests/view.tsx'], 'The export writes one line per order.'));
+  assert.equal(first('report', 'software-developer', built).status, 0);
+  assert.equal(first('step', 'end', id, 'done', '--report', built, '--attempt', DEVELOPER)
+    .status, 0);
+  // Round 2: the member picked Undo the screen change, and the step fix:p1 brings the page back
+  // and removes the new one. Both paths are as they are at the cut, so screens passes, and the
+  // round ends with no question.
+  const second = session(w);
+  assert.equal(second('resume').status, 0);
+  assert.equal(second('step', 'begin', 'fix:p1', 'implement-changes', '--inputs', w.inputs,
+    ...stepFiles(w)).status, 0);
+  writeFile(w, 'tests/old.tsx', page);
+  fs.rmSync(path.join(w.repo, 'tests/view.tsx'));
+  const { file, paths } = stepPaths(w);
+  assert.deepEqual([...paths].sort(), ['tests/old.tsx', 'tests/view.tsx']);
+  const undone = screens(file);
+  assert.equal(undone.status, 0, undone.lines.join('\n'));
+  assert.equal(undone.lines.at(-1), 'Passed: no screen file among 2 changed files.');
+  // With no branch_base, each path counts, as before.
+  withBase(w, null);
+  assert.equal(screens(file).status, 1);
+  withBase(w, cut);
+  // A deleted page that the cut has is a change.
+  fs.rmSync(path.join(w.repo, 'tests/old.tsx'));
+  assert.equal(screens(stepPaths(w).file).lines[0], screenLine('tests/old.tsx'));
+  writeFile(w, 'tests/old.tsx', page);
+  assert.equal(second('freeze', 'fix:p1', '--inputs', w.inputs).status, 0);
+  const fixed = report(w, 'software-developer', writerReport(['tests/old.tsx',
+    'tests/view.tsx'], 'The page is as it was, and the new page is gone.'));
+  assert.equal(second('report', 'software-developer', fixed).status, 0);
+  assert.equal(second('step', 'end', 'fix:p1', 'done', '--report', fixed, '--attempt',
+    DEVELOPER).status, 0);
+  assert.equal(git(w.repo, w.env, 'diff', '--name-only', cut, 'HEAD', '--', 'tests/old.tsx',
+    'tests/view.tsx'), '');
+});
+
 test('a writer\'s line on a screen file or on a criterion ends the step failed and asks', () => {
   const step = section(WORKFLOW, 'A step');
   contains(step, 'one with the line `Blocked: needs a demo criterion for a screen change:` as ' +

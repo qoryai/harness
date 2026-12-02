@@ -5955,7 +5955,14 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     when a file cell of the Files of a deliverable is its path, or when a folder cell, which
     ends in `/`, contains it and a live criterion checked by `Demo: <title>` exists. A file
     cell covers no file beside it: with `app/a/page.tsx` in the Files, a changed
-    `app/a/new.tsx` is not covered.
+    `app/a/new.tsx` is not covered. A screen file that the change leaves as it is at
+    `qory.branch_base.commit` of `inputs.json`, the commit where the work branch was cut,
+    counts as none: a file with the bytes and the mode that it has there, or a deleted path
+    that the commit does not have. So the step that undoes a screen change after a member
+    picked `Undo the screen change` passes, and the round ends. qory reviews the change from
+    the base that Qory Apiary stores for the target, the start of the first run that pushed
+    the branch, which is that commit when no run pushed before the branch was cut. With no
+    `branch_base`, or with a base that the checkout lacks, every screen file counts.
   - With `--plan`, for plan-the-build, the paths are the file cells of the Files of the
     draft `build-plan.md` at the top of the artifact folder, never of a pulled version. Each
     screen file needs a live `Demo:` criterion. A folder cell maps to no surface, so the

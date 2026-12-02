@@ -133,7 +133,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `git add -- <path>...` and `git restore -s <base> -SW -- <path>...`, ends the step
   `failed`, skips "The submission", and asks the same question. A writer's line
   `Blocked: needs a demo criterion for a screen change: <path>` ends the same way, with no
-  path to restore.
+  path to restore. `screens --files` counts no screen file that the change leaves as it is
+  at `qory.branch_base.commit`, so the step that undoes a screen change ends the round.
 - `software-developer` and `software-debugger` report a criterion that the step cannot meet
   as approved with `Blocked: needs a change to criterion <ac-N>: <the change>`. The session
   of `implement-changes` ends that step `failed`, skips "The submission", and ends as "A
