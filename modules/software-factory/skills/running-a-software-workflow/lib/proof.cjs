@@ -126,11 +126,13 @@ module.exports = (lib) => {
     return true;
   }
 
-  // sensitive adds a finding for each path in a sensitive area.
+  // sensitive adds a finding for each path in a sensitive area, and the name of the area to
+  // ctx.areas.
   function sensitive(ctx, found) {
     for (const file of ctx.paths) {
       const area = areaOf(file, ctx.lists.areas);
       if (area) {
+        ctx.areas.push(area.name);
         found.push(takeOut(ctx, file, 'it is in a sensitive area',
           `${quote(shown(ctx, file))} is in the sensitive area ${quote(area.name)} ` +
           `(${quote(area.pattern)}). The fast track covers no such file.`));
@@ -345,7 +347,9 @@ module.exports = (lib) => {
   // prove returns { findings, count, left }: the findings of the commits since the start commit
   // of the checkout at cwd, proved against kind with the lists of the track, the count of the
   // paths that they touch, and whether a file was left to a later proof for a parser that the
-  // folder lacks, with parsers.leave. The start commit is base, a full commit id, when given,
+  // folder lacks, with parsers.leave. With a path in a sensitive area, it also returns areas,
+  // the name of the area of each such finding, and with no commit since the start commit,
+  // empty: true. The start commit is base, a full commit id, when given,
   // else qory.start_commits of the inputs.json at inputs; with both, they must be the same. A
   // missing or bad input throws Missing.
   function prove({ cwd, env, inputs, base: given, kind, lists, parsers: where = {},
@@ -405,13 +409,13 @@ module.exports = (lib) => {
   function proveRange({ top, env, base, head, kind, lists, where, found, limits, deadline }) {
     const paths = git.changedSince(Missing, top, env, base, Math.max(1000, deadline - Date.now()));
     const ctx = { top, env, base, head, paths, lists, values: secrets.secretValues(env),
-      net: null, left: false, limits, deadline, spent: false,
+      net: null, left: false, limits, deadline, spent: false, areas: [],
       parsers: { dir: where.dir || parsers.PARSERS, leave: Boolean(where.leave) } };
     if (!paths.length) {
       found.push(finding('Commit the change of the fast track: the commits since the base ' +
         'change no file.', `HEAD is ${head.slice(0, 12)}, the start commit is ` +
         `${base.slice(0, 12)}, and no commit lies between them.`));
-      return { findings: found, count: 0, left: false };
+      return { findings: found, count: 0, left: false, empty: true };
     }
     if (paths.length > limits.files) {
       found.push(finding('Propose the standard track: the change has too many files.',
@@ -424,11 +428,11 @@ module.exports = (lib) => {
       found.push(finding('Propose the standard track: the fast track has no such kind.',
         `The kind ${quote(kind)} is none of the kinds that short-path.json and qory.yaml ` +
         'leave to the fast track.'));
-      return { findings: found, count: paths.length, left: false };
+      return { findings: found, count: paths.length, left: false, areas: ctx.areas };
     }
     ctx.net = netChanges(ctx);
     PROOFS[kind](ctx, found);
-    return { findings: found, count: paths.length, left: ctx.left };
+    return { findings: found, count: paths.length, left: ctx.left, areas: ctx.areas };
   }
 
   // fixes returns the lines of a Missing: its message and its lines after it.
