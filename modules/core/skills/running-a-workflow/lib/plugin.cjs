@@ -26,6 +26,14 @@ function pluginFolders(plugin) {
 // The most folders above the start folder that pluginHome tries.
 const HOME_LEVELS = 6;
 
+// The file that qory writes beside skills/ in a plugin folder whose skills are a copy outside
+// the harness home, such as the Codex home of a walled run: one line with the absolute path
+// of the home. In a walled run it is bound read-only, so the session can neither change nor
+// replace it.
+const POINTER = 'qory-harness-home';
+// The most bytes of a POINTER file: a path of at most 4096 bytes and its line break.
+const MAX_POINTER = 4097;
+
 // pluginHome returns the harness home of plugin, the plugin folder that pluginFolder takes
 // from the path that started the script, or null. It walks up one path, with no second start:
 // - When the real path of plugin/skills/running-a-workflow, the skill folder of this script,
@@ -38,14 +46,19 @@ const HOME_LEVELS = 6;
 // - Else the walk starts from plugin as it was started, such as <home>/claude/plugin,
 //   <home>/codex, the plugin folder below <home>/copilot, or <home>/modules/<module>, where a
 //   push check and the tool guard start. modules/<module> is a copy of the module or a link
-//   to its source.
+//   to its source. When plugin is no link and has an entry POINTER, the home is the folder
+//   that pointerHome reads in it, and the walk does not try plugin: it starts from the
+//   folder above plugin, and a home that it finds must be that same folder. A POINTER
+//   that pointerHome rejects, or a home above that is another folder, gives null, never a
+//   walk alone, so a module file planted at plugin or above it cannot choose the home. As the
+//   walk reads nothing in a link, the POINTER of a linked module is not read.
 // The walk tries the start and up to HOME_LEVELS folders above it. It skips a folder that is
 // a link, such as a linked module, and reads nothing in it. A real folder with a .git entry
 // ends the walk, so it never goes up out of a checkout. The first folder that isHome accepts
 // is the home; when the walk finds none, there is none. pluginHome reads no variable, such
 // as QORY_HARNESS_HOME. A session can still change what the walk reads: a skill link in the
-// checkout, or the root of the Codex home of a walled run, where qory copies the skills with
-// no home above them. The checks that a session starts are no boundary against it.
+// checkout, or the root of a plugin folder of copied skills that has no POINTER. The checks
+// that a session starts are no boundary against it.
 function pluginHome(plugin) {
   let real = null;
   let started = null;
@@ -56,7 +69,35 @@ function pluginHome(plugin) {
   } catch {
     // No skill folder: the walk from plugin.
   }
-  return walk(real && started && real !== started ? real : plugin);
+  if (real && started && real !== started) return walk(real);
+  if (isLink(plugin) || !holds(plugin, POINTER)) return walk(plugin);
+  const home = pointerHome(path.join(plugin, POINTER));
+  if (home === null) return null;
+  const above = walk(path.dirname(path.resolve(plugin)));
+  return above === null || sameFolder(above, home) ? home : null;
+}
+
+// pointerHome returns the path in file, a POINTER file, or null. The file must be a regular
+// file, not a link, of at most MAX_POINTER bytes, with one line that ends in one line break,
+// and that line an absolute path with no carriage return, of a folder that isHome accepts.
+function pointerHome(file) {
+  try {
+    const stat = fs.lstatSync(file);
+    if (!stat.isFile() || stat.size > MAX_POINTER) return null;
+    const match = /^([^\n\r\0]+)\n$/.exec(fs.readFileSync(file, 'utf8'));
+    return match && path.isAbsolute(match[1]) && isHome(match[1]) ? match[1] : null;
+  } catch {
+    return null;
+  }
+}
+
+// sameFolder returns whether a and b have one real path.
+function sameFolder(a, b) {
+  try {
+    return fs.realpathSync(a) === fs.realpathSync(b);
+  } catch {
+    return false;
+  }
 }
 
 // walk returns the first home from start, or null when the walk finds none.

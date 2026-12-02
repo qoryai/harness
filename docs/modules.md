@@ -491,16 +491,34 @@ neither in a home. The module links that qory makes in the home count, and so do
 of the modules that qory writes for a walled run. When the walk finds no home, there is
 none.
 
-A walled Codex run copies the skills into its Codex home, outside the harness home. No home
-lies above the copies, so a walk from there finds none, and each check that needs the home
-stops, as "Not built yet" lists.
+A walled Codex run copies the skills into its Codex home, outside the harness home, so no
+home lies above the copies. qory writes the file `qory-harness-home` beside `skills/` there:
+one line with the absolute path of the home. qory binds the file read-only, so the session
+can neither change nor replace it. When the walk starts from the plugin folder as it was
+started, that folder is no link, and it has an entry `qory-harness-home`, the home is the
+folder in that file:
+
+- The entry must be a regular file, not a link, with one line that ends in one line break.
+  The line must be an absolute path of a folder that passes the test of the walk for a home.
+- The walk does not try the plugin folder. It starts from the folder above it, and a home
+  that it finds there must be the folder in the file.
+- Any other entry, or another home above the plugin folder, gives no home, and each check
+  that needs the home stops. The walk does not run in its place.
+
+So a `modules/core/qory-module.yaml` that a session writes at the root of the Codex home
+does not change the home. qory stops a compose with a module that ships
+`files/codex/qory-harness-home`. A module that ships the file for another runtime, such as
+`files/claude/qory-harness-home`, gets it in `<home>/claude` and, as a link, in `.claude` of
+the checkout. The walk from `.claude` starts from the real path of the skills and reads no
+such file, and `<home>/claude/plugin` has none. A module that ships `qory-harness-home` at
+the top of its folder changes nothing while qory links the module. In a copy of the module,
+the file stops the checks that start there, unless it has the path of the home.
 
 `checks.cjs` reads no `QORY_HARNESS_HOME` for this. A session can still change what the walk
 reads: it can replace a skill link of the checkout with a folder or with a link into another
-home, or write `modules/core/qory-module.yaml` at the root of the Codex home, and the walk
-then takes that folder. The checks that a session starts are no boundary against that
-session. `surfaces`, `commands`, the check of `## Commands`, the checks that read
-`roles.json` and `end --offline` use this home, and so does the tool guard.
+home, and the walk then takes that folder. The checks that a session starts are no
+boundary against that session. `surfaces`, `commands`, the check of `## Commands`, the
+checks that read `roles.json` and `end --offline` use this home, and so does the tool guard.
 
 ### Surface rules
 
@@ -5166,14 +5184,10 @@ replacement is a check of the list against the group in `findings round`.
   the repeat opens again, and closes each other one as `fixed` or `dismissed`, with the
   reason. A reply of the builder is a claim that the reviewer checks against the change. A
   report that repeats or closes a finding of another role counts as no report.
-- **Not built yet.** These parts are not built yet:
-  - `qory.review_session.outputs` in the `inputs.json` of the session: the outputs that
-    passed the check of their schema, inline, keyed by type, with the title and the text of
-    the draft pull request in the member `pull-request`. Until qory writes it,
-    `acceptance-reviewer` checks no text of a pull request;
-  - the harness home in a walled Codex run: the copied skills have no home above them, so
-    the verbs that need the home stop. qory will write a file that names the home, and the
-    walk will read it, in one change with the qory pin.
+- **Not built yet.** `qory.review_session.outputs` in the `inputs.json` of the session: the
+  outputs that passed the check of their schema, inline, keyed by type, with the title and
+  the text of the draft pull request in the member `pull-request`. Until qory writes it,
+  `acceptance-reviewer` checks no text of a pull request.
 
 ### The workflows of the fast track
 
@@ -5806,7 +5820,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   the first folder at or above it, up to six folders up, that holds `modules` as a folder,
   with `modules/core/qory-module.yaml` (`pluginHome` of `lib/plugin.cjs`). So
   `<home>/modules/<module>`, `<home>/claude/plugin`, `<home>/codex` and the plugin folder
-  below `<home>/copilot` all find the home that qory composed. They read `inputs.json`
+  below `<home>/copilot` all find the home that qory composed. The copied skills of a walled
+  Codex run find it in the file `qory-harness-home` beside `skills/`, as "The harness home
+  of the checks" lists. They read `inputs.json`
   there, the home copy, and never `QORY_HARNESS_HOME`: an agent can set that variable on its
   command, and with it name another `inputs.json`.
   The run's ID comes from `qory.run_id` of the home copy too, never from `QORY_RUN_ID`, for
