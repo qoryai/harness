@@ -4123,6 +4123,24 @@ test('no build plan: a key in the commit with the tree of qory.branch_base still
   assert.ok(!got.out.includes(TOKEN));
 });
 
+test('no build plan: the revert passes beside the approved proposal of the fast track', () => {
+  // After a switch to the standard track, the approved proposal still has the fast track in
+  // ## Track, and the member track of the run is standard.
+  const { dir, start, commit } = fastRepo({ run: 'standard' });
+  const { qory } = JSON.parse(fs.readFileSync(path.join(dir, '.qory/in/inputs.json'), 'utf8'));
+  assert.equal(call(dir, ['revert-attempt', '--base', start]).status, 0);
+  const copy = clean(dir);
+  const inputs = (track) => runInputs(copy, commit, { base: start, from: dir, track,
+    artifacts: qory.start_artifacts });
+  const passed = call(copy, ['scope', '--plan', '--inputs', inputs('standard')]);
+  assert.equal(passed.status, 0, passed.out);
+  assert.equal(passed.lines.at(-1),
+    'Passed: 1 changed path in the revert of the attempt, 1 commit with no key.');
+  // On the fast track the proof of the kind judges the same commit, as before the rule.
+  const fast = call(copy, ['scope', '--plan', '--inputs', inputs('fast-track')]);
+  assert.match(fast.lines.at(-1), /^(?:Passed: 1 changed path prove|Checked 1 changed path against) "a document"/);
+});
+
 // shimGit returns a folder with a program git that runs the git of PATH with the variables of
 // set, such as one that git reads before the check runners can leave it out.
 function shimGit(set) {
