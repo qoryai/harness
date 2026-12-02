@@ -574,13 +574,14 @@ modules/core/scripts/push-check.cjs        the push program of questions and rev
 modules/software-factory/                  the software-factory module and its testdata/
 modules/browser-screens/                   the browser-screens module: the agent browser-demo-author and the skill scripting-demos
 modules/harness-authoring/                 the harness-authoring module: its manifest, skills and agent
+modules/<tool>/                            a technology module: typescript, react, nextjs, pnpm, vitest, playwright, drizzle, postgresql or redis
 scripts/check.sh                           checks that qory reads this repository and composes its stacks, and the rules on agents and skills
 docs/                                      extend.md and modules.md
 ```
 
 `qory.yaml` lists the `core`, `software` and `authoring` stacks and the `core`,
-`software-factory`, `browser-screens` and `harness-authoring` modules under `exports`, so
-other repositories select them by name. This repository composes its harness from the `core`
+`software-factory`, `browser-screens` and `harness-authoring` modules under `exports`, with
+the nine technology modules, so other repositories select them by name. This repository composes its harness from the `core`
 stack too, with `extends: {path: ., stack: core}`.
 
 For the module and skill files, read [How a module is laid out](docs/modules.md).

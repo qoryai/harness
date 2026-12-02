@@ -23,8 +23,8 @@ const { main } = require(path.join(WORKFLOW, 'checks.cjs'));
 const schema = require(path.join(WORKFLOW, 'lib/schema.cjs'));
 const { watch } = require('./first-line.js');
 
-// The nine modules, in the order that a repository lists them in qory.yaml in the example of
-// docs/extend.md.
+// The nine modules, in the order that the compose of the tests lists them in qory.yaml. The
+// order does not change the pick of role notes, which follows role-notes.json.
 const TECHNOLOGY = ['drizzle', 'postgresql', 'redis', 'playwright', 'vitest', 'pnpm', 'nextjs',
   'react', 'typescript'];
 
