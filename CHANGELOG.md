@@ -18,11 +18,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   pnpm, npm and Yarn commands for `types`, `lint`, `build`, `serve`, `targeted` and `full`.
   The pnpm rows run `pnpm --config.verify-deps-before-run=false exec <tool>`, so that
   `pnpm exec` installs no package first. `pnpm` ships the change command `add`, which runs
-  `pnpm add --store-dir /tmp/pnpm-store` with 1 to 5 package names of the registry, and
-  `update`, which runs `pnpm update --store-dir /tmp/pnpm-store` with 0 to 5 of them, and
-  `drizzle` the change command `generate`, which runs `drizzle-kit generate` and may write
-  only `drizzle/**`. The notes `pnpm-packages` and `drizzle-migrations` tell the developer
-  and the debugger to run them with `checks.cjs command`. See "Technology modules" in
+  `pnpm add` with 1 to 5 package names of the registry, and `update`, which runs
+  `pnpm update` with 0 to 5 of them. Its `env` keeps the pnpm store in `/tmp/pnpm-store`
+  for the set-up and the session, for pnpm 10 and 11. `drizzle` ships the change command
+  `generate`, which runs `drizzle-kit generate` and may write only `drizzle/**`. The notes
+  `pnpm-packages` and `drizzle-migrations` tell the developer and the debugger to run them
+  with `checks.cjs command`. See "Technology modules" in
   `docs/modules.md` and "Add a technology module" in `docs/extend.md`.
 - `scripts/check.sh` checks each `check-commands.json` of a module against its schema, and
   runs `scripts/technology-modules.test.js`.

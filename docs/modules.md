@@ -7071,7 +7071,9 @@ stack lists none of them, so a repository lists the modules of its tools in its 
 as "Add a technology module" in [extend.md](extend.md) shows. Each manifest has
 `apiVersion`, `name`, `description` and `egress`. Only `pnpm` reaches a host: its `egress`
 lists `registry.npmjs.org`, the npm registry that its change commands `add` and `update`
-download packages from. The other modules have `egress: []`.
+download packages from. The other modules have `egress: []`. Only `pnpm` has `env` too,
+which sets the folder of the pnpm store, as the list after the table of change commands
+says.
 
 | Module | Role notes | Other files |
 |---|---|---|
@@ -7167,13 +7169,22 @@ checkout that tracks `pnpm-lock.yaml`:
 
 | Module | Name | `when` | Command | Arguments | `writes` |
 |---|---|---|---|---|---|
-| `pnpm` | `add` | `pnpm-lock.yaml` | `pnpm add --store-dir /tmp/pnpm-store` | 1 to 5 packages | `package.json`, `**/package.json`, `pnpm-lock.yaml` |
-| `pnpm` | `update` | `pnpm-lock.yaml` | `pnpm update --store-dir /tmp/pnpm-store` | 0 to 5 packages | `package.json`, `**/package.json`, `pnpm-lock.yaml` |
+| `pnpm` | `add` | `pnpm-lock.yaml` | `pnpm add` | 1 to 5 packages | `package.json`, `**/package.json`, `pnpm-lock.yaml` |
+| `pnpm` | `update` | `pnpm-lock.yaml` | `pnpm update` | 0 to 5 packages | `package.json`, `**/package.json`, `pnpm-lock.yaml` |
 | `drizzle` | `generate` | `pnpm-lock.yaml`, `drizzle.config.*` | `pnpm --config.verify-deps-before-run=false exec drizzle-kit generate` | none | `drizzle/**` |
 
-- `add` and `update` keep the pnpm store in `/tmp/pnpm-store`. Without it, when the checkout is on
-  another disk than the home folder, such as a mount, pnpm puts the store in `.pnpm-store`
-  at the top of that disk, so the packages that it downloads land beside the checkout.
+- pnpm keeps its store in `/tmp/pnpm-store`. The `env` of the `pnpm` module sets that
+  folder for the set-up container of a run and for the session, under two names:
+  `npm_config_store_dir`, which pnpm 10 reads, and `pnpm_config_store_dir`, which pnpm 11
+  reads. So the store never lands in the checkout. Without the variables, when the
+  checkout is on another disk than the home folder, such as a mount, pnpm puts the store
+  in `.pnpm-store` at the top of that disk, beside the checkout.
+- The set-up and the session run in separate containers, so the `/tmp/pnpm-store` of the
+  session starts empty, and the first `add` or `update` of a session downloads its
+  packages again through the proxy. That is intended: do not share the folder between the
+  two containers.
+- npm and npx read `npm_config_store_dir` too, and warn about an unknown setting
+  `store-dir`. The warning is harmless.
 - An argument of `add` or `update` is the name of a package of the registry, with an
   optional `@` and a version, range or tag: `react`, `next@16.5.0`, `@types/node@^22`,
   `zod@latest`. `update` with no argument updates every package within the ranges of
@@ -7205,7 +7216,8 @@ runs `scripts/technology-modules.test.js`. The test checks the manifests and the
 the data files against their schemas, `change-commands.json` included, the example report of
 `nextjs-reviewer` against qory's review report schema, and a compose of the nine modules
 with the `software` stack: 7 members of `agents/reviewers`, 11 rows of `role-notes.json`,
-the role notes that sample files get, the lines of the verbs `commands`, `surfaces` and
+the two store variables of `pnpm` as defaults of the Claude Code launch, the role notes
+that sample files get, the lines of the verbs `commands`, `surfaces` and
 `command`, with a stand-in for `pnpm`, the arguments that the pattern of `add` and `update`
 takes and refuses, and the commands that the guard denies.
 

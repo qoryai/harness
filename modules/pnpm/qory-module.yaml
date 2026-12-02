@@ -5,3 +5,6 @@ description: >-
   and update, which download packages from the npm registry. The modules typescript, nextjs
   and vitest offer the check commands that run with pnpm.
 egress: [registry.npmjs.org]
+env:
+  npm_config_store_dir: /tmp/pnpm-store
+  pnpm_config_store_dir: /tmp/pnpm-store

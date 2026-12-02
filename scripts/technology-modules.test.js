@@ -46,7 +46,11 @@ test('each technology module has a manifest with its name and its egress, and is
     assert.match(manifest, name === 'pnpm' ? /^egress: \[registry\.npmjs\.org\]$/m
       : /^egress: \[\]$/m, name);
     assert.ok(exported.includes(name), `qory.yaml exports no module ${name}`);
+    // Only pnpm sets variables: the store folder, by the name of pnpm 10 and of pnpm 11.
+    assert.equal(/^env:/m.test(manifest), name === 'pnpm', name);
   }
+  assert.match(fs.readFileSync(path.join(MODULES, 'pnpm/qory-module.yaml'), 'utf8'),
+    /^env:\n {2}npm_config_store_dir: \/tmp\/pnpm-store\n {2}pnpm_config_store_dir: \/tmp\/pnpm-store\n$/m);
   // Only nextjs provides an agent: one member of the group reviewers.
   for (const name of TECHNOLOGY) {
     const manifest = fs.readFileSync(path.join(MODULES, name, 'qory-module.yaml'), 'utf8');
@@ -187,6 +191,17 @@ test('a compose with the nine modules has 7 reviewers and 11 role notes', () => 
   });
 });
 
+// The env of pnpm reaches the compose as written, not joined to the folder of the module, and
+// the launch of Claude Code has each variable as a default.
+test('a compose with pnpm sets the pnpm store to /tmp/pnpm-store for the launch', () => {
+  const report = readJson(path.join(composed(), '.qory/harness-report.json'));
+  const names = ['npm_config_store_dir', 'pnpm_config_store_dir'];
+  for (const name of names) assert.equal(report.env[name], '/tmp/pnpm-store', name);
+  assert.deepEqual(report.launch_env.claude.filter((one) => names.includes(one.name)),
+    names.map((name) => ({ name, value: '/tmp/pnpm-store', from: 'module pnpm',
+      fixed: false })));
+});
+
 // call runs the checks script in this process, with the plugin folder of the compose, so that
 // it reads the home of the compose, and returns the exit status and the lines of stdout.
 let runs = 0;
@@ -322,7 +337,7 @@ test('the surface rules of nextjs map routes, pages and screens', () => {
 test('pnpm offers add and update, and drizzle offers generate, with pnpm only', () => {
   const [add, update, ...more] = readJson(path.join(MODULES, 'pnpm/change-commands.json'));
   const row = (name, spellings) => ({ name, when: ['pnpm-lock.yaml'],
-    command: `pnpm ${name} --store-dir /tmp/pnpm-store`, spellings,
+    command: `pnpm ${name}`, spellings,
     arguments: { pattern: undefined, max: 5 },
     writes: ['package.json', '**/package.json', 'pnpm-lock.yaml'] });
   const shown = (one) => ({ ...one, arguments: { ...one.arguments, pattern: undefined } });
@@ -393,8 +408,14 @@ test('the pattern of add takes a registry name with a version and refuses other 
 test('the guard denies pnpm add, install, update and drizzle-kit generate, and no check row',
   () => {
   const { changeRefused } = changes();
-  const ask = (words) => changeRefused({ command: words.join(' '), main: true, agent: null,
-    io: () => ({ plugin: 'x' }), words: () => [words] });
+  const ask = (words, main = true, agent = null) => changeRefused({ command: words.join(' '),
+    main, agent, io: () => ({ plugin: 'x' }), words: () => [words] });
+  // The command of a row is the plain pnpm call, so the developer who runs it directly is
+  // denied too, and the deny names that command.
+  for (const [words, name] of [[['pnpm', 'add', 'x'], 'add'], [['pnpm', 'update'], 'update']]) {
+    assert.equal((ask(words, false, 'software-developer') || '').split('\n')[0],
+      `Run checks.cjs command ${name} in place of pnpm ${name}.`, words.join(' '));
+  }
   for (const [words, name] of [
     [['pnpm', 'add', 'react'], 'add'], [['pnpm', 'install', 'react'], 'add'],
     [['pnpm', 'i'], 'add'], [['pnpm', 'install', '--frozen-lockfile'], 'add'],
@@ -428,10 +449,10 @@ function fakePnpm() {
     'const args = process.argv.slice(2);',
     'fs.writeFileSync(process.env.FAKE_PNPM_LOG, JSON.stringify(args));',
     "if (args[0] === 'add') {",
-    "  fs.writeFileSync('package.json', JSON.stringify({ dependencies: args.slice(3) }));",
-    "  fs.writeFileSync('pnpm-lock.yaml', args.slice(3).join('\\n'));",
+    "  fs.writeFileSync('package.json', JSON.stringify({ dependencies: args.slice(1) }));",
+    "  fs.writeFileSync('pnpm-lock.yaml', args.slice(1).join('\\n'));",
     "} else if (args[0] === 'update') {",
-    "  fs.writeFileSync('pnpm-lock.yaml', `updated ${args.slice(3).join(' ')}`);",
+    "  fs.writeFileSync('pnpm-lock.yaml', `updated ${args.slice(1).join(' ')}`);",
     "} else if (args.includes('generate')) {",
     "  fs.mkdirSync('drizzle/meta', { recursive: true });",
     "  fs.writeFileSync('drizzle/0000_orders.sql', 'create table orders ();');",
@@ -453,13 +474,12 @@ test('the verb command runs add, update and generate of the rows, with their wor
   const add = run('add', 'react@^19', '@types/node');
   assert.equal(add.status, 0, add.out + add.err);
   assert.equal(add.lines.at(-1), 'Ran command add of pnpm: green, 2 paths changed.');
-  assert.deepEqual(readJson(log), ['add', '--store-dir', '/tmp/pnpm-store', 'react@^19',
-    '@types/node']);
+  assert.deepEqual(readJson(log), ['add', 'react@^19', '@types/node']);
   // update with no argument updates every package within the ranges of package.json.
   const update = run('update');
   assert.equal(update.status, 0, update.out + update.err);
   assert.equal(update.lines.at(-1), 'Ran command update of pnpm: green, 1 path changed.');
-  assert.deepEqual(readJson(log), ['update', '--store-dir', '/tmp/pnpm-store']);
+  assert.deepEqual(readJson(log), ['update']);
   const generate = run('generate');
   assert.equal(generate.status, 0, generate.out + generate.err);
   assert.equal(generate.lines.at(-1), 'Ran command generate of drizzle: green, 2 paths changed.');
