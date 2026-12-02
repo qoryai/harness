@@ -101,14 +101,15 @@ test('the skill takes a Fast track attempt back before any agent, with the ledge
   }
 });
 
-test('the planner and the writers of Shape get the path of the moved build report', () => {
+test('the planner and the spec writer of Shape get the path of the moved build report', () => {
   const flat = (part) => part.replace(/\s+/g, ' ');
   const line = 'Moved build report:';
   const shape = flat(section(skill('workflow-shape-a-ticket'), 'The order of the run'));
   for (const words of ['whose `type` is `build-report` and whose `from` is `move`',
     '`<qory> artifact pull build-report --version <N>`',
     `"${line} <folder>/build-report/main/v<N>/build-report.md" at each start of the planner`,
-    'to each small workflow, which gives it to its writer',
+    'to `write-specs`, which gives it to the spec writer.',
+    'Give the line to no other small workflow.',
     'Give the path, and copy no text of the report.']) {
     assert.ok(shape.includes(words), words);
   }

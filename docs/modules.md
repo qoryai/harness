@@ -4863,7 +4863,8 @@ That command prints the ticket, and the session takes only `run.number`, `run.id
 `build-report` and whose `from` is `move`: the report of a build that a member moved the
 work item out of, such as a Fast track attempt after Switch to Standard. It pulls that
 version, and gives its path in the line "Moved build report: <path>" to `shape-planner`
-and to each small workflow, whose writer reads the file. `spec-writer` reads in its
+and to `write-specs`, whose `spec-writer` reads the file; no other small workflow gets the
+line. `spec-writer` reads in its
 `## Escalation` why the change left the Fast track, and writes the spec and the criteria
 so that they cover that reason. No text of the report is copied. A small workflow under
 Shape reuses the run's number and the notes, and the log keeps them. The session starts

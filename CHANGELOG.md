@@ -45,14 +45,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the scan for keys reads the commit as any other. Its passing line is "Passed: <n> changed
   paths in the revert of the attempt, 1 commit with no key." Every other commit with no
   build plan is refused as before.
-- Shape's writer gets the build report of the build that a member moved the work item out
-  of, such as a Fast track attempt after Switch to Standard. `shape-a-ticket` takes each
-  entry of `inputs` in `qory work-item show` whose `type` is `build-report` and whose `from`
-  is `move`, pulls that version, and gives the line "Moved build report: <path>" to
-  `shape-planner` and to each small workflow for its writer. `spec-writer` reads in
-  `## Escalation` of that report why the change left the Fast track, and no text of the
-  report is copied.
-
+- Shape's planner and spec writer get the build report of the build that a member moved
+  the work item out of, such as a Fast track attempt after Switch to Standard.
+  `shape-a-ticket` takes each entry of `inputs` in `qory work-item show` whose `type` is
+  `build-report` and whose `from` is `move`, pulls that version, and gives the line "Moved
+  build report: <path>" to `shape-planner` and to `write-specs` for `spec-writer`, and to no
+  other small workflow. `spec-writer` reads in `## Escalation` of that report why the change
+  left the Fast track, and no text of the report is copied.
 - A session of `make-a-small-change` sends a change that is not for the fast track to a
   member, in place of its normal end. Before, a red `prove` ended the run with the point
   "The change did not finish, because the change did not pass the check of the Fast track,
