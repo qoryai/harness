@@ -8,6 +8,25 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `plan-the-build` takes the commits of a Fast track attempt back before it plans, when
+  its session has the build report of that attempt listed as moved. Before, nothing
+  reverted them: the build plan was drafted on top of them, and with no build plan the
+  scope check refused every commit, a revert too. Now, right after `resume`, the session
+  takes each entry of `inputs` in `qory work-item show` whose `type` is `build-report` and
+  whose `from` is `move`. With no such entry it reverts nothing. With one, it pulls that
+  version, and runs the ledger step `revert` with that report as its one file:
+  `checks.cjs revert-attempt --inputs <path> --report <file>` makes one commit with the
+  files of `qory.branch_base`, the commit where the branch was cut, and qory pushes it
+  after the session, without force. A later run gives `step begin` the same file, gets
+  "Replay revert" and reverts nothing. The script makes no commit when the branch has those
+  files already, and none for the report of a standard build, such as one that a member
+  moved back to Shape: its commits stay. When `inputs.json` has no `qory.branch_base`, the
+  script exits 1 and reverts nothing, and the run ends with one `run_again` point: "The run
+  could not take the Fast track change off the work item's branch, because it did not find
+  the commit where that branch started.", with the `fix` "Run another round, and close this
+  work item if this point comes back." `build-planner` gets the line "Moved build report:
+  <path>" in every run with such an entry, and reads in `## Escalation` of that report why
+  the change left the Fast track.
 - `revert` is a step id and a kind of the build ledger, in `build-ledger.schema.json`, in
   the copy of that schema in `process.yaml` and in the check of the type. A `revert` row
   needs no report of a reviewer, and `check build-ledger` refuses the id under another

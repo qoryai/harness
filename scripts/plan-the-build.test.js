@@ -68,7 +68,34 @@ test('the skill starts the code explorer, the build planner and the plan reviewe
   assert.match(text, /This workflow requires subagents\./);
 });
 
-test('the writers of Shape get the path of the moved build report', () => {
+test('the skill takes a Fast track attempt back before any agent, with the ledger step revert', () => {
+  const text = skill('workflow-plan-the-build');
+  const flat = (part) => part.replace(/\s+/g, ' ');
+  // The revert comes after resume, which the ledger needs, and before changes, which can end
+  // the run early.
+  const order = flat(section(text, 'The order of the run'));
+  const at = ['checks.cjs resume`', 'do "The revert of a Fast track attempt"', 'checks.cjs changes`']
+    .map((words) => order.indexOf(words));
+  assert.ok(at.every((place) => place > 0), `a step is missing: ${at}`);
+  assert.deepEqual([...at].sort((a, b) => a - b), at);
+  assert.ok(at[2] < order.indexOf('start ${qory:agents/explorer}'));
+  const revert = flat(section(text, 'The revert of a Fast track attempt'));
+  for (const words of ['whose `type` is `build-report` and whose `from` is `move`',
+    '`<qory> artifact pull build-report --version <N>`',
+    '`<folder>/build-report/main/v<N>/build-report.md`',
+    '`step begin revert plan-the-build --inputs <input file> <report>`',
+    'With "Replay revert", an earlier run did this section: skip the rest of it.',
+    '`<skill folder>/checks.cjs revert-attempt --inputs <input file> --report <report>`',
+    'run `step end revert done`', 'Run no `git push`: qory pushes the commit after the session, without force.',
+    'With exit 1, the run does not have the commit where the branch was cut',
+    'Run `step end revert failed`, start no agent, push nothing', 'one `run_again` point']) {
+    assert.ok(revert.includes(words), words);
+  }
+  // The one file of the step is the report, so that a later run replays the step.
+  assert.match(revert, /Give it `<report>` as its one file, and no skill or agent file/);
+});
+
+test('the writers of Shape and the build planner get the path of the moved build report', () => {
   const flat = (part) => part.replace(/\s+/g, ' ');
   const line = 'Moved build report:';
   const shape = flat(section(skill('workflow-shape-a-ticket'), 'The order of the run'));
@@ -80,10 +107,12 @@ test('the writers of Shape get the path of the moved build report', () => {
     assert.ok(shape.includes(words), words);
   }
   assert.ok(flat(skill('workflow-write-specs')).includes(`such as the line "${line}"`));
-  for (const name of ['shape-planner', 'spec-writer']) {
+  assert.ok(flat(section(skill('workflow-plan-the-build'), 'The order of the run'))
+    .includes(`also give it the line "${line} <report>", in every run that has one`));
+  for (const name of ['shape-planner', 'spec-writer', 'build-planner']) {
     assert.ok(flat(agent(name)).includes(`With the line "${line} <path>", read that file`), name);
   }
-  for (const name of ['spec-writer']) {
+  for (const name of ['spec-writer', 'build-planner']) {
     assert.ok(flat(agent(name)).includes('When it has `## Escalation`, the change left the Fast ' +
       'track, and that section has the reason.'), name);
   }

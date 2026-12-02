@@ -884,6 +884,113 @@ test('ledger: a commit between two sessions starts the next session on the head'
   assert.equal(stored(w).ledger.steps[1].base, between);
 });
 
+// movedReport writes text as the pulled version of the build report that `work-item show`
+// lists with from: move, the one file of the step revert, and returns its path.
+function movedReport(text) {
+  const file = path.join(fresh('moved'), 'build-report/main/v2/build-report.md');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
+  return file;
+}
+const ATTEMPT = ['# Build report: not a Fast track change', '',
+  ...['Checks that the change is a document', 'Not run', 'Left out', 'Escalation']
+    .flatMap((title) => [`## ${title}`, '', 'none', ''])].join('\n');
+
+// runInputs writes the inputs.json of a run on the checkout of w, with branchBase as
+// qory.branch_base when set, and returns its path.
+function runInputs(w, branchBase) {
+  const file = path.join(fresh('in'), 'inputs.json');
+  fs.writeFileSync(file, JSON.stringify({ track: 'standard', qory: { harness_extensions: {},
+    start_commits: [{ path: w.repo, commit: headOf(w) }], start_artifacts: '',
+    ...(branchBase ? { branch_base: branchBase } : {}) } }));
+  return file;
+}
+
+test('ledger: the step revert takes a fast-track attempt back once, and a later run replays it', () => {
+  const w = work();
+  const cut = headOf(w);
+  const tree = git(w, 'rev-parse', `${cut}^{tree}`);
+  // The target moves after the branch was cut, and the attempt changes two files.
+  const branch = git(w, 'symbolic-ref', '--short', 'HEAD');
+  git(w, 'checkout', '-q', '-b', 'target');
+  commit(w, 'newer.txt', 'A newer file of the target.\n');
+  git(w, 'checkout', '-q', branch);
+  commit(w, 'README.md', 'The shop, changed by the attempt.\n');
+  const attempt = commit(w, 'attempt.txt', 'A file of the attempt.\n');
+  const moved = movedReport(ATTEMPT);
+  const inputs = runInputs(w, { commit: cut, tree });
+  const first = resumed(w);
+  const begun = first('step', 'begin', 'revert', 'plan-the-build', '--inputs', inputs, moved);
+  assert.equal(begun.status, 0, begun.out);
+  assert.equal(begun.lines.at(-1), 'Run revert as pass 1: start its agent, then run step end.');
+  const reverted = first('revert-attempt', '--inputs', inputs, '--report', moved);
+  assert.equal(reverted.status, 0, reverted.out + reverted.err);
+  const made = headOf(w);
+  assert.equal(git(w, 'rev-parse', 'HEAD^'), attempt);
+  assert.equal(git(w, 'rev-parse', 'HEAD^{tree}'), tree);
+  for (const file of ['newer.txt', 'attempt.txt']) {
+    assert.equal(fs.existsSync(path.join(w.repo, file)), false, file);
+  }
+  // The row needs no report and no review, and has the revert commit.
+  const ended = first('step', 'end', 'revert', 'done');
+  assert.equal(ended.status, 0, ended.out);
+  const row = stored(w).ledger.steps[0];
+  assert.deepEqual([row.id, row.kind, row.state, row.base, row.commit],
+    ['revert', 'revert', 'done', attempt, made]);
+  // The session goes on from the revert commit, and builds on it.
+  deliver(first, w, 'deliverable:d-1');
+  const built = headOf(w);
+  // A later run still has the report listed: the step replays, and the built change stays.
+  const later = resumed(w);
+  const again = later('step', 'begin', 'revert', 'plan-the-build', '--inputs', runInputs(w,
+    { commit: cut, tree }), moved);
+  assert.equal(again.status, 0, again.out);
+  assert.match(again.lines.at(-1), /^Replay revert from pass 1: start no agent and push nothing again/);
+  assert.equal(headOf(w), built);
+  assert.equal(stored(w).ledger.steps.filter((one) => one.id === 'revert').length, 1);
+  // The report of a later attempt is another file, so its revert is a new pass.
+  const next = later('step', 'begin', 'revert', 'plan-the-build', movedReport(`${ATTEMPT}\nLater.\n`));
+  assert.equal(next.lines.at(-1), 'Run revert as pass 2: start its agent, then run step end.');
+});
+
+test('ledger: a head with the tree of the branch cut, and no qory.branch_base, get no commit', () => {
+  const w = work();
+  const cut = headOf(w);
+  const moved = movedReport(ATTEMPT);
+  const call = resumed(w);
+  // The commits of the attempt never reached the branch: the step is done with no commit.
+  const same = runInputs(w, { commit: cut, tree: git(w, 'rev-parse', `${cut}^{tree}`) });
+  assert.equal(call('step', 'begin', 'revert', 'plan-the-build', '--inputs', same, moved).status, 0);
+  const nothing = call('revert-attempt', '--inputs', same, '--report', moved);
+  assert.equal(nothing.status, 0, nothing.out + nothing.err);
+  assert.match(nothing.lines.at(-1), /^Nothing to revert: HEAD has the tree of /);
+  assert.equal(call('step', 'end', 'revert', 'done').status, 0);
+  assert.equal(headOf(w), cut);
+  const [done] = stored(w).ledger.steps;
+  assert.deepEqual([done.state, done.base, done.commit], ['done', cut, cut]);
+  // Without qory.branch_base the script reverts nothing, and the step fails with one point.
+  const attempt = commit(w, 'attempt.txt', 'A file of the attempt.\n');
+  const next = resumed(w);
+  const later = movedReport(`${ATTEMPT}\nLater.\n`);
+  const none = runInputs(w, null);
+  assert.equal(next('step', 'begin', 'revert', 'plan-the-build', '--inputs', none, later).status, 0);
+  const refused = next('revert-attempt', '--inputs', none, '--report', later);
+  assert.equal(refused.status, 1, refused.out + refused.err);
+  assert.equal(refused.lines.at(-1), 'Reverted nothing.');
+  assert.equal(next('step', 'end', 'revert', 'failed').status, 0);
+  assert.equal(headOf(w), attempt);
+  assert.equal(stored(w).ledger.steps.at(-1).state, 'failed');
+  // The point of the skill for this case passes the check of a point.
+  const text = fs.readFileSync(path.join(MODULES,
+    'software-factory/skills/workflow-plan-the-build/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  const point = /text is "(The run could not take [^"]+)" and its `fix` is "([^"]+)"/.exec(text);
+  assert.ok(point, 'the skill has the point of a run with no commit of the branch cut');
+  const points = path.join(next.artifacts, 'points.json');
+  fs.writeFileSync(points, JSON.stringify([{ text: point[1], action: 'run_again', fix: point[2] }]));
+  const checked = next('check', 'points', points);
+  assert.equal(checked.status, 0, checked.out);
+});
+
 test('ledger: after a cancelled run, the next session redoes a step whose commit is lost', () => {
   const w = work();
   const start = headOf(w);
@@ -1324,7 +1431,7 @@ test('ledger: a failed step and a step of another kind end with no review', () =
   // A fix of a finding ends done only with its reply.
   const replied = ['--report', report(call, 'software-developer-fix-f1',
     'Reply: fixed: The export returns the first limit rows.\n')];
-  for (const id of ['deliverable:d-1', 'fix:f1', 'small-change']) {
+  for (const id of ['deliverable:d-1', 'fix:f1', 'small-change', 'revert']) {
     assert.equal(begin(call, w, id).status, 0, id);
     const ended = call('step', 'end', id, 'done', ...(id === 'fix:f1' ? replied : []));
     assert.equal(ended.status, 0, ended.out);

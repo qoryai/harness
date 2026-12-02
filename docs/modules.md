@@ -4231,6 +4231,28 @@ new review, and after the last review the session starts the planner no more.
 Both agents run on the tier `thinking`, and `code-explorer` on `balanced`. The stack lists
 the workflow with `tier: thinking`, `access: write` and `plan: build-plan`.
 
+- **The revert of a Fast track attempt.** After a member picks Switch to Standard, the
+  commits of the Fast track attempt can still be on the branch. Right after `resume`, and
+  before `changes` and any agent, the session takes each entry of `inputs` in `qory
+  work-item show` whose `type` is `build-report` and whose `from` is `move`. With no such
+  entry, it skips the step and reverts nothing. With one, it pulls that version with `qory
+  artifact pull build-report --version <N>`, and runs `step begin revert plan-the-build`
+  with that report as its one file. Then it runs `checks.cjs revert-attempt --inputs <path>
+  --report <file>`, which makes one commit with the files of `qory.branch_base`, the commit
+  where the branch was cut, and `step end revert done`. qory pushes that commit after the
+  session, without force. The script makes no commit when the branch already has those
+  files, and when the report is that of a standard build, such as one that a member moved
+  back to Shape: its commits stay. In a later run that lists the same entry, `step begin`
+  prints "Replay revert", because the report is the same file, and the session reverts
+  nothing. The report of a later attempt is another version, so its step is a new pass. When
+  `inputs.json` has no `qory.branch_base`, the script exits 1 and reverts nothing, and the
+  session runs `step end revert failed` and ends with one `run_again` point: "The run could
+  not take the Fast track change off the work item's branch, because it did not find the
+  commit where that branch started.", with the `fix` "Run another round, and close this work
+  item if this point comes back." The planner gets the line "Moved build report: <path>" in
+  every run that has such a report, and reads in its `## Escalation` why the change left the
+  Fast track.
+
 - **The form of the plan.** Each Criteria cell is `AC-<N>, "<the criterion's first
   sentence>"`, with `; ` between criteria, and never an id alone. The Commands table keeps
   its four columns. When it has a `serve` row, the Summary has the line

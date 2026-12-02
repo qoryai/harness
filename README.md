@@ -351,9 +351,13 @@ thirty-two agents and the settings for a run of those workflows:
   a change of a criterion, or a question.
 - `workflow-plan-the-build`: orchestrate the build plan of one ticket. The session starts
   `code-explorer`, `build-planner` and `plan-reviewer` in that order, and pushes
-  `build-plan` after a review with no finding left. A plan of more than 7 deliverables,
-  with no member's answer that allows more, ends with `qory run verdict escalate` and one
-  question to a member about the criteria of the first 7 changes and of the others.
+  `build-plan` after a review with no finding left. When `qory work-item show` lists the
+  build report of a Fast track attempt as moved, the session first takes the commits of
+  that attempt back, with one commit that has the files of the commit where the branch was
+  cut, as the ledger step `revert`, and gives the planner the path of that report. A plan
+  of more than 7 deliverables, with no member's answer that allows more, ends with `qory
+  run verdict escalate` and one question to a member about the criteria of the first 7
+  changes and of the others.
 - `planning-builds`: load it before you draft a build plan. The skill contains the three
   sections, the form of each cell, the Files rule for check files, the address of the app
   and an example plan.

@@ -61,6 +61,10 @@ Load each skill when its step comes, and no other:
 You get the paths of the input file and the artifact folder, the run's number, the notes, the
 code explorer's report, the line "Further repositories: yes" or "no", the line
 "Working folder:", and any finding to fix.
+With the line "Moved build report: <path>", read that file first: the report of the build
+that a member moved the work item out of. When it has `## Escalation`, the change left the
+Fast track, and that section has the reason. Plan the change so that the build covers
+that reason, such as the area or the kind of change that the section lists.
 Read what the pull wrote, never the memory of an earlier session. A refused tool call stays
 refused. Read through no link, and fetch no web page.
 
