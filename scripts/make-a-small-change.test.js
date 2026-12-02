@@ -26,6 +26,7 @@ const SCRIPT = path.join(CORE, 'skills/running-a-workflow/checks.cjs');
 const PUSH = path.join(SOFTWARE, 'skills/running-a-software-workflow/workflow-checks.cjs');
 const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');
+const homes = require('./composed-home.js');
 const proofComments = require(path.join(SOFTWARE,
   'skills/running-a-software-workflow/lib/proof-comments.cjs'));
 if (process.env.PROOF_TEST_PYTHON) proofComments.TOOLS.python = process.env.PROOF_TEST_PYTHON;
@@ -393,7 +394,7 @@ exit 9
   w.in = fresh('in');
   w.inputs = path.join(w.in, 'inputs.json');
   const qory = { harness_extensions: {}, start_commits: [{ path: w.repo, commit: w.startCommit }],
-    start_artifacts: w.start, workflow: { judges: false } };
+    start_artifacts: w.start, workflow: { name: 'make-a-small-change', judges: false } };
   fs.writeFileSync(w.inputs, JSON.stringify({ ...(track ? { track } : {}), qory }));
   return w;
 }
@@ -436,8 +437,12 @@ function writeFile(w, name, text) {
 
 // PLUGIN has the layout of the composed plugin that the report check reads: the agents of both
 // modules, the skill that the reviewers' Expected output names, and the skill that adds the
-// types and the stops of software-factory.
-const PLUGIN = path.join(tmp, 'plugin');
+// types and the stops of software-factory. It is the plugin of Claude Code in HOME, a harness
+// home that qory composed: the checks take the run's ID and the lists of the run from its
+// inputs.json, which session writes.
+const HOME = path.join(tmp, 'harness-home');
+homes.compose(HOME);
+const PLUGIN = path.join(HOME, 'claude', 'plugin');
 fs.mkdirSync(path.join(PLUGIN, 'agents'), { recursive: true });
 for (const module of ['core', 'software-factory']) {
   fs.cpSync(path.join(MODULES, module, 'agents'), path.join(PLUGIN, 'agents'), { recursive: true });
@@ -449,7 +454,8 @@ fs.cpSync(path.join(SOFTWARE, 'skills/running-a-software-workflow'),
 fs.copyFileSync(path.join(SOFTWARE, 'process.yaml'), path.join(PLUGIN, 'process.yaml'));
 
 // session returns a call of the checks script in a run of the stub, from the checkout. As qory
-// does, it sets qory.outbox of the inputs of w to the outbox folder of the run, call.outbox.
+// does, it sets qory.outbox of the inputs of w to the outbox folder of the run, call.outbox,
+// and qory.run_id to the run, call.run, and writes the same bytes to inputs.json of HOME.
 let runs = 0;
 function session(w) {
   const run = `run-${++runs}`;
@@ -457,7 +463,9 @@ function session(w) {
     PATH: `${w.bin}${path.delimiter}${process.env.PATH}` };
   const outbox = path.join(w.repo, '.qory/outbox', run);
   const data = JSON.parse(read(w.inputs));
-  fs.writeFileSync(w.inputs, JSON.stringify({ ...data, qory: { ...data.qory, outbox } }));
+  fs.writeFileSync(w.inputs, JSON.stringify({ ...data,
+    qory: { ...data.qory, outbox, run_id: run } }));
+  fs.copyFileSync(w.inputs, path.join(HOME, 'inputs.json'));
   const call = (...argv) => {
     let out = '';
     let err = '';
@@ -1193,7 +1201,8 @@ function reviewWork() {
     output_tail: '# pass 8' }));
   const data = JSON.parse(read(w.inputs));
   fs.writeFileSync(w.inputs, JSON.stringify({ ...data, qory: { ...data.qory,
-    workflow: { judges: true }, review_session: { commit: git(w.repo, w.env, 'rev-parse', 'HEAD'),
+    workflow: { name: 'review-a-small-change', judges: true },
+    review_session: { commit: git(w.repo, w.env, 'rev-parse', 'HEAD'),
       diff: w.diff, reports: w.reports, suite_result: w.suite } } }));
   w.env = { ...w.env, QORY_HARNESS_HOME: w.home };
   return w;

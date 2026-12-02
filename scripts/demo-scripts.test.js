@@ -372,13 +372,20 @@ test('demo check in a composed harness with one scenario: the exit follows brows
   });
 
 test('demo check reads no folder beside a plugin folder that is no module of the home', () => {
-  const root = fresh();
+  // The plugin folder is in a home that qory composed with no inputs.json, outside a run: a
+  // checks.cjs in no home is no proof of a session outside a run. running-a-workflow is a real
+  // folder with a link to each entry of its source, as qory places a skill with a reference,
+  // so the walk to the home starts from the plugin folder.
+  const root = fs.mkdtempSync(path.join(tmp, 'beside-home-'));
+  homes.compose(root);
   const plugin = path.join(root, 'plugin');
-  fs.mkdirSync(path.join(plugin, 'skills'), { recursive: true });
-  for (const [module, skill] of [['core', 'running-a-workflow'],
-    ['software-factory', 'running-a-software-workflow']]) {
-    fs.symlinkSync(path.join(MODULES, module, 'skills', skill), path.join(plugin, 'skills', skill));
+  const core = path.join(MODULES, 'core', 'skills', 'running-a-workflow');
+  fs.mkdirSync(path.join(plugin, 'skills', 'running-a-workflow'), { recursive: true });
+  for (const entry of fs.readdirSync(core)) {
+    fs.symlinkSync(path.join(core, entry), path.join(plugin, 'skills/running-a-workflow', entry));
   }
+  fs.symlinkSync(path.join(MODULES, 'software-factory', 'skills', 'running-a-software-workflow'),
+    path.join(plugin, 'skills', 'running-a-software-workflow'));
   fs.mkdirSync(path.join(root, 'other/skills/scripting-demos'), { recursive: true });
   fs.writeFileSync(path.join(root, 'other/skills/scripting-demos/SKILL.md'), 'x\n');
   const check = () => call(artifacts(ONE_SCENARIO), ['demo', 'check'], plugin);

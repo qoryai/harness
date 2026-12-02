@@ -2033,7 +2033,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `.github/workflows/check.yml` builds qory at `3cd1ad7e`, in place of `688b3fdd`: it
   writes inputs.json with `qory.run_id` in the harness home of every run, a run that a
   person starts too, runs the steps of a workflow before its session, and its questions
-  schema lets an option propose a new entry of an output.
+  schema lets an option propose a new entry of an output. Its Forager keeps
+  `NODE_USE_ENV_PROXY` from an agent, so `denied-variables.json` of
+  `running-a-software-workflow`, a copy of Forager's list, has it too.
 - `.github/workflows/check.yml` builds qory at `688b3fdd`, in place of `05ef56eb`: its
   scope check gets `--inputs`.
 - `.github/workflows/check.yml` builds qory at `05ef56eb`, in place of `64e700db`.
