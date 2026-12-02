@@ -489,9 +489,9 @@ commit of the checkout. It exits 2 for a `--base` that is not a full commit id.
 
 In a run, give `--inputs <path>` in place of `--base`, as the skill of your workflow lists:
 the commit is then `qory.branch_base` of the input file. The call reverts only when the
-build ledger has a step `small-change` with no done step `revert` after it, on a track
-other than the fast track. Else it makes no commit and exits 0 with a line that starts with
-"Nothing to revert", so the commits of a standard build stay. With `--due` after the path,
-it changes nothing, and prints that line or one that starts with "Revert the attempt". When
-the input file has no `qory.branch_base`, it makes no commit and exits 1, and its first
-line starts with "Report to a member".
+build ledger has a step `small-change` with no done step `revert` after it whose commit HEAD
+has, on a track other than the fast track. Else it makes no commit and exits 0 with a line
+that starts with "Nothing to revert", so the commits of a standard build stay. With `--due`
+after the path, it changes nothing, and prints that line or one that starts with "Revert the
+attempt". When the input file has no `qory.branch_base`, it makes no commit and exits 1, and
+its first line starts with "Report to a member".

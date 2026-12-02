@@ -4252,7 +4252,8 @@ the workflow with `tier: thinking`, `access: write` and `plan: build-plan`.
   before `changes` and any agent, the session runs `checks.cjs revert-attempt --inputs
   <path> --due`, which reads the build ledger that `resume` pulled and changes nothing. A
   revert is due when the ledger has a step `small-change`, the step of the Fast track, and
-  no step `revert` is done after the newest one. When none is due, the script prints a line
+  no step `revert` is done after the newest one with a commit that the branch has. When
+  none is due, the script prints a line
   that starts with "Nothing to revert", and the session skips the step: a work item that
   never took the Fast track, such as a standard build that a member moved back, keeps its
   commits, and so does a run after a done revert. When one is due, the script prints a line
@@ -4267,8 +4268,9 @@ the workflow with `tier: thinking`, `access: write` and `plan: build-plan`.
   `qory.branch_base`, the script exits 1 and reverts nothing, and the session runs `step
   end revert failed` and ends with one `run_again` point: "The run could not take the Fast
   track change off the work item's branch, because it did not find the commit where that
-  branch started.", with the `fix` "Run another round." A failed step counts for nothing,
-  so the next run tries again.
+  branch started.", with the `fix` "Run another round." A failed step, and a done one whose
+  commit the branch lacks, such as one that qory did not push, count for nothing, so the
+  next run tries again.
 
 - **The form of the plan.** Each Criteria cell is `AC-<N>, "<the criterion's first
   sentence>"`, with `; ` between criteria, and never an id alone. The Commands table keeps
@@ -5452,21 +5454,21 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   revert across a submodule stops; and when the base is no commit of the checkout. The check for
   changes comes before the check of the tree, so a change in the checkout never counts as a done
   revert. It checks no ancestry. A clean filter set in the repository can hide a change from the
-  check for changes. With `--inputs` in place of `--base`, the form of a run, the base is
-  the commit of `qory.branch_base` in that `inputs.json`, and the call reverts only when a
-  revert is due: the member `track` is not the fast track, the build ledger of the artifact
-  folder, `.reports/build-ledger.json`, has a step `small-change`, and no step `revert` is
-  done after the newest one. Else it gets exit 0, no commit and a line that starts with
-  "Nothing to revert:": "the run is on the Fast track.", "the build ledger has no step
-  small-change." or "the step revert is done after the newest step small-change of the
-  build ledger." A failed `revert` row and one that still runs count for nothing. With
-  `--due` after the path, the call makes no commit in any case: it prints that line, or
-  "Revert the attempt: the build ledger has a step small-change with no done step revert
-  after it.", and exits 0. An `inputs.json` with no `qory.branch_base` gets exit 1, no
-  commit, the finding "Report to a member: the run does not have the commit where the work
-  branch was cut." and the last line "Reverted nothing." It exits 3 when the ledger breaks
-  its schema, when `qory.branch_base` has no full commit id and tree id, and when the
-  checkout lacks that commit.
+  check for changes. With `--inputs` in place of `--base`, the form of a run, the base is the
+  commit of `qory.branch_base` in that `inputs.json`, and the call reverts only when a revert
+  is due: the member `track` is not the fast track, the build ledger of the artifact folder,
+  `.reports/build-ledger.json`, has a step `small-change`, and no step `revert` is done after
+  the newest one with a commit that HEAD has. Else it gets exit 0, no commit and a line that
+  starts with "Nothing to revert:": "the run is on the Fast track.", "the build ledger has no
+  step small-change." or "the step revert is done after the newest step small-change of the
+  build ledger." A failed `revert` row, one that still runs and a done one whose commit HEAD
+  lacks count for nothing. With `--due` after the path, the call makes no commit in any case:
+  it prints that line, or "Revert the attempt: the build ledger has a step small-change with
+  no done step revert after it.", and exits 0. An `inputs.json` with no `qory.branch_base`
+  gets exit 1, no commit, the finding "Report to a member: the run does not have the commit
+  where the work branch was cut." and the last line "Reverted nothing." It exits 3 when the
+  ledger breaks its schema, when `qory.branch_base` has no full commit id and tree id, and
+  when the checkout lacks that commit.
 - `preflight [--inputs <path>] [--artifacts <folder>]`: before the first demo of the app,
   checks the parts of the dev container that a demo of the app needs, and for each missing
   part writes a point `run_again` with its `fix` to `points.json` of the artifact folder of

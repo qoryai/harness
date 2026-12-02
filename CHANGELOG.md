@@ -13,7 +13,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the scope check refused every commit, a revert too. Now, right after `resume`, the
   session runs `checks.cjs revert-attempt --inputs <path> --due`, which reads the build
   ledger. A revert is due when the ledger has a step `small-change`, the step of the Fast
-  track, and no step `revert` is done after the newest one. The session then runs the
+  track, and no step `revert` is done after the newest one with a commit that the branch
+  has. The session then runs the
   ledger step `revert`, with the build ledger of the session as its one file:
   `checks.cjs revert-attempt --inputs <path>` makes one commit with the files of
   `qory.branch_base`, the commit where the branch was cut, and qory pushes it after the

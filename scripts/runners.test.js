@@ -3958,14 +3958,16 @@ test('no build plan: a pinned folder that lists build-plan only as withdrawn cou
 // ---- the revert of an attempt in a run: revert-attempt --inputs, and the scope of its commit --
 
 // ledgerOf writes the build ledger of the artifact folder of the checkout where, as resume
-// leaves it, with one row for each [id, state] of rows, and returns where.
+// leaves it, with one row for each [id, state, commit] of rows, and returns where. A done row
+// has commit, by default the head of where.
 function ledgerOf(where, rows) {
   const passes = new Map();
-  const steps = rows.map(([id, state]) => {
+  const head = sh(where, 'rev-parse', 'HEAD');
+  const steps = rows.map(([id, state, commit = head]) => {
     passes.set(id, (passes.get(id) || 0) + 1);
     return { id, pass: passes.get(id), kind: id.split(':')[0], workflow: 'make-a-small-change',
-      inputs: 'e'.repeat(64), state, base: 'a'.repeat(40),
-      ...(state === 'done' ? { commit: 'a'.repeat(40) } : {}), replays: 0, attempts: [],
+      inputs: 'e'.repeat(64), state, base: head,
+      ...(state === 'done' ? { commit } : {}), replays: 0, attempts: [],
       started_at: '2026-11-15T10:00:00Z',
       ...(state === 'running' ? {} : { ended_at: '2026-11-15T10:00:00Z' }) };
   });
@@ -4072,10 +4074,11 @@ test('revert-attempt --inputs: a revert is due only after a step of the fast tra
     }
     assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
   }
-  // A failed revert, one that still runs, and a revert before the newest attempt count for
-  // nothing: the revert is due.
+  // A failed revert, one that still runs, a done one whose commit HEAD lacks, and a revert
+  // before the newest attempt count for nothing: the revert is due.
   for (const rows of [[['small-change', 'failed']], [['small-change', 'done'], ['revert', 'failed']],
     [['small-change', 'done'], ['revert', 'failed'], ['revert', 'running']],
+    [['small-change', 'done'], ['revert', 'done', 'a'.repeat(40)]],
     [['small-change', 'done'], ['revert', 'done'], ['deliverable:d-1', 'done'], ['small-change', 'done']]]) {
     ledgerOf(dir, rows);
     assert.deepEqual(call(dir, ['revert-attempt', '--inputs', inputs, '--due']).lines, [DUE], JSON.stringify(rows));

@@ -987,6 +987,26 @@ test('ledger: the step revert takes each fast-track attempt back once, and a lat
   assert.deepEqual(revert(resumed(w), runInputs(w, { commit: cut, tree })).due.lines, [REVERTED]);
 });
 
+test('ledger: a done revert whose commit the branch lost is due again', () => {
+  const w = work();
+  const cut = headOf(w);
+  const tree = git(w, 'rev-parse', `${cut}^{tree}`);
+  const tried = attempt(w, 'attempt.txt');
+  const first = resumed(w);
+  const one = revert(first, runInputs(w, { commit: cut, tree }));
+  assert.equal(one.reverted.status, 0, one.reverted.out + one.reverted.err);
+  assert.equal(first('step', 'end', 'revert', 'done').status, 0);
+  // qory did not push the revert commit, so the next session starts on the attempt again.
+  git(w, 'reset', '-q', '--hard', tried);
+  const next = resumed(w);
+  const two = revert(next, runInputs(w, { commit: cut, tree }));
+  assert.equal(two.due.lines.at(-1), DUE);
+  assert.equal(two.begun.lines.at(-1), 'Run revert as pass 2: start its agent, then run step end.');
+  assert.equal(two.reverted.status, 0, two.reverted.out + two.reverted.err);
+  assert.equal(git(w, 'rev-parse', 'HEAD^'), tried);
+  assert.equal(git(w, 'rev-parse', 'HEAD^{tree}'), tree);
+});
+
 test('ledger: a standard work item with no step of the fast track reverts nothing', () => {
   const w = work();
   const cut = headOf(w);

@@ -100,7 +100,8 @@ agent starts, so that the plan starts from the files as they were when the branc
    build ledger that `resume` pulled, and changes nothing. After a line that starts with
    "Nothing to revert", skip the rest of this section: the ledger has no step
    `small-change`, the step of the Fast track, or a step `revert` is done after the newest
-   one. After a line that starts with "Revert the attempt", go on.
+   one, with a commit that the branch has. After a line that starts with "Revert the
+   attempt", go on.
 2. Run `step begin revert plan-the-build --inputs <input file>
    <folder>/.reports/build-ledger.json`, as "The build ledger" lists. Give it that file,
    the build ledger of the session, as its one file, and no skill or agent file: the ledger

@@ -13,8 +13,9 @@
 // qory.branch_base in the inputs.json of the run. It reverts only when an attempt of the fast
 // track is due for a revert: the run is on another track, the build ledger of the artifact
 // folder, as resume wrote it, has a step of the fast track, and no step revert is done after
-// the newest one. Else it makes no commit and exits 0, so that no built change is lost. A
-// failed revert counts for nothing, so the next run tries again. With --due after the path,
+// the newest one with a commit that HEAD has. Else it makes no commit and exits 0, so that no
+// built change is lost. A failed revert, and a done one whose commit HEAD lacks, count for
+// nothing, so the next run tries again. With --due after the path,
 // the call prints whether a revert is due, and changes nothing: the session asks before it
 // begins the ledger step that the commit belongs to. Without qory.branch_base, which qory
 // leaves out when it cannot compute it, the call makes no commit and exits 1: a member decides.
@@ -53,7 +54,9 @@ module.exports = (lib) => {
 
   // notDue returns why no attempt is due for a revert in the run of start, or null when one
   // is: the run is on a track other than that of short-path.json, the build ledger has a step
-  // of that track, and no step revert is done after the newest one.
+  // of that track, and no step revert is done after the newest one with a commit that HEAD
+  // has. A done revert whose commit HEAD lacks, as after a run whose commits qory did not
+  // push, is lost, as a row that step begin does not replay (lib/ledger.cjs).
   function notDue(io, start) {
     if (start.track === lib.TRACK_LISTS.track) {
       return `the run is on the ${lib.trackName(lib.TRACK_LISTS.track)}`;
@@ -62,7 +65,10 @@ module.exports = (lib) => {
     const steps = ledger ? ledger.steps : [];
     const newest = steps.findLastIndex((row) => row.id === lib.TRACK_STEP);
     if (newest < 0) return `the build ledger has no step ${lib.TRACK_STEP}`;
-    return steps.slice(newest + 1).some((row) => row.id === STEP && row.state === 'done')
+    const has = (commit) => git.git(io.cwd, ['merge-base', '--is-ancestor', commit, 'HEAD'],
+      { env: io.env }).status === 0;
+    return steps.slice(newest + 1).some((row) => row.id === STEP && row.state === 'done' &&
+      has(row.commit))
       ? `the step ${STEP} is done after the newest step ${lib.TRACK_STEP} of the build ledger`
       : null;
   }
