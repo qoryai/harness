@@ -1,20 +1,27 @@
 // The check of the type build-plan: build-plan.md, with the sections Summary, Deliverables and
 // Commands, checked against the criteria version that criteriaTarget of lib/build.cjs returns.
-// A plan with a serve row has the line "App address: <url>" in Summary (lib/plan.cjs).
+// A plan with a serve row has the line "App address: <url>" in Summary (lib/plan.cjs). A plan of
+// implement-changes keeps the version before it, and may only add to it (keptPlan).
 'use strict';
 
 const changeRecord = require('../lib/change-record.cjs');
-const { readQory, isMap } = require('../lib/repository-settings.cjs');
+const { readQory, isMap, kindOf } = require('../lib/repository-settings.cjs');
 
-// PLAN_WRITER is the workflow of this module that writes the build plan, the only one whose
-// session may push one. A technology module that replaces the plan writer replaces it here.
+// PLAN_WRITER is the workflow of this module that writes the build plan. PLAN_CHANGER is the
+// workflow that adds to it, when a step needs a path or a row that the plan lacks: its plan
+// keeps the version before it. No other session may push one. A technology module that
+// replaces the plan writer replaces it here.
 const PLAN_WRITER = 'plan-the-build';
+const PLAN_CHANGER = 'implement-changes';
+// The fix line of the other checks of --inputs, for inputs that the check cannot read.
+const INPUTS_FIX = 'Give --inputs the inputs.json that qory wrote for the run.';
 
 module.exports = (lib) => {
   const {
-    appAddress, brief, commandsTable, criteriaTarget, criterionList, filesCell, full,
-    inOrder, isPath, liveCriteria, liveLocks, markdownText, MAX_DELIVERABLES, memberLimit, plural,
-    sectionRows, sectionTable, sectionTitles, short, shown, wrongWords,
+    Missing, appAddress, brief, commandsTable, criteriaTarget, criterionList, filesCell, full,
+    inOrder, isObject, isPath, lines, liveCriteria, liveLocks, markdownText, MAX_DELIVERABLES,
+    memberLimit, parseJson, plural, sectionRows, sectionTable, sectionTitles, sections, short,
+    shown, wrongWords,
   } = lib;
 
   const FILE = 'build-plan.md';
@@ -217,39 +224,136 @@ module.exports = (lib) => {
     }
   }
 
-  // writer finds, in a push with --inputs, a build plan that a session of a workflow other
-  // than PLAN_WRITER pushes. qory writes the name of the session's workflow as
-  // qory.workflow.name in the copy of inputs.json that the push check reads, a value that no
-  // agent of the session can write. A copy with no such name is a finding too, so that a run
-  // fails closed. Without --inputs, outside a run, and in a check of a session, it finds
-  // nothing. It returns whether it found something.
+  // writer returns how a check with --inputs lets the plan change: 'stop' after the finding of
+  // a push of a workflow other than PLAN_WRITER and PLAN_CHANGER, 'keep' for a plan of
+  // PLAN_CHANGER, which keptPlan compares with the version before it, and 'free' otherwise.
+  // qory writes the name of the session's workflow as qory.workflow.name in inputs.json of the
+  // session and in the copy that the push check reads, a value that no agent of the session can
+  // write. In a push, a copy with no such name is a finding too, so that a run fails closed.
+  // In a check of a session, inputs that cannot be read, or whose qory.workflow is no map, are
+  // a finding, so that the compare is not skipped for them, and inputs with no qory.workflow,
+  // which qory writes for a run with no workflow, compare nothing. Without --inputs, outside a
+  // run, the check finds nothing here.
   function writer(run) {
     const { context } = run;
-    if (context.mode !== 'push' || !context.inputs) return false;
-    run.did('writer');
+    if (!context.inputs) return 'free';
     const got = readQory(context.workingFolder || process.cwd(), context.inputs, context.env);
     const workflow = got.qory && isMap(got.qory.workflow) ? got.qory.workflow.name : undefined;
-    if (workflow === PLAN_WRITER) return false;
+    if (context.mode !== 'push') {
+      const value = got.qory ? got.qory.workflow : undefined;
+      if (got.problem) {
+        run.find(`${INPUTS_FIX}\n${got.problem}.`);
+      } else if (value !== undefined && !isMap(value)) {
+        run.find(`${INPUTS_FIX}\nqory.workflow in inputs.json is ${kindOf(value)}, not a map.`);
+      }
+      return workflow === PLAN_CHANGER ? 'keep' : 'free';
+    }
+    run.did('writer');
+    if (workflow === PLAN_WRITER) return 'free';
+    if (workflow === PLAN_CHANGER) return 'keep';
+    const only = `Leave the build plan to ${PLAN_WRITER}: only its session and the session of ` +
+      `${PLAN_CHANGER} may push one.`;
     if (got.problem) {
-      run.find(`Leave the build plan to ${PLAN_WRITER}: only its session may push one.\n` +
-        `The inputs file cannot be read: ${got.problem}, so the push check cannot tell which ` +
-        'workflow pushes it.');
+      run.find(`${only}\nThe inputs file cannot be read: ${got.problem}, so the push check ` +
+        'cannot tell which workflow pushes it.');
     } else if (typeof workflow !== 'string' || !workflow) {
-      run.find(`Leave the build plan to ${PLAN_WRITER}: only its session may push one.\n` +
-        'The inputs have no workflow name, so the push check cannot tell which workflow ' +
-        'pushes it.');
+      run.find(`${only}\nThe inputs have no workflow name, so the push check cannot tell which ` +
+        'workflow pushes it.');
     } else {
       run.find(`Leave the build plan to ${PLAN_WRITER}: ${brief(workflow, 40)} may not push ` +
-        'one.\nOnly the workflow that writes the build plan pushes it.');
+        `one.\nOnly ${PLAN_WRITER} writes the build plan, and ${PLAN_CHANGER} adds to it.`);
     }
-    return true;
+    return 'stop';
+  }
+
+  // builtIds returns the ids of the deliverables that the newest build ledger lists as built:
+  // the row of deliverable:<id> with the highest pass has the state done. With no ledger, none
+  // is built.
+  function builtIds(run) {
+    const newest = run.context.history('build-ledger', 'build-ledger.json');
+    if (!newest) return new Set();
+    const data = parseJson(newest.text, `build-ledger version ${newest.number}`, 'steps');
+    const top = new Map();
+    for (const row of data.steps.filter(isObject)) {
+      const found = /^deliverable:(d-[1-9][0-9]*)$/.exec(String(row.id));
+      if (found && !(top.has(found[1]) && top.get(found[1]).pass > row.pass)) {
+        top.set(found[1], row);
+      }
+    }
+    return new Set([...top].filter(([, row]) => row.state === 'done').map(([id]) => id));
+  }
+
+  // partOf returns the lines of the section title of text, or none.
+  const partOf = (text, title) => {
+    const part = sections(lines(text), 2).find((one) => one.title === title);
+    return part ? part.lines : [];
+  };
+  // partText returns the text of the section title of text, with no blank line at its end.
+  const partText = (text, title) => partOf(text, title).map((line) => line.text).join('\n')
+    .trimEnd();
+
+  // keptPlan finds what a plan of PLAN_CHANGER changed in the version before it, the newest
+  // version of main that is no withdrawal, as Context.history reads it: the section Commands,
+  // the line App address, a row that the ledger lists as built, and the Id, Change, Criteria
+  // and Check of each row, at its place, and each path of its Files. A Files cell may get more
+  // paths, and rows may follow the last. With no version before it, the plan is a first plan,
+  // which only PLAN_WRITER writes. A plan whose table cannot be read gets its finding from
+  // deliverables. The check gets no name of the pushed artifact, so a plan of another name is
+  // compared with main too.
+  function keptPlan(run, md) {
+    const previous = run.context.history('build-plan', FILE);
+    run.did('the plan of the version before');
+    if (!previous) {
+      run.find(`Leave the first build plan to ${PLAN_WRITER}.\n${PLAN_CHANGER} only adds to a ` +
+        'build plan, and the store has no version of one.');
+      return;
+    }
+    const { number } = previous;
+    if (partText(previous.text, 'Commands') !== partText(md, 'Commands')) {
+      run.find(`Keep the section Commands of ${FILE} as version ${number} has it.`);
+    }
+    const address = (text) => appAddress(partOf(text, 'Summary')).value;
+    if (address(previous.text) !== address(md)) {
+      run.find(`Keep the line App address of ${FILE} as version ${number} has it.`);
+    }
+    let before;
+    let now;
+    try {
+      before = sectionRows(previous.text, 'Deliverables', DELIVERABLE_COLUMNS);
+      now = sectionRows(md, 'Deliverables', DELIVERABLE_COLUMNS);
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+      return;
+    }
+    const built = builtIds(run);
+    const same = (a, b, names) => names.every((name) => a[name].trim() === b[name].trim());
+    before.forEach((old, place) => {
+      const id = plainCell(old.Id);
+      const row = now[place];
+      if (built.has(id)) {
+        if (!row || !same(old, row, DELIVERABLE_COLUMNS)) {
+          run.find(`Keep row ${idOf(id)} as version ${number} has it: the ledger lists it as ` +
+            `built.${whole(id)}`);
+        }
+        return;
+      }
+      const paths = row ? filesCell(row.Files).paths : [];
+      if (!row || !same(old, row, ['Id', 'Change', 'Criteria', 'Check']) ||
+        filesCell(old.Files).paths.some((one) => !paths.includes(one))) {
+        run.find(`Keep the Id, Change, Criteria and Check of ${idOf(id)}, and each path of its ` +
+          `Files.${whole(id)}`);
+      }
+    });
   }
 
   // buildPlan reads the criteria first: a finding of that read is the one finding, so that
   // the line for a member comes before any finding of the format. A push of another workflow
-  // than PLAN_WRITER (writer) is the one finding before them.
+  // than PLAN_WRITER and PLAN_CHANGER (writer) is the one finding before them. A plan of
+  // PLAN_CHANGER gets the findings of keptPlan in place of those of changedRows: the record of
+  // checks.cjs changes is that of a plan of PLAN_WRITER, which may change a row.
   function buildPlan(run, files) {
-    if (writer(run)) return;
+    const mode = writer(run);
+    if (mode === 'stop') return;
     const md = files.get(FILE);
     const live = liveCriteria(run, WORDS);
     if (!live) return;
@@ -257,11 +361,12 @@ module.exports = (lib) => {
     if (inOrder(run, FILE, parts, SECTIONS)) {
       const rows = deliverables(run, parts[1]);
       if (rows) criteria(run, rows, live);
-      if (rows) changedRows(run, rows);
+      if (rows && mode !== 'keep') changedRows(run, rows);
       const kinds = commands(run, parts[2], live, rows);
       if (kinds && kinds.has('serve')) address(run, parts[0]);
       if (rows) run.note = plural(rows.length, 'deliverable');
     }
+    if (mode === 'keep') keptPlan(run, md);
     markdownText(run, FILE, md);
   }
 

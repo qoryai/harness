@@ -683,7 +683,8 @@ function pushInputs(w, qory) {
 
 // ---- The workflow that may push a build plan -----------------------------------------------
 
-test('only a session of plan-the-build pushes a build plan: another workflow is stopped', () => {
+test('only plan-the-build and implement-changes push a build plan: another workflow is stopped',
+  () => {
   const w = work();
   const call = session(w);
   const file = path.join(w.artifacts, 'build-plan.md');
@@ -693,8 +694,8 @@ test('only a session of plan-the-build pushes a build plan: another workflow is 
     return fs.existsSync(dir) ? fs.readdirSync(dir).length : 0;
   };
   const push = () => qory(w, call, 'artifact', 'push', 'build-plan', file);
-  for (const name of ['implement-changes', 'review-changes', 'triage-review',
-    'write-acceptance-checks']) {
+  for (const name of ['review-changes', 'triage-review', 'write-acceptance-checks',
+    'make-a-small-change']) {
     pushInputs(w, { workflow: { name, judges: true } });
     const stopped = push();
     assert.notEqual(stopped.status, 0, stopped.err);
@@ -708,7 +709,8 @@ test('only a session of plan-the-build pushes a build plan: another workflow is 
     const stopped = push();
     assert.notEqual(stopped.status, 0, stopped.err);
     assert.deepEqual(stopped.err.split('\n').slice(0, 2), ['Leave the build plan to ' +
-      'plan-the-build: only its session may push one.', '  The inputs have no workflow name, ' +
+      'plan-the-build: only its session and the session of implement-changes may push one.',
+    '  The inputs have no workflow name, ' +
       'so the push check cannot tell which workflow pushes it.']);
     assert.equal(versions(), 0);
   }
@@ -717,7 +719,8 @@ test('only a session of plan-the-build pushes a build plan: another workflow is 
   const unread = push();
   assert.notEqual(unread.status, 0, unread.err);
   const [fix, cause] = unread.err.split('\n');
-  assert.equal(fix, 'Leave the build plan to plan-the-build: only its session may push one.');
+  assert.equal(fix, 'Leave the build plan to plan-the-build: only its session and the session ' +
+    'of implement-changes may push one.');
   assert.match(cause, /^ {2}The inputs file cannot be read: .+, so the push check cannot tell /);
   assert.equal(versions(), 0);
   // A push of plan-the-build is stored, and so is a push without the copy, outside a run.
@@ -729,12 +732,18 @@ test('only a session of plan-the-build pushes a build plan: another workflow is 
   const outside = push();
   assert.equal(outside.status, 0, outside.err);
   assert.equal(versions(), 2);
-  // The check of a session reads no workflow: check build-plan with --inputs finds nothing.
-  const inputs = path.join(fresh('in'), 'inputs.json');
-  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {},
-    workflow: { name: 'implement-changes' } } }));
-  const checked = call('check', 'build-plan', '--inputs', inputs, file);
-  assert.equal(checked.status, 0, checked.out);
+  // A push of implement-changes is stored when it keeps the plan of version 2, and stopped
+  // when it changes a row that is not built.
+  pushInputs(w, { workflow: { name: 'implement-changes', judges: false } });
+  const kept = push();
+  assert.equal(kept.status, 0, kept.err);
+  assert.equal(versions(), 3);
+  fs.writeFileSync(file, planOf(7).replace('`src/part-2.ts`, ', ''));
+  const moved = push();
+  assert.notEqual(moved.status, 0, moved.err);
+  assert.equal(moved.err.split('\n')[0], 'Keep the Id, Change, Criteria and Check of d-2, and ' +
+    'each path of its Files.');
+  assert.equal(versions(), 3);
 });
 
 // ---- A session of 7 deliverables, and one of 8 ---------------------------------------------

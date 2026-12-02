@@ -108,7 +108,7 @@ push_checks:
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, pull-request]
   - type: build-plan
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, build-plan]
-    reads: [acceptance-criteria, acceptance-lock, questions]
+    reads: [acceptance-criteria, acceptance-lock, questions, build-ledger]
   - type: build-report
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, build-report]
   - type: build-ledger
