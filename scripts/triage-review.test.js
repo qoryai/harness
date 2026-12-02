@@ -1616,6 +1616,19 @@ test('the skill starts the triager, the questions writer and the reply writer in
   assert.ok(at[2] < push[0] && push[0] < push[1], push.join(' '));
 });
 
+test('the skill checks a taken id before any start of the writer of a group', () => {
+  const text = flat(WORKFLOW.slice(WORKFLOW.indexOf('## Criterion changes'),
+    WORKFLOW.indexOf('### A change that the run could not write')));
+  const at = ['When the group has `adds`, run', 'starts with `Push version <N> again',
+    'Start no writer', '3. Start `<writer>`', '4. Run `<skill folder>/checks.cjs feedback ' +
+    'amended', 'With 1, start the writer again'].map((phrase) => text.indexOf(phrase));
+  assert.ok(at.every((place, n) => place >= 0 && (n === 0 || place > at[n - 1])), at.join(' '));
+  // After the first start of the writer, no case of a taken id is left: the writer never
+  // starts for a change that no draft can make.
+  assert.equal(text.slice(at[3]).includes('Push version'), false);
+  assert.equal(text.slice(at[3]).includes('Push nothing for'), false);
+});
+
 test('the settings allow the skills and the agent of the workflow', () => {
   const settings = JSON.parse(read('software-factory/settings/claude/settings.json'));
   for (const rule of ['Skill(harness:workflow-triage-review)', 'Skill(harness:sorting-feedback)',
