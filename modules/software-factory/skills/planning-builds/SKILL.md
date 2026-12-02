@@ -110,16 +110,17 @@ runs `write-acceptance-checks`, so every Build has locked checks.
 ## Module commands
 
 The session gives you the module lines: the commands that the technology modules of the
-harness offer for this repository, one line per kind, `<kind> | <command> | <test files> |
-<result file> | <format> | module: <name>`, or "No module offers check commands.". A command
-of the repository wins for its kind when it meets the rules of that kind in "The commands".
-Else copy the module line into the row: its command, its result file, and `module: <name>`
-as Source. For `locked`, write the `targeted` command of the module line, a space and the
-folder of the locked checks, with `module: <name>` as Source. That form fits a tool that
-takes the folder as its last argument. A line `App address: <url>` after the `serve` line is
-the address for "The app address". With no module line for a kind, "The commands" and "No
-full test suite" apply as they are. `check build-plan` finds a `module: <name>` Source whose
-module offers no such command.
+harness offer for this repository, one line per kind of check, and one per module for
+`targeted`: `<kind> | <command> | <test files> | <result file> | <format> | module: <name>`,
+or "No module offers check commands.". A command of the repository wins for its kind when it
+meets the rules of that kind in "The commands". Else copy the module line into the row: its
+command, its result file, and `module: <name>` as Source. For `locked`, write the `targeted`
+command of the module line, a space and the folder of the locked checks, with
+`module: <name>` as Source. That form fits a tool that takes the folder as its last
+argument. A line `App address: <url>` after the `serve` line is the address for "The app
+address". With no module line for a kind, "The commands" and "No full test suite" apply as
+they are. `check build-plan` finds a `module: <name>` Source whose module offers no such
+command.
 
 ## No full test suite
 

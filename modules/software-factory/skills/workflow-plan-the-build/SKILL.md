@@ -86,11 +86,11 @@ of a run whose input file has no `target`.
 `checks.cjs commands` prints the commands that the technology modules of the harness offer
 for this repository, one line per kind of check, and one per module for `targeted`:
 `<kind> | <command> | <test files> | <result file> | <format> | module: <name>`, and
-`App address: <url>` after a `serve` line. These lines, or the one line
-"No module offers check commands.", are the module lines: give them unchanged to the code
-explorer and the build planner. It reads the checkout in every run, also when the input file
-has no target, and it reads the picks of `qory.yaml` from the input file, as
-`check build-plan --inputs` does.
+`App address: <url>` after a `serve` line. These lines, or the one line "No module offers
+check commands.", are the module lines: give them unchanged to the code explorer and the
+build planner. It reads the checkout in every run, also when the input file has no target,
+and it reads the picks of `qory.yaml` from the input file, as `check build-plan --inputs`
+does.
 
 When it exits with 1, `qory.yaml` leaves the module of a kind open: two modules offer
 commands for it and `qory.yaml` picks neither, it picks a module that offers none, or it

@@ -209,13 +209,15 @@ A module may offer commands for the kinds of checks of a build plan, in
 - `command`: one line with no `|` and no backtick, so that it fits in a table cell. A
   `targeted` command may have one placeholder: `{path}`, where the paths of the test files
   go, or `{folder}`, where their folders go, as in `go test ./{folder}/...`. With neither,
-  the paths go at the end of the command. A `{` after `$`, as in `${path}`, is no
-  placeholder. A command with two placeholders, and a command of another kind with one,
-  breaks the schema.
+  the paths go at the end of the command. A placeholder is `{path}` or `{folder}` with no
+  `$` directly before it, so `${path}` and `$${path}` have none. The code that fills a
+  command reads a placeholder by the same rule. A command with two placeholders, and a
+  command of another kind with one, breaks the schema.
 - `tests`: a list of 1 to 50 globs of the test files that the command runs, such as
-  `**/*.test.ts`, matched as `when` is, so `{` is a literal character. A glob has no `|`
-  and no backtick. `targeted` needs it. `full` may have it, and nothing reads it there. No
-  other kind has it.
+  `**/*.test.ts`, matched as `when` is, so `{` is a literal character. A glob has at most
+  200 characters, no `|` and no backtick, and no space at its start or end. `targeted`
+  needs it. `full` may have it: the verb prints it, and no run reads it. No other kind has
+  it.
 - `result`: only `targeted` and `full` have it, and both need it. It is the result file that
   the command writes: `file`, a path below the top of the checkout, as `lib/runner.cjs`
   reads it, and `format`, which is `junit` for JUnit XML. `lib/runner.cjs` judges the file
@@ -245,13 +247,12 @@ verb prints one line per kind that a module offers, and for `targeted` one line 
 `<kind> | <command> | <test files> | <result file> | <format> | module: <name>`. The test
 files are the globs of `tests`, each in backticks, with a comma and a space between them.
 A member that the row lacks is `none`. `App address: <url>` comes after a `serve` line.
-With no line, it prints
-`No module offers check commands.`. A file that is no regular file, has more than 256 KB, is
-no valid JSON or breaks the schema exits 3, with each finding of the schema. A first line
-that names the file cuts the module name, so that the line keeps at most 100 characters. A
-finding of the schema with a cut name has the whole path on its second line:
-`The file is modules/<name>/check-commands.json.`. Three names or more take a serial comma,
-such as `ava, jest, or vitest`.
+With no line, it prints `No module offers check commands.`. A file that is no regular file,
+has more than 256 KB, is no valid JSON or breaks the schema exits 3, with each finding of
+the schema. A first line that names the file cuts the module name, so that the line keeps at
+most 100 characters. A finding of the schema with a cut name has the whole path on its
+second line: `The file is modules/<name>/check-commands.json.`. Three names or more take a
+serial comma, such as `ava, jest, or vitest`.
 
 When two modules offer one kind other than `targeted`, the repository picks one in its
 `qory.yaml`:
@@ -260,7 +261,7 @@ When two modules offer one kind other than `targeted`, the repository picks one 
 harness:
   extensions:
     software-factory:
-      check_commands: {targeted: vitest}
+      check_commands: {full: vitest}
 ```
 
 Without a pick, the verb exits 1. It prints the lines of the other kinds first, then this
@@ -282,7 +283,10 @@ Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to 
 ```
 
 A pick of `targeted` counts also when no file matches two modules: the verb then prints the
-`targeted` line of that module only.
+`targeted` line of that module only. When that pick is of a module that offers no
+`targeted` command, the first line of the finding is
+`Remove harness.extensions.software-factory.check_commands.targeted from qory.yaml.`,
+because `targeted` needs no pick there.
 
 When the names would make the first line longer than 100 characters, it ends with
 `to one module.` in their place. A pick of a module that offers no command for its kind is a

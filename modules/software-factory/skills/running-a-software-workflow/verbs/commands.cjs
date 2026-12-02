@@ -9,11 +9,10 @@
 //       kind open: two modules offer the kind and qory.yaml picks neither, it picks a module
 //       that offers no command for the kind, or it picks one for a kind that no module
 //       offers. For targeted, two modules leave it open only when a tracked file matches the
-//       tests of both. It then prints the lines of the other
-//       kinds first, and the findings after them. With --only-with-target, a run whose
-//       inputs.json has no target reads no checkout, and the verb prints "No module offers
-//       check commands: the run has no target.". Without it, the verb reads the checkout in
-//       every run.
+//       tests of both. It then prints the lines of the other kinds first, and the findings
+//       after them. With --only-with-target, a run whose inputs.json has no target reads no
+//       checkout, and the verb prints "No module offers check commands: the run has no
+//       target.". Without it, the verb reads the checkout in every run.
 //
 // The picks are under harness.extensions.software-factory.check_commands: read from the
 // inputs.json of --inputs in a run, else from .qory/harness-report.json, as

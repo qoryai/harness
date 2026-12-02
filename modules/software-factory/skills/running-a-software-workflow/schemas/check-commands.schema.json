@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Check commands of a module, version 1",
-  "description": "check-commands.json at the top of a module: the commands that the module offers for the kinds of checks of a build plan, one row per kind and tool, such as a package manager. A row applies when each glob of its when matches at least one file that git ls-files lists, as lib/globs.cjs of core matches globs. Of the rows of one kind in one file, the first row that applies counts. A targeted command may have one placeholder, {path} or {folder}, where the paths of the test files or their folders go. A { after $, as in ${path}, is no placeholder.",
+  "description": "check-commands.json at the top of a module: the commands that the module offers for the kinds of checks of a build plan, one row per kind and tool, such as a package manager. A row applies when each glob of its when matches at least one file that git ls-files lists, as lib/globs.cjs of core matches globs. Of the rows of one kind in one file, the first row that applies counts. A targeted command may have one placeholder, {path} or {folder}, where the paths of the test files or their folders go. A placeholder is {path} or {folder} with no $ directly before it, so ${path} and $${path} have none. The code that fills a command reads a placeholder by the same rule.",
   "type": "array",
   "items": {
     "type": "object",
@@ -41,15 +41,16 @@
         "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/line"
       },
       "tests": {
-        "description": "Globs of the test files that the command runs, matched from the top of the checkout, such as **/*.test.ts. targeted needs it, full may have it, and no other kind has it.",
+        "description": "Globs of the test files that the command runs, matched from the top of the checkout, such as **/*.test.ts. targeted needs it, full may have it, and no other kind has it. On full the verb commands prints it, and no run reads it.",
         "type": "array",
         "minItems": 1,
         "maxItems": 50,
         "items": {
-          "description": "One glob with no | and no backtick, so that it fits in a cell of the Commands table.",
+          "description": "One glob of at most 200 characters, with no |, no backtick and no space at its start or end.",
           "type": "string",
           "minLength": 1,
-          "pattern": "^[^|`]+$",
+          "maxLength": 200,
+          "pattern": "^[^|\\s`](?:[^|`]*[^|\\s`])?$",
           "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/line"
         }
       },
@@ -106,13 +107,9 @@
         "if": {
           "properties": {
             "kind": {
-              "enum": [
-                "lint",
-                "types",
-                "build",
-                "full",
-                "serve"
-              ]
+              "not": {
+                "const": "targeted"
+              }
             }
           }
         },
@@ -121,6 +118,27 @@
             "command": {
               "description": "Only a targeted command has {path} or {folder}.",
               "pattern": "^(?!.*(?<!\\$)\\{(?:path|folder)\\})"
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "kind": {
+              "not": {
+                "enum": [
+                  "targeted",
+                  "full"
+                ]
+              }
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "tests": {
+              "not": {}
             }
           }
         }
@@ -162,9 +180,6 @@
           "properties": {
             "result": {
               "not": {}
-            },
-            "tests": {
-              "not": {}
             }
           }
         }
@@ -187,9 +202,6 @@
               "not": {}
             },
             "address": {
-              "not": {}
-            },
-            "tests": {
               "not": {}
             }
           }

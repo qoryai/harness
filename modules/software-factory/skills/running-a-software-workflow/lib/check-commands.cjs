@@ -131,9 +131,10 @@ module.exports = (lib) => {
 
   // shared returns { modules, path } of the first of files that the tests of the rows of two
   // or more of offered match: the modules of those rows and the file. It returns null when no
-  // file matches the tests of two, and with files null, which lists no file.
+  // file matches the tests of two. The cost grows with modules x globs x tracked files, and
+  // only the verb pays it, with two or more modules for a kind of BY_TESTS and no pick.
   function shared(offered, files) {
-    if (files === null || offered.length < 2) return null;
+    if (offered.length < 2) return null;
     const compiled = offered.map((one) => globs.compileGlobs(one.row.tests));
     for (const file of files) {
       const modules = offered.filter((one, at) => globs.matchesAny(compiled[at], file))
@@ -177,7 +178,9 @@ module.exports = (lib) => {
   // or more for a kind with no pick, and a pick of a module that offers no command for its
   // kind, are findings, the fix first. The line after the fix names the modules. A kind of
   // BY_TESTS with no pick gets one line per module, and a finding only when one of files, the
-  // tracked files of the checkout, matches the tests of two modules.
+  // tracked files of the checkout, matches the tests of two modules. With no such file the
+  // kind needs no pick, so the fix of a pick of a module that offers nothing is to take the
+  // pick out of qory.yaml.
   function choose(byKind, chosen, files) {
     const lines = [];
     const findings = [];
@@ -189,6 +192,9 @@ module.exports = (lib) => {
         const picked = offered.find((one) => one.module === pick);
         if (picked) {
           lines.push({ kind, ...picked });
+        } else if (offered.length && BY_TESTS.has(kind) && !shared(offered, files)) {
+          findings.push(`Remove harness.extensions.software-factory.${KEY}.${kind} from ` +
+            `qory.yaml.\n${cut(pick, 40)} offers no ${kind} check command for this checkout.`);
         } else if (offered.length) {
           const { line, named } = pickLine(kind, modules);
           const offer = modules.length === 1 ? 'offers' : 'offer';

@@ -6101,21 +6101,34 @@ test('commands: with no check-commands.json, no module offers a command', () => 
 test('commands: bad data in check-commands.json exits 3 with the fix', () => {
   const checkout = commandCheckout(['pnpm-lock.yaml']);
   const bad = (rows) => commands(commandModules({ vitest: rows }), checkout);
+  // starts returns a pattern for a finding that starts with text, in which FILE is the file.
+  const starts = (text) => new RegExp(`^${text.replace('FILE',
+    'modules/vitest/check-commands.json').replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}`);
+  const targeted = (tests) => [{ kind: 'targeted', when: ['x'], command: 'x', tests,
+    result: RESULT }];
+  // A glob of 200 characters with a space inside it fits.
+  assert.equal(bad(targeted([`a b${'c'.repeat(197)}`])).status, 0);
   const cases = [
     ['{"kind": ', /^Write check-commands\.json as valid JSON\. +modules\/vitest\/check-commands\.json does not parse\.$/],
     [{ kind: 'targeted' }, /^Write modules\/vitest\/check-commands\.json as a list\./],
     [[{ kind: 'unit', when: ['x'], command: 'x' }], /^Set \/0\/kind of modules\/vitest\/check-commands\.json to a value that the schema lists\./],
-    [[{ kind: 'targeted', when: ['x'], command: 'x', result: RESULT }], /^Add the member tests to \/0 of modules\/vitest\/check-commands\.json\.$/],
-    [[{ kind: 'targeted', when: ['x'], command: 'x', tests: ['x'] }], /^Add the member result to \/0 of modules\/vitest\/check-commands\.json\.$/],
-    [[{ kind: 'targeted', when: ['x'], command: 'x', tests: [], result: RESULT }], /^Give \/0\/tests of modules\/vitest\/check-commands\.json at least 1 entry\./],
-    [[{ kind: 'targeted', when: ['x'], command: 'x', tests: Array(51).fill('x'), result: RESULT }],
-      /^Cut \/0\/tests of modules\/vitest\/check-commands\.json to at most 50 entries\. It has 51\.$/],
-    [[{ kind: 'targeted', when: ['x'], command: 'x', tests: ['a|b'], result: RESULT }],
-      /^Remove U\+007C from \/0\/tests\/0 of modules\/vitest\/check-commands\.json\. One glob with no \| and no backtick/],
-    [[{ kind: 'lint', when: ['x'], command: 'x', tests: ['x'] }], /^Write \/0\/tests of modules\/vitest\/check-commands\.json in another form\./],
+    [[{ kind: 'targeted', when: ['x'], command: 'x', result: RESULT }],
+      starts('Add the member tests to /0 of FILE.')],
+    [[{ kind: 'targeted', when: ['x'], command: 'x', tests: ['x'] }],
+      starts('Add the member result to /0 of FILE.')],
+    [targeted([]), starts('Give /0/tests of FILE at least 1 entry.')],
+    [targeted(Array(51).fill('x')),
+      starts('Cut /0/tests of FILE to at most 50 entries. It has 51.')],
+    // A glob has no |, no backtick, no space at its start or end, and at most 200 characters.
+    ...['a|b', 'a`b', ' a', 'a ', ' '].map((glob) => [targeted([glob]),
+      starts('Write /0/tests/0 of FILE so that it matches its pattern. One glob of at most ' +
+        '200 characters, with no |, no backtick and no space at its start or end.')]),
+    [targeted(['a'.repeat(201)]), starts('Cut /0/tests/0 of FILE to at most 200 characters.')],
+    // Only targeted and full have tests.
+    ...['lint', 'types', 'build'].map((kind) => [[{ kind, when: ['x'], command: 'x',
+      tests: ['x'] }], starts('Write /0/tests of FILE in another form.')]),
     [[{ kind: 'serve', when: ['x'], command: 'x', tests: ['x'],
-      address: 'http://localhost:3000/' }],
-      /^Write \/0\/tests of modules\/vitest\/check-commands\.json in another form\./],
+      address: 'http://localhost:3000/' }], starts('Write /0/tests of FILE in another form.')],
     [[{ kind: 'serve', when: ['x'], command: 'x' }], /^Add the member address to \/0 of /],
     [[{ kind: 'lint', when: ['x'], command: 'x', result: RESULT }], /^Write \/0\/result of modules\/vitest\/check-commands\.json in another form\./],
     [[{ kind: 'lint', when: [], command: 'x' }], /^Give \/0\/when of modules\/vitest\/check-commands\.json at least 1 entry\./],
@@ -6489,8 +6502,19 @@ test('commands: targeted gets a line per module while no tracked file is of two'
     `targeted | npx jest --ci | ${UNIT_CELL} | reports/junit.xml | junit | module: jest`,
     `targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | junit | module: vitest`,
   ]);
-  // A pick still keeps one module for targeted.
+  // A pick of a module that offers nothing: targeted needs no pick here, so the fix is to
+  // take the pick out.
   fs.mkdirSync(path.join(checkout, '.qory'));
+  fs.writeFileSync(path.join(checkout, '.qory/harness-report.json'), JSON.stringify({
+    extensions: { 'software-factory': { check_commands: { targeted: 'jest' } } } }));
+  const none = commands(plugin, checkout);
+  assert.equal(none.status, 1, none.out);
+  assert.deepEqual(none.lines, [
+    `full | ${VITEST_PNPM} | none | ${JUNIT} | junit | module: vitest`,
+    'Remove harness.extensions.software-factory.check_commands.targeted from qory.yaml.',
+    '  jest offers no targeted check command for this checkout.',
+  ]);
+  // A pick still keeps one module for targeted.
   fs.writeFileSync(path.join(checkout, '.qory/harness-report.json'), JSON.stringify({
     extensions: { 'software-factory': { check_commands: { targeted: 'playwright' } } } }));
   assert.deepEqual(commands(plugin, checkout).lines.filter((line) =>
@@ -6526,6 +6550,11 @@ test('commands: a tracked file of two targeted modules needs a pick, also with o
   assert.equal(picked.status, 0, picked.out);
   assert.deepEqual(picked.lines,
     ['targeted | npx run | `**/*.ts` | reports/a.xml | junit | module: tsx']);
+  // A long path keeps its start and its end, in 80 characters.
+  const long = `e2e/${'a'.repeat(60)}/${'b'.repeat(60)}.ts`;
+  assert.equal(commands(plugin, commandCheckout(['package.json', long])).lines[1],
+    '  playwright and tsx offer targeted commands for the same files, such as ' +
+    `${long.slice(0, 39)}...${long.slice(-38)}.`);
   // A file name with a line break stays on the one line of the cause.
   const broken = commands(plugin, commandCheckout(['package.json', 'e2e/a\nb.ts']));
   assert.equal(broken.status, 1, broken.out);
@@ -6537,6 +6566,7 @@ test('commands: a targeted command takes {path} or {folder} once, and ${path} is
   const checkout = commandCheckout(['package.json']);
   const row = (kind, command) => [{ kind, when: ['package.json'], command,
     ...(kind === 'targeted' ? { tests: ['e2e/**'] } : {}),
+    ...(kind === 'serve' ? { address: 'http://localhost:3000/' } : {}),
     ...(['targeted', 'full'].includes(kind) ? { result: RESULT } : {}) }];
   const status = (kind, command) => commands(commandModules({ tool: row(kind, command) }),
     checkout);
@@ -6555,7 +6585,7 @@ test('commands: a targeted command takes {path} or {folder} once, and ${path} is
       `It is "${command}".`);
   }
   // Another kind takes neither, and a full row may have tests.
-  for (const kind of ['lint', 'types', 'build', 'full']) {
+  for (const kind of ['lint', 'types', 'build', 'full', 'serve']) {
     assert.equal(status(kind, 'tool ${path}').status, 0);
     for (const command of ['tool {path}', 'tool {folder}']) {
       const got = status(kind, command);
@@ -6569,6 +6599,23 @@ test('commands: a targeted command takes {path} or {folder} once, and ${path} is
     tests: ['**/*.test.ts'] }] }), checkout);
   assert.deepEqual(full.lines, ['full | tool | `**/*.test.ts` | ' +
     `${JUNIT} | junit | module: tool`]);
+});
+
+test('commands: a kind that the schema gains takes no placeholder and no tests', () => {
+  const { LIBRARY } = require('../modules/core/skills/running-a-workflow/lib/registry.cjs');
+  // A copy of the schema in memory, with one more kind.
+  const loaded = LIBRARY.schema.load(path.join(MODULES,
+    'software-factory/skills/running-a-software-workflow/schemas'), 'check-commands');
+  loaded.schema.items.properties.kind.enum.push('install');
+  const errors = (fields) => LIBRARY.schema.errors(loaded,
+    [{ kind: 'install', when: ['x'], command: 'tool', ...fields }], 'the file');
+  assert.deepEqual(errors({}), []);
+  assert.deepEqual(errors({ command: 'tool {path}' }), ['Write /0/command of the file so ' +
+    'that it matches its pattern.\nOnly a targeted command has {path} or {folder}. It is ' +
+    '"tool {path}".']);
+  const [tests, ...more] = errors({ tests: ['x'] });
+  assert.match(tests, /^Write \/0\/tests of the file in another form\./);
+  assert.deepEqual(more, []);
 });
 
 // buildRow returns a fast-track proposal fixture whose ## Commands has the lint and full rows

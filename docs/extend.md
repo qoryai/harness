@@ -104,10 +104,10 @@ A module offers the commands of a test tool in `check-commands.json`, as "Defaul
 commands" in [modules.md](modules.md) describes. A test tool is one `targeted` row of data:
 its command, the globs of its test files in `tests`, and its Result file. A repository may
 use the rows of two modules or more, while no tracked file matches the `tests` of two. The
-checks read the Result file of a
-`targeted` command by its `format`, and they read one format: `junit`, for JUnit XML. A
-tool that writes another format needs a reader in `lib/result-readers.cjs` of
-`running-a-software-workflow`, which is a change to the harness: a module adds no reader.
+checks read the Result file of a `targeted` command by its `format`, and they read one
+format: `junit`, for JUnit XML. A tool that writes another format needs a reader in
+`lib/result-readers.cjs` of `running-a-software-workflow`, which is a change to the harness:
+a module adds no reader.
 
 ## Change the lists of the fast track
 
