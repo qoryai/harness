@@ -130,10 +130,10 @@ process:
       description: >-
         Agents record each demo scenario as a demo video or pictures on the approved commit.
         They run the acceptance checks from Build, which only a member can change. Then they
-        give each acceptance criterion a state: Met or Not met. A criterion that is not met
-        returns the work item to Build, at most 2 times. The stage changes no code. It ends
-        with the verification and the recorded demos. On the Fast track, no agent runs here:
-        you check the draft and approve it.
+        mark each acceptance criterion Met or Not met. If a criterion is not met, or a demo
+        fails in the app's setup, the work item returns to Build, at most 2 times for each
+        reason. The stage changes no code. It ends with the verification and the recorded
+        demos. On the Fast track, no agent runs here: you check the draft and approve it.
       shared_run: true
       inputs:
         - type: pull-request
@@ -156,6 +156,7 @@ process:
           required: false
       sequence:
         - workflow: capture-demos
+          return: {stage: st_6ns22c4pav, limit: 2}
           when: {input: demo-scenarios}
         - workflow: verify-a-ticket
           return: {stage: st_6ns22c4pav, limit: 2}
@@ -885,6 +886,10 @@ artifact_types:
               "version": {
                 "type": "integer",
                 "minimum": 1
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
               }
             }
           },

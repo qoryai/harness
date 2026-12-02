@@ -557,7 +557,11 @@ the matrix and the walkthrough, and no code. Its steps, in order:
    tamper-reviewer,verification-reviewer`, with `--suite` only when
    `qory.review_session.suite_result` exists, and `--previous` only when
    `qory.review_session.previous_findings` exists.
-6. It pushes `verification` with either verdict. A run that ends before this step pushes
+6. It pushes `verification` with either verdict. With `changes-requested`, from a
+   criterion that is not met or not verified, a failed scenario or a blocking finding, it
+   pushes the draft even when `compare` finds it the same as the newest version, because
+   Build gets only the verification that this run pushed; this is the one exception to "Push only what
+   changed" of `running-a-workflow`. A run that ends before this step pushes
    nothing: each `run_again` end, the `changes-requested` end of step 3 and each end as
    "Failures" lists.
 7. It makes the walkthrough, as the section "The walkthrough of Verify" lists, and pushes
@@ -663,18 +667,22 @@ never the role `demo-author`, and loads no `scripting-demos`, so a stack without
    the points that the failed one wrote to `points.json`. When it fails again, the session
    records failed `demo-evidence` with the class `setup` for each scenario of "To film"
    that has none for this commit, also when `preflight` failed, runs `run verdict
-   changes-requested` with no point and ends with a line that lists the scenarios with no
-   film, the failed step and the repair. No Build session reads that line: Qory Apiary
-   starts `verify-a-ticket` after `changes-requested`, and Verify reads the evidence. The
-   matrix row of a criterion that rests on such a scenario is `not_met`, with "The demo of
-   <scenario> failed in step <N> (setup): <finding>.", which Build reads in its next round,
-   and a new run films the scenarios of the class `setup` again. A cause that no change to
-   the repository repairs ends with `run verdict escalate` and one `run_again` point whose
-   `fix` is the person's action: no browser or no ffmpeg in the dev container, ffmpeg that
-   runs out of time, a full disk, and a variable that the workspace lacks, which the
-   script finds when a `type` action has a `variable` with no value. A full disk or an ffmpeg
-   timeout gets one retry first, then the session escalates. A `preflight` that
-   exits 1 has written its points to `points.json`, and the session uses them.
+   changes-requested --points <folder>/points.json` and ends with a line that lists the
+   scenarios with no film, the failed step and the repair. The points are those that a
+   failed `preflight` wrote, or one `run_again` point whose `fix` is what Build changes. Its
+   `text` is "The run could not film <id>, "<title>", because <cause>." for a call of
+   `film`, and "The demo of <id>, "<title>", failed in step <k> in the setup: <finding>."
+   for a report, with the title of the newest demo script of the scenario. Verify's entry
+   `capture-demos` has a return key to Build, so Qory Apiary returns the work item to Build
+   after this `changes-requested` and starts no `verify-a-ticket` on the commit. `implement-changes` reads each point of the verdict in
+   its next round, and a new run films the scenarios of the class `setup` again. A cause
+   that no change to the repository repairs ends with `run verdict escalate` and one
+   `run_again` point. For a call of `film`, the `text` of that point has the same form, and
+   its `fix` is the person's action: no browser or no ffmpeg in the dev container, ffmpeg
+   that runs out of time, a full disk, and a variable that the workspace lacks, which the
+   script finds when a `type` action has a `variable` with no value. A full disk or an
+   ffmpeg timeout gets one retry first, then the session escalates. A `preflight` that exits
+   1 has written its points to `points.json`, and the session uses them.
 6. Otherwise it records `passed`, also when a scenario failed with the class `product` or
    `script`: that failure is a fact of the `demo-evidence` that Verify reads.
 
@@ -1170,6 +1178,8 @@ same bytes, so a dropped wireframe counts as a change. The session pushes the ou
 the script exits with another status or cannot run, or when the type has no version. For a
 mockup it compares `screens.json` and every packed page, because the pack script writes the
 same bytes for the same pages. Explore copies and compares the proposal the same way.
+Verify has the one exception: it pushes `verification` with a `changes-requested` verdict
+even when the draft is the same, as step 6 of "The workflow of Verify" lists.
 An output with no new version is current: the time for questions and replies is then the
 largest `at` in `index.json`. A run alone that pushed nothing ends with "The <output> did
 not change, so the run pushed no new version.", and under Shape such an output is no stop.
@@ -3201,9 +3211,45 @@ that depth; the deepest schema needs 5 levels. The pointer escapes each key, as 
 Pointer does and then as JSON text does, so a line feed in a key shows as `\n`. The check
 of a schema throws for a keyword, or a form of a keyword, that it does not apply, such as
 a list of types as `type`.
-The approved demo scenarios are the version that `approved_version` in `index.json` is set
-to, when the store has that version, else the newest version. A push store has only the
-newest version of each type that the check reads.
+`demo check`, `demo write`, `film todo` and the check of `demo-script` in a session read one
+version of the demo scenarios, the newest version that a person accepted: the version that
+`approved_version` in `index.json` is set to, or a newer version whose `decision` is the
+`decision` of a criteria version above the approved one that a note links and that the
+check passes, as the target of the criteria counts it (see the next paragraph). No other
+version counts: not a version with no `decision`, as when Build proposes a scenario before
+a member answers, not a version with the `decision` of another note or of a criteria
+version at or below the approved one, and not a version that a person stored and no gate
+approved. So its scenarios get no demo script and no film. With no version that
+counts, the read has no scenario. When the store lacks that version, the read exits 3 with
+the pull, "Run `qory artifact pull demo-scenarios --version <N>`, then check again." When
+the store lacks a lock, the questions or the criteria version that the question rule reads
+for a newer version, it exits 3 with the pull of that lock, of the questions or of that
+criteria version. In the three verbs, each of these pull lines ends with "then run the verb
+again." In a run, the three verbs pull the index, then the questions, the locks and the
+criteria versions that a link needs, then that version of the demo scenarios, and read only
+a file that these pulls returned and that `index.json` lists. Two reads cannot tell which
+version a person accepted, and stay as they were: `end --offline` reads the base of the
+run, and a folder with no `index.json` its highest version folder.
+
+The push check of `demo-script` reads the version that `approved_version` is set to when the
+store has that version, else the newest version: a push store has only the newest version of
+each type that the check reads, and the check cannot pull. `demo write` records in the
+script, as `source.sha256`, the SHA-256 of the scenarios file that it read. When the
+approved version is not the newest version, which is all that the push check can tell from
+`index.json`, and `source.sha256` is the `sha256` that `index.json` lists for
+`demo-scenarios.md` of the approved version, the script passes with no compare against the
+scenarios: the check compares no title, Evidence line or step, and does not see whether the
+scenario exists or is removed, because the store has only the files of the newest version.
+It still checks the schema, the file name, the waits and the build ledger. This also holds
+when a person accepted the newest version by a link, which the push check cannot read. The
+check never reads `source.version`. A script with no `source.sha256`, or with another hash,
+such as the one of the newest version, is compared with the newest version. So when a newer
+version that does not count changes a scenario, a script of that scenario with no
+`source.sha256`, written from the approved version, does not pass the push until the newer
+version counts. The hash is a value of `index.json` that an agent can read, so it shows
+which version a script states, not who wrote the script. A pull writes a hidden character in
+a file as `<U+XXXX>`, so the hash of such a scenarios file differs from the one in
+`index.json`, and its scripts are compared with the newest version.
 
 `build-plan`, `verification`, `walkthrough` and `acceptance-lock` read one criteria version,
 the target: the approved version, or the newest version that a person stored after it (a
@@ -5150,9 +5196,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   timeout are red. Each call writes a record and the output of its commands to
   `.reports/runs/` of the artifact folder.
 - `demo check [<scenario>]`, `demo write <scenario>` and `demo run <scenario>`: the demo
-  scenarios of Shape and the demo scripts of Build, in `verbs/demo.cjs`. The three verbs
-  read the approved version of the demo scenarios, else the newest, as the push check of
-  `demo-script` does, and skip a removed scenario.
+  scenarios of Shape and the demo scripts of Build, in `verbs/demo.cjs`. `demo check`
+  and `demo write` read the newest version of the demo scenarios that a person accepted, as
+  the check of `demo-script` in a session does, and skip a removed scenario.
   - `demo check [<scenario>] [--inputs <path>] [--artifacts <folder>]` exits 1 with the fix
     "Add a module that writes demo scripts, such as browser-screens, then run another
     round." when a scenario exists and no skills folder of the composed harness
@@ -5215,8 +5261,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     regular file of at most 262144 bytes that is no link, and a JSON object with the lists
     `setup` and `steps`, one list of actions for each row of the scenario's table. It writes
     `.demo/<scenario>.json`, through a temporary file, with the title, the evidence line,
-    `source.version`, and the title and expected result of each step, which are the Action
-    and the What the viewer sees of the scenario word for word, so no agent types them. It
+    `source.version`, `source.sha256` (the SHA-256 of the scenarios file that it read), and
+    the title and expected result of each step, which are the Action and the What the
+    viewer sees of the scenario word for word, so no agent types them. It
     checks the result against `demo-script.schema.json`, which allows the actions open,
     click, type, press and wait and no other, and exits 1 with a finding for each fault, its
     place named by the actions file. A script that `demo write` builds passes the push check
@@ -5327,9 +5374,12 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   - `film frames <scenario>` writes `.film/<scenario>/frames/step-<N>-start.png` and
     `step-<N>-reached.png` from the film, for `demo-reviewer`.
   - `film todo` prints "To film: <ids>." and "To withdraw: <type> <id>, ....", and lists a
-    scenario whose evidence for this commit has the class `setup`. When the
-    store has no approved `demo-scenarios`, it exits 3 with "Pull the artifacts again." and
-    prints no list, so no artifact is withdrawn.
+    scenario whose evidence for this commit has the class `setup`. When no
+    version of `demo-scenarios` is one that a person accepted, as `demo check` reads them,
+    it exits 3 and prints no list, so no artifact is withdrawn. The first line is "End the
+    run, and film nothing: no version of the demo scenarios is accepted yet." when
+    `index.json` lists a version that counts, where a pull changes nothing, and "Pull the
+    artifacts again." when it lists none.
   - `film record <scenario> --review <file> [--media <N>]` or `film record <scenario> --class
     <class> --cause <text> [--step <N>]` writes `<scenario>.json`, the demo evidence, for
     the commit of the checkout and the newest demo script that counts. The first form reads
@@ -6643,16 +6693,19 @@ template that a software-factory workspace starts with. The file sets these keys
   `pull-request` and `build-report`, both required, and `questions`, `build-plan`,
   `acceptance-lock`, `build-ledger` and `demo-script`, which are optional. Verify has
   `shared_run: true`, so its workflows run as sessions of one run: `capture-demos`, when the
-  work item has `demo-scenarios`, then `verify-a-ticket`. When `verify-a-ticket` ends with
-  `changes-requested`, Qory Apiary moves the work item back to Build, at most 2 times. After
-  the third `changes-requested`, Qory Apiary escalates the work item to a member. The table
-  "The inputs and outputs of Verify" lists both. The list "The fast track in Build and
-  Verify" has the conditions of both stages. Release runs no workflow. Each stage but
-  Build ends with a gate at which a member approves the result. Build's gate has the kind
-  `none`: Qory Apiary records the stage's approval with no member after a clean review, or
-  with the member who accepts an escalation, and the draft pull request opens after that
-  approval. Each stage has a `description`: one paragraph of plain text, at most 500
-  characters, on what the stage does and what exists when it ends.
+  work item has `demo-scenarios`, then `verify-a-ticket`. Each of the two entries has the
+  return key `{stage: st_6ns22c4pav, limit: 2}`. When `capture-demos` ends with
+  `changes-requested`, after a setup fault, or `verify-a-ticket` does, Qory Apiary moves the
+  work item back to Build. Qory Apiary counts the returns of each entry apart, so each of
+  the two entries returns the work item at most 2 times. At the third `changes-requested`
+  of the same entry, Qory Apiary escalates the work item to a member. The table "The inputs
+  and outputs of Verify" lists the inputs and the outputs of the stage. The list "The fast
+  track in Build and Verify" has the conditions of both stages. Release runs no workflow.
+  Each stage but Build ends with a gate at which a member approves the result. Build's gate
+  has the kind `none`: Qory Apiary records the stage's approval with no member after a clean
+  review, or with the member who accepts an escalation, and the draft pull request opens
+  after that approval. Each stage has a `description`: one paragraph of plain text, at most
+  500 characters, on what the stage does and what exists when it ends.
 - `artifact_types`, an optional list of the artifact types that the template's workspaces
   use. `acceptance-criteria`, `verification`, `mockup`, `screenshot`, `demo-video`,
   `walkthrough`, `decision-record`, `proposal` and `questions` are standard types, each with
@@ -6709,16 +6762,19 @@ condition because Explore's gate offers it:
 - When no run stored a required output of Build, Qory Apiary runs another round of the
   last loop that no condition passes over: the loop of the track.
 - Request changes at Verify's gate returns the work item to Build's first entry, because
-  `verify-a-ticket` has a return key to Build, `{stage: st_6ns22c4pav, limit: 2}`. Qory
-  Apiary reads that key whatever the condition of the entry, and counts no return for
-  Request changes. Build then runs the loop of the small change from round 1, and
-  `make-a-small-change` reads the member's note.
+  `capture-demos` and `verify-a-ticket` each have a return key to Build,
+  `{stage: st_6ns22c4pav, limit: 2}`. Qory Apiary reads the first such key whatever the
+  condition of the entry, and counts no return for Request changes. Build then runs the
+  loop of the small change from round 1, and `make-a-small-change` reads the member's
+  note.
 - Verify's inputs `spec` and `acceptance-criteria` have `unless`, and so have the entry
   `verify-a-ticket` and the output `verification`. `capture-demos` has no track condition:
   it runs only with `demo-scenarios`, which Shape makes. So on a work item that passed over
   Shape, Verify runs no workflow, fails no check of an output, and waits at its gate for a
   member, who approves the change from the draft pull request. If a work item on the fast
-  track has demo scenarios, `capture-demos` runs, and the stage then waits at its gate.
+  track has demo scenarios, `capture-demos` runs and ends `passed` with nothing to film,
+  because no workflow of the fast track writes a demo script. The stage then waits at its
+  gate.
 
 `qory config` checks the file: each required key is set, the texts are within their
 limits, `exports.stacks` lists the stack, the stack declares every workflow of the

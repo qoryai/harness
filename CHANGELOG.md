@@ -791,8 +791,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `setup`. A scenario of the evidence `pictures` is filmed with `film <scenario> --film` when a
   step shows a change over time. A setup fault is retried once, then records failed
   `demo-evidence` of the class `setup` for each scenario with no evidence and ends the session
-  with `changes-requested`: Verify reads that evidence, and the matrix row of a criterion that
-  rests on it shows the scenario, the step, the class and the finding. A cause outside the
+  with `changes-requested` and the points to fix, after which the work item returns to
+  Build. A cause outside the
   repository ends with `escalate`, and the script marks each cause with a last line "Kind:
   outside" or "Kind: setup": a variable that the workspace lacks, a missing browser or ffmpeg,
   an ffmpeg that does not finish and a full disk are outside, and a sign-in that fails with
@@ -1956,6 +1956,46 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `demo check`, `demo write`, `film todo` and the check of `demo-script` in a session read
+  only a version of the demo scenarios that a person accepted: the approved version, or a
+  newer version whose `decision` is the `decision` of a criteria version above the approved
+  one whose link to a note passes. Before, they read the newest version when no version was
+  approved or the store lacked the approved one. A version that Build proposes before a
+  member answers has no link, so its scenarios get no demo script and no film. When the
+  store lacks the version, or a lock, the questions or the criteria version that the
+  question rule reads for the link, the read exits 3 with the pull. In a run, the three
+  verbs pull what they read. The push check of `demo-script` still reads the newest version
+  when its store lacks the approved one. See "Small workflows" in `docs/modules.md`.
+- `demo write` records in a demo script, as the optional `source.sha256`, the SHA-256 of the
+  scenarios file that it read. The push check of `demo-script` passes a script whose
+  `source.sha256` is the `sha256` that `index.json` lists for the approved version of the
+  demo scenarios, while a newer version is not the approved one. For such a script the push
+  check compares no title, Evidence line or step, and does not see whether the scenario
+  exists or is removed, because its store has only the files of the newest version. A script
+  with no hash, or with another hash, is compared with the newest version as before. See
+  "Small workflows" in `docs/modules.md`.
+- A setup fault in `capture-demos` returns the work item to Build with the points to fix.
+  Verify's entry `capture-demos` in the `process.yaml` of `software-factory` has the
+  return key `{stage: st_6ns22c4pav, limit: 2}`, the key of `verify-a-ticket`, and the
+  session ends with `run verdict changes-requested --points <folder>/points.json`. The
+  points are those that a failed `preflight` wrote, or one `run_again` point with the
+  scenario that failed, its title, the cause and what Build changes. Before, the session
+  recorded `changes-requested` with no point, `verify-a-ticket` ran on the same commit, and
+  Build read the cause only from the row of a criterion that rests on the scenario. An
+  outside cause still ends with `escalate`, and a run with nothing to film, or with a
+  scenario that failed with the class `product` or `script`, still ends `passed`. Qory
+  Apiary counts the returns of each entry apart, so Verify's description is "If a criterion
+  is not met, or a demo fails in the app's setup, the work item returns to Build, at most 2
+  times for each reason." Before, the description had only a criterion that is not met as
+  the reason, with at most 2 returns. The stand-in stage runner of the tests,
+  `scripts/stage-runner.cjs`, counts the returns of each entry apart too.
+- The point of an outside cause in `capture-demos` has the id of the scenario that failed
+  and its title in quotes, "The run could not film <id>, "<title>", because <cause>.", with
+  the title from the newest demo script of the scenario. Before, the text had the bare ids,
+  and `check points` exited 1 with "Quote the words of scenario-1 beside it in the text of
+  point 1." The line of a review that did not finish has the title too. The point of a setup
+  fault that a review finds is "The demo of <id>, "<title>", failed in step <k> in the
+  setup: <finding>.", because the film exists.
 - `plan-the-build` gives `step begin` the `acceptance-criteria.json` of the target version,
   `acceptance-criteria/main/v<T>/acceptance-criteria.json`, and passes its path to the code
   explorer and the planner. A criteria version that `triage-review` pushed for a member's
@@ -3010,6 +3050,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `workflow-verify-a-ticket` pushes `verification` after a `changes-requested` round even
+  when the draft has the same bytes as the newest version, because Build gets only the
+  verification that this run pushed. It is the one
+  exception to "Push only what changed".
 - `step begin` prints "Run git reset --keep <base>" with no full stop after the commit id.
   With the full stop, a rule that allows only `git reset --keep` with a full commit id
   denied the command as the session copied it.
