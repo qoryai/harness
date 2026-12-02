@@ -4,8 +4,8 @@
 // build ledger, .reports/build-ledger.json of the artifact folder, the check records of
 // .reports/runs/, the newest acceptance lock, which records that each check failed on the
 // start commit, open-findings.json beside the inputs.json of the session, with the open
-// findings of every stage, and the previous version of build-report.md for the rounds before
-// the latest.
+// findings of every stage, the newest feedback and questions, for the replies to the points of
+// feedback, and the previous version of build-report.md for the rounds before the latest.
 //
 // shortcut: no verb records the full suite, so the full-suite line is `unknown`; replace it
 // when a verb writes it.
@@ -26,7 +26,7 @@ const REPLACED = "an item that the report cannot contain; see the row's report i
 const UNREAD =
   "a list Left out: that the report cannot read; see the row's report in the ledger";
 // The text of a line of ## Replies that the check of the report rejects.
-const REPLY_REPLACED = "a reply that the report cannot contain; see the row's reply in the ledger";
+const REPLY_REPLACED = 'a reply that this report cannot show';
 // The most characters of the text of a line of ## Replies.
 const REPLY_TEXT = 500;
 // The line of ## Escalation that every escalation has, and the text of a line under its ###
@@ -239,8 +239,47 @@ module.exports = (lib) => {
       ledger, head, records: readRecords(context.root),
       checks: locked && Array.isArray(locked.checks) ? locked.checks.filter(isObject) : [],
       round: readRound(inputs, kinds), previous: previous ? previous.text : null,
-      machine: context.machine,
+      machine: context.machine, points: pointRows(context, ledger.steps),
     };
+  }
+
+  // The word of a criterion change that ended, by its output.
+  const CHANGED = { 'acceptance-criteria': 'criterion changed',
+    'demo-scenarios': 'scenario changed' };
+
+  // pointRows returns the rows of ## Replies for the points of the newest feedback, in its
+  // order, each { id, words, word, text }, with words of the point's quote. A fix is fixed, with
+  // the reply of its row fix:<id> of the highest pass when that row is done, else not built. A criterion change is criterion changed
+  // or scenario changed when it ended, as changeEnded of lib/amended.cjs reads it, else not
+  // changed. A question is answered when the newest questions have its question answered or
+  // decided, else not answered. Each row but fixed has the reply that the reply writer wrote
+  // for the point, else its change.
+  function pointRows(context, steps) {
+    const data = lib.storedFeedback(context);
+    if (!data.points.length) return [];
+    const newest = context.newest('questions', 'questions.json');
+    const questions = newest ? parseJson(newest.text, `questions version ${newest.number}`,
+      'questions').questions.filter(isObject) : [];
+    return data.points.filter(isObject).map((point) => {
+      const id = point.id;
+      const words = lib.wordsOf(String(point.quote || ''));
+      const text = [point.reply, point.change].find((one) => typeof one === 'string' && one) ||
+        '';
+      if (point.sort === 'fix') {
+        const top = steps.filter((row) => row.id === `fix:${point.id}`)
+          .reduce((most, row) => (!most || row.pass > most.pass ? row : most), null);
+        return top && top.state === 'done' && top.reply
+          ? { id, words, word: 'fixed', text: top.reply.reason }
+          : { id, words, word: 'not built', text };
+      }
+      if (point.sort === 'criterion-change') {
+        const ended = lib.changeEnded(context, point) && CHANGED[point.output];
+        return { id, words, word: ended || 'not changed', text };
+      }
+      const question = questions.find((one) => one.id === point.question);
+      const answered = Boolean(question) && ['answered', 'decided'].includes(question.state);
+      return { id, words, word: answered ? 'answered' : 'not answered', text };
+    });
   }
 
   // refused reports whether the check of the type build-report refuses text, a line of
@@ -252,14 +291,22 @@ module.exports = (lib) => {
     return count > 0;
   }
 
-  // repliesText returns the lines of ## Replies, one per row { id, word, text }, in the order
-  // of rows: `- <id>, <word>: <text>`, the text cut at 500 characters and replaced when the
-  // check of the report rejects it, or "None." with no row.
+  // repliesText returns the lines of ## Replies, one per row { id, words, word, text }, in the
+  // order of rows: `- <id>, <word>: <text>`, or `- <id>, "<words>", <word>: <text>` for a row
+  // with words, the text cut at 500 characters, or "None." with no row. When the check of the
+  // report rejects the line, the words are "…", because the words of a person can have a link
+  // or a path that the report cannot contain; when it still rejects the line, the text is
+  // replaced too.
   function repliesText(rows, machine) {
     if (!rows.length) return ['None.'];
-    return rows.map(({ id, word, text }) => {
-      const line = `- ${id}, ${word}: ${cut(plainText(text), REPLY_TEXT)}`;
-      return refused(line, machine) ? `- ${id}, ${word}: ${REPLY_REPLACED}` : line;
+    return rows.map(({ id, words, word, text }) => {
+      const head = (quoted) => (words === undefined ? id : `${id}, "${quoted}"`);
+      const reply = cut(plainText(text), REPLY_TEXT);
+      const line = `- ${head(words)}, ${word}: ${reply}`;
+      if (!refused(line, machine)) return line;
+      const plain = `- ${head('…')}, ${word}: ${reply}`;
+      return words !== undefined && !refused(plain, machine) ? plain
+        : `- ${head('…')}, ${word}: ${REPLY_REPLACED}`;
     });
   }
 
@@ -306,10 +353,12 @@ module.exports = (lib) => {
       : ['None.']]);
     out.push(['Review rounds', [
       ...(rounds.length ? rounds.flatMap((one) => [one.text, '']) : ['None.', '']), CLOSING]]);
-    // A done row of a fix of a finding has the builder's reply, which qory posts.
-    out.push(['Replies', repliesText(rows.filter((row) => row.state === 'done' && row.reply)
-      .map((row) => ({ id: row.id.replace(/^fix:/, ''), word: row.reply.kind,
-        text: row.reply.reason })), data.machine)]);
+    // A done row of a fix of a finding has the builder's reply, which qory posts. The points of
+    // feedback follow, each with the word of its end.
+    out.push(['Replies', repliesText([...rows.filter((row) => row.state === 'done' && row.reply &&
+      /^fix:f/.test(row.id)).map((row) => ({ id: row.id.replace(/^fix:/, ''),
+      word: row.reply.kind, text: row.reply.reason })), ...(data.points || [])],
+    data.machine)]);
     out.push(['Checks', [
       ...(checks.length ? [...table(['Check', 'Start', 'Head'], checks.map((check) => [
         `${check.criterion}: ${check.path}`, check.failed_with > 0 ? 'red' : 'unknown',

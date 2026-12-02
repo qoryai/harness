@@ -264,8 +264,8 @@ End with "The run stopped, because the checks still fail after 3 changes to <the
 
 `<the step>` is the planned change and its Change cell in quotes, such as `the planned
 change d-2, "Send the refund"`, for a deliverable, "the fix of a review finding" for a
-finding of the review, "the fix of a finding of Verify" for a finding of Verify, and "the
-fix from a member's feedback" for a feedback point.
+finding of the review, "the fix of a finding of Verify" for a finding of Verify, and `the fix
+of the feedback "<words>"` for a feedback point, with its line `Words of p<N>: <words>`.
 
 ## A stop on the build plan
 
@@ -366,10 +366,10 @@ ready for review: <k> planned changes built, <m> findings fixed, <d> disputed." 
 the steps `deliverable:` that this session ended done, and `<m>` and `<d>` the steps `fix:`
 that it ended done whose report has the line `Reply: fixed:` or `Reply: disputed:`. Write "1
 planned change" and "1 finding" for one. A step `fix:p<N>`, the fix of a feedback point,
-counts in neither `<m>` nor `<d>`. When this session ended such a step done, write ", <p>
-fixes from feedback built" before the full stop, with their number as `<p>`, such as "The
-change is ready for review: 0 planned changes built, 1 finding fixed, 0 disputed, 2 fixes
-from feedback built." Write "1 fix from feedback" for one. With no step of these kinds,
+counts in neither `<m>` nor `<d>`. When this session ended such a step done, write ", and
+<p> points of feedback fixed" before the full stop, with their number as `<p>`, such as "The
+change is ready for review: 0 planned changes built, 1 finding fixed, 0 disputed, and 2
+points of feedback fixed." Write "1 point of feedback fixed" for one. With no step of these kinds,
 end with "The change is ready for review: each planned change was built before this run, and
 no finding is open."
 
