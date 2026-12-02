@@ -8,6 +8,19 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Nine technology modules, one per tool: `typescript`, `react`, `nextjs`, `pnpm`, `vitest`,
+  `playwright`, `drizzle`, `postgresql` and `redis`. `qory.yaml` exports them, and the
+  `software` stack lists none of them: a repository lists the modules of its tools in its
+  `qory.yaml`. Each module ships role notes for its tool. `nextjs` also ships the reviewer
+  `nextjs-reviewer`, a member of `agents/reviewers`, with the skill `checking-nextjs`, and
+  `surface-rules.json`, which maps route handlers to `program-interface` and pages to
+  `browser-screens`. `typescript`, `nextjs` and `vitest` ship `check-commands.json` with
+  pnpm commands for `types`, `lint`, `build`, `serve`, `targeted` and `full`. See
+  "Technology modules" in `docs/modules.md` and "Add a technology module" in
+  `docs/extend.md`.
+- `scripts/check.sh` checks each `check-commands.json` of a module against its schema, and
+  runs `scripts/technology-modules.test.js`.
+
 - Build's stage in the `process.yaml` of `software-factory` lists the workflow
   `triage-review` first, as the one entry of a loop of 1 round. The entry has
   `when: {feedback: new}` and the loop has `unless: {track: fast-track}`, because an item of
