@@ -2,6 +2,7 @@ apiVersion: qory.dev/v1alpha1
 qory: ">=0.13.0"
 exports:
   stacks: [core, software, authoring]
-  modules: [core, software-factory, browser-screens, harness-authoring]
+  modules: [core, software-factory, browser-screens, harness-authoring, typescript, react,
+    nextjs, pnpm, vitest, playwright, drizzle, postgresql, redis]
 harness:
   extends: {path: ., stack: core}

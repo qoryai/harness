@@ -1,0 +1,4 @@
+[
+  {"kind": "types", "when": ["pnpm-lock.yaml"], "command": "pnpm exec tsc --noEmit"},
+  {"kind": "lint", "when": ["pnpm-lock.yaml", "eslint.config.*"], "command": "pnpm exec eslint ."}
+]

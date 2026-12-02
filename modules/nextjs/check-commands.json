@@ -1,0 +1,5 @@
+[
+  {"kind": "build", "when": ["pnpm-lock.yaml"], "command": "pnpm exec next build"},
+  {"kind": "serve", "when": ["pnpm-lock.yaml"], "command": "pnpm exec next dev",
+   "address": "http://localhost:3000"}
+]
