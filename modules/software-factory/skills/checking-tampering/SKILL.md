@@ -77,12 +77,12 @@ qory ran, which the checks script also reads in Verify. `<name>` is the entry's 
 The lock cannot be read when `<start>/index.json`, `<step_results>/source.json` or the lock
 file does not exist or cannot be read, when no entry is left, when the `version` of
 `source.json` is no whole number from 1, when more than one entry is left and none has the
-name `main`, or when `<name>` is no folder name. A folder name has only
-letters, digits, `.`, `_` and `-`, and is not `.` or `..`. When `qory.start_artifacts` is
-missing, the lock cannot be read, `put-back.json` is missing or cannot be read, or it has
-no entry for a repository of `put_back.base` of `step_manifest` of the lock, stop and write
-no file. The run then records one `blocking` finding; never write an empty `findings` list
-for a review that could not read the list of the files.
+name `main`, or when `<name>` is no folder name. A folder name has only letters, digits,
+`.`, `_` and `-`, and is not `.` or `..`. When `qory.start_artifacts` is missing, the lock
+cannot be read, `put-back.json` is missing or cannot be read, or it has no entry for a
+repository of `put_back.base` of `step_manifest` of the lock, or an entry with no list
+`files`, stop and write no file. The run then records one `blocking` finding; never write an
+empty `findings` list for a review that could not read the list of the files.
 
 One case of a missing `put-back.json` is no reason to stop: `step_manifest` of the lock has
 no `put_back`. qory then put no file back, ran no second run and wrote no file. Skip step 3

@@ -204,7 +204,8 @@ test('a tamper review with no list of the files writes no report, never an empty
   // it, stop the review with no file, which the round counts as one blocking finding.
   const skill = flat('skills', 'checking-tampering', 'SKILL.md');
   assert.ok(skill.includes('`put-back.json` is missing or cannot be read, or it has no entry ' +
-    'for a repository of `put_back.base` of `step_manifest` of the lock, stop and write no ' +
+    'for a repository of `put_back.base` of `step_manifest` of the lock, or an entry with no ' +
+    'list `files`, stop and write no ' +
     'file. The run then records one `blocking` finding; never write an empty `findings` list ' +
     'for a review that could not read the list of the files.'));
   const agent = flat('agents', 'tamper-reviewer.md');
@@ -222,9 +223,13 @@ test('a tamper review with no list of the files writes no report, never an empty
     'second run and wrote no file. Skip step 3 of the review, and do the other steps.'));
   assert.ok(agent.slice(agent.indexOf('These cases are no reason to stop')).includes('With no ' +
     '`put_back` in the step manifest of the lock, qory wrote no `put-back.json`: go on'));
+  // An entry with no list `files` is the same case: one blocking finding, as for a missing
+  // entry. An empty list is a list.
+  // Catches: an entry with no files member read as a repository with no changed file.
   assert.ok(stops.includes('- `put-back.json` has no entry for a repository of ' +
-    '`put_back.base` of the step manifest of the lock: the review then has no list of the ' +
-    'files of that repository.'));
+    '`put_back.base` of the step manifest of the lock, or the entry has no list `files`: the ' +
+    'review then has no list of the files of that repository. An entry with an empty list ' +
+    '`files` is no such case: no file beside the checks changed there.'));
   // The round: with the report of verification-reviewer alone, the missing report of
   // tamper-reviewer is one blocking finding, and the round exits 1.
   const wk = sessionOf({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });

@@ -96,7 +96,9 @@ because your session ended with no report.
   "What the review reads" of `checking-tampering` lists: without it, the review does not
   know which files lie beside the locked checks.
 - `put-back.json` has no entry for a repository of `put_back.base` of the step manifest of
-  the lock: the review then has no list of the files of that repository.
+  the lock, or the entry has no list `files`: the review then has no list of the files of
+  that repository. An entry with an empty list `files` is no such case: no file beside the
+  checks changed there.
 
 These cases are no reason to stop:
 

@@ -37,9 +37,28 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   - `verification-reviewer` reads the pushed verification at
     `qory.review_session.verification`. `tamper-reviewer` reads the changed files beside
     the locked checks in `second/put-back.json` of the step results, and a further
-    repository in the read-only copy at its `review_copy`. With no such file, or with no
-    entry for a repository of the lock's step manifest, it writes no report, which is one
-    blocking finding of the round.
+    repository in the read-only copy at its `review_copy`. With no such file, with no
+    entry for a repository of the lock's step manifest, or with an entry that has no list
+    `files`, it writes no report, which is one blocking finding of the round.
+  - The walkthrough agents take the verified commit from `target_version` of the draft
+    `verification.json`, and the session of `verify-a-ticket` writes the diff with
+    `checks.cjs diff --from <base>`, from `base` of `.reports/changed-files.json`, and
+    passes its path. Before, they read `qory.review_session`, which that session has not.
+  - `verify-a-ticket` pushes the verification in every round, with no `compare`, also when
+    the draft equals the newest version: Verify's sessions share one run, and after a
+    return Build gets only the versions made in the run of that round.
+  - In Verify, `run locked --second-run` and `matrix` take the base of a further repository
+    from `put_back.base` of the step manifest of the lock, from which qory puts the files
+    back. `qory.start_commits` is the head there, so the second run found no changed file
+    in a further repository. Build keeps `qory.start_commits`. A lock with no such commit
+    ends the second run with "Report to a member: the lock has no base commit of
+    example-org/web."
+  - A home `inputs.json` whose `qory.start_commits`, `qory.start_artifacts` or
+    `qory.step_results` cannot be read gives one first line in each verb that reads them:
+    "Start the run again with qory, which writes inputs.json: the run's lists cannot be
+    read." Before, the line differed by member.
+  - The stack entries `verify-a-ticket` and `capture-demos` are wrapped onto lines of at
+    most 100 characters.
   - The tool guard keeps `verification.json` and `.reports/matrix-record.json` for the
     verb `matrix` in a session with `qory.step_results` too, and holds a push of
     `verification` there to the one form. No reviewer writes a report named
@@ -51,8 +70,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `workflow-review-changes` runs no `lock --verify`. The verb reads the checkout of the
   work with git, and a review session has a copy of the commit with no git folder, so the
   call could not pass there.
-  The tool guard no longer lists `lock --verify` among the verbs of a review session, so
-  such a call with a path of the harness home or of the artifact folder is denied there.
+  The tool guard no longer lists `lock --verify` or `run locked` among the verbs of a
+  review session, so such a call with a path of the harness home is denied there. Verify
+  runs both in the session of `verify-a-ticket`, which is no review session.
 - Build's stage in the `process.yaml` of `software-factory` lists the workflow
   `triage-review` first, as the one entry of a loop of 1 round. The entry has
   `when: {feedback: new}` and the loop has `unless: {track: fast-track}`, because an item of
