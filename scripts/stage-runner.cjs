@@ -333,7 +333,14 @@ function runStage(stage, item, qory) {
       item.returns[stage.id] = returns + 1;
       return { runs, end: 'returned', stage: back };
     }
-    if (verdict === null && silent().includes(entry.workflow)) continue;
+    // An entry with judges: false and no verdict goes on only when a later entry of the
+    // sequence runs, as in Qory Apiary: with none, no workflow judges, and the run stops.
+    const later = sequence.slice(at + 1).some((one, more) => {
+      const place = at + 1 + more;
+      if (!holds(item, one, `${place}`)) return false;
+      return !one.loop || one.loop.body.some((part, j) => holds(item, part, `${place}.${j}`));
+    });
+    if (verdict === null && silent().includes(entry.workflow) && later) continue;
     if (verdict !== 'passed' && verdict !== 'changes-requested') {
       return { runs, end: 'escalated', cause: verdict === 'escalate' ? 'escalate' : 'run_stopped' };
     }

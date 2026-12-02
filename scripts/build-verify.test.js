@@ -1725,6 +1725,20 @@ test('Verify on a qory stub: the fast track runs no verification and waits at it
   // A workflow with no judges: false that records no verdict stops the run.
   assert.deepEqual(runStage(stage, workItem(types, 'standard'), () => ({ verdict: null })).cause,
     'run_stopped');
+  // An entry with judges: false goes on only when a later entry of the sequence runs, as in
+  // Qory Apiary. With no later entry, or with each later entry held back, no workflow judges
+  // and the run stops.
+  // Catches: a silent entry that ends the sequence as passed, with no verdict of the stage.
+  const silentAt = verify.sequence.findIndex((one) => one.workflow === 'verify-a-ticket');
+  const last = { ...verify, sequence: verify.sequence.slice(0, silentAt + 1) };
+  const alone = runStage(last, workItem(types, 'standard'), stub(['verification']));
+  assert.deepEqual([runsOf(alone).at(-1), alone.end, alone.cause],
+    ['verify-a-ticket', 'escalated', 'run_stopped']);
+  const held = { ...verify, sequence: [...last.sequence,
+    { workflow: 'review-verification', when: { track: 'fast-track' } }] };
+  const kept = runStage(held, workItem(types, 'standard'), stub(['verification']));
+  assert.deepEqual([runsOf(kept).at(-1), kept.end, kept.cause],
+    ['verify-a-ticket', 'escalated', 'run_stopped']);
   const third = runStage(stage, unmet, requested);
   assert.deepEqual([third.end, third.cause], ['escalated', 'return_limit']);
 });
