@@ -1157,6 +1157,121 @@ test('the guard denies the verb changes to an agent, and lets the main session r
     null);
 });
 
+// changeHome returns the home of rolesGuardHome with rows, and a module fake whose
+// change-commands.json has text, or the rows of a fake tool, fake-pm.
+function changeHome(rows = [], text) {
+  const home = rolesGuardHome(rows);
+  fs.mkdirSync(path.join(home.home, 'modules', 'fake'));
+  fs.writeFileSync(path.join(home.home, 'modules', 'fake', 'change-commands.json'), text ??
+    JSON.stringify([
+      { name: 'add', when: ['fake.lock'], command: 'fake-pm add',
+        arguments: { pattern: '[a-z-]+', max: 2 }, writes: ['manifest.json', 'fake.lock'] },
+      { name: 'generate', when: ['fake.lock'], command: 'fake-pm exec fake-gen generate',
+        writes: ['migrations/**'] },
+    ]));
+  return home;
+}
+
+const CHANGE_VERB = 'Leave checks.cjs command to the developer and the debugger.';
+
+test('the guard lets only the developer and the debugger run the verb command', () => {
+  const { call } = liftCase();
+  const verb = path.join(HOOKS, '..', 'skills', 'running-a-workflow', 'checks.cjs');
+  const home = changeHome();
+  const run = (agent, command = `node ${verb} command add left-pad --inputs in.json`,
+    where = home) => call(claude('Bash', { command }, agent), 'claude', {},
+    { script: where.script });
+  assert.equal(run('harness:software-developer'), null);
+  assert.equal(run('harness:software-debugger'), null);
+  for (const agent of [undefined, WRITER, 'harness:code-reviewer', 'software-developer']) {
+    firstLine(run(agent), CHANGE_VERB);
+  }
+  firstLine(run('harness:code-reviewer', `cd /tmp && node "${verb}" 'command' add x`),
+    CHANGE_VERB);
+  // The verb commands of the check commands is another verb.
+  assert.equal(run(undefined, `node ${verb} commands --inputs in.json`), null);
+  // roles.json binds the role to another agent: that agent runs the verb, and the default
+  // agent no longer does.
+  const bound = changeHome([{ role: 'developer', agent: 'typed-developer' }]);
+  assert.equal(run('harness:typed-developer', undefined, bound), null);
+  firstLine(run('harness:software-developer', undefined, bound), CHANGE_VERB);
+  assert.equal(run('harness:software-debugger', undefined, bound), null);
+  // A roles.json that cannot be read lets no agent run it.
+  const broken = rolesGuardHome([], '{');
+  fs.mkdirSync(path.join(broken.home, 'modules', 'fake'));
+  firstLine(run('harness:software-developer', undefined, broken), CHANGE_VERB);
+});
+
+test('on Codex the guard holds the verb command and the change rows the same way', () => {
+  const { call } = liftCase();
+  const verb = path.join(HOOKS, '..', 'skills', 'running-a-workflow', 'checks.cjs');
+  const home = changeHome();
+  fs.mkdirSync(path.join(home.home, 'codex', 'agents'), { recursive: true });
+  for (const name of ['software-developer', 'code-reviewer']) {
+    fs.writeFileSync(path.join(home.home, 'codex', 'agents', `${name}.toml`), '');
+  }
+  const run = (command, agent) => call(codex('Bash', { command }, agent), 'codex',
+    { QORY_HARNESS_HOME: home.home }, { script: home.script });
+  const verbCall = `node ${verb} command add left-pad --inputs in.json`;
+  assert.equal(run(verbCall, 'software-developer'), null);
+  for (const agent of [undefined, 'code-reviewer', 'software-debugger']) {
+    // software-debugger has no role file in this home, so the guard reads no name for it.
+    firstLine(run(verbCall, agent), CHANGE_VERB);
+  }
+  for (const agent of [undefined, 'software-developer']) {
+    firstLine(run('fake-pm add x', agent), 'Run checks.cjs command add in place of fake-pm add.');
+  }
+});
+
+test('the guard denies the command of a change row run directly, in every session', () => {
+  const { call } = liftCase();
+  const home = changeHome();
+  const run = (command, agent) => call(claude('Bash', { command }, agent), 'claude', {},
+    { script: home.script });
+  const ADD = 'Run checks.cjs command add in place of fake-pm add.';
+  for (const command of ['fake-pm add left-pad', 'fake-pm   add', '/opt/bin/fake-pm add x',
+    'env CI=1 fake-pm add x', 'FOO=1 fake-pm add x', 'cd sub && fake-pm add x',
+    "sh -c 'fake-pm add x'", '"fake-pm" add x', 'fake-run fake-pm add x',
+    'launcher exec /opt/fake-pm add x', 'fake-pm --dir web add x', 'time fake-pm -w add x',
+    'echo fake-pm add']) {
+    for (const agent of [undefined, 'harness:software-developer', WRITER]) {
+      firstLine(run(command, agent), ADD);
+    }
+  }
+  firstLine(run('fake-pm exec fake-gen generate --name x', 'harness:software-developer'),
+    'Run checks.cjs command generate in place of fake-pm exec fake-gen generate.');
+  // Other words of the tool, and the words of a row in another order, are no change command.
+  for (const command of ['fake-pm list', 'fake-pm exec fake-gen check', 'fake-pm',
+    'add fake-pm']) {
+    assert.equal(run(command, 'harness:software-developer'), null, command);
+  }
+  // With no module that offers change commands, nothing is denied by this rule.
+  assert.equal(call(claude('Bash', { command: 'fake-pm add x' }), 'claude', {},
+    { script: rolesGuardHome([]).script }), null);
+  // A change-commands.json that cannot be read denies the shell, with its fix, but a call that
+  // runs only checks.cjs, so that the session can still end.
+  const bad = changeHome([], '[');
+  const badRun = (command) => call(claude('Bash', { command }), 'claude', {},
+    { script: bad.script });
+  firstLine(badRun('ls'), 'Write change-commands.json as valid JSON.');
+  const checks = path.join(HOOKS, '..', 'skills', 'running-a-workflow', 'checks.cjs');
+  assert.equal(badRun(`node ${checks} report --inputs in.json`), null);
+  firstLine(badRun(`node ${checks} report --inputs in.json && ls`),
+    'Write change-commands.json as valid JSON.');
+});
+
+test('the guard denies a spelling of a change row that the row lists', () => {
+  const { call } = liftCase();
+  const home = changeHome([], JSON.stringify([{ name: 'add', when: ['fake.lock'],
+    command: 'fake-pm add', spellings: ['install', 'i'], writes: ['fake.lock'] }]));
+  const run = (command) => call(claude('Bash', { command }, 'harness:software-developer'),
+    'claude', {}, { script: home.script });
+  for (const command of ['fake-pm i x', 'fake-pm --silent install']) {
+    firstLine(run(command), 'Run checks.cjs command add in place of fake-pm add.');
+  }
+  assert.equal(run('fake-pm info x'), null);
+});
+
 test('the guard denies a write of the record by the writer', () => {
   const { dir, call } = liftCase();
   const record = path.join(dir, '.qory', 'build', 'changes.json');
@@ -6324,7 +6439,10 @@ test('the checks script runs each verb of Verify in a review session', () => {
     'notes tamper-reviewer', 'starts run-1 verify-a-ticket-1-tamper-reviewer 3',
     `notes code-reviewer --files ${folder}/.notes/changed-files.txt`,
     `panel --names code-reviewer,test-reviewer --files ${folder}/.notes/changed-files.txt`,
-    `notes code-reviewer --files ${folder}/.notes/code-reviewer-files.txt`];
+    `notes code-reviewer --files ${folder}/.notes/code-reviewer-files.txt`,
+    // review-changes lists the screen files of the change, with the input file of the home.
+    `screens --inputs ${inHome} --files ${folder}/.notes/changed-files.txt`,
+    `screens --inputs ${outside} --files ${folder}/.notes/changed-files.txt`];
   for (const verb of verbs) {
     assert.equal(review.call(bashAs(`node ${SESSION_CHECKS} ${verb}`)), null, verb);
   }

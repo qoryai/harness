@@ -135,8 +135,111 @@ test('the session starts only the developer and the submission writer, and recor
     'verdict command: the review session of the round comes next, and qory sends the verdict ' +
     'of the round after it.');
   assert.doesNotMatch(WORKFLOW, /run verdict|-reviewer|review-changes/);
-  // The skill has no escalation of the fast track, which a later change adds.
-  assert.doesNotMatch(WORKFLOW, /Switch to Standard|Not a fast-track change|## Escalation/);
+});
+
+// The names that the texts of an escalation take from process.yaml: the track of the fast
+// track, the other track, and the first stage that the other track runs.
+const template = require(path.join(SOFTWARE,
+  'skills/running-a-software-workflow/lib/template.cjs'));
+const named = (id) => `${id[0].toUpperCase()}${id.slice(1).replace(/-/g, ' ')}`;
+const FAST = named(require(path.join(SOFTWARE,
+  'skills/running-a-software-workflow/short-path.json')).track);
+const OTHER = named(template.trackIds().find((id) => named(id) !== FAST));
+const NEXT_STAGE = template.firstStage(template.trackIds().find((id) => named(id) !== FAST));
+const SWITCH = `Pick Switch to ${OTHER} to build this change on the ${OTHER} track`;
+const NOTE_FIX = `${SWITCH}.`;
+const KIND_FIX = (kind) => `${SWITCH}, because the ${FAST} is only for ${kind}.`;
+const AREA_FIX = `${SWITCH}, because a change to a sensitive area needs that track.`;
+const REVIEW_FIX = `Pick Switch to ${OTHER} so that ${NEXT_STAGE} writes a spec first: the ` +
+  `${FAST} is only for changes that keep what the product does.`;
+const CHOOSE = `Choose one: **Switch to ${OTHER}** to start ${NEXT_STAGE} or **Close** to end ` +
+  `the work item, under ${template.trackStage('fast-track')}; or **Run another round**, ` +
+  `under the note, to make the change on the ${FAST} again.`;
+const KIND_TEXT = (kind, changes) => `The change is not ${kind}: ${changes} of another kind, ` +
+  `listed under 'Why the change is not for the ${FAST}' in the build report.`;
+const AREA_TEXT = (area) => `The change touches ${area}, a sensitive area: the ${FAST} ` +
+  'changes no file in a sensitive area.';
+const CHECK_FIX = `Run another round to check the change again, or pick Switch to ${OTHER} ` +
+  `to build this change on the ${OTHER} track.`;
+
+test('the names of an escalation come from the tracks and the stages of the process', () => {
+  assert.deepEqual([FAST, OTHER, NEXT_STAGE], ['Fast track', 'Standard', 'Shape']);
+  assert.equal(template.trackStage('fast-track'), 'Build');
+  // A process with other names gives other words: no name is in the code.
+  const process = ['process:', '  tracks:', '    - id: full', '    - id: quick', '  stages:',
+    '    - id: st_1', '      name: Intake', '      gate: {kind: person, tracks: [full, quick]}',
+    '    - id: st_2', '      name: Design', '      unless: {track: quick}',
+    '    - id: st_3', '      name: Make', '      sequence:', '        - loop:',
+    '          when: {track: quick}', ''].join('\n');
+  assert.deepEqual(template.trackIds(process), ['full', 'quick']);
+  assert.equal(template.firstStage('full', process), 'Design');
+  assert.equal(template.firstStage('quick', process), 'Make');
+  assert.equal(template.trackStage('quick', process), 'Make');
+  assert.equal(template.trackStage('full', process), null);
+});
+
+test('a change that is not for the fast track goes to a member: the skill lists the three cases, the report and the points', () => {
+  const text = section(WORKFLOW, 'Escalation');
+  contains(text, 'in the first of these cases');
+  // The session reads no finding for the first case: the exit of the script decides.
+  contains(text, 'an open finding of step 3 of "The order of the run" that says that the ' +
+    'change is not for the track. Read no finding for it: after step 1 of "The step", with ' +
+    'any open finding, run step 2 of this section before any agent starts.');
+  contains(text, 'After "Replay small-change", run no such call, and go on with "The ' +
+    'submission".');
+  contains(text, 'With exit 0, a finding of the review says that the change can alter what ' +
+    'the product does. Start no agent and change no file. Run `step end small-change failed ' +
+    '--escalated finding`, then do steps 2 to 4 of this section: step 2 runs again after the ' +
+    '`step end`, so that `points.json` is the newest file.');
+  // A note of a member after that session asks for another try: the developer runs.
+  contains(text, 'With exit 1, leave this section, and go on with step 2 of "The step" and ' +
+    'the rest of the run. No open finding says so, or a member asked for another try: the ' +
+    'session went to a member for the finding, and the member then wrote a note that this ' +
+    'session has, with no finished change since;');
+  // The push is in the section, and it runs no report-build of "The submission".
+  contains(text, '`<qory> artifact push build-report <folder>/build-report.md`. When the ' +
+    'push exits with 4 or fails, run steps 2 and 3 of this section again, at most twice more.');
+  contains(text, 'Run no `report-build` without `--escalate` and none with `--drop` in this ' +
+    'section.');
+  assert.doesNotMatch(text, /step 4 of "The submission"/);
+  contains(text, 'A finding whose words break the rules of a point gives the third point ' +
+    'without them, ending "what the product does.":');
+  contains(text, 'a red `prove` of step 7 of "The step" with any other first line than ' +
+    '"Commit the change of the fast track"');
+  contains(text, 'a red `freeze` with none of the two lines that "A step that fails" lists');
+  inOrder(text, 'Run `step end small-change failed --report <file>`',
+    'Run `<skill folder>/checks.cjs report-build --fast --escalate --inputs <inputs>`',
+    'Run `<skill folder>/checks.cjs check build-report --inputs <inputs> <folder>/build-report.md`',
+    'End as "Points" of `running-a-workflow` lists');
+  contains(text, 'removes an earlier outbox file');
+  // The texts of the three points and each fix, with the names of the process.
+  contains(text, `"${KIND_TEXT('<kind>', '<n> of its changes are')}"`);
+  contains(text, `"The check of the change could not finish: <reason>." Its \`fix\` is ` +
+    `"${CHECK_FIX}"`);
+  contains(text, `"${KIND_FIX('<kind>')}"`);
+  contains(text, `"${AREA_TEXT('<area>')}"`);
+  contains(text, `"${AREA_FIX}"`);
+  contains(text, '"The review shows that the change can alter what the product does: <the ' +
+    'words of the finding>."');
+  contains(text, `"${REVIEW_FIX}"`);
+  // The steps of the run send each case there.
+  contains(section(WORKFLOW, 'The order of the run'), 'With an open finding, the first case ' +
+    'of "Escalation" decides in step 5 whether the developer starts.');
+  contains(section(WORKFLOW, 'The step'), 'Otherwise, with an open finding, do the first ' +
+    'case of "Escalation" before step 2.');
+  // The skill parses no line of a finding for the prefix.
+  assert.doesNotMatch(WORKFLOW, /after the last `\): `/);
+  // The cause of a red report-build of "The submission" is in the section.
+  contains(section(WORKFLOW, 'The submission'), 'Otherwise end as "A step that fails" lists, ' +
+    'without its `step end`, with the cause "the change did not pass the check of the Fast ' +
+    'track".');
+  contains(section(WORKFLOW, 'The step'), 'Any other `prove` that exits with 1 is red: the ' +
+    'change is not for the Fast track. Do "Escalation", and run no later call.');
+  contains(section(WORKFLOW, 'A step that fails'), 'is the proof inside it: do "Escalation" ' +
+    'in place of this section.');
+  // A note that asks for more than the track has a fix, and no other cause of a failed step.
+  contains(section(WORKFLOW, 'A step that fails'), 'Only the point of this clause has a ' +
+    `\`fix\`: "${NOTE_FIX}"`);
 });
 
 test('the session writes the short build report after the step, checks it and pushes it', () => {
@@ -684,7 +787,7 @@ test('a changed button label in a code file passes with the short report and the
 // running-a-workflow. It asserts that the points check and the end check pass, that escalate
 // runs once in this session, and that the session has no output file. Unless an earlier session
 // of w pushed a build report, it asserts that the work item has none.
-function failedEnd(w, call, written, cause, earlier = false) {
+function failedEnd(w, call, written, cause, earlier = false, fix = null) {
   const verdicts = () => logOf(w).filter((one) => one.startsWith('run verdict'));
   const before = verdicts().length;
   const failed = call('step', 'end', 'small-change', 'failed', '--report', written, '--attempt',
@@ -694,7 +797,7 @@ function failedEnd(w, call, written, cause, earlier = false) {
   contains(section(WORKFLOW, 'A step that fails'), `"${cause}"`);
   const points = path.join(w.artifacts, 'points.json');
   fs.writeFileSync(points, JSON.stringify([{ text: `The change did not finish, because ${cause}, ` +
-    'so the run pushed no build report.', action: 'run_again' }]));
+    'so the run pushed no build report.', action: 'run_again', ...(fix ? { fix } : {}) }]));
   const checked = call('check', 'points', points);
   assert.equal(checked.status, 0, checked.out + checked.err);
   const ended = call('end', w.artifacts, '--inputs', withOutput(w));
@@ -706,7 +809,58 @@ function failedEnd(w, call, written, cause, earlier = false) {
   assert.equal(fs.existsSync(path.join(w.store, 'build-report')), false);
 }
 
-test('a failed proof ends the session: no later check, no report, and one point', () => {
+// escalated does steps 2 to 4 of "Escalation" of the skill after step end failed: report-build
+// --fast --escalate writes the report and the one point, the report passes its check and is
+// pushed, the points check and the end check pass, and the run gets the verdict escalate once.
+// It asserts the point and that the session has no output file, and returns the report text.
+// For an open finding of a review, the skill first runs report-build before step end: with
+// running, the row of the session is still running, and escalated runs that call, ends the
+// row as failed, and then does the steps.
+function escalated(w, call, point, running = false) {
+  const verdicts = () => logOf(w).filter((one) => one.startsWith('run verdict'));
+  const before = verdicts().length;
+  const state = () => newest(w, 'build-ledger', 'build-ledger.json').steps.at(-1).state;
+  if (running) {
+    assert.equal(state(), 'running');
+    assert.equal(call('report-build', '--fast', '--escalate', ...I(w)).status, 0);
+    assert.equal(call('step', 'end', 'small-change', 'failed', '--escalated', 'finding')
+      .status, 0);
+  }
+  assert.equal(state(), 'failed');
+  const built = call('report-build', '--fast', '--escalate', ...I(w));
+  assert.equal(built.status, 0, built.out + built.err);
+  assert.match(built.lines.at(-1),
+    /^Wrote build-report\.md and points\.json for the case (review|area|check|kind)\.$/);
+  const points = path.join(w.artifacts, 'points.json');
+  assert.deepEqual(JSON.parse(read(points)), [{ text: point.text, action: 'run_again',
+    fix: point.fix }]);
+  const file = path.join(w.artifacts, 'build-report.md');
+  const checked = call('check', 'build-report', ...I(w), file);
+  assert.equal(checked.status, 0, checked.out + checked.err);
+  const pushed = qory(w, call, 'artifact', 'push', 'build-report', file);
+  assert.equal(pushed.status, 0, pushed.out + pushed.err);
+  const sound = call('check', 'points', points);
+  assert.equal(sound.status, 0, sound.out + sound.err);
+  const ended = call('end', w.artifacts, '--inputs', withOutput(w));
+  assert.equal(ended.status, 0, ended.out + ended.err);
+  assert.deepEqual(verdicts().slice(before), [`run verdict escalate --points ${points}`]);
+  assert.equal(fs.existsSync(path.join(call.outbox, 'pull-request', 'pull-request.json')), false);
+  const text = read(file);
+  // The member reads the pushed report: the newest version in the store.
+  assert.equal(read(w.store, 'build-report/main', `v${versions(w, 'build-report')}`,
+    'build-report.md'), text);
+  assert.ok(text.startsWith(`# Build report: not a ${FAST} change\n\n## Checks that the ` +
+    'change is '), text);
+  assert.ok(text.includes(`\n## Escalation\n\n${CHOOSE}\n${point.text}\nThe run sent no ` +
+    'draft to the destination.'), text);
+  assert.ok(text.includes(`\n### Why the change is not for the ${FAST}\n\n- `), text);
+  return text;
+}
+
+const RESULTS = (kind, area) => `| The change is ${TEXT_KIND} | ${kind} |\n` +
+  `| No changed file is in a sensitive area | ${area} |\n`;
+
+test('a changed code file is not of the kind: the session goes to a member with the report and one point', () => {
   const w = work();
   const call = session(w);
   assert.equal(begin(w, call).status, 0);
@@ -721,13 +875,327 @@ test('a failed proof ends the session: no later check, no report, and one point'
   // The scope check of qory's push stops the push of that commit too.
   const pushed = call('scope', '--plan', ...I(w), '--base', w.startCommit, '--artifacts', w.start);
   assert.equal(pushed.status, 1, pushed.out);
-  // report-build --fast would write no report for these commits either.
+  // report-build --fast would write no report for these commits, and an earlier session left
+  // an output file, which the escalation removes.
   fs.mkdirSync(path.join(w.artifacts, '.reports'), { recursive: true });
   fs.writeFileSync(path.join(w.artifacts, '.reports', 'submission.md'), SUBMISSION);
   const built = call('report-build', '--fast', ...I(w));
   assert.equal(built.status, 1, built.out);
   assert.match(built.lines.at(-1), /^Wrote no file: the proof of the kind has 1 finding\.$/);
-  failedEnd(w, call, written, 'the change did not pass the check of the Fast track');
+  fs.mkdirSync(path.join(call.outbox, 'pull-request'), { recursive: true });
+  fs.writeFileSync(path.join(call.outbox, 'pull-request', 'pull-request.json'), '{}');
+  assert.equal(call('step', 'end', 'small-change', 'failed', '--report', written, '--attempt',
+    DEVELOPER).status, 0);
+  // A finding of a review that is no longer open is no case: the point is that of the kind.
+  fs.writeFileSync(path.join(w.in, 'open-findings.json'), JSON.stringify({ round: 1,
+    findings: [{ ...PREFIX_FINDING, id: 'f1', stage: 'review', source: { kind: 'reviewer',
+      name: 'code-reviewer' }, state: 'fixed', disputed: false, replies: [] }] }));
+  const text = escalated(w, call, { text: KIND_TEXT(TEXT_KIND, '1 of its changes is'),
+    fix: KIND_FIX(TEXT_KIND) });
+  assert.ok(text.includes(RESULTS('failed', 'passed')), text);
+  // qory pushed no commit of this session, so the report names no commit of the branch.
+  assert.ok(text.includes('\nThe run sent no draft to the destination.\n'), text);
+  assert.match(text, /\n- .*"src\/orders\.js" matches no file pattern of that kind/);
+});
+
+test('a changed file in a sensitive area goes to a member as that case, also beside a file that is not of the kind', () => {
+  const w = work();
+  const call = session(w);
+  assert.equal(begin(w, call).status, 0);
+  const written = changed(w, call, [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')],
+    ['src/billing/total.js', 'exports.total = 1;\n'], ['src/orders.js', "exports.label = 'OK';\n"]]);
+  commitChange(w, 'Change the label "Go" to "OK"');
+  assert.deepEqual(checks(w, call).map(([verb, got]) => [verb, got.status]), [['prove', 1]]);
+  assert.equal(call('step', 'end', 'small-change', 'failed', '--report', written, '--attempt',
+    DEVELOPER).status, 0);
+  const text = escalated(w, call, { text: AREA_TEXT('billing'), fix: AREA_FIX });
+  assert.ok(text.includes(RESULTS('failed', 'failed')), text);
+  assert.match(text, /\n- "src\/billing\/total\.js" is in the sensitive area "billing" /);
+  assert.ok(text.includes('\nThe run sent no draft to the destination.\n'), text);
+});
+
+// prefixFinding writes open-findings.json of the inputs folder of w with the finding of a review
+// that the change is not for the track, as qory writes it in round, and returns its path.
+function prefixFinding(w, round = 1, point = PREFIX_FINDING.point) {
+  const open = path.join(w.in, 'open-findings.json');
+  fs.writeFileSync(open, JSON.stringify({ round, findings: [{ ...PREFIX_FINDING, point,
+    id: `f${round}`, stage: 'review', source: { kind: 'reviewer', name: 'code-reviewer' },
+    state: 'open', disputed: false, replies: [] }] }));
+  return open;
+}
+
+const REVIEW_POINT = { text: 'The review shows that the change can alter what the product ' +
+  'does: the check of an order compares the label that the change rewords.', fix: REVIEW_FIX };
+const SECOND = { ...REQUEST, id: 'gd_request2', note: 'Keep the check of an order as it is.',
+  at: '2026-11-30T12:00:00Z' };
+
+// asked does the first case of "Escalation" in a new session: step begin, then report-build
+// --fast --escalate before any agent starts. It returns the call of the session and the exit:
+// 0 sends the session to a member, 1 starts the developer.
+function asked(w, open) {
+  const call = laterSession(w);
+  const begun = begin(w, call, [open]);
+  assert.match(begun.lines.at(-1), /^Run small-change as pass /, begun.out);
+  const asks = call('report-build', '--fast', '--escalate', ...I(w));
+  if (asks.status === 1) {
+    assert.equal(asks.lines.at(-1), 'Wrote no file: the run has no cause for an escalation.');
+  }
+  return { call, exit: asks.status, out: asks.out };
+}
+
+// toMember is a session that goes to a member for the finding, and firstRound a work item
+// after round 1: a change that passed, the finding of its review, and that session.
+function toMember(w, open, point = REVIEW_POINT) {
+  const call = laterSession(w);
+  assert.match(begin(w, call, [open]).lines.at(-1), /^Run small-change as pass /);
+  return escalated(w, call, point, true);
+}
+
+function firstRound() {
+  const w = work();
+  const first = passes(w, TEXT_KIND, [['locales/en.json', EN('OK')],
+    ['locales/de.json', DE('OK')]], 'Change the label "Go" to "OK"');
+  const open = prefixFinding(w);
+  return { w, open, first };
+}
+
+// developerPass is the rest of a session after exit 1: the developer writes label to both
+// locale files and the session commits. It returns the report and the checks that ran.
+function developerPass(w, call, label) {
+  const written = changed(w, call, [['locales/en.json', EN(label)],
+    ['locales/de.json', DE(label)]]);
+  commitChange(w, `Change the label to ${label}`);
+  return { written, ran: checks(w, call).map(([verb, got]) => [verb, got.status]) };
+}
+
+const GREEN = [['prove', 0], ['run lint', 0], ['run build', 0], ['freeze small-change', 0]];
+const lastRow = (w) => newest(w, 'build-ledger', 'build-ledger.json').steps.at(-1);
+
+test('an open finding that the change is not for the fast track goes to a member before any developer start', () => {
+  const { w, open, first } = firstRound();
+  const call = laterSession(w);
+  assert.equal(call('findings', 'open', open).status, 1);
+  // The row of this session: a begin, and an end with no report and no start of an agent.
+  const begun = begin(w, call, [open]);
+  assert.match(begun.lines.at(-1), /^Run small-change as pass 2: /);
+  const text = escalated(w, call, REVIEW_POINT, true);
+  const row = lastRow(w);
+  assert.deepEqual([row.pass, row.state, row.attempts, row.escalated, row.notes],
+    [2, 'failed', [], 'finding', []]);
+  // The proof of round 1 passed, and qory pushed its commit: the report names it.
+  assert.ok(text.includes(RESULTS('passed', 'passed')), text);
+  assert.ok(text.includes("\nThe run sent no draft to the destination. Its commits are on the " +
+    `work item's branch; the last one is ${first.commit.slice(0, 12)}.\n`), text);
+  assert.ok(text.includes(`\n- Finding, src/orders.js line 1: ${PREFIX_FINDING.point}\n` +
+    `- Evidence: ${PREFIX_FINDING.proof}\n`), text);
+  // The session changed no file and made no commit.
+  assert.equal(git(w.repo, w.env, 'rev-parse', 'HEAD'), first.commit);
+  assert.equal(git(w.repo, w.env, 'status', '--porcelain', '--', '.', ':!.qory'), '');
+  assert.equal(versions(w, 'build-report'), 2);
+});
+
+test('another round with no new note goes to a member again, also when only the round of the findings file changed', () => {
+  const { w, open } = firstRound();
+  toMember(w, open);
+  // qory writes the round of the stage into the file, so the inputs of the pass differ.
+  const before = lastRow(w).inputs;
+  assert.equal(asked(w, prefixFinding(w, 2)).exit, 0);
+  assert.notEqual(lastRow(w).inputs, before);
+});
+
+test('a note of a member after the session that went to a member for a finding runs the developer again', () => {
+  const { w, open } = firstRound();
+  toMember(w, open);
+  const report = read(w.artifacts, 'build-report.md');
+  const points = read(w.artifacts, 'points.json');
+  // The member picks another round and writes a note: the finding is still open, and the
+  // session does not go to the member before the developer tried again.
+  writeNotes(w, [REQUEST]);
+  const { call, exit, out } = asked(w, open);
+  assert.equal(exit, 1, out);
+  assert.match(out, /or a member wrote a note after the pass that went to a member for it\./);
+  assert.deepEqual(lastRow(w).notes, [REQUEST.id]);
+  assert.equal(read(w.artifacts, 'build-report.md'), report);
+  assert.equal(read(w.artifacts, 'points.json'), points);
+  // The developer meets the note within the kind, and the checks judge the commit as usual.
+  const { written, ran } = developerPass(w, call, 'Okay');
+  assert.deepEqual(ran, GREEN);
+  assert.equal(call('step', 'end', 'small-change', 'done', '--report', written, '--attempt',
+    DEVELOPER).status, 0);
+  // The reviewer judges the round and writes the finding again. A change is done since the
+  // session that went to a member, so the same note asks for nothing more: the session goes
+  // to the member again, and its pass is now the newest one that did.
+  const again = prefixFinding(w, 2);
+  toMember(w, again);
+  assert.deepEqual([lastRow(w).escalated, lastRow(w).notes], ['finding', [REQUEST.id]]);
+  assert.equal(asked(w, prefixFinding(w, 3)).exit, 0);
+});
+
+test('after the reviewer wrote the finding again, a further note runs the developer again', () => {
+  const { w, open } = firstRound();
+  toMember(w, open);
+  writeNotes(w, [REQUEST]);
+  const one = asked(w, open);
+  assert.equal(one.exit, 1, one.out);
+  const { written, ran } = developerPass(w, one.call, 'Okay');
+  assert.deepEqual(ran, GREEN);
+  assert.equal(one.call('step', 'end', 'small-change', 'done', '--report', written, '--attempt',
+    DEVELOPER).status, 0);
+  const again = prefixFinding(w, 2);
+  toMember(w, again);
+  writeNotes(w, [REQUEST, SECOND]);
+  const two = asked(w, again);
+  assert.equal(two.exit, 1, two.out);
+});
+
+test('after such a note and a red lint check, the next session runs the developer, with a second note or none', () => {
+  const { w, open } = firstRound();
+  toMember(w, open);
+  writeNotes(w, [REQUEST]);
+  const one = asked(w, open);
+  assert.equal(one.exit, 1, one.out);
+  const red = developerPass(w, one.call, 'Okay FIXME');
+  assert.deepEqual(red.ran, [['prove', 0], ['run lint', 1]]);
+  assert.equal(one.call('step', 'end', 'small-change', 'failed', '--report', red.written,
+    '--attempt', DEVELOPER).status, 0);
+  // The pass before has an attempt and did not go to a member for the finding. With no second
+  // note, the note of the member still waits for a change that is done.
+  const two = asked(w, open);
+  assert.equal(two.exit, 1, two.out);
+  const still = developerPass(w, two.call, 'Okay then FIXME');
+  assert.deepEqual(still.ran, [['prove', 0], ['run lint', 1]]);
+  assert.equal(two.call('step', 'end', 'small-change', 'failed', '--report', still.written,
+    '--attempt', DEVELOPER).status, 0);
+  // With a second note, the developer runs too.
+  writeNotes(w, [REQUEST, SECOND]);
+  const three = asked(w, open);
+  assert.equal(three.exit, 1, three.out);
+});
+
+test('after such a note, a session that stopped before step end leaves a failed pass with no attempt, and the next one runs the developer', () => {
+  const { w, open } = firstRound();
+  toMember(w, open);
+  writeNotes(w, [REQUEST]);
+  const lost = asked(w, open);
+  assert.equal(lost.exit, 1, lost.out);
+  // The row of the lost session ends as resume ends it: failed, with no attempt.
+  assert.equal(lost.call('step', 'end', 'small-change', 'failed').status, 0);
+  assert.deepEqual([lastRow(w).state, lastRow(w).attempts, lastRow(w).escalated],
+    ['failed', [], undefined]);
+  const next = asked(w, open);
+  assert.equal(next.exit, 1, next.out);
+});
+
+test('after such a note, a commit that fails the proof goes to a member as that case, not as the finding', () => {
+  const { w, open } = firstRound();
+  toMember(w, open);
+  writeNotes(w, [REQUEST]);
+  const { call, exit } = asked(w, open);
+  assert.equal(exit, 1);
+  const written = changed(w, call, [['src/orders.js', "exports.label = 'Okay';\n"]]);
+  commitChange(w, 'Change the label to "Okay"');
+  assert.deepEqual(checks(w, call).map(([verb, got]) => [verb, got.status]), [['prove', 1]]);
+  assert.equal(call('step', 'end', 'small-change', 'failed', '--report', written, '--attempt',
+    DEVELOPER).status, 0);
+  escalated(w, call, { text: KIND_TEXT(TEXT_KIND, '1 of its changes is'),
+    fix: KIND_FIX(TEXT_KIND) });
+});
+
+test('an open finding that does not say so starts the developer: the exit of the script decides, not a line of the finding', () => {
+  const w = work();
+  passes(w, TEXT_KIND, [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]],
+    'Change the label "Go" to "OK"');
+  const other = asked(w, openFinding(w));
+  assert.equal(other.exit, 1, other.out);
+  assert.doesNotMatch(other.out, /a member wrote a note/);
+  // While the step runs, the proof is no case: the developer has not run yet.
+  assert.match(other.out, /The step is running, so the proof is no case yet\./);
+});
+
+test('a finding whose words break the rules of a point goes to a member with the sentence alone, and the report passes its check', () => {
+  // A point with "): " inside it, which a session cannot cut at the last "): ".
+  const { w } = firstRound();
+  const colon = toMember(w, prefixFinding(w, 1, 'Not a fast-track change: check(order): the ' +
+    'label is compared.'), { text: 'The review shows that the change can alter what the ' +
+    'product does: check(order): the label is compared.', fix: REVIEW_FIX });
+  assert.ok(colon.includes('- Finding, src/orders.js line 1: Not a fast-track change: ' +
+    'check(order): the label is compared.\n'), colon);
+  // A code span, bold, a link and a path of a machine: escalated runs check points and check
+  // build-report on what the script wrote.
+  const bare = { text: 'The review shows that the change can alter what the product does.',
+    fix: REVIEW_FIX };
+  for (const words of ['`check(order)` compares the label.', 'the check **compares** the label.',
+    'see [the check](https://example.com/check) of an order.',
+    'the check in /Users/sam/code/shop/server/check.js compares the label.',
+    'the label is compared. A second sentence says more.']) {
+    const marked = firstRound();
+    const open = path.join(marked.w.in, 'open-findings.json');
+    fs.writeFileSync(open, JSON.stringify({ round: 1, findings: [{ ...PREFIX_FINDING,
+      point: `Not a fast-track change: ${words}`, proof: `failing input: ${words}`, id: 'f1',
+      stage: 'review', source: { kind: 'reviewer', name: 'code-reviewer' }, state: 'open',
+      disputed: false, replies: [] }] }));
+    toMember(marked.w, open, bare);
+  }
+});
+
+test('a proof that could not finish goes to a member with that point, and not as a change of another kind', () => {
+  const w = work();
+  const call = session(w);
+  assert.equal(begin(w, call).status, 0);
+  const written = changed(w, call, [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]]);
+  // The proof reads at most 200 files of a change.
+  for (let n = 1; n < 200; n += 1) writeFile(w, `locales/more/l${n}.json`, EN('OK'));
+  commitChange(w, 'Change the label "Go" to "OK"');
+  const ran = checks(w, call);
+  assert.deepEqual(ran.map(([verb, got]) => [verb, got.status]), [['prove', 1]]);
+  assert.match(ran[0][1].lines[0], /^Propose the standard track: the change has too many files\./);
+  assert.equal(call('step', 'end', 'small-change', 'failed', '--report', written, '--attempt',
+    DEVELOPER).status, 0);
+  const text = escalated(w, call, { text: 'The check of the change could not finish: the ' +
+    'change has 201 files, and the check reads at most 200.', fix: CHECK_FIX });
+  // The proof checked neither the kind nor the areas, and the point does not say "is not".
+  assert.ok(text.includes(RESULTS('did not finish', 'did not finish')), text);
+  assert.doesNotMatch(text, /The change is not /);
+  assert.match(text, /\n- The change touches 201 files, and the fast track proves at most 200\.\n/);
+});
+
+test('a red freeze whose proof fails after a green prove goes to a member as a change that is not of the kind', () => {
+  const w = work();
+  const call = session(w);
+  assert.equal(begin(w, call).status, 0);
+  const written = changed(w, call, [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]]);
+  commitChange(w, 'Change the label "Go" to "OK"');
+  for (const verb of [['prove'], ['run', 'lint'], ['run', 'build']]) {
+    assert.equal(call(...verb, ...I(w)).status, 0, verb.join(' '));
+  }
+  // A commit after the green prove changes a code file, so the proof inside freeze fails.
+  writeFile(w, 'src/orders.js', "exports.label = 'OK';\n");
+  commitChange(w, 'Change the label in the code');
+  const frozen = call('freeze', 'small-change', ...I(w));
+  assert.equal(frozen.status, 1, frozen.out);
+  assert.notEqual(frozen.lines[0], 'Commit the change, then freeze again.');
+  assert.ok(frozen.lines.some((line) => /^Take "src\/orders\.js" out of the commits/.test(line)),
+    frozen.out);
+  assert.equal(call('step', 'end', 'small-change', 'failed', '--report', written, '--attempt',
+    DEVELOPER).status, 0);
+  const text = escalated(w, call, { text: KIND_TEXT(TEXT_KIND, '1 of its changes is'),
+    fix: KIND_FIX(TEXT_KIND) });
+  assert.ok(text.includes(RESULTS('failed', 'passed')), text);
+});
+
+test('with no case of an escalation, report-build --fast --escalate writes no file', () => {
+  const w = work();
+  const { call } = passes(w, TEXT_KIND, [['locales/en.json', EN('OK')],
+    ['locales/de.json', DE('OK')]], 'Change the label "Go" to "OK"');
+  const before = read(w.artifacts, 'build-report.md');
+  const built = call('report-build', '--fast', '--escalate', ...I(w));
+  assert.equal(built.status, 1, built.out + built.err);
+  assert.equal(built.lines.at(-1), 'Wrote no file: the run has no cause for an escalation.');
+  assert.equal(read(w.artifacts, 'build-report.md'), before);
+  assert.equal(fs.existsSync(path.join(w.artifacts, 'points.json')), false);
+  // --escalate comes only after --fast.
+  const wrong = call('report-build', '--escalate', ...I(w));
+  assert.equal(wrong.status, 2, wrong.out + wrong.err);
 });
 
 test('a red lint check ends the session after the proof passed', () => {
@@ -1030,7 +1498,9 @@ test('a note that asks for more than the kind fails the step before any change, 
   assert.equal(git(w.repo, w.env, 'status', '--porcelain', '--', '.', ':!.qory'), '');
   assert.equal(git(w.repo, w.env, 'rev-parse', 'HEAD'), first.commit);
   contains(section(WORKFLOW, 'The step'), 'ends the step as "A step that fails" lists');
-  failedEnd(w, call, written, 'your note asks for more than the Fast track allows', true);
+  // The point of this cause tells the member the step: the other track.
+  failedEnd(w, call, written, 'your note asks for more than the Fast track allows', true,
+    NOTE_FIX);
   assert.equal(versions(w, 'build-report'), 1);
 });
 

@@ -1,6 +1,6 @@
 ---
 name: running-checks
-description: Load before you run a check of code or a locked check, check the write scope of a step, freeze a step, read the diff of a change, probe a planted fault, prove the commits of a fast-track change, revert an attempt or check the dev container before the first demo of the app, in the main session of a Build or Verify workflow or in an agent that changes or reviews code. Contains the verbs run, scope, freeze, diff, probe, prove, revert-attempt and preflight of the checks script, when each runs, what counts as red, and the time limits.
+description: Load before you run a check of code or a locked check, check the write scope of a step, freeze a step, read the diff of a change, probe a planted fault, prove the commits of a fast-track change, revert an attempt, check the dev container before the first demo of the app, or add a package or generate a file with the change command of a module, in the main session of a Build or Verify workflow or in an agent that changes or reviews code. Contains the verbs run, scope, freeze, diff, probe, prove, revert-attempt, preflight and command of the checks script, when each runs, what counts as red, and the time limits.
 ---
 
 # Running checks
@@ -29,11 +29,13 @@ script as the section "Checks" of `running-a-workflow` describes, with these for
 <skill folder>/checks.cjs preflight [--inputs <path>] [--artifacts <folder>]
 <skill folder>/checks.cjs film <id> [--inputs <path>] [--artifacts <folder>]
 <skill folder>/checks.cjs demo run <id> [--inputs <path>] [--artifacts <folder>]
+<skill folder>/checks.cjs command <name> [<argument>...] --inputs <path>
 ```
 
 In a run, the prompt contains the path of the run's inputs, a file that ends in
 `/in/inputs.json`. Pass that path as `--inputs <path>` to each call of `run`, `scope`,
-`freeze`, `probe`, `preflight`, `film` and `demo run`. The script reads these from it:
+`freeze`, `probe`, `preflight`, `film`, `demo run` and `command`. The script reads these
+from it:
 
 - the time limits, when the file has them;
 - `qory.start_commits`, which `scope` and `freeze` use as the base, so that they check
@@ -362,6 +364,35 @@ stops after at most 570 s, and the call ends within 585 s. Run each call of `fil
 timeout of at least 600 s. The runner stops after at most 535 s, the stop of the runner takes
 at most 15 s, the encode of the film at most 35 s after a runner that used all its time
 (ffmpeg gets up to 90 s after a quick run), and the call ends within 585 s.
+
+## Change commands
+
+`command <name> [<argument>...] --inputs <path>` runs a change command that a module of the
+harness offers: a command that changes files of the checkout, such as the one that adds a
+package or the one that generates a migration. Only the developer and the debugger run it.
+Add a package or generate a file only with this verb: the tool guard denies the command of a
+module that a call runs directly, in every session.
+
+1. Give the name, such as `add`. A name that no module offers for the checkout exits 3, and
+   its first line lists the names that the modules offer.
+2. Give each argument as a separate word, such as a package name with its version. An
+   argument starts with no `-`, matches the pattern that the module sets, and a call gives
+   at most the number of arguments that the module sets. A command with no arguments takes
+   none. Another argument exits 2.
+3. Run the call with a tool timeout of at least 3600 s. The command runs in the top folder
+   of the checkout, with the proxy of the run, for at most the limit of `fast_checks`.
+
+The call is red, and exits 1, when the command exits other than 0, makes a commit, or
+changes a path that the module does not list for it. A changed path is a tracked file, or
+an untracked file that git does not ignore, whose content differs after the command. A path
+that git ignores, such as a folder of downloaded packages that `.gitignore` lists, counts as
+none. Undo the change to the path in the first line, or end the step as failed. When the
+second line says that the folder of that path may hold only downloaded files, and it does,
+report that git needs to ignore that folder.
+
+The paths that the command changes count for `scope` as any change of the step, so the Files
+of the step list them. In a session outside the wall of a run, the verb runs no command and
+exits 3. The record and the output are in `.reports/runs/`, as for `run`.
 
 ## Scope
 

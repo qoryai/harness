@@ -1,0 +1,260 @@
+// The change commands that the composed modules offer: the rows of change-commands.json at the
+// top of each module, in the form of schemas/change-commands.schema.json, read by moduleRows of
+// lib/check-commands.cjs. A row names a command that changes the files of a checkout, such as
+// the one that adds a package, with the arguments it takes and the paths it may change. The
+// verb command runs one row (verbs/command.cjs), and refused, which the tool guard calls
+// through the lock type, keeps every other way to run such a command closed:
+// - only the agents of the roles developer and debugger, as roles.json binds them, run the
+//   verb, and the main session runs it in no session;
+// - no call runs the command of a row directly, in any session: the guard looks for the
+//   program of each row among the words of each command of a shell call, as it reads them,
+//   followed by the other words of the row or of one of its spellings.
+// No code here names a tool: a new tool is a row of a module.
+'use strict';
+
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const git = require('./git.cjs');
+const secrets = require('./secrets.cjs');
+
+// The roles whose agents run the verb, each with the agent of the stack software, which a
+// roles.json without the role leaves in place.
+const ROLES = [['developer', 'software-developer'], ['debugger', 'software-debugger']];
+
+// The word of the verb in a shell command, as acceptance-lock reads the verb changes.
+// shortcut: this reads the text of the command, so a command that builds the verb from parts
+// is not found; replace it when the verb itself can tell the agent that called it.
+const VERB = /checks\.cjs["']?\s+["']?command(?![\w-])/;
+
+// The bytes that fingerprint reads at a time.
+const CHUNK = 1024 * 1024;
+// The most characters of the first line of a finding: the fix.
+const LINE = 100;
+
+// The fix of a failed git call of the verb.
+const FIX = 'Run the verb in the checkout of the work';
+
+module.exports = (lib) => {
+  const { Missing, CHANGE_FILE, applies, cut, globs, moduleRows, plural, quote } = lib;
+  const { agentOf, homeOf } = require('./roles.cjs')(lib);
+
+  // changeRows returns { name, rows } of each module with a change-commands.json.
+  const changeRows = (plugin) => moduleRows(plugin, CHANGE_FILE);
+
+  // fit returns make(text), with text cut so that the first line keeps at most LINE
+  // characters, and text keeps 8 characters at least.
+  function fit(text, make) {
+    const whole = make(text);
+    const over = [...whole.split('\n')[0]].length - LINE;
+    return over > 0 ? make(cut(text, Math.max(8, [...text].length - over))) : whole;
+  }
+
+  // twoModules returns the first line of a name that two modules offer, a and b, cut to fit.
+  const twoModules = (a, b, name) => fit(`${a} and ${b}`, (both) =>
+    `Report to a member: ${both} both offer command ${name}.`);
+
+  // rowFor returns the rows of name for files, the paths of the checkout: { found } with the
+  // { module, row } of the one module that offers it, the first row of the module whose when
+  // applies, or { offered } with the names that the modules offer for files when no module
+  // offers name, or { modules } with the names of the modules when two or more offer it.
+  function rowFor(modules, files, name) {
+    const matching = [];
+    const offered = new Set();
+    for (const { name: module, rows } of modules) {
+      const fits = rows.filter((row) => applies(row, files));
+      for (const row of fits) offered.add(row.name);
+      const row = fits.find((one) => one.name === name);
+      if (row) matching.push({ module, row });
+    }
+    if (matching.length === 1) return { found: matching[0] };
+    if (matching.length > 1) return { modules: matching.map((one) => one.module) };
+    return { offered: [...offered].sort() };
+  }
+
+  // argumentProblem returns the finding, fix first, of args against the row of module, or
+  // null. Each argument matches the pattern of the row whole; one that starts with - never
+  // reaches here, as the check of the arguments of the verb stops it first. A pattern that is
+  // no regular expression is a fault of the module.
+  function argumentProblem({ module, row }, args, values) {
+    const where = `The row is in modules/${module}/${CHANGE_FILE}.`;
+    if (!row.arguments) {
+      return args.length ? `Give command ${row.name} no argument: its row takes none.\n${where}`
+        : null;
+    }
+    if (args.length > row.arguments.max) {
+      return `Give command ${row.name} at most ${plural(row.arguments.max, 'argument')}.\n` +
+        `The call has ${args.length}.`;
+    }
+    let pattern;
+    try {
+      pattern = new RegExp(`^(?:${row.arguments.pattern})$`, 'u');
+    } catch {
+      return `Fix the pattern of command ${row.name}: it is no regular expression.\n${where}`;
+    }
+    const bad = args.find((one) => !pattern.test(one));
+    return bad === undefined ? null : `Give command ${row.name} arguments that match the ` +
+      `pattern of its row.\n${quote(secrets.shown(bad, values))} does not match ` +
+      `${quote(row.arguments.pattern)}. ${where}`;
+  }
+
+  // fingerprint returns the words that change when the file of full changes: the SHA-256 of
+  // its bytes, the target of a link, the mode of another entry, or gone.
+  function fingerprint(full) {
+    let stat;
+    try {
+      stat = fs.lstatSync(full);
+    } catch {
+      return 'gone';
+    }
+    if (stat.isSymbolicLink()) return `link ${fs.readlinkSync(full)}`;
+    if (!stat.isFile()) return `mode ${stat.mode}`;
+    const hash = crypto.createHash('sha256');
+    const buffer = Buffer.alloc(CHUNK);
+    let fd;
+    try {
+      fd = fs.openSync(full, 'r');
+      for (let got = fs.readSync(fd, buffer); got > 0; got = fs.readSync(fd, buffer)) {
+        hash.update(buffer.subarray(0, got));
+      }
+    } catch {
+      return 'unread';
+    } finally {
+      if (fd !== undefined) fs.closeSync(fd);
+    }
+    return `file ${hash.digest('hex')}`;
+  }
+
+  // snapshot returns { prints, tracked } of the checkout of top: prints is a Map of each path
+  // that counts for the verb to its fingerprint, each tracked file and each untracked file
+  // that git does not ignore, as git ls-files lists them, but those under .qory, which qory
+  // leaves out of every commit; tracked is the Set of the tracked ones.
+  // shortcut: it reads every such file before and after the command; read the stat data
+  // first when a checkout is too large for that.
+  function snapshot(top, env) {
+    const list = (args) => git.names(git.ok(Missing, top, ['ls-files', ...args, '-z'], FIX,
+      { env, raw: true, maxBuffer: git.MAX_LIST })).map((one) => one.text)
+      .filter((text) => text && !git.isQory(text));
+    const tracked = new Set(list(['--cached']));
+    const prints = new Map();
+    for (const text of [...tracked, ...list(['--others', '--exclude-standard'])]) {
+      if (!prints.has(text)) prints.set(text, fingerprint(path.join(top, text)));
+    }
+    return { prints, tracked };
+  }
+
+  // changedPaths returns each path whose fingerprint differs between before and after, in
+  // the order of its name: a new path, a changed one and a removed one.
+  const changedPaths = (before, after) => [...new Set([...before.keys(), ...after.keys()])]
+    .filter((file) => before.get(file) !== after.get(file)).sort();
+
+  // outsideFinding returns the finding, fix first, of the paths of changed that no glob of
+  // writes of row matches, or null. tracked is the Set of the tracked paths after the command.
+  // The fix is always to undo the change to the first such path, as a generated file outside
+  // writes, such as a migration, is a change to undo. When that path is untracked, in a
+  // folder at the top of the checkout with no tracked file, the second line adds the case of
+  // a folder of downloaded files, such as packages, that git should ignore.
+  function outsideFinding(row, changed, tracked, values) {
+    const writes = globs.compileGlobs(row.writes);
+    const outside = changed.filter((file) => !globs.matchesAny(writes, file));
+    if (!outside.length) return null;
+    const shown = (file) => secrets.shown(file, values);
+    const allowed = `Command ${row.name} may change only ${cut(row.writes.join(', '), 120)}. ` +
+      `It changed ${plural(outside.length, 'path')} outside them.`;
+    const first = outside[0];
+    const folder = first.includes('/') ? first.split('/')[0] : null;
+    const under = (file) => file.startsWith(`${folder}/`);
+    let more = allowed;
+    if (folder !== null && !tracked.has(first) && ![...tracked].some(under)) {
+      const count = outside.filter(under).length;
+      more = `When ${cut(shown(folder), 60)}/ holds only downloaded files, make git ignore ` +
+        `it in place of the undo: it has no tracked file, and git ignores none of the ` +
+        `${plural(count, 'file')} that the command wrote there.\n${allowed}`;
+    }
+    return fit(shown(first), (name) => `Undo the change to ${name}: command ${row.name} may ` +
+      `not change it.\n${more}`);
+  }
+
+  // wordsOf returns the words of text, split at white space.
+  const wordsOf = (text) => text.trim().split(/\s+/);
+
+  // follows returns true when the words of list appear in words in their order from from on,
+  // with any words between them, such as options and their values.
+  function follows(words, from, list) {
+    let at = from;
+    for (const word of list) {
+      at = words.indexOf(word, at);
+      if (at < 0) return false;
+      at += 1;
+    }
+    return true;
+  }
+
+  // runsRow returns true when words, the words of one command as the guard reads them, run
+  // row: a word with the base name of the program of the row, anywhere, so also after a
+  // program that starts another or a path, followed by the other words of the row or of one
+  // of its spellings.
+  function runsRow(words, row) {
+    const [program, ...rest] = wordsOf(row.command);
+    const name = path.basename(program);
+    const lists = [rest, ...(row.spellings || []).map(wordsOf)];
+    return words.some((word, at) => path.basename(word) === name &&
+      lists.some((list) => follows(words, at + 1, list)));
+  }
+
+  // checksOnly returns true when each command of calls, the words of the commands of a shell
+  // call, runs checks.cjs: as the program, or as the first argument of its program.
+  const checksOnly = (calls) => calls.length > 0 && calls.every((list) => {
+    const at = list.findIndex((word) => path.basename(word) === 'checks.cjs');
+    return at === 0 || at === 1;
+  });
+
+  // refused returns the start of the deny of the tool guard for a shell command, else null:
+  // command is its text, main is true for the main session, agent the name of the agent of the
+  // call, or null when the guard reads none, io the io of the lock reader, and words a
+  // function that returns the words of each command of the call as the guard reads them. A
+  // roles.json that cannot be read denies the verb. Change commands that cannot be read deny
+  // each call but one that runs only checks.cjs, so that the session can still end.
+  function refused({ command, main, agent, io, words }) {
+    if (VERB.test(String(command))) {
+      let allowed = false;
+      try {
+        const home = homeOf(io().plugin);
+        allowed = !main && agent !== null &&
+          ROLES.some(([role, fallback]) => agentOf(home, role, fallback) === agent);
+      } catch {
+        allowed = false;
+      }
+      if (!allowed) {
+        return 'Leave checks.cjs command to the developer and the debugger.\nOnly the agents ' +
+          'of those roles change files with the commands of the modules. ';
+      }
+    }
+    let modules;
+    try {
+      modules = changeRows(io().plugin);
+    } catch (error) {
+      if (checksOnly(words())) return null;
+      if (!(error instanceof Missing)) {
+        return 'Report to a member: the change commands of the modules cannot be read.\n' +
+          'The guard denies each shell command until they can. ';
+      }
+      return `${cut(error.message.split('\n')[0], LINE)}\nThe guard reads the change ` +
+        'commands of the modules from that file. ';
+    }
+    const rows = modules.flatMap((one) => one.rows);
+    if (!rows.length) return null;
+    const calls = words();
+    for (const row of rows) {
+      if (calls.some((list) => runsRow(list, row))) {
+        return fit(row.command, (shown) => `Run checks.cjs command ${row.name} in place of ` +
+          `${shown}.\nOnly that verb runs the change commands of the modules. `);
+      }
+    }
+    return null;
+  }
+
+  return { changeRows, rowFor, argumentProblem, snapshot, changedPaths, outsideFinding,
+    twoModules, changeRefused: refused };
+};

@@ -381,11 +381,35 @@ module.exports = (lib) => {
   // push has only the newest version of each type that the check reads, so there the approved
   // version is read only when it is the newest. The store that qory artifact pull fills has the
   // approved version of each input of the stage.
-  function approved(context, type, file) {
-    const number = context.offline ? null : approvedNumber(context, type);
-    const found = number === null ? null
-      : path.join(context.store, type, 'main', `v${number}`, file);
-    if (!found || !fs.existsSync(found)) return context.newest(type, file);
+  // With accepted, it reads only a version that a person accepted, the one of acceptedNumber,
+  // and never another: null when there is none, and exit 3 with the pull when the store lacks
+  // that version, no pull returned it (context.pulled), or a version above it is linked to an
+  // answer that the store cannot read. Two contexts read as without accepted, because neither
+  // can tell which version a person accepted: end --offline reads the base of the run, and a
+  // folder with no index.json its highest version folder. again is the step after the pull in
+  // that line, "check" by default, or for a verb "run the verb".
+  function approved(context, type, file, { accepted = false, again = 'check' } = {}) {
+    if (!accepted || context.offline || !context.index) {
+      const number = context.offline ? null : approvedNumber(context, type);
+      const found = number === null ? null
+        : path.join(context.store, type, 'main', `v${number}`, file);
+      if (!found || !fs.existsSync(found)) return context.newest(type, file);
+      return { number, text: readFile(found, `${type} version ${number}`).replace(/\r\n?/g, '\n') };
+    }
+    const { number, pull } = acceptedNumber(context, type);
+    if (pull !== null) {
+      throw new Missing(`Run \`qory artifact pull ${pull.command}\`, then ${again} again.`,
+        [`Without it, the answer that ${type} version ${num(pull.version)} is linked to ` +
+          'cannot be read.']);
+    }
+    if (number === null) return null;
+    const found = path.join(context.store, type, 'main', `v${number}`, file);
+    if (!context.has(type, 'main', number) || !context.listed(type, 'main', number, file) ||
+      !fs.existsSync(found)) {
+      throw new Missing(`Run \`qory artifact pull ${type} --version ${number}\`, then ${again} ` +
+        'again.', [`The store lacks ${type} version ${num(number)}, the newest version that a ` +
+        'person accepted.']);
+    }
     return { number, text: readFile(found, `${type} version ${number}`).replace(/\r\n?/g, '\n') };
   }
 
@@ -605,6 +629,17 @@ module.exports = (lib) => {
   // lock passed the question rule when it was pushed, and a push store has the newest lock
   // only, not the lock before the version that the rule compares.
   function criteriaTarget(context, words) {
+    const found = criteriaCounted(context, words);
+    return found === null ? null
+      : Math.max(found.approved, ...found.versions.map((one) => one.number));
+  }
+
+  // criteriaCounted returns { approved, versions, locks } of the criteria, as criteriaTarget
+  // counts them, or null with no approved version: approved is the number of the approved
+  // version, versions the entries of index.json that a person stored or whose link passed, and
+  // locks those of liveLocks. It is the one reader of a link: criteriaTarget takes the highest
+  // number, and acceptedNumber the `decision` of each version whose link passed.
+  function criteriaCounted(context, words) {
     const versions = versionsOf(context.index, 'acceptance-criteria');
     if (new Set(versions.map((one) => one.number)).size !== versions.length) {
       throw pullAgain(words);
@@ -627,8 +662,44 @@ module.exports = (lib) => {
       return linkProblem(context, version, last, since) === null;
     };
     const counted = countedOf(context, 'acceptance-criteria')
-      .filter((one) => byPerson(one) || (linked(one) && opens(one))).map((one) => one.number);
-    return Math.max(approvedVersion, ...counted);
+      .filter((one) => byPerson(one) || (linked(one) && opens(one)));
+    return { approved: approvedVersion, versions: counted, locks };
+  }
+
+  // acceptedNumber returns { number, pull } of type, a type whose versions follow the
+  // criteria, such as the demo scenarios. number is the newest version that a person accepted,
+  // or null for none: the approved version, or a newer version that counts and whose
+  // `decision` is the `decision` of a criteria version above the approved one that no person
+  // stored and whose link passed in criteriaCounted. A link to any other note counts for
+  // nothing, and so does a version that a person stored and no gate approved. A criteria
+  // version at or below the approved one passes no link on, as criteriaReads lists no read
+  // for it. pull is null, or { version, command } when a version above number has the
+  // `decision` of such a criteria version whose link did not pass because the store lacks
+  // what the question rule reads: command is the pull of bound, or outside a push the pull of
+  // the criteria version when the store lacks its file, for which bound gives no pull.
+  function acceptedNumber(context, type) {
+    const base = approvedNumber(context, type);
+    const criteria = criteriaCounted(context, `the ${type.replace(/-/g, ' ')}`);
+    const above = (one) => one.number > criteria.approved && !byPerson(one);
+    const passed = new Set((criteria ? criteria.versions : []).filter(above)
+      .map((one) => one.decision));
+    const newer = countedOf(context, type).filter((one) => linked(one) && !byPerson(one) &&
+      one.number > (base ?? 0));
+    const number = Math.max(base ?? 0, ...newer.filter((one) => passed.has(one.decision))
+      .map((one) => one.number)) || null;
+    let pull = null;
+    for (const one of newer.filter((each) => each.number > (number ?? 0))) {
+      const entry = criteria === null ? null : countedOf(context, 'acceptance-criteria')
+        .find((each) => each.decision === one.decision && linked(each) && above(each) &&
+          ANSWER.test(each.decision) && !Number.isNaN(timeOf(each.at)));
+      const lacks = entry
+        ? bound(context, entry, lockBefore(context, criteria.locks, entry).last) : null;
+      const command = lacks === null ? null : (lacks.command ?? (context.mode !== 'push' &&
+        criteriaFile(context, entry.number) === null
+        ? `acceptance-criteria --version ${entry.number}` : null));
+      if (command !== null) pull = { version: one.number, command };
+    }
+    return { number, pull };
   }
 
   // criteriaReads returns { questions, locks, criteria }: what criteriaTarget reads of the store
@@ -929,7 +1000,7 @@ module.exports = (lib) => {
     newestNamed, scenarioFile, sectionTitles,
     inOrder, sectionTable, commitLine, verifiedCommit, approvedNumber, approved, num, byPerson,
     versionsOf, countedOf, timeOf, linked, criterionHash, criterionHashes, CRITERIA_HASHES,
-    hashOf, liveLocks, pullAgain, criteriaTarget, criteriaReads, criteriaFile,
+    hashOf, liveLocks, pullAgain, criteriaTarget, criteriaReads, criteriaFile, acceptedNumber,
     newestCriteria, askAbove, noCriteria, linkProblem, lockDoc,
     pullCriteria, criterionList, criterionWords, wrongWords, wrongQuotes, liveIn, criteriaDiff,
     liveCriteria,

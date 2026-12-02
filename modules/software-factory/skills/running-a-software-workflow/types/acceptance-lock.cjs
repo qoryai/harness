@@ -27,6 +27,7 @@ module.exports = (lib) => {
   } = lib;
   const { agentOf, homeOf } = require('../lib/roles.cjs')(lib);
   const starts = require('../lib/start.cjs')(lib);
+  const { changeRefused } = require('../lib/change-commands.cjs')(lib);
 
   const FILE = 'acceptance-lock.json';
 
@@ -872,13 +873,16 @@ module.exports = (lib) => {
   // is not found; replace it when the verb itself exits 3 for a call from an agent.
   const CHANGES_VERB = /checks\.cjs["']?\s+["']?changes(?![\w-])/;
 
-  // refused returns the start of the reason that the guard gives for a shell command of an
-  // agent that runs the verb changes, which only the main session runs, else null.
-  function refused({ command }) {
-    return CHANGES_VERB.test(String(command))
-      ? 'Run checks.cjs changes in the main session, not in an agent.\n' +
-        'The verb writes .qory/build/changes.json, which the check of a build plan reads. '
-      : null;
+  // refused returns the start of the reason that the guard gives for a shell command, else
+  // null: for an agent that runs the verb changes, which only the main session runs, and for a
+  // call that changeRefused of lib/change-commands.cjs denies. The guard passes main, true for
+  // the main session, and the agent, io and words that changeRefused reads.
+  function refused(call) {
+    if (!call.main && CHANGES_VERB.test(String(call.command))) {
+      return 'Run checks.cjs changes in the main session, not in an agent.\n' +
+        'The verb writes .qory/build/changes.json, which the check of a build plan reads. ';
+    }
+    return changeRefused(call);
   }
 
   return {
