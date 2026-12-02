@@ -279,13 +279,35 @@ classname and name, passes alone, the run is green, and a line shows the file to
 no rerun takes place, a line shows the reason. A lint, types or build kind whose command is
 `none` in the plan runs nothing and exits 0.
 
-`run targeted` adds the paths at the end of the command. Write the targeted command of the
-plan so that the test files come last, with no `#`, `;` or `&&` in it: after `#` the paths
-are lost, after `;` they run as a command, and after `cd <folder> &&` they are read from
-that folder.
+`run targeted` runs each path with the `targeted` row of the plan whose Test files match
+it. Each such row runs once, in the order of the table, and the run is green only when the
+run of each row is green. With no path, each `targeted` row with a command runs once with
+no path. A path that no row matches, or that two rows match, exits 3 with the fix, and no
+row runs. Give the paths of test files: a folder such as `tests` matches no row whose Test
+files are `tests/**`. `probe` runs its check with the row of the check's path in the same
+way.
 
-Run one `run targeted` at a time in a checkout: every run writes the same result file, so
-two runs at once read each other's results.
+The script writes the paths into the command of the row:
+
+- A command with `{path}`: the word with `{path}` repeats once per path. `pnpm e2e {path}`
+  with `e2e/a.spec.ts` and `e2e/b.spec.ts` runs as `pnpm e2e e2e/a.spec.ts e2e/b.spec.ts`.
+- A command with `{folder}`: the word repeats once per folder of the paths, each folder
+  once. `go test ./{folder}/...` with `pkg/a/a_test.go` and `pkg/a/b_test.go` runs as
+  `go test ./pkg/a/...`.
+- A command with neither: the paths go at the end. Write such a command so that the test
+  files come last, with no `#`, `;` or `&&` in it: after `#` the paths are lost, after `;`
+  they run as a command, and after `cd <folder> &&` they are read from that folder.
+
+With no path, the word with `{path}` or `{folder}` is left out: `go test ./{folder}/...`
+runs as `go test`. The script adds no `cd` and no quotes. A failed file runs once more alone with the command
+of the same row, filled with that file, or with its folder under `{folder}`.
+
+The record of a run of one row has the command that ran as `command`. The record of a run
+of two rows or more has `groups`, with the `command`, `result_file`, `format`, `exit` and
+`state` of each row, and no `command`.
+
+Run one `run targeted` at a time in a checkout: two runs of one row write the same result
+file, so two runs at once read each other's results.
 
 Each run writes its record and the output of its command to `.reports/runs/` of the artifact
 folder. Read the output there when a check is red. Test code runs as the same user, so it
