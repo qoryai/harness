@@ -146,7 +146,9 @@ module.exports = (lib) => {
 
   // severityOf returns the severity of the finding of a step fix:f<N>: non-blocking when the
   // open-findings.json beside inputs, the inputs.json of --inputs, lists f<N> as non-blocking,
-  // else blocking. qory writes that file read-only, so no agent sets the severity. A finding of
+  // else blocking. qory writes that file read-only, but the session gives the --inputs path,
+  // and nothing checks that the file beside it is the one of qory. The row then leaves the
+  // fix out of the counts of review-changes; qory keeps the finding open either way. A finding of
   // Verify is in no such file and counts as blocking, as implement-changes lists, and so does a
   // finding when the file is missing or cannot be read.
   function severityOf(io, id, inputs) {

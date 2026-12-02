@@ -2015,7 +2015,8 @@ test('build-plan: only a plan of implement-changes keeps the version before it, 
   // With no version of main that is no withdrawal, the plan is a first plan.
   const first = fixture();
   listed(first, 'build-plan', 1, 'av_bp1', { withdrawn: true });
-  fails(planPush(first, PLAN), /^Leave the first build plan to plan-the-build\. implement-changes /);
+  fails(planPush(first, PLAN), new RegExp('^Leave the first build plan to plan-the-build\\. ' +
+    'implement-changes only adds to a build plan, and no version of the build plan exists\\.$'));
   fails(planPush(fixture(), PLAN), /^Leave the first build plan to plan-the-build\./);
 });
 

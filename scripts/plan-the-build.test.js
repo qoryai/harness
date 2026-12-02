@@ -711,7 +711,7 @@ test('only plan-the-build and implement-changes push a build plan: another workf
     const stopped = push();
     assert.notEqual(stopped.status, 0, stopped.err);
     assert.deepEqual(stopped.err.split('\n').slice(0, 2), ['Leave the build plan to ' +
-      'plan-the-build: only its session and the session of implement-changes may push one.',
+      'plan-the-build: only plan-the-build and implement-changes may push one.',
     '  The inputs have no workflow name, ' +
       'so the push check cannot tell which workflow pushes it.']);
     assert.equal(versions(), 0);
@@ -721,8 +721,8 @@ test('only plan-the-build and implement-changes push a build plan: another workf
   const unread = push();
   assert.notEqual(unread.status, 0, unread.err);
   const [fix, cause] = unread.err.split('\n');
-  assert.equal(fix, 'Leave the build plan to plan-the-build: only its session and the session ' +
-    'of implement-changes may push one.');
+  assert.equal(fix, 'Leave the build plan to plan-the-build: only plan-the-build and ' +
+    'implement-changes may push one.');
   assert.match(cause, /^ {2}The inputs file cannot be read: .+, so the push check cannot tell /);
   assert.equal(versions(), 0);
   // A push of plan-the-build is stored, and so is a push without the copy, outside a run.

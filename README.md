@@ -407,11 +407,11 @@ thirty-two agents and the settings for a run of those workflows:
   `step end done`, with one `run_again` point and `escalate`. A writer's line
   `Blocked: needs a change to the build plan: <the change>` starts `build-planner` and
   `plan-reviewer`, and the session pushes the changed plan for the next round; a fix of a
-  `non-blocking` finding changes no plan, and the finding stays open. Before the steps, the session withdraws the demo
-  script of each removed demo scenario. After the last step, and after a step that fails, it
-  starts `submission-writer` and runs `checks.cjs report-build`, which writes
-  `build-report.md` and the outbox file `pull-request.json`, then checks and pushes
-  `build-report`. A session that ran no `step end done` skips these, because qory
+  `non-blocking` finding changes no plan, and the finding stays open. Before the steps, the
+  session withdraws the demo script of each removed demo scenario. After the last step, and
+  after a step that fails, it starts `submission-writer` and runs `checks.cjs report-build`,
+  which writes `build-report.md` and the outbox file `pull-request.json`, then checks and
+  pushes `build-report`. A session that ran no `step end done` skips these, because qory
   opens a pull request only from at least one commit. Its stack entry sets `judges: false`,
   so it ends with no verdict command once qory writes `qory.workflow.judges` (see the
   `shortcut:` note in `scripts/checks.test.js`), and `review-changes` runs next.

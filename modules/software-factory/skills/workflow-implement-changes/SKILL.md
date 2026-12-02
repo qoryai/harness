@@ -297,7 +297,8 @@ built in the next round, from the changed plan.
    line, quoted, and the last report of the developer or the debugger, unchanged, in place
    of the code explorer's report. Run `notes` for it with `--files`, with the Files of the
    step, as step 2 of "A step" writes them. It drafts `build-plan.md`.
-5. Run `<skill folder>/checks.cjs check build-plan --inputs <inputs> <folder>/build-plan.md`.
+5. Run
+   `<skill folder>/checks.cjs check build-plan --inputs <inputs> <folder>/build-plan.md`.
    With `--inputs`, the check compares the plan with the version before it. When a line
    starts with "Plan at most", do "More than 7 deliverables" of
    `running-a-software-workflow`, and go no further in this list. A "Blocked:" line of the
@@ -337,8 +338,8 @@ built in the next round, from the changed plan.
 After the push of step 7, end with "The run added to the build plan what <the step> needs,
 so the next round can build it." When the plan does not change, when the third start of the
 planner or of the reviewer still leaves a finding, when an agent fails, or when the push
-fails, run `step end plan failed`, then do step 8, and end with "The run could not change the
-build plan for <the step>, so <the step> is not built." `<the step>` is as "A step that
+fails, run `step end plan failed`, then do step 8, and end with "The run could not change
+the build plan for <the step>, so <the step> is not built." `<the step>` is as "A step that
 fails" lists it.
 
 The planner and the plan reviewer each start at most 3 times in this section, and the
@@ -350,10 +351,10 @@ session starts with the changed plan, also after **Run another round**.
 
 Do this section after the last step: at "The end", in "A step that fails", and in "A
 change to the build plan". A work item with no build plan, a withdrawal that fails, a case
-of "Demo scripts" that ends the run and an end as "Failures" lists skip it. Skip it also when this
-session ran no `step end <id> done`, such as when the first step of the session fails: qory
-opens a pull request only from the commits of this run, and a step that an earlier run
-built, or that this session replayed, adds none.
+of "Demo scripts" that ends the run and an end as "Failures" lists skip it. Skip it also
+when this session ran no `step end <id> done`, such as when the first step of the session
+fails: qory opens a pull request only from the commits of this run, and a step that an
+earlier run built, or that this session replayed, adds none.
 <!-- shortcut: a session whose done steps froze no new commit still does "The submission",
 and qory's submit step stops on a submission with no commit; skip it by
 `qory.start_commits` once qory writes it. -->

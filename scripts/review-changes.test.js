@@ -629,6 +629,32 @@ test('a newest row of implement-changes that failed gives the line of the open s
     'feedback is not built or the build stopped at a step that did not finish');
 });
 
+// implement-changes adds a row plan after a step that needs a change to the build plan. When
+// that change fails, the line names the step that needed it, which a person knows.
+test('a newest failed change to the build plan gives the line of the step before it', () => {
+  const ledger = section(WORKFLOW, 'The ledger check');
+  inOrder(ledger, 'take the one with the latest `started_at`',
+    'When that row is a failed change to the build plan, the row whose id is plan, take the ' +
+      'row before it by the same order: the step that needed the change, which the person ' +
+      'knows.',
+    'The build has an open step only when that row has the `state` `failed`');
+  // The rule, as the skill states it, on the rows of a done step, a blocked fix:f1 and a
+  // failed plan change: the open step is fix:f1, not plan.
+  const rows = [
+    { id: 'deliverable:d-1', workflow: 'implement-changes', state: 'done',
+      started_at: '2026-11-18T10:00:00Z' },
+    { id: 'fix:f1', workflow: 'implement-changes', state: 'failed',
+      started_at: '2026-11-18T10:05:00Z', severity: 'blocking' },
+    { id: 'plan', workflow: 'implement-changes', state: 'failed',
+      started_at: '2026-11-18T10:09:00Z' },
+  ];
+  const ordered = rows.filter((row) => row.workflow === 'implement-changes');
+  let at = ordered.length - 1;
+  if (ordered[at].id === 'plan' && ordered[at].state === 'failed') at -= 1;
+  assert.deepEqual([ordered[at].id, ordered[at].state], ['fix:f1', 'failed']);
+  assert.doesNotMatch(oneLine(ledger), /`plan`/);
+});
+
 test('an older failed row with a newer done row of another step gives no line', () => {
   const ledger = section(WORKFLOW, 'The ledger check');
   // Only the newest row is read, and only its state: a done row gives no open step.

@@ -1988,10 +1988,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   change to the build plan.
 - The sections "More than 7 deliverables" and "More than a member allowed" move from
   `workflow-plan-the-build` to `running-a-software-workflow`, which `implement-changes`
-  loads too. Their text is the same, except that they name `questions-writer` with no
-  `${qory:...}`: a compose writes a skill with one as a folder of links, and the checks
-  script refuses the checks of such a folder. `planning-builds` has the section "A change to the build
-  plan", and `checking-build-plans` reads a plan change against the writer's report.
+  loads too. The text stays the same, except that each start of `questions-writer` is
+  written with no `${qory:...}`: with one, a compose writes the skill as a folder of links,
+  and the run refuses the checks of such a folder. `planning-builds` has the section "A
+  change to the build plan", and `checking-build-plans` reads a plan change against the
+  writer's report.
 
 - Build's stage in the `process.yaml` of `software-factory` lists `feedback` as an optional
   output, beside `demo-script`. Build's approval then covers the newest version of

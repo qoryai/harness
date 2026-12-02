@@ -251,7 +251,7 @@ module.exports = (lib) => {
     run.did('writer');
     if (workflow === PLAN_WRITER) return 'free';
     if (workflow === PLAN_CHANGER) return 'keep';
-    const only = `Leave the build plan to ${PLAN_WRITER}: only its session and the session of ` +
+    const only = `Leave the build plan to ${PLAN_WRITER}: only ${PLAN_WRITER} and ` +
       `${PLAN_CHANGER} may push one.`;
     if (got.problem) {
       run.find(`${only}\nThe inputs file cannot be read: ${got.problem}, so the push check ` +
@@ -305,7 +305,7 @@ module.exports = (lib) => {
     run.did('the plan of the version before');
     if (!previous) {
       run.find(`Leave the first build plan to ${PLAN_WRITER}.\n${PLAN_CHANGER} only adds to a ` +
-        'build plan, and the store has no version of one.');
+        'build plan, and no version of the build plan exists.');
       return;
     }
     const { number } = previous;

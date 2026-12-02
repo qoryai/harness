@@ -3362,9 +3362,9 @@ find:
   push one: in a push with `--inputs`, a plan of a session whose `qory.workflow.name` is
   another workflow is stopped with "Leave the build plan to plan-the-build: <workflow> may
   not push one.", and one with no name or inputs that cannot be read with "Leave the build
-  plan to plan-the-build: only its session and the session of implement-changes may push
-  one." and the cause. A plan of `implement-changes`, in its push and in a `check` with
-  `--inputs`, is compared with the version before it, which `context.history` gives: the
+  plan to plan-the-build: only plan-the-build and implement-changes may push one." and the
+  cause. A plan of `implement-changes`, in its push and in a `check` with
+  `--inputs`, is compared with the version before it, which `context.history` returns: the
   newest version of `main` that is no withdrawal, the plan of the session's start or an
   earlier push of the same session. It may add a path to the Files of a row that the
   build ledger does not list as built, and add rows after the last. The check finds a
@@ -3373,7 +3373,8 @@ find:
   with "Keep row <d-N> as version <N> has it: the ledger lists it as built.", and a
   missing, moved or changed row, or a path taken out of its Files, with "Keep the Id,
   Change, Criteria and Check of <d-N>, and each path of its Files." With no version before
-  it, the check finds "Leave the first build plan to plan-the-build." The push check reads
+  it, the check finds "Leave the first build plan to plan-the-build." and "implement-changes
+  only adds to a build plan, and no version of the build plan exists." The push check reads
   `build-ledger` for the built rows. Such a plan skips the compare of change mode: the
   criteria did not change;
 - `build-report`: sections other than those of the standard track, `## Summary`,
@@ -3631,9 +3632,12 @@ row written before these two members has neither. `ledger` of
 `build-ledger` and its schema, the ids, the members `base`, `commit`, `script_sha256`,
 `severity`, `escalated` and `reply`, and the checks of edits made outside a step. `step
 begin` of a step `fix:f<N>` writes `severity`: `non-blocking` when the
-`open-findings.json` beside the input file lists the finding so, else `blocking`, also
-when that file cannot be read. qory writes that file; the session types no severity. In a stack with no such rules, the
-verbs `step` and `resume` exit 3.
+`open-findings.json` beside the input file of `--inputs` lists the finding so, else
+`blocking`, also when that file cannot be read. qory writes that file, but the session
+gives the `--inputs` path, and nothing checks that the file beside it is the one of qory,
+as `report-build` reads it too. The severity only leaves a failed fix out of the counts of
+`review-changes`: qory keeps the finding open either way. In a stack with no such rules,
+the verbs `step` and `resume` exit 3.
 
 Each change of the ledger pushes a new `build-ledger` version with
 `qory artifact push build-ledger`, from a file in a new temporary folder that the verb
@@ -4404,34 +4408,34 @@ the workflow with `tier: thinking`, `access: write` and `plan: build-plan`.
   `types/build-plan.cjs` does not check it.
 - **The limit of 7.** A build plan has at most 7 deliverables, unless a member's answer
   allows more. The sections "More than 7 deliverables" and "More than a member allowed"
-  are in `running-a-software-workflow`, so that `implement-changes` follows them too. The check `build-plan` fails a plan with more, with a finding that starts
-  "Plan at most <m> separate changes", where `<m>` is 7 or the allowed number. The session
-  then sends the finding to no writer, starts no reviewer, pushes no build plan and ends
-  the ledger step as `failed`. `build-planner` lists every deliverable under "Over the
-  limit:" in its report. The session passes that list to `questions-writer` for one
-  question with fixed texts: the context has the number of changes, that 7 are for the
-  criteria of the first 7 deliverables and the others for the criteria that only the later
-  deliverables list, each criterion as its first sentence in quotes. The options are to
-  build the first 7 changes here and take in the other criteria as a new work item
-  (recommended), or to build all of them here. When every criterion of the later
-  deliverables is in the first 7 too, option 1 takes in the other changes instead, each by
-  its Change cell. While the title of option 1 has more than 200 characters or the context
-  has more than 120 words, the session removes the last item of the list with the most
-  items, and the list ends with "and <m> more", where `<m>` counts the items removed. A
-  member allows more by answering "Build all <n> changes in this work item." with `<n>` of
-  8 or more: the check reads the newest note of the work item with the kind `answer` whose
-  text is that option, in `notes[]` of `qory work-item show` in a session, and in
-  `notes.json` in the working folder of the push check. Qory Apiary writes a pick of an
-  option, a typed answer, a review comment and a reply as notes of the kind `answer`, so
-  each of them counts when its text is exactly that option. Option 1 changes nothing: it
-  keeps 7 for the first question, and the allowed number for the question after an
-  allowance. Other notes change nothing. When the notes cannot be read, and in `end
+  are in `running-a-software-workflow`, so that `implement-changes` follows them too. The
+  check `build-plan` fails a plan with more, with a finding that starts "Plan at most <m>
+  separate changes", where `<m>` is 7 or the allowed number. The session then sends the
+  finding to no writer, starts no reviewer, pushes no build plan and ends the ledger step as
+  `failed`. `build-planner` lists every deliverable under "Over the limit:" in its report.
+  The session passes that list to `questions-writer` for one question with fixed texts: the
+  context has the number of changes, that 7 are for the criteria of the first 7 deliverables
+  and the others for the criteria that only the later deliverables list, each criterion as
+  its first sentence in quotes. The options are to build the first 7 changes here and take
+  in the other criteria as a new work item (recommended), or to build all of them here. When
+  every criterion of the later deliverables is in the first 7 too, option 1 takes in the
+  other changes instead, each by its Change cell. While the title of option 1 has more than
+  200 characters or the context has more than 120 words, the session removes the last item
+  of the list with the most items, and the list ends with "and <m> more", where `<m>` counts
+  the items removed. A member allows more by answering "Build all <n> changes in this work
+  item." with `<n>` of 8 or more: the check reads the newest note of the work item with the
+  kind `answer` whose text is that option, in `notes[]` of `qory work-item show` in a
+  session, and in `notes.json` in the working folder of the push check. Qory Apiary writes a
+  pick of an option, a typed answer, a review comment and a reply as notes of the kind
+  `answer`, so each of them counts when its text is exactly that option. Option 1 changes
+  nothing: it keeps 7 for the first question, and the allowed number for the question after
+  an allowance. Other notes change nothing. When the notes cannot be read, and in `end
   --offline`, which runs no command, the limit is 7, and a later line of the finding says
-  why. `lib/member-allowance.cjs` reads the notes. The run pushes the question and ends
-  with `qory run verdict escalate --points <folder>/points.json`, where the one point has
-  the action `answer`. Nothing records the member's answer in the build report yet,
-  although the second option says so, and the planner of the next round does not read it.
-  The ledger step is `failed`, with no escalation reason.
+  why. `lib/member-allowance.cjs` reads the notes. The run pushes the question and ends with
+  `qory run verdict escalate --points <folder>/points.json`, where the one point has the
+  action `answer`. Nothing records the member's answer in the build report yet, although the
+  second option says so, and the planner of the next round does not read it. The ledger step
+  is `failed`, with no escalation reason.
 - **Blocks.** A criterion that cannot be built as written ends the planner's report with
   `Blocked: needs a change to criterion <ac-N>: <the change>`. The session ends as "A
   blocked criterion" of `running-a-software-workflow` lists: `step end plan failed`, one
@@ -4644,8 +4648,8 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   ends with "The run added to the build plan what <the step> needs, so the next round can
   build it."; with no push, or after 3 rows `plan` of `implement-changes` in the run, with
   "The run could not change the build plan for <the step>, so <the step> is not built."
-  "More than 7 deliverables" and "Stops on the spec" of `running-a-software-workflow` ask a
-  member, as in `plan-the-build`.
+  The session asks a member as "More than 7 deliverables" and "Stops on the spec" of
+  `running-a-software-workflow` list, as in `plan-the-build`.
 - **The submission.** After the last step, and after a step that fails, the session starts
   `submission-writer` and runs `checks.cjs report-build --inputs <input file>`, which writes
   `build-report.md` and the outbox file `<outbox>/pull-request/pull-request.json`, which
@@ -4734,19 +4738,18 @@ The session runs no ledger step. In this order:
    counts, because a session of `implement-changes` starts no step after one that fails,
    and a row of another workflow, such as a failed `plan` row of `plan-the-build`, never
    counts. Nor does a failed non-blocking `fix:f<N>` that needs a change to the build plan,
-   as `built` leaves it out. With no build plan, or one that is withdrawn, the session ends with a
-   `run_again` point whose fix is "Plan the build, so that a run pushes the build plan."
-   While a deliverable is not built, it runs `qory run verdict changes-requested` with no
-   point and ends with "<k> of <n> planned changes are not built: d-2, "<Change cell>".",
-   cut to 500 characters. While the build has an open step, it ends the same way with "The
-   build stopped at the step fix:f1, which did not finish.", with the id of the step as
-   the ledger has it. When the open step is
-   the step of a deliverable of the plan, the line of the deliverables reports it, and the
-   session writes no second line. When both cases apply, it ends with both lines, the line
-   of the deliverables first. Then, with `checks.cjs feedback points`, while a `fix` point
-   of the newest feedback has no done row `fix:p<N>`, it ends the same way with "<k> of <n>
-   points of feedback are not built: p1, "<words>".", or "1 of <n> points of feedback is not
-   built: ...", cut to 500 characters.
+   as `built` leaves it out. With no build plan, or one that is withdrawn, the session ends
+   with a `run_again` point whose fix is "Plan the build, so that a run pushes the build
+   plan." While a deliverable is not built, it runs `qory run verdict changes-requested`
+   with no point and ends with "<k> of <n> planned changes are not built: d-2, "<Change
+   cell>".", cut to 500 characters. While the build has an open step, it ends the same way
+   with "The build stopped at the step fix:f1, which did not finish.", with the id of the
+   step as the ledger has it. When the open step is the step of a deliverable of the plan,
+   the line of the deliverables reports it, and the session writes no second line. When both
+   cases apply, it ends with both lines, the line of the deliverables first. Then, with
+   `checks.cjs feedback points`, while a `fix` point of the newest feedback has no done row
+   `fix:p<N>`, it ends the same way with "<k> of <n> points of feedback are not built: p1,
+   "<words>".", or "1 of <n> points of feedback is not built: ...", cut to 500 characters.
 3. In a run, it runs `checks.cjs lock --verify`, and ends the same way with the paths of
    the locked files that differ.
 4. It writes the paths of the change, from the header lines of the diff, to

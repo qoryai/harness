@@ -424,8 +424,8 @@ function begin(io, id, workflow, files, options) {
 }
 
 // beginLocked is begin while the call holds the locks of the ledger. notes is the list of
-// noteIds for --notes, else null, and given is the argument --inputs. A step replays its highest pass when that pass is done with
-// the same inputs. With --notes, when the highest pass is done, it replays the done pass with
+// noteIds for --notes, else null, and given is the argument --inputs. A step replays its highest
+// pass when that pass is done with the same inputs. With --notes, when the highest pass is done, it replays the done pass with
 // the highest number among those with the same inputs, also below it: a note that closed asks
 // for nothing new, and the work of the later pass stays. After a failed pass it replays none,
 // because the work of that pass may be on the head.
