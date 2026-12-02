@@ -146,8 +146,9 @@ thirty-two agents and the settings for a run of those workflows:
   kind `none`, so Qory Apiary records the stage's approval with no member after a clean
   review, or with the member who accepts an escalation. Verify runs `capture-demos`, when
   the work item has `demo-scenarios`, then `verify-a-ticket`, in one run, and needs a
-  `verification`. Release runs no workflow. Every workflow runs on `machine: default`, the
-  instance's default machine type.
+  `verification`. A `changes-requested` of either workflow returns the work item to Build,
+  at most 2 times for each workflow. Release runs no workflow. Every workflow runs on
+  `machine: default`, the instance's default machine type.
 
   A work item on the fast track passes over Shape. Build does not wait for the `spec` and
   the `acceptance-criteria` there, runs neither `plan-the-build` nor
@@ -434,7 +435,13 @@ thirty-two agents and the settings for a run of those workflows:
   and `freeze`, and runs lint and build with the commands of the proposal. Then
   `submission-writer` writes the text of the change, and `report-build --fast` writes the
   short build report, which the session checks and pushes. A red check ends the run with a
-  point, and the session records no verdict.
+  point, and the session records no verdict. A change that is not for the fast track goes
+  to a member: a commit that fails the proof of the kind, a changed file in a sensitive
+  area, or an open finding whose `point` starts with `Not a fast-track change:`. A note
+  that a member writes after such a finding went to them runs the developer again with
+  the finding and the note. A session that goes to a member sends no draft.
+  `report-build --fast --escalate` writes the short build report with `## Escalation` at
+  its end and the one point, whose `fix` names the other track of the process.
 - `workflow-review-a-small-change`: the review session of the fast track. It reads no build
   plan, no acceptance lock and no build ledger. It starts `code-reviewer`, the one member of
   the group role `small-change-reviewers`, and prints the findings of the round from its
@@ -477,7 +484,10 @@ thirty-two agents and the settings for a run of those workflows:
 - `checking-acceptance`: load it before you review a change against its acceptance
   criteria and build plan, after `reviewing-changes` and `judging-findings`. The skill
   contains what the review reads, the area it covers, the steps, what is blocking in that
-  area, and the check list.
+  area, and the check list. Each screen file that `checks.cjs screens` lists for the
+  change, with no demo criterion, is a `blocking` finding. When no module has rules that
+  find screens, or no rule matches any path of the change, the reviewer judges the change
+  from the diff.
 - `writing-submissions`: load it before you write the title and the text of the
   draft pull request of a Build run. The skill contains the file, the title, the four
   parts, their limits, what `## Disclosed` contains and the check list.
