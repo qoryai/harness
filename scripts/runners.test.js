@@ -3953,6 +3953,86 @@ test('no build plan: a pinned folder that lists build-plan only as withdrawn cou
     'lists build-plan as withdrawn.');
 });
 
+// ---- the revert of an attempt in a run: the scope of its commit --------------------------
+
+// runInputs returns the path of an inputs.json of a run on the checkout where, which started
+// at commit with no build plan: base, when set, is the commit of qory.branch_base, whose tree
+// is tree, by default the tree of base; track is the member track, left out for null.
+function runInputs(where, commit, { base = null, tree = null, track = 'standard', from = where,
+  artifacts = planless() } = {}) {
+  return inputsFile({ ...(track === null ? {} : { track }), qory: {
+    harness_extensions: {}, start_commits: [{ path: where, commit }], start_artifacts: artifacts,
+    ...(base ? { branch_base: { commit: base, tree: tree || sh(from, 'rev-parse', `${base}^{tree}`) } } : {}),
+  } });
+}
+
+// moved makes the checkout of a work item whose target moved after the branch was cut: the
+// branch target has a newer commit with docs/newer.md, and the work branch has the attempt.
+function moved() {
+  const { dir, start, head } = attempted();
+  const branch = sh(dir, 'symbolic-ref', '--short', 'HEAD');
+  sh(dir, 'checkout', '-q', '-b', 'target', start);
+  const target = commitFiles(dir, 'the target moves', { 'docs/newer.md': 'Newer.\n' });
+  sh(dir, 'checkout', '-q', branch);
+  return { dir, start, head, target };
+}
+
+test('no build plan: the one commit with the tree of qory.branch_base passes, any other commit fails', () => {
+  const { dir, start, head } = moved();
+  assert.equal(call(dir, ['revert-attempt', '--base', start]).status, 0);
+  const copy = clean(dir);
+  const inputs = (options = {}) => runInputs(copy, head, { base: start, from: dir, ...options });
+  // The check gets the tree id from inputs.json, and no object of the commit of the branch cut.
+  for (const argv of [['scope', '--plan'], ['freeze', '--plan']]) {
+    const got = call(copy, [...argv, '--inputs', inputs()], { artifacts: [] });
+    assert.equal(got.status, 0, `${argv.join(' ')}: ${got.out}`);
+  }
+  assert.equal(call(copy, ['scope', '--plan', '--inputs', inputs({ track: null })]).lines.at(-1),
+    'Passed: 3 changed paths in the revert of the attempt, 1 commit with no key.');
+  const refused = (given, label) => {
+    const got = call(copy, ['scope', '--plan', '--inputs', given]);
+    assert.equal(got.status, 1, `${label}: ${got.out}`);
+    assert.match(got.lines[0], /^Take ".+" out of the commits since the base: it is outside the scope\.$/, label);
+    assert.ok(got.lines.includes('Push a build plan before you change files: this session started ' +
+      'with none, so its scope is empty.'), label);
+  };
+  // Another tree in inputs.json, no qory.branch_base, and the fast track: as before the rule.
+  refused(inputs({ tree: sh(dir, 'rev-parse', `${head}^{tree}`) }), 'another tree');
+  refused(runInputs(copy, head), 'no branch_base');
+  refused(inputs({ track: 'fast-track' }), 'the fast track');
+  // The revert is not alone since the start of the session: the attempt is in the range too.
+  refused(runInputs(copy, start, { base: start, from: dir }), 'two commits');
+  // A commit with another tree, alone and after the revert.
+  const reverted = sh(dir, 'rev-parse', 'HEAD');
+  commitFiles(dir, 'more', { 'src/b.js': 'exports.b = 1;\n' });
+  const more = clean(dir);
+  for (const [from, label] of [[reverted, 'a commit with another tree'], [head, 'a commit after the revert']]) {
+    const got = call(more, ['scope', '--plan', '--inputs', runInputs(more, from, { base: start, from: dir })]);
+    assert.equal(got.status, 1, `${label}: ${got.out}`);
+    assert.ok(got.lines.includes('Take "src/b.js" out of the commits since the base: it is outside the scope.'), label);
+  }
+  // A change in the checkout is judged as ever, beside the revert.
+  write(copy, 'src/c.js', 'exports.c = 1;\n');
+  const changed = call(copy, ['scope', '--plan', '--inputs', inputs()]);
+  assert.equal(changed.status, 1, changed.out);
+  assert.equal(changed.lines[0], 'Undo the change to "src/c.js": it is outside the scope.');
+  assert.equal(changed.lines.at(-1), 'Checked 4 changed paths against an empty build plan: 1 outside.');
+});
+
+test('no build plan: a key in the commit with the tree of qory.branch_base still fails the scan', () => {
+  const { dir, start, head } = attempted();
+  // An agent makes the commit by hand, with a key in its message.
+  const tree = sh(dir, 'rev-parse', `${start}^{tree}`);
+  const made = childProcess.spawnSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com',
+    'commit-tree', tree, '-p', head, '-m', `revert ${TOKEN}`], { encoding: 'utf8' }).stdout.trim();
+  sh(dir, 'reset', '-q', '--hard', made);
+  const copy = clean(dir);
+  const got = call(copy, ['scope', '--plan', '--inputs', runInputs(copy, head, { base: start, from: dir })]);
+  assert.equal(got.status, 1, got.out);
+  assert.match(got.lines[0], /^Rewrite the message and headers of commit [0-9a-f]{12} without /);
+  assert.ok(!got.out.includes(TOKEN));
+});
+
 // shimGit returns a folder with a program git that runs the git of PATH with the variables of
 // set, such as one that git reads before the check runners can leave it out.
 function shimGit(set) {
