@@ -14,6 +14,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { PAGE_WIDTHS, PAGES_FILE } = require('./capture.cjs');
 const git = require('./git.cjs');
 const { SCHEMAS, firstStage, trackIds, trackStage } = require('./template.cjs');
 
@@ -35,6 +36,12 @@ const NO_DRAFT = 'The run sent no draft to the destination.';
 const WHY_REPLACED = 'a line that the report cannot contain; see the output of the run';
 // The most lines under the ### heading of ## Escalation.
 const WHY_LINES = 20;
+// The folder of the pictures of pages that film pages takes, in the artifact folder, the most
+// bytes of its list of paths, and the address paths that a line of the report shows: a / and
+// the characters of a URL path, with none that Markdown reads as code, a link or HTML.
+const PAGES_FOLDER = path.join('.film', 'pages');
+const PAGES_BYTES = 64 * 1024;
+const PAGE_PATH = /^\/[A-Za-z0-9._~%/?=&#:@+,;!$'()*-]{0,200}$/;
 
 module.exports = (lib) => {
   const {
@@ -326,10 +333,48 @@ module.exports = (lib) => {
     return `${out.map(([title, body]) => `## ${title}\n\n${body.join('\n')}`).join('\n\n')}\n`;
   }
 
+  // picturedPages returns the address paths of the pages that film pages took pictures of, in
+  // the order of its list: each path of PAGES_FILE in .film/pages/ of the artifact folder root
+  // whose picture pages-<N>-<width>.png is a regular file there at each width of PAGE_WIDTHS.
+  // A missing or unreadable list, and a path that PAGE_PATH does not match, give no page.
+  // shortcut: the list shows the pictures that film pages took, not those that the push
+  // stored; the session removes the folder when the push fails. Replace it with the pushed
+  // version of screenshot pages when the session pulls it before report-build.
+  function picturedPages(root) {
+    const folder = path.join(root, PAGES_FOLDER);
+    const regular = (file) => {
+      try {
+        return fs.lstatSync(file).isFile();
+      } catch {
+        return false;
+      }
+    };
+    const file = path.join(folder, PAGES_FILE);
+    let paths;
+    try {
+      if (!regular(file) || fs.statSync(file).size > PAGES_BYTES) return [];
+      ({ paths } = JSON.parse(fs.readFileSync(file, 'utf8')));
+    } catch {
+      return [];
+    }
+    if (!Array.isArray(paths)) return [];
+    return paths.filter((one, at) => typeof one === 'string' && PAGE_PATH.test(one) &&
+      PAGE_WIDTHS.every((width) => regular(path.join(folder, `pages-${at + 1}-${width}.png`))));
+  }
+
+  // pageLines returns the line of the build report of the fast track for each page of pages.
+  function pageLines(pages) {
+    const widths = `${PAGE_WIDTHS.slice(0, -1).join(', ')} and ${PAGE_WIDTHS.at(-1)}`;
+    return pages.map((one) => `Check the pictures of the changed page ${one} at ${widths} ` +
+      'pixels wide.');
+  }
+
   // renderFast returns the text of build-report.md of the fast track for what gather returned
   // and the kind words of the change, as `a document`: an opening, then ## Checks that the
   // change is <kind>, ## Not run and ## Left out. The caller has proved the kind, so each check
-  // passed. Its short commit id has 12 characters, as the lines of the proof print it.
+  // passed. Its short commit id has 12 characters, as the lines of the proof print it. After
+  // the table of the checks, a line for each page of pages, what picturedPages returns, asks
+  // the member to check its pictures.
   // With escalated, what escalation returned, the report is that of a session that went to a
   // member: its title says so, it has no opening, each check has its result, and
   // ## Escalation is the last section.
@@ -339,7 +384,7 @@ module.exports = (lib) => {
   // the delivery changes: qory sends the draft after the gate, so the session cannot know it.
   // shortcut: ## Escalation names the last commit by its id, not by a link: the input file has
   // no link to a pushed commit. Replace the id when qory gives the session that link.
-  function renderFast(data, kind, escalated = null) {
+  function renderFast(data, kind, escalated = null, pages = []) {
     const left = leftLines(data.ledger.steps, data.machine);
     const words = escalated && escalationWords();
     return [
@@ -350,6 +395,7 @@ module.exports = (lib) => {
       ...table(['Check', 'Result'], [
         [`The change is ${kind}`, escalated ? escalated.kind : 'passed'],
         ['No changed file is in a sensitive area', escalated ? escalated.area : 'passed']]), '',
+      ...(pages.length ? [...pageLines(pages), ''] : []),
       '## Not run', '',
       `- Shape: a member picked the Fast track in Explore, for a change that is ${kind}.`,
       '- The build plan and the acceptance checks: the checks of the kind replace them.',
@@ -525,6 +571,7 @@ module.exports = (lib) => {
 
   return { BUILD_REPORT_FILE: FILE, NO_DRAFT, answered, chooseLine, escalation,
     escalationTitle,
-    gatherReport: gather, leftOut, readLedger, readRecords, renderFast, renderReport: render,
+    gatherReport: gather, leftOut, picturedPages, readLedger, readRecords, renderFast,
+    renderReport: render,
     repliesText, splitReport: split, whyHeading };
 };

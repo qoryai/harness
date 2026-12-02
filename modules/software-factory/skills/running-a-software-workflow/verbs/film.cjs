@@ -57,9 +57,13 @@
 //                         cause as its finding, and the later steps were not reached.
 //   film pages <path>... [--inputs <path>] [--artifacts <folder>]
 //                         takes pictures of the pages that the paths open, for the two screen
-//                         reviewers: pages-<N>-<width>.png in <folder>/.film/pages/ for the
-//                         Nth path, at the widths 360, 768 and 1280 px. The setup of the first
-//                         demo script that counts is the sign-in, if there is one.
+//                         reviewers and for the build report of the fast track:
+//                         pages-<N>-<width>.png in <folder>/.film/pages/ for the Nth path, at
+//                         the widths PAGE_WIDTHS of lib/capture.cjs, and pages.json, the list
+//                         { paths } that report-build --fast reads. The setup of the first
+//                         demo script that counts is the sign-in, if there is one. On the fast
+//                         track, which has no build plan, the serve row and the line "App
+//                         address: <url>" come from ## Commands of the approved proposal.
 //
 // A call takes one scenario, and ends within CALL_MS of lib/budget.cjs, 585 s: the runner ends
 // within RUN_BUDGET_MS, 535 s, 15 s more at the latest, and the encode takes ENCODE_MS, 35 s.
@@ -85,7 +89,7 @@ const path = require('node:path');
 const { findBrowser } = require('../lib/browser.cjs');
 const git = require('../lib/git.cjs');
 const { CALL_MS, RUN_BUDGET_MS, START_MS } = require('../lib/budget.cjs');
-const { FILM_HEIGHT } = require('../lib/capture.cjs');
+const { FILM_HEIGHT, PAGE_WIDTHS: WIDTHS, PAGES_FILE } = require('../lib/capture.cjs');
 const { takeInputs, takeValue } = require('../lib/limits.cjs');
 const startOf = require('../lib/start.cjs');
 const { ARTIFACTS_USAGE } = startOf;
@@ -93,7 +97,6 @@ const { SCHEMAS } = require('../lib/template.cjs');
 const { INPUTS_USAGE } = require('./run.cjs');
 
 const FOLDER = '.film';
-const WIDTHS = [360, 768, 1280];
 const ID = /^scenario-[1-9][0-9]?$/;
 const FRAME = /^f[0-9]{6}\.jpg$/;
 const USAGE = 'Give film a scenario id, or recode, frames, todo, record or pages with their ' +
@@ -225,7 +228,41 @@ module.exports = (lib) => {
         'plans.\nWithout either, film would read the build plan from the artifact folder of ' +
         'the session.');
     }
-    return checks.serveOf(io, given);
+    const fast = fastServe(io, given);
+    return fast === undefined ? checks.serveOf(io, given) : fast;
+  }
+
+  // fastServe returns { command, url, cwd } of the serve row and the line "App address:" of
+  // ## Commands of the approved proposal on the fast track, which has no build plan, or
+  // undefined on the standard track. It reads only a pinned folder, as readPlan finds the fast
+  // track there, and throws Missing for a proposal with no serve command or no valid address.
+  function fastServe(io, given) {
+    const starts = startOf(lib);
+    const start = starts.readStart(io.cwd, given.inputs, io.env);
+    starts.startOnly(io, given.inputs);
+    const pinned = starts.planIo(io, given.artifacts, start);
+    if (!pinned.pinned) return undefined;
+    const proposal = lib.approvedTrack(new Context(artifactFolder(pinned), 'check', io.home),
+      pinned.track);
+    if (!proposal || !proposal.fast) return undefined;
+    const row = lib.oneRow(lib.readPlan(pinned).commands, 'serve');
+    if (!row || !row.command) {
+      throw new Missing('Add a serve row with a command to ## Commands of the proposal, then get ' +
+        'it approved.\nThe approved proposal has no serve command, so there is no app to open.');
+    }
+    const part = lib.sections(lib.lines(proposal.text), 2).find((one) =>
+      one.title === 'Commands');
+    const found = lib.appAddress(part ? part.lines : []);
+    if (found.badHost) {
+      throw new Missing('Set the App address host in ## Commands of the proposal to letters, ' +
+        `digits, . and -.\nThe App address of the approved proposal is ${short(found.value, 80)}.`);
+    }
+    if (!found.url) {
+      throw new Missing('Add the line "App address: <url>" to ## Commands of the proposal, then ' +
+        'get it approved.\nThe approved proposal has a serve command, and no http or https ' +
+        'address of the app.');
+    }
+    return { command: row.command, url: found.url, cwd: git.top(Missing, io.cwd, io.env) };
   }
 
   // freshFolder returns the new folder .film/<name> of root. A link in place of .film is
@@ -899,6 +936,8 @@ module.exports = (lib) => {
         fs.rmSync(dir, { recursive: true, force: true });
         return failure(io, run, 'pictures of pages', 'film pages');
       }
+      // report-build --fast lists the pages of this file whose pictures exist.
+      writeJson(path.join(dir, PAGES_FILE), { paths });
       io.print([], `Took ${plural(run.capture.files.length, 'picture')} of ` +
         `${plural(paths.length, 'page')} in ${path.join(FOLDER, 'pages')}/ at ` +
         `${WIDTHS.join(', ')} px: pages-<N>-<width>.png is the Nth path.`);
