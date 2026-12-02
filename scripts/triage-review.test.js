@@ -1425,7 +1425,18 @@ test('the answer to a question about a screen change gets one point of its pick'
   // Keep the screen as it is: a fix, and no line of a kept criterion.
   passes(sortedAs(KEEP, 'fix'));
   assert.deepEqual(sortedAs(KEEP, 'criterion-change').lines,
-    ['Add a fix point for an_1.', '  The member picked Keep the screen as it is in q3.']);
+    ['Add a fix point for an_1.', '  The member picked Keep the screen as it is in q3.',
+      'Remove point p3, or quote the change from the note beside the option.',
+      '  The member picked Keep the screen as it is in q3, which adds no criterion.']);
+  // Keep adds no criterion: a change that adds one needs a quote from the note beside the
+  // option, in which the member asks for it, as after Make it met another way.
+  const added = (quote) => ({ more: [{ id: 'p4', source: 'an_1', quote, sort: 'criterion-change',
+    output: 'acceptance-criteria', change: 'Add a criterion.', reply: 'The run adds it.' }],
+  question: screen({ option: KEEP, note: 'Also list the empty state.' }) });
+  assert.deepEqual(sortedAs(KEEP, 'fix', undefined, added(KEEP)).lines, ['Remove point p4, or ' +
+    'quote the change from the note beside the option.', '  The member picked Keep the screen ' +
+    'as it is in q3, which adds no criterion.']);
+  passes(sortedAs(KEEP, 'fix', undefined, added('Also list the empty state.')));
   // On a question with an item, the two picks need no point of a pick.
   const withItem = { ...screen({ option: ADD_AC4 }), about: { type: 'acceptance-criteria',
     name: 'main', item: 'ac-3' } };

@@ -3461,11 +3461,12 @@ find:
   beside the option; a new answer to the question about a screen change in which the member
   picked `Add AC-N` with no `criterion-change` of `acceptance-criteria` with no item, or
   with a second such point or a `criterion-change` of `demo-scenarios`, or picked
-  `Keep the screen as it is` with no `fix`; a question of two points, or one that the newest
-  questions have; in a check with a draft `questions.json`, a point whose question it lacks,
-  and a new question of a point that breaks the rule for the question of a point, whatever
-  its `about`; a `reply` of more than 3 sentences; and, in a push, a new point with no
-  `reply`;
+  `Keep the screen as it is` with no `fix`, or with a `criterion-change` of
+  `acceptance-criteria` with no item whose `quote` is not in the note beside the option; a
+  question of two points, or one that the newest questions have; in a check with a draft
+  `questions.json`, a point whose question it lacks, and a new question of a point that
+  breaks the rule for the question of a point, whatever its `about`; a `reply` of more than
+  3 sentences; and, in a push, a new point with no `reply`;
 - `walkthrough`: a file that does not start with `# Walkthrough: <title>` and one header
   line `Commit <7 or more hex digits>`, optionally followed by ` · <text>`, with no other
   text before the first `##`. The commit must be the start of the verified commit, the

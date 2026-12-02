@@ -233,7 +233,8 @@ module.exports = (lib) => {
   // adds the criterion. A pick of add counts only on a question with no item, and any other
   // pick only on one with an item. A pick of "Make it met another way" keeps that criterion as
   // approved, so a criterion-change of the source on it needs a quote from the note beside
-  // the option, in which the member asks for the change.
+  // the option, in which the member asks for the change. So does a criterion-change with no
+  // item after a pick of "Keep the screen as it is", which adds no criterion.
   function picks(run, data, before, asks) {
     for (const source of data.sources.slice(before.sources.length)) {
       const ask = asks.get(source.id);
@@ -258,13 +259,16 @@ module.exports = (lib) => {
         run.find(`Add a ${pick.sort} point${what} for ${source.id}.\n${picked}`);
       }
       if (pick.add && pick.sort !== 'fix') beyond(run, fresh, needs, picked);
-      if (pick.sort !== 'fix' || pick.add) continue;
+      if (pick.sort !== 'fix') continue;
+      // A fix keeps the criteria: the criterion of the question as approved, or, for a pick of
+      // add, the criteria with no new one.
+      const keeps = pick.add ? 'adds no criterion' : `keeps ${ask.item} as approved`;
       for (const point of fresh) {
-        if (point.sort === 'criterion-change' && point.item === ask.item &&
-          !(ask.note !== undefined && ask.note.includes(point.quote))) {
+        if (point.sort === 'criterion-change' && point.output === 'acceptance-criteria' &&
+          point.item === ask.item && !(ask.note !== undefined && ask.note.includes(point.quote))) {
           run.find(`Remove point ${point.id}, or quote the change from the note beside the ` +
-            `option.\nThe member picked Make it met another way in ${ask.id}, which keeps ` +
-            `${ask.item} as approved.`);
+            `option.\nThe member picked ${pick.title.exec(ask.option)[0]} in ${ask.id}, which ` +
+            `${keeps}.`);
         }
       }
     }
