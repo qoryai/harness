@@ -187,27 +187,30 @@ module.exports = (lib) => {
 
   // valuesOf returns what fills command, the command of a targeted row, for paths: the
   // paths, or their folders when command has {folder}, with . for a file at the top, each
-  // once.
+  // once. With no path, {folder} gets ., the top of the checkout, and {path} gets nothing.
   function valuesOf(command, paths) {
     const folder = placeholders(command || '').includes('{folder}');
+    if (folder && !paths.length) return ['.'];
     return [...new Set(folder ? paths.map((one) => path.posix.dirname(one)) : paths)];
   }
 
   // fill returns command, the command of a targeted row, with values, as valuesOf returns
   // them: each word of command with {path} or {folder} repeats once per value, with the
   // value in place of the placeholder, so `go test ./{folder}/...` with a and b is `go test
-  // ./a/... ./b/...`. With no placeholder the values go at the end. With no value, the word
+  // ./a/... ./b/...`. The value . takes the / before {folder} out with it, so `./{folder}/...`
+  // with . is `./...`. With no placeholder the values go at the end. With no value, the word
   // with the placeholder goes. The rest of the text stays as it is: no cd and no quotes are
   // added, so each value is a path of letters, digits and . _ / @ + -, as isPath of
   // verbs/run.cjs and relative of lib/runner.cjs take it.
   function fill(command, values) {
     if (!placeholders(command).length) return [command, ...values].join(' ');
+    const put = (part, value) => (value === '.' ? part.replace(/(?<=.)\/\{folder\}/g, '')
+      : part).replace(PLACEHOLDER, () => value);
     const out = [];
     for (const part of command.split(/(\s+)/)) {
       if (!placeholders(part).length) out.push(part);
-      else if (values.length) {
-        out.push(values.map((value) => part.replace(PLACEHOLDER, () => value)).join(' '));
-      } else if (out.length) out.pop();
+      else if (values.length) out.push(values.map((value) => put(part, value)).join(' '));
+      else if (out.length) out.pop();
     }
     return out.join('').trim();
   }
@@ -216,10 +219,11 @@ module.exports = (lib) => {
   // that matches a path of entries, in the order of the table. An entry is { repository, path
   // }, with path relative to the folder of its repository, and repository is not read: give
   // the entries of one repository in one call. values is what valuesOf returns for the paths
-  // of the row. A path that no row or two rows match exits 3. A row with the Command none
+  // of the row. A path that no row or two rows match exits 3, with the words of probe when
+  // probe is true: the one entry is then the check of a probe. A row with the Command none
   // and Test files, which the check of a plan finds, matches as any row, and is returned
   // with the command null.
-  function rowsFor(plan, entries) {
+  function rowsFor(plan, entries, probe = false) {
     const rows = plan.commands.targeted || [];
     const compiled = rows.map((row) => globs.compileGlobs(row.tests || []));
     const paths = rows.map(() => []);
@@ -227,19 +231,22 @@ module.exports = (lib) => {
       const at = rows.flatMap((row, place) => (globs.matchesAny(compiled[place], entry.path)
         ? [place] : []));
       const shown = brief(plainLine(entry.path), 80);
+      const named = probe ? `The check ${shown}` : shown;
       if (!at.length) {
-        throw new Missing('Give run targeted paths that the Test files of a targeted row ' +
-          `match.\n${shown} matches no targeted row of build-plan version ${plan.version}.`);
+        throw new Missing((probe ? 'Give probe a check whose path the Test files of a ' +
+          'targeted row match.' : 'Give run targeted paths that the Test files of a targeted ' +
+          'row match.') + `\n${named} matches no targeted row of build-plan version ` +
+          `${plan.version}.`);
       }
       if (at.length > 1) {
         throw new Missing('Change the Test files of the targeted rows in the build plan so ' +
-          `that one matches each path.\n${shown} matches rows ` +
+          `that one matches ${probe ? 'the check' : 'each path'}.\n${named} matches rows ` +
           `${rowNumbers(at.map((place) => rows[place].row))}.`);
       }
       paths[at[0]].push(entry.path);
     }
-    return rows.map((row, place) => ({ row, values: valuesOf(row.command, paths[place]) }))
-      .filter((one) => one.values.length);
+    return rows.flatMap((row, place) => (paths[place].length
+      ? [{ row, values: valuesOf(row.command, paths[place]) }] : []));
   }
 
   // FAST_TRACK is the id of the fast track in the member track of inputs.json, as Qory Apiary

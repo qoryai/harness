@@ -298,10 +298,12 @@ The script writes the paths into the command of the row:
   files come last, with no `#`, `;` or `&&` in it: after `#` the paths are lost, after `;`
   they run as a command, and after `cd <folder> &&` they are read from that folder.
 
-With no path, the word with `{path}` or `{folder}` is left out: `go test ./{folder}/...`
-runs as `go test`. The script adds no `cd` and no quotes. A failed file runs once more alone
-with the command of the same row, filled with that file, or with its folder under
-`{folder}`.
+With no path, `{folder}` is `.`, the top of the checkout, and the `/` before it is left out:
+`go test ./{folder}/...` runs as `go test ./...`. With no path, the word with `{path}` is
+left out, so the tool runs its default tests: `pnpm e2e {path}` runs as `pnpm e2e`. For a
+file at the top, `{folder}` is `.` too. The script adds no `cd` and no quotes. A failed file
+runs once more alone with the command of the same row, filled with that file, or with its
+folder under `{folder}`.
 
 The record of a run of one row has the command that ran as `command`. The record of a run
 of two rows or more has `groups`, with the `command`, `result_file`, `format`, `exit` and

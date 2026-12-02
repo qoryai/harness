@@ -1904,8 +1904,8 @@ test('the plan reader returns the rows of each kind, and rowsFor the rows of the
   const stop = (kind, cause) => ({ message: `Write one ${kind} row with no {path} or ` +
     `{folder} in ## Commands of the build plan.\n${kind === 'targeted'
       ? 'The lock, lock --verify, run locked and changes read one targeted row and add the ' +
-        'path of each check' : `The runs read one ${kind} row and add the paths`} at the end ` +
-    `of its command. ${cause}` });
+        'path of each check at the end of its command' : `The checks read one ${kind} row and ` +
+        'run its command with no {path} or {folder} filled'}. ${cause}` });
   assert.throws(() => lib.oneRow(commands, 'targeted'), stop('targeted',
     'Rows 1, 2, and 3 have a command.'));
   const reason = '| targeted | none | none | none | none | The tool runs no folder. |';
@@ -1944,6 +1944,14 @@ test('the plan reader returns the rows of each kind, and rowsFor the rows of the
   assert.equal(lib.fill('npm test --', []), 'npm test --');
   assert.equal(lib.fill('OUT=${path}  npm run e2e {path}', ['e2e/a.ts']), 'OUT=${path}  npm run e2e e2e/a.ts');
   assert.deepEqual(lib.valuesOf('go test ./{folder}/...', ['a/x_test.go', 'a/y_test.go', 'z_test.go']), ['a', '.']);
+  // With no path, {folder} gets ., the top of the checkout, and {path} gets nothing. The
+  // value . takes the / before {folder} out with it, so the word stays a valid path.
+  assert.deepEqual(lib.valuesOf('go test ./{folder}/...', []), ['.']);
+  assert.deepEqual(lib.valuesOf('npm run e2e {path}', []), []);
+  assert.equal(lib.fill('go test ./{folder}/...', ['.', 'a']), 'go test ./... ./a/...');
+  assert.equal(lib.fill('go test {folder}/...', ['.']), 'go test ./...');
+  assert.equal(lib.fill('tool --dir={folder}', ['.']), 'tool --dir=.');
+  assert.equal(lib.fill('tool src/{folder}/x', ['.']), 'tool src/x');
   // A row with the Command none and Test files matches as any row, with the command null.
   const idle = lib.rowsFor({ version: 4, commands: lib.commandsOf(targetedRows(
     '| targeted | none | `docs/**` | none | none | The tool runs no folder. |')) },

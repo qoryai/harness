@@ -357,6 +357,16 @@ test('run targeted: with no path, each targeted row runs once with no path', () 
     ['node tool/args.js unit', 'node tool/args.js e2e --trace']);
 });
 
+test('run targeted: with no path, {folder} is the top of the checkout and the word with {path} goes', () => {
+  const go = targetedRow('go', '**/*_test.go', 'node tool/args.js go ./{folder}/...');
+  const dir = tools([go, E2E]);
+  const got = call(dir, ['run', 'targeted']);
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual([calls(dir, 'go'), calls(dir, 'e2e')], [[['./...']], [['--trace']]]);
+  assert.deepEqual(lastRecord(dir).groups.map((one) => one.command),
+    ['node tool/args.js go ./...', 'node tool/args.js e2e --trace']);
+});
+
 test('run targeted: a path of no row, and of two rows, exits 3 and runs no row', () => {
   const dir = tools([UNIT, E2E, targetedRow('all', 'e2e/a.*')]);
   const none = call(dir, ['run', 'targeted', 'tests/a.test.js', 'src/a.js']);
@@ -481,10 +491,22 @@ test('probe: the check runs with the command of the targeted row of its path', (
   assert.equal(caught.status, 0, caught.out);
   assert.match(caught.lines.at(-1), /^The tests catch the planted fault: "e2e\/a\.spec\.js" turns red with the patch on [0-9a-f]{12}\./);
   assert.deepEqual([lastRecord(dir).before, lastRecord(dir).after, lastRecord(dir).state], ['green', 'red', 'caught']);
-  // A check that no targeted row matches exits 3, before any run.
+  // A check that no targeted row matches exits 3, before any run, with the words of probe.
   const none = call(dir, ['probe', '.qory/artifacts/.reports/caught.patch', 'targeted', 'src/a.js']);
   assert.equal(none.status, 3, none.out);
-  assert.equal(none.lines[1], '  src/a.js matches no targeted row of build-plan version 1.');
+  assert.deepEqual(none.lines.slice(0, 2), ['Give probe a check whose path the Test files of a ' +
+    'targeted row match.', '  The check src/a.js matches no targeted row of build-plan version 1.']);
+});
+
+test('probe: a check that two targeted rows match exits 3, and no row runs', () => {
+  const dir = tools([UNIT, E2E, targetedRow('all', 'e2e/a.*')], {
+    '.qory/artifacts/.reports/p.patch': PATCH('exports.add = (a, b) => a + b;', 'exports.add = (a, b) => a - b;'),
+  });
+  const two = call(dir, ['probe', '.qory/artifacts/.reports/p.patch', 'targeted', 'e2e/a.spec.js']);
+  assert.equal(two.status, 3, two.out);
+  assert.deepEqual(two.lines.slice(0, 2), ['Change the Test files of the targeted rows in the ' +
+    'build plan so that one matches the check.', '  The check e2e/a.spec.js matches rows 2 and 3.']);
+  assert.deepEqual([calls(dir, 'unit'), calls(dir, 'e2e'), calls(dir, 'all')], [[], [], []]);
 });
 
 test('run targeted: green with one test, and a record of the commit, limit and counts', () => {

@@ -196,7 +196,7 @@ module.exports = (lib) => {
     const plan = lib.readPlan(starts.planIo(io, artifacts, start));
     // The row of the check is the targeted row whose Test files match its path.
     const [picked] = (plan.commands.targeted || []).some((one) => one.command)
-      ? lib.rowsFor(plan, [{ path: check }]) : [];
+      ? lib.rowsFor(plan, [{ path: check }], true) : [];
     const row = picked && picked.row;
     const work = git.checkout(Missing, io);
     const values = secrets.secretValues(io.env);

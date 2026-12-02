@@ -202,7 +202,8 @@ module.exports = (lib) => {
     return `Write one ${kind} row with no {path} or {folder} in ## Commands of ${where}.\n` +
       (kind === 'targeted' ? 'The lock, lock --verify, run locked and changes read one targeted ' +
         'row and add the path of each check at the end of its command. '
-        : `The runs read one ${kind} row and add the paths at the end of its command. `) +
+        : `The checks read one ${kind} row and run its command with no {path} or {folder} ` +
+          'filled. ') +
       (run.length > 1 ? `Rows ${names(run.map((row) => String(row.row)), 'and')} have a command.`
         : `The command of row ${run[0].row} has ${held[0]}.`);
   }

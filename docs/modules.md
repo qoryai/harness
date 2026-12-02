@@ -4795,8 +4795,8 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   rows match, exits 3, and so does a folder that no Test files match. The script writes the
   paths into the command: the word with `{path}` repeats once per path, the word with
   `{folder}` once per folder of the paths, and with neither the paths go at the end. With no
-  path, the word with the placeholder is left out, so `go test ./{folder}/...` runs as `go
-  test`. It adds no `cd` and no quotes. The record of a run of one row has the command that
+  path, `{folder}` is `.` and the `/` before it is left out, so `go test ./{folder}/...` runs
+  as `go test ./...`, and the word with `{path}` is left out. It adds no `cd` and no quotes. The record of a run of one row has the command that
   ran as `command`; that of two rows or more has `groups`, one `{ command, result_file,
   format, exit, state }` per row. `run lint`, `run types` and `run build` read the one row
   of their kind.

@@ -58,8 +58,11 @@ the filtered rows". Use the words of `## Summary` of the build plan.
     the end of the report. Blank lines are skipped. `Left out: none` is an
     empty list;
   - each known limit that a record states;
-  - what did not run: each command of `## Commands` of the build plan that the records of
-    the checks lack, and each check that a record shows as not run.
+  - what did not run: each row of `## Commands` of the build plan that no record of a check
+    ran, and each check that a record shows as not run. A record of one row has the command
+    of that row as `command`, with the paths in place of `{path}` or `{folder}`, or at its
+    end. A record of two rows or more has one entry per row in `groups`, each with its
+    `command`.
 
   When a record shows none of these, write `Nothing.` under the part.
 

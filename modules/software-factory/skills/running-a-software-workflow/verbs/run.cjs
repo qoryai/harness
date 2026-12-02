@@ -104,12 +104,13 @@ module.exports = (lib) => {
         `version ${plan.version} has none.`);
     }
     // groups has { row, values } for each targeted row that runs, in the order of the table:
-    // the rows of the paths, as rowsFor picks them, or with no path each row with a command.
-    // It has no row when no targeted row has a command.
+    // the rows of the paths, as rowsFor picks them, or with no path each row with a command,
+    // filled as valuesOf fills it with no path. It has no row when no targeted row has a
+    // command.
     const live = (rows || []).filter((one) => one.command);
     const groups = (!live.length ? [] : paths.length
       ? lib.rowsFor(plan, paths.map((one) => ({ path: one })))
-      : live.map((one) => ({ row: one, values: [] })))
+      : live.map((one) => ({ row: one, values: lib.valuesOf(one.command, []) })))
       .map((one) => ({ ...one, command: one.row.command && lib.fill(one.row.command,
         one.values) }));
     const work = git.checkout(Missing, io);
