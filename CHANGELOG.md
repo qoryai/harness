@@ -8,6 +8,50 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `plan-the-build` takes the commits of a Fast track attempt back before it plans. Before,
+  nothing reverted them: the build plan was drafted on top of them, and with no build plan
+  the scope check refused every commit, a revert too. Now, right after `resume`, the session
+  runs `checks.cjs revert-attempt --inputs <path> --due`, which reads the build ledger. A
+  revert is due when the ledger has a step `small-change`, the step of the Fast track, and
+  no step `revert` after the newest one counts as done. A done `revert` counts unless it
+  made a commit and the head is still the `base` of its row, because qory then did not push
+  that commit; the rule reads no history, so it holds in a checkout of depth 1. The session
+  then runs the ledger step `revert`, with the build ledger of the session as its one file:
+  `checks.cjs revert-attempt --inputs <path>` makes one commit with the files of
+  `qory.branch_base`, the commit where the branch was cut, and qory pushes it after the
+  session, without force. A later run reverts nothing, a second attempt after a later switch
+  is reverted again, and a work item with no step `small-change`, such as a standard build
+  that a member moved back, keeps its commits. The script makes no commit when the branch
+  has those files already. When `inputs.json` has no `qory.branch_base`, the script exits 1
+  and reverts nothing, and the run ends with one `run_again` point: "The run could not take
+  the Fast track change off the work item's branch, because it did not find the commit where
+  that branch started.", with the `fix` "Run another round, and if this point comes back,
+  pick Close and take the change in again as a new work item."
+- `revert` is a step id and a kind of the build ledger, in `build-ledger.schema.json`, in
+  the copy of that schema in `process.yaml` and in the check of the type. A `revert` row
+  needs no report of a reviewer, and `check build-ledger` refuses the id under another
+  kind.
+- `revert-attempt` takes `--inputs <path>` in place of `--base <commit>`. It reads the
+  commit from `qory.branch_base` of that `inputs.json`, and reverts only when a revert is
+  due by the build ledger, on a track other than the fast track; else it prints a line that
+  starts with "Nothing to revert" and exits 0. With `--due` after the path, it prints
+  whether a revert is due and changes nothing. It exits 3 when the ledger breaks its
+  schema, when `qory.branch_base` has no full commit id and tree id, and when the checkout
+  lacks that commit.
+- With no build plan, `scope` and `freeze` let one commit pass on a track other than the
+  fast track: the only commit since the start commit, with that commit as its one parent,
+  whose tree id is `qory.branch_base.tree` of the `inputs.json` of `--inputs`. The check
+  compares the two ids, so it needs no object of the commit where the branch was cut, and
+  the scan for keys reads the commit as any other. Its passing line is "Passed: <n> changed
+  paths in the revert of the attempt, 1 commit with no key." Every other commit with no
+  build plan is refused as before.
+- Shape's planner and spec writer get the build report of the build that a member moved
+  the work item out of, such as a Fast track attempt after Switch to Standard.
+  `shape-a-ticket` takes each entry of `inputs` in `qory work-item show` whose `type` is
+  `build-report` and whose `from` is `move`, pulls that version, and gives the line "Moved
+  build report: <path>" to `shape-planner` and to `write-specs` for `spec-writer`, and to no
+  other small workflow. `spec-writer` reads in `## Escalation` of that report why the change
+  left the Fast track, and no text of the report is copied.
 - A session of `make-a-small-change` sends a change that is not for the fast track to a
   member, in place of its normal end. Before, a red `prove` ended the run with the point
   "The change did not finish, because the change did not pass the check of the Fast track,
@@ -578,7 +622,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   repository, found by the file system, whatever its case or normalisation rules), when a path
   that differs is a submodule on either side (a revert across a submodule stops), when a tracked
   file under `.qory` has a change in the checkout, when a rebase is in progress, and when the
-  base is no commit of the checkout. Nothing calls it yet.
+  base is no commit of the checkout.
 - `process.yaml` of `software-factory` declares `tracks` with the track `standard`
   (name "Standard", description "Shape writes a spec and acceptance criteria. Build then
   plans, tests and reviews the change in up to 3 rounds.") and the track `fast-track` (name

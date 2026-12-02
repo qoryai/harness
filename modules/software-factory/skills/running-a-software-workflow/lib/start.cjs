@@ -20,6 +20,10 @@
 // The member track beside qory is the track of the work item, which Qory Apiary sets for a
 // Build run, such as fast-track. No agent can write inputs.json, so the fast track counts only
 // by this member (lib/plan.cjs). Without --inputs, or without the member, the track is null.
+// The member branch_base of qory, {"commit": "<full id>", "tree": "<full id>"}, is the commit
+// where the work branch was cut and the id of its tree. qory leaves it out when it cannot
+// compute it. revert-attempt restores that tree, and scope and freeze allow the one commit
+// that has it (verbs/scope.cjs).
 'use strict';
 
 const fs = require('node:fs');
@@ -62,16 +66,19 @@ module.exports = (lib) => {
   const fault = (why) => new Missing('Give --inputs the inputs.json that qory wrote for the run.',
     [`${why}, so the start of the run is unknown.`]);
 
-  // readStart returns { commits, artifacts, track } of the file inputs, the path of --inputs
-  // from the folder cwd, or of none when inputs is undefined. commits is the list
+  // readStart returns { commits, artifacts, track, branchBase } of the file inputs, the path
+  // of --inputs from the folder cwd, or of none when inputs is undefined. commits is the list
   // start_commits, each { path, commit }, without the entries of read targets, read_only
   // true: no verb commits there, so a folder of a read target is no checkout of the run.
   // artifacts is start_artifacts, null when it is "": the run has no store, as in a person's
   // run. Both are null without inputs. track is the member track when it is a text, else
-  // null. A file without a member of qory or with a bad one, such as a read_only that is not
-  // true or false, throws Missing. No line shows a secret value of env.
+  // null. branchBase is { commit, tree } of qory.branch_base, null without the member. A file
+  // without a member of qory or with a bad one, such as a read_only that is not true or
+  // false, throws Missing. No line shows a secret value of env.
   function readStart(cwd, inputs, env) {
-    if (inputs === undefined) return { commits: null, artifacts: null, track: null };
+    if (inputs === undefined) {
+      return { commits: null, artifacts: null, track: null, branchBase: null };
+    }
     const got = extensions.readQory(cwd, inputs, env);
     if (got.problem) throw fault(got.problem);
     const { qory } = got;
@@ -103,11 +110,18 @@ module.exports = (lib) => {
       }
       return { path: entry.path, commit: entry.commit, read: entry.read_only === true };
     }).filter((entry) => !entry.read).map(({ path: where, commit }) => ({ path: where, commit }));
-    if (qory.start_artifacts === '') return { commits, artifacts: null, track };
+    const cut = qory.branch_base;
+    if (cut !== undefined && !(extensions.isMap(cut) && [cut.commit, cut.tree].every((id) =>
+      typeof id === 'string' && FULL.test(id)))) {
+      throw fault('qory.branch_base in inputs.json has no commit and tree of 40 or 64 ' +
+        'lower-case hexadecimal digits');
+    }
+    const branchBase = cut === undefined ? null : { commit: cut.commit, tree: cut.tree };
+    if (qory.start_artifacts === '') return { commits, artifacts: null, track, branchBase };
     if (typeof qory.start_artifacts !== 'string' || !path.isAbsolute(qory.start_artifacts)) {
       throw fault('qory.start_artifacts in inputs.json is not an absolute path');
     }
-    return { commits, artifacts: qory.start_artifacts, track };
+    return { commits, artifacts: qory.start_artifacts, track, branchBase };
   }
 
   // startOnly throws Missing in a run, with QORY_RUN_ID set and no --inputs, the undefined

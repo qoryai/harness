@@ -3955,6 +3955,249 @@ test('no build plan: a pinned folder that lists build-plan only as withdrawn cou
     'lists build-plan as withdrawn.');
 });
 
+// ---- the revert of an attempt in a run: revert-attempt --inputs, and the scope of its commit --
+
+// ledgerOf writes the build ledger of the artifact folder of the checkout where, as resume
+// leaves it, with one row for each [id, state, commit, base] of rows, and returns where. A row
+// has base, by default the head of where, and a done row has commit, by default its base.
+function ledgerOf(where, rows) {
+  const passes = new Map();
+  const head = sh(where, 'rev-parse', 'HEAD');
+  const steps = rows.map(([id, state, commit, base = head]) => {
+    passes.set(id, (passes.get(id) || 0) + 1);
+    return { id, pass: passes.get(id), kind: id.split(':')[0], workflow: 'make-a-small-change',
+      inputs: 'e'.repeat(64), state, base,
+      ...(state === 'done' ? { commit: commit || base } : {}), replays: 0, attempts: [],
+      started_at: '2026-11-15T10:00:00Z',
+      ...(state === 'running' ? {} : { ended_at: '2026-11-15T10:00:00Z' }) };
+  });
+  write(path.join(where, '.qory/artifacts/.reports'), 'build-ledger.json',
+    JSON.stringify({ steps, escalations: [] }));
+  return where;
+}
+// The rows of a work item after one attempt of the fast track, and the answer of --due for
+// them.
+const ATTEMPT_ROWS = [['small-change', 'done']];
+const DUE = 'Revert the attempt: the build ledger has a step small-change with no done step revert after it.';
+
+// runInputs returns the path of an inputs.json of a run on the checkout where, which started
+// at commit with no build plan: base, when set, is the commit of qory.branch_base, whose tree
+// is tree, by default the tree of base; track is the member track, left out for null.
+function runInputs(where, commit, { base = null, tree = null, track = 'standard', from = where,
+  artifacts = planless() } = {}) {
+  return inputsFile({ ...(track === null ? {} : { track }), qory: {
+    harness_extensions: {}, start_commits: [{ path: where, commit }], start_artifacts: artifacts,
+    ...(base ? { branch_base: { commit: base, tree: tree || sh(from, 'rev-parse', `${base}^{tree}`) } } : {}),
+  } });
+}
+
+// moved makes the checkout of a work item whose target moved after the branch was cut: the
+// branch target has a newer commit with docs/newer.md, and the work branch has the attempt.
+function moved() {
+  const { dir, start, head } = attempted();
+  const branch = sh(dir, 'symbolic-ref', '--short', 'HEAD');
+  sh(dir, 'checkout', '-q', '-b', 'target', start);
+  const target = commitFiles(dir, 'the target moves', { 'docs/newer.md': 'Newer.\n' });
+  sh(dir, 'checkout', '-q', branch);
+  return { dir, start, head, target };
+}
+
+test('revert-attempt --inputs: the tree of the branch cut comes back, with no file of the newer target', () => {
+  const { dir, start, head, target } = moved();
+  ledgerOf(dir, ATTEMPT_ROWS);
+  const inputs = runInputs(dir, head, { base: start });
+  // The question changes nothing.
+  const due = call(dir, ['revert-attempt', '--inputs', inputs, '--due']);
+  assert.equal(due.status, 0, due.out + due.err);
+  assert.deepEqual(due.lines, [DUE]);
+  assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
+  const got = call(dir, ['revert-attempt', '--inputs', inputs]);
+  assert.equal(got.status, 0, got.out + got.err);
+  const made = sh(dir, 'rev-parse', 'HEAD');
+  assert.deepEqual(got.lines, [`Reverted to the tree of ${start.slice(0, 12)} in commit ${made}.`]);
+  // One commit on the attempt, so the push needs no force.
+  assert.equal(sh(dir, 'rev-parse', 'HEAD^'), head);
+  assert.equal(sh(dir, 'rev-list', '--count', `${head}..HEAD`), '1');
+  assert.equal(sh(dir, 'rev-parse', 'HEAD^{tree}'), sh(dir, 'rev-parse', `${start}^{tree}`));
+  assert.notEqual(sh(dir, 'rev-parse', 'HEAD^{tree}'), sh(dir, 'rev-parse', `${target}^{tree}`));
+  assert.equal(fs.existsSync(path.join(dir, 'docs/newer.md')), false);
+  assert.equal(fs.existsSync(path.join(dir, 'lib/new.js')), false);
+  assert.equal(sh(dir, 'status', '--porcelain'), '');
+});
+
+test('revert-attempt --inputs: a head with the tree of the branch cut gets no commit', () => {
+  // The commits of the attempt never reached the branch, as after a failed check of the kind.
+  const dir = ledgerOf(checkout(), [['small-change', 'failed']]);
+  const start = sh(dir, 'rev-parse', 'HEAD');
+  const got = call(dir, ['revert-attempt', '--inputs', runInputs(dir, start, { base: start })]);
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.deepEqual(got.lines, [`Nothing to revert: HEAD has the tree of ${start.slice(0, 12)} already.`]);
+  assert.equal(sh(dir, 'rev-parse', 'HEAD'), start);
+});
+
+test('revert-attempt --inputs: no qory.branch_base reverts nothing and exits 1', () => {
+  const { dir, head } = attempted();
+  ledgerOf(dir, ATTEMPT_ROWS);
+  // The question does not read qory.branch_base: the step begins, and fails.
+  assert.deepEqual(call(dir, ['revert-attempt', '--inputs', runInputs(dir, head), '--due']).lines, [DUE]);
+  const got = call(dir, ['revert-attempt', '--inputs', runInputs(dir, head)]);
+  assert.equal(got.status, 1, got.out + got.err);
+  assert.deepEqual(got.lines, ['Report to a member: the run does not have the commit where the work branch was cut.',
+    '  inputs.json has no qory.branch_base, so the tree to restore is unknown.', 'Reverted nothing.']);
+  assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
+  assert.equal(fs.existsSync(path.join(dir, 'lib/new.js')), true);
+});
+
+test('revert-attempt --inputs: a revert is due only after a step of the fast track with no done revert after it', () => {
+  const { dir, start, head } = attempted();
+  const inputs = runInputs(dir, head, { base: start });
+  const NONE = 'Nothing to revert: the build ledger has no step small-change.';
+  const DONE = 'Nothing to revert: the step revert is done after the newest step small-change of the build ledger.';
+  // A standard build that a member moved back has no step of the fast track: its commits stay.
+  // So do those of a work item with no ledger, and of one whose attempt is reverted already,
+  // also with the steps of a standard build after the revert.
+  // A done revert with a commit counts when HEAD is no longer at its base, also when the
+  // checkout lacks that commit, as a checkout of depth 1 lacks the history below its head.
+  const not = [
+    [null, NONE], [[], NONE],
+    [[['small-change', 'done'], ['revert', 'done', 'b'.repeat(40), 'c'.repeat(40)]], DONE],
+    [[['plan', 'done'], ['deliverable:d-1', 'done'], ['fix:f1', 'failed']], NONE],
+    [[['small-change', 'done'], ['revert', 'done']], DONE],
+    [[['small-change', 'failed'], ['small-change', 'done'], ['revert', 'failed'], ['revert', 'done'],
+      ['plan', 'done'], ['deliverable:d-1', 'done']], DONE],
+  ];
+  for (const [rows, line] of not) {
+    fs.rmSync(path.join(dir, '.qory/artifacts/.reports'), { recursive: true, force: true });
+    fs.mkdirSync(path.join(dir, '.qory/artifacts'), { recursive: true });
+    if (rows) ledgerOf(dir, rows);
+    for (const more of [[], ['--due']]) {
+      const got = call(dir, ['revert-attempt', '--inputs', inputs, ...more]);
+      assert.equal(got.status, 0, got.out + got.err);
+      assert.deepEqual(got.lines, [line], JSON.stringify(rows));
+    }
+    assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
+  }
+  // A failed revert, one that still runs, a done one that made a commit while HEAD is still at
+  // its base, as when qory did not push that commit, and a revert before the newest attempt
+  // count for nothing: the revert is due.
+  for (const rows of [[['small-change', 'failed']], [['small-change', 'done'], ['revert', 'failed']],
+    [['small-change', 'done'], ['revert', 'failed'], ['revert', 'running']],
+    [['small-change', 'done'], ['revert', 'done', 'a'.repeat(40)]],
+    [['small-change', 'done'], ['revert', 'done'], ['deliverable:d-1', 'done'], ['small-change', 'done']]]) {
+    ledgerOf(dir, rows);
+    assert.deepEqual(call(dir, ['revert-attempt', '--inputs', inputs, '--due']).lines, [DUE], JSON.stringify(rows));
+  }
+  assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
+  // A run on the fast track reverts nothing, whatever its ledger has.
+  const fast = call(dir, ['revert-attempt', '--inputs', runInputs(dir, head, { base: start, track: 'fast-track' })]);
+  assert.equal(fast.status, 0, fast.out + fast.err);
+  assert.deepEqual(fast.lines, ['Nothing to revert: the run is on the Fast track.']);
+  assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
+  assert.equal(call(dir, ['revert-attempt', '--inputs', inputs]).status, 0);
+  assert.equal(sh(dir, 'rev-parse', 'HEAD^'), head);
+});
+
+test('revert-attempt --inputs: a base that the checkout lacks and bad arguments exit 2 or 3', () => {
+  const { dir, start, head } = attempted();
+  ledgerOf(dir, ATTEMPT_ROWS);
+  const inputs = runInputs(dir, head, { base: start });
+  // A commit that the checkout lacks, and a qory.branch_base with no full ids.
+  const lacks = call(dir, ['revert-attempt', '--inputs', runInputs(dir, head, { base: 'a'.repeat(40), tree: 'b'.repeat(40) })]);
+  assert.equal(lacks.status, 3, lacks.out);
+  assert.equal(lacks.lines[0], 'Report to a member: the checkout lacks the commit where the work branch was cut.');
+  const bad = call(dir, ['revert-attempt', '--inputs', runInputs(dir, head, { base: start, tree: 'main' })]);
+  assert.equal(bad.status, 3, bad.out);
+  assert.equal(bad.lines[1], '  qory.branch_base in inputs.json has no commit and tree of 40 or 64 lower-case ' +
+    'hexadecimal digits, so the start of the run is unknown.');
+  // A ledger that breaks its schema is not read as one with no step.
+  write(path.join(dir, '.qory/artifacts/.reports'), 'build-ledger.json', '{"steps":[{"id":"small-change"}]}');
+  const broken = call(dir, ['revert-attempt', '--inputs', inputs, '--due']);
+  assert.equal(broken.status, 3, broken.out);
+  assert.equal(broken.lines[0], 'Run checks.cjs resume again.');
+  for (const argv of [['revert-attempt', '--inputs'], ['revert-attempt', '--inputs', inputs, '--report', 'x.md'],
+    ['revert-attempt', '--due', '--inputs', inputs], ['revert-attempt', '--inputs', inputs, '--due', '--due'],
+    ['revert-attempt', '--inputs', inputs, '--base', start]]) {
+    const got = call(dir, argv);
+    assert.equal(got.status, 2, argv.join(' '));
+    assert.equal(got.err.split('\n')[0], 'Give revert-attempt --base <full commit id>, or --inputs <path> [--due].');
+  }
+  assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
+});
+
+test('no build plan: the one commit with the tree of qory.branch_base passes, any other commit fails', () => {
+  const { dir, start, head } = moved();
+  assert.equal(call(dir, ['revert-attempt', '--base', start]).status, 0);
+  const copy = clean(dir);
+  const inputs = (options = {}) => runInputs(copy, head, { base: start, from: dir, ...options });
+  // The check gets the tree id from inputs.json, and no object of the commit of the branch cut.
+  for (const argv of [['scope', '--plan'], ['freeze', '--plan']]) {
+    const got = call(copy, [...argv, '--inputs', inputs()], { artifacts: [] });
+    assert.equal(got.status, 0, `${argv.join(' ')}: ${got.out}`);
+  }
+  assert.equal(call(copy, ['scope', '--plan', '--inputs', inputs({ track: null })]).lines.at(-1),
+    'Passed: 3 changed paths in the revert of the attempt, 1 commit with no key.');
+  const refused = (given, label) => {
+    const got = call(copy, ['scope', '--plan', '--inputs', given]);
+    assert.equal(got.status, 1, `${label}: ${got.out}`);
+    assert.match(got.lines[0], /^Take ".+" out of the commits since the base: it is outside the scope\.$/, label);
+    assert.ok(got.lines.includes('Push a build plan before you change files: this session started ' +
+      'with none, so its scope is empty.'), label);
+  };
+  // Another tree in inputs.json, no qory.branch_base, and the fast track: as before the rule.
+  refused(inputs({ tree: sh(dir, 'rev-parse', `${head}^{tree}`) }), 'another tree');
+  refused(runInputs(copy, head), 'no branch_base');
+  refused(inputs({ track: 'fast-track' }), 'the fast track');
+  // The revert is not alone since the start of the session: the attempt is in the range too.
+  refused(runInputs(copy, start, { base: start, from: dir }), 'two commits');
+  // A commit with another tree, alone and after the revert.
+  const reverted = sh(dir, 'rev-parse', 'HEAD');
+  commitFiles(dir, 'more', { 'src/b.js': 'exports.b = 1;\n' });
+  const more = clean(dir);
+  for (const [from, label] of [[reverted, 'a commit with another tree'], [head, 'a commit after the revert']]) {
+    const got = call(more, ['scope', '--plan', '--inputs', runInputs(more, from, { base: start, from: dir })]);
+    assert.equal(got.status, 1, `${label}: ${got.out}`);
+    assert.ok(got.lines.includes('Take "src/b.js" out of the commits since the base: it is outside the scope.'), label);
+  }
+  // A change in the checkout is judged as ever, beside the revert.
+  write(copy, 'src/c.js', 'exports.c = 1;\n');
+  const changed = call(copy, ['scope', '--plan', '--inputs', inputs()]);
+  assert.equal(changed.status, 1, changed.out);
+  assert.equal(changed.lines[0], 'Undo the change to "src/c.js": it is outside the scope.');
+  assert.equal(changed.lines.at(-1), 'Checked 4 changed paths against an empty build plan: 1 outside.');
+});
+
+test('no build plan: a key in the commit with the tree of qory.branch_base still fails the scan', () => {
+  const { dir, start, head } = attempted();
+  // An agent makes the commit by hand, with a key in its message.
+  const tree = sh(dir, 'rev-parse', `${start}^{tree}`);
+  const made = childProcess.spawnSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com',
+    'commit-tree', tree, '-p', head, '-m', `revert ${TOKEN}`], { encoding: 'utf8' }).stdout.trim();
+  sh(dir, 'reset', '-q', '--hard', made);
+  const copy = clean(dir);
+  const got = call(copy, ['scope', '--plan', '--inputs', runInputs(copy, head, { base: start, from: dir })]);
+  assert.equal(got.status, 1, got.out);
+  assert.match(got.lines[0], /^Rewrite the message and headers of commit [0-9a-f]{12} without /);
+  assert.ok(!got.out.includes(TOKEN));
+});
+
+test('no build plan: the revert passes beside the approved proposal of the fast track', () => {
+  // After a switch to the standard track, the approved proposal still has the fast track in
+  // ## Track, and the member track of the run is standard.
+  const { dir, start, commit } = fastRepo({ run: 'standard' });
+  const { qory } = JSON.parse(fs.readFileSync(path.join(dir, '.qory/in/inputs.json'), 'utf8'));
+  assert.equal(call(dir, ['revert-attempt', '--base', start]).status, 0);
+  const copy = clean(dir);
+  const inputs = (track) => runInputs(copy, commit, { base: start, from: dir, track,
+    artifacts: qory.start_artifacts });
+  const passed = call(copy, ['scope', '--plan', '--inputs', inputs('standard')]);
+  assert.equal(passed.status, 0, passed.out);
+  assert.equal(passed.lines.at(-1),
+    'Passed: 1 changed path in the revert of the attempt, 1 commit with no key.');
+  // On the fast track the proof of the kind judges the same commit, as before the rule.
+  const fast = call(copy, ['scope', '--plan', '--inputs', inputs('fast-track')]);
+  assert.match(fast.lines.at(-1), /^(?:Passed: 1 changed path prove|Checked 1 changed path against) "a document"/);
+});
+
 // shimGit returns a folder with a program git that runs the git of PATH with the variables of
 // set, such as one that git reads before the check runners can leave it out.
 function shimGit(set) {
