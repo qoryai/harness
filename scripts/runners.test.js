@@ -1049,6 +1049,13 @@ test('scope: harness files count as any path, and .qory and an untracked result 
   assert.equal(d1.status, 1);
   assert.equal(d1.lines.length, 4);
   assert.equal(call(dir, ['scope', 'fix:f1']).status, 0);
+  // A fix of a point of a member's feedback is judged as a fix of a finding is.
+  assert.equal(call(dir, ['scope', 'fix:p1']).status, 0);
+  // small-change has no row in a build plan: it is a step only on the fast track.
+  const small = call(dir, ['scope', 'small-change']);
+  assert.equal(small.status, 2, small.out);
+  assert.equal(`${small.out}${small.err}`.split('\n')[0],
+    'Give scope small-change only on the fast track.');
 });
 
 test('scope: both paths of a rename, and commits since --base, count', () => {
@@ -4058,7 +4065,7 @@ test('the push step: scope --plan and freeze on a clean copy refuse a key and a 
   assert.match(scoped.lines[6], /^Rewrite commit [0-9a-f]{12} without a key in "docs\/k\.md", line 1\.$/);
   assert.match(scoped.lines.at(-2), /^Scanned 2 commits since [0-9a-f]{12} for keys: 1 finding\.$/);
   assert.match(scoped.lines.at(-1), /: 1 outside\.$/);
-  for (const argv of [['freeze', '--plan'], ['freeze', 'fix:f1']]) {
+  for (const argv of [['freeze', '--plan'], ['freeze', 'fix:f1'], ['freeze', 'fix:p1']]) {
     const frozen = call(outside, [...argv, '--base', start, '--artifacts', artifacts]);
     assert.equal(frozen.status, 1, frozen.out);
   }
@@ -5120,7 +5127,7 @@ test('scope and freeze print no line over 100 characters for a long argument, pa
   // A wrong argument exits 2 and the checks script adds its own usage text, which has no
   // limit here: only the lines of the verb count.
   const ours = (got) => got.lines.filter((line) => /^(Give |"x+|"foo")/.test(line) ||
-    /is none of them\.$/.test(line));
+    /is none of them, nor --base, --inputs or --artifacts\.$/.test(line));
   assert.deepEqual(outputs.slice(0, 2).map(({ got }) => ours(got).length), [2, 2]);
   for (const { argv, got } of outputs) {
     assert.ok(got.lines.length > 0, argv.join(' '));
@@ -5292,6 +5299,12 @@ test('report-build: a commit outside base..HEAD gets no entry, a commit in two r
   assert.equal(steps.some((one) => one.commit === start || one.commit === extra), false);
   assert.match(reportOf(dir), /\| fix:f4 \| 1 \| fix \| failed \| [0-9a-f]{40} \|/);
   assert.match(reportOf(dir), /## Not run\n\n- fix:f4, pass 1: failed\n\n## Left out/);
+  // A done row of a fix from a member's feedback, which has no reply, is a step of the report.
+  write(dir, '.qory/artifacts/.reports/build-ledger.json',
+    JSON.stringify({ steps: [...ledger.steps, { ...row, id: 'fix:p1' }], escalations: [] }));
+  assert.equal(bcall(dir, ['report-build']).status, 0);
+  assert.deepEqual(outboxOf(dir).steps, commits.map((commit) => ({ commit, step: 'fix:p1' })));
+  assert.match(reportOf(dir), /\| fix:p1 \| 1 \| fix \| done \| [0-9a-f]{40} \|/);
   // The commits of a cancelled run are on no branch: such a row has no entry, and a first
   // row with such a base leaves no step.
   const lost = { ...ledger.steps[1], id: 'fix:f5', base: 'c'.repeat(40), commit: 'b'.repeat(40) };
@@ -5408,6 +5421,147 @@ test('report-build: a title with spaces after it is trimmed', () => {
   const got = bcall(dir, ['report-build']);
   assert.equal(got.status, 0, got.out + got.err);
   assert.equal(outboxOf(dir).title, 'Add the sum helper');
+});
+
+// fastRepo returns a checkout of a fast-track run: docs/hours.md changes in one commit that
+// the ledger row small-change lists, the approved proposal that qory pulled at the start has
+// track as its ## Track, and inputs.json lists the start commit, the pulled folder and run, the
+// member track that Qory Apiary sets; with null, the file has no such member.
+const PROPOSAL = (track) => `# Change the hours\n\n## Summary\n\nChange a text.\n\n## Track\n\n${track}\n`;
+function fastRepo({ track = 'Fast track: a document. Change the hours.\n\nReason: It keeps what ' +
+  'the product does.', file = 'docs/hours.md', report, run = 'fast-track' } = {}) {
+  const dir = checkout();
+  commitFiles(dir, 'hours', { 'docs/hours.md': 'Open from 8 to 20.\n' });
+  const start = sh(dir, 'rev-parse', 'HEAD');
+  const commit = commitFiles(dir, 'change', { [file]: 'Open from 9 to 20.\n' });
+  const pulledTo = path.join(tmp, `pulled-${count}`);
+  write(pulledTo, 'proposal/main/v1/proposal.md', PROPOSAL(track));
+  write(pulledTo, 'index.json', JSON.stringify({ artifacts: [{ type: 'proposal', name: 'main',
+    approved_version: 'ver_p1', newest_version: 1, versions: [{ id: 'ver_p1', number: 1,
+      writer: { kind: 'person' }, files: [] }] }] }));
+  const ledger = { steps: [{ id: 'small-change', pass: 1, kind: 'small-change',
+    workflow: 'make-a-small-change', inputs: 'a'.repeat(64), state: 'done', base: start, commit,
+    attempts: [], replays: 0, started_at: T0, ended_at: T0, ...(report ? { report } : {}) }],
+  escalations: [] };
+  write(dir, '.qory/artifacts/.reports/build-ledger.json', JSON.stringify(ledger));
+  write(dir, '.qory/artifacts/.reports/submission.md', TEXT);
+  write(dir, '.qory/in/inputs.json', JSON.stringify({ ...(run === null ? {} : { track: run }),
+    qory: { harness_extensions: {}, start_commits: [{ path: dir, commit: start }],
+      start_artifacts: pulledTo } }));
+  return { dir, start, commit };
+}
+
+test('report-build --fast: the report has the opening, the checks, Not run and Left out', () => {
+  const { dir, commit } = fastRepo({ report: 'Done.\n\nLeft out:\n- Hours in German: no file has them.\n' });
+  const got = bcall(dir, ['report-build', '--fast']);
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.equal(got.lines.at(-1), 'Wrote build-report.md and <outbox>/pull-request/pull-request.json.');
+  assert.equal(reportOf(dir), [
+    '# Build report: Fast track', '',
+    `The change is a document, made on commit ${commit.slice(0, 12)}.`, '',
+    '## Checks that the change is a document', '',
+    '| Check | Result |', '|---|---|', '| The change is a document | passed |',
+    '| No changed file is in a sensitive area | passed |', '',
+    '## Not run', '',
+    '- Shape: a member picked the Fast track in Explore, for a change that is a document.',
+    '- The build plan and the acceptance checks: the checks of the kind replace them.',
+    "- Verify's run: a member approves the change from the draft.", '',
+    '## Left out', '', '- small-change: Hours in German: no file has them.', ''].join('\n'));
+  // The output file is the one of the standard track, with the row's commit as its step.
+  assert.deepEqual(outboxOf(dir).steps, [{ commit, step: 'small-change' }]);
+  assert.equal(outboxOf(dir).draft, true);
+  // The report passes the check of its type, in a session with the ledger and without.
+  const file = path.join(dir, '.qory/artifacts/build-report.md');
+  const checked = call(dir, ['check', 'build-report', '--inputs',
+    path.join(dir, '.qory/in/inputs.json'), file]);
+  assert.equal(checked.status, 0, checked.out + checked.err);
+  // No row with a list gives none.
+  const plain = fastRepo();
+  assert.equal(bcall(plain.dir, ['report-build', '--fast']).status, 0);
+  assert.ok(reportOf(plain.dir).endsWith('## Left out\n\nnone\n'));
+});
+
+test('report-build --fast: a change that is not of the kind writes no file', () => {
+  const { dir } = fastRepo({ file: 'src/b.js' });
+  // A file of code is no document, so the proof of the kind fails.
+  const got = bcall(dir, ['report-build', '--fast']);
+  assert.equal(got.status, 1, got.out + got.err);
+  assert.match(got.lines.at(-1), /^Wrote no file: the proof of the kind has \d+ findings?\.$/);
+  assert.equal(fs.existsSync(outboxPath(dir)), false);
+  assert.equal(fs.existsSync(path.join(dir, '.qory/artifacts/build-report.md')), false);
+});
+
+test('report-build --fast: a failed proof removes an earlier output file, and names the fix first', () => {
+  const { dir } = fastRepo();
+  assert.equal(bcall(dir, ['report-build', '--fast']).status, 0);
+  assert.equal(fs.existsSync(outboxPath(dir)), true);
+  commitFiles(dir, 'code', { 'src/c.js': 'exports.c = 1;\n' });
+  const got = bcall(dir, ['report-build', '--fast']);
+  assert.equal(got.status, 1, got.out + got.err);
+  assert.equal(got.lines[0],
+    'Take "src/c.js" out of the commits since the base: it is not a document file.');
+  assert.equal(fs.existsSync(outboxPath(dir)), false);
+});
+
+test('report-build --fast: a proposal on the standard track, or none, exits 3 and removes the output', () => {
+  const standard = fastRepo({ track: 'Standard track.' });
+  assert.equal(bcall(standard.dir, ['report-build']).status, 0);
+  const got = bcall(standard.dir, ['report-build', '--fast']);
+  assert.equal(got.status, 3, got.out + got.err);
+  assert.equal(got.lines[0], 'Run report-build without --fast.');
+  assert.equal(fs.existsSync(outboxPath(standard.dir)), false);
+  // A proposal in the artifact folder of the session counts as none: the verb uses the folder
+  // that qory pulled.
+  const none = fastRepo();
+  const inputs = path.join(none.dir, '.qory/in/inputs.json');
+  const data = JSON.parse(fs.readFileSync(inputs, 'utf8'));
+  data.qory.start_artifacts = path.join(tmp, 'no-proposal');
+  fs.mkdirSync(data.qory.start_artifacts, { recursive: true });
+  write(none.dir, '.qory/artifacts/proposal/main/v1/proposal.md', PROPOSAL('Fast track: a document. X.'));
+  fs.writeFileSync(inputs, JSON.stringify(data));
+  const missing = bcall(none.dir, ['report-build', '--fast']);
+  assert.equal(missing.status, 3, missing.out + missing.err);
+  assert.equal(missing.lines[0], 'Pull the proposal, then run report-build --fast again.');
+  // An empty qory.start_artifacts is no folder of a proposal.
+  data.qory.start_artifacts = '';
+  fs.writeFileSync(inputs, JSON.stringify(data));
+  const empty = bcall(none.dir, ['report-build', '--fast']);
+  assert.equal(empty.status, 3, empty.out + empty.err);
+  assert.equal(empty.lines[0], 'Run report-build --fast in a run that pulled its artifacts.');
+});
+
+test('report-build --fast: only the track fast-track of the inputs and a kind in ## Track make the fast track', () => {
+  // The same proposal and commit pass with the member track fast-track (the tests before this
+  // one). With no member track, with standard, as after a switch to the standard track, with
+  // the id fast, and with a fast track that has no kind, the run is on the standard track.
+  for (const options of [{ run: null }, { run: 'standard' }, { run: 'fast' },
+    { track: 'Fast track.' }]) {
+    const { dir } = fastRepo(options);
+    const got = bcall(dir, ['report-build', '--fast']);
+    assert.equal(got.status, 3, JSON.stringify(options) + got.out + got.err);
+    assert.deepEqual(got.lines.slice(0, 2), ['Run report-build without --fast.',
+      '  The run is on the standard track: track of inputs.json is not fast-track, or ## Track ' +
+      'has no kind.']);
+    assert.equal(fs.existsSync(outboxPath(dir)), false);
+  }
+});
+
+test('report-build --fast: --fast comes first, beside --inputs alone, and never with --drop', () => {
+  const { dir } = fastRepo();
+  const inputs = path.join(dir, '.qory/in/inputs.json');
+  for (const argv of [['--inputs', inputs, '--fast'], ['--fast', '--drop', '--inputs', inputs],
+    ['--drop', '--fast', '--inputs', inputs], ['--fast', '--inputs', inputs, 'x'],
+    ['--fast', '--fast', '--inputs', inputs]]) {
+    assert.equal(bcall(dir, ['report-build']).status, 0, argv.join(' '));
+    assert.equal(bcall(dir, ['report-build', ...argv]).status, 2, argv.join(' '));
+    assert.equal(fs.existsSync(outboxPath(dir)), false, argv.join(' '));
+  }
+  // The fix line and the usage show --fast.
+  const wrong = bcall(dir, ['report-build', '--fast', '--drop']);
+  assert.equal(wrong.status, 2);
+  assert.ok(wrong.err.includes('Give report-build only --inputs, with a path, or --fast or --drop ' +
+    'first, then --inputs.\n'), wrong.err);
+  assert.ok(wrong.err.includes('report-build --fast --inputs <path>'), wrong.err);
 });
 
 test('report-build: a commit that git has but cannot walk exits 3 with a fix line, and a commit that git lacks is a lost row', () => {

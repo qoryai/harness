@@ -6,9 +6,10 @@ description: Load before you change code for one step of a build. Contains the s
 # Changing code
 
 A build changes code in steps. A step is one deliverable of the build plan, such as
-`deliverable:d-2`, or one finding to fix, such as `fix:f3`. You change the code of one step
-and report. The session then checks the change, commits it when every check is green, and
-records the step in the build ledger. You commit nothing and push nothing.
+`deliverable:d-2`, one finding to fix, such as `fix:f3`, or one fix that a member's feedback
+asks for, such as `fix:p2`. You change the code of one step and report. The session then
+checks the change, commits it when every check is green, and records the step in the build
+ledger. You commit nothing and push nothing.
 
 ## The step you get
 
@@ -19,6 +20,10 @@ records the step in the build ledger. You commit nothing and push nothing.
   review has the rest of its text, its quote, problem, fix and proof, in the open findings
   file whose path you get. A finding of Verify is a criterion that was not met, with the
   evidence, or a point of its verdict.
+- For a fix that a member's feedback asks for: its line `Fix first: p<N>: <change>`, with
+  the change to make, and the path of `feedback.json`, where the point with that id has the
+  member's words in `quote`. The paths and the checks of a finding apply to this step. Its
+  report has no line `Reply:`.
 - At a later start of the same step: the lines of each check that was red after your last
   change, and your last report. Fix the cause of those lines first.
 

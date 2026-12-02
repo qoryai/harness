@@ -39,10 +39,11 @@
 // demo script and the pictures of pages, the verb changes, which lists the criteria that
 // changed since the newest acceptance lock and writes .qory/build/changes.json, the verb files,
 // which writes .reports/changed-files.json, the list of the changed files of the pull request
-// that the check of the walkthrough reads, and the verb feedback, which prints the notes that no
+// that the check of the walkthrough reads, the verb feedback, which prints the notes that no
 // run sorted and the points that have not ended, and checks a draft that changes the criteria or
-// the scenarios for the points of one source. It adds the lister tree, the files that git
-// tracks in the working folder, which the verb notes --tree of core reads.
+// the scenarios for the points of one source, and the verb screens, which lists the screen files
+// of a change or of a draft build plan that no demo criterion covers. It adds the lister tree,
+// the files that git tracks in the working folder, which the verb notes --tree of core reads.
 //
 // The verb commands prints the check commands that the composed modules offer for the checkout,
 // which plan-the-build gives the code explorer and the build planner.
@@ -57,7 +58,7 @@ const secrets = require('./lib/secrets.cjs');
 // The Blocked: lines that this skill lists by their start:
 // running-a-software-workflow (SKILL.md:34: "starts with `needs a change to criterion`"),
 // and the stop of the agents of a build step that the last line matches:
-// workflow-implement-changes (SKILL.md:252: "reports `Blocked: needs a change to the build plan").
+// workflow-implement-changes (SKILL.md:272: "reports `Blocked: needs a change to the build plan").
 const STOPS = [
   /^needs a change to criterion (?:ac-\d+|`ac-\d+`)(?![\w`-])/,
   /^needs a new criterion\b/,
@@ -164,7 +165,7 @@ function workflowChecks(core) {
     ...require('./verbs/report-build.cjs')(lib), ...require('./verbs/matrix.cjs')(lib),
     ...require('./verbs/demo.cjs')(lib), ...require('./verbs/film.cjs')(lib),
     ...require('./verbs/changes.cjs')(lib), ...require('./verbs/files.cjs')(lib),
-    ...require('./verbs/feedback.cjs')(lib),
+    ...require('./verbs/feedback.cjs')(lib), ...require('./verbs/screens.cjs')(lib),
     ...require('./verbs/revert-attempt.cjs')(lib),
     ...require('./verbs/commands.cjs')(lib),
   };
@@ -226,9 +227,10 @@ function workflowChecks(core) {
     // The readers of the items of a type, which the check of an about of a question reads:
     // the criterion ids of the acceptance criteria, and the point ids of the feedback.
     items: [spec.items, feedback.items],
-    // The rule for the question about a criterion that cannot be met, and the rule for the
+    // The rule for the question about a criterion that cannot be met, the rule for the
+    // question about a screen change that no criterion plans a demo for, and the rule for the
     // question of a point of feedback.
-    questionRules: [acQuestion,
+    questionRules: [acQuestion, require('./lib/screen-question.cjs')(lib),
       ...require('./lib/feedback-question.cjs')(lib)],
     // The proof of the fast track, for a test that gives it the folder of the parsers, and
     // plugin, the plugin folder whose home it binds to env.

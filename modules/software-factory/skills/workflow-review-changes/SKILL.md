@@ -1,6 +1,6 @@
 ---
 name: workflow-review-changes
-description: "Review the change of a Build run as a review session: read the build ledger, end with changes requested while a planned deliverable is not built, verify the acceptance lock, start code-reviewer, test-reviewer, acceptance-reviewer and the members of the group role reviewers whose paths match or that have an open finding, each of which writes one report into the report folder, and print the findings of the round from the reports, the earlier findings and the result of the full suite. qory sends the verdict of the round; the session records changes-requested only when the change cannot be reviewed. Use in a headless run of the workflow review-changes."
+description: "Review the change of a Build run as a review session: read the build ledger, end with changes requested while a planned deliverable is not built or the build stopped at a step that did not finish, verify the acceptance lock, start code-reviewer, test-reviewer, acceptance-reviewer and the members of the group role reviewers whose paths match or that have an open finding, each of which writes one report into the report folder, and print the findings of the round from the reports, the earlier findings and the result of the full suite. qory sends the verdict of the round; the session records changes-requested only when the change cannot be reviewed. Use in a headless run of the workflow review-changes."
 ---
 
 # Review changes
@@ -67,9 +67,9 @@ not a reviewer. The tool guard lets a reviewer write only `<reports>/<agent>.jso
 
 ## The ledger check
 
-No command prints the planned deliverables that are not built, so read the build plan and
-the ledger with the file tool of your runtime only. Read them with no `grep`: the guards of
-some runtimes deny it.
+No command prints the planned deliverables that are not built or the step at which the
+build stopped, so read the build plan and the ledger with the file tool of your runtime
+only. Read them with no `grep`: the guards of some runtimes deny it.
 
 1. The plan: the build plan that the run started with. Read `<start>/index.json`. Of its
    entries of `artifacts` whose `type` is `build-plan`, leave out each withdrawn one: an
@@ -89,6 +89,15 @@ some runtimes deny it.
 3. A deliverable `d-<N>` is built when the ledger has a row in `steps` with the `id`
    `deliverable:d-<N>`, and the row of that id with the highest `pass` has the `state`
    `done`. Each other deliverable of the plan is not built, also one with no row.
+4. The open step: of the rows in `steps` whose `workflow` is `implement-changes`, take the
+   one with the latest `started_at`, and of two with the same `started_at`, the one that
+   comes later in `steps`. A row of another workflow, such as a row of `plan-the-build`, is
+   never that row, also when it started later. The build has an open step only when that
+   row has the `state` `failed`, and the open step is the `id` of that row, whatever the
+   `kind` of the row. After the `resume` of step 1 of "The order of the run", each row is
+   `done` or `failed`. An older `failed` row never counts: a session of `implement-changes`
+   starts no step after one that fails, so a later session either began that step again or
+   did not need it.
 
 Then decide, in this order, and go no further when a case ends the run:
 
@@ -98,14 +107,20 @@ Then decide, in this order, and go no further when a case ends the run:
   is "Plan the build, so that a run pushes the build plan."
 - When the ledger of item 2 exists and cannot be read, end as "Failures" lists, with "The
   review of the change did not start, because the build ledger could not be read."
-- When one or more deliverables are not built, run no `lock --verify`, and end as "Changes
-  requested" lists, with the line "<k> of <n> planned changes are not built: <list>."
-  `<n>` counts the rows of `## Deliverables`, and `<k>` those that are not built. `<list>`
-  is each of them in the order of the plan, as its id and its Change cell in quotes, joined
-  by ", ", such as `d-2, "Send the refund"`. With one, write "1 of <n> planned changes is
-  not built". While the line has more than 500 characters, cut each Change cell to its
-  first 8 words and "...", then leave out the last item and end with "and <m> more", where
-  `<m>` counts the items left out.
+- When one or more deliverables are not built, or the build has an open step, run no
+  `lock --verify`, and end as "Changes requested" lists, with the line of each of these two
+  cases that applies, on separate lines, the line of the deliverables first:
+  - One or more deliverables are not built: the line "<k> of <n> planned changes are not
+    built: <list>." `<n>` counts the rows of `## Deliverables`, and `<k>` those that are
+    not built. `<list>` is each of them in the order of the plan, as its id and its Change
+    cell in quotes, joined by ", ", such as `d-2, "Send the refund"`. With one, write "1 of
+    <n> planned changes is not built". While the line has more than 500 characters, cut
+    each Change cell to its first 8 words and "...", then leave out the last item and end
+    with "and <m> more", where `<m>` counts the items left out.
+  - The build has an open step, and it is not the step `deliverable:d-<N>` of a deliverable
+    of the plan: the line "The build stopped at the step <id>, which did not finish."
+    `<id>` is the `id` of the row as it is, such as `fix:f1`. When the open step is the step of a deliverable of the plan, that
+    deliverable is not built and the first line reports it, so write no second line.
 
 ## The reviewers
 
@@ -172,9 +187,9 @@ neither repeats nor closes stays open.
 
 Write no `points.json` in `<folder>`: `changes-requested` takes no point, and a
 `points.json` is only for an end through "Points". Run `<qory> run verdict
-changes-requested` with no point, and end with the line that the case lists. The next
+changes-requested` with no point, and end with each line that the case lists. The next
 session of `implement-changes` then builds what is missing. When the command fails, end with
-the same line, and the run ends with no verdict.
+the same lines, and the run ends with no verdict.
 
 ## Failures
 

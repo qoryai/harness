@@ -43,7 +43,7 @@ const path = require('node:path');
 
 const {
   CONTROL_ALL, Missing, REFUSED_ALL, artifactFolder, cut, inside, isObject, plural, qoryPath,
-  quote, short, withLock, writeJson,
+  quote, short, withLock, workItemShow, writeJson,
 } = require('../lib/base.cjs');
 const { Context } = require('../lib/context.cjs');
 
@@ -55,6 +55,10 @@ const MAX_ATTEMPTS = 3;
 const MAX_PUSHED = 4;
 const MAX_VERSION = 999999;
 const MAX_POINTS = 20;
+
+// The kinds of the notes of `work-item show` that a person wrote, "the notes" of the skill
+// running-a-workflow, which step begin --notes reads.
+const NOTE_KINDS = ['request_changes', 'move', 'escalation'];
 
 // The most characters of a report, and the most bytes as written in the ledger's file.
 const REPORT_LENGTH = 8192;
@@ -295,9 +299,11 @@ function push(io, root, ledger, rows, verb) {
   writeDraft(root, ledger, text, verb);
 }
 
-// inputs returns the SHA-256 of the JSON list of the SHA-256 of each file, in the order given.
-// Paths differ from one machine to the next, so only the bytes count.
-function inputs(io, files) {
+// inputs returns the SHA-256 of the JSON list of the SHA-256 of each file, in the order given,
+// then `note <id>` for each id of notes, sorted, so the order that qory prints counts for
+// nothing. Paths differ from one machine to the next, so only the bytes count. With no note,
+// the list is that of the files alone.
+function inputs(io, files, notes = []) {
   const hashes = files.map((file) => {
     let bytes;
     try {
@@ -308,7 +314,37 @@ function inputs(io, files) {
     }
     return crypto.createHash('sha256').update(bytes).digest('hex');
   });
-  return crypto.createHash('sha256').update(JSON.stringify(hashes)).digest('hex');
+  const list = [...hashes, ...[...notes].sort().map((id) => `note ${id}`)];
+  return crypto.createHash('sha256').update(JSON.stringify(list)).digest('hex');
+}
+
+// noteIds returns the id of each note of `<qory> work-item show` that a person wrote with a
+// text that is not blank: "the notes" of the skill running-a-workflow. Qory Apiary lists only
+// the open notes, and qory prints them. It throws the lines to run when the command fails, as
+// qory does for the ledger, or when such a note has no id.
+function noteIds(io) {
+  const program = io.qory || qoryPath();
+  const { ran, item } = workItemShow(program, io.env);
+  // The name of the program, not its path, so that the line keeps room for the cause.
+  const command = `${path.basename(program)} work-item show`;
+  const head = 'Start no agent: step begin could not read the notes of the work item.\n';
+  let why = null;
+  if (ran.error) why = `${command} could not run: ${ran.error.message}`;
+  else if (ran.signal) why = `${command} stopped with ${ran.signal}`;
+  else if (ran.status !== 0) {
+    const first = `${ran.stderr || ''}\n${ran.stdout || ''}`.split('\n')
+      .find((line) => line.trim());
+    why = `${command} exited with ${ran.status}${first ? `: ${first.trim()}` : ''}`;
+  } else if (!isObject(item) || !Array.isArray(item.notes)) {
+    why = `${command} printed no list notes`;
+  }
+  if (why) throw new Missing(fit(head, /[.!?]$/.test(why) ? why : `${why}.`));
+  const written = item.notes.filter((note) => isObject(note) && NOTE_KINDS.includes(note.kind) &&
+    typeof note.note === 'string' && note.note.trim() !== '');
+  if (written.some((note) => typeof note.id !== 'string' || note.id === '')) {
+    throw new Missing(`${head}${command} printed a note with no id.`);
+  }
+  return written.map((note) => note.id);
 }
 
 // highest returns the row of id with the highest pass, or null.
@@ -373,17 +409,24 @@ function full(io, planIo, root, ledger, rows, mark, workflow) {
 
 // begin returns { status, findings, last, report }: 0 to run the step or to replay it, 1 when
 // no step may start. A replay prints the stored report before its last line. options has the
-// arguments --inputs and --artifacts, for pin of the hook.
+// arguments --inputs and --artifacts, for pin of the hook, and --notes, which adds the notes of
+// the work item to the inputs.
 function begin(io, id, workflow, files, options) {
   const ledger = hook(io);
   const planIo = ledger.pin ? ledger.pin(io, options) : io;
   const root = artifactFolder(io);
+  const notes = options.notes ? noteIds(io) : null;
   return locked(io, root, ledger, 'step begin', () =>
-    beginLocked(io, planIo, root, ledger, { id, workflow, files }));
+    beginLocked(io, planIo, root, ledger, { id, workflow, files, notes }));
 }
 
-// beginLocked is begin while the call holds the locks of the ledger.
-function beginLocked(io, planIo, root, ledger, { id, workflow, files }) {
+// beginLocked is begin while the call holds the locks of the ledger. notes is the list of
+// noteIds for --notes, else null. A step replays its highest pass when that pass is done with
+// the same inputs. With --notes, when the highest pass is done, it replays the done pass with
+// the highest number among those with the same inputs, also below it: a note that closed asks
+// for nothing new, and the work of the later pass stays. After a failed pass it replays none,
+// because the work of that pass may be on the head.
+function beginLocked(io, planIo, root, ledger, { id, workflow, files, notes }) {
   const mark = readMark(io, root);
   const rows = current(io, root, ledger);
   const open = rows.steps.findIndex((row) => row.state === 'running');
@@ -392,8 +435,15 @@ function beginLocked(io, planIo, root, ledger, { id, workflow, files }) {
     return { status: 1, findings: [], last: `End the step ${short(rows.steps[open].id, 22)}, ` +
       `row ${open + 1}, with step end, or run checks.cjs resume after a crash.` };
   }
-  const hash = inputs(io, files);
-  const last = highest(rows, id);
+  const hash = inputs(io, files, notes || []);
+  const top = highest(rows, id);
+  // shortcut: a pass made while a note was open has no row with the inputs of the files alone,
+  // so after all notes close no row matches, a new pass runs, and it fails with "the session
+  // changed no file". The full fix keeps the hash of the files alone as a member of each row
+  // and replays on it.
+  const same = notes && top && top.state === 'done' ? highest({ steps: rows.steps.filter((row) =>
+    row.state === 'done' && row.inputs === hash) }, id) : null;
+  const last = same || top;
   if (last && last.state === 'done' && last.inputs === hash && ledger.replay(io, last)) {
     if (!mark.rows.includes(key(last)) && !mark.replayed.includes(key(last)) &&
         last.replays < MAX_REPLAYS) {
@@ -417,7 +467,7 @@ function beginLocked(io, planIo, root, ledger, { id, workflow, files }) {
     return { status: 1, findings: start.findings, last: `Started no row of ${id}: the ledger ` +
       'is unchanged.' };
   }
-  const pass = last ? last.pass + 1 : 1;
+  const pass = top ? top.pass + 1 : 1;
   const row = {
     id, pass, kind: id.split(':')[0], workflow, inputs: hash, state: 'running',
     ...start.members, attempts: [], replays: 0, started_at: now(),
@@ -430,12 +480,12 @@ function beginLocked(io, planIo, root, ledger, { id, workflow, files }) {
     last: `Run ${id} as pass ${pass}: start its agent, then run step end.` };
 }
 
-// beginOptions returns { files, inputs, artifacts } of the arguments of step begin after the
-// workflow: --inputs <path> and --artifacts <folder>, each at most once, wherever they are, and
-// the rest as the files of the step's inputs. It returns { wrong } with the fix of a flag
-// without a value or given twice.
+// beginOptions returns { files, inputs, artifacts, notes } of the arguments of step begin after
+// the workflow: --inputs <path>, --artifacts <folder> and --notes, each at most once, wherever
+// they are, and the rest as the files of the step's inputs. It returns { wrong } with the fix
+// of a flag without a value or given twice.
 function beginOptions(args) {
-  const options = { files: [], inputs: undefined, artifacts: undefined };
+  const options = { files: [], inputs: undefined, artifacts: undefined, notes: false };
   const lines = {
     '--inputs': 'Give --inputs once, with the path of inputs.json from the prompt.',
     '--artifacts': 'Give --artifacts once, with the path of the folder of the pulled build ' +
@@ -443,6 +493,11 @@ function beginOptions(args) {
   };
   for (let at = 0; at < args.length; at += 1) {
     const flag = args[at];
+    if (flag === '--notes') {
+      if (options.notes) return { wrong: 'Give --notes once.' };
+      options.notes = true;
+      continue;
+    }
     if (!Object.hasOwn(lines, flag)) {
       options.files.push(flag);
       continue;
@@ -696,7 +751,8 @@ module.exports = {
   verbs: {
     step: {
       usage: [
-        'step begin <id> <workflow> [--inputs <path>] [--artifacts <folder>] <file>...',
+        'step begin <id> <workflow> [--inputs <path>] [--artifacts <folder>] [--notes] ' +
+          '<file>...',
         'step end <id> done|failed [--report <file>] [--attempt <agent>,<role>,<tier>]...' +
           '\n       [--pushed <type>/<name>/<version>]... and the flags of the skill',
       ],
@@ -730,8 +786,8 @@ module.exports = {
       run(io, what, rest) {
         const [id, second, ...more] = rest;
         if (what === 'begin') {
-          const { files, inputs, artifacts } = beginOptions(more);
-          const result = begin(io, id, second, files, { inputs, artifacts });
+          const { files, inputs, artifacts, notes } = beginOptions(more);
+          const result = begin(io, id, second, files, { inputs, artifacts, notes });
           if (result.report) printReport(io, result.report);
           io.print(result.findings, result.last);
           return result.status;

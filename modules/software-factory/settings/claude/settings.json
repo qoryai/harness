@@ -42,6 +42,8 @@
       "Skill(harness:checking-data-changes)",
       "Skill(harness:checking-failure-handling)",
       "Skill(harness:workflow-implement-changes)",
+      "Skill(harness:workflow-make-a-small-change)",
+      "Skill(harness:workflow-review-a-small-change)",
       "Skill(harness:changing-code)",
       "Skill(harness:debugging-failures)",
       "Skill(harness:making-small-changes)",

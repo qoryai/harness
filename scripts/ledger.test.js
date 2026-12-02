@@ -122,9 +122,15 @@ case "$1 $2 $3" in
   cp '${w.store}/index.json' "$ARTIFACTS/index.json"
   echo "$ARTIFACTS/"
   exit 0;;
+'work-item show'*)
+  [ -e '${w.bin}/fail-show' ] && { echo 'Sign in to qory first.' >&2; exit 4; }
+  [ -e '${w.bin}/kill-show' ] && kill -9 $$
+  cat '${w.bin}/work-item.json'
+  exit 0;;
 esac
 exit 9
 `, { mode: 0o755 });
+  fs.writeFileSync(path.join(w.bin, 'work-item.json'), JSON.stringify({ notes: [] }));
   git(w, 'init', '-q');
   commit(w, 'README.md', 'The shop.\n');
   return w;
@@ -333,7 +339,7 @@ function pluginWith({ models = {}, files = {}, settings } = {}) {
   return path.join(modules, 'core');
 }
 
-// twoRuntimes returns the folders of a home that qory 05ef56eb composes for claude and
+// twoRuntimes returns the folders of a home that qory 688b3fdd composes for claude and
 // codex with --model main-model-x --tier thinking=think-model-y. qory gives the developer
 // and the debugger the model of the thinking tier; the debugger here has an unmapped tier
 // on purpose, so that it takes the model of settings.json.
@@ -716,7 +722,7 @@ test('ledger: after a crash with a commit, the next session returns to the crash
   assert.equal(next('resume').status, 0);
   const reset = begin(next, w, 'deliverable:d-2');
   assert.equal(reset.status, 1, reset.out);
-  assert.deepEqual(reset.lines.slice(0, 2), [`Run git reset --keep ${c1}.`,
+  assert.deepEqual(reset.lines.slice(0, 2), [`Run git reset --keep ${c1}`,
     '  Then run step begin again: the failed step deliverable:d-2 left the commit ' +
       `${left.slice(0, 12)}.`]);
   git(w, 'reset', '-q', '--keep', c1.slice(0, 12));
@@ -788,7 +794,7 @@ test('ledger: after a failed row, the next row starts on the commit before it', 
   // The failed step's commit is no commit of a step: step begin refuses it.
   const refused = begin(call, w, 'deliverable:d-2');
   assert.equal(refused.status, 1, refused.out);
-  assert.deepEqual(refused.lines.slice(0, 2), [`Run git reset --keep ${c1}.`,
+  assert.deepEqual(refused.lines.slice(0, 2), [`Run git reset --keep ${c1}`,
     '  Then run step begin again: the failed step deliverable:d-2 left the commit ' +
       `${left.slice(0, 12)}.`]);
   git(w, 'reset', '-q', '--keep', c1.slice(0, 12));
@@ -806,7 +812,7 @@ test('ledger: after a failed first row of a session, the next row starts on the 
   assert.equal(call('step', 'end', 'plan', 'failed').status, 0);
   const refused = begin(call, w, 'plan');
   assert.equal(refused.status, 1, refused.out);
-  assert.deepEqual(refused.lines.slice(0, 2), [`Run git reset --keep ${head}.`,
+  assert.deepEqual(refused.lines.slice(0, 2), [`Run git reset --keep ${head}`,
     `  Then run step begin again: the failed step plan left the commit ${left.slice(0, 12)}.`]);
   git(w, 'reset', '-q', '--keep', head.slice(0, 12));
   assert.equal(begin(call, w, 'plan').status, 0);
@@ -1639,6 +1645,8 @@ test('ledger: wrong arguments exit 2 with the usage, and show no undefined', () 
     [['step', 'begin', 'plan', 'implement-changes', '--artifacts', '--inputs', 'a', 'x'],
       /^Give --artifacts once, with the path of the folder of the pulled build plans\./],
     [['step', 'begin', 'plan', 'implement-changes', '--inputs', 'a'], /^Give step begin the files/],
+    [['step', 'begin', 'plan', 'implement-changes', '--notes', 'x', '--notes'], /^Give --notes once\./],
+    [['step', 'begin', 'plan', 'implement-changes', '--notes'], /^Give step begin the files/],
   ];
   for (const [argv, pattern] of cases) {
     const result = call(...argv);
@@ -1646,8 +1654,153 @@ test('ledger: wrong arguments exit 2 with the usage, and show no undefined', () 
     assert.match(result.err, pattern, argv.join(' '));
     assert.doesNotMatch(result.err, /undefined/, argv.join(' '));
     assert.match(result.err,
-      /\| step begin <id> <workflow> \[--inputs <path>\] \[--artifacts <folder>\] <file>\.\.\./);
+      /\| step begin <id> <workflow> \[--inputs <path>\] \[--artifacts <folder>\] \[--notes\] <file>\.\.\./);
   }
+});
+
+// ---- The notes of the work item in the key of a step -----------------------------------------
+
+// noteOf returns a note of the work item as qory prints it in `work-item show`.
+const noteOf = (id, kind = 'request_changes', note = 'Write "Okay" on the button.') =>
+  ({ id, kind, stage_id: 'st_build', by: { name: 'Sam Example' }, note,
+    artifact_version_id: null, at: T });
+
+// openNotes writes notes as the notes that the qory stub prints for `work-item show`.
+function openNotes(w, notes) {
+  fs.writeFileSync(path.join(w.bin, 'work-item.json'), JSON.stringify({ notes }));
+}
+
+// noted runs step begin of id with --notes, and inputs as the files of the step.
+const noted = (call, w, id = 'deliverable:d-1', inputs = w.inputs) =>
+  call('step', 'begin', id, 'implement-changes', '--notes', ...inputs);
+
+// ended commits a change, unless change is false, and ends the step id with state.
+function ended(call, w, state, id = 'deliverable:d-1', change = true) {
+  if (change) commit(w, `${slug(id)}-${state}.txt`, `The change of ${id}, ${Math.random()}.\n`);
+  const file = report(call, `software-developer-${slug(id)}`, `Built ${id}.\n\n${state === 'done' ? 'done' : 'blocked'}\n`);
+  const result = call('step', 'end', id, state, '--report', file,
+    '--attempt', 'software-developer,developer,balanced');
+  assert.equal(result.status, 0, result.out);
+}
+
+// keyOf returns the inputs of a row of w with the notes of ids, as step begin computes them.
+const keyOf = (w, ids) => sha(JSON.stringify([...w.inputs.map((file) => sha(fs.readFileSync(file))),
+  ...[...ids].sort().map((id) => `note ${id}`)]));
+
+const passOf = (result) => result.lines.at(-1).replace(/^(Replay|Run) deliverable:d-1 (from|as) pass (\d+):.*$/, '$1 $3');
+
+test('ledger: --notes keys a step on the ids of the open notes of a person, sorted', () => {
+  const w = work();
+  // A blank note and a kind that no person writes count for nothing: the key is that of the
+  // files alone, as without --notes.
+  openNotes(w, [noteOf('gd_blank', 'request_changes', '  \n'), noteOf('gd_ok', 'approve')]);
+  let call = resumed(w);
+  assert.equal(passOf(noted(call, w)), 'Run 1');
+  assert.equal(stored(w).ledger.steps[0].inputs, inputHash(w));
+  ended(call, w, 'done');
+  // An escalation and a request of changes each start a new pass, with their ids sorted.
+  openNotes(w, [noteOf('gd_b', 'escalation'), noteOf('gd_a')]);
+  call = resumed(w);
+  assert.equal(passOf(noted(call, w)), 'Run 2');
+  assert.equal(stored(w).ledger.steps[1].inputs, keyOf(w, ['gd_a', 'gd_b']));
+  ended(call, w, 'done');
+  // The same notes in another order, and with another name and text, replay the pass.
+  openNotes(w, [noteOf('gd_a', 'request_changes', 'Another text.'), noteOf('gd_b', 'escalation')]);
+  assert.equal(passOf(noted(resumed(w), w)), 'Replay 2');
+});
+
+test('ledger: with --notes, a closed note replays the done pass with the notes that stay open', () => {
+  const w = work();
+  let call = resumed(w);
+  assert.equal(passOf(noted(call, w)), 'Run 1');
+  ended(call, w, 'done');
+  openNotes(w, [noteOf('gd_a')]);
+  call = resumed(w);
+  assert.equal(passOf(noted(call, w)), 'Run 2');
+  ended(call, w, 'done');
+  openNotes(w, [noteOf('gd_a'), noteOf('es_b', 'escalation')]);
+  call = resumed(w);
+  assert.equal(passOf(noted(call, w)), 'Run 3');
+  ended(call, w, 'done');
+  // The note es_b closes and gd_a stays open: pass 2 replays, below pass 3.
+  openNotes(w, [noteOf('gd_a')]);
+  assert.equal(passOf(noted(resumed(w), w)), 'Replay 2');
+  // Both close: pass 1, with the files alone, replays.
+  openNotes(w, []);
+  assert.equal(passOf(noted(resumed(w), w)), 'Replay 1');
+  assert.deepEqual(stored(w).ledger.steps.map((row) => [row.pass, row.state, row.replays]),
+    [[1, 'done', 1], [2, 'done', 1], [3, 'done', 0]]);
+});
+
+test('ledger: with --notes, no pass replays after a failed pass that left its work on the head', () => {
+  // A failed pass for a note, then the note closes.
+  const w = work();
+  let call = resumed(w);
+  assert.equal(passOf(noted(call, w)), 'Run 1');
+  ended(call, w, 'done');
+  openNotes(w, [noteOf('gd_a')]);
+  call = resumed(w);
+  assert.equal(passOf(noted(call, w)), 'Run 2');
+  ended(call, w, 'failed');
+  openNotes(w, []);
+  assert.equal(passOf(noted(resumed(w), w)), 'Run 3');
+  // A failed pass for another input file, such as an open finding, then the file is gone.
+  const v = work();
+  call = resumed(v);
+  assert.equal(passOf(noted(call, v)), 'Run 1');
+  ended(call, v, 'done');
+  const finding = path.join(path.dirname(v.inputs[0]), 'open-findings.json');
+  fs.writeFileSync(finding, '{"findings":[]}\n');
+  call = resumed(v);
+  assert.equal(passOf(noted(call, v, 'deliverable:d-1', [...v.inputs, finding])), 'Run 2');
+  ended(call, v, 'failed');
+  assert.equal(passOf(noted(resumed(v), v)), 'Run 3');
+});
+
+test('ledger: shortcut: a pass made while a note was open is no pass of the files alone', () => {
+  // After every note closes, no row has the inputs of the files alone, so a new pass runs:
+  // a row keeps no hash of the files alone yet.
+  const w = work();
+  openNotes(w, [noteOf('gd_move', 'move', 'Take this now.')]);
+  const call = resumed(w);
+  assert.equal(passOf(noted(call, w)), 'Run 1');
+  ended(call, w, 'done');
+  openNotes(w, []);
+  assert.equal(passOf(noted(resumed(w), w)), 'Run 2');
+});
+
+test('ledger: --notes starts no row when work-item show fails, and states the cause', () => {
+  const w = work();
+  const call = resumed(w);
+  const head = 'Start no agent: step begin could not read the notes of the work item.';
+  fs.writeFileSync(path.join(w.bin, 'fail-show'), '');
+  let got = noted(call, w);
+  assert.equal(got.status, 3, got.out);
+  assert.deepEqual(got.lines.slice(0, 2).map((line) => line.trim()), [head, 'qory work-item show exited with 4: Sign in ' +
+    'to qory first.']);
+  fs.rmSync(path.join(w.bin, 'fail-show'));
+  fs.writeFileSync(path.join(w.bin, 'kill-show'), '');
+  got = noted(call, w);
+  assert.equal(got.status, 3, got.out);
+  assert.deepEqual(got.lines.slice(0, 2).map((line) => line.trim()), [head, 'qory work-item show stopped with SIGKILL.']);
+  fs.rmSync(path.join(w.bin, 'kill-show'));
+  for (const [text, line] of [['[]', 'qory work-item show printed no list notes.'],
+    [JSON.stringify({ notes: [{ kind: 'move', note: 'Take this now.' }] }),
+      'qory work-item show printed a note with no id.']]) {
+    fs.writeFileSync(path.join(w.bin, 'work-item.json'), text);
+    got = noted(call, w);
+    assert.equal(got.status, 3, got.out);
+    assert.deepEqual(got.lines.slice(0, 2).map((line) => line.trim()), [head, line]);
+  }
+  const qory = w.qory;
+  w.qory = path.join(w.bin, 'no-such-qory');
+  got = noted(call, w);
+  assert.equal(got.status, 3, got.out);
+  assert.equal(got.lines[0], head, got.out + got.err);
+  assert.match(got.lines[1], /^ {2}no-such-qory work-item show could not run: spawnSync /);
+  w.qory = qory;
+  // None of the calls started a row.
+  assert.equal(stored(w).number, 0);
 });
 
 // ---- Pushes, pulls and inputs that fail -----------------------------------------------------
@@ -2233,7 +2386,7 @@ test('ledger: each finding line has at most 196 characters with ids of 44 charac
   lines.push(...stash);
   fs.rmSync(path.join(w.repo, `${'c'.repeat(150)}.txt`));
   const reset = begin(call, w, other).lines;
-  assert.match(reset[0], /^Run git reset --keep [0-9a-f]{40}\.$/);
+  assert.match(reset[0], /^Run git reset --keep [0-9a-f]{40}$/);
   lines.push(...reset);
   // A file with a long name changed after a done step.
   git(w, 'reset', '-q', '--keep', 'HEAD~1');
