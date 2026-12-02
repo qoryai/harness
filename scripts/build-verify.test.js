@@ -1558,21 +1558,36 @@ test('Build on a qory stub: a note with one criterion change makes one linked cr
         JSON.parse(line));
       assert.deepEqual(groups.map((group) => [group.decision, group.output,
         group.points.map((point) => point.item)]), [[asked.id, 'acceptance-criteria', ['ac-4']]]);
+      // The run takes the source of the group from feedback points, as the skill does.
+      const { decision } = groups[0];
       // The writer changes the text of ac-4 alone.
       const old = criterionOf(CRITERIA.criteria, 'ac-4').text;
       assert.ok(approved.includes(JSON.stringify(old)));
       const draft = approved.replace(JSON.stringify(old), JSON.stringify(NEW_TEXT));
-      write(root, 'acceptance-criteria.json', draft);
-      const amended = checks('feedback', 'amended', 'acceptance-criteria', '--decision',
-        asked.id);
-      assert.equal(amended.status, 0, amended.out);
-      assert.equal(amended.lines.at(-1), 'Checked acceptance-criteria.json against version 1 ' +
-        `for ${asked.id}: 0 findings.`);
+      const amended = (text) => {
+        write(root, 'acceptance-criteria.json', text);
+        return checks('feedback', 'amended', 'acceptance-criteria', '--decision', decision);
+      };
+      const good = amended(draft);
+      assert.equal(good.status, 0, good.out);
+      assert.equal(good.lines.at(-1), 'Checked acceptance-criteria.json against version 1 ' +
+        `for ${decision}: 0 findings.`);
+      // A draft that also changes ac-3 fails with one finding, and the good draft is written back.
+      assert.ok(draft.includes('closed on 25 December'));
+      const wider = amended(draft.replace('closed on 25 December', 'closed on 26 December'));
+      assert.equal(wider.status, 1, wider.out);
+      assert.ok(wider.lines.includes('Restore ac-3 in acceptance-criteria.json.'), wider.out);
+      assert.equal(wider.lines.at(-1), 'Checked acceptance-criteria.json against version 1 ' +
+        `for ${decision}: 1 finding.`);
+      assert.equal(amended(draft).status, 0);
       passes(checks('check', 'acceptance-criteria', path.join(root, 'acceptance-criteria.json')),
         'acceptance-criteria');
-      // The push: version 2, which the run wrote, linked to the note.
+      // The push check of the type passes the draft.
+      passes(push(root, 'acceptance-criteria', ['acceptance-criteria.json', draft]),
+        'acceptance-criteria');
+      // The push: version 2, which the run wrote, linked to the source of the group.
       version(root, 'acceptance-criteria', 'main', 2, 'acceptance-criteria.json', draft);
-      listed(root, 'acceptance-criteria', 2, 'av_ac2', { decision: asked.id });
+      listed(root, 'acceptance-criteria', 2, 'av_ac2', { decision });
       seen.push([workflow, round, checks('feedback', 'points').lines]);
       return { verdict: 'passed', push: ['feedback', 'acceptance-criteria'] };
     }
@@ -1587,7 +1602,7 @@ test('Build on a qory stub: a note with one criterion change makes one linked cr
   assert.deepEqual(seen, [['triage-review', 1, [NONE]],
     ...[...PLANNED, 'implement-changes', 'review-changes'].map((workflow) =>
       [workflow, 1, [NONE]])]);
-  // One new version of the criteria, made in Build, that a run wrote, linked to the note.
+  // The rest records what the stand-in stored: one version made in Build, linked to the note.
   assert.equal(item.versions['acceptance-criteria'].filter((one) => one.stage === build.id)
     .length, 1);
   const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
