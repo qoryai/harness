@@ -693,6 +693,19 @@ test('a fix ends with a done row of the build ledger', () => {
   assert.ok(!lines({ id: 'fix:p1', state: 'failed' }, { id: 'fix:p1', state: 'done' }).includes(FIX));
 });
 
+// On the fast track the work item has no acceptance criteria, so the check of feedback sorts no
+// criterion change, and feedback points prints no group: the run goes to its verdict.
+test('with no acceptance criteria, as on the fast track, feedback points prints no group', () => {
+  const fixOnly = { sources: [S1], points: [P1] };
+  const result = points(store({ 'acceptance-criteria': [], feedback: [{ data: fixOnly }] }));
+  assert.deepEqual([result.status, result.lines],
+    [1, [FIX, 'Open points: 1 to fix; 0 groups of criterion changes.']]);
+  const none = points(store({ 'acceptance-criteria': [], feedback: [{ data:
+    { sources: [S1], points: [] } }] }));
+  assert.deepEqual([none.status, none.lines],
+    [0, ['Open points: 0 to fix; 0 groups of criterion changes.']]);
+});
+
 test('a criterion change ends with a version that counts, of a run, with the id of its source', () => {
   const ended = (...versions) => !points(store({ feedback: [{ data: CASE }],
     'acceptance-criteria': [{ data: CRITERIA }, ...versions] })).out.includes('"decision"');
@@ -844,10 +857,16 @@ test('feedback amended fails the text outside the criteria: the summary, key ord
     `${JSON.stringify(data.summary)}\n}\n`), outside);
   fails(onCase(edit(CRITERIA, [AC2, AC2_NEW]).replace(/\n/g, '\r\n')), outside);
   fails(onCase(edit(CRITERIA, [AC2, AC2_NEW]).trimEnd()), outside);
+  // White space between two criteria that stay, as between ac-3 and ac-4.
+  fails(onCase(edit(CRITERIA, [AC2, AC2_NEW], ['Demo: Read the closed day"},\n    {"id": "ac-4"',
+    'Demo: Read the closed day"},\n     {"id": "ac-4"'])), outside);
   // A stored version with CRLF line ends is compared as stored, with its bytes.
   const crlf = CRITERIA.replace(/\n/g, '\r\n');
   const root = store({ feedback: [{ data: CASE }], 'acceptance-criteria': [{ data: crlf }] });
   passes(amended(root, edit(crlf, [AC2, AC2_NEW])));
+  // A draft with LF line ends against that version fails.
+  const lf = store({ feedback: [{ data: CASE }], 'acceptance-criteria': [{ data: crlf }] });
+  fails(amended(lf, edit(CRITERIA, [AC2, AC2_NEW])), outside);
 });
 
 test('feedback amended: an item that stays needs --same, and --same keeps every byte', () => {
@@ -891,6 +910,11 @@ test('feedback amended: a removed criterion keeps its id, text and check, and ad
   passes(onCase(removed));
   fails(onCase(edit(removed, [AC2, AC2_NEW])),
     'Keep the id, text and check of ac-2, and add only removed.');
+  fails(onCase(edit(removed, ['"check": "Demo: Read the new hours", "removed"',
+    '"check": "Tests", "removed"'])), 'Keep the id, text and check of ac-2, and add only removed.');
+  // Another id in the row of ac-2 is no removal of ac-2.
+  fails(onCase(edit(removed, ['{"id": "ac-2", ', '{"id": "ac-9", '])),
+    'Keep ac-2 as criterion 2 of acceptance-criteria.json.');
 });
 
 test('feedback amended: a point with no item adds one criterion at the end', () => {
@@ -923,6 +947,11 @@ test('feedback amended checks the scenarios of a group of demo-scenarios by thei
     'demo-scenarios'), 'Restore scenario-2 in demo-scenarios.md.');
   fails(amended(root(), edit(changedOne, ['Two scenarios show', 'The scenarios show']),
     'demo-scenarios'), 'Restore the text outside the scenarios in demo-scenarios.md.');
+  // Line ends of CRLF, and a blank line added at the end, change the text outside.
+  fails(amended(root(), changedOne.replace(/\n/g, '\r\n'), 'demo-scenarios'),
+    'Restore the text outside the scenarios in demo-scenarios.md.');
+  fails(amended(root(), `${changedOne}\n`, 'demo-scenarios'),
+    'Restore the text outside the scenarios in demo-scenarios.md.');
   // A removed scenario keeps its heading.
   const cut = SCENARIOS.replace(/(### scenario-1: Read the new hours\n)[\s\S]*?(?=\n### )/,
     '$1\nRemoved, because the member asked for it.\n');
