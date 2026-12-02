@@ -195,11 +195,25 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   with the notes that stay open replays; after a failed pass, none does. The ids come from
   qory, so a member who changes the name they show changes no key. When `work-item show`
   fails, `step begin` starts no row and exits 3.
-- A change on the fast track that shows on a screen does not stop the run. The developer
-  lists the pages that show the change in the line "Pages:" of its report, and the session
-  runs `film pages` for them. A picture that cannot be taken ends nothing. `film pages`
-  exits 3 on the fast track, because a proposal has no `serve` row and no App address, so
-  the run takes no picture yet.
+- A change on the fast track that shows on a screen does not stop the run, and its build
+  report has pictures of the changed pages as proof. The session runs `screens` on the
+  paths that the step changed. With a screen file, the developer lists the pages that show
+  the change in the line "Pages:" of its report, and the session runs `film pages` for them
+  and pushes the pictures with `screenshot --name pages`. `report-build --fast` then adds
+  one line per page to `## Checks that the change is <kind>`, such as "Check the pictures
+  of the changed page /orders at 360, 768 and 1280 pixels wide." A change with no screen
+  file takes no picture. A picture that cannot be taken ends nothing: the report has no
+  line for it, and the output of the session says why.
+- The fast-track proposal may have a `serve` row in `## Commands`, with the line
+  `App address: <url>` under the table. `check proposal` finds a `serve` command with no
+  App address, with an address that is no http or https URL, or with a host other than
+  letters, digits, `.` and `-`. On the fast track, `film pages` reads the `serve` row and
+  the App address from the approved proposal, and writes `.film/pages/pages.json`, the
+  list of its paths, for `report-build --fast`.
+- The type `screenshot` accepts a version of pictures of pages, `pages-<N>-<width>.png`, at
+  each width that `film pages` takes, for each page from 1 to the highest. A version with
+  pictures of pages and of a scenario is a finding, and the pictures of a scenario are
+  checked as before.
 - The workflow `review-a-small-change` of `software-factory`, the review session of the
   fast track. The stack lists it with `tier: thinking`, `access: read` and `review_group:
   small-change-reviewers`, the group role whose one member is `code-reviewer`. Its skill

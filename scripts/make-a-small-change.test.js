@@ -265,29 +265,39 @@ test('the session writes the short build report after the step, checks it and pu
     'the exact change of the first line of `## Track`');
 });
 
-test('a change that shows on a screen never stops the run, and no sentence promises a picture', () => {
+test('a change that shows on a screen never stops the run, and the session takes pictures only of a screen file', () => {
   const text = section(WORKFLOW, 'Pictures');
   contains(text, 'A change that shows on a screen never stops this workflow.');
-  contains(text, 'Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>`');
-  contains(text, 'No exit of this call ends the run or fails the step.');
-  contains(text, 'Go on with the step, whatever the exit of the call, 2, 3 and 4 too.');
-  // film pages takes no picture on the fast track, so no text states that a picture is taken.
-  contains(text, 'On the fast track the call exits 3, because a proposal has no `serve` row ' +
-    'and no App address, so the run takes no picture yet.');
-  for (const one of [WORKFLOW, agent('software-developer')]) {
-    assert.doesNotMatch(oneLine(one), /takes? (a picture|pictures)|the pictures are/);
+  // The session finds the screen files with screens, unchanged: the fast track has no build
+  // plan, so each screen file has its line.
+  inOrder(text, '`git -c core.quotePath=false diff --name-only <base>`',
+    'Run `<skill folder>/checks.cjs screens --inputs <inputs> --files ' +
+    '<folder>/.notes/step-files.txt`.', 'With 0, the change has no screen file: take no picture',
+    'With 1, each line that starts with `needs a demo criterion for a screen change: ` has a ' +
+    'screen file.', 'With `Pages: none` in the report of the developer',
+    'Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>`',
+    '<qory> artifact push screenshot --name pages <folder>/.film/pages/pages-*.png',
+    'remove the folder `<folder>/.film/pages/`, so that the build report lists no picture');
+  // Each picture that is not taken has its reason in the output of the session.
+  for (const line of ['"The run took no picture of the changed pages: " and the first line of ' +
+    '`screens` in your output', '"The run took no picture of the changed pages: the developer ' +
+    'listed none."', '"The run took no picture of the changed pages: " and the first line of ' +
+    '`film pages` in your output', '"The run took pictures of the changed pages and could not ' +
+    'push them: "']) {
+    contains(text, line);
   }
+  contains(text, 'No exit of `screens`, `film pages` or the push ends the run or fails the step.');
+  contains(text, 'Check the pictures of the changed page /orders at 360, 768 and 1280 pixels ' +
+    'wide.');
+  assert.doesNotMatch(oneLine(WORKFLOW), /takes? no picture yet|has no `serve` row/);
   contains(agent('software-developer'), 'so that the session runs `film pages` for them');
   // The section "Failures" ends the run on an exit 2, 3 or 4 of the checks script, and lists
-  // this call as the exception.
-  contains(section(WORKFLOW, 'Failures'), 'The one exception is the call `film pages` of ' +
-    '"Pictures": no exit of it ends the run.');
+  // the calls of "Pictures" as the exception.
+  contains(section(WORKFLOW, 'Failures'), 'The one exception is "Pictures": no exit of ' +
+    '`screens`, `film pages` or the push of the pictures ends the run.');
   // No rule of the skill ends the run on a changed screen, and none asks for a demo scenario.
-  assert.doesNotMatch(WORKFLOW, /demo scenario|demo criterion|mockup/i);
+  assert.doesNotMatch(WORKFLOW, /demo scenario|mockup/i);
   assert.doesNotMatch(section(WORKFLOW, 'A step that fails'), /screen|page|picture/i);
-  // The line that film pages prints has the fix of the standard track, so no line of it goes
-  // into the output of the session.
-  assert.doesNotMatch(text, /in your output/);
   // The developer lists the pages in its report.
   contains(agent('software-developer'), 'list the address path of each page that shows it in ' +
     'the line "Pages:" of your report');
@@ -351,8 +361,9 @@ const TEXT_KIND = 'a text that the product shows';
 const CODE_KIND = 'a text value in a code file';
 
 // proposal returns an approved proposal on the fast track for the kind and the exact change,
-// with the commands that the run reads: a build command only with build set.
-const proposal = (kind, change, build) => `# Change the label of the button
+// with the commands that the run reads: a build command only with build set, and with serve, a
+// serve row and the App address, which film pages reads.
+const proposal = (kind, change, build, serve) => `# Change the label of the button
 
 ## Summary
 
@@ -372,7 +383,10 @@ Reason: only the words that a person reads change.
 | build | ${build ? '\`node tool/build.cjs\` | none | none | none | repository: \`package.json:13\`'
     : 'none | none | none | none | The repository has no build.'} |
 | full | \`node tool/runner.cjs\` | none | \`out/junit.xml\` | junit | repository: \`package.json:14\` |
-`;
+${serve ? `| serve | \`node app.cjs\` | none | none | none | repository: \`package.json:15\` |
+
+App address: \`${serve}\`
+` : ''}`;
 
 // The lint tool of the checkout: it fails while a file of src/ or locales/ has the word FIXME.
 const LINT = `'use strict';
@@ -421,9 +435,10 @@ function listVersion(file, type, number, run) {
 // start, with the proposal of kind and change, approved; a store and an artifact folder; a qory
 // stub; and the input file with the member track, fast-track unless given, the start members
 // and qory.workflow.judges set to false, as the stack entry sets it. With build set, the
-// proposal has a build command.
+// proposal has a build command, and with serve, the App address, a serve row.
 function work({ kind = TEXT_KIND, change = 'The label "Go" becomes "OK" in ' +
-  '`locales/en.json` and `locales/de.json`.', track = 'fast-track', build = false } = {}) {
+  '`locales/en.json` and `locales/de.json`.', track = 'fast-track', build = false,
+  serve = null } = {}) {
   const w = { repo: fresh('repo'), artifacts: fresh('artifacts'), store: fresh('store'),
     start: fresh('start'), bin: fresh('bin') };
   const index = { version: 1, artifacts: [{ type: 'proposal', name: 'main',
@@ -432,7 +447,8 @@ function work({ kind = TEXT_KIND, change = 'The label "Go" becomes "OK" in ' +
   for (const root of [w.artifacts, w.store, w.start]) {
     fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
     fs.mkdirSync(path.join(root, 'proposal/main/v1'), { recursive: true });
-    fs.writeFileSync(path.join(root, 'proposal/main/v1/proposal.md'), proposal(kind, change, build));
+    fs.writeFileSync(path.join(root, 'proposal/main/v1/proposal.md'), proposal(kind, change, build,
+      serve));
   }
   w.proposal = path.join(w.start, 'proposal/main/v1/proposal.md');
   w.log = path.join(w.bin, 'log');
@@ -449,6 +465,15 @@ case "$1 $2" in
   cd '${w.store}' || exit 1
   case "$3" in
   build-ledger|build-report) ;;
+  screenshot)
+    [ "$4" = --name ] || exit 9
+    name=$5
+    shift 5
+    out=$('${process.execPath}' '${PUSH}' push screenshot "$@" 2>&1) ||
+      { printf '%s\\n' "$out" >&2; exit 4; }
+    mkdir -p "screenshot/$name/v1" && cp "$@" "screenshot/$name/v1/"
+    echo "Pushed screenshot $name version 1."
+    exit 0;;
   *) exit 9;;
   esac
   out=$('${process.execPath}' '${PUSH}' push "$3" "$4" 2>&1) ||
@@ -566,7 +591,8 @@ function session(w) {
     let err = '';
     const first = watch();
     const status = main(argv, {
-      cwd: w.repo, artifacts: [w.artifacts], env, plugin: PLUGIN, qory: w.qory,
+      cwd: w.repo, artifacts: [w.artifacts], env, plugin: w.plugin || PLUGIN, qory: w.qory,
+      ...(w.preflight ? { preflight: w.preflight } : {}),
       out: { write: (text) => { out += text; } },
       err: { write: (text) => { err += text; } },
       firstLine: first.firstLine,
@@ -1255,23 +1281,183 @@ test('a red freeze ends the session with the cause of its lines', () => {
   failedEnd(key, call, written, 'a commit of the change did not pass the scan for keys');
 });
 
-test('no picture of a page can be taken on the fast track yet, and the session goes on', () => {
-  const w = work();
-  const call = session(w);
-  assert.equal(begin(w, call).status, 0);
-  const written = changed(w, call, [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]],
-    '/orders');
-  // The proposal of the fast track has no serve row and no App address, so film pages exits 3.
-  const film = call('film', 'pages', '/orders', ...I(w));
-  assert.equal(film.status, 3, film.out + film.err);
-  assert.equal(`${film.out}${film.err}`.split('\n')[0], 'Add a serve row with a command to ' +
-    '## Commands of the build plan, then plan the build again.');
-  // The step goes on as the skill lists: the call ended nothing.
+// screenPlugin returns the plugin of PLUGIN in a harness home with the modules core and
+// software-factory, and a module example-web whose surface rules map locales/** to the screen browser-screens, or with screen
+// false, to texts, a surface that is no screen.
+function screenPlugin(screen) {
+  const home = fresh('harness');
+  fs.mkdirSync(path.join(home, 'modules', 'example-web'), { recursive: true });
+  fs.symlinkSync(CORE, path.join(home, 'modules', 'core'));
+  fs.symlinkSync(SOFTWARE, path.join(home, 'modules', 'software-factory'));
+  fs.writeFileSync(path.join(home, 'modules/example-web/surface-rules.json'), JSON.stringify({
+    rules: [{ glob: 'locales/**', surface: screen ? 'browser-screens' : 'texts' }],
+    screens: ['browser-screens'] }));
+  const plugin = path.join(home, 'plugin');
+  fs.cpSync(PLUGIN, plugin, { recursive: true });
+  return plugin;
+}
+
+// PAGES_RUNNER takes the place of the runner of film pages: it starts no app and no browser,
+// and writes a small file for each picture that the runner names, at each width of the capture.
+const PAGES_RUNNER = path.join(tmp, 'pages-runner.cjs');
+fs.writeFileSync(PAGES_RUNNER, `const fs = require('fs');
+const spec = JSON.parse(fs.readFileSync(0, 'utf8'));
+const { capture, steps } = spec.runs[0];
+const files = steps.flatMap((step, at) => capture.widths.map((width) =>
+  'pages-' + (at + 1) + '-' + width + '.png'));
+for (const file of files) fs.writeFileSync(capture.dir + '/' + file, 'png');
+const run = { ok: true, step: null, why: null, outside: null, capture: { kind: 'pages', files } };
+fs.writeFileSync(spec.resultFile, JSON.stringify({ app: { started: true, ran: true, why: null },
+  signIns: [], runs: [run], unfinished: null }) + '\\n', { flag: 'wx' });
+`);
+const PICTURES = { runner: PAGES_RUNNER, browsers: [process.execPath] };
+
+// pictures does "Pictures" of the skill for the line Pages: of the developer's report: it
+// writes the paths that the step changed since the base of its row, runs screens on them, and
+// with a screen file and a page, runs film pages and pushes the pictures. It returns the result
+// of each call that ran.
+function pictures(w, call, pages) {
+  const ledger = JSON.parse(read(w.artifacts, '.reports', 'build-ledger.json'));
+  const quoted = ['-c', 'core.quotePath=false'];
+  const listed = [git(w.repo, w.env, ...quoted, 'diff', '--name-only', ledger.steps.at(-1).base),
+    git(w.repo, w.env, ...quoted, 'ls-files', '--others', '--exclude-standard')]
+    .filter(Boolean).join('\n');
+  const file = path.join(w.artifacts, '.notes', 'step-files.txt');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${listed}\n`);
+  const got = { screens: call('screens', ...I(w), '--files', file) };
+  if (got.screens.status !== 1 || pages === 'none') return got;
+  got.film = call('film', 'pages', ...pages.split(', '), ...I(w));
+  if (got.film.status !== 0) return got;
+  const folder = path.join(w.artifacts, '.film', 'pages');
+  const shots = fs.readdirSync(folder).filter((one) => /^pages-.*\.png$/.test(one)).sort()
+    .map((one) => path.join(folder, one));
+  got.push = qory(w, call, 'artifact', 'push', 'screenshot', '--name', 'pages', ...shots);
+  return got;
+}
+
+// finish does the rest of the step and the submission after "Pictures", and returns the text
+// of the build report.
+function finish(w, call, written) {
   commitChange(w, 'Change the label "Go" to "OK"');
   assert.deepEqual(checks(w, call).map(([verb, got]) => [verb, got.status]), [['prove', 0],
     ['run lint', 0], ['run build', 0], ['freeze small-change', 0]]);
   assert.equal(call('step', 'end', 'small-change', 'done', '--report', written, '--attempt',
     DEVELOPER).status, 0);
+  return read(submit(w, call).report);
+}
+
+const LABELS = [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]];
+const ADDRESS = 'http://127.0.0.1:41111/';
+const PICTURE_LINE = /^Check the pictures of the changed page/m;
+
+test('a fast-track change with a screen file: the session takes pictures of its pages, pushes ' +
+  'them, and the build report lists them', () => {
+  const w = work({ serve: ADDRESS });
+  w.plugin = screenPlugin(true);
+  w.preflight = PICTURES;
+  const call = session(w);
+  assert.equal(begin(w, call).status, 0);
+  const written = changed(w, call, LABELS, '/orders, /settings');
+  const got = pictures(w, call, '/orders, /settings');
+  // The fast track has no build plan, so screens lists each screen file of the change.
+  assert.equal(got.screens.status, 1, got.screens.out + got.screens.err);
+  assert.deepEqual(got.screens.lines.slice(0, 2).sort(), [
+    'needs a demo criterion for a screen change: locales/de.json',
+    'needs a demo criterion for a screen change: locales/en.json']);
+  // film pages reads the serve row and the App address of the approved proposal.
+  assert.equal(got.film.status, 0, got.film.out + got.film.err);
+  assert.equal(got.film.lines.at(-1), 'Took 6 pictures of 2 pages in .film/pages/ at 360, ' +
+    '768, 1280 px: pages-<N>-<width>.png is the Nth path.');
+  assert.deepEqual(JSON.parse(read(w.artifacts, '.film', 'pages', 'pages.json')),
+    { paths: ['/orders', '/settings'] });
+  assert.equal(got.push.status, 0, got.push.out + got.push.err);
+  assert.deepEqual(fs.readdirSync(path.join(w.store, 'screenshot', 'pages', 'v1')).sort(), [
+    'pages-1-1280.png', 'pages-1-360.png', 'pages-1-768.png', 'pages-2-1280.png',
+    'pages-2-360.png', 'pages-2-768.png']);
+  const text = finish(w, call, written);
+  // The lines follow the table of the checks, in the first section of the report.
+  assert.ok(text.includes('| No changed file is in a sensitive area | passed |\n\n' +
+    'Check the pictures of the changed page /orders at 360, 768 and 1280 pixels wide.\n' +
+    'Check the pictures of the changed page /settings at 360, 768 and 1280 pixels wide.\n\n' +
+    '## Not run\n'), text);
+});
+
+test('a fast-track change with no screen file takes no pictures', () => {
+  const w = work({ serve: ADDRESS });
+  w.plugin = screenPlugin(false);
+  w.preflight = PICTURES;
+  const call = session(w);
+  assert.equal(begin(w, call).status, 0);
+  const written = changed(w, call, LABELS, '/orders');
+  const got = pictures(w, call, '/orders');
+  assert.equal(got.screens.status, 0, got.screens.out + got.screens.err);
+  assert.deepEqual(got.screens.lines, ['Passed: no screen file among 2 changed files.']);
+  assert.deepEqual(Object.keys(got), ['screens']);
+  assert.equal(fs.existsSync(path.join(w.artifacts, '.film')), false);
+  assert.doesNotMatch(finish(w, call, written), PICTURE_LINE);
+});
+
+test('a picture that cannot be taken ends nothing, and the build report lists no picture', () => {
+  // The proposal has no serve row: film pages exits 3 with the fix of the fast track.
+  const w = work();
+  w.plugin = screenPlugin(true);
+  w.preflight = PICTURES;
+  const call = session(w);
+  assert.equal(begin(w, call).status, 0);
+  const written = changed(w, call, LABELS, '/orders');
+  const got = pictures(w, call, '/orders');
+  assert.equal(got.screens.status, 1);
+  assert.equal(got.film.status, 3, got.film.out + got.film.err);
+  assert.equal(`${got.film.out}${got.film.err}`.split('\n')[0], 'Add a serve row with a ' +
+    'command to ## Commands of the proposal, then get it approved.');
+  assert.equal(fs.existsSync(path.join(w.artifacts, '.film', 'pages')), false);
+  // The step goes on as the skill lists: the call ended nothing.
+  assert.doesNotMatch(finish(w, call, written), PICTURE_LINE);
+  // A serve row with no App address is no address either.
+  const bare = work({ serve: ADDRESS });
+  for (const root of [bare.start, bare.artifacts, bare.store]) {
+    const file = path.join(root, 'proposal/main/v1/proposal.md');
+    fs.writeFileSync(file, read(file).replace(/\nApp address: .*\n/, '\n'));
+  }
+  const again = session(bare);
+  assert.equal(begin(bare, again).status, 0);
+  const film = again('film', 'pages', '/orders', ...I(bare));
+  assert.equal(film.status, 3, film.out + film.err);
+  assert.equal(`${film.out}${film.err}`.split('\n')[0], 'Add the line "App address: <url>" to ' +
+    '## Commands of the proposal, then get it approved.');
+});
+
+test('the type screenshot accepts the pictures of pages, and still checks those of a scenario', () => {
+  const w = work();
+  const call = session(w);
+  const folder = path.join(w.artifacts, 'shots');
+  const shot = (...names) => {
+    fs.rmSync(folder, { recursive: true, force: true });
+    fs.mkdirSync(folder);
+    return names.map((name) => {
+      fs.writeFileSync(path.join(folder, name), 'png');
+      return path.join(folder, name);
+    });
+  };
+  const check = (...names) => call('check', 'screenshot', ...shot(...names));
+  const passed = check('pages-1-360.png', 'pages-1-768.png', 'pages-1-1280.png');
+  assert.equal(passed.status, 0, passed.out + passed.err);
+  const lacks = check('pages-1-360.png', 'pages-1-1280.png', 'pages-2-360.png');
+  assert.equal(lacks.status, 1, lacks.out);
+  assert.match(lacks.out, /Add pages-1-768\.png, the picture of page 1 at 768 px\./);
+  assert.match(lacks.out, /Add pages-2-1280\.png, the picture of page 2 at 1280 px\./);
+  const wide = check('pages-1-360.png', 'pages-1-768.png', 'pages-1-1024.png');
+  assert.equal(wide.status, 1, wide.out);
+  assert.match(wide.out, /Remove pages-1-1024\.png: film pages takes pictures 360, 768, 1280 px wide\./);
+  const mixed = check('pages-1-360.png', 'scenario-1-step-1.png');
+  assert.equal(mixed.status, 1, mixed.out);
+  assert.match(mixed.out, /Give the screenshot version the pictures of one scenario, or those of pages alone\./);
+  // The pictures of a scenario still need its demo script, and a name of no form is refused.
+  const scenario = check('scenario-1-step-1.png');
+  assert.equal(scenario.status, 1, scenario.out);
+  assert.match(scenario.out, /Push the demo script of scenario-1 before its pictures\./);
+  assert.equal(check('pages-1.png').status, 1);
 });
 
 // laterSession returns a session of w that starts after a push: as qory does before each

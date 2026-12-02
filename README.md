@@ -199,11 +199,13 @@ thirty-two agents and the settings for a run of those workflows:
     product does. A change in one of eight sensitive areas, such as billing or secrets,
     never takes the fast track. On the fast track, `## Commands` follows `## Track`: a table
     with the columns Kind, Command, Test files, Result file, Result format and Source, with
-    a row for each of `lint`, `build` and `full`, and a Source of the form `repository:
-    <file>`, `module: <name>` or `found: <file>:<line>`, or the reason for a command of
-    `none`. The fast track has no build plan, so `run lint` and `run build` of `checks.cjs`
-    read their commands from that table in the approved proposal, and its words count toward
-    no limit. `## Sources`, last, lists every public page and every file of the target that
+    a row for each of `lint`, `build` and `full`, a row `serve` when a command starts the
+    app, and a Source of the form `repository: <file>`, `module: <name>` or `found:
+    <file>:<line>`, or the reason for a command of `none`. A `serve` command has the line
+    `App address: <url>` under the table. The fast track has no build plan, so `run lint`
+    and `run build` of `checks.cjs` read their commands from that table in the approved
+    proposal, and `film pages` its `serve` row and App address. Its words count toward no
+    limit. `## Sources`, last, lists every public page and every file of the target that
     the run used: a page as a link, and a file with no link, as its path. A file of a
     further repository (a folder under `.qory/repositories`) is the folder's name, a colon
     and the path inside that folder, such as `web: src/cart.ts`, and a file of a destination
@@ -434,9 +436,12 @@ thirty-two agents and the settings for a run of those workflows:
   the exact change of `## Track`, meets each note of a member, such as the note of Request
   changes, and fixes the open findings. A new note runs the step again in place of a
   replay. The session commits the change, proves the commits against the kind with `prove`
-  and `freeze`, and runs lint and build with the commands of the proposal. Then
+  and `freeze`, and runs lint and build with the commands of the proposal. When `screens`
+  finds a screen file among the changed paths, the session takes pictures of the pages
+  that the developer lists with `film pages` and pushes them as `screenshot` `pages`. Then
   `submission-writer` writes the text of the change, and `report-build --fast` writes the
-  short build report, which the session checks and pushes. A red check ends the run with a
+  short build report, with a line for each page with pictures, which the session checks and
+  pushes. A picture that cannot be taken ends nothing. A red check ends the run with a
   point, and the session records no verdict. A change that is not for the fast track goes
   to a member: a commit that fails the proof of the kind, a changed file in a sensitive
   area, or an open finding whose `point` starts with `Not a fast-track change:`. A note
