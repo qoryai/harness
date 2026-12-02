@@ -21,12 +21,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   and the member then writes a note and runs another round, the developer runs again
   with the finding and the note, and `prove` and the review judge the result. With
   no new note, the next session goes to the member again. The points:
-  - "The change is not <kind>: the check of that kind found <n> problems in the commits of
-    the run.", with the `fix` "Pick Switch to Standard to build this change on the Standard
-    track, because the Fast track is only for <kind>.";
-  - "The change touches <area>, which is on the list of sensitive areas.", with the `fix`
-    "Pick Switch to Standard to build this change on the Standard track, because a change
-    to a sensitive area needs that track.";
+  - "The change is not <kind>: <n> of its changes are of another kind, listed under 'Why
+    the change is not for the Fast track' in the build report.", with the `fix` "Pick
+    Switch to Standard to build this change on the Standard track, because the Fast track
+    is only for <kind>.";
+  - "The change touches <area>, a sensitive area: the Fast track changes no file in a
+    sensitive area.", with the `fix` "Pick Switch to Standard to build this change on the
+    Standard track, because a change to a sensitive area needs that track.";
+  - "The check of the change could not finish: <reason>.", when the proof had no time
+    left, lacks a tool or a newer git on the machine, or got too many files, with the
+    `fix` "Run another round to check the change again, or pick Switch to Standard to
+    build this change on the Standard track.";
   - "The review shows that the change can alter what the product does: <the words of the
     finding>.", with the `fix` "Pick Switch to Standard so that Shape writes a spec first:
     the Fast track is only for changes that keep what the product does."
@@ -34,9 +39,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `points.json`. It finds the case from the open findings and the commits, writes no outbox
   file and removes an earlier one, and with no case writes no file and exits 1. The report
   starts with `# Build report: not a Fast track change`. `## Escalation` has the line
-  "Choose one: **Switch to Standard** to start Shape or **Close** to end the work item, on
-  the Build card; or **Run another round**, under the note, to run Fast track
-  implementation again.", the text of the point, "The run sent no draft to the
+  "Choose one: **Switch to Standard** to start Shape or **Close** to end the work item,
+  under Build; or **Run another round**, under the note, to make the change on the Fast
+  track again.", the text of the point, "The run sent no draft to the
   destination.", and `### Why the change is not for the Fast track` with the finding and
   its evidence, or the findings of the proof. For a finding of the review, the report also
   says "Its commits are on the work item's branch; the last one is <id>.", with the first

@@ -2037,8 +2037,8 @@ test('build-report: the sections of the standard track, or of the fast track', (
   // with the line of what a member can pick, the line on the draft and the reason.
   const TITLE = '# Build report: not a Fast track change';
   const CHOOSE = 'Choose one: **Switch to Standard** to start Shape or **Close** to end the ' +
-    'work item, on the Build card; or **Run another round**, under the note, to run Fast track ' +
-    'implementation again.';
+    'work item, under Build; or **Run another round**, under the note, to make the change on ' +
+    'the Fast track again.';
   const WHY = '### Why the change is not for the Fast track';
   const ESCALATED = [`${TITLE}\n`, ...[CHECKS, 'Not run', 'Left out'].map(section),
     `## Escalation\n\n${CHOOSE}\nThe change touches billing, which is on the list of ` +

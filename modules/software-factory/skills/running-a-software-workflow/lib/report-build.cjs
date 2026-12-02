@@ -39,7 +39,7 @@ const WHY_LINES = 20;
 module.exports = (lib) => {
   const {
     FINDINGS_BYTES, FINDINGS_FIX, Missing, POINT_TEXT, cells, cut, isObject, lines, parseJson,
-    plainText, plural, readFile, readLimited, readOpen, schema, sections, sentences, trackName,
+    plainText, readFile, readLimited, readOpen, schema, sections, trackName,
   } = lib;
   const LEDGER = schema.load(SCHEMAS, 'build-ledger');
 
@@ -341,7 +341,6 @@ module.exports = (lib) => {
   // no link to a pushed commit. Replace the id when qory gives the session that link.
   function renderFast(data, kind, escalated = null) {
     const left = leftLines(data.ledger.steps, data.machine);
-    const result = (passed) => (passed ? 'passed' : 'failed');
     const words = escalated && escalationWords();
     return [
       ...(escalated ? [escalationTitle(words), '']
@@ -349,8 +348,8 @@ module.exports = (lib) => {
           `The change is ${kind}, made on commit ${data.head.slice(0, 12)}.`, '']),
       `## Checks that the change is ${kind}`, '',
       ...table(['Check', 'Result'], [
-        [`The change is ${kind}`, result(!escalated || escalated.kind)],
-        ['No changed file is in a sensitive area', result(!escalated || escalated.area)]]), '',
+        [`The change is ${kind}`, escalated ? escalated.kind : 'passed'],
+        ['No changed file is in a sensitive area', escalated ? escalated.area : 'passed']]), '',
       '## Not run', '',
       `- Shape: a member picked the Fast track in Explore, for a change that is ${kind}.`,
       '- The build plan and the acceptance checks: the checks of the kind replace them.',
@@ -392,9 +391,9 @@ module.exports = (lib) => {
   function chooseLine(words = escalationWords()) {
     const picks = [...words.switches.map((one) =>
       `**Switch to ${one.name}** to start ${one.stage}`), '**Close** to end the work item'];
-    return `Choose one: ${picks.slice(0, -1).join(', ')} or ${picks.at(-1)}, on the ` +
-      `${words.stage} card; or **Run another round**, under the note, to run ${words.fast} ` +
-      'implementation again.';
+    return `Choose one: ${picks.slice(0, -1).join(', ')} or ${picks.at(-1)}, under ` +
+      `${words.stage}; or **Run another round**, under the note, to make the change on the ` +
+      `${words.fast} again.`;
   }
 
   // The start of the point of a finding that a review of the fast track writes for a change
@@ -430,9 +429,10 @@ module.exports = (lib) => {
   // cause: { cause, text, fix, pushed, kind, area, why }. data is what gather returned, kind
   // the kind words of the proposal, and proof what lib.prove returned for the commits of the
   // session. The first cause that holds is the one: review, an open finding whose point
-  // starts with outside(); area, a changed path in a sensitive area; kind, any other finding
-  // of the proof. text and fix are those of the one point; kind and area are false when that
-  // check of the commits failed; pushed is true when qory pushed every commit of the work
+  // starts with outside(); area, a changed path in a sensitive area; check, a proof that could
+  // not finish; kind, any other finding of the proof. text and fix are those of the one
+  // point; kind and area are the results of those checks of the commits for the table of the
+  // report: passed, failed or did not finish; pushed is true when qory pushed every commit of the work
   // item, which holds only while the proof finds nothing in the commits of the session; why
   // has the lines under the ### heading.
   // A finding of a review is no cause while answered(data) holds: the member asked for
@@ -458,8 +458,14 @@ module.exports = (lib) => {
     };
     const capped = (all) => (all.length > WHY_LINES
       ? [...all.slice(0, WHY_LINES - 1), `- ${all.length - WHY_LINES + 1} more lines`] : all);
-    const base = { pushed: !failed.length, kind: failed.length <= areas.length,
-      area: !areas.length };
+    // The proof could not finish: no time left, a tool or a git that the machine lacks, or
+    // too many files. What it did not check has no result in the table of the report.
+    const stopped = begun || proof.empty ? [] : proof.stopped || [];
+    const UNFINISHED = 'did not finish';
+    const result = (passed) => (passed ? 'passed' : 'failed');
+    const base = { pushed: !failed.length,
+      kind: stopped.length ? UNFINISHED : result(failed.length <= areas.length),
+      area: areas.length ? 'failed' : stopped.length && !proof.areas ? UNFINISHED : 'passed' };
     const build = `Pick Switch to ${words.name} to build this change on the ${words.name} track`;
     if (review.length) {
       const clause = plainText(review[0].point.slice(outside().length)).replace(/[.!?]+$/, '');
@@ -483,12 +489,21 @@ module.exports = (lib) => {
     }));
     if (areas.length) {
       return { ...base, cause: 'area', why,
-        text: `The change touches ${areas[0]}, which is on the list of sensitive areas.`,
+        text: `The change touches ${areas[0]}, a sensitive area: the ${words.fast} changes ` +
+          'no file in a sensitive area.',
         fix: `${build}, because a change to a sensitive area needs that track.` };
     }
+    if (stopped.length) {
+      return { ...base, cause: 'check', why,
+        text: `The check of the change could not finish: ${stopped[0]}.`,
+        fix: `Run another round to check the change again, or pick Switch to ${words.name} ` +
+          `to build this change on the ${words.name} track.` };
+    }
+    const one = failed.length === 1;
     return { ...base, cause: 'kind', why,
-      text: `The change is not ${kind}: the check of that kind found ` +
-        `${plural(failed.length, 'problem')} in the commits of the run.`,
+      text: `The change is not ${kind}: ${failed.length} of its changes ${one ? 'is' : 'are'} ` +
+        `of another kind, listed under '${whyHeading(words).replace(/^#+ /, '')}' in the ` +
+        'build report.',
       fix: `${build}, because the ${words.fast} is only for ${kind}.` };
   }
 

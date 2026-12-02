@@ -4700,12 +4700,21 @@ report with `check build-report`, pushes `build-report`, checks the point with `
 points`, and ends: the end check sends the point with the verdict `escalate`. The session
 sends no draft, and its commits stay on the branch. The one `run_again` point is:
 
-- for a change that is not of the kind: "The change is not <kind>: the check of that kind
-  found <n> problems in the commits of the run.", with the `fix` "Pick Switch to Standard to
+- for a change that is not of the kind: "The change is not <kind>: <n> of its changes are
+  of another kind, listed under 'Why the change is not for the Fast track' in the build
+  report.", or "1 of its changes is" for one, with the `fix` "Pick Switch to Standard to
   build this change on the Standard track, because the Fast track is only for <kind>.";
-- for a file in a sensitive area: "The change touches <area>, which is on the list of
-  sensitive areas.", with the `fix` "Pick Switch to Standard to build this change on the
-  Standard track, because a change to a sensitive area needs that track.";
+- for a file in a sensitive area: "The change touches <area>, a sensitive area: the Fast
+  track changes no file in a sensitive area.", with the `fix` "Pick Switch to Standard to
+  build this change on the Standard track, because a change to a sensitive area needs that
+  track.";
+- for a proof that could not finish: "The check of the change could not finish:
+  <reason>.", with the `fix` "Run another round to check the change again, or pick Switch
+  to Standard to build this change on the Standard track." The reason is "it took more
+  than <n> seconds", "a tool that the check needs is not installed on the machine", "the
+  git of the machine is older than the check needs" or "the change has <n> files, and the
+  check reads at most <m>". The rows of the table of the report that the proof did not
+  check read `did not finish`;
 - for a finding of the review: "The review shows that the change can alter what the product
   does: <the words of the finding>.", with the `fix` "Pick Switch to Standard so that Shape
   writes a spec first: the Fast track is only for changes that keep what the product does."
@@ -5612,8 +5621,8 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   `submission.md`, writes no outbox file and removes an earlier one, so qory sends no
   draft. It finds the first of three cases: an open finding of `open-findings.json` whose
   `point` starts with "Not a <track> change:", where `<track>` is `track` of
-  `short-path.json`; a changed file in a sensitive area; any other finding of the proof,
-  but not commits that change no file. With none, it writes no file and exits 1 with
+  `short-path.json`; a changed file in a sensitive area; a proof that could not finish;
+  any other finding of the proof, but not commits that change no file. With none, it writes no file and exits 1 with
   "Wrote no file: the run has no cause for an escalation." While the newest row of the
   ledger is `running`, the agent of the pass has not run, and only a finding is a case.
   A finding is no case when a member asked for another try. The verb reads that from the
@@ -5623,13 +5632,14 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   --escalated finding` writes `escalated`. So another round with no new note goes to the
   member again, and so does a finding that the review writes again after a change that
   is done. Its last line is "Wrote
-  build-report.md and points.json: <the text of the point>". The report has these parts:
+  build-report.md and points.json for the case <case>.", where the case is `review`,
+  `area`, `check` or `kind`. The report has these parts:
   - the line `# Build report: not a Fast track change`, and no opening;
   - `## Checks that the change is <kind>`, with `failed` in the row of the check that
     failed, then `## Not run` and `## Left out` as above;
   - `## Escalation`: the line "Choose one: **Switch to Standard** to start Shape or
-    **Close** to end the work item, on the Build card; or **Run another round**, under the
-    note, to run Fast track implementation again.", the text of the point, and "The run
+    **Close** to end the work item, under Build; or **Run another round**, under the
+    note, to make the change on the Fast track again.", the text of the point, and "The run
     sent no draft to the destination." For a finding of the review, that line goes on with
     "Its commits are on the work item's branch; the last one is <id>.", where `<id>` is the
     first 12 characters of HEAD. In the two other cases qory pushed no commit of the

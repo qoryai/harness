@@ -153,8 +153,14 @@ const AREA_FIX = `${SWITCH}, because a change to a sensitive area needs that tra
 const REVIEW_FIX = `Pick Switch to ${OTHER} so that ${NEXT_STAGE} writes a spec first: the ` +
   `${FAST} is only for changes that keep what the product does.`;
 const CHOOSE = `Choose one: **Switch to ${OTHER}** to start ${NEXT_STAGE} or **Close** to end ` +
-  `the work item, on the ${template.trackStage('fast-track')} card; or **Run another round**, ` +
-  `under the note, to run ${FAST} implementation again.`;
+  `the work item, under ${template.trackStage('fast-track')}; or **Run another round**, ` +
+  `under the note, to make the change on the ${FAST} again.`;
+const KIND_TEXT = (kind, changes) => `The change is not ${kind}: ${changes} of another kind, ` +
+  `listed under 'Why the change is not for the ${FAST}' in the build report.`;
+const AREA_TEXT = (area) => `The change touches ${area}, a sensitive area: the ${FAST} ` +
+  'changes no file in a sensitive area.';
+const CHECK_FIX = `Run another round to check the change again, or pick Switch to ${OTHER} ` +
+  `to build this change on the ${OTHER} track.`;
 
 test('the names of an escalation come from the tracks and the stages of the process', () => {
   assert.deepEqual([FAST, OTHER, NEXT_STAGE], ['Fast track', 'Standard', 'Shape']);
@@ -207,10 +213,11 @@ test('a change that is not for the fast track goes to a member: the skill lists 
     'End as "Points" of `running-a-workflow` lists');
   contains(text, 'removes an earlier outbox file');
   // The texts of the three points and each fix, with the names of the process.
-  contains(text, '"The change is not <kind>: the check of that kind found <n> problems in ' +
-    'the commits of the run."');
+  contains(text, `"${KIND_TEXT('<kind>', '<n> of its changes are')}"`);
+  contains(text, `"The check of the change could not finish: <reason>." Its \`fix\` is ` +
+    `"${CHECK_FIX}"`);
   contains(text, `"${KIND_FIX('<kind>')}"`);
-  contains(text, '"The change touches <area>, which is on the list of sensitive areas."');
+  contains(text, `"${AREA_TEXT('<area>')}"`);
   contains(text, `"${AREA_FIX}"`);
   contains(text, '"The review shows that the change can alter what the product does: <the ' +
     'words of the finding>."');
@@ -822,7 +829,8 @@ function escalated(w, call, point, running = false) {
   assert.equal(state(), 'failed');
   const built = call('report-build', '--fast', '--escalate', ...I(w));
   assert.equal(built.status, 0, built.out + built.err);
-  assert.equal(built.lines.at(-1), `Wrote build-report.md and points.json: ${point.text}`);
+  assert.match(built.lines.at(-1),
+    /^Wrote build-report\.md and points\.json for the case (review|area|check|kind)\.$/);
   const points = path.join(w.artifacts, 'points.json');
   assert.deepEqual(JSON.parse(read(points)), [{ text: point.text, action: 'run_again',
     fix: point.fix }]);
@@ -882,8 +890,8 @@ test('a changed code file is not of the kind: the session goes to a member with 
   fs.writeFileSync(path.join(w.in, 'open-findings.json'), JSON.stringify({ round: 1,
     findings: [{ ...PREFIX_FINDING, id: 'f1', stage: 'review', source: { kind: 'reviewer',
       name: 'code-reviewer' }, state: 'fixed', disputed: false, replies: [] }] }));
-  const text = escalated(w, call, { text: `The change is not ${TEXT_KIND}: the check of that ` +
-    'kind found 1 problem in the commits of the run.', fix: KIND_FIX(TEXT_KIND) });
+  const text = escalated(w, call, { text: KIND_TEXT(TEXT_KIND, '1 of its changes is'),
+    fix: KIND_FIX(TEXT_KIND) });
   assert.ok(text.includes(RESULTS('failed', 'passed')), text);
   // qory pushed no commit of this session, so the report names no commit of the branch.
   assert.ok(text.includes('\nThe run sent no draft to the destination.\n'), text);
@@ -900,8 +908,7 @@ test('a changed file in a sensitive area goes to a member as that case, also bes
   assert.deepEqual(checks(w, call).map(([verb, got]) => [verb, got.status]), [['prove', 1]]);
   assert.equal(call('step', 'end', 'small-change', 'failed', '--report', written, '--attempt',
     DEVELOPER).status, 0);
-  const text = escalated(w, call, { text: 'The change touches billing, which is on the list of ' +
-    'sensitive areas.', fix: AREA_FIX });
+  const text = escalated(w, call, { text: AREA_TEXT('billing'), fix: AREA_FIX });
   assert.ok(text.includes(RESULTS('failed', 'failed')), text);
   assert.match(text, /\n- "src\/billing\/total\.js" is in the sensitive area "billing" /);
   assert.ok(text.includes('\nThe run sent no draft to the destination.\n'), text);
@@ -1090,8 +1097,8 @@ test('after such a note, a commit that fails the proof goes to a member as that 
   assert.deepEqual(checks(w, call).map(([verb, got]) => [verb, got.status]), [['prove', 1]]);
   assert.equal(call('step', 'end', 'small-change', 'failed', '--report', written, '--attempt',
     DEVELOPER).status, 0);
-  escalated(w, call, { text: `The change is not ${TEXT_KIND}: the check of that kind found ` +
-    '1 problem in the commits of the run.', fix: KIND_FIX(TEXT_KIND) });
+  escalated(w, call, { text: KIND_TEXT(TEXT_KIND, '1 of its changes is'),
+    fix: KIND_FIX(TEXT_KIND) });
 });
 
 test('an open finding that does not say so starts the developer: the exit of the script decides, not a line of the finding', () => {
@@ -1131,6 +1138,27 @@ test('a finding whose words break the rules of a point goes to a member with the
   }
 });
 
+test('a proof that could not finish goes to a member with that point, and not as a change of another kind', () => {
+  const w = work();
+  const call = session(w);
+  assert.equal(begin(w, call).status, 0);
+  const written = changed(w, call, [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]]);
+  // The proof reads at most 200 files of a change.
+  for (let n = 1; n < 200; n += 1) writeFile(w, `locales/more/l${n}.json`, EN('OK'));
+  commitChange(w, 'Change the label "Go" to "OK"');
+  const ran = checks(w, call);
+  assert.deepEqual(ran.map(([verb, got]) => [verb, got.status]), [['prove', 1]]);
+  assert.match(ran[0][1].lines[0], /^Propose the standard track: the change has too many files\./);
+  assert.equal(call('step', 'end', 'small-change', 'failed', '--report', written, '--attempt',
+    DEVELOPER).status, 0);
+  const text = escalated(w, call, { text: 'The check of the change could not finish: the ' +
+    'change has 201 files, and the check reads at most 200.', fix: CHECK_FIX });
+  // The proof checked neither the kind nor the areas, and the point does not say "is not".
+  assert.ok(text.includes(RESULTS('did not finish', 'did not finish')), text);
+  assert.doesNotMatch(text, /The change is not /);
+  assert.match(text, /\n- The change touches 201 files, and the fast track proves at most 200\.\n/);
+});
+
 test('a red freeze whose proof fails after a green prove goes to a member as a change that is not of the kind', () => {
   const w = work();
   const call = session(w);
@@ -1150,8 +1178,8 @@ test('a red freeze whose proof fails after a green prove goes to a member as a c
     frozen.out);
   assert.equal(call('step', 'end', 'small-change', 'failed', '--report', written, '--attempt',
     DEVELOPER).status, 0);
-  const text = escalated(w, call, { text: `The change is not ${TEXT_KIND}: the check of that ` +
-    'kind found 1 problem in the commits of the run.', fix: KIND_FIX(TEXT_KIND) });
+  const text = escalated(w, call, { text: KIND_TEXT(TEXT_KIND, '1 of its changes is'),
+    fix: KIND_FIX(TEXT_KIND) });
   assert.ok(text.includes(RESULTS('failed', 'passed')), text);
 });
 
