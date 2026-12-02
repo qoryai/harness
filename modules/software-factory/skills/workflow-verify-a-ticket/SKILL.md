@@ -107,7 +107,10 @@ the two walkthrough agents.
     after "Push only what changed" of `running-a-workflow`: run
     `<skill folder>/versions.cjs compare verification <V> <folder>/verification.json`,
     where `<V>` is the `newest_version` of `verification` in `<folder>/index.json`, and push
-    when it exits with a status other than 0 or the type has no version. Push the matrix
+    when it exits with a status other than 0 or the type has no version. When the round
+    decided `changes-requested`, push the draft also when `compare` exits with 0: Build
+    reads the newest verification of Verify, so it must be the one of this round. This is
+    the one exception to "Push only what changed". Push the matrix
     for each verdict that step 11 records, so that the members read what the verdict rests
     on. A run that ends before this step pushes nothing: each `run_again` end, the
     `changes-requested` end of step 4 and each end as "Failures" lists. When the push is

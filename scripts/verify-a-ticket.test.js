@@ -1233,3 +1233,10 @@ test('a walkthrough session: a reviewer that is blocked stops the section with n
   assert.equal(fake(wk, 'run', 'verdict', 'passed').status, 0);
   assert.deepEqual(logged(wk), ['run verdict passed']);
 });
+
+test('after changes-requested the verification is pushed even when compare finds no change', () => {
+  const order = section(WORKFLOW, 'The order of the run');
+  inOrder(order, 'push when it exits with a status other than 0 or the type has no version.',
+    'When the round decided `changes-requested`, push the draft also when `compare` exits with 0',
+    'This is the one exception to "Push only what changed".');
+});

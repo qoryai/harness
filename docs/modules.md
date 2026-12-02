@@ -527,7 +527,10 @@ the matrix and the walkthrough, and no code. Its steps, in order:
    tamper-reviewer,verification-reviewer`, with `--suite` only when
    `qory.review_session.suite_result` exists, and `--previous` only when
    `qory.review_session.previous_findings` exists.
-6. It pushes `verification` with either verdict. A run that ends before this step pushes
+6. It pushes `verification` with either verdict. With `changes-requested` it pushes the
+   draft even when `compare` finds it the same as the newest version, so that Build reads
+   the verification of this round; this is the one exception to "Push only what changed"
+   of `running-a-workflow`. A run that ends before this step pushes
    nothing: each `run_again` end, the `changes-requested` end of step 3 and each end as
    "Failures" lists.
 7. It makes the walkthrough, as the section "The walkthrough of Verify" lists, and pushes
