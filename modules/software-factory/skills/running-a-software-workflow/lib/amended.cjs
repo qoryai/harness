@@ -381,28 +381,28 @@ module.exports = (lib) => {
       return { findings: [], last: `Checked nothing of ${file}: ${output} has no version to ` +
         'compare the draft with.' };
     }
-    const real = lib.draftFile('check', context.root, path.join(context.root, file));
-    const size = fs.statSync(real).size;
-    if (size > MAX_BYTES) {
-      return { findings: [`Cut ${file} to at most ${MAX_BYTES / 1024} KB.\n${file} has ` +
-        `${size} bytes.`], last: `No part of ${file} was checked.` };
-    }
-    const draftText = readFile(real, file);
     const read = output === 'acceptance-criteria' ? jsonParts : markdownParts;
     const before = read(rawVersion(context, output, number), `${output} version ${number}`);
-    const draft = read(draftText, file);
-    const marked = new Set(same);
     const answer = answerOf(group, data, newestQuestions(context));
-    const byItem = new Map();
     const known = new Set(before.items.map((item) => item.id));
     // The id that the answer adds is free in the newest version, or no draft can give it: the
-    // session ends with a run_again point whose text is the line after the first.
+    // session ends with a run_again point whose text is the line after the first. The check
+    // reads no draft, so the session runs it before it starts the writer.
     if (answer && answer.adds !== undefined && known.has(answer.adds)) {
       return { findings: [`Push nothing for ${decision}: ${output} version ${number} has ` +
         `${answer.adds}, the id it adds.\nThe new ${noun} that the answer adds has an id that ` +
         'the acceptance criteria already use, so the run added no criterion.'],
       last: `Checked nothing of ${file}.` };
     }
+    const real = lib.draftFile('check', context.root, path.join(context.root, file));
+    const size = fs.statSync(real).size;
+    if (size > MAX_BYTES) {
+      return { findings: [`Cut ${file} to at most ${MAX_BYTES / 1024} KB.\n${file} has ` +
+        `${size} bytes.`], last: `No part of ${file} was checked.` };
+    }
+    const draft = read(readFile(real, file), file);
+    const marked = new Set(same);
+    const byItem = new Map();
     const fresh = [];
     for (const point of group.points) {
       if (point.item === undefined || !known.has(point.item)) {

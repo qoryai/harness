@@ -1404,14 +1404,23 @@ test('the group of a question answered with Add AC-N has the criterion of the pr
   const taken = answerStore([screen({})], picked(ADD_AC4, 'criterion-change'));
   const point = 'The new criterion that the answer adds has an id that the acceptance ' +
     'criteria already use, so the run added no criterion.';
-  assert.deepEqual(amendedFor(taken, CRITERIA).lines, ['Push nothing for an_1: ' +
-    'acceptance-criteria version 1 has ac-4, the id it adds.', `  ${point}`,
-  'Checked nothing of acceptance-criteria.json.']);
-  assert.ok(flat(WORKFLOW).includes('With 1 and a first line that starts with `Push nothing ' +
-    'for <decision>: `, the newest criteria already have the id of the criterion that the ' +
-    'answer adds, and no start of the writer can change that: start no writer, push nothing ' +
-    `for the group, and end as "Points" of \`running-a-workflow\` lists, with each \`answer\` ` +
-    `point of this section and one \`run_again\` point. Its text is "${point}"`));
+  const takenLines = ['Push nothing for an_1: acceptance-criteria version 1 has ac-4, the id ' +
+    'it adds.', `  ${point}`, 'Checked nothing of acceptance-criteria.json.'];
+  assert.deepEqual(amendedFor(taken, CRITERIA).lines, takenLines);
+  // The check reads no draft for a taken id, so the session runs it before the writer starts.
+  fs.rmSync(path.join(taken, 'acceptance-criteria.json'));
+  const before = run(taken, [], ['feedback', 'amended', 'acceptance-criteria', '--decision',
+    'an_1']);
+  assert.equal(before.status, 1, before.out + before.err);
+  assert.deepEqual(before.lines, takenLines);
+  assert.ok(flat(WORKFLOW).includes('When the group has `adds`, run `<skill folder>/checks.cjs ' +
+    'feedback amended <output> --decision <decision>` before the writer starts: for the id ' +
+    'that the answer adds, the check reads no draft. With 1 and a first line that starts with ' +
+    '`Push nothing for <decision>: `, the newest criteria already have the id of the ' +
+    'criterion that the answer adds, and no start of the writer can change that: start no ' +
+    'writer, push nothing for the group, and end as "Points" of `running-a-workflow` lists, ' +
+    'with each `answer` point of this section and one `run_again` point. Its text is ' +
+    `"${point}"`));
 });
 
 test('the answer to a question about a screen change gets one point of its pick', () => {

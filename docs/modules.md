@@ -4249,8 +4249,9 @@ source into points by `sorting-feedback`: a `fix` inside the approved criteria, 
 group that `feedback points` prints, it starts `spec-writer` or `scenario-writer` with that
 group alone, checks the draft with `feedback amended`, at most 3 times, starts `spec-reviewer`
 or `scenario-reviewer`, at most 3 times, and pushes one version linked to the source with
-`--decision`, also when its bytes are the same as the newest version. A group with `waiting`
-waits for its questions. A writer that needs a person adds a question and keeps an `answer`
+`--decision`, also when its bytes are the same as the newest version. For a group with
+`adds`, it runs `feedback amended` before the writer starts, and the line of a taken id ends
+the run with no writer. A group with `waiting` waits for its questions. A writer that needs a person adds a question and keeps an `answer`
 point; a change that the writers cannot write ends with `escalate` and a `run_again` point,
 and earlier pushes stay. The session ends with `escalate` and one `answer` point per open
 question, else with `passed`. A point outside the kind of the fast track ends with `escalate`
