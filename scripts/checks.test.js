@@ -7312,25 +7312,30 @@ test('blocked-criterion: the question quotes the criterion, has the proof and th
     'Add an answer point for ac-3.\n  decision-writer-1.md has a Blocked: line for it.');
 });
 
-// A blocked report of a writer of a build step ends the run as a failure, and review-changes
-// finds the step not built, so its line on a criterion needs no question and no answer point.
-// With no harness home the agents of the roles are not known, so the line of any agent counts.
-test('blocked-criterion: a Blocked: line of a developer or the debugger leaves check points passing', () => {
+// A writer of a build step that cannot meet a criterion ends the run of implement-changes with
+// the question of "A blocked criterion" and an answer point on it, as the planner does, in a
+// harness home and with none.
+test('blocked-criterion: a Blocked: line of a developer or the debugger needs its question and an answer point', () => {
   const home = harnessHome();
   for (const report of ['software-developer-1.md', 'software-debugger-2.md']) {
-    const root = blockedRun({ report, question: null, points: [{ text: 'The run could not ' +
+    const missing = `Add an answer point for ac-3.\n  ${report} has a Blocked: line for it.`;
+    const failed = blockedRun({ report, question: null, points: [{ text: 'The run could not ' +
       'build the step.', action: 'run_again' }] });
-    const points = () => check(root, 'points', path.join(root, 'points.json'));
-    fromHome(home, () => passes(points()));
-    exactly(fromHome(null, points),
-      `Add an answer point for ac-3.\n  ${report} has a Blocked: line for it.`);
+    const points = (root) => () => check(root, 'points', path.join(root, 'points.json'));
+    exactly(fromHome(home, points(failed)), missing);
+    exactly(fromHome(null, points(failed)), missing);
+    // The question with its three answers and the answer point on it pass.
+    const asked = blockedRun({ report });
+    fromHome(home, () => passes(points(asked)()));
+    fromHome(home, () => passes(check(asked, 'questions', path.join(asked, 'questions.json'))));
   }
 });
 
-// A plan-the-build or write-acceptance-checks session has no step that a later review finds
-// unbuilt, so the end check stops a session that ends after such a line with no points.json.
+// A plan-the-build, write-acceptance-checks or implement-changes session that ends after such a
+// line with no points.json is stopped by the end check: it asked no question about it.
 test('blocked-criterion: the end check stops a session with the line and no points.json', () => {
-  for (const agent of ['build-planner', 'acceptance-check-writer']) {
+  for (const agent of ['build-planner', 'acceptance-check-writer', 'software-developer',
+    'software-debugger']) {
     const root = blockedRun({ report: null, points: null });
     started(root, {});
     passes(reportIn(root, agent, `${agent}-1.md`, BLOCKED));

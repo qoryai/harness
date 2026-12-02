@@ -4290,13 +4290,12 @@ the workflow with `tier: thinking`, `access: write` and `plan: build-plan`.
   proposed wording in `proposal`, `Make it met another way` and `Withdraw AC-3, "…"`. The
   point is "AC-3, "<first sentence>", cannot be met as approved: <the cause>." `check
   points` exits with 1 for a `points.json` with no `answer` point on such a question for
-  each criterion of such a line in the newest report of the agent of `planner` or
-  `check-writer`, and the check at the end stops a session that ends with such a
-  line and no `points.json`. With no harness home, the line of any agent counts. A line of
-  `software-developer` or `software-debugger` needs no such point:
-  `workflow-implement-changes` ends the run as "Failures" lists, and
-  `review-changes` finds the step not built. `write-acceptance-checks` ends the same way for
-  a line of `acceptance-check-writer`.
+  each criterion of such a line in the newest report of the agent of `planner`,
+  `check-writer`, `developer` or `debugger`, and the check at the end stops a session that
+  ends with such a line and no `points.json`. With no harness home, the line of any agent
+  counts. `write-acceptance-checks` ends the same way for a line of
+  `acceptance-check-writer`, and `implement-changes` for a line of `software-developer` or
+  `software-debugger`, after `step end failed` for the step.
 - **A screen change with no demo.** At step 5, when `check build-plan` passes, the session
   runs `checks.cjs screens --inputs <input file> --plan`. With 1, a file of the Files of
   the draft is a screen file and no live criterion is checked by `Demo:`: the session runs
@@ -4502,10 +4501,15 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   and reports `Blocked: needs a demo criterion for a screen change: <path>`, with the
   `file` of the finding, which `checks.cjs report` accepts too: only a member adds the
   criterion or decides that the screen stays as it was. The session ends that line as a
-  screen file outside the Files, with no path to restore. For the stop on the build plan,
-  the session runs `step end failed`, starts `questions-writer` for one question, and
-  writes `points.json` with one `answer` point: "The build plan needs a change before the
-  run can build <the step>: <the change>.", with the first sentence of the change. The session runs
+  screen file outside the Files, with no path to restore. A writer that cannot meet a
+  criterion as approved changes no file and reports
+  `Blocked: needs a change to criterion <ac-N>: <the change>`: the session runs `step end
+  failed`, does no later step, skips "The submission", and ends as "A blocked criterion" of
+  `running-a-software-workflow` lists, with one question and one `answer` point on it. For
+  the stop on the build plan, the session runs `step end failed`, starts `questions-writer`
+  for one question, and writes `points.json` with one `answer` point: "The build plan needs
+  a change before the run can build <the step>: <the change>.", with the first sentence of
+  the change. The session runs
   `qory run verdict escalate --points <folder>/points.json`, does no later step and starts
   no other workflow. It writes no `pull-request` output, and the end check passes: an end
   through `points.json` checks no output.

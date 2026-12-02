@@ -77,6 +77,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `failed`, skips "The submission", and asks the same question. A writer's line
   `Blocked: needs a demo criterion for a screen change: <path>` ends the same way, with no
   path to restore.
+- `software-developer` and `software-debugger` report a criterion that the step cannot meet
+  as approved with `Blocked: needs a change to criterion <ac-N>: <the change>`. The session
+  of `implement-changes` ends that step `failed`, skips "The submission", and ends as "A
+  blocked criterion" of `running-a-software-workflow` lists, with one question and one
+  `answer` point. `check points` and the end check read the newest report of the agents of
+  `developer` and `debugger` too.
 - The workflow `make-a-small-change` of `software-factory`, the Build session of the fast
   track. The stack lists it with `tier: balanced`, `access: write`, `plan: proposal` and
   `judges: false`. Its skill reads the approved proposal that the run started with, and runs

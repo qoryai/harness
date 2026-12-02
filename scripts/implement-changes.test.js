@@ -246,7 +246,8 @@ test('the session writes the text of the change after the last step, and not on 
   // The skip list, and the two ends that "The submission" writes.
   contains(submission, 'Do this section after the last step: at "The end", and in "A step ' +
     'that fails". A stop on the build plan, a screen file outside the Files or on a writer\'s ' +
-    'line, a work item with no build plan, a withdrawal that fails, a case of "Demo scripts" that ends the run and an end as "Failures" lists skip ' +
+    'line, a criterion that a writer cannot meet, a work item with no build plan, a ' +
+    'withdrawal that fails, a case of "Demo scripts" that ends the run and an end as "Failures" lists skip ' +
     'it. Skip it also when this session ran no ' +
     '`step end <id> done`, such as when the first step of the session fails: qory opens a ' +
     'pull request only from the commits of this run, and a step that an earlier run built, or ' +
@@ -1627,21 +1628,37 @@ test('a screen file inside the Files: the step goes on, and the end is the quest
     .includes('tests/view.tsx'), true);
 });
 
-test('a writer\'s line on a screen file ends the step failed and asks', () => {
+test('a writer\'s line on a screen file or on a criterion ends the step failed and asks', () => {
   const step = section(WORKFLOW, 'A step');
-  contains(step, 'and one with the line `Blocked: needs a demo criterion for a screen change:` ' +
-    'as "A screen file with no demo" lists.');
+  contains(step, 'one with the line `Blocked: needs a demo criterion for a screen change:` as ' +
+    '"A screen file with no demo" lists, and one with the line `Blocked: needs a change to ' +
+    'criterion` as "A criterion that a writer cannot meet" lists.');
   contains(section(WORKFLOW, 'A screen file with no demo'), '**The writer\'s line** `Blocked: ' +
     'needs a demo criterion for a screen change: <path>`: the writer changed no file. Do steps ' +
     '2 and 3 of "Outside the Files".');
+  const criterion = section(WORKFLOW, 'A criterion that a writer cannot meet');
+  contains(criterion, 'then end as "A blocked criterion" of `running-a-software-workflow` ' +
+    'lists. Do no later step, and skip "The submission".');
   contains(section(WORKFLOW, 'The submission'), 'A stop on the build plan, a screen file ' +
-    'outside the Files or on a writer\'s line,');
+    'outside the Files or on a writer\'s line, a criterion that a writer cannot meet,');
+  for (const name of ['software-developer', 'software-debugger']) {
+    const text = agent(name);
+    contains(section(text, 'Stop conditions'), 'If the step cannot meet a criterion as a ' +
+      'member approved it, change no file, and report `Blocked: needs a change to criterion ' +
+      '<ac-N>: <the change>`');
+    assert.match(section(text, 'Expected output'),
+      /\nBlocked: needs a change to criterion <ac-N>: <the change>\n/);
+  }
+  contains(section(skill('running-a-software-workflow'), 'A blocked criterion'), 'a "Blocked:" ' +
+    'line of the agent of `planner`, `check-writer`, `developer` or `debugger`');
   const w = work();
   const call = session(w);
   lockFirst(w, call);
   assert.equal(call('resume').status, 0);
   for (const [id, name, line] of [
-    ['fix:f1', 'software-developer', screenLine('app/orders/page.tsx')]]) {
+    ['fix:f1', 'software-developer', screenLine('app/orders/page.tsx')],
+    ['deliverable:d-1', 'software-debugger', 'needs a change to criterion ac-1: the export ' +
+      'cannot write a line for an order with no id']]) {
     assert.equal(call('step', 'begin', id, 'implement-changes', '--inputs', w.inputs,
       ...stepFiles(w)).status, 0);
     const blocked = report(w, name, `Blocked: ${line}\nblocked\n`);

@@ -1,6 +1,6 @@
-// A criterion that the agent of the role planner or check-writer cannot meet as approved: the
-// report of the agent has the line "Blocked: needs a change to criterion <ac-N>: <the
-// change>". Each such criterion needs one question with the three answers that
+// A criterion that the agent of the role planner, check-writer, developer or debugger cannot
+// meet as approved: the report of the agent has the line "Blocked: needs a change to
+// criterion <ac-N>: <the change>". Each such criterion needs one question with the three answers that
 // lib/ac-question.cjs checks, and an `answer` point on it. The rule of points.json checks that
 // point, and the check at the end finds a session that ends with such a line and no
 // points.json.
@@ -11,9 +11,10 @@ const path = require('node:path');
 
 // The roles of Build whose agent's line ends the run with the question, each with the agent
 // of software-factory that fills it, and each report as .reports/<agent>-<n>.md of the
-// artifact folder. A blocked report of software-developer or software-debugger ends the run of
-// workflow-implement-changes as a failure, and review-changes finds the step not built.
-const ROLES = [['planner', 'build-planner'], ['check-writer', 'acceptance-check-writer']];
+// artifact folder: the planner and the check writer of plan-the-build and
+// write-acceptance-checks, and the developer and the debugger of implement-changes.
+const ROLES = [['planner', 'build-planner'], ['check-writer', 'acceptance-check-writer'],
+  ['developer', 'software-developer'], ['debugger', 'software-debugger']];
 const REPORT = /^([a-z0-9][a-z0-9-]*)-([0-9]{1,9})\.md$/;
 const LINE = /^Blocked: needs a change to criterion `?(ac-[1-9][0-9]*)`?(?![\w`-])/m;
 

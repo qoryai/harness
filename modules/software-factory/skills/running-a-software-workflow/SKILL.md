@@ -150,9 +150,10 @@ with 2, 3 or 4 otherwise, end as "Failures" lists for the checks script.
 
 ## A blocked criterion
 
-In a Build workflow, a "Blocked:" line of the agent of `planner` or `check-writer` that
-starts with `needs a change to criterion <ac-N>` ends the run as this section lists, in
-place of "Stops on the spec": the agent cannot meet that criterion as a member approved it.
+In a Build workflow, a "Blocked:" line of the agent of `planner`, `check-writer`,
+`developer` or `debugger` that starts with `needs a change to criterion <ac-N>` ends the run
+as this section lists, in place of "Stops on the spec": the agent cannot meet that criterion
+as a member approved it.
 
 1. Run `step end <id> failed` for the step that ran the agent, as your workflow lists.
 2. Start `questions-writer` as "Points" of `running-a-workflow` lists, with the line
