@@ -1389,6 +1389,13 @@ test('the group of a question answered with Add AC-N has the criterion of the pr
   assert.deepEqual(amendedFor(root, WITH_AC4.replace('"id": "ac-4"', '"id": "ac-5"')).lines
     .slice(0, 2), ['Give the new criterion the id ac-4 in acceptance-criteria.json.',
     '  The answer of an_1 adds ac-4, and the draft adds ac-5.']);
+  // A question with an item changes that criterion and adds none, whatever the title.
+  const onItem = groupOfAnswer(answerStore([{ ...screen({}), about: { type: 'acceptance-criteria',
+    name: 'main', item: 'ac-3' } }], picked(ADD_AC4, 'criterion-change'),
+  { 'acceptance-criteria': [{ data: CRITERIA_3 }] }));
+  assert.ok(onItem, 'a group of an_1');
+  assert.equal(onItem.adds, undefined);
+  assert.ok(!('adds' in onItem));
   // When the newest criteria have ac-4, the run pushes nothing for the answer.
   const taken = answerStore([screen({})], picked(ADD_AC4, 'criterion-change'));
   assert.deepEqual(amendedFor(taken, CRITERIA).lines, ['Push nothing for an_1: ' +

@@ -1471,9 +1471,10 @@ The order list gets a status filter.
 ${COMMANDS}`;
 
 // screensFolder writes to folder an index.json, the criteria version 1, approved unless
-// approved is false, with ac-1 checked by check, and plan as build plan version 1 when it is
-// given.
-function screensFolder(folder, { check = 'Tests', plan = null, approved = true }) {
+// approved is false, with ac-1 checked by check and removed when removed is set, and plan as
+// build plan version 1 when it is given.
+function screensFolder(folder, { check = 'Tests', plan = null, approved = true,
+  removed = false }) {
   const entries = [{ type: 'acceptance-criteria', name: 'main', stage_id: 'st_1',
     approved_version: approved ? 'av_ac1' : null, newest_version: 1,
     changed_after_approval: false,
@@ -1491,17 +1492,20 @@ function screensFolder(folder, { check = 'Tests', plan = null, approved = true }
   version(folder, 'acceptance-criteria', 1, 'acceptance-criteria.json',
     `${JSON.stringify({ summary: 'Four criteria cover the order list.',
       criteria: CRITERIA.map(([id, text]) => ({ id, text,
-        check: id === 'ac-1' ? check : 'Tests' })) }, null, 2)}\n`);
+        check: id === 'ac-1' ? check : 'Tests',
+        ...(id === 'ac-1' && removed ? { removed: { reason: 'A member dropped it.' } } : {}) })) },
+    null, 2)}\n`);
 }
 
-// screensSetup returns a call of the checks script from a working folder whose harness home has
-// the modules of this repository and the module example-web with the surface rules rules, null
-// for no file. The artifact folder of the session is filled by screensFolder with check, plan
-// and approved, and has draft as the draft build-plan.md when it is given. The working folder
-// has files.txt with files, and inputs.json, whose start artifacts are a folder that
-// screensFolder fills with start when it is given, else none.
+// screensSetup returns a call of the checks script from a working folder whose harness home has the
+// modules of this repository and the module example-web with the surface rules rules, null for no
+// file, and a module of each name of more with those surface rules. The artifact folder of the
+// session is filled by screensFolder with check, plan, approved and removed, and has draft as the
+// draft build-plan.md when it is given. The working folder has files.txt with files, and
+// inputs.json, whose start artifacts are a folder that screensFolder fills with start when it is
+// given, else none.
 function screensSetup({ rules = SCREEN_RULES, check = 'Tests', plan = null, draft = null,
-  approved = true, start = null, files = [] }) {
+  approved = true, start = null, files = [], more = {}, removed = false }) {
   const root = fresh('screens');
   const home = path.join(root, 'home');
   const work = path.join(root, 'work');
@@ -1516,7 +1520,11 @@ function screensSetup({ rules = SCREEN_RULES, check = 'Tests', plan = null, draf
     fs.writeFileSync(path.join(home, 'modules', 'example-web', 'surface-rules.json'),
       JSON.stringify(rules));
   }
-  screensFolder(artifacts, { check, plan, approved });
+  for (const [name, one] of Object.entries(more)) {
+    fs.mkdirSync(path.join(home, 'modules', name));
+    fs.writeFileSync(path.join(home, 'modules', name, 'surface-rules.json'), JSON.stringify(one));
+  }
+  screensFolder(artifacts, { check, plan, approved, removed });
   if (draft) fs.writeFileSync(path.join(artifacts, 'build-plan.md'), draft);
   const pinned = start ? path.join(root, 'start') : '';
   if (start) screensFolder(pinned, start);
@@ -1552,6 +1560,21 @@ test('screens --plan: a screen file in the Files of the draft needs a live Demo:
   const demo = screensSetup({ draft, check: DEMO })('--plan');
   assert.equal(demo.status, 0, demo.out);
   assert.deepEqual(demo.lines,
+    ['Passed: 1 screen file of 3 changed files, with a demo criterion.']);
+  // A removed criterion is not live, so its Demo: covers nothing.
+  const removed = screensSetup({ draft, check: DEMO, removed: true })('--plan');
+  assert.equal(removed.status, 1, removed.out);
+  assert.equal(removed.lines[0], needs('app/orders/page.tsx'));
+  // A file in the Files of two deliverables is one changed file.
+  const twice = draft.replace(/^(\| d-1 .*)\n/m, '$1\n| d-2 | Add the empty list. | ' +
+    `${quoted('ac-1')} | \`app/orders/page.tsx\` | \`tests/part-2.test.ts\` |\n`);
+  assert.match(twice, /\| d-2 /);
+  const both = screensSetup({ draft: twice })('--plan');
+  assert.equal(both.status, 1, both.out);
+  assert.deepEqual(both.lines, [needs('app/orders/page.tsx'), 'Checked 1 screen file against ' +
+    'the Files of build-plan.md: 1 with no demo criterion.']);
+  const shown = screensSetup({ draft: twice, check: DEMO })('--plan');
+  assert.deepEqual(shown.lines,
     ['Passed: 1 screen file of 3 changed files, with a demo criterion.']);
   // The draft counts, not the pulled plan: a pulled plan with no screen file changes nothing.
   const pulled = screensSetup({ draft, plan: screensPlan('`tests/part-1.test.ts`') })('--plan');
@@ -1590,6 +1613,10 @@ test('screens: a folder cell covers a screen file below it only with a live Demo
   assert.equal(demo.status, 0, demo.out);
   assert.deepEqual(demo.lines,
     ['Passed: 2 screen files of 2 changed files, each covered by build plan version 1.']);
+  // A removed Demo: criterion is not live.
+  const dropped = screensSetup({ plan: screensPlan('`app/a/`'), check: DEMO, removed: true,
+    files })('--files', 'files.txt');
+  assert.equal(dropped.status, 1, dropped.out);
   const tests = screensSetup({ plan: screensPlan('`app/a/`'), files })('--files', 'files.txt');
   assert.equal(tests.status, 1, tests.out);
   assert.deepEqual(tests.lines, [needs('app/a/page.tsx'), needs('app/a/new.tsx'),
@@ -1625,6 +1652,20 @@ test('screens: with no rules that find screens, or only files that no rule match
   assert.deepEqual(mixed.lines, [needs('app/a/page.tsx'),
     'Checked 1 screen file against build plan version 1: 1 with no demo criterion.']);
 });
+
+test('screens: a surface is a screen when any module lists it, not only the module of its row',
+  () => {
+    // example-web maps app/**/*.tsx to browser-screens and lists no screens; example-look lists
+    // browser-screens and maps no file of the change to it.
+    const look = { rules: [{ glob: 'docs/**', surface: 'docs' }], screens: ['browser-screens'] };
+    const call = screensSetup({ rules: { rules: SCREEN_RULES.rules },
+      plan: screensPlan('`lib/a.ts`'), files: ['app/a/page.tsx', 'app/a/route.ts'],
+      more: { 'example-look': look } });
+    const result = call('--files', 'files.txt');
+    assert.equal(result.status, 1, result.out);
+    assert.deepEqual(result.lines, [needs('app/a/page.tsx'),
+      'Checked 1 screen file against build plan version 1: 1 with no demo criterion.']);
+  });
 
 test('screens: past 20 screen files with no demo criterion, one line counts the rest', () => {
   const files = Array.from({ length: 25 }, (one, at) => `app/page-${at + 1}/page.tsx`);
