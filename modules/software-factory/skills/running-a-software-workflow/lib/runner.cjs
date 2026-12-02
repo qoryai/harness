@@ -353,5 +353,48 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
   const capOf = (io) => (io.callStart === undefined ? performance.timeOrigin : io.callStart) +
     (io.capMs === undefined ? CAP_MS : io.capMs) - RESERVE_MS;
 
-  return { targeted, fast, locked, judge, relative, capOf, RESERVE_MS };
+  // changeWords returns the findings of a fault of the run of command name of a module, which
+  // the verb command runs, as planWords does for a kind of the build plan. takes is true when
+  // the row takes arguments, so that fewer arguments can make a run shorter.
+  const changeWords = (name, takes) => {
+    const shorter = takes ? `Give command ${name} fewer arguments.`
+      : `Find what keeps command ${name} running, then run it again.`;
+    return {
+      timeout: (minutes) => [minutes < MOST
+        ? `Raise ${raise('fast_checks')}${takes ? ', or give fewer arguments' : ''}.\n` +
+          ranPast(minutes)
+        : `${shorter}\n${ranPast(minutes)}`],
+      capped: () => [shorter, CAPPED],
+      error: (why) => ['Start the session again, and report a fault of the harness if it ' +
+        'repeats.', `Command ${name} could not start (${why}).`],
+      missing: (exit) => [`Install the program of command ${name}, or fix its row.`,
+        `The shell exited ${exit}, so the program does not exist or cannot run. The row is ` +
+        'in change-commands.json of its module.'],
+      signal: (signal) => [`Find what stopped command ${name}, then run it again.`,
+        `It ended on the signal ${signal}.`],
+      escaped: (count) => [`Report to a member: command ${name} leaves processes running.`,
+        `${count === 1 ? '1 process' : `${count} processes`} of the command still ran after ` +
+        'SIGKILL.'],
+    };
+  };
+
+  // change runs command, the command of a row of change-commands.json, once in cwd, with args
+  // after it as plain arguments of the shell, never as shell text, for at most minutes and
+  // never past cap. takes is true when the row takes arguments. It returns
+  // { state, findings, result }: green only when it exits 0.
+  function change({
+    cwd, name, command, args, takes = false, minutes, log, env, minuteMs = 60000,
+    cap = Infinity, proc,
+  }) {
+    const limitMs = minutes * minuteMs;
+    const capped = cap < Date.now() + limitMs;
+    const result = execute({ cwd, command, paths: args,
+      limitMs: Math.max(Math.min(limitMs, cap - Date.now()), 1), log, env, proc });
+    const reason = exitReason(changeWords(name, takes), result, minutes, capped) ||
+      (result.exit === 0 ? null : [`Fix what command ${name} reports in its output, then run ` +
+        `it again.\nIt exited ${result.exit}.`]);
+    return { state: reason ? 'red' : 'green', ...found(reason ? [reason] : []), result };
+  }
+
+  return { targeted, fast, locked, change, judge, relative, capOf, RESERVE_MS };
 };

@@ -8,6 +8,22 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A technology module can offer change commands in `change-commands.json`, such as the
+  command that adds a package or the one that generates a migration: each row has a `name`,
+  `when` globs, the `command`, optional `arguments` with a `pattern` and a `max`, optional
+  `spellings`, and the `writes` globs of the paths it may change. The developer and the
+  debugger add a package or generate a file with
+  `checks.cjs command <name> [<argument>...] --inputs <path>`, whatever the tool of the
+  project. The verb runs only in a walled run, with the proxy of the session, and passes
+  each argument as a plain argument. It fails when the command changes a tracked file, or an
+  untracked file that git does not ignore, outside `writes`. The tool guard lets only those
+  two agents run the verb, and denies the command of a row, or one of its spellings, run
+  directly in every session. Other tools run as before. When two modules offer one name,
+  such as a generic add and the add of the module of a repository,
+  `harness.extensions.software-factory.change_commands.<name>` in `qory.yaml` picks the
+  module whose row runs; without a pick, the verb stops. See "Change commands" in
+  `docs/modules.md`.
+
 - With `checks.cjs built --inputs <inputs>`, a verb of `running-a-software-workflow`, the
   review session of Build checks whether the last session of `implement-changes` in the run
   built nothing. `built` reads the rows of `.reports/build-ledger.json` whose `run` is this
