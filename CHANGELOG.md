@@ -2926,6 +2926,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `workflow-verify-a-ticket` pushes `verification` after a `changes-requested` round even
+  when the draft has the same bytes as the newest version, because Build gets only the
+  verification that this run pushed. It is the one
+  exception to "Push only what changed".
 - `step begin` prints "Run git reset --keep <base>" with no full stop after the commit id.
   With the full stop, a rule that allows only `git reset --keep` with a full commit id
   denied the command as the session copied it.
