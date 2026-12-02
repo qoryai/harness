@@ -1,7 +1,8 @@
 // step and resume: the frame of the ledger of a session's steps. The frame keeps the rows:
-// the pass of each id, the state, the agent starts, the report, the replays, the 101st row
-// and the escalation ledger-full. A skill adds the rest with the member ledger of its
-// workflow-checks.cjs: the type and its schema, the ids, the members that state where a step
+// the pass of each id, the run and the session that started it, the state, the agent starts,
+// the report, the replays, the 101st row and the escalation ledger-full. A skill adds the
+// rest with the member ledger of its workflow-checks.cjs: the type and its schema, which
+// allows the members run and session, the ids, the members that state where a step
 // started and ended, and the checks of edits made outside a step. With no such skill, step and
 // resume exit 3.
 //
@@ -468,10 +469,12 @@ function beginLocked(io, planIo, root, ledger, { id, workflow, files, notes }) {
       'is unchanged.' };
   }
   const pass = top ? top.pass + 1 : 1;
-  // With --notes, the row keeps the ids of the notes of its pass, sorted, so that a later
-  // session can tell which note is new.
+  // The run and the session of the mark, which readMark compared with sessionOf. With
+  // --notes, the row lists the ids of the notes of its pass, sorted, so that a later session
+  // finds which note is new.
   const row = {
-    id, pass, kind: id.split(':')[0], workflow, inputs: hash, state: 'running',
+    id, pass, kind: id.split(':')[0], workflow, run: mark.run, session: mark.session,
+    inputs: hash, state: 'running',
     ...start.members, ...(notes ? { notes: [...notes].sort() } : {}), attempts: [], replays: 0,
     started_at: now(),
   };

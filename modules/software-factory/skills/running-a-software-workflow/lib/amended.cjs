@@ -40,6 +40,11 @@ module.exports = (lib) => {
   // byRun reports whether version, an entry of index.json, is a version that a run wrote.
   const byRun = (version) => !(isObject(version.writer) && version.writer.kind === 'person');
 
+  // changeEnded reports whether point, a criterion change, ended: a version of its output that
+  // counts, which a run wrote, has the id of its source as decision.
+  const changeEnded = (context, point) => context.counts(point.output).some((version) =>
+    version.decision === point.source && byRun(version));
+
   // rawVersion returns the text of the file of type in version number as stored, with its
   // line endings.
   function rawVersion(context, type, number) {
@@ -221,8 +226,7 @@ module.exports = (lib) => {
     };
     const changes = data.points.filter((one) => one.sort === 'criterion-change');
     for (const point of changes) {
-      if (context.counts(point.output).some((version) => version.decision === point.source &&
-        byRun(version))) continue;
+      if (changeEnded(context, point)) continue;
       const { id, quote, item, change } = point;
       group(point.source, point.output).points.push({ id, quote, item, change });
     }
@@ -505,5 +509,5 @@ module.exports = (lib) => {
       draft.gaps.every((gap, place) => gapOk(gap, place));
   }
 
-  return { aboutPoint, criterionGroups, amended, FEEDBACK_OUTPUTS: ORDER };
+  return { aboutPoint, changeEnded, criterionGroups, amended, FEEDBACK_OUTPUTS: ORDER };
 };

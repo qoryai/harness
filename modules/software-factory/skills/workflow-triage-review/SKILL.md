@@ -80,7 +80,8 @@ checkout is the target also of a run whose input file has no `target`.
    `<qory> artifact push questions <folder>/questions.json`. The feedback is pushed first,
    because the `about` of a question can be a point of it.
 9. Run `<qory> artifact pull`, then `<skill folder>/checks.cjs feedback points`. It prints
-   one line "Fix first: <id>: <change>" per fix that Build has not built, and one JSON line
+   one line "Fix first: <id>: <change>" per fix that Build has not built, each followed by
+   the line "Words of <id>: <words>" with the person's words, and one JSON line
    per group of criterion changes that no version has. Keep `<k>`, the number of lines that
    start with "Fix first:". With 2 or 3, end as "Failures" lists for the checks script.
    With a JSON line, do "Criterion changes" before step 10.
