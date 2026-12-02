@@ -3258,7 +3258,13 @@ find:
   escalated; text before the first `##` heading of the standard track; a heading of the
   fast track's first section that does not start with "Checks that the change is " and
   some text. The fast track has its opening before the first heading, and the check
-  compares neither the opening nor the rows of its sections with anything. In a session
+  compares neither the opening nor the rows of its sections with anything. In a report
+  with `## Escalation`, the check finds a first line other than `# Build report: not a
+  Fast track change`, a first line of the section other than the line of what a member can
+  pick, a section with no line that starts with "The run sent no draft to the
+  destination.", and a section without `### Why the change is not for the Fast track` and
+  a line under it. It takes the names of the tracks and the stages in those lines from
+  `process.yaml`, and compares neither the point nor the lines under the heading. In a session
   with the build ledger, the check renders each section of the standard track from the
   records again, as `report-build` lists, and `none` is a valid body of `## Left out`;
 - `build-ledger`: a file other than one line of compact JSON, the text that
@@ -4633,25 +4639,55 @@ verdict, because the review session judges the round. In this order:
 The session ends with the line of the pushed version, such as "The run pushed version 1 of
 the build report."
 
-A red call of step 7 ends the step as failed and the run with one `run_again` point, the
-line of "Failures" of `running-a-workflow` for any other case: "The change did not finish,
-because <cause>, so the run pushed no build report." The cause is:
+A change that is not for the fast track goes to a member, in place of the rest of the
+session, in the first of three cases:
 
-- a red `prove`: "the change did not pass the check of the Fast track";
+- an open finding of step 2 whose `point` starts with `Not a fast-track change:`. The
+  session runs step 3, starts no agent and changes no file;
+- a red `prove` of step 7 with a first line other than "Commit the change of the fast
+  track": a changed file is in a sensitive area, or the change is not of the kind;
+- a red `freeze` of step 7 with none of the two lines below, which is the same proof.
+
+The session runs `step end small-change failed`, then `report-build --fast --escalate`,
+which finds the case and writes `build-report.md` and `points.json`. The session checks the
+report with `check build-report`, pushes `build-report`, checks the point with `check
+points`, and ends: the end check sends the point with the verdict `escalate`. The session
+sends no draft, and its commits stay on the branch. The one `run_again` point is:
+
+- for a change that is not of the kind: "The change is not <kind>: the check of that kind
+  found <n> problems in the commits of the run.", with the `fix` "Pick Switch to Standard to
+  build this change on the Standard track, because the Fast track is only for <kind>.";
+- for a file in a sensitive area: "The change touches <area>, which is on the list of
+  sensitive areas.", with the `fix` "Pick Switch to Standard to build this change on the
+  Standard track, because a change to a sensitive area needs that track.";
+- for a finding of the review: "The review shows that the change can alter what the product
+  does: <the words of the finding>.", with the `fix` "Pick Switch to Standard so that Shape
+  writes a spec first: the Fast track is only for changes that keep what the product does."
+
+"Standard", "Fast track" and "Shape" come from `process.yaml`: the names of the tracks, and
+the first stage after the gate that the other track runs.
+
+Any other red call of step 7 ends the step as failed and the run with one `run_again` point,
+the line of "Failures" of `running-a-workflow` for any other case: "The change did not
+finish, because <cause>, so the run pushed no build report." The cause is:
+
+- a red `prove` or `freeze` for which `report-build --fast --escalate` found none of the
+  three cases: "the change did not pass the check of the Fast track";
 - a red `run lint`: "its lint check failed";
 - a red `run build`: "its build check failed";
 - a red `freeze` whose first line is "Commit the change, then freeze again.": "a check
   changed a file after the run committed the change";
 - a red `freeze` whose line "Scanned ... for keys:" has 1 finding or more: "a commit of the
-  change did not pass the scan for keys";
-- any other red `freeze`: the cause of `prove`.
+  change did not pass the scan for keys".
 
 A report of the developer whose `Blocked:` line starts with `Blocked: the note asks for more
 than the Fast track:` ends the step in the same way, before any change, with the cause "your
-note asks for more than the Fast track allows".
+note asks for more than the Fast track allows". Only this point has a `fix`: "Pick Switch to
+Standard to build this change on the Standard track."
 
 The session starts no agent again, writes no text of the change and no report, and the commit
-stays on the branch. qory's scope check stops the push of a commit that fails the proof.
+stays on the branch. qory's scope check stops the push of a commit that fails the proof, so
+the report of an escalation names a commit of the branch only in the case of the finding.
 
 A session with no commit since its start commit has nothing to prove: `prove` exits 1 with
 "Commit the change of the fast track: the commits since the base change no file." The
@@ -5436,7 +5472,8 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   the cause for the line that ends the run, as `running-checks` lists it; after a check that
   did not finish, the session ends the run. The session then checks the points with `check
   points` and ends: the end check sends them with the verdict `escalate`.
-- `report-build --inputs <path>`, `report-build --fast --inputs <path>` and
+- `report-build --inputs <path>`, `report-build --fast --inputs <path>`,
+  `report-build --fast --escalate --inputs <path>` and
   `report-build --drop --inputs <path>`: the first writes
   `build-report.md` of the standard track to the artifact folder, with every table rendered
   from records, so no agent types a result, and writes the outbox file that qory's push
@@ -5518,7 +5555,36 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   - `## Left out`: the items of the ledger rows, as the standard track writes them, or
     `none`.
 
-  The verb always writes the outbox file `<outbox>/pull-request/pull-request.json`, as
+  `report-build --fast --escalate` writes the report of a session that goes to a member,
+  and `points.json` with the one point, both in the artifact folder. It reads no
+  `submission.md`, writes no outbox file and removes an earlier one, so qory sends no
+  draft. It finds the first of three cases: an open finding of `open-findings.json` whose
+  `point` starts with "Not a <track> change:", where `<track>` is `track` of
+  `short-path.json`; a changed file in a sensitive area; any other finding of the proof,
+  but not commits that change no file. With none, it writes no file and exits 1 with
+  "Wrote no file: the run has no cause for an escalation." Its last line is "Wrote
+  build-report.md and points.json: <the text of the point>". The report has these parts:
+  - the line `# Build report: not a Fast track change`, and no opening;
+  - `## Checks that the change is <kind>`, with `failed` in the row of the check that
+    failed, then `## Not run` and `## Left out` as above;
+  - `## Escalation`: the line "Choose one: **Switch to Standard** to start Shape or
+    **Close** to end the work item, on the Build card; or **Run another round**, under the
+    note, to run Fast track implementation again.", the text of the point, and "The run
+    sent no draft to the destination." For a finding of the review, that line goes on with
+    "Its commits are on the work item's branch; the last one is <id>.", where `<id>` is the
+    first 12 characters of HEAD. In the two other cases qory pushed no commit of the
+    session, and the line ends after its first sentence. Then `### Why the change is not
+    for the Fast track`, with the finding and its evidence, or one line for each finding of
+    the proof, at most 20.
+
+  The first line of `## Escalation` has one "**Switch to <name>**" for each other track in
+  `tracks` of `process.yaml`, with the first stage after the gate that the track runs, and
+  names the stage whose sequence has the condition of the fast track. No name of a track
+  or a stage is in the code. The point has the texts that "Fast track" lists for
+  `workflow-make-a-small-change`, and a `fix` that names the first other track.
+
+  Without `--escalate`, the verb always writes the outbox file
+  `<outbox>/pull-request/pull-request.json`, as
   JSON `{"title", "text", "steps", "draft"}`. `<outbox>` is `qory.outbox` of the
   `inputs.json` that `--inputs` takes, the absolute path of the outbox folder. The verb
   writes no file and exits 3 with the fix on the first line in each of these cases: no

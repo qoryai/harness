@@ -431,7 +431,12 @@ thirty-two agents and the settings for a run of those workflows:
   and `freeze`, and runs lint and build with the commands of the proposal. Then
   `submission-writer` writes the text of the change, and `report-build --fast` writes the
   short build report, which the session checks and pushes. A red check ends the run with a
-  point, and the session records no verdict.
+  point, and the session records no verdict. A change that is not for the fast track goes
+  to a member: a commit that fails the proof of the kind, a changed file in a sensitive
+  area, or an open finding whose `point` starts with `Not a fast-track change:`. The
+  session then sends no draft. `report-build --fast --escalate` writes the short build
+  report with `## Escalation` at its end and the one point, whose `fix` names the other
+  track of the process.
 - `workflow-review-a-small-change`: the review session of the fast track. It reads no build
   plan, no acceptance lock and no build ledger. It starts `code-reviewer`, the one member of
   the group role `small-change-reviewers`, and prints the findings of the round from its
