@@ -175,8 +175,11 @@ module.exports = (lib) => {
     // goes on from the base, so the line is the command that moves the checkout back to it.
     const failed = mine.slice(newest ? newest.place + 1 : 0).reverse()
       .find((row) => row.state === 'failed') || (newest ? null : stopped);
+    // The first line has the full id of the base, 40 or 64 digits, so that a rule that allows
+    // only git reset --keep with a full commit id takes the command as it is, and stays within
+    // 100 characters for both.
     if (failed && follows(io, base, top)) {
-      return { findings: [`Run git reset --keep ${brief(base)}, then step begin again.\nThe ` +
+      return { findings: [`Run git reset --keep ${base}.\nThen run step begin again: the ` +
         `failed step ${failed.id} left the commit ${brief(top)}.`], members: {} };
     }
     const where = newest ? `where ${newest.row.id} ended`
@@ -204,10 +207,10 @@ module.exports = (lib) => {
   }
 
   // lockSha returns { sha, problems } of the lock of text: the SHA-256 of its content with no
-  // commit, no `/criteria/sha256` and no `criterion_sha256` of a check (the members that `lock`
-  // fills from the criteria), and with the sha256 of each listed file from the working folder,
-  // so that it is the same before and after freeze and lock, and the findings of a text or a
-  // file with no hash.
+  // commit, no `/criteria/sha256`, and no `criterion_sha256` and no `command` of a check (the
+  // members that `lock` fills from the criteria and the build plan), and with the sha256 of
+  // each listed file from the working folder, so that it is the same before and after freeze
+  // and lock, and the findings of a text or a file with no hash.
   function lockSha(io, text) {
     const { lockType, fill } = lib.lockReader;
     let data;
@@ -222,7 +225,10 @@ module.exports = (lib) => {
       delete data.commit;
       if (isObject(data.criteria)) delete data.criteria[lib.CRITERIA_HASHES];
       if (Array.isArray(data.checks)) {
-        for (const check of data.checks.filter(isObject)) delete check.criterion_sha256;
+        for (const check of data.checks.filter(isObject)) {
+          delete check.criterion_sha256;
+          delete check.command;
+        }
       }
     }
     return { sha: sha256(JSON.stringify(sorted(data))), problems };

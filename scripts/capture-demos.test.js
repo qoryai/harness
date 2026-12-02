@@ -616,17 +616,22 @@ test('film, preflight and demo run in a run read the build plan of qory.start_ar
   for (const verb of verbs) {
     const done = call([...verb, '--artifacts', here.plan], here.deps);
     assert.equal(done.status, 3, `${verb[0]}: ${done.out}${done.err}`);
-    assert.equal(done.out.split('\n')[0], 'Give --inputs, the input file of the run, to read ' +
-      'the build plan that the run started with.', verb[0]);
+    assert.equal(done.out.split('\n')[0], 'Give --inputs $QORY_HARNESS_HOME/inputs.json to ' +
+      'read the build plan the run started with.', verb[0]);
   }
-  // An empty qory.start_artifacts is no plan: the artifact folder of the session counts for none.
+  // An empty qory.start_artifacts is a run with no store: the artifact folder of the session
+  // counts.
   fs.cpSync(path.join(here.plan, 'build-plan'), path.join(here.root, 'build-plan'),
     { recursive: true });
+  const index = JSON.parse(fs.readFileSync(path.join(here.root, 'index.json'), 'utf8'));
+  index.artifacts.push(...JSON.parse(fs.readFileSync(path.join(here.plan, 'index.json'),
+    'utf8')).artifacts);
+  fs.writeFileSync(path.join(here.root, 'index.json'), JSON.stringify(index));
   const empty = inputsOf(here, '');
   for (const verb of verbs) {
     const done = call([...verb, '--inputs', empty], here.deps);
-    assert.equal(done.status, 3, `${verb[0]}: ${done.out}${done.err}`);
-    assert.match(done.out, /^ {2}Cause: the build plan is missing\.$/m, verb[0]);
+    assert.doesNotMatch(done.out, /the build plan is missing|^Give --inputs/m, verb[0]);
+    if (verb[0] === 'film') assert.equal(done.status, 0, done.out);
   }
   // A --artifacts other than the start folder is refused.
   const inputs = inputsOf(here, here.plan);
@@ -681,8 +686,9 @@ test('film: with neither --inputs nor --artifacts it reads no build plan and exi
   for (const argv of [['film', 'scenario-1'], ['film', 'pages', '/orders']]) {
     const done = call(argv, here.deps);
     assert.equal(done.status, 3, done.out + done.err);
-    assert.equal(done.out.split('\n')[0], 'Give --inputs, the input file of the run, to read ' +
-      'the build plan that the run started with.');
+    assert.deepEqual(done.out.split('\n').slice(0, 2), ['Give film --inputs or --artifacts, ' +
+      'the folder of the pulled build plans.', '  Without either, film would read the build ' +
+      'plan from the artifact folder of the session.']);
   }
 });
 

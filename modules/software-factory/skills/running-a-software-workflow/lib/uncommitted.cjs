@@ -108,6 +108,9 @@ module.exports = (lib) => {
     const seen = new Set();
     for (const one of got.qory.start_commits) {
       if (!isObject(one) || typeof one.path !== 'string' || !path.isAbsolute(one.path)) continue;
+      // A read target, read_only true, is no checkout to commit in. A read_only that is not
+      // true or false is a fault of the inputs, and the checkout is checked as a write target.
+      if (one.read_only === true) continue;
       if (!writable(one.path)) continue;
       // shortcut: a git call may take 120 s, with 5 or more per checkout, and end-gate.cjs stops
       // the whole check after 170 s, so that the session ends unchecked; set one time limit for
