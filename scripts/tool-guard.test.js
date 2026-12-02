@@ -1231,25 +1231,45 @@ test('the guard denies the command of a change row run directly, in every sessio
   const ADD = 'Run checks.cjs command add in place of fake-pm add.';
   for (const command of ['fake-pm add left-pad', 'fake-pm   add', '/opt/bin/fake-pm add x',
     'env CI=1 fake-pm add x', 'FOO=1 fake-pm add x', 'cd sub && fake-pm add x',
-    "sh -c 'fake-pm add x'", '"fake-pm" add x']) {
+    "sh -c 'fake-pm add x'", '"fake-pm" add x', 'fake-run fake-pm add x',
+    'launcher exec /opt/fake-pm add x', 'fake-pm --dir web add x', 'time fake-pm -w add x',
+    'echo fake-pm add']) {
     for (const agent of [undefined, 'harness:software-developer', WRITER]) {
       firstLine(run(command, agent), ADD);
     }
   }
   firstLine(run('fake-pm exec fake-gen generate --name x', 'harness:software-developer'),
     'Run checks.cjs command generate in place of fake-pm exec fake-gen generate.');
-  // Other words of the tool, and the words as text of another command, are no change command.
-  for (const command of ['fake-pm list', 'fake-pm exec fake-gen check', 'echo fake-pm add',
-    'fake-pm']) {
+  // Other words of the tool, and the words of a row in another order, are no change command.
+  for (const command of ['fake-pm list', 'fake-pm exec fake-gen check', 'fake-pm',
+    'add fake-pm']) {
     assert.equal(run(command, 'harness:software-developer'), null, command);
   }
   // With no module that offers change commands, nothing is denied by this rule.
   assert.equal(call(claude('Bash', { command: 'fake-pm add x' }), 'claude', {},
     { script: rolesGuardHome([]).script }), null);
-  // A change-commands.json that cannot be read denies the shell, with its fix.
+  // A change-commands.json that cannot be read denies the shell, with its fix, but a call that
+  // runs only checks.cjs, so that the session can still end.
   const bad = changeHome([], '[');
-  firstLine(call(claude('Bash', { command: 'ls' }), 'claude', {}, { script: bad.script }),
+  const badRun = (command) => call(claude('Bash', { command }), 'claude', {},
+    { script: bad.script });
+  firstLine(badRun('ls'), 'Write change-commands.json as valid JSON.');
+  const checks = path.join(HOOKS, '..', 'skills', 'running-a-workflow', 'checks.cjs');
+  assert.equal(badRun(`node ${checks} report --inputs in.json`), null);
+  firstLine(badRun(`node ${checks} report --inputs in.json && ls`),
     'Write change-commands.json as valid JSON.');
+});
+
+test('the guard denies a spelling of a change row that the row lists', () => {
+  const { call } = liftCase();
+  const home = changeHome([], JSON.stringify([{ name: 'add', when: ['fake.lock'],
+    command: 'fake-pm add', spellings: ['install', 'i'], writes: ['fake.lock'] }]));
+  const run = (command) => call(claude('Bash', { command }, 'harness:software-developer'),
+    'claude', {}, { script: home.script });
+  for (const command of ['fake-pm i x', 'fake-pm --silent install']) {
+    firstLine(run(command), 'Run checks.cjs command add in place of fake-pm add.');
+  }
+  assert.equal(run('fake-pm info x'), null);
 });
 
 test('the guard denies a write of the record by the writer', () => {

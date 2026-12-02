@@ -58,8 +58,11 @@ module.exports = (lib) => {
         'address.']);
     }
     const top = git.top(Missing, io.cwd, io.env);
-    const files = lib.listed(git.ok(Missing, top, ['ls-files', '-z'],
-      'Run the verb in the checkout of the work', { env: io.env, raw: true }));
+    // The when of a row matches tracked files, and untracked files that git does not ignore,
+    // such as the config of a tool that the step added and has not committed.
+    const files = lib.listed(git.ok(Missing, top, ['ls-files', '--cached', '--others',
+      '--exclude-standard', '-z'], 'Run the verb in the checkout of the work',
+    { env: io.env, raw: true, maxBuffer: git.MAX_LIST }));
     const got = change.rowFor(change.changeRows(io.plugin), files, name);
     if (got.modules) {
       throw new Missing(change.twoModules(got.modules[0], got.modules[1], name),
@@ -85,8 +88,8 @@ module.exports = (lib) => {
     const head = git.head(top, io.env);
     const before = change.snapshot(top, io.env);
     const ran = runner.change({ cwd: top, name: row.name, command: row.command, args: given,
-      minutes, log: record.log(0), env: io.env, minuteMs: io.minuteMs, cap: runner.capOf(io),
-      proc: io.proc });
+      takes: Boolean(row.arguments), minutes, log: record.log(0), env: io.env,
+      minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc });
     const after = change.snapshot(top, io.env);
     const changed = change.changedPaths(before.prints, after.prints);
     const findings = [...ran.findings.map((one) => one.join('\n'))];

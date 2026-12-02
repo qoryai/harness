@@ -307,17 +307,23 @@ offers the command. `end --offline` checks no such Source.
 
 A module may offer commands that change the files of a checkout, such as the command that
 adds a package or the one that generates a migration, in `change-commands.json` at the top
-of the module, beside `check-commands.json`. The developer and the debugger change files
-only with these commands, run by `checks.cjs command`, so a new tool is a row of its module
-and needs no change to the harness. `schemas/change-commands.schema.json` of
+of the module, beside `check-commands.json`. The developer and the debugger write code with
+Write and Edit as before, and run the tools of these commands only through
+`checks.cjs command`, so a new tool is a row of its module and needs no change to the
+harness. `schemas/change-commands.schema.json` of
 `running-a-software-workflow` defines the form: a list of rows, each with these members.
 
 - `name`: the name that the verb takes, such as `add`: lower-case letters, digits and `-`,
   at most 40 characters, starting with a letter.
 - `when`: a list of globs, as in `check-commands.json`. The row applies when each glob
-  matches a file that `git ls-files` lists. Of the rows of one name in one module, only the
-  first row that applies counts.
-- `command`: the program and its first words, one line with no `|` and no backtick.
+  matches a tracked file, or an untracked file that git does not ignore, such as a config
+  file that the step added. Of the rows of one name in one module, only the first row that
+  applies counts.
+- `command`: the program and its first words, one line with no `|` and no backtick. It
+  starts with the program, never with a variable such as `NAME=value`.
+- `spellings`: optional, a list of other words after the program that run the same
+  command, such as `i` for `install`. The tool guard denies them as it denies `command`;
+  the verb runs only `command`.
 - `arguments`: optional, `pattern` and `max`. Each argument of a call matches `pattern`, a
   JavaScript regular expression with the flag `u`, as a whole; `max` is from 1 to 32. A row
   without it takes no argument.
@@ -357,12 +363,12 @@ command <name>.`.
    the target of its link or its presence differs, so a change that the developer made
    before the call counts as none. A path under `.qory` counts as none.
 6. The call is red, exits 1, when the command exits other than 0, when HEAD moved, or when a
-   changed path matches no glob of `writes`. The first line names the first such path:
-   `Undo the change to <path>: command <name> may not change it.`. When that path is
-   untracked, in a folder at the top of the checkout with no tracked file, git ignores no
-   file of that folder, and the first line is
-   `Make git ignore <folder>/: command <name> wrote files there.`, such
-   as a checkout whose `.gitignore` does not list its folder of packages, also when the
+   changed path matches no glob of `writes`. The agent undoes the change to the first such
+   path: `Undo the change to <path>: command <name> may not change it.`. A generated file
+   outside `writes`, such as a migration in a new folder, gets this line too. When that path
+   is untracked, in a folder at the top of the checkout with no tracked file, the second
+   line adds the other way for a folder of downloaded files only: make git ignore it, as a
+   checkout whose `.gitignore` does not list its folder of packages needs, also when the
    folder was there before the call. Each first line cuts a long path, name or command so
    that it keeps at most 100 characters.
 
@@ -386,16 +392,25 @@ for the verb `changes`:
   reads `changes`.
 - No call of any session runs the `command` of a row directly. The guard splits each command
   of a shell call into its words, as it reads them for its other rules: through `env`, a
-  variable before the command, `cd ... &&` and `sh -c`. A command whose program has the
-  base name of the first word of the row, followed by the other words of the row, gets
-  `Run checks.cjs command <name> in place of <command>.`. It reads the rows of every
-  composed module, whatever their `when`. A `change-commands.json` that cannot be read
-  denies every shell call with the fix of that file, and any other failed read of the rows
-  denies it with `Report to a member: the change commands of the modules cannot be read.`.
-  Each shell call of the main session loads the registry for these rules, as each shell call
-  of an agent does.
+  variable before the command, `cd ... &&` and `sh -c`. A command with a word anywhere that
+  has the base name of the program of the row, followed by the other words of the row or of
+  one of its `spellings`, in their order, with any words between them, gets
+  `Run checks.cjs command <name> in place of <command>.`. So a program that starts another,
+  a path before the program and options before or between the words are seen too, and so is
+  `echo <command>`. It reads the rows of every composed module, whatever their `when`.
+- A `change-commands.json` that cannot be read denies every shell call with the fix of that
+  file, and any other failed read of the rows denies it with
+  `Report to a member: the change commands of the modules cannot be read.`. A call whose
+  every command runs `checks.cjs` passes, so that the session can still end. Each shell call
+  of the main session loads the registry for these rules, as each shell call of an agent
+  does.
 
-A session runs every other tool as before: the guard denies only the commands of the rows.
+The guard does not see a program under another name, such as a copy or a link of it with
+another base name, a word that the shell builds, such as `$TOOL` or `fake$(echo -pm)`, a
+spelling that no row lists, a row that starts with a program that starts another, run
+without that program, or a script, such as one in the manifest of the project, that runs
+the command. A session runs every other tool as before: the guard denies only the commands
+of the rows.
 
 ### The harness home of the checks
 

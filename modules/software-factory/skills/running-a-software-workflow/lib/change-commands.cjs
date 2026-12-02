@@ -6,8 +6,9 @@
 // through the lock type, keeps every other way to run such a command closed:
 // - only the agents of the roles developer and debugger, as roles.json binds them, run the
 //   verb, and the main session runs it in no session;
-// - no call runs the command of a row directly, in any session: the guard compares the words
-//   of each command of a shell call, as it reads them, with the words of each row.
+// - no call runs the command of a row directly, in any session: the guard looks for the
+//   program of each row among the words of each command of a shell call, as it reads them,
+//   followed by the other words of the row or of one of its spellings.
 // No code here names a tool: a new tool is a row of a module.
 'use strict';
 
@@ -150,33 +151,71 @@ module.exports = (lib) => {
 
   // outsideFinding returns the finding, fix first, of the paths of changed that no glob of
   // writes of row matches, or null. tracked is the Set of the tracked paths after the command.
-  // When the first such path is untracked, in a folder at the top of the checkout with no
-  // tracked file, git ignores no file of that folder, such as a folder of downloaded
-  // packages, also one that was there before the command: the fix names the folder.
+  // The fix is always to undo the change to the first such path, as a generated file outside
+  // writes, such as a migration, is a change to undo. When that path is untracked, in a
+  // folder at the top of the checkout with no tracked file, the second line adds the case of
+  // a folder of downloaded files, such as packages, that git should ignore.
   function outsideFinding(row, changed, tracked, values) {
     const writes = globs.compileGlobs(row.writes);
     const outside = changed.filter((file) => !globs.matchesAny(writes, file));
     if (!outside.length) return null;
     const shown = (file) => secrets.shown(file, values);
-    const allowed = `Command ${row.name} may change only ${cut(row.writes.join(', '), 120)}.`;
+    const allowed = `Command ${row.name} may change only ${cut(row.writes.join(', '), 120)}. ` +
+      `It changed ${plural(outside.length, 'path')} outside them.`;
     const first = outside[0];
     const folder = first.includes('/') ? first.split('/')[0] : null;
     const under = (file) => file.startsWith(`${folder}/`);
+    let more = allowed;
     if (folder !== null && !tracked.has(first) && ![...tracked].some(under)) {
       const count = outside.filter(under).length;
-      return fit(shown(folder), (name) => `Make git ignore ${name}/: command ${row.name} ` +
-        `wrote files there.\nOr remove the folder: git ignores none of its files. The ` +
-        `command wrote ${plural(count, 'file')} there. ${allowed}`);
+      more = `When ${cut(shown(folder), 60)}/ holds only downloaded files, make git ignore ` +
+        `it in place of the undo: it has no tracked file, and git ignores none of the ` +
+        `${plural(count, 'file')} that the command wrote there.\n${allowed}`;
     }
     return fit(shown(first), (name) => `Undo the change to ${name}: command ${row.name} may ` +
-      `not change it.\n${allowed} It changed ${plural(outside.length, 'path')} outside them.`);
+      `not change it.\n${more}`);
   }
+
+  // wordsOf returns the words of text, split at white space.
+  const wordsOf = (text) => text.trim().split(/\s+/);
+
+  // follows returns true when the words of list appear in words in their order from from on,
+  // with any words between them, such as options and their values.
+  function follows(words, from, list) {
+    let at = from;
+    for (const word of list) {
+      at = words.indexOf(word, at);
+      if (at < 0) return false;
+      at += 1;
+    }
+    return true;
+  }
+
+  // runsRow returns true when words, the words of one command as the guard reads them, run
+  // row: a word with the base name of the program of the row, anywhere, so also after a
+  // program that starts another or a path, followed by the other words of the row or of one
+  // of its spellings.
+  function runsRow(words, row) {
+    const [program, ...rest] = wordsOf(row.command);
+    const name = path.basename(program);
+    const lists = [rest, ...(row.spellings || []).map(wordsOf)];
+    return words.some((word, at) => path.basename(word) === name &&
+      lists.some((list) => follows(words, at + 1, list)));
+  }
+
+  // checksOnly returns true when each command of calls, the words of the commands of a shell
+  // call, runs checks.cjs: as the program, or as the first argument of its program.
+  const checksOnly = (calls) => calls.length > 0 && calls.every((list) => {
+    const at = list.findIndex((word) => path.basename(word) === 'checks.cjs');
+    return at === 0 || at === 1;
+  });
 
   // refused returns the start of the deny of the tool guard for a shell command, else null:
   // command is its text, main is true for the main session, agent the name of the agent of the
   // call, or null when the guard reads none, io the io of the lock reader, and words a
   // function that returns the words of each command of the call as the guard reads them. A
-  // roles.json or a change-commands.json that cannot be read denies the call.
+  // roles.json that cannot be read denies the verb. Change commands that cannot be read deny
+  // each call but one that runs only checks.cjs, so that the session can still end.
   function refused({ command, main, agent, io, words }) {
     if (VERB.test(String(command))) {
       let allowed = false;
@@ -196,6 +235,7 @@ module.exports = (lib) => {
     try {
       modules = changeRows(io().plugin);
     } catch (error) {
+      if (checksOnly(words())) return null;
       if (!(error instanceof Missing)) {
         return 'Report to a member: the change commands of the modules cannot be read.\n' +
           'The guard denies each shell command until they can. ';
@@ -207,11 +247,7 @@ module.exports = (lib) => {
     if (!rows.length) return null;
     const calls = words();
     for (const row of rows) {
-      const [program, ...rest] = row.command.trim().split(/\s+/);
-      const hit = calls.some((list) => list.length > rest.length &&
-        path.basename(list[0]) === path.basename(program) &&
-        rest.every((word, at) => list[at + 1] === word));
-      if (hit) {
+      if (calls.some((list) => runsRow(list, row))) {
         return fit(row.command, (shown) => `Run checks.cjs command ${row.name} in place of ` +
           `${shown}.\nOnly that verb runs the change commands of the modules. `);
       }
