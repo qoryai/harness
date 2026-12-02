@@ -7009,34 +7009,46 @@ test('questions: in a check with a Blocked: line on the criterion, a new questio
   passes(ask({ question: acQuestion() }));
 });
 
-// SCREEN_STEPS is the step table of a demo of the closed day, as a demo scenario has it.
+// SCREEN_STEPS is the step table of a demo of the status filter, as a demo scenario has it.
 const SCREEN_STEPS = '| Step | Action | What the viewer sees | Screen |\n|---|---|---|---|\n' +
-  '| 1 | Open the reply for a delayed order. | The reply states that support is closed on 26 ' +
-  'December. | `reply` |';
+  '| 1 | Pick the status Shipped in the filter of the order list. | The list shows only the ' +
+  'shipped orders. | `order-list` |';
 
-// screenQuestion returns a new question about a change of the reply page that no criterion
-// plans a demo for, with changes: Add AC-5 with the criterion and its steps, or Keep.
+// screenQuestion returns a new question about a change of the order list that no criterion
+// plans a demo for, with changes, in the words that the question of Build has: Add AC-4 with
+// the criterion and its steps, or Keep.
 function screenQuestion(changes = {}) {
   return q7({
-    question: 'Add a demo of the closed day to the acceptance criteria?',
+    question: 'Add a demo of the changed order list to the acceptance criteria?',
     about: { type: 'acceptance-criteria', name: 'main' },
-    context: '**Why:** Build changed the reply page, which customers see, and the acceptance ' +
-      'criteria plan no demo for it.\n\n**Checked:** The build plan lists the reply page.',
+    context: '**Why:** Build changed app/orders/page.tsx, which members see, and the approved ' +
+      'acceptance criteria plan no demo for it.\n\n**Checked:** the build plan lists the file ' +
+      'for d-2, "Show the status filter".',
     options: [
-      { title: 'Add AC-5: "Demo: Read the closed day"', explanation: 'Accept the new criterion ' +
-        'and its demo scenario. Verify records a demo of the reply.',
-      proposal: `The reply states that support is closed on 26 December.\n\n${SCREEN_STEPS}` },
-      { title: 'Keep the screen as it is', explanation: 'Build undoes the change to the reply ' +
-        'page, and adds no demo.' },
+      { title: 'Add AC-4: "Demo: A member filters the order list by status"',
+        explanation: 'Build plans against the new criterion, and Verify records a demo of the ' +
+          'order list. Recommended, because members see this change.', recommended: true,
+        proposal: 'A member filters the order list by status, and the list shows only the ' +
+          `orders of that status.\n\n${SCREEN_STEPS}` },
+      { title: 'Keep the screen as it is', explanation: 'Build undoes the change to ' +
+        'app/orders/page.tsx in its next round, and adds no demo.' },
     ],
     ...changes,
   });
 }
 
+// screenAfter returns the push of the testdata's questions and the screen question with
+// changes, beside criteria with no ac-4, which the question adds.
+function screenAfter(changes) {
+  const root = fixture(editCriteria((data) => { data.criteria.pop(); }));
+  const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
+  data.questions.push(screenQuestion(changes));
+  write(root, 'questions.json', data);
+  return push(root, 'questions');
+}
+
 test('questions: a question about a screen change has Add AC-N with a proposal, and Keep', () => {
-  const add = (changes) => questionsAfter((byId, data) => {
-    data.questions.push(screenQuestion(changes));
-  });
+  const add = screenAfter;
   passes(add());
   const [adds, keep] = screenQuestion().options;
   exactly(add({ options: [adds] }), 'Give q7 2 options: Add AC-N and Keep the screen as it ' +
@@ -7047,8 +7059,24 @@ test('questions: a question about a screen change has Add AC-N with a proposal, 
   delete bare.proposal;
   exactly(add({ options: [bare, keep] }), 'Write the criterion and the steps of its demo in ' +
     'proposal of option 1 of q7.\n  The option has no proposal.');
+  // The proposal has the criterion, a blank line, and the steps; a line of spaces counts.
+  const onePart = 'Write the steps of the demo after a blank line in proposal of option 1 of ' +
+    'q7.\n  The proposal has no blank line, so it has the criterion alone.';
+  const proposal = (text) => ({ options: [{ ...adds, proposal: text }, keep] });
+  exactly(add(proposal('A member filters the order list by status.')), onePart);
+  exactly(add(proposal(`A member filters the order list by status.\n${SCREEN_STEPS}`)), onePart);
+  exactly(add(proposal('A member filters the order list by status.\n\n \n')), onePart);
+  passes(add(proposal(`A member filters the order list by status.\n \t\n${SCREEN_STEPS}`)));
+  // The context has a paragraph **Why:** and one **Checked:**, as the question of a blocked
+  // criterion has.
+  exactly(add({ context: '**Checked:** the build plan.' }), 'Add a paragraph that starts with ' +
+    '**Why:** to the context of q7.\n  Write the changed screen file and the missing demo in ' +
+    'it. The context has no such paragraph.');
+  exactly(add({ context: '**Why:** Build changed app/orders/page.tsx.' }), 'Add a paragraph ' +
+    'that starts with **Checked:** to the context of q7.\n  Write what you checked in it. The ' +
+    'context has no such paragraph.');
   // Keep with a proposal is no Add option, so the check of core finds the about with no item.
-  exactly(add({ options: [adds, { ...keep, proposal: 'The reply stays.' }] }), 'Give about of ' +
+  exactly(add({ options: [adds, { ...keep, proposal: 'The list stays.' }] }), 'Give about of ' +
     'q7 an output and its item: an option of it has a proposal.\n  About is an output with no ' +
     'item.');
   // An item in about names a criterion that exists, and the question adds one.
@@ -7056,6 +7084,9 @@ test('questions: a question about a screen change has Add AC-N with a proposal, 
     /^Remove about\.item of q7: the question adds a criterion\. It is "ac-3"\.$/);
   // A question with neither title is not read by the rule.
   passes(add({ options: q7().options }));
+  // The testdata has ac-4, so the check of core finds the id of the title.
+  fails(questionsAfter((byId, data) => { data.questions.push(screenQuestion()); }),
+    /^Write a new id in the title of option 1 of q7\./);
 });
 
 // The texts of "A blocked criterion" of running-a-software-workflow, as a question and its
@@ -7694,11 +7725,13 @@ test('questions: an option titled Add <id>: adds an entry that the output lacks'
   // other an option that no rule reads.
   const keep = { title: 'Keep the screen as it is', explanation: 'Nothing changes.' };
   const other = { title: 'Keep the reply as it is', explanation: 'Nothing changes.' };
+  // The rule of software-factory for an Add AC-N option reads the context and the steps.
+  const context = '**Why:** The reply page changed.\n\n**Checked:** The plan.';
   const add = (about, options) => questionsAfter((byId, data) => {
-    data.questions.push(q7({ about, options }));
+    data.questions.push(q7({ about, options, context }));
   });
-  const free = option('Add AC-5: "The closed day"');
-  const taken = option('Add AC-4: "The closed day"');
+  const free = option('Add AC-5: "The closed day"', `${CLOSED}\n\n${SCREEN_STEPS}`);
+  const taken = option('Add AC-4: "The closed day"', `${CLOSED}\n\n${SCREEN_STEPS}`);
   // A free id passes with no item in about. The newest criteria have ac-4.
   passes(add(criteria, [free, keep]));
   const used = 'Write a new id in the title of option 1 of q7.\n  acceptance-criteria main has ' +
@@ -7725,11 +7758,11 @@ test('questions: an option titled Add <id>: adds an entry that the output lacks'
   // Once the criteria have the added entry, the stored question passes, and a new one fails.
   const root = fixture(editCriteria((data) => { data.criteria.push(row('ac-5', CLOSED)); }));
   const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
-  data.questions.push(q7({ about: criteria, options: [free, keep] }));
+  data.questions.push(q7({ about: criteria, options: [free, keep], context }));
   version(root, 'questions', 2, 'questions.json', data);
   write(root, 'questions.json', data);
   passes(push(root, 'questions'));
-  data.questions.push(q7({ id: 'q8', about: criteria, options: [free, keep] }));
+  data.questions.push(q7({ id: 'q8', about: criteria, options: [free, keep], context }));
   write(root, 'questions.json', data);
   exactly(push(root, 'questions'), 'Write a new id in the title of option 1 of q8.\n  ' +
     'acceptance-criteria main has ac-5 already, and the option adds it.');
