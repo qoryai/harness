@@ -3,7 +3,8 @@
   {"glob": "**/app/**/route.jsx", "surface": "program-interface"},
   {"glob": "**/app/**/route.ts", "surface": "program-interface"},
   {"glob": "**/app/**/route.js", "surface": "program-interface"},
-  {"glob": "**/pages/api/**", "surface": "program-interface"},
+  {"glob": "pages/api/**", "surface": "program-interface"},
+  {"glob": "src/pages/api/**", "surface": "program-interface"},
   {"glob": "**/app/**/page.tsx", "surface": "browser-screens"},
   {"glob": "**/app/**/page.jsx", "surface": "browser-screens"},
   {"glob": "**/app/**/page.ts", "surface": "browser-screens"},
@@ -28,5 +29,6 @@
   {"glob": "**/app/**/template.jsx", "surface": "browser-screens"},
   {"glob": "**/app/**/template.ts", "surface": "browser-screens"},
   {"glob": "**/app/**/template.js", "surface": "browser-screens"},
-  {"glob": "**/pages/**", "surface": "browser-screens"}
+  {"glob": "pages/**", "surface": "browser-screens"},
+  {"glob": "src/pages/**", "surface": "browser-screens"}
 ], "screens": ["browser-screens"]}

@@ -71,21 +71,29 @@ test('each check-commands.json and surface-rules.json of a module passes its sch
     ['browser-screens']);
 });
 
-// The default include of Vitest, **/*.{test,spec}.?(c|m)[jt]s?(x), written out, because the
-// glob matcher of the harness reads braces, brackets and parentheses as characters.
-test('the targeted row of vitest lists the default include of Vitest, written out', () => {
-  const expected = [];
-  for (const name of ['test', 'spec']) {
-    for (const first of ['', 'c', 'm']) {
-      for (const script of ['j', 't']) {
-        for (const last of ['', 'x']) expected.push(`**/*.${name}.${first}${script}s${last}`);
-      }
-    }
+// The package managers of the rows: the lockfile that a row's when has, and the prefix of its
+// command, in the order of the rows of each kind.
+const MANAGERS = [['pnpm-lock.yaml', 'pnpm exec'], ['package-lock.json', 'npx'], ['yarn.lock', 'yarn']];
+
+test('each module has one row set per package manager, pnpm first', () => {
+  const rows = (name) => readJson(path.join(MODULES, name, 'check-commands.json'))
+    .map((row) => `${row.kind} ${row.when.join(',')} ${row.command}`);
+  assert.deepEqual(rows('typescript'), [
+    ...MANAGERS.map(([lock, run]) => `types ${lock} ${run} tsc --noEmit`),
+    ...MANAGERS.flatMap(([lock, run]) => ['eslint.config.*', '.eslintrc.*']
+      .map((config) => `lint ${lock},${config} ${run} eslint .`))]);
+  assert.deepEqual(rows('nextjs'), [
+    ...MANAGERS.map(([lock, run]) => `build ${lock} ${run} next build`),
+    ...MANAGERS.map(([lock, run]) => `serve ${lock} ${run} next dev`)]);
+  const vitest = (run) => `${run} vitest run --reporter=default --reporter=junit ` +
+    '--outputFile.junit=node_modules/.cache/qory/junit.xml';
+  assert.deepEqual(rows('vitest'), ['targeted', 'full'].flatMap((kind) =>
+    MANAGERS.map(([lock, run]) => `${kind} ${lock} ${vitest(run)}`)));
+  // The targeted rows run the unit tests only, so a Playwright spec matches no row.
+  for (const row of readJson(path.join(MODULES, 'vitest/check-commands.json'))) {
+    assert.deepEqual(row.tests, row.kind === 'targeted' ? ['**/*.test.ts', '**/*.test.tsx']
+      : undefined);
   }
-  const [targeted, ...rest] = readJson(path.join(MODULES, 'vitest/check-commands.json'));
-  assert.equal(targeted.kind, 'targeted');
-  assert.deepEqual(targeted.tests, expected);
-  assert.deepEqual(rest.map((row) => row.kind), ['full']);
 });
 
 test('the settings of nextjs allow its skill and its agent, and nothing else', () => {
@@ -222,40 +230,74 @@ test('sample files get the role notes of their tools', () => {
   }
 });
 
-test('the verb commands prints the lines of the modules for a pnpm checkout', () => {
-  const checkout = composed();
-  for (const file of ['pnpm-lock.yaml', 'eslint.config.mjs', 'app/orders/page.test.tsx']) {
-    fs.mkdirSync(path.dirname(path.join(checkout, file)), { recursive: true });
-    fs.writeFileSync(path.join(checkout, file), '');
+// checkoutWith returns a new git checkout that tracks files, each empty.
+function checkoutWith(...files) {
+  const dir = path.join(tmp, `checkout-${++runs}`);
+  const env = { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' };
+  execFileSync('git', ['init', '-q', dir], { env });
+  for (const file of files) {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), '');
   }
-  execFileSync('git', ['add', '-A'], { cwd: checkout, env: { ...process.env,
-    GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' } });
-  const result = call(['commands']);
+  execFileSync('git', ['add', '-A'], { cwd: dir, env });
+  return dir;
+}
+
+// commandLines returns the lines of the verb commands in a checkout with files.
+function commandLines(...files) {
+  const result = call(['commands'], { cwd: checkoutWith(...files) });
   assert.equal(result.status, 0, result.out + result.err);
-  const vitest = 'pnpm exec vitest run --reporter=default --reporter=junit ' +
-    '--outputFile.junit=node_modules/.cache/qory/junit.xml';
-  const junit = 'node_modules/.cache/qory/junit.xml | junit';
-  assert.deepEqual(result.lines.map((line) => line.replace(/ \| `\*\*\/\*\.test\.js`.*`\*\*\/\*\.spec\.mtsx` \| /, ' | <tests> | ')), [
-    `targeted | ${vitest} | <tests> | ${junit} | module: vitest`,
-    'lint | pnpm exec eslint . | none | none | none | module: typescript',
-    'types | pnpm exec tsc --noEmit | none | none | none | module: typescript',
-    'build | pnpm exec next build | none | none | none | module: nextjs',
-    `full | ${vitest} | none | ${junit} | module: vitest`,
-    'serve | pnpm exec next dev | none | none | none | module: nextjs',
-    'App address: http://localhost:3000',
-  ]);
+  return result.lines;
+}
+
+const vitestLine = (run) => `${run} vitest run --reporter=default --reporter=junit ` +
+  '--outputFile.junit=node_modules/.cache/qory/junit.xml';
+const JUNIT = 'node_modules/.cache/qory/junit.xml | junit';
+const TESTS = '`**/*.test.ts`, `**/*.test.tsx`';
+
+// expectedLines returns the lines of the verb for the package manager whose commands start
+// with run, with a lint line when lint is true.
+const expectedLines = (run, lint = true) => [
+  `targeted | ${vitestLine(run)} | ${TESTS} | ${JUNIT} | module: vitest`,
+  ...(lint ? [`lint | ${run} eslint . | none | none | none | module: typescript`] : []),
+  `types | ${run} tsc --noEmit | none | none | none | module: typescript`,
+  `build | ${run} next build | none | none | none | module: nextjs`,
+  `full | ${vitestLine(run)} | none | ${JUNIT} | module: vitest`,
+  `serve | ${run} next dev | none | none | none | module: nextjs`,
+  'App address: http://localhost:3000',
+];
+
+test('the verb commands prints the rows of the package manager of the checkout', () => {
+  assert.deepEqual(commandLines('pnpm-lock.yaml', 'eslint.config.mjs', 'a.test.ts'),
+    expectedLines('pnpm exec'));
+  assert.deepEqual(commandLines('package-lock.json', '.eslintrc.json'), expectedLines('npx'));
+  assert.deepEqual(commandLines('yarn.lock', 'eslint.config.js'), expectedLines('yarn'));
+  // With no ESLint configuration at the top, no module offers lint.
+  assert.deepEqual(commandLines('yarn.lock', 'web/eslint.config.js'),
+    expectedLines('yarn', false));
+  // With two lockfiles, the first row of each kind whose when applies counts: pnpm, then npm.
+  assert.deepEqual(commandLines('yarn.lock', 'package-lock.json', 'pnpm-lock.yaml',
+    '.eslintrc.cjs'), expectedLines('pnpm exec'));
+  assert.deepEqual(commandLines('yarn.lock', 'package-lock.json', '.eslintrc.cjs'),
+    expectedLines('npx'));
+  // With no lockfile, no module offers a command.
+  assert.deepEqual(commandLines('package.json'), ['No module offers check commands.']);
 });
 
 test('the surface rules of nextjs map routes, pages and screens', () => {
   const list = path.join(tmp, 'surfaces.txt');
-  fs.writeFileSync(list, ['app/orders/route.ts', 'pages/api/orders.ts', 'app/orders/page.tsx',
-    'app/not-found.jsx', 'pages/index.tsx', 'components/AddressField.tsx', ''].join('\n'));
+  fs.writeFileSync(list, ['app/orders/route.ts', 'pages/api/orders.ts', 'src/pages/api/users.ts',
+    'app/orders/page.tsx', 'app/not-found.jsx', 'pages/index.tsx', 'src/pages/orders.tsx',
+    'components/AddressField.tsx', 'e2e/pages/LoginPage.ts', ''].join('\n'));
   const result = call(['surfaces', '--files', list]);
   assert.equal(result.status, 0, result.out + result.err);
+  // Next.js reads pages only from pages/ and src/pages/ at the top, so a folder named pages
+  // elsewhere, such as the page objects of browser tests, is unknown.
   assert.deepEqual(result.lines, [
-    'Surface: program-interface, from the rules of nextjs: 2 files of the change.',
-    'Surface: browser-screens, from the rules of nextjs: 3 files of the change.',
+    'Surface: program-interface, from the rules of nextjs: 3 files of the change.',
+    'Surface: browser-screens, from the rules of nextjs: 4 files of the change.',
     'Unknown: components/AddressField.tsx: no surface rule matches it.',
-    'Checked 6 files of the change against the surface rules of 1 module: 1 unknown.',
+    'Unknown: e2e/pages/LoginPage.ts: no surface rule matches it.',
+    'Checked 9 files of the change against the surface rules of 1 module: 2 unknown.',
   ]);
 });

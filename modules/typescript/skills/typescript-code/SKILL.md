@@ -11,4 +11,5 @@ paths: ["**/*.ts", "**/*.tsx", "**/tsconfig*.json"]
   check before use.
 - Import through the path aliases that `compilerOptions.paths` of `tsconfig.json` sets,
   such as `@/lib/orders`, where the file around the change does.
-- After each change, run the `types` check of the build plan.
+- The developer and the debugger run the `types` check of the build plan after each
+  change.
