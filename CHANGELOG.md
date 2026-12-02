@@ -24,6 +24,65 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   module whose row runs; without a pick, the verb stops. See "Change commands" in
   `docs/modules.md`.
 
+- With `checks.cjs built --inputs <inputs>`, a verb of `running-a-software-workflow`, the
+  review session of Build checks whether the last session of `implement-changes` in the run
+  built nothing. `built` reads the rows of `.reports/build-ledger.json` whose `run` is this
+  run, of the highest `session` below `QORY_SESSION`. That session built nothing when it
+  has a failed row, no done row, and a first row whose base is the commit of the review.
+  Then `built` runs `qory run verdict changes-requested --points` with one `run_again`
+  point, such as "Nothing was built: the run could not build the planned change d-1, "Send
+  the refund": <reason>.", with the reason from the report of the last failed row, and
+  exits 1. In a run, `review-changes` runs `built` before the ledger check, and with exit 1
+  starts no reviewer. The tool guard lets a review session run `built` with the path of
+  the input file. A row with no `run` or no `session` counts for none.
+- `review-changes` ends with changes requested and the line "<k> of <n> points of feedback
+  are not built: p1, "<words>"." while a `fix` point of the newest feedback has no done row
+  `fix:p<N>`, after the other cases of the ledger check. For that line, `feedback points`
+  prints the line "Words of <id>: <words>" after each line "Fix first:".
+- `plan-the-build` takes the commits of a Fast track attempt back before it plans. Before,
+  nothing reverted them: the build plan was drafted on top of them, and with no build plan
+  the scope check refused every commit, a revert too. Now, right after `resume`, the session
+  runs `checks.cjs revert-attempt --inputs <path> --due`, which reads the build ledger. A
+  revert is due when the ledger has a step `small-change`, the step of the Fast track, and
+  no step `revert` after the newest one counts as done. A done `revert` counts unless it
+  made a commit and the head is still the `base` of its row, because qory then did not push
+  that commit; the rule reads no history, so it holds in a checkout of depth 1. The session
+  then runs the ledger step `revert`, with the build ledger of the session as its one file:
+  `checks.cjs revert-attempt --inputs <path>` makes one commit with the files of
+  `qory.branch_base`, the commit where the branch was cut, and qory pushes it after the
+  session, without force. A later run reverts nothing, a second attempt after a later switch
+  is reverted again, and a work item with no step `small-change`, such as a standard build
+  that a member moved back, keeps its commits. The script makes no commit when the branch
+  has those files already. When `inputs.json` has no `qory.branch_base`, the script exits 1
+  and reverts nothing, and the run ends with one `run_again` point: "The run could not take
+  the Fast track change off the work item's branch, because it did not find the commit where
+  that branch started.", with the `fix` "Run another round, and if this point comes back,
+  pick Close and take the change in again as a new work item."
+- `revert` is a step id and a kind of the build ledger, in `build-ledger.schema.json`, in
+  the copy of that schema in `process.yaml` and in the check of the type. A `revert` row
+  needs no report of a reviewer, and `check build-ledger` refuses the id under another
+  kind.
+- `revert-attempt` takes `--inputs <path>` in place of `--base <commit>`. It reads the
+  commit from `qory.branch_base` of that `inputs.json`, and reverts only when a revert is
+  due by the build ledger, on a track other than the fast track; else it prints a line that
+  starts with "Nothing to revert" and exits 0. With `--due` after the path, it prints
+  whether a revert is due and changes nothing. It exits 3 when the ledger breaks its
+  schema, when `qory.branch_base` has no full commit id and tree id, and when the checkout
+  lacks that commit.
+- With no build plan, `scope` and `freeze` let one commit pass on a track other than the
+  fast track: the only commit since the start commit, with that commit as its one parent,
+  whose tree id is `qory.branch_base.tree` of the `inputs.json` of `--inputs`. The check
+  compares the two ids, so it needs no object of the commit where the branch was cut, and
+  the scan for keys reads the commit as any other. Its passing line is "Passed: <n> changed
+  paths in the revert of the attempt, 1 commit with no key." Every other commit with no
+  build plan is refused as before.
+- Shape's planner and spec writer get the build report of the build that a member moved
+  the work item out of, such as a Fast track attempt after Switch to Standard.
+  `shape-a-ticket` takes each entry of `inputs` in `qory work-item show` whose `type` is
+  `build-report` and whose `from` is `move`, pulls that version, and gives the line "Moved
+  build report: <path>" to `shape-planner` and to `write-specs` for `spec-writer`, and to no
+  other small workflow. `spec-writer` reads in `## Escalation` of that report why the change
+  left the Fast track, and no text of the report is copied.
 - A session of `make-a-small-change` sends a change that is not for the fast track to a
   member, in place of its normal end. Before, a red `prove` ended the run with the point
   "The change did not finish, because the change did not pass the check of the Fast track,
@@ -87,12 +146,25 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   a process has one condition. Qory Apiary starts the session only on new feedback, which a
   member's note or a return by a run of Verify makes, and never on the fast track.
   With no new feedback it passes the loop over. Before, no run started `triage-review`.
-- `implement-changes` builds each point of the feedback that `triage-review` sorts as a fix.
-  After the demo scripts and before the open findings, the session runs `checks.cjs feedback
-  points` and runs one step `fix:p<N>` for each line "Fix first: p<N>: <change>". The file
-  of the step is the stored `feedback.json`, the developer gets the line, and the report
-  needs no line `Reply:`. `scope` and `freeze` take `fix:p<N>` as they take `fix:f<N>`. When
-  the session built such a fix, its last line ends with ", <p> fixes from feedback built."
+- `implement-changes` builds each point of the feedback that `triage-review` sorts as a
+  fix. After the demo scripts and before the open findings, the session runs `checks.cjs
+  feedback points` and runs one step `fix:p<N>` for each line "Fix first: p<N>: <change>".
+  The file of the step is the stored `feedback.json`, and the developer gets the line.
+  `scope` and `freeze` take `fix:p<N>` as they take `fix:f<N>`. When the session built such
+  a fix, its last line ends with ", and <p> points of feedback fixed."
+- The report of a step `fix:p<N>` needs one line `Reply: fixed: <what changed>`, which
+  `step end done` records as the reply of the row. Without it, `done` exits 1 with "Add one
+  line Reply: fixed: <what changed> to the report of fix:p<N>.", and with
+  `Reply: disputed:` with "Write Reply: fixed: <reason> in the report of fix:p<N>." and "A
+  person's point has no dispute.". qory posts no such reply. `## Replies` of the build
+  report lists each point of the newest `feedback` after the replies to findings, as
+  `- p<N>, "<words>", <word>: <text>`. For a fix, `<word>` is `fixed`, with the reply of
+  its row of the highest pass when that row is done, else `not built`. For a criterion
+  change, it is `criterion changed`, `scenario changed` or `not changed`. For a question,
+  it is `answered` or `not answered`. `<text>` of the other words is the point's `reply`,
+  else its `change`. A line that the check of the report refuses has "…" in place of the
+  words, and "a reply that this report cannot show" in place of a refused reply. The line
+  of a wrong step id of `step` lists `fix:p1` too.
 - `surface-rules.json` of a module can list under `screens` the surfaces that are screens,
   the parts of the product that people see, such as `browser-screens`. A surface is a
   screen when the file of any module lists it. See "Surface rules" in `docs/modules.md`.
@@ -555,7 +627,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   repository, found by the file system, whatever its case or normalisation rules), when a path
   that differs is a submodule on either side (a revert across a submodule stops), when a tracked
   file under `.qory` has a change in the checkout, when a rebase is in progress, and when the
-  base is no commit of the checkout. Nothing calls it yet.
+  base is no commit of the checkout.
 - `process.yaml` of `software-factory` declares `tracks` with the track `standard`
   (name "Standard", description "Shape writes a spec and acceptance criteria. Build then
   plans, tests and reviews the change in up to 3 rounds.") and the track `fast-track` (name
@@ -1866,6 +1938,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Build's stage in the `process.yaml` of `software-factory` lists `feedback` as an optional
+  output, beside `demo-script`. Build's approval then covers the newest version of
+  `feedback` that `triage-review` pushed in the stage, and members see Feedback among
+  Build's outputs.
+- Each new row of the build ledger has `run` and `session`: the run id, `QORY_RUN_ID`, and
+  the number of the session in the run, `QORY_SESSION`, as the mark of the session has
+  them, so an unset number is 1. `step begin` writes both, and the schema of `build-ledger`
+  allows them. A row written before has neither.
 - `demo check`, `demo write`, `film todo` and the check of `demo-script` in a session read
   only a version of the demo scenarios that a person accepted: the approved version, or a
   newer version whose `decision` is the `decision` of a criteria version above the approved

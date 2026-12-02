@@ -21,6 +21,12 @@
 // ## Track has a kind (lib/plan.cjs). The proof reads only commits, so freeze commits nothing
 // on the fast track, and for freeze and for scope <step> an uncommitted change is a finding.
 // scope --plan, the call of qory's push step on a clean copy, reads only the commits.
+// With no build plan the write scope is empty, and one commit still passes on a track other
+// than the fast track: the revert of an attempt (verbs/revert-attempt.cjs). It is the only
+// commit since the base, its one parent is the base, and its tree is the tree of
+// qory.branch_base in the inputs.json of --inputs, which no agent can write. The check compares
+// the two tree ids, so it needs no object of the commit of qory.branch_base. The scan for
+// keys reads that commit as any other.
 'use strict';
 
 const fs = require('node:fs');
@@ -135,14 +141,29 @@ module.exports = (lib) => {
           '## Track has no kind.');
   }
 
+  // revertOnly reports whether the commits since base are one commit with base as its one
+  // parent and tree as its tree: the commit that revert-attempt makes on the start commit.
+  function revertOnly(io, top, base, tree) {
+    const fix = 'Run the check again';
+    const commits = git.unpushed(Missing, top, io.env, base, 1);
+    if (commits.length !== 1) return false;
+    const [, ...parents] = git.ok(Missing, top, ['rev-list', '--parents', '-n', '1', commits[0]],
+      fix, { env: io.env }).trim().split(' ');
+    return parents.length === 1 && parents[0] === base && git.ok(Missing, top,
+      ['rev-parse', `${commits[0]}^{tree}`], fix, { env: io.env }).trim() === tree;
+  }
+
   // inScope returns { work, plan, scope, committedScope, counted, outside, committedOutside,
-  // base, step, changedNow, narrow } for the options of verb: counted is each changed path that
-  // scope judges, and outside the ones that the write scope lacks. With a base, the paths of
-  // the commits since the base count too. With the base from --inputs, narrow is true for a
-  // deliverable step, and committedScope, the Files of that deliverable and of each one before
-  // it in the build plan, judges the committed paths; in every other case, committedScope is
-  // scope. A path that is also changed now is judged by scope. committedOutside is the set of
-  // the outside paths that no change now has. A path under .qory is outside.
+  // base, step, changedNow, narrow, revert } for the options of verb: counted is each changed
+  // path that scope judges, and outside the ones that the write scope lacks. With a base, the
+  // paths of the commits since the base count too. With the base from --inputs, narrow is true
+  // for a deliverable step, and committedScope, the Files of that deliverable and of each one
+  // before it in the build plan, judges the committed paths; in every other case, committedScope
+  // is scope. A path that is also changed now is judged by scope. committedOutside is the set of
+  // the outside paths that no change now has. A path under .qory is outside. revert is true when
+  // the commits since the base are the revert of an attempt, as revertOnly finds it, in a run
+  // with no build plan on a track other than the fast track: then no path of that commit is
+  // outside, and a path that is changed now is judged by scope as ever.
   function inScope(io, verb, given) {
     const work = git.checkout(Missing, io);
     const start = starts.readStart(io.cwd, given.inputs, io.env);
@@ -169,11 +190,14 @@ module.exports = (lib) => {
     const committedScope = narrow ? lib.writeScope(plan, given.step, true, verb) : scope;
     // A path that is also uncommitted is judged by the scope of the step, as it is changed again.
     const now = new Set(changed);
-    const outside = counted.filter((file) =>
+    const revert = Boolean(plan.none && base && start.branchBase &&
+      start.track !== lib.TRACK_LISTS.track) &&
+      revertOnly(io, work.top, base, start.branchBase.tree);
+    const outside = counted.filter((file) => !(revert && !now.has(file)) &&
       !within(now.has(file) ? scope : committedScope, file));
     const committedOutside = new Set(outside.filter((file) => !now.has(file)));
     return { work, plan, scope, committedScope, counted, outside, committedOutside, base,
-      step: given.step, changedNow: now, narrow };
+      step: given.step, changedNow: now, narrow, revert };
   }
 
   // within reports whether file, a changed or committed path, is inside the write scope: no
@@ -237,6 +261,8 @@ module.exports = (lib) => {
   // Files of the step for the paths that are changed now, and for a deliverable with a base
   // from --inputs, those of the deliverables up to it for the paths of commits only.
   function checkedWords(found) {
+    // The paths of the revert of an attempt are judged by the tree of the commit, not by Files.
+    if (found.revert && !found.changedNow.size) return 'the revert of the attempt';
     if (!found.narrow) return found.scope.words;
     const committed = found.counted.filter((file) => !found.changedNow.has(file)).length;
     if (!committed || found.committedScope.words === found.scope.words) {
