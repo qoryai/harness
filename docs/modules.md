@@ -3263,11 +3263,14 @@ find:
   row; a criterion planned as Tests with no path of a file with an extension in Check, such
   as `tests/export.test.ts`; a criterion planned as Demo with no scenario id in Check, such
   as `scenario-1`; a kind of command other than `targeted`, `lint`, `types`, `build`, `full`
-  and `serve`, or one kind other than `targeted` twice; a `locked` row, which the `targeted`
-  rows replace; no row for one of `targeted`, `lint`, `types`, `build` and `full`; in a row
-  with a command, Test files other than globs in backticks on `targeted`, globs or `none` on
-  `full`, and `none` on another kind; a Result format that `lib/result-readers.cjs` has no
-  reader for in a row with a Result file, or one other than `none` in a row with none;
+  and `serve`, or one kind other than `targeted` twice; a `locked` row, which is no kind of
+  the table; no row for one of `targeted`, `lint`, `types`, `build` and `full`; Test files
+  other than globs in backticks on `targeted`, globs or `none` on `full`, and `none` on
+  another kind and in a row with the command `none`; a glob that breaks the rule of `tests`
+  in `check-commands.json`, such as a glob of one space (a glob is relative to the
+  repository); an empty Result file, or one other than `none` in a row with the command
+  `none`; a Result format that `lib/result-readers.cjs` has no reader for in a row with a
+  Result file, or one other than `none` in a row with none;
   `{path}` or `{folder}` twice in a `targeted` command, or once in the command of another
   kind, read as "Default check commands" defines a placeholder; in the check of a session in
   a checkout, a tracked file that the Test files of two `targeted` rows match; a Source
@@ -4782,7 +4785,11 @@ replace ref, a graft or a commit graph file changes nothing that they read.
 - `run targeted [<path>...]`, `run lint`, `run types`, `run build`, each with `[--inputs
   <path>] [--artifacts <folder>]`: runs the plan's command of the kind as `sh -c
   '<command> "$@"'`, with the paths as arguments, in a new process group that the script
-  stops at the time limit. On Linux, the command runs with a random value in
+  stops at the time limit. The runs read one row of the kind and add the paths at the end
+  of its command: a plan with two `targeted` rows that have a command, or with `{path}` or
+  `{folder}` in the command, exits 3 with the fix, "Write one targeted row with no {path}
+  or {folder} in ## Commands of the build plan."
+  On Linux, the command runs with a random value in
   `QORY_CHECK_MARK`, and when it ends or is stopped, the script also stops each process
   whose `/proc/<pid>/environ` has that value, such as one that left the group by `setsid`:
   SIGTERM, then SIGKILL after 5 seconds. A marked process that still runs after that makes

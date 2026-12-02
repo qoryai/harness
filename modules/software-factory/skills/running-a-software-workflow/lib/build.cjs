@@ -16,7 +16,7 @@ module.exports = (lib) => {
     Missing, cut, headings, isObject, isRow, parseJson, quote, readFile, same, sections, table,
     topSections, lines, lacks, sentenceParts, short: brief, schema, moduleSource,
     COMMAND_COLUMNS, checkoutFiles, placeholders, plainLine, rowNumbers, sharedFile,
-    testFiles, testsRule,
+    testFiles, testsRule, testKinds, pathKinds,
   } = lib;
 
   // A full commit id, as qory's branch format has it: 40 or 64 lower-case hexadecimal digits.
@@ -179,9 +179,9 @@ module.exports = (lib) => {
   // d-<N>; without steps that form is no form. It returns { given, seen }: the kinds whose
   // Command is not none, and the kinds with a row, or null after the finding of a missing
   // table. A Source of the form "module: <name>" names a module that offers the command, as
-  // moduleSource of lib/check-commands.cjs reads it. A row with a command has Test files, a
-  // Result format and placeholders as cells of lib/check-commands.cjs reads them. In a check
-  // with a checkout, no tracked file matches the Test files of two rows of one kind.
+  // moduleSource of lib/check-commands.cjs reads it. Each row has Test files, a
+  // Result file, a Result format and placeholders as rowCells reads them. In a check with a
+  // checkout, no tracked file matches the Test files of two rows of one kind.
   function commandsTable(run, part, { file, kinds, required, noSuite, steps }) {
     const found = sectionTable(run, file, part, COMMAND_COLUMNS);
     if (!found) return null;
@@ -195,9 +195,8 @@ module.exports = (lib) => {
       const [kind = '', command = '', tests = '', result = '', format = '', source = ''] = cells;
       const name = plain(kind);
       if (name === 'locked' && !kinds.includes(name)) {
-        run.find(`Remove the locked row from ## Commands of ${file}: the targeted rows ` +
-          'replace it.\nEach locked check runs with the command of the targeted row of its ' +
-          'path.');
+        run.find(`Remove the locked row from ## Commands of ${file}: the table has no kind ` +
+          'locked.\nThe command of a locked check comes from a targeted row of the build plan.');
         continue;
       }
       if (!kinds.includes(name)) {
@@ -214,13 +213,13 @@ module.exports = (lib) => {
         run.find(noSuite);
         continue;
       }
+      const globs = rowCells(run, file, name, { command: plain(command), tests,
+        result: plain(result), format: plain(format) });
       if (plain(command) === 'none') {
         if (!source.trim()) run.find(`Write in Source why ${name} has no command in ${file}.`);
         continue;
       }
       given.add(name);
-      const globs = rowCells(run, file, name, { command: plain(command), tests,
-        result: plain(result), format: plain(format) });
       if (several && globs) {
         if (!tested.has(name)) tested.set(name, []);
         tested.get(name).push({ number: at + 1, globs });
@@ -271,37 +270,47 @@ module.exports = (lib) => {
   }
 
   // rowCells finds, in the row of kind name of ## Commands of file, a Test files cell, a Result
-  // format or a placeholder that the kind does not take. It returns the globs of Test files,
-  // or null.
+  // file, a Result format or a placeholder that the row does not take. A row with the Command
+  // none has none in each of the three cells. A Result file is a path or none, and an empty
+  // cell is neither. A row with a Result file has a Result format with a reader, and a row
+  // with none has the Result format none. It returns the globs of Test files, or null.
   function rowCells(run, file, name, { command, tests, result, format }) {
-    const rule = testsRule(name);
+    const off = command === 'none';
+    const rule = off ? 'none' : testsRule(name);
     const globs = testFiles(tests);
-    if (rule === 'none' && globs !== null) {
-      run.find(`Write none in the Test files of ${name} in ${file}: only targeted and full ` +
-        'have test files.');
+    if (off && globs !== null) {
+      run.find(`Write none in the Test files of ${name} in ${file}: the row has no command.`);
+    } else if (rule === 'none' && globs !== null) {
+      run.find(`Write none in the Test files of ${name} in ${file}: only ` +
+        `${testKinds('have')} test files.`);
     } else if (rule === 'needed' && !globs) {
       run.find(`Write the Test files of ${name} in ${file} as globs in backticks, such as ` +
         `\`**/*.test.ts\`.\nThe cell is ${brief(tests.trim() || 'empty', 80)}.`);
     } else if (globs === undefined) {
       run.find(`Write the Test files of ${name} in ${file} as globs in backticks, or as ` +
-        `none.\nA glob is such as \`**/*.test.ts\`. The cell is ${brief(tests.trim(), 80)}.`);
+        `none.\nAn example of a glob is \`**/*.test.ts\`. The cell is ` +
+        `${brief(tests.trim(), 80)}.`);
     }
-    const none = ['none', ''].includes(result);
-    if (!none && !FORMATS.includes(format)) {
-      run.find(`Set the Result format of ${name} in ${file} to a format that the harness ` +
-        `reads: ${FORMATS.join(', ')}.\nThe harness has no reader for ` +
-        `${brief(format || 'an empty cell', 40)}.`);
-    } else if (none && !['none', ''].includes(format)) {
+    if (result === '') {
+      run.find(`Write a path or none in the Result file of ${name} in ${file}: the cell is ` +
+        'empty.');
+    } else if (off && result !== 'none') {
+      run.find(`Write none in the Result file of ${name} in ${file}: the row has no command.`);
+    } else if (result === 'none' && format !== 'none') {
       run.find(`Write none in the Result format of ${name} in ${file}: the row has no Result ` +
         'file.');
+    } else if (result !== 'none' && !FORMATS.includes(format)) {
+      run.find(`Set the Result format of ${name} in ${file} to a format that the harness ` +
+        `reads.\nThe formats are ${FORMATS.join(', ')}. The harness has no reader for ` +
+        `${brief(format || 'an empty cell', 40)}.`);
     }
     const count = placeholders(command).length;
     if (rule === 'needed' && count > 1) {
       run.find(`Write {path} or {folder} at most once in the ${name} command of ${file}.\n` +
         `The command has ${count} of them.`);
     } else if (rule !== 'needed' && count) {
-      run.find(`Remove {path} and {folder} from the ${name} command of ${file}: only targeted ` +
-        'takes paths.');
+      run.find(`Remove {path} and {folder} from the ${name} command of ${file}: only ` +
+        `${pathKinds('take')} paths.`);
     }
     return globs || null;
   }

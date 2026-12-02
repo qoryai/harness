@@ -168,14 +168,25 @@ module.exports = (lib) => {
 
   // testFiles returns the globs of cell, the Test files cell of a table of commands, as
   // lineText writes them: each in backticks, with commas or spaces between them. It returns
-  // null for none and for an empty cell, and undefined for a cell in another form.
+  // null for none and for an empty cell, and undefined for a cell in another form. A glob and
+  // a list of globs follow the rule of tests in the schema of check-commands.json: its
+  // pattern, its most characters and its most globs.
   function testFiles(cell) {
     const text = cell.trim();
     if (text === '' || text === 'none' || text === '`none`') return null;
     const found = [...text.matchAll(/`([^`]+)`/g)].map((match) => match[1]);
     const rest = text.replace(/`[^`]+`/g, '');
-    return found.length && /^[\s,]*$/.test(rest) ? found : undefined;
+    const rule = rowSchema().schema.items.properties.tests;
+    const pattern = new RegExp(rule.items.pattern);
+    const fits = (glob) => [...glob].length <= rule.items.maxLength && pattern.test(glob);
+    return found.length && found.length <= rule.maxItems && found.every(fits) &&
+      /^[\s,]*$/.test(rest) ? found : undefined;
   }
+
+  // kindWords returns the kinds of list in words, with the verb for their number, such as
+  // "targeted and full have" from have, or "targeted takes" from take.
+  const kindWords = (list, verb) => `${names(list, 'and')} ` +
+    (list.length > 1 ? verb : { have: 'has' }[verb] || `${verb}s`);
 
   // picks returns the object check_commands of settings, the object software-factory, or {}.
   // A value in another form exits 3 with the findings of the schema, as limits of
@@ -290,7 +301,6 @@ module.exports = (lib) => {
   // is in no checkout, take a row of any when. end --offline checks nothing here.
   // shortcut: a push check has no checkout, so a row of any when counts there; replace it when
   // qory gives the push check the list of files.
-  // A kind that has no row, such as locked of a build plan, is a kind that no module offers.
   function moduleSource(context, kind, module, command) {
     // end --offline runs no program and reads no variable but HOME, so it checks no such
     // Source: the push check of the version checked it.
@@ -318,6 +328,10 @@ module.exports = (lib) => {
   return {
     offeredCommands, lineText, moduleSource, checkoutFiles, sharedFile, placeholders, testsRule,
     testFiles, COMMAND_COLUMNS,
+    // The kinds whose row may have Test files, and the kinds whose command may have a
+    // placeholder, each in words with a verb, as kindWords returns them.
+    testKinds: (verb) => kindWords([...BY_TESTS, ...MAY_TEST], verb),
+    pathKinds: (verb) => kindWords([...BY_TESTS], verb),
     // rowNumbers returns list, the numbers of rows, in words: "1 and 2", or "1, 2, and 3".
     rowNumbers: (list) => names(list.map(String), 'and'),
   };

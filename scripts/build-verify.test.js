@@ -1742,10 +1742,21 @@ test('build-plan: a targeted row per test tool, and no tracked file of two rows'
 test('build-plan: the Test files of a row are globs in backticks, or none', () => {
   const line = (value) => 'Write the Test files of targeted in build-plan.md as globs in ' +
     `backticks, such as \`**/*.test.ts\`.\nThe cell is ${value}.`;
-  for (const [cell, value] of [['none', 'none'], ['', 'empty'], ['**/*.test.ts', '**/*.test.ts'],
-    ['`a` and `b`', '`a` and `b`']]) {
+  // A glob follows the rule of tests in the schema of check-commands.json: one space, a
+  // space at an end and 201 characters are no glob, and 51 globs are too many.
+  const long = `\`${'a'.repeat(201)}\``;
+  const many = Array.from({ length: 51 }, (_, at) => `\`t${at}/**\``).join(', ');
+  for (const [cell, value] of [['none', 'none'], ['`none`', '`none`'], ['', 'empty'],
+    ['**/*.test.ts', '**/*.test.ts'], ['`a` and `b`', '`a` and `b`'], ['` `', '` `'],
+    ['`a/** `', '`a/** `']]) {
     exactly(push(fixture(), 'build-plan', planFile(targetedRows(unit(cell)))), line(value));
   }
+  for (const cell of [long, many]) {
+    fails(push(fixture(), 'build-plan', planFile(targetedRows(unit(cell)))),
+      /^Write the Test files of targeted in build-plan\.md as globs in backticks, such as /);
+  }
+  passes(push(fixture(), 'build-plan', planFile(targetedRows(unit(`\`${'a'.repeat(200)}\``)))),
+    'build-plan');
   for (const cell of ['`**/*.test.ts`', '`a/**`, `b/**`', '`a/**` `b/**`']) {
     passes(push(fixture(), 'build-plan', planFile(targetedRows(unit(cell)))), 'build-plan');
   }
@@ -1755,15 +1766,29 @@ test('build-plan: the Test files of a row are globs in backticks, or none', () =
   passes(push(fixture(), 'build-plan', planFile(full('`**/*.test.ts`'))), 'build-plan');
   exactly(push(fixture(), 'build-plan', planFile(full('all of them'))),
     'Write the Test files of full in build-plan.md as globs in backticks, or as none.\n' +
-    'A glob is such as `**/*.test.ts`. The cell is all of them.');
-  // Another kind has none.
+    'An example of a glob is `**/*.test.ts`. The cell is all of them.');
+  // Another kind has none, as the word, the word in backticks or an empty cell.
+  for (const cell of ['', '`none`']) {
+    passes(push(fixture(), 'build-plan', planFile(PLAN.replace(
+      '| types | `npx tsc --noEmit` | none |', `| types | \`npx tsc --noEmit\` | ${cell} |`))),
+    'build-plan');
+  }
   exactly(push(fixture(), 'build-plan', planFile(PLAN.replace(
     '| types | `npx tsc --noEmit` | none |', '| types | `npx tsc --noEmit` | `src/**` |'))),
   'Write none in the Test files of types in build-plan.md: only targeted and full have ' +
     'test files.');
-  // A row with no command has no cell to check.
-  passes(push(fixture(), 'build-plan', planFile(targetedRows(
-    '| targeted | none | none | none | none | The repository has no runner. |'))), 'build-plan');
+  // A row with no command has none in each cell.
+  const off = (cells) => targetedRows(`| targeted | none | ${cells} | The repository has ` +
+    'no runner. |');
+  passes(push(fixture(), 'build-plan', planFile(off('none | none | none'))), 'build-plan');
+  for (const cell of ['`**`', '**']) {
+    exactly(push(fixture(), 'build-plan', planFile(off(`${cell} | none | none`))),
+      'Write none in the Test files of targeted in build-plan.md: the row has no command.');
+  }
+  exactly(push(fixture(), 'build-plan', planFile(off('none | `x.xml` | junit'))),
+    'Write none in the Result file of targeted in build-plan.md: the row has no command.');
+  exactly(push(fixture(), 'build-plan', planFile(off('none | none | tap'))),
+    'Write none in the Result format of targeted in build-plan.md: the row has no Result file.');
 });
 
 test('build-plan: the Result format of a row with a Result file has a reader', () => {
@@ -1771,16 +1796,26 @@ test('build-plan: the Result format of a row with a Result file has a reader', (
     `| \`**\` | \`reports/junit.xml\` | ${value} |`);
   assert.notEqual(format('x'), PLAN);
   passes(push(fixture(), 'build-plan', planFile(format('`junit`'))), 'build-plan');
-  exactly(push(fixture(), 'build-plan', planFile(format('tap'))),
-    'Set the Result format of targeted in build-plan.md to a format that the harness ' +
-    'reads: junit.\nThe harness has no reader for tap.');
-  exactly(push(fixture(), 'build-plan', planFile(format('none'))),
-    'Set the Result format of targeted in build-plan.md to a format that the harness ' +
-    'reads: junit.\nThe harness has no reader for none.');
-  exactly(push(fixture(), 'build-plan', planFile(PLAN.replace(
+  for (const [value, named] of [['tap', 'tap'], ['none', 'none'], ['', 'an empty cell']]) {
+    exactly(push(fixture(), 'build-plan', planFile(format(value))),
+      'Set the Result format of targeted in build-plan.md to a format that the harness ' +
+      `reads.\nThe formats are junit. The harness has no reader for ${named}.`);
+  }
+  // types has the cells of a row with no Result file.
+  const cells = (result, value) => PLAN.replace(
     '| types | `npx tsc --noEmit` | none | none | none |',
-    '| types | `npx tsc --noEmit` | none | none | junit |'))),
-  'Write none in the Result format of types in build-plan.md: the row has no Result file.');
+    `| types | \`npx tsc --noEmit\` | none | ${result} | ${value} |`);
+  assert.notEqual(cells('x', 'y'), PLAN);
+  // A row with the Result file none has the Result format none, and no empty cell.
+  for (const value of ['junit', '']) {
+    exactly(push(fixture(), 'build-plan', planFile(cells('none', value))),
+      'Write none in the Result format of types in build-plan.md: the row has no Result file.');
+  }
+  // An empty Result file is neither a path nor none, beside none and beside an empty cell.
+  for (const value of ['none', '', 'junit']) {
+    exactly(push(fixture(), 'build-plan', planFile(cells('', value))),
+      'Write a path or none in the Result file of types in build-plan.md: the cell is empty.');
+  }
 });
 
 test('build-plan: a targeted command has one placeholder at most, another kind none', () => {
@@ -1810,8 +1845,8 @@ test('build-plan: a targeted command has one placeholder at most, another kind n
 test('build-plan: a locked row and a table with four columns are findings', () => {
   exactly(push(fixture(), 'build-plan', planFile(PLAN.replace('| serve |',
     '| locked | `npm test -- tests/acceptance` | none | `reports/junit.xml` | junit | repository: `qory.yaml` |\n| serve |'))),
-  'Remove the locked row from ## Commands of build-plan.md: the targeted rows replace it.\n' +
-    'Each locked check runs with the command of the targeted row of its path.');
+  'Remove the locked row from ## Commands of build-plan.md: the table has no kind locked.\n' +
+    'The command of a locked check comes from a targeted row of the build plan.');
   const old = PLAN.replace(/(## Commands\n\n)[^]*$/, '$1| Kind | Command | Result file | Source |\n' +
     '|---|---|---|---|\n| targeted | `npm test --` | `reports/junit.xml` | repository: `qory.yaml` |\n');
   assert.notEqual(old, PLAN);
@@ -1837,6 +1872,30 @@ test('the plan reader returns the rows of each kind, and rowsFor the rows of the
     resultFile: 'reports/junit.xml', format: 'junit', source: 'found: `package.json:12`' }]);
   assert.equal(lib.oneRow(commands, 'types').command, 'npx tsc --noEmit');
   assert.equal(lib.oneRow(commands, 'locked'), undefined);
+  // The callers of oneRow read one row and fill no placeholder, so a second row with a
+  // command, and a placeholder, stop them.
+  const stop = (kind, cause) => ({ message: `Write one ${kind} row with no {path} or ` +
+    `{folder} in ## Commands of the build plan.\nThe runs read one ${kind} row and add the ` +
+    `paths at the end of its command. ${cause}` });
+  assert.throws(() => lib.oneRow(commands, 'targeted'), stop('targeted',
+    'Rows 1, 2, and 3 have a command.'));
+  const reason = '| targeted | none | none | none | none | The tool runs no folder. |';
+  assert.throws(() => lib.oneRow(lib.commandsOf(targetedRows(unit('`src/**`'), reason,
+    unit('`lib/**`'))), 'targeted'), stop('targeted', 'Rows 1 and 3 have a command.'));
+  assert.throws(() => lib.oneRow(lib.commandsOf(targetedRows(e2e('`e2e/**`'))), 'targeted'),
+    stop('targeted', 'The command of row 1 has {path}.'));
+  assert.throws(() => lib.oneRow(lib.commandsOf(targetedRows(reason,
+    e2e('`e2e/**`', 'go test ./{folder}/...'))), 'targeted'),
+  stop('targeted', 'The command of row 2 has {folder}.'));
+  assert.throws(() => lib.oneRow(lib.commandsOf(PLAN.replace('`npx tsc --noEmit`',
+    '`npx tsc {path}`')), 'types'), stop('types', 'The command of row 4 has {path}.'));
+  // A row with a command after a row with none is the row, and ${path} of a shell stops
+  // no caller.
+  const second = lib.oneRow(lib.commandsOf(targetedRows(reason,
+    e2e('`e2e/**`', 'OUT=${path} npm run e2e'))), 'targeted');
+  assert.deepEqual([second.row, second.command], [2, 'OUT=${path} npm run e2e']);
+  // With no command in any row, the first row is the row.
+  assert.deepEqual(lib.oneRow(lib.commandsOf(targetedRows(reason, reason)), 'targeted').row, 1);
   const plan = { version: 4, commands };
   const picked = (...paths) => lib.rowsFor(plan, paths.map((one) => ({ path: one })))
     .map((one) => [one.row.row, one.values]);
@@ -1847,6 +1906,12 @@ test('the plan reader returns the rows of each kind, and rowsFor the rows of the
   assert.deepEqual(picked('pkg/a/a_test.go', 'pkg/a/b_test.go', 'pkg/b/c_test.go', 'main_test.go'),
     [[3, ['pkg/a', 'pkg/b', '.']]]);
   assert.deepEqual(picked(), []);
+  // A row with the Command none and Test files matches as any row, with the command null.
+  const idle = lib.rowsFor({ version: 4, commands: lib.commandsOf(targetedRows(
+    '| targeted | none | `docs/**` | none | none | The tool runs no folder. |')) },
+  [{ path: 'docs/a.md' }]);
+  assert.deepEqual(idle.map((one) => [one.row.row, one.row.command, one.values]),
+    [[1, null, ['docs/a.md']]]);
   assert.throws(() => picked('src/a.js'), { message: 'Give run targeted paths that the Test ' +
     'files of a targeted row match.\nsrc/a.js matches no targeted row of build-plan version 4.' });
   assert.throws(() => picked('e2e/a.test.ts'), { message: 'Change the Test files of the ' +

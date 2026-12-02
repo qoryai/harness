@@ -170,18 +170,34 @@ module.exports = (lib) => {
     return commands;
   }
 
-  // oneRow returns the first row of kind in commands, as commandsOf returns them, or
-  // undefined. A kind other than targeted has one row.
-  // shortcut: a caller that runs or locks targeted takes its first row only; replace each such
-  // call with rowsFor when the runs and the lock pick the row of a path.
-  const oneRow = (commands, kind) => (commands[kind] || [])[0];
+  // oneRow returns the row of kind in commands, as commandsOf returns them, that a run or
+  // the lock takes: the first row with a command, else the first row, or undefined.
+  // shortcut: a caller that runs or locks a kind reads one row and adds the paths at the end
+  // of its command. So a second row with a command, and a command with a placeholder, exit
+  // 3 here; replace each call for targeted with rowsFor, and take this stop out, when the
+  // runs and the lock pick the row of a path and fill its command.
+  function oneRow(commands, kind) {
+    const rows = commands[kind] || [];
+    const run = rows.filter((row) => row.command);
+    const row = run[0] || rows[0];
+    const held = row && row.command ? placeholders(row.command) : [];
+    if (run.length > 1 || held.length) {
+      throw new Missing(`Write one ${kind} row with no {path} or {folder} in ## Commands of ` +
+        `the build plan.\nThe runs read one ${kind} row and add the paths at the end of its ` +
+        'command. ' + (run.length > 1
+        ? `Rows ${rowNumbers(run.map((one) => one.row))} have a command.`
+        : `The command of row ${row.row} has ${held[0]}.`));
+    }
+    return row;
+  }
 
   // rowsFor returns { row, values } for each targeted row of plan, as readPlan returns it,
   // that matches a path of entries, in the order of the table. An entry is { repository, path
   // }, with path relative to the folder of its repository, and repository is not read: give
   // the entries of one repository in one call. values is the paths of the row, or their
   // folders without repeats when the command of the row has {folder}. A path that no row or
-  // two rows match exits 3.
+  // two rows match exits 3. A row with the Command none and Test files, which the check of
+  // a plan finds, matches as any row, and is returned with the command null.
   function rowsFor(plan, entries) {
     const rows = plan.commands.targeted || [];
     const compiled = rows.map((row) => globs.compileGlobs(row.tests || []));

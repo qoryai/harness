@@ -290,6 +290,31 @@ test('proposal: ## Commands has a row for lint, build and full, each with a Sour
     /^Put a table with these 6 columns in ## Commands of proposal\.md\. The columns are Kind, Command, Test files, Result file, Result format, Source\.$/);
 });
 
+test('proposal: the cells of a row of ## Commands follow the rules of a build plan', () => {
+  const full = (cells) => `| full | \`npm test\` | ${cells} | found: \`package.json:14\` |`;
+  // finds reports that the push of a proposal with rows has the finding text, as one line.
+  const finds = (rows, text) => fails(push(withCommands(...rows), 'proposal'),
+    new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$`));
+  passes(push(withCommands(LINT, BUILD, full('`**/*.test.ts` | `junit.xml` | junit')),
+    'proposal'));
+  finds([LINT, BUILD, full('none | `junit.xml` | tap')], 'Set the Result format of full in ' +
+    'proposal.md to a format that the harness reads. The formats are junit. The harness ' +
+    'has no reader for tap.');
+  finds([LINT, BUILD, full('none | none | ')], 'Write none in the Result format of full in ' +
+    'proposal.md: the row has no Result file.');
+  finds([LINT, BUILD, full('all | none | none')], 'Write the Test files of full in ' +
+    'proposal.md as globs in backticks, or as none. An example of a glob is ' +
+    '`**/*.test.ts`. The cell is all.');
+  finds([LINT.replace('| none |', '| `src/**` |'), BUILD, FULL], 'Write none in the Test ' +
+    'files of lint in proposal.md: only targeted and full have test files.');
+  finds([LINT.replace('lint`', 'lint {path}`'), BUILD, FULL], 'Remove {path} and {folder} ' +
+    'from the lint command of proposal.md: only targeted takes paths.');
+  finds([LINT, BUILD, FULL, '| locked | `npm test -- acceptance` | none | none | none | ' +
+    'repository: x |'], 'Remove the locked row from ## Commands of proposal.md: the table ' +
+    'has no kind locked. The command of a locked check comes from a targeted row of the ' +
+    'build plan.');
+});
+
 test('proposal: a Source of the form plan: d-<N> is no form of a proposal', () => {
   // A proposal has no steps to cite.
   fails(push(withCommands(LINT, BUILD, '| full | `npm test` | none | none | none | plan: d-1 |'), 'proposal'),

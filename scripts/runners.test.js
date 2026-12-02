@@ -255,6 +255,23 @@ test('run targeted: a run with zero tests is red', () => {
   assert.equal(lastRecord(dir).state, 'red');
 });
 
+test('run targeted: a plan with two targeted commands, or a placeholder, stops the run', () => {
+  const targeted = (command, tests) => `| targeted | \`${command}\` | \`${tests}\` | ` +
+    '`out/junit.xml` | junit | repository: `package.json` |';
+  const stop = ['Write one targeted row with no {path} or {folder} in ## Commands of the ' +
+    'build plan.', '  The runs read one targeted row and add the paths at the end of its ' +
+    'command. '];
+  const two = call(checkout(PLAN({ targeted: `${targeted('node tool/runner.js', 'tests/**')}\n` +
+    targeted('node tool/runner.js --e2e', 'e2e/**') })), ['run', 'targeted']);
+  assert.equal(two.status, 3, two.out);
+  assert.deepEqual(two.lines.slice(0, 2), [stop[0], `${stop[1]}Rows 1 and 2 have a command.`]);
+  const held = call(checkout(PLAN({ targeted: targeted('node tool/runner.js {path}', '**') })),
+    ['run', 'targeted', 'tests/a.test.js']);
+  assert.equal(held.status, 3, held.out);
+  assert.deepEqual(held.lines.slice(0, 2),
+    [stop[0], `${stop[1]}The command of row 1 has {path}.`]);
+});
+
 test('run targeted: green with one test, and a record of the commit, limit and counts', () => {
   const dir = checkout();
   const got = call(dir, ['run', 'targeted', 'tests/a.test.js']);

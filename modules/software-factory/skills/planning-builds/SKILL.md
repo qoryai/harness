@@ -88,20 +88,20 @@ The table has the columns `Kind`, `Command`, `Test files`, `Result file`, `Resul
 and `Source`, with one row for each of the kinds `lint`, `types`, `build` and `full`, one
 `targeted` row or more, and a `serve` row when a criterion is planned as `Demo`.
 
-- **targeted:** The command that runs the test files of one deliverable, one row per test
+- **targeted:** the command that runs the test files of one deliverable, one row per test
   tool. Write `{path}` where the paths of the test files go, or `{folder}` where their
   folder goes; with neither, the run adds the paths at the end. Test files has the globs of
-  the files that the row runs; no file matches the globs of two targeted rows. Result
-  format is the form of the Result file: `junit` for JUnit XML. Write each glob in
-  backticks, and the command with no `#`, `;` or `&&`. Its Result file is the file that it
-  writes.
+  the files that the row runs, each relative to the repository; no file matches the globs
+  of two targeted rows. Result format is the form of the Result file: `junit` for JUnit
+  XML. Write each glob in backticks, and the command with no `#`, `;` or `&&`. Its Result
+  file is the file that it writes.
 - **full:** the command that runs every test, with its Result file and Result format. Test
   files is optional here, and nothing reads it. Never write `none` in Command: see "No full
   test suite".
 - **lint, types, build, serve:** Test files, Result file and Result format are `none`.
 - **Command:** a command that the explorer's report, a file or a module line shows. For a
-  kind other than `full` with no such command, write `none` in Command, and in Source the
-  reason, such as "The repository has no linter."
+  kind other than `full` with no such command, write `none` in Command and in the three
+  cells after it, and in Source the reason, such as "The repository has no linter."
 - **Source:** where the command comes from, in one of four forms: `repository: <file>`,
   when a file of the repository declares it; `module: <name>`, when a module line offers it;
   `found: <file>:<line>`, the file and line that state it; or `plan: d-<N>`, when
@@ -157,7 +157,7 @@ App address: `http://localhost:3000/`
 
 | Kind | Command | Test files | Result file | Result format | Source |
 |---|---|---|---|---|---|
-| targeted | `npm test --` | `tests/**` | `reports/junit.xml` | `junit` | repository: `package.json` |
+| targeted | `npm test --` | `tests/**` | `reports/junit.xml` | `junit` | found: `package.json:7` |
 | lint | none | none | none | none | The repository has no linter. |
 | types | `npx tsc --noEmit` | none | none | none | found: `package.json:12` |
 | build | none | none | none | none | `package.json` has no build script. |
