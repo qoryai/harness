@@ -781,8 +781,8 @@ module.exports = (lib) => {
         'its base commits, so it shows nothing.';
     }
     if (JSON.stringify(second.bases) !== JSON.stringify(bases)) {
-      return 'The record of run locked --second-run has another base commit than the start ' +
-        'of the run, so it shows nothing.';
+      return 'The record of run locked --second-run has another base commit than the one ' +
+        'the checks were locked on, so it shows nothing.';
     }
     return null;
   }
