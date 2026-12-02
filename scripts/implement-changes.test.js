@@ -162,8 +162,11 @@ test('the session starts the developer twice and the debugger once per step, the
   contains(failed, 'Then do "The ' +
     'submission". When a case of "The submission" ends the run, end as that case lists. ' +
     'Otherwise write no `points.json`, run no verdict command, and do no later step. ' +
-    '`review-changes` runs next and reports the open step as ' +
-    '`blocking`, and the limit of 3 rounds of Qory Apiary passes it to a member.');
+    '`review-changes` runs next, reads the step at which the build stopped, and ends with ' +
+    'changes requested and the line "The build stopped at the step <id>, which did not ' +
+    'finish.", or, for the step of a planned change, the line of the planned changes that ' +
+    'are not built. It writes no finding on that step, and the limit of 3 rounds of Qory ' +
+    'Apiary passes it to a member.');
   assert.doesNotMatch(oneLine(failed), /next round of Build starts the step again/);
   // The order of the steps: the deliverables not built, then the findings, blocking first.
   contains(section(WORKFLOW, 'The order of the run'), 'each deliverable that is not built, in ' +
@@ -285,7 +288,8 @@ test('the session scripts the demos after the last deliverable and before the fi
   () => {
     const order = section(WORKFLOW, 'The order of the run');
     inOrder(order, 'each deliverable that is not built', 'then do "Demo scripts"',
-      'then each finding as the step `fix:<id>`');
+      'then each feedback point as the step `fix:<id>`, such as `fix:p2`, in the order that ' +
+      '`feedback points` prints them', 'then each finding as the step `fix:<id>`');
     const demos = section(WORKFLOW, 'Demo scripts');
     contains(demos, 'Run `<skill folder>/checks.cjs demo check --inputs <inputs>`.');
     contains(demos, 'With 0 and a last line that starts with "No demo script to write", skip ' +
@@ -1342,6 +1346,26 @@ test('the session pushes no --withdraw for a demo script that a member uploaded'
   const gone = work({ script: 'cancelled' });
   assert.equal(qory(gone, session(gone), 'artifact', 'push', 'demo-script', '--name',
     'scenario-2', '--withdraw').status, 4);
+});
+
+test('the session builds each fix of a member\'s feedback as a step fix:p<N>', () => {
+  const facts = section(WORKFLOW, 'The facts of the steps');
+  contains(facts, 'Run `<skill folder>/checks.cjs feedback points`. Each line `Fix first: ' +
+    'p<N>: <change>` is one feedback point that Build has not built');
+  contains(facts, 'An exit with 1 means that it printed a line, and is no failure.');
+  contains(facts, 'the file of each feedback point is ' +
+    '`<folder>/feedback/main/v<F>/feedback.json`');
+  const step = section(WORKFLOW, 'A step');
+  contains(step, 'or, for a feedback point, the `feedback.json` of "The facts of the steps"');
+  contains(step, 'for a feedback point, its `Fix first:` line and the path of its ' +
+    '`feedback.json`');
+  // The end line counts the findings as before, and adds the fixes from feedback when the
+  // session built one.
+  contains(section(WORKFLOW, 'The end'), 'A step `fix:p<N>`, the fix of a feedback point, ' +
+    'counts in neither `<m>` nor `<d>`. When this session ended such a step done, write ' +
+    '", <p> fixes from feedback built" before the full stop');
+  contains(section(WORKFLOW, 'A step that fails'), '"the fix from a member\'s feedback" for a ' +
+    'feedback point');
 });
 
 test('the session passes the replies of a finding and counts the fixed and disputed ones', () => {

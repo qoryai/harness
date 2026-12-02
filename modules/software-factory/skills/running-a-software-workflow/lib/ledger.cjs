@@ -177,9 +177,10 @@ module.exports = (lib) => {
       .find((row) => row.state === 'failed') || (newest ? null : stopped);
     // The first line has the full id of the base, 40 or 64 digits, so that a rule that allows
     // only git reset --keep with a full commit id takes the command as it is, and stays within
-    // 100 characters for both.
+    // 100 characters for both. The line ends with the id, with no full stop: a full stop after
+    // the id is part of the command that such a rule reads, and the rule denies it.
     if (failed && follows(io, base, top)) {
-      return { findings: [`Run git reset --keep ${base}.\nThen run step begin again: the ` +
+      return { findings: [`Run git reset --keep ${base}\nThen run step begin again: the ` +
         `failed step ${failed.id} left the commit ${brief(top)}.`], members: {} };
     }
     const where = newest ? `where ${newest.row.id} ended`

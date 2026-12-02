@@ -137,9 +137,10 @@ thirty-two agents and the settings for a run of those workflows:
   with no loop, and needs a `proposal`. Explore's gate offers the tracks `standard` and
   `fast-track`, which `tracks` of the process declares. Shape runs `shape-a-ticket` once per
   run, with no loop, and needs a `spec` and `acceptance-criteria`. Build runs its workflows
-  as sessions of one run (`shared_run: true`): `plan-the-build`, then
-  `write-acceptance-checks`, each held back only on the fast track, then a loop of at most 3
-  rounds of `implement-changes` and `review-changes`. Each of the first two ends `passed`
+  as sessions of one run (`shared_run: true`): `triage-review`, in a loop of 1 round, only
+  on new feedback, then `plan-the-build`, then `write-acceptance-checks`,
+  each held back on the fast track, then a loop of at most 3 rounds of `implement-changes`
+  and `review-changes`. Each of `plan-the-build` and `write-acceptance-checks` ends `passed`
   and pushes nothing when the last line of `checks.cjs changes` starts with "No criterion
   changed since". Build needs a `pull-request` and a `build-report`, and its gate has the
   kind `none`, so Qory Apiary records the stage's approval with no member after a clean
@@ -340,8 +341,10 @@ thirty-two agents and the settings for a run of those workflows:
   and starts no agent. Otherwise it starts
   `feedback-triager`, `questions-writer` and `reply-writer` in that order, checks and pushes
   `feedback`, then the questions. A point that only a member can settle ends the run with
-  `qory run verdict escalate`. Build's `sequence` in `process.yaml` does not list it, so no
-  run starts this workflow yet.
+  `qory run verdict escalate`. Build's `sequence` in `process.yaml` lists it first, with
+  `when: {feedback: new}`, so Qory Apiary starts it only on new feedback, which a member's
+  note or a return by a run of Verify makes, and never on the fast track.
+  `implement-changes` builds each point that it sorts as a fix, as a step `fix:p<N>`.
 - `sorting-feedback`: load it before you sort a person's feedback on a change into points.
   The skill contains the file `feedback.json`, the three sorts, the words of a person, the
   question of a point, the fast track and the check list.

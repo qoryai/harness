@@ -1739,7 +1739,8 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   third failed check, its point is "The Build session ended <n> times with changes it did
   not commit, so the suite and the review could not check them.", with that count. With no
   `inputs.json`, another stage, or a stack of core alone, it finds nothing. The Build stage
-  runs `implement-changes`, `plan-the-build` and `write-acceptance-checks` in such sessions.
+  runs `triage-review`, `implement-changes`, `plan-the-build` and `write-acceptance-checks`
+  in such sessions.
 - The outbox check of `checks.cjs end <folder>`, in core, for each output that the stage
   declares, whatever module declares its type. `end` reads `qory.outputs` from the
   `inputs.json` that `--inputs` takes: a list with one entry `{type, required, schema}` for
@@ -3688,10 +3689,12 @@ another commit: "Return the checkout to <base>, where <id> ended.", or "where th
 started.", with the head on the line after it. So a commit between `resume` and the first
 step, a commit between two steps of a session, and the commits of a failed step stop the
 next `step begin` before any row is pushed. When a failed step left a commit, the line is
-"Run git reset --keep <base>.", with the full id of `base`, 40 or 64 hexadecimal digits,
-and the line "Then run step begin again: the failed step <id> left the commit <head>."
-after it. The session runs that command as printed, because it goes on from `base`, and a
-rule that allows only `git reset --keep` with a full commit id takes it.
+"Run git reset --keep <base>", with the full id of `base`, 40 or 64 hexadecimal digits,
+and no full stop after the id, and the line "Then run step begin again: the failed step <id>
+left the commit <head>." after it. The session runs that command as printed, because it goes
+on from `base`, and a rule that allows only `git reset --keep` with a full commit id takes
+it. A full stop after the id would be part of the command that the rule reads, and the rule
+would deny it.
 `git reset --keep` keeps each file that differs from the head, and the reflog of git keeps
 the failed step's commits.
 
@@ -4196,8 +4199,11 @@ point; a change that the writers cannot write ends with `escalate` and a `run_ag
 and earlier pushes stay. The session ends with `escalate` and one `answer` point per open
 question, else with `passed`. A point outside the kind of the fast track ends with `escalate`
 and one `run_again` point. The stack lists the workflow with `tier: thinking`, `access: write`
-and `plan: build-plan`. Build's `sequence` in `process.yaml` does not list it, so no run
-starts it yet. Where the spec and a newer criterion differ, `planning-builds`,
+and `plan: build-plan`. Build's `sequence` in `process.yaml` lists it first, as the one
+entry of a loop of 1 round, with `when: {feedback: new}`: see "The process template,
+process.yaml" for when Qory Apiary runs it. `implement-changes` then builds each `fix`
+point as a step `fix:p<N>`.
+Where the spec and a newer criterion differ, `planning-builds`,
 `checking-build-plans`, `writing-acceptance-checks` and `checking-code` apply the criterion.
 An answer to a question is a source with the id `an_` of its note, which a version can link
 to. The triager sorts an answer to the question of Build about a criterion that it cannot
@@ -4213,7 +4219,17 @@ a line `Note of <id>: <note>` with the note that the member wrote beside the opt
 the note of the work item lacks. A point may quote the text of its source or that note.
 
 `workflow-plan-the-build`, process entry `plan-the-build`, writes the build plan of one
-ticket. The session pulls, runs `checks.cjs resume`, and starts the ledger step `plan`. It
+ticket. The session pulls, runs `checks.cjs resume`, and starts the ledger step `plan`. The
+criteria file of that step is the `acceptance-criteria.json` of the target version,
+`acceptance-criteria/main/v<T>/acceptance-criteria.json`, with `<T>` the `target` of
+`.qory/build/changes.json`, or, after a line "Full run:", the largest `number` of the
+versions of `acceptance-criteria` in `index.json` that no cancelled run wrote. So a newer
+target version, such as one that `triage-review` pushed for a member's feedback, starts a
+new pass of `plan`, and the planner and the explorer get the path of that file. A
+deliverable that the planner changes gets a new id, the next unused number above the
+highest id of the newest `build-plan`, because
+`implement-changes` builds each id once; `plan-reviewer` reports a changed deliverable that
+keeps its id as a finding marked `break`, so the run pushes no such plan. It
 starts `code-explorer` first, with the question of "For a build plan" in `exploring-code`:
 for each approved criterion, the files that the change touches, the tests of that area and
 the commands that run the tests, the linter, the type check, the build and the app. Then it
@@ -4370,7 +4386,12 @@ build plan, it ends with a `run_again` point whose fix is "Plan the build, so th
 pushes the build plan." Each step is one row of the build ledger, in this order: each
 deliverable that is not built, as `deliverable:d-<N>`, in the order of the plan; then the
 demo scripts, as the bullet "Demo scripts" lists, each as the ledger step `script:<id>`,
-with `#2` or `#3` for a correction; then each open finding, as `fix:f<N>`. The findings are
+with `#2` or `#3` for a correction; then each fix that a member's feedback asks for, as
+`fix:p<N>`; then each open finding, as `fix:f<N>`. The fixes from feedback are the lines
+"Fix first: p<N>: <change>" that `checks.cjs feedback points` prints: each `fix` point of
+the newest `feedback` with no done row `fix:p<N>` in the newest `build-ledger`. The file
+of such a step for `step begin` is the stored `feedback.json`, the developer gets the line,
+and its report needs no line `Reply:`. The findings are
 those that `findings open` prints from `open-findings.json` in the inputs folder, which qory
 writes read-only with each open finding of the work item, of every stage, and the replies
 to each: the `blocking` ones first, then, after Verify returned the work item, the findings
@@ -4427,8 +4448,11 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   plan, a new repository folder or a changed submodule, the scope check of qory's push stops
   the push, qory pushes no commit, and the run ends `push_scope_refused`. The session then
   does "The submission", writes no `points.json`, runs no verdict command, starts no later
-  step, and ends with that line. `review-changes` runs next and reports the open step as
-  `blocking`, and the limit of 3 rounds of Qory Apiary passes it to a member. `step end`
+  step, and ends with that line. `review-changes` runs next, reads the step at
+  which the build stopped, and ends with changes requested and the line "The build stopped
+  at the step <id>, which did not finish.", or, for the step of a planned change, the line
+  of the planned changes that are not built. It writes no finding on that step, and the
+  limit of 3 rounds of Qory Apiary passes it to a member. `step end`
   takes at most 3 `--attempt`, so a step has no fourth attempt.
 - **The writers.** `software-developer` and `software-debugger` change only the paths that
   the build plan lists for the deliverable, run only `checks.cjs run` and the read forms of
@@ -4478,13 +4502,17 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   `review-changes` runs next. It starts no reviewer, and ends with "The change is ready for
   review: <k> planned changes built, <m> findings fixed, <d> disputed." `<k>` counts the
   steps `deliverable:` that the session ended done, and `<m>` and `<d>` the steps `fix:`
-  that it ended done whose report has `Reply: fixed:` or `Reply: disputed:`.
+  that it ended done whose report has `Reply: fixed:` or `Reply: disputed:`. A step
+  `fix:p<N>` counts in neither. When the session ended one done, the line ends with
+  ", <p> fixes from feedback built." in place of the full stop, such as "0 disputed, 2 fixes
+  from feedback built.", or "1 fix from feedback built." for one.
 - **Reviewers.** `code-reviewer` and `acceptance-reviewer` load `making-small-changes`
   before they write a finding, and report a finding on one of its rules as `non-blocking`,
   unless the finding also breaks a criterion.
 
 `workflow-review-changes`, process entry `review-changes`, is the review session of a Build
-run. Build runs `plan-the-build` and `write-acceptance-checks`, then a loop of at most 3
+run. Build runs `triage-review` on new feedback, then `plan-the-build` and
+`write-acceptance-checks`, then a loop of at most 3
 rounds of `implement-changes` and `review-changes`: Apiary runs the loop, `passed` leaves
 it, `changes-requested` runs `implement-changes` again, and after the third round with a
 blocking finding open the stage goes to a person with the newest findings. The stack lists
@@ -5187,8 +5215,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
 - `scope <step> | --plan [--base <commit>] [--inputs <path>] [--artifacts <folder>]`: each
   changed path, untracked files, both paths of a rename and, with a base, the paths of the
   commits since then, against the Files of the step's deliverable, or of every deliverable
-  for `fix:f<N>` and `--plan`. For `checks`, the step of `write-acceptance-checks`, they
-  count against the check scope of each deliverable whose Check is a check path: that path,
+  for `fix:f<N>`, `fix:p<N>` and `--plan`. For `checks`, the step of
+  `write-acceptance-checks`, they count against the check scope of each deliverable whose
+  Check is a check path: that path,
   and each folder of its Files that is the first folder of the Check path or lies below it
   (`src/` and `src/test/resources/` for `src/test/java/x/FooTest.java`), unless the folder
   contains a Files entry of any row that is a file and no Check path, such as `src/` with
@@ -6336,9 +6365,22 @@ template that a software-factory workspace starts with. The file sets these keys
   sends after each session. It needs a `proposal`, a `spec` and `acceptance-criteria`, and
   reads `demo-scenarios` when they exist. `demo-scenarios` is an optional input because
   `implement-changes` reads the approved scenarios, and a stage reads approved versions only
-  of its `inputs`. Build runs `plan-the-build`, then `write-acceptance-checks`, each with
-  no `when` and with `unless: {track: fast-track}`: on the standard track Qory Apiary passes
-  over neither entry. Each session runs
+  of its `inputs`. Build's sequence starts with a loop of 1 round whose one entry is
+  `triage-review`, with `when: {feedback: new}`; the loop has `unless: {track: fast-track}`.
+  An item of a process has one condition, `when` or `unless`, and Qory Apiary fails the
+  save of a process whose item has both. So the entry has the condition on the feedback,
+  the loop has the condition on the track, and the loop has 1 round because the entry runs
+  once. Qory Apiary runs the entry while the work item has feedback that no run of the
+  entry handled: a member's note of Request changes, an answer, a review comment or a
+  reply, or the return of a run of Verify. A run that ends `passed` or `changes-requested`
+  handles the feedback before its start. With no such feedback, or on the fast track, Qory
+  Apiary passes the loop over and counts no round. `triage-review` ends `passed`, and the
+  sequence goes on, or `escalate` with its points. With open questions the stage waits for
+  the answers, which run the entry again, also after its 1 round. The session records no
+  `changes-requested`: in a loop of 1 round that verdict, or no verdict, ends the stage at
+  once with `round_limit`, for a member. Build then runs `plan-the-build`, then
+  `write-acceptance-checks`, each with no `when` and with `unless: {track: fast-track}`: on
+  the standard track Qory Apiary passes over neither entry. Each session runs
   `checks.cjs changes` after `resume`, as "The verb changes and change mode" lists. When its
   last line is "No criterion changed since acceptance-lock version <N>.", the session ends
   `passed` and pushes nothing. After those two entries, Build runs a loop of at most 3
@@ -6405,10 +6447,10 @@ condition because Explore's gate offers it:
   condition of a loop is a key of its entry, beside `loop`. A clean review leaves the loop,
   and a second review with a blocking finding open ends the stage with `round_limit`, for
   a member.
-- `plan-the-build` and `write-acceptance-checks` have `unless`, their one condition. A
-  fast-track Build runs neither, also when the work item has acceptance criteria, and also
-  after Request changes at Verify's gate. `make-a-small-change` is then the first session
-  that reads a member's note.
+- `plan-the-build` and `write-acceptance-checks` have `unless`, their one condition, and so
+  has the loop of `triage-review`. A fast-track Build runs none of the three, also when the
+  work item has acceptance criteria, and also after Request changes at Verify's gate.
+  `make-a-small-change` is then the first session that reads a member's note.
 - When no run stored a required output of Build, Qory Apiary runs another round of the
   last loop that no condition passes over: the loop of the track.
 - Request changes at Verify's gate returns the work item to Build's first entry, because
