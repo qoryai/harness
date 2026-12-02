@@ -560,7 +560,7 @@ test('a newest row that is a failed deliverable of the plan gives the first line
     'lines, the line of the deliverables first:',
   'One or more deliverables are not built: the line "<k> of <n> planned changes are not ' +
     'built: <list>."',
-  'The build has an open step, and it is not the step `deliverable:<id>` of a deliverable ' +
+  'The build has an open step, and it is not the step `deliverable:d-<N>` of a deliverable ' +
     'of the plan: the line "The build stopped at the step <id>',
   'When the open step is the step of a deliverable of the plan, that deliverable is not ' +
     'built and the first line reports it, so write no second line.');
