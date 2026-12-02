@@ -27,8 +27,17 @@ const PUSH = path.join(SOFTWARE, 'skills/running-a-software-workflow/workflow-ch
 const CORE_PUSH = path.join(CORE, 'scripts/push-check.cjs');
 const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');
+const { shSpawn } = require('./sh-fakes.js');
+const composed = require('./composed-home.js');
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'write-checks-test-')));
+// viaSh starts each fake program in tmp through /bin/sh; see scripts/sh-fakes.js.
+const viaSh = shSpawn(tmp);
+// DECOY is the QORY_HARNESS_HOME of the calls: its inputs.json has start commits and a start
+// folder of build plans that no test has, and the checks read only the home of the plugin.
+const DECOY = composed.decoy(path.join(tmp, 'decoy-home'), {
+  start_commits: [{ path: path.join(tmp, 'decoy-work'), commit: 'f'.repeat(40) }],
+  start_artifacts: path.join(tmp, 'decoy-artifacts') });
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 let folders = 0;
@@ -178,6 +187,33 @@ test('each new agent has guardrails, stop conditions, expected output and tier t
   says(section(writer, 'Guardrails'), 'below a folder of the check scope of that row, which is ' +
     'its Check path, and each folder of its Files that is the first folder of the Check path ' +
     'or lies below it');
+});
+
+test('the stack names the step manifest that qory runs before the session of Verify', () => {
+  // Catches: a declaration that names another artifact, member or pin, or a manifest that a
+  // workflow other than write-acceptance-checks may push, which qory would run.
+  const stack = read(ROOT, 'stacks/software/qory-stack.yaml');
+  // entryOf returns the text of the entry of name between its braces, as one line: an entry
+  // is one line, or goes on in lines that start with 4 or more spaces.
+  const entryOf = (name) => {
+    const found = new RegExp(`\\n {2}${name}: \\{((?:.|\\n {4})*)\\}\\n`).exec(stack);
+    assert.ok(found, `no entry of ${name}`);
+    return found[1].replace(/\n +/g, ' ');
+  };
+  const entry = entryOf('verify-a-ticket');
+  assert.ok(entry.endsWith(', before_session: {artifact: acceptance-lock, member: ' +
+    'step_manifest, pinned_by: {artifact: acceptance-criteria, member: criteria.version}, ' +
+    'pushed_by: write-acceptance-checks}'), entry);
+  // capture-demos, the first session of the Verify run when the work item has demo
+  // scenarios, declares the same: qory runs the steps before the first session only, and
+  // starts a later session only when its workflow has the same declaration.
+  const declared = (name) => {
+    const line = entryOf(name);
+    return line.slice(line.indexOf(', before_session: '));
+  };
+  assert.equal(declared('capture-demos'), declared('verify-a-ticket'));
+  // No other workflow runs steps before its session.
+  assert.equal(stack.split('before_session:').length, 3);
 });
 
 test('the stack declares write-acceptance-checks with tier balanced, access write and its ' +
@@ -333,7 +369,8 @@ function work({ criteria = criteriaJson(), plan = PLAN } = {}) {
     versions: [{ id: 'av_ac1', number: 1, writer: { kind: 'run', run_id: 'run_0' }, at: T,
       files: [], approvals: [] }] }, { type: 'build-plan', name: 'main', approved_version: null,
     newest_version: 1, versions: [{ id: 'av_bp1', number: 1,
-      writer: { kind: 'run', run_id: 'run_0' }, at: T, files: [] }] }] };
+      writer: { kind: 'run', run_id: 'run_0' }, at: T, files: [{ filename: 'build-plan.md',
+        sha256: crypto.createHash('sha256').update(plan).digest('hex') }] }] }] };
   for (const root of [w.artifacts, w.store]) {
     fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
     version(root, 'acceptance-criteria', 1, 'acceptance-criteria.json', criteria);
@@ -402,6 +439,10 @@ exit 9
   w.inputs = path.join(fresh('in'), 'inputs.json');
   fs.writeFileSync(w.inputs, JSON.stringify({ qory: { harness_extensions: {},
     start_commits: [{ path: w.repo, commit: w.start }], start_artifacts: w.artifacts } }));
+  // qory writes the same bytes to inputs.json of the harness home, which run locked reads in a
+  // run. The session starts from the plugin in that home; QORY_HARNESS_HOME is DECOY.
+  w.home = fresh('harness');
+  fs.copyFileSync(w.inputs, path.join(w.home, 'inputs.json'));
   return w;
 }
 
@@ -437,8 +478,17 @@ function session(w, extra = {}) {
     let out = '';
     let err = '';
     const first = watch();
+    // The checks take the run from qory.run_id of inputs.json in the harness home, never from
+    // QORY_RUN_ID: each session is a separate run, as qory writes it in both copies.
+    const inputs = JSON.parse(fs.readFileSync(w.inputs, 'utf8'));
+    if (inputs.qory.run_id !== run) {
+      inputs.qory.run_id = run;
+      fs.writeFileSync(w.inputs, JSON.stringify(inputs));
+      fs.copyFileSync(w.inputs, path.join(w.home, 'inputs.json'));
+    }
     const status = main(argv, {
-      cwd: w.repo, artifacts: [w.artifacts], env, plugin: PLUGIN, qory: w.qory,
+      cwd: w.repo, artifacts: [w.artifacts], env: { ...env, QORY_HARNESS_HOME: DECOY },
+      plugin: composed.pluginAt(w.home, PLUGIN), qory: w.qory, spawn: viaSh,
       out: { write: (text) => { out += text; } },
       err: { write: (text) => { err += text; } },
       firstLine: first.firstLine, ...extra,
@@ -450,9 +500,9 @@ function session(w, extra = {}) {
   return call;
 }
 
-// qory runs a command of the stub, as the session runs `<qory> ...`.
+// qory runs a command of the stub, as the session runs `<qory> ...`, through /bin/sh.
 function qory(w, call, ...argv) {
-  const ran = childProcess.spawnSync(w.qory, argv, {
+  const ran = childProcess.spawnSync('/bin/sh', [w.qory, ...argv], {
     cwd: w.repo, encoding: 'utf8', env: { ...w.env, ARTIFACTS: w.artifacts, QORY_RUN_ID: call.run },
   });
   return { status: ran.status, out: ran.stdout, err: ran.stderr };
@@ -685,6 +735,71 @@ test('a session on a test work item stores the checks and acceptance-lock and en
   assert.equal(call('lock', '--verify').status, 0);
 });
 
+// offBase gives the run of w the inputs.json of a later round of write-acceptance-checks: the
+// work branch was cut at another commit than the start commit, so the checkout can have
+// Build's commits. qory writes the same bytes to the input file and to the harness home.
+function offBase(w) {
+  const inputs = JSON.parse(fs.readFileSync(w.inputs, 'utf8'));
+  inputs.qory.workflow = { name: 'write-acceptance-checks', judges: true };
+  inputs.qory.branch_base = { commit: 'b'.repeat(40), tree: 'c'.repeat(40) };
+  fs.writeFileSync(w.inputs, JSON.stringify(inputs));
+  fs.copyFileSync(w.inputs, path.join(w.home, 'inputs.json'));
+}
+
+test('with Build\'s commits in the checkout, the writer runs no check and locks not_run', () => {
+  // Catches: a check that runs code of Build's commits before the lock exists, and a lock or a
+  // push check that takes only failed_with.
+  const step = oneLine(WORKFLOW);
+  says(step, 'the writer writes the checks and drafts each new one with `"not_run": ' +
+    '"branch-commits"`, with no run');
+  says(oneLine(section(WORKFLOW, 'The run on the start commit')), 'When it exits with 3 and ' +
+    'its first line is "Run no check on this checkout: Verify runs the locked checks first.", ' +
+    'go to "The end"');
+  const writing = oneLine(section(read(SOFTWARE, 'skills/writing-acceptance-checks/SKILL.md'),
+    'When the checkout has Build\'s commits'));
+  says(writing, 'draft its entry with `"not_run": "branch-commits"` in place of `failed_with`');
+  says(oneLine(agent('acceptance-check-writer')), '- <ac-N>: <path>; command: <command>; not ' +
+    'run: Build\'s commits present');
+  says(oneLine(CHECKING), 'A missing record and no failure on the start commit are no finding ' +
+    'for such an entry.');
+  const w = work();
+  offBase(w);
+  const call = session(w);
+  begin(w, call);
+  const items = [];
+  const entries = [];
+  for (const [criterion, file, text] of [['ac-1', 'tests/lines.check.cjs', CHECK_1],
+    ['ac-2', 'tests/header.check.cjs', CHECK_2]]) {
+    writeFile(w, file, text);
+    const ran = call('run', 'targeted', file, '--inputs', w.inputs);
+    assert.equal(ran.status, 3, ran.out);
+    assert.deepEqual(ran.lines.slice(0, 2), ['Write each check with "not_run": ' +
+      '"branch-commits", and run none: Verify runs each check first.', `  The start commit is ` +
+      `${w.start.slice(0, 12)}, and the commit where the work branch was cut is bbbbbbbbbbbb: ` +
+      'the checkout can have Build\'s commits.']);
+    entries.push({ criterion, path: file, command: `node check-runner.cjs ${file}`,
+      not_run: 'branch-commits' });
+    items.push(`- ${criterion}: ${file}; command: node check-runner.cjs ${file}; not run: ` +
+      'Build\'s commits present');
+  }
+  assert.ok(!fs.existsSync(path.join(w.artifacts, '.reports/runs')), 'a check ran');
+  fs.writeFileSync(path.join(w.artifacts, 'acceptance-lock.json'), JSON.stringify({
+    criteria: { version: 1 }, start_commit: w.start, commit: w.start, checks: entries,
+    support: [{ path: 'tests/helpers/orders.cjs' }] }, null, 2));
+  const writer = report(w, 'acceptance-check-writer-1',
+    writerReport(items, ['tests/lines.check.cjs', 'tests/header.check.cjs']));
+  assert.equal(call('report', 'acceptance-check-writer', writer).status, 0);
+  const { locked } = lockChecks(w, call);
+  assert.equal(locked.status, 0, locked.out);
+  assert.deepEqual(newest(w, 'acceptance-lock', 'acceptance-lock.json').checks
+    .map((one) => [one.criterion, one.not_run, one.failed_with]),
+  [['ac-1', 'branch-commits', undefined], ['ac-2', 'branch-commits', undefined]]);
+  const ran = call('run', 'locked', '--inputs', w.inputs);
+  assert.equal(ran.status, 3, ran.out);
+  assert.equal(ran.lines[0], 'Run no check on this checkout: Verify runs the locked checks ' +
+    'first.');
+});
+
 test('with no criterion changed since the lock, the skill ends before any plan stop and pushes nothing', () => {
   const order = oneLine(section(WORKFLOW, 'The order of the run'));
   const first = order.slice(0, order.indexOf(' 2. Read'));
@@ -853,10 +968,17 @@ test('changes and lock read the same build plan in a later session of the run', 
 test('lock and the end check read the plan of the start artifacts, and the push the store', () => {
   const VERBOSE = 'node check-runner.cjs --verbose';
   // planIn writes, as version 2 of the build plan in folder, a plan whose targeted command is
-  // VERBOSE.
-  const planIn = (folder) => fs.writeFileSync(path.join(folder, 'build-plan', 'main', 'v2',
-    'build-plan.md'), PLAN.replace('| targeted | `node check-runner.cjs` |',
-    `| targeted | \`${VERBOSE}\` |`));
+  // VERBOSE, with its SHA-256 in index.json of folder, as a pull lists it.
+  const planIn = (folder) => {
+    const text = PLAN.replace('| targeted | `node check-runner.cjs` |',
+      `| targeted | \`${VERBOSE}\` |`);
+    fs.writeFileSync(path.join(folder, 'build-plan', 'main', 'v2', 'build-plan.md'), text);
+    const file = path.join(folder, 'index.json');
+    const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+    index.artifacts.find((one) => one.type === 'build-plan').versions
+      .find((one) => one.number === 2).files = [{ filename: 'build-plan.md', sha256: sha(text) }];
+    fs.writeFileSync(file, JSON.stringify(index));
+  };
   const startOf2 = (next) => JSON.parse(fs.readFileSync(next.inputs, 'utf8')).qory
     .start_artifacts;
   const relock = (next, call) => {
@@ -898,8 +1020,10 @@ test('lock and the end check read the plan of the start artifacts, and the push 
     'Ask a member to write the change in a request for changes.', '  Then lock that version: ' +
       'acceptance-lock version 1 already locks criteria version 1.']);
   }
-  // In a run whose inputs have an empty start_artifacts, a run with no store, lock and the
-  // end check read the plan of the session's folder.
+  // In a run whose inputs have an empty start_artifacts, a run with no store, the end check
+  // reads the plan of the session's folder, and lock stops: its step manifest needs a plan
+  // that the run pulled. The session writes the same file to the harness home: a file of
+  // --inputs with "" in a run whose home copy names a folder stops.
   {
     const { w, next, call } = relocked();
     const doc = JSON.parse(fs.readFileSync(path.join(next.artifacts, 'acceptance-lock', 'main',
@@ -907,15 +1031,22 @@ test('lock and the end check read the plan of the start artifacts, and the push 
     for (const check of doc.checks) check.command = `${QUIET} ${check.path}`;
     fs.writeFileSync(path.join(next.artifacts, 'acceptance-lock.json'),
       JSON.stringify(doc, null, 2));
-    const empty = path.join(fresh('in'), 'inputs.json');
+    const empty = next.inputs;
     fs.writeFileSync(empty, JSON.stringify({ qory: { harness_extensions: {},
       start_commits: [{ path: next.repo, commit: next.start }], start_artifacts: '' } }));
     const draft = path.join(next.artifacts, 'acceptance-lock.json');
     const locked = call('lock', draft, '--inputs', empty);
-    assert.equal(locked.status, 0, locked.out + locked.err);
-    assert.equal(locks(w), 2);
+    assert.equal(locked.status, 3, locked.out + locked.err);
+    assert.equal(locked.lines[0], 'Push a build plan, then lock the checks in a new run.');
+    assert.equal(locks(w), 1);
+    // The commands follow the plan of the session's folder, and the copied draft keeps the
+    // step manifest of version 1, with the old commands, which no lock wrote again: the end
+    // check stops it as a second lock, not on its commands.
     const ended = call('end', next.artifacts, '--inputs', empty);
-    assert.equal(ended.status, 0, ended.out);
+    assert.equal(ended.status, 1, ended.out);
+    assert.deepEqual(ended.lines.slice(2), ['Ask a member to write the change in a request ' +
+      'for changes.', '  Then lock that version: acceptance-lock version 1 already locks ' +
+      'criteria version 1.']);
   }
   // The start artifacts have another plan than the store: the draft check passes, and the
   // push check stops the commands, so nothing is stored.

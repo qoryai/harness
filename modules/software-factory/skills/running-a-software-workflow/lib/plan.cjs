@@ -12,6 +12,7 @@
 // track of inputs.json is fast-track and ## Track of that proposal has a kind.
 'use strict';
 
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -122,10 +123,7 @@ module.exports = (lib) => {
       throw new Missing('Pull the artifacts, then run the verb again: the artifact folder has ' +
         'no index.json.');
     }
-    const entries = index.artifacts.filter((one) => isObject(one) && one.type === 'build-plan' &&
-      !context.withdrawn('build-plan', one.name || 'main'));
-    const entry = entries.find((one) => (one.name || 'main') === 'main') ||
-      (entries.length === 1 ? entries[0] : null);
+    const { entries, entry } = planEntry(context);
     if (none && (!entries.length || (entries.length === 1 && entry.newest_version === null))) {
       return null;
     }
@@ -151,6 +149,98 @@ module.exports = (lib) => {
     const text = readFile(file, `build-plan version ${number}`);
     return { number, text: text.replace(/\r\n?/g, '\n') };
   }
+
+  // planEntry returns { entries, entry } of the index.json of context: each entry of
+  // build-plan whose name is not withdrawn, and the entry of the name main, or of the one
+  // name, else null.
+  function planEntry(context) {
+    const entries = context.index.artifacts.filter((one) => isObject(one) &&
+      one.type === 'build-plan' && !context.withdrawn('build-plan', one.name || 'main'));
+    const entry = entries.find((one) => (one.name || 'main') === 'main') ||
+      (entries.length === 1 ? entries[0] : null);
+    return { entries, entry };
+  }
+
+  // planListed returns the folder name of build-plan when the index.json of root lists
+  // version number of it, written by no cancelled run, else null.
+  function planListed(root, io, number) {
+    const context = new Context(root, 'check', io.home);
+    if (!context.index) return null;
+    const { entry } = planEntry(context);
+    const name = entry ? entry.name || 'main' : null;
+    const listed = entry && Array.isArray(entry.versions) && entry.versions.some((one) =>
+      isObject(one) && one.number === number && one.cancelled !== true);
+    return listed && typeof name === 'string' && /^[A-Za-z0-9._-]+$/.test(name) &&
+      !/^\.\.?$/.test(name) ? name : null;
+  }
+
+  // newestPulled returns the number of the version of build-plan that pulled reads in root,
+  // or null when root has none, or none that pulled can read.
+  function newestPulled(root, io) {
+    try {
+      const got = pulled(root, io, true);
+      return got ? got.number : null;
+    } catch (error) {
+      if (error instanceof Missing) return null;
+      throw error;
+    }
+  }
+
+  // versionOf returns { name, version } of build-plan version number in the index.json of
+  // root: the folder name of the build plan and the entry of that version, with null for
+  // version when index.json lists no such version, and null for both with no build plan.
+  function versionOf(root, io, number) {
+    const context = new Context(root, 'check', io.home);
+    if (!context.index) return { name: null, version: null };
+    const { entry } = planEntry(context);
+    const name = entry ? entry.name || 'main' : null;
+    if (typeof name !== 'string' || !/^[A-Za-z0-9._-]+$/.test(name) || /^\.\.?$/.test(name)) {
+      return { name: null, version: null };
+    }
+    const version = Array.isArray(entry.versions) ? entry.versions.find((one) =>
+      isObject(one) && one.number === number) : undefined;
+    return { name, version: version || null };
+  }
+
+  // planHash returns the SHA-256 of build-plan.md of build-plan version number that the
+  // index.json of root lists, in lower case, or null when it lists none.
+  function planHash(root, io, number) {
+    const { version } = versionOf(root, io, number);
+    const files = version && Array.isArray(version.files) ? version.files : [];
+    const file = files.find((one) => isObject(one) && one.filename === FILE);
+    const hash = file && typeof file.sha256 === 'string' ? file.sha256.toLowerCase() : '';
+    return /^[0-9a-f]{64}$/.test(hash) ? hash : null;
+  }
+
+  // planAt returns { version, deliverables, commands, sha256 } of build-plan version number in
+  // root: the deliverables and the commands as readPlan reads them, and the SHA-256 of the bytes
+  // of the file, read once. It returns null when index.json of root does not list that
+  // version, as planListed reads it, or root lacks its file.
+  function planAt(root, io, number) {
+    const name = planListed(root, io, number);
+    const file = name && path.join(root, 'build-plan', name, `v${number}`, FILE);
+    if (!file || !fs.existsSync(file)) return null;
+    let bytes;
+    try {
+      bytes = fs.readFileSync(file);
+    } catch {
+      throw new Missing('Name a file that exists and can be read.\nbuild-plan version ' +
+        `${number} cannot be read.`);
+    }
+    const text = bytes.toString('utf8').replace(/\r\n?/g, '\n');
+    return { version: number, deliverables: deliverablesOf(text), commands: commandsOf(text),
+      sha256: crypto.createHash('sha256').update(bytes).digest('hex') };
+  }
+
+  // deliverablesOf returns the deliverables of the table ## Deliverables of text, as readPlan
+  // returns them.
+  const deliverablesOf = (text) => sectionRows(text, 'Deliverables',
+    ['Id', 'Change', 'Criteria', 'Files', 'Check']).map((row) => {
+    const files = filesCell(row.Files);
+    return { id: plainCell(row.Id), change: row.Change.trim(),
+      criteria: lib.criterionList(row.Criteria).map((one) => one.id),
+      check: plainCell(row.Check), ...files };
+  });
 
   // commandsOf returns the rows of the table ## Commands of text by their kind, each kind a
   // list in the order of the table. A row is { row, command, tests, resultFile, format,
@@ -304,13 +394,7 @@ module.exports = (lib) => {
     const found = appAddress(summary ? summary.lines : []);
     const { url: address } = found;
     const badHost = found.badHost ? found.value : null;
-    const deliverables = sectionRows(newest.text, 'Deliverables',
-      ['Id', 'Change', 'Criteria', 'Files', 'Check']).map((row) => {
-      const files = filesCell(row.Files);
-      return { id: plainCell(row.Id), change: row.Change.trim(),
-        criteria: lib.criterionList(row.Criteria).map((one) => one.id),
-        check: plainCell(row.Check), ...files };
-    });
+    const deliverables = deliverablesOf(newest.text);
     return { root, version: newest.number, address, badHost, deliverables,
       commands: commandsOf(newest.text) };
   }
@@ -396,18 +480,18 @@ module.exports = (lib) => {
   }
 
   // changesOf returns the changed paths of work, a git.checkout, that count as a change: an
-  // untracked result file of the plan is output of a check, not a change.
-  function changesOf(work, plan) {
-    const results = new Set(Object.values(plan.commands).flat().flatMap((row) => {
-      if (!row.resultFile) return [];
-      return [path.isAbsolute(row.resultFile) ? path.relative(work.top, row.resultFile)
-        : path.normalize(row.resultFile)];
-    }));
+  // untracked result file of the plan, or of files when given, is output of a check, not a
+  // change.
+  function changesOf(work, plan, files = Object.values(plan.commands).flat()
+    .map((row) => row.resultFile)) {
+    const results = new Set(files.filter(Boolean).map((file) => (path.isAbsolute(file)
+      ? path.relative(work.top, file) : path.normalize(file))));
     return work.changed.filter((file) => !(work.untracked.has(file) && results.has(file)));
   }
 
   return {
     filesCell, covers, plainCell, isPath, appAddress, readPlan, writeScope, changesOf, STEP,
-    sectionRows, approvedTrack, commandsOf, oneRow, rowsFor, valuesOf, fill,
+    planAt, planHash, planListed, newestPulled, sectionRows, approvedTrack, commandsOf,
+    deliverablesOf, oneRow, rowsFor, valuesOf, fill,
   };
 };

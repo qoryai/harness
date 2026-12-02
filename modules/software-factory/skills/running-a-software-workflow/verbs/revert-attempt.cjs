@@ -9,6 +9,17 @@
 // It stops at a submodule that differs between HEAD and the base, at a tracked path under .qory
 // that has a change in the checkout, and during a rebase. When HEAD has the tree of the base, it
 // makes no commit and exits 0.
+// With --inputs in place of --base, the call is that of a run, and the base is the commit of
+// qory.branch_base in the inputs.json of the run. It reverts only when an attempt of the fast
+// track is due for a revert: the run is on another track, the build ledger of the artifact
+// folder, as resume wrote it, has a step of the fast track, and no step revert counts as done
+// after the newest one. A failed revert counts for nothing, and so does a done one that made a
+// commit while HEAD is still at the base of its row, because qory did not push that commit: the
+// next run reverts again. Else the call makes no commit and exits 0, so that no built change is
+// lost. With --due after the path, the call prints whether a revert is due, and changes
+// nothing: the session runs it before it begins the ledger step of the commit. Without
+// qory.branch_base, which qory leaves out when it cannot compute it, the call makes no commit
+// and exits 1: a member decides.
 // shortcut: a revert across a submodule stops, replace it when a run needs submodules.
 // shortcut: a clean filter can hide a change from status, replace it when a run uses filters.
 'use strict';
@@ -22,13 +33,70 @@ const secrets = require('../lib/secrets.cjs');
 // The author and committer of the commit, as the commit of freeze.
 const AUTHOR = { name: 'qory', email: 'qory@localhost' };
 const SLASH = Buffer.from('/');
-const USAGE = 'Give revert-attempt --base with the full id of the commit to restore.';
+const USAGE = 'Give revert-attempt --base <full commit id>, or --inputs <path> [--due].';
+// The id of the ledger step of the revert, as IDS of types/build-ledger.cjs has it.
+const STEP = 'revert';
 
 module.exports = (lib) => {
   const { Missing, plural, quote } = lib;
+  const starts = require('../lib/start.cjs')(lib);
 
-  function args(io, flag, rest) {
-    return flag === '--base' && rest.length === 1 && git.COMMIT.test(rest[0]) ? null : USAGE;
+  // given returns { base } or { inputs, ask } of the arguments, or null for wrong ones. ask is
+  // true with --due.
+  function given(flag, rest) {
+    if (flag === '--base' && rest.length === 1 && git.COMMIT.test(rest[0])) {
+      return { base: rest[0] };
+    }
+    const plain = typeof rest[0] === 'string' && rest[0] !== '' && !rest[0].startsWith('-');
+    const ask = rest.length === 2 && rest[1] === '--due';
+    return flag === '--inputs' && plain && (rest.length === 1 || ask) ? { inputs: rest[0], ask }
+      : null;
+  }
+
+  // notDue returns why no attempt is due for a revert in the run of start, or null when one
+  // is: the run is on a track other than that of short-path.json, the build ledger has a step
+  // of that track, and no step revert counts as done after the newest one. A done revert
+  // counts, except one that made a commit while HEAD is still at its base, the head on which
+  // it began: qory did not push that commit, so the attempt is on the branch again. The rule
+  // reads no history, as a checkout of depth 1 has none.
+  function notDue(io, start) {
+    if (start.track === lib.TRACK_LISTS.track) {
+      return `the run is on the ${lib.trackName(lib.TRACK_LISTS.track)}`;
+    }
+    const ledger = lib.readLedger(lib.artifactFolder(io));
+    const steps = ledger ? ledger.steps : [];
+    const newest = steps.findLastIndex((row) => row.id === lib.TRACK_STEP);
+    if (newest < 0) return `the build ledger has no step ${lib.TRACK_STEP}`;
+    const head = git.head(io.cwd, io.env);
+    const lost = (row) => row.commit !== row.base && head === row.base;
+    return steps.slice(newest + 1).some((row) => row.id === STEP && row.state === 'done' &&
+      !lost(row))
+      ? `the step ${STEP} is done after the newest step ${lib.TRACK_STEP} of the build ledger`
+      : null;
+  }
+
+  // baseOfRun returns { base }, the commit of qory.branch_base in the inputs.json of the run,
+  // or { exit } after the line of a call that reverts nothing: 0 when no revert is due, or
+  // after the answer of --due, and 1 when inputs.json has no qory.branch_base.
+  function baseOfRun(io, { inputs, ask }) {
+    const start = starts.readStart(io.cwd, inputs, io.env);
+    const reason = notDue(io, start);
+    if (reason) {
+      io.print([], `Nothing to revert: ${reason}.`);
+      return { exit: 0 };
+    }
+    if (ask) {
+      io.print([], `Revert the attempt: the build ledger has a step ${lib.TRACK_STEP} with no ` +
+        `done step ${STEP} after it.`);
+      return { exit: 0 };
+    }
+    if (!start.branchBase) {
+      io.print(['Report to a member: the run does not have the commit where the work branch ' +
+        'was cut.\ninputs.json has no qory.branch_base, so the tree to restore is unknown.'],
+      'Reverted nothing.');
+      return { exit: 1 };
+    }
+    return { base: start.branchBase.commit };
   }
 
   // cut returns the parts of bytes, split at each byte of the value.
@@ -117,7 +185,10 @@ module.exports = (lib) => {
         `${quote(secrets.shown(paths[0], values))}.`]);
   }
 
-  function run(io, flag, [base]) {
+  function run(io, flag, rest) {
+    const from = given(flag, rest);
+    const { base, exit } = from.base ? from : baseOfRun(io, from);
+    if (exit !== undefined) return exit;
     const work = git.checkout(Missing, io);
     if (work.excluded) throw new Missing(work.excluded);
     // A commit during a rebase would land on the detached HEAD of the rebase.
@@ -136,6 +207,11 @@ module.exports = (lib) => {
     }
     const fix = 'Run revert-attempt again';
     const commit = git.resolve(work.top, io.env, base);
+    if (!commit && !from.base) {
+      throw new Missing('Report to a member: the checkout lacks the commit where the work ' +
+        'branch was cut.', [`${quote(base)}, the commit of qory.branch_base in inputs.json, is ` +
+        'no commit of this checkout.']);
+    }
     if (!commit) {
       throw new Missing('Give --base a commit of this checkout, then run revert-attempt again.',
         [`${quote(base)} is no commit of this checkout.`]);
@@ -186,8 +262,8 @@ module.exports = (lib) => {
 
   return {
     'revert-attempt': {
-      usage: ['revert-attempt --base <commit>'],
-      args: (io, flag, rest) => args(io, flag, rest),
+      usage: ['revert-attempt --base <commit> | --inputs <path> [--due]'],
+      args: (io, flag, rest) => (given(flag, rest) ? null : USAGE),
       run: (io, flag, rest) => run(io, flag, rest),
     },
   };

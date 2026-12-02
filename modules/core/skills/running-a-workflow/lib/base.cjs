@@ -295,10 +295,20 @@ class Run {
   }
 }
 
+// The path of qory inside the wall of a run, which qory mounts in the containers of the agent,
+// of the setup and of the work after it, and in no other place.
+const WALLED_QORY = '/qory/qory';
+
+// walled reports whether this process runs inside the wall of a run, by WALLED_QORY. Every
+// check of the wall calls it, so that a new sign of the wall changes this function alone.
+function walled() {
+  return fs.existsSync(WALLED_QORY);
+}
+
 // qoryPath returns /qory/qory in a run and qory from PATH outside one, as run-artifacts
 // lists.
 function qoryPath() {
-  return fs.existsSync('/qory/qory') ? '/qory/qory' : 'qory';
+  return walled() ? WALLED_QORY : 'qory';
 }
 
 // The most bytes that workItemShow reads of `work-item show`: the snapshot's comments, ticket
@@ -307,9 +317,9 @@ const SHOW_BYTES = 4 * 1024 * 1024;
 
 // workItemShow runs `<program> work-item show` with env, and returns { ran, item }: the result
 // of the run, and the JSON value that it printed, or null when it printed none. The caller
-// states each failure in its own lines.
-function workItemShow(program, env) {
-  const ran = childProcess.spawnSync(program, ['work-item', 'show'],
+// states each failure in its own lines. spawn, when given, replaces spawnSync.
+function workItemShow(program, env, spawn = childProcess.spawnSync) {
+  const ran = (spawn || childProcess.spawnSync)(program, ['work-item', 'show'],
     { env, encoding: 'utf8', timeout: 20000, maxBuffer: SHOW_BYTES });
   let item = null;
   if (!ran.error && ran.status === 0) {
@@ -482,5 +492,5 @@ module.exports = {
   CONTROL, CONTROL_ALL, HIDDEN, plain, hex, cut, short, given, plainLine, findingLines, quote, quoteBoth, fullQuote, plural, inside,
   lexists,
   readFile, parseJson, writeJson, sha256, isObject, jsonKind, valueText, ID, label, entries,
-  characterCount, sized, Run, qoryPath, workItemShow, folderOf, artifactFolder, withLock,
+  characterCount, sized, Run, walled, qoryPath, workItemShow, folderOf, artifactFolder, withLock,
 };

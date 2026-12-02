@@ -24,8 +24,10 @@ lists it. When one of these skills cannot be loaded, start nothing and end with
 Each command of this skill that starts with `<skill folder>/checks.cjs` is the checks script
 of `running-a-workflow`. `<inputs>` is the path of the input file from the prompt, which
 ends in `/in/inputs.json`. `<folder>` is the artifact folder that the pull prints. `<id>` is
-a scenario id, such as `scenario-2`, and `<N>` its number. Run each call of `preflight` and
-`film` with a tool timeout of at least 600 s.
+a scenario id, such as `scenario-2`, and `<N>` its number. `<title>` is the `title` of the
+newest demo script of `<id>`, `<folder>/demo-script/<id>/v<V>/<id>.json`, with `<V>` as step
+2 of "The review" lists. Run each call of `preflight` and `film` with a tool timeout of at
+least 600 s.
 
 ## What the session writes
 
@@ -35,7 +37,7 @@ Write nothing in the checkout. The files are:
 - `<folder>/<id>.json`, which `film record` writes, the demo evidence of the scenario;
 - `<folder>/.reports/demo-reviewer-<n>.md`, the reports that "Check each report" of
   `running-a-workflow` lists;
-- `<folder>/points.json`, only for the end of "An outside cause".
+- `<folder>/points.json`, only for the ends of "A setup fault" and "An outside cause".
 
 Push only `demo-video`, `screenshot` and `demo-evidence`, and withdraw only those three
 types. Start no agent that is not `demo-reviewer`.
@@ -145,8 +147,8 @@ types. Start no agent that is not `demo-reviewer`.
    that `film` printed>". Read no frame yourself.
 3. Write its report to `<folder>/.reports/demo-reviewer-<n>.md` and check it, as "Check
    each report" lists. With a last word `blocked`, end as "Failures" lists, with "The
-   review of the frames of <id> did not finish, because <its Blocked: line, in plain
-   words>, so the run pushed no demo evidence for it."
+   review of the frames of <id>, "<title>", did not finish, because <its Blocked: line, in
+   plain words>, so the run pushed no demo evidence for it."
 4. When the report has the line "Needs film:" and the evidence of the scenario is
    `pictures`, run `film <id> --film --inputs <inputs>` and do step 1 of "One scenario"
    again for the film, then `film frames <id>`, then this section again for the new
@@ -176,20 +178,35 @@ cause".
    `film record <id> --class setup --cause "<cause>" --step 1`, check it, and push it, as
    "One scenario" steps 5 and 6 list. A scenario that has evidence of this run
    already keeps it.
-3. Run `<qory> run verdict changes-requested` with no point.
-4. End with one line: "Setup failed, so <k> demo scenarios have no film: <ids>. <First
+3. Write the points of the next Build round. For a failed `preflight`,
+   `<folder>/points.json` has them already, one for each missing part: keep them. For
+   `film` or a review, write `<folder>/points.json` as "Points" of `running-a-workflow`
+   lists, with one `run_again` point, where `<id>` is the scenario that failed. For `film`,
+   its `text` is "The run could not film <id>, "<title>", because <the cause in plain
+   words>." For a review, the film exists, and its `text` is "The demo of <id>, "<title>",
+   failed in step <k> in the setup: <the finding in plain words>." Its `fix` is what Build
+   changes. For `film`, it is the first line
+   of the output up to the comma or its final period, then ", then run another round.",
+   such as "Check the sign-in against the app, then run another round." For a review, it
+   is "Make the app start in the state that the demo scenario starts from, then run another
+   round."
+4. Run `<skill folder>/checks.cjs check points <folder>/points.json`. With 1, correct the
+   lines it prints, at most twice. Then run
+   `<qory> run verdict changes-requested --points <folder>/points.json`.
+5. End with one line: "Setup failed, so <k> demo scenarios have no film: <ids>. <First
    line of the cause> Repair: <the fix>." For `film`, the cause is the first two lines of the
    output and the fix is its first line. For `preflight`, they are the `text` and the `fix`
-   of the point, as step 5 of "The order of the run" lists. Cut it to 500 characters. With
+   of the point, as step 5 of "The order of the run" lists. For a review, they are the
+   `text` and `fix` of the point. Cut it to 500 characters. With
    one scenario, write "1 demo scenario has no film". The `<ids>` are the scenarios of
    "To film" that have no film pushed, the failed one included, joined by ", ".
 
-No Build session reads the verdict. Qory Apiary starts `verify-a-ticket` after
-`changes-requested`, and Verify reads the failed evidence: a criterion that rests on one of
-these scenarios is `not_met`, with the scenario, the step, the class `setup` and the cause
-in its row, and Build reads that row in its next round. A new run of `capture-demos` films
-the scenarios of the class `setup` again, also for the same commit. A failed scenario that
-no criterion rests on reaches Build only through a later round.
+After `changes-requested`, Qory Apiary returns the work item to Build, because the entry
+`capture-demos` of Verify has a return key to Build, and starts no `verify-a-ticket` on
+this commit. `implement-changes` reads each point of the verdict in its next round, also
+for a failed scenario that no criterion rests on. After 2 returns of `capture-demos`, Qory
+Apiary passes the points to a member instead. A new run of `capture-demos` films the
+scenarios of the class `setup` again, also for the same commit.
 
 ## An outside cause
 
@@ -204,13 +221,15 @@ go on. When it fails again, do the steps below.
 
 1. For a failed `preflight`, `<folder>/points.json` has its points already: go to step 2.
    For `film`, write `<folder>/points.json` as "Points" of `running-a-workflow` lists, with
-   one `run_again` point. Its `text` is "The run could not film <ids>, because <the cause in
-   plain words>." Its `fix` is the action of the person: the first line of the output up to
-   the comma or its final period, then ", then run another round.", such as "Add ffmpeg to
-   the dev container, then run another round." or "Add AGENT_<name> in Workspace settings >
-   Secrets and variables > Variables, then run another round." For the fix "Add
-   AGENT_<name>", take `<name>` whole from the line of the output with "the variable <name>
-   has no value": the first line cuts a name of more than 31 characters to 28 and `...`.
+   one `run_again` point. Its `text` is "The run could not film <id>, "<title>", because <the
+   cause in plain words>.", with the `<id>` of the scenario that failed. Its `fix` is the
+   action of the person: the first line of the
+   output up to the comma or its final period, then ", then run another round.", such as
+   "Add ffmpeg to the dev container, then run another round." or "Add AGENT_<name> in
+   Workspace settings > Secrets and variables > Variables, then run another round." For the
+   fix "Add AGENT_<name>", take `<name>` whole from the line of the output with "the
+   variable <name> has no value": the first line cuts a name of more than 31 characters to
+   28 and `...`.
 2. Run `<skill folder>/checks.cjs check points <folder>/points.json`. With 1, correct the
    lines it prints, at most twice.
 3. Run `<qory> run verdict escalate --points <folder>/points.json`, and end with the text

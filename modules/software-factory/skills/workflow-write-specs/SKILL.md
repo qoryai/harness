@@ -29,7 +29,7 @@ also of a run whose input file has no `target`.
 2. Copy the newest `spec` and `acceptance-criteria`, as "Copy the newest version" lists.
    Then start ${qory:agents/spec-writer} with the input file's path, the artifact folder,
    the line "Working folder: read", the run's number, the notes and any fact or finding
-   that a higher workflow gives.
+   that a higher workflow gives, such as the line "Moved build report:".
 3. Do the first item of "Questions and replies", with the line "Working folder: read" at
    each start.
 4. Start ${qory:agents/spec-review} with the input file's path, the artifact folder, the

@@ -1,14 +1,14 @@
 ---
 name: workflow-review-changes
-description: "Review the change of a Build run as a review session: read the build ledger, end with changes requested while a planned deliverable is not built or the build stopped at a step that did not finish, verify the acceptance lock, start code-reviewer, test-reviewer, acceptance-reviewer and the members of the group role reviewers whose paths match or that have an open finding, each of which writes one report into the report folder, and print the findings of the round from the reports, the earlier findings and the result of the full suite. qory sends the verdict of the round; the session records changes-requested only when the change cannot be reviewed. Use in a headless run of the workflow review-changes."
+description: "Review the change of a Build run as a review session: read the build ledger, end with changes requested while a planned deliverable or a point of feedback is not built or the build stopped at a step that did not finish, start code-reviewer, test-reviewer, acceptance-reviewer and the members of the group role reviewers whose paths match or that have an open finding, each of which writes one report into the report folder, and print the findings of the round from the reports, the earlier findings and the result of the full suite. qory sends the verdict of the round; the session records changes-requested only when the change cannot be reviewed. Use in a headless run of the workflow review-changes."
 ---
 
 # Review changes
 
 This workflow requires subagents. The session is a review session: it reviews the change
 that `implement-changes` committed, in a checkout that it cannot write, and prints the
-findings of the round. qory runs the full suite and the locked checks before the session,
-and sends the verdict of the round after it.
+findings of the round. qory runs the full suite before the session, and sends the verdict
+of the round after it.
 
 - ${qory:skills/run-artifacts}: before step 1, in every run.
 - ${qory:skills/running-a-workflow}: before step 1, in every run. There, `<workflow>` is
@@ -51,19 +51,20 @@ not a reviewer. The tool guard lets a reviewer write only `<reports>/<agent>.jso
    `qory.review_session.diff` or `qory.start_artifacts` is missing, start nothing and end
    as "Failures" lists, with "The review of the change did not start, because the input
    file has no review session."
-3. Do "The ledger check".
-4. When `work-item show` printed a `run.id`, run `<skill folder>/checks.cjs lock --verify`
-   from the working folder, as "Locked files" of `running-a-workflow` lists. With no
-   `run.id`, skip this step: outside a run, `lock --verify` reads the local artifact folder.
-   - With 0, go on.
-   - With 1, a locked file is missing or changed since the lock. End as "Changes
-     requested" lists, with the line "<k> locked files differ from the acceptance lock, so
-     the change was not reviewed: <paths>." `<paths>` is the path in each line of
-     `lock --verify` that starts with "Restore" or "Make", joined by ", ". With one file,
-     write "1 locked file differs". When no line contains a path, use "The stored
-     acceptance lock differs from its record, so the change was not reviewed."
-   - With 2, 3 or 4, end as "Failures" lists for the checks script.
+3. When `work-item show` printed a `run.id`, run
+   `<skill folder>/checks.cjs built --inputs <inputs>` from the working folder. It reads the
+   rows of the last session of `implement-changes` in this run from
+   `<folder>/.reports/build-ledger.json`. With no `run.id`, skip this step.
+   - With 0, go on: `built` found no session of this run that built nothing.
+   - With 1, that session built nothing: `built` recorded `changes-requested` with one point,
+     or printed that `qory run verdict` failed. Start no reviewer, run no verdict, and end
+     with the first line that `built` printed, the point.
+   - With 2 or 3, end as "Failures" lists for the checks script.
+4. Do "The ledger check".
 5. Do "The reviewers", then "The round".
+
+Run no `lock --verify` in this session: the verb reads the checkout of the work with git,
+and the session has a copy of the commit with no git folder.
 
 ## The ledger check
 
@@ -98,6 +99,15 @@ only. Read them with no `grep`: the guards of some runtimes deny it.
    `done` or `failed`. An older `failed` row never counts: a session of `implement-changes`
    starts no step after one that fails, so a later session either began that step again or
    did not need it.
+5. The points of feedback: run `<skill folder>/checks.cjs feedback points` once, from the
+   working folder. It reads the pulled `<folder>`, because `<start>` has no `feedback`. Each
+   line `Fix first: p<N>: <change>` is a point of feedback that a person gave on the change
+   and that no done row `fix:p<N>` builds, and the line `Words of p<N>: <words>` after it has
+   the person's words. Leave out the other lines. An exit with 1 means that it printed a
+   line, and is no failure. With 2 or 3, end as "Failures" lists for the checks script. With
+   a line `Fix first:`, read the newest feedback with the file tool of your runtime:
+   `<folder>/feedback/main/v<F>/feedback.json`, where `<F>` is the largest `number` of the
+   versions of `feedback` in `<folder>/index.json` with no `cancelled` set to `true`.
 
 Then decide, in this order, and go no further when a case ends the run:
 
@@ -107,9 +117,9 @@ Then decide, in this order, and go no further when a case ends the run:
   is "Plan the build, so that a run pushes the build plan."
 - When the ledger of item 2 exists and cannot be read, end as "Failures" lists, with "The
   review of the change did not start, because the build ledger could not be read."
-- When one or more deliverables are not built, or the build has an open step, run no
-  `lock --verify`, and end as "Changes requested" lists, with the line of each of these two
-  cases that applies, on separate lines, the line of the deliverables first:
+- When one or more deliverables are not built, or the build has an open step, end as
+  "Changes requested" lists, with the line of each of these two cases that applies, on
+  separate lines, the line of the deliverables first:
   - One or more deliverables are not built: the line "<k> of <n> planned changes are not
     built: <list>." `<n>` counts the rows of `## Deliverables`, and `<k>` those that are
     not built. `<list>` is each of them in the order of the plan, as its id and its Change
@@ -119,8 +129,17 @@ Then decide, in this order, and go no further when a case ends the run:
     with "and <m> more", where `<m>` counts the items left out.
   - The build has an open step, and it is not the step `deliverable:d-<N>` of a deliverable
     of the plan: the line "The build stopped at the step <id>, which did not finish."
-    `<id>` is the `id` of the row as it is, such as `fix:f1`. When the open step is the step of a deliverable of the plan, that
-    deliverable is not built and the first line reports it, so write no second line.
+    `<id>` is the `id` of the row as it is, such as `fix:f1`. When the open step is the
+    step of a deliverable of the plan, that deliverable is not built and the first line
+    reports it, so write no second line.
+- When one or more points of feedback of item 5 are not built, end as "Changes requested"
+  lists, with the line "<k> of <n> points of feedback are not built: <list>." `<n>` counts
+  the points of the newest feedback whose `sort` is `fix`, and `<k>` the lines `Fix first:
+  p<N>`. `<list>` is each of them in the order of `feedback points`, as its id and its
+  words in quotes, joined by ", ", such as `p1, "Add a header row"`. With one, write "1 of
+  <n> points of feedback is not built". While the line has more than 500 characters, cut
+  the words of each point to their first 8 words and "...", then leave out the last item
+  and end with "and <m> more", where `<m>` counts the items left out.
 
 ## The reviewers
 
@@ -148,7 +167,17 @@ each other member starts only when a path of the change matches its paths.
    Write those paths, one per line, to `<folder>/.notes/changed-files.txt`, which is
    `<paths>`. When the diff cannot be read, end as "Failures" lists, with "The review of
    the change did not start, because its diff could not be read."
-2. Run `<skill folder>/checks.cjs panel --names "${qory:agents/reviewers}" --files <paths>`,
+2. Run `<skill folder>/checks.cjs screens --inputs <inputs> --files <paths>`. It prints a
+   line "needs a demo criterion for a screen change: <path>" for each screen file of the
+   change that no demo criterion covers. When no module has rules that find screens, or no
+   rule matches any path of the change, it prints one line that starts with `Check the
+   review for screen changes: ` instead: the script checked no file, so the reviewer judges
+   the change from the diff. With 0 or 1, keep each line that starts with `needs a
+   demo criterion for a screen change: ` or `Check the review for screen changes: `, and
+   pass those lines, unchanged, to `acceptance-reviewer` after the path of the input file
+   when step 3 starts it: they are the one thing that a reviewer gets besides that path.
+   With 1 and no such line, or with 2 or 3, end as "Failures" lists for the checks script.
+3. Run `<skill folder>/checks.cjs panel --names "${qory:agents/reviewers}" --files <paths>`,
    with `<previous>` at the end. A member with an open finding in the file of `<previous>`
    starts, also when no path of the change matches its paths. Start each member of a
    `Start:` line in turn, each in the foreground. When panel prints a line "Run panel again
@@ -161,7 +190,8 @@ agents" and "Count the starts" of `running-a-workflow` list, with `review-change
 as `<name>`. When `starts` exits with 1, start no reviewer for that name: its missing report
 counts in "The round".
 
-Pass each reviewer the path of the input file, `<inputs>`, and nothing else. Each reviewer
+Pass each reviewer the path of the input file, `<inputs>`, and nothing else, except the
+lines of step 2, which `acceptance-reviewer` gets after that path. Each reviewer
 reads every value of the review from `qory.review_session` of the input file, which qory
 writes: the commit, the diff, the earlier findings, `<reports>` and `<suite>`. It writes
 `<reports>/<agent>.json`, such as `<reports>/code-reviewer.json`. Read no report of a
@@ -185,8 +215,8 @@ neither repeats nor closes stays open.
 
 ## Changes requested
 
-Write no `points.json` in `<folder>`: `changes-requested` takes no point, and a
-`points.json` is only for an end through "Points". Run `<qory> run verdict
+Write no `points.json` in `<folder>`: a `points.json` is only for an end through "Points",
+and only `built` records `changes-requested` with a point. Run `<qory> run verdict
 changes-requested` with no point, and end with each line that the case lists. The next
 session of `implement-changes` then builds what is missing. When the command fails, end with
 the same lines, and the run ends with no verdict.

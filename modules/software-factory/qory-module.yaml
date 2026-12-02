@@ -12,15 +12,17 @@ description: >-
   software documents and of the types of Build and Verify, and is the program of each push
   check and of the scope check of build-plan and of proposal; the skill running-checks, with
   the verbs run, scope, freeze, diff, probe, prove and revert-attempt of the checks script,
-  where prove takes
-  --inputs, --base and --artifacts and revert-attempt takes --base; the skills writing-specs
-  and checking-specs; the agents spec-writer and spec-reviewer; the
-  workflow-write-technical-decisions skill, which orchestrates one ticket's
-  decision record; the skills writing-decisions and checking-decisions; the agents
-  decision-writer and decision-reviewer; the workflow-make-mockups skill, which orchestrates
-  one ticket's clickable mockup; the skills designing-mockups, which has the render script,
-  and checking-mockups; the agents designer and mockup-reviewer; the
-  workflow-write-demo-scenarios skill, which orchestrates one ticket's demo scenarios; the
+  where prove takes --inputs, --base and --artifacts, and revert-attempt takes --base, or
+  --inputs with an optional --due, and the verb command, which runs a change command of
+  change-commands.json of a module for the developer and the debugger; the skills
+  writing-specs and checking-specs; the agents
+  spec-writer and spec-reviewer; the workflow-write-technical-decisions skill, which
+  orchestrates one ticket's decision record; the skills writing-decisions and
+  checking-decisions; the agents decision-writer and decision-reviewer; the
+  workflow-make-mockups skill, which orchestrates one ticket's clickable mockup; the skills
+  designing-mockups, which has the render script, and checking-mockups; the agents designer
+  and mockup-reviewer; the workflow-write-demo-scenarios skill, which orchestrates one
+  ticket's demo scenarios; the
   skills writing-demo-scenarios and checking-demo-scenarios; the agents scenario-writer and
   scenario-reviewer; the workflow-shape-a-ticket skill, which orchestrates one ticket's Shape
   stage through those four workflows; the skills planning-shape and checking-shape; the agents
@@ -64,10 +66,11 @@ description: >-
   write and review the walkthrough of Verify, where the group role walkthrough-reviewers has
   the reviewer; the verb matrix of the checks script, which writes the draft verification of
   Verify from the records of the run; the verb files, which writes the list of the changed
-  files of the pull request; the skill workflow-verify-a-ticket, which runs Verify as a
-  review session; and the skill workflow-capture-demos, which films the demo scenarios and
-  stores their demo evidence, with the skill checking-demos and the agent demo-reviewer,
-  which judges the frames.
+  files of the pull request; the skill workflow-verify-a-ticket, which judges the locked
+  checks and pushes the verification; the skill workflow-review-verification, the review
+  session of Verify, which starts the two reviewers; and the skill workflow-capture-demos,
+  which films the demo scenarios and stores their demo evidence, with the skill
+  checking-demos and the agent demo-reviewer, which judges the frames.
 roles:
   agents:
     reviewers: many

@@ -124,16 +124,18 @@ process:
           required: false
         - type: demo-script
           required: false
+        - type: feedback
+          required: false
       gate: {kind: none}
     - id: st_m1mqbeywdg
       name: Verify
       description: >-
         Agents record each demo scenario as a demo video or pictures on the approved commit.
         They run the acceptance checks from Build, which only a member can change. Then they
-        give each acceptance criterion a state: Met or Not met. A criterion that is not met
-        returns the work item to Build, at most 2 times. The stage changes no code. It ends
-        with the verification and the recorded demos. On the Fast track, no agent runs here:
-        you check the draft and approve it.
+        mark each acceptance criterion Met or Not met. If a criterion is not met, or a demo
+        fails in the app's setup, the work item returns to Build, at most 2 times for each
+        reason. The stage changes no code. It ends with the verification and the recorded
+        demos. On the Fast track, no agent runs here: you check the draft and approve it.
       shared_run: true
       inputs:
         - type: pull-request
@@ -156,8 +158,11 @@ process:
           required: false
       sequence:
         - workflow: capture-demos
+          return: {stage: st_6ns22c4pav, limit: 2}
           when: {input: demo-scenarios}
         - workflow: verify-a-ticket
+          unless: {track: fast-track}
+        - workflow: review-verification
           return: {stage: st_6ns22c4pav, limit: 2}
           unless: {track: fast-track}
       outputs:
@@ -425,7 +430,7 @@ artifact_types:
               "id": {
                 "type": "string",
                 "maxLength": 64,
-                "pattern": "^(plan|checks|small-change|deliverable:d-[1-9][0-9]{0,2}|fix:[a-z0-9-]{1,40}|script:scenario-[1-9][0-9]?(#[23])?)$"
+                "pattern": "^(plan|checks|small-change|revert|deliverable:d-[1-9][0-9]{0,2}|fix:[a-z0-9-]{1,40}|script:scenario-[1-9][0-9]?(#[23])?)$"
               },
               "pass": {
                 "type": "integer",
@@ -439,11 +444,22 @@ artifact_types:
                   "deliverable",
                   "fix",
                   "script",
-                  "small-change"
+                  "small-change",
+                  "revert"
                 ]
               },
               "workflow": {
                 "$ref": "#/$defs/workflow"
+              },
+              "run": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "session": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 999999
               },
               "inputs": {
                 "$ref": "#/$defs/sha256"
@@ -463,6 +479,20 @@ artifact_types:
               },
               "script_sha256": {
                 "$ref": "#/$defs/sha256"
+              },
+              "notes": {
+                "type": "array",
+                "maxItems": 100,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                }
+              },
+              "escalated": {
+                "enum": [
+                  "finding"
+                ]
               },
               "attempts": {
                 "type": "array",
@@ -724,8 +754,35 @@ artifact_types:
             "items": {
               "$ref": "#/$defs/file"
             }
+          },
+          "build_plan": {
+            "type": "object",
+            "required": [
+              "version",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "sha256": {
+                "$ref": "#/$defs/sha256"
+              }
+            }
+          },
+          "step_manifest": {
+            "$ref": "#/$defs/step_manifest"
           }
         },
+        "allOf": [
+          {
+            "required": [
+              "step_manifest"
+            ]
+          }
+        ],
         "$defs": {
           "check": {
             "type": "object",
@@ -733,8 +790,19 @@ artifact_types:
               "criterion",
               "path",
               "sha256",
-              "command",
-              "failed_with"
+              "command"
+            ],
+            "oneOf": [
+              {
+                "required": [
+                  "failed_with"
+                ]
+              },
+              {
+                "required": [
+                  "not_run"
+                ]
+              }
             ],
             "additionalProperties": false,
             "properties": {
@@ -768,6 +836,9 @@ artifact_types:
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 255
+              },
+              "not_run": {
+                "const": "branch-commits"
               }
             }
           },
@@ -820,6 +891,190 @@ artifact_types:
             "description": "One line of text: no control character, no U+2028 or U+2029, and no Cf character but U+200C and U+200D (emoji joiners).",
             "type": "string",
             "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\u00ad\u0600-\u0605\u061c\u06dd\u070f\u0890\u0891\u08e2\u180e\u200b\u200e\u200f\u2028-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\U000110bd\U000110cd\U00013430-\U0001343f\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0001\U000e0020-\U000e007f]*$"
+          },
+          "step_manifest": {
+            "title": "Step manifest, version 1",
+            "description": "The steps that qory runs in step containers before a workflow's session.",
+            "type": "object",
+            "required": [
+              "steps"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "steps": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 200,
+                "items": {
+                  "$ref": "#/$defs/manifest_step"
+                }
+              },
+              "put_back": {
+                "$ref": "#/$defs/manifest_put_back"
+              }
+            }
+          },
+          "manifest_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]{1,64}$"
+          },
+          "manifest_repository": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$",
+            "not": {
+              "pattern": "(^|/)\\.\\.?(/|$)"
+            }
+          },
+          "manifest_path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "pattern": "^[^/\\x00-\\x1f\\x7f\\\\][^\\x00-\\x1f\\x7f\\\\]*$",
+            "not": {
+              "anyOf": [
+                {
+                  "pattern": "(^|/)\\.\\.?(/|$)"
+                },
+                {
+                  "pattern": "/$"
+                }
+              ]
+            }
+          },
+          "manifest_commit": {
+            "type": "string",
+            "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+          },
+          "manifest_place": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "repository": {
+                "$ref": "#/$defs/manifest_repository"
+              },
+              "path": {
+                "$ref": "#/$defs/manifest_path"
+              }
+            }
+          },
+          "manifest_folder": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "repository": {
+                "$ref": "#/$defs/manifest_repository"
+              },
+              "path": {
+                "anyOf": [
+                  {
+                    "const": "."
+                  },
+                  {
+                    "$ref": "#/$defs/manifest_path"
+                  }
+                ]
+              }
+            }
+          },
+          "manifest_step": {
+            "type": "object",
+            "required": [
+              "id",
+              "command",
+              "result_file",
+              "minutes",
+              "read_only"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/manifest_id"
+              },
+              "repository": {
+                "$ref": "#/$defs/manifest_repository"
+              },
+              "command": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "result_file": {
+                "$ref": "#/$defs/manifest_path"
+              },
+              "minutes": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "read_only": {
+                "type": "array",
+                "maxItems": 1000,
+                "items": {
+                  "$ref": "#/$defs/manifest_place"
+                }
+              }
+            }
+          },
+          "manifest_put_back": {
+            "type": "object",
+            "required": [
+              "base",
+              "folders",
+              "keep",
+              "steps"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "base": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "commit"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "repository": {
+                      "$ref": "#/$defs/manifest_repository"
+                    },
+                    "commit": {
+                      "$ref": "#/$defs/manifest_commit"
+                    }
+                  }
+                }
+              },
+              "folders": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1000,
+                "items": {
+                  "$ref": "#/$defs/manifest_folder"
+                }
+              },
+              "keep": {
+                "type": "array",
+                "maxItems": 1000,
+                "items": {
+                  "$ref": "#/$defs/manifest_place"
+                }
+              },
+              "steps": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 200,
+                "items": {
+                  "$ref": "#/$defs/manifest_id"
+                }
+              }
+            }
           }
         }
       }
@@ -870,6 +1125,10 @@ artifact_types:
               "version": {
                 "type": "integer",
                 "minimum": 1
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
               }
             }
           },

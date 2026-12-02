@@ -40,6 +40,11 @@ module.exports = (lib) => {
   // byRun reports whether version, an entry of index.json, is a version that a run wrote.
   const byRun = (version) => !(isObject(version.writer) && version.writer.kind === 'person');
 
+  // changeEnded reports whether point, a criterion change, ended: a version of its output that
+  // counts, which a run wrote, has the id of its source as decision.
+  const changeEnded = (context, point) => context.counts(point.output).some((version) =>
+    version.decision === point.source && byRun(version));
+
   // rawVersion returns the text of the file of type in version number as stored, with its
   // line endings.
   function rawVersion(context, type, number) {
@@ -112,8 +117,8 @@ module.exports = (lib) => {
   // page writes the note: the label, a space, the wording, then a blank line before any note
   // of the member. With no edit, the wording is the proposal. With no item, the proposal is the
   // wording of a new criterion: the part before the first blank line, as the steps of a demo
-  // may follow it, and the label of an edit is "Add AC-5:" of an option titled so. A pick of
-  // another option has none.
+  // may follow it, and the label of an edit is "Add:", as with_wording/3 writes it, or
+  // "Add AC-5:" of an option titled so. A pick of another option has none.
   function wordingOf(question, paired) {
     const item = isObject(question.about) ? question.about.item : undefined;
     const change = proposed(question, paired);
@@ -122,11 +127,12 @@ module.exports = (lib) => {
     // shortcut: the label is matched in English, as Qory Apiary writes it today; a translated
     // label makes the proposal apply. Replace when the answer stores the wording in a separate
     // member.
-    let label = null;
-    if (item !== undefined) label = `Change ${item.toUpperCase()}: `;
-    else if (added) label = `Add ${added[1]}: `;
-    const edited = label && paired.note !== undefined && paired.note.startsWith(label)
-      ? paired.note.slice(label.length).split(PARTS)[0].trim() : '';
+    let labels = [];
+    if (item !== undefined) labels = [`Change ${item.toUpperCase()}: `];
+    else if (added) labels = ['Add: ', `Add ${added[1]}: `];
+    const label = paired.note === undefined ? undefined
+      : labels.find((one) => paired.note.startsWith(one));
+    const edited = label ? paired.note.slice(label.length).split(PARTS)[0].trim() : '';
     const proposal = change.proposal.replace(/\r\n?/g, '\n').trim();
     const wording = edited || (item === undefined ? proposal.split(PARTS)[0].trim() : proposal);
     return wording || undefined;
@@ -220,8 +226,7 @@ module.exports = (lib) => {
     };
     const changes = data.points.filter((one) => one.sort === 'criterion-change');
     for (const point of changes) {
-      if (context.counts(point.output).some((version) => version.decision === point.source &&
-        byRun(version))) continue;
+      if (changeEnded(context, point)) continue;
       const { id, quote, item, change } = point;
       group(point.source, point.output).points.push({ id, quote, item, change });
     }
@@ -380,26 +385,31 @@ module.exports = (lib) => {
       return { findings: [], last: `Checked nothing of ${file}: ${output} has no version to ` +
         'compare the draft with.' };
     }
+    const read = output === 'acceptance-criteria' ? jsonParts : markdownParts;
+    const before = read(rawVersion(context, output, number), `${output} version ${number}`);
+    const answer = answerOf(group, data, newestQuestions(context));
+    const known = new Set(before.items.map((item) => item.id));
+    // The id that the answer adds is free in the newest version, or no draft can give it: the
+    // session ends with a run_again point whose text is the line after the first. The check
+    // reads no draft, so the session runs it before it starts the writer. A newer answer of
+    // the member to the same question is another source, with another group, so the session
+    // pushes version number again, linked to decision: that ends this group, and the next
+    // round reads only the newer answer.
+    if (answer && answer.adds !== undefined && known.has(answer.adds)) {
+      return { findings: [`Push version ${number} again with --decision ${decision}: it has ` +
+        `${answer.adds}.\nThe new ${noun} that the answer adds has an id that the acceptance ` +
+        'criteria already use, so the run added no criterion.'],
+      last: `Checked nothing of ${file}.` };
+    }
     const real = lib.draftFile('check', context.root, path.join(context.root, file));
     const size = fs.statSync(real).size;
     if (size > MAX_BYTES) {
       return { findings: [`Cut ${file} to at most ${MAX_BYTES / 1024} KB.\n${file} has ` +
         `${size} bytes.`], last: `No part of ${file} was checked.` };
     }
-    const draftText = readFile(real, file);
-    const read = output === 'acceptance-criteria' ? jsonParts : markdownParts;
-    const before = read(rawVersion(context, output, number), `${output} version ${number}`);
-    const draft = read(draftText, file);
+    const draft = read(readFile(real, file), file);
     const marked = new Set(same);
-    const answer = answerOf(group, data, newestQuestions(context));
     const byItem = new Map();
-    const known = new Set(before.items.map((item) => item.id));
-    // The id that the answer adds is free in the newest version, or no draft can give it.
-    if (answer && answer.adds !== undefined && known.has(answer.adds)) {
-      return { findings: [`Push nothing for ${decision}: ${output} version ${number} has ` +
-        `${answer.adds}, the id it adds.\nA new ${noun} needs a free id, so a member answers ` +
-        'again.'], last: `Checked nothing of ${file}.` };
-    }
     const fresh = [];
     for (const point of group.points) {
       if (point.item === undefined || !known.has(point.item)) {
@@ -499,5 +509,5 @@ module.exports = (lib) => {
       draft.gaps.every((gap, place) => gapOk(gap, place));
   }
 
-  return { aboutPoint, criterionGroups, amended, FEEDBACK_OUTPUTS: ORDER };
+  return { aboutPoint, changeEnded, criterionGroups, amended, FEEDBACK_OUTPUTS: ORDER };
 };

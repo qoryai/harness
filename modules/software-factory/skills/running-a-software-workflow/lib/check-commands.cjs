@@ -15,6 +15,9 @@ const repositorySettings = require('./repository-settings.cjs');
 const { SCHEMAS } = require('./template.cjs');
 
 const FILE = 'check-commands.json';
+// The file of the change commands of a module, in the form of
+// schemas/change-commands.schema.json, which lib/change-commands.cjs reads with moduleRows.
+const CHANGE_FILE = 'change-commands.json';
 const KEY = 'check_commands';
 // The most bytes of one check-commands.json: a module has a few rows.
 const MAX_BYTES = 256 * 1024;
@@ -36,34 +39,36 @@ module.exports = (lib) => {
   const { Missing, cut, globs, moduleFolders, parseJson, plainLine, readFile, schema,
     short } = lib;
 
-  let loaded;
-  // rowSchema returns the schema of check-commands.json, read once.
-  const rowSchema = () => {
-    if (!loaded) loaded = schema.load(SCHEMAS, 'check-commands');
-    return loaded;
+  const loaded = new Map();
+  // rowSchema returns the schema of the file base, check-commands.json or
+  // change-commands.json, read once.
+  const rowSchema = (base = FILE) => {
+    if (!loaded.has(base)) loaded.set(base, schema.load(SCHEMAS, base.replace(/\.json$/, '')));
+    return loaded.get(base);
   };
   // kinds returns the kinds of a row, in the order of the schema, which the verb prints.
   const kinds = () => rowSchema().schema.items.properties.kind.enum;
 
-  // fitted returns make(label), where label is the path of the file of the module name, with
-  // name cut so that the first line of the text keeps at most LINE characters. A line that is
-  // longer for another reason keeps a name of 4 characters at least.
-  function fitted(name, make) {
-    const label = (shown) => `modules/${shown}/${FILE}`;
+  // fitted returns make(label), where label is the path of the file base of the module name,
+  // with name cut so that the first line of the text keeps at most LINE characters. A line
+  // that is longer for another reason keeps a name of 4 characters at least.
+  function fitted(name, make, base = FILE) {
+    const label = (shown) => `modules/${shown}/${base}`;
     const whole = make(label(name));
     const over = [...whole.split('\n')[0]].length - LINE;
     return over > 0 ? make(label(cut(name, Math.max(4, [...name].length - over)))) : whole;
   }
 
-  // moduleRows returns { name, rows } of each module with a check-commands.json, in the order
-  // of moduleFolders. A file that is no regular file, has more than MAX_BYTES or breaks the
-  // schema exits 3, with each finding of the schema.
-  function moduleRows(plugin) {
+  // moduleRows returns { name, rows } of each module with a file base, check-commands.json
+  // or change-commands.json, in the order of moduleFolders. A file that is no regular file,
+  // has more than MAX_BYTES or breaks the schema of base exits 3, with each finding of the
+  // schema.
+  function moduleRows(plugin, base = FILE) {
     const found = [];
     for (const { name, folder } of moduleFolders(plugin)) {
-      const file = path.join(folder, FILE);
-      const label = `modules/${name}/${FILE}`;
-      const fail = (make, more) => new Missing(fitted(name, make), more);
+      const file = path.join(folder, base);
+      const label = `modules/${name}/${base}`;
+      const fail = (make, more) => new Missing(fitted(name, make, base), more);
       let stat;
       try {
         stat = fs.statSync(file);
@@ -84,11 +89,11 @@ module.exports = (lib) => {
       // findings of each label, so that the schema checks data once per label.
       const byLabel = new Map();
       const errorsOf = (shown) => {
-        if (!byLabel.has(shown)) byLabel.set(shown, schema.errors(rowSchema(), data, shown));
+        if (!byLabel.has(shown)) byLabel.set(shown, schema.errors(rowSchema(base), data, shown));
         return byLabel.get(shown);
       };
       const errors = errorsOf(label).map((text, at) => {
-        const fit = fitted(name, (shown) => errorsOf(shown)[at]);
+        const fit = fitted(name, (shown) => errorsOf(shown)[at], base);
         if (fit === text) return fit;
         const [first, ...more] = fit.split('\n');
         return [first, `The file is ${label}.`, ...more].join('\n');
@@ -348,7 +353,8 @@ module.exports = (lib) => {
 
   return {
     offeredCommands, lineText, moduleSource, checkoutFiles, sharedFile, placeholders, testsRule,
-    testFiles, COMMAND_COLUMNS, oneRowStop, PLACEHOLDER,
+    testFiles, COMMAND_COLUMNS, oneRowStop, PLACEHOLDER, moduleRows, applies, listed,
+    CHANGE_FILE,
     // The kinds whose row may have Test files, and the kinds whose command may have a
     // placeholder, each in words with a verb, as kindWords returns them.
     testKinds: (verb) => kindWords([...BY_TESTS, ...MAY_TEST], verb),

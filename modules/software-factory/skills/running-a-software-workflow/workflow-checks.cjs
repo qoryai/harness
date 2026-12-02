@@ -46,7 +46,12 @@
 // the files that git tracks in the working folder, which the verb notes --tree of core reads.
 //
 // The verb commands prints the check commands that the composed modules offer for the checkout,
-// which plan-the-build gives the code explorer and the build planner.
+// which plan-the-build gives the code explorer and the build planner. The verb command runs a
+// change command that a module offers, such as the one that adds a package, for the developer
+// and the debugger (verbs/command.cjs).
+//
+// With the verb built, a review session of Build checks whether the last implement-changes
+// session of the run built nothing, and then records changes-requested with one point.
 'use strict';
 
 const fs = require('node:fs');
@@ -58,12 +63,15 @@ const secrets = require('./lib/secrets.cjs');
 // The Blocked: lines that this skill lists by their start:
 // running-a-software-workflow (SKILL.md:34: "starts with `needs a change to criterion`"),
 // and the stop of the agents of a build step that the last line matches:
-// workflow-implement-changes (SKILL.md:272: "reports `Blocked: needs a change to the build plan").
+// workflow-implement-changes (SKILL.md:290: "reports `Blocked: needs a change to the build plan"),
+// and the stop of the writer of the fix of a screen change that no demo criterion covers
+// (checking-acceptance, "Blocking in this area"), which is the line of verbs/screens.cjs.
 const STOPS = [
   /^needs a change to criterion (?:ac-\d+|`ac-\d+`)(?![\w`-])/,
   /^needs a new criterion\b/,
   /^needs a change to the spec\b/,
   /^needs a change to the build plan: \S/,
+  /^needs a demo criterion for a screen change: \S/,
 ];
 
 // The types of Build and Verify, each in types/<type>.cjs.
@@ -121,9 +129,10 @@ function workflowChecks(core) {
   // above plugin, the plugin folder of the verb, or none, as lib/run-lists.cjs reads the lists
   // of the run from that home. It binds nothing without both, and a read of the lists then
   // throws. withIo binds io.env for fn, a function that takes io first: each entry point that
-  // can read the lists, the verbs, the end check, the ledger and the preflight, starts with it;
-  // the checks of the types, the fill of a lock and the lister of the files bind the env that
-  // they take.
+  // can read the lists, the verbs, the end check, the reader of inputs.json, the ledger and the
+  // preflight, starts with it. The checks of the types bind the env of their context, each
+  // function of a lock binds the io.env of the io among its arguments (ioOf), and the lister of
+  // the files binds the env that it takes.
   const bind = (env, plugin) => {
     if (env !== null && typeof env === 'object' && typeof plugin === 'string') {
       runLists.bindHome(env, core.pluginHome(plugin));
@@ -143,17 +152,24 @@ function workflowChecks(core) {
     }
     return copy;
   };
-  // A check of a type binds the env of its context, the io.env of the verb that checks. The
-  // fill of a lock binds the io.env of lock, with which it reads the build plan of the draft.
+  // ioOf returns the io of a verb among args, the arguments of a function of a lock: an
+  // argument with env and plugin, or the member io of one, as writable takes it; else null.
+  const ioOf = (args) => args.map((one) => (one && one.io) || one).find((one) => one !== null &&
+    typeof one === 'object' && one.env !== null && typeof one.env === 'object' &&
+    typeof one.plugin === 'string') || null;
+  // A check of a type binds the env of its context, the io.env of the verb that checks. Each
+  // function of a lock that takes the io of a verb, such as fill, record, verify, gate and
+  // source, binds its io.env, with which it reads the build plan and the inputs of the run.
   const withContext = (def) => {
     const copy = wrapped(def, ['check'], (check) => (run, files) => {
       bind(run.context.env, run.context.plugin);
       return check(run, files);
     });
-    if (def.lock && typeof def.lock.fill === 'function') {
-      copy.lock = wrapped(def.lock, ['fill'], (fill) => (data, folder, io) => {
+    if (def.lock) {
+      copy.lock = wrapped(def.lock, Object.keys(def.lock), (hook) => (...args) => {
+        const io = ioOf(args);
         if (io) bind(io.env, io.plugin);
-        return fill(data, folder, io);
+        return hook(...args);
       });
     }
     return copy;
@@ -166,8 +182,8 @@ function workflowChecks(core) {
     ...require('./verbs/demo.cjs')(lib), ...require('./verbs/film.cjs')(lib),
     ...require('./verbs/changes.cjs')(lib), ...require('./verbs/files.cjs')(lib),
     ...require('./verbs/feedback.cjs')(lib), ...require('./verbs/screens.cjs')(lib),
-    ...require('./verbs/revert-attempt.cjs')(lib),
-    ...require('./verbs/commands.cjs')(lib),
+    ...require('./verbs/revert-attempt.cjs')(lib), ...require('./verbs/built.cjs')(lib),
+    ...require('./verbs/commands.cjs')(lib), ...require('./verbs/command.cjs')(lib),
   };
   const ledger = require('./lib/ledger.cjs')(lib);
   const trackedFiles = require('./lib/tracked-files.cjs')(lib);
@@ -189,7 +205,8 @@ function workflowChecks(core) {
       ...BUILD_AND_VERIFY.map((type) => require(`./types/${type}.cjs`)(lib)),
       feedback.type,
     ].map(withContext),
-    stops: STOPS,
+    // The line of a criterion also has the finding of the fast track.
+    stops: [blocked.stop(STOPS[0]), ...STOPS.slice(1)],
     finding_kinds: FINDING_KINDS,
     // The rules of the ledger, which the verbs step and resume of core call with io first, but
     // check, which takes the rows.
@@ -208,6 +225,9 @@ function workflowChecks(core) {
     // qory.key_shapes that cannot be used, since then no scan for keys can run. With that
     // finding, the check of the changes outside a commit does not run: it shows their paths
     // only with the key shapes of the deployment.
+    // The reader of inputs.json of the harness home, which runId of core calls first: for a
+    // file that the reader of the run's lists cannot read, every verb prints its lines.
+    inputs: withIo((io) => runLists.homeProblem(io.env)),
     end: withIo((io) => {
       const keys = keyShapesEnd(io);
       return [...(keys.length ? [] : uncommitted(io)), ...blocked.end(io), ...keys];

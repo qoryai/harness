@@ -1,0 +1,127 @@
+// The rule for a checkout that can have Build's commits. In a later round of a workflow that
+// branch-commits.json in this skill's folder lists, the checkout starts on the commits of
+// Build, so a check that runs there runs code of the change before the lock exists. Under the
+// rule, run targeted, run lint, run types, run build, run locked and probe run nothing off the
+// base, nor do preflight, demo run and film, which start the serve command of the plan, and
+// lock takes each new check with "not_run": "branch-commits" in place of failed_with: its first
+// run is in Verify.
+//
+// The rule reads only $QORY_HARNESS_HOME/inputs.json (lib/start.cjs, homeQory), never git:
+// - qory.workflow.name, the workflow of the session. The rule applies when the name is on the
+//   list, and when qory.workflow has no name. With no qory.workflow, and outside a session
+//   with that file, it does not apply.
+// - qory.branch_base.commit, the commit where the work branch was cut from the target's
+//   history, and qory.start_commits, the commit of each checkout at the start of the session.
+// The session is on the base when its checkout's entry of start_commits, the one entry whose
+// real path is the real path of the working folder, has the commit of branch_base. Anything
+// else is off the base: no branch_base, no entry or two, or a value of the wrong kind. A run
+// with no work branch, whose start_commits is [] and which has no branch_base, has no
+// commits of Build, so the rule does not apply to it.
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+const { isMap } = require('./repository-settings.cjs');
+const { FULL } = require('./start.cjs');
+
+// The workflows that the rule covers.
+const WORKFLOWS = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'branch-commits.json'),
+  'utf8'));
+
+// The value of not_run of a check that the rule kept from running.
+const NOT_RUN = 'branch-commits';
+
+// real returns the real path of file, or null when it does not exist.
+function real(file) {
+  try {
+    return fs.realpathSync(file);
+  } catch {
+    return null;
+  }
+}
+
+// applies reports whether the rule covers the session of qory, the member qory of inputs.json.
+function applies(qory) {
+  // The session of a qory that writes no qory.workflow: the rule does not apply. Return true
+  // here to make an absent member mean that it applies.
+  if (qory.workflow === undefined) return false;
+  const name = isMap(qory.workflow) ? qory.workflow.name : undefined;
+  return typeof name !== 'string' || WORKFLOWS.includes(name);
+}
+
+// stateOf returns null when the rule does not apply to qory, as homeQory returns it, else
+// { onBase, start, base, named }: start is the commit of the entry of start_commits for the
+// working folder cwd, and base the commit of branch_base, each null when it is missing or
+// malformed, and named is true when qory.workflow has a name, which the list has.
+// shortcut: the entry is found by the working folder, with no call of git, so a call from a
+// folder below the top of the checkout is off the base; replace it when inputs.json marks the
+// entry of the run's repository.
+function stateOf(qory, cwd) {
+  if (qory === null || !applies(qory)) return null;
+  if (Array.isArray(qory.start_commits) && !qory.start_commits.length &&
+    qory.branch_base === undefined) return null;
+  const full = (commit) => (typeof commit === 'string' && FULL.test(commit) ? commit : null);
+  const base = isMap(qory.branch_base) ? full(qory.branch_base.commit) : null;
+  const top = real(cwd);
+  const entries = top !== null && Array.isArray(qory.start_commits)
+    ? qory.start_commits.filter((one) => isMap(one) && typeof one.path === 'string' &&
+      path.isAbsolute(one.path) && real(one.path) === top) : [];
+  const commits = [...new Set(entries.map((one) => one.commit))];
+  const start = commits.length === 1 ? full(commits[0]) : null;
+  return { onBase: base !== null && start === base, start, base,
+    named: isMap(qory.workflow) && typeof qory.workflow.name === 'string' };
+}
+
+// cause returns the line on the commits of state, off the base.
+const cause = (state) => {
+  const at = (commit) => (commit ? commit.slice(0, 12) : 'unknown');
+  return `The start commit is ${at(state.start)}, and the commit where the work branch was cut ` +
+    `is ${at(state.base)}: the checkout can have Build's commits.`;
+};
+
+// The fix of each verb that stops off the base.
+const WRITE = 'Write each check with "not_run": "branch-commits", and run none: Verify runs ' +
+  'each check first.';
+const FIXES = {
+  'run targeted': WRITE,
+  probe: WRITE,
+  'run locked': 'Run no check on this checkout: Verify runs the locked checks first.',
+  ...Object.fromEntries(['lint', 'types', 'build'].map((kind) => [`run ${kind}`,
+    `Run no ${kind} on this checkout: Verify runs the locked checks first.`])),
+  ...Object.fromEntries(['preflight', 'demo run', 'film', 'film pages'].map((verb) => [verb,
+    `Run no ${verb} on this checkout: Verify runs the locked checks first.`])),
+};
+
+// UNNAMED returns the fix of verb in Verify, whose inputs.json has qory.step_results, when the
+// rule applies only because qory.workflow has no name: a qory that writes the name of the
+// workflow takes Verify out of the rule.
+const UNNAMED = (verb) => 'Run Verify on a qory that sets qory.workflow.name: the rule for ' +
+  `Build's commits stops ${verb}.`;
+
+module.exports = (lib) => {
+  const { Missing } = lib;
+  const starts = require('./start.cjs')(lib);
+
+  // branchState returns the state of stateOf for the session of io, with the inputs.json of
+  // the harness home read for verb.
+  const branchState = (io, verb) => stateOf(starts.homeQory(io, verb), io.cwd);
+
+  // stopOff throws the Missing of verb, a key of FIXES, when the rule applies to the session
+  // of io and the session is off the base. A session whose inputs.json has
+  // qory.step_results under a workflow with no name gets UNNAMED, with verb in it: film,
+  // preflight, demo run and each kind of run reach the stop there, since such a session is
+  // no review session.
+  function stopOff(io, verb) {
+    const qory = starts.homeQory(io, verb);
+    const state = stateOf(qory, io.cwd);
+    if (!state || state.onBase) return;
+    const fix = !state.named && qory.step_results !== undefined ? UNNAMED(verb)
+      : FIXES[verb];
+    throw new Missing(fix, [cause(state)]);
+  }
+
+  return { branchState, stopOff, branchCause: cause, NOT_RUN };
+};
+
+module.exports.WORKFLOWS = WORKFLOWS;

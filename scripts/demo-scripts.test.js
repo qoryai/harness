@@ -22,6 +22,7 @@ const MODULES = path.join(__dirname, '../modules');
 const CORE = path.join(MODULES, 'core');
 const { main } = require(path.join(CORE, 'skills/running-a-workflow/checks.cjs'));
 const { watch } = require('./first-line.js');
+const homes = require('./composed-home.js');
 
 const SCENARIOS = fs.readFileSync(path.join(MODULES, 'software-factory/testdata/demo-scenarios.md'),
   'utf8');
@@ -38,6 +39,8 @@ const ONE_SCENARIO = SCENARIOS.replace(/### scenario-2[\s\S]*$/,
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'demo-scripts-test-')));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+// OUTSIDE is the plugin folder of a harness home with no inputs.json: a session outside a run.
+const OUTSIDE = homes.compose(path.join(tmp, 'outside-home'));
 
 let folders = 0;
 const fresh = () => {
@@ -85,9 +88,9 @@ function pushScript(root, name, text) {
   fs.copyFileSync(path.join(side, '.demo', `${name}.json`), path.join(dir, `${name}.json`));
 }
 
-// call runs the checks script on root with the plugin folder plugin: main of this repository,
-// or the main that deps gives.
-function call(root, argv, plugin = CORE, { main: run = main, ...deps } = {}) {
+// call runs the checks script on root with the plugin folder plugin, by default OUTSIDE: main
+// of this repository, or the main that deps gives.
+function call(root, argv, plugin = OUTSIDE, { main: run = main, ...deps } = {}) {
   let out = '';
   let err = '';
   const first = watch();
@@ -142,6 +145,190 @@ test('demo check lists the scenarios that have no demo script', () => {
   assert.deepEqual(
     call(artifacts(SCENARIOS, ['scenario-1', 'scenario-2']), ['demo', 'check']).lines,
     ['No demo script to write: each scenario has one.']);
+});
+
+test('demo check in a run reads the App address of the build plan only with --inputs', () => {
+  // Catches: a demo check in a run that compares the sign-in with the App address of a build
+  // plan in the artifact folder of the session, which a member of the run can write.
+  const root = artifacts(SCENARIOS, ['scenario-2']);
+  // A read of pulled versions takes only a file that index.json lists, as the run API does.
+  const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+  for (const one of index.artifacts.find((entry) => entry.type === 'demo-scenarios').versions) {
+    one.files = [{ filename: 'demo-scenarios.md' }];
+  }
+  fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
+  const home = fs.mkdtempSync(path.join(tmp, 'run-home-'));
+  const plugin = homes.runHome(home, { start_artifacts: root });
+  // In a run the verb pulls the demo scenarios first; the pull of this run prints root.
+  const got = call(root, ['demo', 'check'], plugin, pulls(root).deps);
+  assert.equal(got.status, 3, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), ['Give --inputs $QORY_HARNESS_HOME/inputs.json to ' +
+    'read the build plan the run started with.', '  In a run, the build plan comes from ' +
+    'qory.start_artifacts only, so no other folder counts.']);
+  const given = call(root, ['demo', 'check', '--inputs', path.join(home, 'inputs.json')], plugin,
+    pulls(root).deps);
+  assert.deepEqual(given.lines,
+    ['Write the demo script of scenario-1, from version 1 of the demo scenarios.'], given.out);
+});
+
+// THREE is the demo scenarios with scenario-3 added, a copy of scenario-2.
+const THREE = `${SCENARIOS}\n${SCENARIOS.slice(SCENARIOS.indexOf('### scenario-2:'))
+  .replace('scenario-2: Read the closed day', 'scenario-3: Read the closed day again')}`;
+
+// proposed returns a folder with the approved version 1 of the demo scenarios, and version 2,
+// THREE, which a run stored with fields. With criteria, the fields of version 2 of the
+// acceptance criteria, index.json lists the approved criteria version 1 and that version 2.
+function proposed(fields = {}, criteria = null, approve = true) {
+  const root = artifacts();
+  const dir = path.join(root, 'demo-scenarios/main/v2');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'demo-scenarios.md'), THREE);
+  const scenarios = listing('demo-scenarios', 'main', 2,
+    { approved_version: approve ? 'av_demo-scenarios_main_1' : null });
+  Object.assign(scenarios.versions[0], fields);
+  // A read of pulled versions takes only a file that index.json lists.
+  for (const one of scenarios.versions) one.files = [{ filename: 'demo-scenarios.md' }];
+  const list = [scenarios];
+  if (criteria) {
+    const entry = listing('acceptance-criteria', 'main', 2,
+      { approved_version: 'av_acceptance-criteria_main_1' });
+    Object.assign(entry.versions[0], criteria);
+    list.push(entry);
+  }
+  fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify({ artifacts: list }));
+  return root;
+}
+
+const ANSWER = { decision: 'an_1', decision_at: AT };
+// each returns the lines of demo check that lists ids, from version number of the scenarios.
+const each = (number, ...ids) => [`Write the demo script of ${ids.join(', ')}, from version ` +
+  `${number} of the demo scenarios.`];
+
+test('demo check and demo write read only the demo scenarios that a person accepted', () => {
+  // Build proposed scenario-3 before any person answered: version 2 has no link.
+  const bare = proposed();
+  assert.deepEqual(call(bare, ['demo', 'check']).lines, each(1, 'scenario-1', 'scenario-2'));
+  const written = call(bare, ['demo', 'write', 'scenario-3']);
+  assert.equal(written.status, 1, written.out);
+  assert.deepEqual(written.lines, ['Write a script for a scenario of the approved demo ' +
+    'scenarios.', '  scenario-3 is not one of them, or it is removed.', 'Wrote no demo script.']);
+  assert.equal(fs.existsSync(path.join(bare, '.demo', 'scenario-3.json')), false);
+  // A link to a note that no criteria version has, or to one whose kind is not a person's
+  // note, counts for nothing.
+  assert.deepEqual(call(proposed(ANSWER), ['demo', 'check']).lines,
+    each(1, 'scenario-1', 'scenario-2'));
+  assert.deepEqual(call(proposed(ANSWER, { decision: 'an_2', decision_at: AT }),
+    ['demo', 'check']).lines, each(1, 'scenario-1', 'scenario-2'));
+  const kind = { decision: 'xx_1', decision_at: AT };
+  assert.deepEqual(call(proposed(kind, kind), ['demo', 'check']).lines,
+    each(1, 'scenario-1', 'scenario-2'));
+  // The criteria version of the same answer passed: version 2 is read.
+  assert.deepEqual(call(proposed(ANSWER, ANSWER), ['demo', 'check']).lines,
+    each(2, 'scenario-1', 'scenario-2', 'scenario-3'));
+  // With no approved version and no link, there is no scenario to script.
+  assert.deepEqual(call(proposed({}, null, false), ['demo', 'check']).lines,
+    ['No demo script to write: the approved demo scenarios have no scenario.']);
+});
+
+// RUN is the plugin folder of a home in a run: its inputs.json has qory.run_id, and a start
+// folder of "", so that demo check reads no build plan of the start.
+const RUN = homes.runHome(path.join(tmp, 'pulls-home'));
+// CHECK is demo check with the input file of that home, which a verb needs in a run.
+const CHECK = ['demo', 'check', '--inputs', path.join(tmp, 'pulls-home', 'inputs.json')];
+
+// pulls returns the call dependencies of a run whose `qory artifact pull` prints root, and the
+// list of the arguments of each call. With status, each pull exits with it. The run is that
+// of the home of RUN; no QORY_RUN_ID is set, because the verbs do not read it.
+function pulls(root, status = 0) {
+  const calls = [];
+  return { calls, deps: { env: { ...process.env },
+    spawn: (program, args) => {
+      calls.push(args.join(' '));
+      return { status, stdout: `${root}\n`, stderr: '' };
+    } } };
+}
+
+test('demo check in a run pulls the index and the accepted version before it reads them', () => {
+  const linked = proposed(ANSWER, ANSWER);
+  const run = pulls(linked);
+  assert.deepEqual(call(linked, CHECK, RUN, run.deps).lines,
+    each(2, 'scenario-1', 'scenario-2', 'scenario-3'));
+  assert.deepEqual(run.calls, ['artifact pull demo-scenarios',
+    'artifact pull demo-scenarios --version 2']);
+  // The approved version is pulled when the newest version does not count.
+  const bare = proposed();
+  const older = pulls(bare);
+  assert.deepEqual(call(bare, CHECK, RUN, older.deps).lines,
+    each(1, 'scenario-1', 'scenario-2'));
+  assert.deepEqual(older.calls, ['artifact pull demo-scenarios',
+    'artifact pull demo-scenarios --version 1']);
+  // In a run, only a file that index.json lists is read, so a file that an agent wrote in the
+  // folder of a version counts for nothing. Outside a run, the folder is the store.
+  const unlisted = proposed();
+  const index = JSON.parse(fs.readFileSync(path.join(unlisted, 'index.json'), 'utf8'));
+  for (const one of index.artifacts[0].versions) one.files = [];
+  fs.writeFileSync(path.join(unlisted, 'index.json'), JSON.stringify(index));
+  assert.deepEqual(call(unlisted, ['demo', 'check']).lines, each(1, 'scenario-1', 'scenario-2'));
+  const lacked = call(unlisted, CHECK, RUN, pulls(unlisted).deps);
+  assert.equal(lacked.status, 3, lacked.out);
+  assert.equal((lacked.out + lacked.err).split('\n')[0],
+    'Run `qory artifact pull demo-scenarios --version 1`, then run the verb again.');
+  // A store that lacks the lock before the linked criteria version gets the pull of that lock.
+  const unlocked = proposed(ANSWER, ANSWER);
+  const locked = JSON.parse(fs.readFileSync(path.join(unlocked, 'index.json'), 'utf8'));
+  locked.artifacts.push(listing('acceptance-lock', 'main', 1));
+  locked.artifacts.at(-1).versions[0].at = '2026-11-15T08:00:00Z';
+  fs.writeFileSync(path.join(unlocked, 'index.json'), JSON.stringify(locked));
+  const unread = call(unlocked, ['demo', 'check']);
+  assert.equal(unread.status, 3, unread.out);
+  assert.equal((unread.out + unread.err).split('\n')[0],
+    'Run `qory artifact pull acceptance-lock --version 1`, then run the verb again.');
+  // A work item with no demo scenarios has nothing to script, and one pull.
+  const none = fresh();
+  fs.writeFileSync(path.join(none, 'index.json'), JSON.stringify({ artifacts: [] }));
+  const empty = pulls(none);
+  assert.deepEqual(call(none, CHECK, RUN, empty.deps).lines,
+    ['No demo script to write: the approved demo scenarios have no scenario.']);
+  assert.deepEqual(empty.calls, ['artifact pull demo-scenarios']);
+  // A pull that fails exits 3, and no scenario is read.
+  const failed = call(bare, CHECK, RUN, pulls(bare, 1).deps);
+  assert.equal(failed.status, 3, failed.out);
+  assert.equal((failed.out + failed.err).split('\n')[0],
+    'Run `qory artifact pull demo-scenarios`, then run the verb again.');
+});
+
+test('demo write records the hash of index.json, and the push check takes the script', () => {
+  // One fixture has both: index.json lists the SHA-256 of the file of the approved version 1,
+  // as the run API does, and demo write hashes the file that it read. Version 2, with no
+  // link, renames scenario-1.
+  const root = proposed();
+  const renamed = THREE.replace('scenario-1: Read the new hours', 'scenario-1: Read the hours');
+  fs.writeFileSync(path.join(root, 'demo-scenarios/main/v2/demo-scenarios.md'), renamed);
+  const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+  const listedHash = crypto.createHash('sha256').update(SCENARIOS).digest('hex');
+  index.artifacts[0].versions.find((one) => one.number === 1).files[0].sha256 = listedHash;
+  fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
+  actions(root, 'scenario-1', ONE);
+  assert.equal(call(root, ['demo', 'write', 'scenario-1']).status, 0);
+  const file = path.join(root, '.demo/scenario-1.json');
+  const script = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.deepEqual(script.source, { version: 1, sha256: listedHash });
+  // The push store has index.json and the newest version only.
+  const store = fresh();
+  fs.copyFileSync(path.join(root, 'index.json'), path.join(store, 'index.json'));
+  fs.cpSync(path.join(root, 'demo-scenarios/main/v2'),
+    path.join(store, 'demo-scenarios/main/v2'), { recursive: true });
+  const push = (name) => call(store, ['push', 'demo-script', name], CORE,
+    { cwd: store, artifacts: [] });
+  const passed = push(file);
+  assert.equal(passed.status, 0, passed.out + passed.err);
+  // The same script with no hash is compared with version 2, and fails on the title.
+  const bare = path.join(fresh(), 'scenario-1.json');
+  fs.writeFileSync(bare, JSON.stringify({ ...script, source: { version: 1 } }));
+  const failed = push(bare);
+  assert.equal(failed.status, 1, failed.out + failed.err);
+  assert.match(failed.out + failed.err,
+    /Set \/title of scenario-1\.json to the title of scenario-1\./);
 });
 
 test('demo check fails with the fix when a scenario exists and no module ships scripting-demos',
@@ -353,13 +540,20 @@ test('demo check in a composed harness with one scenario: the exit follows brows
   });
 
 test('demo check reads no folder beside a plugin folder that is no module of the home', () => {
-  const root = fresh();
+  // The plugin folder is in a home that qory composed with no inputs.json, outside a run: a
+  // checks.cjs in no home is no proof of a session outside a run. running-a-workflow is a real
+  // folder with a link to each entry of its source, as qory places a skill with a reference,
+  // so the walk to the home starts from the plugin folder.
+  const root = fs.mkdtempSync(path.join(tmp, 'beside-home-'));
+  homes.compose(root);
   const plugin = path.join(root, 'plugin');
-  fs.mkdirSync(path.join(plugin, 'skills'), { recursive: true });
-  for (const [module, skill] of [['core', 'running-a-workflow'],
-    ['software-factory', 'running-a-software-workflow']]) {
-    fs.symlinkSync(path.join(MODULES, module, 'skills', skill), path.join(plugin, 'skills', skill));
+  const core = path.join(MODULES, 'core', 'skills', 'running-a-workflow');
+  fs.mkdirSync(path.join(plugin, 'skills', 'running-a-workflow'), { recursive: true });
+  for (const entry of fs.readdirSync(core)) {
+    fs.symlinkSync(path.join(core, entry), path.join(plugin, 'skills/running-a-workflow', entry));
   }
+  fs.symlinkSync(path.join(MODULES, 'software-factory', 'skills', 'running-a-software-workflow'),
+    path.join(plugin, 'skills', 'running-a-software-workflow'));
   fs.mkdirSync(path.join(root, 'other/skills/scripting-demos'), { recursive: true });
   fs.writeFileSync(path.join(root, 'other/skills/scripting-demos/SKILL.md'), 'x\n');
   const check = () => call(artifacts(ONE_SCENARIO), ['demo', 'check'], plugin);
@@ -394,7 +588,10 @@ test('demo write builds the title, the expected results and the evidence from th
     'steps']);
   assert.equal(script.title, 'Read the new hours');
   assert.equal(script.evidence, 'pictures');
-  assert.deepEqual(script.source, { version: 1 });
+  // The hash is the one of the bytes of the scenarios file that demo write read.
+  assert.deepEqual(script.source, { version: 1, sha256: crypto.createHash('sha256')
+    .update(fs.readFileSync(path.join(root, 'demo-scenarios/main/v1/demo-scenarios.md')))
+    .digest('hex') });
   assert.deepEqual(script.setup, SIGN_IN);
   assert.deepEqual(script.steps.map((one) => [one.step, one.title, one.expected]), [
     [1, 'Open the saved reply for delayed orders.',
@@ -406,6 +603,20 @@ test('demo write builds the title, the expected results and the evidence from th
   // The demo-script check of a push accepts the script, a title and an expected result included.
   const checked = call(root, ['check', 'demo-script', path.join(root, '.demo/scenario-1.json')]);
   assert.equal(checked.status, 0, checked.out);
+});
+
+test('demo write hashes the bytes of a scenarios file with CRLF line ends', () => {
+  // index.json lists the hash of the bytes of a file, so the read text, with LF line ends,
+  // gives another hash.
+  const crlf = SCENARIOS.replace(/\n/g, '\r\n');
+  const root = artifacts(crlf);
+  actions(root, 'scenario-1', ONE);
+  assert.equal(call(root, ['demo', 'write', 'scenario-1']).status, 0);
+  const script = JSON.parse(fs.readFileSync(path.join(root, '.demo/scenario-1.json'), 'utf8'));
+  const hash = (text) => crypto.createHash('sha256').update(text).digest('hex');
+  assert.equal(script.source.sha256, hash(crlf));
+  assert.notEqual(hash(crlf), hash(SCENARIOS));
+  assert.equal(script.title, 'Read the new hours');
 });
 
 test('demo write types no title: a title in the actions file is a fault', () => {
@@ -594,7 +805,8 @@ test('the report of browser-demo-author follows the shape of its Expected output
     const file = path.join(root, '.reports', 'browser-demo-author-1.md');
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, text);
-    return call(root, ['report', 'browser-demo-author', file], plugin);
+    return call(root, ['report', 'browser-demo-author', file],
+      homes.pluginAt(path.join(tmp, 'report-home'), plugin));
   };
   const body = (blocked) => `What you read:\n- src/views/replies.html\n\nFiles:\n- ` +
     `${path.join(root, '.demo/scenario-1.actions.json')}\n\nTargets:\n- 1: text=Delayed order, ` +
@@ -1021,7 +1233,7 @@ test('demo run exits 3 with the fix when the machine has no browser', () => {
   plan(root, 'http://localhost:3000');
   const git = fs.mkdtempSync(path.join(tmp, 'git-'));
   execFileSync('git', ['init', '-q'], { cwd: git });
-  const none = call(root, ['demo', 'run', 'scenario-1'], CORE, { cwd: git,
+  const none = call(root, ['demo', 'run', 'scenario-1'], OUTSIDE, { cwd: git,
     preflight: { browsers: [] } });
   assert.equal(none.status, 3, none.out);
   assert.equal(none.lines[0], 'Add a browser to the dev container, then run preflight again.');
@@ -1049,19 +1261,19 @@ test('demo run: no serve row, an app that does not start, and a browser that fai
   const root = drafted();
   plan(root, 'http://127.0.0.1:9', null);
   const deps = { cwd: here.dir, preflight: { browsers: [process.execPath], startMs: 1500 } };
-  const none = call(root, ['demo', 'run', 'scenario-1'], CORE, deps);
+  const none = call(root, ['demo', 'run', 'scenario-1'], OUTSIDE, deps);
   assert.equal(none.status, 3, none.out);
   assert.equal(none.lines[0], 'Add a serve row with a command to ## Commands of the build plan, ' +
     'then plan the build again.');
   const down = drafted();
   plan(down, 'http://127.0.0.1:9', 'node app/missing.cjs');
-  const stopped = call(down, ['demo', 'run', 'scenario-1'], CORE, deps);
+  const stopped = call(down, ['demo', 'run', 'scenario-1'], OUTSIDE, deps);
   assert.equal(stopped.status, 3, stopped.out);
   assert.match(stopped.lines[0],
     /^Make "node app\/missing\.cjs" start the app in the dev container, /);
   const up = drafted();
   plan(up, `http://127.0.0.1:${here.port}/`);
-  const started = call(up, ['demo', 'run', 'scenario-1'], CORE, { ...deps,
+  const started = call(up, ['demo', 'run', 'scenario-1'], OUTSIDE, { ...deps,
     env: { ...process.env, APP_PORT: String(here.port) } });
   assert.equal(started.status, 3, started.out);
   assert.equal(started.lines[0], 'End the run: the browser did not finish the script.');

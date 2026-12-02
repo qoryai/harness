@@ -20,6 +20,10 @@ const PUSH = path.join(MODULES,
   'software-factory/skills/running-a-software-workflow/workflow-checks.cjs');
 const { main } = require(SCRIPT);
 const { watch, CHILD } = require('./first-line.js');
+const { shSpawn } = require('./sh-fakes.js');
+const composed = require('./composed-home.js');
+const { pluginHome } = require(path.join(MODULES,
+  'core/skills/running-a-workflow/lib/plugin.cjs'));
 
 const FULL = 'Start no new step: the ledger has 100 rows, its limit. End the session with escalate.';
 const LIMIT = 'The build is at its limit of 100 build steps, so another round stops at once, and';
@@ -41,6 +45,13 @@ const LONG = `fix:${'a'.repeat(40)}`;
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-test-')));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+// viaSh starts each fake qory in tmp through /bin/sh, for each call of the checks script.
+const viaSh = shSpawn(tmp);
+// PLUGIN is the plugin folder of a session that names none: <home>/modules/core of a harness
+// home that qory composes. DECOY is the QORY_HARNESS_HOME of each session, a home whose
+// inputs.json has another run_id: the checks read the home of the plugin folder only.
+const PLUGIN = composed.compose(path.join(tmp, 'session-home'));
+const DECOY = composed.decoy(path.join(tmp, 'decoy-home'));
 
 let folders = 0;
 const fresh = (name) => {
@@ -152,23 +163,47 @@ function commit(w, file, text) {
   return headOf(w);
 }
 
+// enterRun writes the inputs.json of the run run into the harness home of plugin, when plugin
+// is in one, as qory writes it before a session: the checks take the run id from its
+// qory.run_id. Its start_artifacts is "", a run with no store, so step begin with this file
+// as --inputs reads the build plan of the artifact folder of the session. It returns the path
+// of the file, or null with no home.
+function enterRun(plugin, run) {
+  const home = pluginHome(plugin);
+  if (!home) return null;
+  const file = path.join(home, 'inputs.json');
+  fs.writeFileSync(file, JSON.stringify({ qory: { run_id: run, harness_extensions: {},
+    start_commits: [], start_artifacts: '' } }));
+  return file;
+}
+
+// withInputs returns argv of a call in a run whose inputs.json is file: a step begin with
+// files and no --inputs gets --inputs file before its files, as the skill gives it.
+function withInputs(argv, file) {
+  if (!file || argv[0] !== 'step' || argv[1] !== 'begin' || argv.length < 5 ||
+    argv.includes('--inputs')) return argv;
+  return [...argv.slice(0, 4), '--inputs', file, ...argv.slice(4)];
+}
+
 // session returns a call of the checks script from cwd, in a new run of qory, which has a new
 // run id, unless run names one, and in a new artifact folder unless artifacts names one. number
 // is the number of the session in its run, QORY_SESSION, which is unset by default. lockWait,
-// when given, is the most milliseconds that a call waits for a lock.
+// when given, is the most milliseconds that a call waits for a lock. Each call first writes the
+// run id to the harness home of plugin (enterRun). QORY_RUN_ID, which the qory stub reads, is
+// the same run id.
 let runs = 0;
-function session(w, { cwd = w.repo, plugin = path.join(MODULES, 'core'),
+function session(w, { cwd = w.repo, plugin = PLUGIN,
   artifacts = fresh('artifacts'), run = `run-${++runs}`, number, lockWait } = {}) {
   const env = { ...w.env, ARTIFACTS: artifacts, QORY_RUN_ID: run,
-    QORY_RUN_REPOSITORIES: 'example-org/shop' };
+    QORY_RUN_REPOSITORIES: 'example-org/shop', QORY_HARNESS_HOME: DECOY };
   delete env.QORY_SESSION;
   if (number !== undefined) env.QORY_SESSION = number;
   const call = (...argv) => {
     let out = '';
     let err = '';
     const first = watch();
-    const status = main(argv, {
-      cwd, artifacts: [artifacts], env, plugin, qory: w.qory,
+    const status = main(withInputs(argv, enterRun(plugin, run)), {
+      cwd, artifacts: [artifacts], env, plugin, qory: w.qory, spawn: viaSh,
       ...(lockWait === undefined ? {} : { lockWait }),
       out: { write: (text) => { out += text; } },
       err: { write: (text) => { err += text; } },
@@ -179,14 +214,18 @@ function session(w, { cwd = w.repo, plugin = path.join(MODULES, 'core'),
   };
   call.artifacts = artifacts;
   call.run = run;
+  call.plugin = plugin;
   return call;
 }
 
-// resumed returns a session that ran resume.
+// resumed returns a session that ran resume, which pulled the ledger through /bin/sh.
 function resumed(w, options) {
   const call = session(w, options);
+  const before = viaSh.started.length;
   const result = call('resume');
   assert.equal(result.status, 0, result.out);
+  assert.ok(viaSh.started.slice(before).some(([file, ...args]) => file === w.qory &&
+    args.join(' ') === 'artifact pull build-ledger'), 'resume pulled the ledger without /bin/sh');
   return call;
 }
 
@@ -455,6 +494,7 @@ function codexOnly({ config, agents = {} }) {
     fs.symlinkSync(path.join(home, 'codex', name), path.join(home, 'checkout/.codex', name));
   }
   put('checkout/opencode.json', '{}\n');
+  composed.compose(home);
   put('checkout/settings.json', '{"model": "a-file-of-the-target"}\n');
   return { codex: path.join(home, 'codex'), agents: path.join(home, 'checkout/.agents') };
 }
@@ -782,6 +822,19 @@ test('ledger: the first row takes the head as its base', () => {
   assert.equal(stored(w).ledger.steps[0].base, head);
 });
 
+test('ledger: a new row has the run and the session that started it', () => {
+  const w = work();
+  // An unset QORY_SESSION counts as session 1, as the mark counts it.
+  const first = resumed(w);
+  assert.equal(begin(first, w, 'plan').status, 0);
+  assert.equal(first('step', 'end', 'plan', 'failed').status, 0);
+  // The next session of the same run, in the artifact folder of the first.
+  const second = resumed(w, { run: first.run, number: '2', artifacts: first.artifacts });
+  assert.equal(begin(second, w, 'checks').status, 0);
+  assert.deepEqual(stored(w).ledger.steps.map((row) => [row.id, row.run, row.session]),
+    [['plan', first.run, 1], ['checks', first.run, 2]]);
+});
+
 test('ledger: after a failed row, the next row starts on the commit before it', () => {
   const w = work();
   const call = resumed(w);
@@ -857,21 +910,55 @@ test('ledger: a mark of an earlier session is refused until resume runs', () => 
   const unset = begin(session(w, { artifacts: earlier.artifacts, run: earlier.run }), w, 'plan');
   assert.equal(unset.status, 0, unset.out);
   assert.match(unset.lines.at(-1), /^Replay plan from pass 1: /);
-  // Without the run id of qory, no session starts.
-  const artifacts = fresh('artifacts');
-  const { QORY_RUN_ID, ...env } = { ...w.env, ARTIFACTS: artifacts };
-  assert.equal(QORY_RUN_ID, undefined);
-  let out = '';
-  const first = watch();
-  const status = main(['resume'], {
-    cwd: w.repo, artifacts: [artifacts], env, plugin: path.join(MODULES, 'core'), qory: w.qory,
-    out: { write: (text) => { out += text; } }, err: { write: () => {} },
-    firstLine: first.firstLine,
-  });
-  first.check(status);
-  assert.equal(status, 3, out);
-  assert.deepEqual(out.split('\n').slice(0, 2), ['Run step and resume in a run of qory.',
-    '  QORY_RUN_ID is not set, so the ledger cannot tell one session from the next.']);
+});
+
+test('ledger: step and resume take the run id from inputs.json of the harness home', () => {
+  const w = work();
+  // resume runs verb from plugin with QORY_RUN_ID set to run-decoy, which counts for nothing.
+  // step ends a step in the artifact folder of marked, which has the mark of resume.
+  let marked;
+  const resume = (plugin, verb = 'resume') => {
+    const artifacts = verb === 'resume' ? fresh('artifacts') : marked;
+    const env = { ...w.env, ARTIFACTS: artifacts, QORY_RUN_ID: 'run-decoy',
+      QORY_HARNESS_HOME: DECOY };
+    let out = '';
+    const first = watch();
+    const status = main(verb === 'resume' ? ['resume'] : ['step', 'end', 'plan', 'done'], {
+      cwd: w.repo, artifacts: [artifacts], env, plugin, qory: w.qory, spawn: viaSh,
+      out: { write: (text) => { out += text; } }, err: { write: () => {} },
+      firstLine: first.firstLine,
+    });
+    first.check(status);
+    return { status, out, artifacts, lines: out.split('\n').filter(Boolean) };
+  };
+  // In a run, the mark has qory.run_id of the home, not QORY_RUN_ID.
+  const run = resume(composed.runHome(fresh('home'), { run_id: 'run-home' }));
+  assert.equal(run.status, 0, run.out);
+  marked = run.artifacts;
+  const mark = JSON.parse(fs.readFileSync(path.join(marked, '.reports', 'ledger.json'), 'utf8'));
+  assert.equal(mark.run, 'run-home');
+  for (const verb of ['resume', 'step']) {
+    // A harness home with no inputs.json is a session outside a run: no session starts.
+    const outside = resume(composed.compose(fresh('home')), verb);
+    assert.equal(outside.status, 3, outside.out);
+    assert.deepEqual(outside.lines.slice(0, 2), ['Run step and resume in a run of qory.',
+      '  The session is in no run that qory started, so the ledger cannot tell one session ' +
+      'from the next.']);
+    // A plugin folder in no harness home is no session outside a run: it exits 3 with its fix.
+    const homeless = resume(path.join(MODULES, 'core'), verb);
+    assert.equal(homeless.status, 3, homeless.out);
+    assert.deepEqual(homeless.lines.slice(0, 1), ['Run step and resume in a session that qory ' +
+      'launched: this checks.cjs is in no harness home.']);
+    // An inputs.json without qory.run_id is no session outside a run either.
+    for (const qory of [{}, { run_id: '' }, { run_id: 7 }]) {
+      const plugin = composed.runHome(fresh('home'), { run_id: undefined, ...qory });
+      const unset = resume(plugin, verb);
+      assert.equal(unset.status, 3, unset.out);
+      assert.deepEqual(unset.lines.slice(0, 2), ['Restore $QORY_HARNESS_HOME/inputs.json as qory ' +
+        'wrote it, then step and resume again.', '  inputs.json has no member qory.run_id, which ' +
+        'qory writes, so the start of the run is unknown.']);
+    }
+  }
 });
 
 test('ledger: a commit between two sessions starts the next session on the head', () => {
@@ -882,6 +969,241 @@ test('ledger: a commit between two sessions starts the next session on the head'
   const next = resumed(w);
   assert.equal(begin(next, w, 'deliverable:d-2').status, 0);
   assert.equal(stored(w).ledger.steps[1].base, between);
+});
+
+// runInputs writes the inputs.json of a run on the checkout of w, with branchBase as
+// qory.branch_base when set, and returns its path.
+function runInputs(w, branchBase) {
+  const file = path.join(fresh('in'), 'inputs.json');
+  fs.writeFileSync(file, JSON.stringify({ track: 'standard', qory: { harness_extensions: {},
+    start_commits: [{ path: w.repo, commit: headOf(w) }], start_artifacts: '',
+    ...(branchBase ? { branch_base: branchBase } : {}) } }));
+  return file;
+}
+
+// attempt runs the step small-change of a session of the fast track, as make-a-small-change
+// does: with the commit of file when file is set, and done, else failed with no commit. Each
+// call has other inputs, as an attempt on a new proposal has. It returns the head.
+let attempts = 0;
+function attempt(w, file) {
+  const call = resumed(w);
+  const proposal = path.join(fresh('proposal'), 'proposal.md');
+  fs.writeFileSync(proposal, `The proposal of attempt ${++attempts}.\n`);
+  const begun = call('step', 'begin', 'small-change', 'make-a-small-change', proposal);
+  assert.equal(begun.status, 0, begun.out);
+  assert.match(begun.lines.at(-1), /^Run small-change as pass \d+: start its agent/);
+  if (file) commit(w, file, `A file of attempt ${attempts}.\n`);
+  const ended = call('step', 'end', 'small-change', file ? 'done' : 'failed', '--report',
+    report(call, `software-developer-small-change-${attempts}`, 'Changed the text.\n\ndone\n'));
+  assert.equal(ended.status, 0, ended.out);
+  return headOf(w);
+}
+
+const DUE = 'Revert the attempt: the build ledger has a step small-change with no done step ' +
+  'revert after it.';
+const REVERTED = 'Nothing to revert: the step revert is done after the newest step small-change ' +
+  'of the build ledger.';
+
+// revert does "The revert of a Fast track attempt" of plan-the-build in the session call:
+// the question, and when a revert is due, the step revert with the ledger of the session as
+// its one file, and the call. It returns { due, begun, reverted }, the three results.
+function revert(call, inputs) {
+  const due = call('revert-attempt', '--inputs', inputs, '--due');
+  assert.equal(due.status, 0, due.out + due.err);
+  if (due.lines.at(-1) !== DUE) return { due };
+  const begun = call('step', 'begin', 'revert', 'plan-the-build', '--inputs', inputs,
+    path.join(call.artifacts, '.reports', 'build-ledger.json'));
+  assert.equal(begun.status, 0, begun.out);
+  return { due, begun, reverted: call('revert-attempt', '--inputs', inputs) };
+}
+
+test('ledger: the step revert takes each fast-track attempt back once, and a later run reverts nothing', () => {
+  const w = work();
+  const cut = headOf(w);
+  const tree = git(w, 'rev-parse', `${cut}^{tree}`);
+  // The target moves after the branch was cut, and the attempt changes two files.
+  const branch = git(w, 'symbolic-ref', '--short', 'HEAD');
+  git(w, 'checkout', '-q', '-b', 'target');
+  commit(w, 'newer.txt', 'A newer file of the target.\n');
+  git(w, 'checkout', '-q', branch);
+  commit(w, 'README.md', 'The shop, changed by the attempt.\n');
+  const tried = attempt(w, 'attempt.txt');
+  // The first run after the switch: the ledger has the step of the fast track and no revert.
+  const first = resumed(w);
+  const inputs = runInputs(w, { commit: cut, tree });
+  const one = revert(first, inputs);
+  assert.equal(one.begun.lines.at(-1), 'Run revert as pass 1: start its agent, then run step end.');
+  assert.equal(one.reverted.status, 0, one.reverted.out + one.reverted.err);
+  const made = headOf(w);
+  assert.equal(git(w, 'rev-parse', 'HEAD^'), tried);
+  assert.equal(git(w, 'rev-parse', 'HEAD^{tree}'), tree);
+  for (const file of ['newer.txt', 'attempt.txt']) {
+    assert.equal(fs.existsSync(path.join(w.repo, file)), false, file);
+  }
+  // The row needs no report and no review, and has the revert commit.
+  const ended = first('step', 'end', 'revert', 'done');
+  assert.equal(ended.status, 0, ended.out);
+  const row = stored(w).ledger.steps.at(-1);
+  assert.deepEqual([row.id, row.kind, row.state, row.base, row.commit],
+    ['revert', 'revert', 'done', tried, made]);
+  // The session goes on from the revert commit, and builds on it.
+  deliver(first, w, 'deliverable:d-1');
+  const built = headOf(w);
+  // A later run reverts nothing, with the question or without it: the built change stays, and
+  // the ledger gets no row.
+  const later = resumed(w);
+  const rows = stored(w).ledger.steps.length;
+  const again = runInputs(w, { commit: cut, tree });
+  assert.deepEqual(revert(later, again).due.lines, [REVERTED]);
+  assert.deepEqual(later('revert-attempt', '--inputs', again).lines, [REVERTED]);
+  assert.equal(headOf(w), built);
+  assert.equal(stored(w).ledger.steps.length, rows);
+  // A second attempt after a later switch: its step is newer than the done revert, so the
+  // next run reverts again, as pass 2 and with no replay of pass 1, whose commit the head
+  // still follows.
+  const second = attempt(w, 'second.txt');
+  const next = resumed(w);
+  const two = revert(next, runInputs(w, { commit: cut, tree }));
+  assert.equal(two.begun.lines.at(-1), 'Run revert as pass 2: start its agent, then run step end.');
+  assert.equal(two.reverted.status, 0, two.reverted.out + two.reverted.err);
+  assert.equal(git(w, 'rev-parse', 'HEAD^'), second);
+  assert.equal(git(w, 'rev-parse', 'HEAD^{tree}'), tree);
+  assert.equal(next('step', 'end', 'revert', 'done').status, 0);
+  assert.deepEqual(stored(w).ledger.steps.filter((one) => one.id === 'revert')
+    .map((one) => [one.pass, one.state, one.commit]), [[1, 'done', made], [2, 'done', headOf(w)]]);
+  assert.deepEqual(revert(resumed(w), runInputs(w, { commit: cut, tree })).due.lines, [REVERTED]);
+});
+
+test('ledger: a done revert whose commit qory did not push is due again', () => {
+  const w = work();
+  const cut = headOf(w);
+  const tree = git(w, 'rev-parse', `${cut}^{tree}`);
+  const tried = attempt(w, 'attempt.txt');
+  const first = resumed(w);
+  const one = revert(first, runInputs(w, { commit: cut, tree }));
+  assert.equal(one.reverted.status, 0, one.reverted.out + one.reverted.err);
+  assert.equal(first('step', 'end', 'revert', 'done').status, 0);
+  // qory did not push the revert commit, so the next session starts on the attempt again.
+  git(w, 'reset', '-q', '--hard', tried);
+  const next = resumed(w);
+  const two = revert(next, runInputs(w, { commit: cut, tree }));
+  assert.equal(two.due.lines.at(-1), DUE);
+  assert.equal(two.begun.lines.at(-1), 'Run revert as pass 2: start its agent, then run step end.');
+  assert.equal(two.reverted.status, 0, two.reverted.out + two.reverted.err);
+  assert.equal(git(w, 'rev-parse', 'HEAD^'), tried);
+  assert.equal(git(w, 'rev-parse', 'HEAD^{tree}'), tree);
+});
+
+// shallow moves the checkout of w to a new checkout of depth 1 on the branch work at the first
+// of commits, with each of commits fetched at depth 1, as qory fetches the work branch and the
+// commit where it was cut.
+function shallow(w, ...commits) {
+  const from = w.repo;
+  w.repo = fresh('shallow');
+  git(w, 'init', '-q');
+  for (const one of commits) git(w, 'fetch', '-q', '--depth', '1', `file://${from}`, one);
+  git(w, 'checkout', '-q', '-b', 'work', commits[0]);
+  assert.equal(git(w, 'rev-parse', '--is-shallow-repository'), 'true');
+}
+
+test('ledger: in a checkout of depth 1, built commits after a done revert keep it done', () => {
+  const w = work();
+  const cut = headOf(w);
+  const tree = git(w, 'rev-parse', `${cut}^{tree}`);
+  attempt(w, 'attempt.txt');
+  const first = resumed(w);
+  assert.equal(revert(first, runInputs(w, { commit: cut, tree })).reverted.status, 0);
+  assert.equal(first('step', 'end', 'revert', 'done').status, 0);
+  deliver(first, w, 'deliverable:d-1');
+  const built = headOf(w);
+  // A later round, such as after Verify returns the work item to Build, has no history below
+  // the head.
+  shallow(w, built, cut);
+  const later = resumed(w);
+  const inputs = runInputs(w, { commit: cut, tree });
+  assert.deepEqual(revert(later, inputs).due.lines, [REVERTED]);
+  assert.deepEqual(later('revert-attempt', '--inputs', inputs).lines, [REVERTED]);
+  assert.equal(headOf(w), built);
+});
+
+test('ledger: in a checkout of depth 1, a revert that qory did not push is due again', () => {
+  const w = work();
+  const cut = headOf(w);
+  const tree = git(w, 'rev-parse', `${cut}^{tree}`);
+  const tried = attempt(w, 'attempt.txt');
+  const first = resumed(w);
+  assert.equal(revert(first, runInputs(w, { commit: cut, tree })).reverted.status, 0);
+  assert.equal(first('step', 'end', 'revert', 'done').status, 0);
+  // The next run starts at the attempt again, the base of the revert row.
+  shallow(w, tried, cut);
+  const next = resumed(w);
+  const two = revert(next, runInputs(w, { commit: cut, tree }));
+  assert.equal(two.due.lines.at(-1), DUE);
+  assert.equal(two.begun.lines.at(-1), 'Run revert as pass 2: start its agent, then run step end.');
+  assert.equal(two.reverted.status, 0, two.reverted.out + two.reverted.err);
+  assert.equal(git(w, 'rev-parse', 'HEAD^'), tried);
+  assert.equal(git(w, 'rev-parse', 'HEAD^{tree}'), tree);
+  assert.equal(next('step', 'end', 'revert', 'done').status, 0);
+});
+
+test('ledger: a standard work item with no step of the fast track reverts nothing', () => {
+  const w = work();
+  const cut = headOf(w);
+  const inputs = () => runInputs(w, { commit: cut, tree: git(w, 'rev-parse', `${cut}^{tree}`) });
+  const NONE = 'Nothing to revert: the build ledger has no step small-change.';
+  // The first run of the work item, which has no ledger yet.
+  const first = resumed(w);
+  assert.deepEqual(revert(first, inputs()).due.lines, [NONE]);
+  // A member moved a standard build back: its steps are no step of the fast track.
+  deliver(first, w, 'deliverable:d-1');
+  const built = headOf(w);
+  const later = resumed(w);
+  const again = inputs();
+  assert.deepEqual(revert(later, again).due.lines, [NONE]);
+  const run = later('revert-attempt', '--inputs', again);
+  assert.equal(run.status, 0, run.out + run.err);
+  assert.deepEqual(run.lines, [NONE]);
+  assert.equal(headOf(w), built);
+  assert.deepEqual(stored(w).ledger.steps.map((one) => one.id), ['deliverable:d-1']);
+});
+
+test('ledger: a head with the tree of the branch cut, and no qory.branch_base, get no commit', () => {
+  const w = work();
+  const cut = headOf(w);
+  // The commits of the attempt never reached the branch: the step is done with no commit.
+  attempt(w, null);
+  const call = resumed(w);
+  const same = runInputs(w, { commit: cut, tree: git(w, 'rev-parse', `${cut}^{tree}`) });
+  const nothing = revert(call, same).reverted;
+  assert.equal(nothing.status, 0, nothing.out + nothing.err);
+  assert.match(nothing.lines.at(-1), /^Nothing to revert: HEAD has the tree of /);
+  assert.equal(call('step', 'end', 'revert', 'done').status, 0);
+  assert.equal(headOf(w), cut);
+  const done = stored(w).ledger.steps.at(-1);
+  assert.deepEqual([done.id, done.state, done.base, done.commit], ['revert', 'done', cut, cut]);
+  assert.deepEqual(revert(resumed(w), same).due.lines, [REVERTED]);
+  // Without qory.branch_base the script reverts nothing, and the step fails with one point.
+  const tried = attempt(w, 'attempt.txt');
+  const next = resumed(w);
+  const none = runInputs(w, null);
+  const refused = revert(next, none).reverted;
+  assert.equal(refused.status, 1, refused.out + refused.err);
+  assert.equal(refused.lines.at(-1), 'Reverted nothing.');
+  assert.equal(next('step', 'end', 'revert', 'failed').status, 0);
+  assert.equal(headOf(w), tried);
+  assert.equal(stored(w).ledger.steps.at(-1).state, 'failed');
+  // A failed revert counts for nothing: the next run asks again, and its step is a new pass.
+  const round = revert(resumed(w), runInputs(w, null));
+  assert.equal(round.begun.lines.at(-1), 'Run revert as pass 3: start its agent, then run step end.');
+  // The point of the skill for this case passes the check of a point.
+  const text = fs.readFileSync(path.join(MODULES,
+    'software-factory/skills/workflow-plan-the-build/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  const point = /text is "(The run could not take [^"]+)" and its `fix` is "([^"]+)"/.exec(text);
+  assert.ok(point, 'the skill has the point of a run with no commit of the branch cut');
+  const points = path.join(next.artifacts, 'points.json');
+  fs.writeFileSync(points, JSON.stringify([{ text: point[1], action: 'run_again', fix: point[2] }]));
+  const checked = next('check', 'points', points);
+  assert.equal(checked.status, 0, checked.out);
 });
 
 test('ledger: after a cancelled run, the next session redoes a step whose commit is lost', () => {
@@ -1324,7 +1646,7 @@ test('ledger: a failed step and a step of another kind end with no review', () =
   // A fix of a finding ends done only with its reply.
   const replied = ['--report', report(call, 'software-developer-fix-f1',
     'Reply: fixed: The export returns the first limit rows.\n')];
-  for (const id of ['deliverable:d-1', 'fix:f1', 'small-change']) {
+  for (const id of ['deliverable:d-1', 'fix:f1', 'small-change', 'revert']) {
     assert.equal(begin(call, w, id).status, 0, id);
     const ended = call('step', 'end', id, 'done', ...(id === 'fix:f1' ? replied : []));
     assert.equal(ended.status, 0, ended.out);
@@ -1374,11 +1696,11 @@ test('ledger: step end done of a fix of a finding needs one line Reply:, and rec
   assert.equal(row.reply.kind, 'disputed');
   assert.equal([...row.reply.reason].length, 2000);
   assert.ok(row.reply.reason.startsWith('Export the first limit rows. x'));
-  // A fix of a step whose id is not a finding of the work item needs no reply, and a failed fix
+  // A fix of a step whose id is neither a finding nor a point needs no reply, and a failed fix
   // records none, also with a line Reply: in its report.
-  assert.equal(begin(call, w, 'fix:p1').status, 0);
-  const other = call('step', 'end', 'fix:p1', 'done', '--report',
-    report(call, 'software-developer-fix-p1', 'done\n'));
+  assert.equal(begin(call, w, 'fix:other-1').status, 0);
+  const other = call('step', 'end', 'fix:other-1', 'done', '--report',
+    report(call, 'software-developer-fix-other-1', 'done\n'));
   assert.equal(other.status, 0, other.out);
   assert.equal(begin(call, w, 'fix:f4').status, 0);
   const failed = call('step', 'end', 'fix:f4', 'failed', '--report',
@@ -1386,7 +1708,7 @@ test('ledger: step end done of a fix of a finding needs one line Reply:, and rec
   assert.equal(failed.status, 0, failed.out);
   const rows = stored(w).ledger.steps;
   assert.deepEqual(rows.map((one) => [one.id, one.reply === undefined]),
-    [['fix:f3', false], ['fix:p1', true], ['fix:f4', true]]);
+    [['fix:f3', false], ['fix:other-1', true], ['fix:f4', true]]);
   // The next push keeps the row with its reply: the check of the type allows the member.
   assert.equal(begin(call, w, 'fix:f5').status, 0);
   const fixed = report(call, 'software-developer-fix-f5',
@@ -1394,6 +1716,29 @@ test('ledger: step end done of a fix of a finding needs one line Reply:, and rec
   assert.equal(call('step', 'end', 'fix:f5', 'done', '--report', fixed).status, 0);
   assert.deepEqual(stored(w).ledger.steps.at(-1).reply,
     { kind: 'fixed', reason: 'Export the first limit rows.' });
+});
+
+test('ledger: step end done of a fix of a point of feedback needs Reply: fixed:, not disputed',
+  () => {
+  const w = work();
+  const call = resumed(w);
+  assert.equal(begin(call, w, 'fix:p1').status, 0);
+  for (const [text, lines] of [
+    ['Change: the header row.\n', ['Add one line Reply: fixed: <what changed> to the report of ' +
+      'fix:p1.', '  The report has no line Reply:.']],
+    ['Reply: disputed: the export has a header row.\n', ['Write Reply: fixed: <reason> in the ' +
+      'report of fix:p1.', "  A person's point has no dispute."]]]) {
+    const refused = call('step', 'end', 'fix:p1', 'done', '--report',
+      report(call, 'software-developer-fix-p1', `${text}done\n`));
+    assert.equal(refused.status, 1, refused.out);
+    assert.deepEqual(refused.lines.slice(0, 2), lines, text);
+    assert.deepEqual(stored(w).ledger.steps.map((row) => row.state), ['running'], text);
+  }
+  const done = call('step', 'end', 'fix:p1', 'done', '--report', report(call,
+    'software-developer-fix-p1', 'Reply: fixed: The export starts with a header row.\ndone\n'));
+  assert.equal(done.status, 0, done.out);
+  assert.deepEqual(stored(w).ledger.steps[0].reply,
+    { kind: 'fixed', reason: 'The export starts with a header row.' });
 });
 
 test('ledger: step end done refuses a report with a list Left out: that cannot be read', () => {
@@ -1615,7 +1960,7 @@ test('ledger: wrong arguments exit 2 with the usage, and show no undefined', () 
   const pushed = ['--pushed', 'spec/main/1'];
   const cases = [
     [['step'], /^Give step begin or step end\.\n  nothing is neither\./],
-    [['step', 'begin'], /^Give the id of a step, such as plan, checks, deliverable:d-1 or fix:f1\.\n  nothing is none\./],
+    [['step', 'begin'], /^Give the id of a step, such as plan, checks, deliverable:d-1, fix:f1 or fix:p1\.\n  nothing is none\./],
     [['step', 'begin', 'deliverable:d-0', 'implement-changes', 'x'], /^Give the id of a step.*\.\n  "deliverable:d-0" is none\./],
     [['step', 'begin', 'plan'], /^Give the workflow of the session in lower case\.\n  nothing is none\./],
     [['step', 'begin', 'plan', 'implement-changes'], /^Give step begin the files/],
@@ -1636,7 +1981,7 @@ test('ledger: wrong arguments exit 2 with the usage, and show no undefined', () 
     [['step', 'end', 'plan', 'done', '--report'], /^Give --report a value\./],
     [['step', 'end', 'plan', 'done', '--report', 'a', '--report', 'b'], /^Give --report once\./],
     [['step', 'end', 'plan', 'done', '--script-sha256', 'ABC'], /^Give --script-sha256 64 lower-case hex digits\.\n  "ABC" is not\./],
-    [['step', 'end', 'plan', 'done', '--ot\u0007her', 'x'], /^Give step end only the flags that its usage lists\.\n  The flags are --report, --attempt, --pushed, --script-sha256, and "--ot her" is none of them\./],
+    [['step', 'end', 'plan', 'done', '--ot\u0007her', 'x'], /^Give step end only the flags that its usage lists\.\n  The flags are --report, --attempt, --pushed, --script-sha256, --escalated, and "--ot her" is none of them\./],
     [['resume', 'now'], /^Give resume no argument\./],
     [['step', 'begin', 'plan', 'implement-changes', 'x', '--inputs'],
       /^Give --inputs once, with the path of inputs\.json from the prompt\./],
@@ -2208,18 +2553,22 @@ test('ledger: a call that waits for the lock too long exits 3 with nothing pushe
 // session of call, and returns { argv, status, out } of each.
 async function parallel(w, call, list) {
   const { spawn } = require('node:child_process');
-  const env = { ...w.env, ARTIFACTS: call.artifacts, QORY_RUN_ID: call.run };
+  const env = { ...w.env, ARTIFACTS: call.artifacts, QORY_RUN_ID: call.run,
+    QORY_HARNESS_HOME: DECOY };
   delete env.QORY_SESSION;
+  const file = enterRun(call.plugin, call.run);
   const start = Date.now() + 1000;
   const code = (argv) => `const { main } = require(${JSON.stringify(SCRIPT)});
 let out = '';
 let err = '';
 const sink = { write: (text) => { out += text; } };
 while (Date.now() < ${start});
-const status = main(${JSON.stringify(argv)}, {
+const status = main(${JSON.stringify(withInputs(argv, file))}, {
   cwd: ${JSON.stringify(w.repo)}, artifacts: [${JSON.stringify(call.artifacts)}],
-  env: ${JSON.stringify(env)}, plugin: ${JSON.stringify(path.join(MODULES, 'core'))},
+  env: ${JSON.stringify(env)}, plugin: ${JSON.stringify(call.plugin)},
   qory: ${JSON.stringify(w.qory)}, out: sink,
+  spawn: require(${JSON.stringify(path.join(__dirname, 'sh-fakes.js'))})
+    .shSpawn(${JSON.stringify(tmp)}),
   err: { write: (text) => { out += text; err += text; } }, firstLine: ${CHILD},
 });
 process.stdout.write(JSON.stringify({ status, out, err }));`;
@@ -2354,9 +2703,11 @@ test('ledger: a crash of step or resume exits 4 with the fix first on stderr', (
   const artifacts = fresh('artifacts');
   let err = '';
   const first = watch();
+  enterRun(PLUGIN, 'run-x');
   const status = main(['resume'], {
-    cwd: w.repo, artifacts: [artifacts], env: { ...w.env, ARTIFACTS: artifacts, QORY_RUN_ID: 'run-x' },
-    plugin: path.join(MODULES, 'core'), qory: w.qory,
+    cwd: w.repo, artifacts: [artifacts],
+    env: { ...w.env, ARTIFACTS: artifacts, QORY_RUN_ID: 'run-x', QORY_HARNESS_HOME: DECOY },
+    plugin: PLUGIN, qory: w.qory, spawn: viaSh,
     out: { write: () => { throw new Error('boom'); } },
     err: { write: (text) => { err += text; } },
     firstLine: first.firstLine,
