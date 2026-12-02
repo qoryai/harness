@@ -5386,7 +5386,10 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   `.qory` and `.git` at any depth, runs the check with the command of the `targeted` row
   whose Test files match its path, filled as `run targeted` fills it, applies the patch, a
   file in the artifact folder that changes neither the check nor its result file, and runs
-  it again; both runs share one time limit. Exit 0: the check turns red; 1: it stays green,
+  it again; both runs share one time limit. Under `{folder}`, each run is the run of the
+  check's whole folder, and the probe is judged by the whole result file, so another test
+  of that folder that the patch breaks, or that is red before it, decides the result too.
+  Exit 0: the check turns red; 1: it stays green,
   the proof of a finding; 4: no proof, the check is red without the patch, the run with the
   patch ran past the limit, or HEAD, a ref or the index entries of the checkout, by `git
   ls-files -s -v`, changed during the runs. The `.gitignore` files of the checkout are
