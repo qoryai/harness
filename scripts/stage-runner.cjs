@@ -12,7 +12,14 @@
 // returns the work item there, and escalates at the key's limit of returns. requestChanges
 // returns the stage that Request changes at a gate enters. A
 // condition {track: <id>} is met when the track of the work item is that id, so a work item
-// with no track meets none. The stub models no cancelled run and no withdrawn version, which
+// with no track meets none. A condition {feedback: new} on a workflow entry is met while the
+// work item has feedback that no run of an entry with that condition handled: note adds
+// feedback, and a run that ends passed or changes-requested handles the feedback before its
+// start. A run that asks questions ends the stage waiting_answers, in any round, and handles
+// nothing: the next runStage on the same work item stands for the answers, which run the
+// entry again. An item with both when and unless throws, as the save of such a process fails
+// in Qory Apiary, and so does {feedback: new} on a loop, an input or an output.
+// The stub models no cancelled run and no withdrawn version, which
 // the check of Qory Apiary leaves out. A key or a condition that this file does not run
 // throws, so a test cannot pass over it.
 'use strict';
@@ -149,9 +156,11 @@ function stageOf(name, text) {
 
 // workItem returns the state of a work item for runStage: the versions of each type, each
 // with the time it was stored, its size and the stage it was made in, the newest passed
-// run of each entry, and the id of its track, null before a gate recorded one.
+// run of each entry, the id of its track, null before a gate recorded one, the time of its
+// newest feedback, null with none, and the start of the newest run that handled feedback.
 function workItem(types = {}, track = null) {
-  const item = { clock: 0, versions: {}, passed: {}, returns: {}, track };
+  const item = { clock: 0, versions: {}, passed: {}, returns: {}, track, feedback: null,
+    handled: 0 };
   for (const [type, size] of Object.entries(types)) store(item, type, size);
   return item;
 }
@@ -163,6 +172,13 @@ function store(item, type, size = 1, stage = null) {
   (item.versions[type] = item.versions[type] || []).push({ at: item.clock, size, stage });
 }
 
+// note adds feedback to the work item at the next time of its clock: a member's note, answer
+// or comment, or the return of a run of a later stage.
+function note(item) {
+  item.clock += 1;
+  item.feedback = item.clock;
+}
+
 const newest = (item, type) => (item.versions[type] || []).at(-1);
 
 // met returns whether a condition holds for the entry at key, as the condition of
@@ -170,6 +186,9 @@ const newest = (item, type) => (item.versions[type] || []).at(-1);
 function met(item, condition, key) {
   const keys = Object.keys(condition).sort().join(',');
   if (keys === 'track') return item.track === condition.track;
+  if (keys === 'feedback' && condition.feedback === 'new') {
+    return item.feedback !== null && item.handled < item.feedback;
+  }
   const version = newest(item, condition.input);
   if (keys === 'changed,input' && condition.changed === true) {
     return Boolean(version) && (!(key in item.passed) || version.at > item.passed[key]);
@@ -178,8 +197,24 @@ function met(item, condition, key) {
   throw new Error(`Add the condition ${JSON.stringify(condition)} to scripts/stage-runner.cjs.`);
 }
 
-const holds = (item, entry, key) => (!entry.when || met(item, entry.when, key)) &&
-  (!entry.unless || !met(item, entry.unless, key));
+// onFeedback returns whether entry has the condition {feedback: new}, in when or unless.
+const onFeedback = (entry) => [entry.when, entry.unless].some((one) => one &&
+  one.feedback === 'new');
+
+// holds returns whether no condition holds entry back. An item has one condition, when or
+// unless: Qory Apiary fails the save of a process whose item has both.
+function holds(item, entry, key) {
+  if (entry.when && entry.unless) {
+    throw new Error('Give the item one condition, when or unless.\nQory Apiary saves no ' +
+      `process with both: ${JSON.stringify(entry)}`);
+  }
+  if (!entry.workflow && onFeedback(entry)) {
+    throw new Error('Move {feedback: new} to a workflow entry.\nQory Apiary saves no ' +
+      `process with it on a loop, an input or an output: ${JSON.stringify(entry)}`);
+  }
+  return (!entry.when || met(item, entry.when, key)) &&
+    (!entry.unless || !met(item, entry.unless, key));
+}
 
 // earlierOf returns the ids of the stages before stage in process.yaml, the stages that a
 // return key may name (facts.earlier of runner.ex); none for a stage that is not in it.
@@ -217,10 +252,11 @@ function only(object, keys, what) {
 }
 
 // runStage runs the sequence of stage for item. qory(workflow, round) returns what the run
-// did: { verdict, push }, the verdict (passed, changes-requested, escalate, or null for none)
-// and the types that it stored. The result has the runs, as { workflow, round }, and end:
-// waiting_inputs, escalated (with cause), at_gate, approved (with automatic: true), or
-// returned (with stage, the id of the earlier stage that the work item enters).
+// did: { verdict, push, questions }, the verdict (passed, changes-requested, escalate, or null
+// for none), the types that it stored, and true when it left open questions. The result has
+// the runs, as { workflow, round }, and end: waiting_inputs, waiting_answers, escalated (with
+// cause), at_gate, approved (with automatic: true), or returned (with stage, the id of the
+// earlier stage that the work item enters).
 function runStage(stage, item, qory) {
   only(stage, ['id', 'name', 'description', 'shared_run', 'inputs', 'sequence', 'outputs',
     'gate'], `stage ${stage.name}`);
@@ -230,20 +266,28 @@ function runStage(stage, item, qory) {
   if (missing(stage.inputs).filter((type) => !newest(item, type)).length) {
     return { runs, end: 'waiting_inputs' };
   }
-  const start = (workflow, key, round) => {
+  // start runs entry and returns its verdict, or WAITS when the run left open questions:
+  // open questions come first, whatever the verdict of the run.
+  const WAITS = Symbol('waiting_answers');
+  const start = (entry, key, round) => {
     item.clock += 1;
     const queued = item.clock;
-    runs.push({ workflow, round });
-    const { verdict = null, push = [] } = qory(workflow, round);
+    runs.push({ workflow: entry.workflow, round });
+    const { verdict = null, push = [], questions = false } = qory(entry.workflow, round);
     for (const type of push) store(item, type, 1, stage.id);
+    if (questions) return WAITS;
     if (verdict === 'passed') item.passed[key] = queued;
+    if (onFeedback(entry) && (verdict === 'passed' || verdict === 'changes-requested')) {
+      item.handled = queued;
+    }
     return verdict;
   };
   const sequence = stage.sequence || [];
   let lastLoop = null;
   let rounds = 0;
   // loop runs the loop at index at from round first: null when a run passed, or when every
-  // entry was passed over, else the cause of its escalation.
+  // entry was passed over, WAITS when a run left open questions, else the cause of its
+  // escalation.
   const loop = (entry, at, first) => {
     const { rounds: limit, body } = entry.loop;
     for (let round = first; round <= limit; round += 1) {
@@ -253,7 +297,8 @@ function runStage(stage, item, qory) {
         only(one, ['workflow', 'when', 'unless'], `an entry of the loop at ${at}`);
         if (!holds(item, one, `${at}.${j}`)) continue;
         ran = true;
-        const verdict = start(one.workflow, `${at}.${j}`, round);
+        const verdict = start(one, `${at}.${j}`, round);
+        if (verdict === WAITS) return WAITS;
         if (verdict === 'passed') return null;
         if (verdict === 'escalate') return 'escalate';
       }
@@ -270,13 +315,15 @@ function runStage(stage, item, qory) {
       if (!entry.loop.body.some((one, place) => holds(item, one, `${at}.${place}`))) continue;
       lastLoop = [entry, at];
       const cause = loop(entry, at, 1);
+      if (cause === WAITS) return { runs, end: 'waiting_answers' };
       if (cause) return { runs, end: 'escalated', cause };
       continue;
     }
     only(entry, ['workflow', 'when', 'unless', 'return'], `the entry at ${at}`);
     if (entry.return) only(entry.return, ['stage', 'limit'], `the return of the entry at ${at}`);
     if (!holds(item, entry, `${at}`)) continue;
-    const verdict = start(entry.workflow, `${at}`, rounds);
+    const verdict = start(entry, `${at}`, rounds);
+    if (verdict === WAITS) return { runs, end: 'waiting_answers' };
     const back = returnOf(stage, entry);
     if (verdict === 'changes-requested' && back) {
       const returns = item.returns[stage.id] || 0;
@@ -300,6 +347,7 @@ function runStage(stage, item, qory) {
     if (!lastLoop) return { runs, end: 'escalated', cause: 'check_failed', gaps };
     const [entry, at] = lastLoop;
     const cause = rounds < entry.loop.rounds ? loop(entry, at, rounds + 1) : 'round_limit';
+    if (cause === WAITS) return { runs, end: 'waiting_answers' };
     if (cause) return { runs, end: 'escalated', cause, gaps };
   }
   only(stage.gate, ['kind', 'approvers', 'tracks'], `the gate of ${stage.name}`);
@@ -308,4 +356,4 @@ function runStage(stage, item, qory) {
     : { runs, end: 'at_gate' };
 }
 
-module.exports = { processOf, stageOf, workItem, store, runStage, requestChanges };
+module.exports = { processOf, stageOf, workItem, store, note, runStage, requestChanges };

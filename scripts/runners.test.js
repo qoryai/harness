@@ -836,6 +836,8 @@ test('scope: harness files count as any path, and .qory and an untracked result 
   assert.equal(d1.status, 1);
   assert.equal(d1.lines.length, 4);
   assert.equal(call(dir, ['scope', 'fix:f1']).status, 0);
+  // A fix of a point of a member's feedback is judged as a fix of a finding is.
+  assert.equal(call(dir, ['scope', 'fix:p1']).status, 0);
   // small-change has no row in a build plan: it is a step only on the fast track.
   const small = call(dir, ['scope', 'small-change']);
   assert.equal(small.status, 2, small.out);
@@ -3937,7 +3939,7 @@ test('the push step: scope --plan and freeze on a clean copy refuse a key and a 
   assert.match(scoped.lines[6], /^Rewrite commit [0-9a-f]{12} without a key in "docs\/k\.md", line 1\.$/);
   assert.match(scoped.lines.at(-2), /^Scanned 2 commits since [0-9a-f]{12} for keys: 1 finding\.$/);
   assert.match(scoped.lines.at(-1), /: 1 outside\.$/);
-  for (const argv of [['freeze', '--plan'], ['freeze', 'fix:f1']]) {
+  for (const argv of [['freeze', '--plan'], ['freeze', 'fix:f1'], ['freeze', 'fix:p1']]) {
     const frozen = call(outside, [...argv, '--base', start, '--artifacts', artifacts]);
     assert.equal(frozen.status, 1, frozen.out);
   }
@@ -7441,6 +7443,12 @@ test('report-build: a commit outside base..HEAD gets no entry, a commit in two r
   assert.equal(steps.some((one) => one.commit === start || one.commit === extra), false);
   assert.match(reportOf(dir), /\| fix:f4 \| 1 \| fix \| failed \| [0-9a-f]{40} \|/);
   assert.match(reportOf(dir), /## Not run\n\n- fix:f4, pass 1: failed\n\n## Left out/);
+  // A done row of a fix from a member's feedback, which has no reply, is a step of the report.
+  write(dir, '.qory/artifacts/.reports/build-ledger.json',
+    JSON.stringify({ steps: [...ledger.steps, { ...row, id: 'fix:p1' }], escalations: [] }));
+  assert.equal(bcall(dir, ['report-build']).status, 0);
+  assert.deepEqual(outboxOf(dir).steps, commits.map((commit) => ({ commit, step: 'fix:p1' })));
+  assert.match(reportOf(dir), /\| fix:p1 \| 1 \| fix \| done \| [0-9a-f]{40} \|/);
   // The commits of a cancelled run are on no branch: such a row has no entry, and a first
   // row with such a base leaves no step.
   const lost = { ...ledger.steps[1], id: 'fix:f5', base: 'c'.repeat(40), commit: 'b'.repeat(40) };

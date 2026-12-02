@@ -762,7 +762,7 @@ test('ledger: after a crash with a commit, the next session returns to the crash
   assert.equal(next('resume').status, 0);
   const reset = begin(next, w, 'deliverable:d-2');
   assert.equal(reset.status, 1, reset.out);
-  assert.deepEqual(reset.lines.slice(0, 2), [`Run git reset --keep ${c1}.`,
+  assert.deepEqual(reset.lines.slice(0, 2), [`Run git reset --keep ${c1}`,
     '  Then run step begin again: the failed step deliverable:d-2 left the commit ' +
       `${left.slice(0, 12)}.`]);
   git(w, 'reset', '-q', '--keep', c1.slice(0, 12));
@@ -834,7 +834,7 @@ test('ledger: after a failed row, the next row starts on the commit before it', 
   // The failed step's commit is no commit of a step: step begin refuses it.
   const refused = begin(call, w, 'deliverable:d-2');
   assert.equal(refused.status, 1, refused.out);
-  assert.deepEqual(refused.lines.slice(0, 2), [`Run git reset --keep ${c1}.`,
+  assert.deepEqual(refused.lines.slice(0, 2), [`Run git reset --keep ${c1}`,
     '  Then run step begin again: the failed step deliverable:d-2 left the commit ' +
       `${left.slice(0, 12)}.`]);
   git(w, 'reset', '-q', '--keep', c1.slice(0, 12));
@@ -852,7 +852,7 @@ test('ledger: after a failed first row of a session, the next row starts on the 
   assert.equal(call('step', 'end', 'plan', 'failed').status, 0);
   const refused = begin(call, w, 'plan');
   assert.equal(refused.status, 1, refused.out);
-  assert.deepEqual(refused.lines.slice(0, 2), [`Run git reset --keep ${head}.`,
+  assert.deepEqual(refused.lines.slice(0, 2), [`Run git reset --keep ${head}`,
     `  Then run step begin again: the failed step plan left the commit ${left.slice(0, 12)}.`]);
   git(w, 'reset', '-q', '--keep', head.slice(0, 12));
   assert.equal(begin(call, w, 'plan').status, 0);
@@ -2466,7 +2466,7 @@ test('ledger: each finding line has at most 196 characters with ids of 44 charac
   lines.push(...stash);
   fs.rmSync(path.join(w.repo, `${'c'.repeat(150)}.txt`));
   const reset = begin(call, w, other).lines;
-  assert.match(reset[0], /^Run git reset --keep [0-9a-f]{40}\.$/);
+  assert.match(reset[0], /^Run git reset --keep [0-9a-f]{40}$/);
   lines.push(...reset);
   // A file with a long name changed after a done step.
   git(w, 'reset', '-q', '--keep', 'HEAD~1');

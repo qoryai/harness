@@ -78,9 +78,9 @@ path back as it was at `<c>` or removes it when it was not there, then commit. I
 is in a frozen or pushed commit, report to a member: a reset drops the commit that the build
 ledger records, and a push that qory made makes the next push fail. A revert commit does not
 help, because the path stays in the commits since the base. An uncommitted one gets "Undo
-the change to "<path>"". `fix:f<N>` and `--plan` judge every path against the Files of every
-deliverable. `checks` judges every path against the Files of each deliverable whose Check is
-the path of a test file.
+the change to "<path>"". `fix:f<N>`, `fix:p<N>` and `--plan` judge every path against the
+Files of every deliverable. `checks` judges every path against the Files of each deliverable
+whose Check is the path of a test file.
 
 If the run started with no build plan, its folder lists none. Then `scope` and `freeze`
 count every changed path as outside, and exit 1 with "Push a build plan before you change
@@ -103,8 +103,9 @@ The script runs git with replace objects (`--no-replace-objects`), grafts
 replace ref, a graft or a commit graph file changes nothing that the verbs read.
 
 `<step>` is the id of a step of the build ledger that changes files: `deliverable:d-<N>`,
-`fix:f<N>`, `checks`, the step that writes the acceptance checks, or `small-change`, the
-step of the fast track. Off the fast track, `scope` and `freeze` exit 2 for `small-change`.
+`fix:f<N>`, the fix of a finding, `fix:p<N>`, the fix of a point of a member's feedback,
+`checks`, the step that writes the acceptance checks, or `small-change`, the step of the
+fast track. Off the fast track, `scope` and `freeze` exit 2 for `small-change`.
 `<commit>` is a full
 commit id, 40 or 64 lower-case hexadecimal digits. Each verb prints each finding as a line
 with its fix, at times with a second line with the reason, then one line that states what it
