@@ -189,20 +189,57 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - The questions check reads the question about a screen change that no demo criterion
   covers. It has 2 options: `Add AC-N: "Demo: <what the demo shows>"` with the text of the
   new criterion and the steps of its demo in `proposal`, two parts with a blank line between
-  them, and `Keep the screen as it is` with no `proposal`. Its `context` has the paragraphs
+  them, and `Undo the screen change` with no `proposal`. Its `context` has the paragraphs
   `**Why:**` and `**Checked:**`, and its `about` is the acceptance criteria with no `item`.
 - The triager sorts an answer to that question by the option that the member picked:
   `Add AC-N` as a `criterion-change` of `acceptance-criteria` with no item, and
-  `Keep the screen as it is` as a `fix`. The check of `feedback` fails a new answer with no
+  `Undo the screen change` as a `fix`. The check of `feedback` fails a new answer with no
   point of that sort, and, for an Add pick, a second point that adds a criterion or a
-  `criterion-change` of `demo-scenarios` with no item, which adds a scenario, and, for a
-  Keep pick, a `criterion-change` of `acceptance-criteria` with no item whose `quote` is not
+  `criterion-change` of `demo-scenarios` with no item, which adds a scenario, and, for an
+  Undo pick, a `criterion-change` of `acceptance-criteria` with no item whose `quote` is not
   in the note beside the option. The group of an Add pick has `wording`, the member's edit
-  after "Add AC-N: " in the note beside the option, else the first part of the `proposal`,
-  and `adds`, the id of the title in lower case, such as `ac-4`. `feedback amended` pushes
-  nothing when the newest criteria version has that id, so a member answers again, and fails
-  a draft whose first new criterion has another id. See "Small workflows" in
-  `docs/modules.md`.
+  after "Add: " or "Add AC-N: " in the note beside the option, else the first part of the
+  `proposal`, and `adds`, the id of the title in lower case, such as `ac-4`. `feedback
+  amended` exits with 1 when the newest criteria version has that id, with no draft to
+  read, so the triage session runs it before the writer starts. The session then pushes
+  that version again, unchanged, linked to the answer, which ends its group, and ends with
+  a point to run Build again; the next round reads only a newer answer of the member.
+  `feedback amended` fails a draft whose first new criterion has another id. See "Small
+  workflows" in `docs/modules.md`.
+- `plan-the-build` runs `checks.cjs screens --inputs <input file> --plan` at its step 5,
+  when `check build-plan` passes and before the plan review. A screen file in the Files of
+  the draft with no live `Demo:` criterion ends the run with the question about a screen
+  change: `step end plan failed`, no push of the build plan, and one `answer` point. So does
+  the new line of `build-planner`,
+  `Blocked: needs a demo criterion for a screen change: <path>`. "A screen change with no
+  demo" of `running-a-software-workflow` lists the question, its two options, the point
+  "The change alters a screen that the acceptance criteria plan no demo for: <paths>." and
+  the last line "Answer the question on the screen change, so that Build can go on:
+  <paths>." Its `**Why:**` reads "The build plan changes <paths>" in `plan-the-build` and
+  "Build changed <paths>" in `implement-changes`, and the option `Undo the screen change`
+  explains "Build undoes the change to <paths> in its next round, and adds no demo." See
+  "Small workflows" in `docs/modules.md`.
+- `implement-changes` checks the paths that each attempt of a step changed with
+  `checks.cjs screens --files`. A screen file below a Files cell that ends in `/` is inside
+  the Files: the step and the later steps go on, and after "The submission" the run ends
+  with the question about a screen change in place of "The change is ready for review". Any
+  other screen file is outside the Files: the session restores each such path with
+  `git --literal-pathspecs add -- <path>...` and
+  `git --literal-pathspecs restore -s <base> -SW -- <path>...`, as `screens` prints the
+  paths outside the Files first, until it prints none that the session has not restored,
+  then ends the step `failed`, skips "The submission", and asks the same question. A
+  writer's line `Blocked: needs a demo criterion for a screen change: <path>` ends the same
+  way, with no path to restore. `screens --files` counts no screen file that the change
+  leaves as it is at `qory.branch_base.commit`, so the step that undoes a screen change ends
+  the round. A step lists no file under `.qory`, which no commit has. A stop on the build
+  plan, and a criterion that a writer cannot meet, also ask the question about a screen
+  file that an earlier step kept inside the Files.
+- `software-developer` and `software-debugger` report a criterion that the step cannot meet
+  as approved with `Blocked: needs a change to criterion <ac-N>: <the change>`. The session
+  of `implement-changes` ends that step `failed`, skips "The submission", and ends as "A
+  blocked criterion" of `running-a-software-workflow` lists, with one question and one
+  `answer` point. `check points` and the end check read the newest report of the agents of
+  `developer` and `debugger` too.
 - The workflow `make-a-small-change` of `software-factory`, the Build session of the fast
   track. The stack lists it with `tier: balanced`, `access: write`, `plan: proposal` and
   `judges: false`. Its skill reads the approved proposal that the run started with, and runs
@@ -220,7 +257,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   starts a new pass, and `software-developer` changes the work to meet each note, also in
   another file of the same kind. `prove` checks that the commits are still of the kind. A
   note that asks for more than the kind stops the developer before any change, and the cause
-  is "your note asks for more than the Fast track allows". After the step,
+  is "your note asks for more than the Fast track allows". In the step `small-change`,
+  `checks.cjs report` fails the line of a criterion that the developer cannot meet, with
+  the line of such a note to report in its place. After the step,
   `submission-writer` writes the text of the change, `report-build --fast` writes the short
   build report and the outbox file, and the session checks and pushes `build-report`. It
   records no verdict: the review session comes next.

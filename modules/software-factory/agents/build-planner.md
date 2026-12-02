@@ -87,6 +87,10 @@ report, changed for this start.
   that does not exist, report `Blocked: needs a new criterion: <the change>`. If it needs a
   change to the spec, report `Blocked: needs a change to the spec: <the change>`. Write no
   file.
+- If a deliverable changes a file that members see on a screen, such as a page, and no
+  criterion that is not removed has a check that starts with `Demo: `, report
+  `Blocked: needs a demo criterion for a screen change: <path>`, with the path of that file.
+  Write no file. Only a member adds the criterion or decides that the change is undone.
 - If the code explorer's report shows no command for a kind other than `full`, write `none` in its
   Command and the reason in Source. Never write a command that no report and no file shows.
 - If the repository has no full test suite, make `d-1` create it, as the section "No full
@@ -114,11 +118,12 @@ Blocked: the acceptance criteria have no approved version.
 Blocked: needs a change to criterion <ac-N>: <the change>
 Blocked: needs a new criterion: <the change>
 Blocked: needs a change to the spec: <the change>
+Blocked: needs a demo criterion for a screen change: <path>
 Blocked: <what you tried, why it failed, and the state it left>
 <done or blocked>
 ```
 
 Write `- none` under "Over the limit:" when the plan has 7 deliverables or fewer, or no
 more than a member allowed. With more, list every deliverable there, in the order of the
-plan. Only `blocked` has one "Blocked:" line, in one of these six forms. The last line is
+plan. Only `blocked` has one "Blocked:" line, in one of these seven forms. The last line is
 one word. Put any other line, such as a list of sources, before the last line.

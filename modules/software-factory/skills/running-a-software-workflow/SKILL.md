@@ -1,6 +1,6 @@
 ---
 name: running-a-software-workflow
-description: Load in the main session of a small or high-level workflow of the software factory, after running-a-workflow, and never in an agent. Contains the further repositories, the stops on the spec and its criteria, a criterion that Build cannot meet, Change mode, the files that each check takes, the plain words of each type, and the steps of the build ledger.
+description: Load in the main session of a small or high-level workflow of the software factory, after running-a-workflow, and never in an agent. Contains the further repositories, the stops on the spec and its criteria, a criterion that Build cannot meet, a screen change with no demo, Change mode, the files that each check takes, the plain words of each type, and the steps of the build ledger.
 ---
 
 # Running a software workflow
@@ -48,6 +48,9 @@ This line adds to the lines of "Failures" for a "Blocked:" line before the first
   `running-a-workflow` lets you read. `<the change>` is the change that the "Blocked:"
   line states after the colon that follows its start. When the line states none, end the
   text after `<output>`.
+- In Build, one that starts with `needs a demo criterion for a screen change: `, also as a
+  line that `checks.cjs screens` prints: end as "A screen change with no demo" lists, in
+  place of a point of this list.
 
 ## Checks per type
 
@@ -149,9 +152,10 @@ with 2, 3 or 4 otherwise, end as "Failures" lists for the checks script.
 
 ## A blocked criterion
 
-In a Build workflow, a "Blocked:" line of the agent of `planner` or `check-writer` that
-starts with `needs a change to criterion <ac-N>` ends the run as this section lists, in
-place of "Stops on the spec": the agent cannot meet that criterion as a member approved it.
+In a Build workflow, a "Blocked:" line of the agent of `planner`, `check-writer`,
+`developer` or `debugger` that starts with `needs a change to criterion <ac-N>` ends the run
+as this section lists, in place of "Stops on the spec": the agent cannot meet that criterion
+as a member approved it.
 
 1. Run `step end <id> failed` for the step that ran the agent, as your workflow lists.
 2. Start `questions-writer` as "Points" of `running-a-workflow` lists, with the line
@@ -184,6 +188,46 @@ place of "Stops on the spec": the agent cannot meet that criterion as a member a
 question, and the end check stops a session that ends with such a line and no
 `points.json`. Only the newest report of each agent counts: a later start that meets the
 criterion ends the line.
+
+## A screen change with no demo
+
+In a Build workflow, a changed file that people see, and that no demo criterion covers, ends
+the run with one question to a member: add a criterion checked by `Demo:`, with its demo
+scenario, or undo the change. Such a file is the path of a line "needs a demo criterion for
+a screen change: <path>" that `checks.cjs screens` prints, or of an agent's line `Blocked:
+needs a demo criterion for a screen change: <path>`. `<paths>` are those paths, each once,
+joined by ", ": with more than 3, the first 3 and ", and <m> more", where `<m>` counts the
+rest. Your workflow lists the step to end first. Then:
+
+1. Unless the newest `questions` has an open question with an option titled `Undo the
+   screen change`, start `questions-writer` as "Points" of `running-a-workflow` lists, with
+   the line "Working folder: read" and one "Add:" item. The item quotes those lines and
+   what the run checked: the deliverable whose Files list the path, or the agent's report.
+   The question of the item has these members:
+   - `question`: "Add a demo of the changed <screen> to the acceptance criteria?", such as
+     "Add a demo of the changed order list to the acceptance criteria?"
+   - `context`: a paragraph "**Why:** Build changed <paths>, which members see, and the
+     approved acceptance criteria plan no demo for it.", where "it" is "them" for more than
+     one path, and in plan-the-build "**Why:** The build plan changes <paths>, which members
+     see, and the approved acceptance criteria plan no demo for it.", and a paragraph that
+     starts with `**Checked:**` and states what the run checked, such as "**Checked:** the
+     build plan lists the file for d-2, "Show the status filter"."
+   - `about`: `{"type": "acceptance-criteria", "name": "main"}`, with no `item`: the
+     criterion is new.
+   - `options`, exactly two, each with a `title` and an `explanation`:
+     1. `Add AC-<N>: "Demo: <what the demo shows>"`, with `recommended` set to `true`
+        and with `proposal`: the text of the new criterion, a blank line, then the step
+        table of its demo scenario. Its explanation is "Build plans against the new
+        criterion, and Verify records a demo of the <screen>. Recommended, because members
+        see this change.": an explanation has at most 2 sentences. `<N>` is one more than
+        the largest number of an id in the newest acceptance criteria, a removed criterion
+        included.
+     2. `Undo the screen change`, with no `proposal`, and the explanation "Build undoes
+        the change to <paths> in its next round, and adds no demo."
+2. Write one `answer` point on that question: "The change alters a screen that the
+   acceptance criteria plan no demo for: <paths>." Then end as "Points" lists, with
+   `escalate`, and end with "Answer the question on the screen change, so that Build can go
+   on: <paths>." in place of the text of the first point.
 
 ## Change mode
 
