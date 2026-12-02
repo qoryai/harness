@@ -3125,7 +3125,7 @@ review-comments:core:questions'
 SOFTWARE_CHECKS='acceptance-criteria:software-factory:
 acceptance-lock:software-factory:acceptance-criteria,build-plan,questions
 build-ledger:software-factory:
-build-plan:software-factory:acceptance-criteria,acceptance-lock,questions
+build-plan:software-factory:acceptance-criteria,acceptance-lock,questions,build-ledger
 build-report:software-factory:
 decision-record:software-factory:acceptance-criteria,questions
 demo-evidence:software-factory:demo-script

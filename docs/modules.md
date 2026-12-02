@@ -4231,9 +4231,10 @@ push_checks:
 
 `decision-record` and `feedback` read `[acceptance-criteria, questions]`, `review-comments`
 reads `[questions]`, `acceptance-lock` reads `[acceptance-criteria, build-plan, questions]`,
-`build-plan` and `verification` read `[acceptance-criteria, acceptance-lock, questions]`,
-`demo-script` reads `[demo-scenarios, build-ledger]`, `demo-evidence`, `demo-video` and
-`screenshot` read `[demo-script]`, `walkthrough` reads
+`build-plan` reads `[acceptance-criteria, acceptance-lock, questions, build-ledger]`,
+`verification` reads `[acceptance-criteria, acceptance-lock, questions]`, `demo-script`
+reads `[demo-scenarios, build-ledger]`, `demo-evidence`, `demo-video` and `screenshot` read
+`[demo-script]`, `walkthrough` reads
 `[verification, acceptance-criteria, acceptance-lock, questions]`, and the other types read
 nothing. A module without
 `push_checks` pushes with no check. `core` declares the entries of `questions` and
