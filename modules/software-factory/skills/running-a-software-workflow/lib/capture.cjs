@@ -18,6 +18,10 @@ const path = require('node:path');
 
 const FILM_HEIGHT = 720;
 const WIDTH = 1280;
+// The widths in px of the pictures of pages, narrowest first: a phone, a tablet and the window.
+const PAGE_WIDTHS = [360, 768, WIDTH];
+// The file of film pages beside the pictures of pages: { paths }, the Nth path for page N.
+const PAGES_FILE = 'pages.json';
 const HOLD_MS = 1000;
 
 const frameName = (number) => `f${String(number).padStart(6, '0')}.jpg`;
@@ -104,4 +108,4 @@ function diskFault(error) {
   return line.startsWith(error.code) ? line : `${error.code}: ${line}`;
 }
 
-module.exports = { FILM_HEIGHT, HOLD_MS, capture, diskFault };
+module.exports = { FILM_HEIGHT, HOLD_MS, PAGE_WIDTHS, PAGES_FILE, capture, diskFault };
