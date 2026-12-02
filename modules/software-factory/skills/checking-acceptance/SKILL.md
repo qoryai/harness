@@ -97,9 +97,12 @@ or closes them counts as no report.
 8. Screen files with no demo criterion: each line of your prompt that starts with `needs a
    demo criterion for a screen change: `. The session of `review-changes` copies those
    lines from `checks.cjs screens`, and the path after the colon is a screen file of the
-   change that no demo criterion covers. Do not judge from the diff whether a screen
-   changed: with no such line, as in a session that qory starts for this review alone,
-   write no finding of this step.
+   change that no demo criterion covers. These lines are the one thing that you read from
+   your prompt besides the path of the input file; `judging-findings` lists no such value,
+   because every other value comes from the input file. Do not judge from the diff whether
+   a screen changed: with no such line, as in a session that qory starts for this review
+   alone, write no finding of this step. An earlier finding of this step is true only
+   while your prompt has its line: with no such line, close it as `fixed`.
 9. A change that meets every criterion and builds every deliverable, with no line of step
    8, gets an empty `findings` list. Write no finding to show that you reviewed.
 
@@ -118,7 +121,8 @@ These lists sort the kinds of finding of this area under the definition of `bloc
   acceptance criteria: a broken acceptance criterion. The script found it, not your
   judgement, so the proof is a `failing check`: "failing check: `checks.cjs screens`
   printed "needs a demo criterion for a screen change: <path>" for the paths of the
-  change." The `quote` is that line. The `point` is "The change alters a screen that the
+  change." Its source is the line of your prompt, not `output_tail`. The `quote` is that
+  line. The `point` is "The change alters a screen that the
   acceptance criteria plan no demo for: <path>." The `fix` is "The acceptance criteria plan
   a demo of the screen in <path>, or the change leaves that screen as it was." Only a
   member decides which of the two, so the writer of the fix changes no file and reports

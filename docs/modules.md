@@ -397,7 +397,9 @@ both:
   Each reviewer reads `commit`, `commit_folder`, `diff`, `previous_findings` when the stage
   has an earlier finding of a reviewer, `build_report` and `outputs` when qory writes them,
   and the two other members from `qory.review_session`, and the prompt passes only the path
-  of the input file, so the session cannot point a reviewer at another commit.
+  of the input file, so the session cannot point a reviewer at another commit. The one
+  exception is `acceptance-reviewer`, which also gets the lines of `checks.cjs screens` on
+  the screen files of the change.
 - **A separate session per reviewer.** qory starts the reviewer as the main agent of a
   session, with the tools Read, Grep, Glob, Skill and Write, no shell and no network. The
   values are in the member `qory.review` of the `inputs.json` that qory writes: `commit`,
@@ -2682,8 +2684,8 @@ tool's error. The first line of each reason starts with what to do. The guard de
   that has a folder above them as another argument, such as `cp a.ts /tmp/`, runs. The guard
   lists no tool: `tar`, `bsdtar`, `ditto`, `7z`, `pax`, `cpio` and `jar` fall under this
   rule alike. Two kinds of call may name the folder: the checks script alone with `resume`,
-  `lock --verify`, `run locked`, `matrix`, `files`, `check`, `notes`, `starts`, `panel` or
-  `findings round`, or `versions.cjs compare` alone; and the push of an artifact. No other call runs
+  `lock --verify`, `run locked`, `matrix`, `files`, `check`, `notes`, `starts`, `panel`,
+  `screens` or `findings round`, or `versions.cjs compare` alone; and the push of an artifact. No other call runs
   `versions.cjs`: `copy` would write a stored version over the draft. No call writes a file
   of a stored version, `<artifact folder>/<type>/<name>/v<N>/<file>`, by a write tool or a
   shell command, with a first line that starts "Leave the version store"; a file at the top

@@ -159,6 +159,11 @@ test('the session runs screens and passes its lines to the acceptance reviewer, 
   says(blocking, 'The script found it, not your judgement, so the proof is a `failing check`: ' +
     '"failing check: `checks.cjs screens` printed "needs a demo criterion for a screen ' +
     'change: <path>" for the paths of the change."');
+  says(blocking, 'Its source is the line of your prompt, not `output_tail`.');
+  says(steps, 'An earlier finding of this step is true only while your prompt has its line: ' +
+    'with no such line, close it as `fixed`.');
+  says(steps, 'These lines are the one thing that you read from your prompt besides the path ' +
+    'of the input file');
   says(blocking, 'The `point` is "The change alters a screen that the acceptance criteria plan ' +
     'no demo for: <path>."');
   says(blocking, 'The `fix` is "The acceptance criteria plan a demo of the screen in <path>, ' +
@@ -709,10 +714,11 @@ test('a later round starts each reviewer with an open finding, which stays open 
 // ---- The screen files of the change, in a review session ------------------------------------
 
 // screenWork returns work() made as a review session has it: a working folder with no file
-// and no .git, a git on PATH that only writes w.gitLog, the surface rules of a module in the
-// home, the Files of the build plan with src/jobs/export.cjs and the folder src/pages/, the
-// acceptance criteria version 1 with ac-1 checked by check, and paths as the paths of the
-// change in <artifacts>/.notes/changed-files.txt.
+// and no .git, which is also the one path of start_commits, a git on PATH that only writes
+// w.gitLog, and the surface rules of a module in the home. The start artifacts are w.store,
+// whose build plan alone has the Files src/jobs/export.cjs and the folder src/pages/. The
+// artifact folder of the session alone has the acceptance criteria, version 1 with ac-1
+// checked by check, and paths as the paths of the change in .notes/changed-files.txt.
 function screenWork(check, paths) {
   const w = work(CLEAN);
   w.empty = fresh('empty');
@@ -729,8 +735,12 @@ function screenWork(check, paths) {
     versions: [{ id: 'av_ac1', number: 1, writer: { kind: 'run', run_id: 'run_0' }, at: T,
       files: [], approvals: [] }] });
   fs.writeFileSync(path.join(w.artifacts, 'index.json'), JSON.stringify(index));
-  fs.writeFileSync(path.join(w.artifacts, 'build-plan/main/v1/build-plan.md'),
+  fs.writeFileSync(path.join(w.store, 'build-plan/main/v1/build-plan.md'),
     PLAN.replace('`src/jobs/export.cjs`', '`src/jobs/export.cjs`, `src/pages/`'));
+  const inputs = JSON.parse(read(w.inputs));
+  inputs.qory.start_commits = [{ path: w.empty, commit: w.head }];
+  inputs.qory.start_artifacts = w.store;
+  fs.writeFileSync(w.inputs, JSON.stringify(inputs));
   fs.mkdirSync(path.join(w.artifacts, 'acceptance-criteria/main/v1'), { recursive: true });
   fs.writeFileSync(path.join(w.artifacts, 'acceptance-criteria/main/v1',
     'acceptance-criteria.json'), `${JSON.stringify({ summary: 'One criterion covers the export.',
@@ -768,7 +778,8 @@ test('screens runs in a review session: an empty working folder, no .git and no 
   assert.deepEqual(found.lines, ['needs a demo criterion for a screen change: ' +
     'src/pages/list.cjs', 'Checked 1 screen file against build plan version 1: 1 with no ' +
     'demo criterion.']);
-  // A live Demo: criterion, read in the artifact folder of the session, covers it.
+  // A live Demo: criterion covers it. The criteria are read in the artifact folder of the
+  // session, and the build plan in the start artifacts of the input file.
   const shown = screenWork('Demo: A member sees the list of exports', changed);
   const passed = screens(shown);
   assert.equal(passed.status, 0, passed.out + passed.err);
