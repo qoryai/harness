@@ -188,6 +188,22 @@ module.exports = (lib) => {
   const kindWords = (list, verb) => `${names(list, 'and')} ` +
     (list.length > 1 ? verb : { have: 'has' }[verb] || `${verb}s`);
 
+  // oneRowStop returns the finding on rows, the rows of kind in ## Commands of where, each
+  // { row, command }, when two of them or more have a command, or the command of the one that
+  // has one holds a placeholder. Else it returns null.
+  // shortcut: the runs and the lock read one row of a kind and add the paths at the end of
+  // its command. Take this rule out, with its two callers, commandsTable of lib/build.cjs
+  // and oneRow of lib/plan.cjs, when they pick the row of a path and fill its command.
+  function oneRowStop(kind, rows, where) {
+    const run = rows.filter((row) => row.command);
+    const held = run.length ? placeholders(run[0].command) : [];
+    if (run.length < 2 && !held.length) return null;
+    return `Write one ${kind} row with no {path} or {folder} in ## Commands of ${where}.\n` +
+      `The runs read one ${kind} row and add the paths at the end of its command. ` +
+      (run.length > 1 ? `Rows ${names(run.map((row) => String(row.row)), 'and')} have a command.`
+        : `The command of row ${run[0].row} has ${held[0]}.`);
+  }
+
   // picks returns the object check_commands of settings, the object software-factory, or {}.
   // A value in another form exits 3 with the findings of the schema, as limits of
   // lib/limits.cjs does for its key.
@@ -327,7 +343,7 @@ module.exports = (lib) => {
 
   return {
     offeredCommands, lineText, moduleSource, checkoutFiles, sharedFile, placeholders, testsRule,
-    testFiles, COMMAND_COLUMNS,
+    testFiles, COMMAND_COLUMNS, oneRowStop,
     // The kinds whose row may have Test files, and the kinds whose command may have a
     // placeholder, each in words with a verb, as kindWords returns them.
     testKinds: (verb) => kindWords([...BY_TESTS, ...MAY_TEST], verb),

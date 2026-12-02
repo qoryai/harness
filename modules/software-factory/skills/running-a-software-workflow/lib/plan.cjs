@@ -18,7 +18,8 @@ const path = require('node:path');
 module.exports = (lib) => {
   const {
     COMMAND_COLUMNS, Context, Missing, artifactFolder, brief, globs, isObject, isRow, lines,
-    placeholders, plainLine, quote, readFile, rowNumbers, sections, table, testFiles,
+    oneRowStop, placeholders, plainLine, quote, readFile, rowNumbers, sections, table,
+    testFiles,
   } = lib;
 
   const FILE = 'build-plan.md';
@@ -173,22 +174,15 @@ module.exports = (lib) => {
   // oneRow returns the row of kind in commands, as commandsOf returns them, that a run or
   // the lock takes: the first row with a command, else the first row, or undefined.
   // shortcut: a caller that runs or locks a kind reads one row and adds the paths at the end
-  // of its command. So a second row with a command, and a command with a placeholder, exit
-  // 3 here; replace each call for targeted with rowsFor, and take this stop out, when the
-  // runs and the lock pick the row of a path and fill its command.
+  // of its command. So the rows that oneRowStop of lib/check-commands.cjs finds exit 3 here,
+  // for a plan that no check of the table read; replace each call for targeted with
+  // rowsFor, and take this stop out, when the runs and the lock pick the row of a path and
+  // fill its command.
   function oneRow(commands, kind) {
     const rows = commands[kind] || [];
-    const run = rows.filter((row) => row.command);
-    const row = run[0] || rows[0];
-    const held = row && row.command ? placeholders(row.command) : [];
-    if (run.length > 1 || held.length) {
-      throw new Missing(`Write one ${kind} row with no {path} or {folder} in ## Commands of ` +
-        `the build plan.\nThe runs read one ${kind} row and add the paths at the end of its ` +
-        'command. ' + (run.length > 1
-        ? `Rows ${rowNumbers(run.map((one) => one.row))} have a command.`
-        : `The command of row ${row.row} has ${held[0]}.`));
-    }
-    return row;
+    const stop = oneRowStop(kind, rows, 'the build plan');
+    if (stop) throw new Missing(stop);
+    return rows.find((row) => row.command) || rows[0];
   }
 
   // rowsFor returns { row, values } for each targeted row of plan, as readPlan returns it,

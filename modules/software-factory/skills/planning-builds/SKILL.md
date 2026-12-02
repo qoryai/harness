@@ -85,16 +85,16 @@ with its Criteria cell. Never drop a criterion, and never merge unrelated change
 ## The commands
 
 The table has the columns `Kind`, `Command`, `Test files`, `Result file`, `Result format`
-and `Source`, with one row for each of the kinds `lint`, `types`, `build` and `full`, one
-`targeted` row or more, and a `serve` row when a criterion is planned as `Demo`.
+and `Source`, with one row for each of the kinds `targeted`, `lint`, `types`, `build` and
+`full`, and a `serve` row when a criterion is planned as `Demo`.
 
-- **targeted:** the command that runs the test files of one deliverable, one row per test
-  tool. Write `{path}` where the paths of the test files go, or `{folder}` where their
-  folder goes; with neither, the run adds the paths at the end. Test files has the globs of
-  the files that the row runs, each relative to the repository; no file matches the globs
-  of two targeted rows. Result format is the form of the Result file: `junit` for JUnit
-  XML. Write each glob in backticks, and the command with no `#`, `;` or `&&`. Its Result
-  file is the file that it writes.
+- **targeted:** the command that runs the test files of one deliverable, in one row. The
+  runs read one `targeted` row and add the paths of the test files at the end of its
+  command, so write no second `targeted` row with a command, and no `{path}` or `{folder}`
+  in the command. Test files has the globs of the files that the row runs, each relative to
+  the repository. Result format is the form of the Result file: `junit` for JUnit XML.
+  Write each glob in backticks, and the command with no `#`, `;` or `&&`. Its Result file
+  is the file that it writes.
 - **full:** the command that runs every test, with its Result file and Result format. Test
   files is optional here, and nothing reads it. Never write `none` in Command: see "No full
   test suite".
@@ -114,11 +114,14 @@ harness offer for this repository, one line per kind of check, and one per modul
 `targeted`: `<kind> | <command> | <test files> | <result file> | <format> | module: <name>`,
 or "No module offers check commands.". A command of the repository wins for its kind when it
 meets the rules of that kind in "The commands". Else copy the module line into the row: its
-command, its test files, its result file, its format, and `module: <name>` as Source. Give
-each `targeted` module line a separate row. A line `App address: <url>` after the `serve`
-line is the address for "The app address". With no module line for a kind, "The commands"
-and "No full test suite" apply as they are. `check build-plan` finds a `module: <name>`
-Source whose module offers no such command.
+command, its test files, its result file, its format, and `module: <name>` as Source. When
+the module lines give two `targeted` lines or more, or a `targeted` line with `{path}` or
+`{folder}`, and no command of the repository wins, write no plan: report `blocked` with
+the line "Blocked: <what you tried, why it failed, and the state it left>", since the runs
+read one `targeted` row. A line `App address: <url>` after the `serve` line is the address
+for "The app address". With no module line for a kind, "The commands" and "No full test
+suite" apply as they are. `check build-plan` finds a `module: <name>` Source whose module
+offers no such command.
 
 ## No full test suite
 

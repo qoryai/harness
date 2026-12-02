@@ -1718,21 +1718,42 @@ function checkIn(cwd, md) {
 }
 
 test('build-plan: a targeted row per test tool, and no tracked file of two rows', () => {
-  const two = targetedRows(unit('`**/*.test.ts`, `**/*.test.tsx`'), e2e('`e2e/**`'));
-  passes(push(fixture(), 'build-plan', planFile(two)), 'build-plan');
-  passes(check(fixture(), 'build-plan', planFile(two)), 'build-plan');
-  // In a checkout with no file of both rows, the plan passes.
-  passes(checkIn(checkoutOf(['src/a.test.ts', 'e2e/orders.spec.ts']), two), 'build-plan');
-  // A tracked file that the Test files of both rows match is a finding, with the rows as the
-  // table numbers them.
+  // The runs read one targeted row and fill no placeholder, so the check of a session and
+  // of a push finds a second row with a command, and a placeholder, with the text of the
+  // stop of the runs.
+  const stop = (cause) => 'Write one targeted row with no {path} or {folder} in ## Commands ' +
+    'of build-plan.md.\nThe runs read one targeted row and add the paths at the end of its ' +
+    `command. ${cause}`;
+  const lib = softwareLibrary();
+  const two = targetedRows(unit('`**/*.test.ts`, `**/*.test.tsx`'),
+    e2e('`e2e/**`', 'npm run e2e'));
+  const held = targetedRows(e2e('`e2e/**`'));
+  const folder = targetedRows(e2e('`e2e/**`', 'go test ./{folder}/...'));
+  for (const run of [push, check]) {
+    exactly(run(fixture(), 'build-plan', planFile(two)), stop('Rows 1 and 2 have a command.'));
+    exactly(run(fixture(), 'build-plan', planFile(held)),
+      stop('The command of row 1 has {path}.'));
+    exactly(run(fixture(), 'build-plan', planFile(folder)),
+      stop('The command of row 1 has {folder}.'));
+  }
+  // The check and the stop of the runs have one text, each with the name of its file.
+  assert.throws(() => lib.oneRow(lib.commandsOf(two), 'targeted'), { message:
+    stop('Rows 1 and 2 have a command.').replace('build-plan.md', 'the build plan') });
+  // A second row with no command, and ${path} of a shell, are no finding.
+  passes(push(fixture(), 'build-plan', planFile(targetedRows(
+    '| targeted | none | none | none | none | The tool runs no folder. |',
+    e2e('`e2e/**`', 'OUT=${path} npm run e2e')))), 'build-plan');
+  // In a checkout, a tracked file that the Test files of both rows match is a finding too,
+  // with the rows as the table numbers them.
   const shared = checkIn(checkoutOf(['src/a.test.ts', 'e2e/orders.test.ts']), two);
-  exactly(shared, 'Change the Test files of the targeted rows in build-plan.md so that no ' +
-    'file matches two rows.\ne2e/orders.test.ts matches the Test files of rows 1 and 2.');
-  // The same globs in two rows are no finding while no tracked file matches them.
-  const same = targetedRows(unit('`**/*.test.ts`'), e2e('`**/*.test.ts`'));
-  passes(checkIn(checkoutOf(['src/a.ts']), same), 'build-plan');
-  // A push check has no checkout, so it compares no file.
-  passes(push(fixture(), 'build-plan', planFile(same)), 'build-plan');
+  fails(shared, new RegExp('^Change the Test files of the targeted rows in build-plan\\.md ' +
+    'so that no file matches two rows\\.$'));
+  fails(shared, /^ {2}e2e\/orders\.test\.ts matches the Test files of rows 1 and 2\.$/);
+  // With no such file, and in a push check, which has no checkout, it is none.
+  for (const result of [checkIn(checkoutOf(['src/a.test.ts', 'e2e/orders.spec.ts']), two),
+    push(fixture(), 'build-plan', planFile(two))]) {
+    exactly(result, stop('Rows 1 and 2 have a command.'));
+  }
   // Another kind keeps one row.
   fails(push(fixture(), 'build-plan', planFile(PLAN.replace('| serve |',
     '| types | none | none | none | none | No types. |\n| serve |'))),
@@ -1819,16 +1840,22 @@ test('build-plan: the Result format of a row with a Result file has a reader', (
 });
 
 test('build-plan: a targeted command has one placeholder at most, another kind none', () => {
+  // One placeholder is no finding of this rule; the rule of one targeted row finds it.
   for (const command of ['npm run e2e {path}', 'go test ./{folder}/...',
-    'OUT=${path} npm run e2e {path}', 'OUT=$${folder} npm run e2e']) {
-    passes(push(fixture(), 'build-plan', planFile(targetedRows(e2e('`e2e/**`', command)))),
-      'build-plan');
+    'OUT=${path} npm run e2e {path}']) {
+    const result = push(fixture(), 'build-plan', planFile(targetedRows(e2e('`e2e/**`', command))));
+    assert.equal(result.status, 1, result.out);
+    assert.equal(result.lines.length, 3, result.out);
+    assert.match(result.lines[0], /^Write one targeted row with no \{path\} or \{folder\} in /);
   }
+  passes(push(fixture(), 'build-plan', planFile(targetedRows(e2e('`e2e/**`',
+    'OUT=$${folder} npm run e2e')))), 'build-plan');
   for (const [command, count] of [['npm run e2e {path} {path}', 2],
     ['npm run e2e {path} {folder} {path}', 3]]) {
-    exactly(push(fixture(), 'build-plan', planFile(targetedRows(e2e('`e2e/**`', command)))),
-      'Write {path} or {folder} at most once in the targeted command of build-plan.md.\n' +
-      `The command has ${count} of them.`);
+    const result = push(fixture(), 'build-plan', planFile(targetedRows(e2e('`e2e/**`', command))));
+    assert.equal(result.status, 1, result.out);
+    assert.deepEqual(result.lines.slice(0, 2), ['Write {path} or {folder} at most once in the ' +
+      'targeted command of build-plan.md.', `  The command has ${count} of them.`], result.out);
   }
   for (const [kind, row] of [['types', '| types | `npx tsc --noEmit` |'],
     ['full', '| full | `npm test` |'], ['serve', '| serve | `npm run dev` |']]) {

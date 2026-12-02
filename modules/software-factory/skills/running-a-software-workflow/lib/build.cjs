@@ -16,7 +16,7 @@ module.exports = (lib) => {
     Missing, cut, headings, isObject, isRow, parseJson, quote, readFile, same, sections, table,
     topSections, lines, lacks, sentenceParts, short: brief, schema, moduleSource,
     COMMAND_COLUMNS, checkoutFiles, placeholders, plainLine, rowNumbers, sharedFile,
-    testFiles, testsRule, testKinds, pathKinds,
+    testFiles, testsRule, testKinds, pathKinds, oneRowStop,
   } = lib;
 
   // A full commit id, as qory's branch format has it: 40 or 64 lower-case hexadecimal digits.
@@ -191,6 +191,8 @@ module.exports = (lib) => {
     const given = new Set();
     // The rows with Test files of each kind that takes several rows: { number, globs }.
     const tested = new Map();
+    // The rows with a command of each such kind: { row, command }.
+    const ran = new Map();
     for (const [at, cells] of found.rows.entries()) {
       const [kind = '', command = '', tests = '', result = '', format = '', source = ''] = cells;
       const name = plain(kind);
@@ -220,6 +222,10 @@ module.exports = (lib) => {
         continue;
       }
       given.add(name);
+      if (several) {
+        if (!ran.has(name)) ran.set(name, []);
+        ran.get(name).push({ row: at + 1, command: plain(command) });
+      }
       if (several && globs) {
         if (!tested.has(name)) tested.set(name, []);
         tested.get(name).push({ number: at + 1, globs });
@@ -253,6 +259,12 @@ module.exports = (lib) => {
     for (const kind of required.filter((one) => !seen.has(one))) {
       run.find(`Add the kind ${kind} to ## Commands of ${file}.` + (kind === 'full' ? '' :
         '\nWith no command, write none in Command and the reason in Source.'));
+    }
+    // shortcut: the runs read one row of such a kind and fill no placeholder, so a plan that
+    // would stop them is a finding here; oneRowStop says when this goes.
+    for (const [kind, rows] of ran) {
+      const stop = oneRowStop(kind, rows, file);
+      if (stop) run.find(stop);
     }
     // shortcut: a push check has no checkout, so no file is compared there; replace it when
     // qory gives the push check the list of files.

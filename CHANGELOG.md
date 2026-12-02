@@ -56,17 +56,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   them. A `check-commands.json` whose `targeted` row has no `tests` breaks the schema: add
   the globs.
 - The table `## Commands` of a build plan and of a proposal has six columns: Kind, Command,
-  Test files, Result file, Result format and Source. A build plan may have a `targeted` row
-  per test tool, each with the globs of its test files in backticks in Test files, and
-  `{path}` or `{folder}` at most once in its command. A glob is relative to the repository.
-  Result file is a path or `none`, never empty. Result format is `junit` in a row with a
-  Result file, and `none` in a row with none. A row with the command `none` has `none` in
-  the three cells. In the check of a session, a tracked file that the Test files of two
-  `targeted` rows match is a finding. A plan and a proposal whose table has the earlier
-  four columns get the finding "Put a table with these 6 columns in ## Commands of
-  build-plan.md.": add the two columns. The runs and the lock read one `targeted` row and
-  add the paths at the end of its command, so a plan with two `targeted` rows that have a
-  command, or with `{path}` or `{folder}` in the command, exits 3 there with the fix.
+  Test files, Result file, Result format and Source. The `targeted` row has the globs of
+  its test files in backticks in Test files. A glob is relative to the repository. Result
+  file is a path or `none`, never empty. Result format is `junit` in a row with a Result
+  file, and `none` in a row with none. A row with the command `none` has `none` in the
+  three cells. A plan and a proposal whose table has the earlier four columns get the
+  finding "Put a table with these 6 columns in ## Commands of build-plan.md.": add the two
+  columns. The runs and the lock read one `targeted` row and add the paths at the end of
+  its command. So the check of a build plan finds two `targeted` rows with a command, and
+  `{path}` or `{folder}` in the `targeted` command, with the fix "Write one targeted row
+  with no {path} or {folder} in ## Commands of build-plan.md.", and a run exits 3 with that
+  fix for a plan that no check read.
 - Build's stage in the `process.yaml` of `software-factory` runs its workflows as sessions
   of one run (`shared_run: true`): `plan-the-build`, then `write-acceptance-checks`, each
   with no condition, then a loop of at most 3 rounds of `implement-changes` and

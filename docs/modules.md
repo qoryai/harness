@@ -3272,7 +3272,9 @@ find:
   `none`; a Result format that `lib/result-readers.cjs` has no reader for in a row with a
   Result file, or one other than `none` in a row with none;
   `{path}` or `{folder}` twice in a `targeted` command, or once in the command of another
-  kind, read as "Default check commands" defines a placeholder; in the check of a session in
+  kind, read as "Default check commands" defines a placeholder; two `targeted` rows with a
+  command, or `{path}` or `{folder}` in the `targeted` command, since the runs read one
+  `targeted` row and add the paths at the end of its command; in the check of a session in
   a checkout, a tracked file that the Test files of two `targeted` rows match; a Source
   other than `repository: <file>`, `module: <name>` or `found: <file>:<line>`, or none for a
   kind with the command `none`; a Source `module: <name>` whose module offers no such
