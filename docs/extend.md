@@ -115,7 +115,9 @@ harness:
     - source: {git: https://github.com/qoryai/harness, ref: <commit>, module: typescript}
 ```
 
-Use the same `<commit>` in each line. A module adds role notes that the agents get for the
+Use the same `<commit>` in each line. List the most specific module first, such as `nextjs`
+before `react` and `typescript`: an agent gets at most 3 role notes at a start, in the
+order of the modules in `qory.yaml`. A module adds role notes that the agents get for the
 files of their work, and `nextjs` adds the reviewer `nextjs-reviewer`. `typescript`,
 `nextjs` and `vitest` offer check commands for a checkout that tracks `pnpm-lock.yaml`,
 `package-lock.json` or `yarn.lock`. A command of your repository wins over a module's

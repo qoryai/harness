@@ -6672,9 +6672,10 @@ The role `reviewers` is a group, so the notes for it reach each member that a ch
 starts, `data-reviewer` included. The software stack binds `explorer`, `developer` and
 `debugger`, and `software-factory` provides `planner`, `check-writer` and `reviewers`, so
 each role of a note has an agent. A start gets at most 3 role notes, in the order of
-`role-notes.json`, which qory writes in the order of the entries of its report. In the
-compose of `scripts/technology-modules.test.js`, that order is by the name of the note, and
-the order of the modules in `qory.yaml` does not change it: a developer start for
+`role-notes.json`. qory writes that file by layer, the modules of the repository before
+those of the base stack, then in the order that the repository's `qory.yaml` lists its
+modules, then by the name of the note. So list the most specific module first: with
+`nextjs`, `react`, `typescript` and `vitest` in that order, a developer start for
 `app/orders/page.test.tsx` gets `nextjs-code`, `react-components` and `typescript-code`, and
 lists `vitest-tests` as left out.
 

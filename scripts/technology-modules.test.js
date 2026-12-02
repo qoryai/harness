@@ -23,8 +23,7 @@ const { main } = require(path.join(WORKFLOW, 'checks.cjs'));
 const schema = require(path.join(WORKFLOW, 'lib/schema.cjs'));
 const { watch } = require('./first-line.js');
 
-// The nine modules, in the order that the compose of the tests lists them in qory.yaml. The
-// order does not change the pick of role notes, which follows role-notes.json.
+// The nine modules, in the order that the compose of the tests lists them in qory.yaml.
 const TECHNOLOGY = ['drizzle', 'postgresql', 'redis', 'playwright', 'vitest', 'pnpm', 'nextjs',
   'react', 'typescript'];
 
@@ -209,24 +208,30 @@ function picked(agent, file) {
   return [names, left ? Number(left[1]) : null];
 }
 
+// Each case lists the role notes that match a file for an agent. The start gets the first 3 of
+// them in the order of role-notes.json, which qory sets, and lists the others as left out.
 test('sample files get the role notes of their tools', () => {
-  for (const [agent, file, names, left] of [
+  const order = readJson(path.join(home(), 'role-notes.json')).notes.map((note) => note.name);
+  for (const [agent, file, names] of [
     ['software-developer', 'app/orders/page.tsx',
-      ['nextjs-code', 'react-components', 'typescript-code'], 0],
-    // Four role notes match, so the start gets 3, in the order of role-notes.json.
+      ['nextjs-code', 'react-components', 'typescript-code']],
+    // Four role notes match, so the start gets 3 and leaves 1 out.
     ['software-developer', 'app/orders/page.test.tsx',
-      ['nextjs-code', 'react-components', 'typescript-code'], 1],
+      ['nextjs-code', 'react-components', 'typescript-code', 'vitest-tests']],
     ['software-debugger', 'db/schema.ts',
-      ['drizzle-migrations', 'postgresql-changes', 'typescript-code'], 0],
-    ['software-developer', 'lib/redis.ts', ['redis-client', 'typescript-code'], 0],
-    ['acceptance-check-writer', 'e2e/orders.spec.ts', ['playwright-tests', 'typescript-code'], 0],
-    ['acceptance-check-writer', 'lib/redis.ts', ['typescript-code'], 0],
-    ['build-planner', 'package.json', ['nextjs-build-plan', 'pnpm-packages'], 0],
-    ['code-explorer', 'package.json', ['nextjs-exploring'], 0],
-    ['data-reviewer', 'drizzle/0001_orders.sql', ['drizzle-migrations', 'postgresql-changes'], 0],
-    ['nextjs-reviewer', 'app/orders/actions.ts', ['nextjs-code', 'typescript-code'], 0],
+      ['drizzle-migrations', 'postgresql-changes', 'typescript-code']],
+    ['software-developer', 'lib/redis.ts', ['redis-client', 'typescript-code']],
+    ['acceptance-check-writer', 'e2e/orders.spec.ts', ['playwright-tests', 'typescript-code']],
+    ['acceptance-check-writer', 'lib/redis.ts', ['typescript-code']],
+    ['build-planner', 'package.json', ['nextjs-build-plan', 'pnpm-packages']],
+    ['code-explorer', 'package.json', ['nextjs-exploring']],
+    ['data-reviewer', 'drizzle/0001_orders.sql', ['drizzle-migrations', 'postgresql-changes']],
+    ['nextjs-reviewer', 'app/orders/actions.ts', ['nextjs-code', 'typescript-code']],
   ]) {
-    assert.deepEqual(picked(agent, file), [names, left], `${agent}: ${file}`);
+    const expected = order.filter((name) => names.includes(name));
+    assert.equal(expected.length, names.length, `${agent}: ${file}: a note is not in the index`);
+    assert.deepEqual(picked(agent, file), [expected.slice(0, 3), Math.max(names.length - 3, 0)],
+      `${agent}: ${file}`);
   }
 });
 
