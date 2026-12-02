@@ -395,11 +395,13 @@ module.exports = (lib) => {
     const answer = answerOf(group, data, newestQuestions(context));
     const byItem = new Map();
     const known = new Set(before.items.map((item) => item.id));
-    // The id that the answer adds is free in the newest version, or no draft can give it.
+    // The id that the answer adds is free in the newest version, or no draft can give it: the
+    // session ends with a run_again point whose text is the line after the first.
     if (answer && answer.adds !== undefined && known.has(answer.adds)) {
       return { findings: [`Push nothing for ${decision}: ${output} version ${number} has ` +
-        `${answer.adds}, the id it adds.\nA new ${noun} needs a free id, so a member answers ` +
-        'again.'], last: `Checked nothing of ${file}.` };
+        `${answer.adds}, the id it adds.\nThe new ${noun} that the answer adds has an id that ` +
+        'the acceptance criteria already use, so the run added no criterion.'],
+      last: `Checked nothing of ${file}.` };
     }
     const fresh = [];
     for (const point of group.points) {

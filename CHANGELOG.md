@@ -55,8 +55,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   in the note beside the option. The group of an Add pick has `wording`, the member's edit
   after "Add: " or "Add AC-N: " in the note beside the option, else the first part of the
   `proposal`, and `adds`, the id of the title in lower case, such as `ac-4`. `feedback
-  amended` pushes nothing when the newest criteria version has that id, so a member answers
-  again, and fails a draft whose first new criterion has another id. See "Small workflows"
+  amended` pushes nothing when the newest criteria version has that id, and the triage
+  session then ends with a point to run Build again; it fails a draft whose first new
+  criterion has another id. See "Small workflows"
   in `docs/modules.md`.
 - The workflow `make-a-small-change` of `software-factory`, the Build session of the fast
   track. The stack lists it with `tier: balanced`, `access: write`, `plan: proposal` and

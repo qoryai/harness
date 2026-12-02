@@ -5753,13 +5753,15 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   point of it on another criterion keeps that criterion as it is, with the finding "Remove
   the change of ac-4." for a change. With an `about` that has no item, the group changes no
   criterion, as the check of `feedback` requires. A group with `adds` needs that id free in
-  the newest version: else it exits with 1 and "Push nothing for <id>: acceptance-criteria
-  version <N> has ac-5, the id it adds." with the line "A new criterion needs a free id, so
-  a member answers again."; and the first criterion that the draft adds has that id, else
-  the finding is "Give the new criterion the id ac-5 in acceptance-criteria.json." An answer
-  that pairs with no question is not compared. It exits with 1 for each finding, as "Restore
-  ac-3 in acceptance-criteria.json." or "Change ac-2 in acceptance-criteria.json, or add
-  --same p2.", and with 0 and the line "Checked nothing" when the output has no version. For
+  the newest version: else it exits with 1 and "Push nothing for <id>:
+  acceptance-criteria version <N> has ac-5, the id it adds." with the line "The new
+  criterion that the answer adds has an id that the acceptance criteria already use, so the
+  run added no criterion.", which the session of `triage-review` writes as a `run_again`
+  point; and the first criterion that the draft adds has that id, else the finding is
+  "Give the new criterion the id ac-5 in acceptance-criteria.json." An answer that pairs
+  with no question is not compared. It exits with 1 for each finding, as "Restore ac-3 in
+  acceptance-criteria.json." or "Change ac-2 in acceptance-criteria.json, or add --same
+  p2.", and with 0 and the line "Checked nothing" when the output has no version. For
   a draft over 256 KB, it exits with 1 and the finding "Cut acceptance-criteria.json to at
   most 256 KB." before it reads the draft, with the last line "No part of
   acceptance-criteria.json was checked."

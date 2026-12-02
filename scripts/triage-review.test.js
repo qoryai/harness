@@ -1399,11 +1399,19 @@ test('the group of a question answered with Add AC-N has the criterion of the pr
   assert.ok(onItem, 'a group of an_1');
   assert.equal(onItem.adds, undefined);
   assert.ok(!('adds' in onItem));
-  // When the newest criteria have ac-4, the run pushes nothing for the answer.
+  // When the newest criteria have ac-4, the run pushes nothing for the answer, and the line
+  // after the first is the text of its run_again point, as the skill lists it.
   const taken = answerStore([screen({})], picked(ADD_AC4, 'criterion-change'));
+  const point = 'The new criterion that the answer adds has an id that the acceptance ' +
+    'criteria already use, so the run added no criterion.';
   assert.deepEqual(amendedFor(taken, CRITERIA).lines, ['Push nothing for an_1: ' +
-    'acceptance-criteria version 1 has ac-4, the id it adds.', '  A new criterion needs a ' +
-    'free id, so a member answers again.', 'Checked nothing of acceptance-criteria.json.']);
+    'acceptance-criteria version 1 has ac-4, the id it adds.', `  ${point}`,
+  'Checked nothing of acceptance-criteria.json.']);
+  assert.ok(flat(WORKFLOW).includes('With 1 and a first line that starts with `Push nothing ' +
+    'for <decision>: `, the newest criteria already have the id of the criterion that the ' +
+    'answer adds, and no start of the writer can change that: start no writer, push nothing ' +
+    `for the group, and end as "Points" of \`running-a-workflow\` lists, with each \`answer\` ` +
+    `point of this section and one \`run_again\` point. Its text is "${point}"`));
 });
 
 test('the answer to a question about a screen change gets one point of its pick', () => {
@@ -1591,6 +1599,8 @@ test('each text that the skill ends with passes the check of the text of a point
     ['The run could not write the change to AC-2, "<first sentence>", that you asked for.',
       'Run Build again.'],
     ['The run could not write the change to the <words> that you asked for.', 'Run Build again.'],
+    ['The new criterion that the answer adds has an id that the acceptance criteria already ' +
+      'use, so the run added no criterion.'],
   ];
   for (const [text, fix] of texts) {
     for (const one of [text, fix].filter(Boolean)) {
