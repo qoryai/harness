@@ -198,9 +198,9 @@ look-up, a failed `git ls-tree` or a further repository whose HEAD git cannot re
 with no result: "Report to a member: git failed on the commit under review for the locked
 check of ac-1." So is a step whose `repository` has no locked file, or a Result file below
 `.qory/repositories/` in no repository of a locked file: "Report to a member: the locked
-check of ac-1 runs in a repository with no locked file." In a session whose input
-file or file of `--inputs` has `qory.review_session` or `qory.step_results`, every other
-kind of `run` exits 3 with its kind in "Run lint in Build: a review session runs no command
+check of ac-1 runs in a repository with no locked file." In a review session, whose input
+file or file of `--inputs` has the object `qory.review_session`, every other kind of `run`
+exits 3 with its kind in "Run lint in Build: a review session runs no command
 from the checkout.", and `probe` with "Run probe in Build: a review session runs no command
 from the checkout." `run locked` then reads only the `inputs.json` of the harness home that
 `checks.cjs` starts from, and exits 3 without it.

@@ -2626,19 +2626,18 @@ const NO_ADDRESS = 'Add the line "App address: <url>" to ## Summary of the build
 test('preflight, demo run, film and film pages in a review session start no serve command',
   () => {
   // Catches: a review session that starts the serve command of the checkout under review, and
-  // a line that names another workflow than the one that runs the verb.
+  // a line that names another workflow than the one that runs the verb. Only the object
+  // review_session marks a review session; step results beside it change nothing.
   const { here, calls } = serveCalls();
   const deps = { cwd: here.dir, artifacts: [here.root] };
   for (const [verb, argv, workflow] of calls) {
-    for (const member of ['review_session', 'step_results']) {
-      const value = member === 'review_session' ? { reports: path.join(tmp, 'r') }
-        : path.join(tmp, 'steps');
-      const qory = { [member]: value };
+    for (const steps of [{}, { step_results: path.join(tmp, 'steps') }]) {
+      const qory = { review_session: { reports: path.join(tmp, 'r') }, ...steps };
       const got = call(argv, { ...deps, env: serveHome(qory) });
-      assert.equal(got.status, 3, `${verb} ${member}: ${got.out}`);
+      assert.equal(got.status, 3, `${verb}: ${got.out}`);
       assert.deepEqual(got.out.split('\n').slice(0, 2), [`Run ${verb} in ${workflow}: a ` +
         'review session runs no command from the checkout.', '  $QORY_HARNESS_HOME/inputs.json ' +
-        `has qory.${member}, so the session reviews the change and runs no code from it.`]);
+        'has qory.review_session, so the session reviews the change and runs no code from it.']);
     }
     // Started outside a home, the file of --inputs marks it.
     const home = serveHome({ review_session: { reports: path.join(tmp, 'r') },
@@ -2688,22 +2687,27 @@ test('preflight, demo run, film and film pages stop in a review session before t
 
 test('preflight, film and film pages in capture-demos run as outside a session, off the base ' +
   'too', () => {
-  // Catches: a stop that also applies to capture-demos, which films the app of the change.
+  // Catches: a stop that also applies to capture-demos, which films the app of the change, and
+  // step results taken as the mark of a review session: as the first session of a Verify run,
+  // capture-demos has qory.step_results and no qory.review_session.
   // In the run, the build plan is the one of qory.start_artifacts, which --inputs gives; outside
   // a run, a home with no inputs.json, the same call reads the same plan.
   const { here, calls } = serveCalls();
   const pinned = calls[0][1].at(-1);
-  const env = serveHome({ workflow: { name: 'capture-demos' },
-    branch_base: { commit: 'b'.repeat(40), tree: 'c'.repeat(40) },
-    start_commits: [{ path: here.dir, commit: 'a'.repeat(40) }], start_artifacts: pinned });
-  const inputs = path.join(env.QORY_HARNESS_HOME, 'inputs.json');
-  for (const [verb, given] of calls.filter(([one]) => one !== 'demo run')) {
-    const argv = [...given, '--inputs', inputs];
-    const deps = { cwd: here.dir, artifacts: [here.root] };
-    const got = call(argv, { ...deps, env });
-    const outside = call(argv, { ...deps, env: { ...env, QORY_HARNESS_HOME: '' } });
-    assert.equal(got.status, 3, `${verb}: ${got.out}`);
-    assert.equal(got.out.split('\n')[0], NO_ADDRESS);
-    assert.deepEqual([got.status, got.out], [outside.status, outside.out]);
+  for (const steps of [{}, { step_results: path.join(tmp, 'steps') }]) {
+    const env = serveHome({ workflow: { name: 'capture-demos' },
+      branch_base: { commit: 'b'.repeat(40), tree: 'c'.repeat(40) },
+      start_commits: [{ path: here.dir, commit: 'a'.repeat(40) }], start_artifacts: pinned,
+      ...steps });
+    const inputs = path.join(env.QORY_HARNESS_HOME, 'inputs.json');
+    for (const [verb, given] of calls.filter(([one]) => one !== 'demo run')) {
+      const argv = [...given, '--inputs', inputs];
+      const deps = { cwd: here.dir, artifacts: [here.root] };
+      const got = call(argv, { ...deps, env });
+      const outside = call(argv, { ...deps, env: { ...env, QORY_HARNESS_HOME: '' } });
+      assert.equal(got.status, 3, `${verb}: ${got.out}`);
+      assert.equal(got.out.split('\n')[0], NO_ADDRESS);
+      assert.deepEqual([got.status, got.out], [outside.status, outside.out]);
+    }
   }
 });

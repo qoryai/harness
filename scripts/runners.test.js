@@ -6403,8 +6403,7 @@ test('run in a review session: no kind runs a command from the checkout, with or
   // a command of the change in a review session.
   const dir = lockedCheckout();
   commitFiles(dir, 'break', { 'src/a.js': 'exports.add = () => 0;\n' });
-  for (const [options, member] of [[{}, 'review_session'],
-    [{ review: false }, 'step_results'], [{ steps: false }, 'review_session']]) {
+  for (const [options, member] of [[{}, 'review_session'], [{ steps: false }, 'review_session']]) {
     // With and without qory.run_id in the home; QORY_RUN_ID is set the other way.
     for (const id of ['run_1', null]) {
       const run = verifyRun(dir, { ...options, runId: id });
@@ -6423,7 +6422,7 @@ test('run in a review session: no kind runs a command from the checkout, with or
   // home copy, and no kind runs a command.
   const runs = path.join(dir, '.qory/artifacts/.reports/runs');
   const count = () => (fs.existsSync(runs) ? fs.readdirSync(runs).length : 0);
-  for (const [options, member] of [[{}, 'review_session'], [{ review: false }, 'step_results']]) {
+  for (const [options, member] of [[{}, 'review_session'], [{ steps: false }, 'review_session']]) {
     const emptied = verifyRun(dir, options);
     const inputs = path.join(emptied.home, 'inputs.json');
     Object.assign(emptied.env, { QORY_RUN_ID: '', QORY_HARNESS_HOME: '' });
@@ -6462,8 +6461,12 @@ test('run in a review session: no kind runs a command from the checkout, with or
   stepResults(dir, steps.folder);
   assert.equal(call(dir, ['run', 'locked'], steps).status, 0);
   assert.deepEqual(lastRecord(dir).checks.map((one) => one.step), ['ac-1-1', 'ac-2-1']);
-  // A home whose inputs.json has neither member, as in Build, runs the command with that file
-  // as --inputs; a home with no inputs.json is a session outside a run.
+  // A home whose inputs.json has no qory.review_session, as in Build, runs the command with
+  // that file as --inputs, with step results or without: they mark no review session. A home
+  // with no inputs.json is a session outside a run.
+  const worked = verifyRun(dir, { review: false });
+  assert.equal(call(dir, ['run', 'lint', '--inputs', path.join(worked.home, 'inputs.json')],
+    worked).status, 0);
   const build = verifyRun(dir, { steps: false, review: false });
   assert.equal(call(dir, ['run', 'lint', '--inputs', path.join(build.home, 'inputs.json')],
     build).status, 0);
@@ -6498,28 +6501,31 @@ test('the home: each runtime layout reads inputs.json of the home that it starts
     codex: (home) => composed.linkPlugin(path.join(home, 'codex')),
   };
   for (const [name, pluginOf] of Object.entries(layouts)) {
-    // A home with qory.step_results stops run lint; DECOY has qory.review_session.
-    const steps = pluginOf(homeOf({ step_results: path.join(tmp, 'steps') }));
-    const got = call(dir, ['run', 'lint'], { plugin: steps });
+    // A home with qory.review_session stops run lint; DECOY has it too, with other reports.
+    const review = pluginOf(homeOf({ review_session: { reports: path.join(tmp, 'r') } }));
+    const got = call(dir, ['run', 'lint'], { plugin: review });
     assert.equal(got.status, 3, `${name}: ${got.out}`);
-    assert.equal(got.lines[1], '  $QORY_HARNESS_HOME/inputs.json has qory.step_results, so the ' +
-      'session reviews the change and runs no code from it.', name);
-    // A home with neither member runs run lint, with its inputs.json as --inputs.
-    const plainHome = homeOf({});
-    const plain = pluginOf(plainHome);
-    assert.equal(call(dir, ['run', 'lint', '--inputs', path.join(plainHome, 'inputs.json')],
-      { plugin: plain }).status, 0, name);
+    assert.equal(got.lines[1], '  $QORY_HARNESS_HOME/inputs.json has qory.review_session, so ' +
+      'the session reviews the change and runs no code from it.', name);
+    // A home with no qory.review_session runs run lint, with its inputs.json as --inputs, with
+    // step results or without.
+    for (const qory of [{}, { step_results: path.join(tmp, 'steps') }]) {
+      const plainHome = homeOf(qory);
+      const plain = pluginOf(plainHome);
+      assert.equal(call(dir, ['run', 'lint', '--inputs', path.join(plainHome, 'inputs.json')],
+        { plugin: plain }).status, 0, name);
+    }
   }
   // Started as a runtime starts it, through the link of the skill in <home>/claude/plugin, with a
-  // QORY_HARNESS_HOME whose inputs.json has neither member.
-  const home = homeOf({ step_results: path.join(tmp, 'steps') });
+  // QORY_HARNESS_HOME whose inputs.json has no qory.review_session.
+  const home = homeOf({ review_session: { reports: path.join(tmp, 'r') } });
   layouts.claude(home);
   const script = path.join(home, 'claude', 'plugin', 'skills', 'running-a-workflow', 'checks.cjs');
   const ran = childProcess.spawnSync(process.execPath, [script, 'run', 'lint'], { cwd: dir,
     encoding: 'utf8', env: { ...ENV, QORY_HARNESS_HOME: homeOf({}) } });
   assert.equal(ran.status, 3, ran.stdout + ran.stderr);
   assert.match(ran.stdout, /^Run lint in Build: a review session runs no command from the /);
-  assert.match(ran.stdout, /has qory\.step_results, so the session reviews the change/);
+  assert.match(ran.stdout, /has qory\.review_session, so the session reviews the change/);
 });
 
 test('probe in a review session: runs no command from the checkout, with or without ' +
@@ -6529,8 +6535,7 @@ test('probe in a review session: runs no command from the checkout, with or with
   write(dir, '.qory/artifacts/p.patch', PATCH('exports.add = (a, b) => a + b;',
     'exports.add = (a, b) => a - b;'));
   const argv = ['probe', '.qory/artifacts/p.patch', 'targeted', 'tests/ac1.test.js'];
-  for (const [options, member] of [[{}, 'review_session'],
-    [{ review: false }, 'step_results'], [{ steps: false }, 'review_session']]) {
+  for (const [options, member] of [[{}, 'review_session'], [{ steps: false }, 'review_session']]) {
     // With and without qory.run_id in the home; QORY_RUN_ID is set the other way.
     for (const id of ['run_1', null]) {
       const run = verifyRun(dir, { ...options, runId: id });
@@ -6545,7 +6550,7 @@ test('probe in a review session: runs no command from the checkout, with or with
   }
   // Started from the plugin folder of this checkout, with QORY_RUN_ID empty, the file of
   // --inputs marks it.
-  for (const [options, member] of [[{}, 'review_session'], [{ review: false }, 'step_results']]) {
+  for (const [options, member] of [[{}, 'review_session'], [{ steps: false }, 'review_session']]) {
     const emptied = verifyRun(dir, options);
     const inputs = path.join(emptied.home, 'inputs.json');
     Object.assign(emptied.env, { QORY_RUN_ID: '', QORY_HARNESS_HOME: '' });
@@ -6555,11 +6560,14 @@ test('probe in a review session: runs no command from the checkout, with or with
       'reviews the change and runs no code from it.');
   }
   assert.equal(fs.existsSync(path.join(dir, '.qory/artifacts/.reports/runs')), false);
-  // A home whose inputs.json has neither member, as in Build, probes the patch.
-  const build = verifyRun(dir, { steps: false, review: false, runId: null });
-  const got = call(dir, argv, build);
-  assert.equal(got.status, 0, got.out + got.err);
-  assert.match(got.lines.at(-1), /^The tests catch the planted fault: /);
+  // A home whose inputs.json has no qory.review_session, as in Build, probes the patch, with
+  // step results or without: they mark no review session.
+  for (const options of [{ steps: false, review: false }, { review: false }]) {
+    const build = verifyRun(dir, { ...options, runId: null });
+    const got = call(dir, argv, build);
+    assert.equal(got.status, 0, got.out + got.err);
+    assert.match(got.lines.at(-1), /^The tests catch the planted fault: /);
+  }
 });
 
 test('run locked in Verify: a result.json, log or result that is a link, or too large, is read ' +

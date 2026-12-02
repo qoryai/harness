@@ -160,7 +160,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   qory writes the results to the folder of `qory.step_results`. The entry `capture-demos`
   declares the same `before_session`: when the work item has demo scenarios, it is the
   first session of the Verify run, and qory runs the steps once, before the first session,
-  and starts `verify-a-ticket` after it only when both declare the same. In Verify, `run
+  and starts `verify-a-ticket` after it only when both declare the same. Only the object
+  `qory.review_session` marks a review session, not `qory.step_results`, which qory writes
+  for each session of a run whose steps ran: `preflight`, `demo run`, `film` and `film
+  pages` in `capture-demos` with step results start the app as before. In Verify, `run
   locked` and `run locked --second-run` run no check: they judge `first/<id>/` and
   `second/<id>/` of that folder, and each check of
   their records has `step`, `result_sha256`, and `no_result`, `stopped` and `oom_killed`
@@ -210,9 +213,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   locked file.". A review session with no `qory.step_results` ends `run locked` on
   "Run Verify on a qory that runs the locked checks before the session." before the rule for
   Build's commits.
-  In a review session, whose `$QORY_HARNESS_HOME/inputs.json` has `qory.review_session` or
-  `qory.step_results`, with or without `QORY_RUN_ID`, or whose file of `--inputs` has one of
-  them, `run targeted`, `run lint`, `run types` and `run build` exit 3 with the kind of the
+  In a review session, whose `$QORY_HARNESS_HOME/inputs.json` has the object
+  `qory.review_session`, with or without `QORY_RUN_ID`, or whose file of `--inputs` has it,
+  `run targeted`, `run lint`, `run types` and `run build` exit 3 with the kind of the
   call in "Run lint in Build: a review session runs no command from the checkout.", and
   `probe` with "Run probe in Build: a review session runs no command from the checkout.".
   `run locked` then reads only the home copy, and exits 3 without one. A home copy that

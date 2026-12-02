@@ -116,8 +116,8 @@ module.exports = (lib) => {
     return null;
   }
 
-  // In a review session, whose inputs.json in the harness home or file of --inputs has
-  // qory.review_session or qory.step_results, in a run or not, no kind starts a
+  // In a review session, whose inputs.json in the harness home or file of --inputs has the
+  // object qory.review_session, in a run or not, no kind starts a
   // command from the checkout: targeted, lint, types and build exit 3, and run locked reads
   // the step results, from the home copy only.
   function run(io, kind, paths, given, artifacts, again = false) {

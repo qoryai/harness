@@ -5283,9 +5283,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   give it the artifact folder of the session.". Outside a run, `run locked` reads `--inputs`
   as before. In Build, code that a locked check runs, as a child process, can still write
   the home copy: the guard reads only the calls of the session, and qory writes the file
-  with mode 0644. In a review session, whose home copy has `qory.review_session` or
-  `qory.step_results`, in a run or not, or whose file of `--inputs` has one
-  of them, `run targeted`, `run lint`, `run types` and `run build` exit 3 with the kind of
+  with mode 0644. In a review session, whose home copy has the object
+  `qory.review_session`, in a run or not, or whose file of `--inputs` has it, `run
+  targeted`, `run lint`, `run types` and `run build` exit 3 with the kind of
   the call in "Run lint in Build: a review session runs no command from the checkout.",
   `probe` with "Run probe in Build: a review session runs no command from the
   checkout.", and `run locked` reads only the home copy: without one, it exits 3 with "Run
@@ -5318,7 +5318,10 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   whose cause names the file with the member, and then under the rule and off the base with
   "Run no preflight on this checkout: Verify runs the locked checks first." and the same
   cause. `capture-demos` is not under the rule: its `preflight` and `film` run off the base
-  as before. The harness needs a qory that writes both `qory.workflow.name` and
+  as before. Step results mark no review session: qory writes `qory.step_results` for each
+  session of a run whose steps ran, so `capture-demos`, the first session of a Verify run
+  when the work item has demo scenarios, starts the app as before. The harness needs a qory
+  that writes both `qory.workflow.name` and
   `qory.branch_base`. With no `qory.branch_base` and a start commit, every round of a
   workflow under the rule is off the base. With a `qory.workflow` that has no `name`, the
   rule applies to every

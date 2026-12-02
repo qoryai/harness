@@ -199,8 +199,8 @@ module.exports = (lib) => {
   // or with no address, throws Missing with the cause. serve runs a command of the checkout,
   // so verb, the verb of the call as its lines name it, such as demo run, exits 3 first in a
   // review session, whose
-  // inputs.json in the harness home or file of --inputs has qory.review_session or
-  // qory.step_results, and then off the base under the rule of lib/branch-commits.cjs. workflow
+  // inputs.json in the harness home or file of --inputs has the object qory.review_session,
+  // and then off the base under the rule of lib/branch-commits.cjs. workflow
   // is the workflow that runs verb.
   function serveOf(io, given, verb, workflow = 'Build') {
     const starts = startOf(lib);

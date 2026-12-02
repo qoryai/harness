@@ -15,7 +15,10 @@
 // - an entry of start_commits with read_only true is a read target, a repository that the
 //   run only reads: readStart leaves it out, so no verb counts its folder as a checkout.
 // - step_results, the absolute path of the folder of the results of the locked checks that
-//   qory ran in step containers before a Verify session; homeStart reads it (stepsOf).
+//   qory ran in step containers before the first session of the run; homeStart reads it
+//   (stepsOf). qory writes it for each session of a run whose steps ran, so it marks no
+//   review session: only the object review_session does, which qory writes for a review
+//   session alone.
 // With --inputs, a file without start_commits or start_artifacts exits 3, as one without
 // harness_extensions does: qory writes both in every run. Without --inputs, the base is
 // --base, and the build plan comes from --artifacts, else from the artifact folder of the
@@ -89,8 +92,8 @@ module.exports = (lib) => {
   // branched is true when start_commits lists an entry, a read target too, so that a list of
   // read targets only is no run with no work branch (baseOf).
   // artifacts is start_artifacts, null when it is "": the run has no store, as in a person's
-  // run. review is the member that makes the session a review session, review_session or
-  // step_results, as reviewOf returns it, else null. All three are null without inputs. track
+  // run. review is review_session when qory has that object, the mark of a review session, as
+  // reviewOf returns it, else null. All three are null without inputs. track
   // is the member track when it is a text, else null. A file without a member of qory or with a
   // bad one, such as a read_only that is not true or false, throws Missing. No line shows a
   // secret value of env. With bytes, the bytes of inputs that the caller read, it reads no
@@ -129,8 +132,7 @@ module.exports = (lib) => {
       }
       return { path: entry.path, commit: entry.commit, read: entry.read_only === true };
     }).filter((entry) => !entry.read).map(({ path: where, commit }) => ({ path: where, commit }));
-    let review = qory.step_results === undefined ? null : 'step_results';
-    if (extensions.isMap(qory.review_session)) review = 'review_session';
+    const review = extensions.isMap(qory.review_session) ? 'review_session' : null;
     const branched = qory.start_commits.length > 0;
     if (qory.start_artifacts === '') {
       return { commits, artifacts: null, review, track, branched };
@@ -324,13 +326,12 @@ module.exports = (lib) => {
     return qory && stepsOf(qory, (why) => homeFault(verb, why));
   }
 
-  // reviewOf returns the member of inputs.json of the harness home that makes the session a
-  // review session, review_session or step_results, as sessionOf reads them for verb, or null.
+  // reviewOf returns review_session when inputs.json of the harness home has that object, the
+  // mark of a review session, as sessionOf reads it for verb, or null. step_results marks no
+  // review session: a session that works in the checkout has it when the steps of the run ran.
   function reviewOf(io, verb) {
     const session = sessionOf(io, verb);
-    if (!session) return null;
-    if (session.review) return 'review_session';
-    return session.folder ? 'step_results' : null;
+    return session && session.review ? 'review_session' : null;
   }
 
   // runId returns qory.run_id of inputs.json of the harness home of io for verb, as runId of
