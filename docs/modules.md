@@ -4687,7 +4687,9 @@ code in a Build workflow. `running-a-software-workflow/workflow-checks.cjs` adds
 checks script, each in a file of `verbs/`. Each reads its commands and its write scope from
 the newest version of `build-plan` that the session pulled, never from a draft. Each prints
 each finding with its fix on line 1, at most 100 characters, and the reason on lines
-indented by two spaces, then one line of what it did. Exit status: 0 passed, 1 red or found
+indented by two spaces, then one line of what it did. `screens` differs in both: with
+`--plan` it reads the draft, and each of its lines on a screen file is the text of a
+`Blocked:` line, with no fix. Exit status: 0 passed, 1 red or found
 something, 2 wrong arguments, 3 missing input, and for `probe`, 4 no proof. The full suite
 runs after the session, started by qory; a red or missing result reaches the next session as
 a finding.
@@ -5356,29 +5358,29 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   - With `--files`, for a step, the paths are those of the file, read as for `panel`. The
     build plan is the newest pulled version, read as for `scope`. A screen file is covered
     when a file cell of the Files of a deliverable is its path, or when a folder cell, which
-    ends in `/`, holds it and a live criterion checked by `Demo: <title>` exists. A file
+    ends in `/`, contains it and a live criterion checked by `Demo: <title>` exists. A file
     cell covers no file beside it: with `app/a/page.tsx` in the Files, a changed
-    `app/a/new.tsx` is not covered. On the fast track, which has no build plan, no screen
-    file is covered.
+    `app/a/new.tsx` is not covered.
   - With `--plan`, for plan-the-build, the paths are the file cells of the Files of the
     draft `build-plan.md` at the top of the artifact folder, never of a pulled version. Each
     screen file needs a live `Demo:` criterion. A folder cell maps to no surface, so the
     check of a step covers the files below it. `--plan` takes no `--files`.
 
   The criteria are the version that the check of `build-plan` reads, in the artifact folder
-  of the session. When every screen file is covered, it exits 0 with a line such as "Passed:
-  1 screen file of 3 changed files, each covered by build plan version 2." Else it exits 1
-  and prints "needs a demo criterion for a screen change: <path>" for each screen file that
-  is not covered, with the whole path, at most 20 such lines, then "<n> more screen files
-  with no demo criterion." for the rest, then "Checked <n> screen files against build plan
-  version 2: <n> with no demo criterion." With no file of surface rules, or no module that
-  lists `screens`, it exits 0 with "Check the review for screen changes: no module has rules
-  that find screens." When no rule matches any path, it exits 0 with "Check the review for
-  screen changes: no screen rule matches 4 changed files." A path that no rule matches never
-  makes it exit 1. It exits 3 when `--inputs`, `--files`, the draft, the build plan or the
-  criteria cannot be read, when a Files cell is not a list of paths, and when the session
-  has no harness home, and 2 on wrong arguments. It writes no file. No skill of the harness
-  has a step that runs it.
+  of the session, and a finding on them has the words of that check. When every screen file
+  is covered, it exits 0 with a line such as "Passed: 1 screen file of 3 changed files, each
+  covered by build plan version 2." Else it exits 1 and prints "needs a demo criterion for a
+  screen change: <path>" for each screen file that is not covered, with the whole path less
+  any control, refused or hidden character, at most 20 such lines, then "<n> more screen
+  files with no demo criterion." for the rest, then "Checked <n> screen files against build
+  plan version 2: <n> with no demo criterion." With no file of surface rules, or no module
+  that lists `screens`, it exits 0 with "Check the review for screen changes: no module has
+  rules that find screens." When no rule matches any path, it exits 0 with "Check the review
+  for screen changes: no screen rule matches 4 changed files." A path that no rule matches
+  never makes it exit 1. It exits 3 when `--inputs`, `--files`, the draft, the build plan or
+  the criteria cannot be read, when a Files cell is not a list of paths, and when the
+  session has no harness home, and 2 on wrong arguments. It writes no file. No skill of the
+  harness has a step that runs it.
 - `matrix --version <N>`: writes the draft `verification.json` of Verify, and
   `.reports/matrix-record.json`, to the artifact folder, so that no agent types a state. It
   exits 3 when `QORY_RUN_ID` is not set, because nothing can be pulled, and when the

@@ -1395,13 +1395,38 @@ The order list gets a status filter.
 
 ${COMMANDS}`;
 
+// screensFolder writes to folder an index.json, the criteria version 1, approved unless
+// approved is false, with ac-1 checked by check, and plan as build plan version 1 when it is
+// given.
+function screensFolder(folder, { check = 'Tests', plan = null, approved = true }) {
+  const entries = [{ type: 'acceptance-criteria', name: 'main', stage_id: 'st_1',
+    approved_version: approved ? 'av_ac1' : null, newest_version: 1,
+    changed_after_approval: false,
+    versions: [{ id: 'av_ac1', number: 1, writer: { kind: 'run', run_id: 'run_0' }, at: T,
+      files: [], approvals: [] }] }];
+  if (plan) {
+    entries.push({ type: 'build-plan', name: 'main', approved_version: null, newest_version: 1,
+      versions: [{ id: 'ver_1', number: 1, writer: { kind: 'run', run_id: 'run_1' }, at: T,
+        files: [] }] });
+    version(folder, 'build-plan', 1, 'build-plan.md', plan);
+  }
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, 'index.json'), JSON.stringify({ version: 1,
+    artifacts: entries }));
+  version(folder, 'acceptance-criteria', 1, 'acceptance-criteria.json',
+    `${JSON.stringify({ summary: 'Four criteria cover the order list.',
+      criteria: CRITERIA.map(([id, text]) => ({ id, text,
+        check: id === 'ac-1' ? check : 'Tests' })) }, null, 2)}\n`);
+}
+
 // screensSetup returns a call of the checks script from a working folder whose harness home has
 // the modules of this repository and the module example-web with the surface rules rules, null
-// for no file. The artifact folder has the approved criteria, ac-1 checked by check, plan as
-// build plan version 1 when it is given, and draft as the draft build-plan.md when it is given.
-// The working folder has files.txt with files, and inputs.json, which pulled no start artifacts.
+// for no file. The artifact folder of the session is filled by screensFolder with check, plan
+// and approved, and has draft as the draft build-plan.md when it is given. The working folder
+// has files.txt with files, and inputs.json, whose start artifacts are a folder that
+// screensFolder fills with start when it is given, else none.
 function screensSetup({ rules = SCREEN_RULES, check = 'Tests', plan = null, draft = null,
-  files = [] }) {
+  approved = true, start = null, files = [] }) {
   const root = fresh('screens');
   const home = path.join(root, 'home');
   const work = path.join(root, 'work');
@@ -1416,27 +1441,13 @@ function screensSetup({ rules = SCREEN_RULES, check = 'Tests', plan = null, draf
     fs.writeFileSync(path.join(home, 'modules', 'example-web', 'surface-rules.json'),
       JSON.stringify(rules));
   }
-  const entries = [{ type: 'acceptance-criteria', name: 'main', stage_id: 'st_1',
-    approved_version: 'av_ac1', newest_version: 1, changed_after_approval: false,
-    versions: [{ id: 'av_ac1', number: 1, writer: { kind: 'run', run_id: 'run_0' }, at: T,
-      files: [], approvals: [] }] }];
-  if (plan) {
-    entries.push({ type: 'build-plan', name: 'main', approved_version: null, newest_version: 1,
-      versions: [{ id: 'ver_1', number: 1, writer: { kind: 'run', run_id: 'run_1' }, at: T,
-        files: [] }] });
-    version(artifacts, 'build-plan', 1, 'build-plan.md', plan);
-  }
-  fs.mkdirSync(artifacts, { recursive: true });
-  fs.writeFileSync(path.join(artifacts, 'index.json'), JSON.stringify({ version: 1,
-    artifacts: entries }));
-  version(artifacts, 'acceptance-criteria', 1, 'acceptance-criteria.json',
-    `${JSON.stringify({ summary: 'Four criteria cover the order list.',
-      criteria: CRITERIA.map(([id, text]) => ({ id, text,
-        check: id === 'ac-1' ? check : 'Tests' })) }, null, 2)}\n`);
+  screensFolder(artifacts, { check, plan, approved });
   if (draft) fs.writeFileSync(path.join(artifacts, 'build-plan.md'), draft);
+  const pinned = start ? path.join(root, 'start') : '';
+  if (start) screensFolder(pinned, start);
   fs.writeFileSync(path.join(work, 'files.txt'), files.map((one) => `${one}\n`).join(''));
   fs.writeFileSync(path.join(work, 'inputs.json'), JSON.stringify({ qory: {
-    harness_extensions: {}, start_commits: [], start_artifacts: '' } }));
+    harness_extensions: {}, start_commits: [], start_artifacts: pinned } }));
   const env = { ...process.env, HOME: fresh('home') };
   delete env.QORY_HARNESS_HOME;
   delete env.QORY_RUN_ID;
@@ -1568,4 +1579,33 @@ test('screens: a missing file, no draft and wrong arguments exit 3 or 2 with the
       'paths of the change, or with --plan|--files once, with the file that lists the paths ' +
       'of the change)\\.\n'));
   }
+});
+
+test('screens: a step reads the Files of the start artifacts and the criteria of the session',
+  () => {
+    // The start artifacts have the plan of the run and criteria with no Demo:; the artifact
+    // folder of the session has another plan and the criteria with Demo:.
+    const files = ['app/a/page.tsx', 'app/c/new.tsx'];
+    const call = screensSetup({ plan: screensPlan('`app/b/page.tsx`'), check: DEMO, files,
+      start: { plan: screensPlan('`app/a/page.tsx`, `app/c/`') } });
+    const result = call('--files', 'files.txt');
+    assert.equal(result.status, 0, result.out);
+    assert.deepEqual(result.lines,
+      ['Passed: 2 screen files of 2 changed files, each covered by build plan version 1.']);
+  });
+
+test('screens: criteria with no approved version exit 3 with the words of check build-plan',
+  () => {
+    const draft = screensPlan('`app/orders/page.tsx`');
+    const result = screensSetup({ draft, approved: false })('--plan');
+    assert.equal(result.status, 3, result.out);
+    assert.equal(result.lines[0],
+      'Write the build plan after a person approves the acceptance criteria.');
+  });
+
+test('screens: a line of a screen file has no hidden character of its path', () => {
+  const result = screensSetup({ plan: screensPlan('`lib/a.ts`'),
+    files: ['app/a\u202e/page.tsx'] })('--files', 'files.txt');
+  assert.equal(result.status, 1, result.out);
+  assert.equal(result.lines[0], needs('app/a/page.tsx'));
 });

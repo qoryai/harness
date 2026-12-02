@@ -15,17 +15,20 @@
 //
 // For a step, the build plan is the newest pulled version, read from the folder that --inputs
 // gives, as scope reads it (lib/plan.cjs). A screen file is covered when a file cell of the
-// Files of a deliverable is its path, or when a folder cell holds it and a live `Demo: `
+// Files of a deliverable is its path, or when a folder cell contains it and a live `Demo: `
 // criterion exists. No folder is inferred from a file cell.
 //
 // The criteria are those of the version that criteriaTarget returns (lib/build.cjs), read in
 // the artifact folder of the session, as check build-plan reads them: the start artifacts
-// list only the versions that a gate approved, not a version that an answer added.
+// list only the versions that a gate approved, not a version that an answer added. A finding
+// on the criteria has the words of the check of build-plan, which reads the same version.
 //
 // Exit 0 when every screen file is covered; also, with one line, when no module lists a
 // screen, or when no rule matches any path. Exit 1 prints a line "needs a demo criterion for
 // a screen change: <path>" for each screen file that is not covered, at most MOST, then one
-// line with the count of the rest. Exit 3 when an input cannot be read. screens writes nothing.
+// line with the count of the rest. The path has no control, refused or hidden character, so it
+// can differ from the path of the file. Exit 3 when an input cannot be read. screens writes
+// nothing.
 'use strict';
 
 const fs = require('node:fs');
@@ -80,19 +83,20 @@ function options(args) {
 
 module.exports = (lib) => {
   const {
-    Context, Missing, artifactFolder, brief, changed, covers, filesCell, liveCriteria, plural,
-    reach, readFile, readPlan, readRules, sectionRows, writeScope,
+    Context, Missing, artifactFolder, brief, changed, covers, filesCell, liveCriteria, plainText,
+    plural, reach, readFile, readPlan, readRules, sectionRows, writeScope,
   } = lib;
   const starts = require('../lib/start.cjs')(lib);
 
   // hasDemo reports whether a live criterion of the criteria version that liveCriteria reads in
   // the artifact folder of the session has a check that starts with `Demo: `, as the check of
-  // build-plan matches it. Its finding, such as no approved version, exits 3.
+  // build-plan matches it. Its finding, such as no approved version, exits 3 with the words
+  // of that check.
   function hasDemo(io) {
     const finds = [];
     const probe = { context: new Context(artifactFolder(io), 'check', io.home), did() {},
       find: (line) => finds.push(line) };
-    const live = liveCriteria(probe, 'the screen files');
+    const live = liveCriteria(probe, 'the build plan');
     if (!live) throw new Missing(finds[0]);
     return live.some((criterion) => criterion.check.startsWith('Demo: '));
   }
@@ -172,9 +176,9 @@ module.exports = (lib) => {
         : `Passed: no screen file among ${plural(paths.length, 'changed file')}.`);
       return 0;
     }
-    // The lines are written as they are, not as findings: an agent copies each into its
-    // Blocked: line, so a long path is not cut.
-    const lines = missing.slice(0, MOST).map(uncoveredLine);
+    // The lines are no findings, whose lines are cut at 200 characters, so a long path stays
+    // whole.
+    const lines = missing.slice(0, MOST).map((file) => uncoveredLine(plainText(file)));
     if (missing.length > MOST) {
       lines.push(`${plural(missing.length - MOST, 'more screen file')} with no demo criterion.`);
     }
