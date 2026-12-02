@@ -497,7 +497,10 @@ it declares `reviewers`. The members set no `paths`.
   binary file in a check folder, and a file with `unread: true`, which the copy lacks, are
   `blocking` findings, because no review can read them. A `put-back.json` that is missing
   or cannot be read, or that has no entry for a repository of `put_back.base`, stops the
-  review with no report, which the round counts as one `blocking` finding. It also reads the
+  review with no report, which the round counts as one `blocking` finding. Only a lock
+  whose step manifest has no `put_back` has no such file by design, and the review then
+  goes on without the list. qory writes the file just before the review session starts,
+  so the session of `verify-a-ticket` does not have it. It also reads the
   log of each locked check in the step results. It reads only the diff, the copies, that
   list and the logs, so a file that a check changes and restores during its run stays
   unseen: qory hashes the locked files only before and after each step, as the section "The

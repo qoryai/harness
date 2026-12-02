@@ -94,8 +94,8 @@ test('checking-tampering reads the files outside the lock and each new skip mark
   assert.match(text, /A mark that\s+exists in the state before the change is no finding\./);
   // Each file beside the checks is read, linked or not, and a binary one there is blocking.
   const flat = text.replace(/\s+/g, ' ');
-  assert.ok(flat.includes('`<step_results>/second/put-back.json`, which qory writes before ' +
-    'the session, from the commits and the step manifest of the lock.'));
+  assert.ok(flat.includes('`<step_results>/second/put-back.json`, which qory writes just ' +
+    'before the session, from the commits and the step manifest of the lock.'));
   assert.ok(flat.includes('Read each file of `files` of each repository in ' +
     '`put-back.json`, whether an import links it to a locked check or not: a file of the ' +
     'run\'s repository in the copy, and a file of a further repository in its review copy.'));
@@ -140,12 +140,16 @@ const PUT_BACK = { repositories: [
         put_back: true },
       { path: 'tests/export/rows.bin', status: 'A', where: 'check', binary: true,
         put_back: true },
+      // A link and a submodule are unread, a submodule is binary, and a removed file is not.
       { path: 'tests/export/linked', status: 'T', where: 'check', binary: false,
         put_back: true, unread: true },
+      { path: 'tests/export/vendor', status: 'A', where: 'check', binary: true,
+        put_back: true, unread: true },
+      { path: 'tests/setup.ts', status: 'D', where: 'above', binary: false, put_back: false },
       { path: '.gitattributes', status: 'D', where: 'above', binary: false, put_back: false,
         tree_config: true }] },
   { repository: 'example/billing', base: 'c'.repeat(40), commit: 'd'.repeat(40),
-    review_copy: '/run/review-copy-3/repositories/example/billing', check_folders: ['.'],
+    review_copy: '/run/tmp/review-copy-3-1/commit', check_folders: ['.'],
     folders_above: [], files: [] }] };
 
 test('the tamper review reads put-back.json: each member of it, and none of the checkout', () => {
@@ -168,8 +172,18 @@ test('the tamper review reads put-back.json: each member of it, and none of the 
   // The run's repository has no repository and no review_copy: its copy is commit_folder.
   assert.deepEqual(Object.keys(PUT_BACK.repositories[0]).filter((key) =>
     ['repository', 'review_copy'].includes(key)), []);
-  assert.ok(entry.includes('`repository`, the path of a further repository, which the entry ' +
-    'of the run\'s repository lacks'));
+  assert.ok(entry.includes('`repository`, the path of a further repository as `put_back.base` ' +
+    'names it, which the entry of the run\'s repository lacks'));
+  // What each member says of a file that the review cannot read in a copy.
+  assert.ok(entry.includes('`unread` for a link or a submodule, which the copy leaves out'));
+  assert.ok(entry.includes('A submodule has `binary` set to `true`, and a removed file has it ' +
+    'set to `false`.'));
+  assert.ok(entry.includes('No locked file is in `files`, and no file that lies neither in a ' +
+    'check folder nor directly in a folder above.'));
+  assert.ok(entry.includes('A file with the `status` `D` is in no copy, because the change ' +
+    'removed it.'));
+  assert.ok(skill.replace(/\s+/g, ' ').includes('A file with the `status` `D` cannot be read: ' +
+    'it is a finding when a locked check used the file'));
   assert.ok(entry.includes('The copy of the change has no file of a further repository.'));
   // Nothing of the checkout of Verify is read: the session has none.
   const agent = read('agents', 'tamper-reviewer.md');
@@ -199,7 +213,15 @@ test('a tamper review with no list of the files writes no report, never an empty
   assert.ok(stops.includes('In each of these cases, stop and write no file. The run then ' +
     'records one `blocking` finding, because your session ended with no report.'));
   assert.ok(stops.includes('- `qory.step_results` is missing from the input file, or ' +
-    '`second/put-back.json` in its folder is missing or cannot be read'));
+    '`second/put-back.json` in its folder is missing or cannot be read while the step ' +
+    'manifest of the lock has `put_back`'));
+  // The one missing file that is no finding: a lock whose step manifest has no put_back, for
+  // which qory put no file back and wrote no list. The review tells the two apart by the lock.
+  assert.ok(skill.includes('One case of a missing `put-back.json` is no reason to stop: ' +
+    '`step_manifest` of the lock has no `put_back`. qory then put no file back, ran no ' +
+    'second run and wrote no file. Skip step 3 of the review, and do the other steps.'));
+  assert.ok(agent.slice(agent.indexOf('These cases are no reason to stop')).includes('With no ' +
+    '`put_back` in the step manifest of the lock, qory wrote no `put-back.json`: go on'));
   assert.ok(stops.includes('- `put-back.json` has no entry for a repository of ' +
     '`put_back.base` of the step manifest of the lock: the review then has no list of the ' +
     'files of that repository.'));

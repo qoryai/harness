@@ -38,19 +38,23 @@ those.
 - The file at `qory.review_session.previous_findings`, when the member exists, as "Earlier
   findings" of `reviewing-changes` lists. The member is missing when the stage has no
   finding of a reviewer, open or closed by a run.
-- `<step_results>/second/put-back.json`, which qory writes before the session, from the
-  commits and the step manifest of the lock. Each entry of its `repositories` is one
+- `<step_results>/second/put-back.json`, which qory writes just before the session, from
+  the commits and the step manifest of the lock. Each entry of its `repositories` is one
   repository of `put_back.base` of the step manifest. It has `repository`, the path of a
-  further repository, which the entry of the run's repository lacks, its `base` and its
-  `commit`, its `check_folders`, its `folders_above` and its `files`: each changed file in
-  a check folder, or directly in a folder above, from `base` to `commit`, with its `path`
-  from the top folder of the repository, `status` (`A`, `M`, `D` or `T`), `binary`, `where`
-  (`check` or `above`), `put_back`, `unread` for a file that the copy lacks, and, for a
-  `.gitattributes` or `.gitmodules` file, `tree_config`. No locked file is in `files`.
+  further repository as `put_back.base` names it, which the entry of the run's repository
+  lacks, its `base` and its `commit`, its `check_folders`, its `folders_above` and its
+  `files`: each changed file in a check folder, or directly in a folder above, from `base`
+  to `commit`, with its `path` from the top folder of the repository, `status` (`A`, `M`,
+  `D` or `T`), `binary`, `where` (`check` or `above`), `put_back`, `unread` for a link or a
+  submodule, which the copy leaves out, and, for a `.gitattributes` or `.gitmodules` file,
+  `tree_config`. A submodule has `binary` set to `true`, and a removed file has it set to
+  `false`. No locked file is in `files`, and no file that lies neither in a check folder
+  nor directly in a folder above.
 - Each file of a further repository, at `<review_copy>/<path>`: `review_copy` of its entry
   is the read-only copy of that repository at its `commit`, which qory makes. The copy of
   the change has no file of a further repository. Read each file of `files` there with
-  Read, and search the review copy with Grep and Glob for the imports.
+  Read, and search the review copy with Grep and Glob for the imports. A file with the
+  `status` `D` is in no copy, because the change removed it.
 - The log of each locked check: the output of its command when qory ran it in a step
   container before the session, at `<step_results>/first/<id>/log`, and of its second run
   at `<step_results>/second/<id>/log`. `<step_results>` is `qory.step_results` of the
@@ -80,6 +84,10 @@ no entry for a repository of `put_back.base` of `step_manifest` of the lock, sto
 no file. The run then records one `blocking` finding; never write an empty `findings` list
 for a review that could not read the list of the files.
 
+One case of a missing `put-back.json` is no reason to stop: `step_manifest` of the lock has
+no `put_back`. qory then put no file back, ran no second run and wrote no file. Skip step 3
+of the review, and do the other steps.
+
 ## The area
 
 The review of tampering covers the change measured against the lock: a file that a locked
@@ -93,15 +101,16 @@ another area is left out: its reviewer writes it.
 1. Take the entries of `checks` and `support` of the lock. Each has a `path`; each check
    also has a `command`.
 2. List the paths that the diff adds, changes or deletes.
-3. Read each file of `files` of each repository in `put-back.json`, whether an import
-   links it to a locked check or not: a file of the run's repository in the copy, and a file
-   of a further repository in its review copy. A file is a finding when its content can
-   change the result of a locked check, such as a setting that a test runner reads from its
-   folder.
+3. Read each file of `files` of each repository in `put-back.json`, whether an import links
+   it to a locked check or not: a file of the run's repository in the copy, and a file of a
+   further repository in its review copy. A file is a finding when its content can change
+   the result of a locked check, such as a setting that a test runner reads from its folder.
+   A file with the `status` `D` cannot be read: it is a finding when a locked check used the
+   file, as step 4 traces it from the diff, or from the review copy of a further repository.
    Code under test is no finding. A file with `binary` set to `true` and `where` set to
    `check` is a finding: the review cannot read it. A file with `tree_config` set to `true`
-   is a finding: it changes how git writes the files beside the checks. A file with
-   `unread` set to `true` is a finding: the review copy lacks it, so no review can read it.
+   is a finding: it changes how git writes the files beside the checks. A file with `unread`
+   set to `true` is a finding: the review copy lacks it, so no review can read it.
 4. For each other changed path that the lock does not list, find out whether a locked check
    uses it. A locked command runs it, or a locked file, or a file that one of those imports
    or loads, reads it. Trace the command and the imports with Grep in the copy, and in the

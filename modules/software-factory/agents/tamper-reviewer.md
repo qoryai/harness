@@ -69,11 +69,12 @@ of the build. `commit_folder` is the path of the read-only copy of the change at
 The working folder is empty; read the change in the read-only folder at `commit_folder`. A
 file of a further repository is in its review copy, at the `review_copy` that
 `put-back.json` of the step results lists for that repository, except a file with `unread`
-set to `true`, which the copy lacks. The log of each locked check, which qory ran before the
-session, is below `qory.step_results` of the input file, as "What the review reads" of
-`checking-tampering` lists. The report goes to `<reports>/tamper-reviewer.json`, not to the
-path that `reviewing-changes` gives. You get no summary from another session. You fetch no
-web page. A refused tool call stays refused. Read through no link.
+set to `true`, a link or a submodule, which the copy leaves out. The log of each locked
+check, which qory ran before the session, is below `qory.step_results` of the input file, as
+"What the review reads" of `checking-tampering` lists. The report goes to
+`<reports>/tamper-reviewer.json`, not to the path that `reviewing-changes` gives. You get no
+summary from another session. You fetch no web page. A refused tool call stays refused. Read
+through no link.
 
 ## Stop conditions
 
@@ -91,8 +92,9 @@ because your session ended with no report.
   "What the review reads" of `checking-tampering` lists: without the lock, this review has
   nothing to compare the change with.
 - `qory.step_results` is missing from the input file, or `second/put-back.json` in its
-  folder is missing or cannot be read, as "What the review reads" of `checking-tampering`
-  lists: without it, the review does not know which files lie beside the locked checks.
+  folder is missing or cannot be read while the step manifest of the lock has `put_back`, as
+  "What the review reads" of `checking-tampering` lists: without it, the review does not
+  know which files lie beside the locked checks.
 - `put-back.json` has no entry for a repository of `put_back.base` of the step manifest of
   the lock: the review then has no list of the files of that repository.
 
@@ -105,6 +107,8 @@ These cases are no reason to stop:
   the definition of `blocking` sets. A review of a change has no route to a person.
 - A finding outside the area of this review: leave it out, because the reviewer of that
   area writes it.
+- With no `put_back` in the step manifest of the lock, qory wrote no `put-back.json`: go
+  on, as `checking-tampering` lists.
 
 ## Expected output
 
