@@ -487,7 +487,7 @@ test('scope <step>: on the fast track it proves the commits, and an uncommitted 
   const step = (id) => call(run.dir, ['scope', id, '--inputs', run.inputs()]);
   commit(run.dir, { 'docs/hours.md': 'Open from 9 to 20.\n' });
   // The step of the fast track, and any other step id, read the proof, not a build plan.
-  for (const id of ['small-change', 'deliverable:d-1', 'fix:f1']) {
+  for (const id of ['small-change', 'deliverable:d-1', 'fix:f1', 'fix:p1']) {
     const got = step(id);
     passes(got);
     assert.equal(got.lines.at(-1), 'Passed: 1 changed path prove "a document", 1 commit with no key.');
@@ -533,14 +533,22 @@ test('scope and freeze small-change: off the fast track both exit 2 and judge no
   const wrong = call(standard.dir, ['scope', 'small-change:a', '--inputs', standard.inputs()]);
   assert.equal(wrong.status, 2);
   assert.deepEqual(lines(wrong), [
-    'Give scope deliverable:d-<N>, fix:f<N>, checks, --plan or, on the fast track, small-change.',
+    'Give scope deliverable:d-<N>, fix:f<N>, fix:p<N>, checks, --plan or, fast track only, ' +
+      'small-change.',
     '  "small-change:a" is none of them, nor --base, --inputs or --artifacts.']);
+  // A fix is of a finding, f, or of a point of a member's feedback, p, numbered from 1.
+  for (const id of ['fix:p0', 'fix:q1', 'fix:p', 'fix:fp1']) {
+    const other = call(standard.dir, ['scope', id, '--inputs', standard.inputs()]);
+    assert.deepEqual([other.status, lines(other)[1]],
+      [2, `  "${id}" is none of them, nor --base, --inputs or --artifacts.`]);
+  }
   // A step and --plan together, and neither, get the line of the two forms.
   for (const [verb, argv] of [['scope', ['fix:f1', '--plan']], ['freeze', []]]) {
     const both = call(standard.dir, [verb, ...argv]);
     assert.equal(both.status, 2, both.out);
     assert.deepEqual(lines(both), [`Give ${verb} either the id of a step or --plan.`,
-      '  A step is deliverable:d-<N>, fix:f<N>, checks or, on the fast track, small-change.']);
+      '  A step is deliverable:d-<N>, fix:f<N>, fix:p<N>, checks or, on the fast track, ' +
+        'small-change.']);
   }
 });
 

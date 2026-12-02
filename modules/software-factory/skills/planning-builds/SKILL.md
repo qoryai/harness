@@ -15,16 +15,22 @@ contains no code, and it does not repeat the spec.
 
 ## Where the draft starts
 
-Write `build-plan.md` at the top of the artifact folder. Plan from the newest approved
-`acceptance-criteria`, the `spec`, the newest `demo-scenarios` and the code explorer's
-report. The report shows which files exist and which commands the repository has. A file or
-a command that neither the report, a file you read nor a module line shows does not go into
-the plan.
-Where the spec and a newer criterion differ, the criterion applies: a change from a person's
-feedback changes the criteria and leaves the spec as it was.
+Write `build-plan.md` at the top of the artifact folder. Plan from the
+`acceptance-criteria.json` whose path the run gives you, the `spec`, the newest
+`demo-scenarios` and the code explorer's report. That file is the target version of the
+acceptance criteria, `acceptance-criteria/main/v<T>/acceptance-criteria.json`: the version
+that the checks script reads your plan against. With no such path, plan from the newest
+approved `acceptance-criteria`. The report shows which files exist and which commands the
+repository has. A file or a command that neither the report, a file you read nor a module
+line shows does not go into the plan. Where the spec and a newer criterion differ, the
+criterion applies: a change from a person's feedback changes the criteria and leaves the
+spec as it was.
 
 Edit in place the copy of the newest `build-plan` that the run made, as `reading-the-work`
-lists. A deliverable whose criteria did not change keeps its id.
+lists. A deliverable whose criteria did not change keeps its id. A deliverable that you
+change in its Change, Criteria, Files or Check gets a new id, one more than the highest id
+in the newest `build-plan`, and keeps its place in the table. Build builds each id once, so
+a changed deliverable that keeps its id is not built again.
 
 ## The sections
 
@@ -41,8 +47,9 @@ lists. A deliverable whose criteria did not change keeps its id.
 The table has the columns `Id`, `Change`, `Criteria`, `Files` and `Check`, with one row per
 deliverable.
 
-- **Id:** `d-<N>`, counted from 1, each once. Build makes the deliverables in this order, so
-  a deliverable needs nothing from a later one.
+- **Id:** `d-<N>`, counted from 1, each once. A changed deliverable has a new id, as "Where
+  the draft starts" lists, so the numbers may have gaps. Build makes the deliverables in
+  this order, so a deliverable needs nothing from a later one.
 - **Change:** one sentence on what the change does, in words that a member reads. A
   deliverable is one change that one agent makes and one reviewer reads at once. Put the
   files and criteria of one behaviour in one deliverable. Never join unrelated changes to

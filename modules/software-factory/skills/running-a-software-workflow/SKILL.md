@@ -86,10 +86,10 @@ with 2, 3 or 4 otherwise, end as "Failures" lists for the checks script.
    - With "Run <id> as pass <N>", start the step's agent.
    - With "Start no new step", check `points.json` with `check points`, and end the run
      with `escalate`, as "Points" of `running-a-workflow` lists. The script wrote the point.
-   - With "Run git stash push" or "Run git reset --keep" and exit 1, a failed step left
-     a change or a commit: run that command as the line prints it, with the full commit id
-     of `git reset --keep`, then the same `step begin` again. Both commands keep the step's
-     files: in a stash, and in the reflog of git.
+   - With "Run git stash push" or "Run git reset --keep" and exit 1, a failed step left a
+     change or a commit: run that command as the line prints it, with the full commit id of
+     `git reset --keep`, with which its line ends, then the same `step begin` again. Both
+     commands keep the step's files: in a stash, and in the reflog of git.
    - With any other line and exit 1, start no agent, and end as "Failures" lists.
 3. The steps `plan`, `checks` and each step of a demo script, `script:scenario-1` and
    `script:scenario-1#2`, end `done` only with a valid report of their reviewer for the file
@@ -124,7 +124,8 @@ with 2, 3 or 4 otherwise, end as "Failures" lists for the checks script.
    the `model` of `agents/<agent>.toml`, else of `config.toml`; else `unknown`. When
    `step end done` exits with 1, the step made an edit that no commit of the step has, the
    step's file has no passing review, the report has a list `Left out:` that `report-build`
-   cannot read, or the report of a fix of a finding `fix:f<n>` has no line `Reply:`. With
+   cannot read, or the report of a fix of a finding `fix:f<n>` has no line `Reply:`. The
+   report of a step `fix:p<n>`, the fix of a point of a member's feedback, needs none. With
    "Fix the list Left out: of your report." or "Add one line Reply:", fix the report with
    its writer, then run `step end done` again once. If it exits 1 on the report again, run
    `step end <id> failed --report <file>` with the cause. With a line that starts with

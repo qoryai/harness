@@ -8,6 +8,19 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Build's stage in the `process.yaml` of `software-factory` lists the workflow
+  `triage-review` first, as the one entry of a loop of 1 round. The entry has
+  `when: {feedback: new}` and the loop has `unless: {track: fast-track}`, because an item of
+  a process has one condition. Qory Apiary starts the session only when a member's feedback
+  on the work item is new, such as the note of Request changes, and never on the fast track.
+  With no new feedback it passes the loop over. Before, no run started `triage-review`.
+- `implement-changes` builds each fix that a member's feedback asks for. After the demo
+  scripts and before the open findings, the session runs `checks.cjs feedback points` and
+  runs one step `fix:p<N>` for each line "Fix first: p<N>: <change>". The file of the step
+  is the stored `feedback.json`, the developer gets the line, and the report needs no line
+  `Reply:`. `scope` and `freeze` take `fix:p<N>` as they take `fix:f<N>`. When the session
+  built such a fix, its last line ends with ", <p> fixes from feedback built."
+
 - The workflow `make-a-small-change` of `software-factory`, the Build session of the fast
   track. The stack lists it with `tier: balanced`, `access: write`, `plan: proposal` and
   `judges: false`. Its skill reads the approved proposal that the run started with, and runs
@@ -120,8 +133,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   rows come from the modules of the harness home that the checks run from, and none from
   `QORY_HARNESS_HOME`. See "Default check commands" in `docs/modules.md`.
 - Build's stage in the `process.yaml` of `software-factory` runs its workflows as sessions
-  of one run (`shared_run: true`): `plan-the-build`, then `write-acceptance-checks`, each
-  with the one condition `unless: {track: fast-track}`, then a loop of at most 3 rounds of
+  of one run (`shared_run: true`): `triage-review` on new feedback, then `plan-the-build`,
+  then `write-acceptance-checks`, each with the one condition `unless: {track: fast-track}`,
+  the first on its loop, then a loop of at most 3 rounds of
   `implement-changes` and `review-changes`. Each of the first two ends `passed` and pushes
   nothing when no criterion changed since the newest acceptance lock. Build needs a
   `proposal`, a `spec` and `acceptance-criteria`, and reads `demo-scenarios` when they
@@ -417,8 +431,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   plan before you change files"; an uncommitted change exits 1 with "Commit the change, then
   scope again." On the standard track, both verbs exit 2 for `small-change` with "Give
   <verb> small-change only on the fast track.", because no row of a build plan has that
-  step. The usage line of both verbs is "Give <verb> deliverable:d-<N>, fix:f<N>, checks,
-  --plan or, on the fast track, small-change."
+  step. The usage line of both verbs is "Give <verb> deliverable:d-<N>, fix:f<N>, fix:p<N>,
+  checks, --plan or, fast track only, small-change."
 - The verb `revert-attempt --base <commit>` of `running-a-software-workflow`. It makes one
   commit, with HEAD as its parent, whose tree is the tree of the base, and moves HEAD, the index
   and the files to it, so that nothing is left uncommitted and no push needs a force. When HEAD
@@ -1740,6 +1754,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `plan-the-build` gives `step begin` the `acceptance-criteria.json` of the target version,
+  `acceptance-criteria/main/v<T>/acceptance-criteria.json`, and passes its path to the code
+  explorer and the planner. A criteria version that `triage-review` pushed for a member's
+  feedback then starts a new pass of the step `plan`.
+- `planning-builds` gives a deliverable that the planner changes a new id, one more than
+  the highest id of the newest build plan, because Build builds each id once. The plan
+  reviewer reports a changed deliverable that keeps its id as a finding marked `break`, so
+  the run pushes no such plan.
+
 - The checks read a Result file by its format, through the table of readers in
   `lib/result-readers.cjs` of `running-a-software-workflow`. JUnit XML, `junit`, is the one
   format, so `run targeted`, `probe` and `run locked` keep their verdicts. A new format is
@@ -1793,7 +1816,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   links. `exploring-code` tells an agent with Grep and Glob to use them also when it has a
   shell; an agent with no such tools keeps the shell forms. Every other agent with a shell
   still lists the links with `find`, so it never reads through one.
-- `step begin` prints the full id of the base in "Run git reset --keep <base>.", 40 or 64
+- `step begin` prints the full id of the base in "Run git reset --keep <base>", 40 or 64
   hexadecimal digits, so a rule that allows only that command with a full commit id takes
   it. The line after it starts with "Then run step begin again:". Before, the line had the
   first 12 digits.
@@ -2783,6 +2806,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   fail. `8c3df7a` is the first qory commit that reads `push_checks`.
 
 ### Fixed
+
+- `step begin` prints "Run git reset --keep <base>" with no full stop after the commit id.
+  With the full stop, a rule that allows only `git reset --keep` with a full commit id
+  denied the command as the session copied it.
 
 - `film` and `film pages` stop on a demo script that types a secret of the run before they
   look for ffmpeg or a browser, so the key stops on every machine. Before, a machine with
