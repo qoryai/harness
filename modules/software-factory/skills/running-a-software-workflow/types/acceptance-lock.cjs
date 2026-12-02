@@ -364,7 +364,7 @@ module.exports = (lib) => {
     if (!isDeepStrictEqual(bare(doc), bare(data))) return false;
     const plan = context.mode === 'check' && !context.offline
       ? draftPlan({ cwd: context.workingFolder || process.cwd(),
-        inputs: context.inputs || undefined, env: context.env || process.env,
+        inputs: context.inputs || undefined, env: context.env,
         folder: context.root })
       : context.newest('build-plan', 'build-plan.md');
     const targeted = plan ? lib.commandsOf(plan.text).targeted : null;

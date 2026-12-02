@@ -408,8 +408,16 @@ exit 9
 
 // PLUGIN has the layout of the composed plugin that the report check reads: the agents of both
 // modules, the skill that the reviewers' Expected output names, and the skill that adds the
-// types of software-factory.
-const PLUGIN = path.join(tmp, 'plugin');
+// types of software-factory. It is in a harness home, as qory composes it, whose modules hold
+// the manifest of core and the credential list of software-factory, which preflight reads
+// above a copied skill.
+const HOME = path.join(tmp, 'home');
+for (const [module, file] of [['core', 'qory-module.yaml'],
+  ['software-factory', 'credential-variables.json']]) {
+  fs.mkdirSync(path.join(HOME, 'modules', module), { recursive: true });
+  fs.copyFileSync(path.join(MODULES, module, file), path.join(HOME, 'modules', module, file));
+}
+const PLUGIN = path.join(HOME, 'claude', 'plugin');
 fs.mkdirSync(path.join(PLUGIN, 'agents'), { recursive: true });
 for (const module of ['core', 'software-factory']) {
   fs.cpSync(path.join(MODULES, module, 'agents'), path.join(PLUGIN, 'agents'), { recursive: true });
