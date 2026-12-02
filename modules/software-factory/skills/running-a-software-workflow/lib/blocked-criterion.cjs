@@ -96,7 +96,32 @@ module.exports = (lib) => {
     }));
   }
 
-  return { blocked, points, end };
+  // stop returns the stop of the Blocked: lines that form matches, with the finding of such a
+  // line in the step small-change of the fast track, the newest row of the build ledger of
+  // root: the fast track has no acceptance criteria, so no question on one can end its run.
+  // The developer reports the line of a note that asks for more than the Fast track.
+  function stop(form) {
+    return {
+      test: (reason) => form.test(reason),
+      finding(reason, root) {
+        let rows;
+        try {
+          rows = JSON.parse(fs.readFileSync(path.join(root, '.reports', 'build-ledger.json'),
+            'utf8')).steps;
+        } catch {
+          return null;
+        }
+        const row = Array.isArray(rows) ? rows.at(-1) : null;
+        if (!isObject(row) || row.id !== 'small-change') return null;
+        const item = LINE.exec(`Blocked: ${reason}`);
+        return 'Report "Blocked: the note asks for more than the Fast track: <what it asks ' +
+          'for>".\nThe step small-change has no acceptance criteria, so no question on ' +
+          `${item ? item[1] : 'a criterion'} can end the run.`;
+      },
+    };
+  }
+
+  return { blocked, points, end, stop };
 };
 
 // The roles, for the test that lib/roles.cjs checks the name of each of their agents.

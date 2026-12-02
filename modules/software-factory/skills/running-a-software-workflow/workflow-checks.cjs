@@ -192,7 +192,8 @@ function workflowChecks(core) {
       ...BUILD_AND_VERIFY.map((type) => require(`./types/${type}.cjs`)(lib)),
       feedback.type,
     ].map(withContext),
-    stops: STOPS,
+    // The line of a criterion also has the finding of the fast track.
+    stops: [blocked.stop(STOPS[0]), ...STOPS.slice(1)],
     finding_kinds: FINDING_KINDS,
     // The rules of the ledger, which the verbs step and resume of core call with io first, but
     // check, which takes the rows.

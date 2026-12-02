@@ -166,7 +166,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   starts a new pass, and `software-developer` changes the work to meet each note, also in
   another file of the same kind. `prove` checks that the commits are still of the kind. A
   note that asks for more than the kind stops the developer before any change, and the cause
-  is "your note asks for more than the Fast track allows". After the step,
+  is "your note asks for more than the Fast track allows". In the step `small-change`,
+  `checks.cjs report` fails the line of a criterion that the developer cannot meet, with
+  the line of such a note to report in its place. After the step,
   `submission-writer` writes the text of the change, `report-build --fast` writes the short
   build report and the outbox file, and the session checks and pushes `build-report`. It
   records no verdict: the review session comes next.

@@ -1203,10 +1203,12 @@ name, it loads the first. The file exports a function that takes the library of
 `checks.cjs`, the exports of its `lib/` files, `lockReader`, the reader of the lock of
 `verbs/lock.cjs`, `changed` of `verbs/panel.cjs`, the reader of the paths of `--files`, and
 `pointCheck`, `pointRules` and `MAX_POINTS` of `types/points.cjs`, the check of a point of
-`points.json`, and returns `types`, the patterns of "Blocked:"
-lines as `stops`, the prefixes of its item ids as `ids`, such as `ac` of `ac-3`, `items`,
-the readers of the ids of a type that the questions check reads for the `item` of an
-`about`, `questionRules`, the rules for the questions whose `about` is an output of a type,
+`points.json`, and returns `types`, the patterns of "Blocked:" lines as `stops`, each with
+`test(reason)` and, optionally, `finding(reason, root)`, a finding of `report` on that line
+in the artifact folder `root`, the prefixes of its item ids as `ids`, such as `ac` of
+`ac-3`, `items`, the readers of the ids of a type that the questions check reads for the
+`item` of an `about`, `questionRules`, the rules for the questions whose `about` is an
+output of a type,
 each `{type, check(question, who, {context, earlier})}` with `check` returning the findings
 as lines of two lines, `verbs`, `ledger`, the rules of the build ledger, `points`, the
 rules of `points.json`, each `(run, list, context)`, which the check of points runs after
@@ -4918,7 +4920,10 @@ commits are still of the kind. A note that asks for more than that kind stops th
 before any change: it reports `Blocked: the note asks for more than the Fast track: <what
 the note asks for>`, and the step fails with the cause "your note asks for more than the
 Fast track allows". The note stays open until Verify's next approval, so a later session
-with the same note fails the same way.
+with the same note fails the same way. In the step `small-change`, `checks.cjs report` fails
+the line `Blocked: needs a change to criterion <ac-N>: <the change>` with the first line
+`Report "Blocked: the note asks for more than the Fast track: <what it asks for>".`: the
+fast track has no acceptance criteria, so no question on one can end its run.
 
 `workflow-review-a-small-change`, process entry `review-a-small-change`, is the review
 session. The stack lists it with `tier: thinking`, `access: read` and `review_group:
