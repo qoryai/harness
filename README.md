@@ -437,8 +437,9 @@ thirty-two agents and the settings for a run of those workflows:
   changes, and fixes the open findings. A new note runs the step again in place of a
   replay. The session commits the change, proves the commits against the kind with `prove`
   and `freeze`, and runs lint and build with the commands of the proposal. When `screens`
-  finds a screen file among the changed paths, the session takes pictures of the pages
-  that the developer lists with `film pages` and pushes them as `screenshot` `pages`. Then
+  finds a screen file among the changed paths, the session takes pictures of at most 3
+  pages that the developer lists with `film pages`, which puts back what the app changed in
+  the checkout, and pushes them as `screenshot` `pages`. Then
   `submission-writer` writes the text of the change, and `report-build --fast` writes the
   short build report, with a line for each page with pictures, which the session checks and
   pushes. A picture that cannot be taken ends nothing. A red check ends the run with a

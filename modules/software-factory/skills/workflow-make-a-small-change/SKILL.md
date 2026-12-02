@@ -113,8 +113,10 @@ A change that shows on a screen never stops this workflow. The session takes pic
 a change with a screen file: a changed file that the surface rules of a module map to a
 screen. A picture that cannot be taken ends nothing.
 
-1. Write the paths that the step changed to `<folder>/.notes/step-files.txt`, one per line:
-   the lines that `git -c core.quotePath=false diff --name-only <base>` and
+1. Remove the folder `<folder>/.film/pages/`, so that the build report lists only the
+   pictures that this session takes. Write the paths that the step changed to
+   `<folder>/.notes/step-files.txt`, one per line: the lines that
+   `git -c core.quotePath=false diff --name-only --no-renames <base>` and
    `git -c core.quotePath=false ls-files --others --exclude-standard` print at the top of the
    checkout, where `<base>` is the `base` of the last row of `steps` in
    `<folder>/.reports/build-ledger.json`, the commit on which the step started. Run
@@ -133,10 +135,12 @@ screen. A picture that cannot be taken ends nothing.
 2. With `Pages: none` in the report of the developer, or with no such line, take no
    picture, write "The run took no picture of the changed pages: the developer listed none."
    in your output, and skip the rest of this section.
-3. Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>`, with each address
-   path of that line, such as `film pages /orders /settings --inputs <inputs>`. It reads the
-   `serve` row and the line `App address:` of `## Commands` of the approved proposal. With
-   an exit other than 0, write "The run took no picture of the changed pages: " and the
+3. Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>`, with the first 3
+   address paths of that line, such as `film pages /orders /settings --inputs <inputs>`, and
+   a tool timeout of at least 600 s. One screenshot version has at most 10 files, and each
+   page has 3 pictures. The call reads the `serve` row and the line `App address:` of
+   `## Commands` of the approved proposal, and puts back each file of the checkout that the
+   app changed while it ran. With an exit other than 0, write "The run took no picture of the changed pages: " and the
    first line of `film pages` in your output, and skip the rest of this section.
 4. Push the pictures:
 
@@ -144,10 +148,11 @@ screen. A picture that cannot be taken ends nothing.
    <qory> artifact push screenshot --name pages <folder>/.film/pages/pages-*.png
    ```
 
-   When the push fails, push again, at most twice more. When the third push also fails,
-   remove the folder `<folder>/.film/pages/`, so that the build report lists no picture,
-   and write "The run took pictures of the changed pages and could not push them: " and the
-   first line of the push in your output.
+   When the push exits with 4, the check refused the pictures: push them no more. With any
+   other exit than 0, push again, at most twice more. When the push still fails, remove the
+   folder `<folder>/.film/pages/`, so that the build report lists no picture, and write "The
+   run took pictures of the changed pages and could not push them: " and the first line of
+   the push in your output.
 5. Go on with the step, whatever the exit of each call of this section. No exit of
    `screens`, `film pages` or the push ends the run or fails the step. `report-build --fast`
    of "The submission" lists each page with pictures in the first section of the build

@@ -203,7 +203,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   one line per page to `## Checks that the change is <kind>`, such as "Check the pictures
   of the changed page /orders at 360, 768 and 1280 pixels wide." A change with no screen
   file takes no picture. A picture that cannot be taken ends nothing: the report has no
-  line for it, and the output of the session says why.
+  line for it, and the output of the session says why. The developer lists at most 3
+  pages, and the session takes pictures of the first 3, because a `screenshot` version has
+  at most 10 files in Qory Apiary. The session first removes `.film/pages/`, so that the
+  report lists only the pictures of that session, and a line that the check of the report
+  refuses, such as one with a path of the machine or a link, is left out.
+- `film pages` puts back each path of the checkout that the app changed while it ran, on
+  both tracks, and prints "Restored <n> paths that the app changed: <paths>.", so that a
+  file that the app writes, such as a log, goes into no commit of the run.
 - The fast-track proposal may have a `serve` row in `## Commands`, with the line
   `App address: <url>` under the table. `check proposal` finds a `serve` command with no
   App address, with an address that is no http or https URL, or with a host other than
@@ -211,7 +218,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the App address from the approved proposal, and writes `.film/pages/pages.json`, the
   list of its paths, for `report-build --fast`.
 - The type `screenshot` accepts a version of pictures of pages, `pages-<N>-<width>.png`, at
-  each width that `film pages` takes, for each page from 1 to the highest. A version with
+  each width that `film pages` takes, for each page from 1 to the highest, and at most 3
+  pages. A version with
   pictures of pages and of a scenario is a finding, and the pictures of a scenario are
   checked as before.
 - The workflow `review-a-small-change` of `software-factory`, the review session of the

@@ -26,6 +26,8 @@ const SCRIPT = path.join(CORE, 'skills/running-a-workflow/checks.cjs');
 const PUSH = path.join(SOFTWARE, 'skills/running-a-software-workflow/workflow-checks.cjs');
 const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');
+const { MOST_PAGES, PAGE_WIDTHS, SCREENSHOT_MOST_FILES } = require(path.join(__dirname, '..',
+  'modules/software-factory/skills/running-a-software-workflow/lib/capture.cjs'));
 const proofComments = require(path.join(SOFTWARE,
   'skills/running-a-software-workflow/lib/proof-comments.cjs'));
 if (process.env.PROOF_TEST_PYTHON) proofComments.TOOLS.python = process.env.PROOF_TEST_PYTHON;
@@ -270,15 +272,23 @@ test('a change that shows on a screen never stops the run, and the session takes
   contains(text, 'A change that shows on a screen never stops this workflow.');
   // The session finds the screen files with screens, unchanged: the fast track has no build
   // plan, so each screen file has its line.
-  inOrder(text, '`git -c core.quotePath=false diff --name-only <base>`',
+  inOrder(text, 'Remove the folder `<folder>/.film/pages/`, so that the build report lists ' +
+    'only the pictures that this session takes.',
+    '`git -c core.quotePath=false diff --name-only --no-renames <base>`',
     'Run `<skill folder>/checks.cjs screens --inputs <inputs> --files ' +
     '<folder>/.notes/step-files.txt`.', 'With 0, `screens` found no screen file: the change ' +
     'has none, no module has rules that find screens, or no rule matches a changed path. Take ' +
     'no picture,',
     'With 1, each line that starts with `needs a demo criterion for a screen change: ` has a ' +
     'screen file.', 'With `Pages: none` in the report of the developer',
-    'Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>`',
+    'Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>`, with the first ' +
+    `${MOST_PAGES} address paths of that line`, 'and a tool timeout of at least 600 s. One ' +
+    `screenshot version has at most ${SCREENSHOT_MOST_FILES} files, and each page has ` +
+    `${PAGE_WIDTHS.length} pictures.`, 'puts back each file of the checkout that the app ' +
+    'changed while it ran.',
     '<qory> artifact push screenshot --name pages <folder>/.film/pages/pages-*.png',
+    'When the push exits with 4, the check refused the pictures: push them no more. With any ' +
+    'other exit than 0, push again, at most twice more.',
     'remove the folder `<folder>/.film/pages/`, so that the build report lists no picture');
   // Each picture that is not taken has its reason in the output of the session.
   for (const line of ['"The run took no picture of the changed pages: " and the last line of ' +
@@ -303,9 +313,9 @@ test('a change that shows on a screen never stops the run, and the session takes
   assert.doesNotMatch(section(WORKFLOW, 'A step that fails'), /screen|page|picture/i);
   // The developer lists the pages in its report.
   contains(agent('software-developer'), 'list the address path of each page that shows it in ' +
-    'the line "Pages:" of your report');
-  assert.match(section(agent('software-developer'), 'Expected output'),
-    /\nPages: <none, or the address path of each page that shows the change>\n/);
+    `the line "Pages:" of your report, at most ${MOST_PAGES} pages`);
+  assert.match(section(agent('software-developer'), 'Expected output'), new RegExp('\\nPages: ' +
+    `<none, or the address path of each page that shows the change, at most ${MOST_PAGES}>\\n`));
 });
 
 test('the developer takes ## Track with the notes of members as the approved plan, and ends with Left out:', () => {
@@ -1302,9 +1312,15 @@ function screenPlugin(screen) {
 
 // PAGES_RUNNER takes the place of the runner of film pages: it starts no app and no browser,
 // and writes a small file for each picture that the runner names, at each width of the capture.
+// As an app may do, it writes in the checkout: a new dev.log, a changed README.md, and a
+// change to locales/en.json, which the developer changed before.
 const PAGES_RUNNER = path.join(tmp, 'pages-runner.cjs');
 fs.writeFileSync(PAGES_RUNNER, `const fs = require('fs');
 const spec = JSON.parse(fs.readFileSync(0, 'utf8'));
+const top = spec.serve.cwd;
+fs.writeFileSync(top + '/dev.log', 'started');
+fs.appendFileSync(top + '/README.md', 'Served.');
+fs.appendFileSync(top + '/locales/en.json', ' ');
 const { capture, steps } = spec.runs[0];
 const files = steps.flatMap((step, at) => capture.widths.map((width) =>
   'pages-' + (at + 1) + '-' + width + '.png'));
@@ -1320,9 +1336,11 @@ const PICTURES = { runner: PAGES_RUNNER, browsers: [process.execPath] };
 // with a screen file and a page, runs film pages and pushes the pictures. It returns the result
 // of each call that ran.
 function pictures(w, call, pages) {
+  fs.rmSync(path.join(w.artifacts, '.film', 'pages'), { recursive: true, force: true });
   const ledger = JSON.parse(read(w.artifacts, '.reports', 'build-ledger.json'));
   const quoted = ['-c', 'core.quotePath=false'];
-  const listed = [git(w.repo, w.env, ...quoted, 'diff', '--name-only', ledger.steps.at(-1).base),
+  const listed = [git(w.repo, w.env, ...quoted, 'diff', '--name-only', '--no-renames',
+    ledger.steps.at(-1).base),
     git(w.repo, w.env, ...quoted, 'ls-files', '--others', '--exclude-standard')]
     .filter(Boolean).join('\n');
   const file = path.join(w.artifacts, '.notes', 'step-files.txt');
@@ -1330,7 +1348,7 @@ function pictures(w, call, pages) {
   fs.writeFileSync(file, `${listed}\n`);
   const got = { screens: call('screens', ...I(w), '--files', file) };
   if (got.screens.status !== 1 || pages === 'none') return got;
-  got.film = call('film', 'pages', ...pages.split(', '), ...I(w));
+  got.film = call('film', 'pages', ...pages.split(', ').slice(0, MOST_PAGES), ...I(w));
   if (got.film.status !== 0) return got;
   const folder = path.join(w.artifacts, '.film', 'pages');
   const shots = fs.readdirSync(folder).filter((one) => /^pages-.*\.png$/.test(one)).sort()
@@ -1372,6 +1390,12 @@ test('a fast-track change with a screen file: the session takes pictures of its 
   assert.equal(got.film.status, 0, got.film.out + got.film.err);
   assert.equal(got.film.lines.at(-1), 'Took 6 pictures of 2 pages in .film/pages/ at 360, ' +
     '768, 1280 px: pages-<N>-<width>.png is the Nth path.');
+  // What the app wrote in the checkout is put back: the commit and the proof see only the change.
+  assert.equal(got.film.lines.at(-2), 'Restored 3 paths that the app changed: "README.md", ' +
+    '"dev.log", "locales/en.json".');
+  assert.equal(fs.existsSync(path.join(w.repo, 'dev.log')), false);
+  assert.equal(read(w.repo, 'README.md'), 'The shop.\n');
+  assert.equal(read(w.repo, 'locales/en.json'), EN('OK'));
   assert.deepEqual(JSON.parse(read(w.artifacts, '.film', 'pages', 'pages.json')),
     { paths: ['/orders', '/settings'] });
   assert.equal(got.push.status, 0, got.push.out + got.push.err);
@@ -1387,6 +1411,66 @@ test('a fast-track change with a screen file: the session takes pictures of its 
   // The end check passes with the pictures in the artifact folder.
   const ready = call('end', w.artifacts, '--inputs', withOutput(w));
   assert.equal(ready.status, 0, ready.out + ready.err);
+  // report-build lists a page only when the check of the report takes its line, and only
+  // with a picture at each width, from a list that it can read.
+  const listed = path.join(w.artifacts, '.film', 'pages', 'pages.json');
+  const lines = () => {
+    const built = call('report-build', '--fast', ...I(w));
+    assert.equal(built.status, 0, built.out + built.err);
+    return read(w.artifacts, 'build-report.md').split('\n')
+      .filter((line) => PICTURE_LINE.test(line));
+  };
+  fs.writeFileSync(listed, JSON.stringify({ paths: ['/workspace/settings',
+    '/login?next=http://localhost:3000/x'] }));
+  assert.deepEqual(lines(), []);
+  fs.writeFileSync(listed, JSON.stringify({ paths: ['/orders', '/settings'] }));
+  fs.rmSync(path.join(w.artifacts, '.film', 'pages', 'pages-2-768.png'));
+  assert.deepEqual(lines(), ['Check the pictures of the changed page /orders at 360, 768 and ' +
+    '1280 pixels wide.']);
+  fs.writeFileSync(listed, '{"paths": [');
+  assert.deepEqual(lines(), []);
+});
+
+test('a session that takes no picture lists none, also with pictures that an earlier ' +
+  'session left', () => {
+  const w = work({ serve: ADDRESS });
+  w.plugin = screenPlugin(false);
+  w.preflight = PICTURES;
+  const call = session(w);
+  assert.equal(begin(w, call).status, 0);
+  const stale = path.join(w.artifacts, '.film', 'pages');
+  fs.mkdirSync(stale, { recursive: true });
+  for (const width of PAGE_WIDTHS) fs.writeFileSync(path.join(stale, `pages-1-${width}.png`), 'png');
+  fs.writeFileSync(path.join(stale, 'pages.json'), JSON.stringify({ paths: ['/orders'] }));
+  const written = changed(w, call, LABELS, '/orders');
+  assert.equal(pictures(w, call, '/orders').screens.status, 0);
+  assert.equal(fs.existsSync(stale), false);
+  assert.doesNotMatch(finish(w, call, written), PICTURE_LINE);
+});
+
+test('a session that goes to a member lists the pictures in its report', () => {
+  const w = work({ serve: ADDRESS });
+  w.plugin = screenPlugin(true);
+  w.preflight = PICTURES;
+  const call = session(w);
+  assert.equal(begin(w, call).status, 0);
+  // The developer also changes a code file, which is no text that the product shows.
+  const written = changed(w, call, [...LABELS, ['src/orders.js', "exports.label = 'OK';\n"]],
+    '/orders');
+  const got = pictures(w, call, '/orders');
+  assert.equal(got.push.status, 0, got.push.out + got.push.err);
+  commitChange(w, 'Change the label "Go" to "OK"');
+  assert.deepEqual(checks(w, call).map(([verb, got]) => [verb, got.status]), [['prove', 1]]);
+  assert.equal(call('step', 'end', 'small-change', 'failed', '--report', written, '--attempt',
+    DEVELOPER).status, 0);
+  const built = call('report-build', '--fast', '--escalate', ...I(w));
+  assert.equal(built.status, 0, built.out + built.err);
+  const file = path.join(w.artifacts, 'build-report.md');
+  assert.ok(read(file).includes('| No changed file is in a sensitive area | passed |\n\n' +
+    'Check the pictures of the changed page /orders at 360, 768 and 1280 pixels wide.\n\n' +
+    '## Not run\n'), read(file));
+  const checked = call('check', 'build-report', ...I(w), file);
+  assert.equal(checked.status, 0, checked.out + checked.err);
 });
 
 test('a fast-track change with no screen file takes no pictures', () => {
@@ -1459,6 +1543,17 @@ test('the type screenshot accepts the pictures of pages, and still checks those 
   const mixed = check('pages-1-360.png', 'scenario-1-step-1.png');
   assert.equal(mixed.status, 1, mixed.out);
   assert.match(mixed.out, /Give the screenshot version the pictures of one scenario, or those of pages alone\./);
+  // One version has the pictures of at most MOST_PAGES pages, which fit the file limit.
+  const most = Array.from({ length: MOST_PAGES + 1 }, (unused, at) => PAGE_WIDTHS.map((width) =>
+    `pages-${at + 1}-${width}.png`)).flat();
+  assert.ok(MOST_PAGES * PAGE_WIDTHS.length <= SCREENSHOT_MOST_FILES);
+  assert.ok(most.length > SCREENSHOT_MOST_FILES);
+  assert.equal(check(...most.slice(0, MOST_PAGES * PAGE_WIDTHS.length)).status, 0);
+  const many = check(...most);
+  assert.equal(many.status, 1, many.out);
+  assert.match(many.out, new RegExp(`Give the screenshot version the pictures of at most ` +
+    `${MOST_PAGES} pages\\.\\s+A version has at most ${SCREENSHOT_MOST_FILES} files, and each page ` +
+    `has ${PAGE_WIDTHS.length} pictures\\. The version has page ${MOST_PAGES + 1}\\.`));
   // The pictures of a scenario still need its demo script, and a name of no form is refused.
   const scenario = check('scenario-1-step-1.png');
   assert.equal(scenario.status, 1, scenario.out);

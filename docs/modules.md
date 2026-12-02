@@ -3490,8 +3490,9 @@ find:
   step of the newest demo script of the scenario, and any picture of a scenario whose
   script has the evidence `film`. A version of pictures of pages, the artifact `pages` of
   the fast track, has only `pages-<N>-<width>.png`, at each width that `film pages` takes,
-  360, 768 and 1280 px, for each page from 1 to the highest; a version with pictures of
-  pages and of a scenario is a finding;
+  360, 768 and 1280 px, for each page from 1 to the highest, and at most 3 pages, because a
+  version has at most 10 files (`SCREENSHOT_MOST_FILES` of `lib/capture.cjs`); a version
+  with pictures of pages and of a scenario is a finding;
 - `verification`: a `target_version` that is not a full commit id, 40 or 64 lower-case
   hexadecimal digits, though the format of the contract accepts any version of a target; a
   criterion that is not removed and is in neither `matrix` nor `not_verified`, or in them
@@ -4784,16 +4785,19 @@ verdict, because the review session judges the round. In this order:
    change of the first line of `## Track` in the files that the line lists, meets each note,
    and fixes the open findings. It runs only `run lint` and `run build`, and ends its report
    with the list `Left out:`.
-5. It writes the paths that the step changed since the `base` of its ledger row, from
-   `git diff --name-only` and `git ls-files --others --exclude-standard`, and runs
-   `screens --files` on them. The fast track has no build plan, so `screens` exits 1 with a
+5. It removes `.film/pages/`, so that the build report lists only the pictures of this
+   session. It writes the paths that the step changed since the `base` of its ledger row,
+   from `git diff --name-only --no-renames` and `git ls-files --others --exclude-standard`,
+   and runs `screens --files` on them. The fast track has no build plan, so `screens` exits 1 with a
    line for each screen file. With exit 0, `screens` found no screen file, or no module has
    rules that find screens, and the session takes no picture. With a screen file and a line
-   `Pages:` with address paths in the report, the session runs `film pages` for them, which
-   reads the `serve` row and the App address of the approved proposal, and pushes the
-   pictures with `<qory> artifact push screenshot --name pages
-   <folder>/.film/pages/pages-*.png`. When the third push fails, it
-   removes `.film/pages/`. A change with no screen file takes no picture. No exit of
+   `Pages:` with address paths in the report, the session runs `film pages` for the first 3
+   of them, which reads the `serve` row and the App address of the approved proposal, and
+   pushes the pictures with `<qory> artifact push screenshot --name pages
+   <folder>/.film/pages/pages-*.png`. One `screenshot` version has at most 10 files in Qory
+   Apiary, and each page has 3 pictures, so the developer lists at most 3 pages. A push that
+   exits with 4 is not tried again; after a third push that fails, the session removes
+   `.film/pages/`. A change with no screen file takes no picture. No exit of
    `screens`, `film pages` or the push ends the run or fails the step: a change that shows
    on a screen does not stop the fast track. For each picture that is not taken, the
    session writes the reason in its output, such as "The run took no picture of the
@@ -5338,14 +5342,18 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     after the page loads. On the fast track, which has no build plan, it reads the `serve`
     row and the line `App address: <url>` of `## Commands` of the approved proposal in
     `qory.start_artifacts`, and also writes `.film/pages/pages.json` with the list `paths`,
-    which `report-build --fast` reads. There it exits 3 with "Add a serve row with a command to
-    ## Commands of the proposal, then get it approved." when the proposal has no `serve`
+    which `report-build --fast` reads. There it exits 3 with "Add a serve row with a command
+    to ## Commands of the proposal, then get it approved." when the proposal has no `serve`
     command, and with "Add the line "App address: <url>" to ## Commands of the proposal,
-    then get it approved." when it has no http or https address. A path starts with `/` and is a page under the
-    `App address:`, by the rule of `demo check`; otherwise the call exits 1 with "Open only
-    pages under <App address>, as paths that start with /." and takes no picture. The setup
-    of the first demo script that counts is the sign-in; with no script, the pages open
-    with no sign-in.
+    then get it approved." when it has no http or https address. On both tracks, after the
+    run, it puts back each path of the checkout that the app changed, as `git status`
+    compares it before and after the run: a changed file gets its content again, a new file
+    goes, and the call prints "Restored <n> paths that the app changed: <paths>." The
+    artifact folder and `.qory` are left as they are. A path starts with `/` and is a page
+    under the `App address:`, by the rule of `demo check`; otherwise the call exits 1 with
+    "Open only pages under <App address>, as paths that start with /." and takes no picture.
+    The setup of the first demo script that counts is the sign-in; with no script, the
+    pages open with no sign-in.
 - `run locked [<criterion>...] [--inputs <path>] [--artifacts <folder>]`: runs the checks of
   the acceptance lock that counts, the newest `acceptance-lock` version that no cancelled
   run wrote, which it reads with `lockReader.readLock` of core's `verbs/lock.cjs`, the
@@ -5795,7 +5803,8 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     the table, one line for each page of `.film/pages/pages.json` of the artifact folder
     whose pictures exist at each width, such as "Check the pictures of the changed page
     /orders at 360, 768 and 1280 pixels wide." With no such file, or a page with a picture
-    missing, there is no line for it. The report of `--escalate` has the same lines;
+    missing, there is no line for it, and neither is there for a line that the check of the
+    report refuses, such as one with a path of the machine or a link. The report of `--escalate` has the same lines;
   - `## Not run`: the three fixed lines "Shape: a member picked the Fast track in Explore,
     for a change that is <kind>.", "The build plan and the acceptance checks: the checks of
     the kind replace them." and "Verify's run: a member approves the change from the draft.";
