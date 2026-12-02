@@ -2063,12 +2063,12 @@ function checkIn(cwd, md) {
 }
 
 test('build-plan: a targeted row per test tool, and no tracked file of two rows', () => {
-  // The runs read one targeted row and fill no placeholder, so the check of a session and
-  // of a push finds a second row with a command, and a placeholder, with the text of the
-  // stop of the runs.
+  // The lock, lock --verify, run locked and changes read one targeted row and fill no
+  // placeholder, so the check of a session and of a push finds a second row with a command,
+  // and a placeholder, with the text of the stop of those verbs.
   const stop = (cause) => 'Write one targeted row with no {path} or {folder} in ## Commands ' +
-    'of build-plan.md.\nThe runs read one targeted row and add the paths at the end of its ' +
-    `command. ${cause}`;
+    'of build-plan.md.\nThe acceptance lock still takes one targeted row and adds each ' +
+    `check's path at the end of its command. ${cause}`;
   const lib = softwareLibrary();
   const two = targetedRows(unit('`**/*.test.ts`, `**/*.test.tsx`'),
     e2e('`e2e/**`', 'npm run e2e'));
@@ -2247,8 +2247,11 @@ test('the plan reader returns the rows of each kind, and rowsFor the rows of the
   // The callers of oneRow read one row and fill no placeholder, so a second row with a
   // command, and a placeholder, stop them.
   const stop = (kind, cause) => ({ message: `Write one ${kind} row with no {path} or ` +
-    `{folder} in ## Commands of the build plan.\nThe runs read one ${kind} row and add the ` +
-    `paths at the end of its command. ${cause}` });
+    `{folder} in ## Commands of the build plan.\n${kind === 'targeted'
+      ? 'The acceptance lock still takes one targeted row and adds each check\'s path at the ' +
+        'end of its command' : kind === 'serve'
+        ? 'The app is started from one serve row, with its command as written'
+        : `run ${kind} runs one ${kind} row, with its command as written`}. ${cause}` });
   assert.throws(() => lib.oneRow(commands, 'targeted'), stop('targeted',
     'Rows 1, 2, and 3 have a command.'));
   const reason = '| targeted | none | none | none | none | The tool runs no folder. |';
@@ -2261,6 +2264,10 @@ test('the plan reader returns the rows of each kind, and rowsFor the rows of the
   stop('targeted', 'The command of row 2 has {folder}.'));
   assert.throws(() => lib.oneRow(lib.commandsOf(PLAN.replace('`npx tsc --noEmit`',
     '`npx tsc {path}`')), 'types'), stop('types', 'The command of row 4 has {path}.'));
+  assert.throws(() => lib.oneRow(lib.commandsOf(PLAN.replace('`npm run dev`',
+    '`npm run dev -- {path}`')), 'serve'), ({ message }) => message.includes(
+    'The app is started from one serve row, with its command as written. The command of row ') &&
+    message.endsWith('has {path}.'));
   // A row with a command after a row with none is the row, and ${path} of a shell stops
   // no caller.
   const second = lib.oneRow(lib.commandsOf(targetedRows(reason,
@@ -2278,6 +2285,23 @@ test('the plan reader returns the rows of each kind, and rowsFor the rows of the
   assert.deepEqual(picked('pkg/a/a_test.go', 'pkg/a/b_test.go', 'pkg/b/c_test.go', 'main_test.go'),
     [[3, ['pkg/a', 'pkg/b', '.']]]);
   assert.deepEqual(picked(), []);
+  // The word with the placeholder repeats once per value, and goes with no value; with no
+  // placeholder the values go at the end. ${path} of a shell is no placeholder.
+  assert.equal(lib.fill('go test ./{folder}/... -run X', ['a', 'b']), 'go test ./a/... ./b/... -run X');
+  assert.equal(lib.fill('go test ./{folder}/... -run X', []), 'go test -run X');
+  assert.equal(lib.fill('npm run e2e {path}', []), 'npm run e2e');
+  assert.equal(lib.fill('npm test --', ['a.test.ts', 'b.test.ts']), 'npm test -- a.test.ts b.test.ts');
+  assert.equal(lib.fill('npm test --', []), 'npm test --');
+  assert.equal(lib.fill('OUT=${path}  npm run e2e {path}', ['e2e/a.ts']), 'OUT=${path}  npm run e2e e2e/a.ts');
+  assert.deepEqual(lib.valuesOf('go test ./{folder}/...', ['a/x_test.go', 'a/y_test.go', 'z_test.go']), ['a', '.']);
+  // With no path, {folder} gets ., the top of the checkout, and {path} gets nothing. The
+  // value . takes the / before {folder} out with it, so the word stays a valid path.
+  assert.deepEqual(lib.valuesOf('go test ./{folder}/...', []), ['.']);
+  assert.deepEqual(lib.valuesOf('npm run e2e {path}', []), []);
+  assert.equal(lib.fill('go test ./{folder}/...', ['.', 'a']), 'go test ./... ./a/...');
+  assert.equal(lib.fill('go test {folder}/...', ['.']), 'go test ./...');
+  assert.equal(lib.fill('tool --dir={folder}', ['.']), 'tool --dir=.');
+  assert.equal(lib.fill('tool src/{folder}/x', ['.']), 'tool src/x');
   // A row with the Command none and Test files matches as any row, with the command null.
   const idle = lib.rowsFor({ version: 4, commands: lib.commandsOf(targetedRows(
     '| targeted | none | `docs/**` | none | none | The tool runs no folder. |')) },

@@ -1243,6 +1243,13 @@ test('a helper outside support changes unseen; under support, lock --verify find
   }
 });
 
+test('the writer gives each check a path that matches the Test files of a targeted row', () => {
+  // run targeted and probe exit 3 for a check path that no targeted row matches.
+  says(section(skill('writing-acceptance-checks'), 'The command'), 'Give each check a path ' +
+    'that matches the Test files of a targeted row of the build plan. `run targeted` and ' +
+    '`probe` exit 3 for a path that no row matches.');
+});
+
 test('check-reviewer reports a skip, xfail or only mark, and a skipped test is red', () => {
   const text = oneLine(section(CHECKING, 'Review of the checks'));
   says(text, "a test of a check with a skip, xfail or only mark, or the runtime's " +

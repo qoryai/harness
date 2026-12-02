@@ -301,11 +301,30 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   file, and `none` in a row with none. A row with the command `none` has `none` in the
   three cells. A plan and a proposal whose table has the earlier four columns get the
   finding "Put a table with these 6 columns in ## Commands of build-plan.md.": add the two
-  columns. The runs and the lock read one `targeted` row and add the paths at the end of
-  its command. So the check of a build plan finds two `targeted` rows with a command, and
-  `{path}` or `{folder}` in the `targeted` command, with the fix "Write one targeted row
-  with no {path} or {folder} in ## Commands of build-plan.md.", and a run exits 3 with that
-  fix for a plan that no check read.
+  columns. The lock, `lock --verify`, `run locked` and `changes` read one `targeted` row
+  and add the path at the end of its command. So the check of a build plan finds two
+  `targeted` rows with a command, and `{path}` or `{folder}` in the `targeted` command,
+  with the fix "Write one targeted row with no {path} or {folder} in ## Commands of
+  build-plan.md.", and those verbs exit 3 with that fix for a plan that no check read.
+- `checks.cjs run targeted` and `checks.cjs probe` run a path with the `targeted` row of the
+  build plan whose Test files match it. `run targeted` with the paths of two rows or more
+  runs each row once, in the order of the table, within the one time limit of the call, and
+  is green only when the run of each row is green; with no path, each `targeted` row with a
+  command runs once. Each row is judged by the reader of its Result format. The word of the
+  command with `{path}` repeats once per path, and the word with `{folder}` once per folder
+  of the paths; with neither, the paths go at the end, as before. With no path, `{folder}`
+  is `.` and the `/` before it is left out, so `go test ./{folder}/...` runs as `go test
+  ./...`, and the word with `{path}` is left out. A failed file runs once more alone with
+  the command of the same row; under `{folder}`, its folder runs. A path that no row matches
+  exits 3 with "Give run targeted paths that the Test files of a targeted row match.", and a
+  path that two rows match with "Change the Test files of the targeted rows in the build
+  plan so that one matches each path." `probe` exits 3 for such a check with "Probe a check
+  whose path matches the Test files of a targeted row." or "Change the Test files of the
+  targeted rows in the build plan so that one matches the check." So a folder, such as
+  `tests`, exits 3 when no Test files match it: give the paths of the test files. The record
+  of a run of one row has the command that ran, with its paths, as `command`, where it had
+  the command of the plan before. The record of a run of two rows or more has `groups`, one
+  `{ command, result_file, format, exit, state }` per row, and no `command`.
 - Build's stage in the `process.yaml` of `software-factory` runs its workflows as sessions
   of one run (`shared_run: true`): `triage-review` on new feedback, then `plan-the-build`,
   then `write-acceptance-checks`, each with the one condition `unless: {track: fast-track}`,

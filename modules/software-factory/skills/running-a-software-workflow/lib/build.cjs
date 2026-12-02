@@ -260,8 +260,9 @@ module.exports = (lib) => {
       run.find(`Add the kind ${kind} to ## Commands of ${file}.` + (kind === 'full' ? '' :
         '\nWith no command, write none in Command and the reason in Source.'));
     }
-    // shortcut: the runs read one row of such a kind and fill no placeholder, so a plan that
-    // would stop them is a finding here; oneRowStop says when this goes.
+    // shortcut: the lock, lock --verify, run locked and changes read one row of such a kind
+    // and fill no placeholder, so a plan that would stop them is a finding here; the comment
+    // of oneRowStop has when this goes.
     for (const [kind, rows] of ran) {
       const stop = oneRowStop(kind, rows, file);
       if (stop) run.find(stop);

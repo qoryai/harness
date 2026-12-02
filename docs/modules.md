@@ -3301,8 +3301,9 @@ find:
   Result file, or one other than `none` in a row with none;
   `{path}` or `{folder}` twice in a `targeted` command, or once in the command of another
   kind, read as "Default check commands" defines a placeholder; two `targeted` rows with a
-  command, or `{path}` or `{folder}` in the `targeted` command, since the runs read one
-  `targeted` row and add the paths at the end of its command; in the check of a session in
+  command, or `{path}` or `{folder}` in the `targeted` command, since the lock, `lock
+  --verify`, `run locked` and `changes` read one `targeted` row and add the path at the end
+  of its command; in the check of a session in
   a checkout, a tracked file that the Test files of two `targeted` rows match; a Source
   other than `repository: <file>`, `module: <name>` or `found: <file>:<line>`, or none for a
   kind with the command `none`; a Source `module: <name>` whose module offers no such
@@ -5110,12 +5111,20 @@ clean clone. The checks run git with replace objects (`--no-replace-objects`), g
 replace ref, a graft or a commit graph file changes nothing that they read.
 
 - `run targeted [<path>...]`, `run lint`, `run types`, `run build`, each with `[--inputs
-  <path>] [--artifacts <folder>]`: runs the plan's command of the kind as `sh -c
-  '<command> "$@"'`, with the paths as arguments, in a new process group that the script
-  stops at the time limit. The runs read one row of the kind and add the paths at the end
-  of its command: a plan with two `targeted` rows that have a command, or with `{path}` or
-  `{folder}` in the command, exits 3 with the fix, "Write one targeted row with no {path}
-  or {folder} in ## Commands of the build plan."
+  <path>] [--artifacts <folder>]`: runs the plan's command of the kind with `sh -c`, in a
+  new process group that the script stops at the time limit. `run targeted` runs each path
+  with the `targeted` row whose Test files match it: each such row once, in the order of
+  the table, within the one time limit of the call, and with no path each `targeted` row
+  with a command once. The run is green only when the run of each row is green, and each
+  row is judged by the reader of its Result format. A path that no row matches, or that two
+  rows match, exits 3, and so does a folder that no Test files match. The script writes the
+  paths into the command: the word with `{path}` repeats once per path, the word with
+  `{folder}` once per folder of the paths, and with neither the paths go at the end. With no
+  path, `{folder}` is `.` and the `/` before it is left out, so `go test ./{folder}/...` runs
+  as `go test ./...`, and the word with `{path}` is left out. It adds no `cd` and no quotes. The record of a run of one row has the command that
+  ran as `command`; that of two rows or more has `groups`, one `{ command, result_file,
+  format, exit, state }` per row. `run lint`, `run types` and `run build` read the one row
+  of their kind.
   On Linux, the command runs with a random value in
   `QORY_CHECK_MARK`, and when it ends or is stopped, the script also stops each process
   whose `/proc/<pid>/environ` has that value, such as one that left the group by `setsid`:
@@ -5126,13 +5135,14 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   run is green only with a JUnit XML result file that this run wrote, at least 1 test, and
   no skipped or failed test; a plan with no targeted command is red, and so is a result
   file whose testsuite counts exceed its testcase elements, or with a failure outside a
-  testcase. A failed test runs once more alone, by its file, before it counts as failed,
-  when the result file has the `file` attribute of each failed test, tests failed in at
-  most 10 files, and each file is a path of the run, or with no path, a tracked file; it
-  passes alone only when the same testcase, by classname and name, passes. The first run
-  and the reruns share one time limit. A missing tool, exit 127 or 126, and a timeout are
-  red. Each call writes a record and the output of its commands to `.reports/runs/` of the
-  artifact folder.
+  testcase. A failed test runs once more alone, by its file, with the command of the same
+  row, before it counts as failed, when the result file has the `file` attribute of each
+  failed test, tests failed in at most 10 files, and each file is a path of the run, or
+  with no path, a tracked file; it passes alone only when the same testcase, by classname
+  and name, passes. Under `{folder}`, the run alone is the run of the file's folder. The
+  first run and the reruns share one time limit. A missing tool, exit 127 or 126, and a
+  timeout are red. Each call writes a record and the output of its commands to
+  `.reports/runs/` of the artifact folder.
 - `demo check [<scenario>]`, `demo write <scenario>` and `demo run <scenario>`: the demo
   scenarios of Shape and the demo scripts of Build, in `verbs/demo.cjs`. The three verbs
   read the approved version of the demo scenarios, else the newest, as the push check of
@@ -5510,10 +5520,14 @@ replace ref, a graft or a commit graph file changes nothing that they read.
 - `probe <patch> targeted <path> [--inputs <path>] [--artifacts <folder>]`: writes HEAD's
   tree to a temporary folder by a temporary index, adds the files that the committed
   `.gitignore` files ignore, such as dependency folders, as the agent left them, without
-  `.qory` and `.git` at any depth, runs the check, applies the patch, a file in the
-  artifact folder that changes neither the check nor its result file, and runs it again;
-  both runs share one time limit. Exit 0: the check turns red; 1: it stays green, the
-  proof of a finding; 4: no proof, the check is red without the patch, the run with the
+  `.qory` and `.git` at any depth, runs the check with the command of the `targeted` row
+  whose Test files match its path, filled as `run targeted` fills it, applies the patch, a
+  file in the artifact folder that changes neither the check nor its result file, and runs
+  it again; both runs share one time limit. Under `{folder}`, each run is the run of the
+  check's whole folder, and the probe is judged by the whole result file, so another test
+  of that folder that the patch breaks, or that is red before it, decides the result too.
+  Exit 0: the check turns red; 1: it stays green,
+  the proof of a finding; 4: no proof, the check is red without the patch, the run with the
   patch ran past the limit, or HEAD, a ref or the index entries of the checkout, by `git
   ls-files -s -v`, changed during the runs. The `.gitignore` files of the checkout are
   those of HEAD, as an untracked one is a change. A link whose target is in the checkout
