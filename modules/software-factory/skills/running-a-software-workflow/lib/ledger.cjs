@@ -454,6 +454,13 @@ module.exports = (lib) => {
         valid: (value) => SHA256.test(value),
         wrong: 'Give --script-sha256 64 lower-case hex digits',
       },
+      // The pass went to a member for a finding of a review, with no start of an agent
+      // (lib/report-build.cjs, answered).
+      '--escalated': {
+        member: 'escalated',
+        valid: (value) => value === 'finding',
+        wrong: 'Give --escalated the value finding',
+      },
     },
     origin,
     start,

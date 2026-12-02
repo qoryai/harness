@@ -12,8 +12,9 @@
 // a member, with ## Escalation at its end, and points.json with the one point of the
 // escalation, both in the artifact folder. It finds the cause itself (lib/report-build.cjs,
 // escalation): an open finding of a review that the change is not for the track, unless a
-// member wrote a note after the pass that went to a member for it, a changed
-// file in a sensitive area, or any other finding of the proof. It reads no submission.md,
+// member wrote a note after the pass that went to a member for it, and, once the step has
+// ended, a changed file in a sensitive area or any other finding of the proof. It reads no
+// submission.md,
 // writes no output file and removes an earlier one. With no cause it writes no file and
 // exits 1.
 //
@@ -264,12 +265,15 @@ module.exports = (lib) => {
   function escalate(io, inputs) {
     const { root, top, data } = gathered(io, inputs);
     const proof = proved(io, inputs, top);
-    const found = lib.escalation(data, proof.kind, proof);
+    const found = lib.escalation(data, proof.kind, proof, { agents: io.plugin
+      ? lib.agentNames(io.plugin) : new Set(), rules: lib.pointRules(io.registry()) });
     if (!found) {
       io.print(['End the session as the workflow lists for a change of the fast track.\n' +
         'The proof of the kind has no finding, and no open finding of a review says that the ' +
         'change is not for the track' + (lib.answered(data) ? ', or a member wrote a note ' +
-        'after the pass that went to a member for it.' : '.')],
+        'after the pass that went to a member for it.' : '.') +
+        (data.ledger.steps.some((row) => row.state === 'running')
+          ? ' The step is running, so the proof is no case yet.' : '')],
       'Wrote no file: the run has no cause for an escalation.');
       return 1;
     }

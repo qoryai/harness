@@ -50,10 +50,9 @@ exact change, and the checks script proves that the commits of the run are of it
    that `run lint` and `run build` read: type none of them.
 3. Run `findings open <in>/open-findings.json`, as "Open findings of a review" of
    `running-a-workflow` lists. Each line that starts with `Fix first: <id>` is one open
-   finding of the work item. When the file does not exist, no finding is open. When the
-   text after the last `): ` of such a line starts with `Not a fast-track change:`, the
-   review found that the change can alter what the product does: after step 4, do the
-   first case of "Escalation" before step 5.
+   finding of the work item. When the file does not exist, no finding is open. With an
+   open finding, the first case of "Escalation" decides in step 5 whether the developer
+   starts.
 4. Take the notes of the work item: "the notes" of `running-a-workflow`, each whose `note`
    is not blank. A note of a member asks for a change after the member saw the work, such
    as the note of Request changes at Verify's gate.
@@ -73,6 +72,7 @@ fix of each open finding.
    the work item, so a new note runs the step as a new pass with that note. With "Replay
    small-change", an earlier session made this change with the same notes: skip the rest of
    this section, and go on with "The submission".
+   Otherwise, with an open finding, do the first case of "Escalation" before step 2.
 2. Write each path of step 2 of "The order of the run" to
    `<folder>/.notes/<agent>-files.txt`, one path per line, and run
    `notes <agent> --files <that file>`.
@@ -148,8 +148,9 @@ commit of the step stays on the branch.
 End as "Failures" of `running-a-workflow` lists, with its line of the case "Any other case",
 where the work is "The change" and the cause is one of these clauses:
 
-- a red `prove` or `freeze` for which "Escalation" found no cause: "the change did not pass
-  the check of the Fast track";
+- a red `prove` or `freeze` for which step 2 of "Escalation" exits with 1, and a red
+  `report-build --fast` of "The submission": "the change did not pass the check of the Fast
+  track";
 - a red `run lint`: "its lint check failed";
 - a red `run build`: "its build check failed";
 - a red `freeze` whose first line is "Commit the change, then freeze again.": "a check
@@ -174,41 +175,52 @@ round or the end of the work item. The session keeps its commits, sends no draft
 with the short build report and one point. Do this section in place of the rest of the run
 in the first of these cases:
 
-- an open finding whose point starts with `Not a fast-track change:`, as step 3 of "The
-  order of the run" lists. Run step 1 of "The step", then step 2 of this section, before
-  any agent starts. With exit 0, start no agent, change no file, and do steps 1 to 4 of
-  this section: step 2 runs again after the `step end`, so that `points.json` is the
-  newest file. With exit 1, a member wrote a note after the session that went to a member
-  for this finding, and asks for another try: leave this section, and go on with step 2
-  of "The step" and the rest of the run, with the finding and each note;
+- an open finding of step 3 of "The order of the run" that says that the change is not
+  for the track. Read no finding for it: after step 1 of "The step", with any open
+  finding, run step 2 of this section before any agent starts. After "Replay
+  small-change", run no such call, and go on with "The submission".
+  - With exit 0, a finding of the review says that the change can alter what the product
+    does. Start no agent and change no file. Run `step end small-change failed --escalated
+    finding`, then do steps 2 to 4 of this section: step 2 runs again after the `step
+    end`, so that `points.json` is the newest file.
+  - With exit 1, leave this section, and go on with step 2 of "The step" and the rest of
+    the run. No open finding says so, or a member asked for another try: the session
+    went to a member for the finding, and the member then wrote a note that this session
+    has, with no finished change since;
 - a red `prove` of step 7 of "The step" with any other first line than "Commit the change
   of the fast track": a changed file is in a sensitive area, or the change is not of the
   kind of the proposal;
 - a red `freeze` with none of the two lines that "A step that fails" lists for it.
 
-1. Run `step end small-change failed`, as "The build ledger" lists. When the developer ran,
-   add `--report <file>` with its report and `--attempt <agent>,developer,thinking`. Start
-   no agent after it.
+1. Run `step end small-change failed --report <file>`, as "The build ledger" lists, with
+   the report of the developer and `--attempt <agent>,developer,thinking`. Start no agent
+   after it.
 2. Run `<skill folder>/checks.cjs report-build --fast --escalate --inputs <inputs>`. It
    finds the case from the open findings and the commits, writes `build-report.md` in
    `<folder>` with `## Escalation` at its end, writes `<folder>/points.json` with the one
    point, and removes an earlier outbox file.
    - With exit 1 after a red `prove` or `freeze`, the script found none of the three
-     cases: end as "A step that fails" lists for the clause of `prove`, without its
-     `step end`.
+     cases: end as "A step that fails" lists, without its `step end`, with the cause "the
+     change did not pass the check of the Fast track".
    - With exit 2, 3 or 4, end as "Failures" lists for the checks script, where the step is
      "the build report".
 3. Run `<skill folder>/checks.cjs check build-report --inputs <inputs>
-   <folder>/build-report.md`. With exit 0, push `build-report` as step 4 of "The
-   submission" lists, at most three times. With any other exit, or when the third push
-   fails, push no report and go on: the point still reaches the member.
+   <folder>/build-report.md`. With exit 0, push the report as "Push only what changed" and
+   "Check before each push" of `running-a-workflow` list, with this call as the `check`:
+   `<qory> artifact push build-report <folder>/build-report.md`. When the push exits with
+   4 or fails, run steps 2 and 3 of this section again, at most twice more. With any
+   other exit of the check, or when the third push fails, push no report and go on: the
+   point still reaches the member. Run no `report-build` without `--escalate` and none
+   with `--drop` in this section.
 4. End as "Points" of `running-a-workflow` lists, from its `check points` on, with the
    `points.json` of step 2: write no other point. The last line of step 2 has the text of
    the point after "Wrote build-report.md and points.json: ".
 
 The script writes one of these points, with the kind of the proposal, the name of the
-sensitive area and the words of the finding. It takes "Standard", the name of the other
-track, "Fast track" and "Shape", the first stage of the other track, from `process.yaml`:
+sensitive area and the words of the finding. It builds "Standard" and "Fast track" from
+the ids of the tracks of `process.yaml`, and reads "Shape", the first stage that the other
+track runs, from its stages. A finding whose words break the rules of a point gives the
+third point without them, ending "what the product does.":
 
 - a change that is not of the kind: "The change is not <kind>: the check of that kind
   found <n> problems in the commits of the run." Its `fix` is "Pick Switch to Standard to
@@ -247,8 +259,8 @@ Do this section after `step end small-change done`, and after "Replay small-chan
      of the run fail the proof: start no agent. After "Replay small-change", when the first
      line starts with "Commit the change of the fast track", this session has no commit:
      write no report, and do "The end", with the line "The build report did not change, so
-     the run pushed no new version." Otherwise end as "A step that fails" lists for
-     `prove`, without its `step end`.
+     the run pushed no new version." Otherwise end as "A step that fails" lists, without
+     its `step end`, with the cause "the change did not pass the check of the Fast track".
    - With any other exit 1, a rule of the text broke. Start
      ${qory:agents/submission-writer} again with each line that `report-build` printed
      quoted, at most twice, check its report as step 1 lists, and run `report-build --fast`

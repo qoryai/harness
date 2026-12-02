@@ -401,18 +401,29 @@ module.exports = (lib) => {
   // that can alter what the product does (agents/code-reviewer.md).
   const outside = () => `Not a ${lib.TRACK_LISTS.track} change:`;
 
-  // answered is true when a member wrote a note after the pass that went to a member for a
-  // finding of a review. That pass is the one before the newest pass of the step: it failed
-  // with no start of an agent. step begin --notes puts the ids of the notes in the inputs of
-  // a pass, so the two passes have other inputs when a note is new.
+  // answered is true when a member asked for another try after a pass went to a member for a
+  // finding of a review. Both hold: the newest pass of the step has the id of a note that the
+  // newest pass with escalated does not have, and no pass ended done since that pass. step
+  // begin --notes writes the ids of the notes of a pass as notes, and step end --escalated
+  // writes escalated. A newest pass that has escalated is that pass, so it is not answered.
   function answered(data) {
-    const rows = data.ledger.steps;
+    const all = data.ledger.steps;
+    const rows = all.length ? all.filter((row) => row.id === all.at(-1).id) : [];
     const now = rows.at(-1);
-    if (!now) return false;
-    const before = rows.filter((row) => row.id === now.id && row.pass < now.pass)
-      .sort((a, b) => b.pass - a.pass)[0];
-    return Boolean(before && before.state === 'failed' && !before.attempts.length &&
-      before.inputs !== now.inputs);
+    if (!now || now.escalated) return false;
+    const at = rows.findLastIndex((row) => row.escalated);
+    if (at < 0 || rows.slice(at + 1).some((row) => row.state === 'done')) return false;
+    const had = new Set(rows[at].notes || []);
+    return (now.notes || []).some((id) => !had.has(id));
+  }
+
+  // passes reports whether text and fix pass the check of a point, as check points runs it
+  // with checks, { agents, rules }, and whether the check of the report takes text as a line.
+  function passes(text, fix, checks, machine) {
+    const run = new lib.Run(null);
+    lib.pointCheck(run, { text, action: 'run_again', fix }, 1, new Set(), checks.agents,
+      checks.rules);
+    return !run.findings.length && !refused(text, machine);
   }
 
   // escalation returns why a session of the fast track goes to a member, or null with no
@@ -425,11 +436,20 @@ module.exports = (lib) => {
   // item, which holds only while the proof finds nothing in the commits of the session; why
   // has the lines under the ### heading.
   // A finding of a review is no cause while answered(data) holds: the member asked for
-  // another try with a note.
-  function escalation(data, kind, proof) {
+  // another try with a note. While the newest pass is running, its agent has not run, so
+  // the proof of the commits is no cause yet: the session asks before it starts the agent.
+  // checks is { agents, rules } for the check of a point: the text of the point of a review
+  // has the words of the finding only when the point then passes that check and the check of
+  // the report.
+  // shortcut: the fix of a review says that the first stage of the other track writes a spec,
+  // which holds for the process of this module. Take the sentence from the description of
+  // that stage when a process has another first stage.
+  function escalation(data, kind, proof, checks) {
     const words = escalationWords();
-    const areas = proof.areas || [];
-    const failed = proof.empty ? [] : proof.findings;
+    const now = data.ledger.steps.at(-1);
+    const begun = Boolean(now && now.state === 'running');
+    const areas = begun ? [] : proof.areas || [];
+    const failed = begun || proof.empty ? [] : proof.findings;
     const review = answered(data) ? [] : ((data.round && data.round.findings) || [])
       .filter((one) => one.point.startsWith(outside()));
     const shown = (line) => {
@@ -445,10 +465,10 @@ module.exports = (lib) => {
       const clause = plainText(review[0].point.slice(outside().length)).replace(/[.!?]+$/, '');
       const start = 'The review shows that the change can alter what the product does';
       const full = `${start}: ${clause}.`;
-      return { ...base, cause: 'review',
-        text: clause && full.length <= POINT_TEXT && sentences(full) === 1 ? full : `${start}.`,
-        fix: `Pick Switch to ${words.name} so that ${words.switches[0].stage} writes a spec ` +
-          `first: the ${words.fast} is only for changes that keep what the product does.`,
+      const fix = `Pick Switch to ${words.name} so that ${words.switches[0].stage} writes a ` +
+        `spec first: the ${words.fast} is only for changes that keep what the product does.`;
+      return { ...base, cause: 'review', fix,
+        text: clause && passes(full, fix, checks, data.machine) ? full : `${start}.`,
         why: capped(review.flatMap((one) => [
           shown(`Finding${one.file ? `, ${one.file}${one.line ? ` line ${one.line}` : ''}` : ''}` +
             `: ${one.point}`),
