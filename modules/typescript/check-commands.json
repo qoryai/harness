@@ -1,9 +1,9 @@
 [
-  {"kind": "types", "when": ["pnpm-lock.yaml"], "command": "pnpm exec tsc --noEmit"},
+  {"kind": "types", "when": ["pnpm-lock.yaml"], "command": "pnpm --config.verify-deps-before-run=false exec tsc --noEmit"},
   {"kind": "types", "when": ["package-lock.json"], "command": "npx tsc --noEmit"},
   {"kind": "types", "when": ["yarn.lock"], "command": "yarn tsc --noEmit"},
-  {"kind": "lint", "when": ["pnpm-lock.yaml", "eslint.config.*"], "command": "pnpm exec eslint ."},
-  {"kind": "lint", "when": ["pnpm-lock.yaml", ".eslintrc.*"], "command": "pnpm exec eslint ."},
+  {"kind": "lint", "when": ["pnpm-lock.yaml", "eslint.config.*"], "command": "pnpm --config.verify-deps-before-run=false exec eslint ."},
+  {"kind": "lint", "when": ["pnpm-lock.yaml", ".eslintrc.*"], "command": "pnpm --config.verify-deps-before-run=false exec eslint ."},
   {"kind": "lint", "when": ["package-lock.json", "eslint.config.*"], "command": "npx eslint ."},
   {"kind": "lint", "when": ["package-lock.json", ".eslintrc.*"], "command": "npx eslint ."},
   {"kind": "lint", "when": ["yarn.lock", "eslint.config.*"], "command": "yarn eslint ."},

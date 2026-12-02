@@ -6937,20 +6937,20 @@ module and no `fixture-demos`, no module and `fixture-demos`, and the module wit
 ## Technology modules
 
 A technology module covers one tool: its role notes, and for some tools a reviewer, check
-commands and surface rules. This repository exports nine. The `software` stack lists none
-of them, so a repository lists the modules of its tools in its `qory.yaml`, as "Add a
-technology module" in [extend.md](extend.md) shows. Each manifest has `apiVersion`, `name`,
-`description` and `egress: []`: no module reaches a host.
+commands, change commands and surface rules. This repository exports nine. The `software`
+stack lists none of them, so a repository lists the modules of its tools in its `qory.yaml`,
+as "Add a technology module" in [extend.md](extend.md) shows. Each manifest has
+`apiVersion`, `name`, `description` and `egress: []`: no module reaches a host.
 
 | Module | Role notes | Other files |
 |---|---|---|
 | `typescript` | `typescript-code` | `check-commands.json`: `types`, `lint` |
 | `react` | `react-components` | none |
 | `nextjs` | `nextjs-code`, `nextjs-build-plan`, `nextjs-exploring` | the reviewer `nextjs-reviewer` and its skill `checking-nextjs`; `check-commands.json`: `build`, `serve`; `surface-rules.json` |
-| `pnpm` | `pnpm-packages` | none |
+| `pnpm` | `pnpm-packages` | `change-commands.json`: `add` |
 | `vitest` | `vitest-tests` | `check-commands.json`: `targeted`, `full` |
 | `playwright` | `playwright-tests` | none |
-| `drizzle` | `drizzle-migrations` | none |
+| `drizzle` | `drizzle-migrations` | `change-commands.json`: `generate` |
 | `postgresql` | `postgresql-changes` | none |
 | `redis` | `redis-client` | none |
 
@@ -6983,10 +6983,12 @@ modules, then by the name of the note. So list the most specific module first: w
 `app/orders/page.test.tsx` gets `nextjs-code`, `react-components` and `typescript-code`, and
 lists `vitest-tests` as left out.
 
-The agents that get these notes run only the commands that their files allow: a developer
-runs the checks of the checks script, and no `pnpm add` or `drizzle-kit generate`. So a note
-lists which files change together and the command that writes them, such as `package.json`
-with `pnpm-lock.yaml`, and has no order to run that command.
+The agents that get these notes run only the commands that their files allow: the checks of
+the checks script, and for the developer and the debugger the change commands of the
+modules. So `pnpm-packages` says that they add a dependency with
+`checks.cjs command add <package>`, and `drizzle-migrations` that they write a migration
+with `checks.cjs command generate`. A note also lists which files change together, such as
+`package.json` with `pnpm-lock.yaml`.
 
 `nextjs-reviewer` has the form of `data-reviewer`: the tools Read, Grep, Glob, Skill and
 Write with the exception line of a reviewer, the tier `thinking`, the sections Guardrails,
@@ -7001,17 +7003,21 @@ members of `agents/reviewers`. The `settings/claude/settings.json` of `nextjs` a
 `Skill(harness:checking-nextjs)` and `Agent(harness:nextjs-reviewer)`.
 
 The check commands of the three modules have one set of rows per package manager: pnpm,
-with `when: ["pnpm-lock.yaml"]` and the prefix `pnpm exec`; npm, with
-`when: ["package-lock.json"]` and `npx`; and Yarn, with `when: ["yarn.lock"]` and `yarn`.
-The table shows the pnpm rows:
+with `when: ["pnpm-lock.yaml"]` and the prefix
+`pnpm --config.verify-deps-before-run=false exec`; npm, with `when: ["package-lock.json"]`
+and `npx`; and Yarn, with `when: ["yarn.lock"]` and `yarn`. The option keeps `pnpm exec`
+from installing packages before the tool runs: pnpm 11 does that by default when
+`node_modules` does not match `pnpm-lock.yaml`, and pnpm 10 when the repository sets
+`verifyDepsBeforeRun`. It stands before `exec`, because pnpm passes each word after `exec`
+to the tool. The table shows the pnpm rows, with `<pnpm>` for that prefix:
 
 | Module | Kind | Command |
 |---|---|---|
-| `typescript` | `types` | `pnpm exec tsc --noEmit` |
-| `typescript` | `lint` | `pnpm exec eslint .`, only when `eslint.config.*` or `.eslintrc.*` is at the top of the checkout too |
-| `nextjs` | `build` | `pnpm exec next build` |
-| `nextjs` | `serve` | `pnpm exec next dev`, with the address `http://localhost:3000` |
-| `vitest` | `targeted`, `full` | `pnpm exec vitest run --reporter=default --reporter=junit --outputFile.junit=node_modules/.cache/qory/junit.xml` |
+| `typescript` | `types` | `<pnpm> tsc --noEmit` |
+| `typescript` | `lint` | `<pnpm> eslint .`, only when `eslint.config.*` or `.eslintrc.*` is at the top of the checkout too |
+| `nextjs` | `build` | `<pnpm> next build` |
+| `nextjs` | `serve` | `<pnpm> next dev`, with the address `http://localhost:3000` |
+| `vitest` | `targeted`, `full` | `<pnpm> vitest run --reporter=default --reporter=junit --outputFile.junit=node_modules/.cache/qory/junit.xml` |
 
 In each file, the rows of one kind come in the order pnpm, npm, Yarn, and only the first row
 whose `when` applies counts. So a checkout that tracks two lockfiles, such as
@@ -7023,8 +7029,30 @@ The rows of `vitest` have the result file `node_modules/.cache/qory/junit.xml` i
 `junit`, because `vitest run` writes no JUnit file unless the command asks for one. A
 `targeted` row has no placeholder, so the runs add the paths of the test files at the end of
 the command. Its `tests` are `**/*.test.ts` and `**/*.test.tsx`: a `*.spec.ts` file, which
-the `playwright-tests` note covers, matches no `targeted` row of `vitest`. The `pnpm` module
-offers no command: the rows of the other modules run with pnpm.
+the `playwright-tests` note covers, matches no `targeted` row of `vitest`.
+
+`pnpm` and `drizzle` offer one change command each, as "Change commands" describes, for a
+checkout that tracks `pnpm-lock.yaml`:
+
+| Module | Name | `when` | Command | Arguments | `writes` |
+|---|---|---|---|---|---|
+| `pnpm` | `add` | `pnpm-lock.yaml` | `pnpm add --store-dir /tmp/pnpm-store` | 1 to 5 packages | `package.json`, `**/package.json`, `pnpm-lock.yaml` |
+| `drizzle` | `generate` | `pnpm-lock.yaml`, `drizzle.config.*` | `pnpm --config.verify-deps-before-run=false exec drizzle-kit generate` | none | `drizzle/**` |
+
+- `add` keeps the pnpm store in `/tmp/pnpm-store`. Without it, when the checkout is on
+  another disk than the home folder, such as a mount, pnpm puts the store in `.pnpm-store`
+  at the top of that disk, so the packages that it downloads land beside the checkout.
+- An argument of `add` is the name of a package of the registry, with an optional `@` and a
+  version, range or tag: `react`, `@types/node@^22`, `zod@latest`. The pattern refuses a
+  URL, a git address such as `user/repo`, a path, a tarball such as `pkg.tgz`, and each
+  `:`, so `file:`, `link:`, `workspace:` and an alias with `npm:` too. A name has
+  lower-case letters, digits, `.`, `_` and `-`, and an argument has at most 250
+  characters.
+- The guard denies `pnpm add`, `pnpm install` and `pnpm i` run directly, by the spellings
+  `add`, `install` and `i`, and `drizzle-kit generate` run through pnpm, by the spelling
+  `drizzle-kit generate`. A spelling matches with any words between, so it also denies a
+  plain `pnpm install` and `pnpm exec playwright install`.
+- The rows run only with pnpm: npm and Yarn have no change command.
 
 `surface-rules.json` of `nextjs` maps `**/app/**/route.<ext>`, `pages/api/**` and
 `src/pages/api/**` to `program-interface`, then `**/app/**/<name>.<ext>` to
@@ -7038,10 +7066,12 @@ to `components/AddressField.tsx` alone is unknown.
 
 `scripts/check.sh` checks each `check-commands.json` of a module against its schema, and
 runs `scripts/technology-modules.test.js`. The test checks the manifests and the exports,
-the data files against their schemas, the example report of `nextjs-reviewer` against
-qory's review report schema, and a compose of the nine modules with the `software` stack:
-7 members of `agents/reviewers`, 11 rows of `role-notes.json`, the role notes that sample
-files get, and the lines of the verbs `commands` and `surfaces`.
+the data files against their schemas, `change-commands.json` included, the example report of
+`nextjs-reviewer` against qory's review report schema, and a compose of the nine modules
+with the `software` stack: 7 members of `agents/reviewers`, 11 rows of `role-notes.json`,
+the role notes that sample files get, the lines of the verbs `commands`, `surfaces` and
+`command`, with a stand-in for `pnpm`, the arguments that the pattern of `add` takes and
+refuses, and the commands that the guard denies.
 
 ## The harness-authoring module
 

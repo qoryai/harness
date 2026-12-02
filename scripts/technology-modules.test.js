@@ -1,10 +1,11 @@
 // Tests of the technology modules typescript, react, nextjs, pnpm, vitest, playwright, drizzle,
-// postgresql and redis: their manifests and exports, their check-commands.json and
-// surface-rules.json against the schemas, the example report of nextjs-reviewer against qory's
-// review report schema, and a compose of all nine with the software stack: the members of
-// agents/reviewers, the rows of role-notes.json, the role notes that sample files get, the
-// lines of the verb commands and of the verb surfaces. scripts/check.sh runs them, with QORY
-// and QORY_SOURCE set.
+// postgresql and redis: their manifests and exports, their check-commands.json,
+// change-commands.json and surface-rules.json against the schemas, the example report of
+// nextjs-reviewer against qory's review report schema, and a compose of all nine with the
+// software stack: the members of agents/reviewers, the rows of role-notes.json, the role notes
+// that sample files get, the lines of the verbs commands, surfaces and command, with a
+// stand-in for pnpm, the arguments that the pattern of add takes, and the commands that the
+// guard denies. scripts/check.sh runs them, with QORY and QORY_SOURCE set.
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -21,6 +22,8 @@ const MODULES = path.join(ROOT, 'modules');
 const WORKFLOW = path.join(MODULES, 'core/skills/running-a-workflow');
 const { main } = require(path.join(WORKFLOW, 'checks.cjs'));
 const schema = require(path.join(WORKFLOW, 'lib/schema.cjs'));
+const SOFTWARE = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
+const SOFTWARE_SCHEMAS = path.join(SOFTWARE, 'schemas');
 const { watch } = require('./first-line.js');
 
 // The nine modules, in the order that the compose of the tests lists them in qory.yaml.
@@ -50,14 +53,15 @@ test('each technology module has a manifest with its name and no egress, and is 
     /^provides:\n {2}agents:\n {4}reviewers: \[nextjs-reviewer\]$/m);
 });
 
-test('each check-commands.json and surface-rules.json of a module passes its schema', () => {
-  const commands = schema.load(path.join(MODULES,
-    'software-factory/skills/running-a-software-workflow/schemas'), 'check-commands');
+test('each check-commands.json, change-commands.json and surface-rules.json passes its schema',
+  () => {
+  const commands = schema.load(SOFTWARE_SCHEMAS, 'check-commands');
+  const changes = schema.load(SOFTWARE_SCHEMAS, 'change-commands');
   const rules = schema.load(path.join(WORKFLOW, 'schemas'), 'surface-rules');
-  const found = { commands: [], rules: [] };
+  const found = { commands: [], changes: [], rules: [] };
   for (const name of fs.readdirSync(MODULES)) {
     for (const [kind, file, loaded] of [['commands', 'check-commands.json', commands],
-      ['rules', 'surface-rules.json', rules]]) {
+      ['changes', 'change-commands.json', changes], ['rules', 'surface-rules.json', rules]]) {
       const full = path.join(MODULES, name, file);
       if (!fs.existsSync(full)) continue;
       found[kind].push(name);
@@ -65,14 +69,17 @@ test('each check-commands.json and surface-rules.json of a module passes its sch
     }
   }
   assert.deepEqual(found.commands.sort(), ['nextjs', 'typescript', 'vitest']);
+  assert.deepEqual(found.changes.sort(), ['drizzle', 'pnpm']);
   assert.deepEqual(found.rules, ['nextjs']);
   assert.deepEqual(readJson(path.join(MODULES, 'nextjs/surface-rules.json')).screens,
     ['browser-screens']);
 });
 
+// The prefix of a pnpm row: the option before exec keeps pnpm exec from installing first.
+const PNPM = 'pnpm --config.verify-deps-before-run=false exec';
 // The package managers of the rows: the lockfile that a row's when has, and the prefix of its
 // command, in the order of the rows of each kind.
-const MANAGERS = [['pnpm-lock.yaml', 'pnpm exec'], ['package-lock.json', 'npx'], ['yarn.lock', 'yarn']];
+const MANAGERS = [['pnpm-lock.yaml', PNPM], ['package-lock.json', 'npx'], ['yarn.lock', 'yarn']];
 
 test('each module has one row set per package manager, pnpm first', () => {
   const rows = (name) => readJson(path.join(MODULES, name, 'check-commands.json'))
@@ -180,17 +187,19 @@ test('a compose with the nine modules has 7 reviewers and 11 role notes', () => 
 // call runs the checks script in this process, with the plugin folder of the compose, so that
 // it reads the home of the compose, and returns the exit status and the lines of stdout.
 let runs = 0;
-function call(argv, { cwd = composed() } = {}) {
+// walled stands for the wall of a run, which the verb command needs, and more is added to the
+// environment.
+function call(argv, { cwd = composed(), walled = false, more = {} } = {}) {
   const artifacts = path.join(tmp, `artifacts-${++runs}`);
   fs.mkdirSync(path.join(artifacts, '.reports'), { recursive: true });
   let out = '';
   let err = '';
   const first = watch();
   const env = { ...process.env, HOME: tmp, XDG_CONFIG_HOME: tmp, GIT_CONFIG_NOSYSTEM: '1',
-    GIT_CONFIG_GLOBAL: '/dev/null' };
+    GIT_CONFIG_GLOBAL: '/dev/null', ...more };
   delete env.QORY_HARNESS_HOME;
   const status = main(argv, { cwd, artifacts: [artifacts], env, firstLine: first.firstLine,
-    plugin: path.join(home(), 'claude/plugin'),
+    plugin: path.join(home(), 'claude/plugin'), walled: () => walled,
     out: { write: (text) => { out += text; } }, err: { write: (text) => { err += text; } } });
   first.check(status, err);
   return { status, out, err, lines: out.split('\n').filter(Boolean) };
@@ -274,7 +283,7 @@ const expectedLines = (run, lint = true) => [
 
 test('the verb commands prints the rows of the package manager of the checkout', () => {
   assert.deepEqual(commandLines('pnpm-lock.yaml', 'eslint.config.mjs', 'a.test.ts'),
-    expectedLines('pnpm exec'));
+    expectedLines(PNPM));
   assert.deepEqual(commandLines('package-lock.json', '.eslintrc.json'), expectedLines('npx'));
   assert.deepEqual(commandLines('yarn.lock', 'eslint.config.js'), expectedLines('yarn'));
   // With no ESLint configuration at the top, no module offers lint.
@@ -282,7 +291,7 @@ test('the verb commands prints the rows of the package manager of the checkout',
     expectedLines('yarn', false));
   // With two lockfiles, the first row of each kind whose when applies counts: pnpm, then npm.
   assert.deepEqual(commandLines('yarn.lock', 'package-lock.json', 'pnpm-lock.yaml',
-    '.eslintrc.cjs'), expectedLines('pnpm exec'));
+    '.eslintrc.cjs'), expectedLines(PNPM));
   assert.deepEqual(commandLines('yarn.lock', 'package-lock.json', '.eslintrc.cjs'),
     expectedLines('npx'));
   // With no lockfile, no module offers a command.
@@ -305,4 +314,138 @@ test('the surface rules of nextjs map routes, pages and screens', () => {
     'Unknown: e2e/pages/LoginPage.ts: no surface rule matches it.',
     'Checked 9 files of the change against the surface rules of 1 module: 2 unknown.',
   ]);
+});
+
+test('pnpm offers add and drizzle offers generate, with pnpm only', () => {
+  const [add] = readJson(path.join(MODULES, 'pnpm/change-commands.json'));
+  assert.deepEqual({ ...add, arguments: { ...add.arguments, pattern: undefined } }, {
+    name: 'add', when: ['pnpm-lock.yaml'], command: 'pnpm add --store-dir /tmp/pnpm-store',
+    spellings: ['add', 'install', 'i'], arguments: { pattern: undefined, max: 5 },
+    writes: ['package.json', '**/package.json', 'pnpm-lock.yaml'] });
+  assert.deepEqual(readJson(path.join(MODULES, 'drizzle/change-commands.json')), [{
+    name: 'generate', when: ['pnpm-lock.yaml', 'drizzle.config.*'],
+    command: `${PNPM} drizzle-kit generate`, spellings: ['drizzle-kit generate'],
+    writes: ['drizzle/**'] }]);
+});
+
+// changes returns lib/change-commands.cjs with the rows of pnpm and drizzle as the composed
+// modules.
+function changes() {
+  const { LIBRARY } = require(path.join(WORKFLOW, 'lib/registry.cjs'));
+  const lib = require(path.join(SOFTWARE, 'lib/check-commands.cjs'))(LIBRARY);
+  const modules = ['pnpm', 'drizzle'].map((name) => ({ name,
+    rows: readJson(path.join(MODULES, name, 'change-commands.json')) }));
+  return require(path.join(SOFTWARE, 'lib/change-commands.cjs'))({ ...LIBRARY,
+    applies: lib.applies, CHANGE_FILE: 'change-commands.json', moduleRows: () => modules });
+}
+
+// A package of the registry with a version, range or tag passes. A URL, a git address, a
+// path, a tarball and a protocol such as file:, link:, workspace: or npm: do not, as pnpm
+// reads each of them as another source.
+test('the pattern of add takes a registry name with a version and refuses other sources', () => {
+  const { argumentProblem } = changes();
+  const add = { module: 'pnpm', row: readJson(path.join(MODULES, 'pnpm/change-commands.json'))[0] };
+  for (const one of ['react', 'react@19', 'react@^19.1.0', '@types/node', '@types/node@~22.5',
+    'zod@latest', 'next@15.0.0-canary.3', 'lodash.merge', 'x@1.x', 'a@>=1.2', 'a@^1||^2',
+    'drizzle-kit@*']) {
+    assert.equal(argumentProblem(add, [one], []), null, one);
+  }
+  assert.equal(argumentProblem(add, ['a', 'b', 'c', 'd', 'e'], []), null);
+  for (const one of ['user/repo', 'github:user/repo', 'git+ssh://git@example.com/a/b.git',
+    'https://registry.example/a.tgz', 'file:../a', 'link:../a', 'workspace:*', 'a@workspace:*',
+    'alias@npm:react', './pkg', '../pkg', '/abs/pkg', '~/pkg', 'pkg.tgz', 'pkg.tar',
+    'a@1.0.0.tgz', 'a@./x', 'a@.1', 'a@user/repo', 'a@1.0 <2', 'c:pkg', 'React', '@scope',
+    '@scope/', 'a@', 'a'.repeat(251)]) {
+    assert.match(argumentProblem(add, [one], []) || '',
+      /^Give command add arguments that match the pattern of its row\.\n/, one.slice(0, 40));
+  }
+  assert.match(argumentProblem(add, ['a', 'b', 'c', 'd', 'e', 'f'], []) || '',
+    /^Give command add at most 5 arguments\.\n/);
+});
+
+test('the guard denies pnpm add, install, i and drizzle-kit generate, and no check row', () => {
+  const { changeRefused } = changes();
+  const ask = (words) => changeRefused({ command: words.join(' '), main: true, agent: null,
+    io: () => ({ plugin: 'x' }), words: () => [words] });
+  for (const [words, name] of [
+    [['pnpm', 'add', 'react'], 'add'], [['pnpm', 'install', 'react'], 'add'],
+    [['pnpm', 'i'], 'add'], [['pnpm', 'install', '--frozen-lockfile'], 'add'],
+    [['pnpm', '--filter', 'web', 'add', 'react'], 'add'],
+    [['pnpm', 'exec', 'drizzle-kit', 'generate'], 'generate'],
+    [['pnpm', 'drizzle-kit', 'generate', '--config', 'drizzle.config.ts'], 'generate'],
+    [[...PNPM.split(' '), 'drizzle-kit', 'generate'], 'generate'],
+  ]) {
+    assert.match(ask(words) || '', new RegExp(`^Run checks\\.cjs command ${name} in place of `),
+      words.join(' '));
+  }
+  const checkRows = ['typescript', 'nextjs', 'vitest'].flatMap((name) =>
+    readJson(path.join(MODULES, name, 'check-commands.json'))).map((row) => row.command);
+  for (const command of [...checkRows, 'pnpm exec drizzle-kit migrate', 'pnpm list']) {
+    assert.equal(ask(command.split(' ')), null, command);
+  }
+});
+
+// A stand-in for pnpm that writes its arguments to FAKE_PNPM_LOG, and the files of add or of
+// drizzle-kit generate.
+function fakePnpm() {
+  const bin = path.join(tmp, `bin-${++runs}`);
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, 'pnpm'), [`#!${process.execPath}`,
+    "const fs = require('node:fs');",
+    'const args = process.argv.slice(2);',
+    'fs.writeFileSync(process.env.FAKE_PNPM_LOG, JSON.stringify(args));',
+    "if (args[0] === 'add') {",
+    "  fs.writeFileSync('package.json', JSON.stringify({ dependencies: args.slice(3) }));",
+    "  fs.writeFileSync('pnpm-lock.yaml', args.slice(3).join('\\n'));",
+    "} else if (args.includes('generate')) {",
+    "  fs.mkdirSync('drizzle/meta', { recursive: true });",
+    "  fs.writeFileSync('drizzle/0000_orders.sql', 'create table orders ();');",
+    "  fs.writeFileSync('drizzle/meta/_journal.json', '{}');",
+    '}'].join('\n'), { mode: 0o755 });
+  return bin;
+}
+
+test('the verb command runs add and generate of the rows, with their words first', () => {
+  const bin = fakePnpm();
+  const log = path.join(tmp, `pnpm-args-${++runs}.json`);
+  const inputs = path.join(tmp, `inputs-${++runs}.json`);
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {} } }));
+  const checkout = checkoutWith('pnpm-lock.yaml', 'package.json', 'drizzle.config.ts',
+    'db/schema.ts');
+  const run = (...argv) => call(['command', ...argv, '--inputs', inputs], { cwd: checkout,
+    walled: true, more: { PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+      FAKE_PNPM_LOG: log } });
+  const add = run('add', 'react@^19', '@types/node');
+  assert.equal(add.status, 0, add.out + add.err);
+  assert.equal(add.lines.at(-1), 'Ran command add of pnpm: green, 2 paths changed.');
+  assert.deepEqual(readJson(log), ['add', '--store-dir', '/tmp/pnpm-store', 'react@^19',
+    '@types/node']);
+  const generate = run('generate');
+  assert.equal(generate.status, 0, generate.out + generate.err);
+  assert.equal(generate.lines.at(-1), 'Ran command generate of drizzle: green, 2 paths changed.');
+  assert.deepEqual(readJson(log), ['--config.verify-deps-before-run=false', 'exec',
+    'drizzle-kit', 'generate']);
+  // Wrong arguments exit 2 before pnpm runs.
+  fs.writeFileSync(log, '[]');
+  for (const [argv, line] of [
+    [['add', 'user/repo'], 'Give command add arguments that match the pattern of its row.'],
+    [['add', 'file:../pkg'], 'Give command add arguments that match the pattern of its row.'],
+    [['generate', 'orders'], 'Give command generate no argument: its row takes none.'],
+  ]) {
+    const got = run(...argv);
+    assert.equal(got.status, 2, got.out + got.err);
+    assert.ok(got.out.includes(line), `${argv.join(' ')}: ${got.out}`);
+  }
+  assert.deepEqual(readJson(log), []);
+  // A name that no module offers lists the names that the modules offer for the checkout.
+  const other = run('migrate');
+  assert.equal(other.status, 3, other.out + other.err);
+  assert.ok(`${other.out}${other.err}`.includes(
+    'Give command a name that a module offers: add, generate.'), other.out + other.err);
+  // With npm, no module offers a change command.
+  const npm = call(['command', 'add', 'react', '--inputs', inputs],
+    { cwd: checkoutWith('package-lock.json', 'package.json'), walled: true });
+  assert.equal(npm.status, 3, npm.out + npm.err);
+  assert.ok(`${npm.out}${npm.err}`.includes(
+    'Compose a module that offers command add, then run it again.'), npm.out + npm.err);
 });
