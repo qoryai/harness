@@ -864,9 +864,9 @@ module.exports = (lib) => {
   // step_manifest of a lock: the commands that qory runs in step containers before the
   // session of Verify, and the put-back copy of their second run. The lock writes it from its
   // checks, the build-plan version that it records and the time limit of the targeted checks,
-  // and lock --verify computes it again. schemas/step-manifest.schema.json is the agreed
-  // file, byte for byte; the lock schema has its definitions under names that start with
-  // manifest_.
+  // and lock --verify computes it again. schemas/step-manifest.schema.json is a subset of
+  // qory's file: it has no install commands, which the harness does not write. The lock
+  // schema has its definitions under names that start with manifest_.
   const SCHEMAS = path.join(__dirname, '..', 'schemas');
   const AGAIN = 'Lock the checks again: ';
 

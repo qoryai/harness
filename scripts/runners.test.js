@@ -5423,6 +5423,13 @@ test('run locked --second-run in Verify: a further repository has its base of th
   assert.deepEqual(none.lines.slice(0, 2), ['Report to a member: the lock has no base commit ' +
     'of example-org/web.', '  put_back.base of the step manifest has no commit of ' +
     'example-org/web, so no check ran a second time.']);
+  // Nor does a base that the checkout lacks, as a checkout with no history has it.
+  based([{ commit }, { repository: 'example-org/web', commit: 'c'.repeat(40) }]);
+  const lacks = verify();
+  assert.equal(lacks.status, 1, lacks.out);
+  assert.deepEqual(lacks.lines.slice(0, 2), ['Restore the history of example-org/web on its ' +
+    'HEAD, then run locked --second-run again.', '  HEAD of example-org/web does not descend ' +
+    'from cccccccccccc, its base commit in the lock, so no check ran a second time.']);
 });
 
 // furtherCheckout returns { dir, web, inputs } of a checkout whose further repository
@@ -6441,14 +6448,48 @@ test('run locked in Verify: no qory.step_results exits 3 with its fix first, and
   }
   const relative = call(dir, ['run', 'locked'], verifyRun(dir, { steps: 'steps' }));
   assert.equal(relative.status, 3, relative.out);
-  assert.deepEqual(relative.lines.slice(0, 2), ['Restore $QORY_HARNESS_HOME/inputs.json as qory ' +
-    'wrote it, then run locked again.', '  qory.step_results in inputs.json is not an absolute ' +
-    'path, so the start of the run is unknown.']);
+  assert.deepEqual(relative.lines.slice(0, 2), [HOME_LISTS, '  qory.step_results in ' +
+    'inputs.json is not an absolute path, so the start of the run is unknown.']);
   // A run with no qory.review_session, as Build has, runs each check in the session.
   const build = call(dir, ['run', 'locked'], verifyRun(dir, { steps: false, review: false }));
   assert.equal(build.status, 0, build.out + build.err);
   assert.deepEqual(lastRecord(dir).checks.map((one) => [one.state, 'step' in one]),
     [['green', false], ['green', false]]);
+});
+
+// The first line of every verb for an inputs.json of the harness home that cannot be read.
+const HOME_LISTS = 'Start the run again with qory, which writes inputs.json: the run\'s ' +
+  'lists cannot be read.';
+
+test('run locked: a broken start member of the home inputs.json gives one first line', () => {
+  // Catches: a first line that differs by member, such as "Give --inputs the inputs.json that
+  // qory wrote for the run." for a file that no --inputs replaces.
+  const dir = lockedCheckout();
+  const cases = [
+    [{ start_commits: 5 }, 'qory.start_commits in inputs.json is a number, not a list'],
+    [{ start_commits: undefined },
+      'inputs.json has no member qory.start_commits, which qory writes'],
+    [{ start_artifacts: undefined },
+      'inputs.json has no member qory.start_artifacts, which qory writes'],
+    [{ step_results: 'steps' }, 'qory.step_results in inputs.json is not an absolute path'],
+  ];
+  for (const [change, cause] of cases) {
+    const run = verifyRun(dir);
+    const file = path.join(run.home, 'inputs.json');
+    const inputs = JSON.parse(fs.readFileSync(file, 'utf8'));
+    fs.writeFileSync(file, JSON.stringify({ qory: { ...inputs.qory, ...change } }));
+    for (const again of [[], ['--second-run']]) {
+      const got = call(dir, ['run', 'locked', ...again], run);
+      assert.equal(got.status, 3, got.out);
+      assert.deepEqual(got.lines.slice(0, 2), [HOME_LISTS,
+        `  ${cause}, so the start of the run is unknown.`], JSON.stringify(change));
+    }
+  }
+  // lock --verify reads only qory.step_results of the three, and gives the same line.
+  const run = verifyRun(dir, { steps: 'steps' });
+  const verify = call(dir, ['lock', '--verify'], run);
+  assert.equal(verify.status, 3, verify.out);
+  assert.equal(verify.lines[0], HOME_LISTS);
 });
 
 test('run in a review session: no kind runs a command from the checkout, with or without ' +

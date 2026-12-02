@@ -4794,7 +4794,15 @@ replacement is a check of the list against the group in `findings round`.
     `acceptance-reviewer` checks no text of a pull request;
   - the harness home in a walled Codex run: the copied skills have no home above them, so
     the verbs that need the home stop. qory will write a file that names the home, and the
-    walk will read it, in one change with the qory pin.
+    walk will read it, in one change with the qory pin;
+  - the history that Verify's checkout needs. `shortcut:` qory fetches each checkout of
+    Verify at depth 1, so the checkout has neither the commit of the lock nor the history
+    from each commit of `put_back.base` of the step manifest to the head. `lock --verify`
+    then stops, and `run locked --second-run` ends with no check run a second time, such as
+    "The checkout has no commit 9f3a01c2b7de of the lock, so no check ran a second time.".
+    Before the session, qory is to fetch, in the run's repository, the lock's `commit`, and
+    in each repository of `put_back.base` its base commit, each with the history up to the
+    head.
 
 ### The workflows of the fast track
 
@@ -5391,8 +5399,13 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   `probe` with "Run probe in Build: a review session runs no command from the
   checkout.", and `run locked` reads only the home copy: without one, it exits 3 with "Run
   run locked in a run that Qory Apiary dispatched: this run has no inputs from Qory
-  Apiary.". A home copy that cannot be parsed exits 3 with the verb of the call in
-  "Restore $QORY_HARNESS_HOME/inputs.json as qory wrote it, then lock --verify again.".
+  Apiary.". A home copy that cannot be parsed, or whose `qory.start_commits`,
+  `qory.start_artifacts` or `qory.step_results` cannot be read, exits 3 in each verb that reads
+  them with
+  "Start the run again with qory, which writes inputs.json: the run's lists cannot be read."
+  and the cause, such as "qory.step_results in inputs.json is not an absolute path, so the
+  start of the run is unknown.". A home copy with no member `qory` gets the line of the run
+  ID, "Restore $QORY_HARNESS_HOME/inputs.json as qory wrote it, then run locked again.".
   The rule of Build's commits, in `lib/branch-commits.cjs`, reads only the home copy. It
   applies when `qory.workflow.name` is a workflow of
   `branch-commits.json` in the skill folder, which lists `write-acceptance-checks`, and when
@@ -6295,7 +6308,8 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     `lock --verify --version <N>` reads it, and the base of a further repository is its
     commit in `put_back.base` of the step manifest of that lock, or, in a session with no
     step results, its single entry of `qory.start_commits` in `inputs.json` of the harness
-    home by the real path of its folder. A record whose base differs is not verified, with "The record of
+    home by the real path of its folder. A record whose base differs is not verified, with
+    "The record of
     run locked --second-run has another base commit than the start of the run, so it shows
     nothing."; and a lock or a copy in the harness home that cannot be
     read, with "The record of run locked --second-run cannot be checked against the start

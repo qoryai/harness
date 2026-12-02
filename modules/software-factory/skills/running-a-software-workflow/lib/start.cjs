@@ -80,10 +80,11 @@ module.exports = (lib) => {
   const fault = (why) => new Missing('Give --inputs the inputs.json that qory wrote for the run.',
     [`${why}, so the start of the run is unknown.`]);
 
-  // homeFault returns the Missing of a $QORY_HARNESS_HOME/inputs.json that cannot be read, for
-  // verb, such as lock --verify, which has no --inputs: no file of --inputs replaces it.
-  const homeFault = (verb, why) => new Missing('Restore $QORY_HARNESS_HOME/inputs.json as qory ' +
-    `wrote it, then ${verb} again.`, [`${why}, so the start of the run is unknown.`]);
+  // homeFault returns the Missing of a $QORY_HARNESS_HOME/inputs.json whose members cannot be
+  // read: the fix of the reader of the run's lists, which every verb prints for that file,
+  // and the cause. No file of --inputs replaces the file, and no session can restore it.
+  const homeFault = (why) => new Missing(runLists.FIX,
+    [`${why}, so the start of the run is unknown.`]);
 
   // readStart returns { commits, artifacts, review, track, branched } of the file inputs, the
   // path of --inputs from the folder cwd, or of none when inputs is undefined. commits is the
@@ -97,37 +98,37 @@ module.exports = (lib) => {
   // is the member track when it is a text, else null. A file without a member of qory or with a
   // bad one, such as a read_only that is not true or false, throws Missing. No line shows a
   // secret value of env. With bytes, the bytes of inputs that the caller read, it reads no
-  // file.
-  function readStart(cwd, inputs, env, bytes) {
+  // file. fail returns the Missing of a cause: fault, or homeFault for the file of the home.
+  function readStart(cwd, inputs, env, bytes, fail = fault) {
     if (inputs === undefined) return { commits: null, artifacts: null, review: null, track: null };
     const got = bytes ? extensions.parseQory(bytes, inputs, env)
       : extensions.readQory(cwd, inputs, env);
-    if (got.problem) throw fault(got.problem);
+    if (got.problem) throw fail(got.problem);
     const { qory } = got;
     const track = typeof got.track === 'string' ? got.track : null;
     if (got.qory === undefined) {
-      throw fault('inputs.json has no member qory, which qory writes');
+      throw fail('inputs.json has no member qory, which qory writes');
     }
     for (const name of ['start_commits', 'start_artifacts']) {
       if (qory[name] === undefined) {
-        throw fault(`inputs.json has no member qory.${name}, which qory writes`);
+        throw fail(`inputs.json has no member qory.${name}, which qory writes`);
       }
     }
     if (!Array.isArray(qory.start_commits)) {
-      throw fault(`qory.start_commits in inputs.json is ` +
+      throw fail(`qory.start_commits in inputs.json is ` +
         `${extensions.kindOf(qory.start_commits)}, not a list`);
     }
     const commits = qory.start_commits.map((entry, at) => {
       if (!extensions.isMap(entry) || typeof entry.path !== 'string' ||
         !path.isAbsolute(entry.path)) {
-        throw fault(`entry ${at + 1} of qory.start_commits has no absolute path`);
+        throw fail(`entry ${at + 1} of qory.start_commits has no absolute path`);
       }
       if (typeof entry.commit !== 'string' || !FULL.test(entry.commit)) {
-        throw fault(`entry ${at + 1} of qory.start_commits has no commit of 40 or 64 ` +
+        throw fail(`entry ${at + 1} of qory.start_commits has no commit of 40 or 64 ` +
           'lower-case hexadecimal digits');
       }
       if (entry.read_only !== undefined && typeof entry.read_only !== 'boolean') {
-        throw fault(`entry ${at + 1} of qory.start_commits has a read_only that is not true ` +
+        throw fail(`entry ${at + 1} of qory.start_commits has a read_only that is not true ` +
           'or false');
       }
       return { path: entry.path, commit: entry.commit, read: entry.read_only === true };
@@ -138,7 +139,7 @@ module.exports = (lib) => {
       return { commits, artifacts: null, review, track, branched };
     }
     if (typeof qory.start_artifacts !== 'string' || !path.isAbsolute(qory.start_artifacts)) {
-      throw fault('qory.start_artifacts in inputs.json is not an absolute path');
+      throw fail('qory.start_artifacts in inputs.json is not an absolute path');
     }
     return { commits, artifacts: qory.start_artifacts, review, track, branched };
   }
@@ -314,7 +315,7 @@ module.exports = (lib) => {
     }
     const { file, bytes } = homeInputs(io, verb);
     const got = extensions.parseQory(bytes, file, io.env);
-    if (got.problem) throw homeFault(verb, got.problem);
+    if (got.problem) throw homeFault(got.problem);
     return extensions.isMap(got.qory) ? got.qory : {};
   }
 
@@ -323,7 +324,7 @@ module.exports = (lib) => {
   // qory.step_results throws Missing, as homeFault does.
   function sessionOf(io, verb) {
     const qory = homeQory(io, verb);
-    return qory && stepsOf(qory, (why) => homeFault(verb, why));
+    return qory && stepsOf(qory, homeFault);
   }
 
   // reviewOf returns review_session when inputs.json of the harness home has that object, the
@@ -370,8 +371,8 @@ module.exports = (lib) => {
           'so the start of the run in it counts for nothing.']);
       }
     }
-    const start = readStart(io.cwd, home.file, io.env, home.bytes);
-    const steps = stepsOf(extensions.parseQory(home.bytes, home.file, io.env).qory);
+    const start = readStart(io.cwd, home.file, io.env, home.bytes, homeFault);
+    const steps = stepsOf(extensions.parseQory(home.bytes, home.file, io.env).qory, homeFault);
     if (artifacts !== undefined && start.artifacts === null) {
       const folder = path.resolve(io.cwd, artifacts);
       if ((real(folder) || folder) !== lib.artifactFolder(io)) {
