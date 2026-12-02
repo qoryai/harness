@@ -511,8 +511,8 @@ test('a planned deliverable that is not built gives changes-requested with no po
 // run of the verb when a verb applies the ledger check.
 test('the session counts a planned deliverable as built only when its newest row is done', () => {
   const ledger = section(WORKFLOW, 'The ledger check');
-  says(ledger, 'A step is finished when the row of that id with the highest `pass` has the ' +
-    '`state` `done`.');
+  says(ledger, 'A step is finished when the row of that id with the highest `pass`, of ' +
+    'those rows, has the `state` `done`.');
   says(ledger, 'A deliverable `d-<N>` is built when the ledger has the step ' +
     '`deliverable:d-<N>`, and that step is finished. Each other deliverable of the plan is ' +
     'not built, also one with no row.');
@@ -520,10 +520,11 @@ test('the session counts a planned deliverable as built only when its newest row
 
 // finished applies item 3 of "The ledger check" to the rows of a ledger, and other applies
 // item 5: the test's copy of the rule, which the next tests compare with the text of the skill.
-const row = (id, pass, state) => ({ id, pass, kind: id.split(':')[0], state });
+const row = (id, pass, state, workflow = 'implement-changes') =>
+  ({ id, pass, kind: id.split(':')[0], workflow, state });
 function other(steps) {
   const top = new Map();
-  for (const step of steps) {
+  for (const step of steps.filter((one) => one.workflow === 'implement-changes')) {
     if (!top.has(step.id) || top.get(step.id).pass < step.pass) top.set(step.id, step);
   }
   return [...top.values()].filter((step) => step.state !== 'done' &&
@@ -554,8 +555,8 @@ test('a failed step that is no deliverable gives changes-requested with a second
 
 test('a step of a kind that the skill does not mention counts by its state', () => {
   const ledger = section(WORKFLOW, 'The ledger check');
-  says(ledger, 'each `id` of the rows in `steps` is one step, whatever the `kind` of its ' +
-    'rows, also a `kind` that this skill does not mention.');
+  says(ledger, 'Each `id` of those rows is one step, whatever the `kind` of its rows, also ' +
+    'a `kind` that this skill does not mention.');
   says(ledger, 'With any other `state` in that row, the step is unfinished.');
   // The rule reads the state, so the text has no list of kinds and no list of states: of the
   // ids of the ledger, only the two examples, and of the states, only done.
@@ -570,11 +571,25 @@ test('a step of a kind that the skill does not mention counts by its state', () 
 });
 
 test('a fix whose pass 1 failed and whose pass 2 is done is finished', () => {
-  says(section(WORKFLOW, 'The ledger check'),
-    'A step is finished when the row of that id with the highest `pass` has the `state` `done`.');
+  says(section(WORKFLOW, 'The ledger check'), 'A step is finished when the row of that id ' +
+    'with the highest `pass`, of those rows, has the `state` `done`.');
   assert.equal(stepsLine(other([row('fix:f1', 1, 'failed'), row('fix:f1', 2, 'done')])), null);
   // The order of the rows does not decide: the highest pass does.
   assert.equal(stepsLine(other([row('fix:f1', 2, 'done'), row('fix:f1', 1, 'failed')])), null);
+});
+
+test('a failed row of another workflow is not reported', () => {
+  const ledger = section(WORKFLOW, 'The ledger check');
+  says(ledger, 'read only the rows in `steps` whose `workflow` is `implement-changes`, and ' +
+    'leave out each row of another workflow, such as a row of `plan-the-build`.');
+  says(ledger, 'A row of another workflow is never one of them, whatever its `state`.');
+  assert.equal(stepsLine(other([row('plan', 1, 'failed', 'plan-the-build'),
+    row('deliverable:d-1', 1, 'done')])), null);
+  // A row of another workflow with a higher pass ends no step of implement-changes.
+  assert.equal(stepsLine(other([row('fix:f1', 1, 'failed'),
+    row('fix:f1', 2, 'done', 'plan-the-build'),
+    row('checks', 1, 'failed', 'write-acceptance-checks')])),
+  '1 step of the build did not finish: fix:f1.');
 });
 
 test('a deliverable that is not built and another unfinished step give both lines', () => {

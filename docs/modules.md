@@ -4495,9 +4495,11 @@ The session runs no ledger step. In this order:
    `build-plan` lists in the `index.json` of the folder of `qory.start_artifacts`, as
    `lib/plan.cjs` of `running-a-software-workflow` reads it. It also reads
    `.reports/build-ledger.json` of the artifact folder, which `resume` writes from the
-   version of the ledger that counts. Each `id` of the ledger rows is one step, whatever
-   the `kind` of its rows, and a step is finished when the row of that id with the highest
-   `pass` has the `state` `done`. A deliverable is built when its step `deliverable:<id>`
+   version of the ledger that counts. It reads only the rows whose `workflow` is
+   `implement-changes`: each `id` of those rows is one step, whatever the `kind` of its
+   rows, and a step is finished when the row of that id with the highest `pass` has the
+   `state` `done`. A row of another workflow, such as a failed `plan` row of
+   `plan-the-build`, never counts. A deliverable is built when its step `deliverable:<id>`
    is finished. With no build plan, or one that is withdrawn, the session ends with a
    `run_again` point whose fix is "Plan the build, so that a run pushes the build plan."
    While a deliverable is not built, it runs `qory run verdict changes-requested` with no

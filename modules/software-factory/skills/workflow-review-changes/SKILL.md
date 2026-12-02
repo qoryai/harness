@@ -86,15 +86,18 @@ Read them with no `grep`: the guards of some runtimes deny it.
 2. The ledger: read `<folder>/.reports/build-ledger.json`. `resume` writes it from the
    version of `build-ledger` that counts, and removes it when no version exists. When the
    file does not exist, no step has a row yet.
-3. The steps: each `id` of the rows in `steps` is one step, whatever the `kind` of its rows,
-   also a `kind` that this skill does not mention. A step is finished when the row of that
-   id with the highest `pass` has the `state` `done`. With any other `state` in that row,
-   the step is unfinished.
+3. The steps: read only the rows in `steps` whose `workflow` is `implement-changes`, and
+   leave out each row of another workflow, such as a row of `plan-the-build`. Each `id` of
+   those rows is one step, whatever the `kind` of its rows, also a `kind` that this skill
+   does not mention. A step is finished when the row of that id with the highest `pass`, of
+   those rows, has the `state` `done`. With any other `state` in that row, the step is
+   unfinished.
 4. A deliverable `d-<N>` is built when the ledger has the step `deliverable:d-<N>`, and
    that step is finished. Each other deliverable of the plan is not built, also one with no
    row.
 5. The other unfinished steps are each unfinished step whose `id` does not start with
-   `deliverable:`, such as `fix:f1`, in the order of the first row of each in `steps`.
+   `deliverable:`, such as `fix:f1`, in the order of the first row of each in `steps`. A
+   row of another workflow is never one of them, whatever its `state`.
 
 Then decide, in this order, and go no further when a case ends the run:
 

@@ -2808,8 +2808,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- `review-changes` reads each step of the build ledger by the state of its row with the
-  highest `pass`, whatever the kind of the step. Before, it read only the steps of the
+- `review-changes` reads each step of `implement-changes` in the build ledger, the rows
+  whose `workflow` is `implement-changes`, by the state of its row with the highest `pass`,
+  whatever the kind of the step. A row of another workflow never counts. Before, it read only the steps of the
   deliverables, so a run whose fix of a review finding failed went on to the reviewers.
   While a step that is no deliverable is unfinished, the session ends with
   `changes-requested` and the line "<k> steps of the build did not finish: <list>.", such
