@@ -83,7 +83,8 @@ page.
 - If the step cannot be built as the build plan states it, such as a change that needs a
   path that no Files cell of the step lists, change no file, and report
   `Blocked: needs a change to the build plan: <the change>`.
-- If the step cannot meet a criterion as a member approved it, change no file, and report
+- In a step `deliverable:<id>` or `fix:<id>`, if the step cannot meet a criterion as a
+  member approved it, change no file, and report
   `Blocked: needs a change to criterion <ac-N>: <the change>`, with the id of the criterion
   in lower case, such as `ac-3`, and the change that it needs. Only a member changes the
   criterion.

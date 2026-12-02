@@ -7339,11 +7339,13 @@ test('blocked-criterion: the end check stops a session with the line and no poin
     const root = blockedRun({ report: null, points: null });
     started(root, {});
     passes(reportIn(root, agent, `${agent}-1.md`, BLOCKED));
-    const result = end(root, stub().env);
-    assert.equal(result.status, 1, result.out);
-    assert.ok(result.lines.includes('Add an answer point for ac-3.'), result.out);
-    assert.ok(result.lines.includes(`  ${agent}-1.md has a Blocked: line for it, and the ` +
-      'session has no points.json.'), result.out);
+    // With no harness home and in one, as roles.json binds the roles.
+    for (const result of [end(root, stub().env), endFrom(root, harnessHome())]) {
+      assert.equal(result.status, 1, result.out);
+      assert.ok(result.lines.includes('Add an answer point for ac-3.'), result.out);
+      assert.ok(result.lines.includes(`  ${agent}-1.md has a Blocked: line for it, and the ` +
+        'session has no points.json.'), result.out);
+    }
   }
   const other = blockedRun({ report: null, points: null });
   started(other, {});

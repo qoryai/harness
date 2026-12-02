@@ -247,8 +247,8 @@ test('the session writes the text of the change after the last step, and not on 
   contains(submission, 'Do this section after the last step: at "The end", and in "A step ' +
     'that fails". A stop on the build plan, a screen file outside the Files or on a writer\'s ' +
     'line, a criterion that a writer cannot meet, a work item with no build plan, a ' +
-    'withdrawal that fails, a case of "Demo scripts" that ends the run and an end as "Failures" lists skip ' +
-    'it. Skip it also when this session ran no ' +
+    'withdrawal that fails, a case of "Demo scripts" that ends the run and an end as ' +
+    '"Failures" lists skip it. Skip it also when this session ran no ' +
     '`step end <id> done`, such as when the first step of the session fails: qory opens a ' +
     'pull request only from the commits of this run, and a step that an earlier run built, or ' +
     'that this session replayed, adds none.');
@@ -1643,9 +1643,11 @@ test('a writer\'s line on a screen file or on a criterion ends the step failed a
     'outside the Files or on a writer\'s line, a criterion that a writer cannot meet,');
   for (const name of ['software-developer', 'software-debugger']) {
     const text = agent(name);
-    contains(section(text, 'Stop conditions'), 'If the step cannot meet a criterion as a ' +
-      'member approved it, change no file, and report `Blocked: needs a change to criterion ' +
-      '<ac-N>: <the change>`');
+    // The condition is for a step of implement-changes only: the fast track, whose step is
+    // small-change, has no criteria to ask about.
+    contains(section(text, 'Stop conditions'), 'In a step `deliverable:<id>` or `fix:<id>`, if ' +
+      'the step cannot meet a criterion as a member approved it, change no file, and report ' +
+      '`Blocked: needs a change to criterion <ac-N>: <the change>`');
     assert.match(section(text, 'Expected output'),
       /\nBlocked: needs a change to criterion <ac-N>: <the change>\n/);
   }
