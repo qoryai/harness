@@ -25,7 +25,7 @@ script as the section "Checks" of `running-a-workflow` describes, with these for
 <skill folder>/checks.cjs probe <patch> targeted <path> [--inputs <path>]
     [--artifacts <folder>]
 <skill folder>/checks.cjs prove --inputs <path> [--base <commit>] [--artifacts <folder>]
-<skill folder>/checks.cjs revert-attempt --base <commit> | --inputs <path> --report <file>
+<skill folder>/checks.cjs revert-attempt --base <commit> | --inputs <path> [--due]
 <skill folder>/checks.cjs preflight [--inputs <path>] [--artifacts <folder>]
 <skill folder>/checks.cjs film <id> [--inputs <path>] [--artifacts <folder>]
 <skill folder>/checks.cjs demo run <id> [--inputs <path>] [--artifacts <folder>]
@@ -486,9 +486,11 @@ normalisation rules apply), when a path that HEAD and `<commit>` have different 
 either side (a revert across a submodule stops: report to a member), and when `<commit>` is no
 commit of the checkout. It exits 2 for a `--base` that is not a full commit id.
 
-In a run, give `--inputs <path> --report <file>` in place of `--base`, as the skill of your
-workflow lists: the commit is then `qory.branch_base` of the input file, and `<file>` is the
-pulled build report of the attempt. When that report is not one of the fast track, the call
-makes no commit and exits 0 with a line that starts with "Nothing to revert", so the commits
-of a standard build stay. When the input file has no `qory.branch_base`, it makes no commit
-and exits 1, and its first line starts with "Report to a member".
+In a run, give `--inputs <path>` in place of `--base`, as the skill of your workflow lists:
+the commit is then `qory.branch_base` of the input file. The call reverts only when the
+build ledger has a step `small-change` with no done step `revert` after it, on a track
+other than the fast track. Else it makes no commit and exits 0 with a line that starts with
+"Nothing to revert", so the commits of a standard build stay. With `--due` after the path,
+it changes nothing, and prints that line or one that starts with "Revert the attempt". When
+the input file has no `qory.branch_base`, it makes no commit and exits 1, and its first
+line starts with "Report to a member".

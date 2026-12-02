@@ -9,12 +9,15 @@
 // It stops at a submodule that differs between HEAD and the base, at a tracked path under .qory
 // that has a change in the checkout, and during a rebase. When HEAD has the tree of the base, it
 // makes no commit and exits 0.
-// With --inputs and --report in place of --base, the base is the commit of qory.branch_base in
-// the inputs.json of the run, and the file of --report is the build report of the attempt.
-// The call reverts only an attempt of the fast track: for a report with other sections, such
-// as that of a standard build that a member moved back, it makes no commit and exits 0, so
-// that no built change is lost. Without qory.branch_base, which qory leaves out when it cannot
-// compute it, the call makes no commit and exits 1: a member decides.
+// With --inputs in place of --base, the call is that of a run, and the base is the commit of
+// qory.branch_base in the inputs.json of the run. It reverts only when an attempt of the fast
+// track is due for a revert: the run is on another track, the build ledger of the artifact
+// folder, as resume wrote it, has a step of the fast track, and no step revert is done after
+// the newest one. Else it makes no commit and exits 0, so that no built change is lost. A
+// failed revert counts for nothing, so the next run tries again. With --due after the path,
+// the call prints whether a revert is due, and changes nothing: the session asks before it
+// begins the ledger step that the commit belongs to. Without qory.branch_base, which qory
+// leaves out when it cannot compute it, the call makes no commit and exits 1: a member decides.
 // shortcut: a revert across a submodule stops, replace it when a run needs submodules.
 // shortcut: a clean filter can hide a change from status, replace it when a run uses filters.
 'use strict';
@@ -28,37 +31,55 @@ const secrets = require('../lib/secrets.cjs');
 // The author and committer of the commit, as the commit of freeze.
 const AUTHOR = { name: 'qory', email: 'qory@localhost' };
 const SLASH = Buffer.from('/');
-const USAGE = 'Give revert-attempt --base <full commit id>, or --inputs <path> --report <file>.';
+const USAGE = 'Give revert-attempt --base <full commit id>, or --inputs <path> [--due].';
+// The id of the ledger step of the revert, as IDS of types/build-ledger.cjs has it.
+const STEP = 'revert';
 
 module.exports = (lib) => {
   const { Missing, plural, quote } = lib;
   const starts = require('../lib/start.cjs')(lib);
 
-  // given returns { base } or { inputs, report } of the arguments, or null for wrong ones.
+  // given returns { base } or { inputs, ask } of the arguments, or null for wrong ones. ask is
+  // true with --due.
   function given(flag, rest) {
     if (flag === '--base' && rest.length === 1 && git.COMMIT.test(rest[0])) {
       return { base: rest[0] };
     }
-    const plain = (value) => typeof value === 'string' && value !== '' && !value.startsWith('-');
-    return flag === '--inputs' && rest.length === 3 && rest[1] === '--report' &&
-      plain(rest[0]) && plain(rest[2]) ? { inputs: rest[0], report: rest[2] } : null;
+    const plain = typeof rest[0] === 'string' && rest[0] !== '' && !rest[0].startsWith('-');
+    const ask = rest.length === 2 && rest[1] === '--due';
+    return flag === '--inputs' && plain && (rest.length === 1 || ask) ? { inputs: rest[0], ask }
+      : null;
+  }
+
+  // notDue returns why no attempt is due for a revert in the run of start, or null when one
+  // is: the run is on a track other than that of short-path.json, the build ledger has a step
+  // of that track, and no step revert is done after the newest one.
+  function notDue(io, start) {
+    if (start.track === lib.TRACK_LISTS.track) {
+      return `the run is on the ${lib.trackName(lib.TRACK_LISTS.track)}`;
+    }
+    const ledger = lib.readLedger(lib.artifactFolder(io));
+    const steps = ledger ? ledger.steps : [];
+    const newest = steps.findLastIndex((row) => row.id === lib.TRACK_STEP);
+    if (newest < 0) return `the build ledger has no step ${lib.TRACK_STEP}`;
+    return steps.slice(newest + 1).some((row) => row.id === STEP && row.state === 'done')
+      ? `the step ${STEP} is done after the newest step ${lib.TRACK_STEP} of the build ledger`
+      : null;
   }
 
   // baseOfRun returns { base }, the commit of qory.branch_base in the inputs.json of the run,
-  // or { exit } after the line of a call that reverts nothing: 0 when the file of report is no
-  // build report of the fast track, and 1 when inputs.json has no qory.branch_base.
-  function baseOfRun(io, { inputs, report }) {
+  // or { exit } after the line of a call that reverts nothing: 0 when no revert is due, or
+  // after the answer of --due, and 1 when inputs.json has no qory.branch_base.
+  function baseOfRun(io, { inputs, ask }) {
     const start = starts.readStart(io.cwd, inputs, io.env);
-    let text;
-    try {
-      text = fs.readFileSync(path.resolve(io.cwd, report), 'utf8');
-    } catch {
-      throw new Missing('Give --report the build report of the attempt, then run revert-attempt ' +
-        'again.', ['The file of --report cannot be read.']);
+    const reason = notDue(io, start);
+    if (reason) {
+      io.print([], `Nothing to revert: ${reason}.`);
+      return { exit: 0 };
     }
-    if (!lib.fastTitles(text)) {
-      io.print([], 'Nothing to revert: the build report of --report is not that of the ' +
-        `${lib.trackName(lib.TRACK_LISTS.track)}.`);
+    if (ask) {
+      io.print([], `Revert the attempt: the build ledger has a step ${lib.TRACK_STEP} with no ` +
+        `done step ${STEP} after it.`);
       return { exit: 0 };
     }
     if (!start.branchBase) {
@@ -233,7 +254,7 @@ module.exports = (lib) => {
 
   return {
     'revert-attempt': {
-      usage: ['revert-attempt --base <commit> | --inputs <path> --report <file>'],
+      usage: ['revert-attempt --base <commit> | --inputs <path> [--due]'],
       args: (io, flag, rest) => (given(flag, rest) ? null : USAGE),
       run: (io, flag, rest) => run(io, flag, rest),
     },

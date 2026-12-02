@@ -3955,23 +3955,26 @@ test('no build plan: a pinned folder that lists build-plan only as withdrawn cou
 
 // ---- the revert of an attempt in a run: revert-attempt --inputs, and the scope of its commit --
 
-// The build report of an attempt of the fast track that went to a member, and one of a
-// standard build, by their sections alone.
-const sectionsReport = (titles) => ['# Build report', '',
-  ...titles.flatMap((title) => [`## ${title}`, '', 'none', ''])].join('\n');
-const ATTEMPT_REPORT = sectionsReport(['Checks that the change is a document', 'Not run', 'Left out',
-  'Escalation']);
-const STANDARD_REPORT = sectionsReport(['Summary', 'Steps', 'Review rounds', 'Replies', 'Checks',
-  'Counts', 'Not run', 'Left out']);
-
-// reportFile writes text as a pulled version of build-report outside the checkout, and returns
-// the path of its file.
-function reportFile(text = ATTEMPT_REPORT) {
-  count += 1;
-  const file = path.join(tmp, `moved-${count}`, 'build-report/main/v2/build-report.md');
-  write(path.dirname(file), 'build-report.md', text);
-  return file;
+// ledgerOf writes the build ledger of the artifact folder of the checkout where, as resume
+// leaves it, with one row for each [id, state] of rows, and returns where.
+function ledgerOf(where, rows) {
+  const passes = new Map();
+  const steps = rows.map(([id, state]) => {
+    passes.set(id, (passes.get(id) || 0) + 1);
+    return { id, pass: passes.get(id), kind: id.split(':')[0], workflow: 'make-a-small-change',
+      inputs: 'e'.repeat(64), state, base: 'a'.repeat(40),
+      ...(state === 'done' ? { commit: 'a'.repeat(40) } : {}), replays: 0, attempts: [],
+      started_at: '2026-11-15T10:00:00Z',
+      ...(state === 'running' ? {} : { ended_at: '2026-11-15T10:00:00Z' }) };
+  });
+  write(path.join(where, '.qory/artifacts/.reports'), 'build-ledger.json',
+    JSON.stringify({ steps, escalations: [] }));
+  return where;
 }
+// The rows of a work item after one attempt of the fast track, and the answer of --due for
+// them.
+const ATTEMPT_ROWS = [['small-change', 'done']];
+const DUE = 'Revert the attempt: the build ledger has a step small-change with no done step revert after it.';
 
 // runInputs returns the path of an inputs.json of a run on the checkout where, which started
 // at commit with no build plan: base, when set, is the commit of qory.branch_base, whose tree
@@ -3997,8 +4000,14 @@ function moved() {
 
 test('revert-attempt --inputs: the tree of the branch cut comes back, with no file of the newer target', () => {
   const { dir, start, head, target } = moved();
-  const got = call(dir, ['revert-attempt', '--inputs', runInputs(dir, head, { base: start }),
-    '--report', reportFile()]);
+  ledgerOf(dir, ATTEMPT_ROWS);
+  const inputs = runInputs(dir, head, { base: start });
+  // The question changes nothing.
+  const due = call(dir, ['revert-attempt', '--inputs', inputs, '--due']);
+  assert.equal(due.status, 0, due.out + due.err);
+  assert.deepEqual(due.lines, [DUE]);
+  assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
+  const got = call(dir, ['revert-attempt', '--inputs', inputs]);
   assert.equal(got.status, 0, got.out + got.err);
   const made = sh(dir, 'rev-parse', 'HEAD');
   assert.deepEqual(got.lines, [`Reverted to the tree of ${start.slice(0, 12)} in commit ${made}.`]);
@@ -4014,10 +4023,9 @@ test('revert-attempt --inputs: the tree of the branch cut comes back, with no fi
 
 test('revert-attempt --inputs: a head with the tree of the branch cut gets no commit', () => {
   // The commits of the attempt never reached the branch, as after a failed check of the kind.
-  const dir = checkout();
+  const dir = ledgerOf(checkout(), [['small-change', 'failed']]);
   const start = sh(dir, 'rev-parse', 'HEAD');
-  const got = call(dir, ['revert-attempt', '--inputs', runInputs(dir, start, { base: start }),
-    '--report', reportFile()]);
+  const got = call(dir, ['revert-attempt', '--inputs', runInputs(dir, start, { base: start })]);
   assert.equal(got.status, 0, got.out + got.err);
   assert.deepEqual(got.lines, [`Nothing to revert: HEAD has the tree of ${start.slice(0, 12)} already.`]);
   assert.equal(sh(dir, 'rev-parse', 'HEAD'), start);
@@ -4025,7 +4033,10 @@ test('revert-attempt --inputs: a head with the tree of the branch cut gets no co
 
 test('revert-attempt --inputs: no qory.branch_base reverts nothing and exits 1', () => {
   const { dir, head } = attempted();
-  const got = call(dir, ['revert-attempt', '--inputs', runInputs(dir, head), '--report', reportFile()]);
+  ledgerOf(dir, ATTEMPT_ROWS);
+  // The question does not read qory.branch_base: the step begins, and fails.
+  assert.deepEqual(call(dir, ['revert-attempt', '--inputs', runInputs(dir, head), '--due']).lines, [DUE]);
+  const got = call(dir, ['revert-attempt', '--inputs', runInputs(dir, head)]);
   assert.equal(got.status, 1, got.out + got.err);
   assert.deepEqual(got.lines, ['Report to a member: the run does not have the commit where the work branch was cut.',
     '  inputs.json has no qory.branch_base, so the tree to restore is unknown.', 'Reverted nothing.']);
@@ -4033,36 +4044,73 @@ test('revert-attempt --inputs: no qory.branch_base reverts nothing and exits 1',
   assert.equal(fs.existsSync(path.join(dir, 'lib/new.js')), true);
 });
 
-test('revert-attempt --inputs: the report of a standard build reverts nothing, and bad arguments exit 2 or 3', () => {
+test('revert-attempt --inputs: a revert is due only after a step of the fast track with no done revert after it', () => {
   const { dir, start, head } = attempted();
   const inputs = runInputs(dir, head, { base: start });
-  // A member moved a standard build back: its report is listed too, and its commits stay.
-  const standard = call(dir, ['revert-attempt', '--inputs', inputs, '--report', reportFile(STANDARD_REPORT)]);
-  assert.equal(standard.status, 0, standard.out + standard.err);
-  assert.deepEqual(standard.lines, ['Nothing to revert: the build report of --report is not that of the Fast track.']);
+  const NONE = 'Nothing to revert: the build ledger has no step small-change.';
+  const DONE = 'Nothing to revert: the step revert is done after the newest step small-change of the build ledger.';
+  // A standard build that a member moved back has no step of the fast track: its commits stay.
+  // So do those of a work item with no ledger, and of one whose attempt is reverted already,
+  // also with the steps of a standard build after the revert.
+  const not = [
+    [null, NONE], [[], NONE],
+    [[['plan', 'done'], ['deliverable:d-1', 'done'], ['fix:f1', 'failed']], NONE],
+    [[['small-change', 'done'], ['revert', 'done']], DONE],
+    [[['small-change', 'failed'], ['small-change', 'done'], ['revert', 'failed'], ['revert', 'done'],
+      ['plan', 'done'], ['deliverable:d-1', 'done']], DONE],
+  ];
+  for (const [rows, line] of not) {
+    fs.rmSync(path.join(dir, '.qory/artifacts/.reports'), { recursive: true, force: true });
+    fs.mkdirSync(path.join(dir, '.qory/artifacts'), { recursive: true });
+    if (rows) ledgerOf(dir, rows);
+    for (const more of [[], ['--due']]) {
+      const got = call(dir, ['revert-attempt', '--inputs', inputs, ...more]);
+      assert.equal(got.status, 0, got.out + got.err);
+      assert.deepEqual(got.lines, [line], JSON.stringify(rows));
+    }
+    assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
+  }
+  // A failed revert, one that still runs, and a revert before the newest attempt count for
+  // nothing: the revert is due.
+  for (const rows of [[['small-change', 'failed']], [['small-change', 'done'], ['revert', 'failed']],
+    [['small-change', 'done'], ['revert', 'failed'], ['revert', 'running']],
+    [['small-change', 'done'], ['revert', 'done'], ['deliverable:d-1', 'done'], ['small-change', 'done']]]) {
+    ledgerOf(dir, rows);
+    assert.deepEqual(call(dir, ['revert-attempt', '--inputs', inputs, '--due']).lines, [DUE], JSON.stringify(rows));
+  }
   assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
-  // The short report of a session that did not go to a member is of the fast track too.
-  const short = reportFile(sectionsReport(['Checks that the change is a document', 'Not run', 'Left out']));
-  assert.equal(call(dir, ['revert-attempt', '--inputs', inputs, '--report', short]).status, 0);
+  // A run on the fast track reverts nothing, whatever its ledger has.
+  const fast = call(dir, ['revert-attempt', '--inputs', runInputs(dir, head, { base: start, track: 'fast-track' })]);
+  assert.equal(fast.status, 0, fast.out + fast.err);
+  assert.deepEqual(fast.lines, ['Nothing to revert: the run is on the Fast track.']);
+  assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
+  assert.equal(call(dir, ['revert-attempt', '--inputs', inputs]).status, 0);
   assert.equal(sh(dir, 'rev-parse', 'HEAD^'), head);
-  sh(dir, 'reset', '-q', '--hard', head);
-  const gone = call(dir, ['revert-attempt', '--inputs', inputs, '--report', path.join(tmp, 'no-report.md')]);
-  assert.equal(gone.status, 3, gone.out);
-  assert.equal(gone.lines[0], 'Give --report the build report of the attempt, then run revert-attempt again.');
+});
+
+test('revert-attempt --inputs: a base that the checkout lacks and bad arguments exit 2 or 3', () => {
+  const { dir, start, head } = attempted();
+  ledgerOf(dir, ATTEMPT_ROWS);
+  const inputs = runInputs(dir, head, { base: start });
   // A commit that the checkout lacks, and a qory.branch_base with no full ids.
-  const lacks = call(dir, ['revert-attempt', '--inputs', runInputs(dir, head, { base: 'a'.repeat(40), tree: 'b'.repeat(40) }),
-    '--report', reportFile()]);
+  const lacks = call(dir, ['revert-attempt', '--inputs', runInputs(dir, head, { base: 'a'.repeat(40), tree: 'b'.repeat(40) })]);
   assert.equal(lacks.status, 3, lacks.out);
   assert.equal(lacks.lines[0], 'Report to a member: the checkout lacks the commit where the work branch was cut.');
-  const bad = call(dir, ['revert-attempt', '--inputs', runInputs(dir, head, { base: start, tree: 'main' }),
-    '--report', reportFile()]);
+  const bad = call(dir, ['revert-attempt', '--inputs', runInputs(dir, head, { base: start, tree: 'main' })]);
   assert.equal(bad.status, 3, bad.out);
   assert.equal(bad.lines[1], '  qory.branch_base in inputs.json has no commit and tree of 40 or 64 lower-case ' +
     'hexadecimal digits, so the start of the run is unknown.');
-  for (const argv of [['revert-attempt', '--inputs', inputs], ['revert-attempt', '--inputs', inputs, '--report'],
-    ['revert-attempt', '--report', reportFile(), '--inputs', inputs],
-    ['revert-attempt', '--inputs', inputs, '--report', reportFile(), '--base', start]]) {
-    assert.equal(call(dir, argv).status, 2, argv.join(' '));
+  // A ledger that breaks its schema is not read as one with no step.
+  write(path.join(dir, '.qory/artifacts/.reports'), 'build-ledger.json', '{"steps":[{"id":"small-change"}]}');
+  const broken = call(dir, ['revert-attempt', '--inputs', inputs, '--due']);
+  assert.equal(broken.status, 3, broken.out);
+  assert.equal(broken.lines[0], 'Run checks.cjs resume again.');
+  for (const argv of [['revert-attempt', '--inputs'], ['revert-attempt', '--inputs', inputs, '--report', 'x.md'],
+    ['revert-attempt', '--due', '--inputs', inputs], ['revert-attempt', '--inputs', inputs, '--due', '--due'],
+    ['revert-attempt', '--inputs', inputs, '--base', start]]) {
+    const got = call(dir, argv);
+    assert.equal(got.status, 2, argv.join(' '));
+    assert.equal(got.err.split('\n')[0], 'Give revert-attempt --base <full commit id>, or --inputs <path> [--due].');
   }
   assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
 });
