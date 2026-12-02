@@ -1461,6 +1461,48 @@ test('a newer answer to the question keeps the group of a taken id, and the link
   assert.deepEqual(groups([...linked, { data: draft, decision: 'an_2' }]), []);
 });
 
+test('the question about a screen change cuts <paths> after 3, and <N> counts a removed id', () => {
+  const offer = flat(fs.readFileSync(path.join(MODULES,
+    'software-factory/skills/running-a-software-workflow/SKILL.md'), 'utf8'));
+  // <paths>, as the skill states it: each once, and past the cap, the first paths and the
+  // count of the rest.
+  const cap = new RegExp('each once, joined by ", ": with more than (\\d+), the first ' +
+    '(\\d+) and ", and <m> more", where `<m>` counts the rest\\.').exec(offer);
+  assert.ok(cap && cap[1] === cap[2], offer);
+  const most = Number(cap[1]);
+  const pathsOf = (list) => {
+    const once = [...new Set(list)];
+    return once.length > most ? `${once.slice(0, most).join(', ')}, and ${once.length - most} ` +
+      'more' : once.join(', ');
+  };
+  const pages = ['a', 'b', 'c', 'd', 'e'].map((one) => `app/${one}/page.tsx`);
+  assert.equal(pathsOf([...pages, pages[0]]), 'app/a/page.tsx, app/b/page.tsx, ' +
+    'app/c/page.tsx, and 2 more');
+  assert.equal(pathsOf(pages.slice(0, 3)), 'app/a/page.tsx, app/b/page.tsx, app/c/page.tsx');
+  // <N>, as the skill states it, beside the newest criteria, whose ac-4 is removed: the id
+  // that the answer adds must be free there, or feedback amended ends the group.
+  const removedCounts = offer.includes('`<N>` is one more than the largest number of an id in ' +
+    'the newest acceptance criteria, a removed criterion included.');
+  const removed = CRITERIA.replace(/("id": "ac-4"[^\n]*"check": "Tests")\}/,
+    '$1, "removed": {"reason": "The member asked for it."}}');
+  assert.notEqual(removed, CRITERIA);
+  const ids = JSON.parse(removed).criteria.filter((one) => removedCounts || !one.removed)
+    .map((one) => Number(one.id.slice(3)));
+  const n = Math.max(...ids) + 1;
+  const title = `Add AC-${n}: "Demo: A member filters the order list by status"`;
+  const question = screen({ option: title });
+  question.options[0] = { ...question.options[0], title };
+  const root = answerStore([question], picked(title, 'criterion-change'),
+    { 'acceptance-criteria': [{ data: removed }] });
+  assert.equal(groupOfAnswer(root).adds, `ac-${n}`);
+  const draft = removed.replace(/("removed": \{"reason": "The member asked for it\."\}\})\n/,
+    `$1,\n    {"id": "ac-${n}", "text": ${JSON.stringify(FILTER)}, "check": "Demo: A member ` +
+    'filters the order list by status"}\n');
+  assert.notEqual(draft, removed);
+  const checked = amendedFor(root, draft);
+  assert.equal(checked.status, 0, checked.out);
+});
+
 test('the answer to a question about a screen change gets one point of its pick', () => {
   const sortedAs = (title, sort, output, { question = screen({ option: title }), more } = {}) =>
     check(picked(title, sort, output, more), { notes: [GD1, note('an_1', 'answer', title)],
