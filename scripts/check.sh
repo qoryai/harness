@@ -3035,8 +3035,8 @@ expect "the plan-the-build tests pass" 0 "$ROOT" node --test scripts/plan-the-bu
 expect "the write-acceptance-checks tests pass" 0 "$ROOT" node --test scripts/write-acceptance-checks.test.js
 # The tests of implement-changes: scripted sessions on a qory stub that build two deliverables
 # as two frozen commits, end a step as failed after 3 attempts, withdraw the demo script of a
-# removed scenario, write the pull request to the outbox, and end a stop on the build plan with
-# one answer point and escalate.
+# removed scenario, write the pull request to the outbox, and change the build plan for the
+# next round after a writer's stop on it.
 expect "the implement-changes tests pass" 0 "$ROOT" node --test scripts/implement-changes.test.js
 # The tests of make-a-small-change and review-a-small-change, the two sessions of the fast
 # track: scripted sessions on a qory stub that change a translation file and a button label in

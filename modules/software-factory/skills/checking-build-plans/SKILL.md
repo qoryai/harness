@@ -34,6 +34,10 @@ document" of `reviewing-drafts`, with its parts, pictures and word limit. The re
 4. Compare the Files with the code explorer's report. A change that the report shows in a
    file that no Files cell lists is a finding. So is a path that the change does not need.
    A path that does not exist and that the Change does not mark as a "new file" is a finding.
+   In a change to the build plan by `implement-changes`, you get the "Blocked:" line and the
+   report of the developer or the debugger in place of the explorer's report: compare the
+   Files with that report and with the code of the files that it lists. A path or a row
+   that the blocked step does not need is a finding.
 5. The Files rule: each Check path of a test file is also in the Files of the same row,
    and so is the folder of the helpers and fixtures that tests there use, when the report
    shows some. A missing path is a finding marked `writer`, `no direction` and `no break`.
@@ -60,7 +64,9 @@ document" of `reviewing-drafts`, with its parts, pictures and word limit. The re
     in its Change, Criteria, Files or Check and keeps its id is a finding marked `writer`,
     `no direction` and `break`, so the run pushes no such plan: Build builds each id once,
     and would not build the changed deliverable. The fix is a new id, the next unused
-    number above the highest id in that version.
+    number above the highest id in that version. In a change to the build plan by
+    `implement-changes`, a path added to the Files of a row that the build ledger does not
+    list as built is no such finding: the next round builds that row with the path.
 
 ## Check list
 

@@ -1,8 +1,8 @@
 // Tests of the workflow implement-changes: its skill, its agents and its stack entry, and
 // scripted sessions that build two deliverables as two frozen commits, fix a finding of
 // open-findings.json, end a step as failed after its third red attempt, withdraw the demo
-// script of a removed demo scenario, end on a writer's stop on the build plan with one answer
-// point, and end on another blocked report as "Failures" lists. scripts/check.sh runs them. A
+// script of a removed demo scenario, change the build plan for the next round after a writer's
+// stop on it, and end on another blocked report as "Failures" lists. scripts/check.sh runs them. A
 // session is a script of the calls that the skill lists, on a checkout with a qory stub: a
 // push runs the push check of its type and stores the version in a store folder, a pull
 // copies the store into the artifact folder, a withdrawal adds a withdrawn version or exits 4
@@ -11,6 +11,7 @@
 
 const assert = require('node:assert/strict');
 const childProcess = require('node:child_process');
+const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -133,7 +134,7 @@ test('the session starts the developer twice and the debugger once per step, the
   contains(step, 'When the third attempt is red, do "A step that fails".');
   contains(step, 'one `--attempt <agent>,<role>,thinking` per start of an attempt of ' +
     'the step');
-  // A blocked report other than the stop on the build plan ends the run; it is no red attempt.
+  // A blocked report other than a change to the build plan ends the run; it is no red attempt.
   contains(step, 'Any other `blocked` report ends the run as "Failures" lists.');
   assert.doesNotMatch(oneLine(step), /makes the attempt red/);
   // A step that fails stays open, and the session starts nothing after it.
@@ -202,24 +203,29 @@ test('the session reads open-findings.json of the inputs folder, Verify\'s input
   assert.doesNotMatch(WORKFLOW, /when the input file has no `qory\.start_artifacts`/);
 });
 
-test('the session starts only the developer, the debugger, the questions writer and the ' +
-  'submission writer', () => {
+test('the session starts only the developer, the debugger, the planner, the plan reviewer ' +
+  'and the submission writer', () => {
   const roles = [...new Set([...WORKFLOW.matchAll(/\$\{qory:agents\/([a-z0-9-]+)\}/g)]
     .map((one) => one[1]))].sort();
-  assert.deepEqual(roles, ['debugger', 'developer', 'questions-writer', 'submission-writer']);
+  assert.deepEqual(roles, ['debugger', 'developer', 'plan-reviewer', 'planner',
+    'submission-writer']);
   // Each sentence on a verdict, so that no new one, such as a verdict command passed, comes in.
   const line = oneLine(WORKFLOW);
   const sentences = ['the newest `verdict` and `verification` of Verify',
     'Each point of `points` in the verdict is one finding',
-    'Otherwise write no `points.json`, run no verdict command, and do no later step.'];
+    'Otherwise write no `points.json`, run no verdict command, and do no later step.',
+    'Write no `points.json`, run no verdict command, and do no later step: `review-changes` ' +
+      'runs next, and the next round builds the step.'];
   for (const one of sentences) contains(WORKFLOW, one);
   assert.equal(line.match(/verdict/gi).length, sentences.length, 'a new sentence on a verdict');
   contains(section(WORKFLOW, 'The end'), 'then "The end" of `running-a-workflow`');
   assert.doesNotMatch(WORKFLOW, /stage\.reviewers|has reviewers/);
-  // A reviewer starts in review-changes, after the session, by any name or group role.
-  assert.doesNotMatch(WORKFLOW, /reviewer|group role/i);
-  contains(section(WORKFLOW, 'A stop on the build plan'), 'Do no later step, and start no ' +
-    'other workflow.');
+  // A reviewer of the change starts in review-changes, after the session, by any name or group
+  // role. The plan reviewer reviews only a change to the build plan.
+  assert.doesNotMatch(WORKFLOW.replace(section(WORKFLOW, 'A change to the build plan'), '')
+    .replace(/plan-reviewer|the plan reviewer/g, ''), /reviewer|group role/i);
+  contains(section(WORKFLOW, 'A change to the build plan'), 'do no later step: ' +
+    '`review-changes` runs next, and the next round builds the step.');
 });
 
 test('the session writes the text of the change after the last step, and not on a stop', () => {
@@ -242,12 +248,13 @@ test('the session writes the text of the change after the last step, and not on 
       'twice more.',
     '`<skill folder>/checks.cjs report-build --drop --inputs <inputs>`, so that qory\'s push',
     'The run could not push its build report.',
-    '5. Go back to "The end" or "A step that fails", whichever started this section.');
+    '5. Go back to "The end", "A step that fails" or "A change to the build plan", whichever ' +
+      'started this section.');
   // The skip list, and the two ends that "The submission" writes.
-  contains(submission, 'Do this section after the last step: at "The end", and in "A step ' +
-    'that fails". A stop on the build plan, a work item with no build plan, a withdrawal that ' +
-    'fails, a case of "Demo scripts" that ends the run and an end as "Failures" lists skip ' +
-    'it. Skip it also when this session ran no ' +
+  contains(submission, 'Do this section after the last step: at "The end", in "A step ' +
+    'that fails", and in "A change to the build plan". A work item with no build plan, a ' +
+    'withdrawal that fails, a case of "Demo scripts" that ends the run and an end as ' +
+    '"Failures" lists skip it. Skip it also when this session ran no ' +
     '`step end <id> done`, such as when the first step of the session fails: qory opens a ' +
     'pull request only from the commits of this run, and a step that an earlier run built, or ' +
     'that this session replayed, adds none.');
@@ -261,14 +268,27 @@ test('the session writes the text of the change after the last step, and not on 
     'no text of the change, because <the cause>, so qory pushes the commits of the steps ' +
     'without it."');
   assert.doesNotMatch(oneLine(submission), /pushed no change/);
-  contains(section(WORKFLOW, 'The end'), 'When every step ended done or replayed, do "The ' +
-    'submission", then "The end" of `running-a-workflow`.');
+  // A fix of a non-blocking finding that needs a change to the build plan fails and leaves the
+  // session at its end, as a done step does.
+  contains(section(WORKFLOW, 'The end'), 'When every step ended done or replayed, or failed ' +
+    'as the fix of a `non-blocking` finding that step 2 of "A change to the build plan" left, ' +
+    'do "The submission", then "The end" of `running-a-workflow`.');
+  // Such a finding stays open, so the end line says so, also when no step ended done.
+  inOrder(section(WORKFLOW, 'The end'), 'and no finding is open."',
+    '`<f>` counts the steps `fix:f<N>` of a `non-blocking` finding that ended failed as step 2 ' +
+      'of "A change to the build plan" lists.',
+    'When `<f>` is 1 or more, add "<f> non-blocking findings stay open, because their fix ' +
+      'needs a change to the build plan." at the end of that line, or "1 non-blocking finding ' +
+      'stays open, because its fix needs a change to the build plan." for one.',
+    'Then a session with no step that `<k>`, `<m>`, `<d>` or `<p>` counts ends with "The ' +
+      'change is ready for review: each planned change was built before this run." and that ' +
+      'sentence.');
   inOrder(section(WORKFLOW, 'A step that fails'), 'Run `step end <id> failed',
     'commit it with the two commands of "The end"', 'Then do "The submission".',
     'End with "The run stopped, because');
-  const stop = section(WORKFLOW, 'A stop on the build plan');
-  contains(stop, 'Skip "The submission"');
-  assert.doesNotMatch(stop, /report-build|submission-writer/);
+  // A change to the build plan does "The submission" only after a done step of this session.
+  contains(section(WORKFLOW, 'A change to the build plan'), 'When a `deliverable:` or `fix:` ' +
+    'step of this session ended done, do "The submission".');
 });
 
 test('the session withdraws the demo script of a removed scenario, approved ones too', () => {
@@ -545,7 +565,8 @@ const SCRIPT_STATES = {
 // work returns a new checkout with the runner and the code in its start commit, an artifact
 // folder and a store with the criteria, the build plan, two versions of the demo scenarios and
 // a demo script of each scenario, the demo script of scenario-2 in the state script, a qory
-// stub, and the input file with the start members and qory.workflow.judges set to false.
+// stub, and the input file with the start members, qory.workflow.judges set to false and the
+// name implement-changes, as qory writes them.
 function work({ script } = {}) {
   const w = { repo: fresh('repo'), artifacts: fresh('artifacts'), store: fresh('store'),
     bin: fresh('bin') };
@@ -586,10 +607,15 @@ case "$1 $2" in
     exit 0
   fi
   case "$3" in
-  build-ledger|acceptance-lock|build-report) program='${PUSH}';;
+  build-ledger|acceptance-lock|build-report|build-plan) program='${PUSH}';;
   *) exit 9;;
   esac
-  out=$('${process.execPath}' "$program" push "$3" "$4" 2>&1) ||
+  # qory gives the push check of the plan the inputs of the session.
+  if [ "$3" = build-plan ]; then
+    out=$('${process.execPath}' "$program" push "$3" --inputs "$STUB_INPUTS" "$4" 2>&1)
+  else
+    out=$('${process.execPath}' "$program" push "$3" "$4" 2>&1)
+  fi ||
     { printf '%s\\n' "$out" >&2; exit 4; }
   n=0
   for dir in "$3"/main/v*; do [ -d "$dir" ] && n=$((n + 1)); done
@@ -627,7 +653,7 @@ exit 9
   w.start = git(w.repo, w.env, 'rev-parse', 'HEAD');
   w.inputs = path.join(fresh('in'), 'inputs.json');
   const qory = { harness_extensions: {}, start_commits: [{ path: w.repo, commit: w.start }],
-    start_artifacts: w.artifacts, workflow: { judges: false } };
+    start_artifacts: w.artifacts, workflow: { judges: false, name: 'implement-changes' } };
   fs.writeFileSync(w.inputs, JSON.stringify({ qory }));
   return w;
 }
@@ -648,11 +674,14 @@ fs.copyFileSync(path.join(SOFTWARE, 'process.yaml'), path.join(PLUGIN, 'process.
 
 // session returns a call of the checks script in a run of the stub, from the checkout. As qory
 // does, it sets qory.outbox of the inputs of w to the outbox folder of the run, call.outbox.
+// With earlier, it is the session number of the run of earlier, such as after Run another
+// round.
 let runs = 0;
-function session(w) {
-  const run = `run-${++runs}`;
-  const env = { ...w.env, ARTIFACTS: w.artifacts, QORY_RUN_ID: run,
-    PATH: `${w.bin}${path.delimiter}${process.env.PATH}` };
+function session(w, earlier, number) {
+  const run = earlier ? earlier.run : `run-${++runs}`;
+  const env = { ...w.env, ARTIFACTS: w.artifacts, QORY_RUN_ID: run, STUB_INPUTS: w.inputs,
+    PATH: `${w.bin}${path.delimiter}${process.env.PATH}`,
+    ...(earlier ? { QORY_SESSION: number } : {}) };
   const outbox = path.join(w.repo, '.qory/outbox', run);
   const data = JSON.parse(read(w.inputs));
   fs.writeFileSync(w.inputs, JSON.stringify({ ...data, qory: { ...data.qory, outbox } }));
@@ -1424,62 +1453,155 @@ test('the session fixes a finding of open-findings.json in the inputs folder', (
     reason: 'The export writes one line per order.' }]);
 });
 
-test('the session ends a writer\'s stop on the build plan with one answer point, escalate ' +
-  'and no pull-request output', () => {
-  const stop = section(WORKFLOW, 'A stop on the build plan');
-  contains(stop, 'for one `answer` point, with `none` as the list "Decided"');
-  // A point is plain text of one sentence: the first sentence of the change, with no backtick.
-  contains(stop, '`<the change>` is the first sentence of the text after `needs a change to the ' +
-    'build plan: `, without its full stop and with no backtick: a point is plain text.');
-  const text = /Its text is "([^"]+)"/.exec(oneLine(stop));
-  assert.ok(text, 'the section has no text of the point');
+test('a writer\'s stop on the build plan changes the plan for the next round, with no point',
+  () => {
+  const change = section(WORKFLOW, 'A change to the build plan');
+  inOrder(change, '1. Run `step end <id> failed --report <file>`',
+    '2. When the step fixes a finding that counts as `non-blocking`, change no plan',
+    'has 3 rows with the `id` `plan` and the `workflow` `implement-changes` whose `run` is the ' +
+      '`run` of the row of step 1',
+    'the run changed the plan 3 times: change no plan, do step 8, and end with "The run could ' +
+      'not change the build plan for <the step>, so <the step> is not built."',
+    '3. Run `step begin plan implement-changes --inputs <inputs> <file>...`',
+    'Start the planner with the input file\'s path',
+    '5. Run `<skill folder>/checks.cjs check build-plan --inputs <inputs> ' +
+      '<folder>/build-plan.md`.',
+    'run `<skill folder>/checks.cjs screens --inputs <inputs> --plan`',
+    '`<skill folder>/checks.cjs starts <run> implement-changes-<n>-plan-reviewer 3`',
+    '<qory> artifact push build-plan <folder>/build-plan.md',
+    '8. When a `deliverable:` or `fix:` step of this session ended done, do "The submission".',
+    'After the push of step 7, end with "The run added to the build plan what <the step> ' +
+      'needs, so the next round can build it."',
+    'then do step 8, and end with "The run could not change the build plan for <the step>, so ' +
+      '<the step> is not built."');
+  assert.doesNotMatch(oneLine(WORKFLOW), /questions-writer|`answer` point|A stop on the build/);
+  assert.doesNotMatch(oneLine(change), /second line of this section/);
   const w = work();
   const call = session(w);
   lockFirst(w, call);
   assert.equal(call('resume').status, 0);
+  // After the lock, ac-2 is planned as Tests, so that the plan passes its check and its push.
+  for (const root of [w.artifacts, w.store]) {
+    version(root, 'acceptance-criteria', 1, 'acceptance-criteria.json',
+      CRITERIA.replace('"check": "Demo: The header"', '"check": "Tests"'));
+  }
   const id = 'deliverable:d-2';
   assert.equal(call('step', 'begin', id, 'implement-changes', '--inputs', w.inputs,
     ...stepFiles(w)).status, 0);
-  // A change of two sentences.
   const line = 'Blocked: needs a change to the build plan: the header needs `src/csv.cjs`, ' +
-    'which no Files cell lists. The plan lists `src/orders.cjs` only.';
+    'which no Files cell lists.';
   const blocked = report(w, 'software-developer', `${line}\nblocked\n`);
-  const reported = call('report', 'software-developer', blocked);
-  assert.equal(reported.status, 0, reported.out);
+  assert.equal(call('report', 'software-developer', blocked).status, 0);
   assert.equal(call('step', 'end', id, 'failed', '--report', blocked, '--attempt', DEVELOPER)
     .status, 0);
-  // The questions writer adds one question, and the point links it.
-  fs.writeFileSync(path.join(w.artifacts, 'questions.json'), JSON.stringify({ questions: [{
-    id: 'q1', question: 'Which file do you want the header to change?',
-    context: 'The planned change d-2, "Start the export with a header line", needs the file ' +
-      '`src/csv.cjs`, and the build plan lists it for no change. Build waits until you pick.',
-    options: [{ title: 'Add `src/csv.cjs` to the Files of d-2.', explanation: 'The change ' +
-      'can then write the header there.', recommended: true }, { title: 'Keep the Files as ' +
-      'they are.', explanation: 'The change writes the header in `src/orders.cjs` only.' }],
-    state: 'open', asked: { run: 1, at: T } }] }));
-  const change = line.replace(/^Blocked: needs a change to the build plan: /, '')
-    .split(/(?<=\.) /)[0].replace(/\.$/, '').replace(/`/g, '');
-  assert.equal(change, 'the header needs src/csv.cjs, which no Files cell lists');
-  const filled = text[1].replace('<the step>',
-    'the planned change d-2, "Start the export with a header line"')
-    .replace('<the change>', change);
-  const points = path.join(w.artifacts, 'points.json');
-  fs.writeFileSync(points, JSON.stringify([{ text: filled, action: 'answer', question: 'q1' }]));
-  const checked = call('check', 'points', points);
-  assert.equal(checked.status, 0, checked.out);
-  // With the whole change of two sentences, the point is two sentences, and check fails.
-  fs.writeFileSync(points, JSON.stringify([{ text: filled.replace(change, `${change}. The plan ` +
-    'lists src/orders.cjs only'), action: 'answer', question: 'q1' }]));
-  assert.equal(call('check', 'points', points).status, 1);
-  fs.writeFileSync(points, JSON.stringify([{ text: filled, action: 'answer', question: 'q1' }]));
-  // Build declares the output pull-request as required. A stop writes none, and the end check
-  // passes: an end through points.json records escalate, and checks no output.
-  // judges is false, and the end check still sends escalate for the answer point.
-  const ended = call('end', w.artifacts, '--inputs', withOutput(w));
-  assert.equal(ended.status, 0, ended.out + ended.err);
-  assert.deepEqual(logOf(w).filter((one) => one.startsWith('run verdict')),
-    [`run verdict escalate --points ${points}`]);
-  assert.equal(fs.existsSync(path.join(call.outbox, 'pull-request')), false);
+  // The step plan of this session, with the plan, the report, the skill and the planner.
+  const planned = call('step', 'begin', 'plan', 'implement-changes', '--inputs', w.inputs,
+    stepFiles(w)[0], blocked, SKILL_FILE, path.join(SOFTWARE, 'agents/build-planner.md'));
+  assert.equal(planned.status, 0, planned.out);
+  assert.match(planned.lines.at(-1), /^Run plan as pass 1: start its agent/);
+  // The planner adds the path to the Files of d-2; the check with --inputs compares the plan.
+  const file = path.join(w.artifacts, 'build-plan.md');
+  const draft = PLAN.replace('`src/orders.cjs`, `tests/header.test.cjs`',
+    '`src/orders.cjs`, `src/csv.cjs`, `tests/header.test.cjs`');
+  fs.writeFileSync(file, draft);
+  const checked = call('check', 'build-plan', '--inputs', w.inputs, file);
+  assert.equal(checked.status, 0, checked.out + checked.err);
+  // A changed command of the Commands table fails the check: it keeps the version before it.
+  const commands = draft.replace('| full | `node check-runner.cjs` |',
+    '| full | `node check-runner.cjs --all` |');
+  assert.notEqual(commands, draft);
+  fs.writeFileSync(file, commands);
+  const refused = call('check', 'build-plan', '--inputs', w.inputs, file);
+  assert.equal(refused.status, 1, refused.out);
+  assert.match(refused.out, /Keep the section Commands of build-plan\.md as version 1 has it\./);
+  fs.writeFileSync(file, draft);
+  const reviewed = path.join(w.artifacts, '.step-reports', 'plan-reviewer',
+    `${createHash('sha256').update(draft).digest('hex')}.json`);
+  fs.mkdirSync(path.dirname(reviewed), { recursive: true });
+  fs.writeFileSync(reviewed, JSON.stringify({ reviewer: 'plan-reviewer', findings: [] }));
+  // The push check of the plan compares it with the version before it, as the check did.
+  fs.writeFileSync(file, draft.replace('Start the export with a header line.',
+    'Start the export with a title line.'));
+  assert.equal(qory(w, call, 'artifact', 'push', 'build-plan', file).status, 4);
+  fs.writeFileSync(file, draft);
+  const pushed = qory(w, call, 'artifact', 'push', 'build-plan', file);
+  assert.equal(pushed.status, 0, pushed.err);
+  assert.match(pushed.out, /^Pushed build-plan version 2\./);
+  const planner = report(w, 'build-planner', 'Files:\n- build-plan.md\n\ndone\n');
+  const ended = call('step', 'end', 'plan', 'done', '--report', planner, '--pushed',
+    'build-plan/main/2');
+  assert.equal(ended.status, 0, ended.out);
+  const rows = newest(w, 'build-ledger', 'build-ledger.json').steps;
+  assert.deepEqual(rows.slice(-2).map((row) => [row.id, row.state, row.run, row.session]),
+    [[id, 'failed', call.run, 1], ['plan', 'done', call.run, 1]]);
+  // The session wrote no point and ran no verdict: review-changes runs next.
+  assert.equal(fs.existsSync(path.join(w.artifacts, 'points.json')), false);
+  assert.deepEqual(logOf(w).filter((one) => one.startsWith('run verdict')), []);
+  // The push widens no scope of this session: its scope check reads the plan of its start,
+  // which has no src/csv.cjs, so a change there is refused until the next round.
+  writeFile(w, 'src/csv.cjs', "'use strict';\nmodule.exports = { header: 'id' };\n");
+  const narrow = call('scope', id, '--inputs', w.inputs);
+  assert.equal(narrow.status, 1, narrow.out);
+  assert.match(narrow.out, /src\/csv\.cjs/);
+  // The next round reads the changed plan of its start, so d-2 may change src/csv.cjs.
+  assert.equal(qory(w, call, 'artifact', 'pull', 'build-plan').status, 0);
+  const scope = call('scope', id, '--inputs', w.inputs);
+  assert.equal(scope.status, 0, scope.out);
+  // A second start of the step plan with the same files replays: no second plan change.
+  fs.rmSync(path.join(w.repo, 'src/csv.cjs'));
+  assert.match(call('step', 'begin', 'plan', 'implement-changes', '--inputs', w.inputs,
+    stepFiles(w)[0], blocked, SKILL_FILE, path.join(SOFTWARE, 'agents/build-planner.md'))
+    .lines.at(-1), /^Replay plan/);
+  // A second session of the run, as after Run another round, needs no change to the plan for
+  // d-2: scope passes with the added path, and the session starts no step plan.
+  const second = session(w, call, '2');
+  assert.equal(second('resume').status, 0);
+  const changed = path.join(w.artifacts, 'build-plan/main/v2/build-plan.md');
+  const begun = second('step', 'begin', id, 'implement-changes', '--inputs', w.inputs, changed,
+    ...stepFiles(w).slice(1));
+  assert.equal(begun.status, 0, begun.out);
+  writeFile(w, 'src/csv.cjs', "'use strict';\nmodule.exports = { header: 'id' };\n");
+  const again = second('scope', id, '--inputs', w.inputs);
+  assert.equal(again.status, 0, again.out);
+  const after = newest(w, 'build-ledger', 'build-ledger.json').steps;
+  assert.equal(after.filter((row) => row.id === 'plan').length, 1);
+  assert.deepEqual([after.at(-1).id, after.at(-1).state, after.at(-1).session],
+    [id, 'running', 2]);
+  assert.equal(fs.existsSync(path.join(w.store, 'build-plan/main/v3')), false);
+});
+
+test('each change to the build plan has 3 starts of the plan reviewer, named by its pass', () => {
+  const command = commandOf('A change to the build plan',
+    /`<skill folder>\/checks\.cjs (starts <run> \S+ 3)`/);
+  const w = work();
+  const planner = path.join(SOFTWARE, 'agents/build-planner.md');
+  const begin = (call, blocked) => {
+    const begun = call('step', 'begin', 'plan', 'implement-changes', '--inputs', w.inputs,
+      stepFiles(w)[0], blocked, SKILL_FILE, planner);
+    assert.equal(begun.status, 0, begun.out);
+    return /^Run plan as pass (\d+): /.exec(begun.lines.at(-1))[1];
+  };
+  // starts runs the command of the skill for the pass of the step plan.
+  const starts = (call, pass) => call(...command.replace('<run>', call.run)
+    .replace('<n>', pass).split(' '));
+  const first = session(w);
+  assert.equal(first('resume').status, 0);
+  const pass = begin(first, report(w, 'software-developer', 'Blocked: needs a change to the ' +
+    'build plan: the header needs `src/csv.cjs`.\nblocked\n'));
+  assert.equal(pass, '1');
+  for (let at = 0; at < 3; at += 1) assert.equal(starts(first, pass).status, 0);
+  assert.equal(starts(first, pass).status, 1);
+  const failed = report(w, 'build-planner', 'blocked\n');
+  assert.equal(first('step', 'end', 'plan', 'failed', '--report', failed).status, 0);
+  // The next session of the run changes the plan again, with 3 new starts of the reviewer.
+  const second = session(w, first, '2');
+  assert.equal(second('resume').status, 0);
+  const next = begin(second, report(w, 'software-developer', 'Blocked: needs a change to the ' +
+    'build plan: the footer needs `src/footer.cjs`.\nblocked\n'));
+  assert.equal(next, '2');
+  const started = starts(second, next);
+  assert.equal(started.status, 0, started.out);
+  assert.deepEqual(started.lines, ['implement-changes-2-plan-reviewer: start 1 of 3.']);
 });
 
 test('the session ends on another blocked report as "Failures" lists, with no red attempt', () => {

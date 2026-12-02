@@ -364,7 +364,9 @@ test('plan-the-build has code-explorer, build-planner and plan-reviewer read the
   };
   const starts = [...workflow.matchAll(/start \$\{qory:agents\/([a-z-]+)\}([^.]*)/gi)]
     .filter((match) => explores(match[1]))
-    .concat([...workflow.matchAll(/start the planner once more([^.]*)/gi)]
+    // "More than 7 deliverables" of running-a-software-workflow starts the planner once more.
+    .concat([...skill('running-a-software-workflow')
+      .matchAll(/start the planner once more([^.]*)/gi)]
       .map((match) => [match[0], 'planner', match[1]]));
   assert.deepEqual(starts.map((match) => match[1]).sort(),
     ['explorer', 'plan-reviewer', 'planner', 'planner']);
@@ -1074,7 +1076,22 @@ function allFenced(text) {
 }
 
 const words = (text) => text.split(/\s+/).filter(Boolean).length;
-const MORE = skill('workflow-plan-the-build');
+// The sections "More than 7 deliverables" and "More than a member allowed" are in
+// running-a-software-workflow, which implement-changes loads too.
+const MORE = skill('running-a-software-workflow');
+
+test('the two sections on more than 7 deliverables are in running-a-software-workflow, ' +
+  'unchanged', () => {
+  const text = MORE.slice(MORE.indexOf('## More than 7 deliverables\n'),
+    MORE.indexOf('## Checks per type\n'));
+  // The SHA-256 of the two sections as workflow-plan-the-build had them.
+  assert.equal(require('node:crypto').createHash('sha256').update(text).digest('hex'),
+    '572ef3d734ccd5b7ad587829df458d4526a3164406734000c98caeb82e18be59');
+  const plan = skill('workflow-plan-the-build');
+  assert.doesNotMatch(plan, /^## More than/m);
+  assert.ok(plan.replace(/\s+/g, ' ').includes('do "More than 7 deliverables" of ' +
+    '`running-a-software-workflow`, and go no further in this list.'));
+});
 
 // questionOf fills the item that the skill gives the questions writer, by the rules that the
 // skill states, and reads it as the questions writer does: the question, the context and the
@@ -1204,7 +1221,7 @@ test('a plan of 8 deliverables ends escalate: no plan is pushed, a question and 
   assert.equal(log.at(-1), `run verdict escalate --points ${points}`);
   assert.ok(!log.some((line) => line.startsWith('artifact push build-plan')), log.join('\n'));
   // The point of the skill is the text of this point.
-  assert.ok(skill('workflow-plan-the-build').includes(
+  assert.ok(MORE.includes(
     '"The build plan has <n> separate changes, and one build has at most 7."'));
   const ledger = latestLedger(w);
   assert.deepEqual(ledger.steps.map((row) => [row.id, row.state]), [['plan', 'failed']]);

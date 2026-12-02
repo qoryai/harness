@@ -1,6 +1,6 @@
 ---
 name: workflow-implement-changes
-description: "Orchestrate the code change of one ticket in a Build run: build each planned change that is not built, then each fix that a member's feedback asks for, then fix each open finding of the work item, of every stage, and each finding of Verify, each as one step of the build ledger, and reply to each. Each step starts the developer at most twice and the debugger once, runs the scope check and the checks of code after each start, and commits the step when every check is green. After the last deliverable, the skill scripting-demos writes the demo script of each approved demo scenario that has none, when the stack has it. After the steps, the submission writer writes the text of the change, and report-build writes the build report, which the session checks and pushes. A change that needs a change to the build plan ends with a question to a member. Use in a headless run of the workflow implement-changes."
+description: "Orchestrate the code change of one ticket in a Build run: build each planned change that is not built, then each fix that a member's feedback asks for, then fix each open finding of the work item, of every stage, and each finding of Verify, each as one step of the build ledger, and reply to each. Each step starts the developer at most twice and the debugger once, runs the scope check and the checks of code after each start, and commits the step when every check is green. After the last deliverable, the skill scripting-demos writes the demo script of each approved demo scenario that has none, when the stack has it. After the steps, the submission writer writes the text of the change, and report-build writes the build report, which the session checks and pushes. A step that needs a change to the build plan starts the build planner and the plan reviewer, and the session pushes the changed plan for the next round. Use in a headless run of the workflow implement-changes."
 ---
 
 # Implement changes
@@ -30,11 +30,12 @@ pulled no build plans at the start, and `<start>` is `<folder>`. Give each Bash 
 
 The developer is ${qory:agents/developer}, the debugger is ${qory:agents/debugger}, and
 `<agent>` is the one of the two that you start; in a report path, a `notes` call and
-`--attempt`, `<agent>` stands for its name.
+`--attempt`, `<agent>` stands for its name. "A change to the build plan" also starts the
+planner, ${qory:agents/planner}, and ${qory:agents/plan-reviewer}.
 
-Give the line "Working folder: read" at each start of the developer, the debugger and the
-questions writer, whatever its reason: the checkout is the target also of a run whose input
-file has no `target`.
+Give the line "Working folder: read" at each start of the developer, the debugger, the
+planner, the plan reviewer and the questions writer, whatever its reason: the checkout is
+the target also of a run whose input file has no `target`.
 
 ## The order of the run
 
@@ -58,8 +59,8 @@ file has no `target`.
    in the order that `feedback points` prints them; then each finding as the step
    `fix:<id>`, such as `fix:f3`: the `blocking` open findings in the order that
    `findings open` prints them, then the findings of Verify, then the `non-blocking` open
-   findings. When a step ends as "A step that fails" or "A stop on the build plan" lists,
-   do no later step.
+   findings. When a step ends as "A step that fails" lists, or as "A change to the build
+   plan" lists unless the step fixes a `non-blocking` finding, do no later step.
 5. Do "The end".
 
 ## The facts of the steps
@@ -192,7 +193,7 @@ stay, and qory pushes them.
       report of each earlier attempt of the step.
    3. Write its report to `<folder>/.reports/<agent>-<n>.md` and check it, as "Check each
       report" of `running-a-workflow` lists. A report with the line `Blocked: needs a change
-      to the build plan:` ends the step as "A stop on the build plan" lists. Any other
+      to the build plan:` ends the step as "A change to the build plan" lists. Any other
       `blocked` report ends the run as "Failures" lists.
    4. Otherwise run these calls, each in a separate Bash call, in this order:
       `<skill folder>/checks.cjs scope <id> --inputs <inputs>`, `run lint --inputs
@@ -267,35 +268,89 @@ change d-2, "Send the refund"`, for a deliverable, "the fix of a review finding"
 finding of the review, "the fix of a finding of Verify" for a finding of Verify, and `the fix
 of the feedback "<words>"` for a feedback point, with its line `Words of p<N>: <words>`.
 
-## A stop on the build plan
+## A change to the build plan
 
 A developer or the debugger reports `Blocked: needs a change to the build plan: <the
-change>` when the step cannot be built as the build plan states it. The agent changed no
-file, and only a member can change the approved plan.
+change>` when the step cannot be built as the build plan states it, such as a fix that needs
+a path that no Files cell lists. The agent changed no file. The session then changes the
+build plan for the next round, for a deliverable, a feedback point and a finding alike:
+qory checks the commits of a session against the build plan of its start, so the step is
+built in the next round, from the changed plan.
 
 1. Run `step end <id> failed --report <file>`, with that report and one `--attempt` per
    start of an attempt of the step.
-2. Start ${qory:agents/questions-writer} as "Points" of `running-a-workflow` lists, with the
-   line "Working folder: read", for one `answer` point, with `none` as the list "Decided",
-   and one item under "What only a person can settle": "Add:", the change that the build
-   plan needs, and the "Blocked:" line, quoted, as the source.
-3. Push the questions, and write `points.json` with one point, as "Points" lists. Its text
-   is "The build plan needs a change before the run can build <the step>: <the change>.",
-   its action is `answer`, and its `question` is the id that the questions writer lists
-   under "Added:". `<the step>` is as "A step that fails" lists it, and `<the change>` is
-   the first sentence of the text after `needs a change to the build plan: `, without its
-   full stop and with no backtick: a point is plain text. While the text has more than 500
-   characters, cut the Change cell to its first 8 words and "...", then `<the change>` to
-   its first 40 words and "...".
-4. End as "Points" lists. Do no later step, and start no other workflow. Skip "The
-   submission": the submission writer writes no text of the change until the build plan
-   changes.
+2. When the step fixes a finding that counts as `non-blocking`, change no plan, and go on
+   with the next step: the finding stays open. When `<folder>/.reports/build-ledger.json`
+   has 3 rows with the `id` `plan` and the `workflow` `implement-changes` whose `run` is the
+   `run` of the row of step 1, the run changed the plan 3 times: change no plan, do step 8,
+   and end with "The run could not change the build plan for <the step>, so <the step> is
+   not built."
+3. Run `step begin plan implement-changes --inputs <inputs> <file>...`, as "The build
+   ledger" lists. Its files are the build plan of step 2 of "The order of the run", the
+   report of step 1, the `SKILL.md` of this skill and the agent file of
+   ${qory:agents/planner}. With "Run git stash push", a failed attempt of the step left a
+   change: run that command, then the same `step begin` again.
+4. Pull again, so that the artifact folder has the rows of this session, and copy the
+   newest `build-plan`, as "Copy the newest version" of `running-a-workflow` lists. Start
+   the planner with the input file's path, the artifact folder, the run's number, the
+   notes, the "Further repositories" line, the line "Working folder: read", the "Blocked:"
+   line, quoted, and the last report of the developer or the debugger, unchanged, in place
+   of the code explorer's report. Run `notes` for it with `--files`, with the Files of the
+   step, as step 2 of "A step" writes them. It drafts `build-plan.md`.
+5. Run `<skill folder>/checks.cjs check build-plan --inputs <inputs> <folder>/build-plan.md`.
+   With `--inputs`, the check compares the plan with the version before it. When a line
+   starts with "Plan at most", do "More than 7 deliverables" of
+   `running-a-software-workflow`, and go no further in this list. A "Blocked:" line of the
+   planner that starts with `needs` ends the run as "Stops on the spec" of
+   `running-a-software-workflow` lists. With any other finding, start the planner again with
+   each line quoted, and check again, as "Check before each push" lists. When `check` exits
+   with 0, run `<skill folder>/checks.cjs screens --inputs <inputs> --plan`. With 1, a path
+   of the Files of the plan is a screen file that no demo criterion covers: push nothing,
+   print each line of `screens` that starts with `needs a demo criterion for a screen
+   change: ` in your output, and end as the paragraph after step 8 lists for a plan that
+   does not change. With 2 or 3, end as "Failures" lists for the checks script.
+6. Run `<skill folder>/checks.cjs step end plan done` for the path of the report file, as
+   "The build ledger" lists. Before each start of ${qory:agents/plan-reviewer}, run
+   `<skill folder>/checks.cjs starts <run> implement-changes-<n>-plan-reviewer 3`, as "Count
+   the starts" of `running-a-workflow` lists. `<n>` is the pass that `step begin` printed in
+   step 3, such as 2 for "Run plan as pass 2", so each change to the plan has 3 starts.
+   Start it with the input file's path, the artifact folder, the run's number, the notes,
+   the line "Working folder: read", the "Blocked:" line and the report of step 4,
+   unchanged, the path of the report file, and the lines under "Checks:" that "Check before
+   each review" lists. After each review, run the same call again for the report that the
+   reviewer wrote, as "The build ledger" lists, and do no step 7 while it prints a line that
+   starts with "Start plan-reviewer" or "Fix the blocking findings". Decide on each report
+   as "Findings" of `running-a-workflow` lists. After each start of the planner, do steps 5
+   and 6 again.
+7. Push the build plan, as "Check before each push" lists:
+
+   ```
+   <qory> artifact push build-plan <folder>/build-plan.md
+   ```
+
+   Then run `step end plan done`, as "The build ledger" lists, with the planner's last
+   report and the version that the push stored.
+8. When a `deliverable:` or `fix:` step of this session ended done, do "The submission".
+   Write no `points.json`, run no verdict command, and do no later step: `review-changes`
+   runs next, and the next round builds the step.
+
+After the push of step 7, end with "The run added to the build plan what <the step> needs,
+so the next round can build it." When the plan does not change, when the third start of the
+planner or of the reviewer still leaves a finding, when an agent fails, or when the push
+fails, run `step end plan failed`, then do step 8, and end with "The run could not change the
+build plan for <the step>, so <the step> is not built." `<the step>` is as "A step that
+fails" lists it.
+
+The planner and the plan reviewer each start at most 3 times in this section, and the
+section adds one `plan` row per session. When the session stops before the push, the next
+session starts with the plan as it was and changes it again. After the push, the next
+session starts with the changed plan, also after **Run another round**.
 
 ## The submission
 
-Do this section after the last step: at "The end", and in "A step that fails". A stop on the
-build plan, a work item with no build plan, a withdrawal that fails, a case of "Demo
-scripts" that ends the run and an end as "Failures" lists skip it. Skip it also when this
+Do this section after the last step: at "The end", in "A step that fails", and in "A
+change to the build plan". A work item with no build plan, a withdrawal that fails, a case
+of "Demo scripts" that ends the run and an end as "Failures" lists skip it. Skip it also when this
 session ran no `step end <id> done`, such as when the first step of the session fails: qory
 opens a pull request only from the commits of this run, and a step that an earlier run
 built, or that this session replayed, adds none.
@@ -356,11 +411,13 @@ and qory's submit step stops on a submission with no commit; skip it by
    not push its build report." as "Points" of `running-a-workflow` lists. When `--drop`
    exits with 3, end as "Failures" lists for the checks script instead. No agent wrote the
    file, so start no agent to fix it.
-5. Go back to "The end" or "A step that fails", whichever started this section.
+5. Go back to "The end", "A step that fails" or "A change to the build plan", whichever
+   started this section.
 
 ## The end
 
-When every step ended done or replayed, do "The submission", then "The end" of
+When every step ended done or replayed, or failed as the fix of a `non-blocking` finding
+that step 2 of "A change to the build plan" left, do "The submission", then "The end" of
 `running-a-workflow`. In place of its line of the pushed versions, end with "The change is
 ready for review: <k> planned changes built, <m> findings fixed, <d> disputed." `<k>` counts
 the steps `deliverable:` that this session ended done, and `<m>` and `<d>` the steps `fix:`
@@ -372,6 +429,14 @@ change is ready for review: 0 planned changes built, 1 finding fixed, 0 disputed
 points of feedback fixed." Write "1 point of feedback fixed" for one. With no step of these kinds,
 end with "The change is ready for review: each planned change was built before this run, and
 no finding is open."
+
+`<f>` counts the steps `fix:f<N>` of a `non-blocking` finding that ended failed as step 2 of
+"A change to the build plan" lists. When `<f>` is 1 or more, add "<f> non-blocking findings
+stay open, because their fix needs a change to the build plan." at the end of that line, or
+"1 non-blocking finding stays open, because its fix needs a change to the build plan." for
+one. Then a session with no step that `<k>`, `<m>`, `<d>` or `<p>` counts ends with "The
+change is ready for review: each planned change was built before this run." and that
+sentence.
 
 Commit every change before you end. In each checkout with a change, run these two commands,
 with what changed as the message:

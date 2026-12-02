@@ -1,6 +1,6 @@
 ---
 name: planning-builds
-description: Load before you write a build plan. Contains the three sections of the plan, the deliverables table and its Criteria cell, the limit of 7 deliverables, the Files of a deliverable and the check files, the commands table and the commands that modules offer, the App address line, and what to do with a plan of more than 7 deliverables.
+description: Load before you write a build plan. Contains the three sections of the plan, the deliverables table and its Criteria cell, the limit of 7 deliverables, the Files of a deliverable and the check files, the commands table and the commands that modules offer, the App address line, a change to the build plan in `implement-changes`, and what to do with a plan of more than 7 deliverables.
 ---
 
 # Planning builds
@@ -79,6 +79,23 @@ Files cell lists. So each Check path of a test file is also in the Files of the 
 When tests of that area use a helper or a fixture, the Files also list the folder with
 it, such as `tests/`, so that the helper files of a check fit under Files too. The code
 explorer's report shows where the tests of that area live and which helpers they use.
+
+## A change to the build plan
+
+`implement-changes` starts you when a developer or the debugger reported
+`Blocked: needs a change to the build plan: <the change>`: its step cannot be built as the
+plan states it, such as a fix that needs a path that no Files cell lists. You get that
+"Blocked:" line and the report of the developer or the debugger in place of the code
+explorer's report. Read the code of the files that the report lists before you change the
+plan, and change only what the step needs:
+
+- add a path to the Files of a deliverable that the build ledger does not list as built;
+- add a deliverable after the last row, such as for a fix whose deliverables are all built.
+
+Keep `## Commands`, the line `App address:`, each row that the ledger lists as built, the
+Id, Change, Criteria and Check of every row, and each path of each Files cell as the
+version before has them: the check of the push fails on any other change. When the step
+needs another change, leave the plan as it is, and write in your report what it needs.
 
 ## More than 7 deliverables
 
