@@ -193,10 +193,12 @@ module.exports = (lib) => {
   // the versions that these pulls returned (context.pulled), so a file that an agent wrote in
   // the artifact folder counts for nothing: the index, what criteriaReads lists for a link (the
   // questions, the locks and the criteria versions), and then the accepted version. A pull
-  // that fails exits 3. Outside a run, the artifact folder is the store.
+  // that fails exits 3. Outside a run, the artifact folder is the store. The call is in a run
+  // when inputs.json of the harness home has qory.run_id (runId of core), whatever
+  // QORY_RUN_ID is; verb is the verb of the line for a home that cannot be read.
   // shortcut: it pulls on each call, 2 calls of qory or more; replace it when a pull takes a
   // list of versions.
-  function acceptedScenarios(io) {
+  function acceptedScenarios(io, verb = 'demo') {
     const type = 'demo-scenarios';
     const again = 'run the verb';
     const read = (store, pulled) => {
@@ -209,7 +211,7 @@ module.exports = (lib) => {
       return found === null ? null : { ...found, sha256: lib.sha256(fs.readFileSync(
         path.join(context.store, type, found.name || 'main', `v${found.number}`, `${type}.md`))) };
     };
-    if (!(io.env && io.env.QORY_RUN_ID)) return accepted(read(lib.artifactFolder(io), null));
+    if (!lib.runId(io, verb)) return accepted(read(lib.artifactFolder(io), null));
     const pulled = new Set();
     const pull = (kind, number) => {
       const dir = lib.lockReader.pull(io, kind, number, again);

@@ -119,16 +119,21 @@ with `access: read`, the workflows `triage-review` and `plan-the-build`, each wi
 thinking` and `access: write`, the workflow `write-acceptance-checks`, with `tier: balanced`
 and `access: write`, the workflow `implement-changes`, with `tier: balanced` and `access:
 write`, the workflow `review-changes`, with `tier: thinking`, `access: read` and
-`review_group: reviewers`, and the workflow `verify-a-ticket`, with `tier: thinking`, `access:
-write-no-push` and `review_group: verify-reviewers`. Its `bind` key sets the agents of the
-roles `explorer`, `developer` and `debugger`: `code-explorer`, `software-developer` and
-`software-debugger` of `software-factory`. That module provides none of these roles, so a
-technology module's `provides` replaces the stack's agent of a role. On Claude Code, the
-settings allow only the agents that the harness ships, so a technology module that replaces
-a role adds the allow rule of its agent, such as `Agent(harness:typed-developer)`, under
-`permissions.allow` in its `settings/claude/settings.json`. The `software-factory` module
-ships the process template, thirteen workflows' skills, thirty-six other skills,
-thirty-two agents and the settings for a run of those workflows:
+`review_group: reviewers`, the workflow `verify-a-ticket`, with `tier: thinking`, `access:
+write-no-push`, `judges: false` and `before_session: {artifact: acceptance-lock, member:
+step_manifest, pinned_by: {artifact: acceptance-criteria, member: criteria.version},
+pushed_by: write-acceptance-checks}`, with which qory runs the locked checks in step
+containers before the session, and the workflow `review-verification`, with `tier:
+thinking`, `access: read` and `review_group: verify-reviewers`. Its `bind` key sets the
+agents of the roles `explorer`, `developer` and `debugger`: `code-explorer`,
+`software-developer` and `software-debugger` of `software-factory`. That module provides
+none of these roles, so a technology module's `provides` replaces the stack's agent of a
+role. On Claude Code, the settings allow only the agents that the harness ships, so a
+technology module that replaces a role adds the allow rule of its agent, such as
+`Agent(harness:typed-developer)`, under `permissions.allow` in its
+`settings/claude/settings.json`. The `software-factory` module ships the process template,
+sixteen workflows' skills, thirty-six other skills, thirty-two agents and the settings for a
+run of those workflows:
 
 - `process.yaml`: the process template that a software-factory workspace starts with: its
   name, summary and description, the workspace type `qory.software`, the stack `software`,
@@ -145,16 +150,18 @@ thirty-two agents and the settings for a run of those workflows:
   changed since". Build needs a `pull-request` and a `build-report`, and its gate has the
   kind `none`, so Qory Apiary records the stage's approval with no member after a clean
   review, or with the member who accepts an escalation. Verify runs `capture-demos`, when
-  the work item has `demo-scenarios`, then `verify-a-ticket`, in one run, and needs a
-  `verification`. A `changes-requested` of either workflow returns the work item to Build,
-  at most 2 times for each workflow. Release runs no workflow. Every workflow runs on
+  the work item has `demo-scenarios`, then `verify-a-ticket`, then `review-verification`, in
+  one run, and needs a `verification`. A `changes-requested` of `capture-demos` or of
+  `review-verification` returns the work item to Build, at most 2 times for each workflow.
+  Release runs no workflow. Every workflow runs on
   `machine: default`, the instance's default machine type.
 
   A work item on the fast track passes over Shape. Build does not wait for the `spec` and
   the `acceptance-criteria` there, runs neither `plan-the-build` nor
   `write-acceptance-checks`, and runs a loop of at most 2 rounds of `make-a-small-change`
   and `review-a-small-change` in place of the standard loop. Verify does not wait for those
-  two inputs either, does not run `verify-a-ticket` and needs no `verification`. With no
+  two inputs either, runs neither `verify-a-ticket` nor `review-verification` and needs no
+  `verification`. With no
   `demo-scenarios`, which Shape makes, it runs no workflow: the stage waits at its gate,
   where a member approves the change from the draft pull request. Request changes there
   returns the work item to Build, whose loop of the small change runs again with the
@@ -459,9 +466,11 @@ thirty-two agents and the settings for a run of those workflows:
   3 rounds of `implement-changes` and `review-changes`, which Apiary runs: `passed` leaves
   the loop, `changes-requested` runs `implement-changes` again. qory runs the full suite
   on the pushed commit after the session before it, and writes `qory.review_session`. With
-  no build plan, the session ends with a `run_again` point. While a planned change is not
-  built, the build stopped at a step that did not finish, or a locked file differs from the
-  acceptance lock, it ends with `qory run verdict changes-requested`. Otherwise it starts
+  no build plan, the session ends with a `run_again` point. When the last session of
+  `implement-changes` built nothing, `checks.cjs built` records `changes-requested` with one
+  point with the reason, and the session starts no reviewer. While a planned change or a
+  point of feedback is not built, or the build stopped at a step that did not finish, it
+  ends with `qory run verdict changes-requested`. Otherwise it starts
   each member of the group role `reviewers` that `checks.cjs panel` starts for the paths of
   the change, in turn: `code-reviewer`, `test-reviewer` and `acceptance-reviewer` for every
   change, and the others for a change in their paths, or that have an open finding of the
@@ -473,14 +482,21 @@ thirty-two agents and the settings for a run of those workflows:
   findings of the work item and sends `changes-requested` while a blocking finding of the
   stage is open, else `passed`. It writes nothing into the checkout, and no build report or
   submission text.
-- `workflow-verify-a-ticket`: the review session of Verify. It verifies the acceptance lock
-  at the version that a member approved, runs `run locked` and `matrix --version <N>`,
-  starts `tamper-reviewer` and `verification-reviewer` in turn, and decides the round with
-  `checks.cjs findings round`, which takes `--suite` only when qory writes a suite result.
-  It pushes the verification and the walkthrough, asks no question, and records
-  `passed` only when every criterion is met, no scenario of the commit has a failed
-  verdict and no finding is blocking. Verify's stage in `process.yaml` runs the workflow
-  after `capture-demos`.
+- `workflow-verify-a-ticket`: the first session of Verify after the demos. It verifies the
+  acceptance lock at the version that a member approved, runs `run locked`, then
+  `run locked --second-run`, which judge the results of the locked checks that qory ran
+  before the session, the second time with the unlisted files beside the checks as on
+  their base commit, and `matrix --version <N>`, which writes the verification with each
+  failed demo scenario in `failed_scenarios`. It pushes the verification and the
+  walkthrough, asks no question, starts no reviewer and records no verdict. With a locked
+  file that differs from the lock, it pushes nothing.
+- `workflow-review-verification`: the review session of Verify, on a read-only copy of the
+  commit. It starts `tamper-reviewer` and `verification-reviewer` in turn, and prints the
+  findings of the round with `checks.cjs findings round`. After it, qory posts the
+  reports, raises one blocking finding for each criterion that is not met or not verified
+  and for each failed scenario of the pushed verification, and sends the verdict: `passed`
+  when no blocking finding of the stage is open, else `changes-requested`. Verify's stage
+  in `process.yaml` runs the two workflows after `capture-demos`.
 - `checking-code`: load it before you review the code of a change, after
   `reviewing-changes` and `judging-findings`. The skill contains what the review reads, the
   area it covers, the steps, what is blocking in that area, and the check list.

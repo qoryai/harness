@@ -1,7 +1,7 @@
 // The rule for the question about a change of a screen that the acceptance criteria plan no demo
 // for, which the questions check runs for each question whose about is an acceptance-criteria
 // output. The question has two options, written by the agent, one of each: "Add AC-N: <criterion>"
-// with a proposal, and "Keep the screen as it is" with none. The words of the Add title after the
+// with a proposal, and "Undo the screen change" with none. The words of the Add title after the
 // id start with Demo:, in quotes or not, as the check of the new criterion. The proposal has two
 // parts with a blank line between them, as the paragraphs of a context: the text of the new
 // criterion, whose check is the Demo: line of the title, then the steps of its demo scenario, as
@@ -19,8 +19,8 @@ const ADD = /^Add AC-[1-9][0-9]*: \S/;
 const DEMO = /^Add AC-[1-9][0-9]*: "?Demo: \S/;
 // The blank line between the two parts of a proposal.
 const PARTS = /\n[ \t]*\n/;
-const KEEP = 'Keep the screen as it is';
-const LABELS = { Add: 'Add AC-N', Keep: KEEP };
+const UNDO = 'Undo the screen change';
+const LABELS = { Add: 'Add AC-N', Undo: UNDO };
 
 module.exports = (lib) => {
   const { isObject, short } = lib;
@@ -28,7 +28,7 @@ module.exports = (lib) => {
   // kindOf returns the kind of the title of an answer, or null.
   function kindOf(title) {
     if (typeof title !== 'string') return null;
-    if (title === KEEP) return 'Keep';
+    if (title === UNDO) return 'Undo';
     return ADD.test(title) ? 'Add' : null;
   }
 
@@ -38,9 +38,9 @@ module.exports = (lib) => {
     if (!options.some((option) => kindOf(option.title))) return finds;
     const count = Array.isArray(question.options) ? question.options.length : 0;
     if (count !== 2) {
-      finds.push(`Give ${who} 2 options: Add AC-N and ${KEEP}.\n${who} has ${count}.`);
+      finds.push(`Give ${who} 2 options: Add AC-N and ${UNDO}.\n${who} has ${count}.`);
     }
-    const kinds = { Add: [], Keep: [] };
+    const kinds = { Add: [], Undo: [] };
     options.forEach((option, place) => {
       const kind = kindOf(option.title);
       if (kind) kinds[kind].push({ option, place });
@@ -68,10 +68,10 @@ module.exports = (lib) => {
         `${add.place + 1} of ${who}.\nThe proposal has no blank line, so it has the ` +
         'criterion alone.');
     }
-    for (const { option, place } of kinds.Keep) {
+    for (const { option, place } of kinds.Undo) {
       if ('proposal' in option) {
-        finds.push(`Remove the proposal of option ${place + 1} of ${who}.\nThe option keeps ` +
-          'the screen, so it proposes no criterion.');
+        finds.push(`Remove the proposal of option ${place + 1} of ${who}.\nThe option undoes ` +
+          'the screen change, so it proposes no criterion.');
       }
     }
     finds.push(...contextFinds(question, who, 'the changed screen file and the missing demo'));

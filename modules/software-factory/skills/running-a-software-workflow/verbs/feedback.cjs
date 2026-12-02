@@ -9,6 +9,7 @@
 //
 // feedback points: prints each point that has not ended, for the steps that build it:
 // "Fix first: <id>: <change>" for a fix with no done row fix:<id> in the newest build ledger,
+// then "Words of <id>: <words>" with the words of its quote that a text of the run quotes,
 // and one JSON group per source and output for the criterion changes, as criterionGroups of
 // lib/amended.cjs returns them: the groups of acceptance-criteria first, then those of
 // demo-scenarios, each oldest source first. Exit 1 when it prints one.
@@ -127,7 +128,8 @@ module.exports = (lib) => {
       !done.has(`fix:${point.id}`));
     const groups = criterionGroups(context, data);
     return print(io, [
-      ...fixes.map((point) => `Fix first: ${point.id}: ${point.change}`),
+      ...fixes.flatMap((point) => [`Fix first: ${point.id}: ${point.change}`,
+        `Words of ${point.id}: ${wordsOf(point.quote)}`]),
       ...groups.map((group) => JSON.stringify(group)),
     ], `Open points: ${fixes.length} to fix; ${plural(groups.length, 'group')} of criterion ` +
       'changes.', fixes.length || groups.length);
@@ -166,8 +168,11 @@ module.exports = (lib) => {
         if (what === 'amended') return options(rest).why || null;
         return Object.hasOwn(VERBS, what || '') && rest.length === 0 ? null : USAGE;
       },
-      run: (io, what, rest) => VERBS[what](io, new Context(artifactFolder(io), 'check', io.home),
-        rest),
+      run: (io, what, rest) => {
+        const context = new Context(artifactFolder(io), 'check', io.home);
+        context.spawn = io.spawn || null;
+        return VERBS[what](io, context, rest);
+      },
     },
   };
 };

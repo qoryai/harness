@@ -1,7 +1,8 @@
 // step and resume: the frame of the ledger of a session's steps. The frame keeps the rows:
-// the pass of each id, the state, the agent starts, the report, the replays, the 101st row
-// and the escalation ledger-full. A skill adds the rest with the member ledger of its
-// workflow-checks.cjs: the type and its schema, the ids, the members that state where a step
+// the pass of each id, the run and the session that started it, the state, the agent starts,
+// the report, the replays, the 101st row and the escalation ledger-full. A skill adds the
+// rest with the member ledger of its workflow-checks.cjs: the type and its schema, which
+// allows the members run and session, the ids, the members that state where a step
 // started and ended, and the checks of edits made outside a step. With no such skill, step and
 // resume exit 3.
 //
@@ -46,6 +47,7 @@ const {
   quote, short, withLock, workItemShow, writeJson,
 } = require('../lib/base.cjs');
 const { Context } = require('../lib/context.cjs');
+const { runId } = require('../lib/run-id.cjs');
 
 // The limits of the rows that the frame keeps.
 const MAX_ROWS = 100;
@@ -79,8 +81,9 @@ const FULL = `Start no new step: the ledger has ${MAX_ROWS} rows, its limit. End
 
 // The mark of a session, which resume writes and the other verbs read. Only the frame reads it,
 // and no push sends it. It stays in the artifact folder after the session, so it contains the
-// id of its session: the run id of qory, QORY_RUN_ID, which every session of a run shares, and
-// the number of the session in the run, QORY_SESSION, 1 for the first.
+// id of its session: the run id of qory, qory.run_id of inputs.json in the harness home, which
+// every session of a run shares, and the number of the session in the run, QORY_SESSION, 1 for
+// the first.
 const MARK = path.join('.reports', 'ledger.json');
 
 const crash = (verb) => `Send this error to the harness maintainers.\nchecks.cjs ${verb} ` +
@@ -211,15 +214,16 @@ function writeText(file, text, verb) {
   }
 }
 
-// sessionOf returns the id of the session, { run, session }: the run id and the number of the
+// sessionOf returns the id of the session, { run, session }: the run id, as runId of
+// lib/run-id.cjs reads it from the harness home, never from QORY_RUN_ID, and the number of the
 // session, from 1 to 999999, that qory sets. It exits 3 without a run id. A run of a qory that
 // sets no QORY_SESSION has one session, so an unset or empty number counts as 1.
 function sessionOf(io) {
   const env = io.env || {};
-  const run = env.QORY_RUN_ID;
-  if (typeof run !== 'string' || !run) {
-    throw new Missing('Run step and resume in a run of qory.\nQORY_RUN_ID is not set, so the ' +
-      'ledger cannot tell one session from the next.');
+  const run = runId(io, 'step and resume');
+  if (run === null) {
+    throw new Missing('Run step and resume in a run of qory.\nThe session is in no run that ' +
+      'qory started, so the ledger cannot tell one session from the next.');
   }
   const number = env.QORY_SESSION === undefined || env.QORY_SESSION === '' ? '1'
     : env.QORY_SESSION;
@@ -261,10 +265,11 @@ function writeMark(root, mark, verb) {
 
 // qory runs `<qory> artifact <action> <type> [<file>]`, or throws the line to run: for a
 // push, resume and the verb again, because the push may have stored the version.
+// io.spawn, when a caller sets it, replaces spawnSync.
 function qory(io, ledger, action, verb, file) {
   const program = io.qory || qoryPath();
   const args = ['artifact', action, ledger.type, ...(file ? [file] : [])];
-  const ran = childProcess.spawnSync(program, args,
+  const ran = (io.spawn || childProcess.spawnSync)(program, args,
     { env: io.env, encoding: 'utf8', timeout: 100000 });
   // The name of the program, not its path, so that the line keeps room for the error.
   const command = `${path.basename(program)} artifact ${action} ${ledger.type}`;
@@ -468,10 +473,12 @@ function beginLocked(io, planIo, root, ledger, { id, workflow, files, notes }) {
       'is unchanged.' };
   }
   const pass = top ? top.pass + 1 : 1;
-  // With --notes, the row keeps the ids of the notes of its pass, sorted, so that a later
-  // session can tell which note is new.
+  // The run and the session of the mark, which readMark compared with sessionOf. With
+  // --notes, the row lists the ids of the notes of its pass, sorted, so that a later session
+  // finds which note is new.
   const row = {
-    id, pass, kind: id.split(':')[0], workflow, inputs: hash, state: 'running',
+    id, pass, kind: id.split(':')[0], workflow, run: mark.run, session: mark.session,
+    inputs: hash, state: 'running',
     ...start.members, ...(notes ? { notes: [...notes].sort() } : {}), attempts: [], replays: 0,
     started_at: now(),
   };

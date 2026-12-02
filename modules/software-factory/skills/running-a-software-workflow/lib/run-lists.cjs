@@ -137,6 +137,13 @@ function qoryOf(env) {
   return last.got;
 }
 
+// homeProblem returns the fix and the cause of an inputs.json of the home that bindHome bound
+// to env that qoryOf cannot read, as lines, or null. It is the one reader of that file: the
+// verbs print its lines for such a file, as runId of core reads it through the registry.
+function homeProblem(env) {
+  return qoryOf(env).problem || null;
+}
+
 // member returns { value, home } for the member name of qory in the inputs.json of env, with
 // home the harness home that bindHome bound to env, { none: true } when the file or the
 // member is not there, or { problem }, the fix and the cause of an inputs.json that qoryOf
@@ -278,5 +285,5 @@ function credentialNames(env, folders = [], pluginHome = null, plugin = null) {
 
 module.exports = {
   FIX, FLOOR, FLOOR_FILE, MAX_INPUTS, NO_HOME, bindHome, boundHome, credentialNames, floorOf,
-  member,
+  homeProblem, member,
 };

@@ -94,13 +94,15 @@ module.exports = (lib) => {
 
   // addressOf returns the App address of the build plan in --inputs or --artifacts, else in
   // the artifact folder, or null when there is no plan or it has no address. The sign-in of
-  // a script is checked against it only then.
+  // a script is checked against it only then. In a run with no --inputs, startOnly stops demo
+  // check before it reads a build plan.
   // shortcut: with no readable build plan or no App address, the sign-in is not compared; the
   // run of demo run still loads only pages of the origin of the app, so replace this with a
   // refusal when a Build session can start with no plan.
   function addressOf(io, given) {
+    const starts = require('../lib/start.cjs')(lib);
+    starts.startOnly(io, given.inputs, 'demo check');
     try {
-      const starts = require('../lib/start.cjs')(lib);
       const start = starts.readStart(io.cwd, given.inputs, io.env);
       return lib.readPlan(starts.planIo(io, given.artifacts, start), { none: true }).address;
     } catch (error) {
@@ -394,7 +396,7 @@ module.exports = (lib) => {
     if (!draft) {
       throw new Missing(`Run demo write ${id}, then run demo run again.\n${shown} does not exist.`);
     }
-    const serve = checks.serveOf(io, given);
+    const serve = checks.serveOf(io, given, 'demo run');
     if (!serve) {
       throw new Missing('Add a serve row with a command to ## Commands of the build plan, then ' +
         `plan the build again.\nThe build plan has no serve command, so ${id} has no app to run.`);

@@ -10,6 +10,7 @@ const {
   CONTROL_ALL, LOCAL, Missing, REFUSED, RUN, isObject, parseJson, sha256, short, withLock,
   writeJson,
 } = require('./base.cjs');
+const { runId } = require('./run-id.cjs');
 
 // The heading of the list in which a report lists the role notes that its agent read.
 const READ_HEADING = 'Role notes read:';
@@ -29,10 +30,11 @@ function safeName(name) {
     !REFUSED.test(name);
 }
 
-// runKey returns the key of the run in the record: QORY_RUN_ID, else the key that begin wrote
-// to .reports/local.json of root, else local, as starts counts under its <run>.
-function runKey(io, root) {
-  const id = io.env && io.env.QORY_RUN_ID;
+// runKey returns the key of the run in the record for verb: the run id, as runId of
+// lib/run-id.cjs reads it from the harness home, never from QORY_RUN_ID, else the key that
+// begin wrote to .reports/local.json of root, else local, as starts counts under its <run>.
+function runKey(io, root, verb) {
+  const id = runId(io, verb);
   if (typeof id === 'string' && RUN.test(id)) return id;
   try {
     const data = JSON.parse(fs.readFileSync(path.join(root, '.reports', 'local.json'), 'utf8'));

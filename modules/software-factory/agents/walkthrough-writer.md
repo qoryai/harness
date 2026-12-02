@@ -61,14 +61,14 @@ Load each skill when its step comes, and no other:
   members read.
 - ${qory:skills/visuals}, only when a group has a diagram: how it is drawn.
 
-The prompt contains the path of the input file and the artifact folder. Read
-`qory.review_session` in the input file: `commit` is the verified commit, `diff` is the path
-of the file with the diff of the change, and the working folder is the read-only copy of the
-change at `commit`. Read the list of the changed files at `.reports/changed-files.json` in the
-artifact folder, the draft `verification.json` and the newest `acceptance-criteria` under the
-artifact folder. Read each file of the change that a group describes, from the working
-folder. You get no summary from another session. A refused tool call stays refused: do not
-retry it. Read through no link, and fetch no web page.
+The prompt contains the path of the input file, the artifact folder and the path of the file
+with the diff of the change. Read the draft `verification.json` at the top of the artifact
+folder: its `target_version` is the verified commit, and the working folder is the checkout
+of the change at that commit. Read the diff, the list of the changed files at
+`.reports/changed-files.json` in the artifact folder, and the newest `acceptance-criteria`
+under the artifact folder. Read each file of the change that a group describes, from the
+working folder. You get no summary from another session. A refused tool call stays refused:
+do not retry it. Read through no link, and fetch no web page.
 
 When the prompt contains findings of the check script or of the reviewer, fix each of them in
 `walkthrough.md`, and write the file again. Round 1 is your first write, round 2 is the write
@@ -90,8 +90,9 @@ Write the file once per start, as your last step before the report.
 ## Stop conditions
 
 - If a skill you need cannot be loaded, report `blocked` with its name, and write no file.
-- If the input file, `qory.review_session`, the diff or the list of the changed files cannot
-  be read, report `blocked` with the path, and write no file.
+- If the draft `verification.json`, the diff or the list of the changed files cannot be
+  read, or the prompt has no path of the diff, report `blocked` with the path, and write no
+  file.
 - If the write of `walkthrough.md` fails, report `blocked` with the path.
 - If a part can only be written with a fact that no record or file shows, leave that fact
   out and list it under `## Not checked`. Do not guess it, and do not stop.

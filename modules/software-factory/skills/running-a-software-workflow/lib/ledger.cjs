@@ -51,14 +51,17 @@ module.exports = (lib) => {
 
   const brief = (commit) => commit.slice(0, 12);
 
-  // A step that fixes a finding of the work item, whose reply qory posts after the session, and
-  // the line of the reply in its report. The reason has 1 to 2,000 characters, as qory reads it.
+  // A step that fixes a finding of the work item, whose reply qory posts after the session, a
+  // step that fixes a point of feedback, whose reply the build report lists, and the line of
+  // the reply in its report. The reason has 1 to 2,000 characters, as qory reads it.
   const FINDING_STEP = /^fix:f[1-9][0-9]{0,8}$/;
+  const POINT_STEP = /^fix:p[1-9][0-9]{0,8}$/;
   const REPLY = /^(?:\*\*)?Reply:(?:\*\*)?[ \t]+(fixed|disputed):[ \t]*(.*)$/;
   const REASON = 2000;
 
   // reply returns the reply of the report of the step id, { kind, reason }, or the finding of a
-  // report that has no line Reply: with a reason, or more than one.
+  // report that has no line Reply: with a reason, or more than one. A point of feedback is what
+  // a person asked for, so the reply of its step is fixed, never disputed.
   // A report of null is a call with no --report, or, when reported, a report that is too long
   // for the ledger, as the other finding of the call shows: the limit is 8,192 bytes, REPORT_BYTES
   // of the ledger verb of running-a-workflow.
@@ -66,14 +69,19 @@ module.exports = (lib) => {
     const found = (report || '').replace(/\r\n?/g, '\n').split('\n')
       .map((line) => REPLY.exec(line.trimEnd())).filter(Boolean);
     const reason = found.length === 1 ? lib.cut(lib.plainText(found[0][2]), REASON) : '';
+    const point = POINT_STEP.test(id);
+    if (reason && point && found[0][1] === 'disputed') {
+      return { finding: `Write Reply: fixed: <reason> in the report of ${id}.\nA person's point ` +
+        'has no dispute.' };
+    }
     if (reason) return { reply: { kind: found[0][1], reason } };
     const none = reported ? 'Shorten the report to at most 8 KB: it is too long for the ledger, ' +
       'so its line Reply: is not read.' : 'Give the call --report.';
     const cause = report === null ? none : (found.length > 1
       ? `The report has ${found.length} lines Reply:.`
       : (found.length ? 'The line Reply: has no reason.' : 'The report has no line Reply:.'));
-    return { finding: 'Add one line Reply: fixed: <what changed> or Reply: disputed: <why> to ' +
-      `the report of ${id}.\n${cause}` };
+    return { finding: `Add one line Reply: fixed: <what changed> ${point ? ''
+      : 'or Reply: disputed: <why> '}to the report of ${id}.\n${cause}` };
   }
   const starts = require('./start.cjs')(lib);
 
@@ -208,10 +216,11 @@ module.exports = (lib) => {
   }
 
   // lockSha returns { sha, problems } of the lock of text: the SHA-256 of its content with no
-  // commit, no `/criteria/sha256`, and no `criterion_sha256` and no `command` of a check (the
-  // members that `lock` fills from the criteria and the build plan), and with the sha256 of
-  // each listed file from the working folder, so that it is the same before and after freeze
-  // and lock, and the findings of a text or a file with no hash.
+  // commit, no build_plan and no step_manifest, which lock sets, no `/criteria/sha256`, and no
+  // `criterion_sha256` and no `command` of a check (the members that `lock` fills from the
+  // criteria and the build plan), and with the sha256 of each listed file from the working
+  // folder, so that it is the same before and after freeze and lock, and the findings of a text
+  // or a file with no hash.
   function lockSha(io, text) {
     const { lockType, fill } = lib.lockReader;
     let data;
@@ -224,6 +233,8 @@ module.exports = (lib) => {
     const { problems } = fill(io, lockType(io), data, 'step end', 'end the step again');
     if (isObject(data)) {
       delete data.commit;
+      delete data.build_plan;
+      delete data.step_manifest;
       if (isObject(data.criteria)) delete data.criteria[lib.CRITERIA_HASHES];
       if (Array.isArray(data.checks)) {
         for (const check of data.checks.filter(isObject)) {
@@ -277,7 +288,8 @@ module.exports = (lib) => {
 
   // finish returns the commit and the reply of a done row, or the findings of edits outside the
   // step, of a list `Left out:` that leftOut cannot read, of a file its reviewer did not pass, of
-  // a missing flag, and of a fix of a finding with no reply. A failed row gets none of them.
+  // a missing flag, of a fix of a finding or of a point with no reply, and of a fix of a point
+  // with the reply disputed. A failed row gets none of them.
   function finish(io, { ledger, place, state, report, reported, root, values }) {
     if (state === 'failed') return { findings: [], members: {} };
     const row = ledger.steps[place];
@@ -286,7 +298,8 @@ module.exports = (lib) => {
     const { problems } = typeof report === 'string' ? lib.leftOut(report) : { problems: [] };
     if (problems.length) findings.push(['Fix the list Left out: of your report.', ...problems]
       .join('\n'));
-    const answer = FINDING_STEP.test(row.id) ? reply(row.id, report ?? null, reported) : {};
+    const answer = FINDING_STEP.test(row.id) || POINT_STEP.test(row.id)
+      ? reply(row.id, report ?? null, reported) : {};
     if (answer.finding) findings.push(answer.finding);
     const files = changed(io);
     if (files.length) {
@@ -447,7 +460,7 @@ module.exports = (lib) => {
     type: TYPE,
     file: `${TYPE}.json`,
     id: ID,
-    ids: 'plan, checks, deliverable:d-1 or fix:f1',
+    ids: 'plan, checks, deliverable:d-1, fix:f1 or fix:p1',
     check: (data) => schema.errors(LOADED, data, `${TYPE}.json`),
     flags: {
       '--script-sha256': {
@@ -472,7 +485,9 @@ module.exports = (lib) => {
     point,
     // The build plan of the point: from the folder of --artifacts, or of qory.start_artifacts
     // in the inputs.json of --inputs, as lib/start.cjs reads it.
-    pin: (io, { inputs, artifacts }) =>
-      starts.planIo(io, artifacts, starts.readStart(io.cwd, inputs, io.env)),
+    pin: (io, { inputs, artifacts }) => {
+      starts.startOnly(io, inputs, 'step begin');
+      return starts.planIo(io, artifacts, starts.readStart(io.cwd, inputs, io.env));
+    },
   };
 };

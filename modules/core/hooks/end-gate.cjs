@@ -8,8 +8,9 @@
 // folder up, up to the folder with .git or /. So a session in a subfolder of the checkout
 // checks the checkout's folder. Claude Code sets CLAUDE_PROJECT_DIR to the project folder,
 // and Gemini CLI to the session's working folder, which can be a subfolder of the checkout,
-// so the walk starts there too. checks.cjs end checks nothing when QORY_RUN_ID is not
-// set, so a /tmp/qory-artifacts left from an earlier run never stops a session outside a run.
+// so the walk starts there too. checks.cjs end checks nothing outside a run, when the
+// harness home has no inputs.json, so a /tmp/qory-artifacts left from an earlier run never
+// stops a session outside a run.
 //
 // The adapter lies at <home>/hooks/, where <home> is the composed harness, QORY_HARNESS_HOME.
 // checks.cjs lies at <home>/modules/core/skills/running-a-workflow/checks.cjs.

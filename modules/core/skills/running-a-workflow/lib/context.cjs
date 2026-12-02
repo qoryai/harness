@@ -38,6 +38,8 @@ class Context {
     // gives, or null: extensions reads them.
     this.workingFolder = null;
     this.inputs = null;
+    // The io.spawn of the call, which replaces spawnSync for the calls of qory, or null.
+    this.spawn = null;
     // The folder of the read-only clone of the pushed work, the value of push --clone, or null.
     this.clone = null;
     // The environment of the check, from which a check of a type reads the key shapes.

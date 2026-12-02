@@ -19,6 +19,7 @@ const test = require('node:test');
 const MODULES = path.join(__dirname, '../modules');
 const { main } = require(path.join(MODULES, 'core/skills/running-a-workflow/checks.cjs'));
 const { watch } = require('./first-line.js');
+const composed = require('./composed-home.js');
 const SKILL = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
 const proofComments = require(path.join(SKILL, 'lib/proof-comments.cjs'));
 
@@ -28,6 +29,8 @@ if (process.env.PROOF_TEST_PYTHON) proofComments.TOOLS.python = process.env.PROO
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'proof-comments-test-')));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const ENV = { PATH: process.env.PATH, HOME: tmp, LC_ALL: 'C' };
+// OUTSIDE is the plugin folder of a harness home with no inputs.json, a session outside a run.
+const OUTSIDE = composed.compose(path.join(tmp, 'outside-home'));
 
 // The versions of the interpreters, or null when one is missing.
 function version(program, args) {
@@ -102,7 +105,7 @@ function prove(run) {
   const status = main(['prove', '--inputs', run.inputs], {
     out: { write: (chunk) => { out += chunk; } },
     err: { write: (chunk) => { err += chunk; } },
-    plugin: path.join(MODULES, 'core'),
+    plugin: OUTSIDE,
     cwd: run.dir,
     env: ENV,
     home: tmp,
