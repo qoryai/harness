@@ -738,8 +738,11 @@ function lockSetup({ root, env, script = process.argv[1], plugin, artifacts, unt
   const { loadRegistry } = require(path.join(dir, 'lib', 'registry.cjs'));
   const { pluginFolder } = require(path.join(dir, 'lib', 'plugin.cjs'));
   const { lockType, readLock } = require(path.join(dir, 'verbs', 'lock.cjs')).lockReader;
+  // homeless: a hook in no harness home binds nothing, so it reads the lock as outside a run
+  // (runId of lib/run-id.cjs).
   const io = { artifacts: artifacts || base.ARTIFACTS, cwd: root, home: env.HOME, env,
-    plugin: plugin || pluginFolder(path.join(dir, 'checks.cjs')), until, now, spawn };
+    plugin: plugin || pluginFolder(path.join(dir, 'checks.cjs')), until, now, spawn,
+    homeless: 'outside' };
   let registry = null;
   io.registry = () => {
     if (!registry) registry = loadRegistry(io.plugin);
@@ -753,8 +756,9 @@ function lockSetup({ root, env, script = process.argv[1], plugin, artifacts, unt
 // the lock, and checks lists each file as { ...record, file }, with the record that
 // `lock.files` of the type of the lock lists for the file, or none. It returns { files: [] }
 // when no type of the registry has a lock, or no version of it counts, and { type, problem }
-// when the lock of type cannot be read, with fix when the run of the harness home cannot be
-// read. It reads the lock with checks.cjs's reader: in a run, it pulls the lock.
+// when the lock of type cannot be read, with fix when inputs.json of the harness home cannot be
+// read. It reads the lock with checks.cjs's reader: in a run, it pulls the lock; a hook in no
+// harness home reads it as outside a run.
 function lockedFiles(args) {
   const { root } = args;
   const { base, io, lockType, readLock } = lockSetup(args);
@@ -784,10 +788,6 @@ function lockedFiles(args) {
     if (error.fault === 'inputs') {
       return { type: def.type, fix: 'Restore $QORY_HARNESS_HOME/inputs.json',
         problem: error.more.join('\n') };
-    }
-    if (error.fault === 'home') {
-      return { type: def.type, fix: 'Start the session with qory',
-        problem: 'The tool guard is in no harness home that qory composed.' };
     }
     return { type: def.type, problem: error.message };
   }

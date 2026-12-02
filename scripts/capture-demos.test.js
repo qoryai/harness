@@ -616,12 +616,13 @@ test('preflight: the points of two failed calls are all removed by a call that p
 test('film, preflight and demo run in a run read the build plan of qory.start_artifacts only', () => {
   const ffmpeg = sized(100);
   const here = checkout([script('scenario-1')]);
-  // The session starts from the home of a run, whose inputs.json has a run ID and no start
-  // artifacts; a QORY_RUN_ID alone makes no run.
+  // The session starts from the home of a run, whose inputs.json has a run ID and the folder
+  // of the start artifacts; a QORY_RUN_ID alone makes no run.
   const outside = { ...here.deps, env: { ...process.env, QORY_RUN_ID: 'run-1' },
     preflight: { ...here.deps.preflight, runner: FAKE_RUNNER, ffmpegs: [ffmpeg.file],
       filmLimit: MIB } };
-  here.deps = { ...outside, env: { ...process.env }, plugin: composed.runHome(next('home')) };
+  here.deps = { ...outside, env: { ...process.env },
+    plugin: composed.runHome(next('home'), { start_artifacts: here.plan }) };
   fs.mkdirSync(path.join(here.root, '.demo'));
   fs.writeFileSync(path.join(here.root, '.demo', 'scenario-1.json'),
     JSON.stringify(script('scenario-1')));
@@ -652,8 +653,9 @@ test('film, preflight and demo run in a run read the build plan of qory.start_ar
     'utf8')).artifacts);
   fs.writeFileSync(path.join(here.root, 'index.json'), JSON.stringify(index));
   const empty = inputsOf(here, '');
+  const person = { ...here.deps, plugin: composed.runHome(next('home')) };
   for (const verb of verbs) {
-    const done = call([...verb, '--inputs', empty], here.deps);
+    const done = call([...verb, '--inputs', empty], person);
     assert.doesNotMatch(done.out, /the build plan is missing|^Give --inputs/m, verb[0]);
     if (verb[0] === 'film') assert.equal(done.status, 0, done.out);
   }

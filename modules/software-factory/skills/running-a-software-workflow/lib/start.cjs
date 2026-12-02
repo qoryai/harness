@@ -81,10 +81,12 @@ module.exports = (lib) => {
   const homeFault = (verb, why) => new Missing('Restore $QORY_HARNESS_HOME/inputs.json as qory ' +
     `wrote it, then ${verb} again.`, [`${why}, so the start of the run is unknown.`]);
 
-  // readStart returns { commits, artifacts, review, track } of the file inputs, the path of
-  // --inputs from the folder cwd, or of none when inputs is undefined. commits is the list
-  // start_commits, each { path, commit }, without the entries of read targets, read_only
+  // readStart returns { commits, artifacts, review, track, branched } of the file inputs, the
+  // path of --inputs from the folder cwd, or of none when inputs is undefined. commits is the
+  // list start_commits, each { path, commit }, without the entries of read targets, read_only
   // true: no verb commits there, so a folder of a read target is no checkout of the run.
+  // branched is true when start_commits lists an entry, a read target too, so that a list of
+  // read targets only is no run with no work branch (baseOf).
   // artifacts is start_artifacts, null when it is "": the run has no store, as in a person's
   // run. review is the member that makes the session a review session, review_session or
   // step_results, as reviewOf returns it, else null. All three are null without inputs. track
@@ -128,33 +130,36 @@ module.exports = (lib) => {
     }).filter((entry) => !entry.read).map(({ path: where, commit }) => ({ path: where, commit }));
     let review = qory.step_results === undefined ? null : 'step_results';
     if (extensions.isMap(qory.review_session)) review = 'review_session';
-    if (qory.start_artifacts === '') return { commits, artifacts: null, review, track };
+    const branched = qory.start_commits.length > 0;
+    if (qory.start_artifacts === '') {
+      return { commits, artifacts: null, review, track, branched };
+    }
     if (typeof qory.start_artifacts !== 'string' || !path.isAbsolute(qory.start_artifacts)) {
       throw fault('qory.start_artifacts in inputs.json is not an absolute path');
     }
-    return { commits, artifacts: qory.start_artifacts, review, track };
+    return { commits, artifacts: qory.start_artifacts, review, track, branched };
   }
 
-  // startOnly throws Missing for verb in a run, whose inputs.json in the harness home has
-  // qory.run_id (runId), with no --inputs, the undefined inputs: the build plan would come from
-  // the artifact folder of the session, which a member of the run can write, so a verb that
-  // runs a command of the build plan, or types a secret, reads the folder of
-  // qory.start_artifacts. A start_artifacts of "" (start.artifacts null) is a run with no store,
-  // such as a person's run, which reads the artifact folder of the session; a folder with no
-  // build plan stops where the verb reads the plan. The home copy decides that: a file of
-  // --inputs with "" stops too when the home copy names a folder, as a member of the run could
-  // write that file to read the plan of the session.
+  // startOnly throws Missing for verb in a run with a store, whose inputs.json in the harness
+  // home has qory.run_id (runId) and a qory.start_artifacts other than "": with no --inputs,
+  // the undefined inputs, the build plan would come from the artifact folder of the session,
+  // which a member of the run can write, so a verb that runs a command of the build plan, or
+  // types a secret, reads the folder of qory.start_artifacts; and a file of --inputs whose
+  // start_artifacts is "" stops too, as a member could write such a file to read the plan of
+  // the session. A home copy with "" is a run with no store, such as a person's run: the plan
+  // comes from the artifact folder of the session with --inputs or without it, so nothing
+  // stops, as outside a run. A folder with no build plan stops where the verb reads the plan.
   function startOnly(io, inputs, verb) {
     if (!runId(io, verb)) return;
+    const home = homeQory(io, verb);
+    if (home && home.start_artifacts === '') return;
     const fix = 'Give --inputs $QORY_HARNESS_HOME/inputs.json to read the build plan the run ' +
       'started with.';
     if (inputs === undefined) {
       throw new Missing(fix, ['In a run, the build plan comes from qory.start_artifacts only, ' +
         'so no other folder counts.']);
     }
-    const home = homeQory(io, verb);
-    const stored = home && typeof home.start_artifacts === 'string' && home.start_artifacts;
-    if (stored && readStart(io.cwd, inputs, io.env).artifacts === null) {
+    if (readStart(io.cwd, inputs, io.env).artifacts === null) {
       throw new Missing(fix, [`qory.start_artifacts in ${where(path.resolve(io.cwd, inputs),
         io.env)} is empty, and the run started with a build plan.`]);
     }
@@ -188,7 +193,8 @@ module.exports = (lib) => {
   // baseOf returns the full id of the base of verb in the checkout work, a git.checkout, or
   // null for none: the commit of the entry of start.commits for the checkout, else the commit
   // of given, the --base argument, which is undefined without --base. An empty start.commits,
-  // a run with no work branch, counts as none. HEAD descends from it.
+  // a run with no work branch, counts as none; a list of read targets only, start.branched,
+  // lists no checkout. HEAD descends from it.
   // given counts only as a full id that git.resolve finds as that commit, as in a start
   // commit: a ref, such as a tag named like the start of an id, never takes its place.
   function baseOf(io, verb, work, given, start) {
@@ -196,7 +202,7 @@ module.exports = (lib) => {
     const show = (text) => quote(secrets.shown(text, values));
     const descends = (commit) => Boolean(commit && work.commit) && git.git(work.top,
       ['merge-base', '--is-ancestor', commit, work.commit], { env: io.env }).status === 0;
-    if (start.commits && start.commits.length) {
+    if (start.commits && (start.commits.length || start.branched)) {
       const top = real(work.top);
       const entries = start.commits.filter((one) => real(one.path) === top);
       if (!entries.length) {

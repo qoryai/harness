@@ -16,7 +16,8 @@ const MAX_INPUTS = 16 * 1024 * 1024;
 // runId returns qory.run_id of inputs.json in the harness home of io.plugin, as pluginHome
 // finds it, or null when the home has no inputs.json: only then does the session run outside
 // a run. With no home it throws Missing: a checks.cjs in no home is no proof of a session
-// outside a run. An inputs.json that is a link, no regular file, larger than MAX_INPUTS, no
+// outside a run. The tool guard sets io.homeless to 'outside': a hook in no home binds
+// nothing, so it reads the lock as outside a run. An inputs.json that is a link, no regular file, larger than MAX_INPUTS, no
 // JSON object, or has no qory.run_id of at least one character throws Missing too, because
 // qory writes run_id whenever it writes the file. verb is the command that the lines name.
 // QORY_RUN_ID counts for nothing: an agent can set it on its command. Each Missing has fault,
@@ -25,6 +26,7 @@ const MAX_INPUTS = 16 * 1024 * 1024;
 function runId(io, verb) {
   const home = io && io.plugin ? pluginHome(io.plugin) : null;
   if (home === null) {
+    if (io && io.homeless === 'outside') return null;
     throw Object.assign(new Missing(`Run ${verb} in a session that qory launched: this ` +
       'checks.cjs is in no harness home.'), { fault: 'home' });
   }

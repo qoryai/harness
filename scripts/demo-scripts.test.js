@@ -146,7 +146,7 @@ test('demo check in a run reads the App address of the build plan only with --in
   // plan in the artifact folder of the session, which a member of the run can write.
   const root = artifacts(SCENARIOS, ['scenario-2']);
   const home = fs.mkdtempSync(path.join(tmp, 'run-home-'));
-  const plugin = homes.runHome(home);
+  const plugin = homes.runHome(home, { start_artifacts: root });
   const got = call(root, ['demo', 'check'], plugin);
   assert.equal(got.status, 3, got.out);
   assert.deepEqual(got.lines.slice(0, 2), ['Give --inputs $QORY_HARNESS_HOME/inputs.json to ' +
@@ -214,7 +214,9 @@ test('a stack without browser-screens: Shape writes no scenarios and Build passe
   });
 
 test('a stack with browser-screens: Shape still writes demo scenarios', () => {
-  const got = shape(CORE);
+  // The plugin of a home outside a run: demo check reads the build plan for a scenario, and a
+  // checks.cjs in no home is no proof of a session outside a run.
+  const got = shape(OUTSIDE);
   assert.deepEqual(got.line,
     ['The stack has a surface module: Shape writes demo scenarios.']);
   assert.equal(got.follows, true);

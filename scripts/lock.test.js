@@ -291,10 +291,13 @@ function call(deps, argv) {
 }
 
 // lock writes draft to the artifact folder root and runs lock on it in the working folder work.
+// In a run, lock gets --inputs with the inputs.json of the harness home, as the skill gives it.
 function lock(root, work, draft, qory = fakeQory()) {
   const file = path.join(root, 'acceptance-lock.json');
   writeJson(file, draft);
-  const result = call({ cwd: work, artifacts: [root], env: qory.env }, ['lock', file]);
+  const home = qory.env.QORY_HARNESS_HOME && path.join(qory.env.QORY_HARNESS_HOME, 'inputs.json');
+  const inputs = home && fs.existsSync(home) ? ['--inputs', home] : [];
+  const result = call({ cwd: work, artifacts: [root], env: qory.env }, ['lock', file, ...inputs]);
   return { ...result, file, calls: qory.calls() };
 }
 

@@ -159,11 +159,13 @@ function commit(w, file, text) {
 
 // enterRun writes the inputs.json of the run run into the harness home of plugin, when plugin
 // is in one, as qory writes it before a session: the checks take the run id from its
-// qory.run_id.
+// qory.run_id. Its start_artifacts is "", a run with no store, so step begin reads the build
+// plan of the artifact folder of the session, with --inputs or without it.
 function enterRun(plugin, run) {
   const home = pluginHome(plugin);
   if (!home) return;
-  fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: { run_id: run } }));
+  fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: { run_id: run,
+    start_artifacts: '' } }));
 }
 
 // session returns a call of the checks script from cwd, in a new run of qory, which has a new
