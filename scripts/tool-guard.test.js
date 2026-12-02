@@ -6348,6 +6348,18 @@ test('the checks script runs each verb of Verify in a review session', () => {
   }
 });
 
+// review-changes runs feedback points, and built with the path of the input file, which may
+// lie in the harness home.
+test('the checks script runs feedback points and built of review-changes in a review session',
+  () => {
+  const review = sessionSetup();
+  const inHome = path.join(review.home, 'in', 'inputs.json');
+  assert.equal(review.call(bashAs(`node ${SESSION_CHECKS} feedback points`)), null);
+  assert.equal(review.call(bashAs(`node ${SESSION_CHECKS} built --inputs ${inHome}`)), null);
+  // A verb that no review session runs, with the same path, is denied.
+  assert.ok(review.call(bashAs(`node ${SESSION_CHECKS} demo check --inputs ${inHome}`)));
+});
+
 test('a session with a review key writes nothing below a harness home outside the checkout',
   () => {
   const review = sessionSetup();

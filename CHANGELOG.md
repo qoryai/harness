@@ -8,6 +8,20 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- With `checks.cjs built --inputs <inputs>`, a verb of `running-a-software-workflow`, the
+  review session of Build checks whether the last session of `implement-changes` in the run
+  built nothing: a failed row, no done row except `plan`, and a first row whose base is the commit
+  of the review. It reads the rows of `.reports/build-ledger.json` whose `run` is this run,
+  of the highest `session` below `QORY_SESSION`. It then runs `qory run verdict
+  changes-requested --points` with one `run_again` point, such as "Nothing was built: the
+  fix of the feedback "<words>" needs a change to the build plan, which the run made for the
+  next round.", and exits 1. `review-changes` runs it before the ledger check in a run, and
+  with exit 1 starts no reviewer. The tool guard lets a review session run `built` with the
+  path of the input file. A row with no `run` or `session` counts for none.
+- `review-changes` ends with changes requested and the line "<k> of <n> points of feedback
+  are not built: p1, "<words>"." while a `fix` point of the newest feedback has no done row
+  `fix:p<N>`, after the cases of the ledger check. `feedback points` prints the line "Words
+  of <id>: <words>" after each line "Fix first:", for that line.
 - Build's stage in the `process.yaml` of `software-factory` lists the workflow
   `triage-review` first, as the one entry of a loop of 1 round. The entry has
   `when: {feedback: new}` and the loop has `unless: {track: fast-track}`, because an item of

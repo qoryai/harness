@@ -443,9 +443,12 @@ thirty-two agents and the settings for a run of those workflows:
   3 rounds of `implement-changes` and `review-changes`, which Apiary runs: `passed` leaves
   the loop, `changes-requested` runs `implement-changes` again. qory runs the full suite
   on the pushed commit after the session before it, and writes `qory.review_session`. With
-  no build plan, the session ends with a `run_again` point. While a planned change is not
-  built, the build stopped at a step that did not finish, or a locked file differs from the
-  acceptance lock, it ends with `qory run verdict changes-requested`. Otherwise it starts
+  no build plan, the session ends with a `run_again` point. When the last session of
+  `implement-changes` built nothing, `checks.cjs built` records `changes-requested` with one
+  point with the reason, and the session starts no reviewer. While a planned change or a point
+  of feedback is not built, the build stopped at a step that did not finish, or a locked
+  file differs from the acceptance lock, it ends with `qory run verdict changes-requested`.
+  Otherwise it starts
   each member of the group role `reviewers` that `checks.cjs panel` starts for the paths of
   the change, in turn: `code-reviewer`, `test-reviewer` and `acceptance-reviewer` for every
   change, and the others for a change in their paths, or that have an open finding of the
