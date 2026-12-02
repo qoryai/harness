@@ -18,7 +18,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const git = require('./git.cjs');
+const repositorySettings = require('./repository-settings.cjs');
 const secrets = require('./secrets.cjs');
+
+// The key of qory.yaml, below harness.extensions.software-factory, that picks the module whose
+// row a name runs when two modules offer it, and the forms of a name and of a module in it.
+const PICKS = 'change_commands';
+const NAME = /^[a-z][a-z0-9-]{0,39}$/;
+const MODULE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 
 // The roles whose agents run the verb, each with the agent of the stack software, which a
 // roles.json without the role leaves in place.
@@ -56,11 +63,50 @@ module.exports = (lib) => {
   const twoModules = (a, b, name) => fit(`${a} and ${b}`, (both) =>
     `Report to a member: ${both} both offer command ${name}.`);
 
-  // rowFor returns the rows of name for files, the paths of the checkout: { found } with the
-  // { module, row } of the one module that offers it, the first row of the module whose when
-  // applies, or { offered } with the names that the modules offer for files when no module
-  // offers name, or { modules } with the names of the modules when two or more offer it.
-  function rowFor(modules, files, name) {
+  // picksOf returns the object change_commands of settings, the object software-factory, as a
+  // Map of each name to the module that qory.yaml picks for it, or throws a Missing with the
+  // fix of a value in another form. The schema lists the key with any names, so the names and
+  // the modules are checked here.
+  function picksOf(settings) {
+    const value = settings && settings[PICKS];
+    const out = new Map();
+    if (value === undefined) return out;
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+      throw new Missing(`Write ${PICKS} in qory.yaml as a map of command names to modules.`,
+        ['Such as add: example-repo.']);
+    }
+    for (const [name, module] of Object.entries(value)) {
+      if (!NAME.test(name) || typeof module !== 'string' || !MODULE.test(module)) {
+        throw new Missing(fit(name, (shown) => `Write ${PICKS}.${shown} in qory.yaml as the ` +
+          'name of a module.'), ['The name of a command is lower-case letters, digits and -, ' +
+          'such as add, and its value is the name of a module, such as example-repo.']);
+      }
+      out.set(name, module);
+    }
+    return out;
+  }
+
+  // pickedRows returns the Map of picksOf for the guard, from the harness report of the
+  // checkout of top, or an empty Map when it cannot be read: the verb reports such a fault.
+  function pickedRows(top, env) {
+    try {
+      const got = repositorySettings.read({ top, env });
+      return got.problem ? new Map() : picksOf(got.settings);
+    } catch {
+      return new Map();
+    }
+  }
+
+  // setting returns the words of the pick of name in qory.yaml.
+  const setting = (name) => `${PICKS}.${name} in qory.yaml`;
+
+  // rowFor returns the rows of name for files, the paths of the checkout, with picks, the Map
+  // of picksOf: { found } with the { module, row } of the module that qory.yaml picks for name,
+  // or of the one module that offers it, the first row of the module whose when applies;
+  // { offered } with the names that the modules offer for files when no module offers name;
+  // { modules } with the names of the modules when two or more offer it and qory.yaml picks
+  // none; or { problem, more } when the pick of name is a module that offers no such row.
+  function rowFor(modules, files, name, picks = new Map()) {
     const matching = [];
     const offered = new Set();
     for (const { name: module, rows } of modules) {
@@ -68,6 +114,15 @@ module.exports = (lib) => {
       for (const row of fits) offered.add(row.name);
       const row = fits.find((one) => one.name === name);
       if (row) matching.push({ module, row });
+    }
+    const pick = picks.get(name);
+    if (pick !== undefined) {
+      const picked = matching.find((one) => one.module === pick);
+      if (picked) return { found: picked };
+      const more = [`${cut(pick, 40)} offers no command ${name} for this checkout.`];
+      if (!matching.length) return { problem: `Remove ${PICKS}.${name} from qory.yaml.`, more };
+      const all = matching.map((one) => one.module).join(' or ');
+      return { problem: fit(all, (shown) => `Set ${setting(name)} to ${shown}.`), more };
     }
     if (matching.length === 1) return { found: matching[0] };
     if (matching.length > 1) return { modules: matching.map((one) => one.module) };
@@ -235,18 +290,27 @@ module.exports = (lib) => {
       return `${cut(error.message.split('\n')[0], LINE)}\nThe guard reads the change ` +
         'commands of the modules from that file. ';
     }
-    const rows = modules.flatMap((one) => one.rows);
+    const rows = modules.flatMap(({ name: module, rows: list }) =>
+      list.map((row) => ({ module, row })));
     if (!rows.length) return null;
     const calls = words();
-    for (const row of rows) {
-      if (calls.some((list) => runsRow(list, row))) {
-        return fit(row.command, (shown) => `Run checks.cjs command ${row.name} in place of ` +
-          `${shown}.\nOnly that verb runs the change commands of the modules. `);
-      }
+    // The guard denies the rows of every module, and names the row that the verb runs for a
+    // name that qory.yaml picks a module for, as the verb reads the same pick.
+    let picks = null;
+    for (const { row } of rows) {
+      if (!calls.some((list) => runsRow(list, row))) continue;
+      picks = picks || pickedRows(io().cwd, io().env);
+      const picked = picks.has(row.name) && rows.find((one) => one.row.name === row.name &&
+        one.module === picks.get(row.name));
+      const runs = picked && picked.row.command !== row.command
+        ? `For this repository, it runs ${cut(picked.row.command, 80)}, the row of ` +
+          `${cut(picked.module, 40)}. ` : '';
+      return fit(row.command, (shown) => `Run checks.cjs command ${row.name} in place of ` +
+        `${shown}.\n${runs}Only that verb runs the change commands of the modules. `);
     }
     return null;
   }
 
   return { changeRows, rowFor, argumentProblem, snapshot, changedPaths, outsideFinding,
-    twoModules, changeRefused: refused };
+    twoModules, picksOf, changeRefused: refused };
 };

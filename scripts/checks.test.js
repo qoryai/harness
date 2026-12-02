@@ -867,7 +867,7 @@ test('proposal: a harness report with changes in another form is refused', () =>
   for (const [changes, pattern] of [
     // The shape of each key is the check of lib/repository-settings.cjs, with its texts.
     ['a list', /^Write harness\.extensions\.software-factory in qory\.yaml as a map\. It is text\.$/],
-    [{ add_kinds: ['a picture'] }, /^Remove the key "add_kinds" from harness\.extensions\.software-factory in qory\.yaml\. The schema has no such key\. Its keys are remove_kinds, remove_sensitive_areas, add_sensitive_areas, check_commands, command_limits_minutes\.$/],
+    [{ add_kinds: ['a picture'] }, /^Remove the key "add_kinds" from harness\.extensions\.software-factory in qory\.yaml\. The schema has no such key\. Its keys are remove_kinds, remove_sensitive_areas, add_sensitive_areas, check_commands, change_commands, command_limits_minutes\.$/],
     [{ remove_kinds: 'a comment' }, /^Write remove_kinds in qory\.yaml as a list\. It is text\.$/],
     [{ remove_kinds: null }, /^Write remove_kinds in qory\.yaml as a list\. It is null\.$/],
     [{ remove_sensitive_areas: null }, /^Write remove_sensitive_areas in qory\.yaml as a list\. It is null\.$/],
@@ -6726,10 +6726,12 @@ function changeCheckout(more = {}) {
 }
 
 // changeCall runs checks.cjs command with argv in checkout, in a walled run unless walled is
-// false, and returns the result of call.
-function changeCall(plugin, checkout, argv, { walled = true, env = {} } = {}) {
+// false, with settings as the object software-factory of inputs.json, and returns the result
+// of call.
+function changeCall(plugin, checkout, argv, { walled = true, env = {}, settings } = {}) {
   const inputs = path.join(tmp, `change-inputs-${++folders}.json`);
-  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {} } }));
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: settings === undefined
+    ? {} : { 'software-factory': settings } } }));
   const artifacts = path.join(tmp, `change-artifacts-${++folders}`);
   fs.mkdirSync(artifacts);
   const got = call({ cwd: checkout, plugin, artifacts: [artifacts], walled: () => walled,
@@ -6790,6 +6792,47 @@ test('command: a change outside the writes of the row is red, with the path in t
   fs.writeFileSync(path.join(dirty, 'notes.txt'), 'edited by the developer');
   fs.writeFileSync(path.join(dirty, 'draft.txt'), 'new file of the step');
   assert.equal(changeCall(plugin, dirty, ['add', 'left-pad']).status, 0);
+});
+
+test('command: change_commands in qory.yaml picks the row of a name that two modules offer', () => {
+  // A technology module lists a generic add; the module of the repository adds another, with
+  // an option of the project and other writes.
+  const repoAdd = fakeRow('add', { command: `${process.execPath} ${FAKE_TOOL} echo --filter`,
+    arguments: { pattern: '.+', max: 1 }, writes: ['manifest.json'] });
+  const plugin = changeModules({ fake: FAKE_ROWS, 'example-repo': [repoAdd] });
+  const checkout = changeCheckout({ '.gitignore': 'deps/\n' });
+  // With no pick, the verb stops and asks a member.
+  const none = changeCall(plugin, checkout, ['add', 'x']);
+  assert.equal(none.status, 3, none.out);
+  assert.match(none.findings[0], /^Report to a member: example-repo and fake both offer/);
+  // The pick runs the row of the picked module.
+  const picked = changeCall(plugin, checkout, ['add', 'x'],
+    { settings: { change_commands: { add: 'example-repo' } } });
+  assert.equal(picked.status, 0, picked.out);
+  assert.equal(picked.lines.at(-1), 'Ran command add of example-repo: green, 1 path changed.');
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(checkout, 'manifest.json'), 'utf8'))
+    .args, ['--filter', 'x']);
+  const generic = changeCall(plugin, checkout, ['add', 'x'],
+    { settings: { change_commands: { add: 'fake' } } });
+  assert.equal(generic.status, 0, generic.out);
+  assert.equal(generic.lines.at(-1), 'Ran command add of fake: green, 2 paths changed.');
+  // A pick of a module with no such row stops with the fix of the pick.
+  const wrong = changeCall(plugin, checkout, ['add', 'x'],
+    { settings: { change_commands: { add: 'absent' } } });
+  assert.equal(wrong.status, 3, wrong.out);
+  assert.equal(wrong.findings[0], 'Set change_commands.add in qory.yaml to example-repo or fake. ' +
+    'absent offers no command add for this checkout.');
+  const only = changeCall(changeModules({ fake: FAKE_ROWS }), checkout, ['generate'],
+    { settings: { change_commands: { generate: 'fake' } } });
+  assert.equal(only.status, 3, only.out);
+  assert.equal(only.findings[0], 'Remove change_commands.generate from qory.yaml. ' +
+    'fake offers no command generate for this checkout.');
+  // A pick in another form.
+  const bad = changeCall(plugin, checkout, ['add', 'x'],
+    { settings: { change_commands: { add: ['fake'] } } });
+  assert.equal(bad.status, 3, bad.out);
+  assert.match(bad.findings[0],
+    /^Write change_commands\.add in qory\.yaml as the name of a module\./);
 });
 
 test('command: a generated file outside the writes, in a new folder, is a change to undo', () => {
@@ -6953,7 +6996,9 @@ test('command: arguments, names and rows that the verb does not take', () => {
   const both = changeCall(two, checkout, ['add', 'x']);
   assert.equal(both.status, 3, both.out);
   assert.equal(both.findings[0], 'Report to a member: fake and other both offer command add. ' +
-    'Compose one module that offers it for this checkout.');
+    'Compose one module that offers it for this checkout, or set change_commands.add in ' +
+    'qory.yaml to one of them.');
+  assert.doesNotMatch(both.out, /Checked nothing/);
   // A file in another form exits 3 with the fix of the schema.
   for (const [rows, line] of [
     ['[', /^Write change-commands\.json as valid JSON\./],
@@ -12473,7 +12518,7 @@ test('check and end: every finding of the extensions is reported, each with its 
     'Write name of area 1 of add_sensitive_areas in qory.yaml as text of at least 1 character.',
     '  It has 0 characters.',
     'Remove the key "other" from harness.extensions.software-factory in qory.yaml.',
-    '  The schema has no such key. Its keys are remove_kinds, remove_sensitive_areas, add_sensitive_areas, check_commands, command_limits_minutes.']);
+    '  The schema has no such key. Its keys are remove_kinds, remove_sensitive_areas, add_sensitive_areas, check_commands, change_commands, command_limits_minutes.']);
   // The end check counts each of them as a finding of the proposal draft.
   const root = fastWith('docs/opening-hours.md');
   started(root, {});

@@ -2,12 +2,13 @@
 // reads the rows of change-commands.json.
 //
 //   command <name> [<argument>...] --inputs <path>
-//       runs the row of name whose when applies to the checkout, in the top folder of the
-//       checkout, with each argument as a plain argument after the command, never as shell
-//       text. Each argument matches the pattern of the row whole and starts with no -, and a
-//       call gives at most the max of the row; a row with no arguments takes none. The command
-//       runs with the environment of the session, so it reaches the network only through the
-//       proxy of the wall, and for at most the limit of the fast checks.
+//       runs the row of name whose when applies to the checkout, of the module that
+//       change_commands.<name> in qory.yaml picks when two modules offer it, in the top
+//       folder of the checkout, with each argument as a plain argument after the command,
+//       never as shell text. Each argument matches the pattern of the row whole and starts
+//       with no -, and a call gives at most the max of the row; a row with no arguments takes
+//       none. The command runs with the environment of the session, so it reaches the network
+//       only through the proxy of the wall, and for at most the limit of the fast checks.
 //
 // Before and after the command, the verb reads each tracked file and each untracked file that
 // git does not ignore. The call fails when the command changed such a path that no glob of
@@ -15,13 +16,15 @@
 // with no wall runs no command: the verb exits 3. It writes the record and the output of the
 // command in .reports/runs/ of the artifact folder, as run does. It exits 0 when the command
 // passed, 1 when it failed or changed a path outside its writes, 2 for wrong arguments, and 3
-// when an input is missing, no module or two modules offer the name, or the run has no wall.
+// when an input is missing, no module or two modules with no pick offer the name, the pick
+// names a module that offers no such row, or the run has no wall.
 'use strict';
 
 const git = require('../lib/git.cjs');
 const path = require('node:path');
 
 const { limits, takeInputs } = require('../lib/limits.cjs');
+const repositorySettings = require('../lib/repository-settings.cjs');
 const secrets = require('../lib/secrets.cjs');
 const { INPUTS_USAGE } = require('./run.cjs');
 
@@ -71,10 +74,17 @@ module.exports = (lib) => {
     const files = lib.listed(git.ok(Missing, top, ['ls-files', '--cached', '--others',
       '--exclude-standard', '-z'], 'Run the verb in the checkout of the work',
     { env: io.env, raw: true, maxBuffer: git.MAX_LIST }));
-    const got = change.rowFor(change.changeRows(io.plugin), files, name);
+    // The pick of qory.yaml, as the guard reads it to name the row that runs.
+    const settings = repositorySettings.read({ inputs: path.resolve(io.cwd, inputs), top,
+      env: io.env });
+    if (settings.problem) throw new Missing(settings.problem, settings.more);
+    const picks = change.picksOf(settings.settings);
+    const got = change.rowFor(change.changeRows(io.plugin), files, name, picks);
+    if (got.problem) throw stop(got.problem, got.more);
     if (got.modules) {
-      throw new Missing(change.twoModules(got.modules[0], got.modules[1], name),
-        ['Compose one module that offers it for this checkout.']);
+      throw stop(change.twoModules(got.modules[0], got.modules[1], name),
+        [`Compose one module that offers it for this checkout, or set change_commands.${name} ` +
+        'in qory.yaml to one of them.']);
     }
     if (!got.found) {
       throw stop(got.offered.length

@@ -335,9 +335,28 @@ harness. `schemas/change-commands.schema.json` of
   "writes": ["manifest.json", "example.lock"]}]
 ```
 
-Every composed module offers its rows: `qory.yaml` picks none. When two modules offer one
-name for a checkout, the verb exits 3 with `Report to a member: <a> and <b> both offer
-command <name>.`.
+Every composed module offers its rows. A technology module lists generic rows, such as the
+add of its package manager. The module of a repository adds rows, or replaces one of a
+technology module, such as an add with the filter option of a folder of a monorepo, or a
+generate that runs a script of the project with other `writes`. When two modules offer one
+name for a checkout, the repository picks the module whose row runs in its `qory.yaml`, as
+it picks a module for a kind of check:
+
+```yaml
+harness:
+  extensions:
+    software-factory:
+      change_commands: {add: example-repo}
+```
+
+Without a pick, the verb exits 3 with `Report to a member: <a> and <b> both offer command
+<name>.`, and runs nothing. A pick of a module that offers no row of that name for the
+checkout exits 3 with `Set change_commands.<name> in qory.yaml to <a> or <b>.`, or with
+`Remove change_commands.<name> from qory.yaml.` when no module offers it. The schema lists
+`change_commands` with any names; `lib/change-commands.cjs` checks that each name has the
+form of a name of a row and each value the form of a name of a module. The tool guard reads
+the same pick from `.qory/harness-report.json` of the checkout, and its deny of a row of
+that name says which row the verb runs.
 
 `checks.cjs command <name> [<argument>...] --inputs <path>` runs one row:
 

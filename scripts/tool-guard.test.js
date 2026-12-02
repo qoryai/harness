@@ -1263,6 +1263,31 @@ test('the guard denies the command of a change row run directly, in every sessio
     'Write change-commands.json as valid JSON.');
 });
 
+test('the guard names the row that qory.yaml picks for a name that two modules offer', () => {
+  const { dir, call } = liftCase();
+  const home = changeHome();
+  fs.mkdirSync(path.join(home.home, 'modules', 'example-repo'));
+  fs.writeFileSync(path.join(home.home, 'modules', 'example-repo', 'change-commands.json'),
+    JSON.stringify([{ name: 'add', when: ['fake.lock'], command: 'fake-pm --filter=app add',
+      arguments: { pattern: '[a-z-]+', max: 1 }, writes: ['fake.lock'] }]));
+  const run = (command) => call(claude('Bash', { command }, 'harness:software-developer'),
+    'claude', {}, { script: home.script });
+  // With no pick, each row is denied with its words.
+  firstLine(run('fake-pm add x'), 'Run checks.cjs command add in place of fake-pm add.');
+  // The pick, read from the harness report as the verb reads it from inputs.json.
+  fs.writeFileSync(path.join(dir, '.qory', 'harness-report.json'), JSON.stringify({
+    extensions: { 'software-factory': { change_commands: { add: 'example-repo' } } } }));
+  const both = run('fake-pm add x');
+  firstLine(both, 'Run checks.cjs command add in place of fake-pm add.');
+  assert.match(both.split('\n')[1], new RegExp('^For this repository, it runs ' +
+    'fake-pm --filter=app add, the row of example-repo\\. '));
+  firstLine(run('fake-pm --filter=app add x'), 'Run checks.cjs command add in place of ');
+  // A pick of a module with no such row names no row: the verb reports it.
+  fs.writeFileSync(path.join(dir, '.qory', 'harness-report.json'), JSON.stringify({
+    extensions: { 'software-factory': { change_commands: { add: 'absent' } } } }));
+  assert.match(run('fake-pm add x').split('\n')[1], /^Only that verb runs/);
+});
+
 test('the guard denies a spelling of a change row that the row lists', () => {
   const { call } = liftCase();
   const home = changeHome([], JSON.stringify([{ name: 'add', when: ['fake.lock'],

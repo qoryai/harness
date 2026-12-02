@@ -18,7 +18,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   each argument as a plain argument. It fails when the command changes a tracked file, or an
   untracked file that git does not ignore, outside `writes`. The tool guard lets only those
   two agents run the verb, and denies the command of a row, or one of its spellings, run
-  directly in every session. Other tools run as before. See "Change commands" in
+  directly in every session. Other tools run as before. When two modules offer one name,
+  such as a generic add and the add of the module of a repository,
+  `harness.extensions.software-factory.change_commands.<name>` in `qory.yaml` picks the
+  module whose row runs; without a pick, the verb stops. See "Change commands" in
   `docs/modules.md`.
 
 - A session of `make-a-small-change` sends a change that is not for the fast track to a
