@@ -110,9 +110,9 @@ the two walkthrough agents.
     when it exits with a status other than 0 or the type has no version. When the verdict
     that "The end" records is `changes-requested`, because `matrix` did not print "0 not
     met, 0 not verified", step 7 kept a failed scenario, or `findings round` exited with 1,
-    push the draft also when `compare` exits with 0: Build reads the newest verification of
-    Verify, so it must be the one of this round. This is the one exception to "Push only
-    what changed". Push the matrix
+    push the draft also when `compare` exits with 0: Build gets only the verification that
+    this run pushed, so a return over an unchanged matrix must push it too. This is the one
+    exception to "Push only what changed". Push the matrix
     for each verdict that step 11 records, so that the members read what the verdict rests
     on. A run that ends before this step pushes nothing: each `run_again` end, the
     `changes-requested` end of step 4 and each end as "Failures" lists. When the push is

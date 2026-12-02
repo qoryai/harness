@@ -529,8 +529,8 @@ the matrix and the walkthrough, and no code. Its steps, in order:
    `qory.review_session.previous_findings` exists.
 6. It pushes `verification` with either verdict. With `changes-requested`, from a
    criterion that is not met or not verified, a failed scenario or a blocking finding, it
-   pushes the draft even when `compare` finds it the same as the newest version, so that
-   Build reads the verification of this round; this is the one exception to "Push only what
+   pushes the draft even when `compare` finds it the same as the newest version, because
+   Build gets only the verification that this run pushed; this is the one exception to "Push only what
    changed" of `running-a-workflow`. A run that ends before this step pushes
    nothing: each `run_again` end, the `changes-requested` end of step 3 and each end as
    "Failures" lists.
