@@ -685,8 +685,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `setup`. A scenario of the evidence `pictures` is filmed with `film <scenario> --film` when a
   step shows a change over time. A setup fault is retried once, then records failed
   `demo-evidence` of the class `setup` for each scenario with no evidence and ends the session
-  with `changes-requested`: Verify reads that evidence, and the matrix row of a criterion that
-  rests on it shows the scenario, the step, the class and the finding. A cause outside the
+  with `changes-requested` and the points to fix, after which the work item returns to
+  Build. A cause outside the
   repository ends with `escalate`, and the script marks each cause with a last line "Kind:
   outside" or "Kind: setup": a variable that the workspace lacks, a missing browser or ffmpeg,
   an ffmpeg that does not finish and a full disk are outside, and a sign-in that fails with
@@ -1850,6 +1850,28 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A setup fault in `capture-demos` returns the work item to Build with the points to fix.
+  Verify's entry `capture-demos` in the `process.yaml` of `software-factory` has the
+  return key `{stage: st_6ns22c4pav, limit: 2}`, the key of `verify-a-ticket`, and the
+  session ends with `run verdict changes-requested --points <folder>/points.json`. The
+  points are those that a failed `preflight` wrote, or one `run_again` point with the
+  scenario that failed, its title, the cause and what Build changes. Before, the session
+  recorded `changes-requested` with no point, `verify-a-ticket` ran on the same commit, and
+  Build read the cause only from the row of a criterion that rests on the scenario. An
+  outside cause still ends with `escalate`, and a run with nothing to film, or with a
+  scenario that failed with the class `product` or `script`, still ends `passed`. Qory
+  Apiary counts the returns of each entry apart, so Verify's description is "If a criterion
+  is not met, or a demo fails in the app's setup, the work item returns to Build, at most 2
+  times for each reason." Before, the description had only a criterion that is not met as
+  the reason, with at most 2 returns. The stand-in stage runner of the tests,
+  `scripts/stage-runner.cjs`, counts the returns of each entry apart too.
+- The point of an outside cause in `capture-demos` has the id of the scenario that failed
+  and its title in quotes, "The run could not film <id>, "<title>", because <cause>.", with
+  the title from the newest demo script of the scenario. Before, the text had the bare ids,
+  and `check points` exited 1 with "Quote the words of scenario-1 beside it in the text of
+  point 1." The line of a review that did not finish has the title too. The point of a setup
+  fault that a review finds is "The demo of <id>, "<title>", failed in step <k> in the
+  setup: <finding>.", because the film exists.
 - `plan-the-build` gives `step begin` the `acceptance-criteria.json` of the target version,
   `acceptance-criteria/main/v<T>/acceptance-criteria.json`, and passes its path to the code
   explorer and the planner. A criteria version that `triage-review` pushed for a member's
