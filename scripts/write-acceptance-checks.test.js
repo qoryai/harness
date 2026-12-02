@@ -193,18 +193,23 @@ test('the stack names the step manifest that qory runs before the session of Ver
   // Catches: a declaration that names another artifact, member or pin, or a manifest that a
   // workflow other than write-acceptance-checks may push, which qory would run.
   const stack = read(ROOT, 'stacks/software/qory-stack.yaml');
-  const entry = /\n {2}verify-a-ticket: \{(.*)\}\n/.exec(stack);
-  assert.ok(entry, 'no one-line entry of verify-a-ticket');
-  assert.ok(entry[1].endsWith(', before_session: {artifact: acceptance-lock, member: ' +
+  // entryOf returns the text of the entry of name between its braces, as one line: an entry
+  // is one line, or goes on in lines that start with 4 or more spaces.
+  const entryOf = (name) => {
+    const found = new RegExp(`\\n {2}${name}: \\{((?:.|\\n {4})*)\\}\\n`).exec(stack);
+    assert.ok(found, `no entry of ${name}`);
+    return found[1].replace(/\n +/g, ' ');
+  };
+  const entry = entryOf('verify-a-ticket');
+  assert.ok(entry.endsWith(', before_session: {artifact: acceptance-lock, member: ' +
     'step_manifest, pinned_by: {artifact: acceptance-criteria, member: criteria.version}, ' +
-    'pushed_by: write-acceptance-checks}'), entry[1]);
+    'pushed_by: write-acceptance-checks}'), entry);
   // capture-demos, the first session of the Verify run when the work item has demo
   // scenarios, declares the same: qory runs the steps before the first session only, and
   // starts a later session only when its workflow has the same declaration.
   const declared = (name) => {
-    const line = new RegExp(`\\n {2}${name}: \\{(.*)\\}\\n`).exec(stack);
-    assert.ok(line, `no one-line entry of ${name}`);
-    return line[1].slice(line[1].indexOf(', before_session: '));
+    const line = entryOf(name);
+    return line.slice(line.indexOf(', before_session: '));
   };
   assert.equal(declared('capture-demos'), declared('verify-a-ticket'));
   // No other workflow runs steps before its session.

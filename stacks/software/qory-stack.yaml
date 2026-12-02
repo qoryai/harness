@@ -26,9 +26,15 @@ workflows:
   review-changes: {tier: thinking, access: read, review_group: reviewers}
   make-a-small-change: {tier: balanced, access: write, plan: proposal, judges: false}
   review-a-small-change: {tier: thinking, access: read, review_group: small-change-reviewers}
-  verify-a-ticket: {tier: thinking, access: write-no-push, judges: false, before_session: {artifact: acceptance-lock, member: step_manifest, pinned_by: {artifact: acceptance-criteria, member: criteria.version}, pushed_by: write-acceptance-checks}}
+  verify-a-ticket: {tier: thinking, access: write-no-push, judges: false,
+    before_session: {artifact: acceptance-lock, member: step_manifest,
+      pinned_by: {artifact: acceptance-criteria, member: criteria.version},
+      pushed_by: write-acceptance-checks}}
   review-verification: {tier: thinking, access: read, review_group: verify-reviewers}
-  capture-demos: {tier: light, access: write-no-push, before_session: {artifact: acceptance-lock, member: step_manifest, pinned_by: {artifact: acceptance-criteria, member: criteria.version}, pushed_by: write-acceptance-checks}}
+  capture-demos: {tier: light, access: write-no-push,
+    before_session: {artifact: acceptance-lock, member: step_manifest,
+      pinned_by: {artifact: acceptance-criteria, member: criteria.version},
+      pushed_by: write-acceptance-checks}}
 extending:
   kinds: [skills, agents, commands, output-styles]
   instructions: true

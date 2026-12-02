@@ -1547,9 +1547,11 @@ test('the stack lists verify-a-ticket with write-no-push and the review with the
   assert.ok(stack.includes('\n  review-verification: {tier: thinking, access: read, ' +
     'review_group: verify-reviewers}\n'));
   assert.ok(stack.includes('\n  verify-a-ticket: {tier: thinking, access: write-no-push, ' +
-    'judges: false, before_session: {artifact: acceptance-lock, member: ' +
-    'step_manifest, pinned_by: {artifact: acceptance-criteria, member: criteria.version}, ' +
-    'pushed_by: write-acceptance-checks}}\n'));
+    'judges: false,\n    before_session: {artifact: acceptance-lock, member: ' +
+    'step_manifest,\n      pinned_by: {artifact: acceptance-criteria, member: ' +
+    'criteria.version},\n      pushed_by: write-acceptance-checks}}\n'));
+  // No line of the stack is over 100 characters.
+  assert.deepEqual(stack.split('\n').filter((line) => line.length > 100), []);
   // The entry sets no plan: Verify pushes the matrix and the walkthrough, and no code.
   assert.doesNotMatch(stack, /verify-a-ticket:[^\n]*plan:/);
   const manifest = read('qory-module.yaml');

@@ -31,9 +31,10 @@ const PROCESS = path.join(__dirname, '../modules/software-factory/process.yaml')
 const STACK = path.join(__dirname, '../stacks/software/qory-stack.yaml');
 
 // silent returns the names of the workflows whose entry in the stack has judges: false: a
-// session of one records no verdict, and a later workflow of the stage judges.
+// session of one records no verdict, and a later workflow of the stage judges. An entry can
+// span lines; the key is read before the first map inside the entry ends.
 const silent = () => [...fs.readFileSync(STACK, 'utf8')
-  .matchAll(/^ {2}([a-z0-9-]+): \{[^}\n]*\bjudges: false\b/gm)].map((found) => found[1]);
+  .matchAll(/^ {2}([a-z0-9-]+): \{[^}]*\bjudges: false\b/gm)].map((found) => found[1]);
 
 // scalar returns the value of a plain YAML scalar: a boolean, an integer or a string.
 function scalar(text) {

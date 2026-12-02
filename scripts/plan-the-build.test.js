@@ -169,15 +169,28 @@ const PLANS = ['build-plan', 'proposal'];
 // workflowProblems returns a line for each workflow of the stack text whose tier is not one of
 // TIERS, for each workflow with access write and no plan of PLANS, for each other
 // workflow with a plan, which qory refuses, and for each workflow whose judges is neither
-// true nor false. Each entry of the workflows key is one line with a flow mapping: an entry
-// in another form is a line too, on its first line. A blank line inside the key ends no
-// entry. tier, access, plan and judges count only
+// true nor false. Each entry of the workflows key is a flow mapping, on one line or wrapped
+// onto lines of 4 or more spaces until its braces close: an entry in another form is a line
+// too, on its first line. A blank line inside the key ends no entry. tier, access, plan and
+// judges count only
 // at the top of the entry's mapping, not inside a nested value such as hook_points.
 function workflowProblems(text) {
   const block = /\nworkflows:\n((?:(?: {2}.*)?\n)+)/.exec(text);
   if (!block) return ['Add the workflows key to the stack.'];
   const problems = [];
+  // open reports whether the braces of text are not all closed.
+  const open = (text) => text.split('{').length > text.split('}').length;
+  const lines = [];
   for (const line of block[1].split('\n')) {
+    // A line of a flow mapping that is still open goes on the line of its entry.
+    if (lines.length && /^ {4}/.test(line) && /^ {2}[a-z0-9-]+: \{/.test(lines.at(-1)) &&
+      open(lines.at(-1))) {
+      lines[lines.length - 1] += ` ${line.trim()}`;
+    } else {
+      lines.push(line);
+    }
+  }
+  for (const line of lines) {
     // A blank line, or a member line of an entry written over several lines.
     if (!line.trim() || /^ {3}/.test(line)) continue;
     const entry = /^ {2}([a-z0-9-]+): \{(.*)\}$/.exec(line);
@@ -241,6 +254,13 @@ test('each stack workflow has a tier, and only a write workflow has a plan', () 
   assert.deepEqual(changed('shape-a-ticket: {tier: thinking, access: read}',
     'shape-a-ticket:\n    tier: thinking'),
   ['Write shape-a-ticket on one line, as <name>: {<key>: <value>, ...}.']);
+  // An entry wrapped onto lines of 4 or more spaces is read as one: its members count.
+  assert.match(stack, /\n {2}verify-a-ticket: \{[^\n]*,\n {4}before_session: \{/);
+  assert.deepEqual(changed('verify-a-ticket: {tier: thinking, ', 'verify-a-ticket: {tier: fast, '),
+    ['Set the tier of verify-a-ticket to light, balanced or thinking: it is fast.']);
+  assert.deepEqual(changed('      pushed_by: write-acceptance-checks}}\n  review-verification',
+    '      pushed_by: write-acceptance-checks}, plan: spec}\n  review-verification'),
+  ['Remove plan from verify-a-ticket: its access is write-no-push.']);
   // A blank line inside the key, and an entry after it.
   assert.deepEqual(
     changed('  review-changes: ', '\n  extra-flow: {access: write}\n  review-changes: '),
