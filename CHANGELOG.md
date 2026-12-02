@@ -30,12 +30,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `review-changes` runs `checks.cjs screens --inputs <inputs> --files <paths>`, which the tool
   guard lets a review session run, and passes each line "needs a demo criterion for a screen
   change: <path>" to `acceptance-reviewer`. By `checking-acceptance`, the reviewer writes one
-  finding for each line, with a `failing check` proof and the point "The change alters a screen
-  that the acceptance criteria plan no demo for: <path>." `software-developer` and
-  `software-debugger` change no file for such a finding and report `Blocked: needs a demo
-  criterion for a screen change: <path>`, which `checks.cjs report` accepts: only a member adds
-  the criterion or decides that the screen stays as it was. See "Small workflows" in
-  `docs/modules.md`.
+  finding for each line, with a `failing check` proof, the point "The change alters a screen
+  that the acceptance criteria plan no demo for: <path>." and the fix "Either a member adds a
+  demo of the screen in <path> to the acceptance criteria, or the change to <path> is undone."
+  When no module has rules that find screens, or no rule matches any path of the change, the
+  session passes the line "Check the review for screen changes: ..." instead, and the
+  reviewer judges the change from the diff: with no live `Demo:` criterion, a file whose
+  lines change what a person sees is a `blocking` finding with a `failing input` proof.
+  `software-developer` and `software-debugger` change no file for such a finding and report
+  `Blocked: needs a demo criterion for a screen change: <path>`, which `checks.cjs report`
+  accepts: only a member adds the criterion or decides that the screen stays as it was. See
+  "Small workflows" in `docs/modules.md`.
 - The questions check reads the question about a screen change that no demo criterion
   covers. It has 2 options: `Add AC-N: "Demo: <what the demo shows>"` with the text of the
   new criterion and the steps of its demo in `proposal`, two parts with a blank line between

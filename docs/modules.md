@@ -399,7 +399,7 @@ both:
   and the two other members from `qory.review_session`, and the prompt passes only the path
   of the input file, so the session cannot point a reviewer at another commit. The one
   exception is `acceptance-reviewer`, which also gets the lines of `checks.cjs screens` on
-  the screen files of the change.
+  the screen files of the change, or its line "Check the review for screen changes: ...".
 - **A separate session per reviewer.** qory starts the reviewer as the main agent of a
   session, with the tools Read, Grep, Glob, Skill and Write, no shell and no network. The
   values are in the member `qory.review` of the `inputs.json` that qory writes: `commit`,
@@ -4586,13 +4586,20 @@ replacement is a check of the list against the group in `findings round`.
   that no rule of the spec requires. The session runs `checks.cjs screens --inputs <inputs>
   --files <paths>` before it starts the reviewers, and passes each line "needs a demo
   criterion for a screen change: <path>" to `acceptance-reviewer`, after the path of the
-  input file. The reviewer reports each such line as `blocking`, with a `failing check`
-  proof and the point "The change alters a screen that the acceptance criteria plan no demo
-  for: <path>." It does not judge from the diff whether a screen changed: the script
-  decides, as in Build. When `screens` exits 0, the session goes on and passes no
-  line, also after a line "Check the review for screen changes: ...". It reads the
-  acceptance criteria, the spec and the
-  build plan from the folder of `qory.start_artifacts`, each at the `newest_version` of its
+  input file. `checks.cjs screens` lists the screen files: the reviewer reports each such
+  line as `blocking`, with a `failing check` proof, the point "The change alters a screen
+  that the acceptance criteria plan no demo for: <path>." and the fix "Either a member adds
+  a demo of the screen in <path> to the acceptance criteria, or the change to <path> is
+  undone." The script checks only the files that the surface rules match. When no
+  module has rules that find screens, or no rule matches any path of the change, `screens`
+  exits 0 with one line "Check the review for screen changes: ...", and the session passes
+  that line too. The reviewer then judges each file from the diff: with no live `Demo:`
+  criterion, a file whose lines change what a person sees on a screen is a `blocking`
+  finding with a `failing input` proof, which quotes those lines of the diff and the
+  version of the criteria. Limit: a path that no rule matches, in a change with a path that
+  a rule matches, gets neither a line of `screens` nor a judgement, because `screens`
+  prints no line for it. The reviewer reads the acceptance criteria, the spec and the build
+  plan from the folder of `qory.start_artifacts`, each at the `newest_version` of its
   entry `main`, or of its one entry, in `index.json`, with withdrawn entries left out. A bug
   that also breaks a criterion gets two findings: the cause from `code-reviewer`, and the
   criterion from `acceptance-reviewer`. A red suite is a finding that `findings round`
@@ -5787,8 +5794,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   `## Deliverables` of the draft has no row, and when the session has no harness home, and
   2 on wrong arguments. It writes no file. The session of
   `review-changes` runs it with `--files`, and the acceptance review reports each of its
-  lines on a screen file as a `blocking` finding. `software-developer` and
-  `software-debugger` report that line, "needs a demo criterion for a screen change:
+  lines on a screen file as a `blocking` finding. After a line "Check the review for screen
+  changes: ...", the acceptance review judges the change from the diff.
+  `software-developer` and `software-debugger` report that line, "needs a demo criterion for a screen change:
   <path>", as their `Blocked:` line for such a finding.
 - `matrix --version <N>`: writes the draft `verification.json` of Verify, and
   `.reports/matrix-record.json`, to the artifact folder, so that no agent types a state. It

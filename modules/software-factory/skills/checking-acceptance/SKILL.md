@@ -70,9 +70,10 @@ the criterion that is not met: the review of the code writes the cause in the co
 
 When `previous_findings` exists, do "Earlier findings" of `reviewing-changes` and
 `judging-findings`. This skill narrows their rule to the findings of your role, the area of
-this review: repeat or close each of them by its id. Leave the findings of each other role
-alone, because the reviewer of that area repeats or closes them, and a report that repeats
-or closes them counts as no report.
+this review: repeat or close each of them by its id, except a finding of step 8 that stays
+open as that step lists. Leave the findings of each other role alone, because the reviewer
+of that area repeats or closes them, and a report that repeats or closes them counts as no
+report.
 
 ## Review of the acceptance
 
@@ -94,20 +95,30 @@ or closes them counts as no report.
    claim in them that the diff or the records of the run do not show.
 7. A criterion whose `check` is `Demo: <title>`: check its code path only. The Verify stage
    runs the demo.
-8. Screen files with no demo criterion: each line of your prompt that starts with `needs a
-   demo criterion for a screen change: `. The session of `review-changes` copies those
-   lines from `checks.cjs screens`, and the path after the colon is a screen file of the
-   change that no demo criterion covers. These lines are the one thing that you read from
-   your prompt besides the path of the input file; `judging-findings` lists no such value,
-   because every other value comes from the input file. Do not judge from the diff whether
-   a screen changed: with no such line, as in a session that qory starts for this review
-   alone, write no finding of this step. In a review session, where the input file has
-   `qory.review_session` and no `qory.review`, an earlier finding of this step is true only
-   while your prompt has its line: with no such line, close it as `fixed`. In a session
-   that qory starts for this review alone, you get no lines, so neither repeat nor close
-   an earlier finding of this step: it stays open.
-9. A change that meets every criterion and builds every deliverable, with no line of step
-   8, gets an empty `findings` list. Write no finding to show that you reviewed.
+8. Screen changes with no demo criterion. The session of `review-changes` copies lines of
+   `checks.cjs screens` into your prompt, after the path of the input file. These lines are
+   the one thing that you read from your prompt besides that path; `judging-findings` lists
+   no such value, because every other value comes from the input file.
+   - A line that starts with `needs a demo criterion for a screen change: `: the path after
+     the colon is a screen file of the change that no demo criterion covers. The script
+     found that file: write its finding, and do not judge it from the diff.
+   - A line that starts with `Check the review for screen changes: `: no module has rules
+     that find screens, or no rule matches any path of the change, so the script checked
+     no file. Judge each file of the change from the diff: when no live criterion has a
+     `check` that starts with `Demo: `, find each file whose lines change what a person sees
+     on a screen of the product, such as a text, a field or a button. Judge by the lines of
+     the diff, not by the name or the kind of the file.
+   - With neither line, judge no file from the diff, and write no finding of this step.
+
+   An earlier finding of this step follows the line that your prompt has now. With a line
+   `needs a demo criterion for a screen change: ` for its `file`, repeat it. With the line
+   `Check the review for screen changes: `, judge its `file` from the diff again, and
+   repeat it or close it as `fixed`. In a review session, where the input file has
+   `qory.review_session` and no `qory.review`, with neither line, close it as `fixed`. In a
+   session that qory starts for this review alone, you get no lines, so neither repeat nor
+   close an earlier finding of this step: it stays open.
+9. A change that meets every criterion and builds every deliverable, with no finding of
+   step 8, gets an empty `findings` list. Write no finding to show that you reviewed.
 
 ## Blocking in this area
 
@@ -119,17 +130,23 @@ These lists sort the kinds of finding of this area under the definition of `bloc
   `failing check` when `output_tail` of `suite_result` shows a test of the criterion fail.
   A red locked check needs no finding, because qory writes it. Also a deliverable of step 3
   whose change is missing, when a criterion of its Criteria cell is not met.
-- `blocking`: a screen file of step 8, one finding per line, with its path as `file`. The
+- `blocking`: a screen file of step 8, one finding per file, with its path as `file`. The
   members approved no demo of that screen, so the change differs from the approved
-  acceptance criteria: a broken acceptance criterion. The script found it, not your
-  judgement, so the proof is a `failing check`: "failing check: `checks.cjs screens`
-  printed "needs a demo criterion for a screen change: <path>" for the paths of the
-  change." Its source is the line of your prompt, not `output_tail`. The `quote` is that
-  line. The `point` is "The change alters a screen that the
-  acceptance criteria plan no demo for: <path>." The `fix` is "The acceptance criteria plan
-  a demo of the screen in <path>, or the change leaves that screen as it was." Only a
-  member decides which of the two, so the writer of the fix changes no file and reports
-  `Blocked: needs a demo criterion for a screen change: <path>`.
+  acceptance criteria: a broken acceptance criterion. The `point` is "The change alters a
+  screen that the acceptance criteria plan no demo for: <path>." The `fix` is "Either a
+  member adds a demo of the screen in <path> to the acceptance criteria, or the change to
+  <path> is undone." Only a member decides which of the two, so the writer of the fix
+  changes no file and reports `Blocked: needs a demo criterion for a screen change:
+  <path>`. The proof depends on who found the file:
+  - For a line `needs a demo criterion for a screen change: `, the script found the file,
+    not your judgement, so the proof is a `failing check`: "failing check: `checks.cjs
+    screens` printed "needs a demo criterion for a screen change: <path>" for the paths of
+    the change." Its source is the line of your prompt, not `output_tail`. The `quote` is
+    that line.
+  - For a file that you judge after the line `Check the review for screen changes: `, the
+    proof is a `failing input`: the path, the lines of the diff that change what a person
+    sees, and the version of the acceptance criteria, in which no live criterion has a
+    `check` that starts with `Demo: `. The `quote` is one of those lines of the diff.
 - `non-blocking`: a deliverable of step 3 whose change is missing while its criteria are
   met; work of step 4, with a `broken rule` proof that quotes the spec, unless it also
   breaks a criterion; a path of step 5, with a `broken rule` proof that quotes the Files
@@ -145,8 +162,12 @@ These lists sort the kinds of finding of this area under the definition of `bloc
 - Each behaviour that no rule of the spec requires has a finding.
 - Each changed path that no Files cell of the build plan lists has a finding.
 - Each line of your prompt that starts with `needs a demo criterion for a screen change: `
-  has a `blocking` finding, and no other finding is about a screen with no demo.
+  has a `blocking` finding.
+- With the line `Check the review for screen changes: ` and no live `Demo:` criterion, each
+  file whose lines change what a person sees on a screen has a `blocking` finding.
+- No other finding is about a screen with no demo.
 - No finding is about the cause of a bug in the code, a test or the test setup.
 - No finding is made up: a change that meets every criterion has an empty `findings` list.
 - Each open finding of this area in `previous_findings` is repeated with its `id` while it
-  is still true, and closed in `closes` otherwise.
+  is still true, and closed in `closes` otherwise. The one exception is a finding of step 8
+  in a session that qory starts for this review alone: it stays open, as step 8 lists.

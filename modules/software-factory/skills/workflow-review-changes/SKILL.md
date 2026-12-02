@@ -150,13 +150,14 @@ each other member starts only when a path of the change matches its paths.
    the change did not start, because its diff could not be read."
 2. Run `<skill folder>/checks.cjs screens --inputs <inputs> --files <paths>`. It prints a
    line "needs a demo criterion for a screen change: <path>" for each screen file of the
-   change that no demo criterion covers. With 0, go on, whatever line it prints: a line
-   "Check the review for screen changes: ..." changes nothing in the review. With 1,
-   keep each line that starts with `needs a demo criterion for a screen change: `, and
-   pass those lines, unchanged, to
-   `acceptance-reviewer` after the path of the input file when step 3 starts it: they are
-   the one thing that a reviewer gets besides that path. With 2 or 3, end as "Failures"
-   lists for the checks script.
+   change that no demo criterion covers. When no module has rules that find screens, or no
+   rule matches any path of the change, it prints one line that starts with `Check the
+   review for screen changes: ` instead: the script checked no file, so the reviewer judges
+   the change from the diff. With 0 or 1, keep each line that starts with `needs a
+   demo criterion for a screen change: ` or `Check the review for screen changes: `, and
+   pass those lines, unchanged, to `acceptance-reviewer` after the path of the input file
+   when step 3 starts it: they are the one thing that a reviewer gets besides that path.
+   With 1 and no such line, or with 2 or 3, end as "Failures" lists for the checks script.
 3. Run `<skill folder>/checks.cjs panel --names "${qory:agents/reviewers}" --files <paths>`,
    with `<previous>` at the end. A member with an open finding in the file of `<previous>`
    starts, also when no path of the change matches its paths. Start each member of a

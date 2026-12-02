@@ -69,7 +69,8 @@ The values:
   writes. Write none for it.
 - A `failing check` proof of yours cites the lines of `output_tail` of `suite_result` that
   show a check fail: the name of the check and what its output shows. The one exception
-  is the proof of step 8 of `checking-acceptance`, which cites a line of the prompt.
+  is the `failing check` of step 8 of `checking-acceptance`, which cites a line of the
+  prompt.
 - A green suite proves nothing about a problem that no check covers. Prove such a problem
   with a `failing input`.
 
