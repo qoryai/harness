@@ -1778,6 +1778,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Build's stage in the `process.yaml` of `software-factory` lists `feedback` as an optional
+  output, beside `demo-script`. Build's approval then covers the newest version of
+  `feedback` that `triage-review` pushed in the stage, and members see Feedback among
+  Build's outputs.
 - `plan-the-build` gives `step begin` the `acceptance-criteria.json` of the target version,
   `acceptance-criteria/main/v<T>/acceptance-criteria.json`, and passes its path to the code
   explorer and the planner. A criteria version that `triage-review` pushed for a member's

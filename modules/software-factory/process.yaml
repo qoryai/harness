@@ -124,6 +124,8 @@ process:
           required: false
         - type: demo-script
           required: false
+        - type: feedback
+          required: false
       gate: {kind: none}
     - id: st_m1mqbeywdg
       name: Verify

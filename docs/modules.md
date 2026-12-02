@@ -6366,7 +6366,7 @@ template that a software-factory workspace starts with. The file sets these keys
   `passed` and pushes nothing. After those two entries, Build runs a loop of at most 3
   rounds of `implement-changes` and `review-changes`. Its outputs are
   `pull-request` and `build-report`, both required, and `questions`, `build-plan`,
-  `acceptance-lock`, `build-ledger` and `demo-script`, which are optional. Verify has
+  `acceptance-lock`, `build-ledger`, `demo-script` and `feedback`, which are optional. Verify has
   `shared_run: true`, so its workflows run as sessions of one run: `capture-demos`, when the
   work item has `demo-scenarios`, then `verify-a-ticket`. When `verify-a-ticket` ends with
   `changes-requested`, Qory Apiary moves the work item back to Build, at most 2 times. After
