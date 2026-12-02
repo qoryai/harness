@@ -159,13 +159,24 @@ function commit(w, file, text) {
 
 // enterRun writes the inputs.json of the run run into the harness home of plugin, when plugin
 // is in one, as qory writes it before a session: the checks take the run id from its
-// qory.run_id. Its start_artifacts is "", a run with no store, so step begin reads the build
-// plan of the artifact folder of the session, with --inputs or without it.
+// qory.run_id. Its start_artifacts is "", a run with no store, so step begin with this file
+// as --inputs reads the build plan of the artifact folder of the session. It returns the path
+// of the file, or null with no home.
 function enterRun(plugin, run) {
   const home = pluginHome(plugin);
-  if (!home) return;
-  fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: { run_id: run,
-    start_artifacts: '' } }));
+  if (!home) return null;
+  const file = path.join(home, 'inputs.json');
+  fs.writeFileSync(file, JSON.stringify({ qory: { run_id: run, harness_extensions: {},
+    start_commits: [], start_artifacts: '' } }));
+  return file;
+}
+
+// withInputs returns argv of a call in a run whose inputs.json is file: a step begin with
+// files and no --inputs gets --inputs file before its files, as the skill gives it.
+function withInputs(argv, file) {
+  if (!file || argv[0] !== 'step' || argv[1] !== 'begin' || argv.length < 5 ||
+    argv.includes('--inputs')) return argv;
+  return [...argv.slice(0, 4), '--inputs', file, ...argv.slice(4)];
 }
 
 // session returns a call of the checks script from cwd, in a new run of qory, which has a new
@@ -185,8 +196,7 @@ function session(w, { cwd = w.repo, plugin = PLUGIN,
     let out = '';
     let err = '';
     const first = watch();
-    enterRun(plugin, run);
-    const status = main(argv, {
+    const status = main(withInputs(argv, enterRun(plugin, run)), {
       cwd, artifacts: [artifacts], env, plugin, qory: w.qory, spawn: viaSh,
       ...(lockWait === undefined ? {} : { lockWait }),
       out: { write: (text) => { out += text; } },
@@ -2122,14 +2132,14 @@ async function parallel(w, call, list) {
   const env = { ...w.env, ARTIFACTS: call.artifacts, QORY_RUN_ID: call.run,
     QORY_HARNESS_HOME: DECOY };
   delete env.QORY_SESSION;
-  enterRun(call.plugin, call.run);
+  const file = enterRun(call.plugin, call.run);
   const start = Date.now() + 1000;
   const code = (argv) => `const { main } = require(${JSON.stringify(SCRIPT)});
 let out = '';
 let err = '';
 const sink = { write: (text) => { out += text; } };
 while (Date.now() < ${start});
-const status = main(${JSON.stringify(argv)}, {
+const status = main(${JSON.stringify(withInputs(argv, file))}, {
   cwd: ${JSON.stringify(w.repo)}, artifacts: [${JSON.stringify(call.artifacts)}],
   env: ${JSON.stringify(env)}, plugin: ${JSON.stringify(call.plugin)},
   qory: ${JSON.stringify(w.qory)}, out: sink,

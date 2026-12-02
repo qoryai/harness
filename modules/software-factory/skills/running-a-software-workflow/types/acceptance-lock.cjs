@@ -339,12 +339,48 @@ module.exports = (lib) => {
     }
   }
 
-  // bare returns a lock with no command in its checks.
-  const bare = (doc) => ({ ...doc, checks: doc.checks.map((check) => {
-    if (!isObject(check)) return check;
-    const { command, ...rest } = check;
-    return rest;
-  }) });
+  // bare returns a lock with no command in its checks, and with no build_plan and no
+  // step_manifest: lock records build_plan from the newest build plan (recordPlan), the plan
+  // whose new targeted command a relock follows, and lock --verify holds it to that plan;
+  // relocks compares step_manifest with the manifest of the lock (sameManifest).
+  const bare = (doc) => {
+    const { build_plan: plan, step_manifest: manifest, ...rest } = doc;
+    return { ...rest, checks: doc.checks.map((check) => {
+      if (!isObject(check)) return check;
+      const { command, ...kept } = check;
+      return kept;
+    }) };
+  };
+
+  // sameManifest reports whether step_manifest of data is the one that lock records for
+  // data with plan, the build plan of the relock (manifestOf): the Result file and the Files
+  // cells of plan, with the minutes and the bases of further repositories that the manifest
+  // has, which come from the run and which lock --verify holds to their rules, as
+  // verifyManifest reads them. With no manifest in data and none in doc, the newest lock, it
+  // is true; with one of them only, a plan without a Result file of targeted, or a manifest
+  // without a step, it is false. env is the environment of the call, and top the working
+  // folder.
+  function sameManifest(data, doc, plan, env, top) {
+    const has = data.step_manifest;
+    if (has === undefined && doc.step_manifest === undefined) return true;
+    if (!plan || !isObject(has) || !Array.isArray(has.steps) || !isObject(has.steps[0]) ||
+      !isObject(has.put_back) || !Array.isArray(has.put_back.base)) {
+      return false;
+    }
+    let inputs;
+    try {
+      inputs = planInputs({ commands: lib.commandsOf(plan.text),
+        deliverables: lib.deliverablesOf(plan.text) }, 0, fs.realpathSync(top));
+    } catch (error) {
+      if (error instanceof Missing || error.code === 'ENOENT') return false;
+      throw error;
+    }
+    const { homes, names } = homesOf(data, env, 'lock', null);
+    const bases = new Map(has.put_back.base.filter((one) => isObject(one) &&
+      one.repository !== undefined).map((one) => [one.repository, one.commit]));
+    return isDeepStrictEqual(has, manifestOf(data, { ...inputs,
+      minutes: has.steps[0].minutes, homes, bases, names }));
+  }
 
   // relocks reports whether data passes as the newest lock again with only other commands in
   // its checks. A run locks again when the build plan changes its targeted command
@@ -353,13 +389,15 @@ module.exports = (lib) => {
   // locked criteria version needs a member's new version:
   // 1. the criteria version of the newest lock, which is the target;
   // 2. the same checks, none dropped and none added;
-  // 3. every member other than command as the newest lock has it;
+  // 3. every member other than command, build_plan and step_manifest as the newest lock has
+  //    it, and step_manifest the one that lock records with the plan of 4 (sameManifest);
   // 4. every command the one that the newest build plan builds: its targeted command, a
   //    space, and the path of the check (lockedCommand), as commands holds it. A check of a
   //    draft reads the plan of draftPlan, the one that lock writes the commands from, so that
   //    lock, check and the end check agree on the same draft; a check of end --offline reads
   //    the plan of context, and the push check holds the commands to the plan of the store.
-  // 1 and 2 are also part of 3, which compares the whole lock but for the commands.
+  // 1 and 2 are also part of 3, which compares the whole lock but for the commands and the
+  // members that lock records from the plan.
   function relocks(context, data, state) {
     const { newest, target } = state;
     if (!newest || newest.criteria !== target || data.criteria.version !== newest.criteria) {
@@ -381,7 +419,8 @@ module.exports = (lib) => {
       const built = isObject(check) ? lockedCommand(targeted && targeted.command, check.path)
         : null;
       return built !== null && check.command === built;
-    });
+    }) && sameManifest(data, doc, plan, context.env || process.env,
+      context.workingFolder || process.cwd());
   }
 
   // tests finds each check of a criterion that criteria version /criteria/version does not

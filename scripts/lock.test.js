@@ -917,14 +917,18 @@ test('lock in a run records the build plan of qory.start_artifacts, not of the s
 
 test('lock reports a draft with a bad commit first, and writes no step manifest', () => {
   // Catches: a draft that the manifest cannot copy, whose first line asks for the manifest
-  // instead of the fix of the draft.
+  // instead of the fix of the draft. The plan has no targeted command, so lock keeps the
+  // command of the draft.
   for (const [change, first] of [[(doc) => { doc.commit = 'abc'; },
     'Write /commit of acceptance-lock.json so that it matches its pattern.'],
   [(doc) => { doc.checks[0].command = 7; }, 'Write /checks/0/command of acceptance-lock.json ' +
     'as text.']]) {
     const draft = clone(DRAFT);
     change(draft);
-    const result = lock(artifacts(), working(), draft);
+    const root = artifacts();
+    writeJson(path.join(root, 'build-plan', 'main', 'v1', 'build-plan.md'),
+      PLAN.replace('| targeted | `npm test --` |', '| targeted | none |'));
+    const result = lock(root, working(), draft);
     exitsWith(result, 1);
     assert.equal(result.lines[0], first, result.out);
     assert.equal(readJson(result.file).step_manifest, undefined);
@@ -2326,8 +2330,10 @@ test('lock --verify in a run exits 3 when the pull fails, and needs the SHA-256 
 // ---- The push check of acceptance-lock, with a cancelled run's lock -----------------------
 
 // PLAN is a build plan whose targeted command, a space and the path of a check, is the command
-// of that check in LOCK.
-const PLAN = ['## Commands', '', '| Kind | Command | Result file | Source |', '|---|---|---|---|',
+// of that check in LOCK. Its one Files cell is a folder, so a step manifest keeps no file.
+const PLAN = ['## Deliverables', '', '| Id | Change | Criteria | Files | Check |',
+  '|---|---|---|---|---|', `| d-1 | Reply with the hours | ac-4 | \`docs/\` | ${CHECK_PATH} |`, '',
+  '## Commands', '', '| Kind | Command | Result file | Source |', '|---|---|---|---|',
   '| targeted | `npm test --` | `out/junit.xml` | repository: `package.json` |', ''].join('\n');
 
 // pushStore returns the folder that qory mounts for the push check of acceptance-lock: index.json
@@ -2540,6 +2546,7 @@ test('check with no --inputs in a run reads the plan of the artifact folder', ()
   writeJson(path.join(root, 'build-plan', 'main', 'v1', 'build-plan.md'), vitest);
   const relock = clone(LOCK);
   relock.checks[0].command = `npx vitest run ${CHECK_PATH}`;
+  relock.step_manifest = manifestFor(relock);
   const file = path.join(root, 'acceptance-lock.json');
   writeJson(file, relock);
   const inRun = fakeQory({ run: true });
@@ -2572,19 +2579,34 @@ test('the push of a second lock for the same approval is refused', () => {
   }
 });
 
+// planAs makes text build-plan version 1 of root, with its SHA-256 in index.json, and returns
+// root.
+function planAs(root, text) {
+  writeJson(path.join(root, 'build-plan', 'main', 'v1', 'build-plan.md'), text);
+  indexed(root, (index) => {
+    const plan = index.artifacts.find((one) => one.type === 'build-plan');
+    plan.versions.find((one) => one.number === 1).files = [{ filename: 'build-plan.md',
+      sha256: sha(text) }];
+  });
+  return root;
+}
+
 test('lock writes each command from the build plan; a lock new only in commands passes', () => {
   const vitest = PLAN.replace('`npm test --`', '`npx vitest run`');
-  const root = stored(artifacts(), 1, LOCK);
-  writeJson(path.join(root, 'build-plan', 'main', 'v1', 'build-plan.md'), vitest);
+  const root = planAs(stored(artifacts(), 1, LOCK), vitest);
   // The draft is lock version 1, as the session copies it when only the plan changed.
   const work = working();
   const result = lock(root, work, clone(LOCK));
   exitsWith(result, 0);
   const written = readJson(result.file);
   assert.equal(written.checks[0].command, `npx vitest run ${CHECK_PATH}`);
+  // The step manifest is built from the written command: lock fills the commands first.
+  assert.deepEqual(written.step_manifest, manifestFor(written));
   const back = clone(written);
   back.checks[0].command = LOCK.checks[0].command;
-  assert.deepEqual(back, LOCK);
+  for (const member of ['build_plan', 'step_manifest']) delete back[member];
+  const { build_plan: plan, step_manifest: manifest, ...rest } = LOCK;
+  assert.deepEqual(back, rest);
   exitsWith(pushed(written, { root, plan: vitest }), 0);
   // A lock of the same criteria version that changes more than its commands is a second lock.
   const more = clone(written);
@@ -2594,22 +2616,20 @@ test('lock writes each command from the build plan; a lock new only in commands 
   assert.equal(second.lines[0], ASK);
   // In a run, lock reads the build plan of qory.start_artifacts only, not the one of the
   // artifact folder. The first lock of a work item shows it, as its check reads no command.
-  const first = artifacts();
-  writeJson(path.join(first, 'build-plan', 'main', 'v1', 'build-plan.md'), vitest);
+  const first = planAs(artifacts(), vitest);
   const file = path.join(first, 'acceptance-lock.json');
   writeJson(file, LOCK);
+  // The run pulled the plan of start at its start, as its home copy of inputs.json says.
+  const start = planAs(artifacts(), PLAN.replace('`npm test --`', '`pnpm vitest`'));
   const inRun = fakeQory({ run: true });
+  const inputs = path.join(inRun.env.QORY_HARNESS_HOME, 'inputs.json');
+  writeJson(inputs, { qory: { run_id: 'run-1', harness_extensions: {}, start_commits: [],
+    start_artifacts: start } });
   const bare = call({ cwd: work, artifacts: [first], env: inRun.env }, ['lock', file]);
   exitsWith(bare, 3);
   assert.equal(bare.lines[0], 'Give --inputs $QORY_HARNESS_HOME/inputs.json to read the build ' +
     'plan the run started with.');
   assert.deepEqual(inRun.calls(), []);
-  const start = next('start');
-  writeJson(path.join(start, 'build-plan', 'main', 'v1', 'build-plan.md'),
-    PLAN.replace('`npm test --`', '`pnpm vitest`'));
-  const inputs = path.join(next('run'), 'in', 'inputs.json');
-  writeJson(inputs, { qory: { harness_extensions: {}, start_commits: [],
-    start_artifacts: start } });
   writeJson(file, LOCK);
   const pinned = call({ cwd: work, artifacts: [first], env: inRun.env },
     ['lock', file, '--inputs', inputs]);
@@ -2623,6 +2643,7 @@ test('lock writes each command from the build plan; a lock new only in commands 
   // The stub runs the push check on a store whose plan is the one of the start artifacts.
   const checking = fakeQory({ run: true, checkIn: pushStore(root, false,
     PLAN.replace('`npm test --`', '`pnpm vitest`')) });
+  writeJson(path.join(checking.env.QORY_HARNESS_HOME, 'inputs.json'), readJson(inputs));
   const again = call({ cwd: work, artifacts: [root], env: checking.env },
     ['lock', relock, '--inputs', inputs]);
   exitsWith(again, 0);
@@ -3774,6 +3795,24 @@ test('a criterion that did not change keeps all of its checks, as a whole list',
   }
 });
 
+// manifestFor returns the step manifest that lock records for doc, a lock of the run's
+// repository, with PLAN, whose Result file is out/junit.xml and which has no Files cells: a
+// step of 5 minutes for each check, and the put-back of the folder of each locked file.
+function manifestFor(doc) {
+  const once = (list) => [...new Map(list.map((one) => [one.path, one])).values()];
+  const locked = [...doc.checks, ...(doc.support || [])];
+  const readOnly = once(locked.map((one) => ({ path: one.path })));
+  const counts = new Map();
+  const steps = doc.checks.map((check) => {
+    counts.set(check.criterion, (counts.get(check.criterion) || 0) + 1);
+    return { id: `${check.criterion}-${counts.get(check.criterion)}`, command: check.command,
+      result_file: 'out/junit.xml', minutes: 5, read_only: readOnly };
+  });
+  return { steps, put_back: { base: [{ commit: doc.commit }],
+    folders: once(locked.map((one) => ({ path: path.posix.dirname(one.path) }))), keep: [],
+    steps: steps.map((step) => step.id) } };
+}
+
 // relockRoot returns a folder whose newest lock, version 1, is doc, a lock of criteria
 // version 1 with TWO applied, the target, with plan as its build plan, or none when plan is
 // null.
@@ -3794,7 +3833,19 @@ test('a lock new only in commands passes only with all four of the relock rule',
   for (const check of old.checks) check.command = `node old-runner.js ${check.path}`;
   const make = () => relockRoot(old);
   const relock = twoLock(1);
+  relock.step_manifest = manifestFor(relock);
   assert.deepEqual(both(make, relock).map((one) => one.status), [0, 0]);
+  // A step manifest that is not the one of the lock is no relock: an old command of a step,
+  // or a step that runs another command.
+  for (const [what, edit] of [['old command', (doc) => { doc.step_manifest = old.step_manifest; }],
+    ['step command', (doc) => { doc.step_manifest.steps[1].command = 'npx other-runner'; }]]) {
+    const doc = clone(relock);
+    edit(doc);
+    for (const result of both(make, doc)) {
+      assert.equal(result.status, 1, `${what}: ${result.out}`);
+      assert.equal(result.lines[0], ASK, `${what}: ${result.out}`);
+    }
+  }
   // Each lock is stopped by the rule that it breaks, with its first line, so that no other
   // rule hides a relock rule that lets it pass.
   const stopped = (doc, why, line = ASK) => {
@@ -3897,11 +3948,13 @@ const MIXED = (doc) => {
   doc.criteria.push({ id: 'ac-5', text: 'The reply has a footer.', check: 'Tests' });
 };
 
-// planned adds a build plan to root, with the text plan, which changes needs to know that one
-// exists, when root has none.
-function planned(root, plan = PLAN) {
+// planned adds a build plan to root, PLAN or the text plan, which changes needs to know that
+// one exists, when root has none; when root has one, plan, if given, replaces its text.
+function planned(root, plan = null) {
   if (!readJson(path.join(root, 'index.json')).artifacts.some((one) => one.type === 'build-plan')) {
     listed(root, 'build-plan', 1, { at: LOCKED });
+    writeJson(path.join(root, 'build-plan', 'main', 'v1', 'build-plan.md'), plan || PLAN);
+  } else if (plan !== null) {
     writeJson(path.join(root, 'build-plan', 'main', 'v1', 'build-plan.md'), plan);
   }
   return root;

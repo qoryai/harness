@@ -947,10 +947,17 @@ test('changes and lock read the same build plan in a later session of the run', 
 test('lock and the end check read the plan of the start artifacts, and the push the store', () => {
   const VERBOSE = 'node check-runner.cjs --verbose';
   // planIn writes, as version 2 of the build plan in folder, a plan whose targeted command is
-  // VERBOSE.
-  const planIn = (folder) => fs.writeFileSync(path.join(folder, 'build-plan', 'main', 'v2',
-    'build-plan.md'), PLAN.replace('| targeted | `node check-runner.cjs` |',
-    `| targeted | \`${VERBOSE}\` |`));
+  // VERBOSE, with its SHA-256 in index.json of folder, as a pull lists it.
+  const planIn = (folder) => {
+    const text = PLAN.replace('| targeted | `node check-runner.cjs` |',
+      `| targeted | \`${VERBOSE}\` |`);
+    fs.writeFileSync(path.join(folder, 'build-plan', 'main', 'v2', 'build-plan.md'), text);
+    const file = path.join(folder, 'index.json');
+    const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+    index.artifacts.find((one) => one.type === 'build-plan').versions
+      .find((one) => one.number === 2).files = [{ filename: 'build-plan.md', sha256: sha(text) }];
+    fs.writeFileSync(file, JSON.stringify(index));
+  };
   const startOf2 = (next) => JSON.parse(fs.readFileSync(next.inputs, 'utf8')).qory
     .start_artifacts;
   const relock = (next, call) => {
@@ -992,8 +999,10 @@ test('lock and the end check read the plan of the start artifacts, and the push 
     'Ask a member to write the change in a request for changes.', '  Then lock that version: ' +
       'acceptance-lock version 1 already locks criteria version 1.']);
   }
-  // In a run whose inputs have an empty start_artifacts, a run with no store, lock and the
-  // end check read the plan of the session's folder.
+  // In a run whose inputs have an empty start_artifacts, a run with no store, the end check
+  // reads the plan of the session's folder, and lock stops: its step manifest needs a plan
+  // that the run pulled. The session writes the same file to the harness home: a file of
+  // --inputs with "" in a run whose home copy names a folder stops.
   {
     const { w, next, call } = relocked();
     const doc = JSON.parse(fs.readFileSync(path.join(next.artifacts, 'acceptance-lock', 'main',
@@ -1001,15 +1010,22 @@ test('lock and the end check read the plan of the start artifacts, and the push 
     for (const check of doc.checks) check.command = `${QUIET} ${check.path}`;
     fs.writeFileSync(path.join(next.artifacts, 'acceptance-lock.json'),
       JSON.stringify(doc, null, 2));
-    const empty = path.join(fresh('in'), 'inputs.json');
+    const empty = next.inputs;
     fs.writeFileSync(empty, JSON.stringify({ qory: { harness_extensions: {},
       start_commits: [{ path: next.repo, commit: next.start }], start_artifacts: '' } }));
     const draft = path.join(next.artifacts, 'acceptance-lock.json');
     const locked = call('lock', draft, '--inputs', empty);
-    assert.equal(locked.status, 0, locked.out + locked.err);
-    assert.equal(locks(w), 2);
+    assert.equal(locked.status, 3, locked.out + locked.err);
+    assert.equal(locked.lines[0], 'Push a build plan, then lock the checks in a new run.');
+    assert.equal(locks(w), 1);
+    // The commands follow the plan of the session's folder, and the copied draft keeps the
+    // step manifest of version 1, with the old commands, which no lock wrote again: the end
+    // check stops it as a second lock, not on its commands.
     const ended = call('end', next.artifacts, '--inputs', empty);
-    assert.equal(ended.status, 0, ended.out);
+    assert.equal(ended.status, 1, ended.out);
+    assert.deepEqual(ended.lines.slice(2), ['Ask a member to write the change in a request ' +
+      'for changes.', '  Then lock that version: acceptance-lock version 1 already locks ' +
+      'criteria version 1.']);
   }
   // The start artifacts have another plan than the store: the draft check passes, and the
   // push check stops the commands, so nothing is stored.

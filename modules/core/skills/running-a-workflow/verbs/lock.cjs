@@ -11,9 +11,10 @@
 // out, returns the line, or the lines, that refuse dir as the working folder, or null.
 // env is the environment of the call, and verb is `lock`, `lock --verify` or `step end`, as a
 // line of the type shows it. A type may also have record(data, folder, io), which sets the
-// members of data that the lock records from folder, the artifact folder of the draft, before
-// lock writes it, and verify(data, store, io), which returns the findings of lock --verify on
-// those members against store, the folder of the pulled lock: each a line or a list of lines.
+// members of data that the lock records from folder, the artifact folder of the draft, after
+// fill and before lock writes it, and verify(data, store, io), which returns the findings of
+// lock --verify on those members against store, the folder of the pulled lock: each a line or
+// a list of lines.
 // gate(data, folder, io), which a type may leave out, returns the findings of lock on a draft
 // that passed its check, each a line or a list of lines: with any, lock pushes nothing.
 // source(io, verb), which a type may leave out, returns null, or { version, sha256 }: the
@@ -349,8 +350,9 @@ function lockFile(io, def, draft) {
       `Locked nothing: ${plural(problems.length, 'finding')} on the listed files.`);
     return 1;
   }
-  if (typeof def.lock.record === 'function') def.lock.record(data, root, io);
+  // fill first: what record derives, such as a step manifest, reads the filled members.
   if (typeof def.lock.fill === 'function') def.lock.fill(data, root, io);
+  if (typeof def.lock.record === 'function') def.lock.record(data, root, io);
   writeJson(draft, data);
   const checked = checkFiles('check', root, def, [draft], io.home, io.plugin, root, null,
     { phraseFiles: io.registry().phraseFiles, workingFolder: path.resolve(io.cwd),

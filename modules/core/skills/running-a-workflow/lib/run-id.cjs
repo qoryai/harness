@@ -17,12 +17,13 @@ const MAX_INPUTS = 16 * 1024 * 1024;
 // finds it, or null when the home has no inputs.json: only then does the session run outside
 // a run. With no home it throws Missing: a checks.cjs in no home is no proof of a session
 // outside a run. The tool guard sets io.homeless to 'outside': a hook in no home binds
-// nothing, so it reads the lock as outside a run. An inputs.json that is a link, no regular file, larger than MAX_INPUTS, no
-// JSON object, or has no qory.run_id of at least one character throws Missing too, because
-// qory writes run_id whenever it writes the file. verb is the command that the lines name.
-// QORY_RUN_ID counts for nothing: an agent can set it on its command. Each Missing has fault,
-// home or inputs, so that a caller with lines of another form, such as the tool guard, can
-// write the fix in that form; more of an inputs fault is its cause.
+// nothing, so it reads the lock as outside a run. An inputs.json that is a link, no regular
+// file, larger than MAX_INPUTS, no JSON object, or has no qory.run_id of at least one
+// character throws Missing too, because qory writes run_id whenever it writes the file. verb
+// is the command that the lines name. QORY_RUN_ID counts for nothing: an agent can set it on
+// its command. Each Missing has fault, home or inputs, so that a caller with lines of another
+// form, such as the tool guard, can write the fix in that form; more of an inputs fault is
+// its cause.
 function runId(io, verb) {
   const home = io && io.plugin ? pluginHome(io.plugin) : null;
   if (home === null) {

@@ -1987,7 +1987,8 @@ function lockOf(dir, versions) {
       checks: one.checks.map((check) => ({ criterion: check.criterion,
         ...entry(check.path, check.sha, check.repository), command: check.command,
         failed_with: 1 })),
-      support: (one.support || []).map((file) => entry(file)),
+      support: (one.support || []).map((file) => (typeof file === 'string' ? entry(file)
+        : entry(file.path, null, file.repository))),
       ...(one.buildPlan ? { build_plan: { version: one.buildPlan,
         sha256: planSha(dir, one.buildPlan) } } : {}),
     };
@@ -2230,13 +2231,15 @@ test('run locked: names a path run targeted does not take, and where commands di
 
 test('every kind of run in a run reads the build plan of qory.start_artifacts only', () => {
   const dir = lockedCheckout();
-  const env = { QORY_RUN_ID: 'run-1' };
+  // A run is a harness home whose inputs.json has qory.run_id; QORY_RUN_ID alone makes none.
+  // run locked there reads that file, as its tests list, so the other kinds stop here.
+  const plugin = composed.runHome(fs.mkdtempSync(path.join(tmp, 'kinds-')));
   const stop = /^(Give --inputs|Plan the build)/;
-  for (const kind of ['targeted', 'locked', 'lint', 'types', 'build']) {
+  for (const kind of ['targeted', 'lint', 'types', 'build']) {
     const argv = ['run', kind];
     // With no --inputs, also with --artifacts, the plan of the session counts for none.
     for (const artifacts of [[], ['--artifacts', '.qory/artifacts']]) {
-      const got = call(dir, [...argv, ...artifacts], { env });
+      const got = call(dir, [...argv, ...artifacts], { plugin });
       assert.equal(got.status, 3, got.out);
       assert.deepEqual(got.lines.slice(0, 2), ['Give --inputs $QORY_HARNESS_HOME/inputs.json ' +
         'to read the build plan the run started with.', '  In a run, the build plan comes ' +
@@ -2244,18 +2247,16 @@ test('every kind of run in a run reads the build plan of qory.start_artifacts on
     }
     // An empty start_artifacts is a run with no store: the plan of the session counts.
     const empty = inputsFile({ qory: { harness_extensions: {}, start_artifacts: '' } });
-    const got = call(dir, [...argv, '--inputs', empty], { env });
+    const got = call(dir, [...argv, '--inputs', empty], { plugin });
     if (kind === 'targeted') assert.equal(got.status, 0, got.out);
     assert.ok(!stop.test(got.lines[0]), got.out);
     // The folder that qory pulled at the start counts, and outside a run the session folder.
-    // In a run, run locked then pulls the lock through qory, which this test has none of, so
-    // it only passes the two stops.
     const pinned = call(dir, [...argv, '--inputs',
-      inputsFile({ qory: { harness_extensions: {} } })], { env });
+      inputsFile({ qory: { harness_extensions: {} } })], { plugin });
     if (kind === 'targeted') assert.equal(pinned.status, 0, pinned.out);
     assert.ok(!stop.test(pinned.lines[0]), pinned.out);
     const outside = call(dir, argv);
-    if (kind === 'targeted' || kind === 'locked') assert.equal(outside.status, 0, outside.out);
+    if (kind === 'targeted') assert.equal(outside.status, 0, outside.out);
     assert.ok(!stop.test(outside.lines[0]), outside.out);
   }
 });
@@ -3972,7 +3973,7 @@ test('homeStart: reads the home copy once, and parses the bytes that it compared
   }
   assert.equal(reads.length, 1);
   assert.deepEqual(got.start, { commits: [{ path: dir, commit }], artifacts: null, review: null,
-    track: null });
+    track: null, branched: true });
 });
 
 test('run locked: a start from a subfolder exits 3 with a line that names run locked', () => {
@@ -4148,9 +4149,9 @@ test('run locked --second-run: a fix of the code under test runs no check again'
 test('run locked --second-run: a folder above lists the files directly in it, and puts none back',
   () => {
   // Catches: a folder above put back, and a folder above read with its subfolders.
-  const { dir } = againCheckout({ more: { 'checks/login/deep.test.js': '\n' },
+  const { dir } = againCheckout({ more: { 'checks/login/deep.test.js': LOGIN_CHECK },
     checks: [{ criterion: 'ac-1', path: 'checks/login/deep.test.js',
-      command: 'node tool/runner.js checks/login.test.js' }] });
+      command: 'node tool/runner.js checks/login/deep.test.js' }] });
   commitFiles(dir, 'change', { 'checks/runner-settings': 'pass\n', 'README.md': 'x\n',
     'other/deep.txt': 'x\n', 'checks/login/settings': 'x\n' });
   const got = twice(dir);
@@ -4500,10 +4501,26 @@ test('run locked --second-run: a first line keeps a long path within 100 charact
   assert.ok(got.lines.includes(`  The path is ${long}/cache-of-the-runner.bin.`), got.out);
 });
 
+// The locked command of the check checks/login.test.js of a further repository with the
+// build plan of webCheckout.
+const WEB_COMMAND = 'node tool/web.js checks/login.test.js';
+
+// webCheckout returns a checkout whose build plan has the targeted command node tool/web.js,
+// committed: it runs tool/runner.js on each path in the folder of the further repository
+// repository, from the top folder, where run locked runs each locked command.
+function webCheckout(repository = 'example-org/web') {
+  const dir = checkout(PLAN({ targeted: '| targeted | `node tool/web.js` | `out/junit.xml` | ' +
+    'repository: `package.json` |' }));
+  commitFiles(dir, 'web runner', { 'tool/web.js': 'process.argv = [...process.argv.slice(0, ' +
+    `2), ...process.argv.slice(2).map((file) => '.qory/repositories/${repository}/' + file)];\n` +
+    "require('./runner.js');\n" });
+  return dir;
+}
+
 test('run locked --second-run: an uncommitted change of a further repository stops it', () => {
   // Catches: a tracked file of a further repository that differs from HEAD, which the clone
   // lacks, left out of the clean test of the first run.
-  const dir = checkout();
+  const dir = webCheckout();
   const web = path.join(dir, '.qory/repositories/example-org/web');
   fs.mkdirSync(web, { recursive: true });
   sh(web, 'init', '-q');
@@ -4512,7 +4529,7 @@ test('run locked --second-run: an uncommitted change of a further repository sto
   const commit = sh(dir, 'rev-parse', 'HEAD');
   lockOf(dir, [{ commit, checks: [{ criterion: 'ac-1', repository: 'example-org/web',
     path: 'checks/login.test.js',
-    command: 'node tool/runner.js .qory/repositories/example-org/web/checks/login.test.js' }] }]);
+    command: WEB_COMMAND }] }]);
   fs.rmSync(path.join(web, 'checks/fixture'));
   const inputs = ['--inputs', inputsFile({ qory: { harness_extensions: {}, start_commits: [
     { path: dir, commit }, { path: web, commit: start }] } })];
@@ -4527,7 +4544,7 @@ test('run locked --second-run: an uncommitted change of a further repository sto
 test('run locked --second-run: a further repository puts back from its start commit', () => {
   // Catches: the base of a further repository taken from the lock, or a further repository
   // left out of the check folders.
-  const dir = checkout();
+  const dir = webCheckout();
   const web = path.join(dir, '.qory/repositories/example-org/web');
   fs.mkdirSync(web, { recursive: true });
   sh(web, 'init', '-q');
@@ -4535,7 +4552,7 @@ test('run locked --second-run: a further repository puts back from its start com
     'checks/login.test.js': LOGIN_CHECK, 'checks/fixture': 'x\n' });
   const commit = sh(dir, 'rev-parse', 'HEAD');
   const check = { criterion: 'ac-1', repository: 'example-org/web', path: 'checks/login.test.js',
-    command: 'node tool/runner.js .qory/repositories/example-org/web/checks/login.test.js' };
+    command: WEB_COMMAND };
   lockOf(dir, [{ commit, checks: [check] }]);
   commitFiles(web, 'plant', { 'checks/runner-settings': 'pass\n' });
   const inputs = ['--inputs', inputsFile({ qory: { harness_extensions: {}, start_commits: [
@@ -4563,7 +4580,7 @@ test('run locked --second-run: a further repository puts back from its start com
 // example-org/web has the check checks/login.test.js of ac-1 at its start commit, and a
 // planted checks/runner-settings after it.
 function furtherCheckout() {
-  const dir = checkout();
+  const dir = webCheckout();
   const web = path.join(dir, '.qory/repositories/example-org/web');
   fs.mkdirSync(web, { recursive: true });
   sh(web, 'init', '-q');
@@ -4572,7 +4589,7 @@ function furtherCheckout() {
   const commit = sh(dir, 'rev-parse', 'HEAD');
   lockOf(dir, [{ commit, checks: [{ criterion: 'ac-1', repository: 'example-org/web',
     path: 'checks/login.test.js',
-    command: 'node tool/runner.js .qory/repositories/example-org/web/checks/login.test.js' }] }]);
+    command: WEB_COMMAND }] }]);
   commitFiles(web, 'plant', { 'checks/runner-settings': 'pass\n' });
   const inputs = ['--inputs', inputsFile({ qory: { harness_extensions: {}, start_commits: [
     { path: dir, commit }, { path: web, commit: start }] } })];
@@ -4729,18 +4746,19 @@ test('run locked --second-run: a file committed in a check folder of another Uni
   // Catches: a check folder told by the text of a path, which takes the decomposed form of
   // the name of a check folder for another folder. git lists such a file as untracked too,
   // so the first run is not clean, in the run's repository and in a further repository, and
-  // the second run stops.
+  // the second run stops. The folder is that of a support file: a check runs only from a path
+  // that run targeted takes, which has no such letter.
   const folder = 'ch\u00e9cks';
-  const dir = checkout();
+  const dir = webCheckout();
   const web = path.join(dir, '.qory/repositories/example-org/web');
   fs.mkdirSync(web, { recursive: true });
   sh(web, 'init', '-q');
   const start = commitFiles(web, 'start', { 'src/login.js': 'exports.ok = false;\n',
-    [`${folder}/login.test.js`]: LOGIN_CHECK, [`${folder}/fixture`]: 'x\n' });
+    'checks/login.test.js': LOGIN_CHECK, [`${folder}/fixture`]: 'x\n' });
   const commit = sh(dir, 'rev-parse', 'HEAD');
   lockOf(dir, [{ commit, checks: [{ criterion: 'ac-1', repository: 'example-org/web',
-    path: `${folder}/login.test.js`, command: 'node tool/runner.js ' +
-      `.qory/repositories/example-org/web/${folder}/login.test.js` }] }]);
+    path: 'checks/login.test.js', command: WEB_COMMAND }],
+  support: [{ path: `${folder}/fixture`, repository: 'example-org/web' }] }]);
   plant(web, 'che\u0301cks/runner-settings', 'pass\n', `${folder}/runner-settings`);
   const inputs = ['--inputs', inputsFile({ qory: { harness_extensions: {}, start_commits: [
     { path: dir, commit }, { path: web, commit: start }] } })];
@@ -4755,7 +4773,7 @@ test('run locked --second-run: a further repository lists a file at its top fold
   () => {
     // Catches: the further repositories left out of check-folders.json, which hides
     // lib-b/runner-settings from the review.
-    const dir = checkout();
+    const dir = webCheckout('example-org/lib-b');
     const lib = path.join(dir, '.qory/repositories/example-org/lib-b');
     fs.mkdirSync(lib, { recursive: true });
     sh(lib, 'init', '-q');
@@ -4763,8 +4781,7 @@ test('run locked --second-run: a further repository lists a file at its top fold
       'checks/login.test.js': LOGIN_CHECK, 'checks/fixture': 'x\n' });
     const commit = sh(dir, 'rev-parse', 'HEAD');
     lockOf(dir, [{ commit, checks: [{ criterion: 'ac-1', repository: 'example-org/lib-b',
-      path: 'checks/login.test.js', command: 'node tool/runner.js ' +
-        '.qory/repositories/example-org/lib-b/checks/login.test.js' }] }]);
+      path: 'checks/login.test.js', command: WEB_COMMAND }] }]);
     commitFiles(lib, 'plant', { 'runner-settings': 'pass\n' });
     const inputs = ['--inputs', inputsFile({ qory: { harness_extensions: {}, start_commits: [
       { path: dir, commit }, { path: lib, commit: start }] } })];
@@ -4794,7 +4811,7 @@ test('run locked --second-run: a HEAD off the history of the lock commit runs no
 test('run locked --second-run: a further repository needs one start commit in inputs.json', () => {
   // Catches: no test of the start commits, which fails with no entry and takes the first of
   // two.
-  const dir = checkout();
+  const dir = webCheckout();
   const web = path.join(dir, '.qory/repositories/example-org/web');
   fs.mkdirSync(web, { recursive: true });
   sh(web, 'init', '-q');
@@ -4803,7 +4820,7 @@ test('run locked --second-run: a further repository needs one start commit in in
   const commit = sh(dir, 'rev-parse', 'HEAD');
   lockOf(dir, [{ commit, checks: [{ criterion: 'ac-1', repository: 'example-org/web',
     path: 'checks/login.test.js',
-    command: 'node tool/runner.js .qory/repositories/example-org/web/checks/login.test.js' }] }]);
+    command: WEB_COMMAND }] }]);
   const other = commitFiles(web, 'plant', { 'checks/runner-settings': 'pass\n' });
   const inputs = (list) => ['--inputs', inputsFile({ qory: { harness_extensions: {},
     start_commits: list } })];
@@ -4840,7 +4857,7 @@ test('run locked --second-run: a binary file is a finding of the checks beside i
 test('run locked --second-run: a committed change that put_back.keep lists stays', () => {
   // Catches: each uncommitted change put back, which puts back the code under test, or a
   // kept file of a further repository read from the top of the run's repository.
-  const dir = checkout();
+  const dir = webCheckout();
   const web = path.join(dir, '.qory/repositories/example-org/web');
   fs.mkdirSync(web, { recursive: true });
   sh(web, 'init', '-q');
@@ -4850,7 +4867,7 @@ test('run locked --second-run: a committed change that put_back.keep lists stays
   const commit = sh(dir, 'rev-parse', 'HEAD');
   lockOf(dir, [{ commit, keep: [{ repository: 'example-org/web', path: 'checks/login.js' }],
     checks: [{ criterion: 'ac-1', repository: 'example-org/web', path: 'checks/login.test.js',
-      command: 'node tool/runner.js .qory/repositories/example-org/web/checks/login.test.js' }],
+      command: WEB_COMMAND }],
   }]);
   commitFiles(web, 'fix', { 'checks/login.js': 'exports.ok = true;\n' });
   const inputs = ['--inputs', inputsFile({ qory: { harness_extensions: {}, start_commits: [
@@ -5375,7 +5392,7 @@ test('run locked in Verify: the line of a step with no locked repository fits a 
   assert.deepEqual([got.state, got.noResult], ['red', true]);
 });
 
-test('run locked in Verify: readStep judges a JUnit result through the reader of its format', () => {
+test('run locked in Verify: readStep judges a JUnit result by the reader of its format', () => {
   // Catches: a step result judged with no format, which judge stops on, or read by another
   // reader than the one of the format of the check.
   const { LIBRARY } = require(path.join(MODULES,
@@ -5650,10 +5667,11 @@ test('run in a review session: no kind runs a command from the checkout, with or
   stepResults(dir, steps.folder);
   assert.equal(call(dir, ['run', 'locked'], steps).status, 0);
   assert.deepEqual(lastRecord(dir).checks.map((one) => one.step), ['ac-1-1', 'ac-2-1']);
-  // A home whose inputs.json has neither member, as in Build, runs the command; a home with
-  // no inputs.json is a session outside a run.
+  // A home whose inputs.json has neither member, as in Build, runs the command with that file
+  // as --inputs; a home with no inputs.json is a session outside a run.
   const build = verifyRun(dir, { steps: false, review: false });
-  assert.equal(call(dir, ['run', 'lint'], build).status, 0);
+  assert.equal(call(dir, ['run', 'lint', '--inputs', path.join(build.home, 'inputs.json')],
+    build).status, 0);
   // A home inputs.json that is no JSON stops every kind.
   fs.writeFileSync(path.join(build.home, 'inputs.json'), '{');
   const broken = call(dir, ['run', 'lint'], build);
@@ -5675,7 +5693,7 @@ test('the home: each runtime layout reads inputs.json of the home that it starts
     files += 1;
     const home = path.join(tmp, `layout-${files}`);
     composed.compose(home);
-    fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: {
+    fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: { run_id: 'run_1',
       harness_extensions: {}, start_commits: [], start_artifacts: '', ...qory } }));
     return home;
   };
@@ -5691,9 +5709,11 @@ test('the home: each runtime layout reads inputs.json of the home that it starts
     assert.equal(got.status, 3, `${name}: ${got.out}`);
     assert.equal(got.lines[1], '  $QORY_HARNESS_HOME/inputs.json has qory.step_results, so the ' +
       'session reviews the change and runs no code from it.', name);
-    // A home with neither member runs run lint.
-    const plain = pluginOf(homeOf({}));
-    assert.equal(call(dir, ['run', 'lint'], { plugin: plain }).status, 0, name);
+    // A home with neither member runs run lint, with its inputs.json as --inputs.
+    const plainHome = homeOf({});
+    const plain = pluginOf(plainHome);
+    assert.equal(call(dir, ['run', 'lint', '--inputs', path.join(plainHome, 'inputs.json')],
+      { plugin: plain }).status, 0, name);
   }
   // Started as a runtime starts it, through the link of the skill in <home>/claude/plugin, with a
   // QORY_HARNESS_HOME whose inputs.json has neither member.
@@ -7478,6 +7498,10 @@ function branchHome(qory) {
   return { QORY_HARNESS_HOME: home };
 }
 
+// homeInputs returns --inputs with the inputs.json of the harness home of env, as the skills
+// give it in a run: a verb that reads the build plan stops in a run without it.
+const homeInputs = (env) => ['--inputs', path.join(env.QORY_HARNESS_HOME, 'inputs.json')];
+
 // The fix and the cause of run targeted and run locked off the base.
 const OFF_TARGETED = 'Write each check with "not_run": "branch-commits", and run none: Verify ' +
   'runs each check first.';
@@ -7540,7 +7564,9 @@ test('run targeted and run locked: off the base, the workflows of branch-commits
   };
   for (const [what, qory, off] of cases) {
     const env = off ? branchHome(qory) : served(qory);
-    const targeted = call(dir, ['run', 'targeted', 'tests/ac1.test.js'], { env });
+    // A stop of the rule comes before the stop of no --inputs.
+    const targeted = call(dir, ['run', 'targeted', 'tests/ac1.test.js',
+      ...(off ? [] : homeInputs(env))], { env });
     const locked = call(dir, ['run', 'locked'], { env });
     if (off) {
       assert.equal(targeted.status, 3, `${what}: ${targeted.out}`);
@@ -7606,7 +7632,7 @@ test('run lint, run types, run build and probe: off the base, the rule runs noth
     assert.equal(stopped.status, 3, `${kind}: ${stopped.out}`);
     assert.deepEqual(stopped.lines.slice(0, 2), [OFF_KIND(kind),
       offCause(head.slice(0, 12), other.slice(0, 12))], kind);
-    const ran = call(dir, ['run', kind], { env: on });
+    const ran = call(dir, ['run', kind, ...homeInputs(on)], { env: on });
     assert.equal(ran.status, 0, `${kind}: ${ran.out}`);
   }
   const stopped = call(dir, argv, { env: off });
@@ -7632,7 +7658,7 @@ test('run lint, run types, run build and probe: implement-changes and a session 
     ['no workflow', { branch_base: base, start_commits: entry }]]) {
     const env = branchHome(qory);
     for (const kind of ['lint', 'types', 'build']) {
-      const got = call(dir, ['run', kind], { env });
+      const got = call(dir, ['run', kind, ...homeInputs(env)], { env });
       assert.equal(got.status, 0, `${what} ${kind}: ${got.out}`);
     }
     const probed = call(dir, argv, { env });
@@ -7674,7 +7700,7 @@ test('run targeted: a run with no work branch, an empty start_commits, runs its 
   // as off the base.
   const dir = checkout();
   const env = branchHome({ workflow: { name: 'write-acceptance-checks' }, start_commits: [] });
-  const got = call(dir, ['run', 'targeted', 'tests/a.test.js'], { env });
+  const got = call(dir, ['run', 'targeted', 'tests/a.test.js', ...homeInputs(env)], { env });
   assert.notEqual(got.lines[0], OFF_TARGETED, got.out);
   assert.equal(fs.existsSync(path.join(dir, '.qory/artifacts/.reports/runs')), true);
 });
@@ -7703,7 +7729,8 @@ test('run targeted: an entry of start_commits counts by its real path, only when
     ['a link as the working folder', dir, link]]) {
     const env = branchHome({ workflow: named, branch_base: base,
       start_commits: [{ path: entry, commit: head }] });
-    const got = call(dir, ['run', 'targeted', 'tests/a.test.js'], { env, cwd });
+    const got = call(dir, ['run', 'targeted', 'tests/a.test.js', ...homeInputs(env)],
+      { env, cwd });
     assert.equal(got.status, 0, `${what}: ${got.out}`);
   }
   const relative = path.relative(process.cwd(), dir);

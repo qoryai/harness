@@ -25,8 +25,9 @@ function compose(home) {
 
 // linkPlugin links the skills and agents of core and software-factory into folder, as qory
 // links them into the plugin of a runtime, such as <home>/claude/plugin or <home>/codex, and
-// returns folder. Each skill is a real folder with a link to each entry of its source, as
-// qory writes it, so pluginHome walks from the plugin folder, not from this checkout.
+// returns folder. As qory places them, a skill with a Markdown file that holds a reference,
+// ${qory:...}, is a real folder with a link to each entry of its source, so pluginHome walks
+// from the plugin folder, not from this checkout; any other skill is one link to its source.
 function linkPlugin(folder) {
   for (const kind of ['skills', 'agents']) {
     fs.mkdirSync(path.join(folder, kind), { recursive: true });
@@ -35,7 +36,7 @@ function linkPlugin(folder) {
         const link = path.join(folder, kind, entry);
         const source = path.join(MODULES, module, kind, entry);
         if (fs.existsSync(link)) continue;
-        if (kind === 'skills' && fs.statSync(source).isDirectory()) {
+        if (kind === 'skills' && fs.statSync(source).isDirectory() && referenced(source)) {
           fs.mkdirSync(link);
           for (const one of fs.readdirSync(source)) {
             fs.symlinkSync(path.join(source, one), path.join(link, one));
@@ -47,6 +48,13 @@ function linkPlugin(folder) {
     }
   }
   return folder;
+}
+
+// referenced tells whether a Markdown file below folder holds a reference, ${qory:...}.
+function referenced(folder) {
+  return fs.readdirSync(folder, { recursive: true }).some((name) => name.endsWith('.md') &&
+    fs.statSync(path.join(folder, name)).isFile() &&
+    /\$\{qory:[^}]*\}/.test(fs.readFileSync(path.join(folder, name), 'utf8')));
 }
 
 // pluginAt composes home and links plugin, a plugin folder of a runtime, at <home>/claude/plugin,
