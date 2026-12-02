@@ -10,13 +10,17 @@
 // and its opening is not compared with anything; the proof of the kind runs in the session as
 // checkTrack, and the words of the opening are the writer's. Replace when the session renders
 // the fast track again from the records.
+//
+// A report of the fast track with ## Escalation is that of a session that went to a member.
+// The check finds a title, a first line of the section and a ### heading that differ from
+// those that process.yaml gives, a section without the line on the draft, and a ### heading
+// with no line under it. It does not compare the point or the lines under the heading.
 'use strict';
 
 module.exports = (lib) => {
   const {
-    cut, gatherReport, headings, lines, markdownText, registryOf, renderReport, same,
-    sectionTitles, sections,
-    splitReport,
+    NO_DRAFT, chooseLine, cut, escalationTitle, gatherReport, headings, lines, markdownText,
+    registryOf, renderReport, same, sectionTitles, sections, splitReport, whyHeading,
   } = lib;
 
   const FILE = 'build-report.md';
@@ -63,6 +67,30 @@ module.exports = (lib) => {
     }
   }
 
+  // escalated finds what ## Escalation of md, the text of a report of the fast track, lacks.
+  function escalated(run, md) {
+    run.did('escalation');
+    const all = md.replace(/\r\n?/g, '\n').split('\n');
+    const again = `Run report-build --fast --escalate to write ${FILE} again.`;
+    if (all[0] !== escalationTitle()) {
+      run.find(`${again}\nIts first line is not ${cut(escalationTitle(), 80)}`);
+    }
+    const body = all.slice(all.indexOf(`## ${ESCALATION}`) + 1);
+    const text = body.filter((line) => line.trim());
+    if (text[0] !== chooseLine()) {
+      run.find(`${again}\nThe first line of ## ${ESCALATION} does not list what a member ` +
+        'can pick, with each other track of process.yaml.');
+    }
+    if (!text.some((line) => line.startsWith(NO_DRAFT))) {
+      run.find(`${again}\n## ${ESCALATION} has no line that starts with ${cut(NO_DRAFT, 60)}`);
+    }
+    const why = text.indexOf(whyHeading());
+    if (why < 0 || why === text.length - 1) {
+      run.find(`${again}\n## ${ESCALATION} has no heading ${cut(whyHeading(), 80)} with a ` +
+        'line under it.');
+    }
+  }
+
   function buildReport(run, files) {
     const md = files.get(FILE);
     run.did('sections');
@@ -78,6 +106,7 @@ module.exports = (lib) => {
         `\nIt has ${cut(headings(titles), 120)}.`);
     }
     if (same(titles, FULL)) rendered(run);
+    if (fast && stands.at(-1) === ESCALATION) escalated(run, md);
     markdownText(run, FILE, md);
   }
 
