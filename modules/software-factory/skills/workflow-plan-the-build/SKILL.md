@@ -51,11 +51,10 @@ of a run whose input file has no `target`.
 4. Start ${qory:agents/planner} with the input file's path, the artifact folder, the
    run's number, the notes, the "Further repositories" line, the line
    "Working folder: read", the code explorer's report, unchanged, the module lines, and any
-   finding to fix. With a `<report>` of "The revert of a Fast track attempt", also give it
-   the line "Moved build report: <report>", in every run that has one. In change mode,
-   also give it the lines "Changed:", "Added:" and "Removed:" of `changes`, quoted, and tell
-   it to change only the deliverables that list those criteria: `check build-plan` finds a
-   changed deliverable that lists none. Run `notes` for it with `--files`, as "Notes in a
+   finding to fix. In change mode, also give it the lines "Changed:", "Added:" and
+   "Removed:" of `changes`, quoted, and tell it to change only the deliverables that list
+   those criteria: `check build-plan` finds a changed deliverable that lists none.
+   Run `notes` for it with `--files`, as "Notes in a
    start" of `running-a-workflow` lists, and give it the paths that the explorer's report
    lists under "Facts:". It drafts `build-plan.md`.
 5. Run `check build-plan --inputs <input file> <folder>/build-plan.md`, as "Check before
@@ -89,30 +88,28 @@ After a member picks Switch to Standard, the commits of the Fast track attempt c
 on the branch of the work item. This section takes them back with one commit, before any
 agent starts, so that the plan starts from the files as they were when the branch was cut.
 
-1. From `<qory> work-item show`, also take each entry of `inputs` whose `type` is
-   `build-report` and whose `from` is `move`: the build report of a stage that a member
-   moved the work item out of. With no such entry, skip this section. `<N>` is the
-   `version.number` of the entry, the largest with several.
-2. Run `<qory> artifact pull build-report --version <N>`. `<report>` is
-   `<folder>/build-report/main/v<N>/build-report.md`.
-3. Run `step begin revert plan-the-build --inputs <input file> <report>`, as "The build
-   ledger" lists. Give it `<report>` as its one file, and no skill or agent file: a later
-   run then gives the same file, while `inputs` lists the same report. With "Replay revert",
-   an earlier run did this section: skip the rest of it.
-4. Run `<skill folder>/checks.cjs revert-attempt --inputs <input file> --report <report>`.
-   The script reads the commit where the branch was cut, `qory.branch_base`, from the
-   input file.
+1. Run `<skill folder>/checks.cjs revert-attempt --inputs <input file> --due`. It reads the
+   build ledger that `resume` pulled, and changes nothing. After a line that starts with
+   "Nothing to revert", skip the rest of this section: the ledger has no step
+   `small-change`, the step of the Fast track, or a step `revert` is done after the newest
+   one. After a line that starts with "Revert the attempt", go on.
+2. Run `step begin revert plan-the-build --inputs <input file>
+   <folder>/.reports/build-ledger.json`, as "The build ledger" lists. Give it that file,
+   the build ledger of the session, as its one file, and no skill or agent file: the ledger
+   has other rows each time a revert is due, so the step never replays an earlier revert.
+3. Run `<skill folder>/checks.cjs revert-attempt --inputs <input file>`. The script reads
+   the commit where the branch was cut, `qory.branch_base`, from the input file.
    - With exit 0, run `step end revert done`. After the line "Reverted to the tree of", the
      branch has one more commit, whose files are those of that commit. Run no `git push`:
      qory pushes the commit after the session, without force. After a line that starts
      with "Nothing to revert", the script made no commit: the branch has no change of the
-     attempt, or the report is that of a standard build, whose commits stay.
+     attempt.
    - With exit 1, the run does not have the commit where the branch was cut, and the
      script reverted nothing. Run `step end revert failed`, start no agent, push nothing,
      and end as "Points" of `running-a-workflow` lists, with one `run_again` point. Its
      text is "The run could not take the Fast track change off the work item's branch,
      because it did not find the commit where that branch started." and its `fix` is "Run
-     another round, and close this work item if this point comes back."
+     another round."
    - With exit 2 or 3, run `step end revert failed`, and end as "Failures" lists for the
      checks script.
 

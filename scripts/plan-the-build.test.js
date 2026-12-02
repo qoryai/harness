@@ -80,22 +80,27 @@ test('the skill takes a Fast track attempt back before any agent, with the ledge
   assert.deepEqual([...at].sort((a, b) => a - b), at);
   assert.ok(at[2] < order.indexOf('start ${qory:agents/explorer}'));
   const revert = flat(section(text, 'The revert of a Fast track attempt'));
-  for (const words of ['whose `type` is `build-report` and whose `from` is `move`',
-    '`<qory> artifact pull build-report --version <N>`',
-    '`<folder>/build-report/main/v<N>/build-report.md`',
-    '`step begin revert plan-the-build --inputs <input file> <report>`',
-    'With "Replay revert", an earlier run did this section: skip the rest of it.',
-    '`<skill folder>/checks.cjs revert-attempt --inputs <input file> --report <report>`',
+  for (const words of ['`<skill folder>/checks.cjs revert-attempt --inputs <input file> --due`',
+    'After a line that starts with "Nothing to revert", skip the rest of this section',
+    'After a line that starts with "Revert the attempt", go on.',
+    '`step begin revert plan-the-build --inputs <input file> <folder>/.reports/build-ledger.json`',
+    'Run `<skill folder>/checks.cjs revert-attempt --inputs <input file>`.',
     'run `step end revert done`', 'Run no `git push`: qory pushes the commit after the session, without force.',
     'With exit 1, the run does not have the commit where the branch was cut',
-    'Run `step end revert failed`, start no agent, push nothing', 'one `run_again` point']) {
+    'Run `step end revert failed`, start no agent, push nothing', 'one `run_again` point',
+    'and its `fix` is "Run another round."']) {
     assert.ok(revert.includes(words), words);
   }
-  // The one file of the step is the report, so that a later run replays the step.
-  assert.match(revert, /Give it `<report>` as its one file, and no skill or agent file/);
+  // The one file of the step is the ledger, which differs each time a revert is due, so
+  // that the step of a second attempt is no replay of the first.
+  assert.match(revert, /as its one file, and no skill or agent file: the ledger has other rows each time/);
+  // Build lists no moved build report, so the section reads none and the planner gets none.
+  for (const gone of ['build-report', 'from` is `move`', '--report']) {
+    assert.equal(revert.includes(gone), false, gone);
+  }
 });
 
-test('the writers of Shape and the build planner get the path of the moved build report', () => {
+test('the planner and the writers of Shape get the path of the moved build report', () => {
   const flat = (part) => part.replace(/\s+/g, ' ');
   const line = 'Moved build report:';
   const shape = flat(section(skill('workflow-shape-a-ticket'), 'The order of the run'));
@@ -107,15 +112,14 @@ test('the writers of Shape and the build planner get the path of the moved build
     assert.ok(shape.includes(words), words);
   }
   assert.ok(flat(skill('workflow-write-specs')).includes(`such as the line "${line}"`));
-  assert.ok(flat(section(skill('workflow-plan-the-build'), 'The order of the run'))
-    .includes(`also give it the line "${line} <report>", in every run that has one`));
-  for (const name of ['shape-planner', 'spec-writer', 'build-planner']) {
+  for (const name of ['shape-planner', 'spec-writer']) {
     assert.ok(flat(agent(name)).includes(`With the line "${line} <path>", read that file`), name);
   }
-  for (const name of ['spec-writer', 'build-planner']) {
-    assert.ok(flat(agent(name)).includes('When it has `## Escalation`, the change left the Fast ' +
-      'track, and that section has the reason.'), name);
-  }
+  assert.ok(flat(agent('spec-writer')).includes('When it has `## Escalation`, the change left the ' +
+    'Fast track, and that section has the reason.'));
+  // Build lists no such entry, so plan-the-build and its planner have no such line.
+  assert.equal(skill('workflow-plan-the-build').includes(line), false);
+  assert.equal(agent('build-planner').includes(line), false);
 });
 
 test('each new agent has its guardrails, stop conditions and expected output, and a tier', () => {
