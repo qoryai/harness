@@ -1812,6 +1812,14 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   not commit, so the suite and the review could not check them.", with that count. With no
   `inputs.json`, another stage, or a stack of core alone, it finds nothing. The Build stage
   runs `implement-changes`, `plan-the-build` and `write-acceptance-checks` in such sessions.
+- The reader of `inputs.json` of the harness home: the member `inputs(io)` that a
+  `workflow-checks.cjs` adds to the registry, one at most. `runId` of `lib/run-id.cjs` calls
+  it when the home has the file, before its other reasons, and stops with the lines that
+  it returns, the fix and the cause, so that every verb prints the same lines for a file
+  that the reader cannot read. A home with no file loads no registry.
+  `running-a-software-workflow` adds `homeProblem` of `lib/run-lists.cjs`, the reader of the
+  run's lists: "Start the run again with qory, which writes inputs.json: the run's lists
+  cannot be read." and a cause such as "$QORY_HARNESS_HOME/inputs.json is no JSON.".
 - The outbox check of `checks.cjs end <folder>`, in core, for each output that the stage
   declares, whatever module declares its type. `end` reads `qory.outputs` from the
   `inputs.json` that `--inputs` takes: a list with one entry `{type, required, schema}` for

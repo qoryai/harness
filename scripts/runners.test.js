@@ -2051,14 +2051,43 @@ test('key shapes: a run without qory.key_shapes prints no warning and scans', ()
   assert.equal(got.status, 1, got.out);
   assert.equal(got.err.includes('Warning:'), false, got.err);
   assert.equal(got.lines.at(-1), 'Froze nothing: the scan for keys has 1 finding.');
-  // A broken inputs.json stops freeze before the scan, with the fix and the cause: the read of
-  // the run ID comes first.
+  // A broken inputs.json stops freeze before the scan, with the fix and the cause.
   const broken = call(dir, ['freeze', 'deliverable:d-1', '--base', head],
     { plugin: pluginIn(harnessHome({}, { 'inputs.json': '{' })) });
   assert.equal(broken.status, 3, broken.out);
-  assert.deepEqual(broken.lines.slice(0, 2), ['Restore $QORY_HARNESS_HOME/inputs.json as qory ' +
-    'wrote it, then freeze again.', '  inputs.json is no valid JSON, so the start of the run is ' +
-    'unknown.']);
+  assert.deepEqual(broken.lines.slice(0, 2), ['Start the run again with qory, which writes ' +
+    'inputs.json: the run\'s lists cannot be read.',
+  '  $QORY_HARNESS_HOME/inputs.json is no JSON.']);
+});
+
+test('a home inputs.json that the reader of the lists cannot read: every verb prints its line',
+  () => {
+    // Catches: a verb that reads the file with another reader first, and prints another fix
+    // for the same file, such as "Restore $QORY_HARNESS_HOME/inputs.json as qory wrote it".
+    const dir = lockedCheckout();
+    const head = sh(dir, 'rev-parse', 'HEAD');
+    const root = path.join(dir, '.qory/artifacts');
+    const verbs = [['freeze', 'deliverable:d-1', '--base', head], ['scope', 'deliverable:d-1'],
+      ['run', 'lint'], ['run', 'locked'], ['changes'], ['matrix', '--version', '1'],
+      ['lock', path.join(root, 'acceptance-lock/main/v1/acceptance-lock.json')],
+      ['lock', '--verify'], ['end', root], ['notes', 'code-reviewer'],
+      ['step', 'begin', 'deliverable:d-1', 'implement-changes', 'src/a.js']];
+    const broken = [['{', 'is no JSON'], ['[]', 'is not a JSON object']];
+    for (const [text, cause] of broken) {
+      const plugin = pluginIn(harnessHome({}, { 'inputs.json': text }));
+      for (const argv of verbs) {
+        const got = call(dir, argv, { plugin });
+        assert.equal(got.status, 3, `${argv.join(' ')}: ${got.out}`);
+        assert.deepEqual(got.lines.slice(0, 2), ['Start the run again with qory, which writes ' +
+          'inputs.json: the run\'s lists cannot be read.',
+        `  $QORY_HARNESS_HOME/inputs.json ${cause}.`], argv.join(' '));
+      }
+    }
+    // A file that the reader reads, with no qory.run_id, keeps the fix of the run ID.
+    const plugin = pluginIn(harnessHome({}, { 'inputs.json': '{"qory": {}}' }));
+    const freeze = call(dir, ['freeze', 'deliverable:d-1', '--base', head], { plugin });
+    assert.equal(freeze.lines[0], 'Restore $QORY_HARNESS_HOME/inputs.json as qory wrote it, then ' +
+      'freeze again.', freeze.out);
 });
 
 test('submission text: one finding per member, with the key shapes of the deployment', () => {

@@ -63,7 +63,11 @@ const reviewComments = require('../types/review-comments.cjs');
 //   line shows before the name of the source. Each kind is added once, by one skill;
 // - end(io): more results of the end check, each { line, point, item } as lib/end.cjs lists
 //   them, where io is the io of end with root, the artifact folder, and failed, the count of
-//   the failed checks before this one. One skill at most adds it.
+//   the failed checks before this one. One skill at most adds it;
+// - inputs(io): the fix and the cause, as a list of lines, of an inputs.json of the harness
+//   home of io that the skill cannot read, or null. runId of lib/run-id.cjs prints them before
+//   its other reasons, so that every verb has the same lines for that file. One skill at
+//   most adds it.
 // The skill folder of a workflow-checks.cjs may also have reply-phrases.json, which adds
 // phrases to those of core, as lib/reply-phrases.cjs reads them. treeHash covers that file.
 const FILE = 'workflow-checks.cjs';
@@ -260,8 +264,8 @@ function part(file) {
 function loadRegistry(pluginFolder, trusted = readTrusted()) {
   const registry = {
     types: [], stops: [], verbs: {}, records: [], ids: [], items: [], questionRules: [],
-    points: [], ledger: null, suite: null, trees: [], end: null, finding_kinds: null,
-    phraseFiles: [],
+    points: [], ledger: null, suite: null, trees: [], end: null, inputs: null,
+    finding_kinds: null, phraseFiles: [],
   };
   const kinds = [];
   const seen = new Set();
@@ -318,6 +322,11 @@ function loadRegistry(pluginFolder, trusted = readTrusted()) {
         'adds a second check or no function.');
     }
     if (added.end) registry.end = added.end;
+    if (added.inputs && (registry.inputs || typeof added.inputs !== 'function')) {
+      throw new base.Missing('Give the registry one reader of inputs.json, as a function: a ' +
+        'skill adds a second reader or no function.');
+    }
+    if (added.inputs) registry.inputs = added.inputs;
   }
   registry.finding_kinds = findingKinds(kinds);
   registry.types.push(...CORE_TYPES);

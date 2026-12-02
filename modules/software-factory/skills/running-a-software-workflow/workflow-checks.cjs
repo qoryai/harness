@@ -120,9 +120,10 @@ function workflowChecks(core) {
   // above plugin, the plugin folder of the verb, or none, as lib/run-lists.cjs reads the lists
   // of the run from that home. It binds nothing without both, and a read of the lists then
   // throws. withIo binds io.env for fn, a function that takes io first: each entry point that
-  // can read the lists, the verbs, the end check, the ledger and the preflight, starts with it;
-  // the checks of the types, the fill of a lock and the lister of the files bind the env that
-  // they take.
+  // can read the lists, the verbs, the end check, the reader of inputs.json, the ledger and the
+  // preflight, starts with it. The checks of the types bind the env of their context, each
+  // function of a lock binds the io.env of the io among its arguments (ioOf), and the lister of
+  // the files binds the env that it takes.
   const bind = (env, plugin) => {
     if (env !== null && typeof env === 'object' && typeof plugin === 'string') {
       runLists.bindHome(env, core.pluginHome(plugin));
@@ -214,6 +215,9 @@ function workflowChecks(core) {
     // qory.key_shapes that cannot be used, since then no scan for keys can run. With that
     // finding, the check of the changes outside a commit does not run: it shows their paths
     // only with the key shapes of the deployment.
+    // The reader of inputs.json of the harness home, which runId of core calls first: for a
+    // file that the reader of the run's lists cannot read, every verb prints its lines.
+    inputs: withIo((io) => runLists.homeProblem(io.env)),
     end: withIo((io) => {
       const keys = keyShapesEnd(io);
       return [...(keys.length ? [] : uncommitted(io)), ...blocked.end(io), ...keys];

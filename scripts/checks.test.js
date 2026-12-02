@@ -9215,6 +9215,22 @@ test('runId reads qory.run_id of inputs.json in the harness home, and fails clos
     pad: 'x'.repeat(16 * 1024 * 1024) } }));
   assert.deepEqual(read({ env, plugin: plugin(large) }),
     fault('inputs.json has more than 16777216 bytes'));
+  // The reader of inputs.json that a skill adds to the registry comes first, for a home with
+  // the file: its lines for a file that it cannot read, else the reasons above. A home with
+  // no file loads no registry.
+  const loads = [];
+  const registry = (lines) => () => {
+    loads.push(lines);
+    return { inputs: () => lines };
+  };
+  const reader = ['Start the run again.', 'inputs.json is no JSON.'];
+  const broken = home();
+  fs.writeFileSync(path.join(broken, 'inputs.json'), '{');
+  assert.deepEqual(read({ env, plugin: plugin(broken), registry: registry(reader) }), reader);
+  assert.deepEqual(read({ env, plugin: plugin(broken), registry: registry(null) }),
+    fault('inputs.json is no valid JSON'));
+  assert.equal(read({ env, plugin: plugin(outside), registry: registry(reader) }), null);
+  assert.equal(loads.length, 2);
 });
 
 test('end: does nothing outside a run', () => {

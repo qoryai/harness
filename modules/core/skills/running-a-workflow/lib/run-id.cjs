@@ -23,7 +23,9 @@ const MAX_INPUTS = 16 * 1024 * 1024;
 // is the command that the lines name. QORY_RUN_ID counts for nothing: an agent can set it on
 // its command. Each Missing has fault, home or inputs, so that a caller with lines of another
 // form, such as the tool guard, can write the fix in that form; more of an inputs fault is
-// its cause.
+// its cause. When the home has the file and a skill adds a reader of inputs.json to the
+// registry of io (inputs), its fix and cause for a file that it cannot read come first, so
+// that every verb has one line for that file; the reasons below are for a file that it reads.
 function runId(io, verb) {
   const home = io && io.plugin ? pluginHome(io.plugin) : null;
   if (home === null) {
@@ -40,8 +42,13 @@ function runId(io, verb) {
     stat = fs.lstatSync(file);
   } catch (error) {
     if (error.code === 'ENOENT') return null;
-    throw fault(`${INPUTS} cannot be read`);
+    stat = null;
   }
+  // Only a home with the file loads the registry: a verb outside a run reads none.
+  const reader = typeof io.registry === 'function' ? io.registry().inputs : null;
+  const lines = typeof reader === 'function' ? reader(io) : null;
+  if (lines) throw Object.assign(new Missing(lines[0], lines.slice(1)), { fault: 'inputs' });
+  if (stat === null) throw fault(`${INPUTS} cannot be read`);
   if (stat.isSymbolicLink()) throw fault(`${INPUTS} is a link`);
   if (!stat.isFile()) throw fault(`${INPUTS} is no regular file`);
   if (stat.size > MAX_INPUTS) throw fault(`${INPUTS} has more than ${MAX_INPUTS} bytes`);

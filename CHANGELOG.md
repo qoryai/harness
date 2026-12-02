@@ -2898,12 +2898,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   record of role notes and the id of a session of the build ledger. Only a home with no
   `inputs.json` is outside a run. A start from a plugin folder in no harness home exits 3
   with "Run <verb> in a session that qory launched: this checks.cjs is in no harness
-  home.". An `inputs.json` that is a link, no regular file, larger than 16 MiB, no JSON
-  object, with no map `qory`, or with no `qory.run_id` of at least one character exits 3
-  with "Restore $QORY_HARNESS_HOME/inputs.json as qory wrote it, then <verb> again.". Where
-  the reader of the run's lists reads the file first, as in `run` and `lock --verify`, the
-  line is "Start the run again with qory, which writes inputs.json: the run's lists cannot
-  be read." with the cause. The hooks still read `QORY_RUN_ID`. Outside a run,
+  home.". Every verb prints one line for an `inputs.json` that is a link, no regular
+  file, larger than 16 MiB, no JSON or no JSON object, or whose `qory` is no map: "Start
+  the run again with qory, which writes inputs.json: the run's lists cannot be read.", with
+  the cause, such as "$QORY_HARNESS_HOME/inputs.json is no JSON.". `runId` reads the file
+  through the reader that software-factory adds to the registry (`inputs`). A file with no
+  member `qory` or no `qory.run_id` of at least one character exits 3 with "Restore
+  $QORY_HARNESS_HOME/inputs.json as qory wrote it, then <verb> again.", as does any such
+  file in a stack with no reader. The hooks still read `QORY_RUN_ID`. Outside a run,
   `end` ends with "Checked nothing: the session runs outside a run that qory started.", and
   `step` and `resume` exit 3 with "The session is in no run that qory started, so the
   ledger cannot tell one session from the next." on the second line, in place of

@@ -33,6 +33,7 @@ const path = require('node:path');
 
 const git = require('./git.cjs');
 const extensions = require('./repository-settings.cjs');
+const runLists = require('./run-lists.cjs');
 const secrets = require('./secrets.cjs');
 
 // A full commit id: 40 lower-case hexadecimal digits for SHA-1, 64 for SHA-256.
@@ -241,14 +242,17 @@ module.exports = (lib) => {
   const harnessHome = (io) => (io.plugin ? lib.pluginHome(io.plugin) : null);
 
   // homeInputs returns { file, bytes } of inputs.json of the harness home of io, or throws
-  // Missing with HOME_FIX for verb: for no harness home, and for a file that is missing, a
-  // link, no regular file or larger than readQory reads.
+  // Missing with HOME_FIX for verb: for no harness home, and for a file that is missing or
+  // larger than readQory reads. A file that the reader of the run's lists cannot read, such
+  // as a link or no regular file, throws its fix and cause, as in every verb.
   function homeInputs(io, verb = 'run locked') {
     const { env } = io;
     const home = harnessHome(io);
     const no = (why) => new Missing(HOME_FIX(verb),
       [`${why}, so the start of the run is unknown.`]);
     if (home === null) throw no('QORY_HARNESS_HOME is not set');
+    const problem = runLists.homeProblem(env);
+    if (problem) throw new Missing(problem[0], problem.slice(1));
     const file = path.join(home, HOME_FILE);
     let stat;
     try {
