@@ -26,6 +26,9 @@ const SCRIPT = path.join(CORE, 'skills/running-a-workflow/checks.cjs');
 const PUSH = path.join(SOFTWARE, 'skills/running-a-software-workflow/workflow-checks.cjs');
 const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');
+// PICTURE is the line of the build report of the fast track for the pictures of page.
+const PICTURE = (page) => `Check the pictures of the changed page ${page} at 360, 768 and 1280 ` +
+  'pixels wide, in screenshot pages under Outputs of Build.';
 const { MOST_PAGES, PAGE_WIDTHS, SCREENSHOT_MOST_FILES } = require(path.join(__dirname, '..',
   'modules/software-factory/skills/running-a-software-workflow/lib/capture.cjs'));
 const proofComments = require(path.join(SOFTWARE,
@@ -301,8 +304,7 @@ test('a change that shows on a screen never stops the run, and the session takes
     contains(text, line);
   }
   contains(text, 'No exit of `screens`, `film pages` or the push ends the run or fails the step.');
-  contains(text, 'Check the pictures of the changed page /orders at 360, 768 and 1280 pixels ' +
-    'wide.');
+  contains(text, `${PICTURE('/orders')}`);
   assert.doesNotMatch(oneLine(WORKFLOW), /takes? no picture yet|has no `serve` row/);
   contains(agent('software-developer'), 'so that the session runs `film pages` for them');
   // The section "Failures" ends the run on an exit 2, 3 or 4 of the checks script, and lists
@@ -1411,8 +1413,7 @@ test('a fast-track change with a screen file: the session takes pictures of its 
   const text = finish(w, call, written);
   // The lines follow the table of the checks, in the first section of the report.
   assert.ok(text.includes('| No changed file is in a sensitive area | passed |\n\n' +
-    'Check the pictures of the changed page /orders at 360, 768 and 1280 pixels wide.\n' +
-    'Check the pictures of the changed page /settings at 360, 768 and 1280 pixels wide.\n\n' +
+    `${PICTURE('/orders')}\n${PICTURE('/settings')}\n\n` +
     '## Not run\n'), text);
   // The end check passes with the pictures in the artifact folder.
   const ready = call('end', w.artifacts, '--inputs', withOutput(w));
@@ -1431,8 +1432,7 @@ test('a fast-track change with a screen file: the session takes pictures of its 
   assert.deepEqual(lines(), []);
   fs.writeFileSync(listed, JSON.stringify({ paths: ['/orders', '/settings'] }));
   fs.rmSync(path.join(w.artifacts, '.film', 'pages', 'pages-2-768.png'));
-  assert.deepEqual(lines(), ['Check the pictures of the changed page /orders at 360, 768 and ' +
-    '1280 pixels wide.']);
+  assert.deepEqual(lines(), [PICTURE('/orders')]);
   fs.writeFileSync(listed, '{"paths": [');
   assert.deepEqual(lines(), []);
   // A run that fails prints the fix first, and the paths that it put back in the finding.
@@ -1485,7 +1485,7 @@ test('a session that goes to a member lists the pictures in its report', () => {
   assert.equal(built.status, 0, built.out + built.err);
   const file = path.join(w.artifacts, 'build-report.md');
   assert.ok(read(file).includes('| No changed file is in a sensitive area | passed |\n\n' +
-    'Check the pictures of the changed page /orders at 360, 768 and 1280 pixels wide.\n\n' +
+    `${PICTURE('/orders')}\n\n` +
     '## Not run\n'), read(file));
   const checked = call('check', 'build-report', ...I(w), file);
   assert.equal(checked.status, 0, checked.out + checked.err);

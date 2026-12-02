@@ -5858,10 +5858,11 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     change is <kind>" and "No changed file is in a sensitive area", each `passed`. After
     the table, one line for each page of `.film/pages/pages.json` of the artifact folder
     whose pictures exist at each width, such as "Check the pictures of the changed page
-    /orders at 360, 768 and 1280 pixels wide." With no such file, or a page with a picture
-    missing, there is no line for it, and neither is there for a line that the check of the
-    report refuses, such as one with a path of the machine or a link. The report of
-    `--escalate` has the same lines;
+    /orders at 360, 768 and 1280 pixels wide, in screenshot pages under Outputs of Build.",
+    where the stage tab of Build lists the version, as "screenshot pages v<N>". With no such
+    file, or a page with a picture missing, there is no line for it, and neither is there
+    for a line that the check of the report refuses, such as one with a path of the machine
+    or a link. The report of `--escalate` has the same lines;
   - `## Not run`: the three fixed lines "Shape: a member picked the Fast track in Explore,
     for a change that is <kind>.", "The build plan and the acceptance checks: the checks of
     the kind replace them." and "Verify's run: a member approves the change from the draft.";
@@ -6696,20 +6697,20 @@ template that a software-factory workspace starts with. The file sets these keys
   `checks.cjs changes` after `resume`, as "The verb changes and change mode" lists. When its
   last line is "No criterion changed since acceptance-lock version <N>.", the session ends
   `passed` and pushes nothing. After those two entries, Build runs a loop of at most 3
-  rounds of `implement-changes` and `review-changes`. Its outputs are
-  `pull-request` and `build-report`, both required, and `questions`, `build-plan`,
-  `acceptance-lock`, `build-ledger` and `demo-script`, which are optional. Verify has
+  rounds of `implement-changes` and `review-changes`. Its outputs are `pull-request` and
+  `build-report`, both required, and `questions`, `build-plan`, `acceptance-lock`,
+  `build-ledger`, `demo-script` and `screenshot`, which are optional. Verify has
   `shared_run: true`, so its workflows run as sessions of one run: `capture-demos`, when the
   work item has `demo-scenarios`, then `verify-a-ticket`. Each of the two entries has the
   return key `{stage: st_6ns22c4pav, limit: 2}`. When `capture-demos` ends with
   `changes-requested`, after a setup fault, or `verify-a-ticket` does, Qory Apiary moves the
   work item back to Build. Qory Apiary counts the returns of each entry apart, so each of
-  the two entries returns the work item at most 2 times. At the third `changes-requested`
-  of the same entry, Qory Apiary escalates the work item to a member. The table "The inputs
-  and outputs of Verify" lists the inputs and the outputs of the stage. The list "The fast
-  track in Build and Verify" has the conditions of both stages. Release runs no workflow.
-  Each stage but Build ends with a gate at which a member approves the result. Build's gate
-  has the kind `none`: Qory Apiary records the stage's approval with no member after a clean
+  the two entries returns the work item at most 2 times. At the third `changes-requested` of
+  the same entry, Qory Apiary escalates the work item to a member. The table "The inputs and
+  outputs of Verify" lists the inputs and the outputs of the stage. The list "The fast track
+  in Build and Verify" has the conditions of both stages. Release runs no workflow. Each
+  stage but Build ends with a gate at which a member approves the result. Build's gate has
+  the kind `none`: Qory Apiary records the stage's approval with no member after a clean
   review, or with the member who accepts an escalation, and the draft pull request opens
   after that approval. Each stage has a `description`: one paragraph of plain text, at most
   500 characters, on what the stage does and what exists when it ends.

@@ -159,7 +159,8 @@ screen. A picture that cannot be taken ends nothing.
    `screens`, `film pages` or the push ends the run or fails the step. `report-build --fast`
    of "The submission" lists each page with pictures in the first section of the build
    report, as "Check the pictures of the changed page /orders at 360, 768 and 1280 pixels
-   wide."
+   wide, in screenshot pages under Outputs of Build." The member finds the pictures there
+   on the stage tab of Build.
 
 ## A session with no commit
 

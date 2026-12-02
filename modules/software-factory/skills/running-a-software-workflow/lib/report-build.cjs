@@ -42,6 +42,10 @@ const WHY_LINES = 20;
 const PAGES_FOLDER = path.join('.film', 'pages');
 const PAGES_BYTES = 64 * 1024;
 const PAGE_PATH = /^\/[A-Za-z0-9._~%/?=&#:@+,;!$'()*-]{0,200}$/;
+// Where a member finds the pictures of pages in Qory Apiary: the stage tab of Build lists
+// each output under the heading Outputs, a version of a named artifact as its type and name,
+// such as "screenshot pages v1".
+const PICTURES_PLACE = 'screenshot pages under Outputs of Build';
 
 module.exports = (lib) => {
   const {
@@ -369,7 +373,7 @@ module.exports = (lib) => {
   function pageLines(pages, machine) {
     const widths = `${PAGE_WIDTHS.slice(0, -1).join(', ')} and ${PAGE_WIDTHS.at(-1)}`;
     return pages.map((one) => `Check the pictures of the changed page ${one} at ${widths} ` +
-      'pixels wide.').filter((line) => !refused(line, machine));
+      `pixels wide, in ${PICTURES_PLACE}.`).filter((line) => !refused(line, machine));
   }
 
   // renderFast returns the text of build-report.md of the fast track for what gather returned

@@ -201,7 +201,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the change in the line "Pages:" of its report, and the session runs `film pages` for them
   and pushes the pictures with `screenshot --name pages`. `report-build --fast` then adds
   one line per page to `## Checks that the change is <kind>`, such as "Check the pictures
-  of the changed page /orders at 360, 768 and 1280 pixels wide." A change with no screen
+  of the changed page /orders at 360, 768 and 1280 pixels wide, in screenshot pages under
+  Outputs of Build." The pictures are an optional output `screenshot` of Build, so the stage
+  tab of Build lists them under Outputs. A change with no screen
   file takes no picture. A picture that cannot be taken ends nothing: the report has no
   line for it, and the output of the session says why. The developer lists at most 3
   pages, and the session takes pictures of the first 3, because a `screenshot` version has
@@ -345,11 +347,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   nothing when no criterion changed since the newest acceptance lock. Build needs a
   `proposal`, a `spec` and `acceptance-criteria`, and reads `demo-scenarios` when they
   exist. Its outputs are `pull-request` and `build-report`, both required, and `questions`,
-  `build-plan`, `acceptance-lock`, `build-ledger` and `demo-script`, which are optional. Its
-  gate has the kind `none`, so Qory Apiary records the stage's approval with no member after
-  a clean review, or with the member who accepts an escalation, and the draft pull request
-  opens after that approval. `artifact_types` lists `questions` by its name. The
-  descriptions of the template, of Build and of Release say so.
+  `build-plan`, `acceptance-lock`, `build-ledger`, `demo-script` and `screenshot`, which are
+  optional. Its gate has the kind `none`, so Qory Apiary records the stage's approval with
+  no member after a clean review, or with the member who accepts an escalation, and the
+  draft pull request opens after that approval. `artifact_types` lists `questions` by its
+  name. The descriptions of the template, of Build and of Release say so.
 - Reviewers, the builder and Verify work on one list of findings of the work item, which
   Qory Apiary keeps. Each finding has an id `f<n>`. Run **Update from harness** in each
   workspace: Qory Apiary checks a pushed build ledger against the schema that it stored, and
