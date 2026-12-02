@@ -3065,9 +3065,11 @@ The checks:
   bytes, and a `name` of 1 to 64 characters on one line. When a module adds a reader of the
   ids of the type to `items`, the `item` has the form of that reader, and is an id that the
   output has when the reader can read the output. For a type with no such reader, the
-  `item` is 1 to 32 characters on one line. An option with a `proposal` is refused in a
-  question whose `about` is not an output with an `item`, as qory's questions format
-  requires, and, in a new question, a `proposal` that is not text of 1 to 2000 characters.
+  `item` is 1 to 32 characters on one line. An option with a `proposal` fails in a question
+  about the work item, as qory's questions format requires, and, in a new question, a
+  `proposal` that is not text of 1 to 2000 characters. With an `item`, the `proposal` is the
+  new wording of that entry; with an output and no `item`, it is the wording of a new entry
+  of that output.
   `running-a-software-workflow` adds the reader of `acceptance-criteria`: an `item` is a
   criterion id that the criteria of the name of `about` have. For `main`, a check reads the
   draft at the top of the artifact folder when it is a file and no link, as for a file given
@@ -3089,17 +3091,25 @@ The checks:
   that is not the lower-case id, such as `ac-3`. A push reads no report, so such a question
   with none of the three titles passes a push. In a push, and in a folder with no such line,
   a question about a criterion with none of those titles, such as a question of the spec,
-  has no such rule. The same skill adds the reader of `feedback`, whose items are the ids of
-  its points, and the rule for the question of a point, for an `about` of the type
-  `feedback` or `acceptance-criteria`. The rule reads a new question whose id a point of the
-  feedback has as `question`, in the draft `feedback.json` in a check, else in the newest
-  version, and any new question with an `about` of the type `feedback`. A question fails the
-  rule when it has fewer than 2 or more than 4 options, a `context` that has no words of the
-  point in double quotes, or that goes on after them in none of the forms "can mean
-  <reading> or <reading>", "cannot be built as written: <cause>" and "adds", "changes" or
-  "removes", or an `about` other than that of the point. A push of questions reads no
-  feedback, so there the rule checks only an `about` of the type `feedback`, with any words
-  in double quotes;
+  has no such rule. The same skill adds a second rule for `acceptance-criteria`, for the
+  question about a screen change that no demo criterion covers. It reads a question with an
+  option titled `Keep the screen as it is`, or `Add AC-N: ` and more words. Such a question
+  fails with other than 2 options, with other than one option of each title, with an Add
+  option whose `proposal` is empty or has no second part after a blank line, with a
+  `proposal` on the Keep option, with a `context` that has no paragraph starting `**Why:**`
+  or none starting `**Checked:**`, and with an `about.item`, since the Add option adds a
+  criterion. The first part of the `proposal` is the text of the new criterion, and the
+  second part has the steps of its demo. The same skill adds the reader of `feedback`, whose
+  items are the ids of its points, and the rule for the question of a point, for an `about`
+  of the type `feedback` or `acceptance-criteria`. The rule reads a new question whose id a
+  point of the feedback has as `question`, in the draft `feedback.json` in a check, else in
+  the newest version, and any new question with an `about` of the type `feedback`. A
+  question fails the rule when it has fewer than 2 or more than 4 options, a `context` that
+  has no words of the point in double quotes, or that goes on after them in none of the
+  forms "can mean <reading> or <reading>", "cannot be built as written: <cause>" and "adds",
+  "changes" or "removes", or an `about` other than that of the point. A push of questions
+  reads no feedback, so there the rule checks only an `about` of the type `feedback`, with
+  any words in double quotes;
 - each entry of the questions, the review comments, the replies and the sources is a JSON
   object;
 - the proposal's `## Track`: the line "Standard track." alone, or the line "Fast track:
@@ -3447,10 +3457,14 @@ find:
   pairs them; a new answer in which the member picked `Change AC-N` or `Withdraw AC-N` with
   no `criterion-change` of the criterion of its question, or `Make it met another way` with
   no `fix`, or with a `criterion-change` of that criterion whose `quote` is not in the note
-  beside the option; a question of two points, or one that the newest questions have; in a
-  check with a draft `questions.json`, a point whose question it lacks, and a new question
-  of a point that breaks the rule for the question of a point, whatever its `about`; a
-  `reply` of more than 3 sentences; and, in a push, a new point with no `reply`;
+  beside the option; a new answer to the question about a screen change in which the member
+  picked `Add AC-N` with no `criterion-change` of `acceptance-criteria` with no item, or
+  with a second such point or a `criterion-change` of `demo-scenarios`, or picked
+  `Keep the screen as it is` with no `fix`; a question of two points, or one that the newest
+  questions have; in a check with a draft `questions.json`, a point whose question it lacks,
+  and a new question of a point that breaks the rule for the question of a point, whatever
+  its `about`; a `reply` of more than 3 sentences; and, in a push, a new point with no
+  `reply`;
 - `walkthrough`: a file that does not start with `# Walkthrough: <title>` and one header
   line `Commit <7 or more hex digits>`, optionally followed by ` · <text>`, with no other
   text before the first `##`. The commit must be the start of the verified commit, the
@@ -4168,10 +4182,12 @@ meet by the option that the member picked, on the criterion of the question: `Ch
 as a `criterion-change`, whose group's `wording` the writer writes,
 `Make it met another way` as a `fix`, and `Withdraw AC-N` as a `criterion-change` that
 removes the criterion, with the question of a removed criterion when a built part is not
-mentioned. After it, `feedback open` prints a line `Question of <id>: <question>` with the
-question whose answer has the text and the time of the note, and a line
-`Note of <id>: <note>` with the note that the member wrote beside the option, which the note
-of the work item lacks. A point may quote the text of its source or that note.
+mentioned. It sorts an answer to the question about a screen change the same way: `Add AC-N`
+as a `criterion-change` of `acceptance-criteria` with no item, which adds the criterion, and
+`Keep the screen as it is` as a `fix`. After it, `feedback open` prints a line `Question of
+<id>: <question>` with the question whose answer has the text and the time of the note, and
+a line `Note of <id>: <note>` with the note that the member wrote beside the option, which
+the note of the work item lacks. A point may quote the text of its source or that note.
 
 `workflow-plan-the-build`, process entry `plan-the-build`, writes the build plan of one
 ticket. The session pulls, runs `checks.cjs resume`, and starts the ledger step `plan`. It
@@ -5477,7 +5493,11 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   a group of `acceptance-criteria` whose source is an answer in which the member picked the
   option to change the criterion of the question, the first option with a `proposal`: the
   text after "Change AC-4: ", with the item of the question's `about` in upper case, in the
-  note beside the option, up to a blank line, else the `proposal`. While a source has a group of
+  note beside the option, up to a blank line, else the `proposal`. For a question about an
+  output with no item, such as the question about a screen change, the label is the id of
+  the title of the picked option, as "Add AC-5: ", and the `proposal` is read up to its
+  first blank line; such a group also has `adds`, that id in lower case, such as `ac-5`.
+  While a source has a group of
   `acceptance-criteria` with no `waiting`, its group of `demo-scenarios` is left out, so
   that the group after the criteria version has both kinds of points. A criterion change has
   ended when a version of its output that counts, from a run, has the id of its source as
@@ -5502,11 +5522,15 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   group of an answer changes only the criterion that its question's `about` has as `item`: a
   point of it on another criterion keeps that criterion as it is, with the finding "Remove
   the change of ac-4." for a change. With an `about` that has no item, the group changes no
-  criterion, as the check of `feedback` requires. An answer that pairs with no question is
-  not compared. It exits with 1 for each finding, as "Restore ac-3 in
-  acceptance-criteria.json." or "Change ac-2 in acceptance-criteria.json, or add --same
-  p2.", and with 0 and the line "Checked nothing" when the output has no version. For a
-  draft over 256 KB, it exits with 1 and the finding "Cut acceptance-criteria.json to at
+  criterion, as the check of `feedback` requires. A group with `adds` needs that id free in
+  the newest version: else it exits with 1 and "Push nothing for <id>: acceptance-criteria
+  version <N> has ac-5, the id it adds." with the line "A new criterion needs a free id, so
+  a member answers again."; and the first criterion that the draft adds has that id, else
+  the finding is "Give the new criterion the id ac-5 in acceptance-criteria.json." An answer
+  that pairs with no question is not compared. It exits with 1 for each finding, as "Restore
+  ac-3 in acceptance-criteria.json." or "Change ac-2 in acceptance-criteria.json, or add
+  --same p2.", and with 0 and the line "Checked nothing" when the output has no version. For
+  a draft over 256 KB, it exits with 1 and the finding "Cut acceptance-criteria.json to at
   most 256 KB." before it reads the draft, with the last line "No part of
   acceptance-criteria.json was checked."
 - `screens --inputs <path> --files <file> | --plan`: lists the screen files that no demo
