@@ -840,6 +840,10 @@ test('a changed code file is not of the kind: the session goes to a member with 
   fs.writeFileSync(path.join(call.outbox, 'pull-request', 'pull-request.json'), '{}');
   assert.equal(call('step', 'end', 'small-change', 'failed', '--report', written, '--attempt',
     DEVELOPER).status, 0);
+  // A finding of a review that is no longer open is no case: the point is that of the kind.
+  fs.writeFileSync(path.join(w.in, 'open-findings.json'), JSON.stringify({ round: 1,
+    findings: [{ ...PREFIX_FINDING, id: 'f1', stage: 'review', source: { kind: 'reviewer',
+      name: 'code-reviewer' }, state: 'fixed', disputed: false, replies: [] }] }));
   const text = escalated(w, call, { text: `The change is not ${TEXT_KIND}: the check of that ` +
     'kind found 1 problem in the commits of the run.', fix: KIND_FIX(TEXT_KIND) });
   assert.ok(text.includes(RESULTS('failed', 'passed')), text);
@@ -900,6 +904,9 @@ test('an open finding that the change is not for the fast track goes to a member
   assert.equal(git(w.repo, w.env, 'rev-parse', 'HEAD'), first.commit);
   assert.equal(git(w.repo, w.env, 'status', '--porcelain', '--', '.', ':!.qory'), '');
   assert.equal(versions(w, 'build-report'), 2);
+  // A session after it, with the same finding, replays nothing: the failed row gets a new pass.
+  const again = begin(w, laterSession(w), [open]);
+  assert.match(again.lines.at(-1), /^Run small-change as pass 3: /);
 });
 
 test('with no case of an escalation, report-build --fast --escalate writes no file', () => {
