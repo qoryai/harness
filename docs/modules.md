@@ -4173,8 +4173,8 @@ and earlier pushes stay. The session ends with `escalate` and one `answer` point
 question, else with `passed`. A point outside the kind of the fast track ends with `escalate`
 and one `run_again` point. The stack lists the workflow with `tier: thinking`, `access: write`
 and `plan: build-plan`. Build's `sequence` in `process.yaml` lists it first, as the one
-entry of a loop of 1 round, with `when: {feedback: new}`: see "The fast track" for when
-Qory Apiary runs it. `implement-changes` then builds each `fix` point as a step `fix:p<N>`.
+entry of a loop of 1 round, with `when: {feedback: new}`: see "The process template,
+process.yaml" for when Qory Apiary runs it. `implement-changes` then builds each `fix` point as a step `fix:p<N>`.
 Where the spec and a newer criterion differ, `planning-builds`,
 `checking-build-plans`, `writing-acceptance-checks` and `checking-code` apply the criterion.
 An answer to a question is a source with the id `an_` of its note, which a version can link

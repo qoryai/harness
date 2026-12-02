@@ -264,7 +264,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `workflow-triage-review` and `sorting-feedback`, the agent `feedback-triager`, the custom type
   `feedback` with its push check, the rule for the question of a point, and the verbs `feedback
   open` and `feedback points`. `reply-writer` also adds the `reply` of each entry of a file
-  whose path it gets from a workflow. No process entry starts the workflow yet. An answer to a
+  whose path it gets from a workflow. Build's process entry starts the workflow on new
+  feedback. An answer to a
   question is a source with the id `an_` of its note. `feedback open` prints after it a line
   `Question of <id>: <question>` with the question in the newest questions whose answer, or an
   earlier answer in its history, has the text of the note and its time to the second; each
