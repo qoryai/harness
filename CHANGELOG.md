@@ -21,41 +21,311 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `docs/extend.md`.
 - `scripts/check.sh` checks each `check-commands.json` of a module against its schema, and
   runs `scripts/technology-modules.test.js`.
+- The workflow `review-verification` of `software-factory`, the review session of Verify.
+  Before, the session of `verify-a-ticket`, at `write-no-push`, started `tamper-reviewer`
+  and `verification-reviewer`, ran the round and recorded `passed` or `changes-requested`.
+  qory stops a run whose workflow at `write-no-push` has a `review_group`, so one round of
+  Verify is three sessions of one run: `capture-demos`, when the work item has demo
+  scenarios, `verify-a-ticket`, then `review-verification`.
+  - The stack entry `verify-a-ticket` has `judges: false` and no `review_group`. Its
+    session verifies the lock, judges the locked checks, writes and pushes the
+    verification and the walkthrough, starts no reviewer and records no verdict. With a
+    locked file that differs from the lock, it pushes nothing and ends with the same line
+    as before. It ends with the line of `matrix` and "The review of the verification runs
+    next."
+  - The stack entry `review-verification` has `tier: thinking`, `access: read` and
+    `review_group: verify-reviewers`. Its session reads a read-only copy of the commit,
+    starts the two reviewers and runs `findings round`. It ends with "The review of the
+    verification found no blocking finding.", or with the last line of `findings round`. An
+    input file with no review session or no step results ends it with "The verification was
+    not reviewed, because the input file has no review session or no step results."
+  - After the review, qory posts the reports, raises one blocking finding for each
+    criterion that is not met or not verified, for each failed scenario and for each
+    locked check that did not succeed, and sends the verdict. A workflow with `judges:
+    false` runs no verdict command because a later workflow of the stage judges, inside a
+    loop or not.
+  - In `process.yaml`, Verify's sequence has `review-verification` after `verify-a-ticket`,
+    with `unless: {track: fast-track}` and the return to Build, `{stage: st_6ns22c4pav,
+    limit: 2}`, which `verify-a-ticket` had.
+  - `verification-reviewer` reads the pushed verification at
+    `qory.review_session.verification`. `tamper-reviewer` reads the changed files beside
+    the locked checks in `second/put-back.json` of the step results, and a further
+    repository in the read-only copy at its `review_copy`. With no such file, with no
+    entry for a repository of the lock's step manifest, or with an entry that has no list
+    `files`, it writes no report, which is one blocking finding of the round.
+  - The walkthrough agents take the verified commit from `target_version` of the draft
+    `verification.json`, and the session of `verify-a-ticket` writes the diff with
+    `checks.cjs diff --from <base>`, from `base` of `.reports/changed-files.json`, and
+    passes its path. Before, they read `qory.review_session`, which that session has not.
+  - `verify-a-ticket` pushes the verification in every round, with no `compare`, also when
+    the draft equals the newest version: Verify's sessions share one run, and after a
+    return Build gets only the versions made in the run of that round.
+  - In Verify, `run locked --second-run` and `matrix` take the base of a further repository
+    from `put_back.base` of the step manifest of the lock, from which qory puts the files
+    back. `qory.start_commits` is the head there, so the second run found no changed file
+    in a further repository. Build keeps `qory.start_commits`. A lock with no such commit
+    ends the second run with "Report to a member: the lock has no base commit of
+    example-org/web."
+  - A home `inputs.json` whose `qory.start_commits`, `qory.start_artifacts` or
+    `qory.step_results` cannot be read gives one first line in each verb that reads them:
+    "Start the run again with qory, which writes inputs.json: the run's lists cannot be
+    read." Before, the line differed by member.
+  - The stack entries `verify-a-ticket` and `capture-demos` are wrapped onto lines of at
+    most 100 characters.
+  - The tool guard keeps `verification.json` and `.reports/matrix-record.json` for the
+    verb `matrix` in a session with `qory.step_results` too, and holds a push of
+    `verification` there to the one form. No reviewer writes a report named
+    `verification`, a name under which qory writes findings.
+- `matrix` writes `failed_scenarios` into `verification.json`, which qory's verification
+  format requires: each demo scenario whose newest evidence on the verified commit did not
+  pass, as `{scenario, cause}`, and an empty list when none failed. `check verification`
+  fails on a failed scenario of the record of `matrix` that the file lacks.
+  A pull of `demo-evidence` that fails stops `matrix` with exit 3 and no file written: "Run
+  `qory artifact pull demo-evidence`, then matrix again.", with the cause, for a pull that
+  exits with another status than 0, does not finish in time, cannot start or prints no
+  folder, and for a pulled folder that cannot be read. Before, such a pull gave an empty
+  `failed_scenarios`, as for a work item with no demo, so a failed scenario that no
+  criterion rests on was left out, and each criterion of a demo was not verified with "The
+  demo evidence cannot be pulled from the run, so it shows nothing."
+- `workflow-review-changes` runs no `lock --verify`. The verb reads the checkout of the
+  work with git, and a review session has a copy of the commit with no git folder, so the
+  call could not pass there.
+  The tool guard no longer lists `lock --verify` or `run locked` among the verbs of a
+  review session, so such a call with a path of the harness home is denied there. Verify
+  runs both in the session of `verify-a-ticket`, which is no review session.
+- A technology module can offer change commands in `change-commands.json`, such as the
+  command that adds a package or the one that generates a migration: each row has a `name`,
+  `when` globs, the `command`, optional `arguments` with a `pattern` and a `max`, optional
+  `spellings`, and the `writes` globs of the paths it may change. The developer and the
+  debugger add a package or generate a file with
+  `checks.cjs command <name> [<argument>...] --inputs <path>`, whatever the tool of the
+  project. The verb runs only in a walled run, with the proxy of the session, and passes
+  each argument as a plain argument. It fails when the command changes a tracked file, or an
+  untracked file that git does not ignore, outside `writes`. The tool guard lets only those
+  two agents run the verb, and denies the command of a row, or one of its spellings, run
+  directly in every session. Other tools run as before. When two modules offer one name,
+  such as a generic add and the add of the module of a repository,
+  `harness.extensions.software-factory.change_commands.<name>` in `qory.yaml` picks the
+  module whose row runs; without a pick, the verb stops. See "Change commands" in
+  `docs/modules.md`.
+
+- With `checks.cjs built --inputs <inputs>`, a verb of `running-a-software-workflow`, the
+  review session of Build checks whether the last session of `implement-changes` in the run
+  built nothing. `built` reads the rows of `.reports/build-ledger.json` whose `run` is this
+  run, of the highest `session` below `QORY_SESSION`. That session built nothing when it
+  has a failed row, no done row, and a first row whose base is the commit of the review.
+  Then `built` runs `qory run verdict changes-requested --points` with one `run_again`
+  point, such as "Nothing was built: the run could not build the planned change d-1, "Send
+  the refund": <reason>.", with the reason from the report of the last failed row, and
+  exits 1. In a run, `review-changes` runs `built` before the ledger check, and with exit 1
+  starts no reviewer. The tool guard lets a review session run `built` with the path of
+  the input file. A row with no `run` or no `session` counts for none.
+- `review-changes` ends with changes requested and the line "<k> of <n> points of feedback
+  are not built: p1, "<words>"." while a `fix` point of the newest feedback has no done row
+  `fix:p<N>`, after the other cases of the ledger check. For that line, `feedback points`
+  prints the line "Words of <id>: <words>" after each line "Fix first:".
+- `plan-the-build` takes the commits of a Fast track attempt back before it plans. Before,
+  nothing reverted them: the build plan was drafted on top of them, and with no build plan
+  the scope check refused every commit, a revert too. Now, right after `resume`, the session
+  runs `checks.cjs revert-attempt --inputs <path> --due`, which reads the build ledger. A
+  revert is due when the ledger has a step `small-change`, the step of the Fast track, and
+  no step `revert` after the newest one counts as done. A done `revert` counts unless it
+  made a commit and the head is still the `base` of its row, because qory then did not push
+  that commit; the rule reads no history, so it holds in a checkout of depth 1. The session
+  then runs the ledger step `revert`, with the build ledger of the session as its one file:
+  `checks.cjs revert-attempt --inputs <path>` makes one commit with the files of
+  `qory.branch_base`, the commit where the branch was cut, and qory pushes it after the
+  session, without force. A later run reverts nothing, a second attempt after a later switch
+  is reverted again, and a work item with no step `small-change`, such as a standard build
+  that a member moved back, keeps its commits. The script makes no commit when the branch
+  has those files already. When `inputs.json` has no `qory.branch_base`, the script exits 1
+  and reverts nothing, and the run ends with one `run_again` point: "The run could not take
+  the Fast track change off the work item's branch, because it did not find the commit where
+  that branch started.", with the `fix` "Run another round, and if this point comes back,
+  pick Close and take the change in again as a new work item."
+- `revert` is a step id and a kind of the build ledger, in `build-ledger.schema.json`, in
+  the copy of that schema in `process.yaml` and in the check of the type. A `revert` row
+  needs no report of a reviewer, and `check build-ledger` refuses the id under another
+  kind.
+- `revert-attempt` takes `--inputs <path>` in place of `--base <commit>`. It reads the
+  commit from `qory.branch_base` of that `inputs.json`, and reverts only when a revert is
+  due by the build ledger, on a track other than the fast track; else it prints a line that
+  starts with "Nothing to revert" and exits 0. With `--due` after the path, it prints
+  whether a revert is due and changes nothing. It exits 3 when the ledger breaks its
+  schema, when `qory.branch_base` has no full commit id and tree id, and when the checkout
+  lacks that commit.
+- With no build plan, `scope` and `freeze` let one commit pass on a track other than the
+  fast track: the only commit since the start commit, with that commit as its one parent,
+  whose tree id is `qory.branch_base.tree` of the `inputs.json` of `--inputs`. The check
+  compares the two ids, so it needs no object of the commit where the branch was cut, and
+  the scan for keys reads the commit as any other. Its passing line is "Passed: <n> changed
+  paths in the revert of the attempt, 1 commit with no key." Every other commit with no
+  build plan is refused as before.
+- Shape's planner and spec writer get the build report of the build that a member moved
+  the work item out of, such as a Fast track attempt after Switch to Standard.
+  `shape-a-ticket` takes each entry of `inputs` in `qory work-item show` whose `type` is
+  `build-report` and whose `from` is `move`, pulls that version, and gives the line "Moved
+  build report: <path>" to `shape-planner` and to `write-specs` for `spec-writer`, and to no
+  other small workflow. `spec-writer` reads in `## Escalation` of that report why the change
+  left the Fast track, and no text of the report is copied.
+- A session of `make-a-small-change` sends a change that is not for the fast track to a
+  member, in place of its normal end. Before, a red `prove` ended the run with the point
+  "The change did not finish, because the change did not pass the check of the Fast track,
+  so the run pushed no build report.", and a finding of the review whose `point` starts
+  with `Not a fast-track change:` went to the developer as any open finding. Now the
+  session takes the first of three cases: such an open finding, before any start of the
+  developer and with no change to a file; a changed file in a sensitive area; a commit that
+  fails the proof of the kind in `prove` or `freeze`. It runs `step end small-change
+  failed`, sends no draft, pushes the short build report with `## Escalation` at its end,
+  and ends with one `run_again` point. When a session went to a member for a finding,
+  and the member then writes a note and runs another round, the developer runs again
+  with the finding and the note, and `prove` and the review judge the result. With
+  no new note, the next session goes to the member again. The points:
+  - "The change is not <kind>: <n> of its changes are of another kind, listed under 'Why
+    the change is not for the Fast track' in the build report.", with the `fix` "Pick
+    Switch to Standard to build this change on the Standard track, because the Fast track
+    is only for <kind>.";
+  - "The change touches <area>, a sensitive area: the Fast track changes no file in a
+    sensitive area.", with the `fix` "Pick Switch to Standard to build this change on the
+    Standard track, because a change to a sensitive area needs that track.";
+  - "The check of the change could not finish: <reason>.", when the proof had no time
+    left, lacks a tool or a newer git on the machine, or got too many files, with the
+    `fix` "Run another round to check the change again, or pick Switch to Standard to
+    build this change on the Standard track.";
+  - "The review shows that the change can alter what the product does: <the words of the
+    finding>.", with the `fix` "Pick Switch to Standard so that Shape writes a spec first:
+    the Fast track is only for changes that keep what the product does."
+- `checks.cjs report-build --fast --escalate --inputs <path>` writes that report and
+  `points.json`. It finds the case from the open findings and the commits, writes no outbox
+  file and removes an earlier one, and with no case writes no file and exits 1. The report
+  starts with `# Build report: not a Fast track change`. `## Escalation` has the line
+  "Choose one: **Switch to Standard** to start Shape or **Close** to end the work item,
+  under Build; or **Run another round**, under the note, to make the change on the Fast
+  track again.", the text of the point, "The run sent no draft to the
+  destination.", and `### Why the change is not for the Fast track` with the finding and
+  its evidence, or the findings of the proof. For a finding of the review, the report also
+  says "Its commits are on the work item's branch; the last one is <id>.", with the first
+  12 characters of the commit. The texts have one "Switch to <name>" for each other track
+  of `process.yaml`: the name of a track is its id as `trackName` writes it, such as "Fast
+  track" from `fast-track`, and the stages have their names from `process.yaml`. The point
+  of a finding has the words of the finding only when it then passes `check points` and
+  the check of the report; else it ends after "what the product does."
+- A row of the build ledger has two new members, in `build-ledger.schema.json` and in the
+  copy of the schema in `process.yaml`. `notes` has the sorted ids of the notes of the
+  pass, at most 100, and `step begin --notes` writes it. `escalated` is `finding` for a pass
+  of the fast track that went to a member for a finding of a review, and `step end
+  --escalated finding` writes it. `report-build --fast --escalate` reads both: with an open
+  finding that the change is not for the track, the developer runs only when the newest
+  pass has a note that the newest pass with `escalated` does not have, and no pass ended
+  `done` since that pass.
+- `check build-report` checks `## Escalation` of a fast-track report: the first line of the
+  report, the first line of the section, the line that starts with "The run sent no draft
+  to the destination.", and the `###` heading with a line under it. Before, any text under
+  `## Escalation` passed.
+- In `make-a-small-change`, the point for a note that asks for more than the kind has the
+  `fix` "Pick Switch to Standard to build this change on the Standard track."
+
 - Build's stage in the `process.yaml` of `software-factory` lists the workflow
   `triage-review` first, as the one entry of a loop of 1 round. The entry has
   `when: {feedback: new}` and the loop has `unless: {track: fast-track}`, because an item of
   a process has one condition. Qory Apiary starts the session only on new feedback, which a
   member's note or a return by a run of Verify makes, and never on the fast track.
   With no new feedback it passes the loop over. Before, no run started `triage-review`.
-- `implement-changes` builds each point of the feedback that `triage-review` sorts as a fix.
-  After the demo scripts and before the open findings, the session runs `checks.cjs feedback
-  points` and runs one step `fix:p<N>` for each line "Fix first: p<N>: <change>". The file
-  of the step is the stored `feedback.json`, the developer gets the line, and the report
-  needs no line `Reply:`. `scope` and `freeze` take `fix:p<N>` as they take `fix:f<N>`. When
-  the session built such a fix, its last line ends with ", <p> fixes from feedback built."
+- `implement-changes` builds each point of the feedback that `triage-review` sorts as a
+  fix. After the demo scripts and before the open findings, the session runs `checks.cjs
+  feedback points` and runs one step `fix:p<N>` for each line "Fix first: p<N>: <change>".
+  The file of the step is the stored `feedback.json`, and the developer gets the line.
+  `scope` and `freeze` take `fix:p<N>` as they take `fix:f<N>`. When the session built such
+  a fix, its last line ends with ", and <p> points of feedback fixed."
+- The report of a step `fix:p<N>` needs one line `Reply: fixed: <what changed>`, which
+  `step end done` records as the reply of the row. Without it, `done` exits 1 with "Add one
+  line Reply: fixed: <what changed> to the report of fix:p<N>.", and with
+  `Reply: disputed:` with "Write Reply: fixed: <reason> in the report of fix:p<N>." and "A
+  person's point has no dispute.". qory posts no such reply. `## Replies` of the build
+  report lists each point of the newest `feedback` after the replies to findings, as
+  `- p<N>, "<words>", <word>: <text>`. For a fix, `<word>` is `fixed`, with the reply of
+  its row of the highest pass when that row is done, else `not built`. For a criterion
+  change, it is `criterion changed`, `scenario changed` or `not changed`. For a question,
+  it is `answered` or `not answered`. `<text>` of the other words is the point's `reply`,
+  else its `change`. A line that the check of the report refuses has "…" in place of the
+  words, and "a reply that this report cannot show" in place of a refused reply. The line
+  of a wrong step id of `step` lists `fix:p1` too.
 - `surface-rules.json` of a module can list under `screens` the surfaces that are screens,
   the parts of the product that people see, such as `browser-screens`. A surface is a
   screen when the file of any module lists it. See "Surface rules" in `docs/modules.md`.
 - `checks.cjs screens` lists the screen files of a change, or of a draft build plan, that no
-  demo criterion covers, each as `needs a demo criterion for a screen change: <path>`. See
-  "The check runners" in `docs/modules.md`.
+  demo criterion covers, each as `needs a demo criterion for a screen change: <path>`. For a
+  step, in a run, it reads the build plan the run started with, as `scope` does. See "The
+  check runners" in `docs/modules.md`.
+- The acceptance review reports a screen change with no demo as `blocking`. The session of
+  `review-changes` runs `checks.cjs screens --inputs <inputs> --files <paths>`, which the tool
+  guard lets a review session run, and passes each line "needs a demo criterion for a screen
+  change: <path>" to `acceptance-reviewer`. By `checking-acceptance`, the reviewer writes one
+  finding for each line, with a `failing check` proof, the point "The change alters a screen
+  that the acceptance criteria plan no demo for: <path>." and the fix "Either a member adds a
+  demo of the screen in <path> to the acceptance criteria, or the change to <path> is undone."
+  When no module has rules that find screens, or no rule matches any path of the change, the
+  session passes the line "Check the review for screen changes: ..." instead, and the
+  reviewer judges the change from the diff: with no live `Demo:` criterion, a file whose
+  lines change what a person sees is a `blocking` finding with a `failing input` proof.
+  `software-developer` and `software-debugger` change no file for such a finding and report
+  `Blocked: needs a demo criterion for a screen change: <path>`, which `checks.cjs report`
+  accepts: only a member adds the criterion or decides that the screen stays as it was. See
+  "Small workflows" in `docs/modules.md`.
 - The questions check reads the question about a screen change that no demo criterion
   covers. It has 2 options: `Add AC-N: "Demo: <what the demo shows>"` with the text of the
   new criterion and the steps of its demo in `proposal`, two parts with a blank line between
-  them, and `Keep the screen as it is` with no `proposal`. Its `context` has the paragraphs
+  them, and `Undo the screen change` with no `proposal`. Its `context` has the paragraphs
   `**Why:**` and `**Checked:**`, and its `about` is the acceptance criteria with no `item`.
 - The triager sorts an answer to that question by the option that the member picked:
   `Add AC-N` as a `criterion-change` of `acceptance-criteria` with no item, and
-  `Keep the screen as it is` as a `fix`. The check of `feedback` fails a new answer with no
+  `Undo the screen change` as a `fix`. The check of `feedback` fails a new answer with no
   point of that sort, and, for an Add pick, a second point that adds a criterion or a
-  `criterion-change` of `demo-scenarios` with no item, which adds a scenario, and, for a
-  Keep pick, a `criterion-change` of `acceptance-criteria` with no item whose `quote` is not
+  `criterion-change` of `demo-scenarios` with no item, which adds a scenario, and, for an
+  Undo pick, a `criterion-change` of `acceptance-criteria` with no item whose `quote` is not
   in the note beside the option. The group of an Add pick has `wording`, the member's edit
-  after "Add AC-N: " in the note beside the option, else the first part of the `proposal`,
-  and `adds`, the id of the title in lower case, such as `ac-4`. `feedback amended` pushes
-  nothing when the newest criteria version has that id, so a member answers again, and fails
-  a draft whose first new criterion has another id. See "Small workflows" in
-  `docs/modules.md`.
+  after "Add: " or "Add AC-N: " in the note beside the option, else the first part of the
+  `proposal`, and `adds`, the id of the title in lower case, such as `ac-4`. `feedback
+  amended` exits with 1 when the newest criteria version has that id, with no draft to
+  read, so the triage session runs it before the writer starts. The session then pushes
+  that version again, unchanged, linked to the answer, which ends its group, and ends with
+  a point to run Build again; the next round reads only a newer answer of the member.
+  `feedback amended` fails a draft whose first new criterion has another id. See "Small
+  workflows" in `docs/modules.md`.
+- `plan-the-build` runs `checks.cjs screens --inputs <input file> --plan` at its step 5,
+  when `check build-plan` passes and before the plan review. A screen file in the Files of
+  the draft with no live `Demo:` criterion ends the run with the question about a screen
+  change: `step end plan failed`, no push of the build plan, and one `answer` point. So does
+  the new line of `build-planner`,
+  `Blocked: needs a demo criterion for a screen change: <path>`. "A screen change with no
+  demo" of `running-a-software-workflow` lists the question, its two options, the point
+  "The change alters a screen that the acceptance criteria plan no demo for: <paths>." and
+  the last line "Answer the question on the screen change, so that Build can go on:
+  <paths>." Its `**Why:**` reads "The build plan changes <paths>" in `plan-the-build` and
+  "Build changed <paths>" in `implement-changes`, and the option `Undo the screen change`
+  explains "Build undoes the change to <paths> in its next round, and adds no demo." See
+  "Small workflows" in `docs/modules.md`.
+- `implement-changes` checks the paths that each attempt of a step changed with
+  `checks.cjs screens --files`. A screen file below a Files cell that ends in `/` is inside
+  the Files: the step and the later steps go on, and after "The submission" the run ends
+  with the question about a screen change in place of "The change is ready for review". Any
+  other screen file is outside the Files: the session restores each such path with
+  `git --literal-pathspecs add -- <path>...` and
+  `git --literal-pathspecs restore -s <base> -SW -- <path>...`, as `screens` prints the
+  paths outside the Files first, until it prints none that the session has not restored,
+  then ends the step `failed`, skips "The submission", and asks the same question. A
+  writer's line `Blocked: needs a demo criterion for a screen change: <path>` ends the same
+  way, with no path to restore. `screens --files` counts no screen file that the change
+  leaves as it is at `qory.branch_base.commit`, so the step that undoes a screen change ends
+  the round. A step lists no file under `.qory`, which no commit has. A stop on the build
+  plan, and a criterion that a writer cannot meet, also ask the question about a screen
+  file that an earlier step kept inside the Files.
+- `software-developer` and `software-debugger` report a criterion that the step cannot meet
+  as approved with `Blocked: needs a change to criterion <ac-N>: <the change>`. The session
+  of `implement-changes` ends that step `failed`, skips "The submission", and ends as "A
+  blocked criterion" of `running-a-software-workflow` lists, with one question and one
+  `answer` point. `check points` and the end check read the newest report of the agents of
+  `developer` and `debugger` too.
 - The workflow `make-a-small-change` of `software-factory`, the Build session of the fast
   track. The stack lists it with `tier: balanced`, `access: write`, `plan: proposal` and
   `judges: false`. Its skill reads the approved proposal that the run started with, and runs
@@ -64,16 +334,18 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   change, then runs `prove`, `run lint`, `run build` and `freeze small-change`, each with
   `--inputs`; lint and build read their commands from `## Commands` of the proposal. A call
   that is red ends the step as failed and the run with one `run_again` point, "The change
-  did not finish, because <cause>, so the run pushed no build report." The cause is "the
-  change did not pass the check of the Fast track" for a red `prove`, "its lint check
-  failed" or "its build check failed". For a red `freeze`, it is "a check changed a file
-  after the run committed the change", "a commit of the change did not pass the scan for
-  keys", or the cause of `prove`. A note of a member, such as the note of Request changes at
+  did not finish, because <cause>, so the run pushed no build report." The cause is "its
+  lint check failed" or "its build check failed". For a red `freeze`, it is "a check
+  changed a file after the run committed the change" or "a commit of the change did not
+  pass the scan for keys". A red `prove`, and any other red `freeze`, go to a member as the
+  entry above lists. A note of a member, such as the note of Request changes at
   Verify's gate, runs the step again: the session runs `step begin --notes`, so a new note
   starts a new pass, and `software-developer` changes the work to meet each note, also in
   another file of the same kind. `prove` checks that the commits are still of the kind. A
   note that asks for more than the kind stops the developer before any change, and the cause
-  is "your note asks for more than the Fast track allows". After the step,
+  is "your note asks for more than the Fast track allows". In the step `small-change`,
+  `checks.cjs report` fails the line of a criterion that the developer cannot meet, with
+  the line of such a note to report in its place. After the step,
   `submission-writer` writes the text of the change, `report-build --fast` writes the short
   build report and the outbox file, and the session checks and pushes `build-report`. It
   records no verdict: the review session comes next.
@@ -130,6 +402,162 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `submission-writer` reads the proposal in place of the build plan there, as the section
   "The fast track" of `writing-submissions` lists. After notes, `## Change` states the whole
   change from the base with its final values.
+- `run locked --second-run`, the second run of the locked checks in Verify. Before this
+  change, a file beside a locked check that the lock does not list and that no import
+  links to it could turn the check green while `lock --verify` passed. The second run
+  uses a copy of the checkout in which each file of a check folder, the folder of a locked
+  file with its folders below it, is as on its base commit, except the locked files and the
+  files that a Files cell names in the build-plan version that the lock records. In Verify
+  qory makes the copy and runs the checks in it before the session; the call makes the copy
+  only without step results. `lock` writes the build-plan version into the member
+  `build_plan` of the acceptance lock, `{"version": N, "sha256": "<hex>"}`, as the newest
+  build-plan version pulled and the SHA-256 of its file in `index.json`, in a run from the
+  folder of `qory.start_artifacts`, and `lock --verify` fails on a version that the store
+  does not have. The base is the
+  lock's `commit`, and the start commit of a further repository. An untracked file of a
+  check folder is left out of the copy. Every locked check then runs again, and a check
+  whose result differs reaches Build as a `not_met` row of the matrix, with the evidence
+  "Put back checks/runner-settings: it changes the result of locked check ac-1.". A binary
+  file that the change adds or changes in a check folder gets "Remove checks/cache.bin: the
+  review cannot read a binary file beside locked check ac-1.". A `.gitattributes` of a check
+  folder or a folder above, or `.gitmodules` of the top folder, with the name in any case,
+  that the change adds, changes or deletes, or that is untracked in a folder above, gets
+  "Remove .gitattributes: it changes how git writes the files beside locked check ac-1.", or
+  "Restore .gitattributes: ..." when the change deletes it, since its attributes change the
+  files of the copy. A file is in a check folder by the real path of its folder, so a folder
+  name in another case or Unicode form counts too, and by its written path, so a link that
+  replaces a folder of a check folder hides no deleted file below it. For the copy, git
+  reads only the attributes files of the repository: no `$XDG_CONFIG_HOME/git/attributes`,
+  no file that `core.attributesFile` names and no system attributes file.
+  `matrix` counts a met criterion as not verified with no second run of the newest first
+  run. The call writes `.reports/check-folders.json`, and `tamper-reviewer` reads each file
+  of it, whether an import links it or not: in the copy for the run's repository, and in
+  the review copy of each further repository, read-only files that the second run writes
+  from the HEAD commit of that repository below `.reports/review/<record id>/`. A file that
+  the review copy lacks, such as a submodule, is `unread` in `check-folders.json` and gets
+  "Remove vendor: the second run cannot copy it for the review of locked check ac-1.", and a
+  path with a `..` segment exits 3. A file of a
+  further repository that differs from its HEAD, or that git does not track, also under
+  `.qory`, makes a run of `run locked` unclean and stops the second run, with "Commit or
+  remove the changes in example-org/web, then run locked --second-run again.". Every locked
+  check runs twice in every Verify, as `put_back.steps` of the step manifest lists every
+  step. A flaky check, a check
+  that depends on its absolute path, or a change to a code file beside the checks that the
+  build plan does not name gives a false finding. A file beside the checks that a plan
+  pushed after the lock names is put back, and gives a finding when it changes a result. A
+  lock with no step manifest keeps no file.
+  In a run, `run locked`, with or without `--second-run`, reads the start of the run only
+  from `$QORY_HARNESS_HOME/inputs.json`, which qory writes with the bytes of the file of the
+  prompt and which the tool guard keeps from a write in a review session. Before this
+  change, an `--inputs` file that the agent wrote could move the base of a further
+  repository. The files that the second run keeps come from `put_back.keep` of the step
+  manifest of the lock. An `--inputs` that is not that file and has other bytes exits 3 with
+  "Leave out --inputs, or give it $QORY_HARNESS_HOME/inputs.json or a file with its
+  bytes.", and a missing copy with "Run run locked in a run that Qory Apiary dispatched:
+  this run has no inputs from Qory Apiary.". With an empty `qory.start_artifacts`,
+  `--artifacts` must be the artifact folder of the session. Each record of the second run
+  has `bases`, the base commit of each repository. `matrix` computes them again from the
+  approved lock and the copy in the harness home, and a met criterion whose record differs
+  is not verified. A
+  finding of any record of the second run of the newest first run makes its criterion
+  `not_met`, so a later green record hides no red one. Code that a locked check runs, as a
+  child process, can still write the copy in the harness home: the guard reads only the
+  calls of the session, and qory writes the file with mode 0644.
+- qory runs the locked checks of Verify, and their second run, in step containers before
+  the session, and Verify judges the results. Before this change, the session of Verify ran
+  each locked check on the checkout, so code of the change ran inside the session, where it
+  could change a locked file or a record of `.reports/runs/`.
+  `lock` writes the member `step_manifest` of the acceptance lock, in the form of
+  qory's contract `contracts/harness/v1/step-manifest.schema.json`: one step per check,
+  with the id `<criterion>-<n>`, its command, the Result file of targeted in the build plan,
+  the minutes of `targeted_checks` and every locked file as `read_only`, and `put_back`
+  with the base commit of each repository, the folders of the locked files, the Files cells
+  that the second run keeps and the steps that run again. `lock` stops when the run pulled
+  no build plan or the plan has no Result file of targeted, and `lock --verify` computes
+  the manifest again and fails on a difference. The stack entry `verify-a-ticket` declares
+  `before_session: {artifact: acceptance-lock, member: step_manifest, pinned_by: {artifact:
+  acceptance-criteria, member: criteria.version}, pushed_by: write-acceptance-checks}`, and
+  qory writes the results to the folder of `qory.step_results`. The entry `capture-demos`
+  declares the same `before_session`: when the work item has demo scenarios, it is the
+  first session of the Verify run, and qory runs the steps once, before the first session,
+  and starts `verify-a-ticket` after it only when both declare the same. Only the object
+  `qory.review_session` marks a review session, not `qory.step_results`, which qory writes
+  for each session of a run whose steps ran: `preflight`, `demo run`, `film` and `film
+  pages` in `capture-demos` with step results start the app as before. In Verify, `run
+  locked` and `run locked --second-run` run no check: they judge `first/<id>/` and
+  `second/<id>/` of that folder, and each check of
+  their records has `step`, `result_sha256`, and `no_result`, `stopped` and `oom_killed`
+  when they apply. A timeout gets "Make the code that the locked check of ac-1 runs
+  faster, or report to a member.", and the record has the minutes of the step manifest as
+  `limit_minutes`. `run locked` without `qory.step_results` exits 3 with "Run Verify on a
+  qory that runs the locked checks before the session.". `matrix` counts a record only when
+  each result that it judged is in the step results with the SHA-256 that it records, so
+  a record that the session wrote counts for nothing, and so does a record of the second
+  run with `ran: false`. `tamper-reviewer` reads the log of each locked
+  check. The harness needs a qory that runs `before_session` steps and writes
+  `qory.step_results`. In Verify, `run locked` and `run locked --second-run` read no build
+  plan, which the start of Verify lacks: the Result file of each check comes from the step
+  manifest, and a lock with no Result file there is red with "Lock the checks again: the
+  lock has no step manifest.". `matrix` reads a `result.json` of at most 1 MiB, as `run
+  locked` does.
+  qory picks the lock version that it runs by the pin rule of the process, which the
+  `index.json` of a pull cannot show. In a session with `qory.step_results`, `run locked`,
+  `run locked --second-run`, `lock --verify` and `matrix` read the version that
+  `source.json` names, from the artifact folder or with `qory artifact pull acceptance-lock
+  --version <N>`, and parse only bytes with its SHA-256. A difference gives "Report to a
+  member: acceptance-lock version 3 differs from the version that qory ran.", and a
+  `--version` of another version, after the approval gates, "Report to a member: qory ran
+  acceptance-lock version 1, and lock --verify was given version 2.". With no
+  `--version`, a lock that `index.json` lists as withdrawn, and a version of `source.json`
+  that it lists as none, as a withdrawal or as one of a cancelled run, exit 3, as
+  "Report to a member: qory ran acceptance-lock version 1, which a cancelled run wrote.".
+  A failed pull of the lock names the verb that was run, in Build too, as "Run `qory
+  artifact pull acceptance-lock`, then run locked again.". In such a session the
+  index.json of Verify may list no build plan, and `lock --verify` then checks the manifest
+  as written: one Result file for every step, and each kept file in a put-back folder and
+  no locked file.
+  A `result.json` whose `pass` is not its folder is red with "Report to a member: the
+  result of the locked check of ac-1 is of another run of the step.", and a Result file
+  that the commit under review has with `Remove "out/junit.xml" from the commit: the locked
+  checks write it.`. qory's `stop` and `refused` lines are cut to 100 characters with their
+  control characters escaped. A committed link on a folder of the path of the Result file,
+  such as `out` to `fake/` beside a committed `fake/junit.xml`, is red with that line too.
+  A Result file with `//` or a `/` at the end of its path is looked up without them, and a
+  git fault in that look-up, a failed `git ls-tree` or a further repository whose HEAD git
+  cannot read, is red with no result, with "Report to a member: git failed on the commit
+  under review for the locked check of ac-1.". `lock` and `lock --verify` stop on a step
+  manifest with `//` in a path, with "Lock the checks again: the step manifest has a path
+  with //.", and on a step whose `repository` has no locked file. In Verify such a step, or
+  a Result file below `.qory/repositories/` in no repository of a locked file, is red with
+  no result: "Report to a member: the locked check of ac-1 runs in a repository with no
+  locked file.". A review session with no `qory.step_results` ends `run locked` on
+  "Run Verify on a qory that runs the locked checks before the session." before the rule for
+  Build's commits.
+  In a review session, whose `$QORY_HARNESS_HOME/inputs.json` has the object
+  `qory.review_session`, with or without `QORY_RUN_ID`, or whose file of `--inputs` has it,
+  `run targeted`, `run lint`, `run types` and `run build` exit 3 with the kind of the
+  call in "Run lint in Build: a review session runs no command from the checkout.", and
+  `probe` with "Run probe in Build: a review session runs no command from the checkout.".
+  `run locked` then reads only the home copy, and exits 3 without one. A home copy that
+  cannot be parsed exits 3 with the verb of the call in "Restore
+  $QORY_HARNESS_HOME/inputs.json as qory wrote it, then lock --verify again.". Verify step 4
+  gives `lock --verify --version` the version that `source.json` of the step results names,
+  and ends with "The change was not verified, because the step results name no lock
+  version." when the run has no `qory.step_results` or the file names no version. A version
+  that is newer than the approved one gives the point "A member approved acceptance lock
+  version 1, but version 2 is newer, so the change was not verified.", as before.
+  `tamper-reviewer` reads that version of the lock, not the newest one, and
+  `review-changes` reads a line "Restore the history of <repository> on its HEAD, then
+  verify again." as a repository, not a locked file, as Verify does. In Verify, a
+  locked file directly in the top folder makes the top folder a check folder, `.` in
+  `check-folders.json`, as qory then puts back the whole repository.
+  `lock` stops when the bytes of the build plan differ from `index.json`, and on a link to
+  an absolute path or to nothing on the path of the Result file; it names a further
+  repository in the step manifest as `QORY_RUN_REPOSITORIES` does. `lock --verify` fails
+  when the lock records another SHA-256 of the build plan than `index.json` lists or than
+  its file has, on a step manifest with no `put_back`, and on a repository of the manifest
+  with no locked file. The lock schema requires `step_manifest` after the other members, so
+  a bad `commit` of a draft is its first finding.
 - The push check of `acceptance-lock` takes `--clone <folder>`, a read-only clone of the
   pushed commit, and fails a lock whose check file or support file differs from its
   SHA-256 there, or is missing there. It reads the files without following a link and runs
@@ -522,7 +950,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   repository, found by the file system, whatever its case or normalisation rules), when a path
   that differs is a submodule on either side (a revert across a submodule stops), when a tracked
   file under `.qory` has a change in the checkout, when a rebase is in progress, and when the
-  base is no commit of the checkout. Nothing calls it yet.
+  base is no commit of the checkout.
 - `process.yaml` of `software-factory` declares `tracks` with the track `standard`
   (name "Standard", description "Shape writes a spec and acceptance criteria. Build then
   plans, tests and reviews the change in up to 3 rounds.") and the track `fast-track` (name
@@ -666,8 +1094,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `setup`. A scenario of the evidence `pictures` is filmed with `film <scenario> --film` when a
   step shows a change over time. A setup fault is retried once, then records failed
   `demo-evidence` of the class `setup` for each scenario with no evidence and ends the session
-  with `changes-requested`: Verify reads that evidence, and the matrix row of a criterion that
-  rests on it shows the scenario, the step, the class and the finding. A cause outside the
+  with `changes-requested` and the points to fix, after which the work item returns to
+  Build. A cause outside the
   repository ends with `escalate`, and the script marks each cause with a last line "Kind:
   outside" or "Kind: setup": a variable that the workspace lacks, a missing browser or ffmpeg,
   an ffmpeg that does not finish and a full disk are outside, and a sign-in that fails with
@@ -679,8 +1107,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   lists the `demo-evidence`, `demo-video` and `screenshot` of removed scenarios, which the
   session withdraws. The stack entry is `capture-demos: {tier: light, access: write-no-push}`,
   with no `plan`: `film`, `preflight` and `demo run` read the approved `build-plan` from
-  `qory.start_artifacts` only in a run, where `QORY_RUN_ID` is set. They exit 3 without
-  `--inputs`, or with an `--artifacts` that is another folder; with an empty
+  `qory.start_artifacts` only in a run, whose `inputs.json` in the harness home has
+  `qory.run_id`. They exit 3 without `--inputs`, or with an `--artifacts` that is another
+  folder; with an empty
   `qory.start_artifacts`, a run with no store, they read the artifact folder of the session.
   Outside a run, `preflight` reads the artifact folder of the session when it has neither
   flag, and `film` reads the plan from `--inputs` or `--artifacts` only. The workflow
@@ -757,22 +1186,24 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   when it is a full, clean run with results; `run locked` exits 3 for a commit that tracks a
   file under `.reports/`. The two agents are the group role `verify-reviewers` of
   `software-factory`, with no `paths`. `workflow-verify-a-ticket` and the stack entry
-  `verify-a-ticket` (`write-no-push`, `review_group: verify-reviewers`) run Verify as a
-  review session: the lock at the approved version, `run locked`, `matrix`, both reviewers,
-  the round, the push of the verification, and the verdict, with no question: a criterion
-  that is not met makes the verdict `changes-requested`. It records `passed` only when every
-  criterion is met, no scenario of the commit has a failed verdict and no finding is
-  blocking. `judging-criteria` and `verification-reviewer` read the draft
-  `verification.json` at the top of the artifact folder, not a `verification` version of
-  `qory.start_artifacts`, and read `suite_result` as optional. `checks.cjs findings round`
+  `verify-a-ticket` (`write-no-push`, `judges: false`) run the first session of Verify: the
+  lock at the approved version, `run locked`, `matrix` and the push of the verification,
+  with no question. The review session `review-verification` then starts both reviewers and
+  runs the round, and qory sends the verdict: a criterion that is not met makes it
+  `changes-requested`, and it is `passed` only when every criterion is met, no scenario of
+  the commit has a failed verdict and no finding is blocking. `judging-criteria` and
+  `verification-reviewer` read the pushed verification at
+  `qory.review_session.verification`, and read `suite_result` as optional. `checks.cjs
+  findings round`
   takes `--suite` as optional: with no flag the round has no suite finding, and a given file
   that is missing, unreadable, failed or all skipped is still one blocking finding. The
   check of `scripts/check.sh` for the group of Verify reads `review_group` of the stack
   entry.
 - Verify's stage in `process.yaml` of `software-factory`. Its workflows run as sessions of
   one run (`shared_run: true`). `capture-demos` runs first, when the work item has
-  `demo-scenarios`. Then `verify-a-ticket` runs. After its `changes-requested`, the work
-  item returns to Build, at most 2 times. The stage needs `pull-request`, `spec` and
+  `demo-scenarios`. Then `verify-a-ticket` runs, and `review-verification` after it. After
+  a `changes-requested` of that review, the work item returns to Build, at most 2 times.
+  The stage needs `pull-request`, `spec` and
   `acceptance-criteria`, and reads `acceptance-lock`, `build-ledger`, `build-plan`,
   `demo-scenarios` and `demo-script` when they exist. `verification` is the required output;
   `demo-evidence`, `demo-video`, `screenshot` and `walkthrough` are optional. The stage ends
@@ -1320,7 +1751,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the file as data, and what to do on exit 3.
 - The verdict at the end of a session follows `qory.workflow.judges` of `inputs.json`, the
   inputs file that qory writes. A workflow whose stack entry sets `judges: false` runs no
-  `qory run verdict passed` at its end, and the next workflow of the loop judges the change;
+  `qory run verdict passed` at its end, and a later workflow of the stage judges the change;
   `running-a-workflow` states this in "The end". An end through "Points" still runs
   `escalate`, and so does `checks.cjs end` with `points.json`, whatever `inputs.json`
   contains. Every other workflow runs `passed`.
@@ -1831,6 +2262,99 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `write-acceptance-checks` runs no check while the checkout can have Build's commits. In a
+  later round, the checkout of the workflow can start on Build's commits, so a check that
+  ran there ran code of the change before the lock existed. The rule reads only
+  `$QORY_HARNESS_HOME/inputs.json`: it applies when `qory.workflow.name` is a workflow of
+  `branch-commits.json` in `running-a-software-workflow`, which lists
+  `write-acceptance-checks`, and when `qory.workflow` has no `name`; with no `qory.workflow`
+  it does not apply. The session is on the base when the entry of the working folder in
+  `qory.start_commits` has the commit of `qory.branch_base`; anything else, a missing member
+  or entry included, is off the base. Under the rule and off the base, `run targeted` and
+  `probe` stop with "Write each check with "not_run": "branch-commits", and run none: Verify
+  runs each check first.", `run lint`, `run types` and `run build` with the kind of the call
+  in "Run no lint on this checkout: Verify runs the locked checks first.", and `run locked`
+  with "Run no check on this checkout: Verify runs the locked checks first.", each after the
+  stops of a review session. `probe` then ends with "Checked nothing: the rule for Build's
+  commits stops probe.". `preflight`, `demo run`, `film` and `film pages` start the app with
+  the `serve` command of the build plan, so they stop in the same order as `probe`. In a
+  review session they stop with "Run preflight in Build: a review session runs no command
+  from the checkout.", and `film` and `film pages` with "Run film in capture-demos: a review
+  session runs no command from the checkout.". Off the base they stop with "Run no preflight
+  on this checkout: Verify runs the locked checks first.". Each line names the command that
+  you ran. `capture-demos` is not under the rule, so its `preflight` and `film` run as
+  before. A check of `acceptance-lock` has exactly one of `failed_with` and `"not_run":
+  "branch-commits"`; a check with neither or both gets "Set exactly one of failed_with and
+  not_run in /checks/0 of acceptance-lock.json.", the line of each `oneOf` whose forms each
+  require one member. `lock` takes a new check off the base only with `not_run`, and every
+  other new check only with `failed_with`: "Set "not_run": "branch-commits" in check 1 of
+  acceptance-lock.json, in place of failed_with." or "Set failed_with in check 1 of
+  acceptance-lock.json to the exit of its run on the start commit.". The first run of a
+  check with `not_run` is in Verify, and `report-build` shows its Start as `unknown`. A type
+  with a lock can add `gate` to its `lock` member, the findings of `checks.cjs lock` on a
+  draft that passed its check. The harness needs a qory that writes both
+  `qory.workflow.name` and `qory.branch_base`. With no `qory.branch_base`, every round of a
+  workflow under the rule is off the base, so its new checks first run in Verify. With a
+  `qory.workflow` that has no `name`, the rule applies to every workflow: off the base, `run
+  targeted`, `run lint`, `run types`, `run build`, `run locked`, `probe`, `preflight`, `demo
+  run`, `film` and `film pages` exit 3 in every session, `implement-changes` and
+  `capture-demos` included.
+  In Verify, whose `inputs.json` has `qory.step_results`, `run locked` then exits 3 with
+  "Run Verify on a qory that sets qory.workflow.name: the rule for Build's commits stops
+  run locked."; each other verb of the list has its name in that line.
+- The harness needs a qory that writes `$QORY_HARNESS_HOME/inputs.json`. In a run on an
+  older qory, `run locked` and `lock` stop with "Run run locked in a run that Qory Apiary
+  dispatched: this run has no inputs from Qory Apiary.", with `lock` in place of `run
+  locked` for a lock.
+- Build's stage in the `process.yaml` of `software-factory` lists `feedback` as an optional
+  output, beside `demo-script`. Build's approval then covers the newest version of
+  `feedback` that `triage-review` pushed in the stage, and members see Feedback among
+  Build's outputs.
+- Each new row of the build ledger has `run` and `session`: the run id, `qory.run_id` of
+  `inputs.json` in the harness home, and the number of the session in the run,
+  `QORY_SESSION`, as the mark of the session has them, so an unset number is 1. `step begin`
+  writes both, and the schema of `build-ledger` allows them. A row written before has
+  neither.
+- `demo check`, `demo write`, `film todo` and the check of `demo-script` in a session read
+  only a version of the demo scenarios that a person accepted: the approved version, or a
+  newer version whose `decision` is the `decision` of a criteria version above the approved
+  one whose link to a note passes. Before, they read the newest version when no version was
+  approved or the store lacked the approved one. A version that Build proposes before a
+  member answers has no link, so its scenarios get no demo script and no film. When the
+  store lacks the version, or a lock, the questions or the criteria version that the
+  question rule reads for the link, the read exits 3 with the pull. In a run, the three
+  verbs pull what they read. The push check of `demo-script` still reads the newest version
+  when its store lacks the approved one. See "Small workflows" in `docs/modules.md`.
+- `demo write` records in a demo script, as the optional `source.sha256`, the SHA-256 of the
+  scenarios file that it read. The push check of `demo-script` passes a script whose
+  `source.sha256` is the `sha256` that `index.json` lists for the approved version of the
+  demo scenarios, while a newer version is not the approved one. For such a script the push
+  check compares no title, Evidence line or step, and does not see whether the scenario
+  exists or is removed, because its store has only the files of the newest version. A script
+  with no hash, or with another hash, is compared with the newest version as before. See
+  "Small workflows" in `docs/modules.md`.
+- A setup fault in `capture-demos` returns the work item to Build with the points to fix.
+  Verify's entry `capture-demos` in the `process.yaml` of `software-factory` has the
+  return key `{stage: st_6ns22c4pav, limit: 2}`, the key of `review-verification`, and the
+  session ends with `run verdict changes-requested --points <folder>/points.json`. The
+  points are those that a failed `preflight` wrote, or one `run_again` point with the
+  scenario that failed, its title, the cause and what Build changes. Before, the session
+  recorded `changes-requested` with no point, `verify-a-ticket` ran on the same commit, and
+  Build read the cause only from the row of a criterion that rests on the scenario. An
+  outside cause still ends with `escalate`, and a run with nothing to film, or with a
+  scenario that failed with the class `product` or `script`, still ends `passed`. Qory
+  Apiary counts the returns of each entry apart, so Verify's description is "If a criterion
+  is not met, or a demo fails in the app's setup, the work item returns to Build, at most 2
+  times for each reason." Before, the description had only a criterion that is not met as
+  the reason, with at most 2 returns. The stand-in stage runner of the tests,
+  `scripts/stage-runner.cjs`, counts the returns of each entry apart too.
+- The point of an outside cause in `capture-demos` has the id of the scenario that failed
+  and its title in quotes, "The run could not film <id>, "<title>", because <cause>.", with
+  the title from the newest demo script of the scenario. Before, the text had the bare ids,
+  and `check points` exited 1 with "Quote the words of scenario-1 beside it in the text of
+  point 1." The line of a review that did not finish has the title too. The point of a setup
+  fault that a review finds is "The demo of <id>, "<title>", failed in step <k> in the
+  setup: <finding>.", because the film exists.
 - `plan-the-build` gives `step begin` the `acceptance-criteria.json` of the target version,
   `acceptance-criteria/main/v<T>/acceptance-criteria.json`, and passes its path to the code
   explorer and the planner. A criteria version that `triage-review` pushed for a member's
@@ -1883,11 +2407,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   command other than the one the newest build plan builds, and `write-acceptance-checks`
   then locks again, also with no criterion that changed: it copies the newest lock with the
   criteria version that `changes` read as the target, and writes no check.
-- In a run, with `QORY_RUN_ID` set, every kind of `run` reads the build plan only from
-  `qory.start_artifacts`: without `--inputs` it exits 3, as `preflight`, `demo run` and
-  `film` do. With an empty `start_artifacts`, a run with no store, it reads the build plan
-  from the artifact folder of the session, as they do. Before, it read the artifact folder
-  of the session without `--inputs` too. `probe` keeps that folder.
+- In a run, whose `inputs.json` in the harness home has `qory.run_id`, every kind of `run`
+  but `locked` reads the build plan only from `qory.start_artifacts`: without `--inputs` it
+  exits 3, as `preflight`, `demo run` and `film` do; `run locked` reads the copy in the
+  harness home. With an empty `start_artifacts`, a run with no store, it reads the build
+  plan from the artifact folder of the session, as they do. Before, it read the artifact
+  folder of the session without `--inputs` too. `probe` keeps that folder.
 - `acceptance-check-writer` has Grep and Glob, and lists, searches and reads files with
   Glob, Grep and Read, so it runs only the checks script, and no `find` that lists the
   links. `exploring-code` tells an agent with Grep and Glob to use them also when it has a
@@ -1931,6 +2456,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   nothing: no --inputs, so the run is on the standard track."), and `check pull-request`
   with no `--inputs` runs no proof, where it had the finding "Give --inputs the inputs.json
   that qory wrote for the run".
+- `.github/workflows/check.yml` builds qory at `4ffb0529`, in place of `688b3fdd`. It
+  writes inputs.json with `qory.run_id` in the harness home of every run, a run that a
+  person starts too, runs the steps of a workflow before its session, and its questions
+  schema lets an option propose a new entry of an output. Its verification file requires
+  `failed_scenarios`, and it stops a run whose workflow at `write-no-push` has a
+  `review_group`. It writes `second/put-back.json` into the step results before the review
+  session of Verify, and before Verify's steps it fetches into each checkout the history
+  from each commit of `put_back.base` and from the lock's `commit` to the head, at most
+  2000 commits deep. Its Forager keeps `NODE_USE_ENV_PROXY` from an agent, so
+  `denied-variables.json` of `running-a-software-workflow`, a copy of Forager's list, has
+  it too.
 - `.github/workflows/check.yml` builds qory at `688b3fdd`, in place of `05ef56eb`: its
   scope check gets `--inputs`.
 - `.github/workflows/check.yml` builds qory at `05ef56eb`, in place of `64e700db`.
@@ -2645,8 +3181,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   goes on with the findings. At its third failed check, counted in `.reports/end.json`, it
   writes `points.json` with one point `run_again` for each kind of problem and runs
   `qory run verdict escalate --points`, and the session ends. An `end.json` that cannot be
-  read counts as the last check. Outside a run, when `QORY_RUN_ID` is not set, it checks
-  nothing. With `points.json` and no report or draft newer than it, it checks only
+  read counts as the last check. Outside a run, when the harness home has no `inputs.json`,
+  it checks nothing. With `points.json` and no report or draft newer than it, it checks only
   `points.json`, runs `qory run verdict escalate --points` itself, ignores a failure of that
   command, and exits 0, so a session that writes `points.json` and runs no verdict still
   ends with `escalate`. When the run has `points.json` and stored a verdict already, it
@@ -2885,6 +3421,78 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The verbs of `running-a-software-workflow` that read the run's `inputs.json` in the
+  harness home find that home from the plugin folder that `checks.cjs` starts from: the
+  first folder at or above it, up to six folders up, that holds `modules` with
+  `modules/core/qory-module.yaml`. Every runtime layout that qory composes finds it, such as
+  `<home>/modules/core`, `<home>/claude/plugin` and `<home>/codex`. Before, they read
+  `$QORY_HARNESS_HOME/inputs.json`, so an agent that set `QORY_HARNESS_HOME` on its command
+  named another `inputs.json`, with other step results, start commits and build plans.
+  This covers `run`, `probe`, `matrix`, `lock`, `lock --verify`, `preflight`, `demo run`,
+  `film` and the rule of Build's commits.
+- The same verbs take the run's ID from `qory.run_id` of that `inputs.json`, never from
+  `QORY_RUN_ID`. The ID decides whether the call is in a run: whether `matrix` runs and
+  which records of `run locked` it counts, the `run_id` of each record, whether `lock` needs
+  `QORY_RUN_REPOSITORIES` and reads the build plan of `qory.start_artifacts`, whether
+  `preflight`, `demo run` and `film` read the build plan only from the start of the run, and
+  whether `changes` and the lift of locked files for the acceptance check writer pull the
+  criteria. Before, an agent that set `QORY_RUN_ID` on its command chose the run, or left
+  it. Only a home with no `inputs.json` is outside a run, as the next entry lists.
+- `end`, `lock`, `lock --verify`, `notes`, `report`, `step` and `resume` of `checks.cjs`
+  take the run's ID from `qory.run_id` of `inputs.json` in the harness home too, through
+  `runId` of `lib/run-id.cjs` in core, which the verbs of software-factory call as well.
+  Before, they read `QORY_RUN_ID`, so an agent that set or cleared it on its command chose
+  whether `end` checks the drafts, whether `lock --verify` pulls the lock, the key of the
+  record of role notes and the id of a session of the build ledger. Only a home with no
+  `inputs.json` is outside a run. A start from a plugin folder in no harness home exits 3
+  with "Run <verb> in a session that qory launched: this checks.cjs is in no harness
+  home.". Every verb prints one line for an `inputs.json` that is a link, no regular
+  file, larger than 16 MiB, no JSON or no JSON object, or whose `qory` is no map: "Start
+  the run again with qory, which writes inputs.json: the run's lists cannot be read.", with
+  the cause, such as "$QORY_HARNESS_HOME/inputs.json is no JSON.". `runId` reads the file
+  through the reader that software-factory adds to the registry (`inputs`). A file with no
+  member `qory` or no `qory.run_id` of at least one character exits 3 with "Restore
+  $QORY_HARNESS_HOME/inputs.json as qory wrote it, then <verb> again.", as does any such
+  file in a stack with no reader. The hooks still read `QORY_RUN_ID`. Outside a run,
+  `end` ends with "Checked nothing: the session runs outside a run that qory started.", and
+  `step` and `resume` exit 3 with "The session is in no run that qory started, so the
+  ledger cannot tell one session from the next." on the second line, in place of
+  "QORY_RUN_ID is not set".
+- A run with no work branch passes the rule for Build's commits and the base of `scope` and
+  `freeze`. qory writes such a run with an empty `qory.start_commits` and no
+  `qory.branch_base`. Before, the rule put it off the base, so `run targeted`, `run locked`,
+  `probe`, `preflight` and the other verbs under the rule stopped, and `scope` and `freeze`
+  with `--inputs` exited 3 with "Run freeze in a checkout that qory.start_commits in
+  inputs.json lists.". A branch whose base qory could not find stays off the base.
+- When the tool guard cannot read `inputs.json` of its harness home, it denies a write to a
+  locked file with "Restore $QORY_HARNESS_HOME/inputs.json, then try again: the guard could
+  not read the lock." and the cause. Before, the deny began with "Run `qory artifact pull
+  acceptance-lock`", and the cause named the verb write, which `checks.cjs` does not have. A
+  hook in no harness home reads the lock as outside a run, as before.
+- In a run, every verb that reads the build plan exits 3 with no `--inputs`: "Give --inputs
+  $QORY_HARNESS_HOME/inputs.json to read the build plan the run started with.". These are
+  `run` of each kind but `locked`, `scope` without `--plan`, `freeze`, `prove`, `step
+  begin`, `preflight`, `demo run`, `film`, and `demo check` for a scenario. Before, only
+  `preflight`, `demo run` and `film` stopped, with "Give --inputs, the input file of the
+  run, to read the build plan that the run started with.", and the others read the build
+  plan of the artifact folder of the session, which a member of the run can write. In a run
+  whose copy of inputs.json in the harness home names a start folder, a file of `--inputs`
+  with `""` stops too, with the line above and "qory.start_artifacts in <file> is empty,
+  and the run started with a build plan.". `scope --plan` runs before the run has a build
+  plan, and `probe` in the session that writes one, so neither stops. `run locked` reads
+  the copy in the harness home, as before.
+- A run that a person starts, whose `qory.start_artifacts` is `""`, reads the build plan of
+  the artifact folder of the session with `--inputs`. Before, `preflight`, `demo run` and
+  `film` stopped it with "Plan the build, so that a run pushes the build plan, then start
+  the run again.". With such inputs, the check of `proposal` stops no
+  `tg_` container, and the check of `build-report` prints "Summary, Review rounds and
+  Counts were not checked: a run that a person starts has no records of review rounds." in
+  place of comparing those tables. Before, the end hook gave them the inputs.json of the
+  run, so every `tg_` container stopped, as the run has no destinations, and the tables
+  were compared with records the run does not have.
+- `workflow-verify-a-ticket` pushes `verification` in every round, also when the draft has
+  the same bytes as the newest version, because Build gets only the verification that the
+  run of that round pushed. It is the one exception to "Push only what changed".
 - `step begin` prints "Run git reset --keep <base>" with no full stop after the commit id.
   With the full stop, a rule that allows only `git reset --keep` with a full commit id
   denied the command as the session copied it.

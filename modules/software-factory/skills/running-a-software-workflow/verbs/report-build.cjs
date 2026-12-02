@@ -8,6 +8,15 @@
 // write, and the track of the run from the member track of the inputs file. It proves the
 // commits of the run against that kind first (lib/proof.cjs), and with a finding, or with a
 // run that is not on the fast track, it writes no file and removes an earlier output file.
+// report-build --fast --escalate writes the report of a session of the fast track that goes to
+// a member, with ## Escalation at its end, and points.json with the one point of the
+// escalation, both in the artifact folder. It finds the cause itself (lib/report-build.cjs,
+// escalation): an open finding of a review that the change is not for the track, unless a
+// member wrote a note after the pass that went to a member for it, and, once the step has
+// ended, a changed file in a sensitive area or any other finding of the proof. It reads no
+// submission.md,
+// writes no output file and removes an earlier one. With no cause it writes no file and
+// exits 1.
 //
 // The output file is <outbox>/pull-request/pull-request.json, as JSON
 // { title, text, steps, draft }. <outbox> is qory.outbox of the inputs.json of --inputs, an
@@ -43,6 +52,8 @@ const MAX_FILE = 262144;
 
 const TEXT = 'submission.md';
 const TYPE = 'pull-request';
+// The file of the points of a session, at the top of the artifact folder.
+const POINTS = 'points.json';
 const SHOWN = `<outbox>/${TYPE}/${TYPE}.json`;
 
 module.exports = (lib) => {
@@ -204,8 +215,8 @@ module.exports = (lib) => {
     }
   }
 
-  // proved returns { kind } for the fast track of the approved proposal in qory.start_artifacts
-  // and the commits of the run that prove it, or { findings } that the verb prints. The run is
+  // proved returns what lib.prove returns for the commits of the run and the kind of the fast
+  // track of the approved proposal in qory.start_artifacts, with that kind as kind. The run is
   // on the fast track only when the member track of the inputs file is fast-track and ## Track
   // has a kind (lib/plan.cjs). It throws Missing for a proposal that is missing or in no pulled
   // folder, and for a run on the standard track.
@@ -229,15 +240,14 @@ module.exports = (lib) => {
       throw new Missing('Run report-build without --fast.\nThe run is on the standard track: ' +
         'track of inputs.json is not fast-track, or ## Track has no kind.');
     }
-    const done = lib.prove({ cwd: io.cwd, env: io.env, inputs: file, kind: track.kind,
-      lists: track.lists });
-    return done.findings.length ? { findings: done.findings } : { kind: track.kind };
+    return { ...lib.prove({ cwd: io.cwd, env: io.env, inputs: file, kind: track.kind,
+      lists: track.lists }), kind: track.kind };
   }
 
-  function build(io, inputs, fast) {
+  // gathered returns { root, top, data } for the verb: the artifact folder, the checkout and
+  // what gatherReport returns. It throws Missing with no build ledger.
+  function gathered(io, inputs) {
     const root = artifactFolder(io);
-    const outbox = outboxFolder(inputs && path.resolve(io.cwd, inputs));
-    if (!outbox) throw new Missing(`${OUTBOX_FIX}\nThe inputs file has no qory.outbox.`);
     const top = git.top(Missing, io.cwd, io.env);
     const context = new Context(root, 'check', io.home, root);
     context.workingFolder = top;
@@ -246,6 +256,41 @@ module.exports = (lib) => {
     if (!data) {
       throw new Missing('Run checks.cjs resume first.\n.reports/build-ledger.json does not exist.');
     }
+    return { root, top, data };
+  }
+
+  // escalate writes the report of a session that goes to a member, and points.json with its
+  // one point, after it removed an earlier output file: qory sends no draft for this session.
+  // The report is written first, so that points.json is the newest file of the session.
+  function escalate(io, inputs) {
+    const { root, top, data } = gathered(io, inputs);
+    const proof = proved(io, inputs, top);
+    const found = lib.escalation(data, proof.kind, proof, { agents: io.plugin
+      ? lib.agentNames(io.plugin) : new Set(), rules: lib.pointRules(io.registry()) });
+    if (!found) {
+      io.print(['End the session as the workflow lists for a change of the fast track.\n' +
+        'The proof of the kind has no finding, and no open finding of a review says that the ' +
+        'change is not for the track' + (lib.answered(data) ? ', or a member wrote a note ' +
+        'after the pass that went to a member for it.' : '.') +
+        (data.ledger.steps.some((row) => row.state === 'running')
+          ? ' The step is running, so the proof is no case yet.' : '')],
+      'Wrote no file: the run has no cause for an escalation.');
+      return 1;
+    }
+    if (dropOutput(io, inputs) === 'failed') return 3;
+    const point = { text: found.text, action: 'run_again', fix: found.fix };
+    writeAll([{ target: path.join(root, lib.BUILD_REPORT_FILE),
+      body: lib.renderFast(data, proof.kind, found) },
+    { target: path.join(root, POINTS), body: `${JSON.stringify([point], null, 2)}\n` }]);
+    // The last line is cut at its length, so it names the case and not the text of the point.
+    io.print([], `Wrote ${lib.BUILD_REPORT_FILE} and ${POINTS} for the case ${found.cause}.`);
+    return 0;
+  }
+
+  function build(io, inputs, fast) {
+    const outbox = outboxFolder(inputs && path.resolve(io.cwd, inputs));
+    if (!outbox) throw new Missing(`${OUTBOX_FIX}\nThe inputs file has no qory.outbox.`);
+    const { root, top, data } = gathered(io, inputs);
     const written = path.join(root, lib.BUILD_REPORT_FILE);
     const got = readText(root, io.env);
     if (got.findings) {
@@ -256,7 +301,7 @@ module.exports = (lib) => {
     let kind;
     if (fast) {
       const proof = proved(io, inputs, top);
-      if (proof.findings) {
+      if (proof.findings.length) {
         io.print(proof.findings, `Wrote no file: the proof of the kind has ` +
           `${plural(proof.findings.length, 'finding')}.`);
         return 1;
@@ -282,10 +327,10 @@ module.exports = (lib) => {
   }
 
   // run removes an earlier output file on every non-zero exit, a thrown Missing included.
-  function run(io, inputs, fast) {
+  function run(io, inputs, fast, escalating) {
     let status;
     try {
-      status = build(io, inputs, fast);
+      status = escalating ? escalate(io, inputs) : build(io, inputs, fast);
     } catch (error) {
       dropOutput(io, inputs, true);
       throw error;
@@ -304,20 +349,23 @@ module.exports = (lib) => {
     return 0;
   }
 
-  // parse returns { dropping, fast, inputs, other } of the arguments of the verb: --fast is the
-  // first argument, as --drop is, and the verb takes only one of them.
+  // parse returns { dropping, fast, escalating, inputs, other } of the arguments of the verb:
+  // --fast is the first argument, as --drop is, and the verb takes only one of them.
+  // --escalate comes right after --fast.
   function parse(what, rest) {
     const dropping = what === '--drop';
     const fast = what === '--fast';
-    const { inputs, rest: other } = takeInputs((dropping || fast ? rest : [what, ...rest])
-      .filter((one) => one !== undefined));
-    return { dropping, fast, inputs, other };
+    const escalating = fast && rest[0] === '--escalate';
+    const { inputs, rest: other } = takeInputs(
+      (dropping || fast ? rest.slice(escalating ? 1 : 0) : [what, ...rest])
+        .filter((one) => one !== undefined));
+    return { dropping, fast, escalating, inputs, other };
   }
 
   return {
     'report-build': {
       usage: ['report-build --inputs <path>', 'report-build --fast --inputs <path>',
-        'report-build --drop --inputs <path>'],
+        'report-build --fast --escalate --inputs <path>', 'report-build --drop --inputs <path>'],
       args: (io, what, rest) => {
         const { dropping, inputs, other } = parse(what, rest);
         const why = inputs === null ? INPUTS_USAGE : other.length && (dropping
@@ -328,8 +376,8 @@ module.exports = (lib) => {
         return why || null;
       },
       run: (io, what, rest) => {
-        const { dropping, fast, inputs } = parse(what, rest);
-        return dropping ? drop(io, inputs) : run(io, inputs, fast);
+        const { dropping, fast, escalating, inputs } = parse(what, rest);
+        return dropping ? drop(io, inputs) : run(io, inputs, fast, escalating);
       },
     },
   };

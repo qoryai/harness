@@ -199,8 +199,8 @@ const pictureTimes = (cues) => cues.map((cue) => ({ start: cue.start,
   reached: Math.max(cue.end - 1000 / FRAMES_PER_SECOND, cue.start) }));
 
 module.exports = (lib) => {
-  const { Context, MAX_BYTES, Missing, approved, artifactFolder, boundedText, cut, isObject,
-    newestNamed, parseJson, plural, scenarios, schema, short, within, writeJson } = lib;
+  const { Context, MAX_BYTES, Missing, acceptedScenarios, artifactFolder, boundedText, cut,
+    isObject, newestNamed, parseJson, plural, scenarios, schema, short, within, writeJson } = lib;
   const checks = require('../lib/preflight.cjs')(lib);
 
   // options returns { inputs, artifacts, rest } of the arguments, each undefined when it is not
@@ -216,16 +216,18 @@ module.exports = (lib) => {
 
   // serveOf returns the serve row of the build plan, which film and film pages read from
   // --inputs or --artifacts only: with neither, the plan would come from the artifact folder of
-  // the session, where a member of the run may have written another. In a run, startOnly
-  // stops such a call with its line, as every verb that runs a command of the plan does.
-  function serveOf(io, given) {
+  // the session, where a member of the run may have written another. In a run, startOnly of
+  // lib/start.cjs stops such a call with its line, as every verb that reads the build plan
+  // does. verb, film or film pages, stops in a review session and off the base, as
+  // checks.serveOf does.
+  function serveOf(io, given, verb) {
     if (given.inputs === undefined && given.artifacts === undefined) {
-      startOf(lib).startOnly(io, undefined);
+      require('../lib/start.cjs')(lib).startOnly(io, undefined, verb);
       throw new Missing('Give film --inputs or --artifacts, the folder of the pulled build ' +
         'plans.\nWithout either, film would read the build plan from the artifact folder of ' +
         'the session.');
     }
-    return checks.serveOf(io, given);
+    return checks.serveOf(io, given, verb, 'capture-demos');
   }
 
   // freshFolder returns the new folder .film/<name> of root. A link in place of .film is
@@ -562,7 +564,7 @@ module.exports = (lib) => {
   function filmOf(io, id, given) {
     const began = Date.now();
     const root = artifactFolder(io);
-    const serve = serveOf(io, given);
+    const serve = serveOf(io, given, 'film');
     if (!serve) {
       throw new Missing('Add a serve row with a command to ## Commands of the build plan, then ' +
         `plan the build again.\nThe build plan has no serve command, so ${id} has no app to run.`);
@@ -669,10 +671,10 @@ module.exports = (lib) => {
     return 0;
   }
 
-  // liveScenarios returns the ids of the scenarios of the approved demo scenarios that are not
-  // removed, or null when the artifact folder has no approved version.
-  function liveScenarios(context) {
-    const version = approved(context, 'demo-scenarios', 'demo-scenarios.md');
+  // liveScenarios returns the ids of the scenarios that are not removed in the demo scenarios
+  // that a person accepted, as acceptedScenarios reads them, or null with no such version.
+  function liveScenarios(io) {
+    const version = acceptedScenarios(io, 'film');
     return version ? scenarios(version.text).filter((one) => one.id && !one.removed)
       .map((one) => one.id) : null;
   }
@@ -697,8 +699,15 @@ module.exports = (lib) => {
     if (!head) {
       throw new Missing('Run the verb in the checkout of the work.\ngit has no HEAD there.');
     }
+    // The scenarios are read first: in a run, their pulls write index.json again.
+    const live = liveScenarios(io);
     const context = new Context(root, 'check', io.home);
-    const live = liveScenarios(context);
+    // With versions and none accepted, a pull changes nothing.
+    if (!live && context.counted('demo-scenarios') !== null) {
+      throw new Missing('End the run, and film nothing: no version of the demo scenarios is ' +
+        'accepted yet.\nindex.json lists versions of the demo scenarios, and a person accepted ' +
+        'none of them.');
+    }
     if (!live) {
       throw new Missing('Pull the artifacts again.\nThe artifact folder has no approved demo ' +
         'scenarios.');
@@ -873,7 +882,7 @@ module.exports = (lib) => {
   // pagesOf takes the pictures of the pages that paths open.
   function pagesOf(io, paths, given) {
     const root = artifactFolder(io);
-    const serve = serveOf(io, given);
+    const serve = serveOf(io, given, 'film pages');
     if (!serve) {
       throw new Missing('Add a serve row with a command to ## Commands of the build plan, then ' +
         'plan the build again.\nThe build plan has no serve command, so there is no app to open.');

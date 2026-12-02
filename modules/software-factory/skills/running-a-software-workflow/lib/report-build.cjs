@@ -4,8 +4,8 @@
 // build ledger, .reports/build-ledger.json of the artifact folder, the check records of
 // .reports/runs/, the newest acceptance lock, which records that each check failed on the
 // start commit, open-findings.json beside the inputs.json of the session, with the open
-// findings of every stage, and the previous version of build-report.md for the rounds before
-// the latest.
+// findings of every stage, the newest feedback and questions, for the replies to the points of
+// feedback, and the previous version of build-report.md for the rounds before the latest.
 //
 // shortcut: no verb records the full suite, so the full-suite line is `unknown`; replace it
 // when a verb writes it.
@@ -15,7 +15,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const git = require('./git.cjs');
-const { SCHEMAS } = require('./template.cjs');
+const { SCHEMAS, firstStage, trackIds, trackStage } = require('./template.cjs');
 
 const FILE = 'build-report.md';
 // The last line of ## Review rounds.
@@ -26,14 +26,20 @@ const REPLACED = "an item that the report cannot contain; see the row's report i
 const UNREAD =
   "a list Left out: that the report cannot read; see the row's report in the ledger";
 // The text of a line of ## Replies that the check of the report rejects.
-const REPLY_REPLACED = "a reply that the report cannot contain; see the row's reply in the ledger";
+const REPLY_REPLACED = 'a reply that this report cannot show';
 // The most characters of the text of a line of ## Replies.
 const REPLY_TEXT = 500;
+// The line of ## Escalation that every escalation has, and the text of a line under its ###
+// heading that the check of the report refuses.
+const NO_DRAFT = 'The run sent no draft to the destination.';
+const WHY_REPLACED = 'a line that the report cannot contain; see the output of the run';
+// The most lines under the ### heading of ## Escalation.
+const WHY_LINES = 20;
 
 module.exports = (lib) => {
   const {
     FINDINGS_BYTES, FINDINGS_FIX, Missing, POINT_TEXT, cells, cut, isObject, lines, parseJson,
-    plainText, readFile, readLimited, readOpen, schema, sections,
+    plainText, readFile, readLimited, readOpen, schema, sections, trackName,
   } = lib;
   const LEDGER = schema.load(SCHEMAS, 'build-ledger');
 
@@ -202,12 +208,15 @@ module.exports = (lib) => {
   }
 
   // stateAt returns the result, green or red, of the locked check on commit in the newest
-  // record of `run locked` on that commit with no uncommitted change, or unknown.
+  // record of `run locked` on that commit with no uncommitted change, or unknown. A record of
+  // `run locked --second-run` ran in a copy, so it counts for nothing here.
   function stateAt(records, commit, check) {
     let found = 'unknown';
     for (const record of records) {
-      if (record.verb !== 'run' || record.kind !== 'locked' || record.commit !== commit ||
-        record.clean !== true || !Array.isArray(record.checks)) continue;
+      if (record.verb !== 'run' || record.kind !== 'locked' || record.second_run === true ||
+        record.commit !== commit || record.clean !== true || !Array.isArray(record.checks)) {
+        continue;
+      }
       const one = record.checks.find((entry) => isObject(entry) &&
         entry.criterion === check.criterion && entry.path === check.path);
       if (one && ['green', 'red'].includes(one.state)) found = one.state;
@@ -233,8 +242,47 @@ module.exports = (lib) => {
       ledger, head, records: readRecords(context.root),
       checks: locked && Array.isArray(locked.checks) ? locked.checks.filter(isObject) : [],
       round: readRound(inputs, kinds), previous: previous ? previous.text : null,
-      machine: context.machine,
+      machine: context.machine, points: pointRows(context, ledger.steps),
     };
+  }
+
+  // The word of a criterion change that ended, by its output.
+  const CHANGED = { 'acceptance-criteria': 'criterion changed',
+    'demo-scenarios': 'scenario changed' };
+
+  // pointRows returns the rows of ## Replies for the points of the newest feedback, in its
+  // order, each { id, words, word, text }, with words of the point's quote. A fix is fixed, with
+  // the reply of its row fix:<id> of the highest pass when that row is done, else not built. A criterion change is criterion changed
+  // or scenario changed when it ended, as changeEnded of lib/amended.cjs reads it, else not
+  // changed. A question is answered when the newest questions have its question answered or
+  // decided, else not answered. Each row but fixed has the reply that the reply writer wrote
+  // for the point, else its change.
+  function pointRows(context, steps) {
+    const data = lib.storedFeedback(context);
+    if (!data.points.length) return [];
+    const newest = context.newest('questions', 'questions.json');
+    const questions = newest ? parseJson(newest.text, `questions version ${newest.number}`,
+      'questions').questions.filter(isObject) : [];
+    return data.points.filter(isObject).map((point) => {
+      const id = point.id;
+      const words = lib.wordsOf(String(point.quote || ''));
+      const text = [point.reply, point.change].find((one) => typeof one === 'string' && one) ||
+        '';
+      if (point.sort === 'fix') {
+        const top = steps.filter((row) => row.id === `fix:${point.id}`)
+          .reduce((most, row) => (!most || row.pass > most.pass ? row : most), null);
+        return top && top.state === 'done' && top.reply
+          ? { id, words, word: 'fixed', text: top.reply.reason }
+          : { id, words, word: 'not built', text };
+      }
+      if (point.sort === 'criterion-change') {
+        const ended = lib.changeEnded(context, point) && CHANGED[point.output];
+        return { id, words, word: ended || 'not changed', text };
+      }
+      const question = questions.find((one) => one.id === point.question);
+      const answered = Boolean(question) && ['answered', 'decided'].includes(question.state);
+      return { id, words, word: answered ? 'answered' : 'not answered', text };
+    });
   }
 
   // refused reports whether the check of the type build-report refuses text, a line of
@@ -246,14 +294,22 @@ module.exports = (lib) => {
     return count > 0;
   }
 
-  // repliesText returns the lines of ## Replies, one per row { id, word, text }, in the order
-  // of rows: `- <id>, <word>: <text>`, the text cut at 500 characters and replaced when the
-  // check of the report rejects it, or "None." with no row.
+  // repliesText returns the lines of ## Replies, one per row { id, words, word, text }, in the
+  // order of rows: `- <id>, <word>: <text>`, or `- <id>, "<words>", <word>: <text>` for a row
+  // with words, the text cut at 500 characters, or "None." with no row. When the check of the
+  // report rejects the line, the words are "…", because the words of a person can have a link
+  // or a path that the report cannot contain; when it still rejects the line, the text is
+  // replaced too.
   function repliesText(rows, machine) {
     if (!rows.length) return ['None.'];
-    return rows.map(({ id, word, text }) => {
-      const line = `- ${id}, ${word}: ${cut(plainText(text), REPLY_TEXT)}`;
-      return refused(line, machine) ? `- ${id}, ${word}: ${REPLY_REPLACED}` : line;
+    return rows.map(({ id, words, word, text }) => {
+      const head = (quoted) => (words === undefined ? id : `${id}, "${quoted}"`);
+      const reply = cut(plainText(text), REPLY_TEXT);
+      const line = `- ${head(words)}, ${word}: ${reply}`;
+      if (!refused(line, machine)) return line;
+      const plain = `- ${head('…')}, ${word}: ${reply}`;
+      return words !== undefined && !refused(plain, machine) ? plain
+        : `- ${head('…')}, ${word}: ${REPLY_REPLACED}`;
     });
   }
 
@@ -300,10 +356,12 @@ module.exports = (lib) => {
       : ['None.']]);
     out.push(['Review rounds', [
       ...(rounds.length ? rounds.flatMap((one) => [one.text, '']) : ['None.', '']), CLOSING]]);
-    // A done row of a fix of a finding has the builder's reply, which qory posts.
-    out.push(['Replies', repliesText(rows.filter((row) => row.state === 'done' && row.reply)
-      .map((row) => ({ id: row.id.replace(/^fix:/, ''), word: row.reply.kind,
-        text: row.reply.reason })), data.machine)]);
+    // A done row of a fix of a finding has the builder's reply, which qory posts. The points of
+    // feedback follow, each with the word of its end.
+    out.push(['Replies', repliesText([...rows.filter((row) => row.state === 'done' && row.reply &&
+      /^fix:f/.test(row.id)).map((row) => ({ id: row.id.replace(/^fix:/, ''),
+      word: row.reply.kind, text: row.reply.reason })), ...(data.points || [])],
+    data.machine)]);
     out.push(['Checks', [
       ...(checks.length ? [...table(['Check', 'Start', 'Head'], checks.map((check) => [
         `${check.criterion}: ${check.path}`, check.failed_with > 0 ? 'red' : 'unknown',
@@ -324,24 +382,181 @@ module.exports = (lib) => {
   // and the kind words of the change, as `a document`: an opening, then ## Checks that the
   // change is <kind>, ## Not run and ## Left out. The caller has proved the kind, so each check
   // passed. Its short commit id has 12 characters, as the lines of the proof print it.
+  // With escalated, what escalation returned, the report is that of a session that went to a
+  // member: its title says so, it has no opening, each check has its result, and
+  // ## Escalation is the last section.
   //
   // The title has "Fast track", the name of the track fast-track in process.yaml.
   // shortcut: the opening has no line with the link to the draft. The link comes back only when
   // the delivery changes: qory sends the draft after the gate, so the session cannot know it.
-  function renderFast(data, kind) {
+  // shortcut: ## Escalation names the last commit by its id, not by a link: the input file has
+  // no link to a pushed commit. Replace the id when qory gives the session that link.
+  function renderFast(data, kind, escalated = null) {
     const left = leftLines(data.ledger.steps, data.machine);
+    const words = escalated && escalationWords();
     return [
-      '# Build report: Fast track', '',
-      `The change is ${kind}, made on commit ${data.head.slice(0, 12)}.`, '',
+      ...(escalated ? [escalationTitle(words), '']
+        : ['# Build report: Fast track', '',
+          `The change is ${kind}, made on commit ${data.head.slice(0, 12)}.`, '']),
       `## Checks that the change is ${kind}`, '',
-      ...table(['Check', 'Result'], [[`The change is ${kind}`, 'passed'],
-        ['No changed file is in a sensitive area', 'passed']]), '',
+      ...table(['Check', 'Result'], [
+        [`The change is ${kind}`, escalated ? escalated.kind : 'passed'],
+        ['No changed file is in a sensitive area', escalated ? escalated.area : 'passed']]), '',
       '## Not run', '',
       `- Shape: a member picked the Fast track in Explore, for a change that is ${kind}.`,
       '- The build plan and the acceptance checks: the checks of the kind replace them.',
       "- Verify's run: a member approves the change from the draft.", '',
       '## Left out', '',
-      ...(left.length ? left : ['none']), ''].join('\n');
+      ...(left.length ? left : ['none']), '',
+      ...(escalated ? ['## Escalation', '', chooseLine(words), escalated.text,
+        `${NO_DRAFT}${escalated.pushed ? " Its commits are on the work item's branch; the " +
+          `last one is ${data.head.slice(0, 12)}.` : ''}`, '',
+        whyHeading(words), '', ...escalated.why, ''] : [])].join('\n');
+  }
+
+  // The words of an escalation of the fast track, each from the tracks and the stages of
+  // process.yaml: fast is the name of the track of short-path.json, name the name of the first
+  // other track, and switches has { name, stage } for each other track, with the first stage
+  // that the track runs. A process with no other track, or with no such stage, throws Missing.
+  function escalationWords() {
+    const track = lib.TRACK_LISTS.track;
+    const switches = trackIds().filter((id) => id !== track)
+      .map((id) => ({ name: trackName(id), stage: firstStage(id) }));
+    const stage = trackStage(track);
+    if (!switches.length || !stage || switches.some((one) => !one.stage)) {
+      throw new Missing('Give process.yaml a second track, a stage that it runs after the ' +
+        `gate with the tracks, and a stage with a part for ${track}.\nThe escalation of ` +
+        'the fast track names them.');
+    }
+    return { fast: trackName(track), name: switches[0].name, switches, stage };
+  }
+
+  // The heading of the part of ## Escalation with the evidence, and the title of the report
+  // of a session that escalated.
+  const whyHeading = (words = escalationWords()) =>
+    `### Why the change is not for the ${words.fast}`;
+  const escalationTitle = (words = escalationWords()) =>
+    `# Build report: not a ${words.fast} change`;
+
+  // chooseLine returns the first line of ## Escalation: what a member can pick, with one
+  // Switch for each other track.
+  function chooseLine(words = escalationWords()) {
+    const picks = [...words.switches.map((one) =>
+      `**Switch to ${one.name}** to start ${one.stage}`), '**Close** to end the work item'];
+    return `Choose one: ${picks.slice(0, -1).join(', ')} or ${picks.at(-1)}, under ` +
+      `${words.stage}; or **Run another round**, under the note, to make the change on the ` +
+      `${words.fast} again.`;
+  }
+
+  // The start of the point of a finding that a review of the fast track writes for a change
+  // that can alter what the product does (agents/code-reviewer.md).
+  const outside = () => `Not a ${lib.TRACK_LISTS.track} change:`;
+
+  // answered is true when a member asked for another try after a pass went to a member for a
+  // finding of a review. Both hold: the newest pass of the step has the id of a note that the
+  // newest pass with escalated does not have, and no pass ended done since that pass. step
+  // begin --notes writes the ids of the notes of a pass as notes, and step end --escalated
+  // writes escalated. A newest pass that has escalated is that pass, so it is not answered.
+  function answered(data) {
+    const all = data.ledger.steps;
+    const rows = all.length ? all.filter((row) => row.id === all.at(-1).id) : [];
+    const now = rows.at(-1);
+    if (!now || now.escalated) return false;
+    const at = rows.findLastIndex((row) => row.escalated);
+    if (at < 0 || rows.slice(at + 1).some((row) => row.state === 'done')) return false;
+    const had = new Set(rows[at].notes || []);
+    return (now.notes || []).some((id) => !had.has(id));
+  }
+
+  // passes reports whether text and fix pass the check of a point, as check points runs it
+  // with checks, { agents, rules }, and whether the check of the report takes text as a line.
+  function passes(text, fix, checks, machine) {
+    const run = new lib.Run(null);
+    lib.pointCheck(run, { text, action: 'run_again', fix }, 1, new Set(), checks.agents,
+      checks.rules);
+    return !run.findings.length && !refused(text, machine);
+  }
+
+  // escalation returns why a session of the fast track goes to a member, or null with no
+  // cause: { cause, text, fix, pushed, kind, area, why }. data is what gather returned, kind
+  // the kind words of the proposal, and proof what lib.prove returned for the commits of the
+  // session. The first cause that holds is the one: review, an open finding whose point
+  // starts with outside(); area, a changed path in a sensitive area; check, a proof that could
+  // not finish; kind, any other finding of the proof. text and fix are those of the one
+  // point; kind and area are the results of those checks of the commits for the table of the
+  // report: passed, failed or did not finish; pushed is true when qory pushed every commit of the work
+  // item, which holds only while the proof finds nothing in the commits of the session; why
+  // has the lines under the ### heading.
+  // A finding of a review is no cause while answered(data) holds: the member asked for
+  // another try with a note. While the newest pass is running, its agent has not run, so
+  // the proof of the commits is no cause yet: the session asks before it starts the agent.
+  // checks is { agents, rules } for the check of a point: the text of the point of a review
+  // has the words of the finding only when the point then passes that check and the check of
+  // the report.
+  // shortcut: the fix of a review says that the first stage of the other track writes a spec,
+  // which holds for the process of this module. Take the sentence from the description of
+  // that stage when a process has another first stage.
+  function escalation(data, kind, proof, checks) {
+    const words = escalationWords();
+    const now = data.ledger.steps.at(-1);
+    const begun = Boolean(now && now.state === 'running');
+    const areas = begun ? [] : proof.areas || [];
+    const failed = begun || proof.empty ? [] : proof.findings;
+    const review = answered(data) ? [] : ((data.round && data.round.findings) || [])
+      .filter((one) => one.point.startsWith(outside()));
+    const shown = (line) => {
+      const text = cut(plainText(line), POINT_TEXT);
+      return `- ${refused(`- ${text}`, data.machine) ? WHY_REPLACED : text}`;
+    };
+    const capped = (all) => (all.length > WHY_LINES
+      ? [...all.slice(0, WHY_LINES - 1), `- ${all.length - WHY_LINES + 1} more lines`] : all);
+    // The proof could not finish: no time left, a tool or a git that the machine lacks, or
+    // too many files. What it did not check has no result in the table of the report.
+    const stopped = begun || proof.empty ? [] : proof.stopped || [];
+    const UNFINISHED = 'did not finish';
+    const result = (passed) => (passed ? 'passed' : 'failed');
+    const base = { pushed: !failed.length,
+      kind: stopped.length ? UNFINISHED : result(failed.length <= areas.length),
+      area: areas.length ? 'failed' : stopped.length && !proof.areas ? UNFINISHED : 'passed' };
+    const build = `Pick Switch to ${words.name} to build this change on the ${words.name} track`;
+    if (review.length) {
+      const clause = plainText(review[0].point.slice(outside().length)).replace(/[.!?]+$/, '');
+      const start = 'The review shows that the change can alter what the product does';
+      const full = `${start}: ${clause}.`;
+      const fix = `Pick Switch to ${words.name} so that ${words.switches[0].stage} writes a ` +
+        `spec first: the ${words.fast} is only for changes that keep what the product does.`;
+      return { ...base, cause: 'review', fix,
+        text: clause && passes(full, fix, checks, data.machine) ? full : `${start}.`,
+        why: capped(review.flatMap((one) => [
+          shown(`Finding${one.file ? `, ${one.file}${one.line ? ` line ${one.line}` : ''}` : ''}` +
+            `: ${one.point}`),
+          ...(one.proof ? [shown(`Evidence: ${one.proof}`)] : [])])) };
+    }
+    if (!failed.length) return null;
+    // Under the heading, a finding of the proof is its cause, the lines after its first line,
+    // which is the fix for the agent.
+    const why = capped(failed.map((one) => {
+      const [first, ...cause] = one.split('\n');
+      return shown(cause.length ? cause.join(' ') : first);
+    }));
+    if (areas.length) {
+      return { ...base, cause: 'area', why,
+        text: `The change touches ${areas[0]}, a sensitive area: the ${words.fast} changes ` +
+          'no file in a sensitive area.',
+        fix: `${build}, because a change to a sensitive area needs that track.` };
+    }
+    if (stopped.length) {
+      return { ...base, cause: 'check', why,
+        text: `The check of the change could not finish: ${stopped[0]}.`,
+        fix: `Run another round to check the change again, or pick Switch to ${words.name} ` +
+          `to build this change on the ${words.name} track.` };
+    }
+    const one = failed.length === 1;
+    return { ...base, cause: 'kind', why,
+      text: `The change is not ${kind}: ${failed.length} of its changes ${one ? 'is' : 'are'} ` +
+        `of another kind, listed under '${whyHeading(words).replace(/^#+ /, '')}' in the ` +
+        'build report.',
+      fix: `${build}, because the ${words.fast} is only for ${kind}.` };
   }
 
   // split returns each section of the text of a report by its title, as the raw text from
@@ -360,6 +575,8 @@ module.exports = (lib) => {
     return out;
   }
 
-  return { BUILD_REPORT_FILE: FILE, gatherReport: gather, leftOut, readLedger, readRecords,
-    renderFast, renderReport: render, repliesText, splitReport: split };
+  return { BUILD_REPORT_FILE: FILE, NO_DRAFT, answered, chooseLine, escalation,
+    escalationTitle,
+    gatherReport: gather, leftOut, readLedger, readRecords, renderFast, renderReport: render,
+    repliesText, splitReport: split, whyHeading };
 };

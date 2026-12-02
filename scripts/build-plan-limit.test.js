@@ -17,6 +17,7 @@ const TESTDATA = path.join(MODULES, 'software-factory/testdata');
 const PLAN_SKILL = path.join(MODULES, 'software-factory/skills/workflow-plan-the-build/SKILL.md');
 const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');
+const { shSpawn } = require('./sh-fakes.js');
 const base = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/base.cjs'));
 const allowance = require(path.join(SKILL, 'lib/member-allowance.cjs'))(base);
 
@@ -130,7 +131,8 @@ function call(deps, argv) {
 // session runs `check build-plan` as a session does, with a fake qory first on PATH whose
 // `work-item show` prints show, then exits with status, or stops with the signal. A show
 // of null prints nothing. The fake qory writes the file called in its folder, and the
-// result has called: whether that file is there.
+// result has called: whether that file is there. The check starts that qory through /bin/sh,
+// and only so.
 function session(count, { show = null, status = 0, raw = null, signal = null } = {}) {
   const root = fixture();
   const file = path.join(root, 'build-plan.md');
@@ -144,9 +146,12 @@ function session(count, { show = null, status = 0, raw = null, signal = null } =
     { mode: 0o755 });
   const before = process.env.PATH;
   process.env.PATH = `${bin}${path.delimiter}${before}`;
+  const spawn = shSpawn(tmp);
   try {
-    const result = call({ cwd: tmp, artifacts: [root] }, ['check', 'build-plan', file]);
-    return { ...result, called: fs.existsSync(path.join(bin, 'called')) };
+    const result = call({ cwd: tmp, artifacts: [root], spawn }, ['check', 'build-plan', file]);
+    const called = fs.existsSync(path.join(bin, 'called'));
+    assert.equal(spawn.started.length > 0, called, 'the check started qory without /bin/sh');
+    return { ...result, called };
   } finally {
     process.env.PATH = before;
   }

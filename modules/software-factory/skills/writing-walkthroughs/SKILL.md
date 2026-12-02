@@ -25,10 +25,11 @@ the check, and sends you the findings.
 
 The first line is `# Walkthrough: <title>`, in the words of the change. The second line is
 the header: `Commit <short commit> · <n> files · <n> lines`. The short commit is the first 7
-or more hexadecimal digits of the verified commit, `commit` in `qory.review_session`. Take
-`<n> files` and `<n> lines` from `files.length` and `changed_lines` in
-`.reports/changed-files.json`. The counts are for the reader: the check does not compare
-them, and compares only the commit. Write nothing else before the first `##` heading.
+or more hexadecimal digits of the verified commit, `target_version` of the draft
+`verification.json`. Take `<n> files` and `<n> lines` from `files.length` and
+`changed_lines` in `.reports/changed-files.json`. The counts are for the reader: the check
+does not compare them, and compares only the commit. Write nothing else before the first
+`##` heading.
 
 ## The sections
 

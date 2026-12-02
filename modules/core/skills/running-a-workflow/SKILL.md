@@ -332,7 +332,8 @@ and that version have the same files with the same bytes.
 When `compare` exits with a status other than 0, cannot run, or the type has no version,
 push the output. When it exits with 0, push nothing for it: the newest version is current,
 never missing. In this skill, the push of `<output>` is then done, and the time is the
-largest `at` in `index.json`.
+largest `at` in `index.json`. A workflow skill may list a case that pushes also when
+`compare` exits with 0; that case follows the workflow skill.
 
 ## Checks
 
@@ -491,7 +492,7 @@ the last start." marks the third start. With 1, start no reviewer, and keep each
 When the run is alone and no case in this skill ended it, run `<qory> run verdict passed`,
 with questions open or not. When `qory.workflow.judges` of `inputs.json`, the inputs file
 whose path the prompt contains, is `false`, run no verdict command: the stack's entry of the
-workflow sets `judges: false`, and the next workflow of the loop judges the change. A case
+workflow sets `judges: false`, and a later workflow of the stage judges the change. A case
 of "Points" still runs its `escalate` there. Then, in a
 run, end with one line that lists the newest version you pushed of each type, in the order
 of the pushes, in this form: "The run pushed version 3 of the proposal, version 2 of the

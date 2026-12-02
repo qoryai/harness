@@ -322,13 +322,14 @@ function sizeLine(text, agent, shape) {
 // finds the code blocks; one with no closing fence runs to the end of the text. Lines after
 // the last word, such as a list of sources, are no finding: the lists, fields and "Blocked:"
 // lines of the whole text are checked, those lines included; for a blocked report, only its
-// "Blocked:" lines. When shape has a "Point:" line, each finding has one, which pointLines
+// "Blocked:" lines, and the finding of the stop that matches it for root, the artifact
+// folder. When shape has a "Point:" line, each finding has one, which pointLines
 // checks against agents, the agent names, and the rules that pointRules reads from registry,
 // the registry of the plugin. A report that is not blocked lists each name of notes.names,
 // the role notes of the starts of agent that count for the report, under "Role notes read:",
 // and the notes file of those starts has not changed, as notesLines checks.
 function reportCheck(text, agent, shape, agents = new Set(), stops = [], registry = {},
-  notes = { names: [], changed: [] }) {
+  notes = { names: [], changed: [] }, root = null) {
   const size = sizeLine(text, agent, shape);
   const findings = size ? [size] : [];
   const all = lines(text);
@@ -354,11 +355,13 @@ function reportCheck(text, agent, shape, agents = new Set(), stops = [], registr
         `${agent} has ${blocked.length} "Blocked:" lines.`);
     } else {
       const reason = blocked[0].slice('Blocked:'.length).trim();
-      if (reason.startsWith('needs') &&
-        ![...NEEDS, ...stops].some((form) => form.test(reason))) {
+      const form = [...NEEDS, ...stops].find((one) => one.test(reason));
+      if (reason.startsWith('needs') && !form) {
         findings.push('Start "Blocked:" with a stop line that the skills of the workflow ' +
           `list.\n${quote(reason)} of ${agent} is none.`);
       }
+      const found = form && form.finding && root ? form.finding(reason, root) : null;
+      if (found) findings.push(found);
     }
     return findings;
   }
