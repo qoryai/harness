@@ -27,8 +27,8 @@
 // screen, or when no rule matches any path. Exit 1 prints a line "needs a demo criterion for
 // a screen change: <path>" for each screen file that is not covered, at most MOST, then one
 // line with the count of the rest. The path has no control, refused or hidden character, so it
-// can differ from the path of the file. Exit 3 when an input cannot be read. screens writes
-// nothing.
+// can differ from the path of the file. Exit 3 when an input cannot be read, or when the
+// Deliverables table of the draft has no row. screens writes nothing.
 'use strict';
 
 const fs = require('node:fs');
@@ -47,7 +47,8 @@ const USAGE = 'Give screens --inputs <path> with --files <file>, the paths of th
   'with --plan.';
 const FILES_USAGE = 'Give --files once, with the file that lists the paths of the change.';
 
-// The fix of a draft whose Deliverables table sectionRows of lib/plan.cjs does not find.
+// The fix of a draft whose Deliverables table sectionRows of lib/plan.cjs does not find, or
+// whose table has no row.
 const DRAFT_LACK = { fix: `Fix ## Deliverables of ${FILE} as check build-plan lists, then run ` +
   'screens again.', has: `${FILE} has` };
 
@@ -109,7 +110,13 @@ module.exports = (lib) => {
         '--plan again.', [`The artifact folder has no ${FILE}.`]);
     }
     const text = readFile(file, `The draft ${FILE}`).replace(/\r\n?/g, '\n');
-    return sectionRows(text, 'Deliverables', COLUMNS, DRAFT_LACK).flatMap((row) => {
+    const rows = sectionRows(text, 'Deliverables', COLUMNS, DRAFT_LACK);
+    // A table with no row would pass with no screen file, as no file of the plan is known.
+    if (!rows.length) {
+      throw new Missing(`${DRAFT_LACK.fix}\n${DRAFT_LACK.has} no row in the table under ` +
+        '## Deliverables.');
+    }
+    return rows.flatMap((row) => {
       const cell = filesCell(row.Files);
       if (cell.problem) {
         const id = row.Id.replace(/`/g, '').trim();

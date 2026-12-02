@@ -1656,6 +1656,16 @@ test('screens: a missing file, no draft and wrong arguments exit 3 or 2 with the
   }
 });
 
+test('screens --plan: a draft whose Deliverables table has no row exits 3 with the fix', () => {
+  const draft = screensPlan('`app/orders/page.tsx`').replace(/^\| d-1 .*\n/m, '');
+  assert.doesNotMatch(draft, /\| d-1 /);
+  const result = screensSetup({ draft, check: DEMO })('--plan');
+  assert.equal(result.status, 3, result.out);
+  assert.deepEqual(result.lines.slice(0, 2), ['Fix ## Deliverables of build-plan.md as check ' +
+    'build-plan lists, then run screens again.', '  build-plan.md has no row in the table under ' +
+    '## Deliverables.']);
+});
+
 test('screens: a step reads the Files of the start artifacts and the criteria of the session',
   () => {
     // The start artifacts have the plan of the run and criteria with no Demo:; the artifact

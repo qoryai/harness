@@ -5560,8 +5560,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   rules that find screens." When no rule matches any path, it exits 0 with "Check the review
   for screen changes: no screen rule matches 4 changed files." A path that no rule matches
   never makes it exit 1. It exits 3 when `--inputs`, `--files`, the draft, the build plan or
-  the criteria cannot be read, when a Files cell is not a list of paths, and when the
-  session has no harness home, and 2 on wrong arguments. It writes no file. No skill of the
+  the criteria cannot be read, when a Files cell is not a list of paths, when the table of
+  `## Deliverables` of the draft has no row, and when the session has no harness home, and
+  2 on wrong arguments. It writes no file. No skill of the
   harness has a step that runs it.
 - `matrix --version <N>`: writes the draft `verification.json` of Verify, and
   `.reports/matrix-record.json`, to the artifact folder, so that no agent types a state. It
