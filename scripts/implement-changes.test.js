@@ -162,8 +162,8 @@ test('the session starts the developer twice and the debugger once per step, the
   contains(failed, 'Then do "The ' +
     'submission". When a case of "The submission" ends the run, end as that case lists. ' +
     'Otherwise write no `points.json`, run no verdict command, and do no later step. ' +
-    '`review-changes` runs next and reports the open step as ' +
-    '`blocking`, and the limit of 3 rounds of Qory Apiary passes it to a member.');
+    '`review-changes` runs next and ends with changes requested, with no finding on the ' +
+    'open step, and the limit of 3 rounds of Qory Apiary passes it to a member.');
   assert.doesNotMatch(oneLine(failed), /next round of Build starts the step again/);
   // The order of the steps: the deliverables not built, then the findings, blocking first.
   contains(section(WORKFLOW, 'The order of the run'), 'each deliverable that is not built, in ' +
