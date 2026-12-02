@@ -1557,11 +1557,70 @@ test('the stack lists verify-a-ticket with write-no-push and the review with the
   assert.ok(!manifest.includes('verify-reviewers: [tamper-reviewer, verification-reviewer, '));
 });
 
+test('the skill pushes the verification in every round, with no compare', () => {
+  // Catches: a round that pushes no verification because the draft equals the newest
+  // version. Verify's sessions share one run, and after a return Build gets only the
+  // versions made in that round's run.
+  const step = oneLine(WORKFLOW).split('8. Push the draft')[1]
+    .split('9. Do "The walkthrough"')[0];
+  assert.ok(step.startsWith(' with `<qory> artifact push verification ' +
+    '<folder>/verification.json`, in every round.'), step);
+  assert.ok(step.includes('This push is the one exception to "Push only what changed" of ' +
+    '`running-a-workflow`: run no `compare` for it, and push also a draft that equals the ' +
+    'newest version.'));
+  assert.ok(!WORKFLOW.includes('versions.cjs compare verification'));
+  assert.ok(oneLine(fs.readFileSync(path.join(__dirname, '../docs/modules.md'), 'utf8'))
+    .includes('The one exception is the `verification` of `verify-a-ticket`, which the ' +
+      'session pushes in every round with no `compare`'));
+});
+
+test('no agent of a session with no review session reads qory.review_session', () => {
+  // Catches: an agent that takes the commit or the diff from qory.review_session in a session
+  // whose input file has none, such as the walkthrough agents in verify-a-ticket: the agent
+  // then stops, and its work is never stored. A stack entry with a review_group is a review
+  // session; the skill of each other entry starts no agent whose text names the member.
+  const stack = fs.readFileSync(path.join(__dirname, '../stacks/software/qory-stack.yaml'),
+    'utf8');
+  const block = /\nworkflows:\n((?: {2,}.*\n)*)/.exec(stack)[1];
+  const entries = [...block.matchAll(/^ {2}([a-z0-9-]+): \{((?:[^\n]|\n {4})*)$/gm)];
+  assert.ok(entries.length > 10, 'the workflows of the stack');
+  const plain = entries.filter((one) => !/\breview_group:/.test(one[2])).map((one) => one[1]);
+  assert.ok(plain.includes('verify-a-ticket') && !plain.includes('review-verification'));
+  const found = [];
+  for (const name of plain) {
+    const file = path.join(FACTORY, 'skills', `workflow-${name}`, 'SKILL.md');
+    if (!fs.existsSync(file)) continue;
+    const agents = new Set([...fs.readFileSync(file, 'utf8')
+      .matchAll(/\$\{qory:agents\/([a-z0-9-]+)\}/g)].map((one) => one[1]));
+    for (const agent of agents) {
+      const text = path.join(FACTORY, 'agents', `${agent}.md`);
+      if (fs.existsSync(text) && fs.readFileSync(text, 'utf8').includes('qory.review_session')) {
+        found.push(`${name}: ${agent}`);
+      }
+    }
+  }
+  assert.deepEqual(found, []);
+  // The skill that the writer of the walkthrough loads takes the commit from the draft.
+  assert.ok(!read('skills', 'writing-walkthroughs', 'SKILL.md').includes('qory.review_session'));
+  for (const agent of ['walkthrough-writer.md', 'walkthrough-reviewer.md']) {
+    const text = oneLine(read('agents', agent));
+    assert.ok(text.includes('`target_version`'), agent);
+    assert.ok(text.includes('the working folder is the checkout of the change at that commit'),
+      agent);
+    assert.ok(text.includes('the path of the file with the diff of the change'), agent);
+    assert.ok(!text.includes('read-only copy'), agent);
+  }
+});
+
 test('the skill makes the walkthrough after the push of the verification', () => {
   const steps = oneLine(section(WORKFLOW, 'The walkthrough'));
   // The order of the calls, which the sessions below run with the real scripts.
   inOrder(steps, '1. Run `<skill folder>/checks.cjs files` once.',
-    '2. Start the writer: round 1 here, and the rounds that 6a and 6c name.',
+    'Then run `<skill folder>/checks.cjs diff --from <base>` once, from the working folder, ' +
+    'with `base` of that file as `<base>`.', '`<diff>` is that path.',
+    'Pass it `<inputs>`, `<folder>` and `<diff>`, and nothing else.',
+    'with `<inputs>`, `<folder>` and `<diff>`, and nothing else.');
+  inOrder(steps, '2. Start the writer: round 1 here, and the rounds that 6a and 6c name.',
     '`<skill folder>/checks.cjs notes walkthrough-writer`',
     '`verify-a-ticket-1-walkthrough-writer` as `<name>`', '${qory:agents/walkthrough-writer}',
     '3. Run `<skill folder>/checks.cjs check walkthrough <folder>/walkthrough.md`.',
@@ -1819,6 +1878,15 @@ test('a walkthrough session: a clean walkthrough is pushed before the verdict', 
     'utf8'));
   assert.equal(list.head, wk.head);
   assert.deepEqual(list.files.map((one) => one.path), ['a.txt']);
+  // The session has no review session, so it writes the diff that the two agents read, from
+  // the base of the pull request, after run locked, matrix and files wrote in the folder.
+  const diff = call(wk, ['diff', '--from', list.base]);
+  assert.equal(diff.status, 0, diff.out);
+  const file = path.join(wk.store, '.reports', 'diff',
+    `${list.base.slice(0, 12)}..${wk.head.slice(0, 12)}.diff`);
+  assert.ok(diff.out.includes(`Read .qory/artifacts/.reports/diff/${path.basename(file)}.`),
+    diff.out);
+  assert.match(fs.readFileSync(file, 'utf8'), /^\+b$/m);
   assert.equal(call(wk, ['notes', 'walkthrough-writer']).status, 0);
   assert.equal(startOf(wk, 'walkthrough-writer').status, 0);
   write(wk.file, GOOD_WALKTHROUGH(wk.head));

@@ -124,17 +124,17 @@ report and no submission text. Start no agent that is not one of the two walkthr
 7. Run `<skill folder>/checks.cjs check verification <folder>/verification.json`. A script
    wrote the draft, so no agent can fix it: with 1, 2 or 3, end as "Failures" lists for the
    checks script.
-8. Push the draft with `<qory> artifact push verification <folder>/verification.json`,
-   after "Push only what changed" of `running-a-workflow`: run
-   `<skill folder>/versions.cjs compare verification <V> <folder>/verification.json`,
-   where `<V>` is the `newest_version` of `verification` in `<folder>/index.json`, and push
-   when it exits with a status other than 0 or the type has no version. Push the matrix
-   whatever its states: the reviewers of `review-verification` read the pushed version, and
-   qory raises one finding for each criterion that is not met or not verified and for each
-   failed scenario. A run that ends before this step pushes nothing: each `run_again` end,
-   the end of step 4 for a lock that differs and each end as "Failures" lists. When the
-   push is still refused after the third attempt, end with "The run could not push its
-   verification."
+8. Push the draft with `<qory> artifact push verification <folder>/verification.json`, in
+   every round. This push is the one exception to "Push only what changed" of
+   `running-a-workflow`: run no `compare` for it, and push also a draft that equals the
+   newest version. Verify's sessions share one run, and after a return Build gets only the
+   versions made in the run of that round, so a round with no push would give Build no
+   verification. Push the matrix whatever its states: the reviewers of `review-verification`
+   read the pushed version, and qory raises one finding for each criterion that is not met
+   or not verified and for each failed scenario. A run that ends before this step pushes
+   nothing: each `run_again` end, the end of step 4 for a lock that differs and each end as
+   "Failures" lists. When the push is still refused after the third attempt, end with "The
+   run could not push its verification."
 9. Do "The walkthrough", then "The end".
 
 ## The walkthrough
@@ -150,15 +150,19 @@ is the write after the findings of round 2.
 
 1. Run `<skill folder>/checks.cjs files` once. It writes
    `<folder>/.reports/changed-files.json` from the pull request of Build. With a status
-   other than 0, keep the reason "the list of changed files was not written".
+   other than 0, keep the reason "the list of changed files was not written". Then run
+   `<skill folder>/checks.cjs diff --from <base>` once, from the working folder, with `base`
+   of that file as `<base>`. It writes the diff of the change, and its last line is "Read
+   <path>.": `<diff>` is that path. No other file of the session has the diff. With a
+   status other than 0, keep the reason "an agent or the check script failed".
 2. Start the writer: round 1 here, and the rounds that 6a and 6c name. Run
    `<skill folder>/checks.cjs notes walkthrough-writer` with no `--files`, and count the
    start with `starts`, as "Starting agents" and "Count the starts" of
    `running-a-workflow` list, with `verify-a-ticket-1-walkthrough-writer` as `<name>`. When
    `notes` exits with a status other than 0, or `starts` exits with a status other than 0,
    keep the reason "an agent or the check script failed". Otherwise start
-   ${qory:agents/walkthrough-writer} in the foreground. Pass it `<inputs>` and `<folder>`,
-   and nothing else. It writes
+   ${qory:agents/walkthrough-writer} in the foreground. Pass it `<inputs>`, `<folder>` and
+   `<diff>`, and nothing else. It writes
    `<folder>/walkthrough.md`. When the start fails, or the file does not exist after it,
    keep the same reason.
 3. Run `<skill folder>/checks.cjs check walkthrough <folder>/walkthrough.md`. With 0, go
@@ -169,8 +173,8 @@ is the write after the findings of round 2.
    does, with `verify-a-ticket-1-walkthrough-reviewer` as `<name>`. When
    `notes` exits with a status other than 0, or `starts` exits with a status other than 0,
    keep the reason "the review of the walkthrough did not finish". Otherwise start
-   ${qory:agents/walkthrough-reviewer} in the foreground, with `<inputs>` and `<folder>`
-   and nothing else. It reports as text.
+   ${qory:agents/walkthrough-reviewer} in the foreground, with `<inputs>`, `<folder>` and
+   `<diff>`, and nothing else. It reports as text.
 5. When the last line of the report is `clean`, go to 7. When it is `changes-needed`, its
    findings are the findings of the round: after round 1 go to 6a, and after round 2 go to
    6b. For any other result, keep the reason "the review of the walkthrough did not

@@ -633,7 +633,11 @@ it when a group needs an owner.
 
 The skill `workflow-verify-a-ticket` runs it after the push of `verification`, in round 1
 with the writer, the check script and the reviewer, in round 2 with the findings, and once
-more for the removal of false words. Round 1 is the first write of `walkthrough.md`, round 2
+more for the removal of false words. The session has no `qory.review_session`, so it
+writes the diff with `checks.cjs diff --from <base>`, from `base` of
+`.reports/changed-files.json`, and passes the path to both agents. They take the verified
+commit from `target_version` of the draft `verification.json`, and read the files in the
+checkout. Round 1 is the first write of `walkthrough.md`, round 2
 the write after the findings of round 1, and the removal is the write after the findings of
 round 2. A claim that the reviewer disproved loses its false
 words, the line and group of each changed file stay, and what could not be checked goes under
@@ -1197,6 +1201,10 @@ same bytes, so a dropped wireframe counts as a change. The session pushes the ou
 the script exits with another status or cannot run, or when the type has no version. For a
 mockup it compares `screens.json` and every packed page, because the pack script writes the
 same bytes for the same pages. Explore copies and compares the proposal the same way.
+The one exception is the `verification` of `verify-a-ticket`, which the session pushes in
+every round with no `compare`, also when the draft equals the newest version: Verify's
+sessions share one run, and after a return Build gets only the versions made in the run of
+that round.
 An output with no new version is current: the time for questions and replies is then the
 largest `at` in `index.json`. A run alone that pushed nothing ends with "The <output> did
 not change, so the run pushed no new version.", and under Shape such an output is no stop.
@@ -5400,8 +5408,8 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   checkout.", and `run locked` reads only the home copy: without one, it exits 3 with "Run
   run locked in a run that Qory Apiary dispatched: this run has no inputs from Qory
   Apiary.". A home copy that cannot be parsed, or whose `qory.start_commits`,
-  `qory.start_artifacts` or `qory.step_results` cannot be read, exits 3 in each verb that reads
-  them with
+  `qory.start_artifacts` or `qory.step_results` cannot be read, exits 3 in each verb that
+  reads them with
   "Start the run again with qory, which writes inputs.json: the run's lists cannot be read."
   and the cause, such as "qory.step_results in inputs.json is not an absolute path, so the
   start of the run is unknown.". A home copy with no member `qory` gets the line of the run
@@ -5444,7 +5452,8 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   session, `implement-changes` and `capture-demos` included.
   In Verify, whose `inputs.json` has `qory.step_results`, each of them then exits 3 with
   its name in the line, such as "Run Verify on a qory that sets qory.workflow.name: the rule
-  for Build's commits stops run locked.", and the same cause. A workflow that the list lacks, such as
+  for Build's commits stops run locked.", and the same cause. A workflow that the list
+  lacks, such as
   `verify-a-ticket`, reads its step results as before. A review session with no
   `qory.step_results`, as in an older Verify, ends `run locked` on "Run Verify on a qory
   that runs the locked checks before the session." before this rule.

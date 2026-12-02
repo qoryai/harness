@@ -6207,6 +6207,7 @@ test('a session with step results keeps the two files of matrix, and films in it
   // The verbs of the workflow, a read, and the one push of the verification run.
   const push = 'qory artifact push';
   for (const command of [`node ${SESSION_CHECKS} matrix --version 1`,
+    `node ${SESSION_CHECKS} files`, `node ${SESSION_CHECKS} diff --from ${'a'.repeat(40)}`,
     `node ${SESSION_CHECKS} check verification ${draft}`, `cat ${draft} ${record}`,
     `${push} verification ${draft}`, `${push} --note "After the fix." verification ${draft}`]) {
     assert.equal(call(bashAs(command)), null, command);
