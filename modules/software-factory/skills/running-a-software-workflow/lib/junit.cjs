@@ -142,7 +142,8 @@ function mismatch(text, out, cases) {
 
 // counts returns { tests, failed, skipped, failures, cases, mismatch } of text, or null when
 // it has no testsuite element: failures has { name, file, key } of each failed testcase,
-// cases has { key, state } of each testcase, and mismatch is null or its words.
+// cases has { key, state, file } of each testcase, and mismatch is null or its words. file
+// is the file attribute of the testcase, or null when it has none.
 function counts(raw) {
   const text = plain(raw);
   if (!/<testsuites?\b/.test(text)) return null;
@@ -160,7 +161,7 @@ function counts(raw) {
       state = 'skipped';
       out.skipped += 1;
     }
-    out.cases.push({ key: key(attrs), state });
+    out.cases.push({ key: key(attrs), state, file: attrs.file || null });
   }
   out.mismatch = mismatch(text, out, found);
   return out;

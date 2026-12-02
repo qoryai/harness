@@ -13,7 +13,6 @@ const { isDeepStrictEqual } = require('node:util');
 const git = require('../lib/git.cjs');
 const { MOST, limits } = require('../lib/limits.cjs');
 const { FULL } = require('../lib/start.cjs');
-const { lockedCommand, TAKES } = require('../verbs/run.cjs');
 
 // The role whose agent writes the checks of a lock in change mode, and the agent of
 // software-factory that fills it.
@@ -340,27 +339,67 @@ module.exports = (lib) => {
     }
   }
 
-  // bare returns a lock with no command in its checks, and with no build_plan and no
-  // step_manifest: lock records build_plan from the newest build plan (recordPlan), the plan
-  // whose new targeted command a relock follows, and lock --verify holds it to that plan;
-  // relocks compares step_manifest with the manifest of the lock (sameManifest).
+  // bare returns a lock with no command and no format in its checks, and with no build_plan
+  // and no step_manifest: lock fills command and format from the targeted row of each check
+  // and records build_plan from the newest build plan (recordPlan), the plan whose rows a
+  // relock follows, and lock --verify holds it to that plan; relocks compares step_manifest
+  // with the manifest of the lock (sameManifest).
   const bare = (doc) => {
     const { build_plan: plan, step_manifest: manifest, ...rest } = doc;
     return { ...rest, checks: doc.checks.map((check) => {
       if (!isObject(check)) return check;
-      const { command, ...kept } = check;
+      const { command, format, ...kept } = check;
       return kept;
     }) };
   };
 
+  // tableOf returns { version, commands } of plan, a build plan as Context.newest returns it,
+  // { number, text }, or as planAt returns it: what checkRow of lib/plan.cjs reads.
+  const tableOf = (plan) => ({ version: plan.version === undefined ? plan.number : plan.version,
+    commands: plan.commands || lib.commandsOf(plan.text) });
+
+  // follows reports whether check has the command and the format of its targeted row in
+  // table, as tableOf returns it.
+  function follows(table, check) {
+    if (!isObject(check)) return false;
+    const got = lib.checkRow(table, check);
+    return Boolean(got.command) && check.command === got.command &&
+      check.format === got.row.format;
+  }
+
+  // folderProblem returns the fix and the cause of two checks of checks, of two criteria, at
+  // two paths of one folder of one repository whose targeted row in table has {folder}: the
+  // step of each check runs every test of that folder, so each would run the other's tests.
+  // Two checks in one test file are no problem, as with {path}. Else it returns null.
+  function folderProblem(table, checks) {
+    const seen = new Map();
+    for (const check of checks.filter((one) => isObject(one) && typeof one.path === 'string')) {
+      const { row } = lib.checkRow(table, check);
+      if (!row || !row.command || !lib.placeholders(row.command).includes('{folder}')) continue;
+      const folder = folderOf(check.path);
+      const key = JSON.stringify([check.repository === undefined ? null : check.repository,
+        row.row, folder]);
+      const before = seen.get(key) || [];
+      const other = before.find((one) => one.criterion !== check.criterion &&
+        one.path !== check.path);
+      if (other) {
+        return ['Put both checks in one test file, or in separate folders.', `The checks of ` +
+          `${other.criterion} and ${check.criterion} are both in ${short(folder, 60)}, and the ` +
+          'command of their targeted row runs every test in it.'];
+      }
+      seen.set(key, [...before, check]);
+    }
+    return null;
+  }
+
   // sameManifest reports whether step_manifest of data is the one that lock records for
-  // data with plan, the build plan of the relock (manifestOf): the Result file and the Files
-  // cells of plan, with the minutes and the bases of further repositories that the manifest
-  // has, which come from the run and which lock --verify holds to their rules, as
-  // verifyManifest reads them. With no manifest in data and none in doc, the newest lock, it
-  // is true; with one of them only, a plan without a Result file of targeted, or a manifest
-  // without a step, it is false. env is the environment of the call, and top the working
-  // folder.
+  // data with plan, the build plan of the relock (manifestOf): the Result file of the
+  // targeted row of each check and the Files cells of plan, with the minutes and the bases of
+  // further repositories that the manifest has, which come from the run and which lock
+  // --verify holds to their rules, as verifyManifest reads them. With no manifest in data and
+  // none in doc, the newest lock, it is true; with one of them only, a check with no row or
+  // whose row has no Result file, or a manifest without a step, it is false. env is the
+  // environment of the call, and top the working folder.
   function sameManifest(data, doc, plan, env, top) {
     const has = data.step_manifest;
     if (has === undefined && doc.step_manifest === undefined) return true;
@@ -368,37 +407,40 @@ module.exports = (lib) => {
       !isObject(has.put_back) || !Array.isArray(has.put_back.base)) {
       return false;
     }
+    const { homes, names } = homesOf(data, env, 'lock', null);
     let inputs;
     try {
       inputs = planInputs({ commands: lib.commandsOf(plan.text),
-        deliverables: lib.deliverablesOf(plan.text) }, 0, fs.realpathSync(top));
+        deliverables: lib.deliverablesOf(plan.text) }, plan.number, data, fs.realpathSync(top),
+      homes, names);
     } catch (error) {
       if (error instanceof Missing || error.code === 'ENOENT') return false;
       throw error;
     }
-    const { homes, names } = homesOf(data, env, 'lock', null);
     const bases = new Map(has.put_back.base.filter((one) => isObject(one) &&
       one.repository !== undefined).map((one) => [one.repository, one.commit]));
     return isDeepStrictEqual(has, manifestOf(data, { ...inputs,
       minutes: has.steps[0].minutes, homes, bases, names }));
   }
 
-  // relocks reports whether data passes as the newest lock again with only other commands in
-  // its checks. A run locks again when the build plan changes its targeted command
-  // (verbs/changes.cjs), with no criterion that changed, so the commands of the lock that
-  // Verify runs are those of the plan. It passes only when all four hold; any other lock of a
-  // locked criteria version needs a member's new version:
+  // relocks reports whether data passes as the newest lock again with only other commands and
+  // formats in its checks. A run locks again when the build plan changes the targeted row of
+  // a check (verbs/changes.cjs), with no criterion that changed, so the commands of the lock
+  // that Verify runs are those of the plan. It passes only when all four hold; any other lock
+  // of a locked criteria version needs a member's new version:
   // 1. the criteria version of the newest lock, which is the target;
   // 2. the same checks, none dropped and none added;
-  // 3. every member other than command, build_plan and step_manifest as the newest lock has
-  //    it, and step_manifest the one that lock records with the plan of 4 (sameManifest);
-  // 4. every command the one that the newest build plan builds: its targeted command, a
-  //    space, and the path of the check (lockedCommand), as commands holds it. A check of a
-  //    draft reads the plan of draftPlan, the one that lock writes the commands from, so that
-  //    lock, check and the end check agree on the same draft; a check of end --offline reads
-  //    the plan of context, and the push check holds the commands to the plan of the store.
-  // 1 and 2 are also part of 3, which compares the whole lock but for the commands and the
-  // members that lock records from the plan.
+  // 3. every member other than command, format, build_plan and step_manifest as the newest
+  //    lock has it, and step_manifest the one that lock records with the plan of 4
+  //    (sameManifest);
+  // 4. every command and format those of the targeted row of the check's path in the newest
+  //    build plan, the command filled with the path (checkRow of lib/plan.cjs), as commands
+  //    holds them. A check of a draft reads the plan of draftPlan, the one that lock fills the
+  //    checks from, so that lock, check and the end check agree on the same draft; a check of
+  //    end --offline reads the plan of context, and the push check holds the commands to the
+  //    plan of the store.
+  // 1 and 2 are also part of 3, which compares the whole lock but for the members that lock
+  // fills and records from the plan.
   function relocks(context, data, state) {
     const { newest, target } = state;
     if (!newest || newest.criteria !== target || data.criteria.version !== newest.criteria) {
@@ -413,14 +455,11 @@ module.exports = (lib) => {
         inputs: context.inputs || undefined, env: context.env,
         folder: context.root })
       : context.newest('build-plan', 'build-plan.md');
-    const targeted = plan ? lib.oneRow(lib.commandsOf(plan.text), 'targeted') : null;
-    // With no plan, no targeted command, or a path that run targeted does not take, no
-    // command is built, so no check matches and nothing passes as a relock.
-    return data.checks.every((check) => {
-      const built = isObject(check) ? lockedCommand(targeted && targeted.command, check.path)
-        : null;
-      return built !== null && check.command === built;
-    }) && sameManifest(data, doc, plan, context.env, context.workingFolder || process.cwd());
+    // With no plan, no row of a check's path, or a row with no command, no command is built,
+    // so no check matches and nothing passes as a relock.
+    const table = plan ? tableOf(plan) : null;
+    return Boolean(table) && data.checks.every((check) => follows(table, check)) &&
+      sameManifest(data, doc, plan, context.env, context.workingFolder || process.cwd());
   }
 
   // tests finds each check of a criterion that criteria version /criteria/version does not
@@ -500,11 +539,13 @@ module.exports = (lib) => {
     }
   }
 
-  // commands finds, in a push, each check of data whose command is not the one that run locked
-  // builds: the targeted command of the newest build plan in the store, a space, and the path
-  // of the check (lockedCommand of verbs/run.cjs). lock writes each command from the build
-  // plan that the run started with, and run locked runs no other. A store with no build plan,
-  // or a plan with no targeted command, fails every lock.
+  // commands finds, in a push, each check of data whose command or format is not that of the
+  // targeted row of its path in the newest build plan in the store, the command filled with
+  // the path (checkRow of lib/plan.cjs), a path that no row or two rows match or that the
+  // lock cannot put in a shell command, and two checks that folderProblem finds. lock fills
+  // each command and format from the build plan that the run started with, and run locked
+  // runs no other command. A store with no build plan, or a plan with no targeted command,
+  // fails every lock.
   function commands(run, data) {
     const { context } = run;
     run.did('commands');
@@ -514,25 +555,33 @@ module.exports = (lib) => {
         'version of it.');
       return;
     }
-    const targeted = lib.oneRow(lib.commandsOf(plan.text), 'targeted');
-    if (!targeted || !targeted.command) {
+    const table = tableOf(plan);
+    if (!(table.commands.targeted || []).some((row) => row.command)) {
       run.find('Set a targeted command in ## Commands of the build plan, then push it.\n' +
         `Build plan version ${num(plan.number)} has none, so no check of ${FILE} can run.`);
       return;
     }
-    data.checks.forEach((check, place) => {
-      const built = lockedCommand(targeted.command, check.path);
-      if (check.command === built) return;
-      if (built === null) {
-        run.find(`Rename ${short(check.path)}, check ${place + 1}, to a path that run ` +
-          `targeted takes.\n${TAKES}, so the check cannot run.`);
-        return;
+    data.checks.forEach((check) => {
+      const got = lib.checkRow(table, check);
+      const shown = short(check.path, 60);
+      if (got.problem) {
+        run.find(got.problem.join('\n'));
+      } else if (!got.command) {
+        run.find(`Set a command in targeted row ${got.row.row} of the build plan, then push ` +
+          `it.\nThe row of ${shown} has none, so the check of ${check.criterion} cannot run.`);
+      } else if (check.command !== got.command) {
+        const [want, has] = quoteBoth(got.command, check.command);
+        run.find(`Set the command of the check of ${check.criterion} to the command on the next ` +
+          `line, then lock again.\nThe command for ${shown} is ${want}, and ${FILE} has ${has}.`);
+      } else if (check.format !== got.row.format) {
+        const want = got.row.format || 'none';
+        run.find(`Set the format of the check of ${check.criterion} to ${want}, then lock ` +
+          `again.\nThe targeted row of ${shown} has the Result format ${want}, and ${FILE} ` +
+          `has ${short(String(check.format ?? 'none'), 30)}.`);
       }
-      const [want, has] = quoteBoth(built, check.command);
-      run.find(`Set the command of check ${place + 1} of ${FILE} to the targeted command and ` +
-        `its path.\nWith build plan version ${num(plan.number)}, the command is ${want}, and ` +
-        `the check has ${has}.`);
     });
+    const clash = folderProblem(table, data.checks);
+    if (clash) run.find(clash.join('\n'));
   }
 
   // cloned finds, in a push with the folder of push --clone, each locked file whose bytes in
@@ -697,23 +746,33 @@ module.exports = (lib) => {
   }
 
   // fillCommands writes into each check of data, a draft of the lock in the artifact folder
-  // folder, the command that run locked builds: the targeted command of the newest build
-  // plan, as the push check reads it (commands), a space, and the path of the check
-  // (lockedCommand), also for a check that the newest lock keeps. The build plan is the one
-  // of draftPlan: that of qory.start_artifacts in the inputs.json of lock --inputs, and
-  // without --inputs outside a run, or with an empty start_artifacts, the one of the artifact
-  // folder; in a run, no --inputs exits 3. A check whose path run targeted does not take, or a
-  // plan with no targeted command, keeps the command of the draft, and the push check finds
-  // it.
+  // folder, the command and the format of the targeted row of its path in the newest build
+  // plan, the command filled with the path relative to the check's repository (checkRow of
+  // lib/plan.cjs), as the push check reads them (commands), also for a check that the newest
+  // lock keeps. The build plan is the one of draftPlan: that of qory.start_artifacts in the
+  // inputs.json of lock --inputs, and without --inputs outside a run, or with an empty
+  // start_artifacts, the one of the artifact folder; in a run, no --inputs exits 3. A path
+  // that no row or two rows match, or that the lock cannot put in a shell command, and two
+  // checks that folderProblem finds, exit 3 with the fix. A row with no command leaves the
+  // check as the draft has it, and the push check finds it; so does a draft with no plan,
+  // whose lock exits 3 in recordPlan.
   function fillCommands(data, io, folder) {
     if (!io || !isObject(data) || !Array.isArray(data.checks)) return;
     const plan = draftPlan({ cwd: io.cwd, inputs: io.inputs === null ? undefined : io.inputs,
       env: io.env, folder, io });
-    const targeted = plan ? lib.oneRow(lib.commandsOf(plan.text), 'targeted') : null;
-    for (const check of data.checks.filter(isObject)) {
-      const built = lockedCommand(targeted && targeted.command, check.path);
-      if (built !== null) check.command = built;
+    if (!plan) return;
+    const table = tableOf(plan);
+    const checks = data.checks.filter((check) => isObject(check) &&
+      typeof check.path === 'string');
+    for (const check of checks) {
+      const got = lib.checkRow(table, check);
+      if (got.problem) throw new Missing(got.problem[0], got.problem.slice(1));
+      if (!got.command) continue;
+      check.command = got.command;
+      if (got.row.format) check.format = got.row.format;
     }
+    const clash = folderProblem(table, checks);
+    if (clash) throw new Missing(clash[0], clash.slice(1));
   }
 
   // fillCriteria writes criterion_sha256 into each check of data, a draft of the lock, and the
@@ -896,25 +955,26 @@ module.exports = (lib) => {
     (folder.path === '.' || one.path.startsWith(`${folder.path}/`)));
 
   // manifestOf returns the step manifest of data, a lock: steps[i] for checks[i], with the id
-  // <criterion>-<n>, n counting the checks of the criterion from 1, and put_back. resultFile
-  // is the Result file of targeted in the build plan, cells the paths of its Files cells,
-  // minutes the limit of each step, homes the folder of each further repository by its name
-  // in QORY_RUN_REPOSITORIES, names that name by the `repository` of the lock, as homesOf
-  // returns them, and bases the base commit of each further repository by that name. The
-  // run's repository has the lock's commit as its base. A folder is that of a locked file, '.'
-  // at the top folder. keep is each Files cell that is a file in a folder of its repository,
-  // and no locked file: a cell under the folder of a further repository is a path of that
-  // repository.
-  function manifestOf(data, { resultFile, cells, minutes, homes, bases, names = new Map() }) {
+  // <criterion>-<n>, n counting the checks of the criterion from 1, and put_back. results[i]
+  // is the Result file of the targeted row of checks[i], relative to the folder of the
+  // check's repository, where qory runs the step, cells the paths of the Files cells of the
+  // build plan, minutes the limit of each step, homes the folder of each further repository
+  // by its name in QORY_RUN_REPOSITORIES, names that name by the `repository` of the lock, as
+  // homesOf returns them, and bases the base commit of each further repository by that name.
+  // The run's repository has the lock's commit as its base. A folder is that of a locked
+  // file, '.' at the top folder. keep is each Files cell that is a file in a folder of its
+  // repository, and no locked file: a cell under the folder of a further repository is a path
+  // of that repository.
+  function manifestOf(data, { results, cells, minutes, homes, bases, names = new Map() }) {
     const locked = [...data.checks, ...(data.support || [])];
     const readOnly = once(locked.map((entry) => ({ ...repositoryOf(entry, names),
       path: entry.path })));
     const counts = new Map();
-    const steps = data.checks.map((check) => {
+    const steps = data.checks.map((check, at) => {
       const count = (counts.get(check.criterion) || 0) + 1;
       counts.set(check.criterion, count);
       return { id: `${check.criterion}-${count}`, ...repositoryOf(check, names),
-        command: check.command, result_file: resultFile, minutes, read_only: readOnly };
+        command: check.command, result_file: results[at], minutes, read_only: readOnly };
     });
     const folders = once(locked.map((entry) => ({ ...repositoryOf(entry, names),
       path: folderOf(entry.path) })));
@@ -982,14 +1042,14 @@ module.exports = (lib) => {
   // manifestProblem returns the first fault of manifest, the fix and the cause, or null: a
   // fault of the agreed schema, or of a rule that the schema cannot state: each id once, each
   // id of put_back.steps an id of steps, each read-only and kept path inside its repository
-  // after links, no path with //, each Result file inside the working folder after links and
+  // after links, no path with //, each Result file inside its repository after links and
   // outside each read-only path with no link to an absolute path or to nothing on its path,
   // and one base for each repository of put_back.folders. top is the real path of the
   // working folder, and homes the folder of each further repository below it, by its name.
   // A manifest with no put_back, or with a place of a repository that homes lacks, gets the
   // fix to lock again: the lock writes neither.
-  // qory runs each step in a copy of the working folder, and the step writes its Result file
-  // there.
+  // qory runs each step in a copy of the working folder, in the folder of the step's
+  // repository, and the step's result_file is relative to that folder.
   // shortcut: minutes is not tested against the time limit of the run, which inputs.json does
   // not have; test it when qory writes that limit.
   function manifestProblem(manifest, top, homes) {
@@ -1047,19 +1107,26 @@ module.exports = (lib) => {
           `${short(named(one), 30)}.`, one.path), `${one.path} leads outside ${named(one)}.`];
       }
     }
-    for (const file of new Set(manifest.steps.map((step) => step.result_file))) {
-      const link = linkOn(top, file);
+    // Each Result file is relative to the folder of its step's repository, where qory runs the
+    // step.
+    const files = once(manifest.steps.map((step) => ({ ...(step.repository === undefined ? {}
+      : { repository: step.repository }), path: step.result_file })));
+    for (const one of files) {
+      const file = one.path;
+      const home = one.repository === undefined ? '' : homes.get(one.repository);
+      const link = linkOn(top, path.posix.join(home || '.', file));
       if (link) {
         return [fitted((shown) => `Replace the link on the path of ${shown} with a folder of ` +
           'the checkout.', file), `${file} has a link to ${link} on its path.`];
       }
-      const real = realOf(top, file);
-      if (!inside(real, top)) {
+      const real = realOf(top, path.posix.join(home || '.', file));
+      if (!inside(real, home ? realOf(top, home) : top)) {
         return [fitted((shown) => `Replace the link on the path of ${shown} with a folder of ` +
-          'the checkout.', file), `${file} leads outside the working folder.`];
+          'the checkout.', file), `${file} leads outside ${home ? one.repository
+          : 'the working folder'}.`];
       }
-      const locked = readOnly.find((one) => {
-        const place = realPlace(one);
+      const locked = readOnly.find((entry) => {
+        const place = realPlace(entry);
         return real === place || inside(real, place);
       });
       if (locked) {
@@ -1110,18 +1177,30 @@ module.exports = (lib) => {
     return { homes, names, blocked: files.some((file) => file.problem !== undefined) };
   }
 
-  // planInputs returns { resultFile, cells } of plan, build-plan version number as planAt
-  // returns it: the Result file of targeted below top, and the paths of every Files cell. A
-  // plan with no Result file of targeted exits 3 with its fix.
-  function planInputs(plan, number, top) {
-    const row = lib.oneRow(plan.commands, 'targeted');
-    const resultFile = row && row.resultFile && runner.relative(top, row.resultFile);
-    if (!resultFile) {
-      throw new Missing('Set the Result file of targeted in the build plan to a path in the ' +
-        `checkout, then push it.`, [`build-plan version ${num(number)} has none, and the step ` +
-        'manifest of the lock needs it.']);
-    }
-    return { resultFile, cells: plan.deliverables.flatMap((one) => one.paths) };
+  // planInputs returns { results, cells } of plan, build-plan version number as planAt
+  // returns it, for the checks of data: results[i] is the Result file of the targeted row of
+  // checks[i] (checkRow of lib/plan.cjs), relative to the folder of the check's repository,
+  // which is top for the run's repository and below top for a further repository, by homes
+  // and names as homesOf returns them; cells has the paths of every Files cell. A path that
+  // no row or two rows match, or that the lock cannot put in a shell command, and a row with
+  // no Result file, exit 3 with the fix.
+  function planInputs(plan, number, data, top, homes, names) {
+    const table = { version: number, commands: plan.commands };
+    const results = data.checks.map((check) => {
+      const got = lib.checkRow(table, check);
+      if (got.problem) throw new Missing(got.problem[0], got.problem.slice(1));
+      const name = check.repository === undefined ? undefined
+        : names.get(check.repository) || check.repository;
+      const root = name === undefined || !homes.has(name) ? top : path.join(top, homes.get(name));
+      const file = got.row.resultFile && runner.relative(root, got.row.resultFile);
+      if (!file) {
+        throw new Missing('Set the Result file of targeted in the build plan to a path in the ' +
+          'checkout, then push it.', [`Row ${got.row.row} of targeted in build-plan version ` +
+          `${num(number)} has none, and the step manifest of the lock needs it.`]);
+      }
+      return file;
+    });
+    return { results, cells: plan.deliverables.flatMap((one) => one.paths) };
   }
 
   // writeManifest returns the step manifest of data, a draft whose build_plan is version
@@ -1142,10 +1221,10 @@ module.exports = (lib) => {
         'differ from index.json.', [`Its build-plan.md has the SHA-256 ` +
         `${plan.sha256.slice(0, 12)}, and index.json lists ${sha256.slice(0, 12)}.`]);
     }
-    const { resultFile, cells } = planInputs(plan, number, top);
+    const { homes, names } = homesOf(data, io.env || {}, 'lock', io);
+    const { results, cells } = planInputs(plan, number, data, top, homes, names);
     const limit = limits({ inputs, top, env: io.env });
     if (limit.problem) throw new Missing(limit.problem, limit.more, limit.listed);
-    const { homes, names } = homesOf(data, io.env || {}, 'lock', io);
     const bases = new Map();
     for (const [repository, folder] of homes) {
       if (!start.commits) {
@@ -1162,7 +1241,7 @@ module.exports = (lib) => {
       }
       bases.set(repository, commits[0]);
     }
-    const manifest = manifestOf(data, { resultFile, cells, homes, bases, names,
+    const manifest = manifestOf(data, { results, cells, homes, bases, names,
       minutes: limit.minutes.targeted_checks });
     const problem = manifestProblem(manifest, top, homes);
     if (problem) throw new Missing(problem[0], problem.slice(1));
@@ -1245,13 +1324,15 @@ module.exports = (lib) => {
   // manifestOf computes from data, with the minutes and the bases of further repositories
   // that the manifest has. Those come from the run that made the lock: the minutes must be 1
   // to MOST, the base of the run's repository must be the lock's commit, and each further
-  // base an ancestor of that repository's HEAD. The Result file and keep come from the
-  // build-plan version that data records, in qory.start_artifacts in a run and in the
-  // artifact folder outside one, whose bytes must have the SHA-256 that data records. Where
-  // that version is absent, as in Verify, whose start pulls no build plan, they are taken
-  // from the manifest as written, when they pass the rules that need no plan: every step has
-  // one Result file, and each kept file lies in a folder of put_back.folders and is no locked
-  // file. qory runs the lock that source.json of the step results names.
+  // base an ancestor of that repository's HEAD. The Result file of each step and keep come
+  // from the build-plan version that data records, in qory.start_artifacts in a run and in
+  // the artifact folder outside one, whose bytes must have the SHA-256 that data records.
+  // Where that version is absent, as in Verify, whose start pulls no build plan, they are
+  // taken from the manifest as written, when they pass the rules that need no plan: each
+  // Result file lies in its repository and outside the locked files (manifestProblem), each
+  // step's command is its check's command, and each kept file lies in a folder of
+  // put_back.folders and is no locked file. qory runs the lock that source.json of the step
+  // results names.
   function verifyManifest(data, io) {
     const stored = data.step_manifest;
     // A file that lockedFiles stops on has its finding, and the manifest adds nothing to it.
@@ -1288,15 +1369,13 @@ module.exports = (lib) => {
         'from the lock.', `Its build-plan.md has the SHA-256 ${plan.sha256.slice(0, 12)}, and ` +
         `the lock records ${lib.schema.shown(data.build_plan.sha256)}.`]];
     }
-    const { resultFile, cells } = plan ? planInputs(plan, number, top)
-      : { resultFile: stored.steps[0].result_file, cells: [] };
-    const wanted = manifestOf(data, { resultFile, cells, minutes, homes, bases, names });
+    // Without the plan, each step keeps the Result file that the manifest has: the rules of
+    // manifestProblem hold it inside its repository and outside the locked files.
+    const { results, cells } = plan ? planInputs(plan, number, data, top, homes, names)
+      : { results: data.checks.map((check, place) => (isObject(stored.steps[place])
+        ? stored.steps[place].result_file : null)), cells: [] };
+    const wanted = manifestOf(data, { results, cells, minutes, homes, bases, names });
     if (!plan) {
-      const files = new Set(stored.steps.map((step) => step.result_file));
-      if (files.size > 1) {
-        return [[`${AGAIN}the steps of the step manifest have ${files.size} Result files.`,
-          'The lock gives every step the Result file of targeted in its build plan.']];
-      }
       const lockedKeys = new Set(wanted.steps[0].read_only.map(placeKey));
       const named = (one) => (one.repository === undefined ? 'the run\'s repository'
         : one.repository);
@@ -1310,7 +1389,6 @@ module.exports = (lib) => {
             `${one.path} of ${named(one)} lies in no folder of put_back.folders.`]];
         }
       }
-      wanted.steps.forEach((step) => { step.result_file = resultFile; });
       wanted.put_back.keep = stored.put_back.keep;
     }
     const at = firstDifference(stored, wanted);

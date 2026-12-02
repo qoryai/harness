@@ -63,7 +63,7 @@ const DRAFT = {
   start_commit: C1,
   commit: C2,
   checks: [{ criterion: 'ac-4', path: CHECK_PATH, command: `npm test -- ${CHECK_PATH}`,
-    failed_with: 1 }],
+    format: 'junit', failed_with: 1 }],
   support: [{ path: SUPPORT_PATH }],
 };
 
@@ -422,7 +422,7 @@ test('lock writes the step manifest of checks in two repositories, with the base
     `${WEB_FOLDER}/checks/web-data.json`, `${WEB_FOLDER}/src/web.ts`]);
   const draft = clone(DRAFT);
   draft.checks.push({ criterion: 'ac-4', repository: WEB, path: WEB_CHECK,
-    command: `npm test -- ${WEB_CHECK}`, failed_with: 1 });
+    command: `npm test -- ${WEB_CHECK}`, format: 'junit', failed_with: 1 });
   const result = lock(root, work, draft, furtherRun(root, work, { [WEB]: base }));
   exitsWith(result, 0);
   // Each step keeps every locked file read-only, the check of the further repository with
@@ -505,7 +505,7 @@ test('lock cuts the line of a further repository with no single start commit to 
   const root = plansUpTo(artifacts({ plan: false }), 1);
   const draft = clone(DRAFT);
   draft.checks.push({ criterion: 'ac-4', repository: long, path: WEB_CHECK,
-    command: `npm test -- ${WEB_CHECK}`, failed_with: 1 });
+    command: `npm test -- ${WEB_CHECK}`, format: 'junit', failed_with: 1 });
   const qory = furtherRun(root, work, {});
   qory.env.QORY_RUN_REPOSITORIES = `example-org/shop,${long}`;
   const lacking = lock(root, work, draft, qory);
@@ -578,8 +578,8 @@ test('lock gives the step manifest the limit of the targeted checks and the plan
   const none = lock(bare, working(), DRAFT);
   exitsWith(none, 3);
   assert.deepEqual(none.lines.slice(0, 2), ['Set the Result file of targeted in the build plan ' +
-    'to a path in the checkout, then push it.', '  build-plan version 1 has none, and the step ' +
-    'manifest of the lock needs it.']);
+    'to a path in the checkout, then push it.', '  Row 1 of targeted in build-plan version 1 has ' +
+    'none, and the step manifest of the lock needs it.']);
 });
 
 // verifyOf returns a fake qory of a run of Verify of the working folder work, whose pull prints
@@ -631,7 +631,7 @@ test('run locked in Verify reads the step manifest that lock writes', () => {
   const draft = clone(DRAFT);
   draft.commit = base;
   draft.checks.push({ criterion: 'ac-4', path: 'checks/second.check.ts',
-    command: 'npm test -- checks/second.check.ts', failed_with: 1 });
+    command: 'npm test -- checks/second.check.ts', format: 'junit', failed_with: 1 });
   // The lock runs in a run whose settings give the targeted checks 12 minutes.
   const locking = homeRun(root);
   writeJson(path.join(locking.env.QORY_HARNESS_HOME, 'inputs.json'), { qory: { run_id: 'run-1',
@@ -745,7 +745,7 @@ test('lock stops on a step manifest that breaks a rule of qory', () => {
   // of the working folder, and a Result file that is a locked file is read-only.
   const { problem, of } = lockType().manifest;
   const work = fs.realpathSync(working());
-  const manifest = () => of(LOCK, { resultFile: RESULT_FILE, cells: PLAN_FILES, minutes: 5,
+  const manifest = () => of(LOCK, { results: [RESULT_FILE], cells: PLAN_FILES, minutes: 5,
     homes: new Map(), bases: new Map() });
   assert.deepEqual(manifest(), LOCK.step_manifest);
   assert.equal(problem(manifest(), work, new Map()), null);
@@ -794,13 +794,13 @@ test('lock stops on a step manifest that breaks a rule of qory', () => {
     'Set the Result file of targeted in the build plan to a path outside the locked files, ' +
     'then push it.', `${CHECK_PATH} is the locked file ${CHECK_PATH} of the run's repository, ` +
     'which is read-only in the step container.']);
-  // The Result file is a path of the working folder, also for a step of a further repository,
-  // and every repository but the locked files is writable.
+  // The Result file of a step of a further repository is a path of that repository's folder,
+  // where qory runs the step, and every repository but the locked files is writable.
   const homes = new Map([[WEB, WEB_FOLDER]]);
   const further = manifest();
   further.steps[0].repository = WEB;
   further.steps[0].read_only.push({ repository: WEB, path: WEB_CHECK });
-  further.steps[0].result_file = `${WEB_FOLDER}/reports/checks.xml`;
+  further.steps[0].result_file = 'reports/checks.xml';
   assert.equal(problem(further, work, homes), null);
   // The name of a repository matches byte for byte, as run locked in Verify compares it.
   const cased = clone(further);
@@ -808,11 +808,15 @@ test('lock stops on a step manifest that breaks a rule of qory', () => {
   assert.deepEqual(problem(cased, work, homes), ['Lock the checks again: the step manifest has ' +
     'a repository with no locked file.', 'Step ac-4-1 runs in Example-Org/web, and no locked ' +
     'file has that repository.']);
-  further.steps[0].result_file = `${WEB_FOLDER}/${WEB_CHECK}`;
+  further.steps[0].result_file = WEB_CHECK;
   assert.deepEqual(problem(further, work, homes), ['Set the Result file of targeted in the ' +
-    'build plan to a path outside the locked files, then push it.', `${WEB_FOLDER}/` +
-    `${WEB_CHECK} is the locked file ${WEB_CHECK} of ${WEB}, which is read-only in the step ` +
-    'container.']);
+    'build plan to a path outside the locked files, then push it.', `${WEB_CHECK} is the ` +
+    `locked file ${WEB_CHECK} of ${WEB}, which is read-only in the step container.`]);
+  // The Result file of the run's repository at the path of the further check is no locked file.
+  const top = manifest();
+  top.steps[0].read_only.push({ repository: WEB, path: WEB_CHECK });
+  top.steps[0].result_file = WEB_CHECK;
+  assert.equal(problem(top, work, homes), null);
   // A kept file and a read-only file each stay inside the repository after links.
   const outside = next('outside');
   fs.mkdirSync(outside);
@@ -2008,17 +2012,14 @@ test('lock --verify takes the Result file and keep from the lock where its plan 
   assert.equal(outside.status, 1, outside.out);
   assert.equal(outside.lines[1], '  src/other.ts of example-org/shop lies in no folder of ' +
     'put_back.folders.');
-  // Two steps with two Result files: the lock gives every step one.
+  // Catches: the rule of one Result file for every step. Two steps with two Result files, one
+  // per targeted row, pass without the plan.
   const two = clone(written);
   two.checks.push({ ...two.checks[0] });
   two.step_manifest.steps.push({ ...two.step_manifest.steps[0], id: 'ac-4-2',
     result_file: 'out/second.xml' });
   two.step_manifest.put_back.steps.push('ac-4-2');
-  const twice = verify(stored(bare(), 1, two), working());
-  assert.equal(twice.status, 1, twice.out);
-  assert.deepEqual(twice.lines.slice(0, 2), ['Lock the checks again: the steps of the step ' +
-    'manifest have 2 Result files.', '  The lock gives every step the Result file of targeted ' +
-    'in its build plan.']);
+  exitsWith(verify(stored(bare(), 1, two), working()), 0);
   // In a run, the plan comes from qory.start_artifacts: one without the plan takes the
   // manifest as written, though the artifact folder has the plan.
   const server = stored(artifacts(), 1, written);
@@ -2397,9 +2398,9 @@ test('the push check passes the targeted command and the path, and fails another
   doc.checks[0].command = `npm test -- ${CHECK_PATH}; touch planted`;
   const foreign = pushed(doc);
   exitsWith(foreign, 1);
-  assert.deepEqual(foreign.lines.slice(0, 2), ['Set the command of check 1 of ' +
-    'acceptance-lock.json to the targeted command and its path.', '  With build plan ' +
-    `version 1, the command is "npm test -- ${CHECK_PATH}", and the check has ` +
+  assert.deepEqual(foreign.lines.slice(0, 2), ['Set the command of the check of ac-4 to the ' +
+    'command on the next line, then lock again.', `  The command for "${CHECK_PATH}" is ` +
+    `"npm test -- ${CHECK_PATH}", and acceptance-lock.json has ` +
     `"npm test -- ${CHECK_PATH}; touch planted".`]);
   // The lock pushed again, which the store already has, gets the same finding.
   const again = pushed(doc, { root: stored(artifacts(), 1, doc) });
@@ -2407,7 +2408,7 @@ test('the push check passes the targeted command and the path, and fails another
   assert.equal(again.lines[0], foreign.lines[0]);
   // A plan with another targeted command fails the command of LOCK.
   exitsWith(pushed(LOCK, { plan: PLAN.replace('`npm test --`', '`npx jest`') }), 1,
-    /^ {2}With build plan version 1, the command is "npx jest checks\/corrected-reply\.check/);
+    /^ {2}The command for "checks\/corrected-reply\.check\.ts" is "npx jest checks\/corrected/);
 });
 
 test('the push check fails every lock with no build plan, or with no targeted command', () => {
@@ -2471,23 +2472,34 @@ test('a path run targeted does not take is named first, in the push and the lock
   doc.checks[0].command = `npm test -- ${odd}`;
   const result = pushed(doc);
   exitsWith(result, 1);
-  assert.deepEqual(result.lines.slice(0, 2), [`Rename "${odd}", check 1, to a path that run ` +
-    'targeted takes.', '  run targeted takes a path of letters, digits and . _ / @ + -, with no ' +
-    'part . or .., so the check cannot run.']);
-  // lock keeps the command of the draft for such a path, and for a plan with no targeted
-  // command; the push check then finds it.
-  for (const [plan, draft] of [[PLAN, doc],
-    [PLAN.replace('| targeted | `npm test --` |', '| targeted | none |'), LOCK]]) {
-    const root = artifacts();
-    writeJson(path.join(root, 'build-plan', 'main', 'v1', 'build-plan.md'), plan);
-    const kept = clone(draft);
-    kept.checks[0].command = 'kept by the draft';
-    const work = working();
-    const file = path.join(root, 'acceptance-lock.json');
-    writeJson(file, kept);
-    call({ cwd: work, artifacts: [root], env: fakeQory().env }, ['lock', file]);
-    assert.equal(readJson(file).checks[0].command, 'kept by the draft');
-  }
+  const rename = ['Rename the check of ac-4 to a path of letters, digits and . _ / @ + -, then ' +
+    'lock again.', `  The lock puts the path in a shell command, and ${odd} has another ` +
+    'character.'];
+  assert.deepEqual(result.lines.slice(0, 2), rename);
+  // lock stops on such a path with the same finding, and leaves the draft as it is.
+  const root = artifacts();
+  const kept = clone(doc);
+  kept.checks[0].command = 'kept by the draft';
+  const file = path.join(root, 'acceptance-lock.json');
+  writeJson(file, kept);
+  const oddWork = working();
+  writeJson(path.join(oddWork, odd), CHECK_TEXT);
+  const stopped = call({ cwd: oddWork, artifacts: [root], env: fakeQory().env },
+    ['lock', file]);
+  exitsWith(stopped, 3);
+  assert.deepEqual(stopped.lines.slice(0, 2), rename);
+  assert.equal(readJson(file).checks[0].command, 'kept by the draft');
+  // For a row with no command, lock keeps the command of the draft; the push check then
+  // finds the row.
+  const bare = artifacts();
+  writeJson(path.join(bare, 'build-plan', 'main', 'v1', 'build-plan.md'),
+    PLAN.replace('| targeted | `npm test --` |', '| targeted | none |'));
+  const draft = clone(LOCK);
+  draft.checks[0].command = 'kept by the draft';
+  const draftFile = path.join(bare, 'acceptance-lock.json');
+  writeJson(draftFile, draft);
+  call({ cwd: working(), artifacts: [bare], env: fakeQory().env }, ['lock', draftFile]);
+  assert.equal(readJson(draftFile).checks[0].command, 'kept by the draft');
 });
 
 test('two long commands that differ at the end show where they differ', () => {
@@ -2497,14 +2509,15 @@ test('two long commands that differ at the end show where they differ', () => {
   doc.checks[0].command = `${long} ${CHECK_PATH} --bail`;
   const result = pushed(doc, { plan });
   exitsWith(result, 1);
-  assert.equal(result.lines[0], 'Set the command of check 1 of acceptance-lock.json to the ' +
-    'targeted command and its path.');
+  assert.equal(result.lines[0], 'Set the command of the check of ac-4 to the command on the ' +
+    'next line, then lock again.');
   // Both are longer than 80 characters and differ after the built command: each shows the 20
   // characters before that place and its end.
   const built = `${long} ${CHECK_PATH}`;
   const from = built.length - 20;
-  assert.equal(result.lines[1], `  With build plan version 1, the command is ` +
-    `"...${built.slice(from)}", and the check has "...${doc.checks[0].command.slice(from)}".`);
+  assert.equal(result.lines[1], `  The command for "${CHECK_PATH}" is ` +
+    `"...${built.slice(from)}", and acceptance-lock.json has ` +
+    `"...${doc.checks[0].command.slice(from)}".`);
 });
 
 test('the push check finds a locked file that is a link or cannot be read in the clone', () => {
@@ -2661,9 +2674,9 @@ test('lock writes each command from the build plan; a lock new only in commands 
   exitsWith(pushed(relocked, { root, plan: PLAN.replace('`npm test --`', '`pnpm vitest`') }), 0);
   const stale = pushed(relocked, { root, plan: vitest });
   exitsWith(stale, 1);
-  assert.deepEqual(stale.lines.slice(0, 2), ['Set the command of check 1 of ' +
-    'acceptance-lock.json to the targeted command and its path.', '  With build plan ' +
-    `version 1, the command is "npx vitest run ${CHECK_PATH}", and the check has ` +
+  assert.deepEqual(stale.lines.slice(0, 2), ['Set the command of the check of ac-4 to the ' +
+    'command on the next line, then lock again.', `  The command for "${CHECK_PATH}" is ` +
+    `"npx vitest run ${CHECK_PATH}", and acceptance-lock.json has ` +
     `"pnpm vitest ${CHECK_PATH}".`]);
 });
 
@@ -3721,7 +3734,7 @@ function twoLock(number, ...edits) {
   doc.checks[0].criterion_sha256 = hash('ac-4');
   doc.checks.push({ criterion: 'ac-2', path: 'checks/hours.check.ts',
     sha256: sha('the second check'), command: 'npm test -- checks/hours.check.ts',
-    failed_with: 1, criterion_sha256: hash('ac-2') });
+    format: 'junit', failed_with: 1, criterion_sha256: hash('ac-2') });
   return doc;
 }
 
@@ -3773,7 +3786,7 @@ test('a new lock keeps the check of each criterion that did not change', () => {
   const old = pushed(moved, { root: twoRoot(REWORDED) });
   exitsWith(old, 1);
   assert.ok(!old.lines.some((line) => line.startsWith('Restore check')), old.out);
-  assert.match(old.lines[0], /^Set the command of check 1 of acceptance-lock\.json/);
+  assert.match(old.lines[0], /^Set the command of the check of ac-\d to the command on the next/);
 });
 
 test('a hash that is missing or does not match its criterion is refused', () => {
@@ -4027,7 +4040,7 @@ test('lock writes criterion_sha256 of each check from the criteria version of th
   writeJson(path.join(work, 'checks/hours.check.ts'), 'the second check');
   const draft = clone(DRAFT);
   draft.checks.push({ criterion: 'ac-2', path: 'checks/hours.check.ts',
-    command: 'npm test -- checks/hours.check.ts', failed_with: 1,
+    command: 'npm test -- checks/hours.check.ts', format: 'junit', failed_with: 1,
     // A hash that the session wrote is replaced.
     criterion_sha256: 'f'.repeat(64) });
   const result = lock(root, work, draft);

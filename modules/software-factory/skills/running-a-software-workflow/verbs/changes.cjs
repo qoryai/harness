@@ -12,10 +12,10 @@
 // that the target does not plan as Tests, whose checks leave the draft. paths lists the
 // check files of the changed Tests criteria, each as the lock lists it, except a path that
 // another locked check or a support file has too. commands lists the criteria of each check of
-// the lock whose command is not the one that run locked builds from the newest build plan:
-// its targeted command, a space, and the path of the check (lockedCommand of verbs/run.cjs).
-// Such a lock is older than its plan, and the run locks again, also with no criterion that
-// changed; mode stays as the criteria give it. The workflows print it, and the check of a
+// the lock whose command or format is not that of the targeted row of its path in the newest
+// build plan, the command filled with the path (checkRow of lib/plan.cjs). Such a lock is
+// older than its plan, and the run locks again, also with no criterion that changed; mode
+// stays as the criteria give it. The workflows print it, and the check of a
 // build plan in a session reads it; the tool guard reads none of it: `lock.writable` of the
 // type acceptance-lock decides the lift from the lock and the criteria.
 'use strict';
@@ -23,7 +23,6 @@
 const path = require('node:path');
 
 const { FILE } = require('../lib/change-record.cjs');
-const { lockedCommand } = require('./run.cjs');
 
 module.exports = (lib) => {
   const starts = require('../lib/start.cjs')(lib);
@@ -106,14 +105,15 @@ module.exports = (lib) => {
       !rewrite.has(file.entry.criterion)).map(pathOf));
     const paths = [...new Set(lock.files.filter((file) => lock.data.checks.includes(file.entry) &&
       rewrite.has(file.entry.criterion)).map(pathOf))].filter((one) => !kept.has(one));
-    // The command of each check is compared as text, with the one that the newest build plan
-    // builds; a plan with no targeted command, or a path that run targeted does not take,
-    // builds none, and no new lock would change it.
+    // The command and the format of each check are compared as text with those of the
+    // targeted row of its path in the newest build plan; a path of no row or of two rows, or
+    // a row with no command, builds none, and no new lock would change it.
     const plan = context.newest('build-plan', 'build-plan.md');
-    const targeted = plan ? lib.oneRow(commandsOf(plan.text), 'targeted') : null;
+    const table = plan ? { version: plan.number, commands: commandsOf(plan.text) } : null;
     const commands = [...new Set(lock.data.checks.filter((check) => {
-      const built = lockedCommand(targeted && targeted.command, check.path);
-      return built !== null && built !== check.command;
+      const got = table ? lib.checkRow(table, check) : {};
+      return Boolean(got.command) && (got.command !== check.command ||
+        got.row.format !== check.format);
     }).map((check) => check.criterion))];
     const none = !diff.changed.length && !diff.added.length && !diff.removed.length;
     const record = { mode: none ? 'none' : 'changes', lock: lock.number, criteria: was, target,

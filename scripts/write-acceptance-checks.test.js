@@ -946,10 +946,11 @@ test('changes and lock read the same build plan in a later session of the run', 
   copy();
   const stale = session(next, { firstLine: () => {} })('lock', draft, '--inputs', first);
   assert.equal(stale.status, 1, stale.out);
-  assert.equal(stale.lines[0], 'Set the command of check 1 of acceptance-lock.json to the ' +
-    'targeted command and its path.');
-  assert.equal(stale.lines[1], `  With build plan version 2, the command is "${QUIET} ` +
-    'tests/lines.check.cjs", and the check has "node check-runner.cjs tests/lines.check.cjs".');
+  assert.equal(stale.lines[0], 'Set the command of the check of ac-1 to the command on the ' +
+    'next line, then lock again.');
+  assert.equal(stale.lines[1], '  The command for "tests/lines.check.cjs" is "' +
+    `${QUIET} tests/lines.check.cjs", and acceptance-lock.json has "node check-runner.cjs ` +
+    'tests/lines.check.cjs".');
   assert.equal(locks(w), 1);
   // With the start artifacts of the later session, lock writes the commands that changes
   // compared with, and the push passes.
@@ -1055,10 +1056,10 @@ test('lock and the end check read the plan of the start artifacts, and the push 
     planIn(startOf2(next));
     const locked = relock(next, call);
     assert.equal(locked.status, 1, locked.out);
-    assert.deepEqual(locked.lines.slice(0, 2), ['Set the command of check 1 of ' +
-      'acceptance-lock.json to the targeted command and its path.', `  With build plan ` +
-      `version 2, the command is "${QUIET} tests/lines.check.cjs", and the check has ` +
-      `"${VERBOSE} tests/lines.check.cjs".`]);
+    assert.deepEqual(locked.lines.slice(0, 2), ['Set the command of the check of ac-1 to the ' +
+      'command on the next line, then lock again.', '  The command for ' +
+      `"tests/lines.check.cjs" is "${QUIET} tests/lines.check.cjs", and acceptance-lock.json ` +
+      `has "${VERBOSE} tests/lines.check.cjs".`]);
     assert.equal(locks(w), 1);
   }
 });

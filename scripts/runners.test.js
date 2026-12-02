@@ -3022,8 +3022,9 @@ const planSha = (dir, number) => {
 // lockOf writes acceptance-lock versions to the artifact folder of dir and lists them in its
 // index.json beside the build plan, as a pull writes them. Each version is { checks, support,
 // cancelled, commit, buildPlan, keep, again }, each check { criterion, path, command,
-// repository } and each support file a path; a file gets the SHA-256 of its bytes in dir at
-// the call, or sha when set. commit is the lock's commit, else 40 times b. buildPlan is the
+// repository, format }, with format junit unless it is set, and none when it is null, and
+// each support file a path; a file gets the SHA-256 of its bytes in dir at the call, or sha
+// when set. commit is the lock's commit, else 40 times b. buildPlan is the
 // build-plan version of the lock, with the SHA-256 of its file in the artifact folder. With
 // keep, a list of { repository, path }, the lock has a step manifest whose put_back.keep is
 // keep and whose put_back.steps is again, else the id of every check, and whose steps have
@@ -3038,7 +3039,7 @@ function lockOf(dir, versions) {
       criteria: { version: 1 }, start_commit: 'a'.repeat(40), commit: one.commit || 'b'.repeat(40),
       checks: one.checks.map((check) => ({ criterion: check.criterion,
         ...entry(check.path, check.sha, check.repository), command: check.command,
-        failed_with: 1 })),
+        ...(check.format === null ? {} : { format: check.format || 'junit' }), failed_with: 1 })),
       support: (one.support || []).map((file) => (typeof file === 'string' ? entry(file)
         : entry(file.path, null, file.repository))),
       ...(one.buildPlan ? { build_plan: { version: one.buildPlan,
@@ -3238,21 +3239,22 @@ test('run locked: a command other than the targeted command and the path is red'
   assert.equal(got.status, 1, got.out);
   assert.equal(fs.existsSync(path.join(dir, 'planted')), false);
   assert.deepEqual(got.lines.slice(0, 2), [
-    'Lock the check of ac-1 with the targeted command of the build plan and its path.',
+    'Lock the check of ac-1 with the command of its targeted row in the build plan.',
     '  The lock has "node tool/runner.js tests/ac1.test.js; touch planted", not ' +
       '"node tool/runner.js tests/ac1.test.js", so the check did not run.']);
   assert.match(got.lines.at(-1), /: 1 green, 1 red\.$/);
   const [first, second] = lastRecord(dir).checks;
   assert.deepEqual([first.state, first.exit, first.reasons[0]], ['red', undefined,
-    'Lock the check of ac-1 with the targeted command of the build plan and its path.']);
+    'Lock the check of ac-1 with the command of its targeted row in the build plan.']);
   assert.deepEqual([second.state, second.counts.tests], ['green', 1]);
-  // With no targeted command in the plan, no check runs.
+  // With no targeted row of the check's path in the plan, no check runs.
   write(dir, '.qory/artifacts/build-plan/main/v1/build-plan.md', PLAN({ targeted:
     '| targeted | none | none | `out/junit.xml` | junit | repository: `package.json` |' }));
   const none = call(dir, ['run', 'locked', 'ac-2']);
   assert.equal(none.status, 1, none.out);
-  assert.equal(none.lines[1], '  The build plan has no targeted command, so the check did not ' +
-    'run.');
+  assert.deepEqual(none.lines.slice(0, 2), ['Add a targeted row whose Test files match the ' +
+    'check of ac-2 to the build plan, then lock again.', '  No targeted row of build-plan ' +
+    'version 1 matches tests/ac2.test.js, so the check did not run.']);
 });
 
 test('run locked: names a path run targeted does not take, and where commands differ', () => {
@@ -3272,9 +3274,9 @@ test('run locked: names a path run targeted does not take, and where commands di
   ] }]);
   const got = call(dir, ['run', 'locked']);
   assert.equal(got.status, 1, got.out);
-  assert.deepEqual(got.lines.slice(0, 2), ['Rename "tests/[id].test.js", the check of ac-1, to a ' +
-    'path that run targeted takes.', '  run targeted takes a path of letters, digits and . _ / ' +
-    '@ + -, with no part . or .., so the check did not run.']);
+  assert.deepEqual(got.lines.slice(0, 2), ['Rename the check of ac-1 to a path of letters, ' +
+    'digits and . _ / @ + -, then lock again.', '  The lock puts the path in a shell command, ' +
+    'and tests/[id].test.js has another character, so the check did not run.']);
   const built = `${long} tests/ac2.test.js`;
   const from = built.length - 20;
   assert.ok(got.lines.includes(`  The lock has "...${built.slice(from)} --x", not ` +
@@ -3778,7 +3780,8 @@ test('junit: one pass over a file of unclosed elements, and a > inside an attrib
   assert.ok(Date.now() - started < 2000, `${Date.now() - started} ms`);
   assert.deepEqual(junit.counts('<testsuite><testcase name="a>b" file="t/a.js"><failure/></testcase><testcase name="c"/></testsuite>'),
     { tests: 2, failed: 1, skipped: 0, failures: [{ name: 'a>b', file: 't/a.js', key: '\na>b' }],
-      cases: [{ key: '\na>b', state: 'failed' }, { key: '\nc', state: 'passed' }], mismatch: null });
+      cases: [{ key: '\na>b', state: 'failed', file: 't/a.js' },
+        { key: '\nc', state: 'passed', file: null }], mismatch: null });
 });
 
 // ---- the readers of result files, by format -------------------------------------------------
@@ -5801,20 +5804,19 @@ test('run locked --second-run: a first line keeps a long path within 100 charact
   assert.ok(got.lines.includes(`  The path is ${long}/cache-of-the-runner.bin.`), got.out);
 });
 
+// WEB_RUNNER is the targeted command of webCheckout: it runs tool/runner.js of the top folder
+// from the folder of a further repository of two parts, .qory/repositories/<owner>/<name>,
+// where run locked runs the check of that repository, and writes out/junit.xml there.
+const WEB_RUNNER = 'node ../../../../tool/runner.js';
+
 // The locked command of the check checks/login.test.js of a further repository with the
 // build plan of webCheckout.
-const WEB_COMMAND = 'node tool/web.js checks/login.test.js';
+const WEB_COMMAND = `${WEB_RUNNER} checks/login.test.js`;
 
-// webCheckout returns a checkout whose build plan has the targeted command node tool/web.js,
-// committed: it runs tool/runner.js on each path in the folder of the further repository
-// repository, from the top folder, where run locked runs each locked command.
-function webCheckout(repository = 'example-org/web') {
-  const dir = checkout(PLAN({ targeted: '| targeted | `node tool/web.js` | `**` | ' +
+// webCheckout returns a checkout whose build plan has the targeted command WEB_RUNNER.
+function webCheckout() {
+  return checkout(PLAN({ targeted: `| targeted | \`${WEB_RUNNER}\` | \`**\` | ` +
     '`out/junit.xml` | junit | repository: `package.json` |' }));
-  commitFiles(dir, 'web runner', { 'tool/web.js': 'process.argv = [...process.argv.slice(0, ' +
-    `2), ...process.argv.slice(2).map((file) => '.qory/repositories/${repository}/' + file)];\n` +
-    "require('./runner.js');\n" });
-  return dir;
 }
 
 test('run locked --second-run: an uncommitted change of a further repository stops it', () => {
@@ -6132,7 +6134,7 @@ test('run locked --second-run: a further repository lists a file at its top fold
   () => {
     // Catches: the further repositories left out of check-folders.json, which hides
     // lib-b/runner-settings from the review.
-    const dir = webCheckout('example-org/lib-b');
+    const dir = webCheckout();
     const lib = path.join(dir, '.qory/repositories/example-org/lib-b');
     fs.mkdirSync(lib, { recursive: true });
     sh(lib, 'init', '-q');
