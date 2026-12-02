@@ -118,9 +118,8 @@ Then decide, in this order, and go no further when a case ends the run:
     each Change cell to its first 8 words and "...", then leave out the last item and end
     with "and <m> more", where `<m>` counts the items left out.
   - The build has an open step, and it is not the step `deliverable:d-<N>` of a deliverable
-    of the plan: the line "The build stopped at the step <id>, which did not finish. The
-    next round of Build runs that step again." `<id>` is the `id` of the row as it is, such
-    as `fix:f1`. When the open step is the step of a deliverable of the plan, that
+    of the plan: the line "The build stopped at the step <id>, which did not finish."
+    `<id>` is the `id` of the row as it is, such as `fix:f1`. When the open step is the step of a deliverable of the plan, that
     deliverable is not built and the first line reports it, so write no second line.
 
 ## The reviewers

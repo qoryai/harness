@@ -2813,9 +2813,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   kind of the step. An older failed row and a row of another workflow never count. Before,
   it read only the steps of the deliverables, so a run whose fix of a review finding failed
   went on to the reviewers. Now the session ends with `changes-requested` and the line "The
-  build stopped at the step fix:f1, which did not finish. The next round of Build runs that
-  step again.", with the id of the step, after the line of the planned changes that are not
-  built, when both apply. When the step is that of a planned change, the session ends with
+  build stopped at the step fix:f1, which did not finish.", with the id of the step, after
+  the line of the planned changes that are not built, when both apply. When the step is that of a planned change, the session ends with
   the line of the planned changes only. See "Small workflows" in `docs/modules.md`.
 - `film` and `film pages` stop on a demo script that types a secret of the run before they
   look for ffmpeg or a browser, so the key stops on every machine. Before, a machine with

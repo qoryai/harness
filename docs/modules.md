@@ -4507,8 +4507,8 @@ The session runs no ledger step. In this order:
    While a deliverable is not built, it runs `qory run verdict changes-requested` with no
    point and ends with "<k> of <n> planned changes are not built: d-2, "<Change cell>".",
    cut to 500 characters. While the build has an open step, it ends the same way with "The
-   build stopped at the step fix:f1, which did not finish. The next round of Build runs
-   that step again.", with the id of the step as the ledger has it. When the open step is
+   build stopped at the step fix:f1, which did not finish.", with the id of the step as
+   the ledger has it. When the open step is
    the step of a deliverable of the plan, the line of the deliverables reports it, and the
    session writes no second line. When both cases apply, it ends with both lines, the line
    of the deliverables first.

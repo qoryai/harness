@@ -521,9 +521,8 @@ test('a newest row of implement-changes that failed gives the line of the open s
     'later in `steps`.');
   says(ledger, 'The build has an open step only when that row has the `state` `failed`, and ' +
     'the open step is the `id` of that row, whatever the `kind` of the row.');
-  says(ledger, 'the line "The build stopped at the step <id>, which did not finish. The next ' +
-    'round of Build runs that step again." `<id>` is the `id` of the row as it is, such as ' +
-    '`fix:f1`.');
+  says(ledger, 'the line "The build stopped at the step <id>, which did not finish." ' +
+    '`<id>` is the `id` of the row as it is, such as `fix:f1`.');
   // The line has one id, so it has no count, no list and no cut of its length.
   assert.doesNotMatch(oneLine(ledger), /steps of the build|did not finish: /);
   assert.equal(oneLine(ledger).split('more than 500 characters').length, 2);
