@@ -97,12 +97,12 @@ and `Source`, with one row for each of the kinds `targeted`, `lint`, `types`, `b
 `full`, and a `serve` row when a criterion is planned as `Demo`.
 
 - **targeted:** the command that runs the test files of one deliverable, in one row. The
-  runs read one `targeted` row and add the paths of the test files at the end of its
-  command, so write no second `targeted` row with a command, and no `{path}` or `{folder}`
-  in the command. Test files has the globs of the files that the row runs, each relative to
-  the repository. Result format is the form of the Result file: `junit` for JUnit XML.
-  Write each glob in backticks, and the command with no `#`, `;` or `&&`. Its Result file
-  is the file that it writes.
+  lock, `lock --verify`, `run locked` and `changes` read one `targeted` row and add the path
+  of each check at the end of its command, so write no second `targeted` row with a command,
+  and no `{path}` or `{folder}` in the command. Test files has the globs of the files that
+  the row runs, each relative to the repository. Result format is the form of the Result
+  file: `junit` for JUnit XML. Write each glob in backticks, and the command with no `#`,
+  `;` or `&&`. Its Result file is the file that it writes.
 - **full:** the command that runs every test, with its Result file and Result format. Test
   files is optional here, and nothing reads it. Never write `none` in Command: see "No full
   test suite".
@@ -124,12 +124,12 @@ or "No module offers check commands.". A command of the repository wins for its 
 meets the rules of that kind in "The commands". Else copy the module line into the row: its
 command, its test files, its result file, its format, and `module: <name>` as Source. When
 the module lines give two `targeted` lines or more, or a `targeted` line with `{path}` or
-`{folder}`, and no command of the repository wins, write no plan: report `blocked` with
-the line "Blocked: <what you tried, why it failed, and the state it left>", since the runs
-read one `targeted` row. A line `App address: <url>` after the `serve` line is the address
-for "The app address". With no module line for a kind, "The commands" and "No full test
-suite" apply as they are. `check build-plan` finds a `module: <name>` Source whose module
-offers no such command.
+`{folder}`, and no command of the repository wins, write no plan: report `blocked` with the
+line "Blocked: <what you tried, why it failed, and the state it left>", since the lock,
+`lock --verify`, `run locked` and `changes` read one `targeted` row. A line
+`App address: <url>` after the `serve` line is the address for "The app address". With no
+module line for a kind, "The commands" and "No full test suite" apply as they are.
+`check build-plan` finds a `module: <name>` Source whose module offers no such command.
 
 ## No full test suite
 

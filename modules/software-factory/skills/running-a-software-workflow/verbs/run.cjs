@@ -92,7 +92,9 @@ module.exports = (lib) => {
     const pinned = starts.planIo(io, artifacts, start);
     if (kind === 'locked') return runLocked(io, pinned, paths, inputs);
     const plan = lib.readPlan(pinned);
-    const row = lib.oneRow(plan.commands, kind);
+    // run targeted takes each targeted row of its paths, and a fast kind its one row.
+    const rows = kind === 'targeted' ? plan.commands.targeted || [] : null;
+    const row = rows ? rows[0] : lib.oneRow(plan.commands, kind);
     if (!row && plan.fast) {
       throw new Missing(`Run lint or build: the fast track has no ${kind} command.`,
         ['## Commands of the approved proposal lists only lint, build and full.']);
@@ -101,6 +103,16 @@ module.exports = (lib) => {
       throw new Missing(`Add the kind ${kind} to ## Commands of the build plan, then push it: ` +
         `version ${plan.version} has none.`);
     }
+    // groups has { row, values } for each targeted row that runs, in the order of the table:
+    // the rows of the paths, as rowsFor picks them, or with no path each row with a command,
+    // filled as valuesOf fills it with no path. It has no row when no targeted row has a
+    // command.
+    const live = (rows || []).filter((one) => one.command);
+    const groups = (!live.length ? [] : paths.length
+      ? lib.rowsFor(plan, paths.map((one) => ({ path: one })))
+      : live.map((one) => ({ row: one, values: lib.valuesOf(one.command, []) })))
+      .map((one) => ({ ...one, command: one.row.command && lib.fill(one.row.command,
+        one.values) }));
     const work = git.checkout(Missing, io);
     // A bad file of --inputs exits 3; a bad harness report is a red check, below.
     const limit = limits({ inputs: inputs && path.resolve(io.cwd, inputs), top: work.top,
@@ -112,8 +124,17 @@ module.exports = (lib) => {
     const record = newRecord(lib.artifactFolder(io));
     const values = secrets.secretValues(io.env);
     const shown = (file) => secrets.shown(file, values);
+    // The record of a run of one row has its filled command as command, and that of two rows
+    // or more has groups, one entry per row, red until its run is green.
+    const several = groups.length > 1;
+    const group = (one, ran) => ({ command: one.command && shown(one.command),
+      result_file: one.row.resultFile, format: one.row.format,
+      exit: ran ? ran.result.exit : null, state: ran ? ran.state : 'red' });
     const base = {
-      verb: 'run', kind, command: row.command, paths: paths.map(shown), commit: work.commit,
+      verb: 'run', kind,
+      ...(several ? { groups: groups.map((one) => group(one)) }
+        : { command: groups.length ? group(groups[0]).command : row.command }),
+      paths: paths.map(shown), commit: work.commit,
       clean: changed.length === 0 && !work.excluded, build_plan: plan.version,
       at: new Date().toISOString(),
     };
@@ -129,12 +150,12 @@ module.exports = (lib) => {
       return done('red', [work.excluded.split('\n')], `Ran no ${kind} command ${where}.`);
     }
     // A plan with no targeted command runs zero tests, and zero tests are red.
-    if (!row.command && kind === 'targeted') {
+    if (kind === 'targeted' && !(groups.length && groups.every((one) => one.command))) {
       return done('red', [['Set a targeted command in ## Commands of the build plan, then push it.',
         'Without one no test runs, and a run with zero tests is red.']],
       `Ran no targeted command ${where}.`);
     }
-    if (!row.command) {
+    if (kind !== 'targeted' && !row.command) {
       return done('none', [], `Ran no ${kind} command ${where}: ` +
         `${plan.fast ? 'the approved proposal' : 'the build plan'} has none.`);
     }
@@ -147,8 +168,9 @@ module.exports = (lib) => {
     const extra = { limit_minutes: minutes, limit_source: limit.source };
     let result;
     if (kind === 'targeted') {
-      const resultFile = row.resultFile && runner.relative(work.top, row.resultFile);
-      if (!resultFile) {
+      const files = groups.map((one) => one.row.resultFile &&
+        runner.relative(work.top, one.row.resultFile));
+      if (!files.every(Boolean)) {
         return done('red', [['Set the Result file of targeted in the build plan to a path in the ' +
           'checkout, then push it.', 'Without it no test counts, so the check is red.']],
         `Ran no targeted command ${where}.`, extra);
@@ -159,11 +181,16 @@ module.exports = (lib) => {
         'Run the verb in the checkout of the work', { env: io.env }).split('\0'));
       const allowed = (file) => (tracked ? tracked.has(file) : paths.some((one) =>
         file === one || file.startsWith(one.endsWith('/') ? one : `${one}/`)));
-      // shortcut: the file is read as JUnit XML; read the Result format of the row here when
-      // the runs pick the row of a path.
-      result = runner.targeted({ cwd: work.top, command: row.command, resultFile,
-        format: 'junit', paths, minutes, logOf: record.log, env: io.env, allowed,
-        minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc });
+      // The rows share the limit of the call. A row with a Result file and no Result format,
+      // which the check of a plan finds, gets the finding of a format with no reader.
+      const deadline = Date.now() + minutes * (io.minuteMs || 60000);
+      const ran = groups.map((one, at) => runner.targeted({ cwd: work.top,
+        command: one.row.command, values: one.values, resultFile: files[at],
+        format: one.row.format || 'none', minutes, deadline,
+        logOf: several ? (run) => record.log(`${at + 1}-${run}`) : record.log, env: io.env,
+        allowed, minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc }));
+      result = several ? together(ran) : ran[0];
+      if (several) extra.groups = groups.map((one, at) => group(one, ran[at]));
     } else {
       result = runner.fast({ cwd: work.top, kind, command: row.command, minutes,
         logOf: record.log, env: io.env, minuteMs: io.minuteMs, cap: runner.capOf(io),
@@ -192,6 +219,26 @@ module.exports = (lib) => {
       reruns: result.reruns,
       logs: result.logs.map((log) => log.split('/').pop()),
     });
+  }
+
+  // together returns the result of a run of two targeted rows or more from ran, the result of
+  // each row as runner.targeted returns it: green only when each row is green, with the
+  // findings, the reruns and the logs of every row, the sum of the counts of the rows that
+  // have counts, and the exit and the signal of the first row that is not green.
+  function together(ran) {
+    const red = ran.find((one) => one.state !== 'green');
+    const counted = ran.filter((one) => one.counts);
+    const sum = (name) => counted.reduce((all, one) => all + one.counts[name], 0);
+    const findings = ran.flatMap((one) => one.findings);
+    return {
+      state: red ? 'red' : 'green', findings, reasons: findings.flat(),
+      counts: counted.length ? { tests: sum('tests'), failed: sum('failed'),
+        skipped: sum('skipped') } : null,
+      reruns: ran.flatMap((one) => one.reruns), logs: ran.flatMap((one) => one.logs),
+      result: { exit: (red || ran[0]).result.exit, signal: (red || ran[0]).result.signal,
+        timedOut: ran.some((one) => one.result.timedOut),
+        ms: ran.reduce((all, one) => all + (one.result.ms || 0), 0) },
+    };
   }
 
   // runLocked runs the checks of the acceptance lock that counts, of the criteria of

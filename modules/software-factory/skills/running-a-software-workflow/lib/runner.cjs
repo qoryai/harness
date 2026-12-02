@@ -7,7 +7,9 @@
 // before it counts as failed, when the result file has its file, that file is one that the
 // caller allows, at most 10 files fail, and the limit of the call has time left: the first run
 // and the reruns share one limit. A file passes alone only when its run alone is green and
-// passes each test that failed, by the key that the reader gives the test.
+// passes each test that failed, matched by the key of the test in the format of the result
+// file, such as classname and name in JUnit XML. The run alone has the command of the same
+// row, filled with that file, or with its folder for a row with {folder}.
 'use strict';
 
 const childProcess = require('node:child_process');
@@ -228,15 +230,17 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
     return shown;
   }
 
-  // targeted runs the targeted command once with paths, and each file of a failed test once
-  // more alone, all within one limit, which ends at deadline, and judges each run by the
+  // targeted runs command, the command of one targeted row, once, filled with values as fill
+  // of lib/plan.cjs fills it, and once more for each file of a failed test, filled with that
+  // file alone, all within one limit, which ends at deadline, and judges each run by the
   // reader of format. allowed(file) reports whether a file may run alone. It returns { state,
   // findings, reasons, counts, reruns, result, logs, timedOut }, with findings and reasons as
   // found returns them: timedOut is true when a run ran past the deadline, or the deadline
   // came before the reruns. minuteMs is the milliseconds of a minute, and proc the process
   // table: only a test sets them.
   function targeted({
-    cwd, command, resultFile, format, paths, minutes, logOf, env, allowed, minuteMs = 60000,
+    cwd, command, resultFile, format, values: given, minutes, logOf, env, allowed,
+    minuteMs = 60000,
     deadline: limitEnd = Date.now() + minutes * minuteMs, cap = Infinity, proc,
   }) {
     const capped = cap < limitEnd;
@@ -248,11 +252,12 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
       const log = logOf(at);
       const before = stamp(file);
       const limitMs = Math.max(deadline - Date.now(), 1);
-      const result = execute({ cwd, command, paths: args, limitMs, log, env, proc });
+      const result = execute({ cwd, command: lib.fill(command, args), paths: [], limitMs, log,
+        env, proc });
       return { result, log, ...judge({ result, before, after: stamp(file), resultFile, format,
         minutes, capped }) };
     };
-    const first = once(paths, 0);
+    const first = once(given, 0);
     const out = { ...first, reruns: [], logs: [first.log],
       timedOut: Boolean(first.result.timedOut) };
     const failures = first.counts ? first.counts.failures : [];
@@ -287,7 +292,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
           `${minutes} minutes ran out before the failed tests ran again alone.`;
         return finish([...first.findings, [fix, why]]);
       }
-      const again = once([one], at + 1);
+      const again = once(lib.valuesOf(command, [one]), at + 1);
       out.logs.push(again.log);
       if (again.result.timedOut) out.timedOut = true;
       const passed = new Set(again.counts ? again.counts.cases

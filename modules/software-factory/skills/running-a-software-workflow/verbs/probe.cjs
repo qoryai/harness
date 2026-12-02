@@ -12,9 +12,9 @@
 // limit. A test still runs as the same user, so it can reach the checkout by its absolute
 // path: full isolation needs another user or a mount namespace. The checkout stays as it
 // is, so reviewers can probe at once. probe runs the targeted check only, not a locked
-// check. The targeted command comes from the build plan of --artifacts or
-// qory.start_artifacts, as in run; the patch and the records stay in the artifact folder of
-// the session.
+// check. The command is that of the targeted row of the check's path, filled with the path
+// as run targeted fills it, from the build plan of --artifacts or qory.start_artifacts, as
+// in run; the patch and the records stay in the artifact folder of the session.
 'use strict';
 
 const crypto = require('node:crypto');
@@ -194,7 +194,10 @@ module.exports = (lib) => {
   function run(io, patch, [, check], inputs, artifacts) {
     const start = starts.readStart(io.cwd, inputs, io.env);
     const plan = lib.readPlan(starts.planIo(io, artifacts, start));
-    const row = lib.oneRow(plan.commands, 'targeted');
+    // The row of the check is the targeted row whose Test files match its path.
+    const [picked] = (plan.commands.targeted || []).some((one) => one.command)
+      ? lib.rowsFor(plan, [{ path: check }], true) : [];
+    const row = picked && picked.row;
     const work = git.checkout(Missing, io);
     const values = secrets.secretValues(io.env);
     const shown = (text) => quote(secrets.shown(text, values));
@@ -257,9 +260,9 @@ module.exports = (lib) => {
       const deadline = Date.now() + minutes * (io.minuteMs || 60000);
       // The reserve before the cap of the Bash call ends both runs too.
       const cap = runner.capOf(io);
-      // shortcut: the file is read as JUnit XML, until the build plan rows carry the format.
       const once = (name) => runner.targeted({ cwd: dest, command: row.command, resultFile,
-        format: 'junit', paths: [check], minutes, deadline, cap, allowed: (one) => one === check,
+        format: row.format || 'none', values: picked.values, minutes, deadline, cap,
+        allowed: (one) => one === check,
         logOf: (at) => record.log(`${name}-${at}`), env, minuteMs: io.minuteMs,
         proc: io.proc });
       const base = { verb: 'probe', check: secrets.shown(check, values),
