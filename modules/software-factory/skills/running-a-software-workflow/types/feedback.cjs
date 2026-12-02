@@ -249,14 +249,15 @@ module.exports = (lib) => {
         if (pick.add) return point.output === 'acceptance-criteria' && point.item === undefined;
         return point.item === ask.item;
       };
+      const picked = `The member picked ${pick.title.exec(ask.option)[0]} in ${ask.id}.`;
       if (!fresh.some(needs)) {
         let what = '';
         if (pick.sort !== 'fix') {
           what = pick.add ? ' of acceptance-criteria with no item' : ` on ${ask.item}`;
         }
-        run.find(`Add a ${pick.sort} point${what} for ${source.id}.\n` +
-          `The member picked ${pick.title.exec(ask.option)[0]} in ${ask.id}.`);
+        run.find(`Add a ${pick.sort} point${what} for ${source.id}.\n${picked}`);
       }
+      if (pick.add && pick.sort !== 'fix') beyond(run, fresh, needs, picked);
       if (pick.sort !== 'fix' || pick.add) continue;
       for (const point of fresh) {
         if (point.sort === 'criterion-change' && point.item === ask.item &&
@@ -265,6 +266,25 @@ module.exports = (lib) => {
             `option.\nThe member picked Make it met another way in ${ask.id}, which keeps ` +
             `${ask.item} as approved.`);
         }
+      }
+    }
+  }
+
+  // beyond finds each criterion-change of fresh, the new points of the source of a pick that
+  // adds a criterion, beyond the first that needs returns: a second one that adds a criterion,
+  // and any one on the demo scenarios, whose scenario the run adds after the version of the
+  // criteria. A change on a criterion that exists is a question, as points finds.
+  function beyond(run, fresh, needs, picked) {
+    const changes = fresh.filter((point) => point.sort === 'criterion-change');
+    const first = changes.find(needs);
+    for (const point of changes) {
+      if (point === first) continue;
+      if (point.output === 'demo-scenarios') {
+        run.find(`Remove point ${point.id}: the run adds the scenario of the new criterion after ` +
+          `its version.\n${picked}`);
+      } else if (needs(point)) {
+        run.find(`Remove point ${point.id}: the pick adds one criterion, which point ${first.id} ` +
+          `adds.\n${picked}`);
       }
     }
   }

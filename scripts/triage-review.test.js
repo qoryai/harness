@@ -1340,62 +1340,87 @@ test('the answer to a question about a criterion that Build cannot meet gets a p
 // ---- The group of an answer to the question about a screen change ---------------------------
 
 // screen returns the question about a screen change that Build asks, with no item in its
-// about, answered with answer: Add AC-5 proposes the criterion, then the steps of its demo.
-const ADD_AC5 = 'Add AC-5: "Demo: Read the closed day"';
+// about, answered with answer, in the words of the question of Build: Add AC-4 proposes the
+// criterion, then the steps of its demo.
+const ADD_AC4 = 'Add AC-4: "Demo: A member filters the order list by status"';
 const KEEP = 'Keep the screen as it is';
-const CLOSED = 'The reply states that support is closed on 26 December.';
+const FILTER = 'A member filters the order list by status, and the list shows only the orders ' +
+  'of that status.';
 const STEPS = '| Step | Action | What the viewer sees | Screen |\n|---|---|---|---|\n' +
-  '| 1 | Open the reply for a delayed order. | The reply states the closed day. | `reply` |';
+  '| 1 | Pick the status Shipped. | The list shows only the shipped orders. | `order-list` |';
+// The criteria before the answer, with no ac-4, and after it, with ac-4 at the end.
+const CRITERIA_3 = CRITERIA.replace(/,\n\s*\{"id": "ac-4"[^\n]*/, '');
+const WITH_AC4 = CRITERIA_3.replace(/("check": "Demo: Read the closed day"\})\n/, '$1,\n    ' +
+  `{"id": "ac-4", "text": ${JSON.stringify(FILTER)}, "check": "Demo: A member filters the ` +
+  'order list by status"}\n');
 function screen(answer) {
-  return { id: 'q3', question: 'Add a demo of the closed day to the acceptance criteria?',
+  return { id: 'q3', question: 'Add a demo of the changed order list to the acceptance criteria?',
     about: { type: 'acceptance-criteria', name: 'main' },
-    context: '**Why:** Build changed the reply page.\n\n**Checked:** The build plan.',
-    options: [{ title: ADD_AC5, explanation: 'The criteria get the demo.',
-      proposal: `${CLOSED}\n\n${STEPS}`, recommended: true },
-    { title: KEEP, explanation: 'Build undoes the change.' }],
+    context: '**Why:** Build changed app/orders/page.tsx.\n\n**Checked:** The build plan.',
+    options: [{ title: ADD_AC4, explanation: 'Build plans against the new criterion, and ' +
+      'Verify records a demo of the order list. Recommended, because members see this change.',
+    proposal: `${FILTER}\n\n${STEPS}`, recommended: true },
+    { title: KEEP, explanation: 'Build undoes the change to app/orders/page.tsx in its next ' +
+      'round, and adds no demo.' }],
     state: 'answered', asked: { run: 2, at: AT },
-    answer: { option: ADD_AC5, by: SAM, at: AT, ...answer } };
+    answer: { option: ADD_AC4, by: SAM, at: AT, ...answer } };
 }
 // picked returns the feedback in which an_1 picks title, with p3 of sort, and of output with
-// no item for a criterion-change.
-const picked = (title, sort, output = 'acceptance-criteria') => ({
+// no item for a criterion-change, then the points of more.
+const picked = (title, sort, output = 'acceptance-criteria', more = []) => ({
   sources: [S1, sourceOf('an_1', 'answer', title)],
   points: [P1, P2, { id: 'p3', source: 'an_1', quote: title, sort,
-    ...(sort === 'fix' ? {} : { output }), change: 'Add the criterion of the closed day.',
-    reply: 'The run does as you picked.' }] });
+    ...(sort === 'fix' ? {} : { output }), change: 'Add the criterion of the status filter.',
+    reply: 'The run does as you picked.' }, ...more] });
 
 test('the group of a question answered with Add AC-N has the criterion of the proposal, not its steps', () => {
   const group = (answer) => groupOfAnswer(answerStore([screen(answer)],
-    picked(ADD_AC5, 'criterion-change')));
-  assert.equal(group({}).wording, CLOSED);
-  // The member's edit after the label "Add AC-5:", up to a blank line.
-  const edited = 'The reply states that support is closed on 24 and 26 December.';
-  assert.equal(group({ note: `Add AC-5: ${edited}\n\n${STEPS}` }).wording, edited);
+    picked(ADD_AC4, 'criterion-change'), { 'acceptance-criteria': [{ data: CRITERIA_3 }] }));
+  assert.equal(group({}).wording, FILTER);
+  // The member's edit after the label "Add AC-4:", up to a blank line.
+  const edited = 'A member filters the order list by one or more statuses.';
+  assert.equal(group({ note: `Add AC-4: ${edited}\n\n${STEPS}` }).wording, edited);
   // The writer adds the criterion at the end, and changes no other.
-  const root = answerStore([screen({})], picked(ADD_AC5, 'criterion-change'));
-  passes(amendedFor(root, edit(CRITERIA, ['"check": "Tests"}\n', '"check": "Tests"},\n    ' +
-    `{"id": "ac-5", "text": ${JSON.stringify(CLOSED)}, "check": "Demo: Read the closed day"}\n`])));
+  const root = answerStore([screen({})], picked(ADD_AC4, 'criterion-change'),
+    { 'acceptance-criteria': [{ data: CRITERIA_3 }] });
+  assert.notEqual(WITH_AC4, CRITERIA_3);
+  passes(amendedFor(root, WITH_AC4));
 });
 
 test('the answer to a question about a screen change gets one point of its pick', () => {
-  const sortedAs = (title, sort, output, question = screen({ option: title })) =>
-    check(picked(title, sort, output), { notes: [GD1, note('an_1', 'answer', title)],
+  const sortedAs = (title, sort, output, { question = screen({ option: title }), more } = {}) =>
+    check(picked(title, sort, output, more), { notes: [GD1, note('an_1', 'answer', title)],
       types: { questions: [{ data: { questions: [question] } }] } });
-  // Add AC-5: one change of the criteria that adds one, and no point on the scenarios, which
+  // Add AC-4: one change of the criteria that adds one, and no point on the scenarios, which
   // follow from the version of the criteria.
-  passes(sortedAs(ADD_AC5, 'criterion-change'));
+  passes(sortedAs(ADD_AC4, 'criterion-change'));
+  const picks = '  The member picked Add AC-4 in q3.';
   const add = ['Add a criterion-change point of acceptance-criteria with no item for an_1.',
-    '  The member picked Add AC-5 in q3.'];
-  assert.deepEqual(sortedAs(ADD_AC5, 'fix').lines, add);
-  assert.deepEqual(sortedAs(ADD_AC5, 'criterion-change', 'demo-scenarios').lines, add);
+    picks];
+  assert.deepEqual(sortedAs(ADD_AC4, 'fix').lines, add);
+  const scenario = (id) => [`Remove point ${id}: the run adds the scenario of the new ` +
+    'criterion after its version.', picks];
+  assert.deepEqual(sortedAs(ADD_AC4, 'criterion-change', 'demo-scenarios').lines,
+    [...add, ...scenario('p3')]);
+  // A point beyond the one change: a second added criterion, or a point on the scenarios.
+  const p4 = (output) => ({ id: 'p4', source: 'an_1', quote: ADD_AC4, sort: 'criterion-change',
+    output, change: 'Add another criterion.', reply: 'The run does as you picked.' });
+  assert.deepEqual(sortedAs(ADD_AC4, 'criterion-change', undefined,
+    { more: [p4('acceptance-criteria')] }).lines, ['Remove point p4: the pick adds one ' +
+    'criterion, which point p3 adds.', picks]);
+  assert.deepEqual(sortedAs(ADD_AC4, 'criterion-change', undefined,
+    { more: [p4('demo-scenarios')] }).lines, scenario('p4'));
+  // A fix of the note beside the option is no change, so it stays.
+  passes(sortedAs(ADD_AC4, 'criterion-change', undefined, { more: [{ ...P1, id: 'p4',
+    source: 'an_1', quote: ADD_AC4 }] }));
   // Keep the screen as it is: a fix, and no line of a kept criterion.
   passes(sortedAs(KEEP, 'fix'));
   assert.deepEqual(sortedAs(KEEP, 'criterion-change').lines,
     ['Add a fix point for an_1.', '  The member picked Keep the screen as it is in q3.']);
   // On a question with an item, the two picks need no point of a pick.
-  const withItem = { ...screen({ option: ADD_AC5 }), about: { type: 'acceptance-criteria',
+  const withItem = { ...screen({ option: ADD_AC4 }), about: { type: 'acceptance-criteria',
     name: 'main', item: 'ac-3' } };
-  passes(sortedAs(ADD_AC5, 'fix', undefined, withItem));
+  passes(sortedAs(ADD_AC4, 'fix', undefined, { question: withItem }));
 });
 
 // pushed adds to root a version of the acceptance criteria with text, from a run, with the
