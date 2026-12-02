@@ -294,9 +294,12 @@ file, and only a member can change the approved plan.
 1. Run `step end <id> failed --report <file>`, with that report and one `--attempt` per
    start of an attempt of the step.
 2. Start ${qory:agents/questions-writer} as "Points" of `running-a-workflow` lists, with the
-   line "Working folder: read", for one `answer` point, with `none` as the list "Decided",
-   and one item under "What only a person can settle": "Add:", the change that the build
-   plan needs, and the "Blocked:" line, quoted, as the source.
+   line "Working folder: read", for one `answer` point per item, with `none` as the list
+   "Decided", and one item under "What only a person can settle": "Add:", the change that
+   the build plan needs, and the "Blocked:" line, quoted, as the source. When a step kept a
+   screen file inside the Files, as "A screen file with no demo" lists, add the item of
+   step 1 of "A screen change with no demo" of `running-a-software-workflow`, with each
+   such path, to this start.
 3. Push the questions, and write `points.json` with one point, as "Points" lists. Its text
    is "The build plan needs a change before the run can build <the step>: <the change>.",
    its action is `answer`, and its `question` is the id that the questions writer lists
@@ -304,7 +307,8 @@ file, and only a member can change the approved plan.
    the first sentence of the text after `needs a change to the build plan: `, without its
    full stop and with no backtick: a point is plain text. While the text has more than 500
    characters, cut the Change cell to its first 8 words and "...", then `<the change>` to
-   its first 40 words and "...".
+   its first 40 words and "...". With the item of a kept path, the `answer` point of step 2
+   of "A screen change with no demo" comes after this point.
 4. End as "Points" lists. Do no later step, and start no other workflow. Skip "The
    submission": the submission writer writes no text of the change until the build plan
    changes.
@@ -353,7 +357,11 @@ A developer or the debugger reports `Blocked: needs a change to criterion <ac-N>
 change>` when the step cannot meet that criterion as a member approved it. The writer
 changed no file. Run `step end <id> failed --report <file>`, with that report and one
 `--attempt` per start of an attempt of the step, then end as "A blocked criterion" of
-`running-a-software-workflow` lists. Do no later step, and skip "The submission".
+`running-a-software-workflow` lists. Do no later step, and skip "The submission". When a
+step kept a screen file inside the Files, as "A screen file with no demo" lists, the start
+of `questions-writer` also has the item of step 1 of "A screen change with no demo" of
+`running-a-software-workflow`, with each such path, and its point of step 2 comes after
+the points of the criteria.
 
 ## The submission
 

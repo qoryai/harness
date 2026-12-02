@@ -140,7 +140,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   writer's line `Blocked: needs a demo criterion for a screen change: <path>` ends the same
   way, with no path to restore. `screens --files` counts no screen file that the change
   leaves as it is at `qory.branch_base.commit`, so the step that undoes a screen change ends
-  the round. A step lists no file under `.qory`, which no commit has.
+  the round. A step lists no file under `.qory`, which no commit has. A stop on the build
+  plan, and a criterion that a writer cannot meet, also ask the question about a screen
+  file that an earlier step kept inside the Files.
 - `software-developer` and `software-debugger` report a criterion that the step cannot meet
   as approved with `Blocked: needs a change to criterion <ac-N>: <the change>`. The session
   of `implement-changes` ends that step `failed`, skips "The submission", and ends as "A

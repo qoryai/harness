@@ -1422,7 +1422,17 @@ test('the session fixes a finding of open-findings.json in the inputs folder', (
 test('the session ends a writer\'s stop on the build plan with one answer point, escalate ' +
   'and no pull-request output', () => {
   const stop = section(WORKFLOW, 'A stop on the build plan');
-  contains(stop, 'for one `answer` point, with `none` as the list "Decided"');
+  contains(stop, 'for one `answer` point per item, with `none` as the list "Decided"');
+  contains(stop, 'When a step kept a screen file inside the Files, as "A screen file with no ' +
+    'demo" lists, add the item of step 1 of "A screen change with no demo" of ' +
+    '`running-a-software-workflow`, with each such path, to this start.');
+  contains(stop, 'With the item of a kept path, the `answer` point of step 2 of "A screen ' +
+    'change with no demo" comes after this point.');
+  contains(section(WORKFLOW, 'A criterion that a writer cannot meet'), 'When a step kept a ' +
+    'screen file inside the Files, as "A screen file with no demo" lists, the start of ' +
+    '`questions-writer` also has the item of step 1 of "A screen change with no demo" of ' +
+    '`running-a-software-workflow`, with each such path, and its point of step 2 comes after ' +
+    'the points of the criteria.');
   // A point is plain text of one sentence: the first sentence of the change, with no backtick.
   contains(stop, '`<the change>` is the first sentence of the text after `needs a change to the ' +
     'build plan: `, without its full stop and with no backtick: a point is plain text.');
@@ -1467,6 +1477,34 @@ test('the session ends a writer\'s stop on the build plan with one answer point,
     'lists src/orders.cjs only'), action: 'answer', question: 'q1' }]));
   assert.equal(call('check', 'points', points).status, 1);
   fs.writeFileSync(points, JSON.stringify([{ text: filled, action: 'answer', question: 'q1' }]));
+  // d-1 kept tests/view.tsx inside the Files: the same start adds the question about a screen
+  // change, and its answer point comes second. The check of the points passes that end, and
+  // the check of the questions passes the question.
+  const questions = JSON.parse(read(w.artifacts, 'questions.json'));
+  questions.questions.push({ id: 'q2', question: 'Add a demo of the changed view to the ' +
+    'acceptance criteria?', about: { type: 'acceptance-criteria', name: 'main' },
+  context: '**Why:** Build changed tests/view.tsx, which members see, and the approved ' +
+    'acceptance criteria plan no demo for it.\n\n**Checked:** the build plan lists the folder ' +
+    'for d-1, "Write one line per order".',
+  options: [{ title: 'Add AC-3: "Demo: A member opens the view"', recommended: true,
+    explanation: 'Build plans against the new criterion, and Verify records a demo of the ' +
+      'view. Recommended, because members see this change.', proposal: 'A member opens the ' +
+      'view.\n\n| Step | Action | What the viewer sees | Screen |\n|---|---|---|---|\n| 1 | ' +
+      'Open the view. | The view shows the orders. | `view` |' },
+  { title: 'Undo the screen change', explanation: 'Build undoes the change to tests/view.tsx ' +
+    'in its next round, and adds no demo.' }], state: 'open', asked: { run: 1, at: T } });
+  fs.writeFileSync(path.join(w.artifacts, 'questions.json'), JSON.stringify(questions));
+  const second = path.join(w.artifacts, '.notes', 'q2', 'questions.json');
+  fs.mkdirSync(path.dirname(second), { recursive: true });
+  fs.writeFileSync(second, JSON.stringify({ questions: [questions.questions[1]] }));
+  const asked = call('check', 'questions', second);
+  assert.equal(asked.status, 0, asked.out);
+  const both = [{ text: filled, action: 'answer', question: 'q1' }, { text: 'The change ' +
+    'alters a screen that the acceptance criteria plan no demo for: tests/view.tsx.',
+  action: 'answer', question: 'q2' }];
+  fs.writeFileSync(points, JSON.stringify(both));
+  const checkedBoth = call('check', 'points', points);
+  assert.equal(checkedBoth.status, 0, checkedBoth.out);
   // Build declares the output pull-request as required. A stop writes none, and the end check
   // passes: an end through points.json records escalate, and checks no output.
   // judges is false, and the end check still sends escalate for the answer point.

@@ -4573,7 +4573,9 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   the stop on the build plan, the session runs `step end failed`, starts `questions-writer`
   for one question, and writes `points.json` with one `answer` point: "The build plan needs
   a change before the run can build <the step>: <the change>.", with the first sentence of
-  the change. The session runs
+  the change. When a step kept a screen file inside the Files, both stops also ask the
+  question about a screen change, in the same start of `questions-writer`, and its `answer`
+  point comes after the others. The session runs
   `qory run verdict escalate --points <folder>/points.json`, does no later step and starts
   no other workflow. It writes no `pull-request` output, and the end check passes: an end
   through `points.json` checks no output.
