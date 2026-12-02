@@ -98,6 +98,23 @@ question is about:
 Sort any other thing that the member asks for in the note beside the option as "The sort"
 lists.
 
+## A pick on a screen change
+
+Build asks a question about a screen change that the acceptance criteria plan no demo for,
+with the options "Add AC-N" and "Keep the screen as it is". Its `about` has no `item`. An
+answer whose text is the title of one of them gets one point of the sort of that option:
+
+- "Add AC-N": a `criterion-change` with the `output` `acceptance-criteria` and no `item`,
+  which adds the criterion. Its `quote` is the title. The run reads the wording that the
+  member approved from the question: the part of the proposal before its first blank line.
+  Write no point that adds a scenario, a point on `demo-scenarios` with no `item`: the run
+  adds the scenario of the new `Demo:` criterion after the version of the criteria.
+- "Keep the screen as it is": a `fix` that undoes the change of the screen. Its `quote` is
+  the title. Ask no question for it.
+
+Sort any other thing that the member asks for in the note beside the option as "The sort"
+lists.
+
 ## A question that an earlier run did not push
 
 A line "Not asked: <point>, <question>" is a point of the newest `feedback` whose question is
@@ -170,7 +187,9 @@ Quote a criterion by its first sentence in double quotes, with no id.
   or test covers it."
 
 Give no option the title "Change AC-N", "Withdraw AC-N" or "Make it met another way": those
-are the options of the question of Build about a criterion that it cannot meet.
+are the options of the question of Build about a criterion that it cannot meet. Give none
+the title "Add AC-N" or "Keep the screen as it is" either: those are the options of the
+question of Build about a screen change.
 
 ## The fast track
 
