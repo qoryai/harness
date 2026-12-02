@@ -4174,7 +4174,8 @@ question, else with `passed`. A point outside the kind of the fast track ends wi
 and one `run_again` point. The stack lists the workflow with `tier: thinking`, `access: write`
 and `plan: build-plan`. Build's `sequence` in `process.yaml` lists it first, as the one
 entry of a loop of 1 round, with `when: {feedback: new}`: see "The process template,
-process.yaml" for when Qory Apiary runs it. `implement-changes` then builds each `fix` point as a step `fix:p<N>`.
+process.yaml" for when Qory Apiary runs it. `implement-changes` then builds each `fix`
+point as a step `fix:p<N>`.
 Where the spec and a newer criterion differ, `planning-builds`,
 `checking-build-plans`, `writing-acceptance-checks` and `checking-code` apply the criterion.
 An answer to a question is a source with the id `an_` of its note, which a version can link
@@ -5155,7 +5156,8 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   changed path, untracked files, both paths of a rename and, with a base, the paths of the
   commits since then, against the Files of the step's deliverable, or of every deliverable
   for `fix:f<N>`, `fix:p<N>` and `--plan`. For `checks`, the step of
-  `write-acceptance-checks`, they count against the check scope of each deliverable whose Check is a check path: that path,
+  `write-acceptance-checks`, they count against the check scope of each deliverable whose
+  Check is a check path: that path,
   and each folder of its Files that is the first folder of the Check path or lies below it
   (`src/` and `src/test/resources/` for `src/test/java/x/FooTest.java`), unless the folder
   contains a Files entry of any row that is a file and no Check path, such as `src/` with
