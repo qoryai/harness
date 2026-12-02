@@ -1260,8 +1260,8 @@ test('lock --verify in a run exits 3 when the pull fails, and needs the SHA-256 
 
 // PLAN is a build plan whose targeted command, a space and the path of a check, is the command
 // of that check in LOCK.
-const PLAN = ['## Commands', '', '| Kind | Command | Result file | Source |', '|---|---|---|---|',
-  '| targeted | `npm test --` | `out/junit.xml` | repository: `package.json` |', ''].join('\n');
+const PLAN = ['## Commands', '', '| Kind | Command | Test files | Result file | Result format | Source |', '|---|---|---|---|---|---|',
+  '| targeted | `npm test --` | `**` | `out/junit.xml` | junit | repository: `package.json` |', ''].join('\n');
 
 // pushStore returns the folder that qory mounts for the push check of acceptance-lock: index.json
 // of root, and the newest version of the lock, of the acceptance criteria and of the questions

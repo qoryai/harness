@@ -324,8 +324,7 @@ when it meets that kind's rules; else the planner copies the module's line, with
 
 The check of `## Commands` of a build plan and of a proposal reads the same files for each
 Source `module: <name>`. The Source holds when that module offers the kind with that
-command, and no pick names another module for the kind. No module offers a kind that has
-no row, such as `locked` of a build plan. In the check of a session, only the
+command, and no pick names another module for the kind. In the check of a session, only the
 first row of each module whose `when` applies to its checkout counts; when its folder is in
 no checkout, a row of any `when` counts. A push check runs in a folder with no checkout, so
 there a row of any `when` counts too. When two modules offer the kind and nothing picks one,
@@ -3255,30 +3254,35 @@ find:
   an invisible character, or with a line that starts with `<!-- qory:start -->` or
   `<!-- qory:end -->`;
 - `build-plan`: sections other than `## Summary`, `## Deliverables` and `## Commands`; more
-  than 7 deliverables, or more than the number that a member's answer allows (see "The
-  limit of 7"); an id other than `d-<N>`, or one id twice; a Criteria cell other than each
-  criterion as its id, in any case, and its words in quotes, with `; ` between them,
-  such as `AC-1, "Export saves a CSV file"; AC-2, "One row per item"`, so a cell with an id
-  alone, such as `ac-1, ac-2`, is a finding; a text in quotes other than the criterion's
-  words; a criterion that the acceptance criteria do not have, or have removed; a criterion
-  in no row; a criterion planned as Tests with no path of a file with an extension in Check,
-  such as `tests/export.test.ts`; a criterion planned as Demo with no scenario id in Check,
-  such as `scenario-1`; a kind of command other than `targeted`, `lint`, `types`, `build`,
-  `full`, `locked` and `serve`, or one kind twice; no row for one of `targeted`, `lint`,
-  `types`, `build`, `full` and `locked`; a Source other than `repository: <file>`,
-  `module: <name>` or `found: <file>:<line>`, or none for a kind with the command `none`;
-  a Source `module: <name>` whose module offers no such command, as "Default check commands"
-  lists; no `serve` when a criterion is planned as Demo; with a `serve` row, no line
-  `App address: <url>` in `## Summary`, or a value that is no http or https URL whose
-  host has only letters,
-  digits, `.` and `-`, starts and ends with a letter or digit and has no `..`, or is an
-  IPv6 address in brackets, where an http address goes in
-  backticks, such as ``App address: `http://localhost:3000/` ``, because the check of links
-  finds a bare http link; and, in `## Deliverables` or `## Commands`, a table with other
-  columns than those that the check reads, or a second table with them. Only the workflow
-  that writes the plan, `plan-the-build`, may push one: in a push with `--inputs`, a plan
-  of a session whose `qory.workflow.name` is another workflow, or none, is stopped with
-  "Leave the build plan to plan-the-build: <workflow> may not push one.";
+  than 7 deliverables, or more than the number that a member's answer allows (see "The limit
+  of 7"); an id other than `d-<N>`, or one id twice; a Criteria cell other than each
+  criterion as its id, in any case, and its words in quotes, with `; ` between them, such as
+  `AC-1, "Export saves a CSV file"; AC-2, "One row per item"`, so a cell with an id alone,
+  such as `ac-1, ac-2`, is a finding; a text in quotes other than the criterion's words; a
+  criterion that the acceptance criteria do not have, or have removed; a criterion in no
+  row; a criterion planned as Tests with no path of a file with an extension in Check, such
+  as `tests/export.test.ts`; a criterion planned as Demo with no scenario id in Check, such
+  as `scenario-1`; a kind of command other than `targeted`, `lint`, `types`, `build`, `full`
+  and `serve`, or one kind other than `targeted` twice; a `locked` row, which the `targeted`
+  rows replace; no row for one of `targeted`, `lint`, `types`, `build` and `full`; in a row
+  with a command, Test files other than globs in backticks on `targeted`, globs or `none` on
+  `full`, and `none` on another kind; a Result format that `lib/result-readers.cjs` has no
+  reader for in a row with a Result file, or one other than `none` in a row with none;
+  `{path}` or `{folder}` twice in a `targeted` command, or once in the command of another
+  kind, read as "Default check commands" defines a placeholder; in the check of a session in
+  a checkout, a tracked file that the Test files of two `targeted` rows match; a Source
+  other than `repository: <file>`, `module: <name>` or `found: <file>:<line>`, or none for a
+  kind with the command `none`; a Source `module: <name>` whose module offers no such
+  command, as "Default check commands" lists; no `serve` when a criterion is planned as
+  Demo; with a `serve` row, no line `App address: <url>` in `## Summary`, or a value that is
+  no http or https URL whose host has only letters, digits, `.` and `-`, starts and ends
+  with a letter or digit and has no `..`, or is an IPv6 address in brackets, where an http
+  address goes in backticks, such as ``App address: `http://localhost:3000/` ``, because the
+  check of links finds a bare http link; and, in `## Deliverables` or `## Commands`, a table
+  with other columns than those that the check reads, or a second table with them. Only the
+  workflow that writes the plan, `plan-the-build`, may push one: in a push with `--inputs`,
+  a plan of a session whose `qory.workflow.name` is another workflow, or none, is stopped
+  with "Leave the build plan to plan-the-build: <workflow> may not push one.";
 - `build-report`: sections other than those of the standard track, `## Summary`,
   `## Steps`, `## Review rounds`, `## Replies`, `## Checks`, `## Counts`, `## Not run` and
   `## Left out`, or those of the fast track, `## Summary`, `## Change`, `## Proofs`,
@@ -4210,8 +4214,8 @@ the workflow with `tier: thinking`, `access: write` and `plan: build-plan`.
 
 - **The form of the plan.** Each Criteria cell is `AC-<N>, "<the criterion's first
   sentence>"`, with `; ` between criteria, and never an id alone. The Commands table keeps
-  its four columns. When it has a `serve` row, the Summary has the line
-  `App address: <url>`.
+  its six columns: Kind, Command, Test files, Result file, Result format and Source. When it
+  has a `serve` row, the Summary has the line `App address: <url>`.
 - **The Files rule.** Each Check path of a test file is also in the Files of the same row,
   with the folder of the helpers and fixtures that its tests use. The push step of qory runs
   `checks.cjs scope --plan` before the first push, and it refuses a changed path that no
@@ -4584,8 +4588,6 @@ replacement is a check of the list against the group in `findings round`.
   reason. A reply of the builder is a claim that the reviewer checks against the change. A
   report that repeats or closes a finding of another role counts as no report.
 - **Not built yet.** These parts are not built yet:
-  - the run of the `locked` row of the build plan: qory is to run it after the session as it
-    runs `full`, and at qory `05ef56eb` `FullRow` reads only the `full` row;
   - `qory.review_session.outputs` in the `inputs.json` of the session: the outputs that
     passed the check of their schema, inline, keyed by type, with the title and the text of
     the draft pull request in the member `pull-request`. Until qory writes it,

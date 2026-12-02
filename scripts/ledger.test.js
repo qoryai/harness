@@ -1730,8 +1730,8 @@ const planText = (criteria) => ['## Summary', '', 'The plan.', '', '## Deliverab
   '| Id | Change | Criteria | Files | Check |', '| --- | --- | --- | --- | --- |',
   ...criteria.map((ids, n) =>
     `| d-${n + 1} | A change. | ${ids.join(', ')} | src/a.js | tests/a.test.js |`),
-  '', '## Commands', '', '| Kind | Command | Result file | Source |', '| --- | --- | --- | --- |',
-  '| targeted | none | none | The shop has no tests. |', ''].join('\n');
+  '', '## Commands', '', '| Kind | Command | Test files | Result file | Result format | Source |', '| --- | --- | --- | --- | --- | --- |',
+  '| targeted | none | none | none | none | The shop has no tests. |', ''].join('\n');
 
 // criteriaFiles writes approved acceptance criteria with texts, and a build plan whose
 // deliverable d-<N> lists criterion ac-<N>, to the artifact folder of call.

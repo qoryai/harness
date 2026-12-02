@@ -201,7 +201,7 @@ module.exports = (lib) => {
     starts.startOnly(io, given.inputs);
     const pinned = starts.planIo(io, given.artifacts, start);
     const plan = withCause('the build plan is missing', () => lib.readPlan(pinned));
-    const row = plan.commands.serve;
+    const row = lib.oneRow(plan.commands, 'serve');
     if (!row || !row.command) return null;
     if (plan.badHost !== null && plan.badHost !== undefined) {
       throw new Missing('Set the App address host to letters, digits, . and -, then push the ' +

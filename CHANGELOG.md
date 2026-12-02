@@ -54,8 +54,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   tracked file matches the `tests` of two modules, set
   `harness.extensions.software-factory.check_commands.targeted` in `qory.yaml` to one of
   them. A `check-commands.json` whose `targeted` row has no `tests` breaks the schema: add
-  the globs. A Source `module: <name>` on the `locked` row of a build plan is a finding,
-  because no module offers that kind.
+  the globs.
+- The table `## Commands` of a build plan and of a proposal has six columns: Kind, Command,
+  Test files, Result file, Result format and Source. A build plan may have a `targeted` row
+  per test tool, each with the globs of its test files in backticks in Test files, and
+  `{path}` or `{folder}` at most once in its command. Result format is `junit` in a row
+  with a Result file, and `none` in a row with none. In the check of a session, a tracked
+  file that the Test files of two `targeted` rows match is a finding. A plan and a proposal
+  with the four columns of before get the finding "Put a table with these 6 columns in
+  ## Commands of build-plan.md.": add the two columns.
 - Build's stage in the `process.yaml` of `software-factory` runs its workflows as sessions
   of one run (`shared_run: true`): `plan-the-build`, then `write-acceptance-checks`, each
   with no condition, then a loop of at most 3 rounds of `implement-changes` and
@@ -305,15 +312,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   scope check of qory's push stops the push, qory pushes no commit, and the run ends
   `push_scope_refused`.
 - A proposal on the fast track has a sixth section, `## Commands`, after `## Track`: a table
-  with the columns Kind, Command, Result file and Source, with one row for each of `lint`,
-  `build` and `full`. `check proposal` and `push proposal` apply the rules of the Commands
-  table of a build plan: each kind once, a Command of `none` with its reason in Source, and
-  a Source of the form `repository: <file>`, `module: <name>` or `found: <file>:<line>`.
-  A kind of a build plan other than these three is a finding in a proposal. The heading
-  and the words of `## Commands` count toward no limit. A proposal with another track has
-  the five sections and no `## Commands`. `writing-proposals` lists how `proposal-writer`
-  writes the table, and `checking-proposals` lists what `proposal-reviewer` checks: each
-  command and Source against the code explorer's report and the files.
+  with the columns Kind, Command, Test files, Result file, Result format and Source, with
+  one row for each of `lint`, `build` and `full`. `check proposal` and `push proposal` apply
+  the rules of the Commands table of a build plan: each kind once, a Command of `none` with
+  its reason in Source, and a Source of the form `repository: <file>`, `module: <name>` or
+  `found: <file>:<line>`. A kind of a build plan other than these three is a finding in a
+  proposal. The heading and the words of `## Commands` count toward no limit. A proposal
+  with another track has the five sections and no `## Commands`. `writing-proposals` lists
+  how `proposal-writer` writes the table, and `checking-proposals` lists what
+  `proposal-reviewer` checks: each command and Source against the code explorer's report and
+  the files.
 - A `full` row of `## Commands` with a Command of `none`, or with an empty Command, is a
   finding, because qory starts the full suite from that command. In a build plan, the
   finding is "Write a command for full in ## Commands of build-plan.md." with the line
@@ -326,7 +334,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   a deliverable of the same plan. Otherwise the finding is "Write a step d-<N> in the plan, or
   cite another source for <kind>." A proposal has no such form. With no full test suite,
   `planning-builds` and `build-planner` make `d-1` create it, which counts in the 7
-  deliverables, and the rows `full`, `targeted` and `locked` have `plan: d-1` as Source.
+  deliverables, and the rows `full` and `targeted` have `plan: d-1` as Source.
   `checking-build-plans` makes a `full` row of `none`, and a row that cites a step that does
   not add the suite, findings for `plan-reviewer`. `writing-proposals` says to write the track
   Standard with no full test suite, `proposal-writer` never writes `none` in `full`, and
@@ -467,12 +475,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   Rule 13 of `scripts/check.sh` fails when such a workflow starts a `-reviewer` agent that
   is no member of its `review_group`, or when a member of a group is no agent that a module
   defines.
-- The kind `locked` of a row of `## Commands` in a build plan. Every plan has the row, as it
-  has `targeted`, `lint`, `types`, `build` and `full`, because every Build runs
-  `write-acceptance-checks`: a plan with no `locked` row is refused with "Add the kind
-  locked to ## Commands of build-plan.md." With no such command, the row has `none` and the
-  reason in Source. The row has a Source in one of its three forms. qory is to run its
-  command after the session as it runs `full`; qory `05ef56eb` reads only the `full` row.
+- A build plan has no `locked` row in `## Commands`: each locked check runs with the command
+  of the `targeted` row of its path, and `{folder}` in a `targeted` command covers a tool
+  that runs a folder. A plan with a `locked` row gets the finding "Remove the locked row
+  from ## Commands of build-plan.md: the targeted rows replace it."
 - The tool guard knows a review session: a session whose `inputs.json` has
   `qory.review_session` as an object. There it allows agent starts, and an agent whose type
   ends in `-reviewer` writes only `<reports>/<agent>.json`, with a name of lower-case

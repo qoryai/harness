@@ -109,7 +109,7 @@ module.exports = (lib) => {
     // builds; a plan with no targeted command, or a path that run targeted does not take,
     // builds none, and no new lock would change it.
     const plan = context.newest('build-plan', 'build-plan.md');
-    const targeted = plan ? commandsOf(plan.text).targeted : null;
+    const targeted = plan ? lib.oneRow(commandsOf(plan.text), 'targeted') : null;
     const commands = [...new Set(lock.data.checks.filter((check) => {
       const built = lockedCommand(targeted && targeted.command, check.path);
       return built !== null && built !== check.command;

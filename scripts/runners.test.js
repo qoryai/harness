@@ -107,15 +107,19 @@ else if (mode !== 'nowrite') {
 `;
 
 const PLAN = (commands = {}) => {
-  const row = (kind, command, result = 'none', source = 'repository: `package.json`') =>
-    `| ${kind} | ${command} | ${result} | ${source} |`;
+  // row returns a row of the table: a targeted row with a command has the Test files `**`,
+  // and a row with a Result file has the Result format junit.
+  const row = (kind, command, result = 'none', source = 'repository: `package.json`') => {
+    const tests = kind === 'targeted' && command !== 'none' ? '`**`' : 'none';
+    const format = result === 'none' ? 'none' : 'junit';
+    return `| ${kind} | ${command} | ${tests} | ${result} | ${format} | ${source} |`;
+  };
   const kinds = {
     targeted: row('targeted', '`node tool/runner.js`', '`out/junit.xml`'),
     lint: row('lint', '`node tool/lint.js`'),
     types: row('types', 'none', 'none', 'The repository has no types.'),
     build: row('build', 'none', 'none', 'The repository has no build.'),
     full: row('full', '`node tool/runner.js`', '`out/junit.xml`'),
-    locked: row('locked', '`node tool/runner.js`', '`out/junit.xml`'),
     ...commands,
   };
   return [
@@ -123,7 +127,9 @@ const PLAN = (commands = {}) => {
     '| Id | Change | Criteria | Files | Check |', '|---|---|---|---|---|',
     '| d-1 | Add the sum. | ac-1 | `src/a.js`, `lib/` | `tests/a.test.js` |',
     '| d-2 | Change the settings. | ac-2 | `qory.yaml`, `hooks/` | `tests/a.test.js` |', '',
-    '## Commands', '', '| Kind | Command | Result file | Source |', '|---|---|---|---|',
+    '## Commands', '',
+    '| Kind | Command | Test files | Result file | Result format | Source |',
+    '|---|---|---|---|---|---|',
     ...Object.values(kinds).filter(Boolean), '',
   ].join('\n');
 };
@@ -313,7 +319,7 @@ test('run targeted: a failed test that passes alone counts as passed, and the li
 });
 
 test('run: a missing tool and a timeout are red', () => {
-  const dir = checkout(PLAN({ lint: '| lint | `no-such-tool-of-the-test` | none | repository: `x` |' }));
+  const dir = checkout(PLAN({ lint: '| lint | `no-such-tool-of-the-test` | none | none | none | repository: `x` |' }));
   const missing = call(dir, ['run', 'lint']);
   assert.equal(missing.status, 1);
   assert.deepEqual(missing.lines.slice(0, 2), ['Install the tool that the lint command needs, or fix it in the build plan.',
@@ -377,9 +383,9 @@ test('run: lint by its exit status, a kind with no command, and wrong arguments'
 
 test('run: the command comes from the newest pulled version, never from a draft', () => {
   const dir = checkout();
-  write(dir, '.qory/artifacts/build-plan.md', PLAN({ targeted: '| targeted | `no-such-tool-x` | `out/junit.xml` | x |' }));
+  write(dir, '.qory/artifacts/build-plan.md', PLAN({ targeted: '| targeted | `no-such-tool-x` | `**` | `out/junit.xml` | junit | x |' }));
   assert.equal(call(dir, ['run', 'targeted']).status, 0);
-  write(dir, '.qory/artifacts/build-plan/main/v2/build-plan.md', PLAN({ lint: '| lint | `no-such-tool-y` | none | x |' }));
+  write(dir, '.qory/artifacts/build-plan/main/v2/build-plan.md', PLAN({ lint: '| lint | `no-such-tool-y` | none | none | none | x |' }));
   // A version folder that index.json does not list is no pulled version.
   assert.equal(call(dir, ['run', 'lint']).status, 0);
   assert.equal(lastRecord(dir).build_plan, 1);
@@ -439,11 +445,11 @@ test('run: no artifact folder, no index.json or no build plan exits 3', () => {
 const FAST_TRACK = 'Fast track: a text that the product shows. The label "Go" becomes "OK" in ' +
   '`locales/en.json`.\n\nReason: only the shown words change.';
 const proposalText = (track, commands) => ['## Summary', '', 'A label changes.', '', '## Track', '',
-  track, '', '## Commands', '', '| Kind | Command | Result file | Source |', '|---|---|---|---|',
+  track, '', '## Commands', '', '| Kind | Command | Test files | Result file | Result format | Source |', '|---|---|---|---|---|---|',
   ...commands, ''].join('\n');
-const COMMAND_ROWS = ['| lint | `node tool/lint.js` | none | repository: package.json:12 |',
-  '| build | none | none | The repository has no build. |',
-  '| full | `node tool/runner.js` | `out/junit.xml` | repository: package.json:14 |'];
+const COMMAND_ROWS = ['| lint | `node tool/lint.js` | none | none | none | repository: package.json:12 |',
+  '| build | none | none | none | none | The repository has no build. |',
+  '| full | `node tool/runner.js` | none | `out/junit.xml` | junit | repository: package.json:14 |'];
 
 test('the writer of a proposal gives full the JUnit file that qory counts the tests from', () => {
   // qory reads the tests of the suite from the Result file of the full row.
@@ -459,7 +465,7 @@ test('the skills of the plans and of the proposal list the rule for a repository
     .replace(/\s+/g, ' ');
   const lists = {
     'skills/planning-builds/SKILL.md': ['make the first deliverable, `d-1`, create it',
-      'in one of four forms', 'follow "No full test suite"', 'For a kind other than `full` with no such command',
+      'in one of four forms', 'see "No full test suite"', 'For a kind other than `full` with no such command',
       '`plan: d-1` as their Source', 'Never write `none` in `full`'],
     'agents/build-planner.md': ['for a kind other than `full`', 'make `d-1` create it', 'Never write `none` in `full`'],
     'skills/checking-build-plans/SKILL.md': ['A `full` row with `none` or no command is a finding',
@@ -493,7 +499,7 @@ function proposed(dir, text, { approved = 'ver_p1', file = true, track = 'fast-t
 
 test('run: on the fast track, lint and build read ## Commands of the approved proposal', () => {
   // The build plan lists a lint tool that does not exist, so a green lint ran the proposal's.
-  const dir = checkout(PLAN({ lint: '| lint | `no-such-tool-of-the-test` | none | x |' }));
+  const dir = checkout(PLAN({ lint: '| lint | `no-such-tool-of-the-test` | none | none | none | x |' }));
   const inputs = proposed(dir, proposalText(FAST_TRACK, COMMAND_ROWS));
   const lint = call(dir, ['run', 'lint', '--inputs', inputs]);
   assert.equal(lint.status, 0, lint.out);
@@ -520,14 +526,14 @@ test('run: on the fast track, a kind that ## Commands lacks exits 3', () => {
   assert.equal(got.status, 3, got.out);
   assert.deepEqual(got.lines.slice(0, 2), ['Push a new version of the proposal with the table, get it approved, ' +
     'then pull the artifacts.',
-    '  The approved proposal has no table with the columns Kind, Command, Result file, Source ' +
-    'under ## Commands.']);
+    '  The approved proposal has no table with the columns Kind, Command, Test files, ' +
+    'Result file, Result format, Source under ## Commands.']);
 });
 
 test('run: with no fast track in an approved proposal, the build plan counts', () => {
   const dir = checkout();
   // The proposal's lint tool does not exist, so a green lint ran the build plan's.
-  const broken = ['| lint | `no-such-tool-of-the-test` | none | repository: x |', COMMAND_ROWS[1],
+  const broken = ['| lint | `no-such-tool-of-the-test` | none | none | none | repository: x |', COMMAND_ROWS[1],
     COMMAND_ROWS[2]];
   const cases = {
     'a standard track': proposed(dir, proposalText('Standard track.', broken)),
@@ -2824,7 +2830,7 @@ test('run locked: a failed test, zero tests, a skip, no result file, a missing t
   write(tool, '.qory/artifacts/index.json', JSON.stringify(index));
   // The targeted command of the plan names a tool that is not installed.
   write(tool, '.qory/artifacts/build-plan/main/v1/build-plan.md', PLAN({ targeted:
-    '| targeted | `no-such-tool-of-the-test` | `out/junit.xml` | repository: `package.json` |' }));
+    '| targeted | `no-such-tool-of-the-test` | `**` | `out/junit.xml` | junit | repository: `package.json` |' }));
   lockOf(tool, [{ checks: [{ criterion: 'ac-1', path: 'tests/ac1.test.js',
     command: 'no-such-tool-of-the-test tests/ac1.test.js' }] }]);
   const missing = call(tool, ['run', 'locked']);
@@ -2859,7 +2865,7 @@ test('run locked: a command other than the targeted command and the path is red'
   assert.deepEqual([second.state, second.counts.tests], ['green', 1]);
   // With no targeted command in the plan, no check runs.
   write(dir, '.qory/artifacts/build-plan/main/v1/build-plan.md', PLAN({ targeted:
-    '| targeted | none | `out/junit.xml` | repository: `package.json` |' }));
+    '| targeted | none | none | `out/junit.xml` | junit | repository: `package.json` |' }));
   const none = call(dir, ['run', 'locked', 'ac-2']);
   assert.equal(none.status, 1, none.out);
   assert.equal(none.lines[1], '  The build plan has no targeted command, so the check did not ' +
@@ -2870,7 +2876,7 @@ test('run locked: names a path run targeted does not take, and where commands di
   // A new checkout whose plan has a long targeted command, with one lock stored once.
   const long = 'node tool/runner.js --reporter=verbose --config tool/runner.config.js --bail';
   const dir = checkout(PLAN({ targeted:
-    `| targeted | \`${long}\` | \`out/junit.xml\` | repository: \`package.json\` |` }));
+    `| targeted | \`${long}\` | \`**\` | \`out/junit.xml\` | junit | repository: \`package.json\` |` }));
   const body = (sum, error) => `if (require('../src/a.js').add(${sum}) !== ${error[1]}) ` +
     `throw new Error('${error[0]}');\n`;
   write(dir, 'tests/[id].test.js', body('2, 2', ['x', 4]));
@@ -2932,7 +2938,7 @@ test('a run reads the plan of its snapshot, and a snapshot with no plan stops', 
   const snap = snapshot(dir);
   const failing = '`node -e "process.exit(7)"`';
   write(dir, '.qory/artifacts/build-plan/main/v1/build-plan.md', PLAN({ targeted:
-    `| targeted | ${failing} | \`out/junit.xml\` | repository: \`package.json\` |` }));
+    `| targeted | ${failing} | \`**\` | \`out/junit.xml\` | junit | repository: \`package.json\` |` }));
   const pinned = call(dir, ['run', 'targeted', '--inputs',
     inputsFile({ qory: { harness_extensions: {}, start_artifacts: snap } })], { env });
   assert.equal(pinned.status, 0, pinned.out);
@@ -3136,9 +3142,9 @@ test('run: the stop reaches the process group, exit 126 is red, and a plan with 
   const marker = path.join(tmp, `left-${count + 1}`);
   const background = `node -e "setTimeout(() => require('fs').writeFileSync('${marker}', 'x'), 1500)" & true`;
   const dir = checkout(PLAN({
-    lint: `| lint | \`${background}\` | none | x |`,
-    types: '| types | `./tool/lint.js` | none | x |',
-    targeted: '| targeted | none | none | No tests. |',
+    lint: `| lint | \`${background}\` | none | none | none | x |`,
+    types: '| types | `./tool/lint.js` | none | none | none | x |',
+    targeted: '| targeted | none | none | none | none | No tests. |',
   }));
   assert.equal(call(dir, ['run', 'lint']).status, 0);
   const until = Date.now() + 2500;
@@ -3212,7 +3218,7 @@ test('junit: a mismatch of the counts, a failure outside a testcase, and element
 test('run: a lint command that runs past its limit has its whole process group stopped', () => {
   const marker = path.join(tmp, `timeout-${count + 1}`);
   const background = `node -e "setTimeout(() => require('fs').writeFileSync('${marker}', 'x'), 1500)" & sleep 30`;
-  const dir = checkout(PLAN({ lint: `| lint | \`${background}\` | none | x |` }));
+  const dir = checkout(PLAN({ lint: `| lint | \`${background}\` | none | none | none | x |` }));
   const got = call(dir, ['run', 'lint'], { minuteMs: 30 });
   assert.equal(got.status, 1, got.out);
   assert.match(got.lines[0], /^Make the lint command faster/);
@@ -3573,7 +3579,7 @@ test('--artifacts: a newer build plan version in the artifact folder of the sess
   const dir = checkout();
   const start = snapshot(dir);
   // The agent writes a wider version 2 and lists it in the index.json of the session.
-  write(dir, '.qory/artifacts/build-plan/main/v2/build-plan.md', PLAN({ lint: '| lint | `no-such-tool-y` | none | x |' })
+  write(dir, '.qory/artifacts/build-plan/main/v2/build-plan.md', PLAN({ lint: '| lint | `no-such-tool-y` | none | none | none | x |' })
     .replace('`src/a.js`, `lib/`', '`src/a.js`, `tool/`'));
   pulled(dir, 2);
   write(dir, 'tool/lint.js', 'process.exitCode = 0; // changed\n');
@@ -3618,7 +3624,7 @@ test('start: an empty qory.start_artifacts reads the build plan from the session
   const dir = checkout();
   // Version 2 in the session folder runs a lint tool that does not exist; version 1 passes.
   write(dir, '.qory/artifacts/build-plan/main/v2/build-plan.md',
-    PLAN({ lint: '| lint | `no-such-tool-y` | none | x |' }));
+    PLAN({ lint: '| lint | `no-such-tool-y` | none | none | none | x |' }));
   pulled(dir, 2);
   const inputs = inputsFile({ qory: { harness_extensions: {}, start_commits: [],
     start_artifacts: '' } });
@@ -4373,7 +4379,7 @@ else {
 `;
 
 test('run: a process that leaves the group by setsid stops with the command, and one that still runs is red', () => {
-  const dir = checkout(PLAN({ lint: '| lint | `node tool/escape.js` | none | x |' }));
+  const dir = checkout(PLAN({ lint: '| lint | `node tool/escape.js` | none | none | none | x |' }));
   write(dir, 'tool/escape.js', ESCAPE);
   // On Linux the supervisor reads /proc; elsewhere the test passes it a folder of that shape.
   const fake = path.join(tmp, `proc-${count}`);
@@ -4480,8 +4486,8 @@ test('run locked: a start from a subfolder exits 3 with a line that names run lo
 test('cap: a types or build command stops 60 seconds before the cap of the Bash call', () => {
   const slow = '`node -e "setInterval(() => {}, 1000)"`';
   const dir = checkout(PLAN({
-    types: `| types | ${slow} | none | x |`,
-    build: `| build | ${slow} | none | x |`,
+    types: `| types | ${slow} | none | none | none | x |`,
+    build: `| build | ${slow} | none | none | none | x |`,
   }));
   for (const kind of ['types', 'build']) {
     const started = Date.now();

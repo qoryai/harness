@@ -194,7 +194,7 @@ module.exports = (lib) => {
   function run(io, patch, [, check], inputs, artifacts) {
     const start = starts.readStart(io.cwd, inputs, io.env);
     const plan = lib.readPlan(starts.planIo(io, artifacts, start));
-    const row = plan.commands.targeted;
+    const row = lib.oneRow(plan.commands, 'targeted');
     const work = git.checkout(Missing, io);
     const values = secrets.secretValues(io.env);
     const shown = (text) => quote(secrets.shown(text, values));

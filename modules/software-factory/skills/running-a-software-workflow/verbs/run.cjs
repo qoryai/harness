@@ -92,7 +92,7 @@ module.exports = (lib) => {
     const pinned = starts.planIo(io, artifacts, start);
     if (kind === 'locked') return runLocked(io, pinned, paths, inputs);
     const plan = lib.readPlan(pinned);
-    const row = plan.commands[kind];
+    const row = lib.oneRow(plan.commands, kind);
     if (!row && plan.fast) {
       throw new Missing(`Run lint or build: the fast track has no ${kind} command.`,
         ['## Commands of the approved proposal lists only lint, build and full.']);
@@ -209,7 +209,7 @@ module.exports = (lib) => {
   function runLocked(io, pinned, criteria, inputs) {
     const { lockType, readLock, changedFiles } = lib.lockReader;
     const plan = lib.readPlan(pinned);
-    const row = plan.commands.targeted;
+    const row = lib.oneRow(plan.commands, 'targeted');
     const work = git.checkout(Missing, io);
     // A record under .reports/ that git tracks is no record of this call, and matrix ignores
     // it; the call refuses a commit that tracks one, so the writer learns it at once.

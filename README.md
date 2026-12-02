@@ -166,49 +166,46 @@ thirty-two agents and the settings for a run of those workflows:
   three artifacts with `qory artifact push`, and ends with no result document:
   - `proposal`: Markdown for a person who reads no code, in five sections (six on the fast
     track), of at most 450 words. `## Summary` states the outcome in 1 or 2 sentences of at
-    most 40 words.
-    `## Background` opens with one paragraph of at most 40 words on why the work exists,
-    and Qory Apiary folds the rest behind "Read more": today's facts, in at most 100
-    words, in plain sentences with no file name or code. `## Proposed solution` opens
-    with the recommendation in one sentence of at most 30 words, then a table of at most
-    three alternatives the run weighed, each with a "Why not" of at most 15 words, then
+    most 40 words. `## Background` opens with one paragraph of at most 40 words on why the
+    work exists, and Qory Apiary folds the rest behind "Read more": today's facts, in at
+    most 100 words, in plain sentences with no file name or code. `## Proposed solution`
+    opens with the recommendation in one sentence of at most 30 words, then a table of at
+    most three alternatives the run weighed, each with a "Why not" of at most 15 words, then
     has a `###` heading for each part of the work, of at most 120 words. Each part starts
     with one picture: a Mermaid diagram for a flow, a small SVG wireframe for a screen, an
     email or a form, with today and after side by side, or a table of today's and the new
-    values, of 2 to 6 rows that each change something. At most three short points
-    follow, for what the picture cannot show. The 450 words count the tables, the whole
-    background, the code blocks and the reasons of the decided questions, and leave out
-    Mermaid diagrams, wireframes and `## Sources`. `checks.cjs` checks the counts and tables
-    of these limits before the proposal reviewer starts. The run writes the proposed
-    solution before the questions, with a solution for each part of the work. A part that an
-    open question covers follows the question's recommended option, and only a question with
-    no recommended option leaves its part without a solution. `## Track` states whether the
+    values, of 2 to 6 rows that each change something. At most three short points follow,
+    for what the picture cannot show. The 450 words count the tables, the whole background,
+    the code blocks and the reasons of the decided questions, and leave out Mermaid
+    diagrams, wireframes and `## Sources`. `checks.cjs` checks the counts and tables of
+    these limits before the proposal reviewer starts. The run writes the proposed solution
+    before the questions, with a solution for each part of the work. A part that an open
+    question covers follows the question's recommended option, and only a question with no
+    recommended option leaves its part without a solution. `## Track` states whether the
     change is trivial: "Standard track.", or "Fast track: <kind>. <exact change>" with one
     kind of five (a document, a text that the product shows, a comment, a text value in a
     code file, a look-only change), then "Reason: " and why the change keeps what the
-    product does. A change in one of eight sensitive areas, such as
-    billing or secrets, never takes the fast track. On the fast track, `## Commands` follows
-    `## Track`: a table with the columns Kind, Command, Result file and Source, with a row
-    for each of `lint`, `build` and `full`, and a Source of the form `repository: <file>`,
-    `module: <name>` or `found: <file>:<line>`, or the reason for a command of `none`. The
-    fast track has no build plan, so `run lint` and `run build` of `checks.cjs` read their
-    commands from that table in the approved proposal, and its words count toward no limit.
-    `## Sources`, last, lists
-    every public page and every file of the target that the run used: a page as a link, and
-    a file with no link, as its path. A file
-    of a further repository (a folder under `.qory/repositories`) is the folder's name, a
-    colon and the path inside that folder, such as `web: src/cart.ts`, and a file of a
-    destination is its id, a colon and the path, such as `tg_8k2m4n6p8q0r2s4t: src/cart.ts`.
-    With destinations in the inputs, each part opens with the line
-    `` Destination: `<id>` ``, and `targets.json` lists each destination that a change goes
-    to, 1 to 20, each with why. The run draws each
-    diagram and wireframe by the `visuals` skill of the `core` module, and pushes each
-    wireframe in the same version. It adds a code block, existing text from the target's
-    files or a short sketch of the change, only when a person cannot understand the change
-    without it. In the same version, the run pushes `sources.json`, every page and file it
-    used with the reason for each, for the agent of the next stage. A later run edits a copy
-    of the newest proposal, changes only what an answer, a review comment or a finding
-    concerns, or what a cut to a limit needs, and pushes a version only when a file
+    product does. A change in one of eight sensitive areas, such as billing or secrets,
+    never takes the fast track. On the fast track, `## Commands` follows `## Track`: a table
+    with the columns Kind, Command, Test files, Result file, Result format and Source, with
+    a row for each of `lint`, `build` and `full`, and a Source of the form `repository:
+    <file>`, `module: <name>` or `found: <file>:<line>`, or the reason for a command of
+    `none`. The fast track has no build plan, so `run lint` and `run build` of `checks.cjs`
+    read their commands from that table in the approved proposal, and its words count toward
+    no limit. `## Sources`, last, lists every public page and every file of the target that
+    the run used: a page as a link, and a file with no link, as its path. A file of a
+    further repository (a folder under `.qory/repositories`) is the folder's name, a colon
+    and the path inside that folder, such as `web: src/cart.ts`, and a file of a destination
+    is its id, a colon and the path, such as `tg_8k2m4n6p8q0r2s4t: src/cart.ts`. With
+    destinations in the inputs, each part opens with the line `` Destination: `<id>` ``, and
+    `targets.json` lists each destination that a change goes to, 1 to 20, each with why. The
+    run draws each diagram and wireframe by the `visuals` skill of the `core` module, and
+    pushes each wireframe in the same version. It adds a code block, existing text from the
+    target's files or a short sketch of the change, only when a person cannot understand the
+    change without it. In the same version, the run pushes `sources.json`, every page and
+    file it used with the reason for each, for the agent of the next stage. A later run
+    edits a copy of the newest proposal, changes only what an answer, a review comment or a
+    finding concerns, or what a cut to a limit needs, and pushes a version only when a file
     changed.
   - `questions`: the newest questions with new questions added, open questions that no
     longer matter withdrawn, and answered questions reopened when what the run reads

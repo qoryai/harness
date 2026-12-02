@@ -367,7 +367,7 @@ module.exports = (lib) => {
         inputs: context.inputs || undefined, env: context.env,
         folder: context.root })
       : context.newest('build-plan', 'build-plan.md');
-    const targeted = plan ? lib.commandsOf(plan.text).targeted : null;
+    const targeted = plan ? lib.oneRow(lib.commandsOf(plan.text), 'targeted') : null;
     // With no plan, no targeted command, or a path that run targeted does not take, no
     // command is built, so no check matches and nothing passes as a relock.
     return data.checks.every((check) => {
@@ -468,7 +468,7 @@ module.exports = (lib) => {
         'version of it.');
       return;
     }
-    const targeted = lib.commandsOf(plan.text).targeted;
+    const targeted = lib.oneRow(lib.commandsOf(plan.text), 'targeted');
     if (!targeted || !targeted.command) {
       run.find('Set a targeted command in ## Commands of the build plan, then push it.\n' +
         `Build plan version ${num(plan.number)} has none, so no check of ${FILE} can run.`);
@@ -623,7 +623,7 @@ module.exports = (lib) => {
     if (!io || !isObject(data) || !Array.isArray(data.checks)) return;
     const plan = draftPlan({ cwd: io.cwd, inputs: io.inputs === null ? undefined : io.inputs,
       env: io.env, folder, strict: true });
-    const targeted = plan ? lib.commandsOf(plan.text).targeted : null;
+    const targeted = plan ? lib.oneRow(lib.commandsOf(plan.text), 'targeted') : null;
     for (const check of data.checks.filter(isObject)) {
       const built = lockedCommand(targeted && targeted.command, check.path);
       if (built !== null) check.command = built;

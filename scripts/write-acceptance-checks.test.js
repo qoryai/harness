@@ -280,14 +280,13 @@ The order list gets an export, in three changes.
 
 ## Commands
 
-| Kind | Command | Result file | Source |
-|---|---|---|---|
-| targeted | \`node check-runner.cjs\` | \`reports/junit.xml\` | repository: \`check-runner.cjs\` |
-| lint | none | none | The repository has no linter. |
-| types | none | none | The repository has no type check. |
-| build | none | none | The repository has no build. |
-| full | \`node check-runner.cjs\` | \`reports/junit.xml\` | found: \`check-runner.cjs:1\` |
-| locked | \`node check-runner.cjs\` | \`reports/junit.xml\` | found: \`check-runner.cjs:1\` |
+| Kind | Command | Test files | Result file | Result format | Source |
+|---|---|---|---|---|---|
+| targeted | \`node check-runner.cjs\` | \`**\` | \`reports/junit.xml\` | junit | repository: \`check-runner.cjs\` |
+| lint | none | none | none | none | The repository has no linter. |
+| types | none | none | none | none | The repository has no type check. |
+| build | none | none | none | none | The repository has no build. |
+| full | \`node check-runner.cjs\` | none | \`reports/junit.xml\` | junit | found: \`check-runner.cjs:1\` |
 `;
 
 function version(root, type, number, file, text) {
@@ -1574,7 +1573,7 @@ test('preflight: an app that does not start ends the session, and a draft counts
   const plan = PLAN.replace('The order list gets an export, in three changes.\n',
     'The order list gets an export, in three changes.\n\n' +
     `App address: \`http://127.0.0.1:${port}/\`\n`)
-    .concat(`| serve | \`${command}\` | none | repository: \`check-runner.cjs\` |\n`);
+    .concat(`| serve | \`${command}\` | none | none | none | repository: \`check-runner.cjs\` |\n`);
   const w = work({ plan });
   // The demo scripts come from the artifact folder of the session.
   const dir = path.join(w.artifacts, 'demo-script', 'scenario-1', 'v1');

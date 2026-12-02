@@ -54,7 +54,7 @@ const CR4 = 'AC-4, "Each customer who got the reply with the old hours receives 
 
 // planOf returns a build plan with count deliverables, 2 or more: d-1 lists AC-1 to AC-3
 // with the scenario, d-2 lists AC-4 with its test, and each later one lists AC-4 again. With
-// suite, d-1 creates the test suite, and the rows of targeted, full and locked cite it.
+// suite, d-1 creates the test suite, and the rows of targeted and full cite it.
 function planOf(count, suite = false) {
   const source = (found) => (suite ? 'plan: d-1' : found);
   const rows = [
@@ -80,15 +80,14 @@ ${rows.join('\n')}
 
 ## Commands
 
-| Kind | Command | Result file | Source |
-|---|---|---|---|
-| targeted | \`npm test --\` | \`reports/junit.xml\` | ${source('repository: `qory.yaml`')} |
-| full | \`npm test\` | \`reports/junit.xml\` | ${source('found: `package.json:12`')} |
-| locked | \`npm test -- tests/acceptance\` | \`reports/junit.xml\` | ${source('repository: `qory.yaml`')} |
-| lint | none | none | The storefront has no linter. |
-| types | \`npx tsc --noEmit\` | none | found: \`package.json:9\` |
-| build | none | none | \`package.json\` has no build script. |
-| serve | \`npm run dev\` | none | found: \`package.json:6\` |
+| Kind | Command | Test files | Result file | Result format | Source |
+|---|---|---|---|---|---|
+| targeted | \`npm test --\` | \`**\` | \`reports/junit.xml\` | junit | ${source('repository: `qory.yaml`')} |
+| full | \`npm test\` | none | \`reports/junit.xml\` | junit | ${source('found: `package.json:12`')} |
+| lint | none | none | none | none | The storefront has no linter. |
+| types | \`npx tsc --noEmit\` | none | none | none | found: \`package.json:9\` |
+| build | none | none | none | none | \`package.json\` has no build script. |
+| serve | \`npm run dev\` | none | none | none | found: \`package.json:6\` |
 `;
 }
 

@@ -223,11 +223,11 @@ const FAST_TRACK = { id: 'fast', reason: FAST_REASON.slice('Reason: '.length) };
 // COMMANDS is the table of ## Commands of a proposal on the fast track, as the text layout of
 // the fast track gives it. trackLines adds it when the first line names the fast track.
 const COMMANDS = [
-  '| Kind  | Command         | Result file | Source                      |',
-  '|-------|-----------------|-------------|-----------------------------|',
-  '| lint  | `npm run lint`  | none        | repository: package.json:12 |',
-  '| build | `npm run build` | none        | repository: package.json:13 |',
-  '| full  | `npm test`      | none        | repository: package.json:14 |',
+  '| Kind  | Command         | Test files | Result file | Result format | Source           |',
+  '|-------|-----------------|------------|-------------|---------------|------------------|',
+  '| lint  | `npm run lint`  | none       | none        | none          | repository: package.json:12 |',
+  '| build | `npm run build` | none       | none        | none          | repository: package.json:13 |',
+  '| full  | `npm test`      | none       | none        | none          | repository: package.json:14 |',
 ].join('\n');
 const trackLines = (...lines) => ['proposal.md', '## Track\n\nStandard track.\n',
   `## Track\n\n${lines.join('\n')}\n${/^\s*fast track/i.test(lines[0] || '')
@@ -262,56 +262,56 @@ test('proposal: the fast track has ## Commands between ## Track and ## Sources',
 // withCommands returns a fast-track proposal fixture whose ## Commands has rows.
 const withCommands = (...rows) => fastSource(fixture(['proposal.md', '## Track\n\nStandard track.\n',
   `## Track\n\n${FAST_LINE}\n${FAST_REASON}\n\n## Commands\n\n` +
-  `| Kind | Command | Result file | Source |\n|---|---|---|---|\n${rows.join('\n')}\n`],
+  `| Kind | Command | Test files | Result file | Result format | Source |\n|---|---|---|---|---|---|\n${rows.join('\n')}\n`],
 FAST_SOURCE));
-const LINT = '| lint | `npm run lint` | none | repository: package.json:12 |';
-const BUILD = '| build | `npm run build` | none | found: `package.json:13` |';
-const FULL = '| full | `npm test` | none | found: `package.json:14` |';
+const LINT = '| lint | `npm run lint` | none | none | none | repository: package.json:12 |';
+const BUILD = '| build | `npm run build` | none | none | none | found: `package.json:13` |';
+const FULL = '| full | `npm test` | none | none | none | found: `package.json:14` |';
 
 test('proposal: ## Commands has a row for lint, build and full, each with a Source', () => {
   passes(push(withCommands(LINT, BUILD, FULL), 'proposal'));
   // A command of none has its reason in Source.
-  passes(push(withCommands(LINT, '| build | none | none | The repository has no build. |', FULL), 'proposal'));
+  passes(push(withCommands(LINT, '| build | none | none | none | none | The repository has no build. |', FULL), 'proposal'));
   fails(push(withCommands(LINT, BUILD), 'proposal'),
     /^Add the kind full to ## Commands of proposal\.md\.$/);
   fails(push(withCommands(LINT, BUILD), 'proposal'), /^Add the kind full /);
   fails(push(withCommands(LINT, BUILD, FULL, LINT), 'proposal'),
     /^Give the kind lint one row in ## Commands of proposal\.md\.$/);
   // The kinds of a build plan beyond these three are no kinds of a proposal.
-  fails(push(withCommands(LINT, BUILD, FULL, '| targeted | `npm test` | none | repository: x |'), 'proposal'),
+  fails(push(withCommands(LINT, BUILD, FULL, '| targeted | `npm test` | `**` | none | none | repository: x |'), 'proposal'),
     /^Set the kind "targeted" in ## Commands of proposal\.md to one of the 3 kinds\. The kinds are lint, build, full\.$/);
-  fails(push(withCommands(LINT, BUILD, '| full | `npm test` | none | the manual |'), 'proposal'),
+  fails(push(withCommands(LINT, BUILD, '| full | `npm test` | none | none | none | the manual |'), 'proposal'),
     /^Write the Source of full in proposal\.md in one of its three forms\. The forms are "repository: <file>", "module: <name>" and "found: <file>:<line>"\. The Source is "the manual"\.$/);
-  fails(push(withCommands(LINT, '| build | none | none | |', FULL), 'proposal'),
+  fails(push(withCommands(LINT, '| build | none | none | none | none | |', FULL), 'proposal'),
     /^Write in Source why build has no command in proposal\.md\.$/);
   const noTable = fastSource(fixture(['proposal.md', '## Track\n\nStandard track.\n',
     `## Track\n\n${FAST_LINE}\n${FAST_REASON}\n\n## Commands\n\nNone.\n`], FAST_SOURCE));
   fails(push(noTable, 'proposal'),
-    /^Put a table with the columns Kind, Command, Result file, Source in ## Commands of proposal\.md\.$/);
+    /^Put a table with these 6 columns in ## Commands of proposal\.md\. The columns are Kind, Command, Test files, Result file, Result format, Source\.$/);
 });
 
 test('proposal: a Source of the form plan: d-<N> is no form of a proposal', () => {
   // A proposal has no steps to cite.
-  fails(push(withCommands(LINT, BUILD, '| full | `npm test` | none | plan: d-1 |'), 'proposal'),
+  fails(push(withCommands(LINT, BUILD, '| full | `npm test` | none | none | none | plan: d-1 |'), 'proposal'),
     /^Write the Source of full in proposal\.md in one of its three forms\. The forms are "repository: <file>", "module: <name>" and "found: <file>:<line>"\. The Source is "plan: d-1"\.$/);
 });
 
 test('proposal: a full row with no command returns the finding to choose the Standard track', () => {
   const standard = /^Choose the Standard track: the repository has no full test suite, and its build plan adds one\.$/;
-  fails(push(withCommands(LINT, BUILD, '| full | none | none | The repository has no tests. |'),
+  fails(push(withCommands(LINT, BUILD, '| full | none | none | none | none | The repository has no tests. |'),
     'proposal'), standard);
-  fails(push(withCommands(LINT, BUILD, '| full | `none` | none | The repository has no tests. |'),
+  fails(push(withCommands(LINT, BUILD, '| full | `none` | none | none | none | The repository has no tests. |'),
     'proposal'), standard);
   // An empty Command cell is no command either, also with a Source of a valid form.
-  fails(push(withCommands(LINT, BUILD, '| full |  | none | repository: package.json:14 |'),
+  fails(push(withCommands(LINT, BUILD, '| full |  | none | none | none | repository: package.json:14 |'),
     'proposal'), standard);
   // The finding is the only one for the row, and lint and build keep none with a reason.
-  const got = push(withCommands(LINT, '| build | none | none | The repository has no build. |',
-    '| full | none | none | The repository has no tests. |'), 'proposal');
+  const got = push(withCommands(LINT, '| build | none | none | none | none | The repository has no build. |',
+    '| full | none | none | none | none | The repository has no tests. |'), 'proposal');
   assert.equal(got.findings.length, 2, got.out);
   // A full row with a command, and a Result file, passes.
   passes(push(withCommands(LINT, BUILD,
-    '| full | `npm test` | `reports/junit.xml` | found: `package.json:14` |'), 'proposal'));
+    '| full | `npm test` | none | `reports/junit.xml` | junit | found: `package.json:14` |'), 'proposal'));
 });
 
 test('proposal: a fenced line is no line of ## Track, as for the sections', () => {
@@ -336,7 +336,7 @@ test('proposal: ## Commands counts toward no word limit, as ## Sources does', ()
   // the proposal, in any other section.
   for (const words of [20, 500]) {
     passes(push(withCommands(LINT, BUILD,
-      `| full | \`npm test\` | none | repository: ${many(words)} |`), 'proposal'));
+      `| full | \`npm test\` | none | none | none | repository: ${many(words)} |`), 'proposal'));
   }
 });
 
@@ -6313,7 +6313,7 @@ test('commands: the check before a push reads the picks of the run with --inputs
   // checkout has no harness report, so no pick counts.
   const plugin = commandModules({ jest: COMMAND_ROWS.jest, vitest: COMMAND_ROWS.vitest });
   const checkout = commandCheckout(['pnpm-lock.yaml', 'package.json']);
-  const root = withCommands(LINT, BUILD, '| full | `npx jest --ci` | none | module: jest |');
+  const root = withCommands(LINT, BUILD, '| full | `npx jest --ci` | none | none | none | module: jest |');
   const inputs = path.join(tmp, `push-inputs-${++folders}.json`);
   fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: { 'software-factory': {
     check_commands: { full: 'vitest' } } } }, target: { kind: 'repository' } }));
@@ -6621,7 +6621,7 @@ test('commands: a kind that the schema gains takes no placeholder and no tests',
 // buildRow returns a fast-track proposal fixture whose ## Commands has the lint and full rows
 // of LINT and FULL, and a build row with command and source.
 const buildRow = (command, source) => withCommands(LINT,
-  `| build | \`${command}\` | none | ${source} |`, FULL);
+  `| build | \`${command}\` | none | none | none | ${source} |`, FULL);
 
 test('commands: a Source "module: <name>" holds only when that module offers the command', () => {
   const plugin = commandModules({ jest: COMMAND_ROWS.jest, nextjs: COMMAND_ROWS.nextjs,
@@ -6644,7 +6644,7 @@ test('commands: a Source "module: <name>" holds only when that module offers the
   commandCheckout(['pnpm-lock.yaml'], root);
   passes(push(root, 'proposal', undefined, deps));
   // A pick of another module for the kind makes the Source false.
-  const picked = withCommands(LINT, BUILD, '| full | `npx jest --ci` | none | module: jest |');
+  const picked = withCommands(LINT, BUILD, '| full | `npx jest --ci` | none | none | none | module: jest |');
   passes(push(picked, 'proposal', undefined, deps));
   fs.mkdirSync(path.join(picked, '.qory'));
   fs.writeFileSync(path.join(picked, '.qory/harness-report.json'), JSON.stringify({
@@ -8504,7 +8504,7 @@ test('reply phrases: the checks of setext headings and of a paragraph', () => {
 });
 
 test('reply phrases: a fast-track proposal may have them under ## Commands', () => {
-  passes(push(withCommands(LINT, '| build | none | none | The repository has no build, as discussed. |',
+  passes(push(withCommands(LINT, '| build | none | none | none | none | The repository has no build, as discussed. |',
     FULL), 'proposal'));
 });
 

@@ -84,21 +84,21 @@ with its Criteria cell. Never drop a criterion, and never merge unrelated change
 
 ## The commands
 
-The table has the columns `Kind`, `Command`, `Result file` and `Source`, with one row for
-each of the kinds `targeted`, `lint`, `types`, `build`, `full` and `locked`, and a `serve`
-row when a criterion is planned as `Demo`. Write the `locked` row in every plan: every Build
-runs `write-acceptance-checks`, so every Build has locked checks.
+The table has the columns `Kind`, `Command`, `Test files`, `Result file`, `Result format`
+and `Source`, with one row for each of the kinds `lint`, `types`, `build` and `full`, one
+`targeted` row or more, and a `serve` row when a criterion is planned as `Demo`.
 
-- **targeted:** the command that runs the test files of one deliverable. Write it so that
-  the paths of the test files come last, with no `#`, `;` or `&&`: the run adds the paths
-  at its end. Its Result file is the JUnit XML file that it writes.
-- **full:** the command that runs every test, with the same Result file. Never write `none`
-  in it: see "No full test suite".
-- **locked:** the command that runs the locked acceptance checks; its cells follow the
-  rules of `full`. qory is to run it after the session, as it runs `full`. When the
-  repository has no full test suite, follow "No full test suite". With no such command in
-  another case, write `none`, as for the other kinds.
-- **lint, types, build, serve:** the Result file is `none`.
+- **targeted:** The command that runs the test files of one deliverable, one row per test
+  tool. Write `{path}` where the paths of the test files go, or `{folder}` where their
+  folder goes; with neither, the run adds the paths at the end. Test files has the globs of
+  the files that the row runs; no file matches the globs of two targeted rows. Result
+  format is the form of the Result file: `junit` for JUnit XML. Write each glob in
+  backticks, and the command with no `#`, `;` or `&&`. Its Result file is the file that it
+  writes.
+- **full:** the command that runs every test, with its Result file and Result format. Test
+  files is optional here, and nothing reads it. Never write `none` in Command: see "No full
+  test suite".
+- **lint, types, build, serve:** Test files, Result file and Result format are `none`.
 - **Command:** a command that the explorer's report, a file or a module line shows. For a
   kind other than `full` with no such command, write `none` in Command, and in Source the
   reason, such as "The repository has no linter."
@@ -114,19 +114,17 @@ harness offer for this repository, one line per kind of check, and one per modul
 `targeted`: `<kind> | <command> | <test files> | <result file> | <format> | module: <name>`,
 or "No module offers check commands.". A command of the repository wins for its kind when it
 meets the rules of that kind in "The commands". Else copy the module line into the row: its
-command, its result file, and `module: <name>` as Source. For `locked`, write the `targeted`
-command of the module line, a space and the folder of the locked checks, with
-`module: <name>` as Source. That form fits a tool that takes the folder as its last
-argument. A line `App address: <url>` after the `serve` line is the address for "The app
-address". With no module line for a kind, "The commands" and "No full test suite" apply as
-they are. `check build-plan` finds a `module: <name>` Source whose module offers no such
-command.
+command, its test files, its result file, its format, and `module: <name>` as Source. Give
+each `targeted` module line a separate row. A line `App address: <url>` after the `serve`
+line is the address for "The app address". With no module line for a kind, "The commands"
+and "No full test suite" apply as they are. `check build-plan` finds a `module: <name>`
+Source whose module offers no such command.
 
 ## No full test suite
 
 When the repository has no full test suite, make the first deliverable, `d-1`, create it. It
-counts in the 7 deliverables. Write the `full`, `targeted` and `locked` rows with the
-commands that `d-1` creates, and `plan: d-1` as their Source. Never write `none` in `full`,
+counts in the 7 deliverables. Write the `full` and `targeted` rows with the commands that
+`d-1` creates, and `plan: d-1` as their Source. Never write `none` in `full`,
 and never ask a person for the command.
 
 ## The app address
@@ -135,7 +133,7 @@ When the Commands table has a `serve` row with a command, the Summary has one li
 a code block that starts with `App address: ` and ends with the address of the app
 after `serve` runs, as an `http` or `https` address in backticks. Take the
 address from the explorer's report or from a file that it lists. The Commands table keeps
-its four columns: the address is only in the Summary.
+its six columns: the address is only in the Summary.
 
 ## An example
 
@@ -157,15 +155,14 @@ App address: `http://localhost:3000/`
 
 ## Commands
 
-| Kind | Command | Result file | Source |
-|---|---|---|---|
-| targeted | `npm test --` | `reports/junit.xml` | repository: `package.json` |
-| lint | none | none | The repository has no linter. |
-| types | `npx tsc --noEmit` | none | found: `package.json:12` |
-| build | none | none | `package.json` has no build script. |
-| full | `npm test` | `reports/junit.xml` | found: `package.json:7` |
-| locked | `npm test -- tests/acceptance` | `reports/junit.xml` | repository: `package.json` |
-| serve | `npm run dev` | none | found: `package.json:6` |
+| Kind | Command | Test files | Result file | Result format | Source |
+|---|---|---|---|---|---|
+| targeted | `npm test --` | `tests/**` | `reports/junit.xml` | `junit` | repository: `package.json` |
+| lint | none | none | none | none | The repository has no linter. |
+| types | `npx tsc --noEmit` | none | none | none | found: `package.json:12` |
+| build | none | none | none | none | `package.json` has no build script. |
+| full | `npm test` | none | `reports/junit.xml` | `junit` | found: `package.json:7` |
+| serve | `npm run dev` | none | none | none | found: `package.json:6` |
 ```
 
 ## Notes and review comments

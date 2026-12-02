@@ -23,6 +23,14 @@ const LINE = 100;
 // The kinds that take the row of each module, each for the files of its tests. Another kind
 // takes the row of one module.
 const BY_TESTS = new Set(['targeted']);
+// The kinds whose row may have tests that nothing but the verb reads.
+const MAY_TEST = new Set(['full']);
+// A placeholder of a command: {path} or {folder} with no $ directly before it. The schema of
+// check-commands.json has the same pattern, and the code that fills a command reads it here.
+const PLACEHOLDER = /(?<!\$)\{(?:path|folder)\}/g;
+// The columns of the table ## Commands of a build plan and of a proposal.
+const COMMAND_COLUMNS = ['Kind', 'Command', 'Test files', 'Result file', 'Result format',
+  'Source'];
 
 module.exports = (lib) => {
   const { Missing, cut, globs, moduleFolders, parseJson, plainLine, readFile, schema,
@@ -129,19 +137,44 @@ module.exports = (lib) => {
     return byKind;
   }
 
-  // shared returns { modules, path } of the first of files that the tests of the rows of two
-  // or more of offered match: the modules of those rows and the file. It returns null when no
-  // file matches the tests of two. The cost grows with modules x globs x tracked files, and
-  // only the verb pays it, with two or more modules for a kind of BY_TESTS and no pick.
-  function shared(offered, files) {
-    if (offered.length < 2) return null;
-    const compiled = offered.map((one) => globs.compileGlobs(one.row.tests));
+  // sharedFile returns { at, path } of the first of files that two or more of lists match,
+  // each a list of globs: the places of those lists and the file. It returns null when no
+  // file matches two. The cost grows with lists x globs x tracked files.
+  function sharedFile(lists, files) {
+    if (lists.length < 2) return null;
+    const compiled = lists.map((list) => globs.compileGlobs(list));
     for (const file of files) {
-      const modules = offered.filter((one, at) => globs.matchesAny(compiled[at], file))
-        .map((one) => one.module);
-      if (modules.length > 1) return { modules, path: file };
+      const at = compiled.flatMap((one, place) => (globs.matchesAny(one, file) ? [place] : []));
+      if (at.length > 1) return { at, path: file };
     }
     return null;
+  }
+
+  // shared returns { modules, path } of the first of files that the tests of the rows of two
+  // or more of offered match: the modules of those rows and the file, or null. Only the verb
+  // pays the cost of sharedFile here, with two or more modules for a kind of BY_TESTS and no
+  // pick.
+  function shared(offered, files) {
+    const both = sharedFile(offered.map((one) => one.row.tests), files);
+    return both && { modules: both.at.map((place) => offered[place].module), path: both.path };
+  }
+
+  // placeholders returns each placeholder of command, in order, such as ['{path}'].
+  const placeholders = (command) => command.match(PLACEHOLDER) || [];
+
+  // testsRule returns what the Test files of a row of kind are: 'needed', 'optional' or 'none'.
+  const testsRule = (kind) => (BY_TESTS.has(kind) ? 'needed' : MAY_TEST.has(kind) ? 'optional'
+    : 'none');
+
+  // testFiles returns the globs of cell, the Test files cell of a table of commands, as
+  // lineText writes them: each in backticks, with commas or spaces between them. It returns
+  // null for none and for an empty cell, and undefined for a cell in another form.
+  function testFiles(cell) {
+    const text = cell.trim();
+    if (text === '' || text === 'none' || text === '`none`') return null;
+    const found = [...text.matchAll(/`([^`]+)`/g)].map((match) => match[1]);
+    const rest = text.replace(/`[^`]+`/g, '');
+    return found.length && /^[\s,]*$/.test(rest) ? found : undefined;
   }
 
   // picks returns the object check_commands of settings, the object software-factory, or {}.
@@ -240,6 +273,17 @@ module.exports = (lib) => {
     return choose(offers(moduleRows(plugin), files), picks(settings), files);
   }
 
+  // checkoutFiles returns the tracked files of the checkout of the check of context, read
+  // once, or null when the check has none: a push check, a check in a folder that is in no
+  // checkout, and end --offline, which runs no program.
+  function checkoutFiles(context) {
+    if (context.offline || context.mode !== 'check' || !context.workingFolder) return null;
+    if (context.trackedFiles === undefined) {
+      context.trackedFiles = trackedFiles(context.workingFolder, context.env);
+    }
+    return context.trackedFiles;
+  }
+
   // moduleSource returns null when module offers command for kind, as offers reads the files of
   // the checkout of the check, or why not. A pick of another module for kind counts: the
   // module of a pick is the one that offers kind. A push check, and a check in a folder that
@@ -252,8 +296,7 @@ module.exports = (lib) => {
     // Source: the push check of the version checked it.
     if (context.offline) return null;
     if (!context.moduleOffers) {
-      const files = context.mode === 'check' && context.workingFolder
-        ? trackedFiles(context.workingFolder, context.env) : null;
+      const files = checkoutFiles(context);
       const settings = context.extensions()['software-factory'];
       context.moduleOffers = { byKind: offers(moduleRows(context.plugin), files),
         chosen: picks(settings === undefined ? {} : settings) };
@@ -272,5 +315,10 @@ module.exports = (lib) => {
     return `module ${cut(module, 40)} offers another ${kind} command`;
   }
 
-  return { offeredCommands, lineText, moduleSource };
+  return {
+    offeredCommands, lineText, moduleSource, checkoutFiles, sharedFile, placeholders, testsRule,
+    testFiles, COMMAND_COLUMNS,
+    // rowNumbers returns list, the numbers of rows, in words: "1 and 2", or "1, 2, and 3".
+    rowNumbers: (list) => names(list.map(String), 'and'),
+  };
 };

@@ -8,12 +8,15 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { FORMATS } = require('./result-readers.cjs');
 const { SCHEMAS } = require('./template.cjs');
 
 module.exports = (lib) => {
   const {
     Missing, cut, headings, isObject, isRow, parseJson, quote, readFile, same, sections, table,
     topSections, lines, lacks, sentenceParts, short: brief, schema, moduleSource,
+    COMMAND_COLUMNS, checkoutFiles, placeholders, plainLine, rowNumbers, sharedFile,
+    testFiles, testsRule,
   } = lib;
 
   // A full commit id, as qory's branch format has it: 40 or 64 lower-case hexadecimal digits.
@@ -135,8 +138,12 @@ module.exports = (lib) => {
     }
     const wanted = tables.filter((one) => same(one.header, columns));
     if (!wanted.length) {
-      run.find(`Put a table with the columns ${columns.join(', ')} in ## ${part.title} of ` +
-        `${file}.`);
+      // The names of the columns go to the second line when the first would pass 100
+      // characters.
+      const whole = `Put a table with the columns ${columns.join(', ')} in ## ${part.title} ` +
+        `of ${file}.`;
+      run.find(whole.length <= 100 ? whole : `Put a table with these ${columns.length} ` +
+        `columns in ## ${part.title} of ${file}.\nThe columns are ${columns.join(', ')}.`);
       return null;
     }
     for (const other of tables.filter((one) => !wanted.includes(one))) {
@@ -162,7 +169,8 @@ module.exports = (lib) => {
     : `\nThe whole value is ${short(value, 80)}.`);
 
   // commandsTable checks the table of ## Commands in part, a section of file, whose columns
-  // are Kind, Command, Result file and Source. Each row has a kind of kinds once, and a
+  // are Kind, Command, Test files, Result file, Result format and Source. Each row has a kind
+  // of kinds once, and the kind targeted may have a row per test tool. A row has a
   // Command that is none with the reason in Source, or a Source of one of the forms: three
   // in a proposal and, with steps, four in a build plan. The kind full has a command, as qory
   // starts the suite from it: a Command of none or an empty Command gets the finding noSuite,
@@ -171,22 +179,36 @@ module.exports = (lib) => {
   // d-<N>; without steps that form is no form. It returns { given, seen }: the kinds whose
   // Command is not none, and the kinds with a row, or null after the finding of a missing
   // table. A Source of the form "module: <name>" names a module that offers the command, as
-  // moduleSource of lib/check-commands.cjs reads it.
+  // moduleSource of lib/check-commands.cjs reads it. A row with a command has Test files, a
+  // Result format and placeholders as cells of lib/check-commands.cjs reads them. In a check
+  // with a checkout, no tracked file matches the Test files of two rows of one kind.
   function commandsTable(run, part, { file, kinds, required, noSuite, steps }) {
-    const found = sectionTable(run, file, part, ['Kind', 'Command', 'Result file', 'Source']);
+    const found = sectionTable(run, file, part, COMMAND_COLUMNS);
     if (!found) return null;
     run.did('commands');
     const plain = (cell) => cell.replace(/`/g, '').trim();
     const seen = new Set();
     const given = new Set();
-    for (const [kind = '', command = '', , source = ''] of found.rows) {
+    // The rows with Test files of each kind that takes several rows: { number, globs }.
+    const tested = new Map();
+    for (const [at, cells] of found.rows.entries()) {
+      const [kind = '', command = '', tests = '', result = '', format = '', source = ''] = cells;
       const name = plain(kind);
+      if (name === 'locked' && !kinds.includes(name)) {
+        run.find(`Remove the locked row from ## Commands of ${file}: the targeted rows ` +
+          'replace it.\nEach locked check runs with the command of the targeted row of its ' +
+          'path.');
+        continue;
+      }
       if (!kinds.includes(name)) {
         run.find(`Set the kind ${shown(name, 24)} in ## Commands of ${file} to one of the ` +
           `${kinds.length} kinds.\nThe kinds are ${kinds.join(', ')}.${full(name, 24)}`);
         continue;
       }
-      if (seen.has(name)) run.find(`Give the kind ${name} one row in ## Commands of ${file}.`);
+      const several = testsRule(name) === 'needed';
+      if (seen.has(name) && !several) {
+        run.find(`Give the kind ${name} one row in ## Commands of ${file}.`);
+      }
       seen.add(name);
       if (name === 'full' && ['none', ''].includes(plain(command))) {
         run.find(noSuite);
@@ -197,6 +219,12 @@ module.exports = (lib) => {
         continue;
       }
       given.add(name);
+      const globs = rowCells(run, file, name, { command: plain(command), tests,
+        result: plain(result), format: plain(format) });
+      if (several && globs) {
+        if (!tested.has(name)) tested.set(name, []);
+        tested.get(name).push({ number: at + 1, globs });
+      }
       const step = steps && /^plan: `?(d-[1-9][0-9]*)`?$/.exec(source);
       if (step) {
         if (!steps.has(step[1])) {
@@ -227,7 +255,55 @@ module.exports = (lib) => {
       run.find(`Add the kind ${kind} to ## Commands of ${file}.` + (kind === 'full' ? '' :
         '\nWith no command, write none in Command and the reason in Source.'));
     }
+    // shortcut: a push check has no checkout, so no file is compared there; replace it when
+    // qory gives the push check the list of files.
+    const files = [...tested.values()].some((rows) => rows.length > 1)
+      ? checkoutFiles(run.context) : null;
+    for (const [kind, rows] of files ? tested : []) {
+      const both = sharedFile(rows.map((row) => row.globs), files);
+      if (both) {
+        run.find(`Change the Test files of the ${kind} rows in ${file} so that no file ` +
+          `matches two rows.\n${brief(plainLine(both.path), 80)} matches the Test files of ` +
+          `rows ${rowNumbers(both.at.map((place) => rows[place].number))}.`);
+      }
+    }
     return { given, seen };
+  }
+
+  // rowCells finds, in the row of kind name of ## Commands of file, a Test files cell, a Result
+  // format or a placeholder that the kind does not take. It returns the globs of Test files,
+  // or null.
+  function rowCells(run, file, name, { command, tests, result, format }) {
+    const rule = testsRule(name);
+    const globs = testFiles(tests);
+    if (rule === 'none' && globs !== null) {
+      run.find(`Write none in the Test files of ${name} in ${file}: only targeted and full ` +
+        'have test files.');
+    } else if (rule === 'needed' && !globs) {
+      run.find(`Write the Test files of ${name} in ${file} as globs in backticks, such as ` +
+        `\`**/*.test.ts\`.\nThe cell is ${brief(tests.trim() || 'empty', 80)}.`);
+    } else if (globs === undefined) {
+      run.find(`Write the Test files of ${name} in ${file} as globs in backticks, or as ` +
+        `none.\nA glob is such as \`**/*.test.ts\`. The cell is ${brief(tests.trim(), 80)}.`);
+    }
+    const none = ['none', ''].includes(result);
+    if (!none && !FORMATS.includes(format)) {
+      run.find(`Set the Result format of ${name} in ${file} to a format that the harness ` +
+        `reads: ${FORMATS.join(', ')}.\nThe harness has no reader for ` +
+        `${brief(format || 'an empty cell', 40)}.`);
+    } else if (none && !['none', ''].includes(format)) {
+      run.find(`Write none in the Result format of ${name} in ${file}: the row has no Result ` +
+        'file.');
+    }
+    const count = placeholders(command).length;
+    if (rule === 'needed' && count > 1) {
+      run.find(`Write {path} or {folder} at most once in the ${name} command of ${file}.\n` +
+        `The command has ${count} of them.`);
+    } else if (rule !== 'needed' && count) {
+      run.find(`Remove {path} and {folder} from the ${name} command of ${file}: only targeted ` +
+        'takes paths.');
+    }
+    return globs || null;
   }
 
   // commitLine returns the commit of the line "Commit: <id>" in a section, or null.

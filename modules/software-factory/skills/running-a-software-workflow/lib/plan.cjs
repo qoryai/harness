@@ -17,8 +17,8 @@ const path = require('node:path');
 
 module.exports = (lib) => {
   const {
-    Context, Missing, artifactFolder, brief, isObject, isRow, lines, quote, readFile, sections,
-    table,
+    COMMAND_COLUMNS, Context, Missing, artifactFolder, brief, globs, isObject, isRow, lines,
+    placeholders, plainLine, quote, readFile, rowNumbers, sections, table, testFiles,
   } = lib;
 
   const FILE = 'build-plan.md';
@@ -151,18 +151,60 @@ module.exports = (lib) => {
     return { number, text: text.replace(/\r\n?/g, '\n') };
   }
 
-  // commandsOf returns each command by its kind, { command, resultFile, source }, with null for
-  // none, of the rows of the table ## Commands of text.
+  // commandsOf returns the rows of the table ## Commands of text by their kind, each kind a
+  // list in the order of the table. A row is { row, command, tests, resultFile, format,
+  // source }: row is its number in the table, from 1, tests is the list of the globs of Test
+  // files, and none is null.
   function commandsOf(text, lack) {
     const commands = {};
-    for (const row of sectionRows(text, 'Commands',
-      ['Kind', 'Command', 'Result file', 'Source'], lack)) {
+    sectionRows(text, 'Commands', COMMAND_COLUMNS, lack).forEach((row, at) => {
       const none = (cell) => (['none', ''].includes(plainCell(cell)) ? null : plainCell(cell));
-      commands[plainCell(row.Kind)] = {
-        command: none(row.Command), resultFile: none(row['Result file']), source: row.Source.trim(),
-      };
-    }
+      const kind = plainCell(row.Kind);
+      if (!Object.hasOwn(commands, kind)) commands[kind] = [];
+      commands[kind].push({
+        row: at + 1, command: none(row.Command), tests: testFiles(row['Test files']) || null,
+        resultFile: none(row['Result file']), format: none(row['Result format']),
+        source: row.Source.trim(),
+      });
+    });
     return commands;
+  }
+
+  // oneRow returns the first row of kind in commands, as commandsOf returns them, or
+  // undefined. A kind other than targeted has one row.
+  // shortcut: a caller that runs or locks targeted takes its first row only; replace each such
+  // call with rowsFor when the runs and the lock pick the row of a path.
+  const oneRow = (commands, kind) => (commands[kind] || [])[0];
+
+  // rowsFor returns { row, values } for each targeted row of plan, as readPlan returns it,
+  // that matches a path of entries, in the order of the table. An entry is { repository, path
+  // }, with path relative to the folder of its repository, and repository is not read: give
+  // the entries of one repository in one call. values is the paths of the row, or their
+  // folders without repeats when the command of the row has {folder}. A path that no row or
+  // two rows match exits 3.
+  function rowsFor(plan, entries) {
+    const rows = plan.commands.targeted || [];
+    const compiled = rows.map((row) => globs.compileGlobs(row.tests || []));
+    const values = rows.map(() => []);
+    for (const entry of entries) {
+      const at = rows.flatMap((row, place) => (globs.matchesAny(compiled[place], entry.path)
+        ? [place] : []));
+      const shown = brief(plainLine(entry.path), 80);
+      if (!at.length) {
+        throw new Missing('Give run targeted paths that the Test files of a targeted row ' +
+          `match.\n${shown} matches no targeted row of build-plan version ${plan.version}.`);
+      }
+      if (at.length > 1) {
+        throw new Missing('Change the Test files of the targeted rows in the build plan so ' +
+          `that one matches each path.\n${shown} matches rows ` +
+          `${rowNumbers(at.map((place) => rows[place].row))}.`);
+      }
+      const folder = placeholders(rows[at[0]].command || '').includes('{folder}');
+      const value = folder ? path.posix.dirname(entry.path) : entry.path;
+      if (!values[at[0]].includes(value)) values[at[0]].push(value);
+    }
+    return rows.map((row, place) => ({ row, values: values[place] }))
+      .filter((one) => one.values.length);
   }
 
   // FAST_TRACK is the id of the fast track in the member track of inputs.json, as Qory Apiary
@@ -197,9 +239,8 @@ module.exports = (lib) => {
   // for none, and badHost is the value of that line when it has a URL whose host breaks
   // HOST, or null;
   // each deliverable { id, change, criteria, check, files, problem }, where criteria has the
-  // ids of the Criteria cell and check the Check cell without backticks, and each command by
-  // its kind,
-  // { command, resultFile, source }, with null for none. With none set, and a folder that
+  // ids of the Criteria cell and check the Check cell without backticks, and the rows of
+  // each kind of command, as commandsOf returns them. With none set, and a folder that
   // --artifacts or qory.start_artifacts gives (io.pinned), an index.json that lists no
   // version of build-plan gives { none: true }, a plan with no deliverable: the session
   // started with no build plan, so every changed path is outside it.
@@ -315,7 +356,7 @@ module.exports = (lib) => {
   // changesOf returns the changed paths of work, a git.checkout, that count as a change: an
   // untracked result file of the plan is output of a check, not a change.
   function changesOf(work, plan) {
-    const results = new Set(Object.values(plan.commands).flatMap((row) => {
+    const results = new Set(Object.values(plan.commands).flat().flatMap((row) => {
       if (!row.resultFile) return [];
       return [path.isAbsolute(row.resultFile) ? path.relative(work.top, row.resultFile)
         : path.normalize(row.resultFile)];
@@ -325,6 +366,6 @@ module.exports = (lib) => {
 
   return {
     filesCell, covers, plainCell, isPath, appAddress, readPlan, writeScope, changesOf, STEP,
-    sectionRows, approvedTrack, commandsOf,
+    sectionRows, approvedTrack, commandsOf, oneRow, rowsFor,
   };
 };

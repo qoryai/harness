@@ -337,7 +337,7 @@ test('planning-builds states the form of the Criteria cell, the Files rule and t
   assert.match(text, /never write an\s+id alone, such as `AC-1` or `ac-1`/);
   assert.match(text, /each Check path of a test file is also in the Files of the same row/);
   assert.match(text, /line `App address: <url>`/);
-  assert.match(text, /The Commands table keeps\s+its four columns/);
+  assert.match(text, /The Commands table keeps\s+its six columns/);
   assert.match(text, /at most 7 deliverables/);
   // The reviewer's skill makes the App address line a finding, in step 7 of its review.
   assert.match(skill('checking-build-plans'),
@@ -381,14 +381,13 @@ const CHANGES = [
 
 const COMMANDS = `## Commands
 
-| Kind | Command | Result file | Source |
-|---|---|---|---|
-| targeted | \`npm test --\` | \`reports/junit.xml\` | repository: \`package.json\` |
-| lint | none | none | The repository has no linter. |
-| types | none | none | The repository has no type check. |
-| build | none | none | \`package.json\` has no build script. |
-| full | \`npm test\` | \`reports/junit.xml\` | found: \`package.json:7\` |
-| locked | \`npm test -- tests/acceptance\` | \`reports/junit.xml\` | repository: \`package.json\` |
+| Kind | Command | Test files | Result file | Result format | Source |
+|---|---|---|---|---|---|
+| targeted | \`npm test --\` | \`**\` | \`reports/junit.xml\` | junit | repository: \`package.json\` |
+| lint | none | none | none | none | The repository has no linter. |
+| types | none | none | none | none | The repository has no type check. |
+| build | none | none | none | none | \`package.json\` has no build script. |
+| full | \`npm test\` | none | \`reports/junit.xml\` | junit | found: \`package.json:7\` |
 `;
 
 // planOf returns a build plan of count deliverables, each with its test file in its Files. A
@@ -1243,8 +1242,9 @@ test('the example plan of planning-builds passes the check of build-plan, with i
   // The Summary has the line of the address, outside a code block, with an http address.
   assert.match(EXAMPLE, /\n\nApp address: `https?:\/\/[^\s`]+`\n/);
   assert.match(EXAMPLE, /\n\| serve \| `[^`]+` \| none \| /);
-  // The Commands table keeps its four columns.
-  assert.match(EXAMPLE, /\| Kind \| Command \| Result file \| Source \|\n\|---\|---\|---\|---\|\n/);
+  // The Commands table keeps its six columns.
+  assert.ok(EXAMPLE.includes('| Kind | Command | Test files | Result file | Result format | ' +
+    'Source |\n|---|---|---|---|---|---|\n'));
   // Each Criteria cell is the id and the quoted first sentence, never a bare id.
   const rows = EXAMPLE.split('\n').filter((line) => /^\| d-\d+ /.test(line));
   assert.equal(rows.length, 3);
