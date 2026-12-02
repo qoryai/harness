@@ -360,8 +360,8 @@ thirty-two agents and the settings for a run of those workflows:
   escalate` and one question to a member about the criteria of the first 7 changes and of
   the others.
 - `planning-builds`: load it before you draft a build plan. The skill contains the three
-  sections, the form of each cell, the Files rule for check files, the address of the app
-  and an example plan.
+  sections, the form of each cell, the Files rule for check files, the address of the app,
+  a change to the build plan in `implement-changes` and an example plan.
 - `checking-build-plans`: load it before you write or review a build plan. The skill
   contains the steps of a review and the check list.
 - `judging-findings`: load it before you review a change to software, with
@@ -405,8 +405,9 @@ thirty-two agents and the settings for a run of those workflows:
   from the agent's `.toml` or `config.toml`, else `unknown`; after a third red attempt,
   `step end failed` records it and the session ends with no point, or, when it ran no
   `step end done`, with one `run_again` point and `escalate`. A writer's line
-  `Blocked: needs a change to the build plan: <the change>` ends the session with one
-  `answer` point. Before the steps, the session withdraws the demo
+  `Blocked: needs a change to the build plan: <the change>` starts `build-planner` and
+  `plan-reviewer`, and the session pushes the changed plan for the next round; a fix of a
+  `non-blocking` finding changes no plan, and the finding stays open. Before the steps, the session withdraws the demo
   script of each removed demo scenario. After the last step, and after a step that fails, it
   starts `submission-writer` and runs `checks.cjs report-build`, which writes
   `build-report.md` and the outbox file `pull-request.json`, then checks and pushes

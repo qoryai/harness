@@ -1962,6 +1962,35 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `implement-changes` changes the build plan when a step needs it. Before, a writer's line
+  `Blocked: needs a change to the build plan: <the change>` ended the session with a
+  question to a member. Now the session runs `step begin plan implement-changes`, starts
+  `build-planner` with that line and the writer's report, checks the plan with `check
+  build-plan --inputs` and `screens --plan`, starts `plan-reviewer` at most 3 times, pushes
+  `build-plan` and ends with "The run added to the build plan what <the step> needs, so the
+  next round can build it." `review-changes` runs next, and the next round builds the step
+  from the changed plan; this session keeps the scope of the plan of its start. With no
+  push, or after 3 changes to the plan in a run, it ends with "The run could not change the
+  build plan for <the step>, so <the step> is not built." A fix of a `non-blocking` finding
+  changes no plan: the finding stays open, the session goes on with the next step, and the
+  end line adds "<f> non-blocking findings stay open, because their fix needs a change to
+  the build plan."
+- The push check of `build-plan` lets a session of `implement-changes` push a plan, and
+  compares it with the version before it: the plan may add a path to the Files of a row
+  that the build ledger does not list as built, and add rows after the last. A changed
+  `## Commands` or `App address:` line, a changed row that the ledger lists as built, and a
+  missing, moved or changed row, or a path taken out of its Files, are stopped. So is a
+  first plan of `implement-changes`. `check build-plan --inputs` makes the same compare. The
+  push check reads `build-ledger` for the built rows.
+- A row of a step `fix:f<N>` in the build ledger has `severity`, `blocking` or
+  `non-blocking`, from the `open-findings.json` beside the input file. `built` and the
+  ledger check of `review-changes` leave out a failed non-blocking fix whose report needs a
+  change to the build plan.
+- The sections "More than 7 deliverables" and "More than a member allowed" move unchanged
+  from `workflow-plan-the-build` to `running-a-software-workflow`, which
+  `implement-changes` loads too. `planning-builds` has the section "A change to the build
+  plan", and `checking-build-plans` reads a plan change against the writer's report.
+
 - Build's stage in the `process.yaml` of `software-factory` lists `feedback` as an optional
   output, beside `demo-script`. Build's approval then covers the newest version of
   `feedback` that `triage-review` pushed in the stage, and members see Feedback among
