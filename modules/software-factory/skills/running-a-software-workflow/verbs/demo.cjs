@@ -49,19 +49,18 @@ const SKILL = 'scripting-demos';
 const USAGE = 'Give demo check, or demo write or demo run with a scenario id.';
 
 module.exports = (lib) => {
-  const { Context, DEMO_FOLDER: FOLDER, MAX_BYTES, MOST_ROWS, Missing, approved, artifactFolder,
-    boundedText, cut, doneRows, draftScript, evidenceOf, isObject, newestNamed, plural,
-    readLedger, schema, scenarios, scriptFindings, sha256, short, stepRows, within,
+  const { Context, DEMO_FOLDER: FOLDER, MAX_BYTES, MOST_ROWS, Missing, acceptedScenarios,
+    artifactFolder, boundedText, cut, doneRows, draftScript, evidenceOf, isObject, newestNamed,
+    plural, readLedger, schema, scenarios, scriptFindings, sha256, short, stepRows, within,
     writeJson } = lib;
   const checks = require('../lib/preflight.cjs')(lib);
 
-  // readScenarios returns { root, number, live } of the approved demo scenarios in the
-  // artifact folder: the version number and each scenario that is not removed, or null for
-  // number and [] when no version exists.
+  // readScenarios returns { root, number, live } of the demo scenarios that a person accepted,
+  // as acceptedScenarios reads them: the version number and each scenario that is not removed,
+  // or null for number and [] when no version exists.
   function readScenarios(io) {
     const root = artifactFolder(io);
-    const version = approved(new Context(root, 'check', io.home), 'demo-scenarios',
-      'demo-scenarios.md');
+    const version = acceptedScenarios(io);
     if (!version) return { root, number: null, live: [] };
     const live = scenarios(version.text).filter((one) => one.id && !one.removed);
     return { root, number: version.number, live };

@@ -1979,6 +1979,19 @@ test('build-plan: another table before the table that the check reads', () => {
   }
 });
 
+// NO_SCENARIO is the finding of the check of the script of scenario-<n> when the demo scenarios
+// that the check reads have no such scenario.
+const NO_SCENARIO = (n) => `Write scenario-${n}.json for a scenario of the approved demo ` +
+  `scenarios.\nscenario-${n} is not one of them, or it is removed.`;
+
+// approveScenarios sets the approved version of the demo scenarios of root to the id.
+function approveScenarios(root, id = 'av_demo1') {
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'demo-scenarios').approved_version = id;
+  });
+  return root;
+}
+
 test('build-plan, verification and demo-script read the approved version', () => {
   // Version 2 of the criteria, which a run stored, adds ac-5; index.json approves version 1 or
   // version 2.
@@ -2023,9 +2036,167 @@ test('build-plan, verification and demo-script read the approved version', () =>
     return folder;
   };
   const title = /^Set \/title of scenario-1.json to the title of scenario-1\. That title is "Read the hours"\./;
+  // A check in a session reads the approved version 1, not the run's newer version 2, and
+  // with no approved version it reads none. The push store has only version 2.
   passes(check(scenarios(true), 'demo-script', scriptFile(SCRIPT_DOC)), 'demo-script');
-  fails(check(scenarios(false), 'demo-script', scriptFile(SCRIPT_DOC)), title);
+  exactly(check(scenarios(false), 'demo-script', scriptFile(SCRIPT_DOC)), NO_SCENARIO(1));
   fails(push(scenarios(true), 'demo-script', scriptFile(SCRIPT_DOC)), title);
+});
+
+test('the push check of demo-script reads the newest scenarios, counted or not', () => {
+  // Version 2 of the demo scenarios is approved. Version 3 is linked to a note about a scenario
+  // alone, with no criteria version. The session writes each script from version 2, and the
+  // push store has only version 3.
+  const scenarios = fs.readFileSync(path.join(TESTDATA, 'demo-scenarios.md'), 'utf8')
+    .replaceAll('Evidence: pictures', 'Evidence: film');
+  const root = (third) => {
+    const folder = fixture();
+    listed(folder, 'demo-scenarios', 2, 'av_demo2');
+    version(folder, 'demo-scenarios', 'main', 2, 'demo-scenarios.md', scenarios);
+    listed(folder, 'demo-scenarios', 3, 'av_demo3', { decision: 'es_3', decision_at: LATER });
+    version(folder, 'demo-scenarios', 'main', 3, 'demo-scenarios.md', third);
+    indexed(folder, (index) => {
+      index.artifacts.find((one) => one.type === 'demo-scenarios').approved_version = 'av_demo2';
+    });
+    return folder;
+  };
+  const second = { ...SCRIPT_DOC, scenario: 'scenario-2', title: 'Read the closed day',
+    steps: [{ step: 1, title: 'Open the saved reply for delayed orders.',
+      expected: 'The reply states that support is closed on 25 December.',
+      actions: [{ do: 'click', target: 'text=Delayed order' }] }] };
+  // Version 3 only adds a scenario: each script of version 2 passes.
+  const added = () => root(`${scenarios}\n${scenarios.slice(scenarios.indexOf('### scenario-2:'))
+    .replace('scenario-2: Read the closed day', 'scenario-3: Read the closed day again')}`);
+  passes(push(added(), 'demo-script', scriptFile(SCRIPT_DOC)), 'demo-script');
+  passes(push(added(), 'demo-script', scriptFile(second, 'scenario-2.json')), 'demo-script');
+  // Version 3 changes scenario-1: the script of scenario-2 passes, and the script of
+  // scenario-1, made from version 2, gets the finding of the changed title.
+  const changed = () => root(scenarios.replace('scenario-1: Read the new hours',
+    'scenario-1: Read the hours'));
+  passes(push(changed(), 'demo-script', scriptFile(second, 'scenario-2.json')), 'demo-script');
+  fails(push(changed(), 'demo-script', scriptFile(SCRIPT_DOC)),
+    /^Set \/title of scenario-1.json to the title of scenario-1\. That title is "Read the hours"/);
+});
+
+// THIRD is the script of scenario-3, the scenario that addedScenario adds.
+const THIRD = { ...SCRIPT_DOC, scenario: 'scenario-3', title: 'Read the closed day again',
+  steps: [{ step: 1, title: 'Open the saved reply for delayed orders.',
+    expected: 'The reply states that support is closed on 25 December.',
+    actions: [{ do: 'click', target: 'text=Delayed order' }] }] };
+
+// addedScenario adds version 2 of the demo scenarios to root, which adds scenario-3 to the
+// approved version 1, listed in index.json with fields.
+function addedScenario(root, fields = {}) {
+  const first = fs.readFileSync(path.join(TESTDATA, 'demo-scenarios.md'), 'utf8')
+    .replaceAll('Evidence: pictures', 'Evidence: film');
+  listed(root, 'demo-scenarios', 2, 'av_demo2', { at: LATEST, ...fields });
+  version(root, 'demo-scenarios', 'main', 2, 'demo-scenarios.md',
+    `${first}\n${first.slice(first.indexOf('### scenario-2:'))
+      .replace('scenario-2: Read the closed day', 'scenario-3: Read the closed day again')}`);
+  return approveScenarios(root);
+}
+
+// thirdScript runs the check of a session on the script of scenario-3 in root.
+const thirdScript = (root) => check(root, 'demo-script', scriptFile(THIRD, 'scenario-3.json'));
+
+const LINK = () => ({ decision: 'an_1', decision_at: LATEST });
+
+test('demo-script: a scenarios version counts by the answer of a criteria version', () => {
+  // Criteria version 2 is linked to the answer an_1, and its link passes. Scenarios version 2
+  // has the same `decision`, so the check of a session reads it.
+  passes(thirdScript(addedScenario(answerStore('an_1'), LINK())), 'demo-script');
+  passes(thirdScript(addedScenario(answerStore('an_1', { locked2: true }), LINK())),
+    'demo-script');
+  // The scripts of the approved scenarios still pass beside it.
+  passes(check(addedScenario(answerStore('an_1'), LINK()), 'demo-script',
+    scriptFile(SCRIPT_DOC)), 'demo-script');
+});
+
+test('demo-script: a scenarios version that no person accepted gets no script', () => {
+  // Build proposed the scenario before any person answered: version 2 has no link.
+  exactly(thirdScript(addedScenario(fixture())), NO_SCENARIO(3));
+  exactly(thirdScript(addedScenario(answerStore('an_1'))), NO_SCENARIO(3));
+  // The approved version 1 is still read: its scenarios keep their scripts.
+  passes(check(addedScenario(fixture()), 'demo-script', scriptFile(SCRIPT_DOC)), 'demo-script');
+  // A link to a person's note that no criteria version has counts for nothing.
+  exactly(thirdScript(addedScenario(answerStore('an_1'),
+    { decision: 'es_3', decision_at: LATEST })), NO_SCENARIO(3));
+  exactly(thirdScript(addedScenario(answerStore('an_1'),
+    { decision: 'an_2', decision_at: LATEST })), NO_SCENARIO(3));
+  // A link with no time of the note is no link.
+  exactly(thirdScript(addedScenario(answerStore('an_1'), { decision: 'an_1' })),
+    NO_SCENARIO(3));
+  // The `decision` is of no kind of a person's note: the link of the criteria does not pass.
+  exactly(thirdScript(addedScenario(answerStore('xx_1'),
+    { decision: 'xx_1', decision_at: LATEST })), NO_SCENARIO(3));
+  // The note is older than the lock before the criteria version.
+  const older = answerStore('an_1');
+  indexed(older, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').versions
+      .find((one) => one.number === 2).decision_at = EARLIER;
+  });
+  exactly(thirdScript(addedScenario(older, { decision: 'an_1', decision_at: EARLIER })),
+    NO_SCENARIO(3));
+  // No question about the changed criterion has an answer.
+  exactly(thirdScript(addedScenario(answerStore('an_1', { question: false }), LINK())),
+    NO_SCENARIO(3));
+  // A version that a person stored, and no gate approved, does not count.
+  exactly(thirdScript(addedScenario(fixture(), { writer: PERSON })), NO_SCENARIO(3));
+  // The criteria version of the answer is one of a cancelled run.
+  const cancelled = answerStore('an_1');
+  indexed(cancelled, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').versions
+      .find((one) => one.number === 2).cancelled = true;
+  });
+  exactly(thirdScript(addedScenario(cancelled, LINK())), NO_SCENARIO(3));
+});
+
+test('demo-script: a check in a session that lacks a version exits 3 with the pull', () => {
+  const pull = (result, line, cause) => {
+    assert.equal(result.status, 3, result.out);
+    assert.deepEqual(result.lines.slice(0, 2), [line, `  ${cause}`], result.out);
+  };
+  // The store lacks the lock before the criteria version, or the questions, which the
+  // question rule reads: the link is not read, and the version does not count.
+  const noLock = addedScenario(answerStore('an_1'), LINK());
+  fs.rmSync(path.join(noLock, 'acceptance-lock'), { recursive: true });
+  pull(thirdScript(noLock), 'Run `qory artifact pull acceptance-lock --version 1`, then ' +
+    'check again.', 'Without it, the answer that demo-scenarios version 2 is linked to ' +
+    'cannot be read.');
+  const noQuestions = addedScenario(answerStore('an_1'), LINK());
+  fs.rmSync(path.join(noQuestions, 'questions'), { recursive: true });
+  pull(thirdScript(noQuestions), 'Run `qory artifact pull questions`, then check again.',
+    'Without it, the answer that demo-scenarios version 2 is linked to cannot be read.');
+  // The store lacks the approved version 1, and the newer version 2 does not count: the check
+  // reads neither the newest version nor none.
+  const noApproved = addedScenario(fixture());
+  fs.rmSync(path.join(noApproved, 'demo-scenarios', 'main', 'v1'), { recursive: true });
+  pull(check(noApproved, 'demo-script', scriptFile(SCRIPT_DOC)),
+    'Run `qory artifact pull demo-scenarios --version 1`, then check again.',
+    'The store lacks demo-scenarios version 1, the newest version that a person accepted.');
+});
+
+test('demo-script: a link counts whatever the question and the option of the answer', () => {
+  // Two cases that the link reader of the criteria does not tell apart, kept as they are:
+  // the question rule covers only a criterion that the version changes or removes, and the
+  // option that the member picked is not read.
+  const root = (answer, about) => {
+    const folder = answerStore('an_1', { question: false });
+    version(folder, 'acceptance-criteria', 'main', 2, 'acceptance-criteria.json',
+      criteriaDoc((list) => list.push({ id: 'ac-5',
+        text: 'The corrected reply contains the order number.', check: 'Tests' })));
+    version(folder, 'questions', 'main', 1, 'questions.json', { questions: [{ id: 'q-1',
+      question: 'Which change?', about, state: 'answered',
+      answer: { option: answer, by: PERSON, at: LATEST } }] });
+    listed(folder, 'questions', 1, 'av_q1', { at: LATEST });
+    return addedScenario(folder, LINK());
+  };
+  // The answer is to a question about another criterion, and the version only adds one.
+  passes(thirdScript(root('A', { type: 'acceptance-criteria', name: 'main', item: 'ac-1' })),
+    'demo-script');
+  // The answer picked the option that keeps the screen as it is.
+  passes(thirdScript(root('Keep the screen as it is', { type: 'acceptance-criteria',
+    name: 'main' })), 'demo-script');
 });
 
 // ---- build-report -------------------------------------------------------------------------
@@ -3102,7 +3273,8 @@ const scriptFile = (doc, name = 'scenario-1.json') => [name, doc];
 
 test('demo-script: the valid sample and the script of scenario-1 pass check and push', () => {
   passes(push(fixture(), 'demo-script', scriptFile(SCRIPT_DOC)), 'demo-script');
-  passes(check(fixture(), 'demo-script', scriptFile(SCRIPT_DOC)), 'demo-script');
+  passes(check(approveScenarios(fixture()), 'demo-script', scriptFile(SCRIPT_DOC)),
+    'demo-script');
 });
 
 test('demo-script: one file named after its scenario', () => {

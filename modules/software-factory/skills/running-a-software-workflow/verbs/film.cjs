@@ -199,8 +199,8 @@ const pictureTimes = (cues) => cues.map((cue) => ({ start: cue.start,
   reached: Math.max(cue.end - 1000 / FRAMES_PER_SECOND, cue.start) }));
 
 module.exports = (lib) => {
-  const { Context, MAX_BYTES, Missing, approved, artifactFolder, boundedText, cut, isObject,
-    newestNamed, parseJson, plural, scenarios, schema, short, within, writeJson } = lib;
+  const { Context, MAX_BYTES, Missing, acceptedScenarios, artifactFolder, boundedText, cut,
+    isObject, newestNamed, parseJson, plural, scenarios, schema, short, within, writeJson } = lib;
   const checks = require('../lib/preflight.cjs')(lib);
 
   // options returns { inputs, artifacts, rest } of the arguments, each undefined when it is not
@@ -669,10 +669,10 @@ module.exports = (lib) => {
     return 0;
   }
 
-  // liveScenarios returns the ids of the scenarios of the approved demo scenarios that are not
-  // removed, or null when the artifact folder has no approved version.
-  function liveScenarios(context) {
-    const version = approved(context, 'demo-scenarios', 'demo-scenarios.md');
+  // liveScenarios returns the ids of the scenarios that are not removed in the demo scenarios
+  // that a person accepted, as acceptedScenarios reads them, or null with no such version.
+  function liveScenarios(io) {
+    const version = acceptedScenarios(io);
     return version ? scenarios(version.text).filter((one) => one.id && !one.removed)
       .map((one) => one.id) : null;
   }
@@ -697,8 +697,9 @@ module.exports = (lib) => {
     if (!head) {
       throw new Missing('Run the verb in the checkout of the work.\ngit has no HEAD there.');
     }
+    // The scenarios are read first: in a run, their pulls write index.json again.
+    const live = liveScenarios(io);
     const context = new Context(root, 'check', io.home);
-    const live = liveScenarios(context);
     if (!live) {
       throw new Missing('Pull the artifacts again.\nThe artifact folder has no approved demo ' +
         'scenarios.');

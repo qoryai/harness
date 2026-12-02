@@ -178,6 +178,42 @@ module.exports = (lib) => {
     }
   }
 
-  return { DEMO_FOLDER: FOLDER, MOST_ROWS, boundedText, doneRows, draftScript, draftScripts,
-    evidenceOf, ledgerOf, scriptFindings, within };
+  // acceptedScenarios returns the number and the text of the demo scenarios that a person
+  // accepted, as approved of lib/build.cjs reads them with accepted, or null for none. demo
+  // and film call it. In a run it pulls what that read needs, each by number, and reads only
+  // the versions that these pulls returned (context.pulled), so a file that an agent wrote in
+  // the artifact folder counts for nothing: the index, what criteriaReads lists for a link (the
+  // questions, the locks and the criteria versions), and then the accepted version. A pull
+  // that fails exits 3. Outside a run, the artifact folder is the store.
+  // shortcut: it pulls on each call, 2 calls of qory or more; replace it when a pull takes a
+  // list of versions.
+  function acceptedScenarios(io) {
+    const type = 'demo-scenarios';
+    const read = (store, pulled) => {
+      const context = new lib.Context(store, 'check', io.home);
+      context.pulled = pulled;
+      return context;
+    };
+    if (!(io.env && io.env.QORY_RUN_ID)) {
+      return lib.approved(read(lib.artifactFolder(io), null), type, `${type}.md`,
+        { accepted: true });
+    }
+    const pulled = new Set();
+    const pull = (kind, number) => {
+      const dir = lib.lockReader.pull(io, kind, number, 'run the verb');
+      if (number !== null) pulled.add(`${kind}/main/${number}`);
+      return dir;
+    };
+    let store = pull(type, null);
+    const reads = lib.criteriaReads(read(store, pulled));
+    if (reads.questions !== null) store = pull('questions', reads.questions);
+    for (const number of reads.locks) store = pull('acceptance-lock', number);
+    for (const number of reads.criteria) store = pull('acceptance-criteria', number);
+    const { number } = lib.acceptedNumber(read(store, pulled), type);
+    if (number !== null) store = pull(type, number);
+    return lib.approved(read(store, pulled), type, `${type}.md`, { accepted: true });
+  }
+
+  return { DEMO_FOLDER: FOLDER, MOST_ROWS, acceptedScenarios, boundedText, doneRows, draftScript,
+    draftScripts, evidenceOf, ledgerOf, scriptFindings, within };
 };

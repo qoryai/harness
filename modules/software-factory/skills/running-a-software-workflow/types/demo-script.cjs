@@ -7,9 +7,13 @@ module.exports = (lib) => {
     scriptFindings, sha256, SCENARIO_JSON } = lib;
 
   // approvedScenario returns the scenario of id in the approved demo scenarios, or null after a
-  // finding.
+  // finding. A check in a session reads only the version that a person accepted, as approved
+  // reads it with accepted. The push check alone reads the newest version when the store lacks
+  // the approved one: its store has only the newest version of each type that it reads, and it
+  // cannot pull. So a push can pass a script of a scenarios version that no person accepted.
   function approvedScenario(run, file, id) {
-    const version = approved(run.context, 'demo-scenarios', 'demo-scenarios.md');
+    const version = approved(run.context, 'demo-scenarios', 'demo-scenarios.md',
+      { accepted: run.context.mode !== 'push' });
     const scenario = version && scenarios(version.text).find((one) => one.id === id);
     if (!scenario || scenario.removed) {
       run.find(`Write ${file} for a scenario of the approved demo scenarios.\n${id} is not one ` +
