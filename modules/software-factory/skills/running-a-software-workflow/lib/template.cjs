@@ -51,4 +51,49 @@ function trackIds(text = fs.readFileSync(PROCESS, 'utf8')) {
   return ids;
 }
 
-module.exports = { SCHEMAS, sizeLimit, trackIds };
+// stageList returns each stage under stages of the process template text, in order, as
+// { name, offers, unless, when, loops }: offers is true for the stage whose gate offers the
+// tracks, unless and when are the track id of that condition of the stage, or null, and loops
+// has the track id of each `when` in its sequence.
+function stageList(text) {
+  const all = text.replace(/\r\n?/g, '\n');
+  const start = all.indexOf('\n  stages:\n');
+  const stages = [];
+  for (const line of start < 0 ? [] : all.slice(start + 1).split('\n').slice(1)) {
+    if (/^ {0,2}\S/.test(line)) break;
+    if (/^ {4}- /.test(line)) {
+      stages.push({ name: null, offers: false, unless: null, when: null, loops: [] });
+    }
+    const stage = stages.at(-1);
+    if (!stage) continue;
+    const name = /^ {6}name: (.+)$/.exec(line);
+    if (name) stage.name = name[1].trim();
+    if (/^ {6}gate: .*\btracks: \[/.test(line)) stage.offers = true;
+    const condition = /^( {6}| {8,})(unless|when): \{track: ([a-z0-9-]+)\}$/.exec(line);
+    if (condition && condition[1].length === 6) stage[condition[2]] = condition[3];
+    if (condition && condition[1].length > 6 && condition[2] === 'when') {
+      stage.loops.push(condition[3]);
+    }
+  }
+  return stages;
+}
+
+// firstStage returns the name of the first stage that a work item on track runs after the
+// gate that offers the tracks, such as Shape for standard, or null with no such stage. text is
+// process.yaml unless a test gives another.
+function firstStage(track, text = fs.readFileSync(PROCESS, 'utf8')) {
+  const stages = stageList(text);
+  const gate = stages.findIndex((stage) => stage.offers);
+  const runs = (stage) => stage.unless !== track && (stage.when === null || stage.when === track);
+  const found = gate < 0 ? null : stages.slice(gate + 1).find(runs);
+  return found ? found.name : null;
+}
+
+// trackStage returns the name of the stage whose sequence has a part only for track, such as
+// Build for fast-track, or null with no such stage.
+function trackStage(track, text = fs.readFileSync(PROCESS, 'utf8')) {
+  const found = stageList(text).find((stage) => stage.loops.includes(track));
+  return found ? found.name : null;
+}
+
+module.exports = { SCHEMAS, firstStage, sizeLimit, trackIds, trackStage };

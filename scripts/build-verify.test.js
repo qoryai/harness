@@ -2469,8 +2469,39 @@ test('build-plan, verification and demo-script read the approved version', () =>
 test('build-report: the sections of the standard track, or of the fast track', () => {
   passes(push(fixture(), 'build-report', ['build-report.md', REPORT_FULL]), 'build-report');
   passes(push(fixture(), 'build-report', ['build-report.md', REPORT_SHORT]), 'build-report');
-  passes(check(fixture(), 'build-report',
-    ['build-report.md', `${REPORT_SHORT}\n${section('Escalation')}`]), 'build-report');
+  // A report of the fast track that went to a member: a title, no opening, and ## Escalation
+  // with the line of what a member can pick, the line on the draft and the reason.
+  const TITLE = '# Build report: not a Fast track change';
+  const CHOOSE = 'Choose one: **Switch to Standard** to start Shape or **Close** to end the ' +
+    'work item, under Build; or **Run another round**, under the note, to make the change on ' +
+    'the Fast track again.';
+  const WHY = '### Why the change is not for the Fast track';
+  const ESCALATED = [`${TITLE}\n`, ...[CHECKS, 'Not run', 'Left out'].map(section),
+    `## Escalation\n\n${CHOOSE}\nThe change touches billing, which is on the list of ` +
+    `sensitive areas.\nThe run sent no draft to the destination.\n\n${WHY}\n\n` +
+    '- "src/billing/total.js" is in the sensitive area "billing".\n'].join('\n');
+  const sent = (md) => check(fixture(), 'build-report', ['build-report.md', md]);
+  passes(sent(ESCALATED), 'build-report');
+  passes(push(fixture(), 'build-report', ['build-report.md', ESCALATED]), 'build-report');
+  // Each finding starts with the fix, and names what the section lacks on its next line.
+  const lacks = (md, cause) => {
+    const result = sent(md);
+    assert.equal(result.status, 1, result.out);
+    assert.ok(result.out.includes('Run report-build --fast --escalate to write ' +
+      `build-report.md again.\n  ${cause}\n`), result.out);
+  };
+  lacks(`${REPORT_SHORT}\n${section('Escalation')}`, `Its first line is not ${TITLE}`);
+  lacks(ESCALATED.replace(TITLE, '# Build report: Fast track'),
+    `Its first line is not ${TITLE}`);
+  // The line names each other track of process.yaml: another name is not that line.
+  lacks(ESCALATED.replace('Switch to Standard', 'Switch to Full'), 'The first line of ' +
+    '## Escalation does not list what a member can pick, with each other track of process.yaml.');
+  lacks(ESCALATED.replace('The run sent no draft to the destination.\n', ''),
+    '## Escalation has no line that starts with The run sent no draft to the destination.');
+  const noWhy = `## Escalation has no heading ${WHY} with a line under it.`;
+  lacks(ESCALATED.replace(`${WHY}\n`, ''), noWhy);
+  lacks(ESCALATED.replace('- "src/billing/total.js" is in the sensitive area "billing".\n', ''),
+    noWhy);
   const swapped = REPORT_FULL.replace('## Steps', '## Counts x').replace('## Counts\n', '## Steps\n')
     .replace('## Counts x', '## Counts');
   fails(push(fixture(), 'build-report', ['build-report.md', swapped]),
@@ -2585,7 +2616,7 @@ test('build-ledger: up to 1 MiB, not the 256 KB of a draft', () => {
 test('build-ledger: each id in the form of its kind', () => {
   // An id of no kind fails the schema.
   for (const id of ['plan:x', 'deliverable:x-1', 'deliverable:d-1#2', 'deliverable:d-1000',
-    'script:d-1', 'script:scenario-1#4']) {
+    'script:d-1', 'script:scenario-1#4', 'revert:1']) {
     const doc = clone(LEDGER);
     Object.assign(doc.steps[0], { id, kind: id.split(':')[0], script_sha256: H });
     fails(push(fixture(), 'build-ledger', ledgerFile(doc)),
@@ -2593,13 +2624,18 @@ test('build-ledger: each id in the form of its kind', () => {
   }
   // An id of another kind than the row's fails the check.
   for (const [id, kind] of [['checks', 'plan'], ['plan', 'checks'], ['deliverable:d-999', 'fix'],
-    ['fix:f1', 'script'], ['script:scenario-1#3', 'small-change']]) {
+    ['fix:f1', 'script'], ['script:scenario-1#3', 'small-change'], ['revert', 'small-change'],
+    ['plan', 'revert']]) {
     const doc = clone(LEDGER);
     Object.assign(doc.steps[0], { id, kind, script_sha256: H });
     fails(push(fixture(), 'build-ledger', ledgerFile(doc)),
       new RegExp(`^Write the id of row 1 of build-ledger.json in the form of its kind ${kind}\\. ` +
         `The id is "${id}"\\. An example of the form is `));
   }
+  // The step that reverts an attempt has the one id of its kind.
+  const reverted = clone(LEDGER);
+  Object.assign(reverted.steps[0], { id: 'revert', kind: 'revert' });
+  passes(push(fixture(), 'build-ledger', ledgerFile(reverted)), 'build-ledger');
 });
 
 test('build-ledger: the passes of an id count 1, 2, 3, never twice', () => {

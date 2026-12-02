@@ -3321,12 +3321,19 @@ find:
   escalated; text before the first `##` heading of the standard track; a heading of the
   fast track's first section that does not start with "Checks that the change is " and
   some text. The fast track has its opening before the first heading, and the check
-  compares neither the opening nor the rows of its sections with anything. In a session
+  compares neither the opening nor the rows of its sections with anything. In a report
+  with `## Escalation`, the check finds a first line other than `# Build report: not a
+  Fast track change`, a first line of the section other than the line of what a member can
+  pick, a section with no line that starts with "The run sent no draft to the
+  destination.", and a section without `### Why the change is not for the Fast track` and
+  a line under it. The lines have the ids of the tracks of `process.yaml` as names, as
+  `trackName` builds them, such as "Fast track" from `fast-track`, and the names of its
+  stages. The check compares neither the point nor the lines under the heading. In a session
   with the build ledger, the check renders each section of the standard track from the
   records again, as `report-build` lists, and `none` is a valid body of `## Left out`;
 - `build-ledger`: a file other than one line of compact JSON, the text that
   `JSON.stringify` writes for its value, with at most one newline at its end; an id outside
-  `plan`, `checks`, `small-change`, `deliverable:d-<N>`, `fix:<id>` and
+  `plan`, `checks`, `small-change`, `revert`, `deliverable:d-<N>`, `fix:<id>` and
   `script:scenario-<N>`, with `#2` or `#3` for a script's correction; an `id` and `pass`
   twice, or a `pass` other than one more than the highest `pass` of its `id`; a `report` of
   more than 8,192 bytes or a `detail` of more than 1,000 bytes as written in the file, where
@@ -3557,8 +3564,8 @@ resumes where it stopped, and a step that is done replays and does not run again
 `running-a-workflow`: the pass of each id, the state, the agent starts, the report, the
 replays, the 101st row and the escalation `ledger-full`. `ledger` of
 `running-a-software-workflow/workflow-checks.cjs`, in `lib/ledger.cjs`, adds the type
-`build-ledger` and its schema, the ids, the members `base`, `commit`, `script_sha256` and
-`reply`, and the checks of edits made outside a step. In a stack with no such rules, the
+`build-ledger` and its schema, the ids, the members `base`, `commit`, `script_sha256`,
+`escalated` and `reply`, and the checks of edits made outside a step. In a stack with no such rules, the
 verbs `step` and `resume` exit 3.
 
 Each change of the ledger pushes a new `build-ledger` version with
@@ -3652,6 +3659,7 @@ call that exits 0. The guard of `.reports/*.json` denies an agent a write to eit
   was open has no row with the `inputs` of the files alone, so when every note has closed, a
   new pass runs. It adds 1 to the row's `replays`, up to 100, once per session, and only in a
   session that did not start the row. Else it adds a `running` row with the next `pass`,
+  and with `--notes` the row has `notes`, the sorted ids of the notes of the pass. It
   prints "Run <id> as pass <N>: start its agent, then run step end.", and exits 0. It adds
   no row, and exits 1, while a row is `running`, when the checkout has a change or the head
   breaks the chain of `base` below, and when the ledger has 100 rows.
@@ -3699,7 +3707,9 @@ call that exits 0. The guard of `.reports/*.json` denies an agent a write to eit
   another runtime, so each of them gets the model of `config.toml`. `step end` exits 2 for
   a value with other than 3 parts, such as a model as a fourth part, and line 2 of its error
   has the cause: the number of parts, the agent or role that is no name, or the tier;
-  `--pushed <type>/<name>/<version>`, once per version the step stored, at most 4 times; and
+  `--pushed <type>/<name>/<version>`, once per version the step stored, at most 4 times;
+  `--escalated finding`, as `escalated`, for a pass of the fast track that went to a member
+  for a finding of a review with no start of an agent; and
   `--script-sha256 <sha256>`, as `script_sha256`, which a `script:` step needs to end
   `done`. It must be the SHA-256 of `.demo/<scenario>.json`, the reviewed file; another one
   is the finding "Run demo run <scenario> again, and give --script-sha256 the SHA-256 it
@@ -4280,6 +4290,34 @@ new review, and after the last review the session starts the planner no more.
 Both agents run on the tier `thinking`, and `code-explorer` on `balanced`. The stack lists
 the workflow with `tier: thinking`, `access: write` and `plan: build-plan`.
 
+- **The revert of a Fast track attempt.** After a member picks Switch to Standard, the
+  commits of the Fast track attempt can still be on the branch. Right after `resume`, and
+  before `changes` and any agent, the session runs `checks.cjs revert-attempt --inputs
+  <path> --due`, which reads the build ledger that `resume` pulled and changes nothing. A
+  revert is due when the ledger has a step `small-change`, the step of the Fast track, and
+  no step `revert` after the newest one counts as done. A done `revert` counts unless it
+  made a commit and the head is still the `base` of its row, the commit it began on: then
+  qory did not push that commit. The rule reads no history, since qory fetches the work
+  branch at depth 1. When none is due, the script prints a line that starts with "Nothing to
+  revert", and the session skips the step: a work item that never took the Fast track, such
+  as a standard build that a member moved back, keeps its commits, and so does a run after a
+  done revert. When one is due, the script prints a line that starts with "Revert the
+  attempt", and the session runs `step begin revert plan-the-build` with the build ledger of
+  the session, `.reports/build-ledger.json`, as its one file. The ledger has other rows each
+  time a revert is due, so the step never replays an earlier revert, and a second attempt
+  after a later switch is reverted as pass 2. Then the session runs `checks.cjs
+  revert-attempt --inputs <path>`, which makes one commit with the files of
+  `qory.branch_base`, the commit where the branch was cut, and `step end revert done`. qory
+  pushes that commit after the session, without force. The script makes no commit when the
+  branch already has those files. When `inputs.json` has no `qory.branch_base`, the script
+  exits 1 and reverts nothing, and the session runs `step end revert failed` and ends with
+  one `run_again` point: "The run could not take the Fast track change off the work item's
+  branch, because it did not find the commit where that branch started.", with the `fix`
+  "Run another round, and if this point comes back, pick Close and take the change in again
+  as a new work item." qory leaves `qory.branch_base` out when the branch has no merge base
+  with its target, or several, so another round can end the same way. A failed step, and a
+  done one that qory did not push, count for nothing, so the next run tries again.
+
 - **The form of the plan.** Each Criteria cell is `AC-<N>, "<the criterion's first
   sentence>"`, with `; ` between criteria, and never an id alone. The Commands table keeps
   its six columns: Kind, Command, Test files, Result file, Result format and Source. When it
@@ -4760,25 +4798,72 @@ verdict, because the review session judges the round. In this order:
 The session ends with the line of the pushed version, such as "The run pushed version 1 of
 the build report."
 
-A red call of step 7 ends the step as failed and the run with one `run_again` point, the
-line of "Failures" of `running-a-workflow` for any other case: "The change did not finish,
-because <cause>, so the run pushed no build report." The cause is:
+A change that is not for the fast track goes to a member, in place of the rest of the
+session, in the first of three cases:
 
-- a red `prove`: "the change did not pass the check of the Fast track";
+- an open finding of step 2 whose `point` starts with `Not a fast-track change:`. The
+  session reads no finding for it. With any open finding and no replay, it runs step 3,
+  then asks `report-build --fast --escalate` before any agent starts. With exit 0 it
+  starts no agent, changes no file, and ends the step with `step end small-change failed
+  --escalated finding`. With exit 1 it goes on with step 4, and the developer gets each
+  finding and each note: no open finding has that start, or a member asked for another
+  try, as `report-build --fast --escalate` lists below;
+- a red `prove` of step 7 with a first line other than "Commit the change of the fast
+  track": a changed file is in a sensitive area, or the change is not of the kind;
+- a red `freeze` of step 7 with none of the two lines below, which is the same proof.
+
+The session runs `step end small-change failed`, then `report-build --fast --escalate`,
+which finds the case and writes `build-report.md` and `points.json`. The session checks the
+report with `check build-report`, pushes `build-report`, checks the point with `check
+points`, and ends: the end check sends the point with the verdict `escalate`. The session
+sends no draft, and its commits stay on the branch. The one `run_again` point is:
+
+- for a change that is not of the kind: "The change is not <kind>: <n> of its changes are
+  of another kind, listed under 'Why the change is not for the Fast track' in the build
+  report.", or "1 of its changes is" for one, with the `fix` "Pick Switch to Standard to
+  build this change on the Standard track, because the Fast track is only for <kind>.";
+- for a file in a sensitive area: "The change touches <area>, a sensitive area: the Fast
+  track changes no file in a sensitive area.", with the `fix` "Pick Switch to Standard to
+  build this change on the Standard track, because a change to a sensitive area needs that
+  track.";
+- for a proof that could not finish: "The check of the change could not finish:
+  <reason>.", with the `fix` "Run another round to check the change again, or pick Switch
+  to Standard to build this change on the Standard track." The reason is "it took more
+  than <n> seconds", "a tool that the check needs is not installed on the machine", "the
+  git of the machine is older than the check needs" or "the change has <n> files, and the
+  check reads at most <m>". The rows of the table of the report that the proof did not
+  check read `did not finish`;
+- for a finding of the review: "The review shows that the change can alter what the product
+  does: <the words of the finding>.", with the `fix` "Pick Switch to Standard so that Shape
+  writes a spec first: the Fast track is only for changes that keep what the product does."
+
+"Standard" and "Fast track" are the ids of the tracks of `process.yaml` as `trackName`
+writes them: the first letter in upper case, and a space for each hyphen. "Shape" is the
+name of the first stage after the gate that the other track runs. The point of a finding
+has the words of the finding only when it then passes `check points` and the check of the
+report; else it is "The review shows that the change can alter what the product does."
+
+Any other red call of step 7 ends the step as failed and the run with one `run_again` point,
+the line of "Failures" of `running-a-workflow` for any other case: "The change did not
+finish, because <cause>, so the run pushed no build report." The cause is:
+
+- a red `prove` or `freeze` for which `report-build --fast --escalate` found none of the
+  three cases: "the change did not pass the check of the Fast track";
 - a red `run lint`: "its lint check failed";
 - a red `run build`: "its build check failed";
 - a red `freeze` whose first line is "Commit the change, then freeze again.": "a check
   changed a file after the run committed the change";
 - a red `freeze` whose line "Scanned ... for keys:" has 1 finding or more: "a commit of the
-  change did not pass the scan for keys";
-- any other red `freeze`: the cause of `prove`.
+  change did not pass the scan for keys".
 
 A report of the developer whose `Blocked:` line starts with `Blocked: the note asks for more
 than the Fast track:` ends the step in the same way, before any change, with the cause "your
-note asks for more than the Fast track allows".
+note asks for more than the Fast track allows". Only this point has a `fix`: "Pick Switch to
+Standard to build this change on the Standard track."
 
 The session starts no agent again, writes no text of the change and no report, and the commit
-stays on the branch. qory's scope check stops the push of a commit that fails the proof.
+stays on the branch. qory's scope check stops the push of a commit that fails the proof, so
+the report of an escalation names a commit of the branch only in the case of the finding.
 
 A session with no commit since its start commit has nothing to prove: `prove` exits 1 with
 "Commit the change of the fast track: the commits since the base change no file." The
@@ -4828,20 +4913,28 @@ work item asks for, so a change that follows a note is no departure from `## Tra
 confirms that each text value that the change changes in a code file is text that a person
 reads, and not a key, an address, a selector, a test id or a query. It reports a change that
 can alter what the product does as a `blocking` finding whose `point` starts with
-`Not a fast-track change:`, with a `failing input` proof.
+`Not a fast-track change:`, with a `failing input` proof. The next session of
+`make-a-small-change` sends a change with that open finding to a member.
 
 ## The high-level workflow, shape-a-ticket
 
 `workflow-shape-a-ticket`, process entry `shape-a-ticket`, is Shape's one run. Its session
 pulls and runs `qory work-item show` once, at step 1, and again only after it lost the log.
 That command prints the ticket, and the session takes only `run.number`, `run.id`,
-`run.workflow`, `stage.id` and `notes`. A small workflow under Shape reuses the run's number
-and the notes, and the log keeps them. The session starts `shape-planner`, follows the skill
-of each small workflow that the planner lists, starts `shape-reviewer`, and writes the
-verdict. It loads `run-artifacts` and `running-a-workflow` once, and each small workflow's
-skill once, when it first follows that workflow, and loads them again after a lost session.
-`running-a-workflow` supports one level: a high-level workflow's skill follows
-small ones, and a small one follows no other.
+`run.workflow`, `stage.id` and `notes`, and each entry of `inputs` whose `type` is
+`build-report` and whose `from` is `move`: the report of a build that a member moved the
+work item out of, such as a Fast track attempt after Switch to Standard. It pulls that
+version, and gives its path in the line "Moved build report: <path>" to `shape-planner`
+and to `write-specs`, whose `spec-writer` reads the file; no other small workflow gets the
+line. `spec-writer` reads in its
+`## Escalation` why the change left the Fast track, and writes the spec and the criteria
+so that they cover that reason. No text of the report is copied. A small workflow under
+Shape reuses the run's number and the notes, and the log keeps them. The session starts
+`shape-planner`, follows the skill of each small workflow that the planner lists, starts
+`shape-reviewer`, and writes the verdict. It loads `run-artifacts` and `running-a-workflow`
+once, and each small workflow's skill once, when it first follows that workflow, and loads
+them again after a lost session. `running-a-workflow` supports one level: a high-level
+workflow's skill follows small ones, and a small one follows no other.
 
 ```
 pull -> shape-planner -> write-specs -> shape-planner -> write-technical-decisions
@@ -5415,22 +5508,38 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   track](#the-proof-of-the-fast-track)). It exits 0 for a proof that passes, and for a
   proposal on the standard track, 1 with one finding per fault, 2 for wrong arguments, and
   3 for a missing input, such as a pulled artifact folder with no proposal.
-- `revert-attempt --base <commit>`: on a checkout with no change, makes one commit whose tree is
-  the tree of the base, a full commit id, with HEAD as its parent, as `qory`, and moves HEAD,
-  the index and the files to it, so that nothing is left uncommitted and a push needs no force.
-  Each tracked file that the base lacks is removed, and an untracked ignored file that the base
-  lacks stays. It exits 0 with the new commit on the last line, and 0 with the line "Nothing to
-  revert" and no commit when HEAD has the tree of the base already, so a rerun after a crash
-  goes on. It exits 2 for a `--base` that is no full commit id, and 3, with the fix first, when
-  the checkout has a change that is not committed (also a change to any tracked file under
-  `.qory`, which the other check runners leave out), has no commit, has a rebase in progress, or
-  already has a path that the base adds: an untracked or ignored file, link or folder with such
-  an entry, or a nested repository, found by the file system, whatever its case or normalisation
-  rules; when a path that HEAD and the base have different is a submodule on either side, so a
-  revert across a submodule stops; and when the base is no commit of the checkout. The check for
-  changes comes before the check of the tree, so a change in the checkout never counts as a done
-  revert. It checks no ancestry. A clean filter set in the repository can hide a change from the
-  check for changes.
+- `revert-attempt --base <commit> | --inputs <path> [--due]`: on a checkout with no change,
+  makes one commit whose tree is the tree of the base, a full commit id, with HEAD as its
+  parent, as `qory`, and moves HEAD, the index and the files to it, so that nothing is left
+  uncommitted and a push needs no force. Each tracked file that the base lacks is removed, and
+  an untracked ignored file that the base lacks stays. It exits 0 with the new commit on the
+  last line, and 0 with the line "Nothing to revert" and no commit when HEAD has the tree of the
+  base already, so a rerun after a crash goes on. It exits 2 for a `--base` that is no full
+  commit id, and 3, with the fix first, when the checkout has a change that is not committed
+  (also a change to any tracked file under `.qory`, which the other check runners leave out),
+  has no commit, has a rebase in progress, or already has a path that the base adds: an
+  untracked or ignored file, link or folder with such an entry, or a nested repository, found by
+  the file system, whatever its case or normalisation rules; when a path that HEAD and the base
+  have different is a submodule on either side, so a revert across a submodule stops; and when
+  the base is no commit of the checkout. The check for changes comes before the check of the
+  tree, so a change in the checkout never counts as a done revert. It checks no ancestry. A
+  clean filter set in the repository can hide a change from the check for changes. With
+  `--inputs` in place of `--base`, the form of a run, the base is the commit of
+  `qory.branch_base` in that `inputs.json`, and the call reverts only when a revert is due: the
+  member `track` is not the fast track, the build ledger of the artifact folder,
+  `.reports/build-ledger.json`, has a step `small-change`, and no step `revert` after the newest
+  one counts as done. A done `revert` counts unless it has a `commit` other than its `base` and
+  HEAD is that `base`. Else it gets exit 0, no commit and a line that starts with "Nothing to
+  revert:": "the run is on the Fast track.", "the build ledger has no step small-change." or
+  "the step revert is done after the newest step small-change of the build ledger." A failed
+  `revert` row, one that still runs and such a done one count for nothing. The call reads no
+  history, so a checkout of depth 1 gets the same answer. With `--due` after the path, the call
+  makes no commit in any case: it prints that line, or "Revert the attempt: the build ledger has
+  a step small-change with no done step revert after it.", and exits 0. An `inputs.json` with no
+  `qory.branch_base` gets exit 1, no commit, the finding "Report to a member: the run does not
+  have the commit where the work branch was cut." and the last line "Reverted nothing." It exits
+  3 when the ledger breaks its schema, when `qory.branch_base` has no full commit id and tree
+  id, and when the checkout lacks that commit.
 - `preflight [--inputs <path>] [--artifacts <folder>]`: before the first demo of the app,
   checks the parts of the dev container that a demo of the app needs, and for each missing
   part writes a point `run_again` with its `fix` to `points.json` of the artifact folder of
@@ -5570,7 +5679,8 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   the cause for the line that ends the run, as `running-checks` lists it; after a check that
   did not finish, the session ends the run. The session then checks the points with `check
   points` and ends: the end check sends them with the verdict `escalate`.
-- `report-build --inputs <path>`, `report-build --fast --inputs <path>` and
+- `report-build --inputs <path>`, `report-build --fast --inputs <path>`,
+  `report-build --fast --escalate --inputs <path>` and
   `report-build --drop --inputs <path>`: the first writes
   `build-report.md` of the standard track to the artifact folder, with every table rendered
   from records, so no agent types a result, and writes the outbox file that qory's push
@@ -5652,7 +5762,45 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   - `## Left out`: the items of the ledger rows, as the standard track writes them, or
     `none`.
 
-  The verb always writes the outbox file `<outbox>/pull-request/pull-request.json`, as
+  `report-build --fast --escalate` writes the report of a session that goes to a member,
+  and `points.json` with the one point, both in the artifact folder. It reads no
+  `submission.md`, writes no outbox file and removes an earlier one, so qory sends no
+  draft. It finds the first of three cases: an open finding of `open-findings.json` whose
+  `point` starts with "Not a <track> change:", where `<track>` is `track` of
+  `short-path.json`; a changed file in a sensitive area; a proof that could not finish;
+  any other finding of the proof, but not commits that change no file. With none, it writes no file and exits 1 with
+  "Wrote no file: the run has no cause for an escalation." While the newest row of the
+  ledger is `running`, the agent of the pass has not run, and only a finding is a case.
+  A finding is no case when a member asked for another try. The verb reads that from the
+  rows of the step in the build ledger, and both must hold: the newest pass has the id of
+  a note in `notes` that the newest pass with `escalated` does not have, and no pass
+  ended `done` since that pass. `step begin --notes` writes `notes`, and `step end
+  --escalated finding` writes `escalated`. So another round with no new note goes to the
+  member again, and so does a finding that the review writes again after a change that
+  is done. Its last line is "Wrote
+  build-report.md and points.json for the case <case>.", where the case is `review`,
+  `area`, `check` or `kind`. The report has these parts:
+  - the line `# Build report: not a Fast track change`, and no opening;
+  - `## Checks that the change is <kind>`, with `failed` in the row of the check that
+    failed, then `## Not run` and `## Left out` as above;
+  - `## Escalation`: the line "Choose one: **Switch to Standard** to start Shape or
+    **Close** to end the work item, under Build; or **Run another round**, under the
+    note, to make the change on the Fast track again.", the text of the point, and "The run
+    sent no draft to the destination." For a finding of the review, that line goes on with
+    "Its commits are on the work item's branch; the last one is <id>.", where `<id>` is the
+    first 12 characters of HEAD. In the two other cases qory pushed no commit of the
+    session, and the line ends after its first sentence. Then `### Why the change is not
+    for the Fast track`, with the finding and its evidence, or one line for each finding of
+    the proof, at most 20.
+
+  The first line of `## Escalation` has one "**Switch to <name>**" for each other track in
+  `tracks` of `process.yaml`, with the first stage after the gate that the track runs, and
+  names the stage whose sequence has the condition of the fast track. The name of a track
+  is its id as `trackName` writes it. The point has the texts that "Fast track" lists for
+  `workflow-make-a-small-change`, and a `fix` that names the first other track.
+
+  Without `--escalate`, the verb always writes the outbox file
+  `<outbox>/pull-request/pull-request.json`, as
   JSON `{"title", "text", "steps", "draft"}`. `<outbox>` is `qory.outbox` of the
   `inputs.json` that `--inputs` takes, the absolute path of the outbox folder. The verb
   writes no file and exits 3 with the fix on the first line in each of these cases: no
@@ -5958,7 +6106,15 @@ When the folder of `--artifacts` or `start_artifacts` has an `index.json` that l
 version of `build-plan`, or lists `build-plan` only as withdrawn, the session started with
 no build plan. `scope` and `freeze`, with a step or `--plan`, then count every changed path
 as outside, and print a line for each and then "Push a build plan before you change files:
-this session started with none, so its scope is empty." On the fast track, `freeze` and
+this session started with none, so its scope is empty." One commit still passes with no
+build plan, on a track other than the fast track: the revert of an attempt. It is the only
+commit since the start commit, that commit is its one parent, and its tree id is
+`qory.branch_base.tree` of the `inputs.json` of `--inputs`, which no agent can write. The
+check compares the two ids, so it needs no object of the commit where the branch was cut.
+Its passing line is "Passed: <n> changed paths in the revert of the attempt, 1 commit with
+no key.", and the scan for keys reads that commit as any other. A second commit, a commit
+with another tree, an `inputs.json` with no `qory.branch_base`, and a change that is not
+committed are judged as before. On the fast track, `freeze` and
 `scope`, with a step or `--plan`, prove the commits in place of that check (see [The proof
 of the fast track](#the-proof-of-the-fast-track)). An uncommitted path under `.qory`
 counts as none, as with a build plan, since qory keeps further repositories under

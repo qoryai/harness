@@ -480,8 +480,12 @@ module.exports = (lib) => {
     return head && { ...head, body };
   }
 
+  // TRACK_STEP is the id of the step of the build ledger that only the track of short-path.json
+  // has: the one step of a session that makes its change.
+  const TRACK_STEP = 'small-change';
+
   return {
-    TRACK_LISTS: MODULE, areaForm, areaOf, folderRef, globRegExp, trackLists, trackLine, trackHead,
-    trackFix, trackId, trackName,
+    TRACK_LISTS: MODULE, TRACK_STEP, areaForm, areaOf, folderRef, globRegExp, trackLists, trackLine,
+    trackHead, trackFix, trackId, trackName,
   };
 };

@@ -8,6 +8,107 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `plan-the-build` takes the commits of a Fast track attempt back before it plans. Before,
+  nothing reverted them: the build plan was drafted on top of them, and with no build plan
+  the scope check refused every commit, a revert too. Now, right after `resume`, the session
+  runs `checks.cjs revert-attempt --inputs <path> --due`, which reads the build ledger. A
+  revert is due when the ledger has a step `small-change`, the step of the Fast track, and
+  no step `revert` after the newest one counts as done. A done `revert` counts unless it
+  made a commit and the head is still the `base` of its row, because qory then did not push
+  that commit; the rule reads no history, so it holds in a checkout of depth 1. The session
+  then runs the ledger step `revert`, with the build ledger of the session as its one file:
+  `checks.cjs revert-attempt --inputs <path>` makes one commit with the files of
+  `qory.branch_base`, the commit where the branch was cut, and qory pushes it after the
+  session, without force. A later run reverts nothing, a second attempt after a later switch
+  is reverted again, and a work item with no step `small-change`, such as a standard build
+  that a member moved back, keeps its commits. The script makes no commit when the branch
+  has those files already. When `inputs.json` has no `qory.branch_base`, the script exits 1
+  and reverts nothing, and the run ends with one `run_again` point: "The run could not take
+  the Fast track change off the work item's branch, because it did not find the commit where
+  that branch started.", with the `fix` "Run another round, and if this point comes back,
+  pick Close and take the change in again as a new work item."
+- `revert` is a step id and a kind of the build ledger, in `build-ledger.schema.json`, in
+  the copy of that schema in `process.yaml` and in the check of the type. A `revert` row
+  needs no report of a reviewer, and `check build-ledger` refuses the id under another
+  kind.
+- `revert-attempt` takes `--inputs <path>` in place of `--base <commit>`. It reads the
+  commit from `qory.branch_base` of that `inputs.json`, and reverts only when a revert is
+  due by the build ledger, on a track other than the fast track; else it prints a line that
+  starts with "Nothing to revert" and exits 0. With `--due` after the path, it prints
+  whether a revert is due and changes nothing. It exits 3 when the ledger breaks its
+  schema, when `qory.branch_base` has no full commit id and tree id, and when the checkout
+  lacks that commit.
+- With no build plan, `scope` and `freeze` let one commit pass on a track other than the
+  fast track: the only commit since the start commit, with that commit as its one parent,
+  whose tree id is `qory.branch_base.tree` of the `inputs.json` of `--inputs`. The check
+  compares the two ids, so it needs no object of the commit where the branch was cut, and
+  the scan for keys reads the commit as any other. Its passing line is "Passed: <n> changed
+  paths in the revert of the attempt, 1 commit with no key." Every other commit with no
+  build plan is refused as before.
+- Shape's planner and spec writer get the build report of the build that a member moved
+  the work item out of, such as a Fast track attempt after Switch to Standard.
+  `shape-a-ticket` takes each entry of `inputs` in `qory work-item show` whose `type` is
+  `build-report` and whose `from` is `move`, pulls that version, and gives the line "Moved
+  build report: <path>" to `shape-planner` and to `write-specs` for `spec-writer`, and to no
+  other small workflow. `spec-writer` reads in `## Escalation` of that report why the change
+  left the Fast track, and no text of the report is copied.
+- A session of `make-a-small-change` sends a change that is not for the fast track to a
+  member, in place of its normal end. Before, a red `prove` ended the run with the point
+  "The change did not finish, because the change did not pass the check of the Fast track,
+  so the run pushed no build report.", and a finding of the review whose `point` starts
+  with `Not a fast-track change:` went to the developer as any open finding. Now the
+  session takes the first of three cases: such an open finding, before any start of the
+  developer and with no change to a file; a changed file in a sensitive area; a commit that
+  fails the proof of the kind in `prove` or `freeze`. It runs `step end small-change
+  failed`, sends no draft, pushes the short build report with `## Escalation` at its end,
+  and ends with one `run_again` point. When a session went to a member for a finding,
+  and the member then writes a note and runs another round, the developer runs again
+  with the finding and the note, and `prove` and the review judge the result. With
+  no new note, the next session goes to the member again. The points:
+  - "The change is not <kind>: <n> of its changes are of another kind, listed under 'Why
+    the change is not for the Fast track' in the build report.", with the `fix` "Pick
+    Switch to Standard to build this change on the Standard track, because the Fast track
+    is only for <kind>.";
+  - "The change touches <area>, a sensitive area: the Fast track changes no file in a
+    sensitive area.", with the `fix` "Pick Switch to Standard to build this change on the
+    Standard track, because a change to a sensitive area needs that track.";
+  - "The check of the change could not finish: <reason>.", when the proof had no time
+    left, lacks a tool or a newer git on the machine, or got too many files, with the
+    `fix` "Run another round to check the change again, or pick Switch to Standard to
+    build this change on the Standard track.";
+  - "The review shows that the change can alter what the product does: <the words of the
+    finding>.", with the `fix` "Pick Switch to Standard so that Shape writes a spec first:
+    the Fast track is only for changes that keep what the product does."
+- `checks.cjs report-build --fast --escalate --inputs <path>` writes that report and
+  `points.json`. It finds the case from the open findings and the commits, writes no outbox
+  file and removes an earlier one, and with no case writes no file and exits 1. The report
+  starts with `# Build report: not a Fast track change`. `## Escalation` has the line
+  "Choose one: **Switch to Standard** to start Shape or **Close** to end the work item,
+  under Build; or **Run another round**, under the note, to make the change on the Fast
+  track again.", the text of the point, "The run sent no draft to the
+  destination.", and `### Why the change is not for the Fast track` with the finding and
+  its evidence, or the findings of the proof. For a finding of the review, the report also
+  says "Its commits are on the work item's branch; the last one is <id>.", with the first
+  12 characters of the commit. The texts have one "Switch to <name>" for each other track
+  of `process.yaml`: the name of a track is its id as `trackName` writes it, such as "Fast
+  track" from `fast-track`, and the stages have their names from `process.yaml`. The point
+  of a finding has the words of the finding only when it then passes `check points` and
+  the check of the report; else it ends after "what the product does."
+- A row of the build ledger has two new members, in `build-ledger.schema.json` and in the
+  copy of the schema in `process.yaml`. `notes` has the sorted ids of the notes of the
+  pass, at most 100, and `step begin --notes` writes it. `escalated` is `finding` for a pass
+  of the fast track that went to a member for a finding of a review, and `step end
+  --escalated finding` writes it. `report-build --fast --escalate` reads both: with an open
+  finding that the change is not for the track, the developer runs only when the newest
+  pass has a note that the newest pass with `escalated` does not have, and no pass ended
+  `done` since that pass.
+- `check build-report` checks `## Escalation` of a fast-track report: the first line of the
+  report, the first line of the section, the line that starts with "The run sent no draft
+  to the destination.", and the `###` heading with a line under it. Before, any text under
+  `## Escalation` passed.
+- In `make-a-small-change`, the point for a note that asks for more than the kind has the
+  `fix` "Pick Switch to Standard to build this change on the Standard track."
+
 - Build's stage in the `process.yaml` of `software-factory` lists the workflow
   `triage-review` first, as the one entry of a loop of 1 round. The entry has
   `when: {feedback: new}` and the loop has `unless: {track: fast-track}`, because an item of
@@ -66,11 +167,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   change, then runs `prove`, `run lint`, `run build` and `freeze small-change`, each with
   `--inputs`; lint and build read their commands from `## Commands` of the proposal. A call
   that is red ends the step as failed and the run with one `run_again` point, "The change
-  did not finish, because <cause>, so the run pushed no build report." The cause is "the
-  change did not pass the check of the Fast track" for a red `prove`, "its lint check
-  failed" or "its build check failed". For a red `freeze`, it is "a check changed a file
-  after the run committed the change", "a commit of the change did not pass the scan for
-  keys", or the cause of `prove`. A note of a member, such as the note of Request changes at
+  did not finish, because <cause>, so the run pushed no build report." The cause is "its
+  lint check failed" or "its build check failed". For a red `freeze`, it is "a check
+  changed a file after the run committed the change" or "a commit of the change did not
+  pass the scan for keys". A red `prove`, and any other red `freeze`, go to a member as the
+  entry above lists. A note of a member, such as the note of Request changes at
   Verify's gate, runs the step again: the session runs `step begin --notes`, so a new note
   starts a new pass, and `software-developer` changes the work to meet each note, also in
   another file of the same kind. `prove` checks that the commits are still of the kind. A
@@ -505,7 +606,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   repository, found by the file system, whatever its case or normalisation rules), when a path
   that differs is a submodule on either side (a revert across a submodule stops), when a tracked
   file under `.qory` has a change in the checkout, when a rebase is in progress, and when the
-  base is no commit of the checkout. Nothing calls it yet.
+  base is no commit of the checkout.
 - `process.yaml` of `software-factory` declares `tracks` with the track `standard`
   (name "Standard", description "Shape writes a spec and acceptance criteria. Build then
   plans, tests and reviews the change in up to 3 rounds.") and the track `fast-track` (name

@@ -425,7 +425,7 @@ artifact_types:
               "id": {
                 "type": "string",
                 "maxLength": 64,
-                "pattern": "^(plan|checks|small-change|deliverable:d-[1-9][0-9]{0,2}|fix:[a-z0-9-]{1,40}|script:scenario-[1-9][0-9]?(#[23])?)$"
+                "pattern": "^(plan|checks|small-change|revert|deliverable:d-[1-9][0-9]{0,2}|fix:[a-z0-9-]{1,40}|script:scenario-[1-9][0-9]?(#[23])?)$"
               },
               "pass": {
                 "type": "integer",
@@ -439,7 +439,8 @@ artifact_types:
                   "deliverable",
                   "fix",
                   "script",
-                  "small-change"
+                  "small-change",
+                  "revert"
                 ]
               },
               "workflow": {
@@ -463,6 +464,20 @@ artifact_types:
               },
               "script_sha256": {
                 "$ref": "#/$defs/sha256"
+              },
+              "notes": {
+                "type": "array",
+                "maxItems": 100,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                }
+              },
+              "escalated": {
+                "enum": [
+                  "finding"
+                ]
               },
               "attempts": {
                 "type": "array",
