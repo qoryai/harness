@@ -9136,6 +9136,15 @@ test('in a run, the verbs that read the build plan stop without --inputs, but sc
     assert.notEqual(call(dir, argv).lines[0], line, argv.join(' '));
   }
   // demo check reads the build plan only for a scenario: with none, it stops on no --inputs.
-  const none = call(dir, ['demo', 'check'], { plugin: inRun, env: { QORY_SESSION: '1' } });
+  // In a run it pulls the demo scenarios first; the pull of this run gives a store with none.
+  const pulledStore = path.join(tmp, 'start-only-pulled');
+  fs.mkdirSync(pulledStore);
+  fs.writeFileSync(path.join(pulledStore, 'index.json'), JSON.stringify({ artifacts: [] }));
+  const pullBin = path.join(tmp, 'start-only-bin');
+  fs.mkdirSync(pullBin);
+  fs.writeFileSync(path.join(pullBin, 'qory'), `#!/bin/sh\necho '${pulledStore}'\n`,
+    { mode: 0o755 });
+  const none = call(dir, ['demo', 'check'], { plugin: inRun, env: { QORY_SESSION: '1',
+    PATH: `${pullBin}:${process.env.PATH}` } });
   assert.equal(none.status, 0, none.out);
 });

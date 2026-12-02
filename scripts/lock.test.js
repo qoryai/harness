@@ -2881,7 +2881,9 @@ test('acceptedScenarios in a run pulls what the link of a scenarios version read
   };
   const read = (root, skip = null) => {
     const calls = [];
-    const lib = { ...LIB, artifactFolder: () => root, lockReader: { pull: (io, type, number) => {
+    // The call is in a run by qory.run_id of the home, which runId of core reads.
+    const lib = { ...LIB, artifactFolder: () => root, runId: () => 'run-1',
+      lockReader: { pull: (io, type, number) => {
       const call = number === null ? type : `${type} ${number}`;
       calls.push(call);
       if (call === skip) throw new LIB.Missing(`The pull of ${call} failed.`);
@@ -2889,7 +2891,7 @@ test('acceptedScenarios in a run pulls what the link of a scenarios version read
     } } };
     const { acceptedScenarios } = require(path.join(MODULES,
       'software-factory/skills/running-a-software-workflow/lib/demo-script.cjs'))(lib);
-    const io = { env: { QORY_RUN_ID: 'run-1' }, home: '/tmp' };
+    const io = { env: {}, home: '/tmp' };
     return { calls, read: () => acceptedScenarios(io) };
   };
   const linked = read(make());
