@@ -1,0 +1,122 @@
+// command: runs one change command that a composed module offers, as lib/change-commands.cjs
+// reads the rows of change-commands.json.
+//
+//   command <name> [<argument>...] --inputs <path>
+//       runs the row of name whose when applies to the checkout, in the top folder of the
+//       checkout, with each argument as a plain argument after the command, never as shell
+//       text. Each argument matches the pattern of the row whole and starts with no -, and a
+//       call gives at most the max of the row; a row with no arguments takes none. The command
+//       runs with the environment of the session, so it reaches the network only through the
+//       proxy of the wall, and for at most the limit of the fast checks.
+//
+// Before and after the command, the verb reads each tracked file and each untracked file that
+// git does not ignore. The call fails when the command changed such a path that no glob of
+// writes of the row matches, when it made a commit, or when it exits other than 0. A session
+// with no wall runs no command: the verb exits 3. It writes the record and the output of the
+// command in .reports/runs/ of the artifact folder, as run does. It exits 0 when the command
+// passed, 1 when it failed or changed a path outside its writes, 2 for wrong arguments, and 3
+// when an input is missing, no module or two modules offer the name, or the run has no wall.
+'use strict';
+
+const git = require('../lib/git.cjs');
+const path = require('node:path');
+
+const { limits, takeInputs } = require('../lib/limits.cjs');
+const secrets = require('../lib/secrets.cjs');
+const { INPUTS_USAGE } = require('./run.cjs');
+
+// The usage of the verb.
+const USAGE = 'command <name> [<argument>...] --inputs <path>';
+// A name, as schemas/change-commands.schema.json has it.
+const NAME = /^[a-z][a-z0-9-]{0,39}$/;
+// The most changed paths that the record lists.
+const MAX_LISTED = 200;
+
+module.exports = (lib) => {
+  const { Missing, cut, plural, quote } = lib;
+  const runner = require('../lib/runner.cjs')(lib);
+  const { newRecord } = require('../lib/records.cjs')(lib);
+  const change = require('../lib/change-commands.cjs')(lib);
+
+  function args(io, name, rest) {
+    if (!NAME.test(name || '')) {
+      return 'Give command the name of a change command, such as add: lower-case letters, ' +
+        'digits and -.';
+    }
+    const { inputs, rest: given } = takeInputs(rest);
+    if (!inputs) return INPUTS_USAGE;
+    const bad = given.find((one) => one.startsWith('-'));
+    return bad === undefined ? null : `Give command ${name} arguments that start ` +
+      `with no -.\n${quote(secrets.shown(bad, secrets.secretValues(io.env)))} starts with -.`;
+  }
+
+  function run(io, name, rest) {
+    const { inputs, rest: given } = takeInputs(rest);
+    if (!(io.walled || lib.walled)()) {
+      throw new Missing(`Run command ${name} in a walled run: it needs the proxy of the ` +
+        'wall.', ['This session runs outside the wall of a run, so the command could reach ' +
+        'any address.']);
+    }
+    const top = git.top(Missing, io.cwd, io.env);
+    const files = lib.listed(git.ok(Missing, top, ['ls-files', '-z'],
+      'Run the verb in the checkout of the work', { env: io.env, raw: true }));
+    const got = change.rowFor(change.changeRows(io.plugin), files, name);
+    if (got.modules) {
+      throw new Missing(`Report to a member: ${got.modules.slice(0, 2).join(' and ')} both ` +
+        `offer command ${name}.`, ['Compose one module that offers it for this checkout.']);
+    }
+    if (!got.found) {
+      throw new Missing(got.offered.length
+        ? `Give command a name that a module offers: ${cut(got.offered.join(', '), 50)}.`
+        : `Compose a module that offers command ${name}, then run it again.`,
+      [`No module offers ${name} for this checkout.`]);
+    }
+    const { module, row } = got.found;
+    const values = secrets.secretValues(io.env);
+    const problem = change.argumentProblem(got.found, given, values);
+    if (problem) {
+      io.print([problem], `Ran no command ${row.name} of ${module}.`);
+      return 2;
+    }
+    const limit = limits({ inputs: path.resolve(io.cwd, inputs), top, env: io.env });
+    if (limit.problem) throw new Missing(limit.problem, limit.more, limit.listed);
+    const minutes = limit.minutes.fast_checks;
+    const record = newRecord(lib.artifactFolder(io));
+    const head = git.head(top, io.env);
+    const before = change.snapshot(top, io.env);
+    const ran = runner.change({ cwd: top, name: row.name, command: row.command, args: given,
+      minutes, log: record.log(0), env: io.env, minuteMs: io.minuteMs, cap: runner.capOf(io),
+      proc: io.proc });
+    const after = change.snapshot(top, io.env);
+    const changed = change.changedPaths(before, after);
+    const findings = [...ran.findings.map((one) => one.join('\n'))];
+    const outside = change.outsideFinding(row, changed, before, values);
+    if (outside) findings.push(outside);
+    const moved = git.head(top, io.env);
+    if (moved !== head) {
+      findings.push(`Undo the commit of command ${row.name}: it may change only files.\n` +
+        `HEAD moved from ${head ? head.slice(0, 12) : 'no commit'} to ` +
+        `${moved ? moved.slice(0, 12) : 'no commit'}.`);
+    }
+    const state = findings.length ? 'red' : 'green';
+    record.write({ verb: 'command', name: row.name, module, command: row.command,
+      arguments: given.map((one) => secrets.shown(one, values)), commit: head,
+      changed: changed.slice(0, MAX_LISTED).map((one) => secrets.shown(one, values)),
+      changed_count: changed.length, state,
+      reasons: findings.flatMap((one) => one.split('\n')), limit_minutes: minutes,
+      limit_source: limit.source, exit: ran.result.exit, signal: ran.result.signal,
+      timed_out: Boolean(ran.result.timedOut), seconds: Math.round((ran.result.ms || 0) / 1000),
+      logs: [record.log(0).split('/').pop()], at: new Date().toISOString() });
+    io.print([...findings, record.line], `Ran command ${row.name} of ${module}: ${state}, ` +
+      `${plural(changed.length, 'path')} changed.`);
+    return state === 'red' ? 1 : 0;
+  }
+
+  return {
+    command: {
+      usage: [USAGE],
+      args,
+      run,
+    },
+  };
+};

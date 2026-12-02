@@ -5025,7 +5025,7 @@ test('no schema decodes to a control character, but tab, line feed and carriage 
   };
   const files = [...fs.readdirSync(path.join(SKILL, 'schemas')).map((name) => `schemas/${name}`),
     'extensions.schema.json'].filter((name) => name.endsWith('.json'));
-  assert.equal(files.length, 11, files.join(' '));
+  assert.equal(files.length, 12, files.join(' '));
   for (const name of files) {
     const doc = JSON.parse(fs.readFileSync(path.join(SKILL, name), 'utf8'));
     assert.deepEqual(hold(doc), [], name);

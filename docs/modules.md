@@ -303,6 +303,95 @@ there a row of any `when` counts too. When two modules offer the kind and nothin
 the Source may name either of them: the check takes `module: <name>` of each module that
 offers the command. `end --offline` checks no such Source.
 
+### Change commands
+
+A module may offer commands that change the files of a checkout, such as the command that
+adds a package or the one that generates a migration, in `change-commands.json` at the top
+of the module, beside `check-commands.json`. The developer and the debugger change files
+only with these commands, run by `checks.cjs command`, so a new tool is a row of its module
+and needs no change to the harness. `schemas/change-commands.schema.json` of
+`running-a-software-workflow` defines the form: a list of rows, each with these members.
+
+- `name`: the name that the verb takes, such as `add`: lower-case letters, digits and `-`,
+  at most 40 characters, starting with a letter.
+- `when`: a list of globs, as in `check-commands.json`. The row applies when each glob
+  matches a file that `git ls-files` lists. Of the rows of one name in one module, only the
+  first row that applies counts.
+- `command`: the program and its first words, one line with no `|` and no backtick.
+- `arguments`: optional, `pattern` and `max`. Each argument of a call matches `pattern`, a
+  JavaScript regular expression with the flag `u`, as a whole; `max` is from 1 to 32. A row
+  without it takes no argument.
+- `writes`: a list of globs of the paths that the command may change.
+
+```json
+[{"name": "add", "when": ["example.lock"], "command": "example-pm add",
+  "arguments": {"pattern": "[a-z][a-z0-9-]*(@[0-9][0-9.]*)?", "max": 5},
+  "writes": ["manifest.json", "example.lock"]}]
+```
+
+Every composed module offers its rows: `qory.yaml` picks none. When two modules offer one
+name for a checkout, the verb exits 3 with `Report to a member: <a> and <b> both offer
+command <name>.`.
+
+`checks.cjs command <name> [<argument>...] --inputs <path>` runs one row:
+
+1. In a session outside the wall of a run, it runs nothing and exits 3 with
+   `Run command <name> in a walled run: it needs the proxy of the wall.`. `walled` of
+   `lib/base.cjs` of `running-a-workflow` is the one check of the wall: `/qory/qory` exists,
+   which qory mounts only inside the wall. A new sign of the wall changes that function
+   alone.
+2. It finds the row of the name that applies to the checkout. A name that no module offers
+   exits 3, with the names that the modules offer for the checkout.
+3. It checks the arguments: none starts with `-`, which exits 2 before any read; more than
+   `max`, an argument that does not match `pattern`, or an argument for a row with no
+   `arguments`, exits 2. A `pattern` that is no regular expression is a fault of the module.
+4. It runs the command in the top folder of the checkout, with each argument as a plain
+   argument after it, never as shell text: `sh -c '<command> "$@"' sh <argument>...`, as
+   `lib/supervise.cjs` starts a check. The command has the environment of the session, so it
+   reaches the network only through the proxy of the wall, and packages come from the hosts
+   that the policy of the workspace allows. Its limit is `fast_checks`, as for lint.
+5. It compares the paths of the checkout before and after the command. A path counts when
+   `git ls-files --cached --others --exclude-standard` lists it: each tracked file, and each
+   untracked file that git does not ignore. A path that git ignores counts as none, such as
+   a folder of downloaded packages that `.gitignore` lists. A path changed when its content,
+   the target of its link or its presence differs, so a change that the developer made
+   before the call counts as none. A path under `.qory` counts as none.
+6. The call is red, exits 1, when the command exits other than 0, when HEAD moved, or when a
+   changed path matches no glob of `writes`. The first line names the first such path:
+   `Undo the change to <path>: command <name> may not change it.`. When that path is in a
+   folder at the top of the checkout that had no counted path before the command, git
+   ignores no file in it, and the first line is
+   `Make git ignore <folder>/, or remove it: command <name> wrote <n> files there.`, such
+   as a checkout whose `.gitignore` does not list its folder of packages.
+
+The record and the output go to `.reports/runs/` of the artifact folder, as for `run`, with
+`verb: "command"`. The verb never undoes a change itself.
+
+An add command may run the install scripts of the new package, and a generate command loads
+the config of the project. Both run code inside the wall, as the tests of the project
+already do, so the code gains no access that the agent lacks: the wall and its proxy hold
+the network, and `writes` and `scope` hold the files. The verb passes no flag that turns
+such scripts off; a module that wants one writes it into its `command`.
+
+The tool guard holds the verb as the one way to these commands, by the type of the lock, as
+for the verb `changes`:
+
+- Only an agent of the role `developer` or `debugger`, as `roles.json` binds them
+  (`software-developer` and `software-debugger` when it binds none), runs
+  `checks.cjs command`. The main session and every other agent get
+  `Leave checks.cjs command to the developer and the debugger.`. A `roles.json` that cannot
+  be read lets no agent run it. The guard reads the verb in the text of the command, as it
+  reads `changes`.
+- No call of any session runs the `command` of a row directly. The guard splits each command
+  of a shell call into its words, as it reads them for its other rules: through `env`, a
+  variable before the command, `cd ... &&` and `sh -c`. A command whose program has the
+  base name of the first word of the row, followed by the other words of the row, gets
+  `Run checks.cjs command <name> in place of <command>.`. It reads the rows of every
+  composed module, whatever their `when`. A `change-commands.json` that cannot be read
+  denies every shell call with the fix of that file.
+
+A session runs every other tool as before: the guard denies only the commands of the rows.
+
 ### The harness home of the checks
 
 `checks.cjs` finds the harness home from the path that started it, and from nothing else. It

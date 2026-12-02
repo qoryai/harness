@@ -353,5 +353,40 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
   const capOf = (io) => (io.callStart === undefined ? performance.timeOrigin : io.callStart) +
     (io.capMs === undefined ? CAP_MS : io.capMs) - RESERVE_MS;
 
-  return { targeted, fast, locked, judge, relative, capOf, RESERVE_MS };
+  // changeWords returns the findings of a fault of the run of command name of a module, which
+  // the verb command runs, as planWords does for a kind of the build plan.
+  const changeWords = (name) => ({
+    timeout: (minutes) => [minutes < MOST
+      ? `Give command ${name} fewer arguments, or raise ${raise('fast_checks')}.`
+      : `Give command ${name} fewer arguments.`, ranPast(minutes)],
+    capped: () => [`Give command ${name} fewer arguments.`, CAPPED],
+    error: (why) => ['Start the session again, and report a fault of the harness if it repeats.',
+      `Command ${name} could not start (${why}).`],
+    missing: (exit) => [`Install the program of command ${name}, or fix its row in ` +
+      'change-commands.json.', `The shell exited ${exit}, so the program does not exist or ` +
+      'cannot run.'],
+    signal: (signal) => [`Find what stopped command ${name}, then run it again.`,
+      `It ended on the signal ${signal}.`],
+    escaped: (count) => [`Report to a member: command ${name} leaves processes running.`,
+      `${count === 1 ? '1 process' : `${count} processes`} of the command still ran after ` +
+      'SIGKILL.'],
+  });
+
+  // change runs command, the command of a row of change-commands.json, once in cwd, with args
+  // after it as plain arguments of the shell, never as shell text, for at most minutes and
+  // never past cap. It returns { state, findings, result }: green only when it exits 0.
+  function change({
+    cwd, name, command, args, minutes, log, env, minuteMs = 60000, cap = Infinity, proc,
+  }) {
+    const limitMs = minutes * minuteMs;
+    const capped = cap < Date.now() + limitMs;
+    const result = execute({ cwd, command, paths: args,
+      limitMs: Math.max(Math.min(limitMs, cap - Date.now()), 1), log, env, proc });
+    const reason = exitReason(changeWords(name), result, minutes, capped) ||
+      (result.exit === 0 ? null : [`Fix what command ${name} reports in its output, then run ` +
+        `it again.\nIt exited ${result.exit}.`]);
+    return { state: reason ? 'red' : 'green', ...found(reason ? [reason] : []), result };
+  }
+
+  return { targeted, fast, locked, change, judge, relative, capOf, RESERVE_MS };
 };

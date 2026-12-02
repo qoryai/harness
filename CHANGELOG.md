@@ -8,6 +8,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A technology module can offer change commands in `change-commands.json`, such as the
+  command that adds a package or the one that generates a migration: each row has a `name`,
+  `when` globs, the `command`, optional `arguments` with a `pattern` and a `max`, and the
+  `writes` globs of the paths it may change. The developer and the debugger run a row with
+  `checks.cjs command <name> [<argument>...] --inputs <path>`, and the agent files name no
+  tool. The verb runs only in a walled run, with the proxy of the session, and passes each
+  argument as a plain argument. It fails when the command changes a tracked file, or an
+  untracked file that git does not ignore, outside `writes`. The tool guard lets only those
+  two agents run the verb, and denies the command of a row run directly in every session.
+  Other tools run as before. See "Change commands" in `docs/modules.md`.
+
 - Build's stage in the `process.yaml` of `software-factory` lists the workflow
   `triage-review` first, as the one entry of a loop of 1 round. The entry has
   `when: {feedback: new}` and the loop has `unless: {track: fast-track}`, because an item of

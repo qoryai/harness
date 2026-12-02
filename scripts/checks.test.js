@@ -6664,6 +6664,206 @@ test('commands: a locked row is the targeted command of its module and a folder'
     'targeted', 'vitest', VITEST_NPM)), null);
 });
 
+// ---- The change commands of the modules ----------------------------------------------------
+
+// A fake tool of a fake module, so that no test names a real tool: add writes its arguments to
+// manifest.json and fake.lock and a file per argument under deps/, with HTTPS_PROXY in the
+// manifest; echo writes its arguments as they arrive; generate writes migrations/0001.sql;
+// stray changes notes.txt; fail prints a line and exits 4.
+const FAKE_TOOL = path.join(tmp, 'fake-tool.cjs');
+fs.writeFileSync(FAKE_TOOL, [
+  "const fs = require('node:fs');",
+  'const [verb, ...args] = process.argv.slice(2);',
+  "if (verb === 'add' || verb === 'echo') {",
+  "  fs.writeFileSync('manifest.json', JSON.stringify({ args, proxy: process.env.HTTPS_PROXY }));",
+  "  if (verb === 'add') fs.writeFileSync('fake.lock', args.join('\\n'));",
+  "  for (const one of verb === 'add' ? args : []) {",
+  "    fs.mkdirSync(`deps/${one}`, { recursive: true });",
+  "    fs.writeFileSync(`deps/${one}/index.js`, '');",
+  '  }',
+  "} else if (verb === 'generate') {",
+  "  fs.mkdirSync('migrations', { recursive: true });",
+  "  fs.writeFileSync('migrations/0001.sql', 'x');",
+  "} else if (verb === 'stray') fs.writeFileSync('notes.txt', 'changed');",
+  "else if (verb === 'fail') { process.stdout.write('broken\\n'); process.exit(4); }",
+].join('\n'));
+const fakeRow = (name, extra = {}) => ({ name, when: ['fake.lock'],
+  command: `${process.execPath} ${FAKE_TOOL} ${name}`, writes: ['manifest.json', 'fake.lock'],
+  ...extra });
+const FAKE_ROWS = [
+  fakeRow('add', { arguments: { pattern: '[a-z][a-z0-9-]*', max: 2 } }),
+  fakeRow('echo', { arguments: { pattern: '.+', max: 1 } }),
+  fakeRow('generate', { when: ['fake.lock', 'fake.config.json'], writes: ['migrations/**'] }),
+  fakeRow('stray'),
+  fakeRow('fail'),
+];
+
+// changeModules returns the plugin folder of a harness whose modules are software-factory and
+// one folder for each key of files, with change-commands.json of its value: rows as JSON, or
+// a text as it is.
+function changeModules(files) {
+  const plugin = commandModules(Object.fromEntries(Object.keys(files).map((name) => [name,
+    null])));
+  for (const [name, rows] of Object.entries(files)) {
+    fs.writeFileSync(path.join(path.dirname(plugin), name, 'change-commands.json'),
+      typeof rows === 'string' ? rows : JSON.stringify(rows));
+  }
+  return plugin;
+}
+
+// changeCheckout returns a checkout with a commit of fake.lock, manifest.json and notes.txt,
+// and the files of more, such as a .gitignore.
+function changeCheckout(more = {}) {
+  const { execFileSync } = require('node:child_process');
+  const folder = commandCheckout(['fake.lock', 'manifest.json', 'notes.txt']);
+  for (const [name, text] of Object.entries(more)) {
+    fs.writeFileSync(path.join(folder, name), text);
+  }
+  execFileSync('git', ['add', '-A'], { cwd: folder });
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm',
+    'start'], { cwd: folder });
+  return folder;
+}
+
+// changeCall runs checks.cjs command with argv in checkout, in a walled run unless walled is
+// false, and returns the result of call.
+function changeCall(plugin, checkout, argv, { walled = true, env = {} } = {}) {
+  const inputs = path.join(tmp, `change-inputs-${++folders}.json`);
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {} } }));
+  const artifacts = path.join(tmp, `change-artifacts-${++folders}`);
+  fs.mkdirSync(artifacts);
+  const got = call({ cwd: checkout, plugin, artifacts: [artifacts], walled: () => walled,
+    env: { PATH: process.env.PATH, ...env } }, ['command', ...argv, '--inputs', inputs]);
+  return { ...got, artifacts };
+}
+
+test('command: runs the row of its name with plain arguments and the proxy of the session', () => {
+  const plugin = changeModules({ fake: FAKE_ROWS });
+  const checkout = changeCheckout({ '.gitignore': 'deps/\n' });
+  const got = changeCall(plugin, checkout, ['add', 'left-pad', 'is-odd'],
+    { env: { HTTPS_PROXY: 'http://proxy.example:3128' } });
+  assert.equal(got.status, 0, got.out);
+  assert.equal(got.lines.at(-1), 'Ran command add of fake: green, 2 paths changed.');
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(checkout, 'manifest.json'), 'utf8')),
+    { args: ['left-pad', 'is-odd'], proxy: 'http://proxy.example:3128' });
+  // The record lists the changed paths; deps/, which git ignores, counts as none.
+  const runs = path.join(got.artifacts, '.reports', 'runs');
+  const record = JSON.parse(fs.readFileSync(path.join(runs, fs.readdirSync(runs)
+    .find((name) => name.endsWith('.json'))), 'utf8'));
+  assert.deepEqual([record.verb, record.name, record.module, record.state, record.changed],
+    ['command', 'add', 'fake', 'green', ['fake.lock', 'manifest.json']]);
+  assert.equal(record.limit_minutes, 10);
+  // An argument reaches the tool as it is: the shell reads no text of it.
+  const echo = changeCall(plugin, checkout, ['echo', '$(touch pwned);x']);
+  assert.equal(echo.status, 0, echo.out);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(checkout, 'manifest.json'), 'utf8'))
+    .args, ['$(touch pwned);x']);
+  assert.equal(fs.existsSync(path.join(checkout, 'pwned')), false);
+  // A row with no arguments takes none, and writes only its writes. Its when matches only a
+  // file that git lists.
+  fs.writeFileSync(path.join(checkout, 'fake.config.json'), '{}');
+  assert.equal(changeCall(plugin, checkout, ['generate']).status, 3);
+  require('node:child_process').execFileSync('git', ['add', 'fake.config.json'],
+    { cwd: checkout });
+  const generate = changeCall(plugin, checkout, ['generate']);
+  assert.equal(generate.status, 0, generate.out);
+  assert.match(generate.lines.at(-1), /^Ran command generate of fake: green, 1 path changed\.$/);
+});
+
+test('command: a change outside the writes of the row is red, with the path in the fix', () => {
+  const plugin = changeModules({ fake: FAKE_ROWS });
+  // A tracked file outside the writes.
+  const stray = changeCall(plugin, changeCheckout({ '.gitignore': 'deps/\n' }), ['stray']);
+  assert.equal(stray.status, 1, stray.out);
+  assert.equal(stray.findings[0], 'Undo the change to notes.txt: command stray may not change ' +
+    'it. Command stray may change only manifest.json, fake.lock. It changed 1 path outside them.');
+  // A folder that git does not ignore gets the fix to ignore it.
+  const open = changeCall(plugin, changeCheckout(), ['add', 'left-pad', 'is-odd']);
+  assert.equal(open.status, 1, open.out);
+  assert.equal(open.findings[0], 'Make git ignore deps/, or remove it: command add wrote 2 ' +
+    'files there. Git ignores no file in that folder. Command add may change only ' +
+    'manifest.json, fake.lock.');
+  // An uncommitted change of the developer before the call counts as none.
+  const dirty = changeCheckout({ '.gitignore': 'deps/\n' });
+  fs.writeFileSync(path.join(dirty, 'notes.txt'), 'edited by the developer');
+  fs.writeFileSync(path.join(dirty, 'draft.txt'), 'new file of the step');
+  assert.equal(changeCall(plugin, dirty, ['add', 'left-pad']).status, 0);
+});
+
+test('command: a failed command, or one that commits, is red', () => {
+  const commit = `git -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m x`;
+  const plugin = changeModules({ fake: [...FAKE_ROWS, { name: 'commit', when: ['fake.lock'],
+    command: commit, writes: ['manifest.json'] }] });
+  const failed = changeCall(plugin, changeCheckout(), ['fail']);
+  assert.equal(failed.status, 1, failed.out);
+  assert.equal(failed.findings[0], 'Fix what command fail reports in its output, then run it ' +
+    'again. It exited 4.');
+  const committed = changeCall(plugin, changeCheckout(), ['commit']);
+  assert.equal(committed.status, 1, committed.out);
+  assert.match(committed.findings[0], new RegExp('^Undo the commit of command commit: it may ' +
+    'change only files\\. HEAD moved from [0-9a-f]{12} to [0-9a-f]{12}\\.$'));
+});
+
+test('command: a session with no wall runs no command', () => {
+  const plugin = changeModules({ fake: FAKE_ROWS });
+  const checkout = changeCheckout();
+  const got = changeCall(plugin, checkout, ['add', 'left-pad'], { walled: false });
+  assert.equal(got.status, 3, got.out);
+  assert.equal(got.findings[0], 'Run command add in a walled run: it needs the proxy of the ' +
+    'wall. This session runs outside the wall of a run, so the command could reach any address.');
+  assert.equal(fs.existsSync(path.join(checkout, 'deps')), false);
+  // The one sign of the wall: the default reads /qory/qory, which this machine lacks.
+  const base = require('../modules/core/skills/running-a-workflow/lib/base.cjs');
+  assert.equal(base.walled(), fs.existsSync('/qory/qory'));
+  assert.equal(base.qoryPath(), base.walled() ? '/qory/qory' : 'qory');
+});
+
+test('command: arguments, names and rows that the verb does not take', () => {
+  const plugin = changeModules({ fake: FAKE_ROWS });
+  const checkout = changeCheckout();
+  const first = (argv, options) => {
+    const got = changeCall(plugin, checkout, argv, options);
+    return [got.status, got.findings[0]];
+  };
+  assert.deepEqual(first(['add', '-g']).slice(0, 1), [2]);
+  for (const name of ['Add', '-x', 'a b', 'a'.repeat(41)]) {
+    assert.deepEqual(first([name]).slice(0, 1), [2], name);
+  }
+  assert.deepEqual(first(['add', 'a', 'b', 'c']), [2, 'Give command add at most 2 arguments. ' +
+    'The call has 3.']);
+  assert.deepEqual(first(['add', 'Left_Pad']), [2, 'Give command add arguments that match its ' +
+    'pattern in modules/fake/change-commands.json. "Left_Pad" does not match "[a-z][a-z0-9-]*".']);
+  assert.deepEqual(first(['stray', 'x']), [2,
+    'Give command stray no argument: modules/fake/change-commands.json lists none for it.']);
+  // generate needs fake.config.json, so the checkout is not offered it.
+  assert.deepEqual(first(['generate']), [3, 'Give command a name that a module offers: add, ' +
+    'echo, fail, stray. No module offers generate for this checkout.']);
+  // Two modules that offer one name.
+  const two = changeModules({ fake: FAKE_ROWS, other: [fakeRow('add')] });
+  const both = changeCall(two, checkout, ['add', 'x']);
+  assert.equal(both.status, 3, both.out);
+  assert.equal(both.findings[0], 'Report to a member: fake and other both offer command add. ' +
+    'Compose one module that offers it for this checkout.');
+  // A file in another form exits 3 with the fix of the schema.
+  for (const [rows, line] of [
+    ['[', /^Write change-commands\.json as valid JSON\./],
+    [[{ name: 'add', when: ['x'], command: 'x' }],
+      /^Add the member writes to \/0 of modules\/bad\/change-commands\.json\.$/],
+    [[{ name: 'Add', when: ['x'], command: 'x', writes: ['x'] }],
+      /^Write \/0\/name of modules\/bad\/change-commands\.json so that it matches its pattern\./],
+    [[fakeRow('add', { arguments: { pattern: 'x', max: 0 } })],
+      /^Set \/0\/arguments\/max of modules\/bad\/change-commands\.json/],
+  ]) {
+    const got = changeCall(changeModules({ bad: rows }), checkout, ['add']);
+    assert.equal(got.status, 3, got.out);
+    assert.match(got.findings[0], line);
+  }
+  // A pattern that is no regular expression is a fault of the module.
+  const broken = changeModules({ fake: [fakeRow('add', { arguments: { pattern: '(', max: 1 } })] });
+  assert.deepEqual(changeCall(broken, checkout, ['add', 'x']).findings[0],
+    'Fix the pattern of add in modules/fake/change-commands.json: it is no regular expression.');
+});
+
 // ---- Inputs that the checks cannot use -----------------------------------------------------
 
 test('review comments with no index.json exit 3', () => {
