@@ -2067,8 +2067,8 @@ test('build-plan: a targeted row per test tool, and no tracked file of two rows'
   // placeholder, so the check of a session and of a push finds a second row with a command,
   // and a placeholder, with the text of the stop of those verbs.
   const stop = (cause) => 'Write one targeted row with no {path} or {folder} in ## Commands ' +
-    'of build-plan.md.\nThe lock, lock --verify, run locked and changes read one targeted row ' +
-    `and add the path of each check at the end of its command. ${cause}`;
+    'of build-plan.md.\nThe acceptance lock still takes one targeted row and adds each ' +
+    `check's path at the end of its command. ${cause}`;
   const lib = softwareLibrary();
   const two = targetedRows(unit('`**/*.test.ts`, `**/*.test.tsx`'),
     e2e('`e2e/**`', 'npm run e2e'));
@@ -2248,9 +2248,9 @@ test('the plan reader returns the rows of each kind, and rowsFor the rows of the
   // command, and a placeholder, stop them.
   const stop = (kind, cause) => ({ message: `Write one ${kind} row with no {path} or ` +
     `{folder} in ## Commands of the build plan.\n${kind === 'targeted'
-      ? 'The lock, lock --verify, run locked and changes read one targeted row and add the ' +
-        'path of each check at the end of its command' : `The checks read one ${kind} row and ` +
-        'run its command with no {path} or {folder} filled'}. ${cause}` });
+      ? 'The acceptance lock still takes one targeted row and adds each check\'s path at the ' +
+        'end of its command' : `run ${kind} runs one ${kind} row, with its command as ` +
+        'written'}. ${cause}` });
   assert.throws(() => lib.oneRow(commands, 'targeted'), stop('targeted',
     'Rows 1, 2, and 3 have a command.'));
   const reason = '| targeted | none | none | none | none | The tool runs no folder. |';

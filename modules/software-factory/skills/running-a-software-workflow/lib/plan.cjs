@@ -233,8 +233,8 @@ module.exports = (lib) => {
       const shown = brief(plainLine(entry.path), 80);
       const named = probe ? `The check ${shown}` : shown;
       if (!at.length) {
-        throw new Missing((probe ? 'Give probe a check whose path the Test files of a ' +
-          'targeted row match.' : 'Give run targeted paths that the Test files of a targeted ' +
+        throw new Missing((probe ? 'Probe a check whose path matches the Test files of a ' +
+          'targeted row.' : 'Give run targeted paths that the Test files of a targeted ' +
           'row match.') + `\n${named} matches no targeted row of build-plan version ` +
           `${plan.version}.`);
       }

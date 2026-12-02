@@ -494,8 +494,8 @@ test('probe: the check runs with the command of the targeted row of its path', (
   // A check that no targeted row matches exits 3, before any run, with the words of probe.
   const none = call(dir, ['probe', '.qory/artifacts/.reports/caught.patch', 'targeted', 'src/a.js']);
   assert.equal(none.status, 3, none.out);
-  assert.deepEqual(none.lines.slice(0, 2), ['Give probe a check whose path the Test files of a ' +
-    'targeted row match.', '  The check src/a.js matches no targeted row of build-plan version 1.']);
+  assert.deepEqual(none.lines.slice(0, 2), ['Probe a check whose path matches the Test files of a ' +
+    'targeted row.', '  The check src/a.js matches no targeted row of build-plan version 1.']);
 });
 
 test('probe: a check that two targeted rows match exits 3, and no row runs', () => {

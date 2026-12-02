@@ -200,10 +200,9 @@ module.exports = (lib) => {
     const held = run.length ? placeholders(run[0].command) : [];
     if (run.length < 2 && !held.length) return null;
     return `Write one ${kind} row with no {path} or {folder} in ## Commands of ${where}.\n` +
-      (kind === 'targeted' ? 'The lock, lock --verify, run locked and changes read one targeted ' +
-        'row and add the path of each check at the end of its command. '
-        : `The checks read one ${kind} row and run its command with no {path} or {folder} ` +
-          'filled. ') +
+      (kind === 'targeted' ? 'The acceptance lock still takes one targeted row and adds each ' +
+        'check\'s path at the end of its command. '
+        : `run ${kind} runs one ${kind} row, with its command as written. `) +
       (run.length > 1 ? `Rows ${names(run.map((row) => String(row.row)), 'and')} have a command.`
         : `The command of row ${run[0].row} has ${held[0]}.`);
   }

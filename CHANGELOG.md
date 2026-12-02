@@ -188,8 +188,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the command of the same row; under `{folder}`, its folder runs. A path that no row matches
   exits 3 with "Give run targeted paths that the Test files of a targeted row match.", and a
   path that two rows match with "Change the Test files of the targeted rows in the build
-  plan so that one matches each path." `probe` exits 3 for such a check with "Give probe a
-  check whose path the Test files of a targeted row match." or "Change the Test files of the
+  plan so that one matches each path." `probe` exits 3 for such a check with "Probe a check
+  whose path matches the Test files of a targeted row." or "Change the Test files of the
   targeted rows in the build plan so that one matches the check." So a folder, such as
   `tests`, exits 3 when no Test files match it: give the paths of the test files. The record
   of a run of one row has the command that ran, with its paths, as `command`, where it had
