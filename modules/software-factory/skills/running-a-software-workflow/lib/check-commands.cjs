@@ -202,6 +202,8 @@ module.exports = (lib) => {
     return `Write one ${kind} row with no {path} or {folder} in ## Commands of ${where}.\n` +
       (kind === 'targeted' ? 'The acceptance lock still takes one targeted row and adds each ' +
         'check\'s path at the end of its command. '
+        : kind === 'serve' ? 'The app is started from one serve row, with its command as ' +
+          'written. '
         : `run ${kind} runs one ${kind} row, with its command as written. `) +
       (run.length > 1 ? `Rows ${names(run.map((row) => String(row.row)), 'and')} have a command.`
         : `The command of row ${run[0].row} has ${held[0]}.`);

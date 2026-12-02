@@ -2249,8 +2249,9 @@ test('the plan reader returns the rows of each kind, and rowsFor the rows of the
   const stop = (kind, cause) => ({ message: `Write one ${kind} row with no {path} or ` +
     `{folder} in ## Commands of the build plan.\n${kind === 'targeted'
       ? 'The acceptance lock still takes one targeted row and adds each check\'s path at the ' +
-        'end of its command' : `run ${kind} runs one ${kind} row, with its command as ` +
-        'written'}. ${cause}` });
+        'end of its command' : kind === 'serve'
+        ? 'The app is started from one serve row, with its command as written'
+        : `run ${kind} runs one ${kind} row, with its command as written`}. ${cause}` });
   assert.throws(() => lib.oneRow(commands, 'targeted'), stop('targeted',
     'Rows 1, 2, and 3 have a command.'));
   const reason = '| targeted | none | none | none | none | The tool runs no folder. |';
@@ -2263,6 +2264,10 @@ test('the plan reader returns the rows of each kind, and rowsFor the rows of the
   stop('targeted', 'The command of row 2 has {folder}.'));
   assert.throws(() => lib.oneRow(lib.commandsOf(PLAN.replace('`npx tsc --noEmit`',
     '`npx tsc {path}`')), 'types'), stop('types', 'The command of row 4 has {path}.'));
+  assert.throws(() => lib.oneRow(lib.commandsOf(PLAN.replace('`npm run dev`',
+    '`npm run dev -- {path}`')), 'serve'), ({ message }) => message.includes(
+    'The app is started from one serve row, with its command as written. The command of row ') &&
+    message.endsWith('has {path}.'));
   // A row with a command after a row with none is the row, and ${path} of a shell stops
   // no caller.
   const second = lib.oneRow(lib.commandsOf(targetedRows(reason,
