@@ -1281,12 +1281,12 @@ test('push check of demo-script: a script with the hash of the approved scenario
   fs.writeFileSync(path.join(root, 'demo-scenarios', 'main', 'v2', 'demo-scenarios.md'),
     SCENARIOS.replace('scenario-2: Read the closed day', 'scenario-2: Read the day'));
   fs.rmSync(path.join(root, 'demo-scenarios', 'main', 'v1'), { recursive: true });
-  const refused = pushing(root, { ...scriptTwo('text=Delayed order reply'),
+  const failed = pushing(root, { ...scriptTwo('text=Delayed order reply'),
     source: { version: 1, sha256: sha256(SCENARIOS) } });
-  assert.equal(refused.status, 1, refused.out);
+  assert.equal(failed.status, 1, failed.out);
   // The ledger finding is the one finding: the title of version 2 is not compared.
-  assert.match(refused.err, /; 1 finding\.$/m);
-  assert.deepEqual(refused.out.split('\n').filter(Boolean), [
+  assert.match(failed.err, /; 1 finding\.$/m);
+  assert.deepEqual(failed.out.split('\n').filter(Boolean), [
     'Run the step script:scenario-2#2, then push scenario-2.json again.',
     '  scenario-2.json has another sha256 than the done step script:scenario-2, and the build ' +
       'ledger has no step script:scenario-2#2.']);
