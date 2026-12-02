@@ -213,8 +213,8 @@ neither repeats nor closes stays open.
 
 ## Changes requested
 
-Write no `points.json` in `<folder>`: `changes-requested` takes no point, and a
-`points.json` is only for an end through "Points". Run `<qory> run verdict
+Write no `points.json` in `<folder>`: a `points.json` is only for an end through "Points",
+and only `built` records `changes-requested` with a point. Run `<qory> run verdict
 changes-requested` with no point, and end with each line that the case lists. The next
 session of `implement-changes` then builds what is missing. When the command fails, end with
 the same lines, and the run ends with no verdict.
