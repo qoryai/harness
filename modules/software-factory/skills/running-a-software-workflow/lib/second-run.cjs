@@ -7,7 +7,8 @@
 // of a check folder that the change adds, changes or deletes is as on its base commit, except
 // the locked files and the files of put_back.keep of the step manifest of the lock. The base
 // of the run's repository is the lock's commit, and the base of a further repository is its
-// commit in qory.start_commits. An untracked file in a check folder is never copied. Every
+// commit in qory.start_commits, or, in Verify, where the start of the run is the head, its
+// commit in put_back.base of the step manifest of the lock. An untracked file in a check folder is never copied. Every
 // locked check then runs once more in the copy, and a check whose result differs between the
 // two runs is a finding, as is a binary file that the change adds or changes in a check folder.
 // In Verify, qory makes the copy and runs the checks in it before the session, and the second
@@ -166,6 +167,16 @@ module.exports = (lib) => {
     };
   }
 
+  // lockBases returns the base commit of each further repository in put_back.base of the step
+  // manifest of lock, by the name of the repository: the commits that qory puts back from.
+  function lockBases(lock) {
+    const manifest = isObject(lock.data.step_manifest) ? lock.data.step_manifest : {};
+    const base = isObject(manifest.put_back) && Array.isArray(manifest.put_back.base)
+      ? manifest.put_back.base : [];
+    return new Map(base.filter((one) => isObject(one) && typeof one.repository === 'string')
+      .map((one) => [one.repository, one.commit]));
+  }
+
   // sourceOf returns { version, sha256 } of source.json of folder, the step results: the
   // version of the artifact type that qory ran before the session, and the SHA-256 of its
   // file main. qory writes source.json from the host, by the pin rule of the process, before
@@ -221,10 +232,12 @@ module.exports = (lib) => {
   };
 
   // baseOf returns { base, head } of the repository repo, or { problem }: a fix and a cause,
-  // whose second line is the reason that matrix gives.
+  // whose second line is the reason that matrix gives. The base of a further repository is
+  // its start commit in commits, the start of the run; in a session with step results, where
+  // the start of the run is the head, it is its commit in locked, as lockBases returns it.
   // shortcut: the base must be a commit of the checkout, and qory does not build the checkout
   // of Verify yet; fetch the base when a checkout of Verify lacks it.
-  function baseOf(io, repo, commits) {
+  function baseOf(io, repo, commits, locked = null) {
     const again = 'then run locked --second-run again';
     if (repo.folder === '') {
       const commit = repo.lockCommit;
@@ -242,7 +255,7 @@ module.exports = (lib) => {
       return { base: commit, head };
     }
     const name = repo.repository;
-    if (!commits) {
+    if (!commits && !locked) {
       return { problem: [`Give run locked --second-run --inputs with the inputs.json of the run.`,
         `Without it the start commit of the further repository ${name} is unknown, so no ` +
         'check ran a second time.'] };
@@ -259,6 +272,22 @@ module.exports = (lib) => {
         'a repository.', repo.folder), `The further repository ${printable(name)} has no ` +
         'checkout there, so no check ran a second time.'] };
     }
+    const head = git.head(repo.top, io.env);
+    if (locked) {
+      const commit = locked.get(name);
+      if (typeof commit !== 'string') {
+        return { problem: [fit((one) => 'Report to a member: the lock has no base commit of ' +
+          `${one}.`, name), 'put_back.base of the step manifest has no commit of ' +
+          `${printable(name)}, so no check ran a second time.`] };
+      }
+      if (!descends(repo.top, io.env, commit, head)) {
+        return { problem: [fit((one) => `Restore the history of ${one} on its HEAD, ${again}.`,
+          name),
+          `HEAD of ${printable(name)} does not descend from ${short(commit)}, its base ` +
+          'commit in the lock, so no check ran a second time.'] };
+      }
+      return { base: commit, head };
+    }
     const entries = commits.filter((one) => real(one.path) === top);
     if (new Set(entries.map((one) => one.commit)).size !== 1) {
       return { problem: [fit((one) => 'Report to a member: inputs.json lists no single start ' +
@@ -267,7 +296,6 @@ module.exports = (lib) => {
         `${printable(repo.folder)}, so no check ran a second time.`] };
     }
     const { commit } = entries[0];
-    const head = git.head(repo.top, io.env);
     if (!descends(repo.top, io.env, commit, head)) {
       return { problem: [fit((one) => `Restore the history of ${one} on its HEAD, ${again}.`,
         name),
@@ -396,7 +424,7 @@ module.exports = (lib) => {
   // folder makes the top folder, '', a check folder, which FOLDERS_FILE shows as `.`; then an
   // untracked entry under .qory of the run's repository is no file of the change.
   function layout(io, { top, lock, commits, kept, resultFile, shown, record,
-    topFolder = false }) {
+    topFolder = false, locked = null }) {
     const byFolder = new Map();
     for (const file of lock.files) {
       if (!byFolder.has(file.folder)) {
@@ -416,7 +444,7 @@ module.exports = (lib) => {
         .filter((one) => one || topFolder))].sort();
       const above = new Set(['', ...repo.checkFolders.flatMap(aboveOf)]);
       repo.above = [...above].filter((one) => !repo.checkFolders.includes(one)).sort();
-      Object.assign(repo, baseOf(io, repo, commits));
+      Object.assign(repo, baseOf(io, repo, commits, locked));
       const dirty = repo.problem || repo.folder === '' ? []
         : dirtyOf(repo.top, io.env, repo.repository, 'run locked --second-run');
       if (dirty.length) {
@@ -703,7 +731,8 @@ module.exports = (lib) => {
   // start of the run, else the reason that it is not verified. matrix computes them again: the
   // base of the run's repository is the commit of the lock version number, as lock --verify
   // reads it; the base of a further repository is its single entry of qory.start_commits in
-  // $QORY_HARNESS_HOME/inputs.json, by the real path of its folder below top. A lock or an
+  // $QORY_HARNESS_HOME/inputs.json, by the real path of its folder below top, or, in a
+  // session with step results, its commit in put_back.base of the lock. A lock or an
   // inputs.json that cannot be read, and a record with no bases, are not verified. A record
   // with no bases gets the reason that it was written before records had them, by an older
   // harness.
@@ -717,8 +746,9 @@ module.exports = (lib) => {
     };
     let lock;
     let start;
+    let steps;
     try {
-      ({ start } = starts.homeStart(io, undefined, undefined));
+      ({ start, steps } = starts.homeStart(io, undefined, undefined));
       const { lockType, readLock } = lib.lockReader;
       lock = readLock(io, lockType(io), number, 'matrix', { pinned: true });
     } catch (error) {
@@ -733,6 +763,12 @@ module.exports = (lib) => {
     const bases = folders.map((folder) => {
       if (folder === '') {
         return { folder, commit: typeof lock.data.commit === 'string' ? lock.data.commit : null };
+      }
+      // In a session with step results the start of the run is the head, and the base is the
+      // commit that qory puts back from.
+      if (steps.folder) {
+        const commit = lockBases(lock).get(folder.split('/').slice(2).join('/'));
+        return { folder, commit: typeof commit === 'string' ? commit : null };
       }
       const at = real(path.join(top, folder));
       const commits = [...new Set(start.commits.filter((one) => at && real(one.path) === at)
@@ -844,6 +880,6 @@ module.exports = (lib) => {
   }
 
   return { FOLDERS_FILE, layout, dirtyOf, writeReview, makeCopy, firstRun, secondRun, linkedRuns,
-    readOf, unproven, manifestOf, sourceOf, stepIds, againOf, putBackText, binaryText, configText,
-    unreadText, removeCopy, folderOf, printable, brief, fit };
+    readOf, unproven, manifestOf, lockBases, sourceOf, stepIds, againOf, putBackText, binaryText,
+    configText, unreadText, removeCopy, folderOf, printable, brief, fit };
 };

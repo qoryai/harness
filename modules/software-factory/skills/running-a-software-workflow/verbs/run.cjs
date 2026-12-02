@@ -351,7 +351,7 @@ module.exports = (lib) => {
     const folders = again ? secondRuns.layout(io, { top: work.top, lock, commits: again.commits,
       kept: secondRuns.manifestOf(lock).kept, resultFile: resultFile || null,
       shown: (file) => secrets.shown(file, values), record: record.id,
-      topFolder: Boolean(steps) }) : null;
+      topFolder: Boolean(steps), locked: steps ? secondRuns.lockBases(lock) : null }) : null;
     // Each record of the second run from here on has the bases that it read, which matrix
     // computes again from the run's start.
     if (again) {

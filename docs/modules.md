@@ -5534,7 +5534,11 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   above is each folder between a check folder and the top folder, and the top folder. The
   base of the run's repository is the lock's `commit`, and the base of a further repository
   under `.qory/repositories` is its commit in `qory.start_commits` of the inputs: in a run,
-  of `inputs.json` of the harness home, as `run locked` reads it. The base
+  of `inputs.json` of the harness home, as `run locked` reads it. In Verify, where the start
+  of the run is the head of each repository, the base of a further repository is its commit
+  in `put_back.base` of the step manifest of the lock, from which qory puts the files back;
+  a lock with no such commit ends the call red with "Report to a member: the lock has no
+  base commit of example-org/web.". The base
   must exist and HEAD must descend from it: else no check runs again, and the call ends
   red with the reason, such as "The checkout has no commit 9f3a01c2b7de of the lock, so no
   check ran a second time.", which `matrix` gives for each Tests criterion.
@@ -6289,8 +6293,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     verified only when `matrix` computes its `bases` again and gets the same values: the
     base of the run's repository is the `commit` of the approved lock version, read as
     `lock --verify --version <N>` reads it, and the base of a further repository is its
-    single entry of `qory.start_commits` in `inputs.json` of the harness home by the real
-    path of its folder. A record whose base differs is not verified, with "The record of
+    commit in `put_back.base` of the step manifest of that lock, or, in a session with no
+    step results, its single entry of `qory.start_commits` in `inputs.json` of the harness
+    home by the real path of its folder. A record whose base differs is not verified, with "The record of
     run locked --second-run has another base commit than the start of the run, so it shows
     nothing."; and a lock or a copy in the harness home that cannot be
     read, with "The record of run locked --second-run cannot be checked against the start

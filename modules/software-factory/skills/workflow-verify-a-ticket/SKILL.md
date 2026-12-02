@@ -109,8 +109,8 @@ report and no submission text. Start no agent that is not one of the two walkthr
      working folder, once, in a Bash call after the call of step 5. It judges each result of
      qory's second run and compares it with the first, and runs no check. Its record has
      the base commit of each repository: the lock's `commit` for the run's repository, and
-     the start commit in the `inputs.json` of the harness home for a further one. With 0 or
-     1, go on:
+     the commit of `put_back.base` in the step manifest of the lock for a further one, from
+     which qory put the files back. With 0 or 1, go on:
      `matrix` reads every record of the second run, and a check whose result differs between
      the two runs in any of them makes its criterion not met. With 2, 3 or 4, end as
      "Failures" lists for the checks script.

@@ -5373,6 +5373,58 @@ test('run locked --second-run: a further repository puts back from its start com
   assert.deepEqual(copies(), []);
 });
 
+test('run locked --second-run in Verify: a further repository has its base of the lock', () => {
+  // Catches: the base of a further repository taken from qory.start_commits, which in Verify
+  // is the head, so that the list of the changed files beside the checks is empty.
+  const dir = webCheckout();
+  const web = path.join(dir, '.qory/repositories/example-org/web');
+  fs.mkdirSync(web, { recursive: true });
+  sh(web, 'init', '-q');
+  commitFiles(web, 'start', { 'src/login.js': 'exports.ok = true;\n',
+    'checks/login.test.js': LOGIN_CHECK, 'checks/fixture': 'x\n' });
+  const locked = commitFiles(web, 'before the lock', { 'checks/fixture': 'y\n' });
+  const commit = sh(dir, 'rev-parse', 'HEAD');
+  lockOf(dir, [{ commit, keep: [], checks: [{ criterion: 'ac-1',
+    repository: 'example-org/web', path: 'checks/login.test.js', command: WEB_COMMAND }] }]);
+  const file = path.join(dir, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
+  // based writes put_back.base of the lock, as lock writes it for a further repository.
+  const based = (base) => {
+    const lock = JSON.parse(fs.readFileSync(file, 'utf8'));
+    lock.step_manifest.put_back.base = base;
+    fs.writeFileSync(file, JSON.stringify(lock));
+  };
+  based([{ commit }, { repository: 'example-org/web', commit: locked }]);
+  const head = commitFiles(web, 'plant', { 'checks/runner-settings': 'pass\n' });
+  // The start of the run in Verify is the head of each repository.
+  const verify = () => {
+    const run = verifyRun(dir, { review: false });
+    const inputs = path.join(run.home, 'inputs.json');
+    const doc = JSON.parse(fs.readFileSync(inputs, 'utf8'));
+    doc.qory.start_commits.push({ path: web, commit: head });
+    fs.writeFileSync(inputs, JSON.stringify(doc));
+    stepResults(dir, run.folder, 'first');
+    stepResults(dir, run.folder, 'second');
+    assert.equal(call(dir, ['run', 'locked'], run).status, 0);
+    return call(dir, ['run', 'locked', '--second-run'], run);
+  };
+  const got = verify();
+  assert.equal(got.status, 0, got.out);
+  const repo = folders(dir).find((one) => one.repository === 'example-org/web');
+  assert.equal(repo.base, locked);
+  // The file that the change adds after the lock is listed, and the one before it is not.
+  assert.deepEqual(repo.files.map((one) => [one.path, one.status, one.put_back]),
+    [['checks/runner-settings', 'A', true]]);
+  assert.deepEqual(lastRecord(dir).bases, [{ folder: '', commit },
+    { folder: '.qory/repositories/example-org/web', commit: locked }]);
+  // A lock with no base of the further repository runs no check again.
+  based([{ commit }]);
+  const none = verify();
+  assert.equal(none.status, 1, none.out);
+  assert.deepEqual(none.lines.slice(0, 2), ['Report to a member: the lock has no base commit ' +
+    'of example-org/web.', '  put_back.base of the step manifest has no commit of ' +
+    'example-org/web, so no check ran a second time.']);
+});
+
 // furtherCheckout returns { dir, web, inputs } of a checkout whose further repository
 // example-org/web has the check checks/login.test.js of ac-1 at its start commit, and a
 // planted checks/runner-settings after it.
