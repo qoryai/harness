@@ -4750,6 +4750,9 @@ test('homeStart: reads the home copy once, and parses the bytes that it compared
   const run = inRun(JSON.stringify({ qory: { run_id: 'run_1', harness_extensions: {},
     start_commits: [{ path: dir, commit }], start_artifacts: '' } }));
   const file = path.join(run.home, 'inputs.json');
+  // As in a verb, runId has read the file through the reader of the lists before homeStart,
+  // so the check of the file in homeStart reads it no more.
+  assert.equal(runLists.homeProblem(bound(run.env, run.home)), null);
   const reads = [];
   const read = fs.readFileSync;
   fs.readFileSync = function counted(one, ...rest) {
