@@ -800,10 +800,10 @@ test('Verify runs its two workflows in one run, on outputs of the stages before 
   const text = [
     'Agents record each demo scenario as a demo video or pictures on the approved commit.',
     'They run the acceptance checks from Build, which only a member can change. Then they',
-    'give each acceptance criterion a state: Met or Not met. A criterion that is not met',
-    'returns the work item to Build, at most 2 times. The stage changes no code. It ends',
-    'with the verification and the recorded demos. On the Fast track, no agent runs here:',
-    'you check the draft and approve it.'].map((line) => `        ${line}\n`).join('');
+    'mark each acceptance criterion Met or Not met. If a criterion is not met, or a demo',
+    'fails in the app\'s setup, the work item returns to Build, at most 2 times for each',
+    'reason. The stage changes no code. It ends with the verification and the recorded',
+    'demos. On the Fast track, no agent runs here: you check the draft and approve it.'].map((line) => `        ${line}\n`).join('');
   // A save in Qory Apiary fails for a description of more than 500 characters.
   assert.ok(text.replace(/\s+/g, ' ').trim().length <= 500);
   const item = (required) => (type) => `        - type: ${type}\n          required: ${required}\n`;
@@ -816,7 +816,8 @@ test('Verify runs its two workflows in one run, on outputs of the stages before 
     'walkthrough'].map(item(false))].join('');
   assert.equal(Verify, '    - id: st_m1mqbeywdg\n      name: Verify\n' +
     `      description: >-\n${text}      shared_run: true\n      inputs:\n${inputs}      sequence:\n` +
-    '        - workflow: capture-demos\n          when: {input: demo-scenarios}\n' +
+    '        - workflow: capture-demos\n          return: {stage: st_6ns22c4pav, limit: 2}\n' +
+    '          when: {input: demo-scenarios}\n' +
     '        - workflow: verify-a-ticket\n          return: {stage: st_6ns22c4pav, limit: 2}\n' +
     `${UNLESS}` +
     `      outputs:\n${outputs}      gate: {kind: person, approvers: members}\n`);
@@ -1595,7 +1596,8 @@ test('Build on a qory stub: the standard track and a work item with no track run
 test('Verify on a qory stub: on the fast track verify-a-ticket does not run, and the stage waits at its gate', () => {
   const verify = stageOf('Verify');
   assert.deepEqual(verify.sequence, [
-    { workflow: 'capture-demos', when: { input: 'demo-scenarios' } },
+    { workflow: 'capture-demos', return: { stage: 'st_6ns22c4pav', limit: 2 },
+      when: { input: 'demo-scenarios' } },
     { workflow: 'verify-a-ticket', return: { stage: 'st_6ns22c4pav', limit: 2 },
       unless: { track: 'fast-track' } }]);
   assert.deepEqual(verify.inputs.filter((one) => one.required), [
@@ -1604,8 +1606,8 @@ test('Verify on a qory stub: on the fast track verify-a-ticket does not run, and
     { type: 'acceptance-criteria', required: true, unless: { track: 'fast-track' } }]);
   assert.deepEqual(verify.outputs.filter((one) => one.required),
     [{ type: 'verification', required: true, unless: { track: 'fast-track' } }]);
-  // On the fast track the entry with the return key is passed over before any verdict of it
-  // could return the work item.
+  // On the fast track verify-a-ticket is passed over before any verdict of it could return
+  // the work item. capture-demos has the same return key.
   const back = verify.sequence[1].return;
   const stage = verify;
   const stub = (push) => () => ({ verdict: 'passed', push });
@@ -1642,6 +1644,33 @@ test('Verify on a qory stub: on the fast track verify-a-ticket does not run, and
   }
   const third = runStage(stage, unmet, requested);
   assert.deepEqual([third.end, third.cause], ['escalated', 'return_limit']);
+  // capture-demos has the same return key. A setup fault, its changes-requested, returns the
+  // work item to Build before verify-a-ticket runs, and passed goes on to verify-a-ticket.
+  assert.deepEqual(verify.sequence[0].return, back);
+  const filmed = workItem({ ...types, 'demo-scenarios': 1 }, 'standard');
+  const fault = (workflow) => (workflow === 'capture-demos'
+    ? { verdict: 'changes-requested', push: ['demo-evidence'] }
+    : { verdict: 'changes-requested', push: ['verification'] });
+  assert.deepEqual(runStage(stage, filmed, fault), { runs: [{ workflow: 'capture-demos',
+    round: 0 }], end: 'returned', stage: back.stage });
+  // Qory Apiary counts the returns of each entry apart, so each reason returns the work item
+  // at most 2 times: after one return of capture-demos, verify-a-ticket still returns it 2
+  // times, and capture-demos once more, before either escalates.
+  const film = (workflow) => (workflow === 'capture-demos' ? { verdict: 'passed',
+    push: ['demo-evidence'] } : { verdict: 'changes-requested', push: ['verification'] });
+  for (let n = 0; n < 2; n += 1) {
+    const again = runStage(stage, filmed, film);
+    assert.deepEqual([runsOf(again), again.end], [['capture-demos', 'verify-a-ticket'],
+      'returned']);
+  }
+  const unverified = runStage(stage, filmed, film);
+  assert.deepEqual([runsOf(unverified), unverified.end, unverified.cause],
+    [['capture-demos', 'verify-a-ticket'], 'escalated', 'return_limit']);
+  const second = runStage(stage, filmed, fault);
+  assert.deepEqual([runsOf(second), second.end], [['capture-demos'], 'returned']);
+  const last = runStage(stage, filmed, fault);
+  assert.deepEqual([runsOf(last), last.end, last.cause], [['capture-demos'], 'escalated',
+    'return_limit']);
 });
 
 test('Request changes at Verify\'s gate on the fast track runs make-a-small-change again', () => {
@@ -1650,9 +1679,9 @@ test('Request changes at Verify\'s gate on the fast track runs make-a-small-chan
   const item = fast();
   assert.deepEqual(runsOf(runStage(build, item, buildStub())), SMALL(1));
   assert.equal(runStage(verify, item, () => ({})).end, 'at_gate');
-  // Request changes at the gate returns the work item to Build, as the return key of
-  // verify-a-ticket names, though the fast track passes that entry over. Qory Apiary counts
-  // no return for it.
+  // Request changes at the gate returns the work item to Build, the stage of the return keys
+  // of Verify's entries, though the fast track passes verify-a-ticket over and the work item
+  // has no demo scenarios for capture-demos. Qory Apiary counts no return for it.
   assert.equal(requestChanges(verify), build.id);
   assert.deepEqual(item.returns, {});
   // Build starts at its first entry: the plan and the checks are passed over again by their

@@ -527,7 +527,11 @@ the matrix and the walkthrough, and no code. Its steps, in order:
    tamper-reviewer,verification-reviewer`, with `--suite` only when
    `qory.review_session.suite_result` exists, and `--previous` only when
    `qory.review_session.previous_findings` exists.
-6. It pushes `verification` with either verdict. A run that ends before this step pushes
+6. It pushes `verification` with either verdict. With `changes-requested`, from a
+   criterion that is not met or not verified, a failed scenario or a blocking finding, it
+   pushes the draft even when `compare` finds it the same as the newest version, because
+   Build gets only the verification that this run pushed; this is the one exception to "Push only what
+   changed" of `running-a-workflow`. A run that ends before this step pushes
    nothing: each `run_again` end, the `changes-requested` end of step 3 and each end as
    "Failures" lists.
 7. It makes the walkthrough, as the section "The walkthrough of Verify" lists, and pushes
@@ -633,18 +637,22 @@ never the role `demo-author`, and loads no `scripting-demos`, so a stack without
    the points that the failed one wrote to `points.json`. When it fails again, the session
    records failed `demo-evidence` with the class `setup` for each scenario of "To film"
    that has none for this commit, also when `preflight` failed, runs `run verdict
-   changes-requested` with no point and ends with a line that lists the scenarios with no
-   film, the failed step and the repair. No Build session reads that line: Qory Apiary
-   starts `verify-a-ticket` after `changes-requested`, and Verify reads the evidence. The
-   matrix row of a criterion that rests on such a scenario is `not_met`, with "The demo of
-   <scenario> failed in step <N> (setup): <finding>.", which Build reads in its next round,
-   and a new run films the scenarios of the class `setup` again. A cause that no change to
-   the repository repairs ends with `run verdict escalate` and one `run_again` point whose
-   `fix` is the person's action: no browser or no ffmpeg in the dev container, ffmpeg that
-   runs out of time, a full disk, and a variable that the workspace lacks, which the
-   script finds when a `type` action has a `variable` with no value. A full disk or an ffmpeg
-   timeout gets one retry first, then the session escalates. A `preflight` that
-   exits 1 has written its points to `points.json`, and the session uses them.
+   changes-requested --points <folder>/points.json` and ends with a line that lists the
+   scenarios with no film, the failed step and the repair. The points are those that a
+   failed `preflight` wrote, or one `run_again` point whose `fix` is what Build changes. Its
+   `text` is "The run could not film <id>, "<title>", because <cause>." for a call of
+   `film`, and "The demo of <id>, "<title>", failed in step <k> in the setup: <finding>."
+   for a report, with the title of the newest demo script of the scenario. Verify's entry
+   `capture-demos` has a return key to Build, so Qory Apiary returns the work item to Build
+   after this `changes-requested` and starts no `verify-a-ticket` on the commit. `implement-changes` reads each point of the verdict in
+   its next round, and a new run films the scenarios of the class `setup` again. A cause
+   that no change to the repository repairs ends with `run verdict escalate` and one
+   `run_again` point. For a call of `film`, the `text` of that point has the same form, and
+   its `fix` is the person's action: no browser or no ffmpeg in the dev container, ffmpeg
+   that runs out of time, a full disk, and a variable that the workspace lacks, which the
+   script finds when a `type` action has a `variable` with no value. A full disk or an
+   ffmpeg timeout gets one retry first, then the session escalates. A `preflight` that exits
+   1 has written its points to `points.json`, and the session uses them.
 6. Otherwise it records `passed`, also when a scenario failed with the class `product` or
    `script`: that failure is a fact of the `demo-evidence` that Verify reads.
 
@@ -1138,6 +1146,8 @@ same bytes, so a dropped wireframe counts as a change. The session pushes the ou
 the script exits with another status or cannot run, or when the type has no version. For a
 mockup it compares `screens.json` and every packed page, because the pack script writes the
 same bytes for the same pages. Explore copies and compares the proposal the same way.
+Verify has the one exception: it pushes `verification` with a `changes-requested` verdict
+even when the draft is the same, as step 6 of "The workflow of Verify" lists.
 An output with no new version is current: the time for questions and replies is then the
 largest `at` in `index.json`. A run alone that pushed nothing ends with "The <output> did
 not change, so the run pushed no new version.", and under Shape such an output is no stop.
@@ -6552,16 +6562,19 @@ template that a software-factory workspace starts with. The file sets these keys
   `pull-request` and `build-report`, both required, and `questions`, `build-plan`,
   `acceptance-lock`, `build-ledger` and `demo-script`, which are optional. Verify has
   `shared_run: true`, so its workflows run as sessions of one run: `capture-demos`, when the
-  work item has `demo-scenarios`, then `verify-a-ticket`. When `verify-a-ticket` ends with
-  `changes-requested`, Qory Apiary moves the work item back to Build, at most 2 times. After
-  the third `changes-requested`, Qory Apiary escalates the work item to a member. The table
-  "The inputs and outputs of Verify" lists both. The list "The fast track in Build and
-  Verify" has the conditions of both stages. Release runs no workflow. Each stage but
-  Build ends with a gate at which a member approves the result. Build's gate has the kind
-  `none`: Qory Apiary records the stage's approval with no member after a clean review, or
-  with the member who accepts an escalation, and the draft pull request opens after that
-  approval. Each stage has a `description`: one paragraph of plain text, at most 500
-  characters, on what the stage does and what exists when it ends.
+  work item has `demo-scenarios`, then `verify-a-ticket`. Each of the two entries has the
+  return key `{stage: st_6ns22c4pav, limit: 2}`. When `capture-demos` ends with
+  `changes-requested`, after a setup fault, or `verify-a-ticket` does, Qory Apiary moves the
+  work item back to Build. Qory Apiary counts the returns of each entry apart, so each of
+  the two entries returns the work item at most 2 times. At the third `changes-requested`
+  of the same entry, Qory Apiary escalates the work item to a member. The table "The inputs
+  and outputs of Verify" lists the inputs and the outputs of the stage. The list "The fast
+  track in Build and Verify" has the conditions of both stages. Release runs no workflow.
+  Each stage but Build ends with a gate at which a member approves the result. Build's gate
+  has the kind `none`: Qory Apiary records the stage's approval with no member after a clean
+  review, or with the member who accepts an escalation, and the draft pull request opens
+  after that approval. Each stage has a `description`: one paragraph of plain text, at most
+  500 characters, on what the stage does and what exists when it ends.
 - `artifact_types`, an optional list of the artifact types that the template's workspaces
   use. `acceptance-criteria`, `verification`, `mockup`, `screenshot`, `demo-video`,
   `walkthrough`, `decision-record`, `proposal` and `questions` are standard types, each with
@@ -6618,16 +6631,19 @@ condition because Explore's gate offers it:
 - When no run stored a required output of Build, Qory Apiary runs another round of the
   last loop that no condition passes over: the loop of the track.
 - Request changes at Verify's gate returns the work item to Build's first entry, because
-  `verify-a-ticket` has a return key to Build, `{stage: st_6ns22c4pav, limit: 2}`. Qory
-  Apiary reads that key whatever the condition of the entry, and counts no return for
-  Request changes. Build then runs the loop of the small change from round 1, and
-  `make-a-small-change` reads the member's note.
+  `capture-demos` and `verify-a-ticket` each have a return key to Build,
+  `{stage: st_6ns22c4pav, limit: 2}`. Qory Apiary reads the first such key whatever the
+  condition of the entry, and counts no return for Request changes. Build then runs the
+  loop of the small change from round 1, and `make-a-small-change` reads the member's
+  note.
 - Verify's inputs `spec` and `acceptance-criteria` have `unless`, and so have the entry
   `verify-a-ticket` and the output `verification`. `capture-demos` has no track condition:
   it runs only with `demo-scenarios`, which Shape makes. So on a work item that passed over
   Shape, Verify runs no workflow, fails no check of an output, and waits at its gate for a
   member, who approves the change from the draft pull request. If a work item on the fast
-  track has demo scenarios, `capture-demos` runs, and the stage then waits at its gate.
+  track has demo scenarios, `capture-demos` runs and ends `passed` with nothing to film,
+  because no workflow of the fast track writes a demo script. The stage then waits at its
+  gate.
 
 `qory config` checks the file: each required key is set, the texts are within their
 limits, `exports.stacks` lists the stack, the stack declares every workflow of the
