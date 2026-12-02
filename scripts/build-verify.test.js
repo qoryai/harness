@@ -2264,7 +2264,8 @@ test('the push check of demo-script takes a script with the hash of the approved
     source: { version: 2, sha256: second } }, 'scenario-9.json')), 'demo-script');
   // The file name is still compared with /scenario.
   fails(push(store.folder, 'demo-script', scriptFile({ ...SCRIPT_DOC,
-    source: { version: 2, sha256: second } }, 'scenario-2.json')), /^Name the file scenario-1.json/);
+    source: { version: 2, sha256: second } }, 'scenario-2.json')),
+  /^Name the file scenario-1.json/);
   // The waits are still checked: they need no scenario.
   fails(pushed(store.folder, { version: 2, sha256: second }, { setup: [1, 2, 3].map(() => (
     { do: 'wait', text: 'Hours', timeout_ms: 60000 })) }), /^Shorten the setup waits in /);
