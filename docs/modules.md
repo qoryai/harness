@@ -6321,9 +6321,8 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     commit in `put_back.base` of the step manifest of that lock, or, in a session with no
     step results, its single entry of `qory.start_commits` in `inputs.json` of the harness
     home by the real path of its folder. A record whose base differs is not verified, with
-    "The record of
-    run locked --second-run has another base commit than the start of the run, so it shows
-    nothing."; and a lock or a copy in the harness home that cannot be
+    "The record of run locked --second-run has another base commit than the one the checks
+    were locked on, so it shows nothing."; and a lock or a copy in the harness home that cannot be
     read, with "The record of run locked --second-run cannot be checked against the start
     of the run:" and the cause. A record with no `bases`, as an older harness wrote it, is
     not verified, with "The record of run locked --second-run was written before the

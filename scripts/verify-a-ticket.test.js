@@ -908,10 +908,12 @@ const stateOf4 = (wk) => {
   const found = verification(wk).matrix.find((one) => one.criterion === 'ac-4');
   return found ? found.state : null;
 };
+// The reason holds for both bases: the lock's commit in the run's repository, and the
+// commit of put_back.base of the lock in a further one.
 const OTHER_BASE = 'The record of run locked --second-run has another base commit than the ' +
-  'start of the run, so it shows nothing.';
+  'one the checks were locked on, so it shows nothing.';
 
-test('matrix: a second run whose base differs from the start of the run is not verified', () => {
+test('matrix: a second run whose base differs from the base of the lock is not verified', () => {
   // Catches: the bases of the record of the second run not computed again.
   const green = { records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 };
   const forged = work({ ...green, second: { bases: [{ folder: '', commit: OTHER }] } });
