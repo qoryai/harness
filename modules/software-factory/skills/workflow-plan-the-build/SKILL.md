@@ -27,9 +27,10 @@ of a run whose input file has no `target`.
 
 1. Pull, then run `<qory> work-item show`. Run the `find` of "Further repositories" of
    `running-a-software-workflow`. Then run `<skill folder>/checks.cjs resume` once, as "The
-   build ledger" of that skill lists, and `<skill folder>/checks.cjs changes` once, as
-   "Change mode" of that skill lists. With the line "No criterion changed since", do "No
-   criterion changed" and go no further in this list.
+   build ledger" of that skill lists. Then do "The revert of a Fast track attempt". Then run
+   `<skill folder>/checks.cjs changes` once, as "Change mode" of that skill lists. With the
+   line "No criterion changed since", do "No criterion changed" and go no further in this
+   list.
 2. Run `step begin` for the step `plan` of the workflow `plan-the-build`, as "The build
    ledger" lists. Its files are the `acceptance-criteria.json` of the target version,
    `<folder>/acceptance-criteria/main/v<T>/acceptance-criteria.json`, and, when the work
@@ -88,6 +89,40 @@ of a run whose input file has no `target`.
 8. Run `step end plan done`, as "The build ledger" lists, with the planner's last report
    and the version that the push stored.
 9. Do "The end".
+
+## The revert of a Fast track attempt
+
+After a member picks Switch to Standard, the commits of the Fast track attempt can still be
+on the branch of the work item. This section takes them back with one commit, before any
+agent starts, so that the plan starts from the files as they were when the branch was cut.
+
+1. Run `<skill folder>/checks.cjs revert-attempt --inputs <input file> --due`. It reads the
+   build ledger that `resume` pulled, and changes nothing. After a line that starts with
+   "Nothing to revert", skip the rest of this section: the ledger has no step
+   `small-change`, the step of the Fast track, or a step `revert` counts as done after the
+   newest one. A done `revert` counts unless it made a commit and the head is still the
+   `base` of its row, the commit it began on: then qory did not push that commit. After a
+   line that starts with "Revert the attempt", go on.
+2. Run `step begin revert plan-the-build --inputs <input file>
+   <folder>/.reports/build-ledger.json`, as "The build ledger" lists. Give it that file,
+   the build ledger of the session, as its one file, and no skill or agent file: the ledger
+   has other rows each time a revert is due, so the step never replays an earlier revert.
+3. Run `<skill folder>/checks.cjs revert-attempt --inputs <input file>`. The script reads
+   the commit where the branch was cut, `qory.branch_base`, from the input file.
+   - With exit 0, run `step end revert done`. After the line "Reverted to the tree of", the
+     branch has one more commit, whose files are those of that commit. Run no `git push`:
+     qory pushes the commit after the session, without force. After a line that starts
+     with "Nothing to revert", the script made no commit: the branch has no change of the
+     attempt.
+   - With exit 1, the run does not have the commit where the branch was cut, and the
+     script reverted nothing. Run `step end revert failed`, start no agent, push nothing,
+     and end as "Points" of `running-a-workflow` lists, with one `run_again` point. Its
+     text is "The run could not take the Fast track change off the work item's branch,
+     because it did not find the commit where that branch started." and its `fix` is "Run
+     another round, and if this point comes back, pick Close and take the change in again
+     as a new work item."
+   - With exit 2 or 3, run `step end revert failed`, and end as "Failures" lists for the
+     checks script.
 
 ## Module commands
 
