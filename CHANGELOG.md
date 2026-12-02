@@ -23,13 +23,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `Add AC-N` as a `criterion-change` of `acceptance-criteria` with no item, and
   `Keep the screen as it is` as a `fix`. The check of `feedback` fails a new answer with no
   point of that sort, and, for an Add pick, a second point that adds a criterion or a
-  `criterion-change` of `demo-scenarios`, and, for a Keep pick, a `criterion-change` of
-  `acceptance-criteria` with no item whose `quote` is not in the note beside the option.
-  The group of an Add pick has `wording`, the member's edit after "Add AC-N: " in the note
-  beside the option, else the first part of the `proposal`, and `adds`, the id of the title
-  in lower case, such as `ac-4`. `feedback amended` pushes nothing when the newest criteria
-  version has that id, so a member answers again, and fails a draft whose first new
-  criterion has another id. See "Small workflows" in `docs/modules.md`.
+  `criterion-change` of `demo-scenarios` with no item, which adds a scenario, and, for a
+  Keep pick, a `criterion-change` of `acceptance-criteria` with no item whose `quote` is not
+  in the note beside the option. The group of an Add pick has `wording`, the member's edit
+  after "Add AC-N: " in the note beside the option, else the first part of the `proposal`,
+  and `adds`, the id of the title in lower case, such as `ac-4`. `feedback amended` pushes
+  nothing when the newest criteria version has that id, so a member answers again, and fails
+  a draft whose first new criterion has another id. See "Small workflows" in
+  `docs/modules.md`.
 - The push check of `acceptance-lock` takes `--clone <folder>`, a read-only clone of the
   pushed commit, and fails a lock whose check file or support file differs from its
   SHA-256 there, or is missing there. It reads the files without following a link and runs

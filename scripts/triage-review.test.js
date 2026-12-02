@@ -1419,6 +1419,12 @@ test('the answer to a question about a screen change gets one point of its pick'
     'criterion, which point p3 adds.', picks]);
   assert.deepEqual(sortedAs(ADD_AC4, 'criterion-change', undefined,
     { more: [p4('demo-scenarios')] }).lines, scenario('p4'));
+  // A change of a scenario that exists, which the member asks for in the note, is sorted as
+  // any other point.
+  const onScenario = { ...p4('demo-scenarios'), item: 'scenario-1', quote: 'Show the filter.',
+    change: 'Show the filter in the first scenario.' };
+  passes(sortedAs(ADD_AC4, 'criterion-change', undefined, { more: [onScenario],
+    question: screen({ option: ADD_AC4, note: 'Show the filter.' }) }));
   // A fix of the note beside the option is no change, so it stays.
   passes(sortedAs(ADD_AC4, 'criterion-change', undefined, { more: [{ ...P1, id: 'p4',
     source: 'an_1', quote: ADD_AC4 }] }));
@@ -1634,10 +1640,10 @@ test('the skill writes each group as one linked version that feedback amended an
     '- "Withdraw AC-N": a `criterion-change` that removes the criterion',
     'those are the options of the question of Build about a criterion that it cannot meet.',
     // The picks of the question about a screen change: one change that adds the criterion,
-    // with no point on the scenarios, or a fix.
+    // with no point that adds a scenario, or a fix.
     '## A pick on a screen change',
     '- "Add AC-N": a `criterion-change` with the `output` `acceptance-criteria` and no `item`',
-    'Write no point on `demo-scenarios`',
+    'Write no point that adds a scenario, a point on `demo-scenarios` with no `item`',
     '- "Keep the screen as it is": a `fix`',
     'those are the options of the question of Build about a screen change.']) {
     assert.ok(flat(SORTING).includes(line), line);

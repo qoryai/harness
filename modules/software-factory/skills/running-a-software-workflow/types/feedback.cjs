@@ -276,14 +276,16 @@ module.exports = (lib) => {
 
   // beyond finds each criterion-change of fresh, the new points of the source of a pick that
   // adds a criterion, beyond the first that needs returns: a second one that adds a criterion,
-  // and any one on the demo scenarios, whose scenario the run adds after the version of the
-  // criteria. A change on a criterion that exists is a question, as points finds.
+  // and one that adds a demo scenario, with no item, since the run adds the scenario of the
+  // new criterion after the version of the criteria. A change on a criterion that exists is a
+  // question, as points finds, and a change on a scenario that exists, which the member asks
+  // for in the note, is sorted as any other point.
   function beyond(run, fresh, needs, picked) {
     const changes = fresh.filter((point) => point.sort === 'criterion-change');
     const first = changes.find(needs);
     for (const point of changes) {
       if (point === first) continue;
-      if (point.output === 'demo-scenarios') {
+      if (point.output === 'demo-scenarios' && point.item === undefined) {
         run.find(`Remove point ${point.id}: the run adds the scenario of the new criterion after ` +
           `its version.\n${picked}`);
       } else if (needs(point)) {

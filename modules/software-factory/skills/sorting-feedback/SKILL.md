@@ -107,8 +107,8 @@ answer whose text is the title of one of them gets one point of the sort of that
 - "Add AC-N": a `criterion-change` with the `output` `acceptance-criteria` and no `item`,
   which adds the criterion. Its `quote` is the title. The run reads the wording that the
   member approved from the question: the part of the proposal before its first blank line.
-  Write no point on `demo-scenarios`: the run adds the scenario of the new `Demo:` criterion
-  after the version of the criteria.
+  Write no point that adds a scenario, a point on `demo-scenarios` with no `item`: the run
+  adds the scenario of the new `Demo:` criterion after the version of the criteria.
 - "Keep the screen as it is": a `fix` that undoes the change of the screen. Its `quote` is
   the title. Ask no question for it.
 
