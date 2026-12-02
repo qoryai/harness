@@ -802,6 +802,34 @@ test('check and push: without --inputs the check runs no proof, nor does a push'
   assert.equal(pushed.status, 0, pushed.out + pushed.err);
 });
 
+test('check: the proof of the fast track reads the harness home of the plugin folder', () => {
+  const run = scene(BASE);
+  commit(run.dir, { 'docs/hours.md': 'Open from 9 to 20.\n' });
+  const folder = session(run);
+  const file = path.join(folder, 'pull-request.json');
+  fs.writeFileSync(file, JSON.stringify(delivered()));
+  const check = (env, more = {}) => call(run.dir, ['check', 'pull-request', '--inputs',
+    run.inputs(), file], { artifacts: [folder], env, ...more });
+  // A harness home whose qory.key_shapes names no file, with the modules core and
+  // software-factory linked to those of this tree, as qory links them.
+  const home = path.join(tmp, `home-${++count}`);
+  fs.mkdirSync(path.join(home, 'modules'), { recursive: true });
+  fs.writeFileSync(path.join(home, 'inputs.json'),
+    JSON.stringify({ qory: { key_shapes: 'missing.json' } }));
+  for (const name of ['core', 'software-factory']) {
+    fs.symlinkSync(path.join(MODULES, name), path.join(home, 'modules', name));
+  }
+  // That home in $QORY_HARNESS_HOME is no home of the verb.
+  passes(check({ ...ENV, QORY_HARNESS_HOME: home }));
+  // As the home of the plugin folder of the verb, the proof and the scan of the text both
+  // stop on it.
+  const got = check(ENV, { plugin: path.join(home, 'modules', 'core') });
+  assert.equal(got.status, 1, got.out + got.err);
+  const fix = 'Start the run again with qory, which writes key-shapes.json: the scan for keys ' +
+    'cannot run.';
+  assert.equal(got.out.split('\n').filter((line) => line === fix).length, 2, got.out);
+});
+
 test('end: a pull request that equals its stored version is still checked, with its proof', () => {
   // The output file in the outbox is the draft, whatever the stored versions hold.
   const run = scene(BASE);
@@ -1059,7 +1087,7 @@ test('prove: more files than the limit, or more time than the budget, is a findi
     commit(found.dir, { 'docs/hours.md': 'Open from 9 to 20.\n', 'README': 'Hello there.\n' });
     const context = { extensions: () => ({}) };
     return proofLib.prove({ cwd: found.dir, env: ENV, inputs: found.inputs(), kind: DOCUMENT,
-      lists: proofLib.trackLists(context), limits });
+      lists: proofLib.trackLists(context), limits, plugin: path.join(MODULES, 'core') });
   };
   const files = cap({ files: 1 });
   assert.match(files.findings[0], /^Propose the standard track: the change has too many files\.\nThe change touches 2 files, and the fast track proves at most 1\./);

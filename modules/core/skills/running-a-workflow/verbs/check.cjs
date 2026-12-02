@@ -54,7 +54,7 @@ module.exports = {
         // The plugin gives the prefixes of ids, as the registry of typeOf reads them.
         const def = typeOf(io, 'push', what);
         const { findings, last } = checkFiles('push', cwd, def, rest, io.home, io.plugin, cwd,
-          null, { workingFolder: cwd, inputs: io.inputs, clone: io.clone,
+          null, { workingFolder: cwd, inputs: io.inputs, clone: io.clone, env: io.env,
             phraseFiles: phraseFiles(io, def) });
         io.print(findings, last);
         return findings.length ? 1 : 0;

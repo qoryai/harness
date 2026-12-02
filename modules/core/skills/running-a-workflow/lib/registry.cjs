@@ -50,8 +50,9 @@ const reviewComments = require('../types/review-comments.cjs');
 //   adds them;
 // - suite: the state of the result of the full suite, which findings round reads. One skill at
 //   most adds it;
-// - tree(cwd, env): the paths of the files of the working folder cwd, each from cwd, or null
-//   when it lists none there, which notes --tree reads. Each skill may add one, and the
+// - tree(cwd, env, plugin): the paths of the files of the working folder cwd, each from cwd, or
+//   null when it lists none there, which notes --tree reads, with plugin the plugin folder of
+//   the verb, from which a lister finds the harness home. Each skill may add one, and the
 //   registry keeps them in trees, in the order in which the registry loads the skills: by
 //   folder, then by skill name;
 // - points: the rules of points.json, each (run, list, context), which the check of points runs
