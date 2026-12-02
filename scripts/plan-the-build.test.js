@@ -818,6 +818,30 @@ test('with no criterion changed since the lock, a newer build plan starts no age
   assert.equal(read(w.artifacts, 'build-plan', 'main', 'v2', 'build-plan.md'), planOf(4));
 });
 
+// A criteria version from a member's feedback starts a new pass of the plan, and Build builds
+// a changed deliverable again, only with these three texts.
+test('the plan pins the criteria file, and a changed deliverable gets a new id', () => {
+  const flat = (text) => text.replace(/\s+/g, ' ').trim();
+  const order = flat(section(skill('workflow-plan-the-build'), 'The order of the run'));
+  assert.ok(order.includes('Its files are the `acceptance-criteria.json` of the target ' +
+    'version, `<folder>/acceptance-criteria/main/v<T>/acceptance-criteria.json`'), order);
+  assert.ok(order.includes('`<T>` is the `target` of `.qory/build/changes.json` in the ' +
+    'working folder'), order);
+  assert.ok(order.includes('`<T>` is the largest `number` of the versions of ' +
+    '`acceptance-criteria` in `<folder>/index.json` with no `cancelled` set to `true`'), order);
+  const planning = flat(skill('planning-builds'));
+  assert.ok(planning.includes('Plan from the `acceptance-criteria.json` whose path the run ' +
+    'gives you'), planning);
+  assert.ok(planning.includes('A deliverable that you change in its Change, Criteria, Files ' +
+    'or Check gets a new id, the next unused number above the highest id in the newest ' +
+    '`build-plan`'), planning);
+  const checking = flat(skill('checking-build-plans'));
+  assert.ok(checking.includes('A row that differs in its Change, Criteria, Files or Check ' +
+    'and keeps its id is a finding marked `writer`, `no direction` and `break`'), checking);
+  assert.ok(checking.includes('The fix is a new id, the next unused number above the ' +
+    'highest id in that version.'), checking);
+});
+
 // ---- The check of a plan in change mode -----------------------------------------------------
 
 // changed writes the record of `checks.cjs changes` in the checkout of w, as that verb does.
@@ -877,6 +901,41 @@ test('in change mode, the check of a plan finds a changed deliverable that lists
   assert.equal(call('check', 'build-plan', file).status, 0);
   changed(w, { mode: 'full', reason: 'no acceptance lock counts' });
   assert.equal(call('check', 'build-plan', file).status, 0);
+});
+
+// Feedback withdraws AC-4, which d-3 lists beside AC-1 and AC-3. The planner changes the row,
+// so the row gets a new id, d-4, and lists the two criteria that are left. The draft has no
+// row d-3, and the newest plan has no row d-4: the criteria of the row that the draft lacks
+// count for the new row.
+test('in change mode, a new id passes after its old row lost a criterion', () => {
+  const w = work();
+  withPlan(w);
+  withLock(w);
+  const criteria = JSON.parse(CRITERIA_JSON);
+  criteria.criteria.find((one) => one.id === 'ac-4').removed = { reason: 'A member withdrew it.' };
+  const index = path.join(w.artifacts, 'index.json');
+  version(w.artifacts, 'acceptance-criteria', 2, 'acceptance-criteria.json',
+    `${JSON.stringify(criteria, null, 2)}\n`);
+  const listed = JSON.parse(fs.readFileSync(index, 'utf8'));
+  const entry = listed.artifacts.find((one) => one.type === 'acceptance-criteria');
+  entry.versions.push({ id: 'av_ac2', number: 2, writer: { kind: 'person', user_id: 'us_1' },
+    at: '2026-11-19T10:00:00Z', files: [], approvals: [] });
+  entry.newest_version = 2;
+  fs.writeFileSync(index, JSON.stringify(listed));
+  changed(w, { mode: 'changes', lock: 1, criteria: 1, target: 2, changed: [], added: [],
+    removed: ['ac-4'], unchanged: ['ac-1', 'ac-2', 'ac-3'], tests: [], leaves: ['ac-4'],
+    paths: [] });
+  const call = session(w);
+  const file = path.join(w.artifacts, 'build-plan.md');
+  const draft = planOf(3).replace('| d-3 |', '| d-4 |').replace(`; ${quoted('ac-4')}`, '');
+  assert.notEqual(draft, planOf(3).replace('| d-3 |', '| d-4 |'));
+  fs.writeFileSync(file, draft);
+  const checked = call('check', 'build-plan', file);
+  assert.equal(checked.status, 0, checked.out + checked.err);
+  // A row that keeps its id and lists no changed criterion still may not change.
+  fs.writeFileSync(file, draft.replace('Add the export service.', 'Add the CSV service.'));
+  assert.match(call('check', 'build-plan', file).out,
+    /Restore d-1 of build-plan.md as the newest version has it\.\n/);
 });
 
 test('in change mode, the check of a plan reads no record that has a second link', () => {
