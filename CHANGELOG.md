@@ -2126,6 +2126,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   nothing: no --inputs, so the run is on the standard track."), and `check pull-request`
   with no `--inputs` runs no proof, where it had the finding "Give --inputs the inputs.json
   that qory wrote for the run".
+- `.github/workflows/check.yml` builds qory at `9b07de90`, in place of `3cd1ad7e`: its
+  verification file requires `failed_scenarios`, and it stops a run whose workflow at
+  `write-no-push` has a `review_group`. It pins the same Forager commit, so
+  `denied-variables.json` of `running-a-software-workflow` stays as it is.
 - `.github/workflows/check.yml` builds qory at `3cd1ad7e`, in place of `688b3fdd`: it
   writes inputs.json with `qory.run_id` in the harness home of every run, a run that a
   person starts too, runs the steps of a workflow before its session, and its questions

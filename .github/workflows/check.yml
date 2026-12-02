@@ -41,16 +41,18 @@ jobs:
       # has the contract's primitives, verification and acceptance-criteria files, which
       # scripts/check.sh compares byte for byte with the copies in
       # modules/software-factory/skills/running-a-software-workflow/schemas/, and the checks
-      # of stage outputs that modules/software-factory/process.yaml follows. Move to a
-      # release when one has them.
-      QORY_COMMIT: 3cd1ad7efc56fdc5c8d44cba8389cd1091dec1d3
+      # of stage outputs that modules/software-factory/process.yaml follows. Its
+      # verification file requires failed_scenarios, and it stops a run whose workflow at
+      # write-no-push has a review_group, so Verify's reviewers run in the review session
+      # review-verification. Move to a release when one has them.
+      QORY_COMMIT: 9b07de90f5153c90c63e69c9f9b131195b49bb37
       # qory's commit that the tests read the contract files from, such as
       # contracts/harness/v1/review-report.schema.json, and scripts/check.sh compares the
       # primitives, verification and acceptance-criteria files with. It is the commit of
       # QORY_COMMIT. The step "Fetch qory's contracts" sets QORY_SOURCE to the folder of that
       # commit.
       # scripts/findings.test.js reads this pin to name the commit in its error.
-      QORY_CONTRACTS_COMMIT: 3cd1ad7efc56fdc5c8d44cba8389cd1091dec1d3
+      QORY_CONTRACTS_COMMIT: 9b07de90f5153c90c63e69c9f9b131195b49bb37
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
