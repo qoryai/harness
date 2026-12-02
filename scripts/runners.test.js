@@ -212,6 +212,10 @@ function pluginIn(home) {
   return path.join(modules, 'core');
 }
 
+// inputsOf returns --inputs with the inputs.json of the harness home of plugin, a plugin folder
+// that pluginIn returns: in a run, a verb that reads the build plan needs it.
+const inputsOf = (plugin) => ['--inputs', path.join(plugin, '..', '..', 'inputs.json')];
+
 // DECOY is a folder whose inputs.json has a review session, step results and a workflow, for
 // the QORY_HARNESS_HOME of every call: the checks read the home of the plugin folder that they
 // start from, so a test that passes with it passes as if the variable were not set.
@@ -1375,11 +1379,15 @@ const DEFAULT_SHAPES = JSON.parse(fs.readFileSync(keyShapes.DEFAULT_FILE, 'utf8'
 
 // harnessHome makes a new harness home with an inputs.json of qory and the JSON files of files,
 // and returns it. Each call makes a new folder, so that no read of an earlier file is reused.
+// qory writes qory.run_id, qory.harness_extensions, qory.start_commits and
+// qory.start_artifacts in every inputs.json, so the file has those of a run that a person
+// starts with no work branch, unless qory sets them.
 let homes = 0;
 function harnessHome(qory, files = {}) {
   const dir = path.join(tmp, `home-${++homes}`);
   fs.mkdirSync(dir);
-  fs.writeFileSync(path.join(dir, 'inputs.json'), JSON.stringify({ qory }));
+  fs.writeFileSync(path.join(dir, 'inputs.json'), JSON.stringify({ qory: { run_id: 'run_1',
+    harness_extensions: {}, start_commits: [], start_artifacts: '', ...qory } }));
   for (const [name, data] of Object.entries(files)) {
     fs.writeFileSync(path.join(dir, name), typeof data === 'string' ? data : JSON.stringify(data));
   }
@@ -1984,21 +1992,25 @@ test('key shapes: scope and freeze stop on a qory.key_shapes whose file cannot b
   const env = { plugin: pluginIn(harnessHome({ key_shapes: 'missing.json' })) };
   const lines = ['Start the run again with qory, which writes key-shapes.json: the scan for keys ' +
     'cannot run.', '  qory.key_shapes in inputs.json is set to "missing.json", which is missing.'];
-  const frozen = call(dir, ['freeze', 'deliverable:d-1', '--base', head], env);
+  const frozen = call(dir, ['freeze', 'deliverable:d-1', '--base', head,
+    ...inputsOf(env.plugin)], env);
   assert.equal(frozen.status, 3, frozen.out);
   assert.deepEqual(frozen.lines.slice(0, 2), lines);
   assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
-  const scoped = call(dir, ['scope', 'deliverable:d-1', '--base', head], env);
+  const scoped = call(dir, ['scope', 'deliverable:d-1', '--base', head, ...inputsOf(env.plugin)],
+    env);
   assert.equal(scoped.status, 3, scoped.out);
   assert.deepEqual(scoped.lines.slice(0, 2), lines);
   // Without --base, scope scans no commit and stops too.
-  const bare = call(dir, ['scope', 'deliverable:d-1'], env);
+  const bare = call(dir, ['scope', 'deliverable:d-1', ...inputsOf(env.plugin)], env);
   assert.equal(bare.status, 3, bare.out);
   assert.deepEqual(bare.lines.slice(0, 2), lines);
   // With the file, freeze commits.
   const good = { plugin: pluginIn(keyFile([ACME])) };
-  assert.equal(call(dir, ['scope', 'deliverable:d-1'], good).status, 0);
-  assert.equal(call(dir, ['freeze', 'deliverable:d-1', '--base', head], good).status, 0);
+  assert.equal(call(dir, ['scope', 'deliverable:d-1', ...inputsOf(good.plugin)], good).status,
+    0);
+  assert.equal(call(dir, ['freeze', 'deliverable:d-1', '--base', head,
+    ...inputsOf(good.plugin)], good).status, 0);
 });
 
 test('key shapes: freeze puts a long shape name on the line after the fix', () => {
@@ -2009,8 +2021,9 @@ test('key shapes: freeze puts a long shape name on the line after the fix', () =
   sh(dir, 'add', 'lib/k.js');
   sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m',
     `agent lng_${'q'.repeat(8)}`);
-  const got = call(dir, ['freeze', 'deliverable:d-1', '--base', head],
-    { plugin: pluginIn(keyFile([ACME, LONG])) });
+  const plugin = pluginIn(keyFile([ACME, LONG]));
+  const got = call(dir, ['freeze', 'deliverable:d-1', '--base', head, ...inputsOf(plugin)],
+    { plugin });
   assert.equal(got.status, 1, got.out);
   const short = sh(dir, 'rev-parse', 'HEAD').slice(0, 12);
   assert.deepEqual(got.lines, [
@@ -2032,18 +2045,20 @@ test('key shapes: a run without qory.key_shapes prints no warning and scans', ()
     sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', name);
   }
   write(dir, 'src/a.js', `exports.add = (a, b) => a + b;\nexports.k = '${TOKEN}';\n`);
-  const got = call(dir, ['freeze', 'deliverable:d-1', '--base', head],
-    { plugin: pluginIn(harnessHome({})), env: { QORY_RUN_ID: 'run-1' } });
+  const plugin = pluginIn(harnessHome({}));
+  const got = call(dir, ['freeze', 'deliverable:d-1', '--base', head, ...inputsOf(plugin)],
+    { plugin, env: { QORY_RUN_ID: 'run-1' } });
   assert.equal(got.status, 1, got.out);
   assert.equal(got.err.includes('Warning:'), false, got.err);
   assert.equal(got.lines.at(-1), 'Froze nothing: the scan for keys has 1 finding.');
-  // A broken inputs.json stops freeze before the scan, with the fix and the cause.
+  // A broken inputs.json stops freeze before the scan, with the fix and the cause: the read of
+  // the run ID comes first.
   const broken = call(dir, ['freeze', 'deliverable:d-1', '--base', head],
     { plugin: pluginIn(harnessHome({}, { 'inputs.json': '{' })) });
   assert.equal(broken.status, 3, broken.out);
-  assert.deepEqual(broken.lines.slice(0, 2), ['Start the run again with qory, which writes ' +
-    'inputs.json: the run\'s lists cannot be read.',
-  '  $QORY_HARNESS_HOME/inputs.json is no JSON.']);
+  assert.deepEqual(broken.lines.slice(0, 2), ['Restore $QORY_HARNESS_HOME/inputs.json as qory ' +
+    'wrote it, then freeze again.', '  inputs.json is no valid JSON, so the start of the run is ' +
+    'unknown.']);
 });
 
 test('submission text: one finding per member, with the key shapes of the deployment', () => {
@@ -4552,7 +4567,7 @@ test('run locked: a bad file of --inputs exits 3', () => {
 // the lock and reaches no qory of the machine.
 function inRun(text) {
   files += 1;
-  const home = path.join(tmp, `home-${files}`);
+  const home = path.join(tmp, `run-home-${files}`);
   const bin = path.join(home, 'bin');
   fs.mkdirSync(bin, { recursive: true });
   fs.writeFileSync(path.join(bin, 'qory'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
@@ -4654,14 +4669,14 @@ test('run locked: an inputs.json in the harness home that cannot be read exits 3
   fs.symlinkSync(good, path.join(linked.home, 'inputs.json'));
   const folder = inRun(null);
   fs.mkdirSync(path.join(folder.home, 'inputs.json'));
-  for (const [run, cause] of [[linked, '".*inputs\\.json" is a link'],
-    [folder, '".*inputs\\.json" is no regular file']]) {
+  // The reader of the run's lists reads the file first, and stops with its fix.
+  for (const [run, cause] of [[linked, 'is a link'], [folder, 'is no regular file']]) {
     for (const args of [[], ['--second-run'], ['--inputs', good]]) {
       const got = call(dir, ['run', 'locked', ...args], run);
       assert.equal(got.status, 3, got.out);
-      assert.equal(got.lines[0], HOME_FIX, `${cause} ${args.join(' ')}`);
-      assert.match(got.lines[1],
-        new RegExp(`^ {2}${cause}, so the start of the run is unknown\\.$`));
+      assert.deepEqual(got.lines.slice(0, 2), ['Start the run again with qory, which writes ' +
+        'inputs.json: the run\'s lists cannot be read.',
+      `  $QORY_HARNESS_HOME/inputs.json ${cause}.`], `${cause} ${args.join(' ')}`);
     }
   }
   // A start from a home with no inputs.json is no run, whatever QORY_RUN_ID is: run locked
@@ -6419,8 +6434,8 @@ test('run in a review session: no kind runs a command from the checkout, with or
   fs.writeFileSync(path.join(build.home, 'inputs.json'), '{');
   const broken = call(dir, ['run', 'lint'], build);
   assert.equal(broken.status, 3, broken.out);
-  assert.equal(broken.lines[0], 'Restore $QORY_HARNESS_HOME/inputs.json as qory wrote it, ' +
-    'then run lint again.');
+  assert.equal(broken.lines[0], 'Start the run again with qory, which writes inputs.json: the ' +
+    'run\'s lists cannot be read.');
   fs.renameSync(path.join(build.home, 'inputs.json'), path.join(build.home, 'gone.json'));
   assert.equal(call(dir, ['run', 'lint'], build).status, 0);
 });

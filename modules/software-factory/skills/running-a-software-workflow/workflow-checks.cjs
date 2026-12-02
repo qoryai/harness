@@ -142,17 +142,24 @@ function workflowChecks(core) {
     }
     return copy;
   };
-  // A check of a type binds the env of its context, the io.env of the verb that checks. The
-  // fill of a lock binds the io.env of lock, with which it reads the build plan of the draft.
+  // ioOf returns the io of a verb among args, the arguments of a function of a lock: an
+  // argument with env and plugin, or the member io of one, as writable takes it; else null.
+  const ioOf = (args) => args.map((one) => (one && one.io) || one).find((one) => one !== null &&
+    typeof one === 'object' && one.env !== null && typeof one.env === 'object' &&
+    typeof one.plugin === 'string') || null;
+  // A check of a type binds the env of its context, the io.env of the verb that checks. Each
+  // function of a lock that takes the io of a verb, such as fill, record, verify, gate and
+  // source, binds its io.env, with which it reads the build plan and the inputs of the run.
   const withContext = (def) => {
     const copy = wrapped(def, ['check'], (check) => (run, files) => {
       bind(run.context.env, run.context.plugin);
       return check(run, files);
     });
-    if (def.lock && typeof def.lock.fill === 'function') {
-      copy.lock = wrapped(def.lock, ['fill'], (fill) => (data, folder, io) => {
+    if (def.lock) {
+      copy.lock = wrapped(def.lock, Object.keys(def.lock), (hook) => (...args) => {
+        const io = ioOf(args);
         if (io) bind(io.env, io.plugin);
-        return fill(data, folder, io);
+        return hook(...args);
       });
     }
     return copy;

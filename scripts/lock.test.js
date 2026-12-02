@@ -2233,8 +2233,9 @@ test('lock --verify outside a run stops on a broken home inputs.json with a fix 
     writeJson(path.join(qory.env.QORY_HARNESS_HOME, 'inputs.json'), '{');
     const broken = verify(stored(artifacts(), 1, LOCK), working(), [], qory);
     exitsWith(broken, 3);
-    assert.equal(broken.lines[0], 'Restore $QORY_HARNESS_HOME/inputs.json as qory wrote it, ' +
-      'then lock --verify again.');
+    assert.deepEqual(broken.lines.slice(0, 2), ['Start the run again with qory, which writes ' +
+      'inputs.json: the run\'s lists cannot be read.', '  $QORY_HARNESS_HOME/inputs.json is no ' +
+      'JSON.']);
   });
 
 test('lock --verify fails when the stored lock differs from index.json', () => {

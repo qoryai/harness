@@ -2900,11 +2900,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   with "Run <verb> in a session that qory launched: this checks.cjs is in no harness
   home.". An `inputs.json` that is a link, no regular file, larger than 16 MiB, no JSON
   object, with no map `qory`, or with no `qory.run_id` of at least one character exits 3
-  with "Restore $QORY_HARNESS_HOME/inputs.json as qory wrote it, then <verb> again.". The
-  hooks still read `QORY_RUN_ID`. Outside a run, `end` ends with "Checked nothing: the
-  session runs outside a run that qory started.", and `step` and `resume` exit 3 with "The
-  session is in no run that qory started, so the ledger cannot tell one session from the
-  next." on the second line, in place of "QORY_RUN_ID is not set".
+  with "Restore $QORY_HARNESS_HOME/inputs.json as qory wrote it, then <verb> again.". Where
+  the reader of the run's lists reads the file first, as in `run` and `lock --verify`, the
+  line is "Start the run again with qory, which writes inputs.json: the run's lists cannot
+  be read." with the cause. The hooks still read `QORY_RUN_ID`. Outside a run,
+  `end` ends with "Checked nothing: the session runs outside a run that qory started.", and
+  `step` and `resume` exit 3 with "The session is in no run that qory started, so the
+  ledger cannot tell one session from the next." on the second line, in place of
+  "QORY_RUN_ID is not set".
 - A run with no work branch passes the rule for Build's commits and the base of `scope` and
   `freeze`. qory writes such a run with an empty `qory.start_commits` and no
   `qory.branch_base`. Before, the rule put it off the base, so `run targeted`, `run locked`,

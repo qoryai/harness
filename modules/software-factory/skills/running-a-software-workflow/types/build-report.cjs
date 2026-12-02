@@ -28,7 +28,7 @@ module.exports = (lib) => {
   function rendered(run) {
     const { context } = run;
     if (context.mode !== 'check' || context.offline || !context.workingFolder) return;
-    const person = Boolean(context.inputs) && personRun(context.inputs);
+    const person = Boolean(context.inputs) && personRun(context.inputs, context.env);
     const inputs = person ? null : context.inputs;
     const data = gatherReport({ context, cwd: context.workingFolder, env: context.env,
       inputs, kinds: registryOf(context.plugin).finding_kinds });

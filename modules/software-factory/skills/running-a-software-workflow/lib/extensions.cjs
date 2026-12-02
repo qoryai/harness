@@ -32,10 +32,11 @@ module.exports = (lib) => {
   // with no store, such as a run that a person starts with qory run: its qory.start_artifacts
   // is "". qory writes the folder of the pulled artifacts there for a run that Qory Apiary
   // dispatched, whose inputs have its destinations and records. A file that cannot be read is
-  // no such run: the check of its extensions reports it.
-  function personRun(inputs) {
+  // no such run: the check of its extensions reports it. env is the env of the verb, bound to
+  // its harness home, whose secret values no line shows.
+  function personRun(inputs, env) {
     if (!inputs) return false;
-    const got = repositorySettings.readQory(process.cwd(), inputs, process.env);
+    const got = repositorySettings.readQory(process.cwd(), inputs, env);
     return !got.problem && repositorySettings.isMap(got.qory) && got.qory.start_artifacts === '';
   }
 
