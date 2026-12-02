@@ -337,9 +337,10 @@ module.exports = (lib) => {
   // the order of its list: each path of PAGES_FILE in .film/pages/ of the artifact folder root
   // whose picture pages-<N>-<width>.png is a regular file there at each width of PAGE_WIDTHS.
   // A missing or unreadable list, and a path that PAGE_PATH does not match, give no page.
-  // shortcut: the list shows the pictures that film pages took, not those that the push
-  // stored; the session removes the folder when the push fails. Replace it with the pushed
-  // version of screenshot pages when the session pulls it before report-build.
+  // shortcut: the list shows the pictures that film pages took in this session, not those that
+  // the push stored: the session removes the folder at its start and when the push fails.
+  // Replace it with the pushed version of screenshot pages when the session pulls it before
+  // report-build.
   function picturedPages(root) {
     const folder = path.join(root, PAGES_FOLDER);
     const regular = (file) => {
@@ -362,11 +363,13 @@ module.exports = (lib) => {
       PAGE_WIDTHS.every((width) => regular(path.join(folder, `pages-${at + 1}-${width}.png`))));
   }
 
-  // pageLines returns the line of the build report of the fast track for each page of pages.
-  function pageLines(pages) {
+  // pageLines returns the line of the build report of the fast track for each page of pages,
+  // and leaves out each line that the check of the report refuses, such as one with a path of
+  // the machine or a link, with machine as the pattern of context.machine.
+  function pageLines(pages, machine) {
     const widths = `${PAGE_WIDTHS.slice(0, -1).join(', ')} and ${PAGE_WIDTHS.at(-1)}`;
     return pages.map((one) => `Check the pictures of the changed page ${one} at ${widths} ` +
-      'pixels wide.');
+      'pixels wide.').filter((line) => !refused(line, machine));
   }
 
   // renderFast returns the text of build-report.md of the fast track for what gather returned
@@ -386,6 +389,7 @@ module.exports = (lib) => {
   // no link to a pushed commit. Replace the id when qory gives the session that link.
   function renderFast(data, kind, escalated = null, pages = []) {
     const left = leftLines(data.ledger.steps, data.machine);
+    const shots = pageLines(pages, data.machine);
     const words = escalated && escalationWords();
     return [
       ...(escalated ? [escalationTitle(words), '']
@@ -395,7 +399,7 @@ module.exports = (lib) => {
       ...table(['Check', 'Result'], [
         [`The change is ${kind}`, escalated ? escalated.kind : 'passed'],
         ['No changed file is in a sensitive area', escalated ? escalated.area : 'passed']]), '',
-      ...(pages.length ? [...pageLines(pages), ''] : []),
+      ...(shots.length ? [...shots, ''] : []),
       '## Not run', '',
       `- Shape: a member picked the Fast track in Explore, for a change that is ${kind}.`,
       '- The build plan and the acceptance checks: the checks of the kind replace them.',
