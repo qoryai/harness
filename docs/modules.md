@@ -4345,11 +4345,12 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   approved demo scenarios, or with a demo script that counts and no fault for each of
   them, it does nothing more. With a scenario and no skill `scripting-demos` in the
   composed harness, it starts no agent and ends with one `run_again` point: "The demo
-  scenarios need a module that scripts browser screens, which the stack of this workspace
-  lacks, so the run wrote no demo script.", with the fix "Add the module browser-screens to
-  the stack, then run another round." Otherwise it loads `scripting-demos` by name, which
-  scripts each scenario that has no script and corrects each script that `demo check`
-  refuses or whose draft changes a frozen script, as "The module browser-screens" lists.
+  scenarios need a module that scripts demos, and this workspace has none, so the run wrote
+  no demo script.", with the fix "Add a module that writes demo scripts, such as
+  browser-screens, then run another round." Otherwise it loads
+  `scripting-demos` by name, which scripts each scenario that has no script and corrects
+  each script that `demo check` refuses or whose draft changes a frozen script, as "The
+  module browser-screens" lists.
   The name is no `${qory:...}` reference, so a stack without the module still composes
   `implement-changes`.
 - **A step.** The session runs `step begin` with the build plan, the skill, the two agent
@@ -4581,25 +4582,13 @@ pull -> shape-planner -> write-specs -> shape-planner -> write-technical-decisio
      -> make-mockups -> write-demo-scenarios -> shape-reviewer -> verdict
 ```
 
-The session runs `checks.cjs demo surface` at step 1, and gives its line, the surface line,
-to the planner, to each small workflow and to `shape-reviewer`. When the line says the stack
-has no surface module, the planner lists `write-demo-scenarios` under "Not run" with the
-reason "The stack has no surface module.", and the session never follows it. `write-specs`
-then plans each criterion as `Tests`, never as `Demo: <title>`, and `checking-specs` and
-`checking-shape` flag a `Demo` check, and a missing scenario is no finding. A change with
-screens produces no `demo-scenarios` there, starts no workflow for them and ends with no
-point, and the Build round of that ticket passes `demo check` with "No demo script to
-write". Verify reads demo evidence only for a criterion whose check is `Demo: <title>`, so
-in such a stack it has no demo video or pictures for those criteria.
-
-`workflow-write-specs` and `workflow-write-demo-scenarios` run `checks.cjs demo surface` at
-step 1 too, when a run follows one of them alone, as the stack lets each of them run. Under
-`shape-a-ticket` their step 1 only pulls, and the surface line is the one that the session
-gives. `workflow-write-specs` gives the line to `spec-writer` and `spec-review`, so each
-criterion is planned as `Tests` in a stack without the module. With that line,
-`workflow-write-demo-scenarios` starts no agent, pushes nothing and ends with "The stack has
-no surface module, so the run pushed no demo scenarios.", with no point and no fix; it gives
-the line to `scenario-writer` otherwise.
+Shape decides whether a ticket gets a demo. When the ticket changes what people see on a
+screen, `write-specs` plans at least one criterion as `Demo: <title>`, and
+`write-demo-scenarios` writes a scenario for each title. A ticket that changes nothing
+people see on a screen gets `Tests` on each criterion: Shape writes no demo scenarios for
+it, and Verify films nothing. When a ticket has demo scenarios and the stack has no module
+that scripts demos, Build stops with "Add a module that writes demo scripts, such as
+browser-screens, then run another round."
 
 The order is fixed: spec and acceptance criteria, technical decision, mockups, demo
 scenarios. Demo scenarios come last because they cite criteria and screens. Every writer
@@ -4766,19 +4755,15 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   and the reruns share one time limit. A missing tool, exit 127 or 126, and a timeout are
   red. Each call writes a record and the output of its commands to `.reports/runs/` of the
   artifact folder.
-- `demo surface`, `demo check [<scenario>]`, `demo write <scenario>` and `demo run
-  <scenario>`: the demo scenarios of Shape and the demo scripts of Build, in
-  `verbs/demo.cjs`. `demo surface` reads no artifact and always exits 0. It prints "The
-  stack has a surface module: Shape writes demo scenarios." when a skills folder of the
-  composed harness has `scripting-demos`, which `demo check` also tests, and otherwise "The
-  stack has no surface module: Shape writes no demo scenarios, and plans each criterion as
-  Tests." `demo check`, `demo write` and `demo run` read the approved version of the demo
-  scenarios, else the newest, as the push check of `demo-script` does, and skip a removed
-  scenario.
+- `demo check [<scenario>]`, `demo write <scenario>` and `demo run <scenario>`: the demo
+  scenarios of Shape and the demo scripts of Build, in `verbs/demo.cjs`. The three verbs
+  read the approved version of the demo scenarios, else the newest, as the push check of
+  `demo-script` does, and skip a removed scenario.
   - `demo check [<scenario>] [--inputs <path>] [--artifacts <folder>]` exits 1 with the fix
-    "Add the module browser-screens to the stack, then run another round." when a scenario
-    exists and no skills folder of the composed harness has `scripting-demos`. Otherwise it
-    reads the script of each scenario, or of `<scenario>` alone: the draft
+    "Add a module that writes demo scripts, such as browser-screens, then run another
+    round." when a scenario exists and no skills folder of the composed harness
+    has `scripting-demos`. Otherwise it reads the script of each scenario, or of
+    `<scenario>` alone: the draft
     `.demo/<scenario>.json` of the artifact folder, else the newest pushed version that
     counts, a regular file of at most 262144 bytes. It exits 1, with the fix first in each
     finding, for a script that does not parse, that has another action than open, click,
@@ -6268,11 +6253,12 @@ when a script needs a third correction, or when a step of `scripting-demos` fail
 No entry of `software-factory` references the role `demo-author` or the skill
 `scripting-demos` with `${qory:...}`: a reference to a role that no agent fills fails the
 compose, and a stack has no optional role. So a stack without `browser-screens` composes,
-`implement-changes` included, and has no agent in the role `demo-author`. In a stack of that
-kind, Shape writes no demo scenarios, as "The high-level workflow, shape-a-ticket" lists,
-and `workflow-implement-changes` writes no demo script. When approved demo scenarios have a
-scenario anyway, such as from a run in a stack that had the module, `demo check` exits 1
-with the fix "Add the module browser-screens to the stack, then run another round." A
+`implement-changes` included, and has no agent in the role `demo-author`. In a stack with
+no module that ships `scripting-demos`, Shape still writes demo scenarios for a ticket that
+changes what people see on a screen, as "The high-level workflow, shape-a-ticket" lists,
+and `workflow-implement-changes` writes no demo script. For such a ticket, `demo check`
+exits 1 with the fix "Add a module that writes demo scripts, such as browser-screens, then
+run another round." A
 workflow that starts the role in a stack without the module fails the compose with "Add a
 module that fills agents/demo-author, or drop <workflow> from the workflows and process."
 The workflow `capture-demos` of `software-factory` starts no `demo-author`, so it composes
