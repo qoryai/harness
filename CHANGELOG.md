@@ -68,6 +68,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   "The change alters a screen that the acceptance criteria plan no demo for: <paths>." and
   the last line "Answer the question on the screen change, so that Build can go on:
   <paths>." See "Small workflows" in `docs/modules.md`.
+- `implement-changes` checks the paths that each attempt of a step changed with
+  `checks.cjs screens --files`. A screen file below a Files cell that ends in `/` is inside
+  the Files: the step and the later steps go on, and after "The submission" the run ends
+  with the question about a screen change in place of "The change is ready for review". Any
+  other screen file is outside the Files: the session restores each such path with
+  `git add -- <path>...` and `git restore -s <base> -SW -- <path>...`, ends the step
+  `failed`, skips "The submission", and asks the same question. A writer's line
+  `Blocked: needs a demo criterion for a screen change: <path>` ends the same way, with no
+  path to restore.
 - The workflow `make-a-small-change` of `software-factory`, the Build session of the fast
   track. The stack lists it with `tier: balanced`, `access: write`, `plan: proposal` and
   `judges: false`. Its skill reads the approved proposal that the run started with, and runs

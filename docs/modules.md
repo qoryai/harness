@@ -4445,7 +4445,20 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   `debugger`) for the third, with the row of the deliverable or the finding, for an open
   finding its `replies` and `disputed` from `open-findings.json`, the line "Further
   repositories: yes" or "no" and, from the second attempt on, the red lines of the attempt
-  before. After each start, it runs `scope`, `run lint`, `run types`, `run build`
+  before. After each start, it writes the paths that the step changed, from
+  `git diff --name-only <base>` and `git ls-files --others --exclude-standard`, to
+  `.notes/step-files.txt`, and runs `screens --inputs <input file> --files` with that file.
+  Each line "needs a demo criterion for a screen change: <path>" is a screen file that no
+  demo criterion covers. A path below a Files cell that ends in `/`, of the step's
+  deliverable or, for a fix, of any deliverable, is inside the Files: the step goes on, and
+  after the last step and "The submission" the session asks about it in place of the line
+  "The change is ready for review". Any other path is outside the Files: the session runs
+  `git add -- <path>...` and `git restore -s <base> -SW -- <path>...`, which brings each
+  path back as it was at the base of the step and removes a new one, runs `step end
+  failed`, does no later step, skips "The submission", and asks. The question, its point and
+  the last line are those of "A screen change with no demo" of
+  `running-a-software-workflow`, as plan-the-build has them. Then it runs `scope`, `run
+  lint`, `run types`, `run build`
   and the targeted checks of the step: `run locked <criterion>` for a Check cell that is a
   locked check, `run targeted <path>` for another check path, and for a fix, `run
   targeted` with each check path that is not locked and `run locked` with no criterion.
@@ -4488,12 +4501,11 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   finding of a screen change that the acceptance criteria plan no demo for changes no file
   and reports `Blocked: needs a demo criterion for a screen change: <path>`, with the
   `file` of the finding, which `checks.cjs report` accepts too: only a member adds the
-  criterion or decides that the screen stays as it was. The skill of the workflow has no
-  step for that line, so the session ends as for any other `blocked` report. For the stop
-  on the build plan, the session runs `step end failed`, starts
-  `questions-writer` for one question, and writes `points.json` with one `answer` point:
-  "The build plan needs a change before the run can build <the step>: <the change>.", with
-  the first sentence of the change. The session runs
+  criterion or decides that the screen stays as it was. The session ends that line as a
+  screen file outside the Files, with no path to restore. For the stop on the build plan,
+  the session runs `step end failed`, starts `questions-writer` for one question, and
+  writes `points.json` with one `answer` point: "The build plan needs a change before the
+  run can build <the step>: <the change>.", with the first sentence of the change. The session runs
   `qory run verdict escalate --points <folder>/points.json`, does no later step and starts
   no other workflow. It writes no `pull-request` output, and the end check passes: an end
   through `points.json` checks no output.
