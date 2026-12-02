@@ -1792,9 +1792,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   scenarios file that it read. The push check of `demo-script` passes a script whose
   `source.sha256` is the `sha256` that `index.json` lists for the approved version of the
   demo scenarios, while a newer version is not the approved one. For such a script the push
-  check compares no title, Evidence line or step, because its store has only the files of
-  the newest version. A script with no hash, or with another hash, is compared with the
-  newest version as before. See "Small workflows" in `docs/modules.md`.
+  check compares no title, Evidence line or step, and does not see whether the scenario
+  exists or is removed, because its store has only the files of the newest version. A script
+  with no hash, or with another hash, is compared with the newest version as before. See
+  "Small workflows" in `docs/modules.md`.
 - `plan-the-build` gives `step begin` the `acceptance-criteria.json` of the target version,
   `acceptance-criteria/main/v<T>/acceptance-criteria.json`, and passes its path to the code
   explorer and the planner. A criteria version that `triage-review` pushed for a member's

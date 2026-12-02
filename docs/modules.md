@@ -3192,9 +3192,11 @@ records in the script, as `source.sha256`, the SHA-256 of the scenarios file tha
 When the approved version is not the newest version, which is all that the push check can
 tell from `index.json`, and `source.sha256` is the `sha256` that `index.json` lists for
 `demo-scenarios.md` of the approved version, the script passes with no compare against
-the scenarios: the check compares no title, Evidence line or step, because the store has
-only the files of the newest version. It still checks the schema, the waits and the build
-ledger. The check never reads `source.version`. A script with no `source.sha256`, or with
+the scenarios: the check compares no title, Evidence line or step, and does not see
+whether the scenario exists or is removed, because the store has only the files of the
+newest version. It still checks the schema, the file name, the waits and the build ledger.
+This also holds when a person accepted the newest version by a link, which the push check
+cannot read. The check never reads `source.version`. A script with no `source.sha256`, or with
 another hash, such as the one of the newest version, is compared with the newest version.
 So when a newer version that does not count changes a scenario, a script of that scenario
 with no `source.sha256`, written from the approved version, does not pass the push until
@@ -5061,8 +5063,8 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     `setup` and `steps`, one list of actions for each row of the scenario's table. It writes
     `.demo/<scenario>.json`, through a temporary file, with the title, the evidence line,
     `source.version`, `source.sha256` (the SHA-256 of the scenarios file that it read), and
-    the title and expected result of each step, which are the Action
-    and the What the viewer sees of the scenario word for word, so no agent types them. It
+    the title and expected result of each step, which are the Action and the What the
+    viewer sees of the scenario word for word, so no agent types them. It
     checks the result against `demo-script.schema.json`, which allows the actions open,
     click, type, press and wait and no other, and exits 1 with a finding for each fault, its
     place named by the actions file. A script that `demo write` builds passes the push check

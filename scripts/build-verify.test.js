@@ -2227,6 +2227,10 @@ test('the push check of demo-script reads the newest scenarios, counted or not',
   const title = new RegExp('^Set /title of scenario-1.json to the title of scenario-1\\. ' +
     'That title is "Read the hours"');
   fails(push(changed(), 'demo-script', scriptFile(SCRIPT_DOC)), title);
+  // With the hash of version 2, as demo write records it, the script of scenario-1 passes.
+  const hashed = changed();
+  passes(push(hashed, 'demo-script', scriptFile({ ...SCRIPT_DOC,
+    source: { version: 2, sha256: scenariosHash(hashed, 2) } })), 'demo-script');
 });
 
 test('the push check of demo-script takes a script with the hash of the approved scenarios', () => {
@@ -2254,6 +2258,13 @@ test('the push check of demo-script takes a script with the hash of the approved
   const [second, third] = store.hashes;
   passes(pushed(store.folder, { version: 2, sha256: second }), 'demo-script');
   passes(pushed(store.folder, { version: 7, sha256: second }), 'demo-script');
+  // The check has no file of the approved version, so it cannot tell that the version has no
+  // scenario-9: such a script passes too.
+  passes(push(store.folder, 'demo-script', scriptFile({ ...SCRIPT_DOC, scenario: 'scenario-9',
+    source: { version: 2, sha256: second } }, 'scenario-9.json')), 'demo-script');
+  // The file name is still compared with /scenario.
+  fails(push(store.folder, 'demo-script', scriptFile({ ...SCRIPT_DOC,
+    source: { version: 2, sha256: second } }, 'scenario-2.json')), /^Name the file scenario-1.json/);
   // The waits are still checked: they need no scenario.
   fails(pushed(store.folder, { version: 2, sha256: second }, { setup: [1, 2, 3].map(() => (
     { do: 'wait', text: 'Hours', timeout_ms: 60000 })) }), /^Shorten the setup waits in /);
@@ -2262,6 +2273,10 @@ test('the push check of demo-script takes a script with the hash of the approved
   for (const source of [{ version: 1 }, { version: 2 }, { version: 2, sha256: 'f'.repeat(64) },
     { version: 3, sha256: third }, { version: 2, sha256: third }]) {
     fails(pushed(store.folder, source), title);
+  }
+  // A script of version 3, with or without the hash of version 3, passes that compare.
+  for (const source of [{ version: 3 }, { version: 3, sha256: third }]) {
+    passes(pushed(store.folder, source, { title: 'Read the hours' }), 'demo-script');
   }
   // The hash in index.json is no SHA-256, or the approved version lists no such file.
   const bad = root();
