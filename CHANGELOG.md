@@ -52,6 +52,20 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   build report: <path>" to `shape-planner` and to `write-specs` for `spec-writer`, and to no
   other small workflow. `spec-writer` reads in `## Escalation` of that report why the change
   left the Fast track, and no text of the report is copied.
+- With `checks.cjs built --inputs <inputs>`, a verb of `running-a-software-workflow`, the
+  review session of Build checks whether the last session of `implement-changes` in the run
+  built nothing: a failed row, no done row, and a first row whose base is the commit of the
+  review. It reads the rows of `.reports/build-ledger.json` whose `run` is this run, of the
+  highest `session` below `QORY_SESSION`. It then runs `qory run verdict changes-requested
+  --points` with one `run_again` point, such as "Nothing was built: the run could not build
+  the planned change d-1, "Send the refund": <reason>.", with the reason from the report of
+  the last failed row, and exits 1. `review-changes` runs it before the ledger check in a run, and
+  with exit 1 starts no reviewer. The tool guard lets a review session run `built` with the
+  path of the input file. A row with no `run` or `session` counts for none.
+- `review-changes` ends with changes requested and the line "<k> of <n> points of feedback
+  are not built: p1, "<words>"." while a `fix` point of the newest feedback has no done row
+  `fix:p<N>`, after the cases of the ledger check. `feedback points` prints the line "Words
+  of <id>: <words>" after each line "Fix first:", for that line.
 - A session of `make-a-small-change` sends a change that is not for the fast track to a
   member, in place of its normal end. Before, a red `prove` ended the run with the point
   "The change did not finish, because the change did not pass the check of the Fast track,
@@ -118,9 +132,20 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `implement-changes` builds each point of the feedback that `triage-review` sorts as a fix.
   After the demo scripts and before the open findings, the session runs `checks.cjs feedback
   points` and runs one step `fix:p<N>` for each line "Fix first: p<N>: <change>". The file
-  of the step is the stored `feedback.json`, the developer gets the line, and the report
-  needs no line `Reply:`. `scope` and `freeze` take `fix:p<N>` as they take `fix:f<N>`. When
-  the session built such a fix, its last line ends with ", <p> fixes from feedback built."
+  of the step is the stored `feedback.json`, and the developer gets the line. `scope` and
+  `freeze` take `fix:p<N>` as they take `fix:f<N>`. When
+  the session built such a fix, its last line ends with ", and <p> points of feedback fixed."
+- The report of a step `fix:p<N>` needs one line `Reply: fixed: <what changed>`, which
+  `step end done` records as the reply of the row. Without it, `done` exits 1 with "Add one
+  line Reply: fixed: <what changed> to the report of fix:p<N>.", and with
+  `Reply: disputed:` with "Write Reply: fixed: <reason> in the report of fix:p<N>." and "A
+  person's point has no dispute.". qory posts no such reply: `## Replies` of the build
+  report lists each point of the newest `feedback` after the replies to findings, as
+  `- p<N>, "<words>", <word>: <text>`. `<word>` is `fixed`, with the reply of the row of the
+  highest pass when it is done, or `not built` for a fix; `criterion changed`, `scenario changed` or `not changed` for a
+  criterion change; `answered` or `not answered` for a question. `<text>` of the other words
+  is the point's `reply`, else its `change`. The line of a wrong step id of `step` lists
+  `fix:p1` too.
 - `surface-rules.json` of a module can list under `screens` the surfaces that are screens,
   the parts of the product that people see, such as `browser-screens`. A surface is a
   screen when the file of any module lists it. See "Surface rules" in `docs/modules.md`.
@@ -1952,6 +1977,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   exists or is removed, because its store has only the files of the newest version. A script
   with no hash, or with another hash, is compared with the newest version as before. See
   "Small workflows" in `docs/modules.md`.
+- Build's stage in the `process.yaml` of `software-factory` lists `feedback` as an optional
+  output, beside `demo-script`. Build's approval then covers the newest version of
+  `feedback` that `triage-review` pushed in the stage, and members see Feedback among
+  Build's outputs.
+- Each new row of the build ledger has `run` and `session`: the run id, `QORY_RUN_ID`, and
+  the number of the session in the run, `QORY_SESSION`, as the mark of the session has
+  them, so an unset number is 1. `step begin` writes both, and the schema of `build-ledger`
+  allows them. A row written before has neither.
 - A setup fault in `capture-demos` returns the work item to Build with the points to fix.
   Verify's entry `capture-demos` in the `process.yaml` of `software-factory` has the
   return key `{stage: st_6ns22c4pav, limit: 2}`, the key of `verify-a-ticket`, and the

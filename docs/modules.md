@@ -2700,9 +2700,9 @@ tool's error. The first line of each reason starts with what to do. The guard de
   as `python3 -c`, `node -e`, `tar -C` or `unzip -d`, is denied when it runs in the home or
   contains a path that reaches it, outside that working folder. The checks script passes
   with a verb that a review session runs (`resume`, `lock --verify`, `panel`,
-  `findings round`, `check points`, `run locked` and `screens`), and so does a run of a file of the
-  home, as `node <home>/tool.cjs a b`, in a call with no other word that reaches the home
-  and no quotes, parentheses or `$`. A redirect or a chained command with a path of the home
+  `findings round`, `check points`, `run locked`, `built` and `screens`), and so does a run
+  of a file of the home, as `node <home>/tool.cjs a b`, in a call with no other word that
+  reaches the home and no quotes, parentheses or `$`. A redirect or a chained command with a path of the home
   is still denied after such a verb. The other verbs of `workflow-verify-a-ticket`
   (`matrix`, `files`, `check`, `notes` and `starts`) are not in that list: they pass when the call
   has no path of the home. `scripts/tool-guard.test.js` runs each of them. A home that is
@@ -3609,7 +3609,9 @@ A Build session records each step it runs in the build ledger, so that a session
 resumes where it stopped, and a step that is done replays and does not run again. The verbs
 `step` and `resume` of `checks.cjs` keep the rows, in `verbs/ledger.cjs` of
 `running-a-workflow`: the pass of each id, the state, the agent starts, the report, the
-replays, the 101st row and the escalation `ledger-full`. `ledger` of
+replays, the 101st row and the escalation `ledger-full`. Each new row has `run` and
+`session`, the id of the session that started it, as the mark of the session has them. A
+row written before these two members has neither. `ledger` of
 `running-a-software-workflow/workflow-checks.cjs`, in `lib/ledger.cjs`, adds the type
 `build-ledger` and its schema, the ids, the members `base`, `commit`, `script_sha256`,
 `escalated` and `reply`, and the checks of edits made outside a step. In a stack with no such rules, the
@@ -3768,9 +3770,14 @@ call that exits 0. The guard of `.reports/*.json` denies an agent a write to eit
   `Reply: disputed: <why>`, also as `**Reply:**`, with a reason. Without it, `done` exits 1
   with "Add one line Reply: fixed: <what changed> or Reply: disputed: <why> to the report of
   <id>." and the cause: "The report has no line Reply:.", "The line Reply: has no reason."
-  or "The report has <n> lines Reply:.". `done` also sets the head as `commit`, and on a
-  step `fix:f<n>` the reply as `reply: {kind, reason}`, with the reason in plain text and
-  cut at 2,000 characters, which qory posts to the finding after the session; a `failed`
+  or "The report has <n> lines Reply:.". The report of a step `fix:p<n>`, the fix of a point
+  of a member's feedback, needs one line `Reply: fixed: <what changed>`: without it, the
+  first line is "Add one line Reply: fixed: <what changed> to the report of <id>.", and with
+  `Reply: disputed:` it is "Write Reply: fixed: <reason> in the report of <id>." with the
+  cause "A person's point has no dispute.". `done` also sets the head as `commit`, and on a
+  step `fix:f<n>` or `fix:p<n>` the reply as `reply: {kind, reason}`, with the reason in plain
+  text and cut at 2,000 characters. qory posts the reply of `fix:f<n>` to the finding after
+  the session, and the build report lists both under `## Replies`; a `failed`
   row gets no `commit` and no `reply`. `step end failed` always records the row: a report
   that is too long or cannot be read is left out, with a line that says why, and the verb
   exits 0.
@@ -4516,7 +4523,7 @@ with `#2` or `#3` for a correction; then each fix that a member's feedback asks 
 "Fix first: p<N>: <change>" that `checks.cjs feedback points` prints: each `fix` point of
 the newest `feedback` with no done row `fix:p<N>` in the newest `build-ledger`. The file
 of such a step for `step begin` is the stored `feedback.json`, the developer gets the line,
-and its report needs no line `Reply:`. The findings are
+and its report needs one line `Reply: fixed:`, which the build report lists. The findings are
 those that `findings open` prints from `open-findings.json` in the inputs folder, which qory
 writes read-only with each open finding of the work item, of every stage, and the replies
 to each: the `blocking` ones first, then, after Verify returned the work item, the findings
@@ -4586,7 +4593,10 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   file and line of the cause. The report of a fix of a finding has one line
   `Reply: fixed: <what changed>`, when the writer changed the code for it, or
   `Reply: disputed: <why the finding is not true>`, when it changed no file for it, and
-  `step end done` records the reply. Each report ends with `Left out: none`, or with the
+  `step end done` records the reply. The report of a fix of a point of feedback has one line
+  `Reply: fixed: <what changed>`, because a person's point has no dispute: a writer that
+  cannot build the point in the paths of the build plan reports the "Blocked:" line of the
+  stop on the build plan. Each report ends with `Left out: none`, or with the
   line `Left out:`, one line `- <item>: <risk>` per item left out and per `shortcut:`
   comment, and the line `# End`, so that `step end done` reads the list up to that line.
 - **The stop on the build plan.** A writer that cannot build the step as the build plan
@@ -4629,8 +4639,8 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   steps `deliverable:` that the session ended done, and `<m>` and `<d>` the steps `fix:`
   that it ended done whose report has `Reply: fixed:` or `Reply: disputed:`. A step
   `fix:p<N>` counts in neither. When the session ended one done, the line ends with
-  ", <p> fixes from feedback built." in place of the full stop, such as "0 disputed, 2 fixes
-  from feedback built.", or "1 fix from feedback built." for one.
+  ", and <p> points of feedback fixed." in place of the full stop, such as "0 disputed, and
+  2 points of feedback fixed.", or "1 point of feedback fixed." for one.
 - **Reviewers.** `code-reviewer` and `acceptance-reviewer` load `making-small-changes`
   before they write a finding, and report a finding on one of its rules as `non-blocking`,
   unless the finding also breaks a criterion.
@@ -4652,7 +4662,32 @@ cannot read is one blocking finding. qory writes the finding of a locked check t
 The session runs no ledger step. In this order:
 
 1. It pulls and runs `checks.cjs resume`, and stops when the input file has no
-   `qory.review_session`.
+   `qory.review_session`. In a run, it then runs `checks.cjs built --inputs <inputs>`.
+   `built` reads the rows of `implement-changes` in `.reports/build-ledger.json` whose
+   `run` is `QORY_RUN_ID`, of the highest `session` below `QORY_SESSION`: a row of the
+   review session or a later one counts for none, and so does a row with no `run` or no
+   `session`. When that session has a failed row, no done row, and its first row has the
+   `base` `qory.review_session.commit`, it built nothing: `built` writes one `run_again`
+   point to `.reports/nothing-built.json`, checks it as `check points` does, runs `qory run
+   verdict changes-requested --points` with it, prints the point and "Start no reviewer:
+   the run recorded changes-requested with that point.", or "Start no reviewer: qory run
+   verdict failed, so the run ends with no verdict.", and exits 1. The session then starts
+   no reviewer and ends with the point. The point is "Nothing was built: the run could not
+   build <the step>: <reason>.", with the first `Blocked:` line or the line `Cause:` of the
+   report of the last failed row as the reason, in plain text and cut to fit 500
+   characters, or "Nothing was built: the run could not build <the step>." with no reason.
+   `<the step>` is `the planned change d-1, "<Change cell>"`, `the fix of the feedback
+   "<words>"`, "the fix of a finding", "the demo script of a demo scenario" or "a step of
+   the build". A text with a key, or one that fails the check of a point, is replaced by
+   the same text without the reason, and then by the text with no words of a person and no
+   Change cell, such as "Nothing was built: the run could not build a planned change." or
+   "... the fix of a point of feedback.". When each text fails, `built` exits 3 with "Send
+   this line to the harness maintainers." and the finding of the check. In every other case
+   `built` prints "Review the change: the last implement-changes session of this run has
+   <k> done and <m> failed steps." and exits 0. It exits 3 without `QORY_RUN_ID` or
+   `QORY_SESSION`, with a ledger copy that is no JSON, or with inputs that have no
+   `qory.review_session.commit`. `built` counts every failed row: the severity of the
+   finding that a step fixes is not in the row.
 2. It reads the build plan of the run's start: the version that `newest_version` of
    `build-plan` lists in the `index.json` of the folder of `qory.start_artifacts`, as
    `lib/plan.cjs` of `running-a-software-workflow` reads it. It also reads
@@ -4673,7 +4708,10 @@ The session runs no ledger step. In this order:
    the ledger has it. When the open step is
    the step of a deliverable of the plan, the line of the deliverables reports it, and the
    session writes no second line. When both cases apply, it ends with both lines, the line
-   of the deliverables first.
+   of the deliverables first. Then, with `checks.cjs feedback points`, while a `fix` point
+   of the newest feedback has no done row `fix:p<N>`, it ends the same way with "<k> of <n>
+   points of feedback are not built: p1, "<words>".", or "1 of <n> points of feedback is not
+   built: ...", cut to 500 characters.
 3. In a run, it runs `checks.cjs lock --verify`, and ends the same way with the paths of
    the locked files that differ.
 4. It writes the paths of the change, from the header lines of the diff, to
@@ -5771,10 +5809,19 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     The section ends with the line "The result of the last round is in the review in Qory
     Apiary, not in this report.";
   - `## Replies`: one line `- <id>, <kind>: <reason>`, such as `- f3, fixed: <reason>`,
-    for each `done` row of the ledger with a `reply`, in the order of the ledger, with the
-    reason in plain text and cut at 500 characters, or `None.` with no such row. A line
-    that `check build-report` fails, such as one with a path of the machine, gets the text
-    `a reply that the report cannot contain; see the row's reply in the ledger`;
+    for each `done` row `fix:f<n>` of the ledger with a `reply`, in the order of the
+    ledger, then one line `- p<N>, "<words>", <word>: <text>` for each point of the newest
+    `feedback`, in its order, such as `- p1, "Add a header row", fixed: <text>`. `<words>`
+    are the words of the point's quote that the texts of a run quote. `<word>` is the end
+    of the point: `fixed` for a `fix` whose row `fix:p<N>` of the highest pass is done with
+    a reply, whose reason is `<text>`, else `not built`; `criterion changed` or `scenario changed` for a
+    `criterion-change` that a version of its output ended, else `not changed`; `answered`
+    for a `question` whose question in the newest `questions` is answered or decided, else
+    `not answered`. `<text>` of each other line is the point's `reply`, else its `change`.
+    Each text is in plain text and cut at 500 characters, or the section is `None.` with no
+    line. A line that `check build-report` fails, such as one with a path of the machine,
+    has `…` in place of the words of a point, because the words of a person can have a link or
+    a path. When the line still fails, its text is `a reply that this report cannot show`;
   - `## Checks`: one row for each check of the newest acceptance lock, with its result,
     `green`, `red` or `unknown`: Start is `red`, because the lock records that the check
     failed on the start commit, and Head is the result in the newest record of `run locked`
@@ -5968,7 +6015,8 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   question not asked, with 0 for neither, and with 3 when the notes cannot be read. A line of a
   source is not cut.
 - `feedback points`: prints "Fix first: <id>: <change>" per `fix` with no done row `fix:<id>`
-  in the newest `build-ledger`, then one JSON line per source and output with criterion
+  in the newest `build-ledger`, each followed by "Words of <id>: <words>", the words of the
+  point's quote that the texts of a run quote, then one JSON line per source and output with criterion
   changes that have not ended: the groups of `acceptance-criteria` first, then those of
   `demo-scenarios`, each oldest source first. A group has `decision`, `at`, `output` and
   `points`, each with `id`, `quote`, `item` and `change`, then `wording`, and `waiting`, the
@@ -6656,7 +6704,7 @@ template that a software-factory workspace starts with. The file sets these keys
   `passed` and pushes nothing. After those two entries, Build runs a loop of at most 3
   rounds of `implement-changes` and `review-changes`. Its outputs are
   `pull-request` and `build-report`, both required, and `questions`, `build-plan`,
-  `acceptance-lock`, `build-ledger` and `demo-script`, which are optional. Verify has
+  `acceptance-lock`, `build-ledger`, `demo-script` and `feedback`, which are optional. Verify has
   `shared_run: true`, so its workflows run as sessions of one run: `capture-demos`, when the
   work item has `demo-scenarios`, then `verify-a-ticket`. Each of the two entries has the
   return key `{stage: st_6ns22c4pav, limit: 2}`. When `capture-demos` ends with
