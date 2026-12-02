@@ -329,7 +329,8 @@ test('pnpm offers add and update, and drizzle offers generate, with pnpm only', 
   assert.deepEqual(more, []);
   assert.deepEqual(readJson(path.join(MODULES, 'drizzle/change-commands.json')), [{
     name: 'generate', when: ['pnpm-lock.yaml', 'drizzle.config.*'],
-    command: `${PNPM} drizzle-kit generate`, spellings: ['drizzle-kit generate'],
+    command: `${PNPM} drizzle-kit generate`,
+    spellings: ['exec drizzle-kit generate', 'drizzle-kit generate'],
     writes: ['drizzle/**'] }]);
 });
 
@@ -394,7 +395,7 @@ test('the guard denies pnpm add, install, update and drizzle-kit generate, and n
   for (const [words, name] of [
     [['pnpm', 'add', 'react'], 'add'], [['pnpm', 'install', 'react'], 'add'],
     [['pnpm', 'i'], 'add'], [['pnpm', 'install', '--frozen-lockfile'], 'add'],
-    [['pnpm', '--filter', 'web', 'add', 'react'], 'add'],
+    [['pnpm', '-w', 'add', 'react'], 'add'], [['/usr/local/bin/pnpm', 'add', 'react'], 'add'],
     [['pnpm', 'update'], 'update'], [['pnpm', 'up', '--latest'], 'update'],
     [['pnpm', 'upgrade', 'next'], 'update'],
     [['pnpm', 'exec', 'drizzle-kit', 'generate'], 'generate'],
@@ -406,7 +407,10 @@ test('the guard denies pnpm add, install, update and drizzle-kit generate, and n
   }
   const checkRows = ['typescript', 'nextjs', 'vitest'].flatMap((name) =>
     readJson(path.join(MODULES, name, 'check-commands.json'))).map((row) => row.command);
-  for (const command of [...checkRows, 'pnpm exec drizzle-kit migrate', 'pnpm list']) {
+  // The guard reads the words right after pnpm and its options, so a word of a row later in
+  // the command is no run.
+  for (const command of [...checkRows, 'pnpm exec drizzle-kit migrate', 'pnpm list',
+    'pnpm exec playwright install', 'git add package.json']) {
     assert.equal(ask(command.split(' ')), null, command);
   }
 });

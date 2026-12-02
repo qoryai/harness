@@ -7182,9 +7182,10 @@ checkout that tracks `pnpm-lock.yaml`:
   characters.
 - The guard denies `pnpm add`, `pnpm install` and `pnpm i` run directly, by the spellings
   `add`, `install` and `i`, `pnpm update`, `pnpm up` and `pnpm upgrade`, by the spellings
-  `update`, `up` and `upgrade`, and `drizzle-kit generate` run through pnpm, by the spelling
-  `drizzle-kit generate`. A spelling matches with any words between, so it also denies a
-  plain `pnpm install` and `pnpm exec playwright install`.
+  `update`, `up` and `upgrade`, and `drizzle-kit generate` run through pnpm, by the spellings
+  `exec drizzle-kit generate` and `drizzle-kit generate`. The guard reads the words right
+  after `pnpm` and its options, so it also denies a plain `pnpm install`, but not
+  `pnpm exec playwright install`.
 - The rows run only with pnpm: npm and Yarn have no change command.
 
 `surface-rules.json` of `nextjs` maps `**/app/**/route.<ext>`, `pages/api/**` and
