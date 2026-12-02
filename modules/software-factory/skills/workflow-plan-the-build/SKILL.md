@@ -32,31 +32,39 @@ of a run whose input file has no `target`.
    line "No criterion changed since", do "No criterion changed" and go no further in this
    list.
 2. Run `step begin` for the step `plan` of the workflow `plan-the-build`, as "The build
-   ledger" lists. Its files are the `acceptance-criteria.json` and, when the work item has
-   one, the `spec.md` that the pull wrote, the `SKILL.md` of this skill and the agent file
-   of ${qory:agents/planner}.
+   ledger" lists. Its files are the `acceptance-criteria.json` of the target version,
+   `<folder>/acceptance-criteria/main/v<T>/acceptance-criteria.json`, and, when the work
+   item has one, the `spec.md` that the pull wrote, the `SKILL.md` of this skill and the
+   agent file of ${qory:agents/planner}. `<T>` is the `target` of
+   `.qory/build/changes.json` in the working folder, which `changes` wrote: the criteria
+   version that the checks script reads the build plan against. After the line "Full run:",
+   that file has no `target`, and `<T>` is the largest `number` of the versions of
+   `acceptance-criteria` in `<folder>/index.json` with no `cancelled` set to `true`. That
+   version can be above the one that `check build-plan` reads; the check then prints a
+   finding for a member, and the run pushes no plan. A newer target version has other
+   bytes, so `step begin` then runs `plan` as a new pass.
    With "Replay plan", start no agent and push nothing: the earlier plan stands, so go to
    "The end".
 3. Copy the newest `build-plan`, as "Copy the newest version" lists, when the work item has
    one. Then run `<skill folder>/checks.cjs commands --inputs <input file>` once, as "Module
    commands" lists. Then start ${qory:agents/explorer} with the input file's path, the
-   artifact folder, the "Further repositories" line, the module lines, the line
-   "Working folder: read", and what to settle: for each criterion of the newest approved
-   acceptance criteria, the files that its change touches, the tests of that area, and the
-   commands that run the tests, the linter, the type check, the build and the app. In
-   change mode, give it the lines "Changed:" and "Added:" of `changes`, quoted, and ask for
-   the criteria on them only. Run `notes` for it with `--tree`, as "Notes in a start" of
-   `running-a-workflow` lists. A subagent may be unable to start another, so you start this
-   agent first and pass its facts on, unchanged.
-4. Start ${qory:agents/planner} with the input file's path, the artifact folder, the
-   run's number, the notes, the "Further repositories" line, the line
-   "Working folder: read", the code explorer's report, unchanged, the module lines, and any
-   finding to fix. In change mode, also give it the lines "Changed:", "Added:" and
-   "Removed:" of `changes`, quoted, and tell it to change only the deliverables that list
-   those criteria: `check build-plan` finds a changed deliverable that lists none.
-   Run `notes` for it with `--files`, as "Notes in a
-   start" of `running-a-workflow` lists, and give it the paths that the explorer's report
-   lists under "Facts:". It drafts `build-plan.md`.
+   artifact folder, the "Further repositories" line, the module lines, the line "Working
+   folder: read", and what to settle: for each criterion of the `acceptance-criteria.json`
+   of step 2, whose path you give it, the files that its change touches, the tests of that
+   area, and the commands that run the tests, the linter, the type check, the build and the
+   app. In change mode, give it the lines "Changed:" and "Added:" of `changes`, quoted, and
+   ask for the criteria on them only. Run `notes` for it with `--tree`, as "Notes in a
+   start" of `running-a-workflow` lists. A subagent may be unable to start another, so you
+   start this agent first and pass its facts on, unchanged.
+4. Start ${qory:agents/planner} with the input file's path, the artifact folder, the run's
+   number, the notes, the "Further repositories" line, the line "Working folder: read", the
+   path of the `acceptance-criteria.json` of step 2, the code explorer's report, unchanged,
+   the module lines, and any finding to fix. In change mode, also give it the lines
+   "Changed:", "Added:" and "Removed:" of `changes`, quoted, and tell it to change only the
+   deliverables that list those criteria: `check build-plan` finds a changed deliverable
+   that lists none. Run `notes` for it with `--files`, as "Notes in a start" of
+   `running-a-workflow` lists, and give it the paths that the explorer's report lists under
+   "Facts:". It drafts `build-plan.md`.
 5. Run `check build-plan --inputs <input file> <folder>/build-plan.md`, as "Check before
    each review" lists. When a line starts with "Plan at most", the plan has more
    deliverables than the check allows, which is 7 unless a member's answer allows more: do

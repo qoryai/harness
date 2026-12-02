@@ -67,8 +67,8 @@ const VALUES = {
 };
 
 // STEPS returns the first line of wrong arguments of verb, scope or freeze: the ids of a step.
-const STEPS = (verb) => `Give ${verb} deliverable:d-<N>, fix:f<N>, checks, --plan or, on the ` +
-  'fast track, small-change.';
+const STEPS = (verb) => `Give ${verb} deliverable:d-<N>, fix:f<N>, fix:p<N>, checks, --plan or, ` +
+  'fast track only, small-change.';
 
 module.exports = (lib) => {
   const { Missing, cut, plural, quote } = lib;
@@ -124,7 +124,8 @@ module.exports = (lib) => {
     }
     if ((got.step === null) === !got.plan) {
       return { problem: `Give ${verb} either the id of a step or --plan.\n` +
-        'A step is deliverable:d-<N>, fix:f<N>, checks or, on the fast track, small-change.' };
+        'A step is deliverable:d-<N>, fix:f<N>, fix:p<N>, checks or, fast track only, ' +
+        'small-change.' };
     }
     return got;
   }

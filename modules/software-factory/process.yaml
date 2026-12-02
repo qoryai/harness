@@ -87,6 +87,12 @@ process:
         - type: demo-scenarios
           required: false
       sequence:
+        - loop:
+            rounds: 1
+            body:
+              - workflow: triage-review
+                when: {feedback: new}
+          unless: {track: fast-track}
         - workflow: plan-the-build
           unless: {track: fast-track}
         - workflow: write-acceptance-checks

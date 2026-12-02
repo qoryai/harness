@@ -282,7 +282,8 @@ module.exports = (lib) => {
     writeAll([{ target: path.join(root, lib.BUILD_REPORT_FILE),
       body: lib.renderFast(data, proof.kind, found) },
     { target: path.join(root, POINTS), body: `${JSON.stringify([point], null, 2)}\n` }]);
-    io.print([], `Wrote ${lib.BUILD_REPORT_FILE} and ${POINTS}: ${found.text}`);
+    // The last line is cut at its length, so it names the case and not the text of the point.
+    io.print([], `Wrote ${lib.BUILD_REPORT_FILE} and ${POINTS} for the case ${found.cause}.`);
     return 0;
   }
 

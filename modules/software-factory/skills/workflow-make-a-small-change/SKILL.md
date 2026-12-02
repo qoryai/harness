@@ -213,8 +213,8 @@ in the first of these cases:
    point still reaches the member. Run no `report-build` without `--escalate` and none
    with `--drop` in this section.
 4. End as "Points" of `running-a-workflow` lists, from its `check points` on, with the
-   `points.json` of step 2: write no other point. The last line of step 2 has the text of
-   the point after "Wrote build-report.md and points.json: ".
+   `points.json` of step 2: write no other point. Read the text of the point in that
+   file: the last line of step 2 names only the case.
 
 The script writes one of these points, with the kind of the proposal, the name of the
 sensitive area and the words of the finding. It builds "Standard" and "Fast track" from
@@ -222,12 +222,17 @@ the ids of the tracks of `process.yaml`, and reads "Shape", the first stage that
 track runs, from its stages. A finding whose words break the rules of a point gives the
 third point without them, ending "what the product does.":
 
-- a change that is not of the kind: "The change is not <kind>: the check of that kind
-  found <n> problems in the commits of the run." Its `fix` is "Pick Switch to Standard to
-  build this change on the Standard track, because the Fast track is only for <kind>."
-- a file in a sensitive area: "The change touches <area>, which is on the list of
-  sensitive areas." Its `fix` is "Pick Switch to Standard to build this change on the
-  Standard track, because a change to a sensitive area needs that track."
+- a change that is not of the kind: "The change is not <kind>: <n> of its changes are of
+  another kind, listed under 'Why the change is not for the Fast track' in the build
+  report." Its `fix` is "Pick Switch to Standard to build this change on the Standard
+  track, because the Fast track is only for <kind>."
+- a file in a sensitive area: "The change touches <area>, a sensitive area: the Fast track
+  changes no file in a sensitive area." Its `fix` is "Pick Switch to Standard to build this
+  change on the Standard track, because a change to a sensitive area needs that track."
+- a proof that could not finish, for lack of time, of a tool or of a newer git on the
+  machine, or with too many files: "The check of the change could not finish: <reason>."
+  Its `fix` is "Run another round to check the change again, or pick Switch to Standard to
+  build this change on the Standard track."
 - a finding of the review: "The review shows that the change can alter what the product
   does: <the words of the finding>." Its `fix` is "Pick Switch to Standard so that Shape
   writes a spec first: the Fast track is only for changes that keep what the product

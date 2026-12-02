@@ -120,6 +120,7 @@ module.exports = (lib) => {
     if (Date.now() <= ctx.deadline) return false;
     if (!ctx.spent) {
       ctx.spent = true;
+      ctx.stopped.push(`it took more than ${ctx.limits.ms / 1000} seconds`);
       found.push(finding('Propose the standard track: the proof ran out of time.',
         `The proof takes at most ${ctx.limits.ms / 1000} s for all the files of a change.`));
     }
@@ -302,6 +303,7 @@ module.exports = (lib) => {
           if (ctx.parsers.leave) ctx.left = true;
           if (!ctx.parsers.leave && !missing.has(lack)) {
             missing.add(lack);
+            ctx.stopped.push('a tool that the check needs is not installed on the machine');
             found.push(finding('Propose the standard track: the parsers are not installed.',
               `The folder ${ctx.parsers.dir} has no ${lack}, which the proof of ` +
               `${quote(shown(ctx, change.file))} needs.`));
@@ -349,7 +351,9 @@ module.exports = (lib) => {
   // paths that they touch, and whether a file was left to a later proof for a parser that the
   // folder lacks, with parsers.leave. With a path in a sensitive area, it also returns areas,
   // the name of the area of each such finding, and with no commit since the start commit,
-  // empty: true. The start commit is base, a full commit id, when given,
+  // empty: true. When the proof could not finish, stopped has each reason as a clause in plain
+  // words for a member: no time left, a parser that is not installed, a git that is too old,
+  // or too many files. The start commit is base, a full commit id, when given,
   // else qory.start_commits of the inputs.json at inputs; with both, they must be the same. A
   // missing or bad input throws Missing.
   function prove({ cwd, env, inputs, base: given, kind, lists, parsers: where = {},
@@ -374,7 +378,8 @@ module.exports = (lib) => {
       Number(version[2]) < 44)) {
       found.push(finding('Propose the standard track: the git of this machine is older than 2.44.',
         `The proof needs git 2.44 or later, and the machine has ${version ? version[0] : 'no git'}.`));
-      return { findings: found, count: 0, left: false };
+      return { findings: found, count: 0, left: false,
+        stopped: ['the git of the machine is older than the check needs'] };
     }
     const limits = { files: bound.files || MOST_FILES, ms: bound.ms || BUDGET_MS };
     const deadline = Date.now() + limits.ms;
@@ -409,7 +414,7 @@ module.exports = (lib) => {
   function proveRange({ top, env, base, head, kind, lists, where, found, limits, deadline }) {
     const paths = git.changedSince(Missing, top, env, base, Math.max(1000, deadline - Date.now()));
     const ctx = { top, env, base, head, paths, lists, values: secrets.secretValues(env),
-      net: null, left: false, limits, deadline, spent: false, areas: [],
+      net: null, left: false, limits, deadline, spent: false, areas: [], stopped: [],
       parsers: { dir: where.dir || parsers.PARSERS, leave: Boolean(where.leave) } };
     if (!paths.length) {
       found.push(finding('Commit the change of the fast track: the commits since the base ' +
@@ -421,18 +426,22 @@ module.exports = (lib) => {
       found.push(finding('Propose the standard track: the change has too many files.',
         `The change touches ${paths.length} files, and the fast track proves at most ` +
         `${limits.files}.`));
-      return { findings: found, count: paths.length, left: false };
+      return { findings: found, count: paths.length, left: false,
+        stopped: [`the change has ${paths.length} files, and the check reads at most ` +
+          `${limits.files}`] };
     }
     sensitive(ctx, found);
     if (!lists.kinds.includes(kind)) {
       found.push(finding('Propose the standard track: the fast track has no such kind.',
         `The kind ${quote(kind)} is none of the kinds that short-path.json and qory.yaml ` +
         'leave to the fast track.'));
-      return { findings: found, count: paths.length, left: false, areas: ctx.areas };
+      return { findings: found, count: paths.length, left: false, areas: ctx.areas,
+        stopped: ctx.stopped };
     }
     ctx.net = netChanges(ctx);
     PROOFS[kind](ctx, found);
-    return { findings: found, count: paths.length, left: ctx.left, areas: ctx.areas };
+    return { findings: found, count: paths.length, left: ctx.left, areas: ctx.areas,
+      stopped: ctx.stopped };
   }
 
   // fixes returns the lines of a Missing: its message and its lines after it.
