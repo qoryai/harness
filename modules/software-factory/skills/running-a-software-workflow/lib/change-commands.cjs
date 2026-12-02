@@ -6,9 +6,10 @@
 // through the lock type, keeps every other way to run such a command closed:
 // - only the agents of the roles developer and debugger, as roles.json binds them, run the
 //   verb, and the main session runs it in no session;
-// - no call runs the command of a row directly, in any session: the guard looks for the
-//   program of each row among the words of each command of a shell call, as it reads them,
-//   followed by the other words of the row or of one of its spellings.
+// - no call runs the command of a row directly, in any session: the guard compares the
+//   command word of each simple command of a shell call, as it reads them, with the program
+//   of each row, and the words after its options with the other words of the row or of one
+//   of its spellings. This steers the agent to the verb; the wall and its proxy are the limit.
 // No code here names a tool: a new tool is a row of a module.
 'use strict';
 
@@ -154,7 +155,8 @@ module.exports = (lib) => {
   // The fix is always to undo the change to the first such path, as a generated file outside
   // writes, such as a migration, is a change to undo. When that path is untracked, in a
   // folder at the top of the checkout with no tracked file, the second line adds the case of
-  // a folder of downloaded files, such as packages, that git should ignore.
+  // a folder of downloaded files, such as packages: report to a member that git should ignore
+  // it, as the agent changes no ignore rule of the project itself.
   function outsideFinding(row, changed, tracked, values) {
     const writes = globs.compileGlobs(row.writes);
     const outside = changed.filter((file) => !globs.matchesAny(writes, file));
@@ -168,8 +170,8 @@ module.exports = (lib) => {
     let more = allowed;
     if (folder !== null && !tracked.has(first) && ![...tracked].some(under)) {
       const count = outside.filter(under).length;
-      more = `When ${cut(shown(folder), 60)}/ holds only downloaded files, make git ignore ` +
-        `it in place of the undo: it has no tracked file, and git ignores none of the ` +
+      more = `When ${cut(shown(folder), 60)}/ holds only downloaded files, report to a member ` +
+        `that git should ignore it: it has no tracked file, and git ignores none of the ` +
         `${plural(count, 'file')} that the command wrote there.\n${allowed}`;
     }
     return fit(shown(first), (name) => `Undo the change to ${name}: command ${row.name} may ` +
@@ -179,28 +181,18 @@ module.exports = (lib) => {
   // wordsOf returns the words of text, split at white space.
   const wordsOf = (text) => text.trim().split(/\s+/);
 
-  // follows returns true when the words of list appear in words in their order from from on,
-  // with any words between them, such as options and their values.
-  function follows(words, from, list) {
-    let at = from;
-    for (const word of list) {
-      at = words.indexOf(word, at);
-      if (at < 0) return false;
-      at += 1;
-    }
-    return true;
-  }
-
-  // runsRow returns true when words, the words of one command as the guard reads them, run
-  // row: a word with the base name of the program of the row, anywhere, so also after a
-  // program that starts another or a path, followed by the other words of the row or of one
-  // of its spellings.
+  // runsRow returns true when words, the words of one simple command as the guard reads them,
+  // after the env, variables and shells that it strips, run row: the command word has the
+  // base name of the program of the row, and after the options that follow it, which start
+  // with -, come the other words of the row, or the words of one of its spellings, in a row.
+  // A word of a row as an argument of another program, or in a quoted argument, is no run.
   function runsRow(words, row) {
     const [program, ...rest] = wordsOf(row.command);
-    const name = path.basename(program);
-    const lists = [rest, ...(row.spellings || []).map(wordsOf)];
-    return words.some((word, at) => path.basename(word) === name &&
-      lists.some((list) => follows(words, at + 1, list)));
+    if (!words.length || path.basename(words[0]) !== path.basename(program)) return false;
+    let at = 1;
+    while (at < words.length && words[at].startsWith('-')) at += 1;
+    return [rest, ...(row.spellings || []).map(wordsOf)].some((list) =>
+      list.every((word, index) => words[at + index] === word));
   }
 
   // checksOnly returns true when each command of calls, the words of the commands of a shell

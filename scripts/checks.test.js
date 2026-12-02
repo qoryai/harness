@@ -6777,14 +6777,14 @@ test('command: a change outside the writes of the row is red, with the path in t
   assert.equal(stray.status, 1, stray.out);
   assert.equal(stray.findings[0], 'Undo the change to notes.txt: command stray may not change ' +
     'it. Command stray may change only manifest.json, fake.lock. It changed 1 path outside them.');
-  // A folder that git does not ignore gets the undo first, and the way to ignore it second.
+  // A folder that git does not ignore gets the undo first, and the report of the folder second.
   const open = changeCall(plugin, changeCheckout(), ['add', 'left-pad', 'is-odd']);
   assert.equal(open.status, 1, open.out);
   assert.equal(open.findings[0], 'Undo the change to deps/is-odd/index.js: command add may ' +
-    'not change it. When deps/ holds only downloaded files, make git ignore it in place of ' +
-    'the undo: it has no tracked file, and git ignores none of the 2 files that the command ' +
-    'wrote there. Command add may change only manifest.json, fake.lock. It changed 2 paths ' +
-    'outside them.');
+    'not change it. When deps/ holds only downloaded files, report to a member that git ' +
+    'should ignore it: it has no tracked file, and git ignores none of the 2 files that the ' +
+    'command wrote there. Command add may change only manifest.json, fake.lock. It changed ' +
+    '2 paths outside them.');
   // An uncommitted change of the developer before the call counts as none.
   const dirty = changeCheckout({ '.gitignore': 'deps/\n' });
   fs.writeFileSync(path.join(dirty, 'notes.txt'), 'edited by the developer');
@@ -6852,7 +6852,7 @@ test('command: a time-out names the limit first, fewer arguments only for a row 
 
 // The rows that the guard reads, as the lock type gives them to refused: the change commands
 // and the words of each command of a shell call.
-test('command: the guard rule finds a row through launchers, paths, options and spellings', () => {
+test('command: the guard finds a row as the command word, after options, or a spelling', () => {
   const { LIBRARY } = require('../modules/core/skills/running-a-workflow/lib/registry.cjs');
   const rows = [{ name: 'add', command: 'fake-pm add', spellings: ['install', 'i'] },
     { name: 'generate', command: 'fake-gen generate' }];
@@ -6864,17 +6864,20 @@ test('command: the guard rule finds a row through launchers, paths, options and 
     agent: null, io: () => ({ plugin: 'x' }), words: () => calls });
   const ADD = /^Run checks\.cjs command add in place of fake-pm add\.\n/;
   for (const words of [
-    ['fake-run', 'fake-pm', 'add', 'x'], ['launcher', 'exec', '/opt/fake-pm', 'add', 'x'],
-    ['fake-pm', '--dir', 'web', 'add', 'x'], ['fake-pm', '-w', 'add'], ['fake-pm', 'i', 'x'],
-    ['fake-pm', '--silent', 'install'], ['time', 'nice', 'fake-pm', 'add'],
-    ['echo', 'fake-pm', 'add'],
+    ['/opt/fake-pm', 'add', 'x'], ['fake-pm', '--dir=web', 'add', 'x'], ['fake-pm', '-w', 'add'],
+    ['fake-pm', 'i', 'x'], ['fake-pm', '--silent', 'install'],
   ]) {
     assert.match(ask(words) || '', ADD, words.join(' '));
   }
-  assert.match(ask(['wrapper', 'run', 'fake-gen', '--config', 'x.ts', 'generate']) || '',
+  assert.match(ask(['fake-gen', '--config=x.ts', 'generate']) || '',
     /^Run checks\.cjs command generate in place of fake-gen generate\./);
+  // The program as an argument of another program, a word of the row after another word, and
+  // a word of the row in a quoted text, are no run.
   for (const words of [['fake-pm', 'list'], ['fake-pm'], ['fake-pm-extra', 'add'],
-    ['add', 'fake-pm'], ['fake-gen', 'check']]) {
+    ['add', 'fake-pm'], ['fake-gen', 'check'], ['echo', 'fake-pm', 'add'],
+    ['fake-run', 'fake-pm', 'add'], ['fake-pm', 'test', '--', 'add'],
+    ['git', 'commit', '-m', 'Use fake-pm to add zod'], ['grep', '-rn', 'fake-pm add', 'docs'],
+    ['node', 'checks.cjs', 'film', 'record', '--cause', 'fake-pm could not add the package']]) {
     assert.equal(ask(words), null, words.join(' '));
   }
   // Rows that cannot be read deny each call, but one that runs only checks.cjs; a fault other
@@ -6911,6 +6914,8 @@ test('command: a session with no wall runs no command', () => {
   assert.equal(got.status, 3, got.out);
   assert.equal(got.findings[0], 'Run command add in a walled run: it needs the wall\'s proxy. ' +
     'This session runs outside the wall of a run, so the command could reach any address.');
+  // No fault of the input, so no line says that the command could not read it.
+  assert.doesNotMatch(got.out, /Checked nothing/);
   // A name of 40 characters keeps the first line within 100 characters, which call checks.
   const long = 'n'.repeat(40);
   assert.equal(changeCall(plugin, checkout, [long], { walled: false }).status, 3);
@@ -6942,6 +6947,7 @@ test('command: arguments, names and rows that the verb does not take', () => {
   // generate needs fake.config.json, so the checkout is not offered it.
   assert.deepEqual(first(['generate']), [3, 'Give command a name that a module offers: add, ' +
     'echo, fail, stray. No module offers generate for this checkout.']);
+  assert.doesNotMatch(changeCall(plugin, checkout, ['generate']).out, /Checked nothing/);
   // Two modules that offer one name.
   const two = changeModules({ fake: FAKE_ROWS, other: [fakeRow('add')] });
   const both = changeCall(two, checkout, ['add', 'x']);

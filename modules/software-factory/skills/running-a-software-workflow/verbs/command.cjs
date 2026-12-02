@@ -50,10 +50,18 @@ module.exports = (lib) => {
       `with no -.\n${quote(secrets.shown(bad, secrets.secretValues(io.env)))} starts with -.`;
   }
 
+  // stop returns a Missing of message and more with alone set: a stop that is no fault of the
+  // input, so that no line on the input follows its lines.
+  function stop(message, more) {
+    const error = new Missing(message, more);
+    error.alone = true;
+    return error;
+  }
+
   function run(io, name, rest) {
     const { inputs, rest: given } = takeInputs(rest);
     if (!(io.walled || lib.walled)()) {
-      throw new Missing(`Run command ${name} in a walled run: it needs the wall's proxy.`,
+      throw stop(`Run command ${name} in a walled run: it needs the wall's proxy.`,
         ['This session runs outside the wall of a run, so the command could reach any ' +
         'address.']);
     }
@@ -69,7 +77,7 @@ module.exports = (lib) => {
         ['Compose one module that offers it for this checkout.']);
     }
     if (!got.found) {
-      throw new Missing(got.offered.length
+      throw stop(got.offered.length
         ? `Give command a name that a module offers: ${cut(got.offered.join(', '), 50)}.`
         : `Compose a module that offers command ${name}, then run it again.`,
       [`No module offers ${name} for this checkout.`]);

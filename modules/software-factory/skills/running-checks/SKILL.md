@@ -363,7 +363,8 @@ an untracked file that git does not ignore, whose content differs after the comm
 that git ignores, such as a folder of downloaded packages that `.gitignore` lists, counts as
 none. Undo the change to the path in the first line, or end the step as failed. When the
 second line says that the folder of that path may hold only downloaded files, and it does,
-report that git needs to ignore that folder.
+report to a member that git should ignore that folder, with its name; change no ignore rule
+of the project yourself.
 
 The paths that the command changes count for `scope` as any change of the step, so the Files
 of the step list them. In a session outside the wall of a run, the verb runs no command and

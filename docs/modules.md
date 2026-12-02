@@ -367,10 +367,11 @@ command <name>.`.
    path: `Undo the change to <path>: command <name> may not change it.`. A generated file
    outside `writes`, such as a migration in a new folder, gets this line too. When that path
    is untracked, in a folder at the top of the checkout with no tracked file, the second
-   line adds the other way for a folder of downloaded files only: make git ignore it, as a
-   checkout whose `.gitignore` does not list its folder of packages needs, also when the
-   folder was there before the call. Each first line cuts a long path, name or command so
-   that it keeps at most 100 characters.
+   line adds the case of a folder of downloaded files only: report to a member that git
+   should ignore it, naming the folder, as a checkout whose `.gitignore` does not list its
+   folder of packages needs, also when the folder was there before the call. The agent
+   changes no ignore rule of the project itself. Each first line cuts a long path, name or
+   command so that it keeps at most 100 characters.
 
 The record and the output go to `.reports/runs/` of the artifact folder, as for `run`, with
 `verb: "command"`. The verb never undoes a change itself.
@@ -392,12 +393,12 @@ for the verb `changes`:
   reads `changes`.
 - No call of any session runs the `command` of a row directly. The guard splits each command
   of a shell call into its words, as it reads them for its other rules: through `env`, a
-  variable before the command, `cd ... &&` and `sh -c`. A command with a word anywhere that
-  has the base name of the program of the row, followed by the other words of the row or of
-  one of its `spellings`, in their order, with any words between them, gets
-  `Run checks.cjs command <name> in place of <command>.`. So a program that starts another,
-  a path before the program and options before or between the words are seen too, and so is
-  `echo <command>`. It reads the rows of every composed module, whatever their `when`.
+  variable before the command, `cd ... &&` and `sh -c`. A simple command whose command word
+  has the base name of the program of the row, such as `/opt/bin/<program>`, and whose next
+  words after its options, which start with `-`, are the other words of the row or of one of
+  its `spellings`, gets `Run checks.cjs command <name> in place of <command>.`. The program
+  as an argument of another program, such as `echo` or `git commit -m`, and a quoted text
+  are no run. It reads the rows of every composed module, whatever their `when`.
 - A `change-commands.json` that cannot be read denies every shell call with the fix of that
   file, and any other failed read of the rows denies it with
   `Report to a member: the change commands of the modules cannot be read.`. A call whose
@@ -405,11 +406,13 @@ for the verb `changes`:
   of the main session loads the registry for these rules, as each shell call of an agent
   does.
 
-The guard does not see a program under another name, such as a copy or a link of it with
-another base name, a word that the shell builds, such as `$TOOL` or `fake$(echo -pm)`, a
-spelling that no row lists, a row that starts with a program that starts another, run
-without that program, or a script, such as one in the manifest of the project, that runs
-the command. A session runs every other tool as before: the guard denies only the commands
+This rule steers the agent to the verb; it is no boundary. The wall and its proxy are the
+limit: they hold the network for every command, the verb's or not. The guard does not see a
+program under another name, such as a copy or a link of it, a word that the shell builds,
+such as `$p add`, a program that starts another, such as `<launcher> <program> add`, an
+option with its value in a separate word, such as `--dir web add`, a spelling that no row
+lists, a script, such as `<tool> run <script>`, that runs the command, or a script file
+that runs it. A session runs every other tool as before: the guard denies only the commands
 of the rows.
 
 ### The harness home of the checks

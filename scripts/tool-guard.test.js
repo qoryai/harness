@@ -1231,18 +1231,22 @@ test('the guard denies the command of a change row run directly, in every sessio
   const ADD = 'Run checks.cjs command add in place of fake-pm add.';
   for (const command of ['fake-pm add left-pad', 'fake-pm   add', '/opt/bin/fake-pm add x',
     'env CI=1 fake-pm add x', 'FOO=1 fake-pm add x', 'cd sub && fake-pm add x',
-    "sh -c 'fake-pm add x'", '"fake-pm" add x', 'fake-run fake-pm add x',
-    'launcher exec /opt/fake-pm add x', 'fake-pm --dir web add x', 'time fake-pm -w add x',
-    'echo fake-pm add']) {
+    "sh -c 'fake-pm add x'", '"fake-pm" add x', 'fake-pm --dir=web add x',
+    'fake-pm -w --silent add x', 'ls && /opt/fake-pm add x']) {
     for (const agent of [undefined, 'harness:software-developer', WRITER]) {
       firstLine(run(command, agent), ADD);
     }
   }
   firstLine(run('fake-pm exec fake-gen generate --name x', 'harness:software-developer'),
     'Run checks.cjs command generate in place of fake-pm exec fake-gen generate.');
-  // Other words of the tool, and the words of a row in another order, are no change command.
+  // Other words of the tool, the words of a row in another order, as the argument of another
+  // program or in a quoted text, and a word of the row after another word, are no change
+  // command.
+  const checks = path.join(HOOKS, '..', 'skills', 'running-a-workflow', 'checks.cjs');
   for (const command of ['fake-pm list', 'fake-pm exec fake-gen check', 'fake-pm',
-    'add fake-pm']) {
+    'add fake-pm', 'echo fake-pm add', 'git commit -m "Use fake-pm to add zod"',
+    `node ${checks} film record --cause "fake-pm could not add the package"`,
+    'grep -rn "fake-pm add" docs', 'fake-pm test -- add']) {
     assert.equal(run(command, 'harness:software-developer'), null, command);
   }
   // With no module that offers change commands, nothing is denied by this rule.
@@ -1254,7 +1258,6 @@ test('the guard denies the command of a change row run directly, in every sessio
   const badRun = (command) => call(claude('Bash', { command }), 'claude', {},
     { script: bad.script });
   firstLine(badRun('ls'), 'Write change-commands.json as valid JSON.');
-  const checks = path.join(HOOKS, '..', 'skills', 'running-a-workflow', 'checks.cjs');
   assert.equal(badRun(`node ${checks} report --inputs in.json`), null);
   firstLine(badRun(`node ${checks} report --inputs in.json && ls`),
     'Write change-commands.json as valid JSON.');
