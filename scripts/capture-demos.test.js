@@ -1612,65 +1612,97 @@ test('the skill: a setup fault ends changes-requested with points, and no other 
   assert.doesNotMatch(section('Failures'), /changes-requested/);
 });
 
+// TITLE is the one rule of the skill for <title>: the title of the newest demo script.
+const TITLE = '`<title>` is the `title` of the newest demo script of `<id>`, ' +
+  '`<folder>/demo-script/<id>/v<V>/<id>.json`, with `<V>` as step 2 of "The review" lists.';
+
+// pointCheck returns a function that writes one run_again point with text and fix to the
+// artifact folder of a checkout with the demo script one, and runs check points on it.
+function pointCheck(one) {
+  const here = checkout([one]);
+  const file = path.join(here.root, 'points.json');
+  return (text, fix) => {
+    fs.writeFileSync(file, JSON.stringify([{ text, fix, action: 'run_again' }]));
+    return call(['check', 'points', file], here.deps);
+  };
+}
+
+// BARE is the finding of check points for the id scenario-1 with no words in quotes beside it.
+const BARE = /^Quote the words of scenario-1 beside it in the text of point 1\.$/m;
+
+test('the skill: <title> has one rule, the title of the newest demo script', () => {
+  assert.ok(WORKFLOW.split(/^## /m)[0].replace(/\s+/g, ' ').includes(TITLE));
+  assert.equal(WORKFLOW.match(/`title`/g).length, 1);
+  assert.doesNotMatch(WORKFLOW, /title` of its/);
+});
+
 test('the skill: the points of a setup fault of film and of a review pass the check of points', () => {
   const setup = section('A setup fault');
-  const TEXT = 'The run could not film <id>, "<title>", because <the cause in plain words>.';
-  const REVIEW = 'step <k> failed in the setup:';
+  const FILM = 'The run could not film <id>, "<title>", because <the cause in plain words>.';
+  const REVIEW = 'The demo of <id>, "<title>", failed in step <k> in the setup: <the finding ' +
+    'in plain words>.';
   const FIX = 'Make the app start in the state that the demo scenario starts from, then run ' +
     'another round.';
   const SIGN_IN = 'Check the sign-in against the app, then run another round.';
-  for (const words of [TEXT, REVIEW, FIX, SIGN_IN]) assert.ok(setup.includes(`"${words}"`), words);
-  const here = checkout([script('scenario-1')]);
-  const file = path.join(here.root, 'points.json');
-  const check = (point) => {
-    fs.writeFileSync(file, JSON.stringify([{ ...point, action: 'run_again' }]));
-    return call(['check', 'points', file], here.deps);
-  };
-  const text = (cause, title = ', "Send the refund"') => TEXT.replace('<id>', 'scenario-1')
-    .replace(', "<title>"', title).replace('<the cause in plain words>', cause);
-  const points = [{ text: text('the sign-in did not finish'), fix: SIGN_IN },
-    { text: text(`${REVIEW.replace('<k>', '2')} the list of orders was empty at the start`),
-      fix: FIX }];
-  // The check of points refuses the id of a scenario with no words beside it, so the text has
-  // the title of the scenario.
-  const bare = check({ text: text('the sign-in did not finish', ''), fix: SIGN_IN });
-  assert.equal(bare.status, 1);
-  assert.match(bare.out, /^Quote the words of scenario-1 beside it in the text of point 1\.$/m);
-  for (const point of points) {
-    const checked = check(point);
+  for (const words of [FILM, REVIEW, FIX, SIGN_IN]) assert.ok(setup.includes(`"${words}"`), words);
+  assert.ok(setup.includes('For a review, they are the `text` and `fix` of the point.'));
+  // The points as the skill states them, with the title of the demo script of scenario-1.
+  const one = script('scenario-1');
+  const check = pointCheck(one);
+  const fill = (text, title, cause) => text.replace('<id>', 'scenario-1')
+    .replace(', "<title>"', title).replace('<k>', '2')
+    .replace(/<the (cause|finding) in plain words>/, cause);
+  const film = (title) => fill(FILM, title, 'the sign-in did not finish');
+  const review = (title) => fill(REVIEW, title, 'the list of orders was empty at the start');
+  for (const [text, fix] of [[film(`, "${one.title}"`), SIGN_IN],
+    [review(`, "${one.title}"`), FIX]]) {
+    const checked = check(text, fix);
     assert.equal(checked.status, 0, checked.out + checked.err);
   }
+  // The check of points refuses the id of a scenario with no words beside it, so each text
+  // has the title of the scenario.
+  for (const [text, fix] of [[film(''), SIGN_IN], [review(''), FIX]]) {
+    const bare = check(text, fix);
+    assert.equal(bare.status, 1);
+    assert.match(bare.out, BARE);
+  }
+});
+
+test('the skill: the point of a review that did not finish passes the check of points', () => {
+  const BLOCKED = 'The review of the frames of <id>, "<title>", did not finish, because <its ' +
+    'Blocked: line, in plain words>, so the run pushed no demo evidence for it.';
+  assert.ok(section('The review').includes(`"${BLOCKED}"`));
+  const one = script('scenario-1');
+  const check = pointCheck(one);
+  const fill = (title) => BLOCKED.replace('<id>', 'scenario-1').replace(', "<title>"', title)
+    .replace('<its Blocked: line, in plain words>', 'the frames of step 1 were missing');
+  const fix = 'Check the frames of the demo, then run another round.';
+  const checked = check(fill(`, "${one.title}"`), fix);
+  assert.equal(checked.status, 0, checked.out + checked.err);
+  const bare = check(fill(''), fix);
+  assert.equal(bare.status, 1);
+  assert.match(bare.out, BARE);
 });
 
 test('the skill: the point of an outside cause for film passes the check of points', () => {
   const outside = section('An outside cause');
   const TEXT = 'The run could not film <id>, "<title>", because <the cause in plain words>.';
-  const SOURCE = 'the `title` of its newest demo script, ' +
-    '`<folder>/demo-script/<id>/v<V>/<id>.json`';
   const FIXES = ['Add ffmpeg to the dev container, then run another round.',
     'Add AGENT_<name> in Workspace settings > Secrets and variables > Variables, then run ' +
       'another round.'];
-  for (const words of [`"${TEXT}"`, SOURCE, ...FIXES.map((fix) => `"${fix}"`)]) {
-    assert.ok(outside.includes(words), words);
-  }
+  for (const words of [TEXT, ...FIXES]) assert.ok(outside.includes(`"${words}"`), words);
   assert.doesNotMatch(outside, /<ids>/);
-  // The point as the skill tells it: the id of the scenario and the title of its demo script.
+  // The point as the skill states it: the id of the scenario and the title of its demo script.
   const one = script('scenario-1');
-  const here = checkout([one]);
-  const file = path.join(here.root, 'points.json');
-  const check = (text, fix) => {
-    fs.writeFileSync(file, JSON.stringify([{ text, fix, action: 'run_again' }]));
-    return call(['check', 'points', file], here.deps);
-  };
-  const filled = (title) => TEXT.replace('<id>', 'scenario-1').replace('<title>', title)
+  const check = pointCheck(one);
+  const filled = (title) => TEXT.replace('<id>', 'scenario-1').replace(', "<title>"', title)
     .replace('<the cause in plain words>', 'the dev container has no ffmpeg');
   for (const fix of [FIXES[0], FIXES[1].replace('<name>', 'SHOP_PASSWORD')]) {
-    const checked = check(filled(one.title), fix);
+    const checked = check(filled(`, "${one.title}"`), fix);
     assert.equal(checked.status, 0, checked.out + checked.err);
   }
   // The text before, with the bare id, fails the rule of points.cjs.
-  const bare = check('The run could not film scenario-1, because the dev container has no ' +
-    'ffmpeg.', FIXES[0]);
+  const bare = check(filled(''), FIXES[0]);
   assert.equal(bare.status, 1);
-  assert.match(bare.out, /^Quote the words of scenario-1 beside it in the text of point 1\.$/m);
+  assert.match(bare.out, BARE);
 });

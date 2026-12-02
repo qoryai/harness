@@ -1671,9 +1671,6 @@ test('Verify on a qory stub: on the fast track verify-a-ticket does not run, and
   const last = runStage(stage, filmed, fault);
   assert.deepEqual([runsOf(last), last.end, last.cause], [['capture-demos'], 'escalated',
     'return_limit']);
-  // On the fast track too, a setup fault of capture-demos returns the work item to Build.
-  const small = runStage(stage, fast({ 'pull-request': 1, 'demo-scenarios': 1 }), fault);
-  assert.deepEqual([runsOf(small), small.end], [['capture-demos'], 'returned']);
 });
 
 test('Request changes at Verify\'s gate on the fast track runs make-a-small-change again', () => {

@@ -633,11 +633,12 @@ never the role `demo-author`, and loads no `scripting-demos`, so a stack without
    that has none for this commit, also when `preflight` failed, runs `run verdict
    changes-requested --points <folder>/points.json` and ends with a line that lists the
    scenarios with no film, the failed step and the repair. The points are those that a
-   failed `preflight` wrote, or one `run_again` point for a call of `film` or a report:
-   its `text` is "The run could not film <id>, "<title>", because <cause>." and its `fix` is
-   what Build changes. Verify's entry `capture-demos` has a return key to Build, so Qory
-   Apiary returns the work item to Build after this `changes-requested` and starts no
-   `verify-a-ticket` on the commit. `implement-changes` reads each point of the verdict in
+   failed `preflight` wrote, or one `run_again` point whose `fix` is what Build changes. Its
+   `text` is "The run could not film <id>, "<title>", because <cause>." for a call of
+   `film`, and "The demo of <id>, "<title>", failed in step <k> in the setup: <finding>."
+   for a report, with the title of the newest demo script of the scenario. Verify's entry
+   `capture-demos` has a return key to Build, so Qory Apiary returns the work item to Build
+   after this `changes-requested` and starts no `verify-a-ticket` on the commit. `implement-changes` reads each point of the verdict in
    its next round, and a new run films the scenarios of the class `setup` again. A cause
    that no change to the repository repairs ends with `run verdict escalate` and one
    `run_again` point. For a call of `film`, the `text` of that point has the same form, and
@@ -6450,9 +6451,9 @@ condition because Explore's gate offers it:
   it runs only with `demo-scenarios`, which Shape makes. So on a work item that passed over
   Shape, Verify runs no workflow, fails no check of an output, and waits at its gate for a
   member, who approves the change from the draft pull request. If a work item on the fast
-  track has demo scenarios, `capture-demos` runs, and the stage then waits at its gate,
-  or returns the work item to Build after a setup fault. `make-a-small-change` reads the
-  open findings and the notes, and no point of that verdict.
+  track has demo scenarios, `capture-demos` runs and ends `passed` with nothing to film,
+  because no workflow of the fast track writes a demo script. The stage then waits at its
+  gate.
 
 `qory config` checks the file: each required key is set, the texts are within their
 limits, `exports.stacks` lists the stack, the stack declares every workflow of the

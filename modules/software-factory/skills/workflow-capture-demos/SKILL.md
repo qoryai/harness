@@ -24,8 +24,10 @@ lists it. When one of these skills cannot be loaded, start nothing and end with
 Each command of this skill that starts with `<skill folder>/checks.cjs` is the checks script
 of `running-a-workflow`. `<inputs>` is the path of the input file from the prompt, which
 ends in `/in/inputs.json`. `<folder>` is the artifact folder that the pull prints. `<id>` is
-a scenario id, such as `scenario-2`, and `<N>` its number. Run each call of `preflight` and
-`film` with a tool timeout of at least 600 s.
+a scenario id, such as `scenario-2`, and `<N>` its number. `<title>` is the `title` of the
+newest demo script of `<id>`, `<folder>/demo-script/<id>/v<V>/<id>.json`, with `<V>` as step
+2 of "The review" lists. Run each call of `preflight` and `film` with a tool timeout of at
+least 600 s.
 
 ## What the session writes
 
@@ -145,8 +147,8 @@ types. Start no agent that is not `demo-reviewer`.
    that `film` printed>". Read no frame yourself.
 3. Write its report to `<folder>/.reports/demo-reviewer-<n>.md` and check it, as "Check
    each report" lists. With a last word `blocked`, end as "Failures" lists, with "The
-   review of the frames of <id> did not finish, because <its Blocked: line, in plain
-   words>, so the run pushed no demo evidence for it."
+   review of the frames of <id>, "<title>", did not finish, because <its Blocked: line, in
+   plain words>, so the run pushed no demo evidence for it."
 4. When the report has the line "Needs film:" and the evidence of the scenario is
    `pictures`, run `film <id> --film --inputs <inputs>` and do step 1 of "One scenario"
    again for the film, then `film frames <id>`, then this section again for the new
@@ -179,10 +181,11 @@ cause".
 3. Write the points of the next Build round. For a failed `preflight`,
    `<folder>/points.json` has them already, one for each missing part: keep them. For
    `film` or a review, write `<folder>/points.json` as "Points" of `running-a-workflow`
-   lists, with one `run_again` point. Its `text` is "The run could not film <id>, "<title>",
-   because <the cause in plain words>.", with the `<id>` of the scenario that failed and
-   the `title` of its `<folder>/<id>.json`. For a review, the cause starts with "step <k>
-   failed in the setup:". Its `fix` is what Build changes. For `film`, it is the first line
+   lists, with one `run_again` point, where `<id>` is the scenario that failed. For `film`,
+   its `text` is "The run could not film <id>, "<title>", because <the cause in plain
+   words>." For a review, the film exists, and its `text` is "The demo of <id>, "<title>",
+   failed in step <k> in the setup: <the finding in plain words>." Its `fix` is what Build
+   changes. For `film`, it is the first line
    of the output up to the comma or its final period, then ", then run another round.",
    such as "Check the sign-in against the app, then run another round." For a review, it
    is "Make the app start in the state that the demo scenario starts from, then run another
@@ -193,7 +196,8 @@ cause".
 5. End with one line: "Setup failed, so <k> demo scenarios have no film: <ids>. <First
    line of the cause> Repair: <the fix>." For `film`, the cause is the first two lines of the
    output and the fix is its first line. For `preflight`, they are the `text` and the `fix`
-   of the point, as step 5 of "The order of the run" lists. Cut it to 500 characters. With
+   of the point, as step 5 of "The order of the run" lists. For a review, they are the
+   `text` and `fix` of the point. Cut it to 500 characters. With
    one scenario, write "1 demo scenario has no film". The `<ids>` are the scenarios of
    "To film" that have no film pushed, the failed one included, joined by ", ".
 
@@ -218,9 +222,8 @@ go on. When it fails again, do the steps below.
 1. For a failed `preflight`, `<folder>/points.json` has its points already: go to step 2.
    For `film`, write `<folder>/points.json` as "Points" of `running-a-workflow` lists, with
    one `run_again` point. Its `text` is "The run could not film <id>, "<title>", because <the
-   cause in plain words>.", with the `<id>` of the scenario that failed and the `title` of
-   its newest demo script, `<folder>/demo-script/<id>/v<V>/<id>.json`, with `<V>` as step 2
-   of "The review" lists. Its `fix` is the action of the person: the first line of the
+   cause in plain words>.", with the `<id>` of the scenario that failed. Its `fix` is the
+   action of the person: the first line of the
    output up to the comma or its final period, then ", then run another round.", such as
    "Add ffmpeg to the dev container, then run another round." or "Add AGENT_<name> in
    Workspace settings > Secrets and variables > Variables, then run another round." For the

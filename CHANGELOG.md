@@ -1797,7 +1797,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   and its title in quotes, "The run could not film <id>, "<title>", because <cause>.", with
   the title from the newest demo script of the scenario. Before, the text had the bare ids,
   and `check points` exited 1 with "Quote the words of scenario-1 beside it in the text of
-  point 1."
+  point 1." The line of a review that did not finish has the title too. The point of a setup
+  fault that a review finds is "The demo of <id>, "<title>", failed in step <k> in the
+  setup: <finding>.", because the film exists.
 - `plan-the-build` gives `step begin` the `acceptance-criteria.json` of the target version,
   `acceptance-criteria/main/v<T>/acceptance-criteria.json`, and passes its path to the code
   explorer and the planner. A criteria version that `triage-review` pushed for a member's
