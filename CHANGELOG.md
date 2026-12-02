@@ -8,6 +8,80 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The workflow `make-a-small-change` of `software-factory`, the Build session of the fast
+  track. The stack lists it with `tier: balanced`, `access: write`, `plan: proposal` and
+  `judges: false`. Its skill reads the approved proposal that the run started with, and runs
+  one step of the build ledger, `small-change`: `software-developer` makes the exact change
+  of `## Track`, or fixes the open findings of the work item. The session commits the
+  change, then runs `prove`, `run lint`, `run build` and `freeze small-change`, each with
+  `--inputs`; lint and build read their commands from `## Commands` of the proposal. A call
+  that is red ends the step as failed and the run with one `run_again` point, "The change
+  did not finish, because <cause>, so the run pushed no build report." The cause is "the
+  change did not pass the check of the Fast track" for a red `prove`, "its lint check
+  failed" or "its build check failed". For a red `freeze`, it is "a check changed a file
+  after the run committed the change", "a commit of the change did not pass the scan for
+  keys", or the cause of `prove`. A note of a member, such as the note of Request changes at
+  Verify's gate, runs the step again: the session runs `step begin --notes`, so a new note
+  starts a new pass, and `software-developer` changes the work to meet each note, also in
+  another file of the same kind. `prove` checks that the commits are still of the kind. A
+  note that asks for more than the kind stops the developer before any change, and the cause
+  is "your note asks for more than the Fast track allows". After the step,
+  `submission-writer` writes the text of the change, `report-build --fast` writes the short
+  build report and the outbox file, and the session checks and pushes `build-report`. It
+  records no verdict: the review session comes next.
+- In `make-a-small-change`, a session with no commit since its start commit is no failed
+  proof. qory writes the start commit before each session, so a later session that changes
+  no file has nothing to prove, and `prove` exits 1 with "Commit the change of the fast
+  track". With an open finding, the session then ends the step as `done`, writes no report
+  and ends with "The build report did not change, so the run pushed no new version.": the
+  review session runs again, and Qory Apiary passes the open findings to a member at its
+  limit of rounds. With no open finding, the step fails with the cause "the session changed
+  no file".
+- `step begin` of `running-a-workflow` takes `--notes`. With it, the call runs
+  `qory work-item show`, and the key of the step also has the id of each note of a person
+  with a text that is not blank: `request_changes`, `move` and `escalation`, sorted. A new
+  note then starts a new pass. When a note closes and the highest pass is done, the done pass
+  with the notes that stay open replays; after a failed pass, none does. The ids come from
+  qory, so a member who changes the name they show changes no key. When `work-item show`
+  fails, `step begin` starts no row and exits 3.
+- A change on the fast track that shows on a screen does not stop the run. The developer
+  lists the pages that show the change in the line "Pages:" of its report, and the session
+  runs `film pages` for them. A picture that cannot be taken ends nothing. `film pages`
+  exits 3 on the fast track, because a proposal has no `serve` row and no App address, so
+  the run takes no picture yet.
+- The workflow `review-a-small-change` of `software-factory`, the review session of the
+  fast track. The stack lists it with `tier: thinking`, `access: read` and `review_group:
+  small-change-reviewers`, the group role whose one member is `code-reviewer`. Its skill
+  reads no build plan, no acceptance lock and no build ledger: it starts `code-reviewer`
+  once and runs `findings round` with the report, the result of the full suite and the
+  earlier findings. qory sends the verdict of the round.
+- On the fast track, Build and Verify in the `process.yaml` of `software-factory` run the
+  small change. Each condition is `{track: fast-track}`:
+  - Build's inputs `spec` and `acceptance-criteria` have `unless`, so Build starts on a work
+    item that passed over Shape.
+  - Build's loop of `implement-changes` and `review-changes` has `unless`. A second loop has
+    `when`: at most 2 rounds of `make-a-small-change` and `review-a-small-change`.
+    `plan-the-build` and `write-acceptance-checks` have `unless`, so a fast-track Build
+    runs neither, also after Request changes at Verify's gate.
+  - Verify's inputs `spec` and `acceptance-criteria`, its entry `verify-a-ticket` and its
+    output `verification` have `unless`. On a work item that passed over Shape, Verify then
+    runs no workflow and waits at its gate, where a member approves the change from the
+    draft.
+  - Build's description ends with "On the Fast track, one session makes the change and one
+    short review reads it, in at most 2 rounds."
+- On the fast track, `code-reviewer` reads the approved proposal, confirms that each text
+  value that the change changes in a code file is text that a person reads, and not a key,
+  an address, a selector, a test id or a query, and reports a change that can alter what the
+  product does as a `blocking` finding whose `point` starts with `Not a fast-track change:`.
+  It gets each note of a member, and counts the notes with `## Track` as what the work item
+  asks for.
+- In `make-a-small-change`, `software-developer` takes `## Track` of the approved proposal
+  together with the notes of members as the approved plan, changes only the files that the
+  line lists and the files of the same kind that a note needs, meets the newer of two notes
+  that ask for different things, and runs only `run lint` and `run build`.
+  `submission-writer` reads the proposal in place of the build plan there, as the section
+  "The fast track" of `writing-submissions` lists. After notes, `## Change` states the whole
+  change from the base with its final values.
 - The push check of `acceptance-lock` takes `--clone <folder>`, a read-only clone of the
   pushed commit, and fails a lock whose check file or support file differs from its
   SHA-256 there, or is missing there. It reads the files without following a link and runs
@@ -47,16 +121,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `QORY_HARNESS_HOME`. See "Default check commands" in `docs/modules.md`.
 - Build's stage in the `process.yaml` of `software-factory` runs its workflows as sessions
   of one run (`shared_run: true`): `plan-the-build`, then `write-acceptance-checks`, each
-  with no condition, then a loop of at most 3 rounds of `implement-changes` and
-  `review-changes`. Each of the first two ends `passed` and pushes nothing when no criterion
-  changed since the newest acceptance lock. Build needs a `proposal`, a `spec` and
-  `acceptance-criteria`, and reads `demo-scenarios` when they exist. Its outputs are
-  `pull-request` and `build-report`, both required, and `questions`, `build-plan`,
-  `acceptance-lock`, `build-ledger` and `demo-script`, which are optional. Its gate has the
-  kind `none`, so Qory Apiary records the stage's approval with no member after a clean
-  review, or with the member who accepts an escalation, and the draft pull request opens
-  after that approval. `artifact_types` lists `questions` by its name. The descriptions of
-  the template, of Build and of Release say so.
+  with the one condition `unless: {track: fast-track}`, then a loop of at most 3 rounds of
+  `implement-changes` and `review-changes`. Each of the first two ends `passed` and pushes
+  nothing when no criterion changed since the newest acceptance lock. Build needs a
+  `proposal`, a `spec` and `acceptance-criteria`, and reads `demo-scenarios` when they
+  exist. Its outputs are `pull-request` and `build-report`, both required, and `questions`,
+  `build-plan`, `acceptance-lock`, `build-ledger` and `demo-script`, which are optional. Its
+  gate has the kind `none`, so Qory Apiary records the stage's approval with no member after
+  a clean review, or with the member who accepts an escalation, and the draft pull request
+  opens after that approval. `artifact_types` lists `questions` by its name. The
+  descriptions of the template, of Build and of Release say so.
 - Reviewers, the builder and Verify work on one list of findings of the work item, which
   Qory Apiary keeps. Each finding has an id `f<n>`. Run **Update from harness** in each
   workspace: Qory Apiary checks a pushed build ledger against the schema that it stored, and
@@ -337,6 +411,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   approved proposal, as `scope --plan` does, and needs no build plan. It commits nothing
   there, because the proof reads only commits: an uncommitted change exits 1 with "Commit
   the change, then freeze again."
+- `scope` and `freeze` take the step id `small-change`, the step of the fast track in the
+  build ledger. On the fast track, `scope <step>` proves the commits since the start against
+  the kind of the approved proposal, as `freeze` does, where it stopped with "Push a build
+  plan before you change files"; an uncommitted change exits 1 with "Commit the change, then
+  scope again." On the standard track, both verbs exit 2 for `small-change` with "Give
+  <verb> small-change only on the fast track.", because no row of a build plan has that
+  step. The usage line of both verbs is "Give <verb> deliverable:d-<N>, fix:f<N>, checks,
+  --plan or, on the fast track, small-change."
 - The verb `revert-attempt --base <commit>` of `running-a-software-workflow`. It makes one
   commit, with HEAD as its parent, whose tree is the tree of the base, and moves HEAD, the index
   and the files to it, so that nothing is left uncommitted and no push needs a force. When HEAD
@@ -350,9 +432,19 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   base is no commit of the checkout. Nothing calls it yet.
 - `process.yaml` of `software-factory` declares `tracks` with the track `standard`
   (name "Standard", description "Shape writes a spec and acceptance criteria. Build then
-  plans, tests and reviews the change in up to 3 rounds."), and Explore's gate offers it.
-  Qory Apiary returns 422 for a verdict with any other track, so a proposal with the fast
-  track gets no verdict until the harness declares that track.
+  plans, tests and reviews the change in up to 3 rounds.") and the track `fast-track` (name
+  "Fast track", description "For a small change to a text, a button name or the look
+  (colour, typography, spacing, borders, corner radius or shadows) that keeps what the
+  product does. The work item skips Shape and Verify's run. One session makes the change,
+  and one short review reads it."). Explore's gate offers both, with `standard` first. Qory
+  Apiary returns 422 for a verdict with a track that the gate does not offer.
+- The stage Shape has `unless: {track: fast-track}`: Qory Apiary passes over the whole stage,
+  with its output checks and its gate, for a work item on the fast track. The entry
+  `shape-a-ticket` has no condition.
+- `trackFix` of `lib/short-path.cjs` returns the finding "Set `track` in `short-path.json` to
+  a track id of `process.yaml`: <ids>" when the track of `short-path.json` is no track id under
+  `tracks` of `process.yaml`, which `trackIds` of `lib/template.cjs` lists. A test of the
+  harness fails with that finding.
 - The agents `walkthrough-writer` (tier balanced) and `walkthrough-reviewer` (tier thinking)
   and the skills `writing-walkthroughs` and `checking-walkthroughs` of `software-factory`.
   The walkthrough is made on the verified commit, with the risk on merge, and a walkthrough
@@ -782,6 +874,22 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   section `## Left out`, and a `build-report.md` without it fails `check build-report`.
   In the standard track, the section lists each item of the lines `Left out:` in the
   `report` of a row of the build ledger, as `- <row id>: <item>: <risk>`, or `none`.
+- The fast track's `build-report` has new sections, and the verb `checks.cjs report-build
+  --fast --inputs <path>` writes it. Before, the form had `## Summary`, `## Change`,
+  `## Proofs`, `## Criterion`, `## Not run` and `## Left out`, and no verb wrote it. Now the
+  report has an opening before its first heading, `# Build report: Fast track` and "The
+  change is <kind words>, made on commit <short id>.", then `## Checks that the change is
+  <kind words>`, `## Not run` and `## Left out`, with `## Escalation` after them when the
+  session escalated. `check build-report` fails a fast-track report that lacks one of these
+  sections, has them in another order, or has a first heading that does not start with
+  "Checks that the change is ", and it still fails a standard-track report with text before
+  its first heading. `report-build --fast` takes the kind from the approved proposal in
+  `qory.start_artifacts`, proves the commits of the run against it, and with a finding
+  writes no file and removes an earlier outbox file. It exits 3 with "Run report-build
+  without --fast." unless `track` of the `inputs.json` is `fast-track` and `## Track` has a
+  kind. It writes the outbox file `pull-request.json` as the standard
+  form does. The report has no sentence on the review and no line with the link to the
+  draft, which qory sends after the gate.
 - The type `submission` has the values and bounds of qory and of the change feed:
   - `base` with `commit`, and `branch` and `commit_url` when known;
   - `commits[]`, with no upper bound, each with `commit` and a `step` of 1 to 128
@@ -1033,7 +1141,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   typography, spacing, borders, corner radius and shadows, and never layout). A work item
   that fits no kind, touches one of the eight sensitive areas of that file, or about which
   the writer is unsure, takes the standard track. `short-path.json` sets the id of the fast
-  track, `fast`, and `checks.cjs` applies the kinds and the sensitive areas only to a
+  track, `fast-track`, and `checks.cjs` applies the kinds and the sensitive areas only to a
   proposal of that track. `proposal-reviewer` checks the fast track, its change and its
   reason against the two lists and each changed file. `checks.cjs` checks the form of
   `## Track`, that `sources.json` lists each changed file, and, in `check`, that the
@@ -1778,6 +1886,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `scope`, `freeze`, `run`, `probe` and `diff` of `running-a-software-workflow` count a
   changed submodule whatever its `ignore` setting in `.gitmodules` and `.git/config`: their
   `git status` runs with `--ignore-submodules=none`.
+- The id of the fast track is `fast-track`, not `fast`: `short-path.json` has `"track":
+  "fast-track"`, and the verdict of a fast-track proposal has `--track fast-track`. One rule
+  turns the name of a track into its id, in lower case with a hyphen for each space ("Fast
+  track" becomes `fast-track`, "Standard" becomes `standard`). The match of the first line of
+  `## Track`, the form check and the track of the approved proposal all call that rule. A
+  first line that starts with "Fast-track track" matches no track.
 - The outbox folder is `qory.outbox` of `inputs.json`, not the variable `QORY_OUTBOX`,
   which Forager does not pass to a session. The end check reads it from the file of
   `--inputs`, and so does `report-build`, which takes `--inputs` in both forms:

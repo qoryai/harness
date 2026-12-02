@@ -257,6 +257,21 @@ module.exports = (lib) => {
     });
   }
 
+  // leftLines returns the lines of ## Left out of the ledger rows, or none of them. An item that
+  // the check of the report fails, such as a path of the machine or a link that is not
+  // https://, is replaced. A list that leftOut cannot read adds one line and the report goes
+  // on: a done row never changes, so a stop would loop.
+  function leftLines(rows, machine) {
+    return rows.flatMap((row) => {
+      const read = leftOut(row.report || '');
+      return [...read.items
+        .map((item) => cut(plainText(item), POINT_TEXT)).filter(Boolean)
+        .map((item) => `- ${row.id}: ${item}`)
+        .map((line) => (refused(line, machine) ? `- ${row.id}: ${REPLACED}` : line)),
+      ...(read.problems.length ? [`- ${row.id}: ${UNREAD}`] : [])];
+    });
+  }
+
   // render returns the text of build-report.md of the standard track for what gather
   // returned.
   function render(data) {
@@ -300,19 +315,33 @@ module.exports = (lib) => {
     const open = rows.filter((row) => row.state !== 'done');
     out.push(['Not run', open.length
       ? open.map((row) => `- ${row.id}, pass ${row.pass}: ${row.state}`) : ['None.']]);
-    // An item that the check of the report refuses, such as a path of the machine or a link
-    // that is not https://, is replaced. A list that leftOut cannot read adds one line and
-    // the report goes on: a done row never changes, so a stop would loop.
-    const left = rows.flatMap((row) => {
-      const read = leftOut(row.report || '');
-      return [...read.items
-        .map((item) => cut(plainText(item), POINT_TEXT)).filter(Boolean)
-        .map((item) => `- ${row.id}: ${item}`)
-        .map((line) => (refused(line, data.machine) ? `- ${row.id}: ${REPLACED}` : line)),
-      ...(read.problems.length ? [`- ${row.id}: ${UNREAD}`] : [])];
-    });
+    const left = leftLines(rows, data.machine);
     out.push(['Left out', left.length ? left : ['none']]);
     return `${out.map(([title, body]) => `## ${title}\n\n${body.join('\n')}`).join('\n\n')}\n`;
+  }
+
+  // renderFast returns the text of build-report.md of the fast track for what gather returned
+  // and the kind words of the change, as `a document`: an opening, then ## Checks that the
+  // change is <kind>, ## Not run and ## Left out. The caller has proved the kind, so each check
+  // passed. Its short commit id has 12 characters, as the lines of the proof print it.
+  //
+  // The title has "Fast track", the name of the track fast-track in process.yaml.
+  // shortcut: the opening has no line with the link to the draft. The link comes back only when
+  // the delivery changes: qory sends the draft after the gate, so the session cannot know it.
+  function renderFast(data, kind) {
+    const left = leftLines(data.ledger.steps, data.machine);
+    return [
+      '# Build report: Fast track', '',
+      `The change is ${kind}, made on commit ${data.head.slice(0, 12)}.`, '',
+      `## Checks that the change is ${kind}`, '',
+      ...table(['Check', 'Result'], [[`The change is ${kind}`, 'passed'],
+        ['No changed file is in a sensitive area', 'passed']]), '',
+      '## Not run', '',
+      `- Shape: a member picked the Fast track in Explore, for a change that is ${kind}.`,
+      '- The build plan and the acceptance checks: the checks of the kind replace them.',
+      "- Verify's run: a member approves the change from the draft.", '',
+      '## Left out', '',
+      ...(left.length ? left : ['none']), ''].join('\n');
   }
 
   // split returns each section of the text of a report by its title, as the raw text from
@@ -332,5 +361,5 @@ module.exports = (lib) => {
   }
 
   return { BUILD_REPORT_FILE: FILE, gatherReport: gather, leftOut, readLedger, readRecords,
-    renderReport: render, repliesText, splitReport: split };
+    renderFast, renderReport: render, repliesText, splitReport: split };
 };

@@ -219,7 +219,7 @@ const fastLine = (change = FAST_CHANGE, kind = 'a text that the product shows') 
 const fastLines = (change, kind) => [fastLine(change, kind), FAST_REASON];
 const FAST_LINE = fastLine();
 // FAST_TRACK is the track that a run sends with its verdict for a proposal with FAST_REASON.
-const FAST_TRACK = { id: 'fast', reason: FAST_REASON.slice('Reason: '.length) };
+const FAST_TRACK = { id: 'fast-track', reason: FAST_REASON.slice('Reason: '.length) };
 // COMMANDS is the table of ## Commands of a proposal on the fast track, as the text layout of
 // the fast track gives it. trackLines adds it when the first line names the fast track.
 const COMMANDS = [
@@ -545,6 +545,67 @@ test('proposal: the skills list the kinds and the sensitive areas of short-path.
 const TRACK_LIB = require(path.join(MODULES,
   'software-factory/skills/running-a-software-workflow/lib/short-path.cjs'))(
   require(path.join(MODULES, 'core/skills/running-a-workflow/lib/registry.cjs')).LIBRARY);
+
+// One rule turns the name of a track into its id, and the match of the first line of ## Track,
+// the form check and the track of the approved proposal all call that rule.
+test('proposal: the id of a track is its name in lower case with hyphens for spaces', () => {
+  const { trackId, trackName, trackLine } = TRACK_LIB;
+  assert.equal(trackId('Fast track'), 'fast-track');
+  assert.equal(trackId('Standard'), 'standard');
+  assert.equal(trackName('fast-track'), 'Fast track');
+  const head = (text) => trackLine(`## Track\n\n${text}\n`);
+  assert.deepEqual(head('Fast track: a comment. Change it.'),
+    { id: 'fast-track', rest: ': a comment. Change it.', body: ['Fast track: a comment. Change it.'] });
+  assert.equal(head('FAST TRACK.').id, 'fast-track');
+  assert.deepEqual(head('Standard track.'), { id: 'standard', rest: '.', body: ['Standard track.'] });
+  // A hyphen in the word before " track" is no name of the fast track, and "Fast tracks" is none.
+  assert.equal(head('Fast-track track: a comment. Change it.'), null);
+  assert.equal(head('Fast tracks.'), null);
+});
+
+test('proposal: a line that names the fast track with a hyphen is no track', () => {
+  const found = push(fast('Fast-track track: a comment. Change it.', FAST_REASON), 'proposal');
+  fails(found, /^Start ## Track of proposal\.md with "Standard track\." or "Fast track: <kind>\. <change>"\./);
+});
+
+// A track id that Qory Apiary's track_id pattern refuses is a fault of the module.
+test('short-path.json: the track is lower-case words joined by single hyphens', () => {
+  const skill = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
+  const copy = path.join(fs.mkdtempSync(path.join(tmp, 'track-id-')), 'skill');
+  fs.cpSync(skill, copy, { recursive: true });
+  const file = path.join(copy, 'short-path.json');
+  const good = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const load = (track) => {
+    fs.writeFileSync(file, JSON.stringify({ ...good, track }));
+    for (const name of Object.keys(require.cache)) {
+      if (name.startsWith(copy)) delete require.cache[name];
+    }
+    return require(path.join(copy, 'lib/short-path.cjs'))(
+      require(path.join(MODULES, 'core/skills/running-a-workflow/lib/registry.cjs')).LIBRARY);
+  };
+  for (const track of ['fast--track', 'fast-', '-fast', 'Fast', 'fast_track']) {
+    assert.throws(() => load(track), (error) => error.message.includes(
+      'track is no id of words in lower case joined by hyphens'), track);
+  }
+  assert.equal(load('fast-track-2').TRACK_LISTS.track, 'fast-track-2');
+  assert.equal(load('fast').TRACK_LISTS.track, 'fast');
+});
+
+// trackFix finds the track of short-path.json that process.yaml does not declare, and trackIds
+// reads the ids of process.yaml, which the harness ships with the track.
+test('the track of short-path.json is a track id that process.yaml declares', () => {
+  const { trackIds } = require(path.join(MODULES,
+    'software-factory/skills/running-a-software-workflow/lib/template.cjs'));
+  const declared = trackIds();
+  assert.deepEqual(declared, ['standard', 'fast-track']);
+  assert.equal(TRACK_LIB.trackFix(declared), null);
+  assert.equal(TRACK_LIB.trackFix(['standard']),
+    'Set `track` in `short-path.json` to a track id of `process.yaml`: standard');
+  const text = 'process:\n  tracks:\n    - id: one\n      name: One\n    - id: two-x\n' +
+    '  stages:\n    - id: three\n';
+  assert.deepEqual(trackIds(text), ['one', 'two-x']);
+  assert.deepEqual(trackIds('process:\n  stages:\n    - id: three\n'), []);
+});
 
 test('proposal: a file pattern matches by its parts, any depth for **/, and braces', () => {
   const { globRegExp } = TRACK_LIB;
@@ -9301,7 +9362,7 @@ test('end: a run that ended with points.json and a verdict still compares the tr
   older(root);
   const fast = trackQory({ verdict: 'passed', track: FAST_TRACK });
   const result = end(root, fast.env);
-  fails(result, /^Record the verdict again with --track standard\. The verdict has the track "fast"/);
+  fails(result, /^Record the verdict again with --track standard\. The verdict has the track "fast-track"/);
   assert.match(result.out, /^Fix the 1 finding of the proposal draft/m);
   assert.match(result.lines.at(-1), /: 2 findings; check 1 of 3\. /);
   assert.deepEqual(verdicts(fast.args), []);
@@ -9378,7 +9439,7 @@ test('end: the track of the stored verdict is that of proposal.md', () => {
   };
   assert.deepEqual(lines(end(standard(), trackStub({ verdict: 'passed', track: STANDARD }))), []);
   assert.deepEqual(lines(end(standard(), trackStub({ verdict: 'passed', track: FAST_TRACK }))),
-    ['Record the verdict again with --track standard. The verdict has the track "fast", and ' +
+    ['Record the verdict again with --track standard. The verdict has the track "fast-track", and ' +
       'proposal.md the "standard" track.']);
   const missing = end(standard(), trackStub({ verdict: 'passed' }));
   fails(missing, /^Record the verdict again with --track standard\. The verdict has no track\.$/);
@@ -9396,14 +9457,14 @@ test('end: the track of the stored verdict is that of proposal.md', () => {
   };
   assert.deepEqual(lines(end(fast(), trackStub({ verdict: 'passed', track: FAST_TRACK }))), []);
   fails(end(fast(), trackStub({ verdict: 'passed', track: { ...FAST_TRACK, reason: 'Small.' } })),
-    /^Record the verdict again with --track fast and --track-reason "<text after Reason: in ## Track>"\. The verdict has another reason than the line "Reason: " of ## Track\.$/);
+    /^Record the verdict again with --track fast-track and --track-reason "<text after Reason:>"\. The verdict has another reason than the line "Reason: " of ## Track\.$/);
 });
 
 test('end --offline: the track of the --verdict body is that of proposal.md', () => {
   passes(offline(offlineRun({ verdict: { verdict: 'passed', track: STANDARD } })));
   passes(offline(offlineRun({ verdict: { verdict: null } })));
   const other = offlineRun({ verdict: { verdict: 'passed', track: FAST_TRACK } });
-  fails(offline(other), /^Record the verdict again with --track standard\. The verdict has the track "fast", and proposal\.md the "standard" track\.$/);
+  fails(offline(other), /^Record the verdict again with --track standard\. The verdict has the track "fast-track", and proposal\.md the "standard" track\.$/);
   assert.equal(outPoints(other).length, 1);
   fails(offline(offlineRun({ verdict: { verdict: 'changes-requested' } })),
     /^Record the verdict again with --track standard\. The verdict has no track\.$/);
@@ -11812,7 +11873,7 @@ test('the findings of the track keep their first line within 100 characters', ()
     [inFolder(draft(), '[]'), /^Compose the harness again\./],
     [pushIn(fastWith(BILLING_FILE), path.join(tmp, long.replace(/ /g, '-'), 'inputs.json')), /^Give --inputs the inputs\.json/],
     [ended({ verdict: 'passed', track: { id: long } }), /^Record the verdict again with --track standard\.$/],
-    [ended({ verdict: 'passed', track: { ...FAST_TRACK, reason: long } }, fastWith('docs/opening-hours.md')), /^Record the verdict again with --track fast and --track-reason/],
+    [ended({ verdict: 'passed', track: { ...FAST_TRACK, reason: long } }, fastWith('docs/opening-hours.md')), /^Record the verdict again with --track fast-track and --track-reason/],
     [ended({ verdict: 'passed', track: STANDARD }, fixture(trackLines(`${'Long'.repeat(20)} track.`))), /^Record the verdict again with --track <id>\.$/],
     [ended(null), /^Run end again: the lookup of the run's verdict failed\.$/],
     [offline(offlineRun({ verdict: { verdict: 'passed', track: { id: long } } })), /^Record the verdict again/],

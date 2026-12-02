@@ -158,8 +158,12 @@ test('the stack declares triage-review and plan-the-build with the tier thinking
 // TIERS are the tiers of a workflow's session: `Tiers` in qory's internal/stack/stack.go.
 const TIERS = ['light', 'balanced', 'thinking'];
 
+// PLANS are the plan types of a write workflow: those that software-factory declares a scope
+// check for. `proposal` is the plan of the fast track, which has no build plan.
+const PLANS = ['build-plan', 'proposal'];
+
 // workflowProblems returns a line for each workflow of the stack text whose tier is not one of
-// TIERS, for each workflow with access write and no `plan: build-plan`, for each other
+// TIERS, for each workflow with access write and no plan of PLANS, for each other
 // workflow with a plan, which qory refuses, and for each workflow whose judges is neither
 // true nor false. Each entry of the workflows key is one line with a flow mapping: an entry
 // in another form is a line too, on its first line. A blank line inside the key ends no
@@ -186,8 +190,9 @@ function workflowProblems(text) {
       problems.push(`Set the tier of ${entry[1]} to ${TIERS.slice(0, -1).join(', ')} or ` +
         `${TIERS.at(-1)}: it is ${tier || 'missing'}.`);
     }
-    if (member('access') === 'write' && member('plan') !== 'build-plan') {
-      problems.push(`Add plan: build-plan to ${entry[1]}: its access is write.`);
+    if (member('access') === 'write' && !PLANS.includes(member('plan'))) {
+      problems.push(`Set the plan of ${entry[1]} to ${PLANS.join(' or ')}: its access is ` +
+        'write.');
     } else if (member('access') !== 'write' && member('plan') !== undefined) {
       problems.push(`Remove plan from ${entry[1]}: its access is ${member('access') || 'read'}.`);
     }
@@ -199,7 +204,7 @@ function workflowProblems(text) {
   return problems;
 }
 
-test('each stack workflow has a tier, and only a write workflow has the plan build-plan', () => {
+test('each stack workflow has a tier, and only a write workflow has a plan', () => {
   const stack = read(ROOT, 'stacks/software/qory-stack.yaml');
   assert.deepEqual(workflowProblems(stack), []);
   for (const [name, tier] of [['explore-a-ticket', 'thinking'], ['shape-a-ticket', 'thinking'],
@@ -221,7 +226,7 @@ test('each stack workflow has a tier, and only a write workflow has the plan bui
     ['Set the tier of write-specs to light, balanced or thinking: it is missing.']);
   assert.deepEqual(changed('write-acceptance-checks: {tier: balanced, access: write, plan: ' +
     'build-plan}', 'write-acceptance-checks: {tier: balanced, access: write}'),
-  ['Add plan: build-plan to write-acceptance-checks: its access is write.']);
+  ['Set the plan of write-acceptance-checks to build-plan or proposal: its access is write.']);
   // The review session is read only, and qory refuses a plan on a read workflow.
   assert.deepEqual(changed('review-changes: {tier: thinking, access: read, ',
     'review-changes: {tier: thinking, access: read, plan: build-plan, '),
@@ -236,14 +241,18 @@ test('each stack workflow has a tier, and only a write workflow has the plan bui
   assert.deepEqual(
     changed('  review-changes: ', '\n  extra-flow: {access: write}\n  review-changes: '),
     ['Set the tier of extra-flow to light, balanced or thinking: it is missing.',
-      'Add plan: build-plan to extra-flow: its access is write.']);
+      'Set the plan of extra-flow to build-plan or proposal: its access is write.']);
   // A nested value: its members are not the entry's.
   assert.deepEqual(changed('make-mockups: {tier: balanced, access: read}',
     'make-mockups: {tier: balanced, access: read, hook_points: {x: {at: end}}}'), []);
   assert.deepEqual(changed('make-mockups: {tier: balanced, access: read}',
     'make-mockups: {access: write, hook_points: {x: {tier: light, plan: build-plan}}}'),
   ['Set the tier of make-mockups to light, balanced or thinking: it is missing.',
-    'Add plan: build-plan to make-mockups: its access is write.']);
+    'Set the plan of make-mockups to build-plan or proposal: its access is write.']);
+  // The session of the fast track reads its commands from the approved proposal.
+  assert.match(stack, /\n {2}make-a-small-change: \{tier: balanced, access: write, plan: proposal, /);
+  assert.deepEqual(changed('access: write, plan: proposal, ', 'access: write, plan: spec, '),
+    ['Set the plan of make-a-small-change to build-plan or proposal: its access is write.']);
   // judges is true or false; implement-changes records no verdict, so it is false there.
   assert.match(stack, /\n {2}implement-changes: \{[^\n]*, judges: false\}\n/);
   assert.deepEqual(changed('judges: false}', 'judges: true}'), []);
