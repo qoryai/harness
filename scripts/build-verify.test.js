@@ -2116,6 +2116,19 @@ test('build-plan: another table before the table that the check reads', () => {
 const NO_SCENARIO = (n) => `Write scenario-${n}.json for a scenario of the approved demo ` +
   `scenarios.\nscenario-${n} is not one of them, or it is removed.`;
 
+// scenariosHash sets the sha256 that index.json lists for demo-scenarios.md of version number
+// in root to the SHA-256 of that file, as the run API lists it, and returns it.
+function scenariosHash(root, number) {
+  const hash = crypto.createHash('sha256').update(fs.readFileSync(path.join(root,
+    'demo-scenarios', 'main', `v${number}`, 'demo-scenarios.md'))).digest('hex');
+  indexed(root, (index) => {
+    index.artifacts.find((one) => one.type === 'demo-scenarios').versions
+      .find((one) => one.number === number).files = [{ filename: 'demo-scenarios.md',
+      content_type: 'text/markdown', size: 1024, sha256: hash }];
+  });
+  return hash;
+}
+
 // approveScenarios sets the approved version of the demo scenarios of root to the id.
 function approveScenarios(root, id = 'av_demo1') {
   indexed(root, (index) => {
@@ -2173,6 +2186,11 @@ test('build-plan, verification and demo-script read the approved version', () =>
   passes(check(scenarios(true), 'demo-script', scriptFile(SCRIPT_DOC)), 'demo-script');
   exactly(check(scenarios(false), 'demo-script', scriptFile(SCRIPT_DOC)), NO_SCENARIO(1));
   fails(push(scenarios(true), 'demo-script', scriptFile(SCRIPT_DOC)), title);
+  // The script has the hash of the approved version 1, as demo write records it: the push
+  // passes, though version 2 renamed its scenario.
+  const hashed = scenarios(true);
+  passes(push(hashed, 'demo-script', scriptFile({ ...SCRIPT_DOC,
+    source: { version: 1, sha256: scenariosHash(hashed, 1) } })), 'demo-script');
 });
 
 test('the push check of demo-script reads the newest scenarios, counted or not', () => {
@@ -2206,8 +2224,69 @@ test('the push check of demo-script reads the newest scenarios, counted or not',
   const changed = () => root(scenarios.replace('scenario-1: Read the new hours',
     'scenario-1: Read the hours'));
   passes(push(changed(), 'demo-script', scriptFile(second, 'scenario-2.json')), 'demo-script');
-  fails(push(changed(), 'demo-script', scriptFile(SCRIPT_DOC)),
-    /^Set \/title of scenario-1.json to the title of scenario-1\. That title is "Read the hours"/);
+  const title = new RegExp('^Set /title of scenario-1.json to the title of scenario-1\\. ' +
+    'That title is "Read the hours"');
+  fails(push(changed(), 'demo-script', scriptFile(SCRIPT_DOC)), title);
+});
+
+test('the push check of demo-script takes a script with the hash of the approved scenarios', () => {
+  // Version 2 of the demo scenarios is approved, and version 3, which a run stored, renames
+  // scenario-1. The script of scenario-1 is the one of version 2.
+  const scenarios = fs.readFileSync(path.join(TESTDATA, 'demo-scenarios.md'), 'utf8')
+    .replaceAll('Evidence: pictures', 'Evidence: film');
+  const root = (approve = 'av_demo2') => {
+    const folder = fixture();
+    listed(folder, 'demo-scenarios', 2, 'av_demo2');
+    version(folder, 'demo-scenarios', 'main', 2, 'demo-scenarios.md', scenarios);
+    listed(folder, 'demo-scenarios', 3, 'av_demo3');
+    version(folder, 'demo-scenarios', 'main', 3, 'demo-scenarios.md',
+      scenarios.replace('scenario-1: Read the new hours', 'scenario-1: Read the hours'));
+    approveScenarios(folder, approve);
+    return { folder, hashes: [2, 3].map((number) => scenariosHash(folder, number)) };
+  };
+  const pushed = (folder, source, change = {}) => push(folder, 'demo-script',
+    scriptFile({ ...SCRIPT_DOC, source, ...change }));
+  const title = new RegExp('^Set /title of scenario-1.json to the title of scenario-1\\. ' +
+    'That title is "Read the hours"');
+  // The hash is the one that index.json lists for the approved version: the push passes with
+  // no compare of the title, whatever version number the script has.
+  const store = root();
+  const [second, third] = store.hashes;
+  passes(pushed(store.folder, { version: 2, sha256: second }), 'demo-script');
+  passes(pushed(store.folder, { version: 7, sha256: second }), 'demo-script');
+  // The waits are still checked: they need no scenario.
+  fails(pushed(store.folder, { version: 2, sha256: second }, { setup: [1, 2, 3].map(() => (
+    { do: 'wait', text: 'Hours', timeout_ms: 60000 })) }), /^Shorten the setup waits in /);
+  // No hash, the version number alone, the hash of no version and the hash of the newest
+  // version: the script is compared with the newest version, as before.
+  for (const source of [{ version: 1 }, { version: 2 }, { version: 2, sha256: 'f'.repeat(64) },
+    { version: 3, sha256: third }, { version: 2, sha256: third }]) {
+    fails(pushed(store.folder, source), title);
+  }
+  // The hash in index.json is no SHA-256, or the approved version lists no such file.
+  const bad = root();
+  indexed(bad.folder, (index) => {
+    index.artifacts.find((one) => one.type === 'demo-scenarios').versions
+      .find((one) => one.number === 2).files[0].sha256 = 'none';
+  });
+  fails(pushed(bad.folder, { version: 2, sha256: second }), title);
+  // The newest version is the approved one: the hash changes nothing.
+  const newest = root('av_demo3');
+  fails(pushed(newest.folder, { version: 2, sha256: second }), title);
+  fails(pushed(newest.folder, { version: 3, sha256: third }), title);
+  // No version is approved.
+  const none = root();
+  indexed(none.folder, (index) => {
+    index.artifacts.find((one) => one.type === 'demo-scenarios').approved_version = null;
+  });
+  fails(pushed(none.folder, { version: 2, sha256: second }), title);
+  // A check in a session reads the approved version, with or without the hash.
+  passes(check(root().folder, 'demo-script', scriptFile(SCRIPT_DOC)), 'demo-script');
+  // A hash that is no SHA-256 in lower case breaks the schema.
+  fails(pushed(store.folder, { version: 2, sha256: second.toUpperCase() }), /\/source\/sha256/);
+  // A check in a session compares a script that has the hash with the approved version.
+  fails(check(root().folder, 'demo-script', scriptFile({ ...SCRIPT_DOC, title: 'Read the hours',
+    source: { version: 2, sha256: second } })), /^Set \/title of scenario-1.json/);
 });
 
 // THIRD is the script of scenario-3, the scenario that addedScenario adds.

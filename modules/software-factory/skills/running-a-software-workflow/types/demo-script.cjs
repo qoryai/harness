@@ -3,8 +3,8 @@
 'use strict';
 
 module.exports = (lib) => {
-  const { MOST_ROWS, approved, doneRows, jsonFile, ledgerOf, scenarioFile, scenarios,
-    scriptFindings, sha256, SCENARIO_JSON } = lib;
+  const { MOST_ROWS, approved, approvedNumber, doneRows, jsonFile, ledgerOf, scenarioFile,
+    scenarios, scriptFindings, sha256, versionsOf, waitFindings, SCENARIO_JSON } = lib;
 
   // approvedScenario returns the scenario of id in the approved demo scenarios, or null after a
   // finding. A check in a session reads only the version that a person accepted, as approved
@@ -21,6 +21,29 @@ module.exports = (lib) => {
       return null;
     }
     return scenario;
+  }
+
+  // fromApproved reports whether a pushed script was written from the approved demo
+  // scenarios while the newest version is another one: in a push, the approved version of
+  // index.json is not the newest version that counts, and /source/sha256 of the script is the
+  // sha256 that index.json lists for demo-scenarios.md of the approved version. The push store
+  // has no file of that version, so such a script is compared with no scenario. The version
+  // number of the script decides nothing. A script with no hash, or with any other hash, such
+  // as the one of the newest version, is compared with the newest version, so no script
+  // passes as written for a version that no gate approved. The push check cannot read a link:
+  // its store has no criteria, lock or questions.
+  // shortcut: the hash is a value of index.json, which an agent can read and write in a script
+  // by hand; replace it when qory mounts the approved version in the push store.
+  function fromApproved(run, data) {
+    const { context } = run;
+    if (context.mode !== 'push') return false;
+    const number = approvedNumber(context, 'demo-scenarios');
+    if (number === null || number === context.counted('demo-scenarios')) return false;
+    const entry = versionsOf(context.index, 'demo-scenarios').find((one) => one.number === number);
+    const file = entry && Array.isArray(entry.files)
+      ? entry.files.find((one) => one && one.filename === 'demo-scenarios.md') : null;
+    const hash = file && typeof file.sha256 === 'string' ? file.sha256.toLowerCase() : '';
+    return /^[0-9a-f]{64}$/.test(hash) && data.source.sha256 === hash;
   }
 
   // frozen finds a script that differs from the one that the build ledger froze: the newest
@@ -58,9 +81,13 @@ module.exports = (lib) => {
       run.find(`Name the file ${data.scenario}.json, after its scenario: it is ${one.name}.`);
       return;
     }
-    const scenario = approvedScenario(run, one.name, data.scenario);
-    if (!scenario) return;
-    for (const finding of scriptFindings(scenario, data, one.name)) run.find(finding);
+    if (fromApproved(run, data)) {
+      for (const finding of waitFindings(data, one.name)) run.find(finding);
+    } else {
+      const scenario = approvedScenario(run, one.name, data.scenario);
+      if (!scenario) return;
+      for (const finding of scriptFindings(scenario, data, one.name)) run.find(finding);
+    }
     run.did('build ledger');
     frozen(run, one.name, data, run.raw.get(one.name) ?? files.get(one.name));
   }

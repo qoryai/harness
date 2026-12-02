@@ -253,6 +253,40 @@ test('demo check in a run pulls the index and the accepted version before it rea
     'Run `qory artifact pull demo-scenarios`, then run the verb again.');
 });
 
+test('demo write records the hash of index.json, and the push check takes the script', () => {
+  // One fixture has both: index.json lists the SHA-256 of the file of the approved version 1,
+  // as the run API does, and demo write hashes the file that it read. Version 2, with no
+  // link, renames scenario-1.
+  const root = proposed();
+  const renamed = THREE.replace('scenario-1: Read the new hours', 'scenario-1: Read the hours');
+  fs.writeFileSync(path.join(root, 'demo-scenarios/main/v2/demo-scenarios.md'), renamed);
+  const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+  const listedHash = crypto.createHash('sha256').update(SCENARIOS).digest('hex');
+  index.artifacts[0].versions.find((one) => one.number === 1).files[0].sha256 = listedHash;
+  fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
+  actions(root, 'scenario-1', ONE);
+  assert.equal(call(root, ['demo', 'write', 'scenario-1']).status, 0);
+  const file = path.join(root, '.demo/scenario-1.json');
+  const script = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.deepEqual(script.source, { version: 1, sha256: listedHash });
+  // The push store has index.json and the newest version only.
+  const store = fresh();
+  fs.copyFileSync(path.join(root, 'index.json'), path.join(store, 'index.json'));
+  fs.cpSync(path.join(root, 'demo-scenarios/main/v2'),
+    path.join(store, 'demo-scenarios/main/v2'), { recursive: true });
+  const push = (name) => call(store, ['push', 'demo-script', name], CORE,
+    { cwd: store, artifacts: [] });
+  const passed = push(file);
+  assert.equal(passed.status, 0, passed.out + passed.err);
+  // The same script with no hash is compared with version 2, and fails on the title.
+  const bare = path.join(fresh(), 'scenario-1.json');
+  fs.writeFileSync(bare, JSON.stringify({ ...script, source: { version: 1 } }));
+  const failed = push(bare);
+  assert.equal(failed.status, 1, failed.out + failed.err);
+  assert.match(failed.out + failed.err,
+    /Set \/title of scenario-1\.json to the title of scenario-1\./);
+});
+
 test('demo check fails with the fix when a scenario exists and no module ships scripting-demos',
   () => {
     const got = call(artifacts(), ['demo', 'check'], withoutScreens());
@@ -503,7 +537,10 @@ test('demo write builds the title, the expected results and the evidence from th
     'steps']);
   assert.equal(script.title, 'Read the new hours');
   assert.equal(script.evidence, 'pictures');
-  assert.deepEqual(script.source, { version: 1 });
+  // The hash is the one of the bytes of the scenarios file that demo write read.
+  assert.deepEqual(script.source, { version: 1, sha256: crypto.createHash('sha256')
+    .update(fs.readFileSync(path.join(root, 'demo-scenarios/main/v1/demo-scenarios.md')))
+    .digest('hex') });
   assert.deepEqual(script.setup, SIGN_IN);
   assert.deepEqual(script.steps.map((one) => [one.step, one.title, one.expected]), [
     [1, 'Open the saved reply for delayed orders.',
