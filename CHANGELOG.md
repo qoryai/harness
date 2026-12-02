@@ -1766,12 +1766,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `demo check`, `demo write`, `film todo` and the check of `demo-script` in a session read
   only a version of the demo scenarios that a person accepted: the approved version, or a
   newer version whose `decision` is the `decision` of a criteria version above the approved
-  one whose link to a note passes. Before, they read the newest version when no version was approved or the
-  store lacked the approved one. A version that Build proposes before a member answers has
-  no link, so its scenarios get no demo script and no film. When the store lacks the version
-  or what the link needs, the read exits 3 with the pull. In a run, the three verbs pull
-  what they read. The push check of `demo-script` still reads the newest version when its
-  store lacks the approved one. See "Small workflows" in `docs/modules.md`.
+  one whose link to a note passes. Before, they read the newest version when no version was
+  approved or the store lacked the approved one. A version that Build proposes before a
+  member answers has no link, so its scenarios get no demo script and no film. When the
+  store lacks the version or what the link needs, the read exits 3 with the pull. In a run,
+  the three verbs pull what they read. The push check of `demo-script` still reads the
+  newest version when its store lacks the approved one. See "Small workflows" in
+  `docs/modules.md`.
 - The checks read a Result file by its format, through the table of readers in
   `lib/result-readers.cjs` of `running-a-software-workflow`. JUnit XML, `junit`, is the one
   format, so `run targeted`, `probe` and `run locked` keep their verdicts. A new format is
