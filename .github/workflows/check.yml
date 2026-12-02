@@ -35,20 +35,22 @@ jobs:
       # findings of a review and the replies of the build ledger. Its scope check gets the
       # session's inputs.json as --inputs before --base, which the fast track reads its track
       # from. It writes inputs.json with qory.run_id in the harness home of every run, a run
-      # that a person starts too. Its middle model tier is `balanced`, the tier of
-      # modules/software-factory/agents/code-explorer.md. It has the contract's primitives,
-      # verification and acceptance-criteria files, which scripts/check.sh compares byte for
-      # byte with the copies in modules/software-factory/skills/running-a-software-workflow/
-      # schemas/, and the checks of stage outputs that modules/software-factory/process.yaml
-      # follows. Move to a release when one has them.
-      QORY_COMMIT: 0a55584c02106a7181d51327bd335024bc281a1f
+      # that a person starts too, and runs the steps of a workflow before its session. Its
+      # questions schema lets an option propose a new entry of an output. Its middle model
+      # tier is `balanced`, the tier of modules/software-factory/agents/code-explorer.md. It
+      # has the contract's primitives, verification and acceptance-criteria files, which
+      # scripts/check.sh compares byte for byte with the copies in
+      # modules/software-factory/skills/running-a-software-workflow/schemas/, and the checks
+      # of stage outputs that modules/software-factory/process.yaml follows. Move to a
+      # release when one has them.
+      QORY_COMMIT: 3cd1ad7efc56fdc5c8d44cba8389cd1091dec1d3
       # qory's commit that the tests read the contract files from, such as
       # contracts/harness/v1/review-report.schema.json, and scripts/check.sh compares the
       # primitives, verification and acceptance-criteria files with. It is the commit of
       # QORY_COMMIT. The step "Fetch qory's contracts" sets QORY_SOURCE to the folder of that
       # commit.
       # scripts/findings.test.js reads this pin to name the commit in its error.
-      QORY_CONTRACTS_COMMIT: 0a55584c02106a7181d51327bd335024bc281a1f
+      QORY_CONTRACTS_COMMIT: 3cd1ad7efc56fdc5c8d44cba8389cd1091dec1d3
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
