@@ -2131,3 +2131,13 @@ test('a review round runs with one reviewer on a work item with no build plan, a
   assert.deepEqual(logOf(w).filter((line) => line.startsWith('run verdict')), []);
   assert.equal(git(w.repo, w.env, 'status', '--porcelain'), '');
 });
+
+test('film pages on the fast track stops in a review session before it reads the proposal', () => {
+  const w = reviewWork();
+  const call = session(w);
+  assert.equal(qory(w, call, 'artifact', 'pull').status, 0);
+  const film = call('film', 'pages', '/orders', ...I(w));
+  assert.equal(film.status, 3, film.out + film.err);
+  assert.equal(`${film.out}${film.err}`.split('\n')[0], 'Run film pages in capture-demos: a ' +
+    'review session runs no command from the checkout.');
+});
