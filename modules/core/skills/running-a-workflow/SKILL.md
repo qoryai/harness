@@ -332,7 +332,8 @@ and that version have the same files with the same bytes.
 When `compare` exits with a status other than 0, cannot run, or the type has no version,
 push the output. When it exits with 0, push nothing for it: the newest version is current,
 never missing. In this skill, the push of `<output>` is then done, and the time is the
-largest `at` in `index.json`.
+largest `at` in `index.json`. A workflow skill may list a case that pushes also when
+`compare` exits with 0; that case follows the workflow skill.
 
 ## Checks
 

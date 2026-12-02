@@ -1008,6 +1008,52 @@ test('film todo: a rerun lists the scenario with no evidence for the commit, and
     ['To film: none.', 'To withdraw: none.']);
 });
 
+test('film todo lists only a scenario of the demo scenarios that a person accepted', () => {
+  // Version 1 of the demo scenarios is approved. Version 2 adds scenario-5, and the store has
+  // a demo script of scenario-1 and of scenario-5.
+  const added = SCENARIO_TEXT.replace('### scenario-4:', `${SCENARIO_TEXT.slice(
+    SCENARIO_TEXT.indexOf('### scenario-2:'), SCENARIO_TEXT.indexOf('### scenario-4:'))
+    .replace('scenario-2: Read the date', 'scenario-5: Read the date again')}### scenario-4:`);
+  const at = '2026-11-15T10:00:00Z';
+  const todo = (fields, criteria = null, approve = true) => {
+    const here = checkout([]);
+    committed(here.dir);
+    const scenarios = stored(here.root, 'demo-scenarios', 'main',
+      { 'demo-scenarios.md': SCENARIO_TEXT }, approve);
+    fs.mkdirSync(path.join(here.root, 'demo-scenarios', 'main', 'v2'));
+    fs.writeFileSync(path.join(here.root, 'demo-scenarios', 'main', 'v2', 'demo-scenarios.md'),
+      added);
+    scenarios.versions.push({ id: 'av_demo-scenarios_main_2', number: 2, at, ...fields });
+    scenarios.newest_version = 2;
+    const entries = [scenarios, ...['scenario-1', 'scenario-5'].map((id) => stored(here.root,
+      'demo-script', id, { [`${id}.json`]: JSON.stringify(script(id)) }))];
+    if (criteria) {
+      entries.push({ ...artifact('acceptance-criteria', 'main', [1]),
+        approved_version: 'av_acceptance-criteria_main_1' });
+      entries.at(-1).versions.push({ id: 'av_acceptance-criteria_main_2', number: 2, at,
+        ...criteria });
+      entries.at(-1).newest_version = 2;
+    }
+    fs.writeFileSync(path.join(here.root, 'index.json'), JSON.stringify({ artifacts: entries }));
+    return call(['film', 'todo'], here.deps);
+  };
+  const answer = { decision: 'an_1', decision_at: at };
+  // Build proposed scenario-5 before any person answered: version 2 has no link, so the
+  // scenario gets no film, though it has a script.
+  assert.equal(todo({}).out.split('\n')[0], 'To film: scenario-1.');
+  // A link to a note that no criteria version has counts for nothing.
+  assert.equal(todo(answer).out.split('\n')[0], 'To film: scenario-1.');
+  assert.equal(todo(answer, { decision: 'an_2', decision_at: at }).out.split('\n')[0],
+    'To film: scenario-1.');
+  // The criteria version of the same answer passed: scenario-5 is filmed.
+  assert.equal(todo(answer, answer).out.split('\n')[0], 'To film: scenario-1, scenario-5.');
+  // With no approved version and no link, nothing is filmed, and a pull changes nothing.
+  const none = todo({}, null, false);
+  assert.equal(none.status, 3, none.out + none.err);
+  assert.equal((none.out + none.err).split('\n')[0], 'End the run, and film nothing: no ' +
+    'version of the demo scenarios is accepted yet.');
+});
+
 test('film todo: a scenario that failed in the setup on this commit is filmed again, and a product or script fault stands', () => {
   const here = checkout([]);
   const head = committed(here.dir);
@@ -1217,6 +1263,33 @@ test('push check of demo-script: a changed frozen script needs the next step in 
   assert.equal(pushing(ledgered(begun), changed).status, 0);
   const other = [...rows, row('script:scenario-1#2', 'running')];
   assert.equal(pushing(ledgered(other), changed).status, 1);
+});
+
+test('push check of demo-script: a script with the hash of the approved scenarios keeps the ' +
+  'ledger rule', () => {
+  // The push store has version 2 of the demo scenarios, which renames scenario-2, and not the
+  // approved version 1. The script has the hash of version 1, so the check compares no title.
+  const root = ledgered([done('script:scenario-2',
+    JSON.stringify(scriptTwo('text=Delayed order')))]);
+  const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+  const scenarios = index.artifacts.find((one) => one.type === 'demo-scenarios');
+  scenarios.versions[0].files = [{ filename: 'demo-scenarios.md', sha256: sha256(SCENARIOS) }];
+  scenarios.versions.push({ id: 'av_demo-scenarios_main_2', number: 2 });
+  scenarios.newest_version = 2;
+  fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
+  fs.mkdirSync(path.join(root, 'demo-scenarios', 'main', 'v2'));
+  fs.writeFileSync(path.join(root, 'demo-scenarios', 'main', 'v2', 'demo-scenarios.md'),
+    SCENARIOS.replace('scenario-2: Read the closed day', 'scenario-2: Read the day'));
+  fs.rmSync(path.join(root, 'demo-scenarios', 'main', 'v1'), { recursive: true });
+  const failed = pushing(root, { ...scriptTwo('text=Delayed order reply'),
+    source: { version: 1, sha256: sha256(SCENARIOS) } });
+  assert.equal(failed.status, 1, failed.out);
+  // The ledger finding is the one finding: the title of version 2 is not compared.
+  assert.match(failed.err, /; 1 finding\.$/m);
+  assert.deepEqual(failed.out.split('\n').filter(Boolean), [
+    'Run the step script:scenario-2#2, then push scenario-2.json again.',
+    '  scenario-2.json has another sha256 than the done step script:scenario-2, and the build ' +
+      'ledger has no step script:scenario-2#2.']);
 });
 
 // The qory stub of step begin, with a store: a push of build-ledger runs its push check in the
@@ -1576,4 +1649,133 @@ test('film outside a run with an empty qory.start_artifacts reads the build plan
   assert.equal(done.status, 0, done.out + done.err);
   assert.deepEqual(fs.readdirSync(path.join(here.root, '.film', 'scenario-1')).sort(),
     ['scenario-1.mp4', 'scenario-1.vtt']);
+});
+
+// The skill of the workflow.
+const WORKFLOW = fs.readFileSync(path.join(MODULES,
+  'software-factory/skills/workflow-capture-demos/SKILL.md'), 'utf8');
+// section returns the text of the section of the skill under the heading name, with each run
+// of spaces and line ends as one space.
+function section(name) {
+  const part = WORKFLOW.split(/^## /m).find((one) => one.startsWith(`${name}\n`));
+  assert.ok(part, name);
+  return part.replace(/\s+/g, ' ');
+}
+
+test('the skill: a setup fault ends changes-requested with points, and no other end returns the work item', () => {
+  // Verify's entry capture-demos has a return key to Build, so changes-requested returns the
+  // work item. Only a setup fault, which a change to the repository repairs, records it, and
+  // with the points that Build reads.
+  const POINTS = '--points <folder>/points.json';
+  const setup = section('A setup fault');
+  assert.ok(setup.includes(`\`<qory> run verdict changes-requested ${POINTS}\``));
+  assert.ok(setup.includes('checks.cjs check points <folder>/points.json'));
+  assert.equal(WORKFLOW.match(/run verdict changes-requested/g).length, 1);
+  assert.doesNotMatch(WORKFLOW.replace(/\s+/g, ' '), /with no point/);
+  // A cause that no change to the repository repairs goes to a member, not to Build.
+  const outside = section('An outside cause');
+  assert.ok(outside.includes(`\`<qory> run verdict escalate ${POINTS}\``));
+  assert.doesNotMatch(outside, /changes-requested/);
+  // Nothing to film, and a scenario that failed with the class product or script, end passed
+  // with no point: verify-a-ticket reads the evidence and decides the return.
+  const end = section('The end');
+  assert.ok(end.includes('`<qory> run verdict passed`.'));
+  assert.doesNotMatch(end, /--points|changes-requested|escalate/);
+  assert.ok(section('The order of the run').includes('With "To film: none", go to "The end".'));
+  assert.doesNotMatch(section('Failures'), /changes-requested/);
+});
+
+// TITLE is the one rule of the skill for <title>: the title of the newest demo script.
+const TITLE = '`<title>` is the `title` of the newest demo script of `<id>`, ' +
+  '`<folder>/demo-script/<id>/v<V>/<id>.json`, with `<V>` as step 2 of "The review" lists.';
+
+// pointCheck returns a function that writes one run_again point with text and fix to the
+// artifact folder of a checkout with the demo script one, and runs check points on it.
+function pointCheck(one) {
+  const here = checkout([one]);
+  const file = path.join(here.root, 'points.json');
+  return (text, fix) => {
+    fs.writeFileSync(file, JSON.stringify([{ text, fix, action: 'run_again' }]));
+    return call(['check', 'points', file], here.deps);
+  };
+}
+
+// BARE is the finding of check points for the id scenario-1 with no words in quotes beside it.
+const BARE = /^Quote the words of scenario-1 beside it in the text of point 1\.$/m;
+
+test('the skill: <title> has one rule, the title of the newest demo script', () => {
+  assert.ok(WORKFLOW.split(/^## /m)[0].replace(/\s+/g, ' ').includes(TITLE));
+  assert.equal(WORKFLOW.match(/`title`/g).length, 1);
+  assert.doesNotMatch(WORKFLOW, /title` of its/);
+});
+
+test('the skill: the points of a setup fault of film and of a review pass the check of points', () => {
+  const setup = section('A setup fault');
+  const FILM = 'The run could not film <id>, "<title>", because <the cause in plain words>.';
+  const REVIEW = 'The demo of <id>, "<title>", failed in step <k> in the setup: <the finding ' +
+    'in plain words>.';
+  const FIX = 'Make the app start in the state that the demo scenario starts from, then run ' +
+    'another round.';
+  const SIGN_IN = 'Check the sign-in against the app, then run another round.';
+  for (const words of [FILM, REVIEW, FIX, SIGN_IN]) assert.ok(setup.includes(`"${words}"`), words);
+  assert.ok(setup.includes('For a review, they are the `text` and `fix` of the point.'));
+  // The points as the skill states them, with the title of the demo script of scenario-1.
+  const one = script('scenario-1');
+  const check = pointCheck(one);
+  const fill = (text, title, cause) => text.replace('<id>', 'scenario-1')
+    .replace(', "<title>"', title).replace('<k>', '2')
+    .replace(/<the (cause|finding) in plain words>/, cause);
+  const film = (title) => fill(FILM, title, 'the sign-in did not finish');
+  const review = (title) => fill(REVIEW, title, 'the list of orders was empty at the start');
+  for (const [text, fix] of [[film(`, "${one.title}"`), SIGN_IN],
+    [review(`, "${one.title}"`), FIX]]) {
+    const checked = check(text, fix);
+    assert.equal(checked.status, 0, checked.out + checked.err);
+  }
+  // The check of points refuses the id of a scenario with no words beside it, so each text
+  // has the title of the scenario.
+  for (const [text, fix] of [[film(''), SIGN_IN], [review(''), FIX]]) {
+    const bare = check(text, fix);
+    assert.equal(bare.status, 1);
+    assert.match(bare.out, BARE);
+  }
+});
+
+test('the skill: the point of a review that did not finish passes the check of points', () => {
+  const BLOCKED = 'The review of the frames of <id>, "<title>", did not finish, because <its ' +
+    'Blocked: line, in plain words>, so the run pushed no demo evidence for it.';
+  assert.ok(section('The review').includes(`"${BLOCKED}"`));
+  const one = script('scenario-1');
+  const check = pointCheck(one);
+  const fill = (title) => BLOCKED.replace('<id>', 'scenario-1').replace(', "<title>"', title)
+    .replace('<its Blocked: line, in plain words>', 'the frames of step 1 were missing');
+  const fix = 'Check the frames of the demo, then run another round.';
+  const checked = check(fill(`, "${one.title}"`), fix);
+  assert.equal(checked.status, 0, checked.out + checked.err);
+  const bare = check(fill(''), fix);
+  assert.equal(bare.status, 1);
+  assert.match(bare.out, BARE);
+});
+
+test('the skill: the point of an outside cause for film passes the check of points', () => {
+  const outside = section('An outside cause');
+  const TEXT = 'The run could not film <id>, "<title>", because <the cause in plain words>.';
+  const FIXES = ['Add ffmpeg to the dev container, then run another round.',
+    'Add AGENT_<name> in Workspace settings > Secrets and variables > Variables, then run ' +
+      'another round.'];
+  for (const words of [TEXT, ...FIXES]) assert.ok(outside.includes(`"${words}"`), words);
+  assert.doesNotMatch(outside, /<ids>/);
+  // The point as the skill states it: the id of the scenario and the title of its demo script.
+  const one = script('scenario-1');
+  const check = pointCheck(one);
+  const filled = (title) => TEXT.replace('<id>', 'scenario-1').replace(', "<title>"', title)
+    .replace('<the cause in plain words>', 'the dev container has no ffmpeg');
+  for (const fix of [FIXES[0], FIXES[1].replace('<name>', 'SHOP_PASSWORD')]) {
+    const checked = check(filled(`, "${one.title}"`), fix);
+    assert.equal(checked.status, 0, checked.out + checked.err);
+  }
+  // The text before, with the bare id, fails the rule of points.cjs.
+  const bare = check(filled(''), FIXES[0]);
+  assert.equal(bare.status, 1);
+  assert.match(bare.out, BARE);
 });
