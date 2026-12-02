@@ -3978,7 +3978,7 @@ function sessionExempt(command, env, script) {
 // review session. None of them writes a file that a word of the call names. The other verbs
 // of workflow-verify-a-ticket (matrix, files, check, notes, starts) are not listed: they pass when
 // the call has no path of the home.
-const REVIEW_VERBS = [['resume'], ['lock', '--verify'], ['panel'], ['findings', 'round'],
+const REVIEW_VERBS = [['resume'], ['panel'], ['findings', 'round'],
   ['check', 'points'], ['run', 'locked']];
 
 // The verbs of the checks script that a review session may run with the artifact folder in the

@@ -51,6 +51,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `workflow-review-changes` runs no `lock --verify`. The verb reads the checkout of the
   work with git, and a review session has a copy of the commit with no git folder, so the
   call could not pass there.
+  The tool guard no longer lists `lock --verify` among the verbs of a review session, so
+  such a call with a path of the harness home or of the artifact folder is denied there.
 - `surface-rules.json` of a module can list under `screens` the surfaces that are screens,
   the parts of the product that people see, such as `browser-screens`. A surface is a
   screen when the file of any module lists it. See "Surface rules" in `docs/modules.md`.

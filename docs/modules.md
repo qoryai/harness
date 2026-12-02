@@ -2784,8 +2784,8 @@ tool's error. The first line of each reason starts with what to do. The guard de
   rules there. A command whose writes the guard cannot read, such
   as `python3 -c`, `node -e`, `tar -C` or `unzip -d`, is denied when it runs in the home or
   contains a path that reaches it, outside that working folder. The checks script passes
-  with a verb that a review session runs (`resume`, `lock --verify`, `panel`,
-  `findings round`, `check points` and `run locked`, also with `--second-run`), and so does
+  with a verb that a review session runs (`resume`, `panel`, `findings round`,
+  `check points` and `run locked`, also with `--second-run`), and so does
   a run of a file of the home, as `node <home>/tool.cjs a b`, in a call with no other word
   that reaches the home and no quotes, parentheses or `$`. A redirect or a chained command
   with a path of the home is still denied after such a verb. The other verbs of
@@ -2811,9 +2811,9 @@ tool's error. The first line of each reason starts with what to do. The guard de
   "Leave the artifact folder". A call that has a folder above them as another argument, such
   as `cp a.ts /tmp/`, runs. The guard lists no tool: `tar`, `bsdtar`, `ditto`, `7z`, `pax`,
   `cpio` and `jar` fall under this rule alike. Two kinds of call may name the folder: the
-  checks script alone with `resume`, `lock --verify`, `run locked`, `matrix`, `files`,
-  `check`, `notes`, `starts`, `panel` or `findings round`, or `versions.cjs compare` alone;
-  and the push of an artifact. No other call runs `versions.cjs`: `copy` would write a
+  checks script alone with `resume`, `run locked`, `matrix`, `files`, `check`, `notes`,
+  `starts`, `panel` or `findings round`, or `versions.cjs compare` alone; and the push of an
+  artifact. No other call runs `versions.cjs`: `copy` would write a
   stored version over the draft. No call writes a file of a stored version, `<artifact
   folder>/<type>/<name>/v<N>/<file>`, by a write tool or a shell command, with a first line
   that starts "Leave the version store"; a file at the top of the folder or in `.notes/`,

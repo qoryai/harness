@@ -6464,6 +6464,11 @@ test('the checks script runs each verb of Verify in a review session', () => {
   assert.equal(review.call(claude('Read', { file_path: further }, 'harness:tamper-reviewer')),
     null);
   assert.ok(review.call(writeAs(further, 'harness:tamper-reviewer')));
+  // lock --verify is no verb of a review session, which has no checkout to verify: with a path
+  // of the home or of the artifact folder in the call it is denied, as any other command is.
+  firstLine(review.call(bashAs(`node ${SESSION_CHECKS} lock --verify --inputs ${inHome}`)),
+    HOME_KEPT);
+  assert.ok(review.call(bashAs(`node ${SESSION_CHECKS} lock --verify ${folder}/x.json`)));
   // run locked with a path of the home writes nothing there by a redirect or a chained command.
   const run = `node ${SESSION_CHECKS} run locked --inputs ${inHome}`;
   const guard = path.join(review.home, 'hooks', 'tool-guard.cjs');
