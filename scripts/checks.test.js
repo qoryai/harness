@@ -6062,7 +6062,8 @@ test('commands: an npm checkout gets the npm rows; of two rows that apply, the f
     'App address: http://localhost:3000/',
   ]);
   const both = commands(plugin, commandCheckout(['package-lock.json', 'pnpm-lock.yaml']));
-  assert.equal(both.lines[0], `targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | junit | module: vitest`);
+  assert.equal(both.lines[0],
+    `targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | junit | module: vitest`);
 });
 
 test('commands: with no check-commands.json, no module offers a command', () => {
@@ -6083,7 +6084,8 @@ test('commands: with no check-commands.json, no module offers a command', () => 
   };
   const fromHome = call({ cwd: commandCheckout(['pnpm-lock.yaml']), plugin: runtime(home),
     env: { QORY_HARNESS_HOME: decoy } }, ['commands']);
-  assert.deepEqual(fromHome.lines, [`targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | junit | module: vitest`,
+  assert.deepEqual(fromHome.lines, [
+    `targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | junit | module: vitest`,
     `full | ${VITEST_PNPM} | none | ${JUNIT} | junit | module: vitest`]);
   // A runtime in no home reads no module, also with QORY_HARNESS_HOME set to a home.
   const homeless = call({ cwd: commandCheckout(['pnpm-lock.yaml']),
@@ -6111,7 +6113,8 @@ test('commands: bad data in check-commands.json exits 3 with the fix', () => {
     [[{ kind: 'targeted', when: ['x'], command: 'x', tests: ['a|b'], result: RESULT }],
       /^Remove U\+007C from \/0\/tests\/0 of modules\/vitest\/check-commands\.json\. One glob with no \| and no backtick/],
     [[{ kind: 'lint', when: ['x'], command: 'x', tests: ['x'] }], /^Write \/0\/tests of modules\/vitest\/check-commands\.json in another form\./],
-    [[{ kind: 'serve', when: ['x'], command: 'x', tests: ['x'], address: 'http://localhost:3000/' }],
+    [[{ kind: 'serve', when: ['x'], command: 'x', tests: ['x'],
+      address: 'http://localhost:3000/' }],
       /^Write \/0\/tests of modules\/vitest\/check-commands\.json in another form\./],
     [[{ kind: 'serve', when: ['x'], command: 'x' }], /^Add the member address to \/0 of /],
     [[{ kind: 'lint', when: ['x'], command: 'x', result: RESULT }], /^Write \/0\/result of modules\/vitest\/check-commands\.json in another form\./],
@@ -6174,7 +6177,8 @@ test('commands: two modules for one kind need a pick in qory.yaml, and the pick 
   report({ targeted: 'jest', full: 'vitest' });
   const picked = commands(plugin, checkout);
   assert.equal(picked.status, 0, picked.out);
-  assert.deepEqual(picked.lines, [`targeted | npx jest --ci | ${UNIT_CELL} | reports/junit.xml | junit | module: jest`,
+  assert.deepEqual(picked.lines, [
+    `targeted | npx jest --ci | ${UNIT_CELL} | reports/junit.xml | junit | module: jest`,
     `full | ${VITEST_PNPM} | none | ${JUNIT} | junit | module: vitest`]);
   // The pick of the inputs of a run, which wins over the report.
   const inputs = path.join(checkout, 'inputs.json');
