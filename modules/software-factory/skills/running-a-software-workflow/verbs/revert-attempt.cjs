@@ -9,6 +9,12 @@
 // It stops at a submodule that differs between HEAD and the base, at a tracked path under .qory
 // that has a change in the checkout, and during a rebase. When HEAD has the tree of the base, it
 // makes no commit and exits 0.
+// With --inputs and --report in place of --base, the base is the commit of qory.branch_base in
+// the inputs.json of the run, and the file of --report is the build report of the attempt.
+// The call reverts only an attempt of the fast track: for a report with other sections, such
+// as that of a standard build that a member moved back, it makes no commit and exits 0, so
+// that no built change is lost. Without qory.branch_base, which qory leaves out when it cannot
+// compute it, the call makes no commit and exits 1: a member decides.
 // shortcut: a revert across a submodule stops, replace it when a run needs submodules.
 // shortcut: a clean filter can hide a change from status, replace it when a run uses filters.
 'use strict';
@@ -22,13 +28,46 @@ const secrets = require('../lib/secrets.cjs');
 // The author and committer of the commit, as the commit of freeze.
 const AUTHOR = { name: 'qory', email: 'qory@localhost' };
 const SLASH = Buffer.from('/');
-const USAGE = 'Give revert-attempt --base with the full id of the commit to restore.';
+const USAGE = 'Give revert-attempt --base <full commit id>, or --inputs <path> --report <file>.';
 
 module.exports = (lib) => {
   const { Missing, plural, quote } = lib;
+  const starts = require('../lib/start.cjs')(lib);
 
-  function args(io, flag, rest) {
-    return flag === '--base' && rest.length === 1 && git.COMMIT.test(rest[0]) ? null : USAGE;
+  // given returns { base } or { inputs, report } of the arguments, or null for wrong ones.
+  function given(flag, rest) {
+    if (flag === '--base' && rest.length === 1 && git.COMMIT.test(rest[0])) {
+      return { base: rest[0] };
+    }
+    const plain = (value) => typeof value === 'string' && value !== '' && !value.startsWith('-');
+    return flag === '--inputs' && rest.length === 3 && rest[1] === '--report' &&
+      plain(rest[0]) && plain(rest[2]) ? { inputs: rest[0], report: rest[2] } : null;
+  }
+
+  // baseOfRun returns { base }, the commit of qory.branch_base in the inputs.json of the run,
+  // or { exit } after the line of a call that reverts nothing: 0 when the file of report is no
+  // build report of the fast track, and 1 when inputs.json has no qory.branch_base.
+  function baseOfRun(io, { inputs, report }) {
+    const start = starts.readStart(io.cwd, inputs, io.env);
+    let text;
+    try {
+      text = fs.readFileSync(path.resolve(io.cwd, report), 'utf8');
+    } catch {
+      throw new Missing('Give --report the build report of the attempt, then run revert-attempt ' +
+        'again.', ['The file of --report cannot be read.']);
+    }
+    if (!lib.fastTitles(text)) {
+      io.print([], 'Nothing to revert: the build report of --report is not that of the ' +
+        `${lib.trackName(lib.TRACK_LISTS.track)}.`);
+      return { exit: 0 };
+    }
+    if (!start.branchBase) {
+      io.print(['Report to a member: the run does not have the commit where the work branch ' +
+        'was cut.\ninputs.json has no qory.branch_base, so the tree to restore is unknown.'],
+      'Reverted nothing.');
+      return { exit: 1 };
+    }
+    return { base: start.branchBase.commit };
   }
 
   // cut returns the parts of bytes, split at each byte of the value.
@@ -117,7 +156,10 @@ module.exports = (lib) => {
         `${quote(secrets.shown(paths[0], values))}.`]);
   }
 
-  function run(io, flag, [base]) {
+  function run(io, flag, rest) {
+    const from = given(flag, rest);
+    const { base, exit } = from.base ? from : baseOfRun(io, from);
+    if (exit !== undefined) return exit;
     const work = git.checkout(Missing, io);
     if (work.excluded) throw new Missing(work.excluded);
     // A commit during a rebase would land on the detached HEAD of the rebase.
@@ -136,6 +178,11 @@ module.exports = (lib) => {
     }
     const fix = 'Run revert-attempt again';
     const commit = git.resolve(work.top, io.env, base);
+    if (!commit && !from.base) {
+      throw new Missing('Report to a member: the checkout lacks the commit where the work ' +
+        'branch was cut.', [`${quote(base)}, the commit of qory.branch_base in inputs.json, is ` +
+        'no commit of this checkout.']);
+    }
     if (!commit) {
       throw new Missing('Give --base a commit of this checkout, then run revert-attempt again.',
         [`${quote(base)} is no commit of this checkout.`]);
@@ -186,8 +233,8 @@ module.exports = (lib) => {
 
   return {
     'revert-attempt': {
-      usage: ['revert-attempt --base <commit>'],
-      args: (io, flag, rest) => args(io, flag, rest),
+      usage: ['revert-attempt --base <commit> | --inputs <path> --report <file>'],
+      args: (io, flag, rest) => (given(flag, rest) ? null : USAGE),
       run: (io, flag, rest) => run(io, flag, rest),
     },
   };

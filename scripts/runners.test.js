@@ -3953,7 +3953,25 @@ test('no build plan: a pinned folder that lists build-plan only as withdrawn cou
     'lists build-plan as withdrawn.');
 });
 
-// ---- the revert of an attempt in a run: the scope of its commit --------------------------
+// ---- the revert of an attempt in a run: revert-attempt --inputs, and the scope of its commit --
+
+// The build report of an attempt of the fast track that went to a member, and one of a
+// standard build, by their sections alone.
+const sectionsReport = (titles) => ['# Build report', '',
+  ...titles.flatMap((title) => [`## ${title}`, '', 'none', ''])].join('\n');
+const ATTEMPT_REPORT = sectionsReport(['Checks that the change is a document', 'Not run', 'Left out',
+  'Escalation']);
+const STANDARD_REPORT = sectionsReport(['Summary', 'Steps', 'Review rounds', 'Replies', 'Checks',
+  'Counts', 'Not run', 'Left out']);
+
+// reportFile writes text as a pulled version of build-report outside the checkout, and returns
+// the path of its file.
+function reportFile(text = ATTEMPT_REPORT) {
+  count += 1;
+  const file = path.join(tmp, `moved-${count}`, 'build-report/main/v2/build-report.md');
+  write(path.dirname(file), 'build-report.md', text);
+  return file;
+}
 
 // runInputs returns the path of an inputs.json of a run on the checkout where, which started
 // at commit with no build plan: base, when set, is the commit of qory.branch_base, whose tree
@@ -3976,6 +3994,78 @@ function moved() {
   sh(dir, 'checkout', '-q', branch);
   return { dir, start, head, target };
 }
+
+test('revert-attempt --inputs: the tree of the branch cut comes back, with no file of the newer target', () => {
+  const { dir, start, head, target } = moved();
+  const got = call(dir, ['revert-attempt', '--inputs', runInputs(dir, head, { base: start }),
+    '--report', reportFile()]);
+  assert.equal(got.status, 0, got.out + got.err);
+  const made = sh(dir, 'rev-parse', 'HEAD');
+  assert.deepEqual(got.lines, [`Reverted to the tree of ${start.slice(0, 12)} in commit ${made}.`]);
+  // One commit on the attempt, so the push needs no force.
+  assert.equal(sh(dir, 'rev-parse', 'HEAD^'), head);
+  assert.equal(sh(dir, 'rev-list', '--count', `${head}..HEAD`), '1');
+  assert.equal(sh(dir, 'rev-parse', 'HEAD^{tree}'), sh(dir, 'rev-parse', `${start}^{tree}`));
+  assert.notEqual(sh(dir, 'rev-parse', 'HEAD^{tree}'), sh(dir, 'rev-parse', `${target}^{tree}`));
+  assert.equal(fs.existsSync(path.join(dir, 'docs/newer.md')), false);
+  assert.equal(fs.existsSync(path.join(dir, 'lib/new.js')), false);
+  assert.equal(sh(dir, 'status', '--porcelain'), '');
+});
+
+test('revert-attempt --inputs: a head with the tree of the branch cut gets no commit', () => {
+  // The commits of the attempt never reached the branch, as after a failed check of the kind.
+  const dir = checkout();
+  const start = sh(dir, 'rev-parse', 'HEAD');
+  const got = call(dir, ['revert-attempt', '--inputs', runInputs(dir, start, { base: start }),
+    '--report', reportFile()]);
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.deepEqual(got.lines, [`Nothing to revert: HEAD has the tree of ${start.slice(0, 12)} already.`]);
+  assert.equal(sh(dir, 'rev-parse', 'HEAD'), start);
+});
+
+test('revert-attempt --inputs: no qory.branch_base reverts nothing and exits 1', () => {
+  const { dir, head } = attempted();
+  const got = call(dir, ['revert-attempt', '--inputs', runInputs(dir, head), '--report', reportFile()]);
+  assert.equal(got.status, 1, got.out + got.err);
+  assert.deepEqual(got.lines, ['Report to a member: the run does not have the commit where the work branch was cut.',
+    '  inputs.json has no qory.branch_base, so the tree to restore is unknown.', 'Reverted nothing.']);
+  assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
+  assert.equal(fs.existsSync(path.join(dir, 'lib/new.js')), true);
+});
+
+test('revert-attempt --inputs: the report of a standard build reverts nothing, and bad arguments exit 2 or 3', () => {
+  const { dir, start, head } = attempted();
+  const inputs = runInputs(dir, head, { base: start });
+  // A member moved a standard build back: its report is listed too, and its commits stay.
+  const standard = call(dir, ['revert-attempt', '--inputs', inputs, '--report', reportFile(STANDARD_REPORT)]);
+  assert.equal(standard.status, 0, standard.out + standard.err);
+  assert.deepEqual(standard.lines, ['Nothing to revert: the build report of --report is not that of the Fast track.']);
+  assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
+  // The short report of a session that did not go to a member is of the fast track too.
+  const short = reportFile(sectionsReport(['Checks that the change is a document', 'Not run', 'Left out']));
+  assert.equal(call(dir, ['revert-attempt', '--inputs', inputs, '--report', short]).status, 0);
+  assert.equal(sh(dir, 'rev-parse', 'HEAD^'), head);
+  sh(dir, 'reset', '-q', '--hard', head);
+  const gone = call(dir, ['revert-attempt', '--inputs', inputs, '--report', path.join(tmp, 'no-report.md')]);
+  assert.equal(gone.status, 3, gone.out);
+  assert.equal(gone.lines[0], 'Give --report the build report of the attempt, then run revert-attempt again.');
+  // A commit that the checkout lacks, and a qory.branch_base with no full ids.
+  const lacks = call(dir, ['revert-attempt', '--inputs', runInputs(dir, head, { base: 'a'.repeat(40), tree: 'b'.repeat(40) }),
+    '--report', reportFile()]);
+  assert.equal(lacks.status, 3, lacks.out);
+  assert.equal(lacks.lines[0], 'Report to a member: the checkout lacks the commit where the work branch was cut.');
+  const bad = call(dir, ['revert-attempt', '--inputs', runInputs(dir, head, { base: start, tree: 'main' }),
+    '--report', reportFile()]);
+  assert.equal(bad.status, 3, bad.out);
+  assert.equal(bad.lines[1], '  qory.branch_base in inputs.json has no commit and tree of 40 or 64 lower-case ' +
+    'hexadecimal digits, so the start of the run is unknown.');
+  for (const argv of [['revert-attempt', '--inputs', inputs], ['revert-attempt', '--inputs', inputs, '--report'],
+    ['revert-attempt', '--report', reportFile(), '--inputs', inputs],
+    ['revert-attempt', '--inputs', inputs, '--report', reportFile(), '--base', start]]) {
+    assert.equal(call(dir, argv).status, 2, argv.join(' '));
+  }
+  assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
+});
 
 test('no build plan: the one commit with the tree of qory.branch_base passes, any other commit fails', () => {
   const { dir, start, head } = moved();

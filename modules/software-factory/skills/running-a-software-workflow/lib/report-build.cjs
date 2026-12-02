@@ -492,6 +492,22 @@ module.exports = (lib) => {
       fix: `${build}, because the ${words.fast} is only for ${kind}.` };
   }
 
+  // The sections of a report of the fast track, as renderFast writes them. The heading of the
+  // first ends with the kind words of the change, so a heading that starts with FAST_SECTIONS[0]
+  // stands for it. A session that went to a member adds ESCALATION at the end.
+  const FAST_SECTIONS = ['Checks that the change is ', 'Not run', 'Left out'];
+  const ESCALATION = 'Escalation';
+
+  // fastTitles returns the titles of the ## sections of md, the text of a build report, with
+  // FAST_SECTIONS[0] for the first one, when they are those of the fast track in order, with
+  // ESCALATION at the end or not. For any other report it returns null.
+  function fastTitles(md) {
+    const stands = lib.sections(lib.lines(md), 2).slice(1).map((part, at) =>
+      (at === 0 && part.title.startsWith(FAST_SECTIONS[0]) ? FAST_SECTIONS[0] : part.title));
+    return [FAST_SECTIONS, [...FAST_SECTIONS, ESCALATION]].some((form) =>
+      lib.same(stands, form)) ? stands : null;
+  }
+
   // split returns each section of the text of a report by its title, as the raw text from
   // its ## line up to the next, line breaks and spaces as they are: a map from the title to
   // that text.
@@ -508,8 +524,8 @@ module.exports = (lib) => {
     return out;
   }
 
-  return { BUILD_REPORT_FILE: FILE, NO_DRAFT, answered, chooseLine, escalation,
-    escalationTitle,
+  return { BUILD_REPORT_FILE: FILE, ESCALATION, NO_DRAFT, answered, chooseLine, escalation,
+    escalationTitle, fastTitles,
     gatherReport: gather, leftOut, readLedger, readRecords, renderFast, renderReport: render,
     repliesText, splitReport: split, whyHeading };
 };

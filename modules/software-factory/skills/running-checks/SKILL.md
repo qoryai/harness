@@ -25,7 +25,7 @@ script as the section "Checks" of `running-a-workflow` describes, with these for
 <skill folder>/checks.cjs probe <patch> targeted <path> [--inputs <path>]
     [--artifacts <folder>]
 <skill folder>/checks.cjs prove --inputs <path> [--base <commit>] [--artifacts <folder>]
-<skill folder>/checks.cjs revert-attempt --base <commit>
+<skill folder>/checks.cjs revert-attempt --base <commit> | --inputs <path> --report <file>
 <skill folder>/checks.cjs preflight [--inputs <path>] [--artifacts <folder>]
 <skill folder>/checks.cjs film <id> [--inputs <path>] [--artifacts <folder>]
 <skill folder>/checks.cjs demo run <id> [--inputs <path>] [--artifacts <folder>]
@@ -75,7 +75,10 @@ the path of a test file.
 If the run started with no build plan, its folder lists none. Then `scope` and `freeze`
 count every changed path as outside, and exit 1 with "Push a build plan before you change
 files". An uncommitted path under `.qory` counts as none, as with a build plan, and a path
-under `.qory` in one of your commits is outside. With no changed path, they pass. On the
+under `.qory` in one of your commits is outside. With no changed path, they pass. One commit
+passes with no build plan, on a track other than the fast track: the commit of
+`revert-attempt`, when it is the only commit since the start commit and `--inputs` has the
+`qory.branch_base` of its tree. On the
 fast track, `scope <step>` and `freeze` prove your commits in place of that check: see "The
 proof of the fast track". On the fast track, give `--inputs`, or they judge the change by
 the build plan.
@@ -482,3 +485,10 @@ checkout, since the revert would overwrite it; the lookup uses the file system, 
 normalisation rules apply), when a path that HEAD and `<commit>` have different is a submodule on
 either side (a revert across a submodule stops: report to a member), and when `<commit>` is no
 commit of the checkout. It exits 2 for a `--base` that is not a full commit id.
+
+In a run, give `--inputs <path> --report <file>` in place of `--base`, as the skill of your
+workflow lists: the commit is then `qory.branch_base` of the input file, and `<file>` is the
+pulled build report of the attempt. When that report is not one of the fast track, the call
+makes no commit and exits 0 with a line that starts with "Nothing to revert", so the commits
+of a standard build stay. When the input file has no `qory.branch_base`, it makes no commit
+and exits 1, and its first line starts with "Report to a member".
