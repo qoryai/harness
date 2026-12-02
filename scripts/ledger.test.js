@@ -822,6 +822,19 @@ test('ledger: the first row takes the head as its base', () => {
   assert.equal(stored(w).ledger.steps[0].base, head);
 });
 
+test('ledger: a new row has the run and the session that started it', () => {
+  const w = work();
+  // An unset QORY_SESSION counts as session 1, as the mark counts it.
+  const first = resumed(w);
+  assert.equal(begin(first, w, 'plan').status, 0);
+  assert.equal(first('step', 'end', 'plan', 'failed').status, 0);
+  // The next session of the same run, in the artifact folder of the first.
+  const second = resumed(w, { run: first.run, number: '2', artifacts: first.artifacts });
+  assert.equal(begin(second, w, 'checks').status, 0);
+  assert.deepEqual(stored(w).ledger.steps.map((row) => [row.id, row.run, row.session]),
+    [['plan', first.run, 1], ['checks', first.run, 2]]);
+});
+
 test('ledger: after a failed row, the next row starts on the commit before it', () => {
   const w = work();
   const call = resumed(w);
@@ -1683,11 +1696,11 @@ test('ledger: step end done of a fix of a finding needs one line Reply:, and rec
   assert.equal(row.reply.kind, 'disputed');
   assert.equal([...row.reply.reason].length, 2000);
   assert.ok(row.reply.reason.startsWith('Export the first limit rows. x'));
-  // A fix of a step whose id is not a finding of the work item needs no reply, and a failed fix
+  // A fix of a step whose id is neither a finding nor a point needs no reply, and a failed fix
   // records none, also with a line Reply: in its report.
-  assert.equal(begin(call, w, 'fix:p1').status, 0);
-  const other = call('step', 'end', 'fix:p1', 'done', '--report',
-    report(call, 'software-developer-fix-p1', 'done\n'));
+  assert.equal(begin(call, w, 'fix:other-1').status, 0);
+  const other = call('step', 'end', 'fix:other-1', 'done', '--report',
+    report(call, 'software-developer-fix-other-1', 'done\n'));
   assert.equal(other.status, 0, other.out);
   assert.equal(begin(call, w, 'fix:f4').status, 0);
   const failed = call('step', 'end', 'fix:f4', 'failed', '--report',
@@ -1695,7 +1708,7 @@ test('ledger: step end done of a fix of a finding needs one line Reply:, and rec
   assert.equal(failed.status, 0, failed.out);
   const rows = stored(w).ledger.steps;
   assert.deepEqual(rows.map((one) => [one.id, one.reply === undefined]),
-    [['fix:f3', false], ['fix:p1', true], ['fix:f4', true]]);
+    [['fix:f3', false], ['fix:other-1', true], ['fix:f4', true]]);
   // The next push keeps the row with its reply: the check of the type allows the member.
   assert.equal(begin(call, w, 'fix:f5').status, 0);
   const fixed = report(call, 'software-developer-fix-f5',
@@ -1703,6 +1716,29 @@ test('ledger: step end done of a fix of a finding needs one line Reply:, and rec
   assert.equal(call('step', 'end', 'fix:f5', 'done', '--report', fixed).status, 0);
   assert.deepEqual(stored(w).ledger.steps.at(-1).reply,
     { kind: 'fixed', reason: 'Export the first limit rows.' });
+});
+
+test('ledger: step end done of a fix of a point of feedback needs Reply: fixed:, not disputed',
+  () => {
+  const w = work();
+  const call = resumed(w);
+  assert.equal(begin(call, w, 'fix:p1').status, 0);
+  for (const [text, lines] of [
+    ['Change: the header row.\n', ['Add one line Reply: fixed: <what changed> to the report of ' +
+      'fix:p1.', '  The report has no line Reply:.']],
+    ['Reply: disputed: the export has a header row.\n', ['Write Reply: fixed: <reason> in the ' +
+      'report of fix:p1.', "  A person's point has no dispute."]]]) {
+    const refused = call('step', 'end', 'fix:p1', 'done', '--report',
+      report(call, 'software-developer-fix-p1', `${text}done\n`));
+    assert.equal(refused.status, 1, refused.out);
+    assert.deepEqual(refused.lines.slice(0, 2), lines, text);
+    assert.deepEqual(stored(w).ledger.steps.map((row) => row.state), ['running'], text);
+  }
+  const done = call('step', 'end', 'fix:p1', 'done', '--report', report(call,
+    'software-developer-fix-p1', 'Reply: fixed: The export starts with a header row.\ndone\n'));
+  assert.equal(done.status, 0, done.out);
+  assert.deepEqual(stored(w).ledger.steps[0].reply,
+    { kind: 'fixed', reason: 'The export starts with a header row.' });
 });
 
 test('ledger: step end done refuses a report with a list Left out: that cannot be read', () => {
@@ -1924,7 +1960,7 @@ test('ledger: wrong arguments exit 2 with the usage, and show no undefined', () 
   const pushed = ['--pushed', 'spec/main/1'];
   const cases = [
     [['step'], /^Give step begin or step end\.\n  nothing is neither\./],
-    [['step', 'begin'], /^Give the id of a step, such as plan, checks, deliverable:d-1 or fix:f1\.\n  nothing is none\./],
+    [['step', 'begin'], /^Give the id of a step, such as plan, checks, deliverable:d-1, fix:f1 or fix:p1\.\n  nothing is none\./],
     [['step', 'begin', 'deliverable:d-0', 'implement-changes', 'x'], /^Give the id of a step.*\.\n  "deliverable:d-0" is none\./],
     [['step', 'begin', 'plan'], /^Give the workflow of the session in lower case\.\n  nothing is none\./],
     [['step', 'begin', 'plan', 'implement-changes'], /^Give step begin the files/],

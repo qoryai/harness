@@ -124,6 +124,8 @@ process:
           required: false
         - type: demo-script
           required: false
+        - type: feedback
+          required: false
       gate: {kind: none}
     - id: st_m1mqbeywdg
       name: Verify
@@ -448,6 +450,16 @@ artifact_types:
               },
               "workflow": {
                 "$ref": "#/$defs/workflow"
+              },
+              "run": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "session": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 999999
               },
               "inputs": {
                 "$ref": "#/$defs/sha256"

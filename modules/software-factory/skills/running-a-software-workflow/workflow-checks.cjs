@@ -47,6 +47,9 @@
 //
 // The verb commands prints the check commands that the composed modules offer for the checkout,
 // which plan-the-build gives the code explorer and the build planner.
+//
+// With the verb built, a review session of Build checks whether the last implement-changes
+// session of the run built nothing, and then records changes-requested with one point.
 'use strict';
 
 const fs = require('node:fs');
@@ -177,7 +180,7 @@ function workflowChecks(core) {
     ...require('./verbs/demo.cjs')(lib), ...require('./verbs/film.cjs')(lib),
     ...require('./verbs/changes.cjs')(lib), ...require('./verbs/files.cjs')(lib),
     ...require('./verbs/feedback.cjs')(lib), ...require('./verbs/screens.cjs')(lib),
-    ...require('./verbs/revert-attempt.cjs')(lib),
+    ...require('./verbs/revert-attempt.cjs')(lib), ...require('./verbs/built.cjs')(lib),
     ...require('./verbs/commands.cjs')(lib),
   };
   const ledger = require('./lib/ledger.cjs')(lib);
