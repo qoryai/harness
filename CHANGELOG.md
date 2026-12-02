@@ -8,6 +8,30 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `surface-rules.json` of a module can list under `screens` the surfaces that are screens,
+  the parts of the product that people see, such as `browser-screens`. A surface is a
+  screen when the file of any module lists it. See "Surface rules" in `docs/modules.md`.
+- `checks.cjs screens` lists the screen files of a change, or of a draft build plan, that no
+  demo criterion covers, each as `needs a demo criterion for a screen change: <path>`. For a
+  step, in a run, it reads the build plan the run started with, as `scope` does. See "The
+  check runners" in `docs/modules.md`.
+- The questions check reads the question about a screen change that no demo criterion
+  covers. It has 2 options: `Add AC-N: "Demo: <what the demo shows>"` with the text of the
+  new criterion and the steps of its demo in `proposal`, two parts with a blank line between
+  them, and `Keep the screen as it is` with no `proposal`. Its `context` has the paragraphs
+  `**Why:**` and `**Checked:**`, and its `about` is the acceptance criteria with no `item`.
+- The triager sorts an answer to that question by the option that the member picked:
+  `Add AC-N` as a `criterion-change` of `acceptance-criteria` with no item, and
+  `Keep the screen as it is` as a `fix`. The check of `feedback` fails a new answer with no
+  point of that sort, and, for an Add pick, a second point that adds a criterion or a
+  `criterion-change` of `demo-scenarios` with no item, which adds a scenario, and, for a
+  Keep pick, a `criterion-change` of `acceptance-criteria` with no item whose `quote` is not
+  in the note beside the option. The group of an Add pick has `wording`, the member's edit
+  after "Add AC-N: " in the note beside the option, else the first part of the `proposal`,
+  and `adds`, the id of the title in lower case, such as `ac-4`. `feedback amended` pushes
+  nothing when the newest criteria version has that id, so a member answers again, and fails
+  a draft whose first new criterion has another id. See "Small workflows" in
+  `docs/modules.md`.
 - The workflow `make-a-small-change` of `software-factory`, the Build session of the fast
   track. The stack lists it with `tier: balanced`, `access: write`, `plan: proposal` and
   `judges: false`. Its skill reads the approved proposal that the run started with, and runs
@@ -2348,9 +2372,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `running-a-software-workflow` adds one for the acceptance criteria, so the check refuses
   an `item` that the criteria do not have. An `item` of any other type is 1 to 32
   characters on one line. An output has only `type`, `name` and `item`, with the forms of
-  the format. The check also refuses an option with a `proposal` in a question whose
-  `about` is not an output with an `item`, and, in a new question, a `proposal` that is
-  not text of 1 to 2000 characters.
+  the format. The check also fails an option with a `proposal` in a question about the
+  work item, and, in a new question, a `proposal` that is not text of 1 to 2000
+  characters. With an `item`, a `proposal` is the new wording of that entry; with an
+  output and no `item`, it is the wording of a new entry of that output.
 - A criterion id is `ac-` and a number from 1 to 9999 with no leading zero, the one form of
   qory's contract, in the schema of `acceptance-lock`, in `checks.cjs run locked`, and in
   the section headings and matrix rows of the explainer check, in place of a number from 1
@@ -3061,6 +3086,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   place of comparing those tables. Before, the end hook gave them the inputs.json of the
   run, so every `tg_` container stopped, as the run has no destinations, and the tables
   were compared with records the run does not have.
+- `review-changes` reads the step at which the build stopped: the newest row of the build
+  ledger whose `workflow` is `implement-changes`, when its state is `failed`, whatever the
+  kind of the step. An older failed row and a row of another workflow never count. Before,
+  it read only the steps of the deliverables, so a run whose fix of a review finding failed
+  went on to the reviewers. Now the session ends with `changes-requested` and the line "The
+  build stopped at the step fix:f1, which did not finish.", with the id of the step, after
+  the line of the planned changes that are not built, when both apply. When the step is that of a planned change, the session ends with
+  the line of the planned changes only. See "Small workflows" in `docs/modules.md`.
 - `film` and `film pages` stop on a demo script that types a secret of the run before they
   look for ffmpeg or a browser, so the key stops on every machine. Before, a machine with
   no ffmpeg stopped on the missing ffmpeg first.

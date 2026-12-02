@@ -5700,6 +5700,56 @@ test('surfaces: rules in another form and wrong arguments', () => {
   }
 });
 
+const { readRules } = require('../modules/core/skills/running-a-workflow/lib/surfaces.cjs');
+
+test('surfaces: readRules returns the screens of a file; surfaces prints the same lines', () => {
+  // example-docs lists browser-screens, which only the rows of example-web map: a surface is a
+  // screen when the file of any module lists it.
+  const { deps } = surfaceSetup({
+    files: ['app/orders/page.tsx'],
+    rules: { 'example-web': WEB_RULES, 'example-docs': {
+      rules: [{ glob: '**/*.md', surface: 'manuals' }], screens: ['browser-screens', 'manuals'] } },
+  });
+  assert.deepEqual(readRules(deps.plugin).map(({ module, screens }) => ({ module, screens })), [
+    { module: 'example-docs', screens: ['browser-screens', 'manuals'] },
+    { module: 'example-web', screens: [] },
+  ]);
+  const result = surfaceLines(deps);
+  assert.equal(result.status, 0, result.out);
+  assert.deepEqual(result.lines, [
+    'Surface: browser-screens, from the rules of example-web: 1 file of the change.',
+    'Checked 1 file of the change against the surface rules of 2 modules: 0 unknown.',
+  ]);
+});
+
+test('surfaces: readRules returns no screens for a file without screens', () => {
+  const { deps } = surfaceSetup({ files: ['a.ts'] });
+  const [read] = readRules(deps.plugin);
+  assert.equal(read.module, 'example-web');
+  assert.deepEqual(read.screens, []);
+});
+
+test('surfaces: screens in another form stop with exit 3', () => {
+  for (const [screens, finding] of [
+    ['browser-screens', ['Write /screens of surface-rules.json as a list.', 'It is text.']],
+    [['Browser Screens'], ['Write /screens/0 of surface-rules.json so that it matches its ' +
+      'pattern.', 'The name of a surface, such as browser-screens: lower-case letters, digits ' +
+      'and hyphens, as a module name is written. It is "Browser Screens".']],
+    [['browser-screens', 'browser-screens'], ['Give /screens of surface-rules.json each entry ' +
+      'once.', '"browser-screens" is there twice.']],
+    [[], ['Give /screens of surface-rules.json at least 1 entry.', 'It has 0.']],
+  ]) {
+    const { deps } = surfaceSetup({ files: ['a.ts'],
+      rules: { 'example-web': { ...WEB_RULES, screens } } });
+    const result = surfaceLines(deps);
+    assert.equal(result.status, 3, result.out);
+    assert.equal(result.lines[0],
+      'Fix the surface rules of a module, then compose the harness with qory again.');
+    assert.match(result.lines[1], /surface-rules\.json breaks its schema:$/);
+    assert.deepEqual(result.lines.slice(2, 4), finding.map((line) => `  ${line}`));
+  }
+});
+
 test('surfaces: a start from a runtime plugin or from modules/core reads the rules of its home',
   () => {
     const decoy = surfaceSetup({ files: ['a.ts'], rules: DECOY_RULES });
@@ -5755,6 +5805,15 @@ test('surfaces: a home whose modules is a link, or is missing, stops with exit 3
   const missing = surfaceSetup({ files: ['a.ts'], runtime: true });
   fs.renameSync(path.join(missing.home, 'modules'), path.join(missing.root, 'moved-modules'));
   stops(missing.deps, 'runtime, no modules');
+});
+
+test('surfaces: a workflow-checks.cjs gets readRules, reach and changed in the library', () => {
+  const { LIBRARY } = require('../modules/core/skills/running-a-workflow/lib/registry.cjs');
+  const surfaces = require('../modules/core/skills/running-a-workflow/lib/surfaces.cjs');
+  assert.equal(LIBRARY.readRules, surfaces.readRules);
+  assert.equal(LIBRARY.reach, surfaces.reach);
+  assert.equal(LIBRARY.changed,
+    require('../modules/core/skills/running-a-workflow/verbs/panel.cjs').changed);
 });
 
 test('panel: surface rules skip no member of a surface module', () => {
@@ -7118,6 +7177,93 @@ test('questions: in a check with a Blocked: line on the criterion, a new questio
   passes(ask({ question: acQuestion() }));
 });
 
+// SCREEN_STEPS is the step table of a demo of the status filter, as a demo scenario has it.
+const SCREEN_STEPS = '| Step | Action | What the viewer sees | Screen |\n|---|---|---|---|\n' +
+  '| 1 | Pick the status Shipped in the filter of the order list. | The list shows only the ' +
+  'shipped orders. | `order-list` |';
+
+// screenQuestion returns a new question about a change of the order list that no criterion
+// plans a demo for, with changes, in the words that the question of Build has: Add AC-4 with
+// the criterion and its steps, or Keep.
+function screenQuestion(changes = {}) {
+  return q7({
+    question: 'Add a demo of the changed order list to the acceptance criteria?',
+    about: { type: 'acceptance-criteria', name: 'main' },
+    context: '**Why:** Build changed app/orders/page.tsx, which members see, and the approved ' +
+      'acceptance criteria plan no demo for it.\n\n**Checked:** the build plan lists the file ' +
+      'for d-2, "Show the status filter".',
+    options: [
+      { title: 'Add AC-4: "Demo: A member filters the order list by status"',
+        explanation: 'Build plans against the new criterion, and Verify records a demo of the ' +
+          'order list. Recommended, because members see this change.', recommended: true,
+        proposal: 'A member filters the order list by status, and the list shows only the ' +
+          `orders of that status.\n\n${SCREEN_STEPS}` },
+      { title: 'Keep the screen as it is', explanation: 'Build undoes the change to ' +
+        'app/orders/page.tsx in its next round, and adds no demo.' },
+    ],
+    ...changes,
+  });
+}
+
+// screenAfter returns the push of the testdata's questions and the screen question with
+// changes, beside criteria with no ac-4, which the question adds.
+function screenAfter(changes) {
+  const root = fixture(editCriteria((data) => { data.criteria.pop(); }));
+  const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
+  data.questions.push(screenQuestion(changes));
+  write(root, 'questions.json', data);
+  return push(root, 'questions');
+}
+
+test('questions: a question about a screen change has Add AC-N with a proposal, and Keep', () => {
+  const add = screenAfter;
+  passes(add());
+  const [adds, keep] = screenQuestion().options;
+  exactly(add({ options: [adds] }), 'Give q7 2 options: Add AC-N and Keep the screen as it ' +
+    'is.\n  q7 has 1.\nGive q7 1 option with the title "Keep the screen as it is".\n  q7 has 0.');
+  exactly(add({ options: [keep, { title: 'Wait', explanation: 'Wait for a person.' }] }),
+    'Give q7 1 option with the title "Add AC-N".\n  q7 has 0.');
+  const bare = { ...adds };
+  delete bare.proposal;
+  exactly(add({ options: [bare, keep] }), 'Write the criterion and the steps of its demo in ' +
+    'proposal of option 1 of q7.\n  The option has no proposal.');
+  // The proposal has the criterion, a blank line, and the steps; a line of spaces counts.
+  const onePart = 'Write the steps of the demo after a blank line in proposal of option 1 of ' +
+    'q7.\n  The proposal has no blank line, so it has the criterion alone.';
+  const proposal = (text) => ({ options: [{ ...adds, proposal: text }, keep] });
+  exactly(add(proposal('A member filters the order list by status.')), onePart);
+  exactly(add(proposal(`A member filters the order list by status.\n${SCREEN_STEPS}`)), onePart);
+  exactly(add(proposal('A member filters the order list by status.\n\n \n')), onePart);
+  passes(add(proposal(`A member filters the order list by status.\n \t\n${SCREEN_STEPS}`)));
+  // The context has a paragraph **Why:** and one **Checked:**, as the question of a blocked
+  // criterion has.
+  exactly(add({ context: '**Checked:** the build plan.' }), 'Add a paragraph that starts with ' +
+    '**Why:** to the context of q7.\n  Write the changed screen file and the missing demo in ' +
+    'it. The context has no such paragraph.');
+  exactly(add({ context: '**Why:** Build changed app/orders/page.tsx.' }), 'Add a paragraph ' +
+    'that starts with **Checked:** to the context of q7.\n  Write what you checked in it. The ' +
+    'context has no such paragraph.');
+  exactly(add({ options: [adds, { ...keep, proposal: 'The list stays.' }] }), 'Remove the ' +
+    'proposal of option 2 of q7.\n  The option keeps the screen, so it proposes no criterion.');
+  // The words of the Add title after the id start with Demo:, the check of the new criterion.
+  const titled = (title) => ({ options: [{ ...adds, title }, keep] });
+  exactly(add(titled('Add AC-4: "A member filters the order list"')), 'Write Demo: after the ' +
+    'id in the title of option 1 of q7, as Add AC-N: "Demo: <what the demo shows>".\n  The ' +
+    'new criterion is checked by its demo, and the title has no Demo: after the id.');
+  // Without quotes the title is an Add title with Demo:, and the rule of core on ids finds it.
+  exactly(add(titled('Add AC-4: Demo: A member filters the order list by status')), 'Quote the ' +
+    'words of AC-4 beside it in the title of option 1.\n  The id AC-4 is in the title of option ' +
+    '1 of q7.');
+  // An item in about names a criterion that exists, and the question adds one.
+  fails(add({ about: { type: 'acceptance-criteria', name: 'main', item: 'ac-3' } }),
+    /^Remove about\.item of q7: the question adds a criterion\. It is "ac-3"\.$/);
+  // A question with neither title is not read by the rule.
+  passes(add({ options: q7().options }));
+  // The check of core reads no title: beside the testdata, which has ac-4, the question
+  // passes, and feedback amended finds the id when the answer is applied.
+  passes(questionsAfter((byId, data) => { data.questions.push(screenQuestion()); }));
+});
+
 // The texts of "A blocked criterion" of running-a-software-workflow, as a question and its
 // answer point fill them for ac-3.
 const BLOCKED_SKILL = fs.readFileSync(path.join(MODULES,
@@ -7738,7 +7884,7 @@ test('questions: an about names an output that the run can read, and a criterion
     /^Set about of q7 to an output that the run can read, or to the work item\. The run can /);
 });
 
-test('questions: an option with a proposal needs an output and its item as about', () => {
+test('questions: an option with a proposal needs an output as about, with or without an item', () => {
   const add = (about) => questionsAfter((byId, data) => {
     data.questions.push(q7({ about, options: [
       { title: 'The reply', explanation: 'Only the reply lists them.',
@@ -7747,11 +7893,14 @@ test('questions: an option with a proposal needs an output and its item as about
     ] }));
   });
   const criteria = { type: 'acceptance-criteria', name: 'main' };
+  // With an item, the proposal is the new wording of that entry, which exists.
   passes(add({ ...criteria, item: 'ac-3' }));
-  exactly(add({ work_item: true }), 'Give about of q7 an output and its item: an option of ' +
-    'it has a proposal.\n  About is the work item.');
-  exactly(add(criteria), 'Give about of q7 an output and its item: an option of it has a ' +
-    'proposal.\n  About is an output with no item.');
+  exactly(add({ ...criteria, item: 'ac-9' }), 'Set about.item of q7 to an entry that ' +
+    'acceptance-criteria main has.\n  It has no ac-9.');
+  // With no item, the proposal is the wording of a new entry; the title is not read.
+  passes(add(criteria));
+  exactly(add({ work_item: true }), 'Give about of q7 an output: an option of it has a ' +
+    'proposal.\n  About is the work item.');
 });
 
 test('questions: an item of the criteria is one of the name that about is set to', () => {

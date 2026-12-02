@@ -95,6 +95,11 @@ const LIBRARY = Object.freeze({
   globs: require('./globs.cjs'),
   hasTarget: require('./run-target.cjs').hasTarget,
   registryOf: points.registryOf,
+  // The surface rules of the modules, the surfaces that paths reach by them, and the paths of
+  // a file of --files, as the verb surfaces reads them.
+  readRules: require('./surfaces.cjs').readRules,
+  reach: require('./surfaces.cjs').reach,
+  changed: require('../verbs/panel.cjs').changed,
 });
 
 // The types that this skill checks: they need the words of no kind of work.

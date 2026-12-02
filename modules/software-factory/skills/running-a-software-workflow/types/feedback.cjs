@@ -22,13 +22,18 @@ module.exports = (lib) => {
   const MEMBERS = { fix: [], 'criterion-change': ['output', 'item'],
     question: ['output', 'item', 'question'] };
   const MAX_SENTENCES = 3;
-  // The options of the question of Build about a criterion that it cannot meet as approved,
-  // by their titles, which lib/ac-question.cjs checks, and the sort of the point that a pick
-  // of each needs: a change or a withdrawal of the criterion of the question, or a fix.
+  // The options of the questions of Build, by their titles, and the sort of the point that a
+  // pick of each needs. The question about a criterion that Build cannot meet as approved,
+  // which lib/ac-question.cjs checks, has an item: a change or a withdrawal of that criterion,
+  // or a fix. The question about a screen change that no criterion plans a demo for, which
+  // lib/screen-question.cjs checks, has none (add): a change that adds a criterion, with no
+  // item, or a fix.
   const PICKS = [
     { title: /^Change AC-[1-9][0-9]*(?![0-9])/, sort: 'criterion-change' },
     { title: /^Make it met another way$/, sort: 'fix' },
     { title: /^Withdraw AC-[1-9][0-9]*(?![0-9])/, sort: 'criterion-change' },
+    { title: /^Add AC-[1-9][0-9]*(?=:)/, sort: 'criterion-change', add: true },
+    { title: /^Keep the screen as it is$/, sort: 'fix', add: true },
   ];
 
   // kept finds each entry of the list key of before, the newest version, that data changes or
@@ -224,31 +229,68 @@ module.exports = (lib) => {
 
   // picks finds each new source of an answer in which the member picked an option of PICKS
   // with no point of the sort that the pick needs: for a criterion-change, on the criterion of
-  // the question. A pick of "Make it met another way" keeps that criterion as approved, so a
-  // criterion-change of the source on it needs a quote from the note beside the option, in
-  // which the member asks for the change.
+  // the question, or, for a pick of add, one of the acceptance criteria with no item, which
+  // adds the criterion. A pick of add counts only on a question with no item, and any other
+  // pick only on one with an item. A pick of "Make it met another way" keeps that criterion as
+  // approved, so a criterion-change of the source on it needs a quote from the note beside
+  // the option, in which the member asks for the change. So does a criterion-change with no
+  // item after a pick of "Keep the screen as it is", which adds no criterion.
   function picks(run, data, before, asks) {
     for (const source of data.sources.slice(before.sources.length)) {
       const ask = asks.get(source.id);
       const pick = ask && PICKS.find((one) => one.title.test(ask.option));
-      if (!pick || typeof ask.item !== 'string') continue;
-      const item = pick.sort === 'fix' ? undefined : ask.item;
+      if (!pick || (pick.add ? ask.item !== undefined : typeof ask.item !== 'string')) continue;
       const fresh = data.points.slice(before.points.length)
         .filter((point) => point.source === source.id);
-      const sorted = fresh.some((point) => point.sort === pick.sort &&
-        (item === undefined || point.item === item));
-      if (!sorted) {
-        run.find(`Add a ${pick.sort} point${item ? ` on ${item}` : ''} for ${source.id}.\n` +
-          `The member picked ${pick.title.exec(ask.option)[0]} in ${ask.id}.`);
-      }
-      if (pick.sort !== 'fix') continue;
-      for (const point of fresh) {
-        if (point.sort === 'criterion-change' && point.item === ask.item &&
-          !(ask.note !== undefined && ask.note.includes(point.quote))) {
-          run.find(`Remove point ${point.id}, or quote the change from the note beside the ` +
-            `option.\nThe member picked Make it met another way in ${ask.id}, which keeps ` +
-            `${ask.item} as approved.`);
+      // needs returns whether point is the point of the pick: a fix, a change that adds a
+      // criterion, or a change on the criterion of the question.
+      const needs = (point) => {
+        if (point.sort !== pick.sort) return false;
+        if (pick.sort === 'fix') return true;
+        if (pick.add) return point.output === 'acceptance-criteria' && point.item === undefined;
+        return point.item === ask.item;
+      };
+      const picked = `The member picked ${pick.title.exec(ask.option)[0]} in ${ask.id}.`;
+      if (!fresh.some(needs)) {
+        let what = '';
+        if (pick.sort !== 'fix') {
+          what = pick.add ? ' of acceptance-criteria with no item' : ` on ${ask.item}`;
         }
+        run.find(`Add a ${pick.sort} point${what} for ${source.id}.\n${picked}`);
+      }
+      if (pick.add && pick.sort !== 'fix') beyond(run, fresh, needs, picked);
+      if (pick.sort !== 'fix') continue;
+      // A fix keeps the criteria: the criterion of the question as approved, or, for a pick of
+      // add, the criteria with no new one.
+      const keeps = pick.add ? 'adds no criterion' : `keeps ${ask.item} as approved`;
+      for (const point of fresh) {
+        if (point.sort === 'criterion-change' && point.output === 'acceptance-criteria' &&
+          point.item === ask.item && !(ask.note !== undefined && ask.note.includes(point.quote))) {
+          run.find(`Remove point ${point.id}, or quote the change from the note beside the ` +
+            `option.\nThe member picked ${pick.title.exec(ask.option)[0]} in ${ask.id}, which ` +
+            `${keeps}.`);
+        }
+      }
+    }
+  }
+
+  // beyond finds each criterion-change of fresh, the new points of the source of a pick that
+  // adds a criterion, beyond the first that needs returns: a second one that adds a criterion,
+  // and one that adds a demo scenario, with no item, since the run adds the scenario of the
+  // new criterion after the version of the criteria. A change on a criterion that exists is a
+  // question, as points finds, and a change on a scenario that exists, which the member asks
+  // for in the note, is sorted as any other point.
+  function beyond(run, fresh, needs, picked) {
+    const changes = fresh.filter((point) => point.sort === 'criterion-change');
+    const first = changes.find(needs);
+    for (const point of changes) {
+      if (point === first) continue;
+      if (point.output === 'demo-scenarios' && point.item === undefined) {
+        run.find(`Remove point ${point.id}: the run adds the scenario of the new criterion after ` +
+          `its version.\n${picked}`);
+      } else if (needs(point)) {
+        run.find(`Remove point ${point.id}: the pick adds one criterion, which point ${first.id} ` +
+          `adds.\n${picked}`);
       }
     }
   }
