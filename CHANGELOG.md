@@ -8,33 +8,33 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- `plan-the-build` takes the commits of a Fast track attempt back before it plans, when
-  its session has the build report of that attempt listed as moved. Before, nothing
-  reverted them: the build plan was drafted on top of them, and with no build plan the
-  scope check refused every commit, a revert too. Now, right after `resume`, the session
-  takes each entry of `inputs` in `qory work-item show` whose `type` is `build-report` and
-  whose `from` is `move`. With no such entry it reverts nothing. With one, it pulls that
-  version, and runs the ledger step `revert` with that report as its one file:
-  `checks.cjs revert-attempt --inputs <path> --report <file>` makes one commit with the
-  files of `qory.branch_base`, the commit where the branch was cut, and qory pushes it
-  after the session, without force. A later run gives `step begin` the same file, gets
-  "Replay revert" and reverts nothing. The script makes no commit when the branch has those
-  files already, and none for the report of a standard build, such as one that a member
-  moved back to Shape: its commits stay. When `inputs.json` has no `qory.branch_base`, the
-  script exits 1 and reverts nothing, and the run ends with one `run_again` point: "The run
-  could not take the Fast track change off the work item's branch, because it did not find
-  the commit where that branch started.", with the `fix` "Run another round, and close this
-  work item if this point comes back." `build-planner` gets the line "Moved build report:
-  <path>" in every run with such an entry, and reads in `## Escalation` of that report why
-  the change left the Fast track.
+- `plan-the-build` takes the commits of a Fast track attempt back before it plans. Before,
+  nothing reverted them: the build plan was drafted on top of them, and with no build plan
+  the scope check refused every commit, a revert too. Now, right after `resume`, the
+  session runs `checks.cjs revert-attempt --inputs <path> --due`, which reads the build
+  ledger. A revert is due when the ledger has a step `small-change`, the step of the Fast
+  track, and no step `revert` is done after the newest one. The session then runs the
+  ledger step `revert`, with the build ledger of the session as its one file:
+  `checks.cjs revert-attempt --inputs <path>` makes one commit with the files of
+  `qory.branch_base`, the commit where the branch was cut, and qory pushes it after the
+  session, without force. A later run reverts nothing, a second attempt after a later
+  switch is reverted again, and a work item with no step `small-change`, such as a standard
+  build that a member moved back, keeps its commits. The script makes no commit when the
+  branch has those files already. When `inputs.json` has no `qory.branch_base`, the script
+  exits 1 and reverts nothing, and the run ends with one `run_again` point: "The run could
+  not take the Fast track change off the work item's branch, because it did not find the
+  commit where that branch started.", with the `fix` "Run another round."
 - `revert` is a step id and a kind of the build ledger, in `build-ledger.schema.json`, in
   the copy of that schema in `process.yaml` and in the check of the type. A `revert` row
   needs no report of a reviewer, and `check build-ledger` refuses the id under another
   kind.
-- `revert-attempt` takes `--inputs <path> --report <file>` in place of `--base <commit>`. It
-  reads the commit from `qory.branch_base` of that `inputs.json`. It exits 3 when the
-  report cannot be read, when `qory.branch_base` has no full commit id and tree id, and
-  when the checkout lacks that commit.
+- `revert-attempt` takes `--inputs <path>` in place of `--base <commit>`. It reads the
+  commit from `qory.branch_base` of that `inputs.json`, and reverts only when a revert is
+  due by the build ledger, on a track other than the fast track; else it prints a line that
+  starts with "Nothing to revert" and exits 0. With `--due` after the path, it prints
+  whether a revert is due and changes nothing. It exits 3 when the ledger breaks its
+  schema, when `qory.branch_base` has no full commit id and tree id, and when the checkout
+  lacks that commit.
 - With no build plan, `scope` and `freeze` let one commit pass on a track other than the
   fast track: the only commit since the start commit, with that commit as its one parent,
   whose tree id is `qory.branch_base.tree` of the `inputs.json` of `--inputs`. The check
