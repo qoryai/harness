@@ -64,7 +64,11 @@
 //                         track, which has no build plan, the serve row and the line "App
 //                         address: <url>" come from ## Commands of the approved proposal, and
 //                         the call also writes pages.json, the list { paths } that
-//                         report-build --fast reads.
+//                         report-build --fast reads. On both tracks, each path of the checkout
+//                         that the app changed while it ran is put back as it was before the
+//                         call: a changed file gets its content again, and a new file goes.
+//                         The call prints a line with those paths. The artifact folder and
+//                         .qory are left as they are.
 //
 // A call takes one scenario, and ends within CALL_MS of lib/budget.cjs, 585 s: the runner ends
 // within RUN_BUDGET_MS, 535 s, 15 s more at the latest, and the encode takes ENCODE_MS, 35 s.
@@ -204,7 +208,8 @@ const pictureTimes = (cues) => cues.map((cue) => ({ start: cue.start,
 
 module.exports = (lib) => {
   const { Context, MAX_BYTES, Missing, approved, artifactFolder, boundedText, cut, isObject,
-    newestNamed, parseJson, plural, scenarios, schema, short, within, writeJson } = lib;
+    newestNamed, parseJson, plainLine, plural, scenarios, schema, short, within,
+    writeJson } = lib;
   const checks = require('../lib/preflight.cjs')(lib);
 
   // options returns { inputs, artifacts, rest } of the arguments, each undefined when it is not
@@ -242,7 +247,7 @@ module.exports = (lib) => {
     const start = starts.readStart(io.cwd, given.inputs, io.env);
     starts.startOnly(io, given.inputs);
     const pinned = starts.planIo(io, given.artifacts, start);
-    if (!pinned.pinned) return undefined;
+    if (!pinned.pinned || pinned.track !== lib.TRACK_LISTS.track) return undefined;
     const proposal = lib.approvedTrack(new Context(artifactFolder(pinned), 'check', io.home),
       pinned.track);
     if (!proposal || !proposal.fast) return undefined;
@@ -909,6 +914,76 @@ module.exports = (lib) => {
     return 0;
   }
 
+  // changes returns a Map from each path of `git status` of the checkout top, from the top, to
+  // { code, id }: the two letters of the status, and the id of the content of a file, which
+  // write stores in the object store of the checkout, `link:<target>` for a link, or null for
+  // no file. Paths under the artifact folder root and under .qory are left out.
+  function changes(io, top, root, write) {
+    const fix = 'Run film pages in the checkout of the work';
+    const out = git.ok(Missing, top, ['status', '--porcelain=v1', '-z', '--untracked-files=all',
+      '--no-renames'], fix, { env: io.env });
+    const inside = path.relative(fs.realpathSync(top), fs.realpathSync(root));
+    const kept = (file) => file !== '.qory' && !file.startsWith('.qory/') &&
+      (inside.startsWith('..') || path.isAbsolute(inside) ||
+        (file !== inside && !file.startsWith(`${inside}/`)));
+    const found = new Map();
+    const files = [];
+    for (const entry of out.split('\0').filter((one) => one.length > 3)) {
+      const file = entry.slice(3);
+      if (!kept(file)) continue;
+      let stat = null;
+      try {
+        stat = fs.lstatSync(path.join(top, file));
+      } catch {
+        // No file: the id stays null.
+      }
+      const id = stat && stat.isSymbolicLink()
+        ? `link:${fs.readlinkSync(path.join(top, file))}` : null;
+      found.set(file, { code: entry.slice(0, 2), id });
+      if (stat && stat.isFile()) files.push(file);
+    }
+    if (files.length) {
+      const ids = git.ok(Missing, top, ['hash-object', ...(write ? ['-w'] : []), '--no-filters',
+        '--', ...files], fix, { env: io.env }).trim().split('\n');
+      files.forEach((file, at) => { found.get(file).id = ids[at]; });
+    }
+    return found;
+  }
+
+  // putBack puts each path of the checkout top that changed since before, what changes
+  // returned before the app ran, back as it was, and prints a line with those paths. A path
+  // with no change before gets the content of the index when git tracks it, and goes when it is
+  // new.
+  function putBack(io, top, root, before) {
+    const after = changes(io, top, root, false);
+    const moved = [...new Set([...before.keys(), ...after.keys()])].filter((file) =>
+      (before.has(file) ? before.get(file).id : undefined) !==
+        (after.has(file) ? after.get(file).id : undefined)).sort();
+    for (const file of moved) {
+      const full = path.join(top, file);
+      const was = before.get(file);
+      if (!was && after.get(file).code !== '??') {
+        git.ok(Missing, top, ['checkout', '--', file], 'Restore the files that the app changed',
+          { env: io.env });
+        continue;
+      }
+      fs.rmSync(full, { force: true });
+      if (!was || was.id === null) continue;
+      if (was.id.startsWith('link:')) {
+        fs.symlinkSync(was.id.slice('link:'.length), full);
+        continue;
+      }
+      fs.mkdirSync(path.dirname(full), { recursive: true });
+      fs.writeFileSync(full, git.ok(Missing, top, ['cat-file', 'blob', was.id],
+        'Restore the files that the app changed', { env: io.env, raw: true }));
+    }
+    if (moved.length) {
+      const shown = moved.slice(0, 5).map((one) => short(plainLine(one), 60)).join(', ');
+      io.out.write(`Restored ${plural(moved.length, 'path')} that the app changed: ${shown}` +
+        `${moved.length > 5 ? ', ...' : ''}.\n`);
+    }
+  }
+
   // pagesOf takes the pictures of the pages that paths open.
   function pagesOf(io, paths, given) {
     const root = artifactFolder(io);
@@ -930,9 +1005,16 @@ module.exports = (lib) => {
     checks.typedKey(io, script, keyFix);
     browserOf(io);
     const dir = freshFolder(root, 'pages');
+    const top = git.top(Missing, io.cwd, io.env);
+    const before = changes(io, top, root, true);
     return cleaned(dir, () => {
       const capture = { kind: 'pages', dir, name: 'pages', widths: WIDTHS };
-      const ran = checks.runScript(io, root, { serve, script, capture, keyFix });
+      let ran;
+      try {
+        ran = checks.runScript(io, root, { serve, script, capture, keyFix });
+      } finally {
+        putBack(io, top, root, before);
+      }
       const run = ended(ran, serve, 'film pages');
       if (!run.ok) {
         fs.rmSync(dir, { recursive: true, force: true });
