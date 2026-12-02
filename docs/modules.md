@@ -4495,19 +4495,23 @@ The session runs no ledger step. In this order:
    `build-plan` lists in the `index.json` of the folder of `qory.start_artifacts`, as
    `lib/plan.cjs` of `running-a-software-workflow` reads it. It also reads
    `.reports/build-ledger.json` of the artifact folder, which `resume` writes from the
-   version of the ledger that counts. It reads only the rows whose `workflow` is
-   `implement-changes`: each `id` of those rows is one step, whatever the `kind` of its
-   rows, and a step is finished when the row of that id with the highest `pass` has the
-   `state` `done`. A row of another workflow, such as a failed `plan` row of
-   `plan-the-build`, never counts. A deliverable is built when its step `deliverable:<id>`
-   is finished. With no build plan, or one that is withdrawn, the session ends with a
+   version of the ledger that counts. A deliverable is built when the ledger row of
+   `deliverable:<id>` with the highest `pass` has the `state` `done`. The open step of the
+   build is the row with the latest `started_at`, of the rows whose `workflow` is
+   `implement-changes`, when the `state` of that row is `failed`; of two rows with the same
+   `started_at`, the session takes the later one in `steps`. An older failed row never
+   counts, because a session of `implement-changes` starts no step after one that fails,
+   and a row of another workflow, such as a failed `plan` row of `plan-the-build`, never
+   counts. With no build plan, or one that is withdrawn, the session ends with a
    `run_again` point whose fix is "Plan the build, so that a run pushes the build plan."
    While a deliverable is not built, it runs `qory run verdict changes-requested` with no
    point and ends with "<k> of <n> planned changes are not built: d-2, "<Change cell>".",
-   cut to 500 characters. While another step is unfinished, one whose id does not start
-   with `deliverable:`, it ends the same way with "<k> steps of the build did not finish:
-   fix:f1, fix:f2.", cut to 500 characters. When both cases apply, it ends with both lines,
-   the line of the deliverables first.
+   cut to 500 characters. While the build has an open step, it ends the same way with "The
+   build stopped at the step fix:f1, which did not finish. The next round of Build runs
+   that step again.", with the id of the step as the ledger has it. When the open step is
+   the step of a deliverable of the plan, the line of the deliverables reports it, and the
+   session writes no second line. When both cases apply, it ends with both lines, the line
+   of the deliverables first.
 3. In a run, it runs `checks.cjs lock --verify`, and ends the same way with the paths of
    the locked files that differ.
 4. It writes the paths of the change, from the header lines of the diff, to

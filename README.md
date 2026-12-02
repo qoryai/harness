@@ -441,7 +441,7 @@ thirty-two agents and the settings for a run of those workflows:
   the loop, `changes-requested` runs `implement-changes` again. qory runs the full suite
   on the pushed commit after the session before it, and writes `qory.review_session`. With
   no build plan, the session ends with a `run_again` point. While a planned change is not
-  built, another step of the build did not finish, or a locked file differs from the
+  built, the build stopped at a step that did not finish, or a locked file differs from the
   acceptance lock, it ends with `qory run verdict changes-requested`. Otherwise it starts
   each member of the group role `reviewers` that `checks.cjs panel` starts for the paths of
   the change, in turn: `code-reviewer`, `test-reviewer` and `acceptance-reviewer` for every
