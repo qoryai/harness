@@ -199,10 +199,10 @@ cause".
 
 After `changes-requested`, Qory Apiary returns the work item to Build, because the entry
 `capture-demos` of Verify has a return key to Build, and starts no `verify-a-ticket` on
-this commit. Build reads each point of the verdict in its next round, also for a failed
-scenario that no criterion rests on. After 2 returns from Verify, Qory Apiary passes the
-points to a member instead. A new run of `capture-demos` films the scenarios of the class
-`setup` again, also for the same commit.
+this commit. `implement-changes` reads each point of the verdict in its next round, also
+for a failed scenario that no criterion rests on. After 2 returns from Verify, Qory Apiary
+passes the points to a member instead. A new run of `capture-demos` films the scenarios of
+the class `setup` again, also for the same commit.
 
 ## An outside cause
 

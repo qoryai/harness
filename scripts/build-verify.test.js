@@ -1606,8 +1606,8 @@ test('Verify on a qory stub: on the fast track verify-a-ticket does not run, and
     { type: 'acceptance-criteria', required: true, unless: { track: 'fast-track' } }]);
   assert.deepEqual(verify.outputs.filter((one) => one.required),
     [{ type: 'verification', required: true, unless: { track: 'fast-track' } }]);
-  // On the fast track the entry with the return key is passed over before any verdict of it
-  // could return the work item.
+  // On the fast track verify-a-ticket is passed over before any verdict of it could return
+  // the work item. capture-demos has the same return key.
   const back = verify.sequence[1].return;
   const stage = verify;
   const stub = (push) => () => ({ verdict: 'passed', push });

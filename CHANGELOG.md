@@ -613,8 +613,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `setup`. A scenario of the evidence `pictures` is filmed with `film <scenario> --film` when a
   step shows a change over time. A setup fault is retried once, then records failed
   `demo-evidence` of the class `setup` for each scenario with no evidence and ends the session
-  with `changes-requested`: Verify reads that evidence, and the matrix row of a criterion that
-  rests on it shows the scenario, the step, the class and the finding. A cause outside the
+  with `changes-requested` and the points to fix, after which the work item returns to
+  Build. A cause outside the
   repository ends with `escalate`, and the script marks each cause with a last line "Kind:
   outside" or "Kind: setup": a variable that the workspace lacks, a missing browser or ffmpeg,
   an ffmpeg that does not finish and a full disk are outside, and a sign-in that fails with

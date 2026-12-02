@@ -1578,10 +1578,11 @@ test('film outside a run with an empty qory.start_artifacts reads the build plan
     ['scenario-1.mp4', 'scenario-1.vtt']);
 });
 
-// The skill of the workflow, with each run of spaces and line ends as one space.
+// The skill of the workflow.
 const WORKFLOW = fs.readFileSync(path.join(MODULES,
   'software-factory/skills/workflow-capture-demos/SKILL.md'), 'utf8');
-// section returns the text of the section of the skill under the heading name.
+// section returns the text of the section of the skill under the heading name, with each run
+// of spaces and line ends as one space.
 function section(name) {
   const part = WORKFLOW.split(/^## /m).find((one) => one.startsWith(`${name}\n`));
   assert.ok(part, name);
