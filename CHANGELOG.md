@@ -2311,19 +2311,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   nothing: no --inputs, so the run is on the standard track."), and `check pull-request`
   with no `--inputs` runs no proof, where it had the finding "Give --inputs the inputs.json
   that qory wrote for the run".
-- `.github/workflows/check.yml` builds qory at `4ffb0529`, in place of `3cd1ad7e`: its
-  verification file requires `failed_scenarios`, and it stops a run whose workflow at
-  `write-no-push` has a `review_group`. It writes `second/put-back.json` into the step
-  results before the review session of Verify, and before Verify's steps it fetches into
-  each checkout the history from each commit of `put_back.base` and from the lock's `commit`
-  to the head, at most 2000 commits deep. It pins the same Forager commit, so
-  `denied-variables.json` of `running-a-software-workflow` stays as it is.
-- `.github/workflows/check.yml` builds qory at `3cd1ad7e`, in place of `688b3fdd`: it
+- `.github/workflows/check.yml` builds qory at `4ffb0529`, in place of `688b3fdd`. It
   writes inputs.json with `qory.run_id` in the harness home of every run, a run that a
   person starts too, runs the steps of a workflow before its session, and its questions
-  schema lets an option propose a new entry of an output. Its Forager keeps
-  `NODE_USE_ENV_PROXY` from an agent, so `denied-variables.json` of
-  `running-a-software-workflow`, a copy of Forager's list, has it too.
+  schema lets an option propose a new entry of an output. Its verification file requires
+  `failed_scenarios`, and it stops a run whose workflow at `write-no-push` has a
+  `review_group`. It writes `second/put-back.json` into the step results before the review
+  session of Verify, and before Verify's steps it fetches into each checkout the history
+  from each commit of `put_back.base` and from the lock's `commit` to the head, at most
+  2000 commits deep. Its Forager keeps `NODE_USE_ENV_PROXY` from an agent, so
+  `denied-variables.json` of `running-a-software-workflow`, a copy of Forager's list, has
+  it too.
 - `.github/workflows/check.yml` builds qory at `688b3fdd`, in place of `05ef56eb`: its
   scope check gets `--inputs`.
 - `.github/workflows/check.yml` builds qory at `05ef56eb`, in place of `64e700db`.
