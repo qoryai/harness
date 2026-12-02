@@ -4504,8 +4504,8 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   finding its `replies` and `disputed` from `open-findings.json`, the line "Further
   repositories: yes" or "no" and, from the second attempt on, the red lines of the attempt
   before. After each start, it writes the paths that the step changed, from
-  `git diff --name-only <base>` and `git ls-files --others --exclude-standard`, to
-  `.notes/step-files.txt`, and runs `screens --inputs <input file> --files` with that file.
+  `git diff --name-only --no-renames <base>` and `git ls-files --others --exclude-standard`,
+  to `.notes/step-files.txt`, and runs `screens --inputs <input file> --files` with that file.
   Each line "needs a demo criterion for a screen change: <path>" is a screen file that no
   demo criterion covers. A path below a Files cell that ends in `/`, of the step's
   deliverable or, for a fix, of any deliverable, is inside the Files: the step goes on, and

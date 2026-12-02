@@ -1628,6 +1628,39 @@ test('a screen file inside the Files: the step goes on, and the end is the quest
     .includes('tests/view.tsx'), true);
 });
 
+test('the paths of a step list both paths of a move or of a deletion beside a copy', () => {
+  const w = work();
+  const page = 'export default function Page() { return null; }\n';
+  writeFile(w, 'app/old/page.tsx', page);
+  writeFile(w, 'app/gone/page.tsx', `${page}// gone\n`);
+  git(w.repo, w.env, 'add', '-A');
+  git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Add the pages');
+  // The run starts on that commit.
+  const data = JSON.parse(read(w.inputs));
+  data.qory.start_commits[0].commit = git(w.repo, w.env, 'rev-parse', 'HEAD');
+  fs.writeFileSync(w.inputs, JSON.stringify(data));
+  const call = session(w);
+  const screens = screensOf(w, call);
+  lockFirst(w, call);
+  assert.equal(call('resume').status, 0);
+  assert.equal(call('step', 'begin', 'deliverable:d-1', 'implement-changes', '--inputs',
+    w.inputs, ...stepFiles(w)).status, 0);
+  // A move with git mv, and a deletion with a new file of the same content, which git pairs
+  // as a rename.
+  fs.mkdirSync(path.join(w.repo, 'app/new'));
+  git(w.repo, w.env, 'mv', 'app/old/page.tsx', 'app/new/page.tsx');
+  git(w.repo, w.env, 'rm', '-q', 'app/gone/page.tsx');
+  writeFile(w, 'app/copy/page.tsx', `${page}// gone\n`);
+  git(w.repo, w.env, 'add', 'app/copy/page.tsx');
+  const { file, paths } = stepPaths(w);
+  assert.deepEqual([...paths].sort(), ['app/copy/page.tsx', 'app/gone/page.tsx',
+    'app/new/page.tsx', 'app/old/page.tsx']);
+  const found = screens(file);
+  assert.equal(found.status, 1, found.lines.join('\n'));
+  assert.deepEqual(found.lines.slice(0, 4).sort(), ['app/copy/page.tsx', 'app/gone/page.tsx',
+    'app/new/page.tsx', 'app/old/page.tsx'].map(screenLine));
+});
+
 // withBase sets qory.branch_base of the inputs of w to commit, as qory writes it, or removes
 // it for null.
 function withBase(w, commit) {
