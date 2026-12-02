@@ -116,11 +116,13 @@ List under "Files:" every file you changed, added or removed, or `- none`. List 
 which ends with the line `# End`. Only `blocked` has one "Blocked:" line, in one of these
 two forms, and a blocked report needs no other line. The last line is one word.
 
-Only a fix of a finding has "Reply:", and a fix that a member's feedback asks for, the step
-`fix:p<N>`, has none. It is one line that qory posts to the finding as your reply:
+Only a fix of a finding has "Reply:", one line that qory posts to the finding as your reply:
 `Reply: fixed: <what changed>` when you changed the code for it, or
 `Reply: disputed: <why the finding is not true>` when you changed no file for it. The
 reviewer of the next round checks the reply against the code. A finding that you get may
 have earlier replies and `disputed`: when a reviewer repeated a finding that a reply
 disputed, the reviewer did not accept the reason, so fix the finding or dispute it with a
-new reason.
+new reason. A fix of a point of feedback, a step `fix:p<N>`, has the line
+`Reply: fixed: <what changed>` too: the build report shows it to the person who asked for
+the change. A person's point has no dispute: when you cannot build it in the paths of the
+build plan, report the "Blocked:" line of a change to the build plan.

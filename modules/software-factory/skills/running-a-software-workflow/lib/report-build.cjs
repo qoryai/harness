@@ -4,8 +4,8 @@
 // build ledger, .reports/build-ledger.json of the artifact folder, the check records of
 // .reports/runs/, the newest acceptance lock, which records that each check failed on the
 // start commit, open-findings.json beside the inputs.json of the session, with the open
-// findings of every stage, and the previous version of build-report.md for the rounds before
-// the latest.
+// findings of every stage, the newest feedback and questions, for the replies to the points of
+// feedback, and the previous version of build-report.md for the rounds before the latest.
 //
 // shortcut: no verb records the full suite, so the full-suite line is `unknown`; replace it
 // when a verb writes it.
@@ -233,8 +233,45 @@ module.exports = (lib) => {
       ledger, head, records: readRecords(context.root),
       checks: locked && Array.isArray(locked.checks) ? locked.checks.filter(isObject) : [],
       round: readRound(inputs, kinds), previous: previous ? previous.text : null,
-      machine: context.machine,
+      machine: context.machine, points: pointRows(context, ledger.steps),
     };
+  }
+
+  // The word of a criterion change that ended, by its output.
+  const CHANGED = { 'acceptance-criteria': 'criterion changed',
+    'demo-scenarios': 'scenario changed' };
+
+  // pointRows returns the rows of ## Replies for the points of the newest feedback, in its
+  // order, each { id, word, text }, with the id `p1, "<words>"`. A fix is fixed, with the reply
+  // of its newest done row fix:<id>, else not built. A criterion change is criterion changed
+  // or scenario changed when it ended, as changeEnded of lib/amended.cjs reads it, else not
+  // changed. A question is answered when the newest questions have its question answered or
+  // decided, else not answered. Each row but fixed has the reply that the reply writer wrote
+  // for the point, else its change.
+  function pointRows(context, steps) {
+    const data = lib.storedFeedback(context);
+    if (!data.points.length) return [];
+    const newest = context.newest('questions', 'questions.json');
+    const questions = newest ? parseJson(newest.text, `questions version ${newest.number}`,
+      'questions').questions.filter(isObject) : [];
+    return data.points.filter(isObject).map((point) => {
+      const id = `${point.id}, "${lib.wordsOf(String(point.quote || ''))}"`;
+      const text = [point.reply, point.change].find((one) => typeof one === 'string' && one) ||
+        '';
+      if (point.sort === 'fix') {
+        const done = steps.filter((row) => row.id === `fix:${point.id}` && row.state === 'done' &&
+          row.reply).at(-1);
+        return done ? { id, word: 'fixed', text: done.reply.reason }
+          : { id, word: 'not built', text };
+      }
+      if (point.sort === 'criterion-change') {
+        const ended = lib.changeEnded(context, point) && CHANGED[point.output];
+        return { id, word: ended || 'not changed', text };
+      }
+      const question = questions.find((one) => one.id === point.question);
+      const answered = Boolean(question) && ['answered', 'decided'].includes(question.state);
+      return { id, word: answered ? 'answered' : 'not answered', text };
+    });
   }
 
   // refused reports whether the check of the type build-report refuses text, a line of
@@ -300,10 +337,12 @@ module.exports = (lib) => {
       : ['None.']]);
     out.push(['Review rounds', [
       ...(rounds.length ? rounds.flatMap((one) => [one.text, '']) : ['None.', '']), CLOSING]]);
-    // A done row of a fix of a finding has the builder's reply, which qory posts.
-    out.push(['Replies', repliesText(rows.filter((row) => row.state === 'done' && row.reply)
-      .map((row) => ({ id: row.id.replace(/^fix:/, ''), word: row.reply.kind,
-        text: row.reply.reason })), data.machine)]);
+    // A done row of a fix of a finding has the builder's reply, which qory posts. The points of
+    // feedback follow, each with the word of its end.
+    out.push(['Replies', repliesText([...rows.filter((row) => row.state === 'done' && row.reply &&
+      /^fix:f/.test(row.id)).map((row) => ({ id: row.id.replace(/^fix:/, ''),
+      word: row.reply.kind, text: row.reply.reason })), ...(data.points || [])],
+    data.machine)]);
     out.push(['Checks', [
       ...(checks.length ? [...table(['Check', 'Start', 'Head'], checks.map((check) => [
         `${check.criterion}: ${check.path}`, check.failed_with > 0 ? 'red' : 'unknown',

@@ -3670,9 +3670,14 @@ call that exits 0. The guard of `.reports/*.json` denies an agent a write to eit
   `Reply: disputed: <why>`, also as `**Reply:**`, with a reason. Without it, `done` exits 1
   with "Add one line Reply: fixed: <what changed> or Reply: disputed: <why> to the report of
   <id>." and the cause: "The report has no line Reply:.", "The line Reply: has no reason."
-  or "The report has <n> lines Reply:.". `done` also sets the head as `commit`, and on a
-  step `fix:f<n>` the reply as `reply: {kind, reason}`, with the reason in plain text and
-  cut at 2,000 characters, which qory posts to the finding after the session; a `failed`
+  or "The report has <n> lines Reply:.". The report of a step `fix:p<n>`, the fix of a point
+  of a member's feedback, needs one line `Reply: fixed: <what changed>`: without it, the
+  first line is "Add one line Reply: fixed: <what changed> to the report of <id>.", and with
+  `Reply: disputed:` it is "Write Reply: fixed: <reason> in the report of <id>." with the
+  cause "A person's point has no dispute.". `done` also sets the head as `commit`, and on a
+  step `fix:f<n>` or `fix:p<n>` the reply as `reply: {kind, reason}`, with the reason in plain
+  text and cut at 2,000 characters. qory posts the reply of `fix:f<n>` to the finding after
+  the session, and the build report lists both under `## Replies`; a `failed`
   row gets no `commit` and no `reply`. `step end failed` always records the row: a report
   that is too long or cannot be read is left out, with a line that says why, and the verb
   exits 0.
@@ -4390,7 +4395,7 @@ with `#2` or `#3` for a correction; then each fix that a member's feedback asks 
 "Fix first: p<N>: <change>" that `checks.cjs feedback points` prints: each `fix` point of
 the newest `feedback` with no done row `fix:p<N>` in the newest `build-ledger`. The file
 of such a step for `step begin` is the stored `feedback.json`, the developer gets the line,
-and its report needs no line `Reply:`. The findings are
+and its report needs one line `Reply: fixed:`, which the build report lists. The findings are
 those that `findings open` prints from `open-findings.json` in the inputs folder, which qory
 writes read-only with each open finding of the work item, of every stage, and the replies
 to each: the `blocking` ones first, then, after Verify returned the work item, the findings
@@ -4460,7 +4465,10 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   file and line of the cause. The report of a fix of a finding has one line
   `Reply: fixed: <what changed>`, when the writer changed the code for it, or
   `Reply: disputed: <why the finding is not true>`, when it changed no file for it, and
-  `step end done` records the reply. Each report ends with `Left out: none`, or with the
+  `step end done` records the reply. The report of a fix of a point of feedback has one line
+  `Reply: fixed: <what changed>`, because a person's point has no dispute: a writer that
+  cannot build the point in the paths of the build plan reports the "Blocked:" line of the
+  stop on the build plan. Each report ends with `Left out: none`, or with the
   line `Left out:`, one line `- <item>: <risk>` per item left out and per `shortcut:`
   comment, and the line `# End`, so that `step end done` reads the list up to that line.
 - **The stop on the build plan.** A writer that cannot build the step as the build plan
@@ -5533,10 +5541,19 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     The section ends with the line "The result of the last round is in the review in Qory
     Apiary, not in this report.";
   - `## Replies`: one line `- <id>, <kind>: <reason>`, such as `- f3, fixed: <reason>`,
-    for each `done` row of the ledger with a `reply`, in the order of the ledger, with the
-    reason in plain text and cut at 500 characters, or `None.` with no such row. A line
-    that `check build-report` fails, such as one with a path of the machine, gets the text
-    `a reply that the report cannot contain; see the row's reply in the ledger`;
+    for each `done` row `fix:f<n>` of the ledger with a `reply`, in the order of the
+    ledger, then one line `- p<N>, "<words>", <word>: <text>` for each point of the newest
+    `feedback`, in its order, such as `- p1, "Add a header row", fixed: <text>`. `<words>`
+    are the words of the point's quote that the texts of a run quote. `<word>` is the end
+    of the point: `fixed` for a `fix` with a done row `fix:p<N>` with a reply, whose reason
+    is `<text>`, else `not built`; `criterion changed` or `scenario changed` for a
+    `criterion-change` that a version of its output ended, else `not changed`; `answered`
+    for a `question` whose question in the newest `questions` is answered or decided, else
+    `not answered`. `<text>` of each other line is the point's `reply`, else its `change`.
+    Each text is in plain text and cut at 500 characters, or the section is `None.` with no
+    line. A line that `check build-report` fails, such as one with a path of the machine,
+    gets the text `a reply that the report cannot contain; see the row's reply in the
+    ledger`;
   - `## Checks`: one row for each check of the newest acceptance lock, with its result,
     `green`, `red` or `unknown`: Start is `red`, because the lock records that the check
     failed on the start commit, and Head is the result in the newest record of `run locked`

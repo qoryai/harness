@@ -1369,6 +1369,11 @@ test('the session passes the replies of a finding and counts the fixed and dispu
     const text = oneLine(fs.readFileSync(agent, 'utf8'));
     contains(text, 'Reply: <fixed or disputed>: <what changed, or why the finding is not true>');
     contains(text, 'Only a fix of a finding has "Reply:"');
+    // A fix of a point of feedback has the reply fixed, which the build report lists.
+    contains(text, 'A fix of a point of feedback, a step `fix:p<N>`, has the line ' +
+      '`Reply: fixed: <what changed>` too: the build report shows it to the person who asked ' +
+      'for the change. A person\'s point has no dispute');
+    assert.doesNotMatch(text, /`fix:p<N>`, has none/);
   }
 });
 

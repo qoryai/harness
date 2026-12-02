@@ -17,9 +17,20 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `implement-changes` builds each point of the feedback that `triage-review` sorts as a fix.
   After the demo scripts and before the open findings, the session runs `checks.cjs feedback
   points` and runs one step `fix:p<N>` for each line "Fix first: p<N>: <change>". The file
-  of the step is the stored `feedback.json`, the developer gets the line, and the report
-  needs no line `Reply:`. `scope` and `freeze` take `fix:p<N>` as they take `fix:f<N>`. When
+  of the step is the stored `feedback.json`, and the developer gets the line. `scope` and
+  `freeze` take `fix:p<N>` as they take `fix:f<N>`. When
   the session built such a fix, its last line ends with ", <p> fixes from feedback built."
+- The report of a step `fix:p<N>` needs one line `Reply: fixed: <what changed>`, which
+  `step end done` records as the reply of the row. Without it, `done` exits 1 with "Add one
+  line Reply: fixed: <what changed> to the report of fix:p<N>.", and with
+  `Reply: disputed:` with "Write Reply: fixed: <reason> in the report of fix:p<N>." and "A
+  person's point has no dispute.". qory posts no such reply: `## Replies` of the build
+  report lists each point of the newest `feedback` after the replies to findings, as
+  `- p<N>, "<words>", <word>: <text>`. `<word>` is `fixed`, with the reply of the done row,
+  or `not built` for a fix; `criterion changed`, `scenario changed` or `not changed` for a
+  criterion change; `answered` or `not answered` for a question. `<text>` of the other words
+  is the point's `reply`, else its `change`. The line of a wrong step id of `step` lists
+  `fix:p1` too.
 - `surface-rules.json` of a module can list under `screens` the surfaces that are screens,
   the parts of the product that people see, such as `browser-screens`. A surface is a
   screen when the file of any module lists it. See "Surface rules" in `docs/modules.md`.
