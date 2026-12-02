@@ -915,18 +915,23 @@ test('matrix: a second run whose base differs from the start of the run is not v
   assert.equal(matrix(old).status, 0);
   assert.equal(reasonOf4(old), 'The record of run locked --second-run was written before the ' +
     'second run stored its base commits, so it shows nothing.');
-  // A further repository: its base is its single entry of qory.start_commits in the home.
+  // A further repository: its base is its commit in put_back.base of the lock, from which
+  // qory puts the files back. Its entry of qory.start_commits, the head in Verify, counts
+  // for nothing.
+  // Catches: the base computed from qory.start_commits, which verifies no record of Verify.
   const further = '.qory/repositories/example-org/web';
-  const lock = { checks: [{ criterion: 'ac-4', path: 'tests/ac-4.test.js', sha256: LOCKED_SHA,
+  const checks = [{ criterion: 'ac-4', path: 'tests/ac-4.test.js', sha256: LOCKED_SHA,
     command: 'node t.js', failed_with: 1 }, { criterion: 'ac-4', repository: 'example-org/web',
-    path: 'tests/web.test.js', sha256: LOCKED_SHA, command: 'node t.js', failed_with: 1 }] };
-  const withWeb = (base, startOf) => {
+    path: 'tests/web.test.js', sha256: LOCKED_SHA, command: 'node t.js', failed_with: 1 }];
+  const withWeb = (base, lockBase) => {
+    const lock = { checks, step_manifest: { put_back: { base: [{ commit: 'a'.repeat(40) },
+      ...(lockBase ? [{ repository: 'example-org/web', commit: lockBase }] : [])] } } };
     const wk = work({ ...green, lock });
     fs.mkdirSync(path.join(wk.dir, further), { recursive: true });
     const { commit } = wk;
     write(path.join(wk.home, 'inputs.json'), { qory: { run_id: 'run_1', harness_extensions: {},
       start_commits: [{ path: wk.dir, commit }, { path: path.join(wk.dir, further),
-        commit: startOf }], start_artifacts: '', step_results: wk.steps } });
+        commit: 'c'.repeat(40) }], start_artifacts: '', step_results: wk.steps } });
     // The record of the second run, the newest, read base for the further repository.
     const runs = path.join(wk.store, '.reports', 'runs');
     const name = fs.readdirSync(runs).sort().pop();
@@ -941,6 +946,10 @@ test('matrix: a second run whose base differs from the start of the run is not v
   const moved = withWeb(OTHER, 'b'.repeat(40));
   assert.equal(matrix(moved).status, 0);
   assert.equal(reasonOf4(moved), OTHER_BASE);
+  // A lock with no base of the further repository verifies no record.
+  const none = withWeb(OTHER, null);
+  assert.equal(matrix(none).status, 0);
+  assert.equal(reasonOf4(none), OTHER_BASE);
   // No inputs.json in the harness home is no run, so matrix checks no record.
   const homeless = work({ ...green, home: false });
   assert.equal(matrix(homeless).status, 3);

@@ -20,12 +20,12 @@ the top folder of a repository makes the top folder a check folder, shown as `.`
 above is each folder between a check folder and the top folder, and the top folder. Before
 the session, qory runs each locked check again with the unlisted files of its check folders
 as on their base commit: the lock's `commit` in the run's repository, and the commit of
-`put_back.base` of the step manifest in a further repository. A file that a Files cell names stays as the change has it: a cell
-of the `build-plan` version that `build_plan` of the lock records, not of a newer plan.
-`run locked --second-run` judges those results, and a check whose result differs between
-the two runs is a finding that reaches Build through the matrix. The second run does not
-cover a folder above, a file that the build plan names, or a skip mark. This review reads
-those.
+`put_back.base` of the step manifest in a further repository. A file that a Files cell names
+stays as the change has it: a cell of the `build-plan` version that `build_plan` of the lock
+records, not of a newer plan. `run locked --second-run` judges those results, and a check
+whose result differs between the two runs is a finding that reaches Build through the
+matrix. The second run does not cover a folder above, a file that the build plan names, or a
+skip mark. This review reads those.
 
 ## What the review reads
 
