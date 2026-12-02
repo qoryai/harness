@@ -59,11 +59,12 @@
 //                         takes pictures of the pages that the paths open, for the two screen
 //                         reviewers and for the build report of the fast track:
 //                         pages-<N>-<width>.png in <folder>/.film/pages/ for the Nth path, at
-//                         the widths PAGE_WIDTHS of lib/capture.cjs, and pages.json, the list
-//                         { paths } that report-build --fast reads. The setup of the first
+//                         the widths PAGE_WIDTHS of lib/capture.cjs. The setup of the first
 //                         demo script that counts is the sign-in, if there is one. On the fast
 //                         track, which has no build plan, the serve row and the line "App
-//                         address: <url>" come from ## Commands of the approved proposal.
+//                         address: <url>" come from ## Commands of the approved proposal, and
+//                         the call also writes pages.json, the list { paths } that
+//                         report-build --fast reads.
 //
 // A call takes one scenario, and ends within CALL_MS of lib/budget.cjs, 585 s: the runner ends
 // within RUN_BUDGET_MS, 535 s, 15 s more at the latest, and the encode takes ENCODE_MS, 35 s.
@@ -232,8 +233,8 @@ module.exports = (lib) => {
     return fast === undefined ? checks.serveOf(io, given) : fast;
   }
 
-  // fastServe returns { command, url, cwd } of the serve row and the line "App address:" of
-  // ## Commands of the approved proposal on the fast track, which has no build plan, or
+  // fastServe returns { command, url, cwd, fast } of the serve row and the line "App address:"
+  // of ## Commands of the approved proposal on the fast track, which has no build plan, or
   // undefined on the standard track. It reads only a pinned folder, as readPlan finds the fast
   // track there, and throws Missing for a proposal with no serve command or no valid address.
   function fastServe(io, given) {
@@ -262,7 +263,8 @@ module.exports = (lib) => {
         'get it approved.\nThe approved proposal has a serve command, and no http or https ' +
         'address of the app.');
     }
-    return { command: row.command, url: found.url, cwd: git.top(Missing, io.cwd, io.env) };
+    return { command: row.command, url: found.url, cwd: git.top(Missing, io.cwd, io.env),
+      fast: true };
   }
 
   // freshFolder returns the new folder .film/<name> of root. A link in place of .film is
@@ -936,8 +938,9 @@ module.exports = (lib) => {
         fs.rmSync(dir, { recursive: true, force: true });
         return failure(io, run, 'pictures of pages', 'film pages');
       }
-      // report-build --fast lists the pages of this file whose pictures exist.
-      writeJson(path.join(dir, PAGES_FILE), { paths });
+      // On the fast track, report-build --fast lists the pages of this file whose pictures
+      // exist.
+      if (serve.fast) writeJson(path.join(dir, PAGES_FILE), { paths });
       io.print([], `Took ${plural(run.capture.files.length, 'picture')} of ` +
         `${plural(paths.length, 'page')} in ${path.join(FOLDER, 'pages')}/ at ` +
         `${WIDTHS.join(', ')} px: pages-<N>-<width>.png is the Nth path.`);

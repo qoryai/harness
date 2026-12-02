@@ -4787,10 +4787,12 @@ verdict, because the review session judges the round. In this order:
 5. It writes the paths that the step changed since the `base` of its ledger row, from
    `git diff --name-only` and `git ls-files --others --exclude-standard`, and runs
    `screens --files` on them. The fast track has no build plan, so `screens` exits 1 with a
-   line for each screen file. With a screen file and a line `Pages:` with address paths in
-   the report, the session runs `film pages` for them, which reads the `serve` row and the
-   App address of the approved proposal, and pushes the pictures with `<qory> artifact push
-   screenshot --name pages <folder>/.film/pages/pages-*.png`. When the third push fails, it
+   line for each screen file. With exit 0, `screens` found no screen file, or no module has
+   rules that find screens, and the session takes no picture. With a screen file and a line
+   `Pages:` with address paths in the report, the session runs `film pages` for them, which
+   reads the `serve` row and the App address of the approved proposal, and pushes the
+   pictures with `<qory> artifact push screenshot --name pages
+   <folder>/.film/pages/pages-*.png`. When the third push fails, it
    removes `.film/pages/`. A change with no screen file takes no picture. No exit of
    `screens`, `film pages` or the push ends the run or fails the step: a change that shows
    on a screen does not stop the fast track. For each picture that is not taken, the
@@ -5333,10 +5335,10 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   - `film pages <path>...` takes pictures of the pages that the paths open, for the two
     screen reviewers and for the build report of the fast track:
     `.film/pages/pages-<N>-<width>.png` for the Nth path at 360, 768 and 1280 px, each taken
-    after the page loads, and `.film/pages/pages.json` with the list `paths`, which
-    `report-build --fast` reads. On the fast track, which has no build plan, it reads the
-    `serve` row and the line `App address: <url>` of `## Commands` of the approved proposal
-    in `qory.start_artifacts`. There it exits 3 with "Add a serve row with a command to
+    after the page loads. On the fast track, which has no build plan, it reads the `serve`
+    row and the line `App address: <url>` of `## Commands` of the approved proposal in
+    `qory.start_artifacts`, and also writes `.film/pages/pages.json` with the list `paths`,
+    which `report-build --fast` reads. There it exits 3 with "Add a serve row with a command to
     ## Commands of the proposal, then get it approved." when the proposal has no `serve`
     command, and with "Add the line "App address: <url>" to ## Commands of the proposal,
     then get it approved." when it has no http or https address. A path starts with `/` and is a page under the

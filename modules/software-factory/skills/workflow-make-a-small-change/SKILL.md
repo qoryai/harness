@@ -120,8 +120,10 @@ screen. A picture that cannot be taken ends nothing.
    `<folder>/.reports/build-ledger.json`, the commit on which the step started. Run
    `<skill folder>/checks.cjs screens --inputs <inputs> --files
    <folder>/.notes/step-files.txt`.
-   - With 0, the change has no screen file: take no picture, and skip the rest of this
-     section.
+   - With 0, `screens` found no screen file: the change has none, no module has rules that
+     find screens, or no rule matches a changed path. Take no picture, write "The run took
+     no picture of the changed pages: " and the last line of `screens` in your output, and
+     skip the rest of this section.
    - With 1, each line that starts with `needs a demo criterion for a screen change: ` has a
      screen file. The fast track has no build plan, so `screens` lists each screen file so.
      Go on with step 2.

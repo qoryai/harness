@@ -272,15 +272,18 @@ test('a change that shows on a screen never stops the run, and the session takes
   // plan, so each screen file has its line.
   inOrder(text, '`git -c core.quotePath=false diff --name-only <base>`',
     'Run `<skill folder>/checks.cjs screens --inputs <inputs> --files ' +
-    '<folder>/.notes/step-files.txt`.', 'With 0, the change has no screen file: take no picture',
+    '<folder>/.notes/step-files.txt`.', 'With 0, `screens` found no screen file: the change ' +
+    'has none, no module has rules that find screens, or no rule matches a changed path. Take ' +
+    'no picture,',
     'With 1, each line that starts with `needs a demo criterion for a screen change: ` has a ' +
     'screen file.', 'With `Pages: none` in the report of the developer',
     'Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>`',
     '<qory> artifact push screenshot --name pages <folder>/.film/pages/pages-*.png',
     'remove the folder `<folder>/.film/pages/`, so that the build report lists no picture');
   // Each picture that is not taken has its reason in the output of the session.
-  for (const line of ['"The run took no picture of the changed pages: " and the first line of ' +
-    '`screens` in your output', '"The run took no picture of the changed pages: the developer ' +
+  for (const line of ['"The run took no picture of the changed pages: " and the last line of ' +
+    '`screens` in your output', '"The run took no picture of the changed pages: " and the ' +
+    'first line of `screens` in your output', '"The run took no picture of the changed pages: the developer ' +
     'listed none."', '"The run took no picture of the changed pages: " and the first line of ' +
     '`film pages` in your output', '"The run took pictures of the changed pages and could not ' +
     'push them: "']) {
@@ -1381,6 +1384,9 @@ test('a fast-track change with a screen file: the session takes pictures of its 
     'Check the pictures of the changed page /orders at 360, 768 and 1280 pixels wide.\n' +
     'Check the pictures of the changed page /settings at 360, 768 and 1280 pixels wide.\n\n' +
     '## Not run\n'), text);
+  // The end check passes with the pictures in the artifact folder.
+  const ready = call('end', w.artifacts, '--inputs', withOutput(w));
+  assert.equal(ready.status, 0, ready.out + ready.err);
 });
 
 test('a fast-track change with no screen file takes no pictures', () => {
