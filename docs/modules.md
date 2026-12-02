@@ -4445,9 +4445,11 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   plan, a new repository folder or a changed submodule, the scope check of qory's push stops
   the push, qory pushes no commit, and the run ends `push_scope_refused`. The session then
   does "The submission", writes no `points.json`, runs no verdict command, starts no later
-  step, and ends with that line. `review-changes` runs next and ends with changes
-  requested, with no finding on the open step, and the limit of 3 rounds of Qory Apiary
-  passes it to a member. `step end`
+  step, and ends with that line. `review-changes` runs next, reads the step at
+  which the build stopped, and ends with changes requested and the line "The build stopped
+  at the step <id>, which did not finish.", or, for the step of a planned change, the line
+  of the planned changes that are not built. It writes no finding on that step, and the
+  limit of 3 rounds of Qory Apiary passes it to a member. `step end`
   takes at most 3 `--attempt`, so a step has no fourth attempt.
 - **The writers.** `software-developer` and `software-debugger` change only the paths that
   the build plan lists for the deliverable, run only `checks.cjs run` and the read forms of
@@ -4522,11 +4524,22 @@ The session runs no ledger step. In this order:
    `lib/plan.cjs` of `running-a-software-workflow` reads it. It also reads
    `.reports/build-ledger.json` of the artifact folder, which `resume` writes from the
    version of the ledger that counts. A deliverable is built when the ledger row of
-   `deliverable:<id>` with the highest `pass` has the `state` `done`. With no build plan, or
-   one that is withdrawn, the session ends with a `run_again` point whose fix is "Plan the
-   build, so that a run pushes the build plan." While a deliverable is not built, it runs
-   `qory run verdict changes-requested` with no point and ends with "<k> of <n> planned
-   changes are not built: d-2, "<Change cell>".", cut to 500 characters.
+   `deliverable:<id>` with the highest `pass` has the `state` `done`. The open step of the
+   build is the row with the latest `started_at`, of the rows whose `workflow` is
+   `implement-changes`, when the `state` of that row is `failed`; of two rows with the same
+   `started_at`, the session takes the later one in `steps`. An older failed row never
+   counts, because a session of `implement-changes` starts no step after one that fails,
+   and a row of another workflow, such as a failed `plan` row of `plan-the-build`, never
+   counts. With no build plan, or one that is withdrawn, the session ends with a
+   `run_again` point whose fix is "Plan the build, so that a run pushes the build plan."
+   While a deliverable is not built, it runs `qory run verdict changes-requested` with no
+   point and ends with "<k> of <n> planned changes are not built: d-2, "<Change cell>".",
+   cut to 500 characters. While the build has an open step, it ends the same way with "The
+   build stopped at the step fix:f1, which did not finish.", with the id of the step as
+   the ledger has it. When the open step is
+   the step of a deliverable of the plan, the line of the deliverables reports it, and the
+   session writes no second line. When both cases apply, it ends with both lines, the line
+   of the deliverables first.
 3. In a run, it runs `checks.cjs lock --verify`, and ends the same way with the paths of
    the locked files that differ.
 4. It writes the paths of the change, from the header lines of the diff, to

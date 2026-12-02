@@ -254,8 +254,11 @@ the end check stops each end, and its third stop ends the run with the end check
 
 Then do "The submission". When a case of "The submission" ends the run, end as that case
 lists. Otherwise write no `points.json`, run no verdict command, and do no later step.
-`review-changes` runs next and ends with changes requested, with no finding on the open
-step, and the limit of 3 rounds of Qory Apiary passes it to a member.
+`review-changes` runs next, reads the step at which the build stopped, and ends with
+changes requested and the line "The build stopped at the step <id>, which did not finish.",
+or, for the step of a planned change, the line of the planned changes that are not built.
+It writes no finding on that step, and the limit of 3 rounds of Qory Apiary passes it to a
+member.
 
 End with "The run stopped, because the checks still fail after 3 changes to <the step>."
 
