@@ -41,7 +41,7 @@
       }
     },
     "check_commands": {
-      "description": "For a kind of check that two modules offer commands for, the name of the module whose command counts, such as {\"targeted\": \"vitest\"}.",
+      "description": "For a kind of check that two modules offer commands for, the name of the module whose command counts, such as {\"targeted\": \"vitest\"}. targeted needs it only when a tracked file matches the tests of two modules.",
       "type": "object",
       "additionalProperties": false,
       "properties": {

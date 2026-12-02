@@ -367,12 +367,12 @@ Reason: only the words that a person reads change.
 
 ## Commands
 
-| Kind | Command | Result file | Source |
-|---|---|---|---|
-| lint | \`node tool/lint.cjs\` | none | repository: \`package.json:12\` |
-| build | ${build ? '\`node tool/build.cjs\` | none | repository: \`package.json:13\`'
-    : 'none | none | The repository has no build.'} |
-| full | \`node tool/runner.cjs\` | \`out/junit.xml\` | repository: \`package.json:14\` |
+| Kind | Command | Test files | Result file | Result format | Source |
+|---|---|---|---|---|---|
+| lint | \`node tool/lint.cjs\` | none | none | none | repository: \`package.json:12\` |
+| build | ${build ? '\`node tool/build.cjs\` | none | none | none | repository: \`package.json:13\`'
+    : 'none | none | none | none | The repository has no build.'} |
+| full | \`node tool/runner.cjs\` | none | \`out/junit.xml\` | junit | repository: \`package.json:14\` |
 `;
 
 // The lint tool of the checkout: it fails while a file of src/ or locales/ has the word FIXME.

@@ -456,14 +456,13 @@ The order list gets an export, in two changes.
 
 ## Commands
 
-| Kind | Command | Result file | Source |
-|---|---|---|---|
-| targeted | \`node check-runner.cjs\` | \`reports/junit.xml\` | repository: \`check-runner.cjs\` |
-| lint | none | none | The repository has no linter. |
-| types | none | none | The repository has no type check. |
-| build | none | none | The repository has no build. |
-| full | \`node check-runner.cjs\` | \`reports/junit.xml\` | found: \`check-runner.cjs:1\` |
-| locked | \`node check-runner.cjs\` | \`reports/junit.xml\` | found: \`check-runner.cjs:1\` |
+| Kind | Command | Test files | Result file | Result format | Source |
+|---|---|---|---|---|---|
+| targeted | \`node check-runner.cjs\` | \`**\` | \`reports/junit.xml\` | junit | repository: \`check-runner.cjs\` |
+| lint | none | none | none | none | The repository has no linter. |
+| types | none | none | none | none | The repository has no type check. |
+| build | none | none | none | none | The repository has no build. |
+| full | \`node check-runner.cjs\` | none | \`reports/junit.xml\` | junit | found: \`check-runner.cjs:1\` |
 `;
 
 // The newest demo scenarios remove scenario-2, whose demo script stays listed.

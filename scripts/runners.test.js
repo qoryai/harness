@@ -111,15 +111,19 @@ else if (mode !== 'nowrite') {
 `;
 
 const PLAN = (commands = {}) => {
-  const row = (kind, command, result = 'none', source = 'repository: `package.json`') =>
-    `| ${kind} | ${command} | ${result} | ${source} |`;
+  // row returns a row of the table: a targeted row with a command has the Test files `**`,
+  // and a row with a Result file has the Result format junit.
+  const row = (kind, command, result = 'none', source = 'repository: `package.json`') => {
+    const tests = kind === 'targeted' && command !== 'none' ? '`**`' : 'none';
+    const format = result === 'none' ? 'none' : 'junit';
+    return `| ${kind} | ${command} | ${tests} | ${result} | ${format} | ${source} |`;
+  };
   const kinds = {
     targeted: row('targeted', '`node tool/runner.js`', '`out/junit.xml`'),
     lint: row('lint', '`node tool/lint.js`'),
     types: row('types', 'none', 'none', 'The repository has no types.'),
     build: row('build', 'none', 'none', 'The repository has no build.'),
     full: row('full', '`node tool/runner.js`', '`out/junit.xml`'),
-    locked: row('locked', '`node tool/runner.js`', '`out/junit.xml`'),
     ...commands,
   };
   return [
@@ -127,7 +131,9 @@ const PLAN = (commands = {}) => {
     '| Id | Change | Criteria | Files | Check |', '|---|---|---|---|---|',
     '| d-1 | Add the sum. | ac-1 | `src/a.js`, `lib/` | `tests/a.test.js` |',
     '| d-2 | Change the settings. | ac-2 | `qory.yaml`, `hooks/` | `tests/a.test.js` |', '',
-    '## Commands', '', '| Kind | Command | Result file | Source |', '|---|---|---|---|',
+    '## Commands', '',
+    '| Kind | Command | Test files | Result file | Result format | Source |',
+    '|---|---|---|---|---|---|',
     ...Object.values(kinds).filter(Boolean), '',
   ].join('\n');
 };
@@ -280,6 +286,260 @@ test('run targeted: a run with zero tests is red', () => {
   assert.equal(lastRecord(dir).state, 'red');
 });
 
+// ARGS is a test tool of a targeted row: `node tool/args.js <name> <argument>...` adds its
+// arguments as one line to calls-<name>.log, and writes one test per argument that is no
+// option to out/<name>.xml, or one test with no such argument. The test of a .js file fails
+// when the file throws, and the test of the argument in FAKE_FLAKY fails in the first call of
+// <name>.
+const ARGS = `
+const fs = require('fs');
+const path = require('path');
+const [name, ...args] = process.argv.slice(2);
+const log = 'calls-' + name + '.log';
+const first = !fs.existsSync(log);
+fs.appendFileSync(log, JSON.stringify(args) + '\\n');
+const named = args.filter((one) => !one.startsWith('--'));
+const cases = (named.length ? named : ['all']).map((one) => {
+  let failed = first && one === process.env.FAKE_FLAKY;
+  if (one.endsWith('.js')) {
+    try { require(path.resolve(one)); } catch { failed = true; }
+  }
+  return '<testcase name="' + one + '" file="' + one + '">' + (failed ? '<failure message="x"/>' : '') + '</testcase>';
+});
+fs.mkdirSync('out', { recursive: true });
+fs.writeFileSync('out/' + name + '.xml', '<testsuites><testsuite name="t">' + cases.join('') + '</testsuite></testsuites>');
+process.exitCode = cases.some((one) => one.includes('<failure')) ? 1 : 0;
+`;
+
+// targetedRow returns a targeted row of the Commands table that runs ARGS as name.
+const targetedRow = (name, tests, command = `node tool/args.js ${name}`, format = 'junit') =>
+  `| targeted | \`${command}\` | \`${tests}\` | \`out/${name}.xml\` | ${format} | found: \`package.json:7\` |`;
+
+// tools makes a checkout whose plan has the targeted rows of rows, with ARGS and the files
+// of files in its one commit, and returns its folder.
+function tools(rows, files = {}) {
+  const dir = checkout(PLAN({ targeted: rows.join('\n') }));
+  const all = { 'tool/args.js': ARGS, 'tests/b.test.js': '\n', 'e2e/a.spec.js': '\n',
+    'e2e/b.spec.js': '\n', ...files };
+  for (const [file, text] of Object.entries(all)) write(dir, file, text);
+  sh(dir, 'add', '-A');
+  sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'tools');
+  return dir;
+}
+
+// calls returns the arguments of each call of the tool name in dir, oldest first.
+const calls = (dir, name) => (fs.existsSync(path.join(dir, `calls-${name}.log`))
+  ? fs.readFileSync(path.join(dir, `calls-${name}.log`), 'utf8').split('\n').filter(Boolean)
+    .map((line) => JSON.parse(line)) : []);
+
+const UNIT = targetedRow('unit', 'tests/**');
+const E2E = targetedRow('e2e', 'e2e/**', 'node tool/args.js e2e {path} --trace');
+
+test('run targeted: the paths of two rows run each row once, and one red row makes the run red', () => {
+  const dir = tools([UNIT, E2E], { 'e2e/bad.spec.js': "throw new Error('bad');\n" });
+  const green = call(dir, ['run', 'targeted', 'e2e/a.spec.js', 'tests/a.test.js', 'e2e/b.spec.js']);
+  assert.equal(green.status, 0, green.out);
+  assert.match(green.lines.at(-1), /^Ran targeted on [0-9a-f]{12}: green, 3 tests\.$/);
+  // Each row ran once with the paths that its Test files match, in the order of the table.
+  assert.deepEqual(calls(dir, 'unit'), [['tests/a.test.js']]);
+  assert.deepEqual(calls(dir, 'e2e'), [['e2e/a.spec.js', 'e2e/b.spec.js', '--trace']]);
+  const record = lastRecord(dir);
+  assert.equal(Object.hasOwn(record, 'command'), false);
+  assert.deepEqual(record.groups, [
+    { command: 'node tool/args.js unit tests/a.test.js', result_file: 'out/unit.xml',
+      format: 'junit', exit: 0, state: 'green' },
+    { command: 'node tool/args.js e2e e2e/a.spec.js e2e/b.spec.js --trace',
+      result_file: 'out/e2e.xml', format: 'junit', exit: 0, state: 'green' }]);
+  assert.deepEqual([record.state, record.counts, record.logs.length],
+    ['green', { tests: 3, failed: 0, skipped: 0 }, 2]);
+  // A red second row makes the run red, and the green first row still counts its test.
+  const red = call(dir, ['run', 'targeted', 'tests/a.test.js', 'e2e/bad.spec.js']);
+  assert.equal(red.status, 1, red.out);
+  assert.deepEqual(red.lines.slice(0, 2), ['Fix the failed tests of one file, then run targeted again.',
+    '  The tests of "e2e/bad.spec.js" failed again when run alone.']);
+  assert.deepEqual(lastRecord(dir).groups.map((one) => [one.exit, one.state]),
+    [[0, 'green'], [1, 'red']]);
+  assert.deepEqual([lastRecord(dir).state, lastRecord(dir).exit, lastRecord(dir).counts],
+    ['red', 1, { tests: 2, failed: 1, skipped: 0 }]);
+});
+
+test('run targeted: each row is judged by its Result format', () => {
+  // The second row has a format with no reader, so its run is red, and the first is green.
+  const dir = tools([UNIT, targetedRow('e2e', 'e2e/**', 'node tool/args.js e2e {path}', 'tap')]);
+  const got = call(dir, ['run', 'targeted', 'tests/a.test.js', 'e2e/a.spec.js']);
+  assert.equal(got.status, 1, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), ['Set the Result format of targeted in build-plan.md ' +
+    'to a format that the harness reads: junit.', '  The harness has no reader for "tap".']);
+  assert.deepEqual(lastRecord(dir).groups.map((one) => [one.format, one.state]),
+    [['junit', 'green'], ['tap', 'red']]);
+  // One row of the paths keeps the record of a run of one row: its filled command.
+  const one = call(dir, ['run', 'targeted', 'e2e/a.spec.js']);
+  assert.equal(one.status, 1, one.out);
+  assert.equal(lastRecord(dir).command, 'node tool/args.js e2e e2e/a.spec.js');
+  assert.equal(Object.hasOwn(lastRecord(dir), 'groups'), false);
+});
+
+test('run targeted: with no path, each targeted row runs once with no path', () => {
+  const dir = tools([UNIT, '| targeted | none | none | none | none | The tool runs no file. |', E2E]);
+  const got = call(dir, ['run', 'targeted']);
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual([calls(dir, 'unit'), calls(dir, 'e2e')], [[[]], [['--trace']]]);
+  assert.deepEqual(lastRecord(dir).groups.map((one) => one.command),
+    ['node tool/args.js unit', 'node tool/args.js e2e --trace']);
+});
+
+test('run targeted: with no path, {folder} is the top of the checkout and the word with {path} goes', () => {
+  const go = targetedRow('go', '**/*_test.go', 'node tool/args.js go ./{folder}/...');
+  const dir = tools([go, E2E]);
+  const got = call(dir, ['run', 'targeted']);
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual([calls(dir, 'go'), calls(dir, 'e2e')], [[['./...']], [['--trace']]]);
+  assert.deepEqual(lastRecord(dir).groups.map((one) => one.command),
+    ['node tool/args.js go ./...', 'node tool/args.js e2e --trace']);
+});
+
+test('run targeted: a path of no row, and of two rows, exits 3 and runs no row', () => {
+  const dir = tools([UNIT, E2E, targetedRow('all', 'e2e/a.*')]);
+  const none = call(dir, ['run', 'targeted', 'tests/a.test.js', 'src/a.js']);
+  assert.equal(none.status, 3, none.out);
+  assert.deepEqual(none.lines.slice(0, 2), ['Give run targeted paths that the Test files of a ' +
+    'targeted row match.', '  src/a.js matches no targeted row of build-plan version 1.']);
+  const two = call(dir, ['run', 'targeted', 'e2e/a.spec.js']);
+  assert.equal(two.status, 3, two.out);
+  assert.deepEqual(two.lines.slice(0, 2), ['Change the Test files of the targeted rows in the ' +
+    'build plan so that one matches each path.', '  e2e/a.spec.js matches rows 2 and 3.']);
+  assert.deepEqual([calls(dir, 'unit'), calls(dir, 'e2e'), calls(dir, 'all')], [[], [], []]);
+});
+
+test('run targeted: two files of one folder fill {folder} once, and the word repeats per folder', () => {
+  const go = targetedRow('go', '**/*_test.go', 'node tool/args.js go ./{folder}/...');
+  const dir = tools([UNIT, go], { 'pkg/a/a_test.go': '\n', 'pkg/a/b_test.go': '\n',
+    'pkg/b/c_test.go': '\n' });
+  const one = call(dir, ['run', 'targeted', 'pkg/a/a_test.go', 'pkg/a/b_test.go']);
+  assert.equal(one.status, 0, one.out);
+  assert.deepEqual(calls(dir, 'go'), [['./pkg/a/...']]);
+  assert.equal(lastRecord(dir).command, 'node tool/args.js go ./pkg/a/...');
+  const two = call(dir, ['run', 'targeted', 'pkg/a/a_test.go', 'pkg/b/c_test.go', 'pkg/a/b_test.go']);
+  assert.equal(two.status, 0, two.out);
+  assert.deepEqual(calls(dir, 'go')[1], ['./pkg/a/...', './pkg/b/...']);
+});
+
+test('run targeted: a failed file of the second row runs again with the command of that row', () => {
+  const dir = tools([UNIT, E2E]);
+  const got = call(dir, ['run', 'targeted', 'tests/a.test.js', 'e2e/a.spec.js', 'e2e/b.spec.js'],
+    { env: { FAKE_FLAKY: 'e2e/a.spec.js' } });
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), ['Make one file pass when run with the other tests.',
+    '  "e2e/a.spec.js" passed only when run alone.']);
+  // The file ran alone with the command of its row, and the first row did not run again.
+  assert.deepEqual(calls(dir, 'e2e'), [['e2e/a.spec.js', 'e2e/b.spec.js', '--trace'],
+    ['e2e/a.spec.js', '--trace']]);
+  assert.deepEqual(calls(dir, 'unit'), [['tests/a.test.js']]);
+  const record = lastRecord(dir);
+  assert.deepEqual(record.reruns, [{ file: 'e2e/a.spec.js', state: 'green' }]);
+  assert.deepEqual([record.groups.map((one) => one.state), record.logs.length],
+    [['green', 'green'], 3]);
+});
+
+// FOLDER is a test tool of a targeted row with {folder}: `node tool/folder.js <name>
+// ./<folder>/...` adds its arguments as one line to calls-<name>.log, and writes one test per
+// file of each folder to out/<name>.xml. The test of the file in FAKE_FLAKY fails in the first
+// call of <name>. An argument that is no folder ends the tool with an error before it writes.
+const FOLDER = `
+const fs = require('fs');
+const path = require('path');
+const [name, ...args] = process.argv.slice(2);
+const log = 'calls-' + name + '.log';
+const first = !fs.existsSync(log);
+fs.appendFileSync(log, JSON.stringify(args) + '\\n');
+const files = args.flatMap((one) => {
+  const folder = one.slice(0, -'/...'.length);
+  return fs.readdirSync(folder).map((file) => path.join(folder, file));
+});
+const cases = files.map((one) => '<testcase name="' + one + '" file="' + one + '">' + (first && one === process.env.FAKE_FLAKY ? '<failure message="x"/>' : '') + '</testcase>');
+fs.mkdirSync('out', { recursive: true });
+fs.writeFileSync('out/' + name + '.xml', '<testsuites><testsuite name="t">' + cases.join('') + '</testsuite></testsuites>');
+process.exitCode = cases.some((one) => one.includes('<failure')) ? 1 : 0;
+`;
+
+test('run targeted: a failed file of a {folder} row runs again with the folder of that file', () => {
+  const go = targetedRow('go', '**/*_test.go', 'node tool/folder.js go ./{folder}/...');
+  const dir = tools([UNIT, go], { 'tool/folder.js': FOLDER, 'pkg/a/a_test.go': '\n',
+    'pkg/a/b_test.go': '\n' });
+  const got = call(dir, ['run', 'targeted', 'pkg/a/a_test.go'],
+    { env: { FAKE_FLAKY: 'pkg/a/a_test.go' } });
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), ['Make one file pass when run with the other tests.',
+    '  "pkg/a/a_test.go" passed only when run alone.']);
+  // The rerun fills {folder} with the folder of the failed file, not with the file.
+  assert.deepEqual(calls(dir, 'go'), [['./pkg/a/...'], ['./pkg/a/...']]);
+  assert.deepEqual(lastRecord(dir).reruns, [{ file: 'pkg/a/a_test.go', state: 'green' }]);
+});
+
+test('run targeted: a red first row does not stop the second row', () => {
+  const dir = tools([UNIT, E2E], { 'tests/bad.test.js': "throw new Error('bad');\n" });
+  const got = call(dir, ['run', 'targeted', 'tests/bad.test.js', 'e2e/a.spec.js']);
+  assert.equal(got.status, 1, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), ['Fix the failed tests of one file, then run targeted again.',
+    '  The tests of "tests/bad.test.js" failed again when run alone.']);
+  assert.deepEqual(calls(dir, 'e2e'), [['e2e/a.spec.js', '--trace']]);
+  const record = lastRecord(dir);
+  assert.deepEqual(record.groups.map((one) => [one.exit, one.state]), [[1, 'red'], [0, 'green']]);
+  assert.deepEqual([record.state, record.counts], ['red', { tests: 2, failed: 1, skipped: 0 }]);
+});
+
+test('run targeted: the rows share one limit, so a slow first row leaves the second row less time', () => {
+  // A minute lasts 700 ms here, so the limit of 5 minutes lasts 3500 ms. Each test file waits
+  // 2100 ms: the second row gets about 1400 ms, the rest of the limit, and runs past it.
+  const wait = 'Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2100);\n';
+  const dir = tools([UNIT, E2E], { 'tests/slow.test.js': wait, 'e2e/slow.spec.js': wait });
+  const got = call(dir, ['run', 'targeted', 'tests/slow.test.js', 'e2e/slow.spec.js'],
+    { minuteMs: 700 });
+  assert.equal(got.status, 1, got.out);
+  assert.equal(got.lines[0], 'Make the targeted command faster, or raise ' +
+    'command_limits_minutes.targeted_checks in qory.yaml.');
+  const record = lastRecord(dir);
+  assert.deepEqual(record.groups.map((one) => one.state), ['green', 'red']);
+  assert.equal(record.timed_out, true);
+});
+
+test('run targeted: with no placeholder, the paths go at the end of the command', () => {
+  const dir = tools([UNIT, E2E]);
+  const got = call(dir, ['run', 'targeted', 'tests/a.test.js', 'tests/b.test.js']);
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual(calls(dir, 'unit'), [['tests/a.test.js', 'tests/b.test.js']]);
+  assert.equal(lastRecord(dir).command, 'node tool/args.js unit tests/a.test.js tests/b.test.js');
+  assert.deepEqual(lastRecord(dir).paths, ['tests/a.test.js', 'tests/b.test.js']);
+});
+
+test('probe: the check runs with the command of the targeted row of its path', () => {
+  // The first row has a tool that does not exist, so a probe that ran it would prove nothing.
+  const dir = tools([targetedRow('unit', 'tests/**', 'node tool/none.js'), E2E], {
+    'e2e/a.spec.js': "if (require('../src/a.js').add(1, 2) !== 3) throw new Error('add');\n",
+    '.qory/artifacts/.reports/caught.patch': PATCH('exports.add = (a, b) => a + b;', 'exports.add = (a, b) => a - b;'),
+  });
+  const caught = call(dir, ['probe', '.qory/artifacts/.reports/caught.patch', 'targeted', 'e2e/a.spec.js']);
+  assert.equal(caught.status, 0, caught.out);
+  assert.match(caught.lines.at(-1), /^The tests catch the planted fault: "e2e\/a\.spec\.js" turns red with the patch on [0-9a-f]{12}\./);
+  assert.deepEqual([lastRecord(dir).before, lastRecord(dir).after, lastRecord(dir).state], ['green', 'red', 'caught']);
+  // A check that no targeted row matches exits 3, before any run, with the words of probe.
+  const none = call(dir, ['probe', '.qory/artifacts/.reports/caught.patch', 'targeted', 'src/a.js']);
+  assert.equal(none.status, 3, none.out);
+  assert.deepEqual(none.lines.slice(0, 2), ['Probe a check whose path matches the Test files of a ' +
+    'targeted row.', '  The check src/a.js matches no targeted row of build-plan version 1.']);
+});
+
+test('probe: a check that two targeted rows match exits 3, and no row runs', () => {
+  const dir = tools([UNIT, E2E, targetedRow('all', 'e2e/a.*')], {
+    '.qory/artifacts/.reports/p.patch': PATCH('exports.add = (a, b) => a + b;', 'exports.add = (a, b) => a - b;'),
+  });
+  const two = call(dir, ['probe', '.qory/artifacts/.reports/p.patch', 'targeted', 'e2e/a.spec.js']);
+  assert.equal(two.status, 3, two.out);
+  assert.deepEqual(two.lines.slice(0, 2), ['Change the Test files of the targeted rows in the ' +
+    'build plan so that one matches the check.', '  The check e2e/a.spec.js matches rows 2 and 3.']);
+  assert.deepEqual([calls(dir, 'unit'), calls(dir, 'e2e'), calls(dir, 'all')], [[], [], []]);
+});
+
 test('run targeted: in a run that a person starts, it reads the inputs.json of the home', () => {
   // Catches: a person's run, for which qory writes inputs.json in the harness home with
   // qory.start_artifacts "", no destinations and no records, read as a dispatched run.
@@ -360,7 +620,7 @@ test('run targeted: a failed test that passes alone counts as passed, and the li
 });
 
 test('run: a missing tool and a timeout are red', () => {
-  const dir = checkout(PLAN({ lint: '| lint | `no-such-tool-of-the-test` | none | repository: `x` |' }));
+  const dir = checkout(PLAN({ lint: '| lint | `no-such-tool-of-the-test` | none | none | none | repository: `x` |' }));
   const missing = call(dir, ['run', 'lint']);
   assert.equal(missing.status, 1);
   assert.deepEqual(missing.lines.slice(0, 2), ['Install the tool that the lint command needs, or fix it in the build plan.',
@@ -424,9 +684,9 @@ test('run: lint by its exit status, a kind with no command, and wrong arguments'
 
 test('run: the command comes from the newest pulled version, never from a draft', () => {
   const dir = checkout();
-  write(dir, '.qory/artifacts/build-plan.md', PLAN({ targeted: '| targeted | `no-such-tool-x` | `out/junit.xml` | x |' }));
+  write(dir, '.qory/artifacts/build-plan.md', PLAN({ targeted: '| targeted | `no-such-tool-x` | `**` | `out/junit.xml` | junit | x |' }));
   assert.equal(call(dir, ['run', 'targeted']).status, 0);
-  write(dir, '.qory/artifacts/build-plan/main/v2/build-plan.md', PLAN({ lint: '| lint | `no-such-tool-y` | none | x |' }));
+  write(dir, '.qory/artifacts/build-plan/main/v2/build-plan.md', PLAN({ lint: '| lint | `no-such-tool-y` | none | none | none | x |' }));
   // A version folder that index.json does not list is no pulled version.
   assert.equal(call(dir, ['run', 'lint']).status, 0);
   assert.equal(lastRecord(dir).build_plan, 1);
@@ -486,11 +746,11 @@ test('run: no artifact folder, no index.json or no build plan exits 3', () => {
 const FAST_TRACK = 'Fast track: a text that the product shows. The label "Go" becomes "OK" in ' +
   '`locales/en.json`.\n\nReason: only the shown words change.';
 const proposalText = (track, commands) => ['## Summary', '', 'A label changes.', '', '## Track', '',
-  track, '', '## Commands', '', '| Kind | Command | Result file | Source |', '|---|---|---|---|',
+  track, '', '## Commands', '', '| Kind | Command | Test files | Result file | Result format | Source |', '|---|---|---|---|---|---|',
   ...commands, ''].join('\n');
-const COMMAND_ROWS = ['| lint | `node tool/lint.js` | none | repository: package.json:12 |',
-  '| build | none | none | The repository has no build. |',
-  '| full | `node tool/runner.js` | `out/junit.xml` | repository: package.json:14 |'];
+const COMMAND_ROWS = ['| lint | `node tool/lint.js` | none | none | none | repository: package.json:12 |',
+  '| build | none | none | none | none | The repository has no build. |',
+  '| full | `node tool/runner.js` | none | `out/junit.xml` | junit | repository: package.json:14 |'];
 
 test('the writer of a proposal gives full the JUnit file that qory counts the tests from', () => {
   // qory reads the tests of the suite from the Result file of the full row.
@@ -506,7 +766,7 @@ test('the skills of the plans and of the proposal list the rule for a repository
     .replace(/\s+/g, ' ');
   const lists = {
     'skills/planning-builds/SKILL.md': ['make the first deliverable, `d-1`, create it',
-      'in one of four forms', 'follow "No full test suite"', 'For a kind other than `full` with no such command',
+      'in one of four forms', 'see "No full test suite"', 'For a kind other than `full` with no such command',
       '`plan: d-1` as their Source', 'Never write `none` in `full`'],
     'agents/build-planner.md': ['for a kind other than `full`', 'make `d-1` create it', 'Never write `none` in `full`'],
     'skills/checking-build-plans/SKILL.md': ['A `full` row with `none` or no command is a finding',
@@ -540,7 +800,7 @@ function proposed(dir, text, { approved = 'ver_p1', file = true, track = 'fast-t
 
 test('run: on the fast track, lint and build read ## Commands of the approved proposal', () => {
   // The build plan lists a lint tool that does not exist, so a green lint ran the proposal's.
-  const dir = checkout(PLAN({ lint: '| lint | `no-such-tool-of-the-test` | none | x |' }));
+  const dir = checkout(PLAN({ lint: '| lint | `no-such-tool-of-the-test` | none | none | none | x |' }));
   const inputs = proposed(dir, proposalText(FAST_TRACK, COMMAND_ROWS));
   const lint = call(dir, ['run', 'lint', '--inputs', inputs]);
   assert.equal(lint.status, 0, lint.out);
@@ -567,14 +827,14 @@ test('run: on the fast track, a kind that ## Commands lacks exits 3', () => {
   assert.equal(got.status, 3, got.out);
   assert.deepEqual(got.lines.slice(0, 2), ['Push a new version of the proposal with the table, get it approved, ' +
     'then pull the artifacts.',
-    '  The approved proposal has no table with the columns Kind, Command, Result file, Source ' +
-    'under ## Commands.']);
+    '  The approved proposal has no table with the columns Kind, Command, Test files, ' +
+    'Result file, Result format, Source under ## Commands.']);
 });
 
 test('run: with no fast track in an approved proposal, the build plan counts', () => {
   const dir = checkout();
   // The proposal's lint tool does not exist, so a green lint ran the build plan's.
-  const broken = ['| lint | `no-such-tool-of-the-test` | none | repository: x |', COMMAND_ROWS[1],
+  const broken = ['| lint | `no-such-tool-of-the-test` | none | none | none | repository: x |', COMMAND_ROWS[1],
     COMMAND_ROWS[2]];
   const cases = {
     'a standard track': proposed(dir, proposalText('Standard track.', broken)),
@@ -2953,7 +3213,7 @@ test('run locked: a failed test, zero tests, a skip, no result file, a missing t
   write(tool, '.qory/artifacts/index.json', JSON.stringify(index));
   // The targeted command of the plan names a tool that is not installed.
   write(tool, '.qory/artifacts/build-plan/main/v1/build-plan.md', PLAN({ targeted:
-    '| targeted | `no-such-tool-of-the-test` | `out/junit.xml` | repository: `package.json` |' }));
+    '| targeted | `no-such-tool-of-the-test` | `**` | `out/junit.xml` | junit | repository: `package.json` |' }));
   lockOf(tool, [{ checks: [{ criterion: 'ac-1', path: 'tests/ac1.test.js',
     command: 'no-such-tool-of-the-test tests/ac1.test.js' }] }]);
   const missing = call(tool, ['run', 'locked']);
@@ -2988,7 +3248,7 @@ test('run locked: a command other than the targeted command and the path is red'
   assert.deepEqual([second.state, second.counts.tests], ['green', 1]);
   // With no targeted command in the plan, no check runs.
   write(dir, '.qory/artifacts/build-plan/main/v1/build-plan.md', PLAN({ targeted:
-    '| targeted | none | `out/junit.xml` | repository: `package.json` |' }));
+    '| targeted | none | none | `out/junit.xml` | junit | repository: `package.json` |' }));
   const none = call(dir, ['run', 'locked', 'ac-2']);
   assert.equal(none.status, 1, none.out);
   assert.equal(none.lines[1], '  The build plan has no targeted command, so the check did not ' +
@@ -2999,7 +3259,7 @@ test('run locked: names a path run targeted does not take, and where commands di
   // A new checkout whose plan has a long targeted command, with one lock stored once.
   const long = 'node tool/runner.js --reporter=verbose --config tool/runner.config.js --bail';
   const dir = checkout(PLAN({ targeted:
-    `| targeted | \`${long}\` | \`out/junit.xml\` | repository: \`package.json\` |` }));
+    `| targeted | \`${long}\` | \`**\` | \`out/junit.xml\` | junit | repository: \`package.json\` |` }));
   const body = (sum, error) => `if (require('../src/a.js').add(${sum}) !== ${error[1]}) ` +
     `throw new Error('${error[0]}');\n`;
   write(dir, 'tests/[id].test.js', body('2, 2', ['x', 4]));
@@ -3061,7 +3321,7 @@ test('a run reads the plan of its snapshot, and a snapshot with no plan stops', 
   const snap = snapshot(dir);
   const failing = '`node -e "process.exit(7)"`';
   write(dir, '.qory/artifacts/build-plan/main/v1/build-plan.md', PLAN({ targeted:
-    `| targeted | ${failing} | \`out/junit.xml\` | repository: \`package.json\` |` }));
+    `| targeted | ${failing} | \`**\` | \`out/junit.xml\` | junit | repository: \`package.json\` |` }));
   const pinned = call(dir, ['run', 'targeted', '--inputs',
     inputsFile({ qory: { harness_extensions: {}, start_artifacts: snap } })], { env });
   assert.equal(pinned.status, 0, pinned.out);
@@ -3265,9 +3525,9 @@ test('run: the stop reaches the process group, exit 126 is red, and a plan with 
   const marker = path.join(tmp, `left-${count + 1}`);
   const background = `node -e "setTimeout(() => require('fs').writeFileSync('${marker}', 'x'), 1500)" & true`;
   const dir = checkout(PLAN({
-    lint: `| lint | \`${background}\` | none | x |`,
-    types: '| types | `./tool/lint.js` | none | x |',
-    targeted: '| targeted | none | none | No tests. |',
+    lint: `| lint | \`${background}\` | none | none | none | x |`,
+    types: '| types | `./tool/lint.js` | none | none | none | x |',
+    targeted: '| targeted | none | none | none | none | No tests. |',
   }));
   assert.equal(call(dir, ['run', 'lint']).status, 0);
   const until = Date.now() + 2500;
@@ -3341,7 +3601,7 @@ test('junit: a mismatch of the counts, a failure outside a testcase, and element
 test('run: a lint command that runs past its limit has its whole process group stopped', () => {
   const marker = path.join(tmp, `timeout-${count + 1}`);
   const background = `node -e "setTimeout(() => require('fs').writeFileSync('${marker}', 'x'), 1500)" & sleep 30`;
-  const dir = checkout(PLAN({ lint: `| lint | \`${background}\` | none | x |` }));
+  const dir = checkout(PLAN({ lint: `| lint | \`${background}\` | none | none | none | x |` }));
   const got = call(dir, ['run', 'lint'], { minuteMs: 30 });
   assert.equal(got.status, 1, got.out);
   assert.match(got.lines[0], /^Make the lint command faster/);
@@ -3702,7 +3962,7 @@ test('--artifacts: a newer build plan version in the artifact folder of the sess
   const dir = checkout();
   const start = snapshot(dir);
   // The agent writes a wider version 2 and lists it in the index.json of the session.
-  write(dir, '.qory/artifacts/build-plan/main/v2/build-plan.md', PLAN({ lint: '| lint | `no-such-tool-y` | none | x |' })
+  write(dir, '.qory/artifacts/build-plan/main/v2/build-plan.md', PLAN({ lint: '| lint | `no-such-tool-y` | none | none | none | x |' })
     .replace('`src/a.js`, `lib/`', '`src/a.js`, `tool/`'));
   pulled(dir, 2);
   write(dir, 'tool/lint.js', 'process.exitCode = 0; // changed\n');
@@ -3747,7 +4007,7 @@ test('start: an empty qory.start_artifacts reads the build plan from the session
   const dir = checkout();
   // Version 2 in the session folder runs a lint tool that does not exist; version 1 passes.
   write(dir, '.qory/artifacts/build-plan/main/v2/build-plan.md',
-    PLAN({ lint: '| lint | `no-such-tool-y` | none | x |' }));
+    PLAN({ lint: '| lint | `no-such-tool-y` | none | none | none | x |' }));
   pulled(dir, 2);
   const inputs = inputsFile({ qory: { harness_extensions: {}, start_commits: [],
     start_artifacts: '' } });
@@ -4757,7 +5017,7 @@ else {
 `;
 
 test('run: a process that leaves the group by setsid stops with the command, and one that still runs is red', () => {
-  const dir = checkout(PLAN({ lint: '| lint | `node tool/escape.js` | none | x |' }));
+  const dir = checkout(PLAN({ lint: '| lint | `node tool/escape.js` | none | none | none | x |' }));
   write(dir, 'tool/escape.js', ESCAPE);
   // On Linux the supervisor reads /proc; elsewhere the test passes it a folder of that shape.
   const fake = path.join(tmp, `proc-${count}`);
@@ -5549,8 +5809,8 @@ const WEB_COMMAND = 'node tool/web.js checks/login.test.js';
 // committed: it runs tool/runner.js on each path in the folder of the further repository
 // repository, from the top folder, where run locked runs each locked command.
 function webCheckout(repository = 'example-org/web') {
-  const dir = checkout(PLAN({ targeted: '| targeted | `node tool/web.js` | `out/junit.xml` | ' +
-    'repository: `package.json` |' }));
+  const dir = checkout(PLAN({ targeted: '| targeted | `node tool/web.js` | `**` | ' +
+    '`out/junit.xml` | junit | repository: `package.json` |' }));
   commitFiles(dir, 'web runner', { 'tool/web.js': 'process.argv = [...process.argv.slice(0, ' +
     `2), ...process.argv.slice(2).map((file) => '.qory/repositories/${repository}/' + file)];\n` +
     "require('./runner.js');\n" });
@@ -6045,8 +6305,8 @@ test('run locked --second-run: a read-only folder that a check leaves in the cop
 test('cap: a types or build command stops 60 seconds before the cap of the Bash call', () => {
   const slow = '`node -e "setInterval(() => {}, 1000)"`';
   const dir = checkout(PLAN({
-    types: `| types | ${slow} | none | x |`,
-    build: `| build | ${slow} | none | x |`,
+    types: `| types | ${slow} | none | none | none | x |`,
+    build: `| build | ${slow} | none | none | none | x |`,
   }));
   for (const kind of ['types', 'build']) {
     const started = Date.now();

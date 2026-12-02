@@ -205,11 +205,21 @@ A module may offer commands for the kinds of checks of a build plan, in
 `check-commands.json` at the top of the module. `schemas/check-commands.schema.json` of
 `running-a-software-workflow` defines the form: a list of rows, each with these members.
 
-- `kind`: `targeted`, `lint`, `types`, `build`, `full` or `serve`. `locked` has no row: it
-  is the `targeted` command followed by the folder of the locked checks.
+- `kind`: `targeted`, `lint`, `types`, `build`, `full` or `serve`.
 - `when`: a list of globs. The row applies when each glob matches a file that
   `git ls-files` lists, matched as `lib/globs.cjs` of `running-a-workflow` matches.
-- `command`: one line with no `|` and no backtick, so that it fits in a table cell.
+- `command`: one line with no `|` and no backtick, so that it fits in a table cell. A
+  `targeted` command may have one placeholder: `{path}`, where the paths of the test files
+  go, or `{folder}`, where their folders go, as in `go test ./{folder}/...`. With neither,
+  the paths go at the end of the command. A placeholder is `{path}` or `{folder}` with no
+  `$` directly before it, so `${path}` and `$${path}` have none. The code that fills a
+  command reads a placeholder by the same rule. A command with two placeholders, and a
+  command of another kind with one, breaks the schema.
+- `tests`: a list of 1 to 50 globs of the test files that the command runs, such as
+  `**/*.test.ts`, matched as `when` is, so `{` is a literal character. A glob has at most
+  200 characters, no `|` and no backtick, and no space at its start or end. `targeted`
+  needs it. `full` may have it: the verb prints it, and no run reads it. No other kind has
+  it.
 - `result`: only `targeted` and `full` have it, and both need it. It is the result file that
   the command writes: `file`, a path below the top of the checkout, as `lib/runner.cjs`
   reads it, and `format`, which is `junit` for JUnit XML. `lib/runner.cjs` judges the file
@@ -221,34 +231,39 @@ A module may offer commands for the kinds of checks of a build plan, in
 ```json
 [{"kind": "targeted", "when": ["pnpm-lock.yaml"],
   "command": "pnpm exec vitest run --reporter=junit --outputFile.junit=reports/junit.xml",
+  "tests": ["**/*.test.ts", "**/*.test.tsx"],
   "result": {"file": "reports/junit.xml", "format": "junit"}}]
 ```
 
 A module lists one row per kind and tool, such as a package manager. Of the rows of one kind
-in one module, only the first row whose `when` applies counts.
+in one module, only the first row whose `when` applies counts. A repository with two test
+tools, such as one for unit tests and one for browser tests, gets the `targeted` row of the
+module of each tool.
 
 `checks.cjs commands [--inputs <path> [--only-with-target]]` reads the file of each composed
 module. It finds the modules with `moduleFolders` of `lib/module-folders.cjs` of
 `running-a-workflow`: the folders in `modules/` of the harness home that "The harness home
 of the checks" describes, and none with no home. It reads no `QORY_HARNESS_HOME`. A
 runtime's plugin folder has the skills of the modules, and none of their other files. The
-verb prints one line per kind that a module offers:
-`<kind> | <command> | <result file> | module: <name>`, with `none` for no result file, and
-`App address: <url>` after a `serve` line. With no line, it prints
-`No module offers check commands.`. A file that is no regular file, has more than 256 KB, is
-no valid JSON or breaks the schema exits 3, with each finding of the schema. A first line
-that names the file cuts the module name, so that the line keeps at most 100 characters. A
-finding of the schema with a cut name has the whole path on its second line:
-`The file is modules/<name>/check-commands.json.`. Three names or more take a serial comma,
-such as `ava, jest, or vitest`.
+verb prints one line per kind that a module offers, and for `targeted` one line per module:
+`<kind> | <command> | <test files> | <result file> | <format> | module: <name>`. The test
+files are the globs of `tests`, each in backticks, with a comma and a space between them.
+A member that the row lacks is `none`. `App address: <url>` comes after a `serve` line.
+With no line, it prints `No module offers check commands.`. A file that is no regular file,
+has more than 256 KB, is no valid JSON or breaks the schema exits 3, with each finding of
+the schema. A first line that names the file cuts the module name, so that the line keeps at
+most 100 characters. A finding of the schema with a cut name has the whole path on its
+second line: `The file is modules/<name>/check-commands.json.`. Three names or more take a
+serial comma, such as `ava, jest, or vitest`.
 
-When two modules offer one kind, the repository picks one in its `qory.yaml`:
+When two modules offer one kind other than `targeted`, the repository picks one in its
+`qory.yaml`:
 
 ```yaml
 harness:
   extensions:
     software-factory:
-      check_commands: {targeted: vitest}
+      check_commands: {full: vitest}
 ```
 
 Without a pick, the verb exits 1. It prints the lines of the other kinds first, then this
@@ -258,6 +273,22 @@ finding for each such kind:
 Set harness.extensions.software-factory.check_commands.<kind> in qory.yaml to <a> or <b>.
   <a> and <b> offer <kind> check commands.
 ```
+
+For `targeted`, the row of each module counts while no file that `git ls-files` lists
+matches the `tests` of two modules. When a file matches the `tests` of two modules or more,
+the verb needs a pick, and the pick keeps one module for every `targeted` file. The finding
+has the modules of the first such file, and the file:
+
+```
+Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to <a> or <b>.
+  <a> and <b> offer targeted commands for the same files, such as <path>.
+```
+
+A pick of `targeted` counts also when no file matches two modules: the verb then prints the
+`targeted` line of that module only. When that pick is of a module that offers no
+`targeted` command, the first line of the finding is
+`Remove harness.extensions.software-factory.check_commands.targeted from qory.yaml.`,
+because `targeted` needs no pick there.
 
 When the names would make the first line longer than 100 characters, it ends with
 `to one module.` in their place. A pick of a module that offers no command for its kind is a
@@ -295,8 +326,7 @@ when it meets that kind's rules; else the planner copies the module's line, with
 
 The check of `## Commands` of a build plan and of a proposal reads the same files for each
 Source `module: <name>`. The Source holds when that module offers the kind with that
-command, and no pick names another module for the kind. For `locked`, the command is the
-module's `targeted` command, a space and the folder. In the check of a session, only the
+command, and no pick names another module for the kind. In the check of a session, only the
 first row of each module whose `when` applies to its checkout counts; when its folder is in
 no checkout, a row of any `when` counts. A push check runs in a folder with no checkout, so
 there a row of any `when` counts too. When two modules offer the kind and nothing picks one,
@@ -3574,30 +3604,41 @@ find:
   an invisible character, or with a line that starts with `<!-- qory:start -->` or
   `<!-- qory:end -->`;
 - `build-plan`: sections other than `## Summary`, `## Deliverables` and `## Commands`; more
-  than 7 deliverables, or more than the number that a member's answer allows (see "The
-  limit of 7"); an id other than `d-<N>`, or one id twice; a Criteria cell other than each
-  criterion as its id, in any case, and its words in quotes, with `; ` between them,
-  such as `AC-1, "Export saves a CSV file"; AC-2, "One row per item"`, so a cell with an id
-  alone, such as `ac-1, ac-2`, is a finding; a text in quotes other than the criterion's
-  words; a criterion that the acceptance criteria do not have, or have removed; a criterion
-  in no row; a criterion planned as Tests with no path of a file with an extension in Check,
-  such as `tests/export.test.ts`; a criterion planned as Demo with no scenario id in Check,
-  such as `scenario-1`; a kind of command other than `targeted`, `lint`, `types`, `build`,
-  `full`, `locked` and `serve`, or one kind twice; no row for one of `targeted`, `lint`,
-  `types`, `build`, `full` and `locked`; a Source other than `repository: <file>`,
-  `module: <name>` or `found: <file>:<line>`, or none for a kind with the command `none`;
-  a Source `module: <name>` whose module offers no such command, as "Default check commands"
-  lists; no `serve` when a criterion is planned as Demo; with a `serve` row, no line
-  `App address: <url>` in `## Summary`, or a value that is no http or https URL whose
-  host has only letters,
-  digits, `.` and `-`, starts and ends with a letter or digit and has no `..`, or is an
-  IPv6 address in brackets, where an http address goes in
-  backticks, such as ``App address: `http://localhost:3000/` ``, because the check of links
-  finds a bare http link; and, in `## Deliverables` or `## Commands`, a table with other
-  columns than those that the check reads, or a second table with them. Only the workflow
-  that writes the plan, `plan-the-build`, may push one: in a push with `--inputs`, a plan
-  of a session whose `qory.workflow.name` is another workflow, or none, is stopped with
-  "Leave the build plan to plan-the-build: <workflow> may not push one.";
+  than 7 deliverables, or more than the number that a member's answer allows (see "The limit
+  of 7"); an id other than `d-<N>`, or one id twice; a Criteria cell other than each
+  criterion as its id, in any case, and its words in quotes, with `; ` between them, such as
+  `AC-1, "Export saves a CSV file"; AC-2, "One row per item"`, so a cell with an id alone,
+  such as `ac-1, ac-2`, is a finding; a text in quotes other than the criterion's words; a
+  criterion that the acceptance criteria do not have, or have removed; a criterion in no
+  row; a criterion planned as Tests with no path of a file with an extension in Check, such
+  as `tests/export.test.ts`; a criterion planned as Demo with no scenario id in Check, such
+  as `scenario-1`; a kind of command other than `targeted`, `lint`, `types`, `build`, `full`
+  and `serve`, or one kind other than `targeted` twice; a `locked` row, which is no kind of
+  the table; no row for one of `targeted`, `lint`, `types`, `build` and `full`; Test files
+  other than globs in backticks on `targeted`, globs or `none` on `full`, and `none` on
+  another kind and in a row with the command `none`; a glob that breaks the rule of `tests`
+  in `check-commands.json`, such as a glob of one space (a glob is relative to the
+  repository); an empty Result file, or one other than `none` in a row with the command
+  `none`; a Result format that `lib/result-readers.cjs` has no reader for in a row with a
+  Result file, or one other than `none` in a row with none;
+  `{path}` or `{folder}` twice in a `targeted` command, or once in the command of another
+  kind, read as "Default check commands" defines a placeholder; two `targeted` rows with a
+  command, or `{path}` or `{folder}` in the `targeted` command, since the lock, `lock
+  --verify`, `run locked` and `changes` read one `targeted` row and add the path at the end
+  of its command; in the check of a session in
+  a checkout, a tracked file that the Test files of two `targeted` rows match; a Source
+  other than `repository: <file>`, `module: <name>` or `found: <file>:<line>`, or none for a
+  kind with the command `none`; a Source `module: <name>` whose module offers no such
+  command, as "Default check commands" lists; no `serve` when a criterion is planned as
+  Demo; with a `serve` row, no line `App address: <url>` in `## Summary`, or a value that is
+  no http or https URL whose host has only letters, digits, `.` and `-`, starts and ends
+  with a letter or digit and has no `..`, or is an IPv6 address in brackets, where an http
+  address goes in backticks, such as ``App address: `http://localhost:3000/` ``, because the
+  check of links finds a bare http link; and, in `## Deliverables` or `## Commands`, a table
+  with other columns than those that the check reads, or a second table with them. Only the
+  workflow that writes the plan, `plan-the-build`, may push one: in a push with `--inputs`,
+  a plan of a session whose `qory.workflow.name` is another workflow, or none, is stopped
+  with "Leave the build plan to plan-the-build: <workflow> may not push one.";
 - `build-report`: sections other than those of the standard track, `## Summary`,
   `## Steps`, `## Review rounds`, `## Replies`, `## Checks`, `## Counts`, `## Not run` and
   `## Left out`, or those of the fast track, `## Checks that the change is <kind words>`,
@@ -4615,8 +4656,8 @@ the workflow with `tier: thinking`, `access: write` and `plan: build-plan`.
 
 - **The form of the plan.** Each Criteria cell is `AC-<N>, "<the criterion's first
   sentence>"`, with `; ` between criteria, and never an id alone. The Commands table keeps
-  its four columns. When it has a `serve` row, the Summary has the line
-  `App address: <url>`.
+  its six columns: Kind, Command, Test files, Result file, Result format and Source. When it
+  has a `serve` row, the Summary has the line `App address: <url>`.
 - **The Files rule.** Each Check path of a test file is also in the Files of the same row,
   with the folder of the helpers and fixtures that its tests use. The push step of qory runs
   `checks.cjs scope --plan` before the first push, and it refuses a changed path that no
@@ -5126,8 +5167,6 @@ replacement is a check of the list against the group in `findings round`.
   reason. A reply of the builder is a claim that the reviewer checks against the change. A
   report that repeats or closes a finding of another role counts as no report.
 - **Not built yet.** These parts are not built yet:
-  - the run of the `locked` row of the build plan: qory is to run it after the session as it
-    runs `full`, and at qory `688b3fdd` `FullRow` reads only the `full` row;
   - `qory.review_session.outputs` in the `inputs.json` of the session: the outputs that
     passed the check of their schema, inline, keyed by type, with the title and the text of
     the draft pull request in the member `pull-request`. Until qory writes it,
@@ -5489,9 +5528,21 @@ clean clone. The checks run git with replace objects (`--no-replace-objects`), g
 replace ref, a graft or a commit graph file changes nothing that they read.
 
 - `run targeted [<path>...]`, `run lint`, `run types`, `run build`, each with `[--inputs
-  <path>] [--artifacts <folder>]`: runs the plan's command of the kind as `sh -c
-  '<command> "$@"'`, with the paths as arguments, in a new process group that the script
-  stops at the time limit. On Linux, the command runs with a random value in
+  <path>] [--artifacts <folder>]`: runs the plan's command of the kind with `sh -c`, in a
+  new process group that the script stops at the time limit. `run targeted` runs each path
+  with the `targeted` row whose Test files match it: each such row once, in the order of
+  the table, within the one time limit of the call, and with no path each `targeted` row
+  with a command once. The run is green only when the run of each row is green, and each
+  row is judged by the reader of its Result format. A path that no row matches, or that two
+  rows match, exits 3, and so does a folder that no Test files match. The script writes the
+  paths into the command: the word with `{path}` repeats once per path, the word with
+  `{folder}` once per folder of the paths, and with neither the paths go at the end. With no
+  path, `{folder}` is `.` and the `/` before it is left out, so `go test ./{folder}/...` runs
+  as `go test ./...`, and the word with `{path}` is left out. It adds no `cd` and no quotes. The record of a run of one row has the command that
+  ran as `command`; that of two rows or more has `groups`, one `{ command, result_file,
+  format, exit, state }` per row. `run lint`, `run types` and `run build` read the one row
+  of their kind.
+  On Linux, the command runs with a random value in
   `QORY_CHECK_MARK`, and when it ends or is stopped, the script also stops each process
   whose `/proc/<pid>/environ` has that value, such as one that left the group by `setsid`:
   SIGTERM, then SIGKILL after 5 seconds. A marked process that still runs after that makes
@@ -5501,13 +5552,14 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   run is green only with a JUnit XML result file that this run wrote, at least 1 test, and
   no skipped or failed test; a plan with no targeted command is red, and so is a result
   file whose testsuite counts exceed its testcase elements, or with a failure outside a
-  testcase. A failed test runs once more alone, by its file, before it counts as failed,
-  when the result file has the `file` attribute of each failed test, tests failed in at
-  most 10 files, and each file is a path of the run, or with no path, a tracked file; it
-  passes alone only when the same testcase, by classname and name, passes. The first run
-  and the reruns share one time limit. A missing tool, exit 127 or 126, and a timeout are
-  red. Each call writes a record and the output of its commands to `.reports/runs/` of the
-  artifact folder.
+  testcase. A failed test runs once more alone, by its file, with the command of the same
+  row, before it counts as failed, when the result file has the `file` attribute of each
+  failed test, tests failed in at most 10 files, and each file is a path of the run, or
+  with no path, a tracked file; it passes alone only when the same testcase, by classname
+  and name, passes. Under `{folder}`, the run alone is the run of the file's folder. The
+  first run and the reruns share one time limit. A missing tool, exit 127 or 126, and a
+  timeout are red. Each call writes a record and the output of its commands to
+  `.reports/runs/` of the artifact folder.
 - `demo check [<scenario>]`, `demo write <scenario>` and `demo run <scenario>`: the demo
   scenarios of Shape and the demo scripts of Build, in `verbs/demo.cjs`. `demo check`
   and `demo write` read the newest version of the demo scenarios that a person accepted, as
@@ -6202,10 +6254,14 @@ replace ref, a graft or a commit graph file changes nothing that they read.
 - `probe <patch> targeted <path> [--inputs <path>] [--artifacts <folder>]`: writes HEAD's
   tree to a temporary folder by a temporary index, adds the files that the committed
   `.gitignore` files ignore, such as dependency folders, as the agent left them, without
-  `.qory` and `.git` at any depth, runs the check, applies the patch, a file in the
-  artifact folder that changes neither the check nor its result file, and runs it again;
-  both runs share one time limit. Exit 0: the check turns red; 1: it stays green, the
-  proof of a finding; 4: no proof, the check is red without the patch, the run with the
+  `.qory` and `.git` at any depth, runs the check with the command of the `targeted` row
+  whose Test files match its path, filled as `run targeted` fills it, applies the patch, a
+  file in the artifact folder that changes neither the check nor its result file, and runs
+  it again; both runs share one time limit. Under `{folder}`, each run is the run of the
+  check's whole folder, and the probe is judged by the whole result file, so another test
+  of that folder that the patch breaks, or that is red before it, decides the result too.
+  Exit 0: the check turns red; 1: it stays green,
+  the proof of a finding; 4: no proof, the check is red without the patch, the run with the
   patch ran past the limit, or HEAD, a ref or the index entries of the checkout, by `git
   ls-files -s -v`, changed during the runs. The `.gitignore` files of the checkout are
   those of HEAD, as an untracked one is a change. A link whose target is in the checkout

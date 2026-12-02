@@ -413,7 +413,7 @@ module.exports = (lib) => {
         inputs: context.inputs || undefined, env: context.env,
         folder: context.root })
       : context.newest('build-plan', 'build-plan.md');
-    const targeted = plan ? lib.commandsOf(plan.text).targeted : null;
+    const targeted = plan ? lib.oneRow(lib.commandsOf(plan.text), 'targeted') : null;
     // With no plan, no targeted command, or a path that run targeted does not take, no
     // command is built, so no check matches and nothing passes as a relock.
     return data.checks.every((check) => {
@@ -514,7 +514,7 @@ module.exports = (lib) => {
         'version of it.');
       return;
     }
-    const targeted = lib.commandsOf(plan.text).targeted;
+    const targeted = lib.oneRow(lib.commandsOf(plan.text), 'targeted');
     if (!targeted || !targeted.command) {
       run.find('Set a targeted command in ## Commands of the build plan, then push it.\n' +
         `Build plan version ${num(plan.number)} has none, so no check of ${FILE} can run.`);
@@ -709,7 +709,7 @@ module.exports = (lib) => {
     if (!io || !isObject(data) || !Array.isArray(data.checks)) return;
     const plan = draftPlan({ cwd: io.cwd, inputs: io.inputs === null ? undefined : io.inputs,
       env: io.env, folder, io });
-    const targeted = plan ? lib.commandsOf(plan.text).targeted : null;
+    const targeted = plan ? lib.oneRow(lib.commandsOf(plan.text), 'targeted') : null;
     for (const check of data.checks.filter(isObject)) {
       const built = lockedCommand(targeted && targeted.command, check.path);
       if (built !== null) check.command = built;
@@ -1114,7 +1114,7 @@ module.exports = (lib) => {
   // returns it: the Result file of targeted below top, and the paths of every Files cell. A
   // plan with no Result file of targeted exits 3 with its fix.
   function planInputs(plan, number, top) {
-    const row = plan.commands.targeted;
+    const row = lib.oneRow(plan.commands, 'targeted');
     const resultFile = row && row.resultFile && runner.relative(top, row.resultFile);
     if (!resultFile) {
       throw new Missing('Set the Result file of targeted in the build plan to a path in the ' +

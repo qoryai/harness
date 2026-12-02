@@ -2,16 +2,17 @@
 // lib/check-commands.cjs reads them.
 //
 //   commands [--inputs <path> [--only-with-target]]
-//       prints one line per kind that a module offers a command for,
-//       `<kind> | <command> | <result file> | module: <name>`, with `App address: <url>` after
-//       the line of serve. With no line, it prints "No module offers check commands.". It
-//       exits 1 when qory.yaml leaves the module of a kind open: two modules offer the kind and
-//       qory.yaml picks neither, it picks a module that offers no command for the kind, or it
-//       picks one for a kind that no module offers. It then prints the lines of the other
-//       kinds first, and the findings after them. With --only-with-target, a run whose
-//       inputs.json has no target reads no checkout, and the verb prints "No module offers
-//       check commands: the run has no target.". Without it, the verb reads the checkout in
-//       every run.
+//       prints one line per kind that a module offers a command for, and for targeted one
+//       per module, `<kind> | <command> | <test files> | <result file> | <format> | module:
+//       <name>`, with `App address: <url>` after the line of serve. With no line, it prints
+//       "No module offers check commands.". It exits 1 when qory.yaml leaves the module of a
+//       kind open: two modules offer the kind and qory.yaml picks neither, it picks a module
+//       that offers no command for the kind, or it picks one for a kind that no module
+//       offers. For targeted, two modules leave it open only when a tracked file matches the
+//       tests of both. It then prints the lines of the other kinds first, and the findings
+//       after them. With --only-with-target, a run whose inputs.json has no target reads no
+//       checkout, and the verb prints "No module offers check commands: the run has no
+//       target.". Without it, the verb reads the checkout in every run.
 //
 // The picks are under harness.extensions.software-factory.check_commands: read from the
 // inputs.json of --inputs in a run, else from .qory/harness-report.json, as

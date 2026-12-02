@@ -99,8 +99,10 @@ const PLAN_FILES = ['src/reply.ts', 'checks/orders.json', CHECK_PATH, 'docs/'];
 const planText = (number, files = PLAN_FILES) => `# Plan ${number}\n\n## Deliverables\n\n` +
   '| Id | Change | Criteria | Files | Check |\n|---|---|---|---|---|\n' +
   `| d-1 | Reply with the hours | ac-4 | ${files.map((one) => `\`${one}\``).join(', ')} | ` +
-  `${CHECK_PATH} |\n\n## Commands\n\n| Kind | Command | Result file | Source |\n` +
-  `|---|---|---|---|\n| targeted | npm test -- | ${RESULT_FILE} | package.json |\n`;
+  `${CHECK_PATH} |\n\n## Commands\n\n` +
+  '| Kind | Command | Test files | Result file | Result format | Source |\n' +
+  '|---|---|---|---|---|---|\n' +
+  `| targeted | npm test -- | \`**\` | ${RESULT_FILE} | junit | package.json |\n`;
 
 // The step manifest of LOCK: one step for its check, which runs for the default limit of the
 // targeted checks, 5 minutes, and the put-back of the folder of the check and the top folder,
@@ -2334,8 +2336,11 @@ test('lock --verify in a run exits 3 when the pull fails, and needs the SHA-256 
 // of that check in LOCK. Its one Files cell is a folder, so a step manifest keeps no file.
 const PLAN = ['## Deliverables', '', '| Id | Change | Criteria | Files | Check |',
   '|---|---|---|---|---|', `| d-1 | Reply with the hours | ac-4 | \`docs/\` | ${CHECK_PATH} |`, '',
-  '## Commands', '', '| Kind | Command | Result file | Source |', '|---|---|---|---|',
-  '| targeted | `npm test --` | `out/junit.xml` | repository: `package.json` |', ''].join('\n');
+  '## Commands', '',
+  '| Kind | Command | Test files | Result file | Result format | Source |',
+  '|---|---|---|---|---|---|',
+  '| targeted | `npm test --` | `**` | `out/junit.xml` | junit | repository: `package.json` |',
+  ''].join('\n');
 
 // pushStore returns the folder that qory mounts for the push check of acceptance-lock: index.json
 // of root, and the newest version of the lock, of the acceptance criteria and of the questions

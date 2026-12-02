@@ -316,26 +316,30 @@ On the fast track, write `## Commands` after `## Track` and before `## Sources`.
 track has no build plan, so the run reads the commands of the lint, the build and the full
 suite from the approved proposal. The standard track has no such section.
 
-Write one table with the columns `Kind`, `Command`, `Result file` and `Source`, with one row
-for each of the kinds `lint`, `build` and `full`.
+Write one table with the columns `Kind`, `Command`, `Test files`, `Result file`,
+`Result format` and `Source`, with one row for each of the kinds `lint`, `build` and `full`.
 
+- **Test files:** `none` for `lint` and `build`. For `full`, the globs of its module line,
+  each in backticks, or `none`.
 - **Result file:** for `full`, the JUnit XML file that it writes, or `none`. For `lint` and
   `build`, `none`.
+- **Result format:** `junit` in a row with a Result file, else `none`.
 - **Command:** a command that the code explorer's report, a file or a module line shows.
-  For `lint` and `build` with no such command, write `none` in Command, and in Source the
-  reason, such as "The repository has no linter." Never write `none` in `full`. Never write
-  a command that no report, no file and no module line shows.
+  For `lint` and `build` with no such command, write `none` in Command and in the three
+  cells after it, and the reason in Source, such as "The repository has no linter." Never
+  write `none` in `full`. Never write a command that no report, file or module line shows.
 - **Source:** where the command comes from, in one of three forms: `repository: <file>`,
   when a file of the repository declares it; `module: <name>`, when a module line offers
   it; or `found: <file>:<line>`, the file and line that state it.
 
 The session may give you module lines: the commands that the technology modules of the
-harness offer for the repository, one line per kind, `<kind> | <command> | <result file> |
-module: <name>`. A command of the repository wins for its kind when it meets the rules of
-that kind above. Else copy the module line of `lint`, `build` or `full` into the row: its
-command, its result file, and `module: <name>` as Source. With no module line for a kind,
-the rules above apply as they are. `check proposal` finds a `module: <name>` Source whose
-module offers no such command.
+harness offer for the repository, one line per kind of check, and one per module for
+`targeted`: `<kind> | <command> | <test files> | <result file> | <format> | module: <name>`.
+A command of the repository wins for its kind when it meets the rules of that kind above.
+Else copy the module line of `lint`, `build` or `full` into the row: its command, its test
+files, its result file, its format, and `module: <name>` as Source. With no module line for
+a kind, the rules above apply as they are. `check proposal` finds a `module: <name>` Source
+whose module offers no such command.
 
 The session may also give you module points: the pick of a module for a kind of check in
 `qory.yaml` is missing or wrong. Each point has its fix first, such as "Set
@@ -352,11 +356,11 @@ For example:
 ```markdown
 ## Commands
 
-| Kind | Command | Result file | Source |
-|---|---|---|---|
-| lint | `npm run lint` | none | found: `package.json:12` |
-| build | none | none | `package.json` has no build script. |
-| full | `npm test` | none | found: `package.json:14` |
+| Kind | Command | Test files | Result file | Result format | Source |
+|---|---|---|---|---|---|
+| lint | `npm run lint` | none | none | none | found: `package.json:12` |
+| build | none | none | none | none | `package.json` has no build script. |
+| full | `npm test` | none | none | none | found: `package.json:14` |
 ```
 
 ## The sources
