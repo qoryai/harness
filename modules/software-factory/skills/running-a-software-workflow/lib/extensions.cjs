@@ -33,10 +33,11 @@ module.exports = (lib) => {
   // is "". qory writes the folder of the pulled artifacts there for a run that Qory Apiary
   // dispatched, whose inputs have its destinations and records. A file that cannot be read is
   // no such run: the check of its extensions reports it. env is the env of the verb, bound to
-  // its harness home, whose secret values no line shows.
-  function personRun(inputs, env) {
+  // its harness home, whose secret values no line shows. cwd is the working folder of the
+  // verb, which a relative path of inputs starts from; with none, the folder of the process.
+  function personRun(inputs, env, cwd) {
     if (!inputs) return false;
-    const got = repositorySettings.readQory(process.cwd(), inputs, env);
+    const got = repositorySettings.readQory(cwd || process.cwd(), inputs, env);
     return !got.problem && repositorySettings.isMap(got.qory) && got.qory.start_artifacts === '';
   }
 

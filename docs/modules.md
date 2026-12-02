@@ -5442,9 +5442,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   workflow: off the base, `run targeted`, `run lint`, `run types`, `run build`, `run
   locked`, `probe`, `preflight`, `demo run`, `film` and `film pages` exit 3 in every
   session, `implement-changes` and `capture-demos` included.
-  In Verify, whose `inputs.json` has `qory.step_results`, `run locked` then exits 3 with
-  "Run Verify on a qory that writes qory.workflow.name: the rule for Build's commits stops
-  run locked.", and the same cause. A workflow that the list lacks, such as
+  In Verify, whose `inputs.json` has `qory.step_results`, each of them then exits 3 with
+  its name in the line, such as "Run Verify on a qory that sets qory.workflow.name: the rule
+  for Build's commits stops run locked.", and the same cause. A workflow that the list lacks, such as
   `verify-a-ticket`, reads its step results as before. A review session with no
   `qory.step_results`, as in an older Verify, ends `run locked` on "Run Verify on a qory
   that runs the locked checks before the session." before this rule.

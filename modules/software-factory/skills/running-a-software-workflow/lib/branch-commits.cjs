@@ -93,11 +93,11 @@ const FIXES = {
     `Run no ${verb} on this checkout: Verify runs the locked checks first.`])),
 };
 
-// The fix of run locked in Verify, whose inputs.json has qory.step_results, when the rule
-// applies only because qory.workflow has no name: a qory that writes the name of Verify
-// takes Verify out of the rule.
-const UNNAMED = 'Run Verify on a qory that writes qory.workflow.name: the rule for Build\'s ' +
-  'commits stops run locked.';
+// UNNAMED returns the fix of verb in Verify, whose inputs.json has qory.step_results, when the
+// rule applies only because qory.workflow has no name: a qory that writes the name of the
+// workflow takes Verify out of the rule.
+const UNNAMED = (verb) => 'Run Verify on a qory that sets qory.workflow.name: the rule for ' +
+  `Build's commits stops ${verb}.`;
 
 module.exports = (lib) => {
   const { Missing } = lib;
@@ -109,13 +109,15 @@ module.exports = (lib) => {
 
   // stopOff throws the Missing of verb, a key of FIXES, when the rule applies to the session
   // of io and the session is off the base. A session whose inputs.json has
-  // qory.step_results under a workflow with no name gets UNNAMED: film, preflight, demo run
-  // and each kind of run reach the stop there, since such a session is no review session.
+  // qory.step_results under a workflow with no name gets UNNAMED, with verb in it: film,
+  // preflight, demo run and each kind of run reach the stop there, since such a session is
+  // no review session.
   function stopOff(io, verb) {
     const qory = starts.homeQory(io, verb);
     const state = stateOf(qory, io.cwd);
     if (!state || state.onBase) return;
-    const fix = !state.named && qory.step_results !== undefined ? UNNAMED : FIXES[verb];
+    const fix = !state.named && qory.step_results !== undefined ? UNNAMED(verb)
+      : FIXES[verb];
     throw new Missing(fix, [cause(state)]);
   }
 

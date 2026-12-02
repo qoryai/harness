@@ -5397,7 +5397,7 @@ test('run locked --second-run in Verify: a further repository has its base of th
   const head = commitFiles(web, 'plant', { 'checks/runner-settings': 'pass\n' });
   // The start of the run in Verify is the head of each repository.
   const verify = () => {
-    const run = verifyRun(dir, { review: false });
+    const run = verifyRun(dir);
     const inputs = path.join(run.home, 'inputs.json');
     const doc = JSON.parse(fs.readFileSync(inputs, 'utf8'));
     doc.qory.start_commits.push({ path: web, commit: head });
@@ -5650,7 +5650,8 @@ test('run locked --second-run: a further repository lists a file at its top fold
         status: 'A', where: 'above', binary: false, put_back: false }]]);
   });
 
-test('run locked --second-run: a HEAD off the history of the lock commit runs no check again', () => {
+test('run locked --second-run: a HEAD off the history of the lock commit runs no check ' +
+  'again', () => {
   // Catches: descends that always holds, which compares HEAD with a base off its history.
   const { dir, commit } = againCheckout();
   sh(dir, 'checkout', '-q', '--detach', `${commit}~1`);
@@ -5769,7 +5770,8 @@ test('run locked --second-run: a change of the work comes before an untracked fi
     ['spec/runner-settings', 'checks/cache.tmp']);
 });
 
-test('run locked --second-run: a read-only folder that a check leaves in the copy is removed', () => {
+test('run locked --second-run: a read-only folder that a check leaves in the copy is ' +
+  'removed', () => {
   // Catches: a removal of the copy that stops at a read-only folder with a stack trace.
   const ro = "if (__dirname.includes('qory-second-run-')) {\n" +
     "  fs.mkdirSync(path.join(__dirname, 'ro'));\n" +
@@ -5826,14 +5828,20 @@ const junitOf = (tests = 1, failed = 0, skipped = 0) => '<testsuites><testsuite 
 // verifyRun returns { home, folder, env }, the options of a call of run locked in Verify for
 // the checkout dir, and the folder of its step results: QORY_RUN_ID set, a qory on PATH whose
 // pull prints the artifact folder of dir, and a harness home whose inputs.json has
-// qory.review_session and qory.step_results. Each lock version in index.json gets the SHA-256
-// of its file, which a pull in a run needs. steps false leaves qory.step_results out, a text
-// is its value, and review false leaves qory.review_session out, as in Build. The source.json
+// qory.step_results and no qory.review_session, as the session of Verify has. Each lock
+// version in index.json gets the SHA-256 of its file, which a pull in a run needs. steps
+// false leaves qory.step_results out, a text is its value, and review true adds
+// qory.review_session, the mark of a review session. The source.json
 // of the step results describes the newest lock version of dir, with the members of source
 // changed, or has the text of source when it is a string, or is missing when source is null.
 // start is qory.start_artifacts, "" by default. runId is qory.run_id, 'run_1' by default, and
 // null leaves it out, as in a session outside a run.
-function verifyRun(dir, { steps = true, review = true, source = {}, start = '',
+// The options of verifyRun for a review session, with step results and without, and the
+// member that marks it.
+const REVIEWS = [[{ review: true }, 'review_session'],
+  [{ steps: false, review: true }, 'review_session']];
+
+function verifyRun(dir, { steps = true, review = false, source = {}, start = '',
   runId = 'run_1' } = {}) {
   files += 1;
   const home = path.join(tmp, `verify-${files}`);
@@ -6421,7 +6429,7 @@ test('run locked in Verify: a review session with no step results ends on that l
   // Catches: an older Verify off the base, under a workflow with no name, given the fix of
   // Build in place of the line of the missing step results.
   const dir = lockedCheckout();
-  const run = verifyRun(dir, { steps: false });
+  const run = verifyRun(dir, { steps: false, review: true });
   const file = path.join(run.home, 'inputs.json');
   const inputs = JSON.parse(fs.readFileSync(file, 'utf8'));
   inputs.qory.workflow = { judges: true };
@@ -6438,7 +6446,7 @@ test('run locked in Verify: no qory.step_results exits 3 with its fix first, and
   'each check', () => {
   // Catches: a fallback to the run of the checks in the session.
   const dir = lockedCheckout();
-  const run = verifyRun(dir, { steps: false });
+  const run = verifyRun(dir, { steps: false, review: true });
   for (const again of [[], ['--second-run']]) {
     const got = call(dir, ['run', 'locked', ...again], run);
     assert.equal(got.status, 3, got.out);
@@ -6498,7 +6506,7 @@ test('run in a review session: no kind runs a command from the checkout, with or
   // a command of the change in a review session.
   const dir = lockedCheckout();
   commitFiles(dir, 'break', { 'src/a.js': 'exports.add = () => 0;\n' });
-  for (const [options, member] of [[{}, 'review_session'], [{ steps: false }, 'review_session']]) {
+  for (const [options, member] of REVIEWS) {
     // With and without qory.run_id in the home; QORY_RUN_ID is set the other way.
     for (const id of ['run_1', null]) {
       const run = verifyRun(dir, { ...options, runId: id });
@@ -6517,7 +6525,7 @@ test('run in a review session: no kind runs a command from the checkout, with or
   // home copy, and no kind runs a command.
   const runs = path.join(dir, '.qory/artifacts/.reports/runs');
   const count = () => (fs.existsSync(runs) ? fs.readdirSync(runs).length : 0);
-  for (const [options, member] of [[{}, 'review_session'], [{ steps: false }, 'review_session']]) {
+  for (const [options, member] of REVIEWS) {
     const emptied = verifyRun(dir, options);
     const inputs = path.join(emptied.home, 'inputs.json');
     Object.assign(emptied.env, { QORY_RUN_ID: '', QORY_HARNESS_HOME: '' });
@@ -6548,7 +6556,7 @@ test('run in a review session: no kind runs a command from the checkout, with or
   assert.deepEqual(call(dir, ['run', 'locked'], unset).lines.slice(0, 2), ['Restore ' +
     '$QORY_HARNESS_HOME/inputs.json as qory wrote it, then run locked again.', '  inputs.json ' +
     'has no member qory.run_id, which qory writes, so the start of the run is unknown.']);
-  const none = verifyRun(dir, { steps: false });
+  const none = verifyRun(dir, { steps: false, review: true });
   assert.equal(call(dir, ['run', 'locked'], none).lines[0], 'Run Verify on a qory that runs the ' +
     'locked checks before the session.');
   // qory.step_results with no qory.review_session reads the step results too.
@@ -6630,7 +6638,7 @@ test('probe in a review session: runs no command from the checkout, with or with
   write(dir, '.qory/artifacts/p.patch', PATCH('exports.add = (a, b) => a + b;',
     'exports.add = (a, b) => a - b;'));
   const argv = ['probe', '.qory/artifacts/p.patch', 'targeted', 'tests/ac1.test.js'];
-  for (const [options, member] of [[{}, 'review_session'], [{ steps: false }, 'review_session']]) {
+  for (const [options, member] of REVIEWS) {
     // With and without qory.run_id in the home; QORY_RUN_ID is set the other way.
     for (const id of ['run_1', null]) {
       const run = verifyRun(dir, { ...options, runId: id });
@@ -6645,7 +6653,7 @@ test('probe in a review session: runs no command from the checkout, with or with
   }
   // Started from the plugin folder of this checkout, with QORY_RUN_ID empty, the file of
   // --inputs marks it.
-  for (const [options, member] of [[{}, 'review_session'], [{ steps: false }, 'review_session']]) {
+  for (const [options, member] of REVIEWS) {
     const emptied = verifyRun(dir, options);
     const inputs = path.join(emptied.home, 'inputs.json');
     Object.assign(emptied.env, { QORY_RUN_ID: '', QORY_HARNESS_HOME: '' });
@@ -8643,7 +8651,7 @@ test('run targeted in a review session off the base: the review session comes fi
   // Catches: the stop of the rule before the stop of a review session, whose line names the
   // session that runs no command.
   const dir = lockedCheckout();
-  const run = verifyRun(dir);
+  const run = verifyRun(dir, { review: true });
   const file = path.join(run.home, 'inputs.json');
   const inputs = JSON.parse(fs.readFileSync(file, 'utf8'));
   inputs.qory.workflow = { name: 'write-acceptance-checks' };
@@ -8721,7 +8729,7 @@ test('run lint, run types, run build and probe: implement-changes and a session 
 test('probe and run lint in a review session off the base: the review session comes first', () => {
   // Catches: the stop of the rule before the stop of a review session.
   const { dir, argv } = offProbe();
-  const run = verifyRun(dir);
+  const run = verifyRun(dir, { review: true });
   const file = path.join(run.home, 'inputs.json');
   const inputs = JSON.parse(fs.readFileSync(file, 'utf8'));
   inputs.qory.workflow = { name: 'write-acceptance-checks' };
@@ -8795,7 +8803,7 @@ test('run targeted: an entry of start_commits counts by its real path, only when
 });
 
 // The fix of run locked in Verify when the rule applies because qory.workflow has no name.
-const UNNAMED = 'Run Verify on a qory that writes qory.workflow.name: the rule for Build\'s ' +
+const UNNAMED = 'Run Verify on a qory that sets qory.workflow.name: the rule for Build\'s ' +
   'commits stops run locked.';
 
 test('run locked in Verify: a workflow off the list reads its step results off the base', () => {
@@ -8822,6 +8830,11 @@ test('run locked in Verify: a workflow off the list reads its step results off t
     } else {
       assert.deepEqual(got.lines.slice(0, 2), [fix,
         offCause(head.slice(0, 12), 'bbbbbbbbbbbb')], JSON.stringify(workflow));
+      // Another verb that the rule stops has its name in the line, not run locked.
+      if (fix === UNNAMED) {
+        const lint = call(dir, ['run', 'lint', '--inputs', file], run);
+        assert.equal(lint.lines[0], UNNAMED.replace('run locked', 'run lint'), lint.out);
+      }
     }
   }
 });

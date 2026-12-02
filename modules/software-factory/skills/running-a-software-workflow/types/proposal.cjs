@@ -704,7 +704,8 @@ module.exports = (lib) => {
   // (personRun), which has no destinations, it finds nothing.
   function unlistedContainer(run, where, container) {
     if (typeof container !== 'string' || !container.startsWith('tg_')) return;
-    if (!run.context.inputs || personRun(run.context.inputs, run.context.env)) return;
+    if (!run.context.inputs || personRun(run.context.inputs, run.context.env,
+      run.context.workingFolder)) return;
     const listed = run.context.destinations() || [];
     if (!listed.some((one) => one.id === container)) {
       run.find(`Write an id of destinations in the inputs as the container of ${where} in ` +

@@ -2019,8 +2019,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   run`, `film` and `film pages` exit 3 in every session, `implement-changes` and
   `capture-demos` included.
   In Verify, whose `inputs.json` has `qory.step_results`, `run locked` then exits 3 with
-  "Run Verify on a qory that writes qory.workflow.name: the rule for Build's commits stops
-  run locked.".
+  "Run Verify on a qory that sets qory.workflow.name: the rule for Build's commits stops
+  run locked."; each other verb of the list has its name in that line.
 - The harness needs a qory that writes `$QORY_HARNESS_HOME/inputs.json`. In a run on an
   older qory, `run locked` and `lock` stop with "Run run locked in a run that Qory Apiary
   dispatched: this run has no inputs from Qory Apiary.", with `lock` in place of `run
