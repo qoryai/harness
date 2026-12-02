@@ -26,7 +26,7 @@ const REPLACED = "an item that the report cannot contain; see the row's report i
 const UNREAD =
   "a list Left out: that the report cannot read; see the row's report in the ledger";
 // The text of a line of ## Replies that the check of the report rejects.
-const REPLY_REPLACED = "a reply that the report cannot contain; see the row's reply in the ledger";
+const REPLY_REPLACED = 'a reply that this report cannot show';
 // The most characters of the text of a line of ## Replies.
 const REPLY_TEXT = 500;
 // The line of ## Escalation that every escalation has, and the text of a line under its ###
@@ -294,14 +294,19 @@ module.exports = (lib) => {
   // repliesText returns the lines of ## Replies, one per row { id, words, word, text }, in the
   // order of rows: `- <id>, <word>: <text>`, or `- <id>, "<words>", <word>: <text>` for a row
   // with words, the text cut at 500 characters, or "None." with no row. When the check of the
-  // report rejects the line, the text is replaced and the words are "…", because the words of
-  // a person can have a link or a path that the report cannot contain.
+  // report rejects the line, the words are "…", because the words of a person can have a link
+  // or a path that the report cannot contain; when it still rejects the line, the text is
+  // replaced too.
   function repliesText(rows, machine) {
     if (!rows.length) return ['None.'];
     return rows.map(({ id, words, word, text }) => {
       const head = (quoted) => (words === undefined ? id : `${id}, "${quoted}"`);
-      const line = `- ${head(words)}, ${word}: ${cut(plainText(text), REPLY_TEXT)}`;
-      return refused(line, machine) ? `- ${head('…')}, ${word}: ${REPLY_REPLACED}` : line;
+      const reply = cut(plainText(text), REPLY_TEXT);
+      const line = `- ${head(words)}, ${word}: ${reply}`;
+      if (!refused(line, machine)) return line;
+      const plain = `- ${head('…')}, ${word}: ${reply}`;
+      return words !== undefined && !refused(plain, machine) ? plain
+        : `- ${head('…')}, ${word}: ${REPLY_REPLACED}`;
     });
   }
 

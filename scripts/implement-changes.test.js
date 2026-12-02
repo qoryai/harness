@@ -1359,13 +1359,15 @@ test('the session builds each fix of a member\'s feedback as a step fix:p<N>', (
   contains(step, 'or, for a feedback point, the `feedback.json` of "The facts of the steps"');
   contains(step, 'for a feedback point, its `Fix first:` line and the path of its ' +
     '`feedback.json`');
-  // The end line counts the findings as before, and adds the fixes from feedback when the
-  // session built one.
+  // The end line counts the findings as before, and adds the points of feedback fixed when
+  // the session built one.
   contains(section(WORKFLOW, 'The end'), 'A step `fix:p<N>`, the fix of a feedback point, ' +
     'counts in neither `<m>` nor `<d>`. When this session ended such a step done, write ' +
-    '", <p> fixes from feedback built" before the full stop');
-  contains(section(WORKFLOW, 'A step that fails'), '"the fix from a member\'s feedback" for a ' +
-    'feedback point');
+    '", and <p> points of feedback fixed" before the full stop');
+  contains(section(WORKFLOW, 'The end'), 'Write "1 point of feedback fixed" for one.');
+  contains(section(WORKFLOW, 'A step that fails'), '`the fix of the feedback "<words>"` for a ' +
+    'feedback point, with its line `Words of p<N>: <words>`.');
+  assert.doesNotMatch(WORKFLOW, /fixes from feedback|fix from a member's feedback/);
 });
 
 test('the session passes the replies of a finding and counts the fixed and disputed ones', () => {

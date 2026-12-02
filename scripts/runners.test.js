@@ -4967,17 +4967,22 @@ test('report-build: ## Replies has the reply of each done row of a fix, in the o
   const { repliesText } = require(path.join(SKILL, 'lib/report-build.cjs'))(lib);
   const machine = lib.machinePattern('/home/dev');
   assert.deepEqual(repliesText([], machine), ['None.']);
-  const REFUSED = "a reply that the report cannot contain; see the row's reply in the ledger";
+  const REFUSED = 'a reply that this report cannot show';
   assert.deepEqual(repliesText([{ id: 'p2', words: 'the colour', word: 'fixed', text: 'Blue.' },
     { id: 'f1', word: 'disputed', text: 'See /home/dev/notes.txt.' }], machine),
   ['- p2, "the colour", fixed: Blue.', `- f1, disputed: ${REFUSED}`]);
-  // The words of a person with a link or a path of the machine are replaced with the text.
+  // The words of a person with a link or a path of the machine are "…", and the reply stays;
+  // a reply that the report refuses too is replaced.
   assert.deepEqual(repliesText([
     { id: 'p3', words: 'The page http://localhost:3000/export has no header row',
       word: 'not built', text: 'Add a header row.' },
     { id: 'p4', words: 'The file /home/dev/export.csv has no header row', word: 'fixed',
-      text: 'The export starts with a header row.' }], machine),
-  [`- p3, "\u2026", not built: ${REFUSED}`, `- p4, "\u2026", fixed: ${REFUSED}`]);
+      text: 'The export starts with a header row.' },
+    { id: 'p5', words: 'The file /home/dev/export.csv has no header row', word: 'fixed',
+      text: 'See /home/dev/export.csv.' }], machine),
+  ['- p3, "\u2026", not built: Add a header row.',
+    '- p4, "\u2026", fixed: The export starts with a header row.',
+    `- p5, "\u2026", fixed: ${REFUSED}`]);
 });
 
 // storeVersion writes text as version 1 of type in the artifact folder of dir and lists it in
@@ -5036,8 +5041,7 @@ test('report-build: ## Replies has a row for each point of feedback after the fi
     '- p4, "The total \'must\' show cents", not changed: The reply to p4.',
     '- p5, "Which currency", answered: The reply to p5.',
     '- p6, "Which date", not answered: The reply to p6.',
-    '- p7, "\u2026", not built: a reply that the report cannot contain; see the row\'s reply ' +
-      'in the ledger',
+    '- p7, "\u2026", not built: The reply to p7.',
     '- p8, "Show the total", not built: The reply to p8.',
   ]);
   const checked = call(dir, ['check', 'build-report', '--inputs', path.join(dir,

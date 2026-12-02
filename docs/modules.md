@@ -4534,8 +4534,8 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   steps `deliverable:` that the session ended done, and `<m>` and `<d>` the steps `fix:`
   that it ended done whose report has `Reply: fixed:` or `Reply: disputed:`. A step
   `fix:p<N>` counts in neither. When the session ended one done, the line ends with
-  ", <p> fixes from feedback built." in place of the full stop, such as "0 disputed, 2 fixes
-  from feedback built.", or "1 fix from feedback built." for one.
+  ", and <p> points of feedback fixed." in place of the full stop, such as "0 disputed, and
+  2 points of feedback fixed.", or "1 point of feedback fixed." for one.
 - **Reviewers.** `code-reviewer` and `acceptance-reviewer` load `making-small-changes`
   before they write a finding, and report a finding on one of its rules as `non-blocking`,
   unless the finding also breaks a criterion.
@@ -5673,9 +5673,8 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     `not answered`. `<text>` of each other line is the point's `reply`, else its `change`.
     Each text is in plain text and cut at 500 characters, or the section is `None.` with no
     line. A line that `check build-report` fails, such as one with a path of the machine,
-    gets the text `a reply that the report cannot contain; see the row's reply in the
-    ledger`, and the words of a point in it are `…`, because the words of a person can have a
-    link or a path;
+    has `…` in place of the words of a point, because the words of a person can have a link or
+    a path. When the line still fails, its text is `a reply that this report cannot show`;
   - `## Checks`: one row for each check of the newest acceptance lock, with its result,
     `green`, `red` or `unknown`: Start is `red`, because the lock records that the check
     failed on the start commit, and Head is the result in the newest record of `run locked`

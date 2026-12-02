@@ -90,7 +90,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   points` and runs one step `fix:p<N>` for each line "Fix first: p<N>: <change>". The file
   of the step is the stored `feedback.json`, and the developer gets the line. `scope` and
   `freeze` take `fix:p<N>` as they take `fix:f<N>`. When
-  the session built such a fix, its last line ends with ", <p> fixes from feedback built."
+  the session built such a fix, its last line ends with ", and <p> points of feedback fixed."
 - The report of a step `fix:p<N>` needs one line `Reply: fixed: <what changed>`, which
   `step end done` records as the reply of the row. Without it, `done` exits 1 with "Add one
   line Reply: fixed: <what changed> to the report of fix:p<N>.", and with
