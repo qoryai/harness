@@ -6947,7 +6947,7 @@ as "Add a technology module" in [extend.md](extend.md) shows. Each manifest has
 | `typescript` | `typescript-code` | `check-commands.json`: `types`, `lint` |
 | `react` | `react-components` | none |
 | `nextjs` | `nextjs-code`, `nextjs-build-plan`, `nextjs-exploring` | the reviewer `nextjs-reviewer` and its skill `checking-nextjs`; `check-commands.json`: `build`, `serve`; `surface-rules.json` |
-| `pnpm` | `pnpm-packages` | `change-commands.json`: `add` |
+| `pnpm` | `pnpm-packages` | `change-commands.json`: `add`, `update` |
 | `vitest` | `vitest-tests` | `check-commands.json`: `targeted`, `full` |
 | `playwright` | `playwright-tests` | none |
 | `drizzle` | `drizzle-migrations` | `change-commands.json`: `generate` |
@@ -7031,25 +7031,29 @@ The rows of `vitest` have the result file `node_modules/.cache/qory/junit.xml` i
 the command. Its `tests` are `**/*.test.ts` and `**/*.test.tsx`: a `*.spec.ts` file, which
 the `playwright-tests` note covers, matches no `targeted` row of `vitest`.
 
-`pnpm` and `drizzle` offer one change command each, as "Change commands" describes, for a
+`pnpm` offers two change commands and `drizzle` one, as "Change commands" describes, for a
 checkout that tracks `pnpm-lock.yaml`:
 
 | Module | Name | `when` | Command | Arguments | `writes` |
 |---|---|---|---|---|---|
 | `pnpm` | `add` | `pnpm-lock.yaml` | `pnpm add --store-dir /tmp/pnpm-store` | 1 to 5 packages | `package.json`, `**/package.json`, `pnpm-lock.yaml` |
+| `pnpm` | `update` | `pnpm-lock.yaml` | `pnpm update --store-dir /tmp/pnpm-store` | 0 to 5 packages | `package.json`, `**/package.json`, `pnpm-lock.yaml` |
 | `drizzle` | `generate` | `pnpm-lock.yaml`, `drizzle.config.*` | `pnpm --config.verify-deps-before-run=false exec drizzle-kit generate` | none | `drizzle/**` |
 
-- `add` keeps the pnpm store in `/tmp/pnpm-store`. Without it, when the checkout is on
+- `add` and `update` keep the pnpm store in `/tmp/pnpm-store`. Without it, when the checkout is on
   another disk than the home folder, such as a mount, pnpm puts the store in `.pnpm-store`
   at the top of that disk, so the packages that it downloads land beside the checkout.
-- An argument of `add` is the name of a package of the registry, with an optional `@` and a
-  version, range or tag: `react`, `@types/node@^22`, `zod@latest`. The pattern refuses a
+- An argument of `add` or `update` is the name of a package of the registry, with an
+  optional `@` and a version, range or tag: `react`, `next@16.5.0`, `@types/node@^22`,
+  `zod@latest`. `update` with no argument updates every package within the ranges of
+  `package.json`. The pattern refuses a
   URL, a git address such as `user/repo`, a path, a tarball such as `pkg.tgz`, and each
   `:`, so `file:`, `link:`, `workspace:` and an alias with `npm:` too. A name has
   lower-case letters, digits, `.`, `_` and `-`, and an argument has at most 250
   characters.
 - The guard denies `pnpm add`, `pnpm install` and `pnpm i` run directly, by the spellings
-  `add`, `install` and `i`, and `drizzle-kit generate` run through pnpm, by the spelling
+  `add`, `install` and `i`, `pnpm update`, `pnpm up` and `pnpm upgrade`, by the spellings
+  `update`, `up` and `upgrade`, and `drizzle-kit generate` run through pnpm, by the spelling
   `drizzle-kit generate`. A spelling matches with any words between, so it also denies a
   plain `pnpm install` and `pnpm exec playwright install`.
 - The rows run only with pnpm: npm and Yarn have no change command.
@@ -7070,8 +7074,8 @@ the data files against their schemas, `change-commands.json` included, the examp
 `nextjs-reviewer` against qory's review report schema, and a compose of the nine modules
 with the `software` stack: 7 members of `agents/reviewers`, 11 rows of `role-notes.json`,
 the role notes that sample files get, the lines of the verbs `commands`, `surfaces` and
-`command`, with a stand-in for `pnpm`, the arguments that the pattern of `add` takes and
-refuses, and the commands that the guard denies.
+`command`, with a stand-in for `pnpm`, the arguments that the pattern of `add` and `update`
+takes and refuses, and the commands that the guard denies.
 
 ## The harness-authoring module
 

@@ -316,12 +316,17 @@ test('the surface rules of nextjs map routes, pages and screens', () => {
   ]);
 });
 
-test('pnpm offers add and drizzle offers generate, with pnpm only', () => {
-  const [add] = readJson(path.join(MODULES, 'pnpm/change-commands.json'));
-  assert.deepEqual({ ...add, arguments: { ...add.arguments, pattern: undefined } }, {
-    name: 'add', when: ['pnpm-lock.yaml'], command: 'pnpm add --store-dir /tmp/pnpm-store',
-    spellings: ['add', 'install', 'i'], arguments: { pattern: undefined, max: 5 },
+test('pnpm offers add and update, and drizzle offers generate, with pnpm only', () => {
+  const [add, update, ...more] = readJson(path.join(MODULES, 'pnpm/change-commands.json'));
+  const row = (name, spellings) => ({ name, when: ['pnpm-lock.yaml'],
+    command: `pnpm ${name} --store-dir /tmp/pnpm-store`, spellings,
+    arguments: { pattern: undefined, max: 5 },
     writes: ['package.json', '**/package.json', 'pnpm-lock.yaml'] });
+  const shown = (one) => ({ ...one, arguments: { ...one.arguments, pattern: undefined } });
+  assert.deepEqual(shown(add), row('add', ['add', 'install', 'i']));
+  assert.deepEqual(shown(update), row('update', ['update', 'up', 'upgrade']));
+  assert.equal(update.arguments.pattern, add.arguments.pattern);
+  assert.deepEqual(more, []);
   assert.deepEqual(readJson(path.join(MODULES, 'drizzle/change-commands.json')), [{
     name: 'generate', when: ['pnpm-lock.yaml', 'drizzle.config.*'],
     command: `${PNPM} drizzle-kit generate`, spellings: ['drizzle-kit generate'],
@@ -344,8 +349,11 @@ function changes() {
 // reads each of them as another source.
 test('the pattern of add takes a registry name with a version and refuses other sources', () => {
   const { argumentProblem } = changes();
-  const add = { module: 'pnpm', row: readJson(path.join(MODULES, 'pnpm/change-commands.json'))[0] };
-  for (const one of ['zod', 'zod@3.23.8', '@scope/pkg@^1.2.0', 'react@latest', 'react@^19.1.0',
+  const [addRow, updateRow] = readJson(path.join(MODULES, 'pnpm/change-commands.json'));
+  const add = { module: 'pnpm', row: addRow };
+  const update = { module: 'pnpm', row: updateRow };
+  for (const one of ['zod', 'zod@3.23.8', 'next@16.5.0', '@scope/pkg@^1.2.0', 'react@latest',
+    'react@^19.1.0',
     '@types/node', '@types/node@~22.5', 'next@15.0.0-canary.3', 'lodash.merge', 'x@1.x',
     'a@>=1.2', 'a@^1||^2', 'drizzle-kit@*']) {
     assert.equal(argumentProblem(add, [one], []), null, one);
@@ -364,9 +372,22 @@ test('the pattern of add takes a registry name with a version and refuses other 
   }
   assert.match(argumentProblem(add, ['a', 'b', 'c', 'd', 'e', 'f'], []) || '',
     /^Give command add at most 5 arguments\.\n/);
+  // update takes no argument, which updates every package within the ranges of package.json,
+  // or packages as add takes them, and refuses what add refuses.
+  for (const list of [[], ['next'], ['next@^16'], ['next@16.5.0', '@types/node']]) {
+    assert.equal(argumentProblem(update, list, []), null, list.join(' '));
+  }
+  for (const one of ['https://registry.example/a.tgz', 'github:user/repo', 'user/repo',
+    'file:../a', 'link:../a', 'workspace:*', 'next@npm:react', './pkg', '/abs/pkg']) {
+    assert.match(argumentProblem(update, [one], []) || '',
+      /^Give command update arguments that match the pattern of its row\.\n/, one);
+  }
+  assert.match(argumentProblem(update, ['a', 'b', 'c', 'd', 'e', 'f'], []) || '',
+    /^Give command update at most 5 arguments\.\n/);
 });
 
-test('the guard denies pnpm add, install, i and drizzle-kit generate, and no check row', () => {
+test('the guard denies pnpm add, install, update and drizzle-kit generate, and no check row',
+  () => {
   const { changeRefused } = changes();
   const ask = (words) => changeRefused({ command: words.join(' '), main: true, agent: null,
     io: () => ({ plugin: 'x' }), words: () => [words] });
@@ -374,6 +395,8 @@ test('the guard denies pnpm add, install, i and drizzle-kit generate, and no che
     [['pnpm', 'add', 'react'], 'add'], [['pnpm', 'install', 'react'], 'add'],
     [['pnpm', 'i'], 'add'], [['pnpm', 'install', '--frozen-lockfile'], 'add'],
     [['pnpm', '--filter', 'web', 'add', 'react'], 'add'],
+    [['pnpm', 'update'], 'update'], [['pnpm', 'up', '--latest'], 'update'],
+    [['pnpm', 'upgrade', 'next'], 'update'],
     [['pnpm', 'exec', 'drizzle-kit', 'generate'], 'generate'],
     [['pnpm', 'drizzle-kit', 'generate', '--config', 'drizzle.config.ts'], 'generate'],
     [[...PNPM.split(' '), 'drizzle-kit', 'generate'], 'generate'],
@@ -388,8 +411,8 @@ test('the guard denies pnpm add, install, i and drizzle-kit generate, and no che
   }
 });
 
-// A stand-in for pnpm that writes its arguments to FAKE_PNPM_LOG, and the files of add or of
-// drizzle-kit generate.
+// A stand-in for pnpm that writes its arguments to FAKE_PNPM_LOG, and the files of add, update
+// or drizzle-kit generate.
 function fakePnpm() {
   const bin = path.join(tmp, `bin-${++runs}`);
   fs.mkdirSync(bin);
@@ -400,6 +423,8 @@ function fakePnpm() {
     "if (args[0] === 'add') {",
     "  fs.writeFileSync('package.json', JSON.stringify({ dependencies: args.slice(3) }));",
     "  fs.writeFileSync('pnpm-lock.yaml', args.slice(3).join('\\n'));",
+    "} else if (args[0] === 'update') {",
+    "  fs.writeFileSync('pnpm-lock.yaml', `updated ${args.slice(3).join(' ')}`);",
     "} else if (args.includes('generate')) {",
     "  fs.mkdirSync('drizzle/meta', { recursive: true });",
     "  fs.writeFileSync('drizzle/0000_orders.sql', 'create table orders ();');",
@@ -408,7 +433,7 @@ function fakePnpm() {
   return bin;
 }
 
-test('the verb command runs add and generate of the rows, with their words first', () => {
+test('the verb command runs add, update and generate of the rows, with their words first', () => {
   const bin = fakePnpm();
   const log = path.join(tmp, `pnpm-args-${++runs}.json`);
   const inputs = path.join(tmp, `inputs-${++runs}.json`);
@@ -423,6 +448,11 @@ test('the verb command runs add and generate of the rows, with their words first
   assert.equal(add.lines.at(-1), 'Ran command add of pnpm: green, 2 paths changed.');
   assert.deepEqual(readJson(log), ['add', '--store-dir', '/tmp/pnpm-store', 'react@^19',
     '@types/node']);
+  // update with no argument updates every package within the ranges of package.json.
+  const update = run('update');
+  assert.equal(update.status, 0, update.out + update.err);
+  assert.equal(update.lines.at(-1), 'Ran command update of pnpm: green, 1 path changed.');
+  assert.deepEqual(readJson(log), ['update', '--store-dir', '/tmp/pnpm-store']);
   const generate = run('generate');
   assert.equal(generate.status, 0, generate.out + generate.err);
   assert.equal(generate.lines.at(-1), 'Ran command generate of drizzle: green, 2 paths changed.');
@@ -444,7 +474,8 @@ test('the verb command runs add and generate of the rows, with their words first
   const other = run('migrate');
   assert.equal(other.status, 3, other.out + other.err);
   assert.ok(`${other.out}${other.err}`.includes(
-    'Give command a name that a module offers: add, generate.'), other.out + other.err);
+    'Give command a name that a module offers: add, generate, update.'),
+  other.out + other.err);
   // With npm, no module offers a change command.
   const npm = call(['command', 'add', 'react', '--inputs', inputs],
     { cwd: checkoutWith('package-lock.json', 'package.json'), walled: true });

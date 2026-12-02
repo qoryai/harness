@@ -19,6 +19,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   The pnpm rows run `pnpm --config.verify-deps-before-run=false exec <tool>`, so that
   `pnpm exec` installs no package first. `pnpm` ships the change command `add`, which runs
   `pnpm add --store-dir /tmp/pnpm-store` with 1 to 5 package names of the registry, and
+  `update`, which runs `pnpm update --store-dir /tmp/pnpm-store` with 0 to 5 of them, and
   `drizzle` the change command `generate`, which runs `drizzle-kit generate` and may write
   only `drizzle/**`. The notes `pnpm-packages` and `drizzle-migrations` tell the developer
   and the debugger to run them with `checks.cjs command`. See "Technology modules" in
