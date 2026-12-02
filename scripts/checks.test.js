@@ -7332,6 +7332,24 @@ test('blocked-criterion: a Blocked: line of a developer or the debugger needs it
   }
 });
 
+// A step that kept a screen file inside the Files adds the question about a screen change to
+// the end of a blocked criterion, and its answer point comes after that of the criterion.
+test('blocked-criterion: the end of the line passes with the question about a screen change',
+  () => {
+  const screen = screenQuestion({ id: 'q8' });
+  screen.options[0] = { ...screen.options[0],
+    title: 'Add AC-5: "Demo: A member filters the order list by status"' };
+  const root = blockedRun({ report: 'software-developer-1.md', points: [BLOCKED_POINT,
+    { text: 'The change alters a screen that the acceptance criteria plan no demo for: ' +
+      'app/orders/page.tsx.', action: 'answer', question: 'q8' }] });
+  const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
+  data.questions.push(screen);
+  write(root, 'questions.json', data);
+  const home = harnessHome();
+  fromHome(home, () => passes(check(root, 'questions', path.join(root, 'questions.json'))));
+  fromHome(home, () => passes(check(root, 'points', path.join(root, 'points.json'))));
+});
+
 // A plan-the-build, write-acceptance-checks or implement-changes session that ends after such a
 // line with no points.json is stopped by the end check: it asked no question about it.
 test('blocked-criterion: the end check stops a session with the line and no points.json', () => {

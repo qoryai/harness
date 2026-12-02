@@ -201,7 +201,7 @@ stay, and qory pushes them.
       `<folder>/.notes/step-files.txt`, one per line: the lines that
       `git -c core.quotePath=false diff --name-only --no-renames <base>` and
       `git -c core.quotePath=false ls-files --others --exclude-standard --
-      ':(exclude).qory'`
+      ':!/[.]qory' ':!/[.]qory/*'`
       print at the top of the checkout, where `<base>` is the `base` of the last row of
       `steps` in `<folder>/.reports/build-ledger.json`, the commit on which the step
       started. `step begin` passes a file that no commit has only under `.qory`, so the

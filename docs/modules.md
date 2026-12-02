@@ -4510,7 +4510,7 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   repositories: yes" or "no" and, from the second attempt on, the red lines of the attempt
   before. After each start, it writes the paths that the step changed, from
   `git diff --name-only --no-renames <base>` and
-  `git ls-files --others --exclude-standard -- ':(exclude).qory'`, to
+  `git ls-files --others --exclude-standard -- ':!/[.]qory' ':!/[.]qory/*'`, to
   `.notes/step-files.txt`, and runs `screens --inputs <input file> --files` with that file.
   Each line "needs a demo criterion for a screen change: <path>" is a screen file that no
   demo criterion covers. A path below a Files cell that ends in `/`, of the step's
