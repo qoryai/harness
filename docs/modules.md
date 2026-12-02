@@ -2800,7 +2800,8 @@ tool's error. The first line of each reason starts with what to do. The guard de
   with a path of the home is still denied after such a verb. `run locked` and
   `lock --verify` are not in that list, because no review skill runs them: Verify runs them
   in the session of `verify-a-ticket`, which is no review session. The verbs `matrix`,
-  `files`, `check`, `notes` and `starts` are not in that list either: they pass when the call has no path of the home. `scripts/tool-guard.test.js`
+  `files`, `check`, `notes` and `starts` are not in that list either: they pass when the
+  call has no path of the home. `scripts/tool-guard.test.js`
   runs each of them. A home that is the working folder or lies inside it gets no such deny,
   so `implement-changes` can change the files of the harness when the target is the harness
   repository. qory's checks use the bytes it wrote to `inputs.json`, not the file.
@@ -4672,7 +4673,8 @@ only into the artifact folder and the report folder `qory.review_session.reports
 the full suite on the pushed commit after the session before it, and passes the absolute
 path of its result file in `qory.review_session.suite_result`; with no result for that
 commit, the session does not start. `findings round` reads that file, and a file that it
-cannot read is one blocking finding. qory writes the finding of a locked check that fails.
+cannot read is one blocking finding. qory runs no locked check before this session: the
+stack entry declares no `before_session`, and Verify runs the locked checks.
 The session runs no ledger step. In this order:
 
 1. It pulls and runs `checks.cjs resume`, and stops when the input file has no

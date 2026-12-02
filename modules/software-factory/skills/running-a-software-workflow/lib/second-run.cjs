@@ -8,7 +8,8 @@
 // the locked files and the files of put_back.keep of the step manifest of the lock. The base
 // of the run's repository is the lock's commit, and the base of a further repository is its
 // commit in qory.start_commits, or, in Verify, where the start of the run is the head, its
-// commit in put_back.base of the step manifest of the lock. An untracked file in a check folder is never copied. Every
+// commit in put_back.base of the step manifest of the lock. An untracked file in a check
+// folder is never copied. Every
 // locked check then runs once more in the copy, and a check whose result differs between the
 // two runs is a finding, as is a binary file that the change adds or changes in a check folder.
 // In Verify, qory makes the copy and runs the checks in it before the session, and the second

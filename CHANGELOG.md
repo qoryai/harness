@@ -934,7 +934,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `changes-requested`, and it is `passed` only when every criterion is met, no scenario of
   the commit has a failed verdict and no finding is blocking. `judging-criteria` and
   `verification-reviewer` read the pushed verification at
-  `qory.review_session.verification`, and read `suite_result` as optional. `checks.cjs findings round`
+  `qory.review_session.verification`, and read `suite_result` as optional. `checks.cjs
+  findings round`
   takes `--suite` as optional: with no flag the round has no suite finding, and a given file
   that is missing, unreadable, failed or all skipped is still one blocking finding. The
   check of `scripts/check.sh` for the group of Verify reads `review_group` of the stack
