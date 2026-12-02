@@ -8,6 +8,63 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A session of `make-a-small-change` sends a change that is not for the fast track to a
+  member, in place of its normal end. Before, a red `prove` ended the run with the point
+  "The change did not finish, because the change did not pass the check of the Fast track,
+  so the run pushed no build report.", and a finding of the review whose `point` starts
+  with `Not a fast-track change:` went to the developer as any open finding. Now the
+  session takes the first of three cases: such an open finding, before any start of the
+  developer and with no change to a file; a changed file in a sensitive area; a commit that
+  fails the proof of the kind in `prove` or `freeze`. It runs `step end small-change
+  failed`, sends no draft, pushes the short build report with `## Escalation` at its end,
+  and ends with one `run_again` point. When a session went to a member for a finding,
+  and the member then writes a note and runs another round, the developer runs again
+  with the finding and the note, and `prove` and the review judge the result. With
+  no new note, the next session goes to the member again. The points:
+  - "The change is not <kind>: <n> of its changes are of another kind, listed under 'Why
+    the change is not for the Fast track' in the build report.", with the `fix` "Pick
+    Switch to Standard to build this change on the Standard track, because the Fast track
+    is only for <kind>.";
+  - "The change touches <area>, a sensitive area: the Fast track changes no file in a
+    sensitive area.", with the `fix` "Pick Switch to Standard to build this change on the
+    Standard track, because a change to a sensitive area needs that track.";
+  - "The check of the change could not finish: <reason>.", when the proof had no time
+    left, lacks a tool or a newer git on the machine, or got too many files, with the
+    `fix` "Run another round to check the change again, or pick Switch to Standard to
+    build this change on the Standard track.";
+  - "The review shows that the change can alter what the product does: <the words of the
+    finding>.", with the `fix` "Pick Switch to Standard so that Shape writes a spec first:
+    the Fast track is only for changes that keep what the product does."
+- `checks.cjs report-build --fast --escalate --inputs <path>` writes that report and
+  `points.json`. It finds the case from the open findings and the commits, writes no outbox
+  file and removes an earlier one, and with no case writes no file and exits 1. The report
+  starts with `# Build report: not a Fast track change`. `## Escalation` has the line
+  "Choose one: **Switch to Standard** to start Shape or **Close** to end the work item,
+  under Build; or **Run another round**, under the note, to make the change on the Fast
+  track again.", the text of the point, "The run sent no draft to the
+  destination.", and `### Why the change is not for the Fast track` with the finding and
+  its evidence, or the findings of the proof. For a finding of the review, the report also
+  says "Its commits are on the work item's branch; the last one is <id>.", with the first
+  12 characters of the commit. The texts have one "Switch to <name>" for each other track
+  of `process.yaml`: the name of a track is its id as `trackName` writes it, such as "Fast
+  track" from `fast-track`, and the stages have their names from `process.yaml`. The point
+  of a finding has the words of the finding only when it then passes `check points` and
+  the check of the report; else it ends after "what the product does."
+- A row of the build ledger has two new members, in `build-ledger.schema.json` and in the
+  copy of the schema in `process.yaml`. `notes` has the sorted ids of the notes of the
+  pass, at most 100, and `step begin --notes` writes it. `escalated` is `finding` for a pass
+  of the fast track that went to a member for a finding of a review, and `step end
+  --escalated finding` writes it. `report-build --fast --escalate` reads both: with an open
+  finding that the change is not for the track, the developer runs only when the newest
+  pass has a note that the newest pass with `escalated` does not have, and no pass ended
+  `done` since that pass.
+- `check build-report` checks `## Escalation` of a fast-track report: the first line of the
+  report, the first line of the section, the line that starts with "The run sent no draft
+  to the destination.", and the `###` heading with a line under it. Before, any text under
+  `## Escalation` passed.
+- In `make-a-small-change`, the point for a note that asks for more than the kind has the
+  `fix` "Pick Switch to Standard to build this change on the Standard track."
+
 - Build's stage in the `process.yaml` of `software-factory` lists the workflow
   `triage-review` first, as the one entry of a loop of 1 round. The entry has
   `when: {feedback: new}` and the loop has `unless: {track: fast-track}`, because an item of
@@ -66,11 +123,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   change, then runs `prove`, `run lint`, `run build` and `freeze small-change`, each with
   `--inputs`; lint and build read their commands from `## Commands` of the proposal. A call
   that is red ends the step as failed and the run with one `run_again` point, "The change
-  did not finish, because <cause>, so the run pushed no build report." The cause is "the
-  change did not pass the check of the Fast track" for a red `prove`, "its lint check
-  failed" or "its build check failed". For a red `freeze`, it is "a check changed a file
-  after the run committed the change", "a commit of the change did not pass the scan for
-  keys", or the cause of `prove`. A note of a member, such as the note of Request changes at
+  did not finish, because <cause>, so the run pushed no build report." The cause is "its
+  lint check failed" or "its build check failed". For a red `freeze`, it is "a check
+  changed a file after the run committed the change" or "a commit of the change did not
+  pass the scan for keys". A red `prove`, and any other red `freeze`, go to a member as the
+  entry above lists. A note of a member, such as the note of Request changes at
   Verify's gate, runs the step again: the session runs `step begin --notes`, so a new note
   starts a new pass, and `software-developer` changes the work to meet each note, also in
   another file of the same kind. `prove` checks that the commits are still of the kind. A

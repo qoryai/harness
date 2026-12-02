@@ -464,6 +464,20 @@ artifact_types:
               "script_sha256": {
                 "$ref": "#/$defs/sha256"
               },
+              "notes": {
+                "type": "array",
+                "maxItems": 100,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                }
+              },
+              "escalated": {
+                "enum": [
+                  "finding"
+                ]
+              },
               "attempts": {
                 "type": "array",
                 "maxItems": 3,
