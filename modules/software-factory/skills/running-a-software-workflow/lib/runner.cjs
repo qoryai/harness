@@ -357,14 +357,15 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
   // the verb command runs, as planWords does for a kind of the build plan.
   const changeWords = (name) => ({
     timeout: (minutes) => [minutes < MOST
-      ? `Give command ${name} fewer arguments, or raise ${raise('fast_checks')}.`
-      : `Give command ${name} fewer arguments.`, ranPast(minutes)],
+      ? `Give command ${name} fewer arguments, or raise its time limit.\n${ranPast(minutes)} ` +
+        `The limit is ${raise('fast_checks')}.`
+      : `Give command ${name} fewer arguments.\n${ranPast(minutes)}`],
     capped: () => [`Give command ${name} fewer arguments.`, CAPPED],
     error: (why) => ['Start the session again, and report a fault of the harness if it repeats.',
       `Command ${name} could not start (${why}).`],
-    missing: (exit) => [`Install the program of command ${name}, or fix its row in ` +
-      'change-commands.json.', `The shell exited ${exit}, so the program does not exist or ` +
-      'cannot run.'],
+    missing: (exit) => [`Install the program of command ${name}, or fix its row.`,
+      `The shell exited ${exit}, so the program does not exist or cannot run. The row is in ` +
+      'change-commands.json of its module.'],
     signal: (signal) => [`Find what stopped command ${name}, then run it again.`,
       `It ended on the signal ${signal}.`],
     escaped: (count) => [`Report to a member: command ${name} leaves processes running.`,

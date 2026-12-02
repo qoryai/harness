@@ -362,7 +362,8 @@ changes a path that the module does not list for it. A changed path is a tracked
 an untracked file that git does not ignore, whose content differs after the command. A path
 that git ignores, such as a folder of downloaded packages that `.gitignore` lists, counts as
 none. The first line names the first such path: undo that change, or end the step as failed.
-When git ignores no file of a new folder, the first line is "Make git ignore <folder>/".
+When the path is untracked, in a folder with no tracked file that git does not ignore, the
+first line is "Make git ignore <folder>/".
 
 The paths that the command changes count for `scope` as any change of the step, so the Files
 of the step list them. In a session outside the wall of a run, the verb runs no command and

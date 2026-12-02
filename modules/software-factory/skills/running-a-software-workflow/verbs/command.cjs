@@ -53,17 +53,17 @@ module.exports = (lib) => {
   function run(io, name, rest) {
     const { inputs, rest: given } = takeInputs(rest);
     if (!(io.walled || lib.walled)()) {
-      throw new Missing(`Run command ${name} in a walled run: it needs the proxy of the ` +
-        'wall.', ['This session runs outside the wall of a run, so the command could reach ' +
-        'any address.']);
+      throw new Missing(`Run command ${name} in a walled run: it needs the wall's proxy.`,
+        ['This session runs outside the wall of a run, so the command could reach any ' +
+        'address.']);
     }
     const top = git.top(Missing, io.cwd, io.env);
     const files = lib.listed(git.ok(Missing, top, ['ls-files', '-z'],
       'Run the verb in the checkout of the work', { env: io.env, raw: true }));
     const got = change.rowFor(change.changeRows(io.plugin), files, name);
     if (got.modules) {
-      throw new Missing(`Report to a member: ${got.modules.slice(0, 2).join(' and ')} both ` +
-        `offer command ${name}.`, ['Compose one module that offers it for this checkout.']);
+      throw new Missing(change.twoModules(got.modules[0], got.modules[1], name),
+        ['Compose one module that offers it for this checkout.']);
     }
     if (!got.found) {
       throw new Missing(got.offered.length
@@ -88,9 +88,9 @@ module.exports = (lib) => {
       minutes, log: record.log(0), env: io.env, minuteMs: io.minuteMs, cap: runner.capOf(io),
       proc: io.proc });
     const after = change.snapshot(top, io.env);
-    const changed = change.changedPaths(before, after);
+    const changed = change.changedPaths(before.prints, after.prints);
     const findings = [...ran.findings.map((one) => one.join('\n'))];
-    const outside = change.outsideFinding(row, changed, before, values);
+    const outside = change.outsideFinding(row, changed, after.tracked, values);
     if (outside) findings.push(outside);
     const moved = git.head(top, io.env);
     if (moved !== head) {

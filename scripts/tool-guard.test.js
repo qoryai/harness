@@ -1202,6 +1202,27 @@ test('the guard lets only the developer and the debugger run the verb command', 
   firstLine(run('harness:software-developer', undefined, broken), CHANGE_VERB);
 });
 
+test('on Codex the guard holds the verb command and the change rows the same way', () => {
+  const { call } = liftCase();
+  const verb = path.join(HOOKS, '..', 'skills', 'running-a-workflow', 'checks.cjs');
+  const home = changeHome();
+  fs.mkdirSync(path.join(home.home, 'codex', 'agents'), { recursive: true });
+  for (const name of ['software-developer', 'code-reviewer']) {
+    fs.writeFileSync(path.join(home.home, 'codex', 'agents', `${name}.toml`), '');
+  }
+  const run = (command, agent) => call(codex('Bash', { command }, agent), 'codex',
+    { QORY_HARNESS_HOME: home.home }, { script: home.script });
+  const verbCall = `node ${verb} command add left-pad --inputs in.json`;
+  assert.equal(run(verbCall, 'software-developer'), null);
+  for (const agent of [undefined, 'code-reviewer', 'software-debugger']) {
+    // software-debugger has no role file in this home, so the guard reads no name for it.
+    firstLine(run(verbCall, agent), CHANGE_VERB);
+  }
+  for (const agent of [undefined, 'software-developer']) {
+    firstLine(run('fake-pm add x', agent), 'Run checks.cjs command add in place of fake-pm add.');
+  }
+});
+
 test('the guard denies the command of a change row run directly, in every session', () => {
   const { call } = liftCase();
   const home = changeHome();

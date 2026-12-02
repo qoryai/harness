@@ -336,7 +336,7 @@ command <name>.`.
 `checks.cjs command <name> [<argument>...] --inputs <path>` runs one row:
 
 1. In a session outside the wall of a run, it runs nothing and exits 3 with
-   `Run command <name> in a walled run: it needs the proxy of the wall.`. `walled` of
+   `Run command <name> in a walled run: it needs the wall's proxy.`. `walled` of
    `lib/base.cjs` of `running-a-workflow` is the one check of the wall: `/qory/qory` exists,
    which qory mounts only inside the wall. A new sign of the wall changes that function
    alone.
@@ -358,11 +358,13 @@ command <name>.`.
    before the call counts as none. A path under `.qory` counts as none.
 6. The call is red, exits 1, when the command exits other than 0, when HEAD moved, or when a
    changed path matches no glob of `writes`. The first line names the first such path:
-   `Undo the change to <path>: command <name> may not change it.`. When that path is in a
-   folder at the top of the checkout that had no counted path before the command, git
-   ignores no file in it, and the first line is
+   `Undo the change to <path>: command <name> may not change it.`. When that path is
+   untracked, in a folder at the top of the checkout with no tracked file, git ignores no
+   file of that folder, and the first line is
    `Make git ignore <folder>/, or remove it: command <name> wrote <n> files there.`, such
-   as a checkout whose `.gitignore` does not list its folder of packages.
+   as a checkout whose `.gitignore` does not list its folder of packages, also when the
+   folder was there before the call. Each first line cuts a long path, name or command so
+   that it keeps at most 100 characters.
 
 The record and the output go to `.reports/runs/` of the artifact folder, as for `run`, with
 `verb: "command"`. The verb never undoes a change itself.
@@ -388,7 +390,10 @@ for the verb `changes`:
   base name of the first word of the row, followed by the other words of the row, gets
   `Run checks.cjs command <name> in place of <command>.`. It reads the rows of every
   composed module, whatever their `when`. A `change-commands.json` that cannot be read
-  denies every shell call with the fix of that file.
+  denies every shell call with the fix of that file, and any other failed read of the rows
+  denies it with `Report to a member: the change commands of the modules cannot be read.`.
+  Each shell call of the main session loads the registry for these rules, as each shell call
+  of an agent does.
 
 A session runs every other tool as before: the guard denies only the commands of the rows.
 

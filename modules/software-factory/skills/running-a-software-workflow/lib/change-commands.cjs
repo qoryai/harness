@@ -29,6 +29,8 @@ const VERB = /checks\.cjs["']?\s+["']?command(?![\w-])/;
 
 // The bytes that fingerprint reads at a time.
 const CHUNK = 1024 * 1024;
+// The most characters of the first line of a finding: the fix.
+const LINE = 100;
 
 // The fix of a failed git call of the verb.
 const FIX = 'Run the verb in the checkout of the work';
@@ -39,6 +41,18 @@ module.exports = (lib) => {
 
   // changeRows returns { name, rows } of each module with a change-commands.json.
   const changeRows = (plugin) => moduleRows(plugin, CHANGE_FILE);
+
+  // fit returns make(text), with text cut so that the first line keeps at most LINE
+  // characters, and text keeps 8 characters at least.
+  function fit(text, make) {
+    const whole = make(text);
+    const over = [...whole.split('\n')[0]].length - LINE;
+    return over > 0 ? make(cut(text, Math.max(8, [...text].length - over))) : whole;
+  }
+
+  // twoModules returns the first line of a name that two modules offer, a and b, cut to fit.
+  const twoModules = (a, b, name) => fit(`${a} and ${b}`, (both) =>
+    `Report to a member: ${both} both offer command ${name}.`);
 
   // rowFor returns the rows of name for files, the paths of the checkout: { found } with the
   // { module, row } of the one module that offers it, the first row of the module whose when
@@ -63,9 +77,9 @@ module.exports = (lib) => {
   // reaches here, as the check of the arguments of the verb stops it first. A pattern that is
   // no regular expression is a fault of the module.
   function argumentProblem({ module, row }, args, values) {
-    const file = `modules/${module}/${CHANGE_FILE}`;
+    const where = `The row is in modules/${module}/${CHANGE_FILE}.`;
     if (!row.arguments) {
-      return args.length ? `Give command ${row.name} no argument: ${file} lists none for it.`
+      return args.length ? `Give command ${row.name} no argument: its row takes none.\n${where}`
         : null;
     }
     if (args.length > row.arguments.max) {
@@ -76,12 +90,12 @@ module.exports = (lib) => {
     try {
       pattern = new RegExp(`^(?:${row.arguments.pattern})$`, 'u');
     } catch {
-      return `Fix the pattern of ${row.name} in ${file}: it is no regular expression.`;
+      return `Fix the pattern of command ${row.name}: it is no regular expression.\n${where}`;
     }
     const bad = args.find((one) => !pattern.test(one));
-    return bad === undefined ? null : `Give command ${row.name} arguments that match its ` +
-      `pattern in ${file}.\n${quote(secrets.shown(bad, values))} does not match ` +
-      `${quote(row.arguments.pattern)}.`;
+    return bad === undefined ? null : `Give command ${row.name} arguments that match the ` +
+      `pattern of its row.\n${quote(secrets.shown(bad, values))} does not match ` +
+      `${quote(row.arguments.pattern)}. ${where}`;
   }
 
   // fingerprint returns the words that change when the file of full changes: the SHA-256 of
@@ -111,20 +125,22 @@ module.exports = (lib) => {
     return `file ${hash.digest('hex')}`;
   }
 
-  // snapshot returns a Map of each path of the checkout of top that counts for the verb to
-  // its fingerprint: each tracked file, and each untracked file that git does not ignore, as
-  // git ls-files lists them, but those under .qory, which qory leaves out of every commit.
+  // snapshot returns { prints, tracked } of the checkout of top: prints is a Map of each path
+  // that counts for the verb to its fingerprint, each tracked file and each untracked file
+  // that git does not ignore, as git ls-files lists them, but those under .qory, which qory
+  // leaves out of every commit; tracked is the Set of the tracked ones.
   // shortcut: it reads every such file before and after the command; read the stat data
   // first when a checkout is too large for that.
   function snapshot(top, env) {
-    const bytes = git.ok(Missing, top, ['ls-files', '--cached', '--others',
-      '--exclude-standard', '-z'], FIX, { env, raw: true, maxBuffer: git.MAX_LIST });
-    const out = new Map();
-    for (const { text } of git.names(bytes)) {
-      if (!text || git.isQory(text) || out.has(text)) continue;
-      out.set(text, fingerprint(path.join(top, text)));
+    const list = (args) => git.names(git.ok(Missing, top, ['ls-files', ...args, '-z'], FIX,
+      { env, raw: true, maxBuffer: git.MAX_LIST })).map((one) => one.text)
+      .filter((text) => text && !git.isQory(text));
+    const tracked = new Set(list(['--cached']));
+    const prints = new Map();
+    for (const text of [...tracked, ...list(['--others', '--exclude-standard'])]) {
+      if (!prints.has(text)) prints.set(text, fingerprint(path.join(top, text)));
     }
-    return out;
+    return { prints, tracked };
   }
 
   // changedPaths returns each path whose fingerprint differs between before and after, in
@@ -133,10 +149,11 @@ module.exports = (lib) => {
     .filter((file) => before.get(file) !== after.get(file)).sort();
 
   // outsideFinding returns the finding, fix first, of the paths of changed that no glob of
-  // writes of row matches, or null. When the first such path is in a folder of the top that
-  // had no path that counts before the command, git ignores none of its files, such as a
-  // folder of downloaded packages: the fix names the folder.
-  function outsideFinding(row, changed, before, values) {
+  // writes of row matches, or null. tracked is the Set of the tracked paths after the command.
+  // When the first such path is untracked, in a folder at the top of the checkout with no
+  // tracked file, git ignores no file of that folder, such as a folder of downloaded
+  // packages, also one that was there before the command: the fix names the folder.
+  function outsideFinding(row, changed, tracked, values) {
     const writes = globs.compileGlobs(row.writes);
     const outside = changed.filter((file) => !globs.matchesAny(writes, file));
     if (!outside.length) return null;
@@ -145,13 +162,14 @@ module.exports = (lib) => {
     const first = outside[0];
     const folder = first.includes('/') ? first.split('/')[0] : null;
     const under = (file) => file.startsWith(`${folder}/`);
-    if (folder !== null && ![...before.keys()].some(under)) {
+    if (folder !== null && !tracked.has(first) && ![...tracked].some(under)) {
       const count = outside.filter(under).length;
-      return `Make git ignore ${cut(shown(folder), 40)}/, or remove it: command ${row.name} ` +
-        `wrote ${plural(count, 'file')} there.\nGit ignores no file in that folder. ${allowed}`;
+      return fit(shown(folder), (name) => `Make git ignore ${name}/, or remove it: command ` +
+        `${row.name} wrote ${plural(count, 'file')} there.\nGit ignores no file in that ` +
+        `folder. ${allowed}`);
     }
-    return `Undo the change to ${cut(shown(first), 50)}: command ${row.name} may not change ` +
-      `it.\n${allowed} It changed ${plural(outside.length, 'path')} outside them.`;
+    return fit(shown(first), (name) => `Undo the change to ${name}: command ${row.name} may ` +
+      `not change it.\n${allowed} It changed ${plural(outside.length, 'path')} outside them.`);
   }
 
   // refused returns the start of the deny of the tool guard for a shell command, else null:
@@ -178,9 +196,12 @@ module.exports = (lib) => {
     try {
       modules = changeRows(io().plugin);
     } catch (error) {
-      const first = String((error && error.message) || '').split('\n')[0];
-      return `${cut(first, 100)}\nThe guard reads the change commands of the modules from ` +
-        'that file. ';
+      if (!(error instanceof Missing)) {
+        return 'Report to a member: the change commands of the modules cannot be read.\n' +
+          'The guard denies each shell command until they can. ';
+      }
+      return `${cut(error.message.split('\n')[0], LINE)}\nThe guard reads the change ` +
+        'commands of the modules from that file. ';
     }
     const rows = modules.flatMap((one) => one.rows);
     if (!rows.length) return null;
@@ -191,13 +212,13 @@ module.exports = (lib) => {
         path.basename(list[0]) === path.basename(program) &&
         rest.every((word, at) => list[at + 1] === word));
       if (hit) {
-        return `Run checks.cjs command ${row.name} in place of ${cut(row.command, 40)}.\n` +
-          'Only that verb runs the change commands of the modules. ';
+        return fit(row.command, (shown) => `Run checks.cjs command ${row.name} in place of ` +
+          `${shown}.\nOnly that verb runs the change commands of the modules. `);
       }
     }
     return null;
   }
 
   return { changeRows, rowFor, argumentProblem, snapshot, changedPaths, outsideFinding,
-    changeRefused: refused };
+    twoModules, changeRefused: refused };
 };

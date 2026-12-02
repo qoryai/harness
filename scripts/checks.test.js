@@ -6809,8 +6809,11 @@ test('command: a session with no wall runs no command', () => {
   const checkout = changeCheckout();
   const got = changeCall(plugin, checkout, ['add', 'left-pad'], { walled: false });
   assert.equal(got.status, 3, got.out);
-  assert.equal(got.findings[0], 'Run command add in a walled run: it needs the proxy of the ' +
-    'wall. This session runs outside the wall of a run, so the command could reach any address.');
+  assert.equal(got.findings[0], 'Run command add in a walled run: it needs the wall\'s proxy. ' +
+    'This session runs outside the wall of a run, so the command could reach any address.');
+  // A name of 40 characters keeps the first line within 100 characters, which call checks.
+  const long = 'n'.repeat(40);
+  assert.equal(changeCall(plugin, checkout, [long], { walled: false }).status, 3);
   assert.equal(fs.existsSync(path.join(checkout, 'deps')), false);
   // The one sign of the wall: the default reads /qory/qory, which this machine lacks.
   const base = require('../modules/core/skills/running-a-workflow/lib/base.cjs');
@@ -6831,10 +6834,11 @@ test('command: arguments, names and rows that the verb does not take', () => {
   }
   assert.deepEqual(first(['add', 'a', 'b', 'c']), [2, 'Give command add at most 2 arguments. ' +
     'The call has 3.']);
-  assert.deepEqual(first(['add', 'Left_Pad']), [2, 'Give command add arguments that match its ' +
-    'pattern in modules/fake/change-commands.json. "Left_Pad" does not match "[a-z][a-z0-9-]*".']);
+  const where = 'The row is in modules/fake/change-commands.json.';
+  assert.deepEqual(first(['add', 'Left_Pad']), [2, 'Give command add arguments that match the ' +
+    `pattern of its row. "Left_Pad" does not match "[a-z][a-z0-9-]*". ${where}`]);
   assert.deepEqual(first(['stray', 'x']), [2,
-    'Give command stray no argument: modules/fake/change-commands.json lists none for it.']);
+    `Give command stray no argument: its row takes none. ${where}`]);
   // generate needs fake.config.json, so the checkout is not offered it.
   assert.deepEqual(first(['generate']), [3, 'Give command a name that a module offers: add, ' +
     'echo, fail, stray. No module offers generate for this checkout.']);
@@ -6861,7 +6865,69 @@ test('command: arguments, names and rows that the verb does not take', () => {
   // A pattern that is no regular expression is a fault of the module.
   const broken = changeModules({ fake: [fakeRow('add', { arguments: { pattern: '(', max: 1 } })] });
   assert.deepEqual(changeCall(broken, checkout, ['add', 'x']).findings[0],
-    'Fix the pattern of add in modules/fake/change-commands.json: it is no regular expression.');
+    `Fix the pattern of command add: it is no regular expression. ${where}`);
+});
+
+// Each first line keeps at most 100 characters with long values: call checks each first line
+// that main prints.
+test('command: first lines fit with a long name, module, path and command', () => {
+  const name = `x${'y'.repeat(39)}`;
+  const module = 'm'.repeat(64);
+  const deep = `${'d'.repeat(30)}/${'e'.repeat(40)}/notes-of-the-step.txt`;
+  const row = (extra) => ({ name, when: ['fake.lock'], writes: ['manifest.json'], ...extra });
+  const checkout = changeCheckout();
+  const plugin = (extra) => changeModules({ [module]: [row(extra)] });
+  const first = (extra) => changeCall(plugin(extra), checkout, [name]);
+  // A tracked path of more than 60 characters outside the writes.
+  fs.mkdirSync(path.join(checkout, path.dirname(deep)), { recursive: true });
+  fs.writeFileSync(path.join(checkout, deep), 'x');
+  require('node:child_process').execFileSync('git', ['add', deep], { cwd: checkout });
+  const stray = first({ command: `${process.execPath} -e ` +
+    `"require('fs').writeFileSync('${deep}', 'y')"` });
+  assert.equal(stray.status, 1, stray.out);
+  assert.match(stray.findings[0], /^Undo the change to d+\.\.\.: command xy+ may not change it\./);
+  // A program that does not exist, and a command that runs past its limit.
+  const missing = first({ command: 'no-such-program-of-the-module' });
+  assert.equal(missing.status, 1, missing.out);
+  assert.match(missing.findings[0], /^Install the program of command xy+, or fix its row\. /);
+  const plugged = plugin({ command: `${process.execPath} -e "setTimeout(() => {}, 5000)"` });
+  const inputs = path.join(tmp, `change-inputs-${++folders}.json`);
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {} } }));
+  const artifacts = path.join(tmp, `change-artifacts-${++folders}`);
+  fs.mkdirSync(artifacts);
+  const slow = call({ cwd: checkout, plugin: plugged, artifacts: [artifacts], walled: () => true,
+    minuteMs: 20, env: { PATH: process.env.PATH } }, ['command', name, '--inputs', inputs]);
+  assert.equal(slow.status, 1, slow.out);
+  assert.match(slow.findings[0], new RegExp('^Give command xy+ fewer arguments, or raise its ' +
+    'time limit\\. It ran past its limit of 10 minutes'));
+  // Two modules of long names.
+  const two = changeModules({ [module]: [row({ command: 'x' })],
+    [`n${module}`]: [row({ command: 'x' })] });
+  const both = changeCall(two, checkout, [name]);
+  assert.equal(both.status, 3, both.out);
+  assert.match(both.findings[0], /^Report to a member: m+\.\.\. both offer command xy+\./);
+});
+
+test('command: a folder that git does not ignore, also one there before the call', () => {
+  const plugin = changeModules({ fake: FAKE_ROWS });
+  const checkout = changeCheckout();
+  fs.mkdirSync(path.join(checkout, 'deps', 'old'), { recursive: true });
+  fs.writeFileSync(path.join(checkout, 'deps', 'old', 'index.js'), '');
+  const got = changeCall(plugin, checkout, ['add', 'left-pad']);
+  assert.equal(got.status, 1, got.out);
+  assert.match(got.findings[0],
+    /^Make git ignore deps\/, or remove it: command add wrote 1 file there\./);
+  // A new file in a folder with tracked files is a change to undo.
+  const generate = changeModules({ fake: [fakeRow('stray', { command:
+    `${process.execPath} -e "require('fs').writeFileSync('src/new.txt', 'x')"` })] });
+  const tracked = changeCheckout();
+  fs.mkdirSync(path.join(tracked, 'src'));
+  fs.writeFileSync(path.join(tracked, 'src', 'a.txt'), 'a');
+  require('node:child_process').execFileSync('git', ['add', 'src/a.txt'], { cwd: tracked });
+  const made = changeCall(generate, tracked, ['stray']);
+  assert.equal(made.status, 1, made.out);
+  assert.match(made.findings[0],
+    /^Undo the change to src\/new\.txt: command stray may not change it\./);
 });
 
 // ---- Inputs that the checks cannot use -----------------------------------------------------
