@@ -1,8 +1,8 @@
 // The rules of the build ledger, which workflow-checks.cjs adds to the registry as ledger: the
 // frame of the verbs step and resume is in verbs/ledger.cjs of running-a-workflow, and this file
-// adds the type build-ledger, its ids, the members base, commit and script_sha256, the checks
-// of edits made outside a step, the check that a step's reviewer passed its file, and the point
-// of the full ledger.
+// adds the type build-ledger, its ids, the members base, commit, script_sha256 and severity,
+// the checks of edits made outside a step, the check that a step's reviewer passed its file,
+// and the point of the full ledger.
 //
 // base, the commit a step started on, holds within one session only, because commits outside
 // a step happen between sessions, and a cancelled run can leave its commits on no branch. A
@@ -22,7 +22,9 @@ const path = require('node:path');
 const { SCHEMAS } = require('./template.cjs');
 
 module.exports = (lib) => {
-  const { MAX_BYTES, Missing, isObject, quote, reviewerFindings, schema, sha256 } = lib;
+  const {
+    FINDINGS_BYTES, MAX_BYTES, Missing, isObject, quote, reviewerFindings, schema, sha256,
+  } = lib;
 
   const TYPE = 'build-ledger';
   const LOADED = schema.load(SCHEMAS, TYPE);
@@ -142,6 +144,26 @@ module.exports = (lib) => {
   // origin returns the head at which the session starts, which resume records.
   const origin = (io) => head(io);
 
+  // severityOf returns the severity of the finding of a step fix:f<N>: non-blocking when the
+  // open-findings.json beside inputs, the inputs.json of --inputs, lists f<N> as non-blocking,
+  // else blocking. qory writes that file read-only, so no agent sets the severity. A finding of
+  // Verify is in no such file and counts as blocking, as implement-changes lists, and so does a
+  // finding when the file is missing or cannot be read.
+  function severityOf(io, id, inputs) {
+    if (typeof inputs !== 'string' || !inputs) return 'blocking';
+    const file = path.join(path.dirname(path.resolve(io.cwd, inputs)), 'open-findings.json');
+    try {
+      const stat = fs.lstatSync(file);
+      if (!stat.isFile() || stat.size > FINDINGS_BYTES) return 'blocking';
+      const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+      const found = isObject(data) && Array.isArray(data.findings) ? data.findings
+        .find((one) => isObject(one) && one.id === id.slice('fix:'.length)) : null;
+      return found && found.severity === 'non-blocking' ? 'non-blocking' : 'blocking';
+    } catch {
+      return 'blocking';
+    }
+  }
+
   // start returns the base of a new row, or the finding of a checkout that has a change or a
   // head that breaks the chain. mine is the rows that this session started, origin the head at
   // which it started, and crashed the rows that a session of the same run left running. The
@@ -153,7 +175,7 @@ module.exports = (lib) => {
   // commits after its base are the crashed step's, when its row is the newest row before
   // this session's rows: the session then starts at that base, and its first row gets the
   // lines of a failed step.
-  function start(io, { ledger, mine, origin: first, crashed = [] }) {
+  function start(io, { ledger, mine, origin: first, crashed = [], id, inputs }) {
     const top = head(io);
     if (typeof first !== 'string' || !COMMIT.test(first)) {
       throw new Missing('Run checks.cjs resume, then step begin again.\n.reports/ledger.json has ' +
@@ -178,7 +200,11 @@ module.exports = (lib) => {
     }
     const newest = newestCommit(mine);
     const base = newest ? newest.row.commit : (stopped ? stopped.base : first);
-    if (top === base) return { findings: [], members: { base } };
+    // The severity of the finding of a fix, which built and the ledger check of review-changes
+    // read for a fix that needs a change to the build plan.
+    const severity = FINDING_STEP.test(String(id))
+      ? { severity: severityOf(io, id, inputs) } : {};
+    if (top === base) return { findings: [], members: { base, ...severity } };
     // A failed step after the base whose commit the head follows left that commit: the session
     // goes on from the base, so the line is the command that moves the checkout back to it.
     const failed = mine.slice(newest ? newest.place + 1 : 0).reverse()

@@ -478,6 +478,12 @@ artifact_types:
               "script_sha256": {
                 "$ref": "#/$defs/sha256"
               },
+              "severity": {
+                "enum": [
+                  "blocking",
+                  "non-blocking"
+                ]
+              },
               "notes": {
                 "type": "array",
                 "maxItems": 100,

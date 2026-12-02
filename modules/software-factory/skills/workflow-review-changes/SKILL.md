@@ -102,7 +102,11 @@ only. Read them with no `grep`: the guards of some runtimes deny it.
 4. The open step: of the rows in `steps` whose `workflow` is `implement-changes`, take the
    one with the latest `started_at`, and of two with the same `started_at`, the one that
    comes later in `steps`. A row of another workflow, such as a row of `plan-the-build`, is
-   never that row, also when it started later. The build has an open step only when that
+   never that row, also when it started later. Leave out each `failed` row `fix:f<N>` whose
+   `severity` is `non-blocking` and whose `report` has a line that starts with `Blocked:
+   needs a change to the build plan:`: `implement-changes` changes no build plan for a
+   `non-blocking` finding, the finding stays open, and the session goes on with the next
+   step. The build has an open step only when that
    row has the `state` `failed`, and the open step is the `id` of that row, whatever the
    `kind` of the row. After the `resume` of step 1 of "The order of the run", each row is
    `done` or `failed`. An older `failed` row never counts: a session of `implement-changes`

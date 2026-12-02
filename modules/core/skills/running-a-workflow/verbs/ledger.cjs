@@ -12,10 +12,11 @@
 // - check(data): the schema findings of a ledger;
 // - flags: more flags of step end, each { member, valid(value), wrong };
 // - origin(io): at resume, where the session starts, as JSON, which the mark keeps;
-// - start(io, { ledger, mine, origin, crashed }): before a new row, { findings, members },
-//   where mine is the rows that this session started, origin is what origin returned at
-//   resume, and crashed is the rows that a session of the same run started and left running,
-//   which resume of this session marked failed;
+// - start(io, { ledger, mine, origin, crashed, id, inputs }): before a new row, { findings,
+//   members }, where mine is the rows that this session started, origin is what origin
+//   returned at resume, crashed is the rows that a session of the same run started and left
+//   running, which resume of this session marked failed, id is the id of the new row, and
+//   inputs is the argument --inputs, or undefined;
 // - replay(io, row): whether a done row with the same inputs replays;
 // - model(io, agent): the model of a start of agent, which step end adds to each --attempt,
 //   or unknown;
@@ -418,16 +419,17 @@ function begin(io, id, workflow, files, options) {
   const root = artifactFolder(io);
   const notes = options.notes ? noteIds(io) : null;
   return locked(io, root, ledger, 'step begin', () =>
-    beginLocked(io, planIo, root, ledger, { id, workflow, files, notes }));
+    beginLocked(io, planIo, root, ledger,
+      { id, workflow, files, notes, given: options.inputs }));
 }
 
 // beginLocked is begin while the call holds the locks of the ledger. notes is the list of
-// noteIds for --notes, else null. A step replays its highest pass when that pass is done with
+// noteIds for --notes, else null, and given is the argument --inputs. A step replays its highest pass when that pass is done with
 // the same inputs. With --notes, when the highest pass is done, it replays the done pass with
 // the highest number among those with the same inputs, also below it: a note that closed asks
 // for nothing new, and the work of the later pass stays. After a failed pass it replays none,
 // because the work of that pass may be on the head.
-function beginLocked(io, planIo, root, ledger, { id, workflow, files, notes }) {
+function beginLocked(io, planIo, root, ledger, { id, workflow, files, notes, given }) {
   const mark = readMark(io, root);
   const rows = current(io, root, ledger);
   const open = rows.steps.findIndex((row) => row.state === 'running');
@@ -463,7 +465,8 @@ function beginLocked(io, planIo, root, ledger, { id, workflow, files, notes }) {
   }
   const mine = rows.steps.filter((row) => mark.rows.includes(key(row)));
   const crashed = rows.steps.filter((row) => mark.crashed.includes(key(row)));
-  const start = ledger.start(io, { ledger: rows, mine, origin: mark.origin, crashed });
+  const start = ledger.start(io, { ledger: rows, mine, origin: mark.origin, crashed, id,
+    inputs: given });
   if (start.findings.length) {
     return { status: 1, findings: start.findings, last: `Started no row of ${id}: the ledger ` +
       'is unchanged.' };

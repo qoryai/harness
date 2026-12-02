@@ -795,6 +795,34 @@ test('ledger: a new row has the run and the session that started it', () => {
     [['plan', first.run, 1], ['checks', first.run, 2]]);
 });
 
+// A row of a fix of a finding has the severity of the finding, from open-findings.json beside
+// the inputs.json of --inputs, which qory writes: a finding that the file lacks, such as a
+// finding of Verify, and a fix with no --inputs count as blocking.
+test('ledger: a row of a fix of a finding has the severity that open-findings.json lists', () => {
+  const w = work();
+  const call = resumed(w);
+  const folder = fresh('in');
+  const inputs = path.join(folder, 'inputs.json');
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {}, start_commits: [],
+    start_artifacts: '' } }));
+  const finding = (id, severity) => ({ id, severity });
+  fs.writeFileSync(path.join(folder, 'open-findings.json'), JSON.stringify({ round: 1,
+    findings: [finding('f1', 'non-blocking'), finding('f2', 'blocking')] }));
+  for (const [id, more] of [['deliverable:d-1', ['--inputs', inputs]],
+    ['fix:f1', ['--inputs', inputs]], ['fix:f2', ['--inputs', inputs]],
+    ['fix:f3', ['--inputs', inputs]], ['fix:f4', []]]) {
+    const begun = begin(call, w, id, [...more, ...w.inputs]);
+    assert.equal(begun.status, 0, begun.out + begun.err);
+    assert.equal(call('step', 'end', id, 'failed').status, 0);
+  }
+  // An open-findings.json that cannot be read gives blocking.
+  fs.writeFileSync(path.join(folder, 'open-findings.json'), '{"round":');
+  assert.equal(begin(call, w, 'fix:f5', ['--inputs', inputs, ...w.inputs]).status, 0);
+  assert.deepEqual(stored(w).ledger.steps.map((row) => [row.id, row.severity]),
+    [['deliverable:d-1', undefined], ['fix:f1', 'non-blocking'], ['fix:f2', 'blocking'],
+      ['fix:f3', 'blocking'], ['fix:f4', 'blocking'], ['fix:f5', 'blocking']]);
+});
+
 test('ledger: after a failed row, the next row starts on the commit before it', () => {
   const w = work();
   const call = resumed(w);
