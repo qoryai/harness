@@ -5396,11 +5396,16 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     to ## Commands of the proposal, then get it approved." when the proposal has no `serve`
     command, and with "Add the line "App address: <url>" to ## Commands of the proposal,
     then get it approved." when it has no http or https address. On the fast track, after
-    the run, it puts back each path of the checkout that the app changed, as `git status`
-    compares it before and after the run: a changed file gets its content again, a new file
-    goes, and the call prints "Restored <n> paths that the app changed: <paths>.", with at
-    most 5 paths: on a failure in the finding after the fix, else before the last line. The
-    artifact folder and `.qory` are left as they are. A path starts with `/` and is a page
+    the run, it puts back each path of the top checkout that the app changed, as
+    `git status` compares it before and after the run (`lib/restore.cjs`): a changed file
+    gets its content and permission bits again, and a new file goes. Only the top checkout
+    is put back: a further repository in it, a submodule or another folder that `git status`
+    lists is left as it is. Each path is restored apart, and when one fails, the others are
+    still restored and the path keeps the content that the app wrote. The call prints
+    "Restored <n> paths that the app changed: <paths>." and "Could not restore: <paths>.",
+    each with at most 5 paths: on a failure in the finding after the fix, else before the
+    last line. The artifact folder, `.film/` when the artifact folder is the top, and
+    `.qory` are left as they are. A path starts with `/` and is a page
     under the `App address:`, by the rule of `demo check`; otherwise the call exits 1 with
     "Open only pages under <App address>, as paths that start with /." and takes no picture.
     The setup of the first demo script that counts is the sign-in; with no script, the

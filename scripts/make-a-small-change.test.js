@@ -285,7 +285,7 @@ test('a change that shows on a screen never stops the run, and the session takes
     `${MOST_PAGES} address paths of that line`, 'and a tool timeout of at least 600 s. One ' +
     `screenshot version has at most ${SCREENSHOT_MOST_FILES} files, and each page has ` +
     `${PAGE_WIDTHS.length} pictures.`, 'puts back each file of the checkout that the app ' +
-    'changed while it ran.',
+    'changed while it ran. Only the top checkout is put back; further repositories are not.',
     '<qory> artifact push screenshot --name pages <folder>/.film/pages/pages-*.png',
     'When the push exits with 4, the check refused the pictures: push them no more. With any ' +
     'other exit than 0, push again, at most twice more. After a push that exits with 4, or a ' +
@@ -1534,6 +1534,86 @@ test('a picture that cannot be taken ends nothing, and the build report lists no
   assert.equal(film.status, 3, film.out + film.err);
   assert.equal(`${film.out}${film.err}`.split('\n')[0], 'Add the line "App address: <url>" to ' +
     '## Commands of the proposal, then get it approved.');
+});
+
+// RESTORE is lib/restore.cjs of film pages, with the library of core that it reads.
+const RESTORE = require(path.join(SOFTWARE, 'skills/running-a-software-workflow/lib/restore.cjs'))(
+  require(path.join(CORE, 'skills/running-a-workflow/lib/base.cjs')));
+const GIT_ENV = { PATH: process.env.PATH, HOME: tmp };
+
+// checkout returns a new checkout with one commit of files, a map of path to text.
+function checkout(files) {
+  const top = fresh('checkout');
+  git(top, GIT_ENV, 'init', '-q');
+  for (const [file, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(top, file)), { recursive: true });
+    fs.writeFileSync(path.join(top, file), text);
+  }
+  git(top, GIT_ENV, 'add', '-A');
+  git(top, GIT_ENV, '-c', 'user.name=Dev', '-c', 'user.email=dev@example.com', 'commit', '-qm',
+    'Start');
+  return top;
+}
+
+test('film pages puts back the files of the app, and keeps the pictures when the artifact ' +
+  'folder is the top of the checkout', () => {
+  const top = checkout({ 'README.md': 'The shop.\n' });
+  fs.mkdirSync(path.join(top, '.notes'));
+  fs.writeFileSync(path.join(top, '.notes', 'step-files.txt'), 'README.md\n');
+  const before = RESTORE.changes(GIT_ENV, top, top, true);
+  // The app writes a log, the run takes pictures, and a further repository appears.
+  fs.writeFileSync(path.join(top, 'dev.log'), 'started');
+  fs.mkdirSync(path.join(top, '.film', 'pages'), { recursive: true });
+  fs.writeFileSync(path.join(top, '.film', 'pages', 'pages-1-360.png'), 'png');
+  fs.mkdirSync(path.join(top, 'vendor'));
+  git(path.join(top, 'vendor'), GIT_ENV, 'init', '-q');
+  assert.equal(RESTORE.putBack(GIT_ENV, top, top, before),
+    'Restored 1 path that the app changed: "dev.log".');
+  assert.equal(fs.existsSync(path.join(top, 'dev.log')), false);
+  assert.equal(read(top, '.film', 'pages', 'pages-1-360.png'), 'png');
+  assert.equal(read(top, '.notes', 'step-files.txt'), 'README.md\n');
+  // A folder, such as a further repository, is left as it is and not counted.
+  assert.equal(fs.existsSync(path.join(top, 'vendor', '.git')), true);
+});
+
+test('film pages puts back the permission bits that the app changed', () => {
+  const top = checkout({ 'run.sh': 'echo 1\n', 'build.sh': 'echo 2\n' });
+  // The developer changed run.sh before the run; build.sh is as committed.
+  fs.writeFileSync(path.join(top, 'run.sh'), 'echo 3\n');
+  fs.chmodSync(path.join(top, 'run.sh'), 0o644);
+  fs.chmodSync(path.join(top, 'build.sh'), 0o644);
+  const root = fresh('artifacts');
+  const before = RESTORE.changes(GIT_ENV, top, root, true);
+  fs.chmodSync(path.join(top, 'run.sh'), 0o755);
+  fs.chmodSync(path.join(top, 'build.sh'), 0o755);
+  assert.equal(RESTORE.putBack(GIT_ENV, top, root, before),
+    'Restored 2 paths that the app changed: "build.sh", "run.sh".');
+  assert.equal(fs.statSync(path.join(top, 'run.sh')).mode & 0o777, 0o644);
+  assert.equal(fs.statSync(path.join(top, 'build.sh')).mode & 0o777, 0o644);
+  assert.equal(read(top, 'run.sh'), 'echo 3\n');
+});
+
+test('film pages restores each path apart, and a path that it cannot restore keeps the ' +
+  'content of the app', () => {
+  const top = checkout({ 'README.md': 'The shop.\n' });
+  fs.writeFileSync(path.join(top, 'notes.txt'), 'mine');
+  const root = fresh('artifacts');
+  const before = RESTORE.changes(GIT_ENV, top, root, true);
+  // The object of notes.txt is gone from the store, so its write fails.
+  before.set('notes.txt', { ...before.get('notes.txt'), id: '0'.repeat(40) });
+  fs.writeFileSync(path.join(top, 'notes.txt'), 'the app');
+  fs.writeFileSync(path.join(top, 'dev.log'), 'started');
+  fs.appendFileSync(path.join(top, 'README.md'), 'Served.');
+  assert.equal(RESTORE.putBack(GIT_ENV, top, root, before),
+    'Restored 2 paths that the app changed: "README.md", "dev.log".\n' +
+    'Could not restore: "notes.txt".');
+  assert.equal(read(top, 'README.md'), 'The shop.\n');
+  assert.equal(fs.existsSync(path.join(top, 'dev.log')), false);
+  assert.equal(read(top, 'notes.txt'), 'the app');
+  // With no checkout to read, it throws nothing and says so.
+  fs.rmSync(path.join(top, '.git'), { recursive: true });
+  assert.match(RESTORE.putBack(GIT_ENV, top, root, before),
+    /^Could not restore the files that the app changed: /);
 });
 
 test('the type screenshot accepts the pictures of pages, and still checks those of a scenario', () => {

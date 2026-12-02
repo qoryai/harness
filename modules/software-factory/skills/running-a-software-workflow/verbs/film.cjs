@@ -67,9 +67,11 @@
 //                         report-build --fast reads. There, each path of the checkout that
 //                         the app changed while it ran is put back as it was before the call,
 //                         as the commit of the change comes after it: a changed file gets its
-//                         content again, and a new file goes. The call prints a line with
-//                         those paths, after the fix of a failure. The artifact folder and
-//                         .qory are left as they are.
+//                         content again, and a new file goes (lib/restore.cjs). Only the top
+//                         checkout is put back, not a further repository in it. The call
+//                         prints a line with those paths, after the fix of a failure, and a
+//                         line "Could not restore: <paths>." for those that failed. The
+//                         artifact folder and .qory are left as they are.
 //
 // A call takes one scenario, and ends within CALL_MS of lib/budget.cjs, 585 s: the runner ends
 // within RUN_BUDGET_MS, 535 s, 15 s more at the latest, and the encode takes ENCODE_MS, 35 s.
@@ -209,9 +211,10 @@ const pictureTimes = (cues) => cues.map((cue) => ({ start: cue.start,
 
 module.exports = (lib) => {
   const { Context, MAX_BYTES, Missing, acceptedScenarios, artifactFolder, boundedText, cut,
-    isObject, newestNamed, parseJson, plainLine, plural, scenarios, schema, short, within,
+    isObject, newestNamed, parseJson, plural, scenarios, schema, short, within,
     writeJson } = lib;
   const checks = require('../lib/preflight.cjs')(lib);
+  const restorer = require('../lib/restore.cjs')(lib);
 
   // options returns { inputs, artifacts, rest } of the arguments, each undefined when it is not
   // given, or { problem }, the line of wrong arguments.
@@ -925,78 +928,6 @@ module.exports = (lib) => {
     return 0;
   }
 
-  // changes returns a Map from each path of `git status` of the checkout top, from the top, to
-  // { code, id, mode }: the two letters of the status, the id of the content of a file, which
-  // write stores in the object store of the checkout, `link:<target>` for a link, or null for
-  // no file, and the permission bits of the path. Paths under the artifact folder root and
-  // under .qory are left out.
-  function changes(io, top, root, write) {
-    const fix = 'Run film pages in the checkout of the work';
-    const out = git.ok(Missing, top, ['status', '--porcelain=v1', '-z', '--untracked-files=all',
-      '--no-renames'], fix, { env: io.env });
-    const inside = path.relative(fs.realpathSync(top), fs.realpathSync(root));
-    const kept = (file) => file !== '.qory' && !file.startsWith('.qory/') &&
-      (inside.startsWith('..') || path.isAbsolute(inside) ||
-        (file !== inside && !file.startsWith(`${inside}/`)));
-    const found = new Map();
-    const files = [];
-    for (const entry of out.split('\0').filter((one) => one.length > 3)) {
-      const file = entry.slice(3);
-      if (!kept(file)) continue;
-      let stat = null;
-      try {
-        stat = fs.lstatSync(path.join(top, file));
-      } catch {
-        // No file: the id stays null.
-      }
-      const id = stat && stat.isSymbolicLink()
-        ? `link:${fs.readlinkSync(path.join(top, file))}` : null;
-      const mode = stat ? stat.mode & 0o777 : null;
-      found.set(file, { code: entry.slice(0, 2), id, mode });
-      if (stat && stat.isFile()) files.push(file);
-    }
-    if (files.length) {
-      const ids = git.ok(Missing, top, ['hash-object', ...(write ? ['-w'] : []), '--no-filters',
-        '--', ...files], fix, { env: io.env }).trim().split('\n');
-      files.forEach((file, at) => { found.get(file).id = ids[at]; });
-    }
-    return found;
-  }
-
-  // putBack puts each path of the checkout top that changed since before, what changes
-  // returned before the app ran, back as it was, and returns a line with those paths, or null
-  // with none. A path with no change before gets the content of the index when git tracks it,
-  // and goes when it is new.
-  function putBack(io, top, root, before) {
-    const after = changes(io, top, root, false);
-    const moved = [...new Set([...before.keys(), ...after.keys()])].filter((file) =>
-      (before.has(file) ? before.get(file).id : undefined) !==
-        (after.has(file) ? after.get(file).id : undefined)).sort();
-    for (const file of moved) {
-      const full = path.join(top, file);
-      const was = before.get(file);
-      if (!was && after.get(file).code !== '??') {
-        git.ok(Missing, top, ['checkout', '--', file], 'Restore the files that the app changed',
-          { env: io.env });
-        continue;
-      }
-      fs.rmSync(full, { force: true, recursive: true });
-      if (!was || was.id === null) continue;
-      if (was.id.startsWith('link:')) {
-        fs.symlinkSync(was.id.slice('link:'.length), full);
-        continue;
-      }
-      fs.mkdirSync(path.dirname(full), { recursive: true });
-      fs.writeFileSync(full, git.ok(Missing, top, ['cat-file', 'blob', was.id],
-        'Restore the files that the app changed', { env: io.env, raw: true }));
-      fs.chmodSync(full, was.mode);
-    }
-    if (!moved.length) return null;
-    const shown = moved.slice(0, 5).map((one) => short(plainLine(one), 60)).join(', ');
-    return `Restored ${plural(moved.length, 'path')} that the app changed: ${shown}` +
-      `${moved.length > 5 ? ', ...' : ''}.`;
-  }
-
   // pagesOf takes the pictures of the pages that paths open.
   function pagesOf(io, paths, given) {
     const root = artifactFolder(io);
@@ -1021,7 +952,7 @@ module.exports = (lib) => {
     // On the fast track the commit of the change comes after the pictures, so what the app
     // writes in the checkout is put back; the line of those paths follows the other lines.
     const top = serve.fast ? git.top(Missing, io.cwd, io.env) : null;
-    const before = top ? changes(io, top, root, true) : null;
+    const before = top ? restorer.changes(io.env, top, root, true) : null;
     let restored = null;
     // told puts the line of restored into the finding of a thrown Missing, before its line Kind.
     const told = (error) => {
@@ -1038,10 +969,10 @@ module.exports = (lib) => {
       try {
         ran = checks.runScript(io, root, { serve, script, capture, keyFix });
       } catch (error) {
-        if (before) restored = putBack(io, top, root, before);
+        if (before) restored = restorer.putBack(io.env, top, root, before);
         throw told(error);
       }
-      if (before) restored = putBack(io, top, root, before);
+      if (before) restored = restorer.putBack(io.env, top, root, before);
       let run;
       try {
         run = ended(ran, serve, 'film pages');

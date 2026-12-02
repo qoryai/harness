@@ -140,7 +140,8 @@ screen. A picture that cannot be taken ends nothing.
    a tool timeout of at least 600 s. One screenshot version has at most 10 files, and each
    page has 3 pictures. The call reads the `serve` row and the line `App address:` of
    `## Commands` of the approved proposal, and puts back each file of the checkout that the
-   app changed while it ran. With an exit other than 0, write "The run took no picture of
+   app changed while it ran. Only the top checkout is put back; further repositories are
+   not. With an exit other than 0, write "The run took no picture of
    the changed pages: " and the first line of `film pages` in your output, and skip the
    rest of this section.
 4. Push the pictures:
