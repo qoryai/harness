@@ -1850,7 +1850,8 @@ test('a step that undoes a screen change, as a member asked, ends in one round',
   writeFile(w, 'tests/old.tsx', page);
   assert.equal(second('freeze', 'fix:p1', '--inputs', w.inputs).status, 0);
   const fixed = report(w, 'software-developer', writerReport(['tests/old.tsx',
-    'tests/view.tsx'], 'The page is as it was, and the new page is gone.'));
+    'tests/view.tsx'], 'The page is as it was, and the new page is gone.\n' +
+    'Reply: fixed: The page is as it was, and the new page is gone.'));
   assert.equal(second('report', 'software-developer', fixed).status, 0);
   assert.equal(second('step', 'end', 'fix:p1', 'done', '--report', fixed, '--attempt',
     DEVELOPER).status, 0);
