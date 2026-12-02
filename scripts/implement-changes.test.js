@@ -699,7 +699,7 @@ function lockFirst(w, call) {
   fs.writeFileSync(file, JSON.stringify({ criteria: { version: 1 }, start_commit: w.start,
     commit: commit[1], checks: [{ criterion: 'ac-1', path: 'tests/lines.check.cjs',
       command: 'node check-runner.cjs tests/lines.check.cjs', failed_with: 1 }] }, null, 2));
-  const locked = call('lock', file);
+  const locked = call('lock', file, '--inputs', w.inputs);
   assert.equal(locked.status, 0, locked.out);
   fs.rmSync(file);
 }
@@ -1736,6 +1736,27 @@ test('the end check lists a checkout once, whatever paths of it the session has'
   assert.equal(ended.status, 1, ended.out + ended.err);
   assert.deepEqual(ended.out.split('\n').filter(Boolean), [COMMIT_FIX,
     '  Not committed: notes/new.txt (1 in all)']);
+});
+
+test('the end check looks for no uncommitted work in a read target', () => {
+  // Each check runs in a new work item, so that no count of failed checks ends the run.
+  const ended = (entry) => {
+    const w = work();
+    writeFile(w, 'notes/new.txt', 'new\n');
+    return session(w)('end', w.artifacts, '--inputs', buildInputs(w, {
+      start_commits: [{ path: w.repo, commit: w.start, ...entry }] }));
+  };
+  // A read target, read_only true, is no checkout to commit in.
+  const read = ended({ read_only: true });
+  assert.equal(read.status, 0, read.out + read.err);
+  // A write target, with read_only absent or false, and a read_only that is no boolean, are
+  // checked.
+  for (const entry of [{}, { read_only: false }, { read_only: 'yes' }]) {
+    const got = ended(entry);
+    assert.equal(got.status, 1, JSON.stringify(entry) + got.out);
+    assert.deepEqual(got.out.split('\n').filter(Boolean), [COMMIT_FIX,
+      '  Not committed: notes/new.txt (1 in all)']);
+  }
 });
 
 test('the end check lists a submodule whatever its ignore setting', () => {

@@ -3111,7 +3111,7 @@ for (const check of checks) console.log(`${check.type}:${check.module}:${(check.
 CORE_CHECKS='questions:core:
 review-comments:core:questions'
 SOFTWARE_CHECKS='acceptance-criteria:software-factory:
-acceptance-lock:software-factory:acceptance-criteria,questions
+acceptance-lock:software-factory:acceptance-criteria,build-plan,questions
 build-ledger:software-factory:
 build-plan:software-factory:acceptance-criteria,acceptance-lock,questions
 build-report:software-factory:

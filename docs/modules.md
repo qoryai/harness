@@ -588,11 +588,11 @@ checkout of the work, with the access `write-no-push` and no `plan`: the stack e
 `plan` and an access other than `write`, so `film`, `preflight` and `demo run` read the build
 plan from the folder of `qory.start_artifacts` of the input file, whose `build-plan` is the
 approved version; with no `build-plan` there, `preflight` exits 3 with the cause "the build
-plan is missing". In a run, where `QORY_RUN_ID` is set, these verbs read no other folder: they
-exit 3 without `--inputs`, when `qory.start_artifacts` is the empty string (the run pulled no
-build plans at the start), and when `--artifacts` is another folder than
-`qory.start_artifacts`. The demo scripts come from the artifact folder of the session, as
-before. The session pushes `demo-video`, `screenshot` and
+plan is missing". In a run, where `QORY_RUN_ID` is set, these verbs exit 3 without
+`--inputs`, and when `--artifacts` is another folder than `qory.start_artifacts`. When
+`qory.start_artifacts` is the empty string, a run with no store, they read the build plan
+from the artifact folder of the session. The demo scripts come from the artifact folder of
+the session, as before. The session pushes `demo-video`, `screenshot` and
 `demo-evidence`, and writes no outbox file and no commit. It starts only `demo-reviewer`,
 never the role `demo-author`, and loads no `scripting-demos`, so a stack without
 `browser-screens` composes it. Its steps, in order:
@@ -1357,6 +1357,14 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   file `$QORY_HARNESS_HOME/inputs.json`, the copy of the run's `inputs.json` that qory
   writes in the harness home, when `QORY_HARNESS_HOME` is an absolute path and that file
   exists.
+- `--clone <folder>`: `push` takes it after `--inputs <file>`, or right after its
+  arguments without `--inputs`, before the files, such as `checks.cjs push acceptance-lock
+  --inputs <in>/inputs.json --clone /qory-push-check/clone <file>...`. The folder is a
+  read-only clone of the pushed commit, with each further repository of the run at
+  `.qory/repositories/<path>`. A check of a type reads files there and runs nothing; only
+  `acceptance-lock` reads it, to compare each locked file with its hash. `--clone` with no
+  folder exits 2, and a path that is no folder exits 3 in that check. qory at `deb22e69`
+  passes no `--clone`, so the push compares no file there.
 - `checks.cjs report <agent> <file>`: after each agent returns, the session writes its
   report to `<artifact folder>/.reports/<agent>-<n>.md` and checks it: the last word, each
   list that the agent's "Expected output" requires, and a `Blocked:` line that starts with
@@ -1548,10 +1556,16 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   a link or no folder, or the file of `--previous` cannot be read. The exit records no
   verdict: after `review-changes`, qory sends the verdict, and Verify records its
   verdict from the exit and its other steps. It writes no file.
-- `checks.cjs lock <file>`: the session runs it once, to lock the files that the draft
-  `<file>` lists. It reads the one type of the registry with a lock: in
+- `checks.cjs lock <file> [--inputs <file>]`: the session runs it once, to lock the files
+  that the draft `<file>` lists. It reads the one type of the registry with a lock: in
   `software-factory`, `acceptance-lock`, whose draft `acceptance-lock.json` lists the file
-  of each check and each support file. The working folder is the working directory, where
+  of each check and each support file. `acceptance-lock` also writes the `command` of each
+  check, a kept one too: the targeted command of the build plan, a space, and the path of
+  the check. The build plan is the one of `qory.start_artifacts` in the inputs.json of
+  `--inputs`, and without `--inputs` outside a run, or with an empty `start_artifacts`, the
+  one of the artifact folder; in a run, no `--inputs` exits 3, as `run` does. A plan with no
+  targeted command, or a path that `run targeted` does not take, leaves the command of the
+  draft, and the push check finds it. The working folder is the working directory, where
   qory starts each session; core makes no other test of it. A type may refuse the folder:
   `acceptance-lock` runs `git rev-parse --show-toplevel` there, with no global or system
   git config (git 2.32 or later), as the check runners do, and a top folder other than the
@@ -1572,7 +1586,11 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   target has several repositories. A file with `repository` is in
   `.qory/repositories/<path>`, where `<path>` is the repository's path as
   `QORY_RUN_REPOSITORIES` lists it, such as `example-org/web`, and where qory run fetches
-  that further repository. A `repository` with a part `.` or `..` fails the JSON Schema.
+  that further repository. A session pushes only the target, and qory clones each further
+  repository at its start commit, so a locked file with `repository` must already exist
+  at that commit: a file that an agent writes under `.qory/repositories/<path>` reaches no
+  commit, and the push check with `--clone` fails its hash. A `repository` with a part `.`
+  or `..` fails the JSON Schema.
   In a run, `repository` must be an entry of `QORY_RUN_REPOSITORIES` after the first,
   compared in lower case, as qory compares them on github.com, and `lock` reads the folder
   of the entry as written in the list. A `repository` that is the first entry, the run's
@@ -3231,7 +3249,10 @@ find:
   IPv6 address in brackets, where an http address goes in
   backticks, such as ``App address: `http://localhost:3000/` ``, because the check of links
   finds a bare http link; and, in `## Deliverables` or `## Commands`, a table with other
-  columns than those that the check reads, or a second table with them;
+  columns than those that the check reads, or a second table with them. Only the workflow
+  that writes the plan, `plan-the-build`, may push one: in a push with `--inputs`, a plan
+  of a session whose `qory.workflow.name` is another workflow, or none, is stopped with
+  "Leave the build plan to plan-the-build: <workflow> may not push one.";
 - `build-report`: sections other than those of the standard track, `## Summary`,
   `## Steps`, `## Review rounds`, `## Replies`, `## Checks`, `## Counts`, `## Not run` and
   `## Left out`, or those of the fast track, `## Summary`, `## Change`, `## Proofs`,
@@ -3291,7 +3312,22 @@ find:
   the version, the version, or the questions that index.json lists. A push store has the
   newest lock and the newest criteria version only, and the rule needs no older criteria
   text, so a push binds an answer as a check does. The rule reads `questions`, so
-  `acceptance-lock` reads `acceptance-criteria` and `questions`.
+  `acceptance-lock` reads `acceptance-criteria` and `questions`. A push also reads
+  `build-plan`: it fails a lock when the push store has no build plan ("Store the build plan
+  before you push acceptance-lock.json."), when the newest build plan has no `targeted`
+  command, and for each check whose `command` is not that `targeted` command, a space and
+  the path of the check, as `run locked` builds it ("Set the command of check 1 of
+  acceptance-lock.json to the targeted command and its path."). This rule also applies to
+  the newest lock pushed again. When qory gives the push a read-only clone of the pushed
+  commit, as `push acceptance-lock --clone <folder>`, the push hashes each locked file in
+  that clone, a check file or a support file, and fails a lock whose file differs ("Lock
+  the checks again: <path> differs in the pushed commit.") or is missing there ("Commit
+  <path>, then lock the checks again."). It reads the files without following a link and
+  runs nothing from the clone. A file with `repository` is hashed at
+  `.qory/repositories/<repository>/<path>` of the clone, where qory clones each further
+  repository at its start commit, and a missing folder or file there is missing. A file
+  that an agent wrote under `.qory/repositories` reaches no commit, so it fails there.
+  Without `--clone`, the push compares no file.
   A version's `note` never counts, because the run that stores the version writes the note.
   `criteriaTarget` uses the same test (`linkProblem` of `lib/build.cjs`) beside the newest
   lock that is older than the version, for all four types. Each check of a lock has a
@@ -3301,14 +3337,23 @@ find:
   newest lock and the newest criteria version, so "unchanged" is the same
   `criterion_sha256`: the checks of that
   criterion in the new lock and in the newest lock must have the same `sha256`, `path`,
-  `repository`, `command`, `failed_with` and `criterion_sha256` each, so that a changed
-  check is refused, and so is a second check that the new lock drops. A support file of the
-  newest lock keeps its hash: a new lock that lists its path (with `//` collapsed and the
-  repository in lower case) with other bytes is refused, so a helper that changes gets a
-  new path, and a new lock that leaves it out is refused while the lock keeps a check of an
-  unchanged criterion. The lock links a support file to no criterion, so every support file
-  stays listed. When the store lacks the newest lock, the check fails closed with "Report to
-  a member: the store lacks acceptance-lock version <N>.". A finding has the
+  `repository`, `failed_with` and `criterion_sha256` each, so that a changed check is
+  refused, and so is a second check that the new lock drops. The `command` is left out:
+  `lock` writes it from the build plan, so a kept check takes the targeted command of a
+  newer plan, and the push check holds every command to the plan. The newest lock again with
+  other commands passes as a new lock only when all four hold: it has the criteria version
+  of the newest lock, which is the target; it has the same checks, none dropped and none
+  added; every member other than `command` is as the newest lock has it; and every `command`
+  is the targeted command of the newest build plan, a space, and the path of its check. Any
+  other lock of that criteria version needs a newer criteria version that a member stores. A
+  run locks again when the build plan changes its targeted command, with no criterion that
+  changed. A
+  support file of the newest lock keeps its hash: a new lock that lists its path (with `//`
+  collapsed and the repository in lower case) with other bytes is refused, so a helper that
+  changes gets a new path, and a new lock that leaves it out is refused while the lock keeps
+  a check of an unchanged criterion. The lock links a support file to no criterion, so every
+  support file stays listed. When the store lacks the newest lock, the check fails closed
+  with "Report to a member: the store lacks acceptance-lock version <N>.". A finding has the
   fix to set the criteria version only to the target, and only when a lock of the target
   passes: a new lock, or the newest lock again when it locks the target. Else, with an
   approved version, the finding opens with its one action, "Ask a member to write the change
@@ -3603,10 +3648,12 @@ another commit: "Return the checkout to <base>, where <id> ended.", or "where th
 started.", with the head on the line after it. So a commit between `resume` and the first
 step, a commit between two steps of a session, and the commits of a failed step stop the
 next `step begin` before any row is pushed. When a failed step left a commit, the line is
-"Run git reset --keep <base>, then step begin again.", with the line "The failed step <id>
-left the commit <head>." after it, and the session runs that command, because it goes on
-from `base`. `git reset --keep` keeps each file that differs from the head, and the reflog
-of git keeps the failed step's commits.
+"Run git reset --keep <base>.", with the full id of `base`, 40 or 64 hexadecimal digits,
+and the line "Then run step begin again: the failed step <id> left the commit <head>."
+after it. The session runs that command as printed, because it goes on from `base`, and a
+rule that allows only `git reset --keep` with a full commit id takes it.
+`git reset --keep` keeps each file that differs from the head, and the reflog of git keeps
+the failed step's commits.
 
 `step begin` also refuses a checkout with a change, before it checks the chain, with the
 same rule for a change as `step end done` below. `step begin` and `step end done` both need
@@ -3634,15 +3681,14 @@ reviewer. For the plan it is `plan-reviewer` on `build-plan.md`; for `checks` it
 in the artifact folder. The report is `.step-reports/<reviewer>/<sha256>.json`, in the
 review report format (`review-report.schema.json` of qory), which `step end` reads as
 `findings round` does. `<sha256>` is the SHA-256 of that file. For `checks` it is the
-SHA-256 of the content of the lock with no `commit`, no `/criteria/sha256` and no
-`criterion_sha256` of a check, with the `sha256` of each listed file from the working
-folder, and with the members of each object in the order of their names. `lock` fills the
-two hash members again, and the lock check and the push check verify them exactly, so the
-review leaves them out. So it is the same before and after `freeze` and `lock`, and an edit
-of the draft or of a check file after the review changes it. A listed file with no hash,
-such as a missing file or a
-link, is a finding of `step end`, and so is a lock that is no JSON: "Write
-acceptance-lock.json as valid JSON."
+SHA-256 of the content of the lock with no `commit`, no `/criteria/sha256`, and no
+`criterion_sha256` and no `command` of a check, with the `sha256` of each listed file from
+the working folder, and with the members of each object in the order of their names. `lock`
+fills the two hash members and each command again, and the push check verifies them, so
+the review leaves them out. So it is the same before and after `freeze` and `lock`, and an
+edit of the draft or of a check file after the review changes it. A listed file with no
+hash, such as a missing file or a link, is a finding of `step end`, and so is a lock that
+is no JSON: "Write acceptance-lock.json as valid JSON."
 
 With no report, an invalid one or one whose path has a link, the first line of the finding
 is "Start <reviewer> on <file>, then run step end <id> done again." With a blocking finding,
@@ -3736,10 +3782,10 @@ push_checks:
 ```
 
 `decision-record` and `feedback` read `[acceptance-criteria, questions]`, `review-comments`
-reads `[questions]`, `acceptance-lock` reads `[acceptance-criteria, questions]`, `build-plan`
-and `verification` read `[acceptance-criteria, acceptance-lock, questions]`, `demo-script`
-reads `[demo-scenarios, build-ledger]`, `demo-evidence`, `demo-video` and `screenshot` read
-`[demo-script]`, `walkthrough` reads
+reads `[questions]`, `acceptance-lock` reads `[acceptance-criteria, build-plan, questions]`,
+`build-plan` and `verification` read `[acceptance-criteria, acceptance-lock, questions]`,
+`demo-script` reads `[demo-scenarios, build-ledger]`, `demo-evidence`, `demo-video` and
+`screenshot` read `[demo-script]`, `walkthrough` reads
 `[verification, acceptance-criteria, acceptance-lock, questions]`, and the other types read
 nothing. A module without
 `push_checks` pushes with no check. `core` declares the entries of `questions` and
@@ -4220,9 +4266,13 @@ characters, the quote of the criterion is cut in both to its first 8 words and "
   `acceptance-check-writer`, which writes each check at its Check path, writes new helpers
   and fixtures only below a folder of the check scope of the same row, and runs each check
   with `checks.cjs run targeted <path> --inputs <path>` until it fails with a failed test.
-  The command of a check is the `targeted` command of the plan, a space and the path. The
-  writer drafts `acceptance-lock.json`, with `failed_with` set to the `exit` of the record
-  of the last run, each support file under `support`, and no `sha256`. The session runs
+  The writer lists, searches and reads files with Glob, Grep and Read, so it runs only the
+  checks script, and lists no links; only a runtime with no such tools uses the shell forms
+  of `run-artifacts`. The command of a check is the
+  `targeted` command of the plan, a space and the path: `lock` writes it, and `run locked`
+  and the push check of `acceptance-lock` take no other. The writer drafts
+  `acceptance-lock.json`, with `failed_with` set to the `exit` of the record of the last
+  run, each support file under `support`, and no `sha256`. The session runs
   `scope checks`, which allows only the check scope of each row with a check path: its Check
   path, and each folder of its Files that is the first folder of the Check path or lies
   below it (`src/` and `src/test/resources/` for `src/test/java/x/FooTest.java`), unless the
@@ -4917,40 +4967,46 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     pages under <App address>, as paths that start with /." and takes no picture. The setup
     of the first demo script that counts is the sign-in; with no script, the pages open
     with no sign-in.
-- `run locked [<criterion>...] [--inputs <path>] [--artifacts <folder>]`: runs the checks
-  of the acceptance lock that counts, the newest `acceptance-lock` version that no
-  cancelled run wrote, which it reads with `lockReader.readLock` of core's
-  `verbs/lock.cjs`, the reader of `lock --verify`; with criteria, the checks of those
-  criteria only, and a criterion that the lock does not have exits 3. Before any run, each
-  file of a check and each support file must have the SHA-256 of the lock, by
-  `lockReader.changedFiles`: a missing or changed file is red, and no check runs. The file
-  of each check and the support files are hashed again just before that check runs, and
-  every locked file after the last check: a change makes the call red, and no later check
-  runs. Each check runs its command of the lock once, in the top folder of the checkout,
-  with no path and no rerun, under the limit of `targeted_checks`, and is green only when
-  the command exits 0 and writes the targeted Result file of the build plan anew, with at
-  least 1 test and no skipped or failed test. The build plan comes from the same folder as
-  for `run targeted`. No lock that counts exits 3, and so does a commit in which git tracks
-  a file under `.reports/` of the checkout, with the first line "Remove <file> from the
-  commit, then run locked again." and a second line that lists up to 3 files. One record has
-  every check, and `run_id`, the `QORY_RUN_ID` of the call or null, shows the run that wrote
-  it. In Build, the session runs it beside `lock --verify` as an early warning, because both
-  read a store that the agent can change; Verify runs the locked checks that bind, on the
-  clean checkout of the submitted commit. Code under test runs inside the check, so it can
-  change a locked file and restore it within one check, and the hashes after the check see
-  only a change still on disk. The only guard against that in this repository is the stop at
-  the end of each check: the script stops the process group of the command and, on Linux,
-  each marked process, so a process left running by accident does not change a file during a
-  later check. Before the lock, `check-reviewer` of `write-acceptance-checks` reports a
-  check whose command or files change the setup of the tests, and a command that runs, or a
-  check that imports, a file whose only use is the tests, such as a helper, that the lock
-  lists neither as a check nor under `support[]`. It reads the files before the lock and
-  watches no run, so no check here looks at what code under test does to a locked file
-  during a check. A change that a check leaves on disk and that a commit takes in counts at
-  the push: the scope check of `build-plan` exits 1 on a committed path outside the Files of
-  the build plan. After the lock, `tamper-reviewer` of Verify reads the diff for a locked
-  file that a change edited, and for a test that it newly skips; it reads only the diff, so
-  it does not see a file that a check changes and restores within one run.
+- `run locked [<criterion>...] [--inputs <path>] [--artifacts <folder>]`: runs the checks of
+  the acceptance lock that counts, the newest `acceptance-lock` version that no cancelled
+  run wrote, which it reads with `lockReader.readLock` of core's `verbs/lock.cjs`, the
+  reader of `lock --verify`; with criteria, the checks of those criteria only, and a
+  criterion that the lock does not have exits 3. Before any run, each file of a check and
+  each support file must have the SHA-256 of the lock, by `lockReader.changedFiles`: a
+  missing or changed file is red, and no check runs. The file of each check and the support
+  files are hashed again just before that check runs, and every locked file after the last
+  check: a change makes the call red, and no later check runs. Each check runs once, in the
+  top folder of the checkout, with no path and no rerun, under the limit of
+  `targeted_checks`, and is green only when the command exits 0 and writes the targeted
+  Result file of the build plan anew, with at least 1 test and no skipped or failed test.
+  The command that runs is the one that `run targeted` composes: the `targeted` command of
+  the build plan, a space, and the path of the check, which must be a path that
+  `run targeted` takes. The writer of the lock wrote its `command`, so a check whose
+  `command` differs from that text, such as one with more shell text after the path, is red
+  and does not run, with the line "Lock the check of ac-1 with the targeted command of the
+  build plan and its path." and a second line with both commands. The build plan comes from
+  the same folder as for `run targeted`. No lock that counts exits 3, and so does a commit
+  in which git tracks a file under `.reports/` of the checkout, with the first line "Remove
+  <file> from the commit, then run locked again." and a second line that lists up to 3
+  files. One record has every check, and `run_id`, the `QORY_RUN_ID` of the call or null,
+  shows the run that wrote it. In Build, the session runs it beside `lock --verify` as an
+  early warning, because both read a store that the agent can change; Verify runs the locked
+  checks that bind, on the clean checkout of the submitted commit. Code under test runs
+  inside the check, so it can change a locked file and restore it within one check, and the
+  hashes after the check see only a change still on disk. The only guard against that in
+  this repository is the stop at the end of each check: the script stops the process group
+  of the command and, on Linux, each marked process, so a process left running by accident
+  does not change a file during a later check. Before the lock, `check-reviewer` of
+  `write-acceptance-checks` reports a check whose command or files change the setup of the
+  tests, and a command that runs, or a check that imports, a file whose only use is the
+  tests, such as a helper, that the lock lists neither as a check nor under `support[]`. It
+  reads the files before the lock and watches no run, so no check here looks at what code
+  under test does to a locked file during a check. A change that a check leaves on disk and
+  that a commit takes in counts at the push: the scope check of `build-plan` exits 1 on a
+  committed path outside the Files of the build plan. After the lock, `tamper-reviewer` of
+  Verify reads the diff for a locked file that a change edited, and for a test that it newly
+  skips; it reads only the diff, so it does not see a file that a check changes and restores
+  within one run.
 - `scope <step> | --plan [--base <commit>] [--inputs <path>] [--artifacts <folder>]`: each
   changed path, untracked files, both paths of a rename and, with a base, the paths of the
   commits since then, against the Files of the step's deliverable, or of every deliverable
@@ -5481,11 +5537,19 @@ writes before the session, set the base and the build plan that the checks use i
 - `start_artifacts`, the absolute path of the folder of the build plans that qory pulled.
   `run`, `probe`, `scope`, `freeze`, `preflight`, `demo run` and `film` use it as
   `--artifacts` when `--artifacts` is not given; both, with different real paths, exit 3.
-  An empty string is a run that pulled no build plans at the start: the build plan then
-  comes from the artifact folder of the session, as without `--inputs`. Any other relative
-  path exits 3. In a run, where `QORY_RUN_ID` is set, `preflight`, `demo run` and `film` read
-  the build plan from `start_artifacts` only: without `--inputs`, with an empty string, or
-  with another `--artifacts` they exit 3.
+  qory writes a folder in a run that Qory Apiary started, and an empty string in a person's
+  run, which has no store: the build plan then comes from the artifact folder of the
+  session, as without `--inputs`. Any other relative path exits 3. In a run, where
+  `QORY_RUN_ID` is set, every kind of `run`, `preflight`, `demo run` and `film` read the
+  build plan from `start_artifacts`, or from the session's folder with an empty string:
+  without `--inputs`, or with another `--artifacts`, they exit 3 with the first line "Give
+  --inputs $QORY_HARNESS_HOME/inputs.json to read the build plan the run started with.". A
+  folder with no build plan stops each verb that reads one. An entry of `start_commits`
+  with `read_only: true` is a read target, a repository the run only reads: the verbs leave
+  it out, so a verb in its folder exits 3 as in a folder that the list lacks, and the end
+  check looks for no uncommitted work there; a `read_only` that is not `true` or `false`
+  exits 3. `probe` keeps the folder of the session in those cases: the session that writes a
+  build plan probes it before qory pulls it.
 
 When the folder of `--artifacts` or `start_artifacts` has an `index.json` that lists no
 version of `build-plan`, or lists `build-plan` only as withdrawn, the session started with
@@ -5818,7 +5882,24 @@ agent that runs this verb; a script that writes there is not seen. The binding g
 the push check of the lock and `lock --verify`, which compare the lock with the criteria.
 
 The file has `mode`, and with the modes `changes` and `none` also `lock`, `criteria`,
-`target`, `changed`, `added`, `removed`, `unchanged`, `tests`, `leaves` and `paths`. The verb
+`target`, `changed`, `added`, `removed`, `unchanged`, `tests`, `leaves`, `paths` and
+`commands`. `commands` lists the criteria of each check of the lock whose `command` is not
+the targeted command of the newest build plan, a space, and the path of the check, as text;
+a plan with no targeted command, or a path that `run targeted` does not take, lists none.
+With an id, the line "Commands to lock again: <ids>." comes before the last line, in both
+modes, and `write-acceptance-checks` locks again: with no criterion that changed, the
+session copies the newest lock as the draft, with `criteria.version` set to `target` of the
+record, starts no agent, and runs `lock`, which writes each command from the build plan.
+`changes` reads the newest build plan of the artifact folder of the session. `lock` writes
+the commands from the build plan of `qory.start_artifacts` in the input file of
+`--inputs`, and every check of the draft with `--inputs` compares them with that plan: the
+check that `lock` runs, `check` and the end check. So `lock` and the end check agree on a
+draft. With an empty `start_artifacts`, a run with no store, and without `--inputs`, they
+read the plan of the artifact folder. `end --offline` reads the plan of its `--store`
+folder at the base version. The push check reads the store and judges the commands. qory
+takes the start artifacts of each session when the session starts, so a later session of
+the run reads the build plan that an earlier session pushed, and `changes` and `lock` read
+the same plan. The verb
 pulls both criteria versions in a run, so that a file in the artifact folder cannot change
 the diff, and exits 3 with "Report to a member: acceptance-lock was withdrawn..." when the
 acceptance lock is withdrawn. A record whose lock number or target differs from the
