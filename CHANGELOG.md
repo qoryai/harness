@@ -10,12 +10,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 - With `checks.cjs built --inputs <inputs>`, a verb of `running-a-software-workflow`, the
   review session of Build checks whether the last session of `implement-changes` in the run
-  built nothing: a failed row, no done row except `plan`, and a first row whose base is the commit
-  of the review. It reads the rows of `.reports/build-ledger.json` whose `run` is this run,
-  of the highest `session` below `QORY_SESSION`. It then runs `qory run verdict
-  changes-requested --points` with one `run_again` point, such as "Nothing was built: the
-  fix of the feedback "<words>" needs a change to the build plan, which the run made for the
-  next round.", and exits 1. `review-changes` runs it before the ledger check in a run, and
+  built nothing: a failed row, no done row, and a first row whose base is the commit of the
+  review. It reads the rows of `.reports/build-ledger.json` whose `run` is this run, of the
+  highest `session` below `QORY_SESSION`. It then runs `qory run verdict changes-requested
+  --points` with one `run_again` point, such as "Nothing was built: the run could not build
+  the planned change d-1, "Send the refund": <reason>.", with the reason from the report of
+  the last failed row, and exits 1. `review-changes` runs it before the ledger check in a run, and
   with exit 1 starts no reviewer. The tool guard lets a review session run `built` with the
   path of the input file. A row with no `run` or `session` counts for none.
 - `review-changes` ends with changes requested and the line "<k> of <n> points of feedback
@@ -97,8 +97,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `Reply: disputed:` with "Write Reply: fixed: <reason> in the report of fix:p<N>." and "A
   person's point has no dispute.". qory posts no such reply: `## Replies` of the build
   report lists each point of the newest `feedback` after the replies to findings, as
-  `- p<N>, "<words>", <word>: <text>`. `<word>` is `fixed`, with the reply of the done row,
-  or `not built` for a fix; `criterion changed`, `scenario changed` or `not changed` for a
+  `- p<N>, "<words>", <word>: <text>`. `<word>` is `fixed`, with the reply of the row of the
+  highest pass when it is done, or `not built` for a fix; `criterion changed`, `scenario changed` or `not changed` for a
   criterion change; `answered` or `not answered` for a question. `<text>` of the other words
   is the point's `reply`, else its `change`. The line of a wrong step id of `step` lists
   `fix:p1` too.

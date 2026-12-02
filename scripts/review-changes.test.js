@@ -668,7 +668,7 @@ test('a newest row that is a failed deliverable of the plan gives the first line
 
 // The points of feedback that no done row builds: feedback points prints them, with the
 // words of each, and the session lists them in the line of changes requested.
-test('a point of feedback that is not built gives changes-requested with its words', () => {
+test('a point of feedback that is not built ends the run with changes requested and its words', () => {
   const ledger = section(WORKFLOW, 'The ledger check');
   inOrder(ledger, '5. The points of feedback: run `<skill folder>/checks.cjs feedback points` ' +
     'once, from the working folder.',

@@ -4561,27 +4561,28 @@ The session runs no ledger step. In this order:
    `built` reads the rows of `implement-changes` in `.reports/build-ledger.json` whose
    `run` is `QORY_RUN_ID`, of the highest `session` below `QORY_SESSION`: a row of the
    review session or a later one counts for none, and so does a row with no `run` or no
-   `session`. When that session has a failed row, no done row except `plan`, and its first
-   row has the `base` `qory.review_session.commit`, it built nothing: `built` writes one
-   `run_again` point to `.reports/nothing-built.json`, checks it as `check points` does,
-   runs `qory run verdict changes-requested --points` with it, prints the point and
-   "Start no reviewer: the run recorded changes-requested with that point.", or "Start no
-   reviewer: qory run verdict failed, so the run ends with no verdict.", and exits 1. The
-   session then starts no reviewer and ends with the point. The point is "Nothing was
-   built: <the step> needs a change to the build plan, which the run made for the next
-   round." when the report of the last failed row has the line `Blocked: needs a change to
-   the build plan:` and the `plan` row of the session is done, "... which the run could not
-   make." when it is not, and else "Nothing was built: the run could not build <the step>:
-   <reason>.", with the first other `Blocked:` line or the line `Cause:` of the report as
-   the reason, in plain text and cut to fit 500 characters. `<the step>` is `the planned
-   change d-1, "<Change cell>"`, `the fix of the feedback "<words>"`, "the fix of a
-   finding", "the demo script of a demo scenario" or "a step of the build". A text with a
-   key, or one that fails the check of a point, is replaced by the same text without the
-   reason. In every other case `built` prints "Review the change: the last implement-changes
-   session of this run has <k> done and <m> failed steps." and exits 0. It exits 3 without
-   `QORY_RUN_ID` or `QORY_SESSION`, with a ledger copy that is no JSON, or with inputs
-   that have no `qory.review_session.commit`. `built` counts every failed row: the
-   severity of the finding that a step fixes is not in the row.
+   `session`. When that session has a failed row, no done row, and its first row has the
+   `base` `qory.review_session.commit`, it built nothing: `built` writes one `run_again`
+   point to `.reports/nothing-built.json`, checks it as `check points` does, runs `qory run
+   verdict changes-requested --points` with it, prints the point and "Start no reviewer:
+   the run recorded changes-requested with that point.", or "Start no reviewer: qory run
+   verdict failed, so the run ends with no verdict.", and exits 1. The session then starts
+   no reviewer and ends with the point. The point is "Nothing was built: the run could not
+   build <the step>: <reason>.", with the first `Blocked:` line or the line `Cause:` of the
+   report of the last failed row as the reason, in plain text and cut to fit 500
+   characters, or "Nothing was built: the run could not build <the step>." with no reason.
+   `<the step>` is `the planned change d-1, "<Change cell>"`, `the fix of the feedback
+   "<words>"`, "the fix of a finding", "the demo script of a demo scenario" or "a step of
+   the build". A text with a key, or one that fails the check of a point, is replaced by
+   the same text without the reason, and then by the text with no words of a person and no
+   Change cell, such as "Nothing was built: the run could not build a planned change." or
+   "... the fix of a point of feedback.". When each text fails, `built` exits 3 with "Send
+   this line to the harness maintainers." and the finding of the check. In every other case
+   `built` prints "Review the change: the last implement-changes session of this run has
+   <k> done and <m> failed steps." and exits 0. It exits 3 without `QORY_RUN_ID` or
+   `QORY_SESSION`, with a ledger copy that is no JSON, or with inputs that have no
+   `qory.review_session.commit`. `built` counts every failed row: the severity of the
+   finding that a step fixes is not in the row.
 2. It reads the build plan of the run's start: the version that `newest_version` of
    `build-plan` lists in the `index.json` of the folder of `qory.start_artifacts`, as
    `lib/plan.cjs` of `running-a-software-workflow` reads it. It also reads

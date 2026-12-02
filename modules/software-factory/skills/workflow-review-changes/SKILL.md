@@ -56,7 +56,7 @@ not a reviewer. The tool guard lets a reviewer write only `<reports>/<agent>.jso
    rows of the last session of `implement-changes` in this run from
    `<folder>/.reports/build-ledger.json`. With no `run.id`, skip this step, as step 5 skips
    `lock --verify`.
-   - With 0, that session built a change, or the ledger cannot tell: go on.
+   - With 0, go on: `built` found no session of this run that built nothing.
    - With 1, that session built nothing: `built` recorded `changes-requested` with one point,
      or printed that `qory run verdict` failed. Start no reviewer, run no verdict, and end
      with the first line that `built` printed, the point.

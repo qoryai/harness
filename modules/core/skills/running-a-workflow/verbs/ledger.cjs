@@ -470,8 +470,8 @@ function beginLocked(io, planIo, root, ledger, { id, workflow, files, notes }) {
   }
   const pass = top ? top.pass + 1 : 1;
   // The run and the session of the mark, which readMark compared with sessionOf. With
-  // --notes, the row keeps the ids of the notes of its pass, sorted, so that a later session
-  // can tell which note is new.
+  // --notes, the row lists the ids of the notes of its pass, sorted, so that a later session
+  // finds which note is new.
   const row = {
     id, pass, kind: id.split(':')[0], workflow, run: mark.run, session: mark.session,
     inputs: hash, state: 'running',

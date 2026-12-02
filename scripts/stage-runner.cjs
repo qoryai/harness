@@ -167,12 +167,12 @@ function store(item, type, size = 1, stage = null) {
 }
 
 // note adds feedback to the work item at the next time of its clock: a member's note, answer
-// or comment, or the return of a run of a later stage. With text, it is a note of `work-item
-// show`, which item.notes keeps for the runs that read it.
-function note(item, text = null) {
+// or comment, or the return of a run of a later stage. With shown, an entry of the notes of
+// `work-item show`, item.notes keeps it for the runs that read them.
+function note(item, shown = null) {
   item.clock += 1;
   item.feedback = item.clock;
-  if (text !== null) (item.notes = item.notes || []).push(text);
+  if (shown !== null) (item.notes = item.notes || []).push(shown);
 }
 
 const newest = (item, type) => (item.versions[type] || []).at(-1);
