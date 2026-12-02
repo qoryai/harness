@@ -44,9 +44,11 @@ Load each skill when its step comes, and no other:
   commands that read files.
 
 You get the paths of the input file and the artifact folder, the run's id, the newest
-verdict with its `verdict` and `version`, the notes, and the log. You read no file of the
-target, and you fetch no web page. A refused tool call stays refused: do not retry it. Never
-read through a link.
+verdict with its `verdict` and `version`, the notes, and the log. With the line "Moved
+build report: <path>", read that file as you read a note: the report of a build that a
+member moved the work item out of, which shows why the work is back in Shape. You read no
+file of the target, and you fetch no web page. A refused tool call stays refused: do not
+retry it. Never read through a link.
 
 ## Stop conditions
 

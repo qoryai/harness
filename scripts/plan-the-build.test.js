@@ -68,6 +68,27 @@ test('the skill starts the code explorer, the build planner and the plan reviewe
   assert.match(text, /This workflow requires subagents\./);
 });
 
+test('the writers of Shape get the path of the moved build report', () => {
+  const flat = (part) => part.replace(/\s+/g, ' ');
+  const line = 'Moved build report:';
+  const shape = flat(section(skill('workflow-shape-a-ticket'), 'The order of the run'));
+  for (const words of ['whose `type` is `build-report` and whose `from` is `move`',
+    '`<qory> artifact pull build-report --version <N>`',
+    `"${line} <folder>/build-report/main/v<N>/build-report.md" at each start of the planner`,
+    'to each small workflow, which gives it to its writer',
+    'Give the path, and copy no text of the report.']) {
+    assert.ok(shape.includes(words), words);
+  }
+  assert.ok(flat(skill('workflow-write-specs')).includes(`such as the line "${line}"`));
+  for (const name of ['shape-planner', 'spec-writer']) {
+    assert.ok(flat(agent(name)).includes(`With the line "${line} <path>", read that file`), name);
+  }
+  for (const name of ['spec-writer']) {
+    assert.ok(flat(agent(name)).includes('When it has `## Escalation`, the change left the Fast ' +
+      'track, and that section has the reason.'), name);
+  }
+});
+
 test('each new agent has its guardrails, stop conditions and expected output, and a tier', () => {
   for (const [name, tier] of [['build-planner', 'thinking'], ['plan-reviewer', 'thinking'],
     ['code-explorer', 'balanced']]) {
