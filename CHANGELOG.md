@@ -127,7 +127,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   demo" of `running-a-software-workflow` lists the question, its two options, the point
   "The change alters a screen that the acceptance criteria plan no demo for: <paths>." and
   the last line "Answer the question on the screen change, so that Build can go on:
-  <paths>." See "Small workflows" in `docs/modules.md`.
+  <paths>." Its `**Why:**` reads "The build plan changes <paths>" in `plan-the-build` and
+  "Build changed <paths>" in `implement-changes`, and the option `Undo the screen change`
+  explains "Build undoes the change to <paths> in its next round, and adds no demo." See
+  "Small workflows" in `docs/modules.md`.
 - `implement-changes` checks the paths that each attempt of a step changed with
   `checks.cjs screens --files`. A screen file below a Files cell that ends in `/` is inside
   the Files: the step and the later steps go on, and after "The submission" the run ends

@@ -1360,8 +1360,8 @@ function screen(answer) {
     options: [{ title: ADD_AC4, explanation: 'Build plans against the new criterion, and ' +
       'Verify records a demo of the order list. Recommended, because members see this change.',
     proposal: `${FILTER}\n\n${STEPS}`, recommended: true },
-    { title: UNDO, explanation: 'Build changes app/orders/page.tsx back in its next round, ' +
-      'and adds no demo.' }],
+    { title: UNDO, explanation: 'Build undoes the change to app/orders/page.tsx in its next ' +
+      'round, and adds no demo.' }],
     state: 'answered', asked: { run: 2, at: AT },
     answer: { option: ADD_AC4, by: SAM, at: AT, ...answer } };
 }

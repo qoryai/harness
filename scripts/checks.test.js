@@ -7169,8 +7169,8 @@ function screenQuestion(changes = {}) {
           'order list. Recommended, because members see this change.', recommended: true,
         proposal: 'A member filters the order list by status, and the list shows only the ' +
           `orders of that status.\n\n${SCREEN_STEPS}` },
-      { title: 'Undo the screen change', explanation: 'Build changes app/orders/page.tsx ' +
-        'back in its next round, and adds no demo.' },
+      { title: 'Undo the screen change', explanation: 'Build undoes the change to ' +
+        'app/orders/page.tsx in its next round, and adds no demo.' },
     ],
     ...changes,
   });

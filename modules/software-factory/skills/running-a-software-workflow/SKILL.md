@@ -205,9 +205,11 @@ rest. Your workflow lists the step to end first. Then:
    - `question`: "Add a demo of the changed <screen> to the acceptance criteria?", such as
      "Add a demo of the changed order list to the acceptance criteria?"
    - `context`: a paragraph "**Why:** Build changed <paths>, which members see, and the
-     approved acceptance criteria plan no demo for it.", and a paragraph that starts with
-     `**Checked:**` and states what the run checked, such as "**Checked:** the build plan
-     lists the file for d-2, "Show the status filter"."
+     approved acceptance criteria plan no demo for it.", where "it" is "them" for more than
+     one path, and in plan-the-build "**Why:** The build plan changes <paths>, which members
+     see, and the approved acceptance criteria plan no demo for it.", and a paragraph that
+     starts with `**Checked:**` and states what the run checked, such as "**Checked:** the
+     build plan lists the file for d-2, "Show the status filter"."
    - `about`: `{"type": "acceptance-criteria", "name": "main"}`, with no `item`: the
      criterion is new.
    - `options`, exactly two, each with a `title` and an `explanation`:
@@ -218,8 +220,8 @@ rest. Your workflow lists the step to end first. Then:
         see this change.": an explanation has at most 2 sentences. `<N>` is one more than
         the largest number of an id in the newest acceptance criteria, a removed criterion
         included.
-     2. `Undo the screen change`, with no `proposal`, and the explanation "Build changes
-        <paths> back in its next round, and adds no demo."
+     2. `Undo the screen change`, with no `proposal`, and the explanation "Build undoes
+        the change to <paths> in its next round, and adds no demo."
 2. Write one `answer` point on that question: "The change alters a screen that the
    acceptance criteria plan no demo for: <paths>." Then end as "Points" lists, with
    `escalate`, and end with "Answer the question on the screen change, so that Build can go

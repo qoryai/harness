@@ -1528,14 +1528,15 @@ const OFFER = {
     'app/orders/page.tsx.',
   last: 'Answer the question on the screen change, so that Build can go on: app/orders/page.tsx.',
   question: 'Add a demo of the changed order list to the acceptance criteria?',
-  why: '**Why:** Build changed app/orders/page.tsx, which members see, and the approved ' +
-    'acceptance criteria plan no demo for it.',
+  why: '**Why:** The build plan changes app/orders/page.tsx, which members see, and the ' +
+    'approved acceptance criteria plan no demo for it.',
   checked: '**Checked:** the build plan lists the file for d-2, "Show the status filter".',
   add: 'Add AC-5: "Demo: A member filters the order list by status"',
   addWhy: 'Build plans against the new criterion, and Verify records a demo of the order ' +
     'list. Recommended, because members see this change.',
   undo: 'Undo the screen change',
-  undoWhy: 'Build changes app/orders/page.tsx back in its next round, and adds no demo.',
+  undoWhy: 'Build undoes the change to app/orders/page.tsx in its next round, and adds no ' +
+    'demo.',
 };
 // offerTemplates are the texts of "A screen change with no demo" of running-a-software-workflow
 // that make the texts of OFFER, each with its key.
@@ -1551,9 +1552,9 @@ const offerTemplates = () => {
     point: quote('The change alters a screen', '<paths>.'),
     last: quote('Answer the question on the screen change', '<paths>.'),
     question: quote('Add a demo of the changed', 'criteria?'),
-    why: quote('**Why:** Build changed', 'no demo for it.'),
+    why: quote('**Why:** The build plan changes', 'no demo for it.'),
     addWhy: quote('Build plans against the new criterion', 'see this change.'),
-    undoWhy: quote('Build changes <paths> back', 'adds no demo.'),
+    undoWhy: quote('Build undoes the change to <paths>', 'adds no demo.'),
   };
 };
 const fillOffer = (text) => text.replace(/<paths>/g, 'app/orders/page.tsx')
@@ -1617,6 +1618,10 @@ test('a screen change with no demo: one question with two options and an answer 
   assert.ok(OFFER.last.length <= 100, OFFER.last);
   const offer = flatText(section(skill('running-a-software-workflow'),
     'A screen change with no demo'));
+  // The Why of a step of implement-changes, and "them" for several paths.
+  assert.ok(offer.includes('"**Why:** Build changed <paths>, which members see, and the ' +
+    'approved acceptance criteria plan no demo for it.", where "it" is "them" for more than ' +
+    'one path, and in plan-the-build "**Why:** The build plan changes <paths>'), offer);
   for (const option of ['1. `Add AC-<N>: "Demo: <what the demo shows>"`, with `recommended` set ' +
     'to `true` and with `proposal`', '2. `Undo the screen change`, with no `proposal`',
   '`about`: `{"type": "acceptance-criteria", "name": "main"}`, with no `item`']) {

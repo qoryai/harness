@@ -4370,11 +4370,14 @@ the workflow with `tier: thinking`, `access: write` and `plan: build-plan`.
   acceptance criteria with no `item`, and two options. The first,
   `Add AC-<N>: "Demo: <what the demo shows>"`, is recommended and has a `proposal` with the
   new criterion and the steps of its demo; `<N>` is one more than the largest id number of
-  the newest criteria. The second, `Undo the screen change`, has none. The one `answer`
+  the newest criteria, a removed criterion included. The second, `Undo the screen change`,
+  has none, and the explanation "Build undoes the change to <paths> in its next round, and
+  adds no demo." The `**Why:**` paragraph reads "The build plan changes <paths>" at this
+  step, and "Build changed <paths>" in `implement-changes`. The one `answer`
   point is "The change alters a screen that the acceptance criteria plan no demo for:
   <paths>.", and the run records `escalate` and ends with "Answer the question on the
-  screen change, so that Build can go on: <paths>." `<paths>` joins the paths with ", ",
-  and past 3 ends with ", and <m> more".
+  screen change, so that Build can go on: <paths>." `<paths>` joins the paths, each once,
+  with ", ", and past 3 ends with ", and <m> more".
 
 `workflow-write-acceptance-checks`, process entry `write-acceptance-checks`, writes and
 locks the acceptance checks of one ticket, after its build plan and before any step changes
