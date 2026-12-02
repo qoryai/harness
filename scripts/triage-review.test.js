@@ -700,7 +700,8 @@ test('with no acceptance criteria, as on the fast track, feedback points prints 
   const fixOnly = { sources: [S1], points: [P1] };
   const result = points(store({ 'acceptance-criteria': [], feedback: [{ data: fixOnly }] }));
   assert.deepEqual([result.status, result.lines],
-    [1, [FIX, 'Open points: 1 to fix; 0 groups of criterion changes.']]);
+    [1, [FIX, 'Words of p1: The export has no header row',
+      'Open points: 1 to fix; 0 groups of criterion changes.']]);
   const none = points(store({ 'acceptance-criteria': [], feedback: [{ data:
     { sources: [S1], points: [] } }] }));
   assert.deepEqual([none.status, none.lines],
