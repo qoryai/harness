@@ -1718,12 +1718,12 @@ function checkIn(cwd, md) {
 }
 
 test('build-plan: a targeted row per test tool, and no tracked file of two rows', () => {
-  // The runs read one targeted row and fill no placeholder, so the check of a session and
-  // of a push finds a second row with a command, and a placeholder, with the text of the
-  // stop of the runs.
+  // The lock, lock --verify, run locked and changes read one targeted row and fill no
+  // placeholder, so the check of a session and of a push finds a second row with a command,
+  // and a placeholder, with the text of the stop of those verbs.
   const stop = (cause) => 'Write one targeted row with no {path} or {folder} in ## Commands ' +
-    'of build-plan.md.\nThe runs read one targeted row and add the paths at the end of its ' +
-    `command. ${cause}`;
+    'of build-plan.md.\nThe lock, lock --verify, run locked and changes read one targeted row ' +
+    `and add the path of each check at the end of its command. ${cause}`;
   const lib = softwareLibrary();
   const two = targetedRows(unit('`**/*.test.ts`, `**/*.test.tsx`'),
     e2e('`e2e/**`', 'npm run e2e'));
@@ -1902,8 +1902,10 @@ test('the plan reader returns the rows of each kind, and rowsFor the rows of the
   // The callers of oneRow read one row and fill no placeholder, so a second row with a
   // command, and a placeholder, stop them.
   const stop = (kind, cause) => ({ message: `Write one ${kind} row with no {path} or ` +
-    `{folder} in ## Commands of the build plan.\nThe runs read one ${kind} row and add the ` +
-    `paths at the end of its command. ${cause}` });
+    `{folder} in ## Commands of the build plan.\n${kind === 'targeted'
+      ? 'The lock, lock --verify, run locked and changes read one targeted row and add the ' +
+        'path of each check' : `The runs read one ${kind} row and add the paths`} at the end ` +
+    `of its command. ${cause}` });
   assert.throws(() => lib.oneRow(commands, 'targeted'), stop('targeted',
     'Rows 1, 2, and 3 have a command.'));
   const reason = '| targeted | none | none | none | none | The tool runs no folder. |';

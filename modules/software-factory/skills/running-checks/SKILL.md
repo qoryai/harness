@@ -299,8 +299,9 @@ The script writes the paths into the command of the row:
   they run as a command, and after `cd <folder> &&` they are read from that folder.
 
 With no path, the word with `{path}` or `{folder}` is left out: `go test ./{folder}/...`
-runs as `go test`. The script adds no `cd` and no quotes. A failed file runs once more alone with the command
-of the same row, filled with that file, or with its folder under `{folder}`.
+runs as `go test`. The script adds no `cd` and no quotes. A failed file runs once more alone
+with the command of the same row, filled with that file, or with its folder under
+`{folder}`.
 
 The record of a run of one row has the command that ran as `command`. The record of a run
 of two rows or more has `groups`, with the `command`, `result_file`, `format`, `exit` and

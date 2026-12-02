@@ -7,9 +7,9 @@
 // before it counts as failed, when the result file has its file, that file is one that the
 // caller allows, at most 10 files fail, and the limit of the call has time left: the first run
 // and the reruns share one limit. A file passes alone only when its run alone is green and
-// passes each test that failed, by the key that the reader gives the test. The run alone has
-// the command of the same row, filled with that file, or with its folder for a row with
-// {folder}.
+// passes each test that failed, matched by the key of the test in the format of the result
+// file, such as classname and name in JUnit XML. The run alone has the command of the same
+// row, filled with that file, or with its folder for a row with {folder}.
 'use strict';
 
 const childProcess = require('node:child_process');

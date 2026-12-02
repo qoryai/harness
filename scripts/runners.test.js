@@ -400,6 +400,68 @@ test('run targeted: a failed file of the second row runs again with the command 
     [['green', 'green'], 3]);
 });
 
+// FOLDER is a test tool of a targeted row with {folder}: `node tool/folder.js <name>
+// ./<folder>/...` adds its arguments as one line to calls-<name>.log, and writes one test per
+// file of each folder to out/<name>.xml. The test of the file in FAKE_FLAKY fails in the first
+// call of <name>. An argument that is no folder ends the tool with an error before it writes.
+const FOLDER = `
+const fs = require('fs');
+const path = require('path');
+const [name, ...args] = process.argv.slice(2);
+const log = 'calls-' + name + '.log';
+const first = !fs.existsSync(log);
+fs.appendFileSync(log, JSON.stringify(args) + '\\n');
+const files = args.flatMap((one) => {
+  const folder = one.slice(0, -'/...'.length);
+  return fs.readdirSync(folder).map((file) => path.join(folder, file));
+});
+const cases = files.map((one) => '<testcase name="' + one + '" file="' + one + '">' + (first && one === process.env.FAKE_FLAKY ? '<failure message="x"/>' : '') + '</testcase>');
+fs.mkdirSync('out', { recursive: true });
+fs.writeFileSync('out/' + name + '.xml', '<testsuites><testsuite name="t">' + cases.join('') + '</testsuite></testsuites>');
+process.exitCode = cases.some((one) => one.includes('<failure')) ? 1 : 0;
+`;
+
+test('run targeted: a failed file of a {folder} row runs again with the folder of that file', () => {
+  const go = targetedRow('go', '**/*_test.go', 'node tool/folder.js go ./{folder}/...');
+  const dir = tools([UNIT, go], { 'tool/folder.js': FOLDER, 'pkg/a/a_test.go': '\n',
+    'pkg/a/b_test.go': '\n' });
+  const got = call(dir, ['run', 'targeted', 'pkg/a/a_test.go'],
+    { env: { FAKE_FLAKY: 'pkg/a/a_test.go' } });
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), ['Make one file pass when run with the other tests.',
+    '  "pkg/a/a_test.go" passed only when run alone.']);
+  // The rerun fills {folder} with the folder of the failed file, not with the file.
+  assert.deepEqual(calls(dir, 'go'), [['./pkg/a/...'], ['./pkg/a/...']]);
+  assert.deepEqual(lastRecord(dir).reruns, [{ file: 'pkg/a/a_test.go', state: 'green' }]);
+});
+
+test('run targeted: a red first row does not stop the second row', () => {
+  const dir = tools([UNIT, E2E], { 'tests/bad.test.js': "throw new Error('bad');\n" });
+  const got = call(dir, ['run', 'targeted', 'tests/bad.test.js', 'e2e/a.spec.js']);
+  assert.equal(got.status, 1, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), ['Fix the failed tests of one file, then run targeted again.',
+    '  The tests of "tests/bad.test.js" failed again when run alone.']);
+  assert.deepEqual(calls(dir, 'e2e'), [['e2e/a.spec.js', '--trace']]);
+  const record = lastRecord(dir);
+  assert.deepEqual(record.groups.map((one) => [one.exit, one.state]), [[1, 'red'], [0, 'green']]);
+  assert.deepEqual([record.state, record.counts], ['red', { tests: 2, failed: 1, skipped: 0 }]);
+});
+
+test('run targeted: the rows share one limit, so a slow first row leaves the second row less time', () => {
+  // A minute lasts 700 ms here, so the limit of 5 minutes lasts 3500 ms. Each test file waits
+  // 2100 ms: the second row gets about 1400 ms, the rest of the limit, and runs past it.
+  const wait = 'Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2100);\n';
+  const dir = tools([UNIT, E2E], { 'tests/slow.test.js': wait, 'e2e/slow.spec.js': wait });
+  const got = call(dir, ['run', 'targeted', 'tests/slow.test.js', 'e2e/slow.spec.js'],
+    { minuteMs: 700 });
+  assert.equal(got.status, 1, got.out);
+  assert.equal(got.lines[0], 'Make the targeted command faster, or raise ' +
+    'command_limits_minutes.targeted_checks in qory.yaml.');
+  const record = lastRecord(dir);
+  assert.deepEqual(record.groups.map((one) => one.state), ['green', 'red']);
+  assert.equal(record.timed_out, true);
+});
+
 test('run targeted: with no placeholder, the paths go at the end of the command', () => {
   const dir = tools([UNIT, E2E]);
   const got = call(dir, ['run', 'targeted', 'tests/a.test.js', 'tests/b.test.js']);
