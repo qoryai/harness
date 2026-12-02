@@ -2180,7 +2180,7 @@ test('build-ledger: up to 1 MiB, not the 256 KB of a draft', () => {
 test('build-ledger: each id in the form of its kind', () => {
   // An id of no kind fails the schema.
   for (const id of ['plan:x', 'deliverable:x-1', 'deliverable:d-1#2', 'deliverable:d-1000',
-    'script:d-1', 'script:scenario-1#4']) {
+    'script:d-1', 'script:scenario-1#4', 'revert:1']) {
     const doc = clone(LEDGER);
     Object.assign(doc.steps[0], { id, kind: id.split(':')[0], script_sha256: H });
     fails(push(fixture(), 'build-ledger', ledgerFile(doc)),
@@ -2188,13 +2188,18 @@ test('build-ledger: each id in the form of its kind', () => {
   }
   // An id of another kind than the row's fails the check.
   for (const [id, kind] of [['checks', 'plan'], ['plan', 'checks'], ['deliverable:d-999', 'fix'],
-    ['fix:f1', 'script'], ['script:scenario-1#3', 'small-change']]) {
+    ['fix:f1', 'script'], ['script:scenario-1#3', 'small-change'], ['revert', 'small-change'],
+    ['plan', 'revert']]) {
     const doc = clone(LEDGER);
     Object.assign(doc.steps[0], { id, kind, script_sha256: H });
     fails(push(fixture(), 'build-ledger', ledgerFile(doc)),
       new RegExp(`^Write the id of row 1 of build-ledger.json in the form of its kind ${kind}\\. ` +
         `The id is "${id}"\\. An example of the form is `));
   }
+  // The step that reverts an attempt has the one id of its kind.
+  const reverted = clone(LEDGER);
+  Object.assign(reverted.steps[0], { id: 'revert', kind: 'revert' });
+  passes(push(fixture(), 'build-ledger', ledgerFile(reverted)), 'build-ledger');
 });
 
 test('build-ledger: the passes of an id count 1, 2, 3, never twice', () => {
