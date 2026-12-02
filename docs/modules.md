@@ -427,7 +427,9 @@ both:
   Each reviewer reads `commit`, `commit_folder`, `diff`, `previous_findings` when the stage
   has an earlier finding of a reviewer, `build_report` and `outputs` when qory writes them,
   and the two other members from `qory.review_session`, and the prompt passes only the path
-  of the input file, so the session cannot point a reviewer at another commit.
+  of the input file, so the session cannot point a reviewer at another commit. The one
+  exception is `acceptance-reviewer`, which also gets the lines of `checks.cjs screens` on
+  the screen files of the change, or its line "Check the review for screen changes: ...".
 - **A separate session per reviewer.** qory starts the reviewer as the main agent of a
   session, with the tools Read, Grep, Glob, Skill and Write, no shell and no network. The
   values are in the member `qory.review` of the `inputs.json` that qory writes: `commit`,
@@ -2688,7 +2690,7 @@ tool's error. The first line of each reason starts with what to do. The guard de
   as `python3 -c`, `node -e`, `tar -C` or `unzip -d`, is denied when it runs in the home or
   contains a path that reaches it, outside that working folder. The checks script passes
   with a verb that a review session runs (`resume`, `lock --verify`, `panel`,
-  `findings round`, `check points` and `run locked`), and so does a run of a file of the
+  `findings round`, `check points`, `run locked` and `screens`), and so does a run of a file of the
   home, as `node <home>/tool.cjs a b`, in a call with no other word that reaches the home
   and no quotes, parentheses or `$`. A redirect or a chained command with a path of the home
   is still denied after such a verb. The other verbs of `workflow-verify-a-ticket`
@@ -2713,8 +2715,9 @@ tool's error. The first line of each reason starts with what to do. The guard de
   that has a folder above them as another argument, such as `cp a.ts /tmp/`, runs. The guard
   lists no tool: `tar`, `bsdtar`, `ditto`, `7z`, `pax`, `cpio` and `jar` fall under this
   rule alike. Two kinds of call may name the folder: the checks script alone with `resume`,
-  `lock --verify`, `run locked`, `matrix`, `files`, `check`, `notes`, `starts`, `panel` or
-  `findings round`, or `versions.cjs compare` alone; and the push of an artifact. No other call runs
+  `lock --verify`, `run locked`, `matrix`, `files`, `check`, `notes`, `starts`, `panel`,
+  `screens` or `findings round`, or `versions.cjs compare` alone; and the push of an
+  artifact. No other call runs
   `versions.cjs`: `copy` would write a stored version over the draft. No call writes a file
   of a stored version, `<artifact folder>/<type>/<name>/v<N>/<file>`, by a write tool or a
   shell command, with a first line that starts "Leave the version store"; a file at the top
@@ -4503,7 +4506,13 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   comment, and the line `# End`, so that `step end done` reads the list up to that line.
 - **The stop on the build plan.** A writer that cannot build the step as the build plan
   states it changes no file and reports `Blocked: needs a change to the build plan: <the
-  change>`, which `checks.cjs report` accepts. The session runs `step end failed`, starts
+  change>`, which `checks.cjs report` accepts. In a step `fix:<id>`, a writer that gets the
+  finding of a screen change that the acceptance criteria plan no demo for changes no file
+  and reports `Blocked: needs a demo criterion for a screen change: <path>`, with the
+  `file` of the finding, which `checks.cjs report` accepts too: only a member adds the
+  criterion or decides that the screen stays as it was. The skill of the workflow has no
+  step for that line, so the session ends as for any other `blocked` report. For the stop
+  on the build plan, the session runs `step end failed`, starts
   `questions-writer` for one question, and writes `points.json` with one `answer` point:
   "The build plan needs a change before the run can build <the step>: <the change>.", with
   the first sentence of the change. The session runs
@@ -4614,8 +4623,23 @@ replacement is a check of the list against the group in `findings round`.
   `code-reviewer` reports the bug behind such a failing test. Only `acceptance-reviewer`
   reports a criterion that the change does not meet; it also reports a planned change that
   is not in the diff, a changed path that no Files cell of the build plan lists, and work
-  that no rule of the spec requires. It reads the acceptance criteria, the spec and the
-  build plan from the folder of `qory.start_artifacts`, each at the `newest_version` of its
+  that no rule of the spec requires. The session runs `checks.cjs screens --inputs <inputs>
+  --files <paths>` before it starts the reviewers, and passes each line "needs a demo
+  criterion for a screen change: <path>" to `acceptance-reviewer`, after the path of the
+  input file. `checks.cjs screens` lists the screen files: the reviewer reports each such
+  line as `blocking`, with a `failing check` proof, the point "The change alters a screen
+  that the acceptance criteria plan no demo for: <path>." and the fix "Either a member adds
+  a demo of the screen in <path> to the acceptance criteria, or the change to <path> is
+  undone." The script checks only the files that the surface rules match. When no
+  module has rules that find screens, or no rule matches any path of the change, `screens`
+  exits 0 with one line "Check the review for screen changes: ...", and the session passes
+  that line too. The reviewer then judges each file from the diff: with no live `Demo:`
+  criterion, a file whose lines change what a person sees on a screen is a `blocking`
+  finding with a `failing input` proof, which quotes those lines of the diff and the
+  version of the criteria. Limit: a path that no rule matches, in a change with a path that
+  a rule matches, gets neither a line of `screens` nor a judgement, because `screens`
+  prints no line for it. The reviewer reads the acceptance criteria, the spec and the build
+  plan from the folder of `qory.start_artifacts`, each at the `newest_version` of its
   entry `main`, or of its one entry, in `index.json`, with withdrawn entries left out. A bug
   that also breaks a criterion gets two findings: the cause from `code-reviewer`, and the
   criterion from `acceptance-reviewer`. A red suite is a finding that `findings round`
@@ -5810,8 +5834,12 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   never makes it exit 1. It exits 3 when `--inputs`, `--files`, the draft, the build plan or
   the criteria cannot be read, when a Files cell is not a list of paths, when the table of
   `## Deliverables` of the draft has no row, and when the session has no harness home, and
-  2 on wrong arguments. It writes no file. No skill of the
-  harness has a step that runs it.
+  2 on wrong arguments. It writes no file. The session of
+  `review-changes` runs it with `--files`, and the acceptance review reports each of its
+  lines on a screen file as a `blocking` finding. After a line "Check the review for screen
+  changes: ...", the acceptance review judges the change from the diff.
+  `software-developer` and `software-debugger` report that line, "needs a demo criterion for a screen change:
+  <path>", as their `Blocked:` line for such a finding.
 - `matrix --version <N>`: writes the draft `verification.json` of Verify, and
   `.reports/matrix-record.json`, to the artifact folder, so that no agent types a state. It
   exits 3 when `QORY_RUN_ID` is not set, because nothing can be pulled, and when the

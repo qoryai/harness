@@ -4686,6 +4686,18 @@ test('report: a writer of a build step stops with a change to the build plan', (
   assert.match(workflow.replace(/\s+/g, ' '), /reports `Blocked: needs a change to the build plan: <the change>`/);
 });
 
+test('report: the writer of the fix of a screen change with no demo stops with its path', () => {
+  for (const agent of ['software-developer', 'software-debugger']) {
+    passes(report('Blocked: needs a demo criterion for a screen change: app/orders/page.tsx\n' +
+      'blocked\n', agent));
+    // The line has the path of the screen file after the colon.
+    fails(report('Blocked: needs a demo criterion for a screen change\nblocked\n', agent),
+      /^Start "Blocked:" with a stop line that the skills of the workflow list\./);
+    fails(report('Blocked: needs a demo criterion: app/orders/page.tsx\nblocked\n', agent),
+      /^Start "Blocked:" with a stop line that the skills of the workflow list\./);
+  }
+});
+
 test('making-small-changes: each writer of code and each code reviewer loads it', () => {
   const agentText = (name) => fs.readFileSync(path.join(MODULES, 'software-factory', 'agents',
     `${name}.md`), 'utf8');
