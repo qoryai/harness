@@ -4193,11 +4193,12 @@ of the work item lacks. A point may quote the text of its source or that note.
 ticket. The session pulls, runs `checks.cjs resume`, and starts the ledger step `plan`. The
 criteria file of that step is the `acceptance-criteria.json` of the target version,
 `acceptance-criteria/main/v<T>/acceptance-criteria.json`, with `<T>` the `target` of
-`.qory/build/changes.json`, or, after a line "Full run:", the `newest_version` of
-`acceptance-criteria` in `index.json`. So a newer target version, such as one that
-`triage-review` pushed for a member's feedback, starts a new pass of `plan`, and the planner
-and the explorer get the path of that file. A deliverable that the planner changes gets a
-new id, one more than the highest id of the newest `build-plan`, because
+`.qory/build/changes.json`, or, after a line "Full run:", the largest `number` of the
+versions of `acceptance-criteria` in `index.json` that no cancelled run wrote. So a newer
+target version, such as one that `triage-review` pushed for a member's feedback, starts a
+new pass of `plan`, and the planner and the explorer get the path of that file. A
+deliverable that the planner changes gets a new id, the next unused number above the
+highest id of the newest `build-plan`, because
 `implement-changes` builds each id once; `plan-reviewer` reports a changed deliverable that
 keeps its id as a finding marked `break`, so the run pushes no such plan. It
 starts `code-explorer` first, with the question of "For a build plan" in `exploring-code`:
@@ -4418,8 +4419,9 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   plan, a new repository folder or a changed submodule, the scope check of qory's push stops
   the push, qory pushes no commit, and the run ends `push_scope_refused`. The session then
   does "The submission", writes no `points.json`, runs no verdict command, starts no later
-  step, and ends with that line. `review-changes` runs next and reports the open step as
-  `blocking`, and the limit of 3 rounds of Qory Apiary passes it to a member. `step end`
+  step, and ends with that line. `review-changes` runs next and ends with changes
+  requested, with no finding on the open step, and the limit of 3 rounds of Qory Apiary
+  passes it to a member. `step end`
   takes at most 3 `--attempt`, so a step has no fourth attempt.
 - **The writers.** `software-developer` and `software-debugger` change only the paths that
   the build plan lists for the deliverable, run only `checks.cjs run` and the read forms of

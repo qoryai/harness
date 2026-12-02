@@ -547,7 +547,7 @@ test('scope and freeze small-change: off the fast track both exit 2 and judge no
     const both = call(standard.dir, [verb, ...argv]);
     assert.equal(both.status, 2, both.out);
     assert.deepEqual(lines(both), [`Give ${verb} either the id of a step or --plan.`,
-      '  A step is deliverable:d-<N>, fix:f<N>, fix:p<N>, checks or, on the fast track, ' +
+      '  A step is deliverable:d-<N>, fix:f<N>, fix:p<N>, checks or, fast track only, ' +
         'small-change.']);
   }
 });

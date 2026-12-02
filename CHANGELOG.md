@@ -11,10 +11,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Build's stage in the `process.yaml` of `software-factory` lists the workflow
   `triage-review` first, as the one entry of a loop of 1 round. The entry has
   `when: {feedback: new}` and the loop has `unless: {track: fast-track}`, because an item of
-  a process has one condition. Qory Apiary starts the session only when a member's feedback
-  on the work item is new, such as the note of Request changes, and never on the fast track.
+  a process has one condition. Qory Apiary starts the session only on new feedback, which a
+  member's note or a return by a run of Verify makes, and never on the fast track.
   With no new feedback it passes the loop over. Before, no run started `triage-review`.
-- `implement-changes` builds each fix that a member's feedback asks for. After the demo
+- `implement-changes` builds each point of the feedback that `triage-review` sorts as a
+  fix. After the demo
   scripts and before the open findings, the session runs `checks.cjs feedback points` and
   runs one step `fix:p<N>` for each line "Fix first: p<N>: <change>". The file of the step
   is the stored `feedback.json`, the developer gets the line, and the report needs no line
@@ -136,7 +137,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   of one run (`shared_run: true`): `triage-review` on new feedback, then `plan-the-build`,
   then `write-acceptance-checks`, each with the one condition `unless: {track: fast-track}`,
   the first on its loop, then a loop of at most 3 rounds of
-  `implement-changes` and `review-changes`. Each of the first two ends `passed` and pushes
+  `implement-changes` and `review-changes`. Each of `plan-the-build` and
+  `write-acceptance-checks` ends `passed` and pushes
   nothing when no criterion changed since the newest acceptance lock. Build needs a
   `proposal`, a `spec` and `acceptance-criteria`, and reads `demo-scenarios` when they
   exist. Its outputs are `pull-request` and `build-report`, both required, and `questions`,
@@ -265,7 +267,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `feedback` with its push check, the rule for the question of a point, and the verbs `feedback
   open` and `feedback points`. `reply-writer` also adds the `reply` of each entry of a file
   whose path it gets from a workflow. Build's process entry starts the workflow on new
-  feedback. An answer to a
+  feedback, which a member's note or a return by a run of Verify makes. An answer to a
   question is a source with the id `an_` of its note. `feedback open` prints after it a line
   `Question of <id>: <question>` with the question in the newest questions whose answer, or an
   earlier answer in its history, has the text of the note and its time to the second; each
@@ -1759,10 +1761,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `acceptance-criteria/main/v<T>/acceptance-criteria.json`, and passes its path to the code
   explorer and the planner. A criteria version that `triage-review` pushed for a member's
   feedback then starts a new pass of the step `plan`.
-- `planning-builds` gives a deliverable that the planner changes a new id, one more than
-  the highest id of the newest build plan, because Build builds each id once. The plan
-  reviewer reports a changed deliverable that keeps its id as a finding marked `break`, so
-  the run pushes no such plan.
+- `planning-builds` gives a deliverable that the planner changes a new id, the next unused
+  number above the highest id of the newest build plan, because Build builds each id once.
+  The plan reviewer reports a changed deliverable that keeps its id as a finding marked
+  `break`, so the run pushes no such plan.
 
 - The checks read a Result file by its format, through the table of readers in
   `lib/result-readers.cjs` of `running-a-software-workflow`. JUnit XML, `junit`, is the one

@@ -91,9 +91,9 @@ Read each fact with the file tool of your runtime or a read form of `run-artifac
   feedback point that Build has not built, with the id `p<N>` and the change to make. Take
   no other line: a JSON line is a change to the criteria, which `triage-review` writes. An
   exit with 1 means that it printed a line, and is no failure. With 2 or 3, end as
-  "Failures" lists for the checks script. With a feedback point, take `<F>`, the
-  `newest_version` of `feedback` in `<folder>/index.json`: the file of each feedback point
-  is `<folder>/feedback/main/v<F>/feedback.json`.
+  "Failures" lists for the checks script. With a feedback point, take `<F>`, the largest
+  `number` of the versions of `feedback` in `<folder>/index.json` with no `cancelled` set to
+  `true`: the file of each feedback point is `<folder>/feedback/main/v<F>/feedback.json`.
 - **Findings of Verify:** for each entry of `inputs` that step 1 took, find the entry of
   `artifacts` in `<folder>/index.json` whose `type` is the entry's `type` and whose
   `versions` have the version's `id`. Read
@@ -254,8 +254,8 @@ the end check stops each end, and its third stop ends the run with the end check
 
 Then do "The submission". When a case of "The submission" ends the run, end as that case
 lists. Otherwise write no `points.json`, run no verdict command, and do no later step.
-`review-changes` runs next and reports the open step as `blocking`, and the limit of 3
-rounds of Qory Apiary passes it to a member.
+`review-changes` runs next and ends with changes requested, with no finding on the open
+step, and the limit of 3 rounds of Qory Apiary passes it to a member.
 
 End with "The run stopped, because the checks still fail after 3 changes to <the step>."
 

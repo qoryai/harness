@@ -118,7 +118,7 @@ module.exports = (lib) => {
     }
     if ((got.step === null) === !got.plan) {
       return { problem: `Give ${verb} either the id of a step or --plan.\n` +
-        'A step is deliverable:d-<N>, fix:f<N>, fix:p<N>, checks or, on the fast track, ' +
+        'A step is deliverable:d-<N>, fix:f<N>, fix:p<N>, checks or, fast track only, ' +
         'small-change.' };
     }
     return got;

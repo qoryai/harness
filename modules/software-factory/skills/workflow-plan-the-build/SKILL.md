@@ -37,9 +37,11 @@ of a run whose input file has no `target`.
    agent file of ${qory:agents/planner}. `<T>` is the `target` of
    `.qory/build/changes.json` in the working folder, which `changes` wrote: the criteria
    version that the checks script reads the build plan against. After the line "Full run:",
-   that file has no `target`, and `<T>` is the `newest_version` of `acceptance-criteria` in
-   `<folder>/index.json`. A newer target version has other bytes, so `step begin` then runs
-   `plan` as a new pass.
+   that file has no `target`, and `<T>` is the largest `number` of the versions of
+   `acceptance-criteria` in `<folder>/index.json` with no `cancelled` set to `true`. That
+   version can be above the one that `check build-plan` reads; the check then prints a
+   finding for a member, and the run pushes no plan. A newer target version has other
+   bytes, so `step begin` then runs `plan` as a new pass.
    With "Replay plan", start no agent and push nothing: the earlier plan stands, so go to
    "The end".
 3. Copy the newest `build-plan`, as "Copy the newest version" lists, when the work item has

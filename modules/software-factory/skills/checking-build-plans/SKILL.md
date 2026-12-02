@@ -59,8 +59,8 @@ document" of `reviewing-drafts`, with its parts, pictures and word limit. The re
     same id in the newest version, `build-plan/main/v<N>/build-plan.md`. A row that differs
     in its Change, Criteria, Files or Check and keeps its id is a finding marked `writer`,
     `no direction` and `break`, so the run pushes no such plan: Build builds each id once,
-    and would not build the changed deliverable. The fix is a new id, one more than the
-    highest id in that version.
+    and would not build the changed deliverable. The fix is a new id, the next unused
+    number above the highest id in that version.
 
 ## Check list
 

@@ -1459,6 +1459,25 @@ test('Build on a qory stub: triage-review runs first, and only on new feedback',
       [['triage-review 1'], 'escalated', 'round_limit'], String(verdict));
     assert.deepEqual(names(runStage(build, one, buildStub())), after, String(verdict));
   }
+  // A note that arrives while the run sorts the feedback is not handled by that run: it came
+  // after the run started, so the next entry into Build runs triage-review again.
+  const late = shaped();
+  note(late);
+  const during = runStage(build, late, (workflow) => {
+    if (workflow === 'triage-review') note(late);
+    return buildStub()(workflow);
+  });
+  assert.deepEqual([names(during), during.end], [['triage-review', ...REST], 'approved']);
+  assert.deepEqual(names(runStage(build, late, buildStub())), ['triage-review', ...REST]);
+  assert.deepEqual(names(runStage(build, late, buildStub())), REST);
+  // Open questions come first: a run that ends passed with questions makes the stage wait
+  // too, and handles nothing.
+  const both = shaped();
+  note(both);
+  assert.deepEqual(runStage(build, both, (workflow) => ({ verdict: 'passed', questions: true,
+    push: BUILD_PUSHES[workflow] })),
+  { runs: [{ workflow: 'triage-review', round: 1 }], end: 'waiting_answers' });
+  assert.deepEqual(names(runStage(build, both, buildStub())), ['triage-review', ...REST]);
   // escalate, as triage-review records it with a point that is no question, escalates.
   const failed = shaped();
   note(failed);
@@ -1718,6 +1737,22 @@ test('stage-runner: the rules that Build does not reach, and the keys that it ca
       /^Error: Give the item one condition, when or unless\.\nQory Apiary saves no process /,
       what);
   }
+  // {feedback: new} is a condition of a workflow entry alone: on a loop, an input or an
+  // output it throws, in when and in unless, as the save of such a process fails.
+  const fresh = { feedback: 'new' };
+  for (const key of ['when', 'unless']) {
+    for (const [what, made] of [
+      ['a loop', stage([{ loop: { rounds: 1, body: [{ workflow: 'a' }] }, [key]: fresh }])],
+      ['an input', stage([], { inputs: [{ type: 'spec', required: true, [key]: fresh }] })],
+      ['an output', stage([], { outputs: [{ type: 'spec', required: true, [key]: fresh }] })]]) {
+      assert.throws(() => runStage(made, workItem(), stub({ a: 'passed' })),
+        /^Error: Move \{feedback: new\} to a workflow entry\.\nQory Apiary saves no process /,
+        `${what}, ${key}`);
+    }
+  }
+  const entered = stage([{ workflow: 'a', unless: fresh }, { workflow: 'b' }]);
+  assert.deepEqual(runsOf(runStage(entered, workItem(), stub({ a: 'passed', b: 'passed' }))),
+    ['a', 'b']);
   assert.throws(() => stageOf('Deploy'), /^Error: Add the stage Deploy to process\.yaml\.$/);
   // Request changes at a gate with no return key runs the stage's first loop again, which the
   // stub does not run.

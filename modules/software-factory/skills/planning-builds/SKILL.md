@@ -28,8 +28,9 @@ spec as it was.
 
 Edit in place the copy of the newest `build-plan` that the run made, as `reading-the-work`
 lists. A deliverable whose criteria did not change keeps its id. A deliverable that you
-change in its Change, Criteria, Files or Check gets a new id, one more than the highest id
-in the newest `build-plan`, and keeps its place in the table. Build builds each id once, so
+change in its Change, Criteria, Files or Check gets a new id, the next unused number above
+the highest id in the newest `build-plan`, so that two changed deliverables get two ids,
+and keeps its place in the table. Build builds each id once, so
 a changed deliverable that keeps its id is not built again.
 
 ## The sections

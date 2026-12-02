@@ -17,7 +17,8 @@
 // start. A run that asks questions ends the stage waiting_answers, in any round, and handles
 // nothing: the next runStage on the same work item stands for the answers, which run the
 // entry again. An item with both when and unless throws, as the save of such a process fails
-// in Qory Apiary. The stub models no cancelled run and no withdrawn version, which
+// in Qory Apiary, and so does {feedback: new} on a loop, an input or an output.
+// The stub models no cancelled run and no withdrawn version, which
 // the check of Qory Apiary leaves out. A key or a condition that this file does not run
 // throws, so a test cannot pass over it.
 'use strict';
@@ -189,6 +190,10 @@ function met(item, condition, key) {
   throw new Error(`Add the condition ${JSON.stringify(condition)} to scripts/stage-runner.cjs.`);
 }
 
+// onFeedback returns whether entry has the condition {feedback: new}, in when or unless.
+const onFeedback = (entry) => [entry.when, entry.unless].some((one) => one &&
+  one.feedback === 'new');
+
 // holds returns whether no condition holds entry back. An item has one condition, when or
 // unless: Qory Apiary fails the save of a process whose item has both.
 function holds(item, entry, key) {
@@ -196,13 +201,13 @@ function holds(item, entry, key) {
     throw new Error('Give the item one condition, when or unless.\nQory Apiary saves no ' +
       `process with both: ${JSON.stringify(entry)}`);
   }
+  if (!entry.workflow && onFeedback(entry)) {
+    throw new Error('Move {feedback: new} to a workflow entry.\nQory Apiary saves no ' +
+      `process with it on a loop, an input or an output: ${JSON.stringify(entry)}`);
+  }
   return (!entry.when || met(item, entry.when, key)) &&
     (!entry.unless || !met(item, entry.unless, key));
 }
-
-// onFeedback returns whether entry has the condition {feedback: new}, in when or unless.
-const onFeedback = (entry) => [entry.when, entry.unless].some((one) => one &&
-  one.feedback === 'new');
 
 // earlierOf returns the ids of the stages before stage in process.yaml, the stages that a
 // return key may name (facts.earlier of runner.ex); none for a stage that is not in it.
