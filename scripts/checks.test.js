@@ -6780,9 +6780,9 @@ test('command: a change outside the writes of the row is red, with the path in t
   // A folder that git does not ignore gets the fix to ignore it.
   const open = changeCall(plugin, changeCheckout(), ['add', 'left-pad', 'is-odd']);
   assert.equal(open.status, 1, open.out);
-  assert.equal(open.findings[0], 'Make git ignore deps/, or remove it: command add wrote 2 ' +
-    'files there. Git ignores no file in that folder. Command add may change only ' +
-    'manifest.json, fake.lock.');
+  assert.equal(open.findings[0], 'Make git ignore deps/: command add wrote files there. ' +
+    'Or remove the folder: git ignores none of its files. The command wrote 2 files there. ' +
+    'Command add may change only manifest.json, fake.lock.');
   // An uncommitted change of the developer before the call counts as none.
   const dirty = changeCheckout({ '.gitignore': 'deps/\n' });
   fs.writeFileSync(path.join(dirty, 'notes.txt'), 'edited by the developer');
@@ -6886,6 +6886,18 @@ test('command: first lines fit with a long name, module, path and command', () =
     `"require('fs').writeFileSync('${deep}', 'y')"` });
   assert.equal(stray.status, 1, stray.out);
   assert.match(stray.findings[0], /^Undo the change to d+\.\.\.: command xy+ may not change it\./);
+  // A long folder that git does not ignore.
+  const folder = 'p'.repeat(60);
+  const open = first({ command: `${process.execPath} -e "const fs = require('fs'); ` +
+    `fs.mkdirSync('${folder}'); fs.writeFileSync('${folder}/a', 'x')"` });
+  assert.equal(open.status, 1, open.out);
+  assert.match(open.findings[0], /^Make git ignore p+\.\.\.\/: command xy+ wrote files there\./);
+  // Each first line of a finding keeps at most 100 characters.
+  for (const got of [stray, open]) {
+    for (const line of got.lines.filter((one) => /^(Undo|Make) /.test(one))) {
+      assert.ok([...line].length <= 100, line);
+    }
+  }
   // A program that does not exist, and a command that runs past its limit.
   const missing = first({ command: 'no-such-program-of-the-module' });
   assert.equal(missing.status, 1, missing.out);
@@ -6916,7 +6928,7 @@ test('command: a folder that git does not ignore, also one there before the call
   const got = changeCall(plugin, checkout, ['add', 'left-pad']);
   assert.equal(got.status, 1, got.out);
   assert.match(got.findings[0],
-    /^Make git ignore deps\/, or remove it: command add wrote 1 file there\./);
+    /^Make git ignore deps\/: command add wrote files there\. .* wrote 1 file there\./);
   // A new file in a folder with tracked files is a change to undo.
   const generate = changeModules({ fake: [fakeRow('stray', { command:
     `${process.execPath} -e "require('fs').writeFileSync('src/new.txt', 'x')"` })] });

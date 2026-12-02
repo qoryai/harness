@@ -361,7 +361,7 @@ command <name>.`.
    `Undo the change to <path>: command <name> may not change it.`. When that path is
    untracked, in a folder at the top of the checkout with no tracked file, git ignores no
    file of that folder, and the first line is
-   `Make git ignore <folder>/, or remove it: command <name> wrote <n> files there.`, such
+   `Make git ignore <folder>/: command <name> wrote files there.`, such
    as a checkout whose `.gitignore` does not list its folder of packages, also when the
    folder was there before the call. Each first line cuts a long path, name or command so
    that it keeps at most 100 characters.

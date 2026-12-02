@@ -164,9 +164,9 @@ module.exports = (lib) => {
     const under = (file) => file.startsWith(`${folder}/`);
     if (folder !== null && !tracked.has(first) && ![...tracked].some(under)) {
       const count = outside.filter(under).length;
-      return fit(shown(folder), (name) => `Make git ignore ${name}/, or remove it: command ` +
-        `${row.name} wrote ${plural(count, 'file')} there.\nGit ignores no file in that ` +
-        `folder. ${allowed}`);
+      return fit(shown(folder), (name) => `Make git ignore ${name}/: command ${row.name} ` +
+        `wrote files there.\nOr remove the folder: git ignores none of its files. The ` +
+        `command wrote ${plural(count, 'file')} there. ${allowed}`);
     }
     return fit(shown(first), (name) => `Undo the change to ${name}: command ${row.name} may ` +
       `not change it.\n${allowed} It changed ${plural(outside.length, 'path')} outside them.`);
