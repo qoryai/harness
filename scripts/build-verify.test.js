@@ -2402,6 +2402,12 @@ test('demo-script: a check in a session that lacks a version exits 3 with the pu
   fs.rmSync(path.join(noQuestions, 'questions'), { recursive: true });
   pull(thirdScript(noQuestions), 'Run `qory artifact pull questions`, then check again.',
     'Without it, the answer that demo-scenarios version 2 is linked to cannot be read.');
+  // The store lacks criteria version 2, whose file the question rule reads.
+  const noCriteria = addedScenario(answerStore('an_1'), LINK());
+  fs.rmSync(path.join(noCriteria, 'acceptance-criteria', 'main', 'v2'), { recursive: true });
+  pull(thirdScript(noCriteria), 'Run `qory artifact pull acceptance-criteria --version 2`, ' +
+    'then check again.', 'Without it, the answer that demo-scenarios version 2 is linked to ' +
+    'cannot be read.');
   // The store lacks the approved version 1, and the newer version 2 does not count: the check
   // reads neither the newest version nor none.
   const noApproved = addedScenario(fixture());

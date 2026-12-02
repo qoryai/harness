@@ -3177,13 +3177,13 @@ version at or below the approved one, and not a version that a person stored and
 approved. So its scenarios get no demo script and no film. With no version that
 counts, the read has no scenario. When the store lacks that version, the read exits 3 with
 the pull, "Run `qory artifact pull demo-scenarios --version <N>`, then check again." When
-the store lacks a lock or the questions that the question rule reads for a newer version,
-it exits 3 with the pull of that lock or of the questions. In a run, the three verbs pull
-the index, then the questions, the locks and the criteria versions that a link needs, then
-that version of the demo scenarios, and read only a file that these pulls returned and
-that `index.json` lists. Two reads cannot tell which version a person accepted, and stay as
-they were: `end --offline` reads the base of the run, and a folder with no `index.json` its
-highest version folder.
+the store lacks a lock, the questions or the criteria version that the question rule reads
+for a newer version, it exits 3 with the pull of that lock, of the questions or of that
+criteria version. In a run, the three verbs pull the index, then the questions, the locks
+and the criteria versions that a link needs, then that version of the demo scenarios, and
+read only a file that these pulls returned and that `index.json` lists. Two reads cannot
+tell which version a person accepted, and stay as they were: `end --offline` reads the base
+of the run, and a folder with no `index.json` its highest version folder.
 
 The push check of `demo-script` reads the version that `approved_version` is set to when the
 store has that version, else the newest version: a push store has only the newest version of

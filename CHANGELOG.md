@@ -1784,10 +1784,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   one whose link to a note passes. Before, they read the newest version when no version was
   approved or the store lacked the approved one. A version that Build proposes before a
   member answers has no link, so its scenarios get no demo script and no film. When the
-  store lacks the version or what the link needs, the read exits 3 with the pull. In a run,
-  the three verbs pull what they read. The push check of `demo-script` still reads the
-  newest version when its store lacks the approved one. See "Small workflows" in
-  `docs/modules.md`.
+  store lacks the version, or a lock, the questions or the criteria version that the
+  question rule reads for the link, the read exits 3 with the pull. In a run, the three
+  verbs pull what they read. The push check of `demo-script` still reads the newest version
+  when its store lacks the approved one. See "Small workflows" in `docs/modules.md`.
 - `demo write` records in a demo script, as the optional `source.sha256`, the SHA-256 of the
   scenarios file that it read. The push check of `demo-script` passes a script whose
   `source.sha256` is the `sha256` that `index.json` lists for the approved version of the

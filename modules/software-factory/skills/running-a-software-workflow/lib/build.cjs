@@ -576,7 +576,8 @@ module.exports = (lib) => {
   // version at or below the approved one passes no link on, as criteriaReads lists no read
   // for it. pull is null, or { version, command } when a version above number has the
   // `decision` of such a criteria version whose link did not pass because the store lacks
-  // what the question rule reads: command is the pull of bound.
+  // what the question rule reads: command is the pull of bound, or outside a push the pull of
+  // the criteria version when the store lacks its file, for which bound gives no pull.
   function acceptedNumber(context, type) {
     const base = approvedNumber(context, type);
     const criteria = criteriaCounted(context, `the ${type.replace(/-/g, ' ')}`);
@@ -594,9 +595,10 @@ module.exports = (lib) => {
           ANSWER.test(each.decision) && !Number.isNaN(timeOf(each.at)));
       const lacks = entry
         ? bound(context, entry, lockBefore(context, criteria.locks, entry).last) : null;
-      if (lacks !== null && lacks.command !== null) {
-        pull = { version: one.number, command: lacks.command };
-      }
+      const command = lacks === null ? null : (lacks.command ?? (context.mode !== 'push' &&
+        criteriaFile(context, entry.number) === null
+        ? `acceptance-criteria --version ${entry.number}` : null));
+      if (command !== null) pull = { version: one.number, command };
     }
     return { number, pull };
   }
