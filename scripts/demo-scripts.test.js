@@ -238,7 +238,17 @@ test('demo check in a run pulls the index and the accepted version before it rea
   const lacked = call(unlisted, ['demo', 'check'], CORE, pulls(unlisted).deps);
   assert.equal(lacked.status, 3, lacked.out);
   assert.equal((lacked.out + lacked.err).split('\n')[0],
-    'Run `qory artifact pull demo-scenarios --version 1`, then check again.');
+    'Run `qory artifact pull demo-scenarios --version 1`, then run the verb again.');
+  // A store that lacks the lock before the linked criteria version gets the pull of that lock.
+  const unlocked = proposed(ANSWER, ANSWER);
+  const locked = JSON.parse(fs.readFileSync(path.join(unlocked, 'index.json'), 'utf8'));
+  locked.artifacts.push(listing('acceptance-lock', 'main', 1));
+  locked.artifacts.at(-1).versions[0].at = '2026-11-15T08:00:00Z';
+  fs.writeFileSync(path.join(unlocked, 'index.json'), JSON.stringify(locked));
+  const unread = call(unlocked, ['demo', 'check']);
+  assert.equal(unread.status, 3, unread.out);
+  assert.equal((unread.out + unread.err).split('\n')[0],
+    'Run `qory artifact pull acceptance-lock --version 1`, then run the verb again.');
   // A work item with no demo scenarios has nothing to script, and one pull.
   const none = fresh();
   fs.writeFileSync(path.join(none, 'index.json'), JSON.stringify({ artifacts: [] }));

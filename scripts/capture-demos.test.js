@@ -1047,10 +1047,11 @@ test('film todo lists only a scenario of the demo scenarios that a person accept
     'To film: scenario-1.');
   // The criteria version of the same answer passed: scenario-5 is filmed.
   assert.equal(todo(answer, answer).out.split('\n')[0], 'To film: scenario-1, scenario-5.');
-  // With no approved version and no link, nothing is filmed.
+  // With no approved version and no link, nothing is filmed, and a pull changes nothing.
   const none = todo({}, null, false);
   assert.equal(none.status, 3, none.out + none.err);
-  assert.equal((none.out + none.err).split('\n')[0], 'Pull the artifacts again.');
+  assert.equal((none.out + none.err).split('\n')[0], 'End the run, and film nothing: no ' +
+    'version of the demo scenarios is accepted yet.');
 });
 
 test('film todo: a scenario that failed in the setup on this commit is filmed again, and a product or script fault stands', () => {

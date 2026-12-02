@@ -288,8 +288,9 @@ module.exports = (lib) => {
   // that version, no pull returned it (context.pulled), or a version above it is linked to an
   // answer that the store cannot read. Two contexts read as without accepted, because neither
   // can tell which version a person accepted: end --offline reads the base of the run, and a
-  // folder with no index.json its highest version folder.
-  function approved(context, type, file, { accepted = false } = {}) {
+  // folder with no index.json its highest version folder. again is the step after the pull in
+  // that line, "check" by default, or for a verb "run the verb".
+  function approved(context, type, file, { accepted = false, again = 'check' } = {}) {
     if (!accepted || context.offline || !context.index) {
       const number = context.offline ? null : approvedNumber(context, type);
       const found = number === null ? null
@@ -299,7 +300,7 @@ module.exports = (lib) => {
     }
     const { number, pull } = acceptedNumber(context, type);
     if (pull !== null) {
-      throw new Missing(`Run \`qory artifact pull ${pull.command}\`, then check again.`,
+      throw new Missing(`Run \`qory artifact pull ${pull.command}\`, then ${again} again.`,
         [`Without it, the answer that ${type} version ${num(pull.version)} is linked to ` +
           'cannot be read.']);
     }
@@ -307,7 +308,7 @@ module.exports = (lib) => {
     const found = path.join(context.store, type, 'main', `v${number}`, file);
     if (!context.has(type, 'main', number) || !context.listed(type, 'main', number, file) ||
       !fs.existsSync(found)) {
-      throw new Missing(`Run \`qory artifact pull ${type} --version ${number}\`, then check ` +
+      throw new Missing(`Run \`qory artifact pull ${type} --version ${number}\`, then ${again} ` +
         'again.', [`The store lacks ${type} version ${num(number)}, the newest version that a ` +
         'person accepted.']);
     }

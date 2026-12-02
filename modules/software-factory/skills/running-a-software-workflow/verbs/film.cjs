@@ -700,6 +700,12 @@ module.exports = (lib) => {
     // The scenarios are read first: in a run, their pulls write index.json again.
     const live = liveScenarios(io);
     const context = new Context(root, 'check', io.home);
+    // With versions and none accepted, a pull changes nothing.
+    if (!live && context.counted('demo-scenarios') !== null) {
+      throw new Missing('End the run, and film nothing: no version of the demo scenarios is ' +
+        'accepted yet.\nindex.json lists versions of the demo scenarios, and a person accepted ' +
+        'none of them.');
+    }
     if (!live) {
       throw new Missing('Pull the artifacts again.\nThe artifact folder has no approved demo ' +
         'scenarios.');

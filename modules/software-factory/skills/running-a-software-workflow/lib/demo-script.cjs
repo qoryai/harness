@@ -198,20 +198,21 @@ module.exports = (lib) => {
   // list of versions.
   function acceptedScenarios(io) {
     const type = 'demo-scenarios';
+    const again = 'run the verb';
     const read = (store, pulled) => {
       const context = new lib.Context(store, 'check', io.home);
       context.pulled = pulled;
       return context;
     };
     const accepted = (context) => {
-      const found = lib.approved(context, type, `${type}.md`, { accepted: true });
+      const found = lib.approved(context, type, `${type}.md`, { accepted: true, again });
       return found === null ? null : { ...found, sha256: lib.sha256(fs.readFileSync(
         path.join(context.store, type, found.name || 'main', `v${found.number}`, `${type}.md`))) };
     };
     if (!(io.env && io.env.QORY_RUN_ID)) return accepted(read(lib.artifactFolder(io), null));
     const pulled = new Set();
     const pull = (kind, number) => {
-      const dir = lib.lockReader.pull(io, kind, number, 'run the verb');
+      const dir = lib.lockReader.pull(io, kind, number, again);
       if (number !== null) pulled.add(`${kind}/main/${number}`);
       return dir;
     };

@@ -3179,11 +3179,12 @@ counts, the read has no scenario. When the store lacks that version, the read ex
 the pull, "Run `qory artifact pull demo-scenarios --version <N>`, then check again." When
 the store lacks a lock, the questions or the criteria version that the question rule reads
 for a newer version, it exits 3 with the pull of that lock, of the questions or of that
-criteria version. In a run, the three verbs pull the index, then the questions, the locks
-and the criteria versions that a link needs, then that version of the demo scenarios, and
-read only a file that these pulls returned and that `index.json` lists. Two reads cannot
-tell which version a person accepted, and stay as they were: `end --offline` reads the base
-of the run, and a folder with no `index.json` its highest version folder.
+criteria version. In the three verbs, each of these pull lines ends with "then run the verb
+again." In a run, the three verbs pull the index, then the questions, the locks and the
+criteria versions that a link needs, then that version of the demo scenarios, and read only
+a file that these pulls returned and that `index.json` lists. Two reads cannot tell which
+version a person accepted, and stay as they were: `end --offline` reads the base of the
+run, and a folder with no `index.json` its highest version folder.
 
 The push check of `demo-script` reads the version that `approved_version` is set to when the
 store has that version, else the newest version: a push store has only the newest version of
@@ -5177,8 +5178,10 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   - `film todo` prints "To film: <ids>." and "To withdraw: <type> <id>, ....", and lists a
     scenario whose evidence for this commit has the class `setup`. When no
     version of `demo-scenarios` is one that a person accepted, as `demo check` reads them,
-    it exits 3 with "Pull the artifacts again." and prints no list, so no artifact is
-    withdrawn.
+    it exits 3 and prints no list, so no artifact is withdrawn. The first line is "End the
+    run, and film nothing: no version of the demo scenarios is accepted yet." when
+    `index.json` lists a version that counts, where a pull changes nothing, and "Pull the
+    artifacts again." when it lists none.
   - `film record <scenario> --review <file> [--media <N>]` or `film record <scenario> --class
     <class> --cause <text> [--step <N>]` writes `<scenario>.json`, the demo evidence, for
     the commit of the checkout and the newest demo script that counts. The first form reads
