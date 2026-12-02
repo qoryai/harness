@@ -207,7 +207,7 @@ function notes(io, agent, { file, tree = false, inputs } = {}) {
     const { trees } = io.registry();
     listers = trees.length;
     const found = trees.reduce((list, lister) => (Array.isArray(list) ? list
-      : lister(io.cwd, io.env)), null);
+      : lister(io.cwd, io.env, io.plugin)), null);
     listed = Array.isArray(found);
     paths = listed ? found : [];
   }

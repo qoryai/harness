@@ -34,7 +34,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   start gets `No role note: the run has no target, so <agent> starts with no files.` With no
   lister, the line is `No role note: no module of the stack lists files.`, and when no
   lister lists the working folder it is `No role note: no module lists files in this working
-  folder.`
+  folder.` A lister is `tree(cwd, env, plugin)`, with `plugin` the plugin folder of the
+  verb, from which it finds the harness home of the run's lists, so a failed `git ls-files`
+  stops `notes` with its fix.
 - A technology module can offer default check commands in `check-commands.json`, one row
   per kind of check and tool, such as a package manager. The build planner uses a module's
   command for a kind, such as `targeted`, only where the repository has no command that fits
@@ -1747,6 +1749,28 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the approval is withdrawn.", and the finding of a check of a build plan, verification or
   walkthrough is "Write <what> after a member approves the acceptance criteria again."
   `acceptance-lock` reads `questions` besides `acceptance-criteria`.
+- The scan for keys of `scope`, `freeze` and the pull request text reads its key shapes from
+  `key-shapes.json`, a copy of Forager's default list, plus the shapes that the deployment
+  adds in the file of `qory.key_shapes`, whose shapes each set `word_start`, as Forager's
+  `key-shapes.schema.json` requires. With `word_start`, a key right after `\` and 1 to 4
+  octal digits, such as `\42`, counts too. The names of the run's credentials are the forge
+  tokens, the model keys and `QORY_*` of `denied-variables.json`, a copy of Forager's list,
+  with the names in `credential-variables.json` of each module, such as `GEMINI_*` and the
+  other prefixes of the agents' keys in that of `software-factory`, and in
+  `qory.credential_variables`. A finding names its key as "a key of the shape <name>". A
+  file of `qory.key_shapes` that cannot be used stops `scope`, `freeze`, the end check and
+  the check of a pull request's text. So does an `inputs.json` that is a link, has more than
+  16 MB, is no regular file, cannot be read, is no JSON, is not a JSON object or has a
+  `qory` that is no map, which also stops `preflight`, `film` and `demo run`, and every
+  check that scans for keys, such as `diff`, `run` and `probe`. The checks read the lists
+  from the `inputs.json` of the harness home that they find above their plugin folder;
+  `--inputs` still gives the start commits and the limits. qory also
+  names that folder in `$QORY_HARNESS_HOME`, but the variable on an agent's command changes
+  neither the module rows nor the lists. With no harness home or no `inputs.json`, the
+  default lists apply, with no warning. The app of the preflight gets every variable of the
+  session except the run's credential list and the variables that a demo script types. The
+  workspace sets a typed variable as AGENT_<NAME>. A test command of a check runs with the
+  session's environment.
 - The check of the type `walkthrough` replaces the sections `## Summary` and one
   `## AC-<N>` section per criterion with the layout that the entry "The walkthrough has this
   layout" lists. The walkthrough states no state of a criterion: the Evidence cell links to
@@ -2646,6 +2670,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `film` and `film pages` stop on a demo script that types a secret of the run before they
+  look for ffmpeg or a browser, so the key stops on every machine. Before, a machine with
+  no ffmpeg stopped on the missing ffmpeg first.
 - The tool guard reads names as a disk that ignores case does, with full case folding and
   either form of an accented letter: `.ſtep-reports` and `.ﬆep-reports` are `.step-reports`
   on such a disk. Before, it lowered the case only, and such a name passed.
