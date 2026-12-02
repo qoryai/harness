@@ -3,7 +3,8 @@
 // that the schema cannot state: target_version is a full commit id, each live criterion of
 // the criteria version that criteriaTarget of lib/build.cjs returns is in matrix or in
 // not_verified, once, the evidence of a met criterion with a demo check names its scenario,
-// and, in a check, no state is above the record that the verb matrix wrote.
+// and, in a check, no state is above the record that the verb matrix wrote, and each failed
+// scenario of that record is in failed_scenarios.
 'use strict';
 
 const fs = require('node:fs');
@@ -75,7 +76,8 @@ module.exports = (lib) => {
 
   // aboveRecord finds a state of the file above the record that the verb matrix wrote, in a
   // check, and a record that is missing or that matrix did not write: a verification typed by
-  // hand has no record. A criterion that the record lacks counts as not verified.
+  // hand has no record. A criterion that the record lacks counts as not verified. A failed
+  // scenario of the record that the file lacks is a finding too.
   // shortcut: the push reads no record; the guard stops an edit after step 8. Replace if
   // qory's push check gets the checkout.
   function aboveRecord(run, data) {
@@ -101,6 +103,12 @@ module.exports = (lib) => {
       run.find(`Run matrix again, or set target_version of ${FILE} to the commit of its record.` +
         `\nThe record of matrix is of ${short(record.commit, 40)}.`);
       return;
+    }
+    const failed = new Set(data.failed_scenarios.map((one) => one.scenario));
+    for (const scenario of Array.isArray(record.failed_scenarios) ? record.failed_scenarios : []) {
+      if (failed.has(scenario)) continue;
+      run.find(`Put ${short(scenario, 20)} back in failed_scenarios of ${FILE}, or run matrix ` +
+        `again.\nThe record of matrix has ${short(scenario, 20)} as a failed scenario.`);
     }
     const states = new Map(record.matrix.filter(isObject)
       .map((row) => [row.criterion, row.state]));

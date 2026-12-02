@@ -1,6 +1,6 @@
 ---
 name: writing-acceptance-checks
-description: Load before you write the acceptance checks of a build. Contains where each check goes, what a check tests, its command, the run on the start commit and what counts as failing there, the support files, the marks that no check has, and the draft of the acceptance lock.
+description: Load before you write the acceptance checks of a build. Contains where each check goes, what a check tests, its command, the run on the start commit and what counts as failing there, the checks that do not run when the checkout has Build's commits, the support files, the marks that no check has, and the draft of the acceptance lock.
 ---
 
 # Writing acceptance checks
@@ -94,13 +94,27 @@ Give each such Bash call the timeout 3600000 ms, and run no other command in the
 - A failed test that passes when it runs alone makes the run green: make the check fail
   alone too.
 
+## When the checkout has Build's commits
+
+When `run targeted` exits with 3 and its first line is "Write each check with "not_run":
+"branch-commits", and run none: Verify runs each check first.", run no check again. Write
+each check as the sections above list it, and draft its entry with
+`"not_run": "branch-commits"` in place of `failed_with`. In a later round the checkout can
+have Build's commits, so a run there would run code of the change before the lock exists;
+Verify runs the check first.
+
 ## The support files
 
 A support file is a file of the repository, other than a check, that the command runs or a
 check imports and whose only use is the tests: a helper, a fixture, a setup file, a config
 of the test runner, or a script that the command starts. List each one under `support`, a
 new one or one that exists. The lock keeps its SHA-256, so no later step can change it. Code
-under test is no support file: the build changes it.
+under test is no support file: the build changes it. Verify runs each check a second time
+with each other file in the folder of a check or a support file put back as on its base
+commit: the lock's commit in the run's repository, and the start commit of a further
+repository. A file that the build adds or changes there, and that no Files cell names, is a
+finding when it changes the result. The Files cells are those of the build-plan version that
+the lock records, so a file that a later plan names is put back too.
 
 ## The draft of the lock
 
@@ -129,10 +143,17 @@ Write `acceptance-lock.json` at the top of the artifact folder, as JSON in this 
   `path` is the working folder. The run sets `commit` to the commit of the checks before it
   locks them.
 - `checks`: one entry for each criterion planned as `Tests`, in the order of the criteria.
-  `failed_with` is the exit of the last run of that check.
+  `failed_with` is the exit of the last run of that check. A check that did not run, as
+  "When the checkout has Build's commits" lists, has `"not_run": "branch-commits"` and no
+  `failed_with`.
 - `support`: each support file. Leave `support` out when there is none.
 - Write no `sha256`, no `criterion_sha256`, no `/criteria/sha256` and no `repository`: the
   lock fills each `sha256`, each `criterion_sha256` and `/criteria/sha256`.
+- Write no `build_plan` and no `step_manifest`: `lock` sets `build_plan` to `{"version":
+  N, "sha256": "<hex>"}`, the newest build-plan version that the run pulled at its start
+  and the SHA-256 of its file, and writes the step manifest from that plan. When the run
+  pulled no build plan, `lock` exits 3 with "Push a build plan, then lock the checks in a
+  new run."
 
 ## The draft in change mode
 
@@ -142,9 +163,9 @@ those criteria since the newest acceptance lock, and you write checks for the cr
 `<folder>/acceptance-lock/main/v<N>/acceptance-lock.json`:
 
 - Set `criteria.version`, `start_commit` and `commit` as the draft above lists them.
-- Copy the `checks` entry of each other criterion, with its `criterion`, `path`, `command`
-  and `failed_with`, as it is. Run none of these checks again. Copy each `support` entry
-  that one of these checks still needs, with its `path`.
+- Copy the `checks` entry of each other criterion, with its `criterion`, `path`, `command`,
+  and `failed_with` or `not_run`, as it is. Run none of these checks again. Copy each
+  `support` entry that one of these checks still needs, with its `path`.
 - Leave out the `checks` entry of each criterion on "Checks to drop:".
 - For each criterion of "Checks to write:", write the check as the sections above list it,
   and add its entry. You may rewrite a file that the newest lock lists as the check of

@@ -16,10 +16,10 @@ shows what the state says.
 
 ## What the review reads
 
-- The draft `verification.json` that `matrix` wrote at the top of the artifact folder of the
-  run, `/tmp/qory-artifacts/verification.json`. This is the file that the session pushes.
-  Read no `verification` from `qory.start_artifacts`: that folder is the pull of the start,
-  which has no draft of this session.
+- The verification: the file at `qory.review_session.verification`, a read-only copy of the
+  newest version that the session of `verify-a-ticket` pushed, which `matrix` wrote. qory
+  reads the same bytes for the findings of the round. Read no `verification` from
+  `qory.start_artifacts` and none at the top of the artifact folder.
 - The newest `acceptance-criteria` and the newest `acceptance-lock`, from `<start>`, the
   folder in `qory.start_artifacts` of the input file. When `qory.start_artifacts` is `""`,
   the run pulled no artifacts at the start, and `<start>` is `/tmp/qory-artifacts`, the
@@ -36,19 +36,20 @@ shows what the state says.
   read `<start>/demo-evidence/<name>/v<N>/<name>.json`.
 - The file at `qory.review_session.diff`, and the copy of the change, the read-only folder
   at `qory.review_session.commit_folder`: to read a locked check or the code that a
-  criterion names. The working folder is the run's checkout, at the same commit; read the
-  change in the read-only folder at `qory.review_session.commit_folder`.
+  criterion names. The working folder is empty; read the change in the read-only folder at
+  `qory.review_session.commit_folder`.
 - The file at `qory.review_session.previous_findings`, when the member exists, as "Earlier
   findings" of `reviewing-changes` lists. The member is missing when the stage has no
   finding of a reviewer, open or closed by a run.
 
-The draft cannot be read when `/tmp/qory-artifacts/verification.json` does not exist, is a
-link, or is no JSON. A file of `<start>` cannot be read when `<start>/index.json` or its
-file does not exist or cannot be read, when no entry is left, when `newest_version` is null,
-when more than one entry is left and none has the name `main`, or when `<name>` is no folder
-name. A folder name has only letters, digits, `.`, `_` and `-`, and is not `.` or `..`. When
-the draft, `qory.start_artifacts`, one of the two files of `<start>`, or the `demo-evidence`
-of a scenario that a row names cannot be read, stop and write no file.
+The verification cannot be read when `qory.review_session` has no `verification`, or when
+its file does not exist, is a link, or is no JSON. A file of `<start>` cannot be read when
+`<start>/index.json` or its file does not exist or cannot be read, when no entry is left,
+when `newest_version` is null, when more than one entry is left and none has the name
+`main`, or when `<name>` is no folder name. A folder name has only letters, digits, `.`, `_`
+and `-`, and is not `.` or `..`. When the verification, `qory.start_artifacts`, one of the
+two files of `<start>`, or the `demo-evidence` of a scenario that a row names cannot be
+read, stop and write no file.
 
 ## Lowering a state
 

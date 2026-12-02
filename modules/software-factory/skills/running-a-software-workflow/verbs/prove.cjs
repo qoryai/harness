@@ -6,7 +6,7 @@
 // session counts as none. The run is on the fast track only when the member track of the
 // inputs.json of --inputs is fast-track and ## Track of the proposal has a kind; on the
 // standard track, it proves nothing and exits 0. Without --inputs, the run is on the standard
-// track.
+// track; in a run, startOnly of lib/start.cjs stops such a call first.
 'use strict';
 
 const path = require('node:path');
@@ -48,6 +48,7 @@ module.exports = (lib) => {
 
   function run(io, what, rest) {
     const given = options([what, ...rest].filter((one) => one !== undefined));
+    starts.startOnly(io, given.inputs, 'prove');
     const start = starts.readStart(io.cwd, given.inputs, io.env);
     const folder = starts.planIo(io, given.artifacts, start).artifacts[0];
     const context = new Context(folder, 'check', io.home, folder);

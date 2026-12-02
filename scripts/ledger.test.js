@@ -20,6 +20,10 @@ const PUSH = path.join(MODULES,
   'software-factory/skills/running-a-software-workflow/workflow-checks.cjs');
 const { main } = require(SCRIPT);
 const { watch, CHILD } = require('./first-line.js');
+const { shSpawn } = require('./sh-fakes.js');
+const composed = require('./composed-home.js');
+const { pluginHome } = require(path.join(MODULES,
+  'core/skills/running-a-workflow/lib/plugin.cjs'));
 
 const FULL = 'Start no new step: the ledger has 100 rows, its limit. End the session with escalate.';
 const LIMIT = 'The build is at its limit of 100 build steps, so another round stops at once, and';
@@ -41,6 +45,13 @@ const LONG = `fix:${'a'.repeat(40)}`;
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-test-')));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+// viaSh starts each fake qory in tmp through /bin/sh, for each call of the checks script.
+const viaSh = shSpawn(tmp);
+// PLUGIN is the plugin folder of a session that names none: <home>/modules/core of a harness
+// home that qory composes. DECOY is the QORY_HARNESS_HOME of each session, a home whose
+// inputs.json has another run_id: the checks read the home of the plugin folder only.
+const PLUGIN = composed.compose(path.join(tmp, 'session-home'));
+const DECOY = composed.decoy(path.join(tmp, 'decoy-home'));
 
 let folders = 0;
 const fresh = (name) => {
@@ -152,23 +163,47 @@ function commit(w, file, text) {
   return headOf(w);
 }
 
+// enterRun writes the inputs.json of the run run into the harness home of plugin, when plugin
+// is in one, as qory writes it before a session: the checks take the run id from its
+// qory.run_id. Its start_artifacts is "", a run with no store, so step begin with this file
+// as --inputs reads the build plan of the artifact folder of the session. It returns the path
+// of the file, or null with no home.
+function enterRun(plugin, run) {
+  const home = pluginHome(plugin);
+  if (!home) return null;
+  const file = path.join(home, 'inputs.json');
+  fs.writeFileSync(file, JSON.stringify({ qory: { run_id: run, harness_extensions: {},
+    start_commits: [], start_artifacts: '' } }));
+  return file;
+}
+
+// withInputs returns argv of a call in a run whose inputs.json is file: a step begin with
+// files and no --inputs gets --inputs file before its files, as the skill gives it.
+function withInputs(argv, file) {
+  if (!file || argv[0] !== 'step' || argv[1] !== 'begin' || argv.length < 5 ||
+    argv.includes('--inputs')) return argv;
+  return [...argv.slice(0, 4), '--inputs', file, ...argv.slice(4)];
+}
+
 // session returns a call of the checks script from cwd, in a new run of qory, which has a new
 // run id, unless run names one, and in a new artifact folder unless artifacts names one. number
 // is the number of the session in its run, QORY_SESSION, which is unset by default. lockWait,
-// when given, is the most milliseconds that a call waits for a lock.
+// when given, is the most milliseconds that a call waits for a lock. Each call first writes the
+// run id to the harness home of plugin (enterRun). QORY_RUN_ID, which the qory stub reads, is
+// the same run id.
 let runs = 0;
-function session(w, { cwd = w.repo, plugin = path.join(MODULES, 'core'),
+function session(w, { cwd = w.repo, plugin = PLUGIN,
   artifacts = fresh('artifacts'), run = `run-${++runs}`, number, lockWait } = {}) {
   const env = { ...w.env, ARTIFACTS: artifacts, QORY_RUN_ID: run,
-    QORY_RUN_REPOSITORIES: 'example-org/shop' };
+    QORY_RUN_REPOSITORIES: 'example-org/shop', QORY_HARNESS_HOME: DECOY };
   delete env.QORY_SESSION;
   if (number !== undefined) env.QORY_SESSION = number;
   const call = (...argv) => {
     let out = '';
     let err = '';
     const first = watch();
-    const status = main(argv, {
-      cwd, artifacts: [artifacts], env, plugin, qory: w.qory,
+    const status = main(withInputs(argv, enterRun(plugin, run)), {
+      cwd, artifacts: [artifacts], env, plugin, qory: w.qory, spawn: viaSh,
       ...(lockWait === undefined ? {} : { lockWait }),
       out: { write: (text) => { out += text; } },
       err: { write: (text) => { err += text; } },
@@ -179,14 +214,18 @@ function session(w, { cwd = w.repo, plugin = path.join(MODULES, 'core'),
   };
   call.artifacts = artifacts;
   call.run = run;
+  call.plugin = plugin;
   return call;
 }
 
-// resumed returns a session that ran resume.
+// resumed returns a session that ran resume, which pulled the ledger through /bin/sh.
 function resumed(w, options) {
   const call = session(w, options);
+  const before = viaSh.started.length;
   const result = call('resume');
   assert.equal(result.status, 0, result.out);
+  assert.ok(viaSh.started.slice(before).some(([file, ...args]) => file === w.qory &&
+    args.join(' ') === 'artifact pull build-ledger'), 'resume pulled the ledger without /bin/sh');
   return call;
 }
 
@@ -455,6 +494,7 @@ function codexOnly({ config, agents = {} }) {
     fs.symlinkSync(path.join(home, 'codex', name), path.join(home, 'checkout/.codex', name));
   }
   put('checkout/opencode.json', '{}\n');
+  composed.compose(home);
   put('checkout/settings.json', '{"model": "a-file-of-the-target"}\n');
   return { codex: path.join(home, 'codex'), agents: path.join(home, 'checkout/.agents') };
 }
@@ -870,21 +910,55 @@ test('ledger: a mark of an earlier session is refused until resume runs', () => 
   const unset = begin(session(w, { artifacts: earlier.artifacts, run: earlier.run }), w, 'plan');
   assert.equal(unset.status, 0, unset.out);
   assert.match(unset.lines.at(-1), /^Replay plan from pass 1: /);
-  // Without the run id of qory, no session starts.
-  const artifacts = fresh('artifacts');
-  const { QORY_RUN_ID, ...env } = { ...w.env, ARTIFACTS: artifacts };
-  assert.equal(QORY_RUN_ID, undefined);
-  let out = '';
-  const first = watch();
-  const status = main(['resume'], {
-    cwd: w.repo, artifacts: [artifacts], env, plugin: path.join(MODULES, 'core'), qory: w.qory,
-    out: { write: (text) => { out += text; } }, err: { write: () => {} },
-    firstLine: first.firstLine,
-  });
-  first.check(status);
-  assert.equal(status, 3, out);
-  assert.deepEqual(out.split('\n').slice(0, 2), ['Run step and resume in a run of qory.',
-    '  QORY_RUN_ID is not set, so the ledger cannot tell one session from the next.']);
+});
+
+test('ledger: step and resume take the run id from inputs.json of the harness home', () => {
+  const w = work();
+  // resume runs verb from plugin with QORY_RUN_ID set to run-decoy, which counts for nothing.
+  // step ends a step in the artifact folder of marked, which has the mark of resume.
+  let marked;
+  const resume = (plugin, verb = 'resume') => {
+    const artifacts = verb === 'resume' ? fresh('artifacts') : marked;
+    const env = { ...w.env, ARTIFACTS: artifacts, QORY_RUN_ID: 'run-decoy',
+      QORY_HARNESS_HOME: DECOY };
+    let out = '';
+    const first = watch();
+    const status = main(verb === 'resume' ? ['resume'] : ['step', 'end', 'plan', 'done'], {
+      cwd: w.repo, artifacts: [artifacts], env, plugin, qory: w.qory, spawn: viaSh,
+      out: { write: (text) => { out += text; } }, err: { write: () => {} },
+      firstLine: first.firstLine,
+    });
+    first.check(status);
+    return { status, out, artifacts, lines: out.split('\n').filter(Boolean) };
+  };
+  // In a run, the mark has qory.run_id of the home, not QORY_RUN_ID.
+  const run = resume(composed.runHome(fresh('home'), { run_id: 'run-home' }));
+  assert.equal(run.status, 0, run.out);
+  marked = run.artifacts;
+  const mark = JSON.parse(fs.readFileSync(path.join(marked, '.reports', 'ledger.json'), 'utf8'));
+  assert.equal(mark.run, 'run-home');
+  for (const verb of ['resume', 'step']) {
+    // A harness home with no inputs.json is a session outside a run: no session starts.
+    const outside = resume(composed.compose(fresh('home')), verb);
+    assert.equal(outside.status, 3, outside.out);
+    assert.deepEqual(outside.lines.slice(0, 2), ['Run step and resume in a run of qory.',
+      '  The session is in no run that qory started, so the ledger cannot tell one session ' +
+      'from the next.']);
+    // A plugin folder in no harness home is no session outside a run: it exits 3 with its fix.
+    const homeless = resume(path.join(MODULES, 'core'), verb);
+    assert.equal(homeless.status, 3, homeless.out);
+    assert.deepEqual(homeless.lines.slice(0, 1), ['Run step and resume in a session that qory ' +
+      'launched: this checks.cjs is in no harness home.']);
+    // An inputs.json without qory.run_id is no session outside a run either.
+    for (const qory of [{}, { run_id: '' }, { run_id: 7 }]) {
+      const plugin = composed.runHome(fresh('home'), { run_id: undefined, ...qory });
+      const unset = resume(plugin, verb);
+      assert.equal(unset.status, 3, unset.out);
+      assert.deepEqual(unset.lines.slice(0, 2), ['Restore $QORY_HARNESS_HOME/inputs.json as qory ' +
+        'wrote it, then step and resume again.', '  inputs.json has no member qory.run_id, which ' +
+        'qory writes, so the start of the run is unknown.']);
+    }
+  }
 });
 
 test('ledger: a commit between two sessions starts the next session on the head', () => {
@@ -2479,18 +2553,22 @@ test('ledger: a call that waits for the lock too long exits 3 with nothing pushe
 // session of call, and returns { argv, status, out } of each.
 async function parallel(w, call, list) {
   const { spawn } = require('node:child_process');
-  const env = { ...w.env, ARTIFACTS: call.artifacts, QORY_RUN_ID: call.run };
+  const env = { ...w.env, ARTIFACTS: call.artifacts, QORY_RUN_ID: call.run,
+    QORY_HARNESS_HOME: DECOY };
   delete env.QORY_SESSION;
+  const file = enterRun(call.plugin, call.run);
   const start = Date.now() + 1000;
   const code = (argv) => `const { main } = require(${JSON.stringify(SCRIPT)});
 let out = '';
 let err = '';
 const sink = { write: (text) => { out += text; } };
 while (Date.now() < ${start});
-const status = main(${JSON.stringify(argv)}, {
+const status = main(${JSON.stringify(withInputs(argv, file))}, {
   cwd: ${JSON.stringify(w.repo)}, artifacts: [${JSON.stringify(call.artifacts)}],
-  env: ${JSON.stringify(env)}, plugin: ${JSON.stringify(path.join(MODULES, 'core'))},
+  env: ${JSON.stringify(env)}, plugin: ${JSON.stringify(call.plugin)},
   qory: ${JSON.stringify(w.qory)}, out: sink,
+  spawn: require(${JSON.stringify(path.join(__dirname, 'sh-fakes.js'))})
+    .shSpawn(${JSON.stringify(tmp)}),
   err: { write: (text) => { out += text; err += text; } }, firstLine: ${CHILD},
 });
 process.stdout.write(JSON.stringify({ status, out, err }));`;
@@ -2625,9 +2703,11 @@ test('ledger: a crash of step or resume exits 4 with the fix first on stderr', (
   const artifacts = fresh('artifacts');
   let err = '';
   const first = watch();
+  enterRun(PLUGIN, 'run-x');
   const status = main(['resume'], {
-    cwd: w.repo, artifacts: [artifacts], env: { ...w.env, ARTIFACTS: artifacts, QORY_RUN_ID: 'run-x' },
-    plugin: path.join(MODULES, 'core'), qory: w.qory,
+    cwd: w.repo, artifacts: [artifacts],
+    env: { ...w.env, ARTIFACTS: artifacts, QORY_RUN_ID: 'run-x', QORY_HARNESS_HOME: DECOY },
+    plugin: PLUGIN, qory: w.qory, spawn: viaSh,
     out: { write: () => { throw new Error('boom'); } },
     err: { write: (text) => { err += text; } },
     firstLine: first.firstLine,

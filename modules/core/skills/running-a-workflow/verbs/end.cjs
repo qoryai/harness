@@ -18,6 +18,7 @@ const { offline, offlineArgs } = require('../lib/offline.cjs');
 const { outboxDrafts } = require('../lib/outbox.cjs');
 const { agentNames } = require('../lib/plugin.cjs');
 const { results } = require('../lib/reports.cjs');
+const { runId } = require('../lib/run-id.cjs');
 const { openQuestions, pointCheck, pointRules, pointsType } = require('../types/points.cjs');
 
 // end lets the session go on after this many failed checks less one; the next one ends the run.
@@ -140,8 +141,9 @@ function newerThan(root, file, types) {
 // `<qory> work-item show`, and the writers of the versions from the index.json that
 // `<qory> artifact pull verdict` writes. body is the verdict.json of that version, which the
 // pull writes in verdict/main/v<number>/; a body that cannot be read is a failed lookup too.
+// io.spawn, when a caller sets it, replaces spawnSync.
 function storedVerdict(io, qory) {
-  const run = (args) => childProcess.spawnSync(qory, args,
+  const run = (args) => (io.spawn || childProcess.spawnSync)(qory, args,
     { env: io.env, encoding: 'utf8', timeout: 20000 });
   const exited = (args, ran) => `qory ${args} ` +
     (ran.error ? `could not run: ${ran.error.message}` : `exited ${ran.status}`);
@@ -196,9 +198,11 @@ function verdictBody(found) {
 
 // verdict runs `<qory> run verdict escalate --points <points>` and returns a line on how it
 // went.
+// io.spawn, when a caller sets it, replaces spawnSync.
 function verdict(io, points) {
   const qory = qoryPath();
-  const ran = childProcess.spawnSync(qory, ['run', 'verdict', 'escalate', '--points', points],
+  const ran = (io.spawn || childProcess.spawnSync)(qory,
+    ['run', 'verdict', 'escalate', '--points', points],
     { env: io.env, encoding: 'utf8', timeout: 100000 });
   if (ran.error) return `${qory} run verdict escalate could not run: ${ran.error.message}.`;
   const first = `${ran.stdout || ''}\n${ran.stderr || ''}`.split('\n').find((line) => line.trim());
@@ -272,11 +276,12 @@ function keptPoints(root, file, io) {
 }
 
 // end checks the run's drafts and reports when the session tries to end; see the top of the
-// script. It returns the status, the findings and the last line.
+// script. It returns the status, the findings and the last line. The run is the one that runId
+// of lib/run-id.cjs reads from the harness home, never QORY_RUN_ID.
 function end(io, folder) {
-  if (!io.env || !io.env.QORY_RUN_ID) {
-    return { status: 0, findings: [], last: 'Checked nothing: QORY_RUN_ID is not set, so the ' +
-      'session runs outside a run.' };
+  if (!runId(io, 'end')) {
+    return { status: 0, findings: [], last: 'Checked nothing: the session runs outside a run ' +
+      'that qory started.' };
   }
   let root;
   try {

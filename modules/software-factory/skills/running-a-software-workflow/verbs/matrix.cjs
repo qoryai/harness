@@ -3,17 +3,32 @@
 // <N> takes the newest record of `run locked` for lock version N on the commit of HEAD,
 // whatever its criteria, and uses it only when it is a full, clean run with results; a
 // criterion with a locked check is met when each of its checks is green, not met when one is
-// red, and not verified when the record has no result for it. A criterion with a demo check
-// reads the newest demo-evidence of the scenario with that title. The criteria, the
+// red, and not verified when the record has no result for it. The newest record of the
+// second run of that record, `run locked --second-run`, changes the state: a check whose
+// result differs between the two runs, or a binary file beside it, makes its criterion not
+// met, and a met criterion with no such record, or with no result of the second run, is not
+// verified (lib/second-run.cjs). A finding of any record of the second run of that first
+// record makes its criterion not met, so a later green record hides no red one. A met
+// criterion is verified only when matrix computes the bases of the newest record again, from
+// the lock and $QORY_HARNESS_HOME/inputs.json, and they are the same (readOf of
+// lib/second-run.cjs). A record counts only when each result that it judged is in the step
+// results of qory.step_results, with the SHA-256 that it records (unproven), so a record that
+// the session wrote before the results counts for nothing; a check with no result in the step
+// results is not verified. A record of a second run is never a first record. A
+// criterion with a demo check reads the newest demo-evidence of the scenario with that
+// title. failed_scenarios has each scenario whose newest demo-evidence on that commit did not
+// pass, with the cause, also one that no criterion rests on. The criteria, the
 // demo-evidence and the build ledger are pulled from the run API, as lock --verify pulls the
-// lock, because an agent can change the local store; a type that cannot be pulled gives no
-// state to a criterion that rests on it. The records of `run locked` are read from the
+// lock, because an agent can change the local store. A pull of the criteria or of the
+// demo-evidence that fails stops matrix, so that no failed scenario is left out; a ledger that
+// cannot be pulled gives the family unknown. The records of `run locked` are read from the
 // artifact folder, where the guard denies an agent's write. The model families are those of
 // the models in Build's ledger, and of the Verify reviewers: the model: line of their agent
 // files, else the model of the settings.json in the plugin folder or beside it, else unknown;
 // on Codex, the model of their agents/<agent>.toml, else of config.toml; as lib/models.cjs
 // reads them.
-// It exits 3 outside a run, with no QORY_RUN_ID, where nothing can be pulled.
+// It exits 3 outside a run, where nothing can be pulled: with no qory.run_id in inputs.json of
+// the harness home, whatever QORY_RUN_ID is. A record counts only with that run ID.
 'use strict';
 
 const fs = require('node:fs');
@@ -58,30 +73,38 @@ module.exports = (lib) => {
     return [...new Set(models.map(familyOf))];
   }
 
-  // locked returns the newest record of run locked for the lock number on commit, written in
-  // the run runId, when it is a full, clean run that ended with the results of its checks,
-  // else null. A record of another run, or with no run, is left out. An older record
-  // never stands in for a newer one that failed, and a record of a call that ended red with
-  // every check green, because a locked file changed, shows nothing.
-  function locked(root, number, commit, runId) {
-    const newest = lib.readRecords(root).filter((record) => record.verb === 'run' &&
-      record.kind === 'locked' && record.run_id === runId && record.lock === number &&
-      record.commit === commit).pop();
-    if (!newest || newest.clean !== true || !Array.isArray(newest.criteria) ||
-      newest.criteria.length !== 0 || !Array.isArray(newest.checks)) return null;
-    if (Array.isArray(newest.changed) && newest.changed.length) return null;
-    const swapped = newest.state === 'red' && newest.checks.every((one) => isObject(one) &&
-      one.state === 'green');
-    return swapped ? null : newest;
+  const secondRuns = require('../lib/second-run.cjs')(lib);
+  const starts = require('../lib/start.cjs')(lib);
+
+  // withSecond returns got, the state of a criterion by byTests, as the second runs change
+  // it: not met with each finding of any record of linked first in its evidence; else a met
+  // criterion is not verified when second, the newest record that counts, has no result of
+  // one of its checks, or when read() returns the reason that second read another start of
+  // the run. A criterion that the first run shows as not met stays not met. With no second
+  // run that counts, a met criterion is not verified, for reason.
+  function withSecond(got, { second, linked, read }, checks, id, reason) {
+    if (!got.state) return got;
+    const findings = [...new Set(linked.flatMap((one) =>
+      secondRuns.againOf(one, checks, id).findings || []))];
+    if (findings.length) {
+      return { state: 'not_met', text: cut([...findings, got.text].join(' '), 2000) };
+    }
+    if (got.state !== 'met') return got;
+    if (!second) return { reason };
+    const found = secondRuns.againOf(second, checks, id);
+    if (found.reason) return { reason: found.reason };
+    const distrust = read();
+    return distrust ? { reason: distrust } : got;
   }
 
   // byTests returns { state, text } of a criterion with a locked check from the checks of the
-  // record for id, or { reason } when none has a result or one did not run.
+  // record for id, or { reason } when none has a result, one did not run, or one has no result
+  // in the step results.
   function byTests(checks, id) {
     const own = checks.filter((check) => isObject(check) && check.criterion === id);
     if (!own.length) return { reason: 'The locked checks have no check of this criterion.' };
-    const unrun = own.find((check) => check.state === 'red' && Array.isArray(check.reasons) &&
-      String(check.reasons[0]).startsWith('not run:'));
+    const unrun = own.find((check) => check.state === 'red' && (check.no_result === true ||
+      (Array.isArray(check.reasons) && String(check.reasons[0]).startsWith('not run:'))));
     if (unrun) {
       return { reason: `The locked check \`${unrun.path}\` did not run, so it shows nothing.` };
     }
@@ -101,21 +124,36 @@ module.exports = (lib) => {
       text: cut(own.map(sentence).join(' '), 2000) };
   }
 
-  // demoNamed returns the newest demo-evidence of each scenario in the store, as { scenario,
-  // data }, for the title that title names.
-  function demoNamed(context, title) {
+  // demosOf returns the newest demo-evidence of each scenario in the store, as { scenario,
+  // data }, in the order of the scenario names. A withdrawn scenario has none. A pull gives a
+  // type with no version no folder, so only a store with no such folder has no evidence; a
+  // folder that cannot be read stops matrix.
+  function demosOf(context) {
     let names = [];
     try {
       names = fs.readdirSync(path.join(context.store, 'demo-evidence'));
-    } catch {
-      return [];
+    } catch (error) {
+      if (error.code === 'ENOENT') return [];
+      throw new Missing('Run `qory artifact pull demo-evidence`, then matrix again.\nThe ' +
+        `folder demo-evidence of the pulled artifacts cannot be read: ${error.code}.`);
     }
     return names.filter((name) => /^scenario-[1-9][0-9]?$/.test(name)).sort().flatMap((name) => {
       const found = lib.newestNamed(context, 'demo-evidence', name, `${name}.json`);
       const data = found ? parseJson(found.text, `demo-evidence ${name}`) : null;
-      return isObject(data) && data.title === title ? [{ scenario: name, data }] : [];
+      return isObject(data) ? [{ scenario: name, data }] : [];
     });
   }
+
+  // demoNamed returns the entries of demosOf for the title that title names.
+  const demoNamed = (context, title) => demosOf(context)
+    .filter((one) => one.data.title === title);
+
+  // failedScenarios returns failed_scenarios of the verification: { scenario, cause } of each
+  // scenario whose newest demo-evidence is of commit and has a verdict other than passed, also
+  // one that no criterion rests on. The cause is the sentence of failedText.
+  const failedScenarios = (context, commit) => demosOf(context)
+    .filter((one) => one.data.commit === commit && one.data.verdict !== 'passed')
+    .map((one) => ({ scenario: one.scenario, cause: failedText(one) }));
 
   // failedText returns the sentence for a demo that failed, such as "The demo of scenario-1
   // failed in step 2 (setup): The app did not start." Build reads it in the row of the matrix.
@@ -131,12 +169,8 @@ module.exports = (lib) => {
   }
 
   // byDemo returns { state, text } of a criterion with the check `Demo: <title>` from the
-  // demo-evidence of the scenario with that title on commit, or { reason }. With no context,
-  // because the demo-evidence could not be pulled, it gives a reason.
+  // demo-evidence of the scenario with that title on commit, or { reason }.
   function byDemo(context, title, commit) {
-    if (!context) {
-      return { reason: 'The demo evidence cannot be pulled from the run, so it shows nothing.' };
-    }
     const found = demoNamed(context, title);
     if (!found.length) return { reason: 'The run has no demo evidence of its scenario.' };
     const bad = found.find((one) => one.data.commit !== commit);
@@ -157,9 +191,31 @@ module.exports = (lib) => {
       `${shown.scenario}` };
   }
 
+  // stepResults returns { folder } of qory.step_results in $QORY_HARNESS_HOME/inputs.json, the
+  // results of the locked checks that qory ran before the session, or { reason } when the run
+  // has none, or when the lock that their source.json names is not version number, or cannot
+  // be read with its SHA-256: then no record of run locked counts.
+  function stepResults(io, number) {
+    const why = (cause) => ({ reason: 'No record of run locked can be checked against the ' +
+      `step results of the run: ${cause}` });
+    try {
+      const { steps } = starts.homeStart(io, undefined, undefined, 'matrix');
+      if (!steps.folder) return why('inputs.json has no member qory.step_results.');
+      const { lockType, readLock } = lib.lockReader;
+      const def = lockType(io);
+      readLock(io, def, number, 'matrix', { pinned: true });
+      return { folder: steps.folder };
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+      const lines = [...error.message.split('\n'), ...(error.more || [])];
+      return why(cut((lines.length > 1 ? lines.slice(1) : lines).join(' '), 1000));
+    }
+  }
+
   function run(io, version) {
-    if (!io.env.QORY_RUN_ID) {
-      throw new Missing('Run matrix in a run, where QORY_RUN_ID is set.\nWithout a run, no ' +
+    const runId = starts.runId(io, 'matrix');
+    if (!runId) {
+      throw new Missing('Run matrix in a run that qory started.\nWithout a run, no ' +
         'record of run locked is one that Verify made.');
     }
     const root = artifactFolder(io);
@@ -167,8 +223,9 @@ module.exports = (lib) => {
     const commit = git.head(top, io.env);
     if (!commit) throw new Missing('Run matrix in the checkout of the work.\ngit has no HEAD.');
     // A store that an agent can change counts for nothing: the criteria, the demo evidence and
-    // the ledger come from the run API. Only the criteria are needed to start, so a pull of
-    // them that fails exits 3; the other two give no state when their pull fails.
+    // the ledger come from the run API. A pull of the criteria or of the demo evidence that
+    // fails exits 3: with no evidence read, a failed scenario would be left out. A ledger
+    // that cannot be pulled gives the family unknown.
     const pulled = (type, need) => {
       try {
         return new Context(pull(io, type, null, 'matrix'), 'check', io.home);
@@ -206,32 +263,61 @@ module.exports = (lib) => {
         [approved === null ? 'acceptance-lock has no approved version.'
           : `Version ${approved} is the approved one, not ${number}.`]);
     }
-    // The demo evidence is pulled once, when a criterion has a demo check.
+    // The demo evidence is pulled once, for a criterion with a demo check and for the failed
+    // scenarios, before matrix writes a file.
     let demos;
     const evidence = () => {
-      if (demos === undefined) demos = pulled('demo-evidence', false);
+      if (demos === undefined) demos = pulled('demo-evidence', true);
       return demos;
     };
-    const record = locked(root, number, commit, io.env.QORY_RUN_ID);
+    // Each record counts only with its results in the step results of the run.
+    const steps = stepResults(io, number);
+    const unproven = (one, pass) => steps.reason ||
+      secondRuns.unproven(steps.folder, one, pass);
+    const newest = secondRuns.firstRun(root, number, commit, runId);
+    const firstWhy = newest && unproven(newest, 'first');
+    const record = firstWhy ? null : newest;
+    const latest = record &&
+      secondRuns.secondRun(root, record, number, commit, runId);
+    const secondWhy = latest && unproven(latest, 'second');
+    const second = secondWhy ? null : latest;
+    // The bases of second are computed again once, for the first met criterion that rests on
+    // it.
+    let distrust;
+    const runs = { second, linked: record
+      ? secondRuns.linkedRuns(root, record, number, commit, runId)
+        .filter((one) => !unproven(one, 'second')) : [],
+    read: () => {
+      if (distrust === undefined) distrust = secondRuns.readOf(io, second, number, top);
+      return distrust;
+    } };
+    const noSecond = secondWhy || `No clean record of run locked --second-run of version ` +
+      `${number} on ${commit.slice(0, 12)} compares the newest first run.`;
     const matrix = [];
     const notVerified = [];
     for (const criterion of live) {
       const demo = /^Demo: (.+)$/.exec(criterion.check || '');
       let got;
       if (demo) got = byDemo(evidence(), demo[1].trim(), commit);
-      else if (record) got = byTests(record.checks, criterion.id);
+      else if (record) {
+        got = withSecond(byTests(record.checks, criterion.id), runs, record.checks,
+          criterion.id, noSecond);
+      }
       else {
-        got = { reason: `The newest record of run locked of version ${number} on ` +
+        got = { reason: firstWhy || `The newest record of run locked of version ${number} on ` +
           `${commit.slice(0, 12)} is no clean run of every check.` };
       }
       if (got.state) matrix.push({ criterion: criterion.id, state: got.state, evidence: got.text });
       else notVerified.push({ criterion: criterion.id, reason: got.reason });
     }
+    const failed = failedScenarios(evidence(), commit);
     writeJson(path.join(root, FILE), { target_version: commit, matrix, not_verified: notVerified,
+      failed_scenarios: failed,
       model_families: families(pulled('build-ledger', false), io.plugin, io.env) });
     writeJson(path.join(root, MATRIX_RECORD), { commit, lock: number,
       matrix: matrix.map(({ criterion, state }) => ({ criterion, state })),
-      not_verified: notVerified.map((one) => one.criterion) });
+      not_verified: notVerified.map((one) => one.criterion),
+      failed_scenarios: failed.map((one) => one.scenario) });
     const met = matrix.filter((row) => row.state === 'met').length;
     io.print([], `Wrote ${FILE} for ${commit.slice(0, 12)}: ${met} met, ${matrix.length - met} ` +
       `not met, ${notVerified.length} not verified.`);

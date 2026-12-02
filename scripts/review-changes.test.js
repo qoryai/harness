@@ -20,8 +20,11 @@ const SOFTWARE = path.join(MODULES, 'software-factory');
 const SCRIPT = path.join(CORE, 'skills/running-a-workflow/checks.cjs');
 const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');
+const { shSpawn } = require('./sh-fakes.js');
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'review-changes-test-')));
+// viaSh starts each fake program in tmp through /bin/sh; see scripts/sh-fakes.js.
+const viaSh = shSpawn(tmp);
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 let folders = 0;
@@ -409,7 +412,7 @@ function session(w) {
     let err = '';
     const first = watch();
     const status = main(argv, {
-      cwd: w.repo, artifacts: [w.artifacts], env, plugin: w.plugin, qory: w.qory,
+      cwd: w.repo, artifacts: [w.artifacts], env, plugin: w.plugin, qory: w.qory, spawn: viaSh,
       out: { write: (text) => { out += text; } },
       err: { write: (text) => { err += text; } },
       firstLine: first.firstLine,
@@ -421,10 +424,10 @@ function session(w) {
   return call;
 }
 
-// qory runs a command of the stub, as the session runs `<qory> ...`.
+// qory runs a command of the stub, as the session runs `<qory> ...`, through /bin/sh.
 function qory(w, call, ...argv) {
-  const ran = childProcess.spawnSync(w.qory, argv, { cwd: w.repo, encoding: 'utf8',
-    env: call.env });
+  const ran = childProcess.spawnSync('/bin/sh', [w.qory, ...argv], { cwd: w.repo,
+    encoding: 'utf8', env: call.env });
   return { status: ran.status, out: ran.stdout, err: ran.stderr };
 }
 
@@ -587,8 +590,8 @@ test('a planned deliverable that is not built gives changes-requested with no po
   inOrder(ledger, 'Then decide, in this order, and go no further when a case ends the run:',
     'the work item has no build plan. Start nothing and end as "Points" lists',
     'When the ledger of item 2 exists and cannot be read, end as "Failures" lists',
-    'When one or more deliverables are not built, or the build has an open step, run no ' +
-      '`lock --verify`, and end as "Changes requested" lists');
+    'When one or more deliverables are not built, or the build has an open step, end as ' +
+      '"Changes requested" lists');
   says(ledger, 'the line "<k> of <n> planned changes are not built: <list>."');
   says(ledger, 'With one, write "1 of <n> planned changes is not built".');
   says(ledger, 'While the line has more than 500 characters, cut each Change cell to its ' +
@@ -601,6 +604,15 @@ test('a planned deliverable that is not built gives changes-requested with no po
   assert.equal(qory(w, call, 'run', 'verdict', 'changes-requested').status, 0);
   assert.deepEqual(logOf(w), ['run verdict changes-requested']);
   assert.deepEqual(written(w, []), { checkout: '', reports: [] });
+});
+
+test('the session runs no lock --verify: its copy of the commit has no git folder', () => {
+  // Catches: a step that runs the verb in the review copy, where it exits 3.
+  const order = section(WORKFLOW, 'The order of the run');
+  says(order, 'Run no `lock --verify` in this session: the verb reads the checkout of the ' +
+    'work with git, and the session has a copy of the commit with no git folder.');
+  assert.doesNotMatch(order, /checks\.cjs lock/);
+  assert.doesNotMatch(WORKFLOW, /locked files? differs?/);
 });
 
 test('the session counts a planned deliverable as built only when its newest row is done', () => {
@@ -677,9 +689,8 @@ test('a point of feedback that is not built ends the run with changes requested 
   'With 2 or 3, end as "Failures" lists for the checks script.',
   'Then decide, in this order',
   'When one or more deliverables are not built, or the build has an open step',
-  'When one or more points of feedback of item 5 are not built, run no `lock --verify`, and ' +
-    'end as "Changes requested" lists, with the line "<k> of <n> points of feedback are not ' +
-    'built: <list>."');
+  'When one or more points of feedback of item 5 are not built, end as "Changes requested" ' +
+    'lists, with the line "<k> of <n> points of feedback are not built: <list>."');
   says(ledger, '`<list>` is each of them in the order of `feedback points`, as its id and its ' +
     'words in quotes, joined by ", ", such as `p1, "Add a header row"`. With one, write "1 of ' +
     '<n> points of feedback is not built".');
@@ -794,7 +805,11 @@ function screenWork(check, paths) {
   const inputs = JSON.parse(read(w.inputs));
   inputs.qory.start_commits = [{ path: w.empty, commit: w.head }];
   inputs.qory.start_artifacts = w.store;
+  // The verb reads the run's ID from the home copy, which qory writes with qory.run_id and
+  // with the bytes of the input file.
+  inputs.qory.run_id = inputs.qory.run_id || 'run_1';
   fs.writeFileSync(w.inputs, JSON.stringify(inputs));
+  fs.copyFileSync(w.inputs, path.join(w.home, 'inputs.json'));
   fs.mkdirSync(path.join(w.artifacts, 'acceptance-criteria/main/v1'), { recursive: true });
   fs.writeFileSync(path.join(w.artifacts, 'acceptance-criteria/main/v1',
     'acceptance-criteria.json'), `${JSON.stringify({ summary: 'One criterion covers the export.',
@@ -962,6 +977,12 @@ test('the rule of step 1 reads each path of a git diff whole', () => {
 function builtWork(rows, session = '2', feedback = null) {
   const w = work(CLEAN);
   const call = sessionWith(w, session);
+  // The run of the session is qory.run_id of the home copy, which built reads; the rows of
+  // the ledger have the same id.
+  const inputs = JSON.parse(read(w.inputs));
+  inputs.qory.run_id = call.env.QORY_RUN_ID;
+  fs.writeFileSync(w.inputs, JSON.stringify(inputs));
+  fs.copyFileSync(w.inputs, path.join(w.home, 'inputs.json'));
   const ledger = { steps: rows.map((row) => ({ pass: 1, kind: String(row.id).split(':')[0],
     workflow: 'implement-changes', run: call.env.QORY_RUN_ID, session: 1, inputs: 'a'.repeat(64),
     base: w.head, attempts: [], replays: 0, started_at: T, ended_at: T, ...row })),
@@ -1000,8 +1021,9 @@ test('the session runs built before the ledger check, and starts no reviewer on 
   'With 1, that session built nothing: `built` recorded `changes-requested` with one point, or ' +
     'printed that `qory run verdict` failed. Start no reviewer, run no verdict, and end with ' +
     'the first line that `built` printed, the point.',
-  '4. Do "The ledger check".', '5. When `work-item show` printed a `run.id`, run ' +
-    '`<skill folder>/checks.cjs lock --verify`', '6. Do "The reviewers", then "The round".');
+  '4. Do "The ledger check".', '5. Do "The reviewers", then "The round".');
+  // The session has a copy of the commit with no git folder, so no step runs lock --verify.
+  assert.doesNotMatch(order, /checks\.cjs lock/);
 });
 
 test('built records changes-requested with one point when the last session built nothing', () => {

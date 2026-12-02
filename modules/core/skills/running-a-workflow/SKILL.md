@@ -492,7 +492,7 @@ the last start." marks the third start. With 1, start no reviewer, and keep each
 When the run is alone and no case in this skill ended it, run `<qory> run verdict passed`,
 with questions open or not. When `qory.workflow.judges` of `inputs.json`, the inputs file
 whose path the prompt contains, is `false`, run no verdict command: the stack's entry of the
-workflow sets `judges: false`, and the next workflow of the loop judges the change. A case
+workflow sets `judges: false`, and a later workflow of the stage judges the change. A case
 of "Points" still runs its `escalate` there. Then, in a
 run, end with one line that lists the newest version you pushed of each type, in the order
 of the pushes, in this form: "The run pushed version 3 of the proposal, version 2 of the

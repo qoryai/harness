@@ -9,7 +9,8 @@
 // and the reruns share one limit. A file passes alone only when its run alone is green and
 // passes each test that failed, matched by the key of the test in the format of the result
 // file, such as classname and name in JUnit XML. The run alone has the command of the same
-// row, filled with that file, or with its folder for a row with {folder}.
+// row, filled with that file, or with its folder for a row with {folder}. In Verify, readStep
+// judges a locked check from the result that qory wrote before the session.
 'use strict';
 
 const childProcess = require('node:child_process');
@@ -35,6 +36,10 @@ const WAIT_MS = 10 * 1000;
 // file that the check reads.
 const MAX_RERUNS = 10;
 const MAX_RESULT_BYTES = 16 * 1024 * 1024;
+// The most bytes of a result.json or source.json of the step results, and of a log that the
+// record copies: qory cuts a log at 1 MiB and adds a last line.
+const MAX_STEP_BYTES = 1024 * 1024;
+const MAX_LOG_BYTES = 2 * 1024 * 1024;
 
 // The exit codes of a shell for a command that it cannot find or cannot start.
 const NOT_FOUND = 127;
@@ -42,6 +47,23 @@ const NOT_EXECUTABLE = 126;
 
 // KEYS returns the key of command_limits_minutes of a kind of the build plan.
 const KEYS = (kind) => (kind === 'targeted' ? 'targeted_checks' : 'fast_checks');
+
+// printable returns text with each control character escaped, as \n or \u001b, so that a
+// path in a line of output stays on that line.
+const printable = (text) => String(text).replace(/[\p{Cc}\u2028\u2029]/gu, (char) => ({
+  '\n': '\\n', '\r': '\\r', '\t': '\\t' }[char] ||
+  `\\u${char.codePointAt(0).toString(16).padStart(4, '0')}`));
+
+// regular returns the bytes of file when it is a regular file of at most most bytes, else
+// null. A link is never followed.
+function regular(file, most) {
+  try {
+    const stat = fs.lstatSync(file);
+    return stat.isFile() && stat.size <= most ? fs.readFileSync(file) : null;
+  } catch {
+    return null;
+  }
+}
 
 // readers is the table of lib/result-readers.cjs, which only a test replaces.
 module.exports = (lib, readers = require('./result-readers.cjs')) => {
@@ -167,6 +189,26 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
         'The result file has no failed test, and a check that exits other than 0 is red.'],
       escaped: (count) => [`Fix the code so that ${check} ends every process that it starts.`,
         escapedLine(count)],
+      oom: () => [`Make the code that ${check} runs use less memory, or report to a member.`,
+        `${Check} ran out of memory, and the step container stopped it.`],
+      noResult: (place, why) => [`Report to a member: the step results lack the result of ` +
+        `${check}.`, `${place} ${why}, so the check has no result.`],
+      otherStep: (place, id) => [`Report to a member: the result of ${check} is of another ` +
+        'step.', `${place} has another id than ${id}, so the check has no result.`],
+      otherPass: (place, pass) => [`Report to a member: the result of ${check} is of another ` +
+        'run of the step.', `${place} has another pass than ${pass}, so the check has no ` +
+        'result.'],
+      foreign: (cause) => [`Report to a member: ${check} runs in a repository with no locked ` +
+        'file.', `${cause}, so the check has no result.`],
+      unread: (call) => [`Report to a member: git failed on the commit under review for ${check}.`,
+        `${call}, so the check has no result.`],
+      committed: (brief, file) => [`Remove ${brief} from the commit: the locked checks write it.`,
+        `The commit under review has ${file}, the Result file of ${check}, so its bytes show ` +
+        'no run of the check.'],
+      noHash: (brief, file) => [`Report to a member: the step results lack a hash of ${brief}.`,
+        `The result of ${check} lists no SHA-256 of ${file} before and after the check.`],
+      changedBy: (file, what) => [`Fix the code so that ${check} changes no locked file.`,
+        `The bytes of ${file} differ from ${what} after the check ran.`],
     };
   };
 
@@ -175,6 +217,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
   // ended the time of the command.
   function exitReason(words, result, minutes, capped = false) {
     if (result.escaped) return words.escaped(result.escaped);
+    if (result.oomKilled) return words.oom();
     if (result.timedOut) return capped ? words.capped() : words.timeout(minutes);
     if (result.error) return words.error(String(result.error).slice(0, 40));
     if (result.exit === NOT_FOUND || result.exit === NOT_EXECUTABLE) {
@@ -352,6 +395,137 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
       minutes, words: lockedWords(criterion), capped }) };
   }
 
+  const sha256Of = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
+
+  // A result.json of a step that ran, with the members that the judgement reads.
+  const ranStep = (data) => data.state === 'ran' &&
+    (data.exit === null || Number.isInteger(data.exit)) && typeof data.timed_out === 'boolean' &&
+    Array.isArray(data.read_only) && lib.isObject(data.result_file) &&
+    (data.exit !== null || data.signal !== null || data.timed_out || data.oom_killed === true);
+
+  // qoryLine returns line, a first line that qory wrote, with each control character
+  // escaped and cut to at most 100 characters, so that it stays one line of the output.
+  function qoryLine(line) {
+    const chars = [...printable(line.trim())];
+    return chars.length <= 100 ? chars.join('') : `${chars.slice(0, 97).join('')}...`;
+  }
+
+  // readStep returns the judgement of a locked check of criterion from its result in dir,
+  // <step results>/<pass>/<id>/, which qory wrote when it ran the check in a step container
+  // before the session: { state, findings, reasons, counts, result, sha256, changed, stopped,
+  // noResult }. No process starts. place is dir as a line shows it. The Result file is the
+  // file result, fresh only when result_file.present is true and its SHA-256 is
+  // result_file.sha256. locked is each locked file, { repository, path, sha256, shown, brief,
+  // required }, with brief its path shortened for a first line: changed has the finding of
+  // each file whose hash in read_only of result.json differs from the lock before or after
+  // the check, and of each required file with no hash.
+  // A step that qory stopped, or whose Result file qory did not copy, is red with qory's line.
+  // A missing or unreadable result.json, or one of another id or of another pass than pass,
+  // first or second, is red with noResult true, as is a stopped step. sha256 is the SHA-256 of
+  // the result.json that it judged, else null. It copies the log of the step to log, and sets
+  // the log of the result to null when it cannot. resultFile is the Result file of the step,
+  // as the lock has it, and minutes its limit: fromLock is true when the step manifest of the
+  // lock gives it. No setting of the session changes that limit, so the line of a timeout
+  // names no setting. committed is the path of the Result file shortened for a first line when
+  // the commit under review has that file, else null: then its bytes in the step container can
+  // be the committed ones, and the check is red. unread is the failed call of git when the
+  // look-up of the Result file in that commit failed, and foreign the cause of a step whose
+  // repository has no locked file (foreignOf of run): either check is red with no result. A call
+  // again reads the same results, so no line asks for one. format is the format of the Result
+  // file, which judge reads with its reader.
+  function readStep({
+    dir, place, id, pass, criterion, resultFile, format, minutes, fromLock, locked, what, log,
+    committed = null, unread = null, foreign = null,
+  }) {
+    const check = lockedWords(criterion);
+    const Check = `The locked check of ${criterion}`;
+    const words = { ...check, noFile: (file) => [check.noFile(file)[0],
+      `${file} is the Result file of the step, so no test counts.`],
+    timeout: (limit) => [`Make the code that the locked check of ${criterion} runs faster, ` +
+      'or report to a member.', `${Check} ran past ` +
+      `${fromLock ? `the ${limit} minutes that the lock gives its step`
+        : `its limit of ${limit} minutes`}, and qory stopped it.`],
+    missing: (exit) => [`Report to a member: the step container lacks a tool that the locked ` +
+      `check of ${criterion} needs.`, `The shell exited ${exit}, so the program does not ` +
+      'exist or cannot run.'],
+    signal: (signal) => [`Fix the code so that the locked check of ${criterion} ends with no ` +
+      `signal, or report to a member.\n${Check} ended on the signal ${signal}.`],
+    exit: (exit) => [`Fix the code so that the locked check of ${criterion} exits 0, or ` +
+      `report to a member.`, `${Check} exited ${exit}, the result file has no failed test, ` +
+      'and a check that exits other than 0 is red.'] };
+    const none = { exit: null, signal: null, timedOut: false, ms: 0 };
+    const red = (finding, more) => ({ state: 'red', counts: null, result: none, sha256: null,
+      changed: [], log: null, ...found([finding]), ...more });
+    const bytes = regular(path.join(dir, 'result.json'), MAX_STEP_BYTES);
+    if (!bytes) {
+      let found = true;
+      try {
+        fs.lstatSync(path.join(dir, 'result.json'));
+      } catch {
+        found = false;
+      }
+      return red(words.noResult(place, found ? 'has a result.json that is no regular file of ' +
+        `at most ${MAX_STEP_BYTES / 1024 / 1024} MiB` : 'has no result.json'), { noResult: true });
+    }
+    const sha256 = sha256Of(bytes);
+    let data = null;
+    try {
+      data = JSON.parse(bytes.toString('utf8'));
+    } catch {
+      // A result.json that is no JSON is red, below.
+    }
+    if (!lib.isObject(data)) {
+      return red(words.noResult(place, 'has a result.json that is no JSON object'),
+        { noResult: true, sha256 });
+    }
+    if (data.id !== id) return red(words.otherStep(place, id), { noResult: true, sha256 });
+    if (data.pass !== pass) return red(words.otherPass(place, pass), { noResult: true, sha256 });
+    if (data.state === 'stopped' && typeof data.stop === 'string' && data.stop.trim()) {
+      return red([qoryLine(data.stop)], { noResult: true, stopped: true, sha256 });
+    }
+    if (!ranStep(data)) {
+      return red(words.noResult(place, 'has a result.json of another form'),
+        { noResult: true, sha256 });
+    }
+    const copied = regular(path.join(dir, 'log'), MAX_LOG_BYTES);
+    try {
+      if (copied) fs.writeFileSync(log, copied);
+    } catch {
+      // The record then has no log.
+    }
+    const result = { exit: data.exit, signal: data.signal === undefined ? null : data.signal,
+      timedOut: data.timed_out, ms: Number.isFinite(data.ms) ? data.ms : 0,
+      oomKilled: data.oom_killed === true };
+    const kept = { result, sha256, log: copied ? log : null };
+    const changed = [];
+    for (const file of locked) {
+      const entry = data.read_only.find((one) => lib.isObject(one) && one.path === file.path &&
+        (one.repository === undefined ? null : one.repository) === file.repository);
+      if (!entry) {
+        if (file.required) changed.push(words.noHash(file.brief, file.shown));
+      } else if (entry.before !== file.sha256) {
+        changed.push([`Restore ${file.brief}.`, `The bytes of ${file.shown} differ from ${what}.`]);
+      } else if (entry.after !== file.sha256) {
+        changed.push(words.changedBy(file.shown, what));
+      }
+    }
+    const { refused, present } = data.result_file;
+    if (typeof refused === 'string' && refused.trim()) {
+      return { ...red([qoryLine(refused)]), ...kept, changed };
+    }
+    if (foreign || unread) {
+      return { ...red(foreign ? words.foreign(foreign) : words.unread(unread),
+        { noResult: true, sha256, log: kept.log }), changed };
+    }
+    if (committed) return { ...red(words.committed(committed, resultFile)), ...kept, changed };
+    const text = present === true && typeof data.result_file.sha256 === 'string'
+      ? regular(path.join(dir, 'result'), MAX_RESULT_BYTES) : null;
+    const after = text && sha256Of(text) === data.result_file.sha256
+      ? { time: '', sha256: data.result_file.sha256, text: text.toString('utf8') } : null;
+    return { ...judge({ result, before: null, after, resultFile, format, minutes, words }),
+      ...kept, changed };
+  }
+
   // capOf returns the time, in milliseconds since the epoch, at which every command of the
   // call of io stops: RESERVE_MS before the cap of the Bash call, counted from the start of
   // this process. io.callStart and io.capMs replace the start and the cap only in a test.
@@ -401,5 +575,9 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
     return { state: reason ? 'red' : 'green', ...found(reason ? [reason] : []), result };
   }
 
-  return { targeted, fast, locked, change, judge, relative, capOf, RESERVE_MS };
+  return { targeted, fast, locked, readStep, change, judge, relative, capOf, RESERVE_MS };
 };
+
+module.exports.MAX_STEP_BYTES = MAX_STEP_BYTES;
+module.exports.regular = regular;
+module.exports.printable = printable;

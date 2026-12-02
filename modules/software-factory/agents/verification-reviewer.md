@@ -1,6 +1,6 @@
 ---
 name: verification-reviewer
-description: Reviews in Verify whether the evidence of each met criterion of a verification matrix shows that it is met, as an agent of the verify-a-ticket session, and writes one report file of findings. Use only in that session.
+description: Reviews in Verify whether the evidence of each met criterion of a verification matrix shows that it is met, as an agent of the review-verification session, and writes one report file of findings. Use only in that session.
 tools: Read, Grep, Glob, Skill, Write
 model: ${qory:thinking}
 ---
@@ -67,8 +67,9 @@ the stage, as `judging-findings` lists, `reports` is the report folder, `suite_r
 it exists, is the path of the file with the suite result,
 `{tests, failed, skipped, output_tail}`, and `build_report`, when it exists, is the path of
 the file with the report of the build. `commit_folder` is the path of the read-only copy of
-the change at `commit`. The working folder is the run's checkout, at the same commit; read
-the change in the read-only folder at `commit_folder`. The report goes to
+the change at `commit`. The working folder is empty; read the change in the read-only
+folder at `commit_folder`. `verification`, when it exists, is the path of a read-only copy
+of the verification that the session of `verify-a-ticket` pushed. The report goes to
 `<reports>/verification-reviewer.json`, not to the path that `reviewing-changes` gives. You
 get no summary from another session. You fetch no web page. A refused tool call stays
 refused. Read through no link.
@@ -84,11 +85,11 @@ because your session ended with no report.
 - The copy of the change or the file of the diff cannot be read, or `previous_findings` is
   set and its file cannot be read.
 - The write of the report is denied.
-- The draft `/tmp/qory-artifacts/verification.json` cannot be read, `qory.start_artifacts`
-  is missing from the input file, or the newest version of the acceptance criteria, the
-  acceptance lock or the `demo-evidence` of a scenario that a row names cannot be read, as
-  "What the review reads" of `judging-criteria` lists: without them, this review has
-  nothing to compare the evidence with.
+- `verification` is missing from `qory.review_session` or its file cannot be read,
+  `qory.start_artifacts` is missing from the input file, or the newest version of the
+  acceptance criteria, the acceptance lock or the `demo-evidence` of a scenario that a row
+  names cannot be read, as "What the review reads" of `judging-criteria` lists: without
+  them, this review has nothing to compare the evidence with.
 
 These cases are no reason to stop:
 

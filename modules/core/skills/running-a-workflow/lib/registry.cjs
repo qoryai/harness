@@ -10,6 +10,7 @@ const base = require('./base.cjs');
 const context = require('./context.cjs');
 const markdown = require('./markdown.cjs');
 const plugin = require('./plugin.cjs');
+const runIds = require('./run-id.cjs');
 const replyPhrases = require('./reply-phrases.cjs');
 const { REPORT_FILE } = require('./end.cjs');
 const { results } = require('./reports.cjs');
@@ -30,7 +31,10 @@ const reviewComments = require('../types/review-comments.cjs');
 //   lib/reply-phrases.cjs reads two more: replies, true for a type whose text replies by
 //   design, which it skips, and uncheckedSections, the titles of the ## sections of a
 //   Markdown file that it skips;
-// - stops: the patterns of the Blocked: lines that the skill lists, besides `needs <type>`;
+// - stops: the patterns of the Blocked: lines that the skill lists, besides `needs <type>`,
+//   each a RegExp or an object with its match method, and optionally finding(reason, root),
+//   the finding on a line that the session in the artifact folder root cannot end as the
+//   skill lists, or null;
 // - records: the records at the end of a report, each { heading, fields, what, check(text) }:
 //   an agent whose Expected output has the heading writes the record, and check returns why a
 //   report breaks it, or null. fields, which may be left out, lists the lines of the record,
@@ -62,15 +66,19 @@ const reviewComments = require('../types/review-comments.cjs');
 //   line shows before the name of the source. Each kind is added once, by one skill;
 // - end(io): more results of the end check, each { line, point, item } as lib/end.cjs lists
 //   them, where io is the io of end with root, the artifact folder, and failed, the count of
-//   the failed checks before this one. One skill at most adds it.
+//   the failed checks before this one. One skill at most adds it;
+// - inputs(io): the fix and the cause, as a list of lines, of an inputs.json of the harness
+//   home of io that the skill cannot read, or null. runId of lib/run-id.cjs prints them before
+//   its other reasons, so that every verb has the same lines for that file. One skill at
+//   most adds it.
 // The skill folder of a workflow-checks.cjs may also have reply-phrases.json, which adds
 // phrases to those of core, as lib/reply-phrases.cjs reads them. treeHash covers that file.
 const FILE = 'workflow-checks.cjs';
 
-// What a workflow-checks.cjs gets: the exports of base, context, markdown and plugin, and the
-// other exports below.
+// What a workflow-checks.cjs gets: the exports of base, context, markdown, plugin and run-id,
+// and the other exports below.
 const LIBRARY = Object.freeze({
-  ...base, ...context, ...markdown, ...plugin, REPORT_FILE, results,
+  ...base, ...context, ...markdown, ...plugin, ...runIds, REPORT_FILE, results,
   // markdown.cjs exports another plain, which replaces plain of base.cjs above.
   plainText: base.plain,
   draftFile: require('./drafts.cjs').draftFile,
@@ -264,8 +272,8 @@ function part(file) {
 function loadRegistry(pluginFolder, trusted = readTrusted()) {
   const registry = {
     types: [], stops: [], verbs: {}, records: [], ids: [], items: [], questionRules: [],
-    points: [], ledger: null, suite: null, trees: [], end: null, finding_kinds: null,
-    phraseFiles: [],
+    points: [], ledger: null, suite: null, trees: [], end: null, inputs: null,
+    finding_kinds: null, phraseFiles: [],
   };
   const kinds = [];
   const seen = new Set();
@@ -322,6 +330,11 @@ function loadRegistry(pluginFolder, trusted = readTrusted()) {
         'adds a second check or no function.');
     }
     if (added.end) registry.end = added.end;
+    if (added.inputs && (registry.inputs || typeof added.inputs !== 'function')) {
+      throw new base.Missing('Give the registry one reader of inputs.json, as a function: a ' +
+        'skill adds a second reader or no function.');
+    }
+    if (added.inputs) registry.inputs = added.inputs;
   }
   registry.finding_kinds = findingKinds(kinds);
   registry.types.push(...CORE_TYPES);

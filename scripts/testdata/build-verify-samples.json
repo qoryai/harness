@@ -3784,7 +3784,48 @@
        "path": "vitest.config.ts",
        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
       }
-     ]
+     ],
+     "step_manifest": {
+      "steps": [
+       {
+        "id": "ac-1-1",
+        "command": "npm test -- tests/export.test.ts",
+        "result_file": "reports/junit.xml",
+        "minutes": 5,
+        "read_only": [
+         {
+          "path": "tests/export.test.ts"
+         },
+         {
+          "path": "vitest.config.ts"
+         }
+        ]
+       }
+      ],
+      "put_back": {
+       "base": [
+        {
+         "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+        }
+       ],
+       "folders": [
+        {
+         "path": "tests"
+        },
+        {
+         "path": "."
+        }
+       ],
+       "keep": [
+        {
+         "path": "src/export.ts"
+        }
+       ],
+       "steps": [
+        "ac-1-1"
+       ]
+      }
+     }
     }
    }
   ],
@@ -3804,7 +3845,48 @@
        "path": "vitest.config.ts",
        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
       }
-     ]
+     ],
+     "step_manifest": {
+      "steps": [
+       {
+        "id": "ac-1-1",
+        "command": "npm test -- tests/export.test.ts",
+        "result_file": "reports/junit.xml",
+        "minutes": 5,
+        "read_only": [
+         {
+          "path": "tests/export.test.ts"
+         },
+         {
+          "path": "vitest.config.ts"
+         }
+        ]
+       }
+      ],
+      "put_back": {
+       "base": [
+        {
+         "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+        }
+       ],
+       "folders": [
+        {
+         "path": "tests"
+        },
+        {
+         "path": "."
+        }
+       ],
+       "keep": [
+        {
+         "path": "src/export.ts"
+        }
+       ],
+       "steps": [
+        "ac-1-1"
+       ]
+      }
+     }
     }
    },
    {
@@ -3830,7 +3912,48 @@
        "path": "vitest.config.ts",
        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
       }
-     ]
+     ],
+     "step_manifest": {
+      "steps": [
+       {
+        "id": "ac-1-1",
+        "command": "npm test -- tests/export.test.ts",
+        "result_file": "reports/junit.xml",
+        "minutes": 5,
+        "read_only": [
+         {
+          "path": "tests/export.test.ts"
+         },
+         {
+          "path": "vitest.config.ts"
+         }
+        ]
+       }
+      ],
+      "put_back": {
+       "base": [
+        {
+         "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+        }
+       ],
+       "folders": [
+        {
+         "path": "tests"
+        },
+        {
+         "path": "."
+        }
+       ],
+       "keep": [
+        {
+         "path": "src/export.ts"
+        }
+       ],
+       "steps": [
+        "ac-1-1"
+       ]
+      }
+     }
     }
    },
    {
@@ -3856,7 +3979,48 @@
        "path": "vitest.config.ts",
        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
       }
-     ]
+     ],
+     "step_manifest": {
+      "steps": [
+       {
+        "id": "ac-1-1",
+        "command": "npm test -- tests/export.test.ts",
+        "result_file": "reports/junit.xml",
+        "minutes": 5,
+        "read_only": [
+         {
+          "path": "tests/export.test.ts"
+         },
+         {
+          "path": "vitest.config.ts"
+         }
+        ]
+       }
+      ],
+      "put_back": {
+       "base": [
+        {
+         "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+        }
+       ],
+       "folders": [
+        {
+         "path": "tests"
+        },
+        {
+         "path": "."
+        }
+       ],
+       "keep": [
+        {
+         "path": "src/export.ts"
+        }
+       ],
+       "steps": [
+        "ac-1-1"
+       ]
+      }
+     }
     }
    },
    {
@@ -3882,7 +4046,115 @@
        "path": "vitest.config.ts",
        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
       }
-     ]
+     ],
+     "step_manifest": {
+      "steps": [
+       {
+        "id": "ac-1-1",
+        "command": "npm test -- tests/export.test.ts",
+        "result_file": "reports/junit.xml",
+        "minutes": 5,
+        "read_only": [
+         {
+          "path": "tests/export.test.ts"
+         },
+         {
+          "path": "vitest.config.ts"
+         }
+        ]
+       }
+      ],
+      "put_back": {
+       "base": [
+        {
+         "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+        }
+       ],
+       "folders": [
+        {
+         "path": "tests"
+        },
+        {
+         "path": "."
+        }
+       ],
+       "keep": [
+        {
+         "path": "src/export.ts"
+        }
+       ],
+       "steps": [
+        "ac-1-1"
+       ]
+      }
+     }
+    }
+   },
+   {
+    "why": "a step manifest folder that is neither . nor a path",
+    "doc": {
+     "criteria": {
+      "version": 2,
+      "decision": "dec_01"
+     },
+     "start_commit": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
+     "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+     "checks": [
+      {
+       "criterion": "ac-1",
+       "path": "tests/export.test.ts",
+       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "command": "npm test -- tests/export.test.ts",
+       "failed_with": 1
+      }
+     ],
+     "support": [
+      {
+       "path": "vitest.config.ts",
+       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+     ],
+     "step_manifest": {
+      "steps": [
+       {
+        "id": "ac-1-1",
+        "command": "npm test -- tests/export.test.ts",
+        "result_file": "reports/junit.xml",
+        "minutes": 5,
+        "read_only": [
+         {
+          "path": "tests/export.test.ts"
+         },
+         {
+          "path": "vitest.config.ts"
+         }
+        ]
+       }
+      ],
+      "put_back": {
+       "base": [
+        {
+         "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+        }
+       ],
+       "folders": [
+        {
+         "path": "./tests"
+        },
+        {
+         "path": "."
+        }
+       ],
+       "keep": [
+        {
+         "path": "src/export.ts"
+        }
+       ],
+       "steps": [
+        "ac-1-1"
+       ]
+      }
+     }
     }
    }
   ]
