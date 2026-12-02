@@ -3165,9 +3165,29 @@ that depth; the deepest schema needs 5 levels. The pointer escapes each key, as 
 Pointer does and then as JSON text does, so a line feed in a key shows as `\n`. The check
 of a schema throws for a keyword, or a form of a keyword, that it does not apply, such as
 a list of types as `type`.
-The approved demo scenarios are the version that `approved_version` in `index.json` is set
-to, when the store has that version, else the newest version. A push store has only the
-newest version of each type that the check reads.
+`demo check`, `demo write`, `film todo` and the check of `demo-script` in a session read one
+version of the demo scenarios, the newest version that a person accepted: the version that
+`approved_version` in `index.json` is set to, or a newer version whose `decision` is the
+`decision` of a criteria version that a note links and that the check passes, as the target
+of the criteria counts it (see the next paragraph). No other version counts: not a version
+with no `decision`, as when Build proposes a scenario before a member answers, not a
+version with the `decision` of another note, and not a version that a person stored and no
+gate approved. So its scenarios get no demo script and no film. With no version that
+counts, the read has no scenario. When the store lacks that version, the read exits 3 with
+the pull, "Run `qory artifact pull demo-scenarios --version <N>`, then check again." When
+the store lacks a lock or the questions that the question rule reads for a newer version,
+it exits 3 with the pull of that lock or of the questions. In a run, the three verbs pull
+the index, then the questions, the locks and the criteria versions that a link needs, then
+that version of the demo scenarios, and read only a file that these pulls returned and
+that `index.json` lists. Two reads cannot tell which version a person accepted, and stay as
+they were: `end --offline` reads the base of the run, and a folder with no `index.json` its
+highest version folder.
+
+The push check of `demo-script` reads the version that `approved_version` is set to when
+the store has that version, else the newest version: a push store has only the newest
+version of each type that the check reads, and the check cannot pull. So when a newer
+version that does not count changes a scenario, the script of that scenario, written from
+the approved version, does not pass the push until the newer version counts.
 
 `build-plan`, `verification`, `walkthrough` and `acceptance-lock` read one criteria version,
 the target: the approved version, or the newest version that a person stored after it (a
@@ -4934,9 +4954,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   red. Each call writes a record and the output of its commands to `.reports/runs/` of the
   artifact folder.
 - `demo check [<scenario>]`, `demo write <scenario>` and `demo run <scenario>`: the demo
-  scenarios of Shape and the demo scripts of Build, in `verbs/demo.cjs`. The three verbs
-  read the approved version of the demo scenarios, else the newest, as the push check of
-  `demo-script` does, and skip a removed scenario.
+  scenarios of Shape and the demo scripts of Build, in `verbs/demo.cjs`. `demo check`
+  and `demo write` read the newest version of the demo scenarios that a person accepted, as
+  the check of `demo-script` in a session does, and skip a removed scenario.
   - `demo check [<scenario>] [--inputs <path>] [--artifacts <folder>]` exits 1 with the fix
     "Add a module that writes demo scripts, such as browser-screens, then run another
     round." when a scenario exists and no skills folder of the composed harness
@@ -5111,9 +5131,10 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   - `film frames <scenario>` writes `.film/<scenario>/frames/step-<N>-start.png` and
     `step-<N>-reached.png` from the film, for `demo-reviewer`.
   - `film todo` prints "To film: <ids>." and "To withdraw: <type> <id>, ....", and lists a
-    scenario whose evidence for this commit has the class `setup`. When the
-    store has no approved `demo-scenarios`, it exits 3 with "Pull the artifacts again." and
-    prints no list, so no artifact is withdrawn.
+    scenario whose evidence for this commit has the class `setup`. When no
+    version of `demo-scenarios` is one that a person accepted, as `demo check` reads them,
+    it exits 3 with "Pull the artifacts again." and prints no list, so no artifact is
+    withdrawn.
   - `film record <scenario> --review <file> [--media <N>]` or `film record <scenario> --class
     <class> --cause <text> [--step <N>]` writes `<scenario>.json`, the demo evidence, for
     the commit of the checkout and the newest demo script that counts. The first form reads
