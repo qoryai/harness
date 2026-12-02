@@ -606,8 +606,8 @@ const spawnStub = shSpawn(tmp);
 
 // call runs the checks script in wk, from the plugin folder of wk, whose home the checks read.
 // QORY_HARNESS_HOME is DECOY, never the home of wk or of the process that runs the tests.
-// Each call of qory goes through spawnStub.
-function call(wk, argv, env = { QORY_RUN_ID: 'run_1' }) {
+// Each call of qory goes through spawnStub, or through spawn when it is given.
+function call(wk, argv, env = { QORY_RUN_ID: 'run_1' }, spawn = spawnStub) {
   let out = '';
   let err = '';
   const first = watch();
@@ -620,7 +620,7 @@ function call(wk, argv, env = { QORY_RUN_ID: 'run_1' }) {
     env: { PATH: `${wk.bin}:${process.env.PATH}`, HOME: process.env.HOME,
       QORY_RUN_REPOSITORIES: REPOSITORIES, ...env, QORY_HARNESS_HOME: DECOY },
     firstLine: first.firstLine,
-    spawn: spawnStub,
+    spawn,
   });
   first.check(status, err);
   return { status, out, err, lines: out.split('\n').filter(Boolean) };
@@ -1161,23 +1161,63 @@ test('matrix: a forged local store gives no state: it reads the criteria, demo e
   assert.deepEqual(verification(served).matrix.map((row) => row.state), ['met', 'met', 'met', 'met']);
 });
 
-test('matrix: a type that cannot be pulled gives no state to what rests on it, and no criteria exits 3', () => {
+test('matrix: a ledger that cannot be pulled gives the family unknown, and no criteria exits 3', () => {
   const wk = work({ evidence: DEMO_1, records: [{ checks: [check('ac-4', 'green')] }],
     ledger: { steps: [{ id: 'x', attempts: [{ agent: 'a', role: 'r', tier: 'thinking',
-      model: 'claude-x' }] }] }, down: ['demo-evidence', 'build-ledger'] });
+      model: 'claude-x' }] }] }, down: ['build-ledger'] });
   assert.equal(matrix(wk).status, 0);
   const doc = verification(wk);
-  assert.deepEqual(doc.matrix.map((row) => row.criterion), ['ac-4']);
-  assert.deepEqual(doc.not_verified.map((one) => one.reason),
-    Array(3).fill('The demo evidence cannot be pulled from the run, so it shows nothing.'));
-  // With no demo evidence to read, the list of failed scenarios is empty, and each criterion
-  // of a demo is not verified.
-  assert.deepEqual(doc.failed_scenarios, []);
   assert.deepEqual(doc.model_families, ['unknown']);
   const none = work({ down: ['acceptance-criteria'] });
   const result = matrix(none);
   assert.equal(result.status, 3, result.out + result.err);
   assert.match(result.lines[0], /^Run `qory artifact pull acceptance-criteria`, then matrix again\./);
+});
+
+test('matrix: a pull of the demo evidence that fails stops it, whatever the failure', () => {
+  // Catches: a failed pull read as a work item with no demo, so that failed_scenarios is
+  // empty and a failed scenario that no criterion rests on is left out.
+  const failedDemo = { 'scenario-1': { title: 'A demo that no criterion names',
+    verdict: 'failed', class: 'product' } };
+  const options = { records: [{ checks: [check('ac-4', 'green')] }], evidence: failedDemo };
+  // faulty answers the pull of demo-evidence with answer, and runs every other call.
+  const faulty = (answer) => (command, args, given) => (args.join(' ') ===
+    'artifact pull demo-evidence' ? { stdout: '', stderr: '', ...answer }
+    : spawnStub(command, args, given));
+  const kinds = [
+    [{ status: 1 }, 'The pull exited with 1.'],
+    [{ status: null, error: { code: 'ETIMEDOUT' } }, 'The pull did not finish in time.'],
+    [{ status: null, error: { code: 'ENOENT' } }, 'The pull could not start.'],
+    [{ status: 0, stdout: 'no-folder\n' }, 'The pull printed no folder.'],
+  ];
+  for (const [answer, cause] of kinds) {
+    const wk = work(options);
+    const got = call(wk, ['matrix', '--version', '1'], undefined, faulty(answer));
+    assert.equal(got.status, 3, cause + got.out + got.err);
+    assert.deepEqual(got.lines.slice(0, 2).map((line) => line.trim()),
+      ['Run `qory artifact pull demo-evidence`, then matrix again.', cause], cause);
+    assert.ok(got.lines[0].length <= 100);
+    // It wrote neither file, so no verification with an empty list can be pushed.
+    assert.equal(fs.existsSync(path.join(wk.store, 'verification.json')), false, cause);
+    assert.equal(fs.existsSync(path.join(wk.store, '.reports/matrix-record.json')), false);
+  }
+  // The pulled folder demo-evidence that is no folder stops it too.
+  const blocked = work({ records: [{ checks: [check('ac-4', 'green')] }],
+    served: (store) => fs.writeFileSync(path.join(store, 'demo-evidence'), '') });
+  const unread = matrix(blocked);
+  assert.equal(unread.status, 3, unread.out + unread.err);
+  assert.deepEqual(unread.lines.slice(0, 2).map((line) => line.trim()), ['Run `qory artifact ' +
+    'pull demo-evidence`, then matrix again.', 'The folder demo-evidence of the pulled ' +
+    'artifacts cannot be read: ENOTDIR.']);
+  // The same pull that succeeds lists the failed scenario, and a work item whose type has no
+  // version, which the pull gives no folder, has an empty list.
+  const pulledOne = work(options);
+  assert.equal(matrix(pulledOne).status, 0);
+  assert.deepEqual(verification(pulledOne).failed_scenarios.map((one) => one.scenario),
+    ['scenario-1']);
+  const bare = work({ records: [{ checks: [check('ac-4', 'green')] }] });
+  assert.equal(matrix(bare).status, 0);
+  assert.deepEqual(verification(bare).failed_scenarios, []);
 });
 
 // answerServed adds to store, the folder of a work(), the store of the run API in which lock 1

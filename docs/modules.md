@@ -6399,21 +6399,23 @@ replace ref, a graft or a commit graph file changes nothing that they read.
 - `matrix --version <N>`: writes the draft `verification.json` of Verify, and
   `.reports/matrix-record.json`, to the artifact folder, so that no agent types a state. It
   exits 3 with no `qory.run_id` in `inputs.json` of the harness home, because nothing can be
-  pulled, and when the criteria cannot be pulled or have no approved version. The criteria,
-  the `demo-evidence` and the `build-ledger` come from `qory artifact pull <type>`, with
-  `lockReader.pull` of core, because an agent can change the local store; the records of
-  `run locked` come from `.reports/runs/`, where the guard denies an agent's write. A
-  criterion whose `demo-evidence` cannot be pulled is not verified, and a ledger that cannot
-  be pulled adds the family `unknown`. `failed_scenarios` of the file has each scenario
-  whose newest `demo-evidence` on the commit has a `verdict` other than `passed`, as
-  `{scenario, cause}`, also one that no criterion rests on. `shortcut:` when the
-  `demo-evidence` cannot be pulled, the list is empty, as for a work item with no demo: each
-  criterion of a demo is then not verified, which blocks the stage. The limit goes when a
-  pull tells the two cases apart. `<N>` is the acceptance-lock version that Build's
-  approval lists, the one that `lock --verify --version <N>` verified. A `--version` that is
-  not the version that `approved_version` of the lock is set to exits 3 with the same first
-  line, and the matrix writes no file. The matrix has one row for each live criterion, in
-  the order of the criteria, from these sources:
+  pulled, when the criteria cannot be pulled or have no approved version, and when the
+  `demo-evidence` cannot be pulled. The criteria, the `demo-evidence` and the `build-ledger`
+  come from `qory artifact pull <type>`, with `lockReader.pull` of core, because an agent
+  can change the local store; the records of `run locked` come from `.reports/runs/`, where
+  the guard denies an agent's write. A ledger that cannot be pulled adds the family
+  `unknown`. `failed_scenarios` of the file has each scenario whose newest `demo-evidence`
+  on the commit has a `verdict` other than `passed`, as `{scenario, cause}`, also one that
+  no criterion rests on. The list is empty only when the pull succeeded and gave the type no
+  folder, as for a work item with no demo. A pull of `demo-evidence` that exits with another
+  status than 0, does not finish in time, cannot start or prints no folder exits 3 and
+  writes no file, with "Run `qory artifact pull demo-evidence`, then matrix again." and the
+  cause, such as "The pull exited with 1."; so does a pulled folder `demo-evidence` that
+  cannot be read. `<N>` is the acceptance-lock version that Build's approval lists, the one
+  that `lock --verify --version <N>` verified. A `--version` that is not the version that
+  `approved_version` of the lock is set to exits 3 with the same first line, and the matrix
+  writes no file. The matrix has one row for each live criterion, in the order of the
+  criteria, from these sources:
   - a criterion whose check does not start with `Demo: `: the newest record of `run locked`
     in `.reports/runs/` for lock version `<N>` on the commit of HEAD, whatever its criteria,
     with a `run_id` that is the `qory.run_id` in `inputs.json` of the harness home: a record
@@ -7119,9 +7121,9 @@ condition because Explore's gate offers it:
   has no track condition: it runs only with `demo-scenarios`, which Shape makes. So on a
   work item that passed over Shape, Verify runs no workflow, fails no check of an output,
   and waits at its gate for a member, who approves the change from the draft pull request.
-  If a work item on the fast track has demo scenarios, `capture-demos` runs and ends
-  `passed` with nothing to film, because no workflow of the fast track writes a demo
-  script. The stage then waits at its gate.
+  If a work item on the fast track has demo scenarios, `capture-demos` runs and films each
+  approved scenario that has a demo script, as on any track. With no such script it ends
+  `passed` with nothing to film. The stage then waits at its gate.
 
 `qory config` checks the file: each required key is set, the texts are within their
 limits, `exports.stacks` lists the stack, the stack declares every workflow of the

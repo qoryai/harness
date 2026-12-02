@@ -19,8 +19,9 @@
 // title. failed_scenarios has each scenario whose newest demo-evidence on that commit did not
 // pass, with the cause, also one that no criterion rests on. The criteria, the
 // demo-evidence and the build ledger are pulled from the run API, as lock --verify pulls the
-// lock, because an agent can change the local store; a type that cannot be pulled gives no
-// state to a criterion that rests on it. The records of `run locked` are read from the
+// lock, because an agent can change the local store. A pull of the criteria or of the
+// demo-evidence that fails stops matrix, so that no failed scenario is left out; a ledger that
+// cannot be pulled gives the family unknown. The records of `run locked` are read from the
 // artifact folder, where the guard denies an agent's write. The model families are those of
 // the models in Build's ledger, and of the Verify reviewers: the model: line of their agent
 // files, else the model of the settings.json in the plugin folder or beside it, else unknown;
@@ -124,13 +125,17 @@ module.exports = (lib) => {
   }
 
   // demosOf returns the newest demo-evidence of each scenario in the store, as { scenario,
-  // data }, in the order of the scenario names. A withdrawn scenario has none.
+  // data }, in the order of the scenario names. A withdrawn scenario has none. A pull gives a
+  // type with no version no folder, so only a store with no such folder has no evidence; a
+  // folder that cannot be read stops matrix.
   function demosOf(context) {
     let names = [];
     try {
       names = fs.readdirSync(path.join(context.store, 'demo-evidence'));
-    } catch {
-      return [];
+    } catch (error) {
+      if (error.code === 'ENOENT') return [];
+      throw new Missing('Run `qory artifact pull demo-evidence`, then matrix again.\nThe ' +
+        `folder demo-evidence of the pulled artifacts cannot be read: ${error.code}.`);
     }
     return names.filter((name) => /^scenario-[1-9][0-9]?$/.test(name)).sort().flatMap((name) => {
       const found = lib.newestNamed(context, 'demo-evidence', name, `${name}.json`);
@@ -146,9 +151,7 @@ module.exports = (lib) => {
   // failedScenarios returns failed_scenarios of the verification: { scenario, cause } of each
   // scenario whose newest demo-evidence is of commit and has a verdict other than passed, also
   // one that no criterion rests on. The cause is the sentence of failedText.
-  // shortcut: with no context, because the demo-evidence could not be pulled, the list is
-  // empty, as for a work item with no demo; replace it when a pull tells the two apart.
-  const failedScenarios = (context, commit) => (context ? demosOf(context) : [])
+  const failedScenarios = (context, commit) => demosOf(context)
     .filter((one) => one.data.commit === commit && one.data.verdict !== 'passed')
     .map((one) => ({ scenario: one.scenario, cause: failedText(one) }));
 
@@ -166,12 +169,8 @@ module.exports = (lib) => {
   }
 
   // byDemo returns { state, text } of a criterion with the check `Demo: <title>` from the
-  // demo-evidence of the scenario with that title on commit, or { reason }. With no context,
-  // because the demo-evidence could not be pulled, it gives a reason.
+  // demo-evidence of the scenario with that title on commit, or { reason }.
   function byDemo(context, title, commit) {
-    if (!context) {
-      return { reason: 'The demo evidence cannot be pulled from the run, so it shows nothing.' };
-    }
     const found = demoNamed(context, title);
     if (!found.length) return { reason: 'The run has no demo evidence of its scenario.' };
     const bad = found.find((one) => one.data.commit !== commit);
@@ -224,8 +223,9 @@ module.exports = (lib) => {
     const commit = git.head(top, io.env);
     if (!commit) throw new Missing('Run matrix in the checkout of the work.\ngit has no HEAD.');
     // A store that an agent can change counts for nothing: the criteria, the demo evidence and
-    // the ledger come from the run API. Only the criteria are needed to start, so a pull of
-    // them that fails exits 3; the other two give no state when their pull fails.
+    // the ledger come from the run API. A pull of the criteria or of the demo evidence that
+    // fails exits 3: with no evidence read, a failed scenario would be left out. A ledger
+    // that cannot be pulled gives the family unknown.
     const pulled = (type, need) => {
       try {
         return new Context(pull(io, type, null, 'matrix'), 'check', io.home);
@@ -264,10 +264,10 @@ module.exports = (lib) => {
           : `Version ${approved} is the approved one, not ${number}.`]);
     }
     // The demo evidence is pulled once, for a criterion with a demo check and for the failed
-    // scenarios.
+    // scenarios, before matrix writes a file.
     let demos;
     const evidence = () => {
-      if (demos === undefined) demos = pulled('demo-evidence', false);
+      if (demos === undefined) demos = pulled('demo-evidence', true);
       return demos;
     };
     // Each record counts only with its results in the step results of the run.

@@ -67,6 +67,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   format requires: each demo scenario whose newest evidence on the verified commit did not
   pass, as `{scenario, cause}`, and an empty list when none failed. `check verification`
   fails on a failed scenario of the record of `matrix` that the file lacks.
+  A pull of `demo-evidence` that fails stops `matrix` with exit 3 and no file written: "Run
+  `qory artifact pull demo-evidence`, then matrix again.", with the cause, for a pull that
+  exits with another status than 0, does not finish in time, cannot start or prints no
+  folder, and for a pulled folder that cannot be read. Before, such a pull gave an empty
+  `failed_scenarios`, as for a work item with no demo, so a failed scenario that no
+  criterion rests on was left out, and each criterion of a demo was not verified with "The
+  demo evidence cannot be pulled from the run, so it shows nothing."
 - `workflow-review-changes` runs no `lock --verify`. The verb reads the checkout of the
   work with git, and a review session has a copy of the commit with no git folder, so the
   call could not pass there.
