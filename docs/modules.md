@@ -4297,6 +4297,24 @@ the workflow with `tier: thinking`, `access: write` and `plan: build-plan`.
   `workflow-implement-changes` ends the run as "Failures" lists, and
   `review-changes` finds the step not built. `write-acceptance-checks` ends the same way for
   a line of `acceptance-check-writer`.
+- **A screen change with no demo.** At step 5, when `check build-plan` passes, the session
+  runs `checks.cjs screens --inputs <input file> --plan`. With 1, a file of the Files of
+  the draft is a screen file and no live criterion is checked by `Demo:`: the session runs
+  `step end plan failed`, pushes no build plan, and ends as "A screen change with no demo"
+  of `running-a-software-workflow` lists. `build-planner` reports
+  `Blocked: needs a demo criterion for a screen change: <path>` for such a file, and that
+  line ends the run the same way, through "Stops on the spec". The session starts
+  `questions-writer` for one question, unless an open one has the option
+  `Undo the screen change`: "Add a demo of the changed <screen> to the acceptance
+  criteria?", with the `**Why:**` and `**Checked:**` paragraphs, an `about` of the
+  acceptance criteria with no `item`, and two options. The first,
+  `Add AC-<N>: "Demo: <what the demo shows>"`, is recommended and has a `proposal` with the
+  new criterion and the steps of its demo; `<N>` is one more than the largest id number of
+  the newest criteria. The second, `Undo the screen change`, has none. The one `answer`
+  point is "The change alters a screen that the acceptance criteria plan no demo for:
+  <paths>.", and the run records `escalate` and ends with "Answer the question on the
+  screen change, so that Build can go on: <paths>." `<paths>` joins the paths with ", ",
+  and past 3 ends with ", and <m> more".
 
 `workflow-write-acceptance-checks`, process entry `write-acceptance-checks`, writes and
 locks the acceptance checks of one ticket, after its build plan and before any step changes

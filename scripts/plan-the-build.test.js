@@ -1517,6 +1517,139 @@ test('blocked-criterion: a Blocked: line of build-planner on a criterion ends wi
   assert.equal(answered.status, 0, answered.out);
 });
 
+// ---- The offer on a screen change with no demo criterion -----------------------------------
+
+const flatText = (text) => text.replace(/\s+/g, ' ');
+// The texts that a member reads for the change of app/orders/page.tsx, the order list, which the
+// build plan lists for d-2: the point, the last line of the run, the question, its context and
+// its two options.
+const OFFER = {
+  point: 'The change alters a screen that the acceptance criteria plan no demo for: ' +
+    'app/orders/page.tsx.',
+  last: 'Answer the question on the screen change, so that Build can go on: app/orders/page.tsx.',
+  question: 'Add a demo of the changed order list to the acceptance criteria?',
+  why: '**Why:** Build changed app/orders/page.tsx, which members see, and the approved ' +
+    'acceptance criteria plan no demo for it.',
+  checked: '**Checked:** the build plan lists the file for d-2, "Show the status filter".',
+  add: 'Add AC-5: "Demo: A member filters the order list by status"',
+  addWhy: 'Build plans against the new criterion, and Verify records a demo of the order ' +
+    'list. Recommended, because members see this change.',
+  undo: 'Undo the screen change',
+  undoWhy: 'Build changes app/orders/page.tsx back in its next round, and adds no demo.',
+};
+// offerTemplates are the texts of "A screen change with no demo" of running-a-software-workflow
+// that make the texts of OFFER, each with its key.
+const offerTemplates = () => {
+  const text = flatText(section(skill('running-a-software-workflow'),
+    'A screen change with no demo'));
+  const quote = (start, end) => {
+    const at = text.indexOf(start);
+    assert.notEqual(at, -1, start);
+    return text.slice(at, text.indexOf(end, at + start.length) + end.length);
+  };
+  return {
+    point: quote('The change alters a screen', '<paths>.'),
+    last: quote('Answer the question on the screen change', '<paths>.'),
+    question: quote('Add a demo of the changed', 'criteria?'),
+    why: quote('**Why:** Build changed', 'no demo for it.'),
+    addWhy: quote('Build plans against the new criterion', 'see this change.'),
+    undoWhy: quote('Build changes <paths> back', 'adds no demo.'),
+  };
+};
+const fillOffer = (text) => text.replace(/<paths>/g, 'app/orders/page.tsx')
+  .replace(/<screen>/g, 'order list');
+
+// offerQuestion returns the question of the offer, with changes, as the questions writer writes
+// it from the texts of the skill.
+const offerQuestion = (changes = {}) => ({
+  id: 'q1', question: OFFER.question, about: { type: 'acceptance-criteria', name: 'main' },
+  context: `${OFFER.why}\n\n${OFFER.checked}`,
+  options: [
+    { title: OFFER.add, recommended: true, explanation: OFFER.addWhy,
+      proposal: 'A member filters the order list by status, and the list shows only the ' +
+        'orders of that status.\n\n| Step | Action | What the viewer sees | Screen |\n' +
+        '|---|---|---|---|\n| 1 | Pick the status Shipped. | The list shows only the shipped ' +
+        'orders. | `order-list` |' },
+    { title: OFFER.undo, explanation: OFFER.undoWhy },
+  ],
+  state: 'open', asked: { run: 1, at: T }, ...changes,
+});
+
+test('screens --plan: step 5 runs it before the review, and a screen file ends the run', () => {
+  const plan = skill('workflow-plan-the-build');
+  const order = flatText(section(plan, 'The order of the run'));
+  const call = 'When `check` exits with 0, run `<skill folder>/checks.cjs screens --inputs ' +
+    '<input file> --plan`.';
+  assert.ok(order.includes(call), order);
+  assert.ok(order.indexOf(call) < order.indexOf('Start ${qory:agents/plan-reviewer}'));
+  assert.ok(order.includes('With 1, a file of the Files of the plan is a screen file that no ' +
+    'demo criterion covers: run `step end plan failed`, push nothing, and end as "Stops on the ' +
+    'spec" of `running-a-software-workflow` lists for each line that starts with `needs a demo ' +
+    'criterion for a screen change: `.'), order);
+  // The planner's line ends the run as "Stops on the spec" lists too, through "Failures".
+  const failures = flatText(section(plan, 'Failures'));
+  assert.ok(failures.includes('another one that starts with `needs` ends it as "Stops on the ' +
+    'spec" lists there'), failures);
+  const stops = flatText(section(skill('running-a-software-workflow'), 'Stops on the spec'));
+  assert.ok(stops.includes('In Build, one that starts with `needs a demo criterion for a ' +
+    'screen change: `, also as a line that `checks.cjs screens` prints: end as "A screen ' +
+    'change with no demo" lists'), stops);
+  const planner = agent('build-planner');
+  assert.ok(flatText(section(planner, 'Stop conditions')).includes('report `Blocked: needs a ' +
+    'demo criterion for a screen change: <path>`, with the path of that file. Write no file.'));
+  assert.match(section(planner, 'Expected output'),
+    /\nBlocked: needs a demo criterion for a screen change: <path>\n/);
+  assert.match(planner, /in one of these seven forms\./);
+  // The planner's report with that line passes the check of a report.
+  const w = work();
+  const session1 = session(w);
+  const blocked = report(w, 'build-planner-1', 'What you read:\n- a\n\nBlocked: needs a demo ' +
+    'criterion for a screen change: app/orders/page.tsx\n\nblocked\n');
+  const checked = session1('report', 'build-planner', blocked);
+  assert.equal(checked.status, 0, checked.out);
+});
+
+test('a screen change with no demo: one question with two options and an answer point', () => {
+  const templates = offerTemplates();
+  for (const [key, template] of Object.entries(templates)) {
+    assert.equal(fillOffer(template), OFFER[key], key);
+  }
+  assert.ok(OFFER.last.length <= 100, OFFER.last);
+  const offer = flatText(section(skill('running-a-software-workflow'),
+    'A screen change with no demo'));
+  for (const option of ['1. `Add AC-<N>: "Demo: <what the demo shows>"`, with `recommended` set ' +
+    'to `true` and with `proposal`', '2. `Undo the screen change`, with no `proposal`',
+  '`about`: `{"type": "acceptance-criteria", "name": "main"}`, with no `item`']) {
+    assert.ok(offer.includes(option), option);
+  }
+  const w = work();
+  const call = session(w);
+  const file = path.join(w.artifacts, 'questions.json');
+  const points = path.join(w.artifacts, 'points.json');
+  const ask = (question) => {
+    fs.writeFileSync(file, JSON.stringify({ questions: [question] }));
+    return call('check', 'questions', file);
+  };
+  const asked = ask(offerQuestion());
+  assert.equal(asked.status, 0, asked.out);
+  // One option, or the Add option with no proposal, fails the check of the question.
+  const one = ask(offerQuestion({ options: offerQuestion().options.slice(0, 1) }));
+  assert.equal(one.status, 1, one.out);
+  assert.match(one.out, /Give q1 2 options: Add AC-N and Undo the screen change\./);
+  const [add, undo] = offerQuestion().options;
+  const bare = { ...add };
+  delete bare.proposal;
+  const noProposal = ask(offerQuestion({ options: [bare, undo] }));
+  assert.equal(noProposal.status, 1, noProposal.out);
+  assert.match(noProposal.out, /Write the criterion and the steps of its demo in proposal/);
+  // The answer point on the question passes the check of points.
+  ask(offerQuestion());
+  fs.writeFileSync(points, JSON.stringify([{ text: OFFER.point, action: 'answer',
+    question: 'q1' }]));
+  const answered = call('check', 'points', points);
+  assert.equal(answered.status, 0, answered.out);
+});
+
 // ---- The screen files of a plan and of a step (screens) ------------------------------------
 
 // The surface rules of a module: a page and the other .tsx files under app/ are screens, a

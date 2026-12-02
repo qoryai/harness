@@ -57,8 +57,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `proposal`, and `adds`, the id of the title in lower case, such as `ac-4`. `feedback
   amended` pushes nothing when the newest criteria version has that id, and the triage
   session then ends with a point to run Build again; it fails a draft whose first new
-  criterion has another id. See "Small workflows"
-  in `docs/modules.md`.
+  criterion has another id. See "Small workflows" in `docs/modules.md`.
+- `plan-the-build` runs `checks.cjs screens --inputs <input file> --plan` at its step 5,
+  when `check build-plan` passes and before the plan review. A screen file in the Files of
+  the draft with no live `Demo:` criterion ends the run with the question about a screen
+  change: `step end plan failed`, no push of the build plan, and one `answer` point. So does
+  the new line of `build-planner`,
+  `Blocked: needs a demo criterion for a screen change: <path>`. "A screen change with no
+  demo" of `running-a-software-workflow` lists the question, its two options, the point
+  "The change alters a screen that the acceptance criteria plan no demo for: <paths>." and
+  the last line "Answer the question on the screen change, so that Build can go on:
+  <paths>." See "Small workflows" in `docs/modules.md`.
 - The workflow `make-a-small-change` of `software-factory`, the Build session of the fast
   track. The stack lists it with `tier: balanced`, `access: write`, `plan: proposal` and
   `judges: false`. Its skill reads the approved proposal that the run started with, and runs
