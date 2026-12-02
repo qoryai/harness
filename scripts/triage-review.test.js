@@ -303,6 +303,21 @@ test('a question about one criterion has that criterion as about', () => {
     'Give point p3 the output acceptance-criteria and its item, or neither.');
 });
 
+// With no item in the about, a proposal is the wording of a new entry of the output, for any
+// output with entries, such as the feedback; the check of core reads no title.
+test('a proposal on the feedback with no item in the about is the wording of a new point', () => {
+  const proposing = (title) => (q) => {
+    delete q.about.item;
+    q.options[0] = { ...q.options[0], title, proposal: 'A button on every page.' };
+  };
+  for (const title of ['Add P3: "A button on every page"', 'A button on every page.']) {
+    const result = asked(proposing(title));
+    assert.ok(!result.lines.some((line) => line.startsWith('Give about of q5')), result.out);
+  }
+  fails(asked((q) => { proposing('A button.')(q); q.about = { work_item: true }; }),
+    'Give about of q5 an output: an option of it has a proposal.');
+});
+
 test('two points with one question, or a question with an item and no output, fail', () => {
   const notes = [GD1, GD2];
   const twice = clone(ASKED);
@@ -1184,15 +1199,17 @@ test('the group of a question answered with Change AC-N has the wording of the n
   // The group's JSON line has wording after points.
   assert.deepEqual(Object.keys(groupOfAnswer(answerStore([blocked({})]))),
     ['decision', 'at', 'output', 'points', 'wording']);
-  // No wording: a blank proposal with no edit, a pick of another option, an about with no
-  // item, a proposal on no option, or a group of a gate's note.
+  // No wording: a blank proposal with no edit, a pick of another option, a proposal on no
+  // option, or a group of a gate's note.
   assert.equal(wordingOf({}, { proposal: ' ' }), undefined);
   const other = groupOfAnswer(answerStore([blocked({ option: ANOTHER })],
     answered('ac-4', ANOTHER)));
   assert.equal('wording' in other, false);
+  // With no item, the proposal is the wording of a new criterion, and no title names its id.
   const noItem = blocked({});
   delete noItem.about.item;
-  assert.equal('wording' in groupOfAnswer(answerStore([noItem])), false);
+  assert.deepEqual([groupOfAnswer(answerStore([noItem])).wording,
+    'adds' in groupOfAnswer(answerStore([noItem]))], [PROPOSAL, false]);
   const noProposal = blocked({});
   delete noProposal.options[0].proposal;
   assert.equal('wording' in groupOfAnswer(answerStore([noProposal])), false);
@@ -1318,6 +1335,101 @@ test('the answer to a question about a criterion that Build cannot meet gets a p
   delete free.points[2].item;
   passes(check(free, { notes: [GD1, note('an_1', 'answer', 'Keep it.')],
     types: { questions: [{ data: { questions: [other] } }] } }));
+});
+
+// ---- The group of an answer to the question about a screen change ---------------------------
+
+// screen returns the question about a screen change that Build asks, with no item in its
+// about, answered with answer, in the words of the question of Build: Add AC-4 proposes the
+// criterion, then the steps of its demo.
+const ADD_AC4 = 'Add AC-4: "Demo: A member filters the order list by status"';
+const KEEP = 'Keep the screen as it is';
+const FILTER = 'A member filters the order list by status, and the list shows only the orders ' +
+  'of that status.';
+const STEPS = '| Step | Action | What the viewer sees | Screen |\n|---|---|---|---|\n' +
+  '| 1 | Pick the status Shipped. | The list shows only the shipped orders. | `order-list` |';
+// The criteria before the answer, with no ac-4, and after it, with ac-4 at the end.
+const CRITERIA_3 = CRITERIA.replace(/,\n\s*\{"id": "ac-4"[^\n]*/, '');
+const WITH_AC4 = CRITERIA_3.replace(/("check": "Demo: Read the closed day"\})\n/, '$1,\n    ' +
+  `{"id": "ac-4", "text": ${JSON.stringify(FILTER)}, "check": "Demo: A member filters the ` +
+  'order list by status"}\n');
+function screen(answer) {
+  return { id: 'q3', question: 'Add a demo of the changed order list to the acceptance criteria?',
+    about: { type: 'acceptance-criteria', name: 'main' },
+    context: '**Why:** Build changed app/orders/page.tsx.\n\n**Checked:** The build plan.',
+    options: [{ title: ADD_AC4, explanation: 'Build plans against the new criterion, and ' +
+      'Verify records a demo of the order list. Recommended, because members see this change.',
+    proposal: `${FILTER}\n\n${STEPS}`, recommended: true },
+    { title: KEEP, explanation: 'Build undoes the change to app/orders/page.tsx in its next ' +
+      'round, and adds no demo.' }],
+    state: 'answered', asked: { run: 2, at: AT },
+    answer: { option: ADD_AC4, by: SAM, at: AT, ...answer } };
+}
+// picked returns the feedback in which an_1 picks title, with p3 of sort, and of output with
+// no item for a criterion-change, then the points of more.
+const picked = (title, sort, output = 'acceptance-criteria', more = []) => ({
+  sources: [S1, sourceOf('an_1', 'answer', title)],
+  points: [P1, P2, { id: 'p3', source: 'an_1', quote: title, sort,
+    ...(sort === 'fix' ? {} : { output }), change: 'Add the criterion of the status filter.',
+    reply: 'The run does as you picked.' }, ...more] });
+
+test('the group of a question answered with Add AC-N has the criterion of the proposal, not its steps', () => {
+  const group = (answer) => groupOfAnswer(answerStore([screen(answer)],
+    picked(ADD_AC4, 'criterion-change'), { 'acceptance-criteria': [{ data: CRITERIA_3 }] }));
+  assert.equal(group({}).wording, FILTER);
+  // The member's edit after the label "Add AC-4:", up to a blank line.
+  const edited = 'A member filters the order list by one or more statuses.';
+  assert.equal(group({ note: `Add AC-4: ${edited}\n\n${STEPS}` }).wording, edited);
+  // The group has the id of the title, and the writer adds the criterion at the end with it.
+  const root = answerStore([screen({})], picked(ADD_AC4, 'criterion-change'),
+    { 'acceptance-criteria': [{ data: CRITERIA_3 }] });
+  assert.equal(groupOfAnswer(root).adds, 'ac-4');
+  assert.notEqual(WITH_AC4, CRITERIA_3);
+  passes(amendedFor(root, WITH_AC4));
+  assert.deepEqual(amendedFor(root, WITH_AC4.replace('"id": "ac-4"', '"id": "ac-5"')).lines
+    .slice(0, 2), ['Give the new criterion the id ac-4 in acceptance-criteria.json.',
+    '  The answer of an_1 adds ac-4, and the draft adds ac-5.']);
+  // When the newest criteria have ac-4, the run pushes nothing for the answer.
+  const taken = answerStore([screen({})], picked(ADD_AC4, 'criterion-change'));
+  assert.deepEqual(amendedFor(taken, CRITERIA).lines, ['Push nothing for an_1: ' +
+    'acceptance-criteria version 1 has ac-4, the id it adds.', '  A new criterion needs a ' +
+    'free id, so a member answers again.', 'Checked nothing of acceptance-criteria.json.']);
+});
+
+test('the answer to a question about a screen change gets one point of its pick', () => {
+  const sortedAs = (title, sort, output, { question = screen({ option: title }), more } = {}) =>
+    check(picked(title, sort, output, more), { notes: [GD1, note('an_1', 'answer', title)],
+      types: { questions: [{ data: { questions: [question] } }] } });
+  // Add AC-4: one change of the criteria that adds one, and no point on the scenarios, which
+  // follow from the version of the criteria.
+  passes(sortedAs(ADD_AC4, 'criterion-change'));
+  const picks = '  The member picked Add AC-4 in q3.';
+  const add = ['Add a criterion-change point of acceptance-criteria with no item for an_1.',
+    picks];
+  assert.deepEqual(sortedAs(ADD_AC4, 'fix').lines, add);
+  const scenario = (id) => [`Remove point ${id}: the run adds the scenario of the new ` +
+    'criterion after its version.', picks];
+  assert.deepEqual(sortedAs(ADD_AC4, 'criterion-change', 'demo-scenarios').lines,
+    [...add, ...scenario('p3')]);
+  // A point beyond the one change: a second added criterion, or a point on the scenarios.
+  const p4 = (output) => ({ id: 'p4', source: 'an_1', quote: ADD_AC4, sort: 'criterion-change',
+    output, change: 'Add another criterion.', reply: 'The run does as you picked.' });
+  assert.deepEqual(sortedAs(ADD_AC4, 'criterion-change', undefined,
+    { more: [p4('acceptance-criteria')] }).lines, ['Remove point p4: the pick adds one ' +
+    'criterion, which point p3 adds.', picks]);
+  assert.deepEqual(sortedAs(ADD_AC4, 'criterion-change', undefined,
+    { more: [p4('demo-scenarios')] }).lines, scenario('p4'));
+  // A fix of the note beside the option is no change, so it stays.
+  passes(sortedAs(ADD_AC4, 'criterion-change', undefined, { more: [{ ...P1, id: 'p4',
+    source: 'an_1', quote: ADD_AC4 }] }));
+  // Keep the screen as it is: a fix, and no line of a kept criterion.
+  passes(sortedAs(KEEP, 'fix'));
+  assert.deepEqual(sortedAs(KEEP, 'criterion-change').lines,
+    ['Add a fix point for an_1.', '  The member picked Keep the screen as it is in q3.']);
+  // On a question with an item, the two picks need no point of a pick.
+  const withItem = { ...screen({ option: ADD_AC4 }), about: { type: 'acceptance-criteria',
+    name: 'main', item: 'ac-3' } };
+  passes(sortedAs(ADD_AC4, 'fix', undefined, { question: withItem }));
 });
 
 // pushed adds to root a version of the acceptance criteria with text, from a run, with the
@@ -1509,7 +1621,14 @@ test('the skill writes each group as one linked version that feedback amended an
     '- "Change AC-N": a `criterion-change` with the `output` `acceptance-criteria`',
     '- "Make it met another way": a `fix`.', 'Ask no question for it.',
     '- "Withdraw AC-N": a `criterion-change` that removes the criterion',
-    'those are the options of the question of Build about a criterion that it cannot meet.']) {
+    'those are the options of the question of Build about a criterion that it cannot meet.',
+    // The picks of the question about a screen change: one change that adds the criterion,
+    // with no point on the scenarios, or a fix.
+    '## A pick on a screen change',
+    '- "Add AC-N": a `criterion-change` with the `output` `acceptance-criteria` and no `item`',
+    'Write no point on `demo-scenarios`',
+    '- "Keep the screen as it is": a `fix`',
+    'those are the options of the question of Build about a screen change.']) {
     assert.ok(flat(SORTING).includes(line), line);
   }
   assert.ok(!flat(SORTING).includes('a question of Verify'));

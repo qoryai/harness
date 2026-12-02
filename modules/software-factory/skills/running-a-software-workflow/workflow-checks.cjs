@@ -151,9 +151,10 @@ function workflowChecks(core) {
     // The readers of the items of a type, which the check of an about of a question reads:
     // the criterion ids of the acceptance criteria, and the point ids of the feedback.
     items: [spec.items, feedback.items],
-    // The rule for the question about a criterion that cannot be met, and the rule for the
+    // The rule for the question about a criterion that cannot be met, the rule for the
+    // question about a screen change that no criterion plans a demo for, and the rule for the
     // question of a point of feedback.
-    questionRules: [acQuestion,
+    questionRules: [acQuestion, require('./lib/screen-question.cjs')(lib),
       ...require('./lib/feedback-question.cjs')(lib)],
     // The proof of the fast track, for a test that gives it the folder of the parsers.
     proof: { prove: lib.prove, trackLists: lib.trackLists },
