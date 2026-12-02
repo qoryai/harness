@@ -277,9 +277,9 @@ test('proposal: ## Commands has a row for lint, build and full, each with a Sour
   fails(push(withCommands(LINT, BUILD), 'proposal'), /^Add the kind full /);
   fails(push(withCommands(LINT, BUILD, FULL, LINT), 'proposal'),
     /^Give the kind lint one row in ## Commands of proposal\.md\.$/);
-  // The kinds of a build plan beyond these three are no kinds of a proposal.
+  // The kinds of a build plan beyond these three and serve are no kinds of a proposal.
   fails(push(withCommands(LINT, BUILD, FULL, '| targeted | `npm test` | `**` | none | none | repository: x |'), 'proposal'),
-    /^Set the kind "targeted" in ## Commands of proposal\.md to one of the 3 kinds\. The kinds are lint, build, full\.$/);
+    /^Set the kind "targeted" in ## Commands of proposal\.md to one of the 4 kinds\. The kinds are lint, build, full, serve\.$/);
   fails(push(withCommands(LINT, BUILD, '| full | `npm test` | none | none | none | the manual |'), 'proposal'),
     /^Write the Source of full in proposal\.md in one of its three forms\. The forms are "repository: <file>", "module: <name>" and "found: <file>:<line>"\. The Source is "the manual"\.$/);
   fails(push(withCommands(LINT, '| build | none | none | none | none | |', FULL), 'proposal'),
@@ -288,6 +288,25 @@ test('proposal: ## Commands has a row for lint, build and full, each with a Sour
     `## Track\n\n${FAST_LINE}\n${FAST_REASON}\n\n## Commands\n\nNone.\n`], FAST_SOURCE));
   fails(push(noTable, 'proposal'),
     /^Put a table with these 6 columns in ## Commands of proposal\.md\. The columns are Kind, Command, Test files, Result file, Result format, Source\.$/);
+});
+
+test('proposal: a serve row is optional, and its command needs the App address under the table', () => {
+  const SERVE = '| serve | `npm run dev` | none | none | none | found: `package.json:6` |';
+  const at = (value) => ['', `App address: ${value}`];
+  // With no serve row, or with serve none, the proposal needs no App address.
+  passes(push(withCommands(LINT, BUILD, FULL), 'proposal'));
+  passes(push(withCommands(LINT, BUILD, FULL, '| serve | none | none | none | none | The ' +
+    'repository has no app. |'), 'proposal'));
+  passes(push(withCommands(LINT, BUILD, FULL, SERVE, ...at('`http://localhost:3000/`')),
+    'proposal'));
+  fails(push(withCommands(LINT, BUILD, FULL, SERVE), 'proposal'),
+    /^Add the line "App address: <url>" under the table of ## Commands of proposal\.md\. The pictures of the changed pages open the app there\./);
+  fails(push(withCommands(LINT, BUILD, FULL, SERVE, ...at('`ftp://localhost/`')), 'proposal'),
+    /^Set the App address in ## Commands of proposal\.md to an http or https URL\. The value is "`ftp:\/\/localhost\/`"\.$/);
+  fails(push(withCommands(LINT, BUILD, FULL, SERVE, ...at('`http://*.example.com/`')),
+    'proposal'), /^Set the App address host in ## Commands of proposal\.md to letters, digits, \. and -\./);
+  fails(push(withCommands(LINT, BUILD, FULL, SERVE, SERVE, ...at('`http://localhost:3000/`')),
+    'proposal'), /^Give the kind serve one row in ## Commands of proposal\.md\.$/);
 });
 
 test('proposal: the cells of a row of ## Commands follow the rules of a build plan', () => {

@@ -7,12 +7,12 @@ const path = require('node:path');
 
 module.exports = (lib) => {
   const {
-    address, areaOf, BadQuestions, blank, brief, characters, codeSpans, commandsTable,
+    address, appAddress, areaOf, BadQuestions, blank, brief, characters, codeSpans, commandsTable,
     DESTINATION_ID,
     factoryExtensions,
     firstFilled, folderRef, headingLevel, headings, INLINE, isObject, isRow, jsonKind,
     lines, markdownText, Missing, parseJson, paths, plural, points, quote, readFile, REPORT_FILE,
-    results, same, sections, sentences, sha256, table, topSections, TRACK_LISTS, trackHead,
+    results, same, sections, sentences, sha256, short, table, topSections, TRACK_LISTS, trackHead,
     trackLine, trackLists, trackName, trackRecordOf, words,
   } = lib;
 
@@ -34,8 +34,10 @@ module.exports = (lib) => {
   const FAST_SECTIONS = ['Summary', 'Background', 'Proposed solution', 'Track', 'Commands',
     'Sources'];
 
-  // The kinds of ## Commands, which each have a row.
-  const COMMAND_KINDS = ['lint', 'build', 'full'];
+  // The kinds of ## Commands: each of REQUIRED_KINDS has a row, and serve, the command that
+  // starts the app for the pictures of the changed pages, may have one.
+  const REQUIRED_KINDS = ['lint', 'build', 'full'];
+  const COMMAND_KINDS = [...REQUIRED_KINDS, 'serve'];
 
   const WIREFRAME = /^[a-z0-9-]+\.svg$/;
 
@@ -46,6 +48,26 @@ module.exports = (lib) => {
 
   // The line that opens each part of ## Proposed solution when the proposal has targets.json.
   const DESTINATION_LINE = /^Destination: `([^`]*)`$/;
+
+  // serveAddress finds, in ## Commands with a serve command, no line "App address: <url>",
+  // one whose value is no http or https URL, or one whose host breaks the host rule of
+  // lib/plan.cjs: film pages opens the changed pages under that address.
+  function serveAddress(run, part) {
+    run.did('app address');
+    const { value, url, badHost } = appAddress(part.lines);
+    if (value === null) {
+      run.find('Add the line "App address: <url>" under the table of ## Commands of ' +
+        'proposal.md.\nThe pictures of the changed pages open the app there. Write an http ' +
+        'address in backticks: `http://localhost:3000/`.');
+    } else if (badHost) {
+      run.find('Set the App address host in ## Commands of proposal.md to letters, digits, . ' +
+        'and -.\nThe host starts and ends with a letter or digit and has no .., or is an IPv6 ' +
+        `address in brackets. The value is ${short(value, 80)}.`);
+    } else if (!url) {
+      run.find('Set the App address in ## Commands of proposal.md to an http or https URL.' +
+        `\nThe value is ${short(value, 80)}.`);
+    }
+  }
 
   // trackForm checks the form of ## Track that
   // checking-proposals (SKILL.md:114: "a full stop right after the kind") lists, and returns
@@ -543,9 +565,10 @@ module.exports = (lib) => {
     }
     const commands = wanted === FAST_SECTIONS && parts.find((part) => part.title === 'Commands');
     if (commands) {
-      commandsTable(run, commands, { file: 'proposal.md', kinds: COMMAND_KINDS,
-        required: COMMAND_KINDS, noSuite: 'Choose the Standard track: the repository has no ' +
+      const found = commandsTable(run, commands, { file: 'proposal.md', kinds: COMMAND_KINDS,
+        required: REQUIRED_KINDS, noSuite: 'Choose the Standard track: the repository has no ' +
           'full test suite, and its build plan adds one.' });
+      if (found && found.given.has('serve')) serveAddress(run, commands);
     }
     const fast = trackForm(run, list);
     proposalLimits(run, list);
