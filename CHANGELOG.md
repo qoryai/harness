@@ -10,21 +10,23 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `plan-the-build` takes the commits of a Fast track attempt back before it plans. Before,
   nothing reverted them: the build plan was drafted on top of them, and with no build plan
-  the scope check refused every commit, a revert too. Now, right after `resume`, the
-  session runs `checks.cjs revert-attempt --inputs <path> --due`, which reads the build
-  ledger. A revert is due when the ledger has a step `small-change`, the step of the Fast
-  track, and no step `revert` is done after the newest one with a commit that the branch
-  has. The session then runs the
-  ledger step `revert`, with the build ledger of the session as its one file:
+  the scope check refused every commit, a revert too. Now, right after `resume`, the session
+  runs `checks.cjs revert-attempt --inputs <path> --due`, which reads the build ledger. A
+  revert is due when the ledger has a step `small-change`, the step of the Fast track, and
+  no step `revert` after the newest one counts as done. A done `revert` counts unless it
+  made a commit and the head is still the `base` of its row, because qory then did not push
+  that commit; the rule reads no history, so it holds in a checkout of depth 1. The session
+  then runs the ledger step `revert`, with the build ledger of the session as its one file:
   `checks.cjs revert-attempt --inputs <path>` makes one commit with the files of
   `qory.branch_base`, the commit where the branch was cut, and qory pushes it after the
-  session, without force. A later run reverts nothing, a second attempt after a later
-  switch is reverted again, and a work item with no step `small-change`, such as a standard
-  build that a member moved back, keeps its commits. The script makes no commit when the
-  branch has those files already. When `inputs.json` has no `qory.branch_base`, the script
-  exits 1 and reverts nothing, and the run ends with one `run_again` point: "The run could
-  not take the Fast track change off the work item's branch, because it did not find the
-  commit where that branch started.", with the `fix` "Run another round."
+  session, without force. A later run reverts nothing, a second attempt after a later switch
+  is reverted again, and a work item with no step `small-change`, such as a standard build
+  that a member moved back, keeps its commits. The script makes no commit when the branch
+  has those files already. When `inputs.json` has no `qory.branch_base`, the script exits 1
+  and reverts nothing, and the run ends with one `run_again` point: "The run could not take
+  the Fast track change off the work item's branch, because it did not find the commit where
+  that branch started.", with the `fix` "Run another round, and if this point comes back,
+  pick Close and take the change in again as a new work item."
 - `revert` is a step id and a kind of the build ledger, in `build-ledger.schema.json`, in
   the copy of that schema in `process.yaml` and in the check of the type. A `revert` row
   needs no report of a reviewer, and `check build-ledger` refuses the id under another

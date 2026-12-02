@@ -3958,16 +3958,16 @@ test('no build plan: a pinned folder that lists build-plan only as withdrawn cou
 // ---- the revert of an attempt in a run: revert-attempt --inputs, and the scope of its commit --
 
 // ledgerOf writes the build ledger of the artifact folder of the checkout where, as resume
-// leaves it, with one row for each [id, state, commit] of rows, and returns where. A done row
-// has commit, by default the head of where.
+// leaves it, with one row for each [id, state, commit, base] of rows, and returns where. A row
+// has base, by default the head of where, and a done row has commit, by default its base.
 function ledgerOf(where, rows) {
   const passes = new Map();
   const head = sh(where, 'rev-parse', 'HEAD');
-  const steps = rows.map(([id, state, commit = head]) => {
+  const steps = rows.map(([id, state, commit, base = head]) => {
     passes.set(id, (passes.get(id) || 0) + 1);
     return { id, pass: passes.get(id), kind: id.split(':')[0], workflow: 'make-a-small-change',
-      inputs: 'e'.repeat(64), state, base: head,
-      ...(state === 'done' ? { commit } : {}), replays: 0, attempts: [],
+      inputs: 'e'.repeat(64), state, base,
+      ...(state === 'done' ? { commit: commit || base } : {}), replays: 0, attempts: [],
       started_at: '2026-11-15T10:00:00Z',
       ...(state === 'running' ? {} : { ended_at: '2026-11-15T10:00:00Z' }) };
   });
@@ -4056,8 +4056,11 @@ test('revert-attempt --inputs: a revert is due only after a step of the fast tra
   // A standard build that a member moved back has no step of the fast track: its commits stay.
   // So do those of a work item with no ledger, and of one whose attempt is reverted already,
   // also with the steps of a standard build after the revert.
+  // A done revert with a commit counts when HEAD is no longer at its base, also when the
+  // checkout lacks that commit, as a checkout of depth 1 lacks the history below its head.
   const not = [
     [null, NONE], [[], NONE],
+    [[['small-change', 'done'], ['revert', 'done', 'b'.repeat(40), 'c'.repeat(40)]], DONE],
     [[['plan', 'done'], ['deliverable:d-1', 'done'], ['fix:f1', 'failed']], NONE],
     [[['small-change', 'done'], ['revert', 'done']], DONE],
     [[['small-change', 'failed'], ['small-change', 'done'], ['revert', 'failed'], ['revert', 'done'],
@@ -4074,8 +4077,9 @@ test('revert-attempt --inputs: a revert is due only after a step of the fast tra
     }
     assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
   }
-  // A failed revert, one that still runs, a done one whose commit HEAD lacks, and a revert
-  // before the newest attempt count for nothing: the revert is due.
+  // A failed revert, one that still runs, a done one that made a commit while HEAD is still at
+  // its base, as when qory did not push that commit, and a revert before the newest attempt
+  // count for nothing: the revert is due.
   for (const rows of [[['small-change', 'failed']], [['small-change', 'done'], ['revert', 'failed']],
     [['small-change', 'done'], ['revert', 'failed'], ['revert', 'running']],
     [['small-change', 'done'], ['revert', 'done', 'a'.repeat(40)]],

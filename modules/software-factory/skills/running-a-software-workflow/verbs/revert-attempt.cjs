@@ -12,13 +12,14 @@
 // With --inputs in place of --base, the call is that of a run, and the base is the commit of
 // qory.branch_base in the inputs.json of the run. It reverts only when an attempt of the fast
 // track is due for a revert: the run is on another track, the build ledger of the artifact
-// folder, as resume wrote it, has a step of the fast track, and no step revert is done after
-// the newest one with a commit that HEAD has. Else it makes no commit and exits 0, so that no
-// built change is lost. A failed revert, and a done one whose commit HEAD lacks, count for
-// nothing, so the next run tries again. With --due after the path,
-// the call prints whether a revert is due, and changes nothing: the session asks before it
-// begins the ledger step that the commit belongs to. Without qory.branch_base, which qory
-// leaves out when it cannot compute it, the call makes no commit and exits 1: a member decides.
+// folder, as resume wrote it, has a step of the fast track, and no step revert counts as done
+// after the newest one. A failed revert counts for nothing, and so does a done one that made a
+// commit while HEAD is still at the base of its row, because qory did not push that commit: the
+// next run reverts again. Else the call makes no commit and exits 0, so that no built change is
+// lost. With --due after the path, the call prints whether a revert is due, and changes
+// nothing: the session runs it before it begins the ledger step of the commit. Without
+// qory.branch_base, which qory leaves out when it cannot compute it, the call makes no commit
+// and exits 1: a member decides.
 // shortcut: a revert across a submodule stops, replace it when a run needs submodules.
 // shortcut: a clean filter can hide a change from status, replace it when a run uses filters.
 'use strict';
@@ -54,9 +55,10 @@ module.exports = (lib) => {
 
   // notDue returns why no attempt is due for a revert in the run of start, or null when one
   // is: the run is on a track other than that of short-path.json, the build ledger has a step
-  // of that track, and no step revert is done after the newest one with a commit that HEAD
-  // has. A done revert whose commit HEAD lacks, as after a run whose commits qory did not
-  // push, is lost, as a row that step begin does not replay (lib/ledger.cjs).
+  // of that track, and no step revert counts as done after the newest one. A done revert
+  // counts, except one that made a commit while HEAD is still at its base, the head on which
+  // it began: qory did not push that commit, so the attempt is on the branch again. The rule
+  // reads no history, as a checkout of depth 1 has none.
   function notDue(io, start) {
     if (start.track === lib.TRACK_LISTS.track) {
       return `the run is on the ${lib.trackName(lib.TRACK_LISTS.track)}`;
@@ -65,10 +67,10 @@ module.exports = (lib) => {
     const steps = ledger ? ledger.steps : [];
     const newest = steps.findLastIndex((row) => row.id === lib.TRACK_STEP);
     if (newest < 0) return `the build ledger has no step ${lib.TRACK_STEP}`;
-    const has = (commit) => git.git(io.cwd, ['merge-base', '--is-ancestor', commit, 'HEAD'],
-      { env: io.env }).status === 0;
+    const head = git.head(io.cwd, io.env);
+    const lost = (row) => row.commit !== row.base && head === row.base;
     return steps.slice(newest + 1).some((row) => row.id === STEP && row.state === 'done' &&
-      has(row.commit))
+      !lost(row))
       ? `the step ${STEP} is done after the newest step ${lib.TRACK_STEP} of the build ledger`
       : null;
   }

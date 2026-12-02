@@ -88,7 +88,8 @@ test('the skill takes a Fast track attempt back before any agent, with the ledge
     'run `step end revert done`', 'Run no `git push`: qory pushes the commit after the session, without force.',
     'With exit 1, the run does not have the commit where the branch was cut',
     'Run `step end revert failed`, start no agent, push nothing', 'one `run_again` point',
-    'and its `fix` is "Run another round."']) {
+    'and its `fix` is "Run another round, and if this point comes back, pick Close and take the ' +
+      'change in again as a new work item."']) {
     assert.ok(revert.includes(words), words);
   }
   // The one file of the step is the ledger, which differs each time a revert is due, so

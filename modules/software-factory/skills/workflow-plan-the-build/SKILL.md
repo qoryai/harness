@@ -99,9 +99,10 @@ agent starts, so that the plan starts from the files as they were when the branc
 1. Run `<skill folder>/checks.cjs revert-attempt --inputs <input file> --due`. It reads the
    build ledger that `resume` pulled, and changes nothing. After a line that starts with
    "Nothing to revert", skip the rest of this section: the ledger has no step
-   `small-change`, the step of the Fast track, or a step `revert` is done after the newest
-   one, with a commit that the branch has. After a line that starts with "Revert the
-   attempt", go on.
+   `small-change`, the step of the Fast track, or a step `revert` counts as done after the
+   newest one. A done `revert` counts unless it made a commit and the head is still the
+   `base` of its row, the commit it began on: then qory did not push that commit. After a
+   line that starts with "Revert the attempt", go on.
 2. Run `step begin revert plan-the-build --inputs <input file>
    <folder>/.reports/build-ledger.json`, as "The build ledger" lists. Give it that file,
    the build ledger of the session, as its one file, and no skill or agent file: the ledger
@@ -118,7 +119,8 @@ agent starts, so that the plan starts from the files as they were when the branc
      and end as "Points" of `running-a-workflow` lists, with one `run_again` point. Its
      text is "The run could not take the Fast track change off the work item's branch,
      because it did not find the commit where that branch started." and its `fix` is "Run
-     another round."
+     another round, and if this point comes back, pick Close and take the change in again
+     as a new work item."
    - With exit 2 or 3, run `step end revert failed`, and end as "Failures" lists for the
      checks script.
 

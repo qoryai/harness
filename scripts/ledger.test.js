@@ -987,7 +987,7 @@ test('ledger: the step revert takes each fast-track attempt back once, and a lat
   assert.deepEqual(revert(resumed(w), runInputs(w, { commit: cut, tree })).due.lines, [REVERTED]);
 });
 
-test('ledger: a done revert whose commit the branch lost is due again', () => {
+test('ledger: a done revert whose commit qory did not push is due again', () => {
   const w = work();
   const cut = headOf(w);
   const tree = git(w, 'rev-parse', `${cut}^{tree}`);
@@ -1005,6 +1005,58 @@ test('ledger: a done revert whose commit the branch lost is due again', () => {
   assert.equal(two.reverted.status, 0, two.reverted.out + two.reverted.err);
   assert.equal(git(w, 'rev-parse', 'HEAD^'), tried);
   assert.equal(git(w, 'rev-parse', 'HEAD^{tree}'), tree);
+});
+
+// shallow moves the checkout of w to a new checkout of depth 1 on the branch work at the first
+// of commits, with each of commits fetched at depth 1, as qory fetches the work branch and the
+// commit where it was cut.
+function shallow(w, ...commits) {
+  const from = w.repo;
+  w.repo = fresh('shallow');
+  git(w, 'init', '-q');
+  for (const one of commits) git(w, 'fetch', '-q', '--depth', '1', `file://${from}`, one);
+  git(w, 'checkout', '-q', '-b', 'work', commits[0]);
+  assert.equal(git(w, 'rev-parse', '--is-shallow-repository'), 'true');
+}
+
+test('ledger: in a checkout of depth 1, built commits after a done revert keep it done', () => {
+  const w = work();
+  const cut = headOf(w);
+  const tree = git(w, 'rev-parse', `${cut}^{tree}`);
+  attempt(w, 'attempt.txt');
+  const first = resumed(w);
+  assert.equal(revert(first, runInputs(w, { commit: cut, tree })).reverted.status, 0);
+  assert.equal(first('step', 'end', 'revert', 'done').status, 0);
+  deliver(first, w, 'deliverable:d-1');
+  const built = headOf(w);
+  // A later round, such as after Verify returns the work item to Build, has no history below
+  // the head.
+  shallow(w, built, cut);
+  const later = resumed(w);
+  const inputs = runInputs(w, { commit: cut, tree });
+  assert.deepEqual(revert(later, inputs).due.lines, [REVERTED]);
+  assert.deepEqual(later('revert-attempt', '--inputs', inputs).lines, [REVERTED]);
+  assert.equal(headOf(w), built);
+});
+
+test('ledger: in a checkout of depth 1, a revert that qory did not push is due again', () => {
+  const w = work();
+  const cut = headOf(w);
+  const tree = git(w, 'rev-parse', `${cut}^{tree}`);
+  const tried = attempt(w, 'attempt.txt');
+  const first = resumed(w);
+  assert.equal(revert(first, runInputs(w, { commit: cut, tree })).reverted.status, 0);
+  assert.equal(first('step', 'end', 'revert', 'done').status, 0);
+  // The next run starts at the attempt again, the base of the revert row.
+  shallow(w, tried, cut);
+  const next = resumed(w);
+  const two = revert(next, runInputs(w, { commit: cut, tree }));
+  assert.equal(two.due.lines.at(-1), DUE);
+  assert.equal(two.begun.lines.at(-1), 'Run revert as pass 2: start its agent, then run step end.');
+  assert.equal(two.reverted.status, 0, two.reverted.out + two.reverted.err);
+  assert.equal(git(w, 'rev-parse', 'HEAD^'), tried);
+  assert.equal(git(w, 'rev-parse', 'HEAD^{tree}'), tree);
+  assert.equal(next('step', 'end', 'revert', 'done').status, 0);
 });
 
 test('ledger: a standard work item with no step of the fast track reverts nothing', () => {
