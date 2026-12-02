@@ -22,14 +22,16 @@ const MAX_RULES_BYTES = 64 * 1024;
 
 const FIX = 'Fix the surface rules of a module, then compose the harness with qory again.';
 
-// readRules returns { module, rows } for each folder in <home>/modules whose name is a module
-// name and that has RULES_FILE, in the order of the names, where home is the harness home of
-// plugin as pluginHome finds it. Each row is { glob, surface, pattern }, in the order of the
-// file. The home comes only from the path that started the script, never from
-// QORY_HARNESS_HOME, so that the rules are those of the harness that runs. With no home, it
-// throws a Missing whose fix is to run surfaces in a session that qory launched. A file that
-// is no regular file, has more than MAX_RULES_BYTES, is no JSON or breaks the schema is a
-// Missing: the module is at fault, not the change.
+// readRules returns { module, rows, screens } for each folder in <home>/modules whose name is a
+// module name and that has RULES_FILE, in the order of the names, where home is the harness home
+// of plugin as pluginHome finds it. Each row is { glob, surface, pattern }, in the order of the
+// file. screens lists the surfaces under screens in the file, in that order, and is empty when
+// the file has none. A surface is a screen when the screens of any module list it. The home
+// comes only from the path that started the script, never from QORY_HARNESS_HOME, so that the
+// rules are those of the harness that runs. With no home, it throws a Missing whose fix is to
+// run surfaces in a session that qory launched. A file that is no regular file, has more than
+// MAX_RULES_BYTES, is no JSON or breaks the schema is a Missing: the module is at fault, not
+// the change.
 function readRules(plugin) {
   const home = pluginHome(plugin);
   if (!home) {
@@ -75,7 +77,8 @@ function readRules(plugin) {
       throw new Missing(FIX, [`${file} breaks its schema:`, ...found[0].split('\n')]);
     }
     rules.push({ module, rows: data.rules.map((row) => ({
-      glob: row.glob, surface: row.surface, pattern: compileGlob(row.glob) })) });
+      glob: row.glob, surface: row.surface, pattern: compileGlob(row.glob) })),
+    screens: data.screens ? [...data.screens] : [] });
   }
   return rules;
 }

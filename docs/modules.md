@@ -352,7 +352,7 @@ harness home, `<home>/modules/<module>/`:
 {"rules": [
   {"glob": "**/pages/api/**", "surface": "program-interface"},
   {"glob": "**/pages/**", "surface": "browser-screens"}
-]}
+], "screens": ["browser-screens"]}
 ```
 
 `schemas/surface-rules.schema.json` of `running-a-workflow` defines the form: at least one
@@ -363,6 +363,13 @@ file sets the surface of that file. A file that the rules of two modules match r
 surface of each. A rule says only what a file reaches. A file that no rule matches is
 unknown. `checks.cjs surfaces` lists the surfaces that the files of a change reach.
 `panel` reads no surface rules: it selects the members of a group by their paths alone.
+
+The optional `screens` lists the surfaces that are screens, the parts of the product that
+people see: at least one surface name, each once. A surface is a screen when the file of any
+module lists it under `screens`, whichever module's row set the surface of a file. A file
+with no `screens` adds no screen. `surfaces` prints the same lines with or without
+`screens`. The verb `screens` of `running-a-software-workflow` reads the list, as "The check
+runners" lists.
 
 `surfaces` reads the rules only of the harness home that "The harness home of the checks"
 describes, and none from `QORY_HARNESS_HOME`. With no home, it stops with exit 3.
@@ -1182,8 +1189,9 @@ skill is in a module of the harness home, from the skills of each module beside 
 `<home>/modules/<name>/skills/`, in the order of the module names. Of two skills with one
 name, it loads the first. The file exports a function that takes the library of
 `checks.cjs`, the exports of its `lib/` files, `lockReader`, the reader of the lock of
-`verbs/lock.cjs`, and `pointCheck`, `pointRules` and `MAX_POINTS` of `types/points.cjs`,
-the check of a point of `points.json`, and returns `types`, the patterns of "Blocked:"
+`verbs/lock.cjs`, `changed` of `verbs/panel.cjs`, the reader of the paths of `--files`, and
+`pointCheck`, `pointRules` and `MAX_POINTS` of `types/points.cjs`, the check of a point of
+`points.json`, and returns `types`, the patterns of "Blocked:"
 lines as `stops`, the prefixes of its item ids as `ids`, such as `ac` of `ac-3`, `items`,
 the readers of the ids of a type that the questions check reads for the `item` of an
 `about`, `questionRules`, the rules for the questions whose `about` is an output of a type,
@@ -3060,9 +3068,11 @@ The checks:
   bytes, and a `name` of 1 to 64 characters on one line. When a module adds a reader of the
   ids of the type to `items`, the `item` has the form of that reader, and is an id that the
   output has when the reader can read the output. For a type with no such reader, the
-  `item` is 1 to 32 characters on one line. An option with a `proposal` is refused in a
-  question whose `about` is not an output with an `item`, as qory's questions format
-  requires, and, in a new question, a `proposal` that is not text of 1 to 2000 characters.
+  `item` is 1 to 32 characters on one line. An option with a `proposal` fails in a question
+  about the work item, as qory's questions format requires, and, in a new question, a
+  `proposal` that is not text of 1 to 2000 characters. With an `item`, the `proposal` is the
+  new wording of that entry; with an output and no `item`, it is the wording of a new entry
+  of that output.
   `running-a-software-workflow` adds the reader of `acceptance-criteria`: an `item` is a
   criterion id that the criteria of the name of `about` have. For `main`, a check reads the
   draft at the top of the artifact folder when it is a file and no link, as for a file given
@@ -3084,17 +3094,26 @@ The checks:
   that is not the lower-case id, such as `ac-3`. A push reads no report, so such a question
   with none of the three titles passes a push. In a push, and in a folder with no such line,
   a question about a criterion with none of those titles, such as a question of the spec,
-  has no such rule. The same skill adds the reader of `feedback`, whose items are the ids of
-  its points, and the rule for the question of a point, for an `about` of the type
-  `feedback` or `acceptance-criteria`. The rule reads a new question whose id a point of the
-  feedback has as `question`, in the draft `feedback.json` in a check, else in the newest
-  version, and any new question with an `about` of the type `feedback`. A question fails the
-  rule when it has fewer than 2 or more than 4 options, a `context` that has no words of the
-  point in double quotes, or that goes on after them in none of the forms "can mean
-  <reading> or <reading>", "cannot be built as written: <cause>" and "adds", "changes" or
-  "removes", or an `about` other than that of the point. A push of questions reads no
-  feedback, so there the rule checks only an `about` of the type `feedback`, with any words
-  in double quotes;
+  has no such rule. The same skill adds a second rule for `acceptance-criteria`, for the
+  question about a screen change that no demo criterion covers. It reads a question with an
+  option titled `Keep the screen as it is`, or `Add AC-N: ` and more words. Such a question
+  fails with other than 2 options, with other than one option of each title, with an Add
+  title whose words after the id do not start with `Demo: `, in quotes or not, with an Add
+  option whose `proposal` is empty or has no second part after a blank line, with a
+  `proposal` on the Keep option, with a `context` that has no paragraph starting `**Why:**`
+  or none starting `**Checked:**`, and with an `about.item`, since the Add option adds a
+  criterion. The first part of the `proposal` is the text of the new criterion, and the
+  second part has the steps of its demo. The same skill adds the reader of `feedback`, whose
+  items are the ids of its points, and the rule for the question of a point, for an `about`
+  of the type `feedback` or `acceptance-criteria`. The rule reads a new question whose id a
+  point of the feedback has as `question`, in the draft `feedback.json` in a check, else in
+  the newest version, and any new question with an `about` of the type `feedback`. A
+  question fails the rule when it has fewer than 2 or more than 4 options, a `context` that
+  has no words of the point in double quotes, or that goes on after them in none of the
+  forms "can mean <reading> or <reading>", "cannot be built as written: <cause>" and "adds",
+  "changes" or "removes", or an `about` other than that of the point. A push of questions
+  reads no feedback, so there the rule checks only an `about` of the type `feedback`, with
+  any words in double quotes;
 - each entry of the questions, the review comments, the replies and the sources is a JSON
   object;
 - the proposal's `## Track`: the line "Standard track." alone, or the line "Fast track:
@@ -3452,6 +3471,11 @@ find:
   pairs them; a new answer in which the member picked `Change AC-N` or `Withdraw AC-N` with
   no `criterion-change` of the criterion of its question, or `Make it met another way` with
   no `fix`, or with a `criterion-change` of that criterion whose `quote` is not in the note
+  beside the option; a new answer to the question about a screen change in which the member
+  picked `Add AC-N` with no `criterion-change` of `acceptance-criteria` with no item, or
+  with a second such point or a `criterion-change` of `demo-scenarios` with no item, which
+  adds a scenario, or picked `Keep the screen as it is` with no `fix`, or with a
+  `criterion-change` of `acceptance-criteria` with no item whose `quote` is not in the note
   beside the option; a question of two points, or one that the newest questions have; in a
   check with a draft `questions.json`, a point whose question it lacks, and a new question
   of a point that breaks the rule for the question of a point, whatever its `about`; a
@@ -4188,10 +4212,12 @@ meet by the option that the member picked, on the criterion of the question: `Ch
 as a `criterion-change`, whose group's `wording` the writer writes,
 `Make it met another way` as a `fix`, and `Withdraw AC-N` as a `criterion-change` that
 removes the criterion, with the question of a removed criterion when a built part is not
-mentioned. After it, `feedback open` prints a line `Question of <id>: <question>` with the
-question whose answer has the text and the time of the note, and a line
-`Note of <id>: <note>` with the note that the member wrote beside the option, which the note
-of the work item lacks. A point may quote the text of its source or that note.
+mentioned. It sorts an answer to the question about a screen change the same way: `Add AC-N`
+as a `criterion-change` of `acceptance-criteria` with no item, which adds the criterion, and
+`Keep the screen as it is` as a `fix`. After it, `feedback open` prints a line `Question of
+<id>: <question>` with the question whose answer has the text and the time of the note, and
+a line `Note of <id>: <note>` with the note that the member wrote beside the option, which
+the note of the work item lacks. A point may quote the text of its source or that note.
 
 `workflow-plan-the-build`, process entry `plan-the-build`, writes the build plan of one
 ticket. The session pulls, runs `checks.cjs resume`, and starts the ledger step `plan`. It
@@ -4909,7 +4935,9 @@ code in a Build workflow. `running-a-software-workflow/workflow-checks.cjs` adds
 checks script, each in a file of `verbs/`. Each reads its commands and its write scope from
 the newest version of `build-plan` that the session pulled, never from a draft. Each prints
 each finding with its fix on line 1, at most 100 characters, and the reason on lines
-indented by two spaces, then one line of what it did. Exit status: 0 passed, 1 red or found
+indented by two spaces, then one line of what it did. `screens` differs in both: with
+`--plan` it reads the draft, and each of its lines on a screen file is the text of a
+`Blocked:` line, with no fix. Exit status: 0 passed, 1 red or found
 something, 2 wrong arguments, 3 missing input, and for `probe`, 4 no proof. The full suite
 runs after the session, started by qory; a red or missing result reaches the next session as
 a finding.
@@ -5718,7 +5746,11 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   a group of `acceptance-criteria` whose source is an answer in which the member picked the
   option to change the criterion of the question, the first option with a `proposal`: the
   text after "Change AC-4: ", with the item of the question's `about` in upper case, in the
-  note beside the option, up to a blank line, else the `proposal`. While a source has a group of
+  note beside the option, up to a blank line, else the `proposal`. For a question about an
+  output with no item, such as the question about a screen change, the label is the id of
+  the title of the picked option, as "Add AC-5: ", and the `proposal` is read up to its
+  first blank line; such a group also has `adds`, that id in lower case, such as `ac-5`.
+  While a source has a group of
   `acceptance-criteria` with no `waiting`, its group of `demo-scenarios` is left out, so
   that the group after the criteria version has both kinds of points. A criterion change has
   ended when a version of its output that counts, from a run, has the id of its source as
@@ -5743,13 +5775,48 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   group of an answer changes only the criterion that its question's `about` has as `item`: a
   point of it on another criterion keeps that criterion as it is, with the finding "Remove
   the change of ac-4." for a change. With an `about` that has no item, the group changes no
-  criterion, as the check of `feedback` requires. An answer that pairs with no question is
-  not compared. It exits with 1 for each finding, as "Restore ac-3 in
-  acceptance-criteria.json." or "Change ac-2 in acceptance-criteria.json, or add --same
-  p2.", and with 0 and the line "Checked nothing" when the output has no version. For a
-  draft over 256 KB, it exits with 1 and the finding "Cut acceptance-criteria.json to at
+  criterion, as the check of `feedback` requires. A group with `adds` needs that id free in
+  the newest version: else it exits with 1 and "Push nothing for <id>: acceptance-criteria
+  version <N> has ac-5, the id it adds." with the line "A new criterion needs a free id, so
+  a member answers again."; and the first criterion that the draft adds has that id, else
+  the finding is "Give the new criterion the id ac-5 in acceptance-criteria.json." An answer
+  that pairs with no question is not compared. It exits with 1 for each finding, as "Restore
+  ac-3 in acceptance-criteria.json." or "Change ac-2 in acceptance-criteria.json, or add
+  --same p2.", and with 0 and the line "Checked nothing" when the output has no version. For
+  a draft over 256 KB, it exits with 1 and the finding "Cut acceptance-criteria.json to at
   most 256 KB." before it reads the draft, with the last line "No part of
   acceptance-criteria.json was checked."
+- `screens --inputs <path> --files <file> | --plan`: lists the screen files that no demo
+  criterion covers. A screen file is a path that the surface rules map to a surface that a
+  module lists under `screens`, as "Surface rules" lists. `--inputs` is the run's
+  `inputs.json`, read as for `scope`.
+  - With `--files`, for a step, the paths are those of the file, read as for `panel`. The
+    build plan is the newest pulled version, read as for `scope`. A screen file is covered
+    when a file cell of the Files of a deliverable is its path, or when a folder cell, which
+    ends in `/`, contains it and a live criterion checked by `Demo: <title>` exists. A file
+    cell covers no file beside it: with `app/a/page.tsx` in the Files, a changed
+    `app/a/new.tsx` is not covered.
+  - With `--plan`, for plan-the-build, the paths are the file cells of the Files of the
+    draft `build-plan.md` at the top of the artifact folder, never of a pulled version. Each
+    screen file needs a live `Demo:` criterion. A folder cell maps to no surface, so the
+    check of a step covers the files below it. `--plan` takes no `--files`.
+
+  The criteria are the version that the check of `build-plan` reads, in the artifact folder
+  of the session, and a finding on them has the words of that check. When every screen file
+  is covered, it exits 0 with a line such as "Passed: 1 screen file of 3 changed files, each
+  covered by build plan version 2." Else it exits 1 and prints "needs a demo criterion for a
+  screen change: <path>" for each screen file that is not covered, with the whole path less
+  any control, refused or hidden character, at most 20 such lines, then "<n> more screen
+  files with no demo criterion." for the rest, then "Checked <n> screen files against build
+  plan version 2: <n> with no demo criterion." With no file of surface rules, or no module
+  that lists `screens`, it exits 0 with "Check the review for screen changes: no module has
+  rules that find screens." When no rule matches any path, it exits 0 with "Check the review
+  for screen changes: no screen rule matches 4 changed files." A path that no rule matches
+  never makes it exit 1. It exits 3 when `--inputs`, `--files`, the draft, the build plan or
+  the criteria cannot be read, when a Files cell is not a list of paths, when the table of
+  `## Deliverables` of the draft has no row, and when the session has no harness home, and
+  2 on wrong arguments. It writes no file. No skill of the
+  harness has a step that runs it.
 - `matrix --version <N>`: writes the draft `verification.json` of Verify, and
   `.reports/matrix-record.json`, to the artifact folder, so that no agent types a state. It
   exits 3 when `QORY_RUN_ID` is not set, because nothing can be pulled, and when the
