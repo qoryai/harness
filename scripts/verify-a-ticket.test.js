@@ -676,7 +676,11 @@ test('matrix: a failed locked check or a failed demo is not met, and the draft p
         { step: 2, verdict: 'failed', finding: 'The app did not start.\u200b ' }] },
     // No criterion rests on scenario-9: its failure is in failed_scenarios all the same.
     'scenario-9': { title: 'Print the reply', verdict: 'failed', class: 'product',
-      steps: [{ step: 1, verdict: 'failed', finding: 'The page is empty.' }] } } });
+      steps: [{ step: 1, verdict: 'failed', finding: 'The page is empty.' }] },
+    // Failed evidence of another commit shows nothing of the verified commit: it is left out.
+    // Catches: failed_scenarios with the failures of every commit.
+    'scenario-8': { title: 'Save the reply', verdict: 'failed', class: 'product',
+      commit: OTHER, steps: [{ step: 1, verdict: 'failed', finding: 'No button.' }] } } });
   assert.equal(matrix(wk).status, 0);
   const doc = verification(wk);
   // Each scenario whose newest evidence on the commit did not pass, with the cause of its row.
