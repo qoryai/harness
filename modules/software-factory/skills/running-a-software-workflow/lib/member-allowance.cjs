@@ -99,10 +99,11 @@ module.exports = (lib) => {
     return MAX_DELIVERABLES;
   }
 
-  // fromShow returns notes[] of `<qory> work-item show`, or { why }.
-  function fromShow() {
+  // fromShow returns notes[] of `<qory> work-item show`, or { why }. context.spawn, when set,
+  // replaces spawnSync.
+  function fromShow(context) {
     const qory = qoryPath();
-    const show = childProcess.spawnSync(qory, ['work-item', 'show'],
+    const show = (context.spawn || childProcess.spawnSync)(qory, ['work-item', 'show'],
       { env: process.env, encoding: 'utf8', timeout: 20000, maxBuffer: NOTES_BYTES });
     if (show.error) return { why: `${qory} work-item show could not run: ${show.error.message}` };
     if (show.signal) return { why: `${qory} work-item show stopped with ${show.signal}` };
@@ -141,7 +142,7 @@ module.exports = (lib) => {
   function workItemNotes(context) {
     if (context.mode === 'push') return fromFile(context.workingFolder);
     if (context.offline) return { why: 'end --offline reads no notes' };
-    return fromShow();
+    return fromShow(context);
   }
 
   // memberLimit returns { limit, why } for a check of context: the number of deliverables

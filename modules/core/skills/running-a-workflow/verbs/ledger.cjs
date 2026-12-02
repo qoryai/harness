@@ -48,6 +48,7 @@ const {
   quote, short, withLock, workItemShow, writeJson,
 } = require('../lib/base.cjs');
 const { Context } = require('../lib/context.cjs');
+const { runId } = require('../lib/run-id.cjs');
 
 // The limits of the rows that the frame keeps.
 const MAX_ROWS = 100;
@@ -81,8 +82,9 @@ const FULL = `Start no new step: the ledger has ${MAX_ROWS} rows, its limit. End
 
 // The mark of a session, which resume writes and the other verbs read. Only the frame reads it,
 // and no push sends it. It stays in the artifact folder after the session, so it contains the
-// id of its session: the run id of qory, QORY_RUN_ID, which every session of a run shares, and
-// the number of the session in the run, QORY_SESSION, 1 for the first.
+// id of its session: the run id of qory, qory.run_id of inputs.json in the harness home, which
+// every session of a run shares, and the number of the session in the run, QORY_SESSION, 1 for
+// the first.
 const MARK = path.join('.reports', 'ledger.json');
 
 const crash = (verb) => `Send this error to the harness maintainers.\nchecks.cjs ${verb} ` +
@@ -213,15 +215,16 @@ function writeText(file, text, verb) {
   }
 }
 
-// sessionOf returns the id of the session, { run, session }: the run id and the number of the
+// sessionOf returns the id of the session, { run, session }: the run id, as runId of
+// lib/run-id.cjs reads it from the harness home, never from QORY_RUN_ID, and the number of the
 // session, from 1 to 999999, that qory sets. It exits 3 without a run id. A run of a qory that
 // sets no QORY_SESSION has one session, so an unset or empty number counts as 1.
 function sessionOf(io) {
   const env = io.env || {};
-  const run = env.QORY_RUN_ID;
-  if (typeof run !== 'string' || !run) {
-    throw new Missing('Run step and resume in a run of qory.\nQORY_RUN_ID is not set, so the ' +
-      'ledger cannot tell one session from the next.');
+  const run = runId(io, 'step and resume');
+  if (run === null) {
+    throw new Missing('Run step and resume in a run of qory.\nThe session is in no run that ' +
+      'qory started, so the ledger cannot tell one session from the next.');
   }
   const number = env.QORY_SESSION === undefined || env.QORY_SESSION === '' ? '1'
     : env.QORY_SESSION;
@@ -263,10 +266,11 @@ function writeMark(root, mark, verb) {
 
 // qory runs `<qory> artifact <action> <type> [<file>]`, or throws the line to run: for a
 // push, resume and the verb again, because the push may have stored the version.
+// io.spawn, when a caller sets it, replaces spawnSync.
 function qory(io, ledger, action, verb, file) {
   const program = io.qory || qoryPath();
   const args = ['artifact', action, ledger.type, ...(file ? [file] : [])];
-  const ran = childProcess.spawnSync(program, args,
+  const ran = (io.spawn || childProcess.spawnSync)(program, args,
     { env: io.env, encoding: 'utf8', timeout: 100000 });
   // The name of the program, not its path, so that the line keeps room for the error.
   const command = `${path.basename(program)} artifact ${action} ${ledger.type}`;

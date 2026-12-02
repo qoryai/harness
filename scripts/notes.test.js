@@ -20,6 +20,7 @@ const { main } = require(CHECKS);
 const { lines: markdownLines } = require(path.join(SKILLS, 'running-a-workflow', 'lib',
   'markdown.cjs'));
 const { watch } = require('./first-line.js');
+const composed = require('./composed-home.js');
 
 const HOME = path.join(__dirname, 'testdata', 'notes', 'home');
 const DEVELOPER = 'software-developer';
@@ -92,8 +93,9 @@ function inHome(home, plugin) {
 // an artifact folder with .reports and a working folder that has files.txt with files, one
 // path per line, and returns the deps of a call, whose plugin folder is in the home. edit,
 // when given, receives the folder of the home copy before the call. env adds to the
-// environment.
-function setup({ files = ['src/app.py'], edit = () => {}, env = {} } = {}) {
+// environment. With run, the home has an inputs.json whose qory.run_id is run, so the calls
+// are in that run; without, the home has no inputs.json, as outside a run.
+function setup({ files = ['src/app.py'], edit = () => {}, env = {}, run } = {}) {
   const root = path.join(tmp, `run-${++runs}`);
   const home = path.join(root, 'home');
   const work = path.join(root, 'work');
@@ -107,7 +109,8 @@ function setup({ files = ['src/app.py'], edit = () => {}, env = {} } = {}) {
   edit(home);
   const base = { ...process.env, QORY_HARNESS_HOME: DECOY, ...env };
   if (!Object.hasOwn(env, 'QORY_RUN_ID')) delete base.QORY_RUN_ID;
-  return { home, work, artifacts, deps: { cwd: work, artifacts: [artifacts],
+  if (run) composed.runHome(home, { run_id: run });
+  return { root, home, work, artifacts, deps: { cwd: work, artifacts: [artifacts],
     plugin: inHome(home, PLUGIN), env: base } };
 }
 
@@ -124,8 +127,19 @@ function call(deps, argv) {
 
 const notes = (run, agent = DEVELOPER) => call(run.deps, ['notes', agent, '--files', 'files.txt']);
 
-// withRun returns the deps of run with QORY_RUN_ID set to id.
-const withRun = (run, id) => ({ ...run.deps, env: { ...run.deps.env, QORY_RUN_ID: id } });
+// pluginIn returns a plugin folder in a copy of the home of run whose inputs.json has the
+// qory.run_id id, so the calls from it are in that run, with the role notes of the home.
+function pluginIn(run, id) {
+  const home = path.join(run.root, `harness-${id}`);
+  if (!fs.existsSync(home)) {
+    fs.cpSync(run.home, home, { recursive: true });
+    composed.runHome(home, { run_id: id });
+  }
+  return inHome(home, PLUGIN);
+}
+
+// withRun returns the deps of run from a plugin folder in a harness home of the run id.
+const withRun = (run, id) => ({ ...run.deps, plugin: pluginIn(run, id) });
 
 // record returns the starts of agent in the run key of the parsed .reports/note-starts.json of
 // the artifact folder of run, and with no agent the whole file.
@@ -549,11 +563,11 @@ test('notes --tree --inputs: a run with no target reads nothing in the working f
     'starts with no files.']);
   assert.deepEqual(record(run, DEVELOPER), [{ notes: [], left_out: [], file: null,
     sha256: null }]);
-  // With no target, the call reads no harness home and no roles.json either.
+  // With no target, the call reads no roles.json, but the run of its record needs the harness
+  // home: from no home it exits 3 with the fix of the walk.
   const homeless = tree(run, 'unlisted-agent', { ...run.deps, plugin: SOFTWARE });
-  assert.equal(homeless.status, 0, homeless.out);
-  assert.deepEqual(homeless.lines, ['No role note: the run has no target, so unlisted-agent ' +
-    'starts with no files.']);
+  assert.equal(homeless.status, 3, homeless.out);
+  assert.equal(homeless.lines[0], NO_HOME);
   // With a target, the call needs the harness home.
   const target = treeSetup({ tracked: ['src/app.ts'] });
   const outside = tree(target, DEVELOPER, { ...target.deps, plugin: SOFTWARE });
@@ -825,7 +839,7 @@ test('report: a start with no role note, and an agent with no recorded start, ne
 test('report: a start with no --files gets no role note, and its report needs no list', () => {
   const run = setup({ files: ['src/app.py'] });
   assert.equal(notes(run).status, 0);
-  const bare = call({ ...run.deps, plugin: PLUGIN }, ['notes', DEVELOPER]);
+  const bare = call(run.deps, ['notes', DEVELOPER]);
   assert.equal(bare.status, 0, bare.out);
   assert.equal(bare.lines.at(-1), `No role note: ${DEVELOPER} starts with no files.`);
   assert.equal(record(run, DEVELOPER).length, 2);
@@ -872,6 +886,48 @@ test('report: a start with no --files cannot take the list of an earlier start a
   const changed = report(third, ['python-naming', 'python-tests', 'python-imports']);
   assert.equal(changed.status, 1, changed.out);
   assert.equal(changed.lines[0], `Run checks.cjs notes ${DEVELOPER} again, and start the agent again.`);
+});
+
+test('notes and report take the run from inputs.json of the harness home', () => {
+  // A decoy QORY_RUN_ID counts for nothing: the run is qory.run_id of the harness home.
+  const decoy = { QORY_RUN_ID: 'run_decoy' };
+  const inRun = setup({ files: ['src/app.py'], env: decoy, run: 'run_home' });
+  assert.equal(notes(inRun).status, 0);
+  assert.equal(report(inRun, null).status, 1);
+  assert.deepEqual(Object.keys(record(inRun).runs), ['run_home']);
+  // A harness home with no inputs.json is outside a run: the key is local.
+  const outside = setup({ files: ['src/app.py'], env: decoy });
+  assert.equal(notes(outside).status, 0);
+  assert.equal(report(outside, null).status, 1);
+  assert.deepEqual(Object.keys(record(outside).runs), ['local']);
+  for (const verb of ['notes', 'report']) {
+    const start = (run) => (verb === 'notes' ? notes(run) : report(run, null));
+    // A plugin folder in no harness home exits 3 with the fix of the walk.
+    const homeless = setup({ files: ['src/app.py'], env: decoy });
+    homeless.deps.plugin = PLUGIN;
+    const walk = start(homeless);
+    assert.equal(walk.status, 3, walk.out);
+    assert.deepEqual(walk.lines.slice(0, 1), [`Run ${verb} in a session that qory launched: ` +
+      'this checks.cjs is in no harness home.']);
+    // An inputs.json without qory.run_id exits 3, as one that is a link does.
+    const unset = setup({ files: ['src/app.py'], env: decoy });
+    unset.deps.plugin = composed.pluginAt(composed.decoy(path.join(unset.root, 'harness-unset'),
+      { run_id: undefined }), PLUGIN);
+    const fault = start(unset);
+    assert.equal(fault.status, 3, fault.out);
+    assert.deepEqual(fault.lines.slice(0, 2), ['Restore $QORY_HARNESS_HOME/inputs.json as qory ' +
+      `wrote it, then ${verb} again.`, '  inputs.json has no member qory.run_id, which qory ' +
+      'writes, so the start of the run is unknown.']);
+    const linked = setup({ files: ['src/app.py'], env: decoy });
+    const home = path.join(linked.root, 'harness-linked');
+    composed.compose(home);
+    fs.symlinkSync(path.join(composed.runHome(path.join(linked.root, 'real'), {}), '..', '..',
+      'inputs.json'), path.join(home, 'inputs.json'));
+    linked.deps.plugin = composed.pluginAt(home, PLUGIN);
+    const link = start(linked);
+    assert.equal(link.status, 3, link.out);
+    assert.equal(link.lines[1], '  inputs.json is a link, so the start of the run is unknown.');
+  }
 });
 
 test('report: a record is kept per run, so a run never meets the start of another', () => {
@@ -1028,7 +1084,7 @@ function offline(run, id) {
 }
 
 test('end --offline checks the report of a start with role notes as report does', () => {
-  const run = setup({ files: ['src/app.py'], env: { QORY_RUN_ID: 'run_x' } });
+  const run = setup({ files: ['src/app.py'], run: 'run_x' });
   assert.equal(notes(run).status, 0);
   const names = ['python-naming', 'python-tests', 'python-imports'];
   const inSession = report(run, null);
@@ -1051,7 +1107,7 @@ test('end --offline checks the report of a start with role notes as report does'
 });
 
 test('end --offline counts each start since the last passed report, as report does', () => {
-  const run = setup({ files: ['src/app.py'], env: { QORY_RUN_ID: 'run_z' } });
+  const run = setup({ files: ['src/app.py'], run: 'run_z' });
   assert.equal(notes(run).status, 0);
   assert.equal(call(run.deps, ['notes', DEVELOPER]).status, 0);
   assert.equal(report(run, null).status, 1);

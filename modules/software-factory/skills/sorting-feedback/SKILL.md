@@ -101,7 +101,7 @@ lists.
 ## A pick on a screen change
 
 Build asks a question about a screen change that the acceptance criteria plan no demo for,
-with the options "Add AC-N" and "Keep the screen as it is". Its `about` has no `item`. An
+with the options "Add AC-N" and "Undo the screen change". Its `about` has no `item`. An
 answer whose text is the title of one of them gets one point of the sort of that option:
 
 - "Add AC-N": a `criterion-change` with the `output` `acceptance-criteria` and no `item`,
@@ -109,7 +109,7 @@ answer whose text is the title of one of them gets one point of the sort of that
   member approved from the question: the part of the proposal before its first blank line.
   Write no point that adds a scenario, a point on `demo-scenarios` with no `item`: the run
   adds the scenario of the new `Demo:` criterion after the version of the criteria.
-- "Keep the screen as it is": a `fix` that undoes the change of the screen. Its `quote` is
+- "Undo the screen change": a `fix` that undoes the change of the screen. Its `quote` is
   the title. Ask no question for it.
 
 Sort any other thing that the member asks for in the note beside the option as "The sort"
@@ -188,7 +188,7 @@ Quote a criterion by its first sentence in double quotes, with no id.
 
 Give no option the title "Change AC-N", "Withdraw AC-N" or "Make it met another way": those
 are the options of the question of Build about a criterion that it cannot meet. Give none
-the title "Add AC-N" or "Keep the screen as it is" either: those are the options of the
+the title "Add AC-N" or "Undo the screen change" either: those are the options of the
 question of Build about a screen change.
 
 ## The fast track

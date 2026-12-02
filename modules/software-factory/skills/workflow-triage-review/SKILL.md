@@ -132,25 +132,38 @@ ${qory:agents/scenario-reviewer} for `demo-scenarios`. `<file>` is
 
 1. Skip a group with `waiting`: `feedback open` in step 10 prints a line "Waiting for an
    answer:" for each of its questions, so they end the run.
-2. Start `<writer>` with the input file's path, the artifact folder, the line "Working
+2. When the group has `adds`, run `<skill folder>/checks.cjs feedback amended <output>
+   --decision <decision>` before the writer starts: for the id that the answer adds, the
+   check reads no draft. With 1 and a first line that starts with `Push version <N> again
+   with --decision <decision>`, the newest criteria already have the id of the criterion
+   that the answer adds, and no start of the writer can change that. Start no writer, and
+   run `<qory> artifact push acceptance-criteria
+   <folder>/acceptance-criteria/main/v<N>/acceptance-criteria.json --decision <decision>`,
+   with the `<N>` of that line: the version, unchanged, links the answer and ends its group,
+   so the next round reads only a newer answer of the member. "Push only what changed" does
+   not apply to this push. Then end as "Points" of `running-a-workflow` lists, with each
+   `answer` point of this section and one `run_again` point. Its text is "The new criterion
+   that the answer adds has an id that the acceptance criteria already use, so the run added
+   no criterion." With any other exit or first line, go on: step 4 checks the draft.
+3. Start `<writer>` with the input file's path, the artifact folder, the line "Working
    folder: read", the run's number, the line "A change from a person's feedback:" and the
    group's JSON line after it, unchanged, and no other source or note. It changes the copy
    of the newest version, as its skill lists in "A change from a person's feedback", and
    lists under "Already so:" each point that the newest version already meets.
-3. Run `<skill folder>/checks.cjs feedback amended <output> --decision <decision>`, with
+4. Run `<skill folder>/checks.cjs feedback amended <output> --decision <decision>`, with
    `--same <id>` for each point on the writer's list "Already so:". With 1, start the
    writer again with each finding quoted, then run `feedback amended` again. Start the
    writer at most twice for these findings. When it still exits with 1, do "A change that
    the run could not write". With 2 or 3, end as "Failures" lists for the checks script.
-4. Run `check <output>` as "Check before each review" lists, and count the start of
+5. Run `check <output>` as "Check before each review" lists, and count the start of
    `<reviewer>` as "Count the starts" lists, with `triage-review-<n>-<reviewer>-<decision>`
    as `<name>`. Start `<reviewer>` with the input file's path, the artifact folder, the run's
    number, the line "A change from a person's feedback:" and the group's JSON line after
    it, the writer's list "Already so:" and the lines of the check. With a finding, start the
-   writer with each finding quoted, then do step 3 and this step again. When `starts`
+   writer with each finding quoted, then do step 4 and this step again. When `starts`
    exits with 1, or a finding stays after the third start, do "A change that the run could
    not write".
-5. Push once with the link: `<qory> artifact push <output> <folder>/<file> --decision
+6. Push once with the link: `<qory> artifact push <output> <folder>/<file> --decision
    <decision>`, also when the file has the same bytes as the newest version. "Push only
    what changed" does not apply to this push, because the link ends the points. Then take
    the next group.

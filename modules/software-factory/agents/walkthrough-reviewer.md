@@ -60,10 +60,10 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/run-artifacts}, only when you lack Read, Grep or Glob, or have a shell: the
   read forms.
 
-You get the paths of the input file and the artifact folder, and the checks the run passes
-you, as `reviewing-drafts` lists. Read `qory.review_session` in the input file: `commit` is the
-verified commit, `diff` is the path of the file with the diff of the change, and the working
-folder is the read-only copy of the change at `commit`.
+You get the paths of the input file and the artifact folder, the path of the file with the
+diff of the change, and the checks the run passes you, as `reviewing-drafts` lists. The
+verified commit is `target_version` of the draft `verification.json` at the top of the
+artifact folder, and the working folder is the checkout of the change at that commit.
 
 The draft is `walkthrough.md` at the top of the artifact folder. Read the list of the changed
 files at `.reports/changed-files.json` in the artifact folder, the draft `verification.json`
@@ -74,8 +74,9 @@ call stays refused: do not retry it. Read through no link.
 ## Stop conditions
 
 - If a skill you need cannot be loaded, report `blocked` with its name and no findings.
-- If the input file, `qory.review_session`, the diff, the list of the changed files or the
-  draft cannot be read, report `blocked` with the path. Do not guess what it contains.
+- If the draft `verification.json`, the diff, the list of the changed files or the draft
+  of the walkthrough cannot be read, or the prompt has no path of the diff, report `blocked`
+  with the path. Do not guess what it contains.
 - If you cannot read a file that a line cites, go on, and list it under "What you read".
 - If a finding needs a person's decision, report it as a finding. Do not settle it.
 

@@ -1,7 +1,8 @@
 // built --inputs <inputs>: in a review session of Build, whether the last implement-changes
 // session of the run built nothing, so that the session starts no reviewer. It reads the rows
 // of .reports/build-ledger.json of the artifact folder, which resume writes: each row of the
-// workflow implement-changes whose run is QORY_RUN_ID, of the highest session of those rows
+// workflow implement-changes whose run is qory.run_id of the harness home, as the ledger
+// writes it and whatever QORY_RUN_ID is, of the highest session of those rows
 // below QORY_SESSION, the session of the review. qory numbers the sessions of a run from 1 up,
 // so a row of this session or a later one is forged, and counts for none. A row with no run or
 // no session, from a ledger before those members, counts for none, so the reviewers start. A
@@ -55,21 +56,24 @@ module.exports = (lib) => {
   } = lib;
   const starts = require('../lib/start.cjs')(lib);
 
-  // runOf returns { run, session }: QORY_RUN_ID and the number of QORY_SESSION, 0 for a value
-  // that is no whole number from 1 to 999999, so that no row is below it and the reviewers
-  // start. It throws when one is not set: without the number of the session, two sessions of
-  // one run count as one.
-  function runOf(env) {
-    if (!env.QORY_RUN_ID) {
-      throw new Missing('Run built in a run of qory.', ['QORY_RUN_ID is not set, so built ' +
-        'cannot select the rows of this run.']);
+  // runOf returns { run, session }: the run id of the harness home of io (runId), which the
+  // rows of the ledger have, and the number of QORY_SESSION, 0 for a value that is no whole
+  // number from 1 to 999999, so that no row is below it and the reviewers start. It throws
+  // when one is not set: without the number of the session, two sessions of one run count as
+  // one.
+  function runOf(io) {
+    const env = io.env || {};
+    const run = starts.runId(io, 'built');
+    if (!run) {
+      throw new Missing('Run built in a run of qory.', ['The session is in no run that qory ' +
+        'started, so built cannot select the rows of this run.']);
     }
     if (!env.QORY_SESSION) {
       throw new Missing('Run built in a session of qory.', ['QORY_SESSION is not set, so ' +
         'built cannot select the rows of this session.']);
     }
     const number = /^[1-9][0-9]{0,5}$/.test(env.QORY_SESSION) ? Number(env.QORY_SESSION) : 0;
-    return { run: env.QORY_RUN_ID, session: number };
+    return { run, session: number };
   }
 
   // commitOf returns qory.review_session.commit of the inputs, the commit of the review.
@@ -237,7 +241,7 @@ module.exports = (lib) => {
   }
 
   function run(io, inputs) {
-    const current = runOf(io.env || {});
+    const current = runOf(io);
     const commit = commitOf(io, inputs);
     const root = artifactFolder(io);
     const rows = lastSession(rowsOf(root), current.run, current.session);

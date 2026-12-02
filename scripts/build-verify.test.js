@@ -120,6 +120,13 @@ const LOCK_DOC = {
   checks: [{ criterion: 'ac-4', path: 'tests/corrected-reply.test.ts', sha256: H,
     command: 'npm test -- tests/corrected-reply.test.ts', failed_with: 1,
     criterion_sha256: AC4_HASH }],
+  step_manifest: {
+    steps: [{ id: 'ac-4-1', command: 'npm test -- tests/corrected-reply.test.ts',
+      result_file: 'reports/junit.xml', minutes: 5,
+      read_only: [{ path: 'tests/corrected-reply.test.ts' }] }],
+    put_back: { base: [{ commit: C2 }], folders: [{ path: 'tests' }], keep: [],
+      steps: ['ac-4-1'] },
+  },
 };
 
 const ledgerRow = (id, pass, extra = {}) => ({
@@ -180,6 +187,7 @@ const VERIFICATION = {
   ],
   not_verified: [{ criterion: 'ac-3', reason: 'The run could not record the demo video of ' +
     '"Read the closed day": the app\'s setup failed.' }],
+  failed_scenarios: [],
   model_families: ['claude', 'deepseek'],
 };
 
@@ -258,8 +266,14 @@ const MORE_SAMPLES = {
         }) },
       { why: 'a version that is no commit fits the grammar of any target',
         doc: verified((doc) => { doc.target_version = 'release/2026.11'; }) },
+      { why: 'a failed scenario with its cause', doc: verified((doc) => {
+        doc.failed_scenarios = [{ scenario: 'scenario-2', cause: 'The demo failed in step 2.' }];
+      }) },
     ],
     invalid: [
+      { why: 'no failed_scenarios', doc: verified((doc) => { delete doc.failed_scenarios; }) },
+      { why: 'a failed scenario with no cause',
+        doc: verified((doc) => { doc.failed_scenarios = [{ scenario: 'scenario-2' }]; }) },
       { why: 'a state other than met and not_met',
         doc: verified((doc) => { doc.matrix[0].state = 'needs a person'; }) },
       { why: 'a model family twice', doc: verified((doc) => doc.model_families.push('claude')) },
@@ -755,6 +769,57 @@ test('each JSON Schema of schemas/ is the json_schema of its type in process.yam
   }
 });
 
+// manifestDefs returns the definitions that the lock schema has for the step manifest of
+// manifest, the agreed schema: its root as step_manifest, and each of its definitions with
+// manifest_ before its name and in its references, so that no reference of the manifest
+// reaches a definition of the lock.
+function manifestDefs(manifest) {
+  const rename = (node) => {
+    if (Array.isArray(node)) return node.map(rename);
+    if (node === null || typeof node !== 'object') return node;
+    return Object.fromEntries(Object.entries(node).map(([key, value]) => [key,
+      key === '$ref' ? value.replace(/^#\/\$defs\//, '#/$defs/manifest_') : rename(value)]));
+  };
+  const { $schema, $defs, ...root } = manifest;
+  return { step_manifest: rename(root), ...Object.fromEntries(Object.entries($defs)
+    .map(([name, value]) => [`manifest_${name}`, rename(value)])) };
+}
+
+test('the lock schema requires the step manifest, with the definitions of the agreed ' +
+  'schema', () => {
+  // Catches: a lock schema whose step manifest drifts from the agreed file, or whose
+  // references of the manifest reach a definition of the lock, such as its path.
+  const manifest = JSON.parse(fs.readFileSync(path.join(SKILL, 'schemas',
+    'step-manifest.schema.json'), 'utf8'));
+  const lock = JSON.parse(fs.readFileSync(path.join(SKILL, 'schemas',
+    'acceptance-lock.schema.json'), 'utf8'));
+  // The lock requires the manifest after its other members, so that a fault of the draft that
+  // keeps lock from writing the manifest, such as a bad commit, is the first finding.
+  assert.deepEqual(lock.allOf, [{ required: ['step_manifest'] }]);
+  assert.ok(!lock.required.includes('step_manifest'));
+  assert.deepEqual(lock.properties.step_manifest, { $ref: '#/$defs/step_manifest' });
+  const derived = manifestDefs(manifest);
+  for (const [name, value] of Object.entries(derived)) {
+    assert.deepEqual(lock.$defs[name], value, name);
+  }
+  assert.deepEqual(Object.keys(lock.$defs).filter((name) => /manifest/.test(name)).sort(),
+    Object.keys(derived).sort());
+  // The two schemas give one result on each sample of the step manifest.
+  const alone = schema.load('step-manifest');
+  const embedded = schema.load('acceptance-lock');
+  const doc = clone(LOCK_DOC.step_manifest);
+  for (const change of [() => {}, (one) => { one.put_back.folders[0].path = '.'; },
+    (one) => { one.put_back.folders[0].path = './tests'; },
+    (one) => { one.steps[0].result_file = 'reports/a\u0001.xml'; },
+    (one) => { one.steps[0].id = 'AC-4'; }]) {
+    const sample = clone(doc);
+    change(sample);
+    assert.equal(core.errors(alone, sample, 'x.json').length === 0,
+      core.errors(embedded, sample, 'x.json', 'step_manifest').length === 0,
+      JSON.stringify(sample));
+  }
+});
+
 test('both copies of the build-ledger schema take a reply of a fix, and reject a bad one', () => {
   const entry = artifactEntries().find((one) => one.name === 'build-ledger');
   const copies = [schema.load('build-ledger'),
@@ -794,7 +859,7 @@ function stagesOf(yaml) {
 // verify-a-ticket has the condition. Its required output has the same condition, so the stage
 // fails no check and waits at its gate for a member. The spec and the criteria, which Shape
 // did not make, have it too, so the stage does not wait for them.
-test('Verify runs its two workflows in one run, on outputs of the stages before it', () => {
+test('Verify runs its three workflows in one run, on outputs of the stages before it', () => {
   const { Explore, Shape, Build, Verify } = stagesOf(fs.readFileSync(PROCESS, 'utf8'));
   const text = [
     'Agents record each demo scenario as a demo video or pictures on the approved commit.',
@@ -817,7 +882,9 @@ test('Verify runs its two workflows in one run, on outputs of the stages before 
     `      description: >-\n${text}      shared_run: true\n      inputs:\n${inputs}      sequence:\n` +
     '        - workflow: capture-demos\n          return: {stage: st_6ns22c4pav, limit: 2}\n' +
     '          when: {input: demo-scenarios}\n' +
-    '        - workflow: verify-a-ticket\n          return: {stage: st_6ns22c4pav, limit: 2}\n' +
+    `        - workflow: verify-a-ticket\n${UNLESS}` +
+    '        - workflow: review-verification\n' +
+    '          return: {stage: st_6ns22c4pav, limit: 2}\n' +
     `${UNLESS}` +
     `      outputs:\n${outputs}      gate: {kind: person, approvers: members}\n`);
   // Each input is an output of an earlier stage, and the return is to an earlier stage.
@@ -871,6 +938,14 @@ test('the schema check throws for a keyword it does not check, and checks unique
   assert.deepEqual(schema.errors(loaded, [1, '1', [1]], 'x.json'), []);
   assert.throws(() => schema.compile({ properties: { a: { minContains: 1 } } }, 'x.json'),
     /minContains at #\/properties\/a/);
+  // anyOf is a keyword that it checks: a value passes when it fits one form or more.
+  const either = { anyOf: [{ const: '.' }, { type: 'string', pattern: '^[a-z]+$' }] };
+  schema.compile(either, 'x.json');
+  const forms = { schema: either, patterns: new Map([['^[a-z]+$', /^[a-z]+$/u]]) };
+  assert.deepEqual(schema.errors(forms, '.', 'x.json'), []);
+  assert.deepEqual(schema.errors(forms, 'docs', 'x.json'), []);
+  assert.deepEqual(schema.errors(forms, './docs', 'x.json'),
+    ['Write x.json in one of its 2 forms.\nIt fits none.']);
 });
 
 test('the schema check throws for a form of a keyword that it does not check', () => {
@@ -893,7 +968,7 @@ test('the schema check throws for a form of a keyword that it does not check', (
     a: { enum: ['x', 1, true, null] }, b: { const: null } } }, 'x.json');
 });
 
-test('the 58 samples: each valid one passes its schema, each invalid one fails it', () => {
+test('the 59 samples: each valid one passes its schema, each invalid one fails it', () => {
   let count = 0;
   for (const [type, kinds] of Object.entries(SAMPLES)) {
     const loaded = schema.load(type);
@@ -907,7 +982,7 @@ test('the 58 samples: each valid one passes its schema, each invalid one fails i
       count += 1;
     }
   }
-  assert.equal(count, 58);
+  assert.equal(count, 59);
 });
 
 test('the samples of acceptance-criteria, verification and feedback pass or fail their schema', () => {
@@ -1501,6 +1576,129 @@ test('Build on a qory stub: triage-review runs first, and only on new feedback',
     ['escalated', 'round_limit', ['build-report']]);
 });
 
+// A member's note at Verify's gate that changes one criterion, through Build on a qory stub.
+// The stand-in of triage-review runs the checks script on one artifact folder, as the steps of
+// "Criterion changes" of workflow-triage-review do: it sorts the note into one criterion change,
+// writes the draft of the writer, runs feedback amended and the check of the type, and pushes
+// the draft as a version linked to the note. Each later workflow reads feedback points.
+test('Build on a qory stub: a note with one criterion change makes one linked criteria version, other lines kept', () => {
+  const build = stageOf('Build');
+  const verify = stageOf('Verify');
+  const item = shaped();
+  assert.equal(runStage(build, item, buildStub()).end, 'approved');
+  assert.equal(requestChanges(verify), build.id);
+  const NEW_TEXT = 'Each customer who got the reply with the old hours receives a corrected ' +
+    'reply within one day.';
+  const asked = { id: 'gd_01jd7c', kind: 'request_changes', stage_id: verify.id,
+    by: { name: 'Sam Example' }, note: 'Send the corrected reply within one day.',
+    artifact_version_id: null, at: T };
+  note(item);
+  const root = fixture();
+  const bin = path.join(tmp, `bin-${++folders}`);
+  fs.mkdirSync(bin);
+  write(bin, 'qory', `#!/bin/sh\n[ "$1 $2" = "work-item show" ] || exit 9\n` +
+    `cat '${path.join(bin, 'show.json')}'\n`);
+  fs.chmodSync(path.join(bin, 'qory'), 0o755);
+  write(bin, 'show.json', { notes: [asked] });
+  // checks runs the checks script on root, with the note in work-item show.
+  const checks = (...argv) => {
+    const before = process.env.PATH;
+    process.env.PATH = `${bin}${path.delimiter}${before}`;
+    try {
+      return call({ cwd: root, artifacts: [root] }, argv);
+    } finally {
+      process.env.PATH = before;
+    }
+  };
+  const criteriaFile = (number) => path.join(root, 'acceptance-criteria', 'main', `v${number}`,
+    'acceptance-criteria.json');
+  const approved = fs.readFileSync(criteriaFile(1), 'utf8');
+  const NONE = 'Open points: 0 to fix; 0 groups of criterion changes.';
+  const seen = [];
+  const stand = (workflow, round) => {
+    if (workflow === 'triage-review') {
+      const source = JSON.parse(checks('feedback', 'open').lines[0]);
+      assert.equal(source.id, asked.id);
+      const doc = { sources: [source], points: [{ id: 'p1', source: source.id,
+        quote: asked.note, sort: 'criterion-change', output: 'acceptance-criteria',
+        item: 'ac-4', change: 'Send the corrected reply within one day.' }] };
+      write(root, 'feedback.json', doc);
+      passes(checks('check', 'feedback', path.join(root, 'feedback.json')), 'feedback');
+      fs.rmSync(path.join(root, 'feedback.json'));
+      version(root, 'feedback', 'main', 1, 'feedback.json', doc);
+      listed(root, 'feedback', 1, 'av_fb1');
+      // One group: the note's change of ac-4.
+      const printed = checks('feedback', 'points');
+      const groups = printed.lines.filter((line) => line.startsWith('{')).map((line) =>
+        JSON.parse(line));
+      assert.deepEqual(groups.map((group) => [group.decision, group.output,
+        group.points.map((point) => point.item)]), [[asked.id, 'acceptance-criteria', ['ac-4']]]);
+      // The run takes the source of the group from feedback points, as the skill does.
+      const { decision } = groups[0];
+      // The writer changes the text of ac-4 alone.
+      const old = criterionOf(CRITERIA.criteria, 'ac-4').text;
+      assert.ok(approved.includes(JSON.stringify(old)));
+      const draft = approved.replace(JSON.stringify(old), JSON.stringify(NEW_TEXT));
+      const amended = (text) => {
+        write(root, 'acceptance-criteria.json', text);
+        return checks('feedback', 'amended', 'acceptance-criteria', '--decision', decision);
+      };
+      const good = amended(draft);
+      assert.equal(good.status, 0, good.out);
+      assert.equal(good.lines.at(-1), 'Checked acceptance-criteria.json against version 1 ' +
+        `for ${decision}: 0 findings.`);
+      // A draft that also changes ac-3 fails with one finding, and the good draft is written back.
+      assert.ok(draft.includes('closed on 25 December'));
+      const wider = amended(draft.replace('closed on 25 December', 'closed on 26 December'));
+      assert.equal(wider.status, 1, wider.out);
+      assert.ok(wider.lines.includes('Restore ac-3 in acceptance-criteria.json.'), wider.out);
+      assert.equal(wider.lines.at(-1), 'Checked acceptance-criteria.json against version 1 ' +
+        `for ${decision}: 1 finding.`);
+      assert.equal(amended(draft).status, 0);
+      passes(checks('check', 'acceptance-criteria', path.join(root, 'acceptance-criteria.json')),
+        'acceptance-criteria');
+      // The push check of the type passes the draft.
+      passes(push(root, 'acceptance-criteria', ['acceptance-criteria.json', draft]),
+        'acceptance-criteria');
+      // The push: version 2, which the run wrote, linked to the source of the group.
+      version(root, 'acceptance-criteria', 'main', 2, 'acceptance-criteria.json', draft);
+      listed(root, 'acceptance-criteria', 2, 'av_ac2', { decision });
+      seen.push([workflow, round, checks('feedback', 'points').lines]);
+      return { verdict: 'passed', push: ['feedback', 'acceptance-criteria'] };
+    }
+    seen.push([workflow, round, checks('feedback', 'points').lines]);
+    return buildStub()(workflow);
+  };
+  const result = runStage(build, item, stand);
+  assert.deepEqual([runsOf(result), result.end],
+    [['triage-review 1', ...PLANNED.map((workflow) => `${workflow} 1`), ...ROUND(1)],
+      'approved']);
+  // After the push no group is open, for triage-review and each later workflow.
+  assert.deepEqual(seen, [['triage-review', 1, [NONE]],
+    ...[...PLANNED, 'implement-changes', 'review-changes'].map((workflow) =>
+      [workflow, 1, [NONE]])]);
+  // The rest records what the stand-in stored: one version made in Build, linked to the note.
+  assert.equal(item.versions['acceptance-criteria'].filter((one) => one.stage === build.id)
+    .length, 1);
+  const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+  const entry = index.artifacts.find((one) => one.type === 'acceptance-criteria');
+  assert.deepEqual(entry.versions.map((one) => one.number).sort(), [1, 2]);
+  const linked = entry.versions.find((one) => one.number === 2);
+  assert.deepEqual([entry.newest_version, linked.decision, linked.writer.kind],
+    [2, asked.id, 'run']);
+  // Every line but that of ac-4 is unchanged.
+  const before = approved.split('\n');
+  const after = fs.readFileSync(criteriaFile(2), 'utf8').split('\n');
+  assert.equal(after.length, before.length);
+  assert.deepEqual(after.flatMap((line, at) => (line === before[at] ? [] : [at])),
+    [before.findIndex((line) => line.includes('"ac-4"'))]);
+  assert.ok(after.join('\n').includes(JSON.stringify(NEW_TEXT)));
+  // The run handled the note: feedback open prints no source, and the next entry into Build
+  // runs no triage-review.
+  assert.deepEqual(checks('feedback', 'open').lines.filter((line) => line.startsWith('{')), []);
+  assert.ok(!runsOf(runStage(build, item, buildStub())).includes('triage-review 1'));
+});
+
 test('Build on a qory stub: the loop runs at most 3 rounds and ends after a clean review', () => {
   const build = stageOf('Build');
   const run = (reviews) => runStage(build, shaped(), buildStub(reviews));
@@ -1593,12 +1791,13 @@ test('Build on a qory stub: the standard track and a work item with no track run
   assert.deepEqual(runsOf(runStage(build, moved, buildStub())), SMALL(1));
 });
 
-test('Verify on a qory stub: on the fast track verify-a-ticket does not run, and the stage waits at its gate', () => {
+test('Verify on a qory stub: the fast track runs no verification and waits at its gate', () => {
   const verify = stageOf('Verify');
   assert.deepEqual(verify.sequence, [
     { workflow: 'capture-demos', return: { stage: 'st_6ns22c4pav', limit: 2 },
       when: { input: 'demo-scenarios' } },
-    { workflow: 'verify-a-ticket', return: { stage: 'st_6ns22c4pav', limit: 2 },
+    { workflow: 'verify-a-ticket', unless: { track: 'fast-track' } },
+    { workflow: 'review-verification', return: { stage: 'st_6ns22c4pav', limit: 2 },
       unless: { track: 'fast-track' } }]);
   assert.deepEqual(verify.inputs.filter((one) => one.required), [
     { type: 'pull-request', required: true },
@@ -1606,23 +1805,28 @@ test('Verify on a qory stub: on the fast track verify-a-ticket does not run, and
     { type: 'acceptance-criteria', required: true, unless: { track: 'fast-track' } }]);
   assert.deepEqual(verify.outputs.filter((one) => one.required),
     [{ type: 'verification', required: true, unless: { track: 'fast-track' } }]);
-  // On the fast track verify-a-ticket is passed over before any verdict of it could return
-  // the work item. capture-demos has the same return key.
-  const back = verify.sequence[1].return;
+  // On the fast track the review, the entry after verify-a-ticket with the return key, is
+  // passed over before any verdict of it could return the work item. capture-demos has the
+  // same return key.
+  assert.equal(verify.sequence[1].return, undefined);
+  const back = verify.sequence[2].return;
   const stage = verify;
-  const stub = (push) => () => ({ verdict: 'passed', push });
+  // verify-a-ticket stores the verification and records no verdict, as with judges: false.
+  const stub = (push) => (workflow) => (workflow === 'verify-a-ticket'
+    ? { verdict: null, push } : { verdict: 'passed', push: [] });
   // After Build on the fast track: the proposal and the draft, no spec and no criteria.
   const item = fast({ proposal: 1, 'pull-request': 1 });
   assert.deepEqual(runStage(stage, item, stub(['verification'])), { runs: [], end: 'at_gate' });
   assert.deepEqual(runStage(stage, fast(), stub([])), { runs: [], end: 'waiting_inputs' });
-  // On the standard track the stage waits for the spec and the criteria, runs verify-a-ticket,
-  // and fails its check when no run stored the verification.
+  // On the standard track the stage waits for the spec and the criteria, runs verify-a-ticket
+  // and then review-verification, and fails its check when no run stored the verification.
   const types = { 'pull-request': 1, spec: 1, 'acceptance-criteria': 1 };
   for (const track of [null, 'standard']) {
     assert.deepEqual(runStage(stage, workItem({ 'pull-request': 1 }, track), stub([])),
       { runs: [], end: 'waiting_inputs' }, track);
     const ran = runStage(stage, workItem(types, track), stub(['verification']));
-    assert.deepEqual([runsOf(ran), ran.end], [['verify-a-ticket'], 'at_gate'], track);
+    assert.deepEqual([runsOf(ran), ran.end],
+      [['verify-a-ticket', 'review-verification'], 'at_gate'], track);
     const none = runStage(stage, workItem(types, track), stub([]));
     assert.deepEqual([none.cause, none.gaps], ['check_failed', ['verification']], track);
   }
@@ -1630,18 +1834,37 @@ test('Verify on a qory stub: on the fast track verify-a-ticket does not run, and
   // Shape makes. If a work item on the fast track has them, it runs alone.
   const demos = runStage(stage, workItem({ ...types, 'demo-scenarios': 1 }, 'standard'),
     stub(['verification']));
-  assert.deepEqual(runsOf(demos), ['capture-demos', 'verify-a-ticket']);
+  assert.deepEqual(runsOf(demos), ['capture-demos', 'verify-a-ticket', 'review-verification']);
   const shown = runStage(stage, fast({ 'pull-request': 1, 'demo-scenarios': 1 }), stub([]));
   assert.deepEqual([runsOf(shown), shown.end], [['capture-demos'], 'at_gate']);
   assert.deepEqual(back, { stage: stageOf('Build').id, limit: 2 });
   // On the standard track a criterion that is not met returns the work item to Build, at
   // most 2 times; the third escalates for a member.
   const unmet = workItem(types, 'standard');
-  const requested = () => ({ verdict: 'changes-requested', push: ['verification'] });
+  const requested = (workflow) => (workflow === 'verify-a-ticket'
+    ? { verdict: null, push: ['verification'] } : { verdict: 'changes-requested', push: [] });
   for (let n = 0; n < 2; n += 1) {
     assert.deepEqual(runStage(stage, unmet, requested), { runs: [{ workflow:
-      'verify-a-ticket', round: 0 }], end: 'returned', stage: back.stage });
+      'verify-a-ticket', round: 0 }, { workflow: 'review-verification', round: 0 }],
+    end: 'returned', stage: back.stage });
   }
+  // A workflow with no judges: false that records no verdict stops the run.
+  assert.deepEqual(runStage(stage, workItem(types, 'standard'), () => ({ verdict: null })).cause,
+    'run_stopped');
+  // An entry with judges: false goes on only when a later entry of the sequence runs, as in
+  // Qory Apiary. With no later entry, or with each later entry held back, no workflow judges
+  // and the run stops.
+  // Catches: a silent entry that ends the sequence as passed, with no verdict of the stage.
+  const silentAt = verify.sequence.findIndex((one) => one.workflow === 'verify-a-ticket');
+  const ending = { ...verify, sequence: verify.sequence.slice(0, silentAt + 1) };
+  const alone = runStage(ending, workItem(types, 'standard'), stub(['verification']));
+  assert.deepEqual([runsOf(alone).at(-1), alone.end, alone.cause],
+    ['verify-a-ticket', 'escalated', 'run_stopped']);
+  const held = { ...verify, sequence: [...ending.sequence,
+    { workflow: 'review-verification', when: { track: 'fast-track' } }] };
+  const kept = runStage(held, workItem(types, 'standard'), stub(['verification']));
+  assert.deepEqual([runsOf(kept).at(-1), kept.end, kept.cause],
+    ['verify-a-ticket', 'escalated', 'run_stopped']);
   const third = runStage(stage, unmet, requested);
   assert.deepEqual([third.end, third.cause], ['escalated', 'return_limit']);
   // capture-demos has the same return key. A setup fault, its changes-requested, returns the
@@ -1650,22 +1873,24 @@ test('Verify on a qory stub: on the fast track verify-a-ticket does not run, and
   const filmed = workItem({ ...types, 'demo-scenarios': 1 }, 'standard');
   const fault = (workflow) => (workflow === 'capture-demos'
     ? { verdict: 'changes-requested', push: ['demo-evidence'] }
-    : { verdict: 'changes-requested', push: ['verification'] });
+    : { verdict: null, push: ['verification'] });
   assert.deepEqual(runStage(stage, filmed, fault), { runs: [{ workflow: 'capture-demos',
     round: 0 }], end: 'returned', stage: back.stage });
   // Qory Apiary counts the returns of each entry apart, so each reason returns the work item
-  // at most 2 times: after one return of capture-demos, verify-a-ticket still returns it 2
-  // times, and capture-demos once more, before either escalates.
-  const film = (workflow) => (workflow === 'capture-demos' ? { verdict: 'passed',
-    push: ['demo-evidence'] } : { verdict: 'changes-requested', push: ['verification'] });
+  // at most 2 times: after one return of capture-demos, the review still returns it 2
+  // times, and capture-demos once more, before either escalates. verify-a-ticket records no
+  // verdict, and the review after it judges.
+  const film = (workflow) => ({ 'capture-demos': { verdict: 'passed', push: ['demo-evidence'] },
+    'verify-a-ticket': { verdict: null, push: ['verification'] } }[workflow] ||
+    { verdict: 'changes-requested', push: [] });
+  const all = ['capture-demos', 'verify-a-ticket', 'review-verification'];
   for (let n = 0; n < 2; n += 1) {
     const again = runStage(stage, filmed, film);
-    assert.deepEqual([runsOf(again), again.end], [['capture-demos', 'verify-a-ticket'],
-      'returned']);
+    assert.deepEqual([runsOf(again), again.end], [all, 'returned']);
   }
   const unverified = runStage(stage, filmed, film);
   assert.deepEqual([runsOf(unverified), unverified.end, unverified.cause],
-    [['capture-demos', 'verify-a-ticket'], 'escalated', 'return_limit']);
+    [all, 'escalated', 'return_limit']);
   const second = runStage(stage, filmed, fault);
   assert.deepEqual([runsOf(second), second.end], [['capture-demos'], 'returned']);
   const last = runStage(stage, filmed, fault);
@@ -1680,8 +1905,8 @@ test('Request changes at Verify\'s gate on the fast track runs make-a-small-chan
   assert.deepEqual(runsOf(runStage(build, item, buildStub())), SMALL(1));
   assert.equal(runStage(verify, item, () => ({})).end, 'at_gate');
   // Request changes at the gate returns the work item to Build, the stage of the return keys
-  // of Verify's entries, though the fast track passes verify-a-ticket over and the work item
-  // has no demo scenarios for capture-demos. Qory Apiary counts no return for it.
+  // of Verify's entries, though the fast track passes review-verification over and the work
+  // item has no demo scenarios for capture-demos. Qory Apiary counts no return for it.
   assert.equal(requestChanges(verify), build.id);
   assert.deepEqual(item.returns, {});
   // Build starts at its first entry: the plan and the checks are passed over again by their
@@ -3778,7 +4003,7 @@ test('acceptance-lock: each finding leads to a pass or a member within 2 steps',
   // The check of ac-4 did not change in version 4, so lock 4 cannot weaken it.
   both(personAfter, lockOf(WEAK, 4), (result) => exactly(result, 'Restore check 1 of ' +
     'acceptance-lock.json as acceptance-lock version 2 has it.\nac-4 did not change, so its ' +
-    'checks keep their sha256, path and failed_with.'));
+    'checks keep their sha256, path, and failed_with or not_run.'));
 });
 
 test('acceptance-lock: no probe gets a new lock through', () => {
@@ -4335,7 +4560,8 @@ test('verification: the members and values of its schema', () => {
       exactly(mode(fixture(), 'verification', verificationFile(verified(change))), line);
     }
   };
-  for (const member of ['target_version', 'matrix', 'not_verified', 'model_families']) {
+  for (const member of ['target_version', 'matrix', 'not_verified', 'failed_scenarios',
+    'model_families']) {
     schemaLine((doc) => { delete doc[member]; }, `Add the member ${member} to verification.json.`);
   }
   schemaLine((doc) => { doc.matrix[0].state = 'Met'; }, 'Set /matrix/0/state of ' +
@@ -4544,6 +4770,15 @@ test('verification: in a check, no state is above the record of matrix', () => {
   exactly(check(recorded(fixture(), (record) => { record.matrix.pop(); }), 'verification', file),
     'Put ac-4 in not_verified of verification.json, or run matrix again.\n' +
     'The record of matrix has no result for ac-4.');
+  // A failed scenario of the record stays in failed_scenarios: one that the file lacks is a
+  // finding, and one that the file has passes.
+  const failing = (record) => { record.failed_scenarios = ['scenario-2']; };
+  exactly(check(recorded(fixture(), failing), 'verification', file),
+    'Put "scenario-2" back in failed_scenarios of verification.json, or run matrix again.\n' +
+    'The record of matrix has "scenario-2" as a failed scenario.');
+  passes(check(recorded(fixture(), failing), 'verification', verificationFile(verified((doc) => {
+    doc.failed_scenarios = [{ scenario: 'scenario-2', cause: 'The demo failed in step 2.' }];
+  }))), 'verification');
   // A record of another commit gives no ceiling.
   exactly(check(recorded(fixture(), (record) => { record.commit = C1; }), 'verification', file),
     'Run matrix again, or set target_version of verification.json to the commit of its record.' +
@@ -5906,7 +6141,7 @@ test('no schema decodes to a control character, but tab, line feed and carriage 
   };
   const files = [...fs.readdirSync(path.join(SKILL, 'schemas')).map((name) => `schemas/${name}`),
     'extensions.schema.json'].filter((name) => name.endsWith('.json'));
-  assert.equal(files.length, 11, files.join(' '));
+  assert.equal(files.length, 13, files.join(' '));
   for (const name of files) {
     const doc = JSON.parse(fs.readFileSync(path.join(SKILL, name), 'utf8'));
     assert.deepEqual(hold(doc), [], name);
@@ -5914,6 +6149,24 @@ test('no schema decodes to a control character, but tab, line feed and carriage 
   for (const entry of artifactEntries()) {
     assert.deepEqual(hold(entry.json_schema || {}), [], `process.yaml ${entry.name}`);
   }
+});
+
+test('schema: a oneOf of forms that each require one member names the members', () => {
+  // Catches: a finding that counts forms where the forms are a choice of one member.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'one-of-'));
+  fs.writeFileSync(path.join(dir, 'pick.schema.json'), JSON.stringify({ type: 'object',
+    oneOf: [{ required: ['a'] }, { required: ['b'] }, { required: ['c'] }] }));
+  fs.writeFileSync(path.join(dir, 'pair.schema.json'), JSON.stringify({ type: 'object',
+    oneOf: [{ required: ['a'] }, { required: ['b'], type: 'object' }] }));
+  const pick = core.load(dir, 'pick');
+  assert.deepEqual(core.errors(pick, { a: 1 }, 'pick.json'), []);
+  assert.deepEqual(core.errors(pick, {}, 'pick.json'),
+    ['Set exactly one of a, b, and c in pick.json.\nIt has none of them.']);
+  assert.deepEqual(core.errors(pick, { a: 1, c: 2 }, 'pick.json'),
+    ['Set exactly one of a, b, and c in pick.json.\nIt has 2 of them.']);
+  // A form with another keyword is no choice of one member: the finding counts the forms.
+  assert.deepEqual(core.errors(core.load(dir, 'pair'), {}, 'pair.json'),
+    ['Write pair.json in exactly one of its 2 forms.\nIt fits 0.']);
 });
 
 // The texts that a member reads about Build: the template's description and the descriptions

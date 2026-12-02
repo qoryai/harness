@@ -17,6 +17,7 @@ const HOOKS = path.join(MODULES, 'core', 'hooks');
 const TESTDATA = path.join(MODULES, 'software-factory/testdata');
 const guardModule = require(path.join(HOOKS, 'tool-guard.cjs'));
 const { lockedFiles, patchPaths, countsAsWrite, budget } = guardModule;
+const { shSpawn } = require('./sh-fakes.js');
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'tool-guard-test-')));
 // The folders of the checks go a few at a time: some hold 50,000 files, and the removal of a
@@ -30,10 +31,14 @@ test.after(async () => {
 // The artifact folder of a run, which no test makes, so that a /tmp/qory-artifacts that
 // another run left on this machine changes no test.
 const RUN_FOLDER = path.join(tmp, 'qory-artifacts');
-const decide = (args) => guardModule.decide({ runFolder: RUN_FOLDER, ...args });
+// viaSh starts each fake qory in tmp through /bin/sh; see scripts/sh-fakes.js. A test that
+// sets spawn replaces it.
+const viaSh = shSpawn(tmp);
+const decide = (args) => guardModule.decide({ runFolder: RUN_FOLDER, spawn: viaSh, ...args });
 
 let folders = 0;
 const next = (name) => path.join(tmp, `${name}-${++folders}`);
+const composed = require('./composed-home.js');
 const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
 
 const CHECK_PATH = 'checks/corrected-reply.check.ts';
@@ -470,11 +475,11 @@ function liftStore({ v1 = [AC1, AC4], v2 = [AC1, AC4_NEW], v2By = 'person', appr
   return root;
 }
 
-// liftCase returns { dir, a, b, helper, call } for a new working folder, with the files of the
-// checks and the store of liftStore, which qory pulls into .qory/artifacts, as qory does; that
-// folder has a copy of the whole store first, as earlier pulls and an agent can leave it.
-// call(input, runtime, env) runs the guard with the lock read from that store, as in a run, and
-// no file of change mode exists.
+// liftCase returns { dir, a, b, helper, call, home } for a new working folder, with the files of
+// the checks and the store of liftStore, which qory pulls into .qory/artifacts, as qory does;
+// that folder has a copy of the whole store first, as earlier pulls and an agent can leave it.
+// call(input, runtime, env) runs the guard with the lock read from that store, as in a run, from
+// home, a harness home of a run, and no file of change mode exists.
 function liftCase(options = {}, pulls = {}) {
   const dir = working();
   for (const file of [OTHER_PATH, HELPER_PATH]) {
@@ -484,10 +489,16 @@ function liftCase(options = {}, pulls = {}) {
   fs.cpSync(from, path.join(dir, '.qory', 'artifacts'), { recursive: true });
   const env = { ...RUN, ...fakeQory(from, 0, { typed: true,
     into: path.join(dir, '.qory', 'artifacts'), ...pulls }) };
+  // The guard starts from a harness home of a run, whose inputs.json has the run's ID, which
+  // the lift reads: QORY_RUN_ID alone makes the hook run, not the lift pull.
+  const home = next('home');
+  composed.runHome(home);
   const call = (input, runtime = 'claude', extra = {}, more = {}) => decide({
-    input: { ...input, cwd: dir }, env: { ...env, ...extra }, runtime, root: dir, ...more });
+    input: { ...input, cwd: dir }, env: { ...env, ...extra }, runtime, root: dir,
+    script: path.join(home, 'hooks', 'tool-guard.cjs'), ...more });
   return { dir, a: path.join(dir, CHECK_PATH), b: path.join(dir, OTHER_PATH),
-    helper: path.join(dir, HELPER_PATH), call, from, store: path.join(dir, '.qory', 'artifacts') };
+    helper: path.join(dir, HELPER_PATH), call, from, store: path.join(dir, '.qory', 'artifacts'),
+    home };
 }
 
 // fakeTime returns { clock, spawn, pulls } for the options `now` and `spawn` of a call of the
@@ -950,6 +961,23 @@ test('a budget moves its deadline by the time of a wait, up to its cap, and read
   assert.throws(() => twice(1, true));
 });
 
+test('the lift pulls the criteria only when inputs.json of the harness home has a run ID', () => {
+  // Catches: a lift that takes QORY_RUN_ID, which the hook needs to run, as the run's ID that
+  // makes it pull the criteria.
+  for (const qory of [null, { run_id: '' }]) {
+    const log = path.join(working(), 'pulls.log');
+    const bare = liftCase({}, { log });
+    const home = next('home');
+    if (qory) composed.runHome(home, qory);
+    else composed.compose(home);
+    const script = path.join(home, 'hooks', 'tool-guard.cjs');
+    bare.call(writeOf(bare.a), 'claude', {}, { script });
+    const pulls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : [];
+    assert.ok(!pulls.some((one) => one.startsWith('artifact pull acceptance-criteria')),
+      JSON.stringify(pulls));
+  }
+});
+
 test('the guard pulls only what the target needs, and gives a writer the command to run again', () => {
   // A person wrote the target: the lift pulls the index of the criteria and the target version,
   // and no questions, no lock and no other version, beside the two pulls of the lock read.
@@ -1076,8 +1104,9 @@ test('on Codex the guard lifts a changed check for the role acceptance-check-wri
   firstLine(run('check-reviewer'), 'Leave the locked file as it is');
 });
 
-// rolesGuardHome returns a harness home with modules/core and modules/software-factory linked
-// to the source, hooks/ linked to the hooks of core, and roles.json with rows, each
+// rolesGuardHome returns a harness home of the run run_1, with modules/core and
+// modules/software-factory linked to the source, hooks/ linked to the hooks of core, an
+// inputs.json with that run, and roles.json with rows, each
 // { role, agent } with the role without agents/, as qory writes them; a string text replaces
 // the file, and null makes it a folder. script is the path of a hook of that home, as the
 // runtime starts it.
@@ -1088,6 +1117,7 @@ function rolesGuardHome(rows, text) {
     fs.symlinkSync(path.join(MODULES, module), path.join(home, 'modules', module));
   }
   fs.symlinkSync(HOOKS, path.join(home, 'hooks'));
+  fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: { run_id: 'run_1' } }));
   const roles = path.join(home, 'roles.json');
   if (text === null) fs.mkdirSync(roles);
   else {
@@ -1096,6 +1126,20 @@ function rolesGuardHome(rows, text) {
   }
   return { home, script: path.join(home, 'hooks', 'tool-guard-claude.cjs') };
 }
+
+// In a run that a person starts, qory writes inputs.json in the harness home with qory.run_id,
+// qory.start_artifacts "" and no destinations: the guard reads the run and pulls the lock from
+// it, as in a run that Qory Apiary dispatched.
+test('the guard reads the lock in a run that a person starts', () => {
+  const one = liftCase();
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(one.home, 'inputs.json'), 'utf8')),
+    { qory: { run_id: 'run_1', harness_extensions: {}, start_commits: [], start_artifacts: '' } });
+  // The guard pulled and read the lock: the main session stays denied, and the writer gets the
+  // lift of the changed criterion.
+  firstLine(one.call(writeOf(one.a, null)), LOCKED_START);
+  firstLine(one.call(writeOf(one.b)), LOCKED_START);
+  assert.equal(one.call(writeOf(one.a)), null);
+});
 
 // A stack or a checkout may bind the role check-writer to another agent in roles.json of the
 // harness home that the hook runs from: the lift follows that agent, and the factory's writer
@@ -1142,6 +1186,15 @@ test('the guard lifts a changed check for the agent that roles.json binds to che
   const homeless = { script: path.join(top, 'hooks', 'tool-guard-claude.cjs') };
   assert.equal(run(WRITER, homeless), null);
   firstLine(run('harness:typed-check-writer', homeless), LOCKED_START);
+  // A home whose inputs.json has no qory.run_id: the guard names the file to restore and the
+  // cause, not a verb of checks.cjs.
+  const faulty = rolesGuardHome([{ role: 'check-writer', agent: 'typed-check-writer' }]);
+  fs.writeFileSync(path.join(faulty.home, 'inputs.json'), JSON.stringify({ qory: {} }));
+  for (const agent of [WRITER, 'harness:typed-check-writer']) {
+    assert.equal(run(agent, faulty), 'Restore $QORY_HARNESS_HOME/inputs.json, then try again: ' +
+      'the guard could not read the lock.\ninputs.json has no member qory.run_id, which qory ' +
+      'writes, so the start of the run is unknown.');
+  }
 });
 
 test('the guard denies the verb changes to an agent, and lets the main session run it', () => {
@@ -1157,6 +1210,149 @@ test('the guard denies the verb changes to an agent, and lets the main session r
     null);
 });
 
+// changeHome returns the home of rolesGuardHome with rows, and a module fake whose
+// change-commands.json has text, or the rows of a fake tool, fake-pm.
+function changeHome(rows = [], text) {
+  const home = rolesGuardHome(rows);
+  fs.mkdirSync(path.join(home.home, 'modules', 'fake'));
+  fs.writeFileSync(path.join(home.home, 'modules', 'fake', 'change-commands.json'), text ??
+    JSON.stringify([
+      { name: 'add', when: ['fake.lock'], command: 'fake-pm add',
+        arguments: { pattern: '[a-z-]+', max: 2 }, writes: ['manifest.json', 'fake.lock'] },
+      { name: 'generate', when: ['fake.lock'], command: 'fake-pm exec fake-gen generate',
+        writes: ['migrations/**'] },
+    ]));
+  return home;
+}
+
+const CHANGE_VERB = 'Leave checks.cjs command to the developer and the debugger.';
+
+test('the guard lets only the developer and the debugger run the verb command', () => {
+  const { call } = liftCase();
+  const verb = path.join(HOOKS, '..', 'skills', 'running-a-workflow', 'checks.cjs');
+  const home = changeHome();
+  const run = (agent, command = `node ${verb} command add left-pad --inputs in.json`,
+    where = home) => call(claude('Bash', { command }, agent), 'claude', {},
+    { script: where.script });
+  assert.equal(run('harness:software-developer'), null);
+  assert.equal(run('harness:software-debugger'), null);
+  for (const agent of [undefined, WRITER, 'harness:code-reviewer', 'software-developer']) {
+    firstLine(run(agent), CHANGE_VERB);
+  }
+  firstLine(run('harness:code-reviewer', `cd /tmp && node "${verb}" 'command' add x`),
+    CHANGE_VERB);
+  // The verb commands of the check commands is another verb.
+  assert.equal(run(undefined, `node ${verb} commands --inputs in.json`), null);
+  // roles.json binds the role to another agent: that agent runs the verb, and the default
+  // agent no longer does.
+  const bound = changeHome([{ role: 'developer', agent: 'typed-developer' }]);
+  assert.equal(run('harness:typed-developer', undefined, bound), null);
+  firstLine(run('harness:software-developer', undefined, bound), CHANGE_VERB);
+  assert.equal(run('harness:software-debugger', undefined, bound), null);
+  // A roles.json that cannot be read lets no agent run it.
+  const broken = rolesGuardHome([], '{');
+  fs.mkdirSync(path.join(broken.home, 'modules', 'fake'));
+  firstLine(run('harness:software-developer', undefined, broken), CHANGE_VERB);
+});
+
+test('on Codex the guard holds the verb command and the change rows the same way', () => {
+  const { call } = liftCase();
+  const verb = path.join(HOOKS, '..', 'skills', 'running-a-workflow', 'checks.cjs');
+  const home = changeHome();
+  fs.mkdirSync(path.join(home.home, 'codex', 'agents'), { recursive: true });
+  for (const name of ['software-developer', 'code-reviewer']) {
+    fs.writeFileSync(path.join(home.home, 'codex', 'agents', `${name}.toml`), '');
+  }
+  const run = (command, agent) => call(codex('Bash', { command }, agent), 'codex',
+    { QORY_HARNESS_HOME: home.home }, { script: home.script });
+  const verbCall = `node ${verb} command add left-pad --inputs in.json`;
+  assert.equal(run(verbCall, 'software-developer'), null);
+  for (const agent of [undefined, 'code-reviewer', 'software-debugger']) {
+    // software-debugger has no role file in this home, so the guard reads no name for it.
+    firstLine(run(verbCall, agent), CHANGE_VERB);
+  }
+  for (const agent of [undefined, 'software-developer']) {
+    firstLine(run('fake-pm add x', agent), 'Run checks.cjs command add in place of fake-pm add.');
+  }
+});
+
+test('the guard denies the command of a change row run directly, in every session', () => {
+  const { call } = liftCase();
+  const home = changeHome();
+  const run = (command, agent) => call(claude('Bash', { command }, agent), 'claude', {},
+    { script: home.script });
+  const ADD = 'Run checks.cjs command add in place of fake-pm add.';
+  for (const command of ['fake-pm add left-pad', 'fake-pm   add', '/opt/bin/fake-pm add x',
+    'env CI=1 fake-pm add x', 'FOO=1 fake-pm add x', 'cd sub && fake-pm add x',
+    "sh -c 'fake-pm add x'", '"fake-pm" add x', 'fake-pm --dir=web add x',
+    'fake-pm -w --silent add x', 'ls && /opt/fake-pm add x']) {
+    for (const agent of [undefined, 'harness:software-developer', WRITER]) {
+      firstLine(run(command, agent), ADD);
+    }
+  }
+  firstLine(run('fake-pm exec fake-gen generate --name x', 'harness:software-developer'),
+    'Run checks.cjs command generate in place of fake-pm exec fake-gen generate.');
+  // Other words of the tool, the words of a row in another order, as the argument of another
+  // program or in a quoted text, and a word of the row after another word, are no change
+  // command.
+  const checks = path.join(HOOKS, '..', 'skills', 'running-a-workflow', 'checks.cjs');
+  for (const command of ['fake-pm list', 'fake-pm exec fake-gen check', 'fake-pm',
+    'add fake-pm', 'echo fake-pm add', 'git commit -m "Use fake-pm to add zod"',
+    `node ${checks} film record --cause "fake-pm could not add the package"`,
+    'grep -rn "fake-pm add" docs', 'fake-pm test -- add']) {
+    assert.equal(run(command, 'harness:software-developer'), null, command);
+  }
+  // With no module that offers change commands, nothing is denied by this rule.
+  assert.equal(call(claude('Bash', { command: 'fake-pm add x' }), 'claude', {},
+    { script: rolesGuardHome([]).script }), null);
+  // A change-commands.json that cannot be read denies the shell, with its fix, but a call that
+  // runs only checks.cjs, so that the session can still end.
+  const bad = changeHome([], '[');
+  const badRun = (command) => call(claude('Bash', { command }), 'claude', {},
+    { script: bad.script });
+  firstLine(badRun('ls'), 'Write change-commands.json as valid JSON.');
+  assert.equal(badRun(`node ${checks} report --inputs in.json`), null);
+  firstLine(badRun(`node ${checks} report --inputs in.json && ls`),
+    'Write change-commands.json as valid JSON.');
+});
+
+test('the guard names the row that qory.yaml picks for a name that two modules offer', () => {
+  const { dir, call } = liftCase();
+  const home = changeHome();
+  fs.mkdirSync(path.join(home.home, 'modules', 'example-repo'));
+  fs.writeFileSync(path.join(home.home, 'modules', 'example-repo', 'change-commands.json'),
+    JSON.stringify([{ name: 'add', when: ['fake.lock'], command: 'fake-pm --filter=app add',
+      arguments: { pattern: '[a-z-]+', max: 1 }, writes: ['fake.lock'] }]));
+  const run = (command) => call(claude('Bash', { command }, 'harness:software-developer'),
+    'claude', {}, { script: home.script });
+  // With no pick, each row is denied with its words.
+  firstLine(run('fake-pm add x'), 'Run checks.cjs command add in place of fake-pm add.');
+  // The pick, read from the harness report as the verb reads it from inputs.json.
+  fs.writeFileSync(path.join(dir, '.qory', 'harness-report.json'), JSON.stringify({
+    extensions: { 'software-factory': { change_commands: { add: 'example-repo' } } } }));
+  const both = run('fake-pm add x');
+  firstLine(both, 'Run checks.cjs command add in place of fake-pm add.');
+  assert.match(both.split('\n')[1], new RegExp('^For this repository, it runs ' +
+    'fake-pm --filter=app add, the row of example-repo\\. '));
+  firstLine(run('fake-pm --filter=app add x'), 'Run checks.cjs command add in place of ');
+  // A pick of a module with no such row names no row: the verb reports it.
+  fs.writeFileSync(path.join(dir, '.qory', 'harness-report.json'), JSON.stringify({
+    extensions: { 'software-factory': { change_commands: { add: 'absent' } } } }));
+  assert.match(run('fake-pm add x').split('\n')[1], /^Only that verb runs/);
+});
+
+test('the guard denies a spelling of a change row that the row lists', () => {
+  const { call } = liftCase();
+  const home = changeHome([], JSON.stringify([{ name: 'add', when: ['fake.lock'],
+    command: 'fake-pm add', spellings: ['install', 'i'], writes: ['fake.lock'] }]));
+  const run = (command) => call(claude('Bash', { command }, 'harness:software-developer'),
+    'claude', {}, { script: home.script });
+  for (const command of ['fake-pm i x', 'fake-pm --silent install']) {
+    firstLine(run(command), 'Run checks.cjs command add in place of fake-pm add.');
+  }
+  assert.equal(run('fake-pm info x'), null);
+});
+
 test('the guard denies a write of the record by the writer', () => {
   const { dir, call } = liftCase();
   const record = path.join(dir, '.qory', 'build', 'changes.json');
@@ -1170,7 +1366,7 @@ test('the guard keeps a support file locked, as the lock type lists it with no c
   const home = harnessHome();
   const script = path.join(home, 'hooks', 'tool-guard-claude.cjs');
   const store = server({ support: [{ path: HELPER_PATH, sha256: sha(CHECK_TEXT) }] });
-  const lock = lockedFiles({ root: WORK, env: fakeQory(store), script });
+  const lock = lockedFiles({ root: WORK, env: fakeQory(store), script, spawn: viaSh });
   const support = lock.checks.find((entry) => entry.file.endsWith('helper.ts'));
   assert.ok(support, JSON.stringify(lock));
   assert.deepEqual(Object.keys(support), ['file']);
@@ -1772,6 +1968,8 @@ function harnessHome() {
   for (const module of ['core', 'software-factory']) {
     fs.symlinkSync(path.join(MODULES, module), path.join(home, 'modules', module));
   }
+  // The inputs.json of a run, whose qory.run_id the checks read: the hooks run in a run.
+  fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: { run_id: 'run-1' } }));
   return home;
 }
 
@@ -1881,18 +2079,20 @@ test('lockedFiles reads the files of the lock with the reader of checks.cjs', ()
   const home = harnessHome();
   const script = path.join(home, 'hooks', 'tool-guard-claude.cjs');
   const env = fakeQory(server());
-  assert.deepEqual(lockedFiles({ root: WORK, env, script }),
+  assert.deepEqual(lockedFiles({ root: WORK, env, script, spawn: viaSh }),
     { what: 'acceptance-lock version 1', files: [LOCKED], number: 1,
       checks: [{ file: LOCKED, criterion: 'ac-4', hash: undefined, version: 1 }] });
   // No version of the lock: nothing is locked.
   const empty = next('server');
   fs.cpSync(TESTDATA, empty, { recursive: true });
-  assert.deepEqual(lockedFiles({ root: WORK, env: fakeQory(empty), script }), { files: [] });
+  assert.deepEqual(lockedFiles({ root: WORK, env: fakeQory(empty), script, spawn: viaSh }),
+    { files: [] });
   // A pull that fails is a problem of the lock's type, which denies a write.
-  const failed = lockedFiles({ root: WORK, env: fakeQory(empty, 3), script });
+  const failed = lockedFiles({ root: WORK, env: fakeQory(empty, 3), script,
+    spawn: viaSh });
   assert.equal(failed.type, 'acceptance-lock');
   assert.equal(failed.problem,
-    'Run `qory artifact pull acceptance-lock`, then verify again.\nThe pull exited with 3.');
+    'Run `qory artifact pull acceptance-lock`, then write again.\nThe pull exited with 3.');
 });
 
 test('each adapter prints the deny of its runtime', () => {
@@ -5926,12 +6126,16 @@ test('reportName reads harness:<name> on Claude Code and a role of the home on C
   const { reportName } = guardModule;
   const { home } = sessionSetup();
   fs.writeFileSync(path.join(home, 'codex', 'agents', 'full-suite.toml'), 'name = "full-suite"\n');
+  fs.writeFileSync(path.join(home, 'codex', 'agents', 'verification.toml'),
+    'name = "verification"\n');
   fs.mkdirSync(path.join(home, 'codex', 'agents', 'dir-reviewer.toml'));
   assert.equal(reportName(REVIEWER, 'claude', home), 'code-reviewer');
   assert.equal(reportName('code-reviewer', 'codex', home), 'code-reviewer');
   assert.equal(reportName(`harness:${'a'.repeat(64)}`, 'claude', home), 'a'.repeat(64));
   for (const [type, runtime] of [['code-reviewer', 'claude'], ['evil:code-reviewer', 'claude'],
     ['a/b:test-reviewer', 'claude'], ['harness:full-suite', 'claude'], ['full-suite', 'codex'],
+    // verification is a name under which qory writes the findings of a pushed verification.
+    ['harness:verification', 'claude'], ['verification', 'codex'],
     [REVIEWER, 'codex'], ['evil:code-reviewer', 'codex'], ['a/b:test-reviewer', 'codex'],
     ['data-reviewer', 'codex'], ['dir-reviewer', 'codex'], [REVIEWER, 'gemini'],
     [REVIEWER, undefined], [`harness:${'a'.repeat(65)}`, 'claude'], ['harness:Code', 'claude'],
@@ -6108,7 +6312,7 @@ test('a session with qory.review or qory.review_session writes no inputs.json of
   // A shell command of the main session or an agent of a review session.
   const inputs = path.join(review.home, 'inputs.json');
   for (const command of [`echo '{}' > ${inputs}`, `cp ${LOCKED} ${inputs}`, `rm ${inputs}`,
-    `cd ${review.home} && echo x > inputs.json`]) {
+    `mv ${LOCKED} ${inputs}`, `cd ${review.home} && echo x > inputs.json`]) {
     firstLine(review.call(bashAs(command)), INPUTS_KEPT);
     firstLine(review.call(bashAs(command, 'worker')), INPUTS_KEPT);
   }
@@ -6124,6 +6328,61 @@ test('a session with qory.review or qory.review_session writes no inputs.json of
 
 const PUSH_KEPT = 'Push verification only from verification.json of the artifact folder';
 const MATRIX_KEPT = 'Leave verification.json and .reports/matrix-record.json of the artifact';
+
+test('a session with step results keeps the two files of matrix, and films in its folder', () => {
+  // The session of verify-a-ticket has qory.step_results and no review session. So has the
+  // session of capture-demos, which films in the artifact folder.
+  const { call, runFolder, home } = sessionSetup((dir) => ({ run: { id: 'r-1' },
+    step_results: path.join(dir, 'steps') }));
+  const inHome = path.join(home, 'in', 'inputs.json');
+  const draft = path.join(runFolder, 'verification.json');
+  const record = path.join(runFolder, '.reports', 'matrix-record.json');
+  for (const type of [undefined, 'worker']) {
+    firstLine(call(writeAs(draft, type)), MATRIX_KEPT);
+    firstLine(call(claude('Edit', { file_path: draft, old_string: 'a', new_string: 'b' }, type)),
+      MATRIX_KEPT);
+    assert.ok(call(writeAs(record, type)), `${type}: ${record}`);
+    for (const command of [`echo '{}' > ${draft}`, `cp ${LOCKED} ${draft}`, `rm ${draft}`,
+      `cd ${runFolder} && echo x > verification.json`, `python3 -c 'open("${draft}", "w")'`]) {
+      firstLine(call(bashAs(command, type)), MATRIX_KEPT);
+    }
+    assert.ok(call(bashAs(`echo '{}' > ${record}`, type)), `${type}: ${record}`);
+  }
+  // The verbs of the workflow, a read, and the one push of the verification run.
+  const push = 'qory artifact push';
+  for (const command of [`node ${SESSION_CHECKS} matrix --version 1`,
+    `node ${SESSION_CHECKS} lock --verify --version 1`,
+    `node ${SESSION_CHECKS} run locked --inputs ${inHome}`,
+    `node ${SESSION_CHECKS} run locked --second-run --inputs ${inHome}`,
+    `node ${SESSION_CHECKS} files`, `node ${SESSION_CHECKS} diff --from ${'a'.repeat(40)}`,
+    `node ${SESSION_CHECKS} check verification ${draft}`, `cat ${draft} ${record}`,
+    `${push} verification ${draft}`, `${push} --note "After the fix." verification ${draft}`]) {
+    assert.equal(call(bashAs(command)), null, command);
+  }
+  // A push of verification from another file or from standard input is denied.
+  for (const command of [`${push} verification /tmp/forged.json`,
+    `echo '{}' | ${push} verification -`, `${push} verification ${runFolder}/other.json`,
+    `cd ${runFolder} && ${push} verification verification.json`,
+    `sh -c '${push} verification /tmp/f.json'`]) {
+    firstLine(call(bashAs(command)), PUSH_KEPT);
+    firstLine(call(bashAs(command, 'worker')), PUSH_KEPT);
+  }
+  // The other rules of a review session do not apply: a session that films writes its
+  // films and pictures into the artifact folder, and pushes them.
+  for (const command of [
+    `node ${SESSION_CHECKS} film record scenario-1 ${runFolder}/.notes/scenario-1`,
+    `${push} demo-video ${runFolder}/.notes/scenario-1/film.webm --name scenario-1`,
+    `${push} walkthrough ${runFolder}/walkthrough.md`, `mkdir -p ${runFolder}/.notes/films`,
+    `cp a.png ${runFolder}/.notes/films/`, `cd ${runFolder} && ls`]) {
+    assert.equal(call(bashAs(command)), null, command);
+    assert.equal(call(bashAs(command, 'worker')), null, command);
+  }
+  assert.equal(call(writeAs(path.join(runFolder, 'walkthrough.md'), 'worker')), null);
+  // step_results of another form marks no such session.
+  const other = sessionSetup(() => ({ run: { id: 'r-1' }, step_results: 7 }));
+  assert.equal(other.call(writeAs(path.join(other.runFolder, 'verification.json'), 'worker')),
+    null);
+});
 
 test('in a review session only checks.cjs matrix writes verification.json and its record', () => {
   const { call, runFolder } = sessionSetup();
@@ -6308,15 +6567,13 @@ test('in a review session only checks.cjs matrix writes verification.json and it
   assert.equal(call(writeAs(path.join(runFolder, 'questions.json'), 'worker')), null);
 });
 
-// The commands that the skill of Verify runs from the checks script. run locked takes the path
-// of the input file, `.../in/inputs.json` in a run, which may lie in the harness home.
-test('the checks script runs each verb of Verify in a review session', () => {
+// The commands that the skills of a review session run from the checks script, and the verbs
+// of the artifact folder.
+test('the checks script runs each verb of a review session there', () => {
   const review = sessionSetup();
   const inHome = path.join(review.home, 'in', 'inputs.json');
-  const outside = path.join(next('session-in'), 'in', 'inputs.json');
   const folder = review.runFolder;
-  const verbs = ['resume', 'lock --verify --version 1', `run locked --inputs ${outside}`,
-    `run locked --inputs ${inHome}`, 'matrix --version 1',
+  const verbs = ['resume', 'matrix --version 1',
     `check verification ${folder}/verification.json`, `check questions ${folder}/questions.json`,
     'files', `check walkthrough ${folder}/walkthrough.md`, 'notes walkthrough-writer',
     'starts run-1 verify-a-ticket-1-walkthrough-reviewer 3',
@@ -6327,7 +6584,8 @@ test('the checks script runs each verb of Verify in a review session', () => {
     `notes code-reviewer --files ${folder}/.notes/code-reviewer-files.txt`,
     // review-changes lists the screen files of the change, with the input file of the home.
     `screens --inputs ${inHome} --files ${folder}/.notes/changed-files.txt`,
-    `screens --inputs ${outside} --files ${folder}/.notes/changed-files.txt`];
+    `screens --inputs ${path.join(next('session-in'), 'in', 'inputs.json')} --files ` +
+      `${folder}/.notes/changed-files.txt`];
   for (const verb of verbs) {
     assert.equal(review.call(bashAs(`node ${SESSION_CHECKS} ${verb}`)), null, verb);
   }
@@ -6340,10 +6598,33 @@ test('the checks script runs each verb of Verify in a review session', () => {
   // ARTIFACT_VERBS. A shell command that runs there and is no checks verb is denied.
   assert.equal(review.call(bashAs(`node ${SESSION_CHECKS} files`, undefined, folder)), null);
   assert.ok(review.call(bashAs('node writer.js', undefined, folder)));
-  // run locked with a path of the home writes nothing there by a redirect or a chained command.
+  // tamper-reviewer reads .reports/check-folders.json, which run locked --second-run writes,
+  // and no agent writes it.
+  const folders = path.join(folder, '.reports', 'check-folders.json');
+  assert.equal(review.call(claude('Read', { file_path: folders }, 'harness:tamper-reviewer')),
+    null);
+  for (const type of [undefined, 'worker', REVIEWER, 'harness:tamper-reviewer']) {
+    assert.ok(review.call(writeAs(folders, type)), String(type));
+    assert.ok(review.call(bashAs(`echo '{}' > ${folders}`, type)), String(type));
+  }
+  // It reads the changed files of a further repository in its checkout, and writes none.
+  const further = path.join(WORK, '.qory', 'repositories', 'example-org', 'lib-b',
+    'runner-settings');
+  assert.equal(review.call(claude('Read', { file_path: further }, 'harness:tamper-reviewer')),
+    null);
+  assert.ok(review.call(writeAs(further, 'harness:tamper-reviewer')));
+  // lock --verify is no verb of a review session, which has no checkout to verify: with a path
+  // of the home or of the artifact folder in the call it is denied, as any other command is.
+  firstLine(review.call(bashAs(`node ${SESSION_CHECKS} lock --verify --inputs ${inHome}`)),
+    HOME_KEPT);
+  assert.ok(review.call(bashAs(`node ${SESSION_CHECKS} lock --verify ${folder}/x.json`)));
+  // run locked is no verb of a review session either: no review skill runs it, so a call
+  // with a path of the home is denied, alone or with a redirect or a chained command.
+  // Catches: run locked kept among the verbs that may name a path of the home.
   const run = `node ${SESSION_CHECKS} run locked --inputs ${inHome}`;
   const guard = path.join(review.home, 'hooks', 'tool-guard.cjs');
-  for (const command of [`${run} > ${guard}`, `${run} 2> ${guard}`, `${run} | tee ${guard}`,
+  for (const command of [run, `node ${SESSION_CHECKS} run locked --second-run --inputs ${inHome}`,
+    `${run} > ${guard}`, `${run} 2> ${guard}`, `${run} | tee ${guard}`,
     `${run}; echo x > ${guard}`, `${run} && python3 -c "open('${guard}','w')"`,
     `${run} --out ${guard}; rm ${guard}`, `${run} $(touch ${guard})`]) {
     firstLine(review.call(bashAs(command)), HOME_KEPT);
@@ -8257,4 +8538,33 @@ test('the agent file of walkthrough-writer lists walkthrough.md in its writes ke
     assert.deepEqual(steps.writesOf(home, 'w', WORK), want, value);
   }
   assert.equal(steps.writesOf(home, 'none', WORK), null);
+});
+
+test('the guard passes the restore of a screen file in implement-changes', () => {
+  const skill = fs.readFileSync(path.join(MODULES,
+    'software-factory/skills/workflow-implement-changes/SKILL.md'), 'utf8');
+  // The two commands that list the paths of a step, with .qory left out in brackets, as the
+  // guard stops a git call with the name.
+  const step = skill.slice(skill.indexOf('## A step\n'), skill.indexOf('## A step that fails'))
+    .replace(/\s+/g, ' ');
+  const lists = [...step.matchAll(/`(git -c core\.quotePath=false [^`]+)`/g)]
+    .map((one) => one[1].replace('<base>', 'a'.repeat(40)));
+  assert.equal(lists.length, 2, step);
+  for (const command of lists) {
+    for (const agent of [undefined, 'software-developer']) {
+      assert.equal(guard(claude('Bash', { command }, agent)), null, `${command} ${agent}`);
+    }
+  }
+  const screen = skill.slice(skill.indexOf('## A screen file with no demo'));
+  const block = /```\n([\s\S]*?)\n *```/.exec(screen);
+  assert.ok(block, 'no block');
+  const commands = block[1].split('\n').map((one) => one.trim().replace('<base>', 'a'.repeat(40))
+    .replace('<path>...', "'app/[id]/page.tsx' app/i/page.tsx"));
+  assert.equal(commands.length, 2);
+  for (const command of commands) {
+    assert.match(command, /^git --literal-pathspecs (add|restore) /);
+    for (const agent of [undefined, 'software-developer', 'software-debugger']) {
+      assert.equal(guard(claude('Bash', { command }, agent)), null, `${command} ${agent}`);
+    }
+  }
 });

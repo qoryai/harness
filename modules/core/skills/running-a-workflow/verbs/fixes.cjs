@@ -16,10 +16,11 @@ const FIX_FIRST = 'Fix first: ';
 // fixes returns each point run_again of the work item's newest verdict when that verdict is
 // changes-requested and its version has the stage id of the work item, as a line, and the
 // last line; see the top of the script.
+// io.spawn, when a caller sets it, replaces spawnSync.
 function fixes(io) {
   const qory = qoryPath();
   const skip = 'Go on with no point to fix first.\n';
-  const { ran: show, item } = workItemShow(qory, io.env);
+  const { ran: show, item } = workItemShow(qory, io.env, io.spawn);
   if (show.error) {
     throw new Missing(`${skip}${qory} work-item show could not run: ${show.error.message}.`);
   }

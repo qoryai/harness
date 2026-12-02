@@ -4,7 +4,8 @@
 // the runs and how the stage ended. The rules follow lib/apiary/stages/runner.ex of Qory
 // Apiary: an entry or a loop whose condition is not met is passed over; in a loop, passed from
 // any workflow leaves the loop, escalate escalates, and another verdict or none runs the next
-// workflow; outside a loop, passed and changes-requested go on, and another verdict or none
+// workflow; outside a loop, passed and changes-requested go on, no verdict from a workflow
+// whose stack entry has judges: false goes on too, and another verdict or none
 // escalates; at the end, a required output with no version made in the stage on the work
 // item runs another round of the last loop that was not passed over, and the gate follows.
 // Outside a loop, changes-requested from an entry with a return key to an earlier stage
@@ -28,6 +29,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const PROCESS = path.join(__dirname, '../modules/software-factory/process.yaml');
+const STACK = path.join(__dirname, '../stacks/software/qory-stack.yaml');
+
+// silent returns the names of the workflows whose entry in the stack has judges: false: a
+// session of one records no verdict, and a later workflow of the stage judges. An entry can
+// span lines; the key is read before the first map inside the entry ends.
+const silent = () => [...fs.readFileSync(STACK, 'utf8')
+  .matchAll(/^ {2}([a-z0-9-]+): \{[^}]*\bjudges: false\b/gm)].map((found) => found[1]);
 
 // scalar returns the value of a plain YAML scalar: a boolean, an integer or a string.
 function scalar(text) {
@@ -330,6 +338,14 @@ function runStage(stage, item, qory) {
       item.returns[counted] = returns + 1;
       return { runs, end: 'returned', stage: back };
     }
+    // An entry with judges: false and no verdict goes on only when a later entry of the
+    // sequence runs, as in Qory Apiary: with none, no workflow judges, and the run stops.
+    const later = sequence.slice(at + 1).some((one, more) => {
+      const place = at + 1 + more;
+      if (!holds(item, one, `${place}`)) return false;
+      return !one.loop || one.loop.body.some((part, j) => holds(item, part, `${place}.${j}`));
+    });
+    if (verdict === null && silent().includes(entry.workflow) && later) continue;
     if (verdict !== 'passed' && verdict !== 'changes-requested') {
       return { runs, end: 'escalated', cause: verdict === 'escalate' ? 'escalate' : 'run_stopped' };
     }

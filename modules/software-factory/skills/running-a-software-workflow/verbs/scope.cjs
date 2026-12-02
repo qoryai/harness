@@ -185,7 +185,7 @@ module.exports = (lib) => {
     // Files of the deliverables before the step judge a committed path too. Without --inputs,
     // the step judges every changed path, committed or not. A fix has the Files of every
     // deliverable, and no build plan has none: only a deliverable has a narrower scope.
-    const narrow = Boolean(start.commits && given.step && !plan.none &&
+    const narrow = Boolean(start.commits && start.commits.length && given.step && !plan.none &&
       lib.STEP.exec(given.step)[1]);
     const committedScope = narrow ? lib.writeScope(plan, given.step, true, verb) : scope;
     // A path that is also uncommitted is judged by the scope of the step, as it is changed again.
@@ -331,6 +331,8 @@ module.exports = (lib) => {
   }
 
   function scope(io, given) {
+    // scope --plan runs in the push of plan-the-build, before the run has a build plan.
+    if (!given.plan) starts.startOnly(io, given.inputs, 'scope');
     const fast = given.plan ? fastTrack(io, given) : null;
     if (fast) return scopeFast(io, given, fast);
     const found = inScope(io, 'scope', given);
@@ -529,6 +531,7 @@ module.exports = (lib) => {
   }
 
   function freeze(io, given) {
+    starts.startOnly(io, given.inputs, 'freeze');
     const found = inScope(io, 'freeze', given);
     if (found.plan.fast) return stepFast(io, given, found, 'freeze');
     const { step } = given;
