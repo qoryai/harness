@@ -112,8 +112,8 @@ module.exports = (lib) => {
   // page writes the note: the label, a space, the wording, then a blank line before any note
   // of the member. With no edit, the wording is the proposal. With no item, the proposal is the
   // wording of a new criterion: the part before the first blank line, as the steps of a demo
-  // may follow it, and the label of an edit is "Add AC-5:" of an option titled so. A pick of
-  // another option has none.
+  // may follow it, and the label of an edit is "Add:", as with_wording/3 writes it, or
+  // "Add AC-5:" of an option titled so. A pick of another option has none.
   function wordingOf(question, paired) {
     const item = isObject(question.about) ? question.about.item : undefined;
     const change = proposed(question, paired);
@@ -122,11 +122,12 @@ module.exports = (lib) => {
     // shortcut: the label is matched in English, as Qory Apiary writes it today; a translated
     // label makes the proposal apply. Replace when the answer stores the wording in a separate
     // member.
-    let label = null;
-    if (item !== undefined) label = `Change ${item.toUpperCase()}: `;
-    else if (added) label = `Add ${added[1]}: `;
-    const edited = label && paired.note !== undefined && paired.note.startsWith(label)
-      ? paired.note.slice(label.length).split(PARTS)[0].trim() : '';
+    let labels = [];
+    if (item !== undefined) labels = [`Change ${item.toUpperCase()}: `];
+    else if (added) labels = ['Add: ', `Add ${added[1]}: `];
+    const label = paired.note === undefined ? undefined
+      : labels.find((one) => paired.note.startsWith(one));
+    const edited = label ? paired.note.slice(label.length).split(PARTS)[0].trim() : '';
     const proposal = change.proposal.replace(/\r\n?/g, '\n').trim();
     const wording = edited || (item === undefined ? proposal.split(PARTS)[0].trim() : proposal);
     return wording || undefined;

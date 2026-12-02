@@ -5724,9 +5724,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   option to change the criterion of the question, the first option with a `proposal`: the
   text after "Change AC-4: ", with the item of the question's `about` in upper case, in the
   note beside the option, up to a blank line, else the `proposal`. For a question about an
-  output with no item, such as the question about a screen change, the label is the id of
-  the title of the picked option, as "Add AC-5: ", and the `proposal` is read up to its
-  first blank line; such a group also has `adds`, that id in lower case, such as `ac-5`.
+  output with no item, such as the question about a screen change, the label is "Add: ",
+  as Qory Apiary writes it, or the id of the title of the picked option, as "Add AC-5: ",
+  and the `proposal` is read up to its first blank line; such a group also has `adds`, that id in lower case, such as `ac-5`.
   While a source has a group of
   `acceptance-criteria` with no `waiting`, its group of `demo-scenarios` is left out, so
   that the group after the criteria version has both kinds of points. A criterion change has

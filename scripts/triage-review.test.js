@@ -1377,9 +1377,12 @@ test('the group of a question answered with Add AC-N has the criterion of the pr
   const group = (answer) => groupOfAnswer(answerStore([screen(answer)],
     picked(ADD_AC4, 'criterion-change'), { 'acceptance-criteria': [{ data: CRITERIA_3 }] }));
   assert.equal(group({}).wording, FILTER);
-  // The member's edit after the label "Add AC-4:", up to a blank line.
+  // The member's edit after the label "Add:", as Qory Apiary writes it, or "Add AC-4:", up
+  // to a blank line. Another label is a note, and the proposal applies.
   const edited = 'A member filters the order list by one or more statuses.';
   assert.equal(group({ note: `Add AC-4: ${edited}\n\n${STEPS}` }).wording, edited);
+  assert.equal(group({ note: `Add: ${edited}\n\n${STEPS}` }).wording, edited);
+  assert.equal(group({ note: `Add AC-5: ${edited}` }).wording, FILTER);
   // The group has the id of the title, and the writer adds the criterion at the end with it.
   const root = answerStore([screen({})], picked(ADD_AC4, 'criterion-change'),
     { 'acceptance-criteria': [{ data: CRITERIA_3 }] });
