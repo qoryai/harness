@@ -35,13 +35,16 @@ test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 
-test('each technology module has a manifest with its name and no egress, and is exported', () => {
+test('each technology module has a manifest with its name and its egress, and is exported',
+  () => {
   const exported = /^ {2}modules: \[([^\]]*)\]/m.exec(fs.readFileSync(path.join(ROOT, 'qory.yaml'),
     'utf8'))[1].split(',').map((one) => one.trim());
   for (const name of TECHNOLOGY) {
     const manifest = fs.readFileSync(path.join(MODULES, name, 'qory-module.yaml'), 'utf8');
     assert.match(manifest, new RegExp(`^name: ${name}$`, 'm'), name);
-    assert.match(manifest, /^egress: \[\]$/m, name);
+    // Only pnpm reaches a host: the npm registry, for its change commands add and update.
+    assert.match(manifest, name === 'pnpm' ? /^egress: \[registry\.npmjs\.org\]$/m
+      : /^egress: \[\]$/m, name);
     assert.ok(exported.includes(name), `qory.yaml exports no module ${name}`);
   }
   // Only nextjs provides an agent: one member of the group reviewers.

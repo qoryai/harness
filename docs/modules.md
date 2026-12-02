@@ -7069,7 +7069,9 @@ A technology module covers one tool: its role notes, and for some tools a review
 commands, change commands and surface rules. This repository exports nine. The `software`
 stack lists none of them, so a repository lists the modules of its tools in its `qory.yaml`,
 as "Add a technology module" in [extend.md](extend.md) shows. Each manifest has
-`apiVersion`, `name`, `description` and `egress: []`: no module reaches a host.
+`apiVersion`, `name`, `description` and `egress`. Only `pnpm` reaches a host: its `egress`
+lists `registry.npmjs.org`, the npm registry that its change commands `add` and `update`
+download packages from. The other modules have `egress: []`.
 
 | Module | Role notes | Other files |
 |---|---|---|
