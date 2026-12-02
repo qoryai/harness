@@ -3263,8 +3263,9 @@ find:
   Fast track change`, a first line of the section other than the line of what a member can
   pick, a section with no line that starts with "The run sent no draft to the
   destination.", and a section without `### Why the change is not for the Fast track` and
-  a line under it. It takes the names of the tracks and the stages in those lines from
-  `process.yaml`, and compares neither the point nor the lines under the heading. In a session
+  a line under it. The lines have the ids of the tracks of `process.yaml` as names, as
+  `trackName` builds them, such as "Fast track" from `fast-track`, and the names of its
+  stages. The check compares neither the point nor the lines under the heading. In a session
   with the build ledger, the check renders each section of the standard track from the
   records again, as `report-build` lists, and `none` is a valid body of `## Left out`;
 - `build-ledger`: a file other than one line of compact JSON, the text that
@@ -3495,8 +3496,8 @@ resumes where it stopped, and a step that is done replays and does not run again
 `running-a-workflow`: the pass of each id, the state, the agent starts, the report, the
 replays, the 101st row and the escalation `ledger-full`. `ledger` of
 `running-a-software-workflow/workflow-checks.cjs`, in `lib/ledger.cjs`, adds the type
-`build-ledger` and its schema, the ids, the members `base`, `commit`, `script_sha256` and
-`reply`, and the checks of edits made outside a step. In a stack with no such rules, the
+`build-ledger` and its schema, the ids, the members `base`, `commit`, `script_sha256`,
+`escalated` and `reply`, and the checks of edits made outside a step. In a stack with no such rules, the
 verbs `step` and `resume` exit 3.
 
 Each change of the ledger pushes a new `build-ledger` version with
@@ -3590,6 +3591,7 @@ call that exits 0. The guard of `.reports/*.json` denies an agent a write to eit
   was open has no row with the `inputs` of the files alone, so when every note has closed, a
   new pass runs. It adds 1 to the row's `replays`, up to 100, once per session, and only in a
   session that did not start the row. Else it adds a `running` row with the next `pass`,
+  and with `--notes` the row has `notes`, the sorted ids of the notes of the pass. It
   prints "Run <id> as pass <N>: start its agent, then run step end.", and exits 0. It adds
   no row, and exits 1, while a row is `running`, when the checkout has a change or the head
   breaks the chain of `base` below, and when the ledger has 100 rows.
@@ -3637,7 +3639,9 @@ call that exits 0. The guard of `.reports/*.json` denies an agent a write to eit
   another runtime, so each of them gets the model of `config.toml`. `step end` exits 2 for
   a value with other than 3 parts, such as a model as a fourth part, and line 2 of its error
   has the cause: the number of parts, the agent or role that is no name, or the tier;
-  `--pushed <type>/<name>/<version>`, once per version the step stored, at most 4 times; and
+  `--pushed <type>/<name>/<version>`, once per version the step stored, at most 4 times;
+  `--escalated finding`, as `escalated`, for a pass of the fast track that went to a member
+  for a finding of a review with no start of an agent; and
   `--script-sha256 <sha256>`, as `script_sha256`, which a `script:` step needs to end
   `done`. It must be the SHA-256 of `.demo/<scenario>.json`, the reviewed file; another one
   is the finding "Run demo run <scenario> again, and give --script-sha256 the SHA-256 it
@@ -4643,10 +4647,12 @@ A change that is not for the fast track goes to a member, in place of the rest o
 session, in the first of three cases:
 
 - an open finding of step 2 whose `point` starts with `Not a fast-track change:`. The
-  session runs step 3, then asks `report-build --fast --escalate` before any agent starts.
-  With exit 0 it starts no agent and changes no file. With exit 1, a member wrote a note
-  after the session that went to a member for the finding: the session goes on with step 4,
-  and the developer gets the finding and each note;
+  session reads no finding for it. With any open finding and no replay, it runs step 3,
+  then asks `report-build --fast --escalate` before any agent starts. With exit 0 it
+  starts no agent, changes no file, and ends the step with `step end small-change failed
+  --escalated finding`. With exit 1 it goes on with step 4, and the developer gets each
+  finding and each note: no open finding has that start, or a member asked for another
+  try, as `report-build --fast --escalate` lists below;
 - a red `prove` of step 7 with a first line other than "Commit the change of the fast
   track": a changed file is in a sensitive area, or the change is not of the kind;
 - a red `freeze` of step 7 with none of the two lines below, which is the same proof.
@@ -4667,8 +4673,11 @@ sends no draft, and its commits stay on the branch. The one `run_again` point is
   does: <the words of the finding>.", with the `fix` "Pick Switch to Standard so that Shape
   writes a spec first: the Fast track is only for changes that keep what the product does."
 
-"Standard", "Fast track" and "Shape" come from `process.yaml`: the names of the tracks, and
-the first stage after the gate that the other track runs.
+"Standard" and "Fast track" are the ids of the tracks of `process.yaml` as `trackName`
+writes them: the first letter in upper case, and a space for each hyphen. "Shape" is the
+name of the first stage after the gate that the other track runs. The point of a finding
+has the words of the finding only when it then passes `check points` and the check of the
+report; else it is "The review shows that the change can alter what the product does."
 
 Any other red call of step 7 ends the step as failed and the run with one `run_again` point,
 the line of "Failures" of `running-a-workflow` for any other case: "The change did not
@@ -5566,11 +5575,15 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   `point` starts with "Not a <track> change:", where `<track>` is `track` of
   `short-path.json`; a changed file in a sensitive area; any other finding of the proof,
   but not commits that change no file. With none, it writes no file and exits 1 with
-  "Wrote no file: the run has no cause for an escalation." A finding is no case when a
-  member wrote a note after the pass that went to a member for it. The verb reads that
-  from the build ledger: the pass before the newest pass of the step failed with no start
-  of an agent, and has other `inputs` than the newest pass. `step begin --notes` puts the
-  ids of the notes in `inputs`, so a new note changes them. Its last line is "Wrote
+  "Wrote no file: the run has no cause for an escalation." While the newest row of the
+  ledger is `running`, the agent of the pass has not run, and only a finding is a case.
+  A finding is no case when a member asked for another try. The verb reads that from the
+  rows of the step in the build ledger, and both must hold: the newest pass has the id of
+  a note in `notes` that the newest pass with `escalated` does not have, and no pass
+  ended `done` since that pass. `step begin --notes` writes `notes`, and `step end
+  --escalated finding` writes `escalated`. So another round with no new note goes to the
+  member again, and so does a finding that the review writes again after a change that
+  is done. Its last line is "Wrote
   build-report.md and points.json: <the text of the point>". The report has these parts:
   - the line `# Build report: not a Fast track change`, and no opening;
   - `## Checks that the change is <kind>`, with `failed` in the row of the check that
@@ -5587,8 +5600,8 @@ replace ref, a graft or a commit graph file changes nothing that they read.
 
   The first line of `## Escalation` has one "**Switch to <name>**" for each other track in
   `tracks` of `process.yaml`, with the first stage after the gate that the track runs, and
-  names the stage whose sequence has the condition of the fast track. No name of a track
-  or a stage is in the code. The point has the texts that "Fast track" lists for
+  names the stage whose sequence has the condition of the fast track. The name of a track
+  is its id as `trackName` writes it. The point has the texts that "Fast track" lists for
   `workflow-make-a-small-change`, and a `fix` that names the first other track.
 
   Without `--escalate`, the verb always writes the outbox file

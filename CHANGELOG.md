@@ -17,9 +17,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   developer and with no change to a file; a changed file in a sensitive area; a commit that
   fails the proof of the kind in `prove` or `freeze`. It runs `step end small-change
   failed`, sends no draft, pushes the short build report with `## Escalation` at its end,
-  and ends with one `run_again` point. An open finding goes to a member once for each
-  review: when the member then writes a note and runs another round, the developer runs
-  again with the finding and the note, and `prove` and the review judge the result. With
+  and ends with one `run_again` point. When a session went to a member for a finding,
+  and the member then writes a note and runs another round, the developer runs again
+  with the finding and the note, and `prove` and the review judge the result. With
   no new note, the next session goes to the member again. The points:
   - "The change is not <kind>: the check of that kind found <n> problems in the commits of
     the run.", with the `fix` "Pick Switch to Standard to build this change on the Standard
@@ -40,8 +40,19 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   destination.", and `### Why the change is not for the Fast track` with the finding and
   its evidence, or the findings of the proof. For a finding of the review, the report also
   says "Its commits are on the work item's branch; the last one is <id>.", with the first
-  12 characters of the commit. The names of the tracks and the stages in these texts come
-  from `process.yaml`: one "Switch to <name>" for each other track.
+  12 characters of the commit. The texts have one "Switch to <name>" for each other track
+  of `process.yaml`: the name of a track is its id as `trackName` writes it, such as "Fast
+  track" from `fast-track`, and the stages have their names from `process.yaml`. The point
+  of a finding has the words of the finding only when it then passes `check points` and
+  the check of the report; else it ends after "what the product does."
+- A row of the build ledger has two new members, in `build-ledger.schema.json` and in the
+  copy of the schema in `process.yaml`. `notes` has the sorted ids of the notes of the
+  pass, at most 100, and `step begin --notes` writes it. `escalated` is `finding` for a pass
+  of the fast track that went to a member for a finding of a review, and `step end
+  --escalated finding` writes it. `report-build --fast --escalate` reads both: with an open
+  finding that the change is not for the track, the developer runs only when the newest
+  pass has a note that the newest pass with `escalated` does not have, and no pass ended
+  `done` since that pass.
 - `check build-report` checks `## Escalation` of a fast-track report: the first line of the
   report, the first line of the section, the line that starts with "The run sent no draft
   to the destination.", and the `###` heading with a line under it. Before, any text under
