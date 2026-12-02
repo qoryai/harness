@@ -4988,9 +4988,12 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   from the changed plan. qory checks the commits of a session against the plan of its
   start, so a push widens no scope of the session that made it. After the push, the run
   ends with "The run added to the build plan what <the step> needs, so the next round can
-  build it."; with no push, or after 3 rows `plan` of `implement-changes` in the run, with
-  "The run could not change the build plan for <the step>, so <the step> is not built."
-  The session asks a member as "More than 7 deliverables" and "Stops on the spec" of
+  build it." When `screens --plan` exits with 1, a path of the Files of the plan is a
+  screen file that no demo criterion covers: the session pushes nothing, runs `step end
+  plan failed`, and asks the question about a screen change with the paths of its lines,
+  as for a screen file outside the Files. With no push for another reason, or after 3 rows
+  `plan` of `implement-changes` in the run, the run ends with "The run could not change
+  the build plan for <the step>, so <the step> is not built." The session asks a member as "More than 7 deliverables" and "Stops on the spec" of
   `running-a-software-workflow` list, as in `plan-the-build`.
 - **The submission.** After the last step, and after a step that fails, the session starts
   `submission-writer` and runs `checks.cjs report-build --inputs <input file>`, which writes

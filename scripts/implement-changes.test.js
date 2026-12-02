@@ -1670,6 +1670,69 @@ test('a writer\'s stop on the build plan changes the plan for the next round, wi
   assert.equal(fs.existsSync(path.join(w.store, 'build-plan/main/v3')), false);
 });
 
+test('a plan change that adds a screen file with no live Demo: ends with the screen question, ' +
+  'not "could not change"', () => {
+  const change = section(WORKFLOW, 'A change to the build plan');
+  inOrder(change, 'run `<skill folder>/checks.cjs screens --inputs <inputs> --plan`. With 1, ' +
+    'a path of the Files of the plan is a screen file that no demo criterion covers: push ' +
+    'nothing, run `step end plan failed`, as "The build ledger" lists, with the planner\'s ' +
+    'last report, and print each line of `screens` that starts with `needs a demo criterion ' +
+    'for a screen change: ` in your output. Then do step 3 of "Outside the Files" of "A screen ' +
+    'file with no demo", with the paths of those lines',
+  '6. Run `<skill folder>/checks.cjs step end plan done`',
+  'A screen file of step 5 ends the run as step 5 lists. When the plan does not change');
+  // Step 5 no longer sends a screen file to the ending of a plan that does not change.
+  const five = oneLine(change).split('5. Run')[1].split('6. Run')[0];
+  assert.doesNotMatch(five, /could not change|plan that does not change|step 8/);
+  // Step 3 of "Outside the Files" asks the question and skips "The submission".
+  inOrder(section(WORKFLOW, 'A screen file with no demo'), '- **Outside the Files:**',
+    '3. Ask as "A screen change with no demo" lists, with these paths and each path kept for ' +
+      '"The end". Do no later step, and skip "The submission".');
+  const offer = oneLine(section(skill('running-a-software-workflow'),
+    'A screen change with no demo'));
+  assert.ok(offer.includes('after a change to the build plan in implement-changes "**Why:** ' +
+    'The build plan changes <paths>'), offer);
+  const w = work();
+  const call = session(w);
+  lockFirst(w, call);
+  assert.equal(call('resume').status, 0);
+  const id = 'deliverable:d-2';
+  assert.equal(call('step', 'begin', id, 'implement-changes', '--inputs', w.inputs,
+    ...stepFiles(w)).status, 0);
+  const blocked = report(w, 'software-developer', 'Blocked: needs a change to the build plan: ' +
+    'the header needs `src/csv.cjs`, which no Files cell lists.\nblocked\n');
+  assert.equal(call('report', 'software-developer', blocked).status, 0);
+  assert.equal(call('step', 'end', id, 'failed', '--report', blocked, '--attempt', DEVELOPER)
+    .status, 0);
+  const planned = call('step', 'begin', 'plan', 'implement-changes', '--inputs', w.inputs,
+    stepFiles(w)[0], blocked, SKILL_FILE, path.join(SOFTWARE, 'agents/build-planner.md'));
+  assert.equal(planned.status, 0, planned.out);
+  const file = path.join(w.artifacts, 'build-plan.md');
+  fs.writeFileSync(file, PLAN.replace('`src/orders.cjs`, `tests/header.test.cjs`',
+    '`src/orders.cjs`, `src/csv.cjs`, `tests/header.test.cjs`'));
+  const rules = { rules: [{ glob: 'src/csv.cjs', surface: 'browser-screens' }],
+    screens: ['browser-screens'] };
+  // With the live Demo: of ac-2, which d-2 lists, the added screen file is covered.
+  assert.equal(screens(w, call.env, rules).status, 0);
+  // With ac-2 checked by Tests, no live Demo: covers it: screens exits 1 with the path.
+  for (const root of [w.artifacts, w.store]) {
+    version(root, 'acceptance-criteria', 1, 'acceptance-criteria.json',
+      CRITERIA.replace('"check": "Demo: The header"', '"check": "Tests"'));
+  }
+  const screen = screens(w, call.env, rules);
+  assert.equal(screen.status, 1, screen.out);
+  assert.equal(screen.out.split('\n')[0],
+    'needs a demo criterion for a screen change: src/csv.cjs');
+  // The step plan ends failed with the planner's report, and no plan is pushed.
+  const planner = report(w, 'build-planner', 'Files:\n- build-plan.md\n\ndone\n');
+  const ended = call('step', 'end', 'plan', 'failed', '--report', planner);
+  assert.equal(ended.status, 0, ended.out);
+  const rows = newest(w, 'build-ledger', 'build-ledger.json').steps;
+  assert.deepEqual(rows.slice(-2).map((row) => [row.id, row.state]),
+    [[id, 'failed'], ['plan', 'failed']]);
+  assert.equal(fs.existsSync(path.join(w.store, 'build-plan/main/v2')), false);
+});
+
 test('each change to the build plan has 3 starts of the plan reviewer, named by its pass', () => {
   const command = commandOf('A change to the build plan',
     /`<skill folder>\/checks\.cjs (starts <run> \S+ 3)`/);

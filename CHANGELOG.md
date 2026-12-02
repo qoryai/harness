@@ -2256,9 +2256,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   build-plan --inputs` and `screens --plan`, starts `plan-reviewer` at most 3 times, pushes
   `build-plan` and ends with "The run added to the build plan what <the step> needs, so the
   next round can build it." `review-changes` runs next, and the next round builds the step
-  from the changed plan; this session keeps the scope of the plan of its start. With no
-  push, or after 3 changes to the plan in a run, it ends with "The run could not change the
-  build plan for <the step>, so <the step> is not built." A fix of a `non-blocking` finding
+  from the changed plan; this session keeps the scope of the plan of its start. When the
+  changed plan adds a screen file that no demo criterion covers, the session pushes no plan
+  and asks a member the question about a screen change, as for a screen file outside the
+  Files. With no push for another reason, or after 3 changes to the plan in a run, it ends
+  with "The run could not change the build plan for <the step>, so <the step> is not
+  built." A fix of a `non-blocking` finding
   changes no plan: the finding stays open, the session goes on with the next step, and the
   end line adds "<f> non-blocking findings stay open, because their fix needs a change to
   the build plan."

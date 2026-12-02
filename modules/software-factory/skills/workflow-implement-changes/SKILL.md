@@ -326,9 +326,12 @@ built in the next round, from the changed plan.
    each line quoted, and check again, as "Check before each push" lists. When `check` exits
    with 0, run `<skill folder>/checks.cjs screens --inputs <inputs> --plan`. With 1, a path
    of the Files of the plan is a screen file that no demo criterion covers: push nothing,
-   print each line of `screens` that starts with `needs a demo criterion for a screen
-   change: ` in your output, and end as the paragraph after step 8 lists for a plan that
-   does not change. With 2 or 3, end as "Failures" lists for the checks script.
+   run `step end plan failed`, as "The build ledger" lists, with the planner's last report,
+   and print each line of `screens` that starts with `needs a demo criterion for a screen
+   change: ` in your output. Then do step 3 of "Outside the Files" of "A screen file with
+   no demo", with the paths of those lines: only a member adds the demo criterion, and a
+   later round would try the same change to the plan. With 2 or 3, end as "Failures" lists
+   for the checks script.
 6. Run `<skill folder>/checks.cjs step end plan done` for the path of the report file, as
    "The build ledger" lists. Before each start of ${qory:agents/plan-reviewer}, run
    `<skill folder>/checks.cjs starts <run> implement-changes-<n>-plan-reviewer 3`, as "Count
@@ -355,9 +358,9 @@ built in the next round, from the changed plan.
    runs next, and the next round builds the step.
 
 After the push of step 7, end with "The run added to the build plan what <the step> needs,
-so the next round can build it." When the plan does not change, when the third start of the
-planner or of the reviewer still leaves a finding, when an agent fails, or when the push
-fails, run `step end plan failed`, then do step 8, and end with "The run could not change
+so the next round can build it." A screen file of step 5 ends the run as step 5 lists. When
+the plan does not change, when the third start of the planner or of the reviewer still
+leaves a finding, when an agent fails, or when the push fails, run `step end plan failed`, then do step 8, and end with "The run could not change
 the build plan for <the step>, so <the step> is not built." `<the step>` is as "A step that
 fails" lists it.
 

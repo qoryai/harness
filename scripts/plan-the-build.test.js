@@ -1738,7 +1738,8 @@ test('a screen change with no demo: one question with two options and an answer 
   // The Why of a step of implement-changes, and "them" for several paths.
   assert.ok(offer.includes('"**Why:** Build changed <paths>, which members see, and the ' +
     'approved acceptance criteria plan no demo for it.", where "it" is "them" for more than ' +
-    'one path, and in plan-the-build "**Why:** The build plan changes <paths>'), offer);
+    'one path, and in plan-the-build and after a change to the build plan in ' +
+    'implement-changes "**Why:** The build plan changes <paths>'), offer);
   for (const option of ['1. `Add AC-<N>: "Demo: <what the demo shows>"`, with `recommended` set ' +
     'to `true` and with `proposal`', '2. `Undo the screen change`, with no `proposal`',
   '`about`: `{"type": "acceptance-criteria", "name": "main"}`, with no `item`']) {

@@ -323,8 +323,9 @@ rest. Your workflow lists the step to end first. Then:
      "Add a demo of the changed order list to the acceptance criteria?"
    - `context`: a paragraph "**Why:** Build changed <paths>, which members see, and the
      approved acceptance criteria plan no demo for it.", where "it" is "them" for more than
-     one path, and in plan-the-build "**Why:** The build plan changes <paths>, which members
-     see, and the approved acceptance criteria plan no demo for it.", and a paragraph that
+     one path, and in plan-the-build and after a change to the build plan in
+     implement-changes "**Why:** The build plan changes <paths>, which members see, and the
+     approved acceptance criteria plan no demo for it.", and a paragraph that
      starts with `**Checked:**` and states what the run checked, such as "**Checked:** the
      build plan lists the file for d-2, "Show the status filter"."
    - `about`: `{"type": "acceptance-criteria", "name": "main"}`, with no `item`: the
