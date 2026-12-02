@@ -134,11 +134,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   with the question about a screen change in place of "The change is ready for review". Any
   other screen file is outside the Files: the session restores each such path with
   `git --literal-pathspecs add -- <path>...` and
-  `git --literal-pathspecs restore -s <base> -SW -- <path>...`, ends the step
-  `failed`, skips "The submission", and asks the same question. A writer's line
-  `Blocked: needs a demo criterion for a screen change: <path>` ends the same way, with no
-  path to restore. `screens --files` counts no screen file that the change leaves as it is
-  at `qory.branch_base.commit`, so the step that undoes a screen change ends the round.
+  `git --literal-pathspecs restore -s <base> -SW -- <path>...`, as `screens` prints the
+  paths outside the Files first, until it prints none that the session has not restored,
+  then ends the step `failed`, skips "The submission", and asks the same question. A
+  writer's line `Blocked: needs a demo criterion for a screen change: <path>` ends the same
+  way, with no path to restore. `screens --files` counts no screen file that the change
+  leaves as it is at `qory.branch_base.commit`, so the step that undoes a screen change ends
+  the round. A step lists no file under `.qory`, which no commit has.
 - `software-developer` and `software-debugger` report a criterion that the step cannot meet
   as approved with `Blocked: needs a change to criterion <ac-N>: <the change>`. The session
   of `implement-changes` ends that step `failed`, skips "The submission", and ends as "A

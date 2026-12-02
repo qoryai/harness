@@ -1542,6 +1542,9 @@ test('a screen file outside the Files: the paths are restored, and the step ends
   lockFirst(w, call);
   assert.equal(call('resume').status, 0);
   const id = 'deliverable:d-1';
+  // A file under .qory, which no commit has, is there before the step: step begin passes it,
+  // and the paths of the step leave it out.
+  writeFile(w, '.qory/outbox/note.json', '{}\n');
   assert.equal(call('step', 'begin', id, 'implement-changes', '--inputs', w.inputs,
     ...stepFiles(w)).status, 0);
   // The developer changes src/orders.cjs, in the Files of d-1, and adds a page and changes the
@@ -1551,6 +1554,8 @@ test('a screen file outside the Files: the paths are restored, and the step ends
   writeFile(w, 'README.md', 'The shop, with pages.\n');
   const { file, base, paths } = stepPaths(w);
   assert.deepEqual([...paths].sort(), ['README.md', 'app/orders/page.tsx', 'src/orders.cjs']);
+  assert.equal(git(w.repo, w.env, 'status', '--porcelain', '--untracked-files=all', '--', '.qory'),
+    '?? .qory/outbox/note.json');
   const found = screens(file);
   assert.equal(found.status, 1, found.lines.join('\n'));
   assert.equal(found.lines[0], screenLine('app/orders/page.tsx'));
@@ -1643,6 +1648,60 @@ test('a screen file inside the Files: the step goes on, and the end is the quest
   assert.equal(frozen.status, 0, frozen.out);
   assert.equal(git(w.repo, w.env, 'show', '--format=', '--name-only', 'HEAD').split('\n')
     .includes('tests/view.tsx'), true);
+});
+
+test('screens lists the paths outside the Files first, and the session restores them all', () => {
+  const screen = oneLine(section(WORKFLOW, 'A screen file with no demo'));
+  contains(screen, 'When `git add` exits with 128, a path of the line differs from the path ' +
+    'of the file, as for a name with a control character, and git restored no path: run the ' +
+    'two commands for each path alone, and leave a path whose `git add` exits with 128 as it ' +
+    'is, with the other changes of the step.');
+  contains(screen, '`screens` lists the paths outside the Files first, at most 20: write the ' +
+    'list of step 2.4 again, and run `screens` again. While it prints a path outside the ' +
+    'Files that this step 1 has not taken, do this step 1 for those paths.');
+  const w = work();
+  const views = Array.from({ length: 20 },
+    (_, at) => `tests/v${String(at + 1).padStart(2, '0')}.tsx`);
+  for (const one of views) writeFile(w, one, 'export default function View() { return null; }\n');
+  git(w.repo, w.env, 'add', '-A');
+  git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Add the views');
+  const data = JSON.parse(read(w.inputs));
+  data.qory.start_commits[0].commit = git(w.repo, w.env, 'rev-parse', 'HEAD');
+  fs.writeFileSync(w.inputs, JSON.stringify(data));
+  const call = session(w);
+  const screens = screensOf(w, call);
+  lockFirst(w, call);
+  const criteria = path.join(w.artifacts, 'acceptance-criteria/main/v1/acceptance-criteria.json');
+  fs.writeFileSync(criteria, read(criteria).replace('"Demo: The header"', '"Tests"'));
+  assert.equal(call('resume').status, 0);
+  assert.equal(call('step', 'begin', 'deliverable:d-1', 'implement-changes', '--inputs',
+    w.inputs, ...stepFiles(w)).status, 0);
+  // 20 views inside the Files of d-1 change, and two new pages outside the Files come after
+  // them in the list.
+  for (const one of views) writeFile(w, one, 'export default function View() { return 1; }\n');
+  const pages = ['app/late/page.tsx', 'app/later/page.tsx'];
+  for (const one of pages) writeFile(w, one, 'export default function Page() { return null; }\n');
+  const { file, base, paths } = stepPaths(w);
+  assert.deepEqual(paths.slice(-2), pages);
+  const found = screens(file);
+  assert.equal(found.status, 1, found.lines.join('\n'));
+  assert.deepEqual(found.lines.slice(0, 3), [...pages, views[0]].map(screenLine));
+  assert.equal(found.lines[20], '2 more screen files with no demo criterion.');
+  const block = /```\n([\s\S]*?)\n *```/.exec(section(WORKFLOW, 'A screen file with no demo'));
+  for (const command of block[1].split('\n').map((one) => one.trim())) {
+    const ran = shell(w, command.replace('<base>', base).replace('<path>...', pages.join(' ')));
+    assert.equal(ran.status, 0, ran.stderr);
+  }
+  // Run again, screens prints no path outside the Files: the session keeps the views.
+  const again = screens(stepPaths(w).file);
+  assert.equal(again.status, 1);
+  assert.deepEqual(again.lines.slice(0, 20), views.map(screenLine));
+  assert.equal(again.lines.some((line) => line.includes('app/')), false);
+  // A path that differs from the path of the file stops git add with 128, and restores none.
+  const odd = shell(w, block[1].split('\n')[0].trim().replace('<path>...',
+    `${views[0]} app/no-such/page.tsx`));
+  assert.equal(odd.status, 128);
+  assert.equal(git(w.repo, w.env, 'diff', '--cached', '--name-only'), '');
 });
 
 test('the paths of a step list both paths of a move or of a deletion beside a copy', () => {

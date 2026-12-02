@@ -195,18 +195,17 @@ module.exports = (lib) => {
 
   // stepMissing returns { missing, words }: the screen files of a step that the Files of the
   // build plan do not cover, and the words of that plan. start is what readStart returns.
+  // missing has first each path that no folder cell contains, which the session restores, so
+  // that the lines of at most MOST show it before the paths that it keeps.
   function stepMissing(io, start, screens) {
     const plan = readPlan(starts.planIo(io, undefined, start), { none: true });
     const cells = writeScope(plan, null, false, 'screens').paths;
     const files = cells.filter((one) => !one.endsWith('/'));
     const folders = cells.filter((one) => one.endsWith('/'));
-    let demo;
-    const missing = screens.filter((file) => {
-      if (files.includes(file)) return false;
-      if (!covers(folders, file)) return true;
-      if (demo === undefined) demo = hasDemo(io);
-      return !demo;
-    });
+    const open = screens.filter((file) => !files.includes(file));
+    const outside = open.filter((file) => !covers(folders, file));
+    const inside = open.filter((file) => covers(folders, file));
+    const missing = inside.length && !hasDemo(io) ? [...outside, ...inside] : outside;
     const words = plan.fast ? 'the fast track, which has no build plan'
       : plan.none ? 'no build plan' : `build plan version ${plan.version}`;
     return { missing, words };

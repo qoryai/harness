@@ -200,9 +200,12 @@ stay, and qory pushes them.
    4. Otherwise write the paths that the step changed to
       `<folder>/.notes/step-files.txt`, one per line: the lines that
       `git -c core.quotePath=false diff --name-only --no-renames <base>` and
-      `git -c core.quotePath=false ls-files --others --exclude-standard` print at the top
-      of the checkout, where `<base>` is the `base` of the last row of `steps` in
-      `<folder>/.reports/build-ledger.json`, the commit on which the step started. Run
+      `git -c core.quotePath=false ls-files --others --exclude-standard --
+      ':(exclude).qory'`
+      print at the top of the checkout, where `<base>` is the `base` of the last row of
+      `steps` in `<folder>/.reports/build-ledger.json`, the commit on which the step
+      started. `step begin` passes a file that no commit has only under `.qory`, so the
+      list has no file from before the step. Run
       `<skill folder>/checks.cjs screens --inputs <inputs> --files
       <folder>/.notes/step-files.txt`. With 1, each line that starts with `needs a demo
       criterion for a screen change: ` has a screen file that no demo criterion covers: do
@@ -329,7 +332,13 @@ case has its paths: those of the lines of `screens`, or the path of the writer's
 
      `git add` comes first, so that `git restore` also removes a new file that `<base>`
      does not have. `--literal-pathspecs` reads each path as it is, so that
-     `app/[id]/page.tsx` never matches `app/i/page.tsx`.
+     `app/[id]/page.tsx` never matches `app/i/page.tsx`. When `git add` exits with 128,
+     a path of the line differs from the path of the file, as for a name with a control
+     character, and git restored no path: run the two commands for each path alone, and
+     leave a path whose `git add` exits with 128 as it is, with the other changes of the
+     step. `screens` lists the paths outside the Files first, at most 20: write the list
+     of step 2.4 again, and run `screens` again. While it prints a path outside the Files
+     that this step 1 has not taken, do this step 1 for those paths.
   2. Run `step end <id> failed --report <file>`, with the newest report of the agent and
      one `--attempt` per start of an attempt of the step.
   3. Ask as "A screen change with no demo" lists, with these paths and each path kept for

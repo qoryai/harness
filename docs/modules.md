@@ -4504,8 +4504,9 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   finding its `replies` and `disputed` from `open-findings.json`, the line "Further
   repositories: yes" or "no" and, from the second attempt on, the red lines of the attempt
   before. After each start, it writes the paths that the step changed, from
-  `git diff --name-only --no-renames <base>` and `git ls-files --others --exclude-standard`,
-  to `.notes/step-files.txt`, and runs `screens --inputs <input file> --files` with that file.
+  `git diff --name-only --no-renames <base>` and
+  `git ls-files --others --exclude-standard -- ':(exclude).qory'`, to
+  `.notes/step-files.txt`, and runs `screens --inputs <input file> --files` with that file.
   Each line "needs a demo criterion for a screen change: <path>" is a screen file that no
   demo criterion covers. A path below a Files cell that ends in `/`, of the step's
   deliverable or, for a fix, of any deliverable, is inside the Files: the step goes on, and
@@ -4513,9 +4514,12 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   "The change is ready for review". Any other path is outside the Files: the session runs
   `git --literal-pathspecs add -- <path>...` and
   `git --literal-pathspecs restore -s <base> -SW -- <path>...`, which brings each path back
-  as it was at the base of the step and removes a new one, with no path read as a pattern, runs `step end
-  failed`, does no later step, skips "The submission", and asks. The question, its point and
-  the last line are those of "A screen change with no demo" of
+  as it was at the base of the step and removes a new one, with no path read as a pattern.
+  `screens` prints the paths outside the Files first, so the session lists the paths and
+  runs `screens` again until it prints no such path that it has not restored; a path whose
+  `git add` exits with 128, as one with a control character, stays as it is. Then the
+  session runs `step end failed`, does no later step, skips "The submission", and asks.
+  The question, its point and the last line are those of "A screen change with no demo" of
   `running-a-software-workflow`, as plan-the-build has them. Then it runs `scope`, `run
   lint`, `run types`, `run build`
   and the targeted checks of the step: `run locked <criterion>` for a Check cell that is a
