@@ -1318,7 +1318,7 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
     '      outputs:',
     ...[['pull-request', true], ['questions', false], ['build-report', true],
       ['build-plan', false], ['acceptance-lock', false], ['build-ledger', false],
-      ['demo-script', false]].flatMap(([type, required]) =>
+      ['demo-script', false], ['feedback', false]].flatMap(([type, required]) =>
       [`        - type: ${type}`, `          required: ${required}`]),
     '      gate: {kind: none}',
     '',
@@ -1500,6 +1500,129 @@ test('Build on a qory stub: triage-review runs first, and only on new feedback',
     ['escalated', 'round_limit', ['build-report']]);
 });
 
+// A member's note at Verify's gate that changes one criterion, through Build on a qory stub.
+// The stand-in of triage-review runs the checks script on one artifact folder, as the steps of
+// "Criterion changes" of workflow-triage-review do: it sorts the note into one criterion change,
+// writes the draft of the writer, runs feedback amended and the check of the type, and pushes
+// the draft as a version linked to the note. Each later workflow reads feedback points.
+test('Build on a qory stub: a note with one criterion change makes one linked criteria version, other lines kept', () => {
+  const build = stageOf('Build');
+  const verify = stageOf('Verify');
+  const item = shaped();
+  assert.equal(runStage(build, item, buildStub()).end, 'approved');
+  assert.equal(requestChanges(verify), build.id);
+  const NEW_TEXT = 'Each customer who got the reply with the old hours receives a corrected ' +
+    'reply within one day.';
+  const asked = { id: 'gd_01jd7c', kind: 'request_changes', stage_id: verify.id,
+    by: { name: 'Sam Example' }, note: 'Send the corrected reply within one day.',
+    artifact_version_id: null, at: T };
+  note(item);
+  const root = fixture();
+  const bin = path.join(tmp, `bin-${++folders}`);
+  fs.mkdirSync(bin);
+  write(bin, 'qory', `#!/bin/sh\n[ "$1 $2" = "work-item show" ] || exit 9\n` +
+    `cat '${path.join(bin, 'show.json')}'\n`);
+  fs.chmodSync(path.join(bin, 'qory'), 0o755);
+  write(bin, 'show.json', { notes: [asked] });
+  // checks runs the checks script on root, with the note in work-item show.
+  const checks = (...argv) => {
+    const before = process.env.PATH;
+    process.env.PATH = `${bin}${path.delimiter}${before}`;
+    try {
+      return call({ cwd: root, artifacts: [root] }, argv);
+    } finally {
+      process.env.PATH = before;
+    }
+  };
+  const criteriaFile = (number) => path.join(root, 'acceptance-criteria', 'main', `v${number}`,
+    'acceptance-criteria.json');
+  const approved = fs.readFileSync(criteriaFile(1), 'utf8');
+  const NONE = 'Open points: 0 to fix; 0 groups of criterion changes.';
+  const seen = [];
+  const stand = (workflow, round) => {
+    if (workflow === 'triage-review') {
+      const source = JSON.parse(checks('feedback', 'open').lines[0]);
+      assert.equal(source.id, asked.id);
+      const doc = { sources: [source], points: [{ id: 'p1', source: source.id,
+        quote: asked.note, sort: 'criterion-change', output: 'acceptance-criteria',
+        item: 'ac-4', change: 'Send the corrected reply within one day.' }] };
+      write(root, 'feedback.json', doc);
+      passes(checks('check', 'feedback', path.join(root, 'feedback.json')), 'feedback');
+      fs.rmSync(path.join(root, 'feedback.json'));
+      version(root, 'feedback', 'main', 1, 'feedback.json', doc);
+      listed(root, 'feedback', 1, 'av_fb1');
+      // One group: the note's change of ac-4.
+      const printed = checks('feedback', 'points');
+      const groups = printed.lines.filter((line) => line.startsWith('{')).map((line) =>
+        JSON.parse(line));
+      assert.deepEqual(groups.map((group) => [group.decision, group.output,
+        group.points.map((point) => point.item)]), [[asked.id, 'acceptance-criteria', ['ac-4']]]);
+      // The run takes the source of the group from feedback points, as the skill does.
+      const { decision } = groups[0];
+      // The writer changes the text of ac-4 alone.
+      const old = criterionOf(CRITERIA.criteria, 'ac-4').text;
+      assert.ok(approved.includes(JSON.stringify(old)));
+      const draft = approved.replace(JSON.stringify(old), JSON.stringify(NEW_TEXT));
+      const amended = (text) => {
+        write(root, 'acceptance-criteria.json', text);
+        return checks('feedback', 'amended', 'acceptance-criteria', '--decision', decision);
+      };
+      const good = amended(draft);
+      assert.equal(good.status, 0, good.out);
+      assert.equal(good.lines.at(-1), 'Checked acceptance-criteria.json against version 1 ' +
+        `for ${decision}: 0 findings.`);
+      // A draft that also changes ac-3 fails with one finding, and the good draft is written back.
+      assert.ok(draft.includes('closed on 25 December'));
+      const wider = amended(draft.replace('closed on 25 December', 'closed on 26 December'));
+      assert.equal(wider.status, 1, wider.out);
+      assert.ok(wider.lines.includes('Restore ac-3 in acceptance-criteria.json.'), wider.out);
+      assert.equal(wider.lines.at(-1), 'Checked acceptance-criteria.json against version 1 ' +
+        `for ${decision}: 1 finding.`);
+      assert.equal(amended(draft).status, 0);
+      passes(checks('check', 'acceptance-criteria', path.join(root, 'acceptance-criteria.json')),
+        'acceptance-criteria');
+      // The push check of the type passes the draft.
+      passes(push(root, 'acceptance-criteria', ['acceptance-criteria.json', draft]),
+        'acceptance-criteria');
+      // The push: version 2, which the run wrote, linked to the source of the group.
+      version(root, 'acceptance-criteria', 'main', 2, 'acceptance-criteria.json', draft);
+      listed(root, 'acceptance-criteria', 2, 'av_ac2', { decision });
+      seen.push([workflow, round, checks('feedback', 'points').lines]);
+      return { verdict: 'passed', push: ['feedback', 'acceptance-criteria'] };
+    }
+    seen.push([workflow, round, checks('feedback', 'points').lines]);
+    return buildStub()(workflow);
+  };
+  const result = runStage(build, item, stand);
+  assert.deepEqual([runsOf(result), result.end],
+    [['triage-review 1', ...PLANNED.map((workflow) => `${workflow} 1`), ...ROUND(1)],
+      'approved']);
+  // After the push no group is open, for triage-review and each later workflow.
+  assert.deepEqual(seen, [['triage-review', 1, [NONE]],
+    ...[...PLANNED, 'implement-changes', 'review-changes'].map((workflow) =>
+      [workflow, 1, [NONE]])]);
+  // The rest records what the stand-in stored: one version made in Build, linked to the note.
+  assert.equal(item.versions['acceptance-criteria'].filter((one) => one.stage === build.id)
+    .length, 1);
+  const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+  const entry = index.artifacts.find((one) => one.type === 'acceptance-criteria');
+  assert.deepEqual(entry.versions.map((one) => one.number).sort(), [1, 2]);
+  const linked = entry.versions.find((one) => one.number === 2);
+  assert.deepEqual([entry.newest_version, linked.decision, linked.writer.kind],
+    [2, asked.id, 'run']);
+  // Every line but that of ac-4 is unchanged.
+  const before = approved.split('\n');
+  const after = fs.readFileSync(criteriaFile(2), 'utf8').split('\n');
+  assert.equal(after.length, before.length);
+  assert.deepEqual(after.flatMap((line, at) => (line === before[at] ? [] : [at])),
+    [before.findIndex((line) => line.includes('"ac-4"'))]);
+  assert.ok(after.join('\n').includes(JSON.stringify(NEW_TEXT)));
+  // The run handled the note: feedback open prints no source, and the next entry into Build
+  // runs no triage-review.
+  assert.deepEqual(checks('feedback', 'open').lines.filter((line) => line.startsWith('{')), []);
+  assert.ok(!runsOf(runStage(build, item, buildStub())).includes('triage-review 1'));
+});
+
 test('Build on a qory stub: the loop runs at most 3 rounds and ends after a clean review', () => {
   const build = stageOf('Build');
   const run = (reviews) => runStage(build, shaped(), buildStub(reviews));
@@ -1521,7 +1644,7 @@ test('Build on a qory stub: the gate is none, and the outputs are as declared', 
   assert.deepEqual(build.outputs.map(({ type, required }) => [type, required]), [
     ['pull-request', true], ['questions', false], ['build-report', true],
     ['build-plan', false], ['acceptance-lock', false], ['build-ledger', false],
-    ['demo-script', false]]);
+    ['demo-script', false], ['feedback', false]]);
   // A clean build that asks no question is approved with no member.
   const clean = runStage(build, shaped(), buildStub());
   assert.deepEqual([clean.end, clean.automatic], ['approved', true]);
@@ -1690,6 +1813,97 @@ test('Request changes at Verify\'s gate on the fast track runs make-a-small-chan
   assert.deepEqual([runsOf(again), again.end], [SMALL(1), 'approved']);
   for (const workflow of PLANNED) assert.ok(!runsOf(again).includes(workflow), workflow);
   assert.equal(runStage(verify, item, () => ({})).end, 'at_gate');
+});
+
+// A Request changes note at Verify's gate, through Build on a qory stub. The stand-ins of the
+// three workflows run the checks script on one artifact folder, as their sessions do: the
+// stand-in of triage-review sorts the open note into the point p1, implement-changes takes
+// the lines of feedback points and records a done row fix:p1 in a new version of the build
+// ledger, and review-changes requests changes while feedback points prints a point.
+test('Build on a qory stub: a Request changes note becomes the point p1 and the step fix:p1', () => {
+  const build = stageOf('Build');
+  const verify = stageOf('Verify');
+  const item = shaped();
+  assert.equal(runStage(build, item, buildStub()).end, 'approved');
+  assert.equal(requestChanges(verify), build.id);
+  const asked = { id: 'gd_01jd5r', kind: 'request_changes', stage_id: verify.id,
+    by: { name: 'Sam Example' }, note: 'The reply has no header row.', artifact_version_id: null,
+    at: T };
+  note(item, asked);
+  const root = fixture();
+  const bin = path.join(tmp, `bin-${++folders}`);
+  fs.mkdirSync(bin);
+  write(bin, 'qory', `#!/bin/sh\n[ "$1 $2" = "work-item show" ] || exit 9\n` +
+    `cat '${path.join(bin, 'show.json')}'\n`);
+  fs.chmodSync(path.join(bin, 'qory'), 0o755);
+  // checks runs the checks script on root, with the notes of the work item in work-item show.
+  const checks = (...argv) => {
+    write(bin, 'show.json', { notes: item.notes });
+    const before = process.env.PATH;
+    process.env.PATH = `${bin}${path.delimiter}${before}`;
+    try {
+      return call({ cwd: root, artifacts: [root] }, argv);
+    } finally {
+      process.env.PATH = before;
+    }
+  };
+  const FIX = ['Fix first: p1: Add a header row to the reply.',
+    'Words of p1: The reply has no header row'];
+  const NONE = 'Open points: 0 to fix; 0 groups of criterion changes.';
+  const seen = [];
+  const steps = [];
+  let ledgers = 0;
+  const stand = (workflow, round) => {
+    if (workflow === 'triage-review') {
+      const source = JSON.parse(checks('feedback', 'open').lines[0]);
+      const doc = { sources: [source], points: [{ id: 'p1', source: source.id,
+        quote: asked.note, sort: 'fix', change: 'Add a header row to the reply.' }] };
+      write(root, 'feedback.json', doc);
+      passes(checks('check', 'feedback', path.join(root, 'feedback.json')), 'feedback');
+      fs.rmSync(path.join(root, 'feedback.json'));
+      version(root, 'feedback', 'main', 1, 'feedback.json', doc);
+      listed(root, 'feedback', 1, 'av_fb1');
+    }
+    const lines = checks('feedback', 'points').lines;
+    seen.push([workflow, round, lines]);
+    if (workflow === 'implement-changes') {
+      // Round 1 stops before the fix; round 2 builds each point that feedback points prints.
+      for (const line of lines.filter((one) => one.startsWith('Fix first: '))) {
+        const id = /^Fix first: (p[0-9]+):/.exec(line)[1];
+        steps.push(ledgerRow(`fix:${id}`, 1, round === 1 ? { state: 'failed', commit: undefined }
+          : { reply: { kind: 'fixed', reason: 'The reply starts with a header row.' } }));
+      }
+      ledgers += 1;
+      version(root, 'build-ledger', 'main', ledgers, 'build-ledger.json',
+        { steps, escalations: [] });
+      listed(root, 'build-ledger', ledgers, `av_bl${ledgers}`);
+    }
+    if (workflow === 'review-changes') {
+      const open = lines.some((line) => line.startsWith('Fix first: '));
+      return { verdict: open ? 'changes-requested' : 'passed', push: [] };
+    }
+    return buildStub()(workflow);
+  };
+  const result = runStage(build, item, stand);
+  assert.deepEqual([runsOf(result), result.end],
+    [['triage-review 1', ...PLANNED.map((workflow) => `${workflow} 1`), ...ROUND(1),
+      ...ROUND(2)], 'approved']);
+  // The point is open until a done row fix:p1 builds it: the failed row of round 1 leaves it
+  // open, so the review of round 1 requests changes, and round 2 builds it.
+  assert.deepEqual(seen.map(([workflow, round, lines]) => [workflow, round, lines]), [
+    ['triage-review', 1, [...FIX, 'Open points: 1 to fix; 0 groups of criterion changes.']],
+    ...PLANNED.map((workflow) => [workflow, 1,
+      [...FIX, 'Open points: 1 to fix; 0 groups of criterion changes.']]),
+    ['implement-changes', 1, [...FIX, 'Open points: 1 to fix; 0 groups of criterion changes.']],
+    ['review-changes', 1, [...FIX, 'Open points: 1 to fix; 0 groups of criterion changes.']],
+    ['implement-changes', 2, [...FIX, 'Open points: 1 to fix; 0 groups of criterion changes.']],
+    ['review-changes', 2, [NONE]]]);
+  assert.deepEqual(steps.map((row) => [row.id, row.state]), [['fix:p1', 'failed'],
+    ['fix:p1', 'done']]);
+  // The run handled the note: feedback open prints no source, and the next entry into Build
+  // runs no triage-review.
+  assert.deepEqual(checks('feedback', 'open').lines.filter((line) => line.startsWith('{')), []);
+  assert.ok(!runsOf(runStage(build, item, buildStub())).includes('triage-review 1'));
 });
 
 test('stage-runner: the rules that Build does not reach, and the keys that it cannot run', () => {
@@ -2949,7 +3163,7 @@ test('build-ledger: up to 1 MiB, not the 256 KB of a draft', () => {
 test('build-ledger: each id in the form of its kind', () => {
   // An id of no kind fails the schema.
   for (const id of ['plan:x', 'deliverable:x-1', 'deliverable:d-1#2', 'deliverable:d-1000',
-    'script:d-1', 'script:scenario-1#4']) {
+    'script:d-1', 'script:scenario-1#4', 'revert:1']) {
     const doc = clone(LEDGER);
     Object.assign(doc.steps[0], { id, kind: id.split(':')[0], script_sha256: H });
     fails(push(fixture(), 'build-ledger', ledgerFile(doc)),
@@ -2957,13 +3171,18 @@ test('build-ledger: each id in the form of its kind', () => {
   }
   // An id of another kind than the row's fails the check.
   for (const [id, kind] of [['checks', 'plan'], ['plan', 'checks'], ['deliverable:d-999', 'fix'],
-    ['fix:f1', 'script'], ['script:scenario-1#3', 'small-change']]) {
+    ['fix:f1', 'script'], ['script:scenario-1#3', 'small-change'], ['revert', 'small-change'],
+    ['plan', 'revert']]) {
     const doc = clone(LEDGER);
     Object.assign(doc.steps[0], { id, kind, script_sha256: H });
     fails(push(fixture(), 'build-ledger', ledgerFile(doc)),
       new RegExp(`^Write the id of row 1 of build-ledger.json in the form of its kind ${kind}\\. ` +
         `The id is "${id}"\\. An example of the form is `));
   }
+  // The step that reverts an attempt has the one id of its kind.
+  const reverted = clone(LEDGER);
+  Object.assign(reverted.steps[0], { id: 'revert', kind: 'revert' });
+  passes(push(fixture(), 'build-ledger', ledgerFile(reverted)), 'build-ledger');
 });
 
 test('build-ledger: the passes of an id count 1, 2, 3, never twice', () => {

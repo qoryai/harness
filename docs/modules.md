@@ -365,9 +365,28 @@ harness. `schemas/change-commands.schema.json` of
   "writes": ["manifest.json", "example.lock"]}]
 ```
 
-Every composed module offers its rows: `qory.yaml` picks none. When two modules offer one
-name for a checkout, the verb exits 3 with `Report to a member: <a> and <b> both offer
-command <name>.`.
+Every composed module offers its rows. A technology module lists generic rows, such as the
+add of its package manager. The module of a repository adds rows, or replaces one of a
+technology module, such as an add with the filter option of a folder of a monorepo, or a
+generate that runs a script of the project with other `writes`. When two modules offer one
+name for a checkout, the repository picks the module whose row runs in its `qory.yaml`, as
+it picks a module for a kind of check:
+
+```yaml
+harness:
+  extensions:
+    software-factory:
+      change_commands: {add: example-repo}
+```
+
+Without a pick, the verb exits 3 with `Report to a member: <a> and <b> both offer command
+<name>.`, and runs nothing. A pick of a module that offers no row of that name for the
+checkout exits 3 with `Set change_commands.<name> in qory.yaml to <a> or <b>.`, or with
+`Remove change_commands.<name> from qory.yaml.` when no module offers it. The schema lists
+`change_commands` with any names; `lib/change-commands.cjs` checks that each name has the
+form of a name of a row and each value the form of a name of a module. The tool guard reads
+the same pick from `.qory/harness-report.json` of the checkout, and its deny of a row of
+that name says which row the verb runs.
 
 `checks.cjs command <name> [<argument>...] --inputs <path>` runs one row:
 
@@ -397,10 +416,11 @@ command <name>.`.
    path: `Undo the change to <path>: command <name> may not change it.`. A generated file
    outside `writes`, such as a migration in a new folder, gets this line too. When that path
    is untracked, in a folder at the top of the checkout with no tracked file, the second
-   line adds the other way for a folder of downloaded files only: make git ignore it, as a
-   checkout whose `.gitignore` does not list its folder of packages needs, also when the
-   folder was there before the call. Each first line cuts a long path, name or command so
-   that it keeps at most 100 characters.
+   line adds the case of a folder of downloaded files only: report to a member that git
+   should ignore it, naming the folder, as a checkout whose `.gitignore` does not list its
+   folder of packages needs, also when the folder was there before the call. The agent
+   changes no ignore rule of the project itself. Each first line cuts a long path, name or
+   command so that it keeps at most 100 characters.
 
 The record and the output go to `.reports/runs/` of the artifact folder, as for `run`, with
 `verb: "command"`. The verb never undoes a change itself.
@@ -422,12 +442,12 @@ for the verb `changes`:
   reads `changes`.
 - No call of any session runs the `command` of a row directly. The guard splits each command
   of a shell call into its words, as it reads them for its other rules: through `env`, a
-  variable before the command, `cd ... &&` and `sh -c`. A command with a word anywhere that
-  has the base name of the program of the row, followed by the other words of the row or of
-  one of its `spellings`, in their order, with any words between them, gets
-  `Run checks.cjs command <name> in place of <command>.`. So a program that starts another,
-  a path before the program and options before or between the words are seen too, and so is
-  `echo <command>`. It reads the rows of every composed module, whatever their `when`.
+  variable before the command, `cd ... &&` and `sh -c`. A simple command whose command word
+  has the base name of the program of the row, such as `/opt/bin/<program>`, and whose next
+  words after its options, which start with `-`, are the other words of the row or of one of
+  its `spellings`, gets `Run checks.cjs command <name> in place of <command>.`. The program
+  as an argument of another program, such as `echo` or `git commit -m`, and a quoted text
+  are no run. It reads the rows of every composed module, whatever their `when`.
 - A `change-commands.json` that cannot be read denies every shell call with the fix of that
   file, and any other failed read of the rows denies it with
   `Report to a member: the change commands of the modules cannot be read.`. A call whose
@@ -435,11 +455,13 @@ for the verb `changes`:
   of the main session loads the registry for these rules, as each shell call of an agent
   does.
 
-The guard does not see a program under another name, such as a copy or a link of it with
-another base name, a word that the shell builds, such as `$TOOL` or `fake$(echo -pm)`, a
-spelling that no row lists, a row that starts with a program that starts another, run
-without that program, or a script, such as one in the manifest of the project, that runs
-the command. A session runs every other tool as before: the guard denies only the commands
+This rule steers the agent to the verb; it is no boundary. The wall and its proxy are the
+limit: they hold the network for every command, the verb's or not. The guard does not see a
+program under another name, such as a copy or a link of it, a word that the shell builds,
+such as `$p add`, a program that starts another, such as `<launcher> <program> add`, an
+option with its value in a separate word, such as `--dir web add`, a spelling that no row
+lists, a script, such as `<tool> run <script>`, that runs the command, or a script file
+that runs it. A session runs every other tool as before: the guard denies only the commands
 of the rows.
 
 ### The harness home of the checks
@@ -2809,9 +2831,9 @@ tool's error. The first line of each reason starts with what to do. The guard de
   as `python3 -c`, `node -e`, `tar -C` or `unzip -d`, is denied when it runs in the home or
   contains a path that reaches it, outside that working folder. The checks script passes
   with a verb that a review session runs (`resume`, `lock --verify`, `panel`,
-  `findings round`, `check points`, `run locked` and `screens`), and so does a run of a file of the
-  home, as `node <home>/tool.cjs a b`, in a call with no other word that reaches the home
-  and no quotes, parentheses or `$`. A redirect or a chained command with a path of the home
+  `findings round`, `check points`, `run locked`, `built` and `screens`), and so does a run
+  of a file of the home, as `node <home>/tool.cjs a b`, in a call with no other word that
+  reaches the home and no quotes, parentheses or `$`. A redirect or a chained command with a path of the home
   is still denied after such a verb. The other verbs of `workflow-verify-a-ticket`
   (`matrix`, `files`, `check`, `notes` and `starts`) are not in that list: they pass when the call
   has no path of the home. `scripts/tool-guard.test.js` runs each of them. A home that is
@@ -3489,7 +3511,7 @@ find:
   records again, as `report-build` lists, and `none` is a valid body of `## Left out`;
 - `build-ledger`: a file other than one line of compact JSON, the text that
   `JSON.stringify` writes for its value, with at most one newline at its end; an id outside
-  `plan`, `checks`, `small-change`, `deliverable:d-<N>`, `fix:<id>` and
+  `plan`, `checks`, `small-change`, `revert`, `deliverable:d-<N>`, `fix:<id>` and
   `script:scenario-<N>`, with `#2` or `#3` for a script's correction; an `id` and `pass`
   twice, or a `pass` other than one more than the highest `pass` of its `id`; a `report` of
   more than 8,192 bytes or a `detail` of more than 1,000 bytes as written in the file, where
@@ -3718,7 +3740,9 @@ A Build session records each step it runs in the build ledger, so that a session
 resumes where it stopped, and a step that is done replays and does not run again. The verbs
 `step` and `resume` of `checks.cjs` keep the rows, in `verbs/ledger.cjs` of
 `running-a-workflow`: the pass of each id, the state, the agent starts, the report, the
-replays, the 101st row and the escalation `ledger-full`. `ledger` of
+replays, the 101st row and the escalation `ledger-full`. Each new row has `run` and
+`session`, the id of the session that started it, as the mark of the session has them. A
+row written before these two members has neither. `ledger` of
 `running-a-software-workflow/workflow-checks.cjs`, in `lib/ledger.cjs`, adds the type
 `build-ledger` and its schema, the ids, the members `base`, `commit`, `script_sha256`,
 `escalated` and `reply`, and the checks of edits made outside a step. In a stack with no such rules, the
@@ -3877,9 +3901,14 @@ call that exits 0. The guard of `.reports/*.json` denies an agent a write to eit
   `Reply: disputed: <why>`, also as `**Reply:**`, with a reason. Without it, `done` exits 1
   with "Add one line Reply: fixed: <what changed> or Reply: disputed: <why> to the report of
   <id>." and the cause: "The report has no line Reply:.", "The line Reply: has no reason."
-  or "The report has <n> lines Reply:.". `done` also sets the head as `commit`, and on a
-  step `fix:f<n>` the reply as `reply: {kind, reason}`, with the reason in plain text and
-  cut at 2,000 characters, which qory posts to the finding after the session; a `failed`
+  or "The report has <n> lines Reply:.". The report of a step `fix:p<n>`, the fix of a point
+  of a member's feedback, needs one line `Reply: fixed: <what changed>`: without it, the
+  first line is "Add one line Reply: fixed: <what changed> to the report of <id>.", and with
+  `Reply: disputed:` it is "Write Reply: fixed: <reason> in the report of <id>." with the
+  cause "A person's point has no dispute.". `done` also sets the head as `commit`, and on a
+  step `fix:f<n>` or `fix:p<n>` the reply as `reply: {kind, reason}`, with the reason in plain
+  text and cut at 2,000 characters. qory posts the reply of `fix:f<n>` to the finding after
+  the session, and the build report lists both under `## Replies`; a `failed`
   row gets no `commit` and no `reply`. `step end failed` always records the row: a report
   that is too long or cannot be read is left out, with a line that says why, and the verb
   exits 0.
@@ -4446,6 +4475,34 @@ new review, and after the last review the session starts the planner no more.
 Both agents run on the tier `thinking`, and `code-explorer` on `balanced`. The stack lists
 the workflow with `tier: thinking`, `access: write` and `plan: build-plan`.
 
+- **The revert of a Fast track attempt.** After a member picks Switch to Standard, the
+  commits of the Fast track attempt can still be on the branch. Right after `resume`, and
+  before `changes` and any agent, the session runs `checks.cjs revert-attempt --inputs
+  <path> --due`, which reads the build ledger that `resume` pulled and changes nothing. A
+  revert is due when the ledger has a step `small-change`, the step of the Fast track, and
+  no step `revert` after the newest one counts as done. A done `revert` counts unless it
+  made a commit and the head is still the `base` of its row, the commit it began on: then
+  qory did not push that commit. The rule reads no history, since qory fetches the work
+  branch at depth 1. When none is due, the script prints a line that starts with "Nothing to
+  revert", and the session skips the step: a work item that never took the Fast track, such
+  as a standard build that a member moved back, keeps its commits, and so does a run after a
+  done revert. When one is due, the script prints a line that starts with "Revert the
+  attempt", and the session runs `step begin revert plan-the-build` with the build ledger of
+  the session, `.reports/build-ledger.json`, as its one file. The ledger has other rows each
+  time a revert is due, so the step never replays an earlier revert, and a second attempt
+  after a later switch is reverted as pass 2. Then the session runs `checks.cjs
+  revert-attempt --inputs <path>`, which makes one commit with the files of
+  `qory.branch_base`, the commit where the branch was cut, and `step end revert done`. qory
+  pushes that commit after the session, without force. The script makes no commit when the
+  branch already has those files. When `inputs.json` has no `qory.branch_base`, the script
+  exits 1 and reverts nothing, and the session runs `step end revert failed` and ends with
+  one `run_again` point: "The run could not take the Fast track change off the work item's
+  branch, because it did not find the commit where that branch started.", with the `fix`
+  "Run another round, and if this point comes back, pick Close and take the change in again
+  as a new work item." qory leaves `qory.branch_base` out when the branch has no merge base
+  with its target, or several, so another round can end the same way. A failed step, and a
+  done one that qory did not push, count for nothing, so the next run tries again.
+
 - **The form of the plan.** Each Criteria cell is `AC-<N>, "<the criterion's first
   sentence>"`, with `; ` between criteria, and never an id alone. The Commands table keeps
   its six columns: Kind, Command, Test files, Result file, Result format and Source. When it
@@ -4597,7 +4654,7 @@ with `#2` or `#3` for a correction; then each fix that a member's feedback asks 
 "Fix first: p<N>: <change>" that `checks.cjs feedback points` prints: each `fix` point of
 the newest `feedback` with no done row `fix:p<N>` in the newest `build-ledger`. The file
 of such a step for `step begin` is the stored `feedback.json`, the developer gets the line,
-and its report needs no line `Reply:`. The findings are
+and its report needs one line `Reply: fixed:`, which the build report lists. The findings are
 those that `findings open` prints from `open-findings.json` in the inputs folder, which qory
 writes read-only with each open finding of the work item, of every stage, and the replies
 to each: the `blocking` ones first, then, after Verify returned the work item, the findings
@@ -4667,7 +4724,10 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   file and line of the cause. The report of a fix of a finding has one line
   `Reply: fixed: <what changed>`, when the writer changed the code for it, or
   `Reply: disputed: <why the finding is not true>`, when it changed no file for it, and
-  `step end done` records the reply. Each report ends with `Left out: none`, or with the
+  `step end done` records the reply. The report of a fix of a point of feedback has one line
+  `Reply: fixed: <what changed>`, because a person's point has no dispute: a writer that
+  cannot build the point in the paths of the build plan reports the "Blocked:" line of the
+  stop on the build plan. Each report ends with `Left out: none`, or with the
   line `Left out:`, one line `- <item>: <risk>` per item left out and per `shortcut:`
   comment, and the line `# End`, so that `step end done` reads the list up to that line.
 - **The stop on the build plan.** A writer that cannot build the step as the build plan
@@ -4710,8 +4770,8 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   steps `deliverable:` that the session ended done, and `<m>` and `<d>` the steps `fix:`
   that it ended done whose report has `Reply: fixed:` or `Reply: disputed:`. A step
   `fix:p<N>` counts in neither. When the session ended one done, the line ends with
-  ", <p> fixes from feedback built." in place of the full stop, such as "0 disputed, 2 fixes
-  from feedback built.", or "1 fix from feedback built." for one.
+  ", and <p> points of feedback fixed." in place of the full stop, such as "0 disputed, and
+  2 points of feedback fixed.", or "1 point of feedback fixed." for one.
 - **Reviewers.** `code-reviewer` and `acceptance-reviewer` load `making-small-changes`
   before they write a finding, and report a finding on one of its rules as `non-blocking`,
   unless the finding also breaks a criterion.
@@ -4733,7 +4793,32 @@ cannot read is one blocking finding. qory writes the finding of a locked check t
 The session runs no ledger step. In this order:
 
 1. It pulls and runs `checks.cjs resume`, and stops when the input file has no
-   `qory.review_session`.
+   `qory.review_session`. In a run, it then runs `checks.cjs built --inputs <inputs>`.
+   `built` reads the rows of `implement-changes` in `.reports/build-ledger.json` whose
+   `run` is `QORY_RUN_ID`, of the highest `session` below `QORY_SESSION`: a row of the
+   review session or a later one counts for none, and so does a row with no `run` or no
+   `session`. When that session has a failed row, no done row, and its first row has the
+   `base` `qory.review_session.commit`, it built nothing: `built` writes one `run_again`
+   point to `.reports/nothing-built.json`, checks it as `check points` does, runs `qory run
+   verdict changes-requested --points` with it, prints the point and "Start no reviewer:
+   the run recorded changes-requested with that point.", or "Start no reviewer: qory run
+   verdict failed, so the run ends with no verdict.", and exits 1. The session then starts
+   no reviewer and ends with the point. The point is "Nothing was built: the run could not
+   build <the step>: <reason>.", with the first `Blocked:` line or the line `Cause:` of the
+   report of the last failed row as the reason, in plain text and cut to fit 500
+   characters, or "Nothing was built: the run could not build <the step>." with no reason.
+   `<the step>` is `the planned change d-1, "<Change cell>"`, `the fix of the feedback
+   "<words>"`, "the fix of a finding", "the demo script of a demo scenario" or "a step of
+   the build". A text with a key, or one that fails the check of a point, is replaced by
+   the same text without the reason, and then by the text with no words of a person and no
+   Change cell, such as "Nothing was built: the run could not build a planned change." or
+   "... the fix of a point of feedback.". When each text fails, `built` exits 3 with "Send
+   this line to the harness maintainers." and the finding of the check. In every other case
+   `built` prints "Review the change: the last implement-changes session of this run has
+   <k> done and <m> failed steps." and exits 0. It exits 3 without `QORY_RUN_ID` or
+   `QORY_SESSION`, with a ledger copy that is no JSON, or with inputs that have no
+   `qory.review_session.commit`. `built` counts every failed row: the severity of the
+   finding that a step fixes is not in the row.
 2. It reads the build plan of the run's start: the version that `newest_version` of
    `build-plan` lists in the `index.json` of the folder of `qory.start_artifacts`, as
    `lib/plan.cjs` of `running-a-software-workflow` reads it. It also reads
@@ -4754,7 +4839,10 @@ The session runs no ledger step. In this order:
    the ledger has it. When the open step is
    the step of a deliverable of the plan, the line of the deliverables reports it, and the
    session writes no second line. When both cases apply, it ends with both lines, the line
-   of the deliverables first.
+   of the deliverables first. Then, with `checks.cjs feedback points`, while a `fix` point
+   of the newest feedback has no done row `fix:p<N>`, it ends the same way with "<k> of <n>
+   points of feedback are not built: p1, "<words>".", or "1 of <n> points of feedback is not
+   built: ...", cut to 500 characters.
 3. In a run, it runs `checks.cjs lock --verify`, and ends the same way with the paths of
    the locked files that differ.
 4. It writes the paths of the change, from the header lines of the diff, to
@@ -5049,13 +5137,20 @@ can alter what the product does as a `blocking` finding whose `point` starts wit
 `workflow-shape-a-ticket`, process entry `shape-a-ticket`, is Shape's one run. Its session
 pulls and runs `qory work-item show` once, at step 1, and again only after it lost the log.
 That command prints the ticket, and the session takes only `run.number`, `run.id`,
-`run.workflow`, `stage.id` and `notes`. A small workflow under Shape reuses the run's number
-and the notes, and the log keeps them. The session starts `shape-planner`, follows the skill
-of each small workflow that the planner lists, starts `shape-reviewer`, and writes the
-verdict. It loads `run-artifacts` and `running-a-workflow` once, and each small workflow's
-skill once, when it first follows that workflow, and loads them again after a lost session.
-`running-a-workflow` supports one level: a high-level workflow's skill follows
-small ones, and a small one follows no other.
+`run.workflow`, `stage.id` and `notes`, and each entry of `inputs` whose `type` is
+`build-report` and whose `from` is `move`: the report of a build that a member moved the
+work item out of, such as a Fast track attempt after Switch to Standard. It pulls that
+version, and gives its path in the line "Moved build report: <path>" to `shape-planner`
+and to `write-specs`, whose `spec-writer` reads the file; no other small workflow gets the
+line. `spec-writer` reads in its
+`## Escalation` why the change left the Fast track, and writes the spec and the criteria
+so that they cover that reason. No text of the report is copied. A small workflow under
+Shape reuses the run's number and the notes, and the log keeps them. The session starts
+`shape-planner`, follows the skill of each small workflow that the planner lists, starts
+`shape-reviewer`, and writes the verdict. It loads `run-artifacts` and `running-a-workflow`
+once, and each small workflow's skill once, when it first follows that workflow, and loads
+them again after a lost session. `running-a-workflow` supports one level: a high-level
+workflow's skill follows small ones, and a small one follows no other.
 
 ```
 pull -> shape-planner -> write-specs -> shape-planner -> write-technical-decisions
@@ -5646,22 +5741,38 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   track](#the-proof-of-the-fast-track)). It exits 0 for a proof that passes, and for a
   proposal on the standard track, 1 with one finding per fault, 2 for wrong arguments, and
   3 for a missing input, such as a pulled artifact folder with no proposal.
-- `revert-attempt --base <commit>`: on a checkout with no change, makes one commit whose tree is
-  the tree of the base, a full commit id, with HEAD as its parent, as `qory`, and moves HEAD,
-  the index and the files to it, so that nothing is left uncommitted and a push needs no force.
-  Each tracked file that the base lacks is removed, and an untracked ignored file that the base
-  lacks stays. It exits 0 with the new commit on the last line, and 0 with the line "Nothing to
-  revert" and no commit when HEAD has the tree of the base already, so a rerun after a crash
-  goes on. It exits 2 for a `--base` that is no full commit id, and 3, with the fix first, when
-  the checkout has a change that is not committed (also a change to any tracked file under
-  `.qory`, which the other check runners leave out), has no commit, has a rebase in progress, or
-  already has a path that the base adds: an untracked or ignored file, link or folder with such
-  an entry, or a nested repository, found by the file system, whatever its case or normalisation
-  rules; when a path that HEAD and the base have different is a submodule on either side, so a
-  revert across a submodule stops; and when the base is no commit of the checkout. The check for
-  changes comes before the check of the tree, so a change in the checkout never counts as a done
-  revert. It checks no ancestry. A clean filter set in the repository can hide a change from the
-  check for changes.
+- `revert-attempt --base <commit> | --inputs <path> [--due]`: on a checkout with no change,
+  makes one commit whose tree is the tree of the base, a full commit id, with HEAD as its
+  parent, as `qory`, and moves HEAD, the index and the files to it, so that nothing is left
+  uncommitted and a push needs no force. Each tracked file that the base lacks is removed, and
+  an untracked ignored file that the base lacks stays. It exits 0 with the new commit on the
+  last line, and 0 with the line "Nothing to revert" and no commit when HEAD has the tree of the
+  base already, so a rerun after a crash goes on. It exits 2 for a `--base` that is no full
+  commit id, and 3, with the fix first, when the checkout has a change that is not committed
+  (also a change to any tracked file under `.qory`, which the other check runners leave out),
+  has no commit, has a rebase in progress, or already has a path that the base adds: an
+  untracked or ignored file, link or folder with such an entry, or a nested repository, found by
+  the file system, whatever its case or normalisation rules; when a path that HEAD and the base
+  have different is a submodule on either side, so a revert across a submodule stops; and when
+  the base is no commit of the checkout. The check for changes comes before the check of the
+  tree, so a change in the checkout never counts as a done revert. It checks no ancestry. A
+  clean filter set in the repository can hide a change from the check for changes. With
+  `--inputs` in place of `--base`, the form of a run, the base is the commit of
+  `qory.branch_base` in that `inputs.json`, and the call reverts only when a revert is due: the
+  member `track` is not the fast track, the build ledger of the artifact folder,
+  `.reports/build-ledger.json`, has a step `small-change`, and no step `revert` after the newest
+  one counts as done. A done `revert` counts unless it has a `commit` other than its `base` and
+  HEAD is that `base`. Else it gets exit 0, no commit and a line that starts with "Nothing to
+  revert:": "the run is on the Fast track.", "the build ledger has no step small-change." or
+  "the step revert is done after the newest step small-change of the build ledger." A failed
+  `revert` row, one that still runs and such a done one count for nothing. The call reads no
+  history, so a checkout of depth 1 gets the same answer. With `--due` after the path, the call
+  makes no commit in any case: it prints that line, or "Revert the attempt: the build ledger has
+  a step small-change with no done step revert after it.", and exits 0. An `inputs.json` with no
+  `qory.branch_base` gets exit 1, no commit, the finding "Report to a member: the run does not
+  have the commit where the work branch was cut." and the last line "Reverted nothing." It exits
+  3 when the ledger breaks its schema, when `qory.branch_base` has no full commit id and tree
+  id, and when the checkout lacks that commit.
 - `preflight [--inputs <path>] [--artifacts <folder>]`: before the first demo of the app,
   checks the parts of the dev container that a demo of the app needs, and for each missing
   part writes a point `run_again` with its `fix` to `points.json` of the artifact folder of
@@ -5829,10 +5940,19 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     The section ends with the line "The result of the last round is in the review in Qory
     Apiary, not in this report.";
   - `## Replies`: one line `- <id>, <kind>: <reason>`, such as `- f3, fixed: <reason>`,
-    for each `done` row of the ledger with a `reply`, in the order of the ledger, with the
-    reason in plain text and cut at 500 characters, or `None.` with no such row. A line
-    that `check build-report` fails, such as one with a path of the machine, gets the text
-    `a reply that the report cannot contain; see the row's reply in the ledger`;
+    for each `done` row `fix:f<n>` of the ledger with a `reply`, in the order of the
+    ledger, then one line `- p<N>, "<words>", <word>: <text>` for each point of the newest
+    `feedback`, in its order, such as `- p1, "Add a header row", fixed: <text>`. `<words>`
+    are the words of the point's quote that the texts of a run quote. `<word>` is the end
+    of the point: `fixed` for a `fix` whose row `fix:p<N>` of the highest pass is done with
+    a reply, whose reason is `<text>`, else `not built`; `criterion changed` or `scenario changed` for a
+    `criterion-change` that a version of its output ended, else `not changed`; `answered`
+    for a `question` whose question in the newest `questions` is answered or decided, else
+    `not answered`. `<text>` of each other line is the point's `reply`, else its `change`.
+    Each text is in plain text and cut at 500 characters, or the section is `None.` with no
+    line. A line that `check build-report` fails, such as one with a path of the machine,
+    has `…` in place of the words of a point, because the words of a person can have a link or
+    a path. When the line still fails, its text is `a reply that this report cannot show`;
   - `## Checks`: one row for each check of the newest acceptance lock, with its result,
     `green`, `red` or `unknown`: Start is `red`, because the lock records that the check
     failed on the start commit, and Head is the result in the newest record of `run locked`
@@ -6026,7 +6146,8 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   question not asked, with 0 for neither, and with 3 when the notes cannot be read. A line of a
   source is not cut.
 - `feedback points`: prints "Fix first: <id>: <change>" per `fix` with no done row `fix:<id>`
-  in the newest `build-ledger`, then one JSON line per source and output with criterion
+  in the newest `build-ledger`, each followed by "Words of <id>: <words>", the words of the
+  point's quote that the texts of a run quote, then one JSON line per source and output with criterion
   changes that have not ended: the groups of `acceptance-criteria` first, then those of
   `demo-scenarios`, each oldest source first. A group has `decision`, `at`, `output` and
   `points`, each with `id`, `quote`, `item` and `change`, then `wording`, and `waiting`, the
@@ -6228,7 +6349,15 @@ When the folder of `--artifacts` or `start_artifacts` has an `index.json` that l
 version of `build-plan`, or lists `build-plan` only as withdrawn, the session started with
 no build plan. `scope` and `freeze`, with a step or `--plan`, then count every changed path
 as outside, and print a line for each and then "Push a build plan before you change files:
-this session started with none, so its scope is empty." On the fast track, `freeze` and
+this session started with none, so its scope is empty." One commit still passes with no
+build plan, on a track other than the fast track: the revert of an attempt. It is the only
+commit since the start commit, that commit is its one parent, and its tree id is
+`qory.branch_base.tree` of the `inputs.json` of `--inputs`, which no agent can write. The
+check compares the two ids, so it needs no object of the commit where the branch was cut.
+Its passing line is "Passed: <n> changed paths in the revert of the attempt, 1 commit with
+no key.", and the scan for keys reads that commit as any other. A second commit, a commit
+with another tree, an `inputs.json` with no `qory.branch_base`, and a change that is not
+committed are judged as before. On the fast track, `freeze` and
 `scope`, with a step or `--plan`, prove the commits in place of that check (see [The proof
 of the fast track](#the-proof-of-the-fast-track)). An uncommitted path under `.qory`
 counts as none, as with a build plan, since qory keeps further repositories under
@@ -6706,7 +6835,7 @@ template that a software-factory workspace starts with. The file sets these keys
   `passed` and pushes nothing. After those two entries, Build runs a loop of at most 3
   rounds of `implement-changes` and `review-changes`. Its outputs are
   `pull-request` and `build-report`, both required, and `questions`, `build-plan`,
-  `acceptance-lock`, `build-ledger` and `demo-script`, which are optional. Verify has
+  `acceptance-lock`, `build-ledger`, `demo-script` and `feedback`, which are optional. Verify has
   `shared_run: true`, so its workflows run as sessions of one run: `capture-demos`, when the
   work item has `demo-scenarios`, then `verify-a-ticket`. Each of the two entries has the
   return key `{stage: st_6ns22c4pav, limit: 2}`. When `capture-demos` ends with

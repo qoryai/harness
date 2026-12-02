@@ -18,6 +18,7 @@ module.exports = (lib) => {
     plan: /^plan$/,
     checks: /^checks$/,
     'small-change': /^small-change$/,
+    revert: /^revert$/,
     deliverable: /^deliverable:d-[1-9][0-9]{0,2}$/,
     fix: /^fix:[a-z0-9-]{1,40}$/,
     script: /^script:scenario-[1-9][0-9]?(?:#[23])?$/,

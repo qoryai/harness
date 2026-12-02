@@ -317,7 +317,9 @@ thirty-two agents and the settings for a run of those workflows:
   through in Qory Apiary. The pictures that the run renders are for its review only.
 - `workflow-shape-a-ticket`: orchestrate the Shape stage of one ticket. The session starts
   `shape-planner`, follows every small workflow it lists in one run, in the order spec,
-  technical decision, mockups, demo scenarios, and starts `shape-reviewer`. Shape writes
+  technical decision, mockups, demo scenarios, and starts `shape-reviewer`. When a member
+  moved the work item out of a build, such as with Switch to Standard, the session gives
+  the planner and the spec writer the path of the build report of that build. Shape writes
   demo scenarios for a ticket that changes what people see on a screen, and none for a
   ticket that changes nothing people see on a screen. Shape is in the first round until a
   person writes a `questions` version in the Shape stage. The run ends
@@ -350,9 +352,13 @@ thirty-two agents and the settings for a run of those workflows:
   a change of a criterion, or a question.
 - `workflow-plan-the-build`: orchestrate the build plan of one ticket. The session starts
   `code-explorer`, `build-planner` and `plan-reviewer` in that order, and pushes
-  `build-plan` after a review with no finding left. A plan of more than 7 deliverables,
-  with no member's answer that allows more, ends with `qory run verdict escalate` and one
-  question to a member about the criteria of the first 7 changes and of the others.
+  `build-plan` after a review with no finding left. When the build ledger has a step
+  `small-change` of the Fast track with no done step `revert` after it, the session first
+  takes the commits of that attempt back, with one commit that has the files of the commit
+  where the branch was cut, as the ledger step `revert`. A plan of more than 7
+  deliverables, with no member's answer that allows more, ends with `qory run verdict
+  escalate` and one question to a member about the criteria of the first 7 changes and of
+  the others.
 - `planning-builds`: load it before you draft a build plan. The skill contains the three
   sections, the form of each cell, the Files rule for check files, the address of the app
   and an example plan.
@@ -447,9 +453,12 @@ thirty-two agents and the settings for a run of those workflows:
   3 rounds of `implement-changes` and `review-changes`, which Apiary runs: `passed` leaves
   the loop, `changes-requested` runs `implement-changes` again. qory runs the full suite
   on the pushed commit after the session before it, and writes `qory.review_session`. With
-  no build plan, the session ends with a `run_again` point. While a planned change is not
-  built, the build stopped at a step that did not finish, or a locked file differs from the
-  acceptance lock, it ends with `qory run verdict changes-requested`. Otherwise it starts
+  no build plan, the session ends with a `run_again` point. When the last session of
+  `implement-changes` built nothing, `checks.cjs built` records `changes-requested` with one
+  point with the reason, and the session starts no reviewer. While a planned change or a point
+  of feedback is not built, the build stopped at a step that did not finish, or a locked
+  file differs from the acceptance lock, it ends with `qory run verdict changes-requested`.
+  Otherwise it starts
   each member of the group role `reviewers` that `checks.cjs panel` starts for the paths of
   the change, in turn: `code-reviewer`, `test-reviewer` and `acceptance-reviewer` for every
   change, and the others for a change in their paths, or that have an open finding of the

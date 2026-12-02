@@ -1231,18 +1231,22 @@ test('the guard denies the command of a change row run directly, in every sessio
   const ADD = 'Run checks.cjs command add in place of fake-pm add.';
   for (const command of ['fake-pm add left-pad', 'fake-pm   add', '/opt/bin/fake-pm add x',
     'env CI=1 fake-pm add x', 'FOO=1 fake-pm add x', 'cd sub && fake-pm add x',
-    "sh -c 'fake-pm add x'", '"fake-pm" add x', 'fake-run fake-pm add x',
-    'launcher exec /opt/fake-pm add x', 'fake-pm --dir web add x', 'time fake-pm -w add x',
-    'echo fake-pm add']) {
+    "sh -c 'fake-pm add x'", '"fake-pm" add x', 'fake-pm --dir=web add x',
+    'fake-pm -w --silent add x', 'ls && /opt/fake-pm add x']) {
     for (const agent of [undefined, 'harness:software-developer', WRITER]) {
       firstLine(run(command, agent), ADD);
     }
   }
   firstLine(run('fake-pm exec fake-gen generate --name x', 'harness:software-developer'),
     'Run checks.cjs command generate in place of fake-pm exec fake-gen generate.');
-  // Other words of the tool, and the words of a row in another order, are no change command.
+  // Other words of the tool, the words of a row in another order, as the argument of another
+  // program or in a quoted text, and a word of the row after another word, are no change
+  // command.
+  const checks = path.join(HOOKS, '..', 'skills', 'running-a-workflow', 'checks.cjs');
   for (const command of ['fake-pm list', 'fake-pm exec fake-gen check', 'fake-pm',
-    'add fake-pm']) {
+    'add fake-pm', 'echo fake-pm add', 'git commit -m "Use fake-pm to add zod"',
+    `node ${checks} film record --cause "fake-pm could not add the package"`,
+    'grep -rn "fake-pm add" docs', 'fake-pm test -- add']) {
     assert.equal(run(command, 'harness:software-developer'), null, command);
   }
   // With no module that offers change commands, nothing is denied by this rule.
@@ -1254,10 +1258,34 @@ test('the guard denies the command of a change row run directly, in every sessio
   const badRun = (command) => call(claude('Bash', { command }), 'claude', {},
     { script: bad.script });
   firstLine(badRun('ls'), 'Write change-commands.json as valid JSON.');
-  const checks = path.join(HOOKS, '..', 'skills', 'running-a-workflow', 'checks.cjs');
   assert.equal(badRun(`node ${checks} report --inputs in.json`), null);
   firstLine(badRun(`node ${checks} report --inputs in.json && ls`),
     'Write change-commands.json as valid JSON.');
+});
+
+test('the guard names the row that qory.yaml picks for a name that two modules offer', () => {
+  const { dir, call } = liftCase();
+  const home = changeHome();
+  fs.mkdirSync(path.join(home.home, 'modules', 'example-repo'));
+  fs.writeFileSync(path.join(home.home, 'modules', 'example-repo', 'change-commands.json'),
+    JSON.stringify([{ name: 'add', when: ['fake.lock'], command: 'fake-pm --filter=app add',
+      arguments: { pattern: '[a-z-]+', max: 1 }, writes: ['fake.lock'] }]));
+  const run = (command) => call(claude('Bash', { command }, 'harness:software-developer'),
+    'claude', {}, { script: home.script });
+  // With no pick, each row is denied with its words.
+  firstLine(run('fake-pm add x'), 'Run checks.cjs command add in place of fake-pm add.');
+  // The pick, read from the harness report as the verb reads it from inputs.json.
+  fs.writeFileSync(path.join(dir, '.qory', 'harness-report.json'), JSON.stringify({
+    extensions: { 'software-factory': { change_commands: { add: 'example-repo' } } } }));
+  const both = run('fake-pm add x');
+  firstLine(both, 'Run checks.cjs command add in place of fake-pm add.');
+  assert.match(both.split('\n')[1], new RegExp('^For this repository, it runs ' +
+    'fake-pm --filter=app add, the row of example-repo\\. '));
+  firstLine(run('fake-pm --filter=app add x'), 'Run checks.cjs command add in place of ');
+  // A pick of a module with no such row names no row: the verb reports it.
+  fs.writeFileSync(path.join(dir, '.qory', 'harness-report.json'), JSON.stringify({
+    extensions: { 'software-factory': { change_commands: { add: 'absent' } } } }));
+  assert.match(run('fake-pm add x').split('\n')[1], /^Only that verb runs/);
 });
 
 test('the guard denies a spelling of a change row that the row lists', () => {
@@ -6464,6 +6492,18 @@ test('the checks script runs each verb of Verify in a review session', () => {
     firstLine(review.call(bashAs(command)), HOME_KEPT);
     firstLine(review.call(bashAs(command, 'worker')), HOME_KEPT);
   }
+});
+
+// review-changes runs feedback points, and built with the path of the input file, which may
+// lie in the harness home.
+test('the checks script runs feedback points and built of review-changes in a review session',
+  () => {
+  const review = sessionSetup();
+  const inHome = path.join(review.home, 'in', 'inputs.json');
+  assert.equal(review.call(bashAs(`node ${SESSION_CHECKS} feedback points`)), null);
+  assert.equal(review.call(bashAs(`node ${SESSION_CHECKS} built --inputs ${inHome}`)), null);
+  // A verb that no review session runs, with the same path, is denied.
+  assert.ok(review.call(bashAs(`node ${SESSION_CHECKS} demo check --inputs ${inHome}`)));
 });
 
 test('a session with a review key writes nothing below a harness home outside the checkout',

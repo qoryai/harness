@@ -892,7 +892,7 @@ test('proposal: a harness report with changes in another form is refused', () =>
   for (const [changes, pattern] of [
     // The shape of each key is the check of lib/repository-settings.cjs, with its texts.
     ['a list', /^Write harness\.extensions\.software-factory in qory\.yaml as a map\. It is text\.$/],
-    [{ add_kinds: ['a picture'] }, /^Remove the key "add_kinds" from harness\.extensions\.software-factory in qory\.yaml\. The schema has no such key\. Its keys are remove_kinds, remove_sensitive_areas, add_sensitive_areas, check_commands, command_limits_minutes\.$/],
+    [{ add_kinds: ['a picture'] }, /^Remove the key "add_kinds" from harness\.extensions\.software-factory in qory\.yaml\. The schema has no such key\. Its keys are remove_kinds, remove_sensitive_areas, add_sensitive_areas, check_commands, change_commands, command_limits_minutes\.$/],
     [{ remove_kinds: 'a comment' }, /^Write remove_kinds in qory\.yaml as a list\. It is text\.$/],
     [{ remove_kinds: null }, /^Write remove_kinds in qory\.yaml as a list\. It is null\.$/],
     [{ remove_sensitive_areas: null }, /^Write remove_sensitive_areas in qory\.yaml as a list\. It is null\.$/],
@@ -6936,10 +6936,12 @@ function changeCheckout(more = {}) {
 }
 
 // changeCall runs checks.cjs command with argv in checkout, in a walled run unless walled is
-// false, and returns the result of call.
-function changeCall(plugin, checkout, argv, { walled = true, env = {} } = {}) {
+// false, with settings as the object software-factory of inputs.json, and returns the result
+// of call.
+function changeCall(plugin, checkout, argv, { walled = true, env = {}, settings } = {}) {
   const inputs = path.join(tmp, `change-inputs-${++folders}.json`);
-  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {} } }));
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: settings === undefined
+    ? {} : { 'software-factory': settings } } }));
   const artifacts = path.join(tmp, `change-artifacts-${++folders}`);
   fs.mkdirSync(artifacts);
   const got = call({ cwd: checkout, plugin, artifacts: [artifacts], walled: () => walled,
@@ -6987,19 +6989,60 @@ test('command: a change outside the writes of the row is red, with the path in t
   assert.equal(stray.status, 1, stray.out);
   assert.equal(stray.findings[0], 'Undo the change to notes.txt: command stray may not change ' +
     'it. Command stray may change only manifest.json, fake.lock. It changed 1 path outside them.');
-  // A folder that git does not ignore gets the undo first, and the way to ignore it second.
+  // A folder that git does not ignore gets the undo first, and the report of the folder second.
   const open = changeCall(plugin, changeCheckout(), ['add', 'left-pad', 'is-odd']);
   assert.equal(open.status, 1, open.out);
   assert.equal(open.findings[0], 'Undo the change to deps/is-odd/index.js: command add may ' +
-    'not change it. When deps/ holds only downloaded files, make git ignore it in place of ' +
-    'the undo: it has no tracked file, and git ignores none of the 2 files that the command ' +
-    'wrote there. Command add may change only manifest.json, fake.lock. It changed 2 paths ' +
-    'outside them.');
+    'not change it. When deps/ holds only downloaded files, report to a member that git ' +
+    'should ignore it: it has no tracked file, and git ignores none of the 2 files that the ' +
+    'command wrote there. Command add may change only manifest.json, fake.lock. It changed ' +
+    '2 paths outside them.');
   // An uncommitted change of the developer before the call counts as none.
   const dirty = changeCheckout({ '.gitignore': 'deps/\n' });
   fs.writeFileSync(path.join(dirty, 'notes.txt'), 'edited by the developer');
   fs.writeFileSync(path.join(dirty, 'draft.txt'), 'new file of the step');
   assert.equal(changeCall(plugin, dirty, ['add', 'left-pad']).status, 0);
+});
+
+test('command: change_commands in qory.yaml picks the row of a name that two modules offer', () => {
+  // A technology module lists a generic add; the module of the repository adds another, with
+  // an option of the project and other writes.
+  const repoAdd = fakeRow('add', { command: `${process.execPath} ${FAKE_TOOL} echo --filter`,
+    arguments: { pattern: '.+', max: 1 }, writes: ['manifest.json'] });
+  const plugin = changeModules({ fake: FAKE_ROWS, 'example-repo': [repoAdd] });
+  const checkout = changeCheckout({ '.gitignore': 'deps/\n' });
+  // With no pick, the verb stops and asks a member.
+  const none = changeCall(plugin, checkout, ['add', 'x']);
+  assert.equal(none.status, 3, none.out);
+  assert.match(none.findings[0], /^Report to a member: example-repo and fake both offer/);
+  // The pick runs the row of the picked module.
+  const picked = changeCall(plugin, checkout, ['add', 'x'],
+    { settings: { change_commands: { add: 'example-repo' } } });
+  assert.equal(picked.status, 0, picked.out);
+  assert.equal(picked.lines.at(-1), 'Ran command add of example-repo: green, 1 path changed.');
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(checkout, 'manifest.json'), 'utf8'))
+    .args, ['--filter', 'x']);
+  const generic = changeCall(plugin, checkout, ['add', 'x'],
+    { settings: { change_commands: { add: 'fake' } } });
+  assert.equal(generic.status, 0, generic.out);
+  assert.equal(generic.lines.at(-1), 'Ran command add of fake: green, 2 paths changed.');
+  // A pick of a module with no such row stops with the fix of the pick.
+  const wrong = changeCall(plugin, checkout, ['add', 'x'],
+    { settings: { change_commands: { add: 'absent' } } });
+  assert.equal(wrong.status, 3, wrong.out);
+  assert.equal(wrong.findings[0], 'Set change_commands.add in qory.yaml to example-repo or fake. ' +
+    'absent offers no command add for this checkout.');
+  const only = changeCall(changeModules({ fake: FAKE_ROWS }), checkout, ['generate'],
+    { settings: { change_commands: { generate: 'fake' } } });
+  assert.equal(only.status, 3, only.out);
+  assert.equal(only.findings[0], 'Remove change_commands.generate from qory.yaml. ' +
+    'fake offers no command generate for this checkout.');
+  // A pick in another form.
+  const bad = changeCall(plugin, checkout, ['add', 'x'],
+    { settings: { change_commands: { add: ['fake'] } } });
+  assert.equal(bad.status, 3, bad.out);
+  assert.match(bad.findings[0],
+    /^Write change_commands\.add in qory\.yaml as the name of a module\./);
 });
 
 test('command: a generated file outside the writes, in a new folder, is a change to undo', () => {
@@ -7062,7 +7105,7 @@ test('command: a time-out names the limit first, fewer arguments only for a row 
 
 // The rows that the guard reads, as the lock type gives them to refused: the change commands
 // and the words of each command of a shell call.
-test('command: the guard rule finds a row through launchers, paths, options and spellings', () => {
+test('command: the guard finds a row as the command word, after options, or a spelling', () => {
   const { LIBRARY } = require('../modules/core/skills/running-a-workflow/lib/registry.cjs');
   const rows = [{ name: 'add', command: 'fake-pm add', spellings: ['install', 'i'] },
     { name: 'generate', command: 'fake-gen generate' }];
@@ -7074,17 +7117,20 @@ test('command: the guard rule finds a row through launchers, paths, options and 
     agent: null, io: () => ({ plugin: 'x' }), words: () => calls });
   const ADD = /^Run checks\.cjs command add in place of fake-pm add\.\n/;
   for (const words of [
-    ['fake-run', 'fake-pm', 'add', 'x'], ['launcher', 'exec', '/opt/fake-pm', 'add', 'x'],
-    ['fake-pm', '--dir', 'web', 'add', 'x'], ['fake-pm', '-w', 'add'], ['fake-pm', 'i', 'x'],
-    ['fake-pm', '--silent', 'install'], ['time', 'nice', 'fake-pm', 'add'],
-    ['echo', 'fake-pm', 'add'],
+    ['/opt/fake-pm', 'add', 'x'], ['fake-pm', '--dir=web', 'add', 'x'], ['fake-pm', '-w', 'add'],
+    ['fake-pm', 'i', 'x'], ['fake-pm', '--silent', 'install'],
   ]) {
     assert.match(ask(words) || '', ADD, words.join(' '));
   }
-  assert.match(ask(['wrapper', 'run', 'fake-gen', '--config', 'x.ts', 'generate']) || '',
+  assert.match(ask(['fake-gen', '--config=x.ts', 'generate']) || '',
     /^Run checks\.cjs command generate in place of fake-gen generate\./);
+  // The program as an argument of another program, a word of the row after another word, and
+  // a word of the row in a quoted text, are no run.
   for (const words of [['fake-pm', 'list'], ['fake-pm'], ['fake-pm-extra', 'add'],
-    ['add', 'fake-pm'], ['fake-gen', 'check']]) {
+    ['add', 'fake-pm'], ['fake-gen', 'check'], ['echo', 'fake-pm', 'add'],
+    ['fake-run', 'fake-pm', 'add'], ['fake-pm', 'test', '--', 'add'],
+    ['git', 'commit', '-m', 'Use fake-pm to add zod'], ['grep', '-rn', 'fake-pm add', 'docs'],
+    ['node', 'checks.cjs', 'film', 'record', '--cause', 'fake-pm could not add the package']]) {
     assert.equal(ask(words), null, words.join(' '));
   }
   // Rows that cannot be read deny each call, but one that runs only checks.cjs; a fault other
@@ -7121,6 +7167,8 @@ test('command: a session with no wall runs no command', () => {
   assert.equal(got.status, 3, got.out);
   assert.equal(got.findings[0], 'Run command add in a walled run: it needs the wall\'s proxy. ' +
     'This session runs outside the wall of a run, so the command could reach any address.');
+  // No fault of the input, so no line says that the command could not read it.
+  assert.doesNotMatch(got.out, /Checked nothing/);
   // A name of 40 characters keeps the first line within 100 characters, which call checks.
   const long = 'n'.repeat(40);
   assert.equal(changeCall(plugin, checkout, [long], { walled: false }).status, 3);
@@ -7152,12 +7200,15 @@ test('command: arguments, names and rows that the verb does not take', () => {
   // generate needs fake.config.json, so the checkout is not offered it.
   assert.deepEqual(first(['generate']), [3, 'Give command a name that a module offers: add, ' +
     'echo, fail, stray. No module offers generate for this checkout.']);
+  assert.doesNotMatch(changeCall(plugin, checkout, ['generate']).out, /Checked nothing/);
   // Two modules that offer one name.
   const two = changeModules({ fake: FAKE_ROWS, other: [fakeRow('add')] });
   const both = changeCall(two, checkout, ['add', 'x']);
   assert.equal(both.status, 3, both.out);
   assert.equal(both.findings[0], 'Report to a member: fake and other both offer command add. ' +
-    'Compose one module that offers it for this checkout.');
+    'Compose one module that offers it for this checkout, or set change_commands.add in ' +
+    'qory.yaml to one of them.');
+  assert.doesNotMatch(both.out, /Checked nothing/);
   // A file in another form exits 3 with the fix of the schema.
   for (const [rows, line] of [
     ['[', /^Write change-commands\.json as valid JSON\./],
@@ -12677,7 +12728,7 @@ test('check and end: every finding of the extensions is reported, each with its 
     'Write name of area 1 of add_sensitive_areas in qory.yaml as text of at least 1 character.',
     '  It has 0 characters.',
     'Remove the key "other" from harness.extensions.software-factory in qory.yaml.',
-    '  The schema has no such key. Its keys are remove_kinds, remove_sensitive_areas, add_sensitive_areas, check_commands, command_limits_minutes.']);
+    '  The schema has no such key. Its keys are remove_kinds, remove_sensitive_areas, add_sensitive_areas, check_commands, change_commands, command_limits_minutes.']);
   // The end check counts each of them as a finding of the proposal draft.
   const root = fastWith('docs/opening-hours.md');
   started(root, {});

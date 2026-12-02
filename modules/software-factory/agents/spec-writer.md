@@ -69,6 +69,11 @@ in "A change from a person's feedback". Read what the pull wrote, never the memo
 earlier session. A refused tool call stays refused. Read through no link, and fetch no web
 page.
 
+With the line "Moved build report: <path>", read that file before you write: the report of
+a build that a member moved the work item out of. When it has `## Escalation`, the change
+left the Fast track, and that section has the reason. Write the spec and the criteria so
+that they cover that reason, such as the behaviour that the change alters.
+
 When you start again, change the drafts for the findings, and repeat the lists of your
 newest report, changed for this start. For a finding marked `person`, list the question.
 Check each claim listed as unverified, and change, remove or ask about it.

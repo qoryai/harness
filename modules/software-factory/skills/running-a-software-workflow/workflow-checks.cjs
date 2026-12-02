@@ -49,6 +49,9 @@
 // which plan-the-build gives the code explorer and the build planner. The verb command runs a
 // change command that a module offers, such as the one that adds a package, for the developer
 // and the debugger (verbs/command.cjs).
+//
+// With the verb built, a review session of Build checks whether the last implement-changes
+// session of the run built nothing, and then records changes-requested with one point.
 'use strict';
 
 const fs = require('node:fs');
@@ -171,7 +174,7 @@ function workflowChecks(core) {
     ...require('./verbs/demo.cjs')(lib), ...require('./verbs/film.cjs')(lib),
     ...require('./verbs/changes.cjs')(lib), ...require('./verbs/files.cjs')(lib),
     ...require('./verbs/feedback.cjs')(lib), ...require('./verbs/screens.cjs')(lib),
-    ...require('./verbs/revert-attempt.cjs')(lib),
+    ...require('./verbs/revert-attempt.cjs')(lib), ...require('./verbs/built.cjs')(lib),
     ...require('./verbs/commands.cjs')(lib), ...require('./verbs/command.cjs')(lib),
   };
   const ledger = require('./lib/ledger.cjs')(lib);
