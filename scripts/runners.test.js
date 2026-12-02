@@ -4967,10 +4967,17 @@ test('report-build: ## Replies has the reply of each done row of a fix, in the o
   const { repliesText } = require(path.join(SKILL, 'lib/report-build.cjs'))(lib);
   const machine = lib.machinePattern('/home/dev');
   assert.deepEqual(repliesText([], machine), ['None.']);
-  assert.deepEqual(repliesText([{ id: 'p2, "the colour"', word: 'fixed', text: 'Blue.' },
+  const REFUSED = "a reply that the report cannot contain; see the row's reply in the ledger";
+  assert.deepEqual(repliesText([{ id: 'p2', words: 'the colour', word: 'fixed', text: 'Blue.' },
     { id: 'f1', word: 'disputed', text: 'See /home/dev/notes.txt.' }], machine),
-  ['- p2, "the colour", fixed: Blue.', '- f1, disputed: a reply that the report cannot ' +
-    "contain; see the row's reply in the ledger"]);
+  ['- p2, "the colour", fixed: Blue.', `- f1, disputed: ${REFUSED}`]);
+  // The words of a person with a link or a path of the machine are replaced with the text.
+  assert.deepEqual(repliesText([
+    { id: 'p3', words: 'The page http://localhost:3000/export has no header row',
+      word: 'not built', text: 'Add a header row.' },
+    { id: 'p4', words: 'The file /home/dev/export.csv has no header row', word: 'fixed',
+      text: 'The export starts with a header row.' }], machine),
+  [`- p3, "\u2026", not built: ${REFUSED}`, `- p4, "\u2026", fixed: ${REFUSED}`]);
 });
 
 // storeVersion writes text as version 1 of type in the artifact folder of dir and lists it in
@@ -4991,6 +4998,11 @@ test('report-build: ## Replies has a row for each point of feedback after the fi
   // The done row of p1 has a reply, which only the point's row shows.
   ledger.steps.push({ ...ledger.steps[2], id: 'fix:p1', pass: 1,
     reply: { kind: 'fixed', reason: 'The export starts with a header row.' } });
+  // The point p8 was fixed in pass 1, and its pass 2 failed: the highest pass counts.
+  ledger.steps.push({ ...ledger.steps[2], id: 'fix:p8', pass: 1,
+    reply: { kind: 'fixed', reason: 'The old fix of p8.' } },
+  { ...ledger.steps[2], id: 'fix:p8', pass: 2, state: 'failed', commit: undefined,
+    reply: undefined });
   write(dir, '.qory/artifacts/.reports/build-ledger.json', JSON.stringify(ledger));
   const point = (id, sort, quote, more) => ({ id, source: 'gd_1', quote, sort,
     change: `The change of ${id}.`, reply: `The reply to ${id}.`, ...more });
@@ -5003,7 +5015,10 @@ test('report-build: ## Replies has a row for each point of feedback after the fi
       point('p4', 'criterion-change', 'The total "must" show **cents**.',
         { output: 'demo-scenarios' }),
       point('p5', 'question', 'Which currency?', { question: 'q1' }),
-      point('p6', 'question', 'Which date?', { question: 'q2' })] }));
+      point('p6', 'question', 'Which date?', { question: 'q2' }),
+      // A link in the words of a person, which the check of feedback takes.
+      point('p7', 'fix', 'The page http://localhost:3000/export has no header row.'),
+      point('p8', 'fix', 'Show the total.')] }));
   storeVersion(dir, 'acceptance-criteria', 'acceptance-criteria.json', '{}', 'gd_1');
   storeVersion(dir, 'questions', 'questions.json', JSON.stringify({ questions: [
     { id: 'q1', state: 'answered' }, { id: 'q2', state: 'open' }] }));
@@ -5021,6 +5036,9 @@ test('report-build: ## Replies has a row for each point of feedback after the fi
     '- p4, "The total \'must\' show cents", not changed: The reply to p4.',
     '- p5, "Which currency", answered: The reply to p5.',
     '- p6, "Which date", not answered: The reply to p6.',
+    '- p7, "\u2026", not built: a reply that the report cannot contain; see the row\'s reply ' +
+      'in the ledger',
+    '- p8, "Show the total", not built: The reply to p8.',
   ]);
   const checked = call(dir, ['check', 'build-report', '--inputs', path.join(dir,
     '.qory/in/inputs.json'), path.join(dir, '.qory/artifacts/build-report.md')]);

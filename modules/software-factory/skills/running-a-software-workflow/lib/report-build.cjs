@@ -248,8 +248,8 @@ module.exports = (lib) => {
     'demo-scenarios': 'scenario changed' };
 
   // pointRows returns the rows of ## Replies for the points of the newest feedback, in its
-  // order, each { id, word, text }, with the id `p1, "<words>"`. A fix is fixed, with the reply
-  // of its newest done row fix:<id>, else not built. A criterion change is criterion changed
+  // order, each { id, words, word, text }, with words of the point's quote. A fix is fixed, with
+  // the reply of its row fix:<id> of the highest pass when that row is done, else not built. A criterion change is criterion changed
   // or scenario changed when it ended, as changeEnded of lib/amended.cjs reads it, else not
   // changed. A question is answered when the newest questions have its question answered or
   // decided, else not answered. Each row but fixed has the reply that the reply writer wrote
@@ -261,22 +261,24 @@ module.exports = (lib) => {
     const questions = newest ? parseJson(newest.text, `questions version ${newest.number}`,
       'questions').questions.filter(isObject) : [];
     return data.points.filter(isObject).map((point) => {
-      const id = `${point.id}, "${lib.wordsOf(String(point.quote || ''))}"`;
+      const id = point.id;
+      const words = lib.wordsOf(String(point.quote || ''));
       const text = [point.reply, point.change].find((one) => typeof one === 'string' && one) ||
         '';
       if (point.sort === 'fix') {
-        const done = steps.filter((row) => row.id === `fix:${point.id}` && row.state === 'done' &&
-          row.reply).at(-1);
-        return done ? { id, word: 'fixed', text: done.reply.reason }
-          : { id, word: 'not built', text };
+        const top = steps.filter((row) => row.id === `fix:${point.id}`)
+          .reduce((most, row) => (!most || row.pass > most.pass ? row : most), null);
+        return top && top.state === 'done' && top.reply
+          ? { id, words, word: 'fixed', text: top.reply.reason }
+          : { id, words, word: 'not built', text };
       }
       if (point.sort === 'criterion-change') {
         const ended = lib.changeEnded(context, point) && CHANGED[point.output];
-        return { id, word: ended || 'not changed', text };
+        return { id, words, word: ended || 'not changed', text };
       }
       const question = questions.find((one) => one.id === point.question);
       const answered = Boolean(question) && ['answered', 'decided'].includes(question.state);
-      return { id, word: answered ? 'answered' : 'not answered', text };
+      return { id, words, word: answered ? 'answered' : 'not answered', text };
     });
   }
 
@@ -289,14 +291,17 @@ module.exports = (lib) => {
     return count > 0;
   }
 
-  // repliesText returns the lines of ## Replies, one per row { id, word, text }, in the order
-  // of rows: `- <id>, <word>: <text>`, the text cut at 500 characters and replaced when the
-  // check of the report rejects it, or "None." with no row.
+  // repliesText returns the lines of ## Replies, one per row { id, words, word, text }, in the
+  // order of rows: `- <id>, <word>: <text>`, or `- <id>, "<words>", <word>: <text>` for a row
+  // with words, the text cut at 500 characters, or "None." with no row. When the check of the
+  // report rejects the line, the text is replaced and the words are "…", because the words of
+  // a person can have a link or a path that the report cannot contain.
   function repliesText(rows, machine) {
     if (!rows.length) return ['None.'];
-    return rows.map(({ id, word, text }) => {
-      const line = `- ${id}, ${word}: ${cut(plainText(text), REPLY_TEXT)}`;
-      return refused(line, machine) ? `- ${id}, ${word}: ${REPLY_REPLACED}` : line;
+    return rows.map(({ id, words, word, text }) => {
+      const head = (quoted) => (words === undefined ? id : `${id}, "${quoted}"`);
+      const line = `- ${head(words)}, ${word}: ${cut(plainText(text), REPLY_TEXT)}`;
+      return refused(line, machine) ? `- ${head('…')}, ${word}: ${REPLY_REPLACED}` : line;
     });
   }
 

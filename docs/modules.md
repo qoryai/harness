@@ -5665,15 +5665,16 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     ledger, then one line `- p<N>, "<words>", <word>: <text>` for each point of the newest
     `feedback`, in its order, such as `- p1, "Add a header row", fixed: <text>`. `<words>`
     are the words of the point's quote that the texts of a run quote. `<word>` is the end
-    of the point: `fixed` for a `fix` with a done row `fix:p<N>` with a reply, whose reason
-    is `<text>`, else `not built`; `criterion changed` or `scenario changed` for a
+    of the point: `fixed` for a `fix` whose row `fix:p<N>` of the highest pass is done with
+    a reply, whose reason is `<text>`, else `not built`; `criterion changed` or `scenario changed` for a
     `criterion-change` that a version of its output ended, else `not changed`; `answered`
     for a `question` whose question in the newest `questions` is answered or decided, else
     `not answered`. `<text>` of each other line is the point's `reply`, else its `change`.
     Each text is in plain text and cut at 500 characters, or the section is `None.` with no
     line. A line that `check build-report` fails, such as one with a path of the machine,
     gets the text `a reply that the report cannot contain; see the row's reply in the
-    ledger`;
+    ledger`, and the words of a point in it are `…`, because the words of a person can have a
+    link or a path;
   - `## Checks`: one row for each check of the newest acceptance lock, with its result,
     `green`, `red` or `unknown`: Start is `red`, because the lock records that the check
     failed on the start commit, and Head is the result in the newest record of `run locked`
