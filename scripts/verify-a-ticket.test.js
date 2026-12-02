@@ -1128,6 +1128,9 @@ test('matrix: a type that cannot be pulled gives no state to what rests on it, a
   assert.deepEqual(doc.matrix.map((row) => row.criterion), ['ac-4']);
   assert.deepEqual(doc.not_verified.map((one) => one.reason),
     Array(3).fill('The demo evidence cannot be pulled from the run, so it shows nothing.'));
+  // With no demo evidence to read, the list of failed scenarios is empty, and each criterion
+  // of a demo is not verified.
+  assert.deepEqual(doc.failed_scenarios, []);
   assert.deepEqual(doc.model_families, ['unknown']);
   const none = work({ down: ['acceptance-criteria'] });
   const result = matrix(none);

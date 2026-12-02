@@ -6211,7 +6211,12 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   `lockReader.pull` of core, because an agent can change the local store; the records of
   `run locked` come from `.reports/runs/`, where the guard denies an agent's write. A
   criterion whose `demo-evidence` cannot be pulled is not verified, and a ledger that cannot
-  be pulled adds the family `unknown`. `<N>` is the acceptance-lock version that Build's
+  be pulled adds the family `unknown`. `failed_scenarios` of the file has each scenario
+  whose newest `demo-evidence` on the commit has a `verdict` other than `passed`, as
+  `{scenario, cause}`, also one that no criterion rests on. `shortcut:` when the
+  `demo-evidence` cannot be pulled, the list is empty, as for a work item with no demo: each
+  criterion of a demo is then not verified, which blocks the stage. The limit goes when a
+  pull tells the two cases apart. `<N>` is the acceptance-lock version that Build's
   approval lists, the one that `lock --verify --version <N>` verified. A `--version` that is
   not the version that `approved_version` of the lock is set to exits 3 with the same first
   line, and the matrix writes no file. The matrix has one row for each live criterion, in
