@@ -150,8 +150,10 @@ each other member starts only when a path of the change matches its paths.
    the change did not start, because its diff could not be read."
 2. Run `<skill folder>/checks.cjs screens --inputs <inputs> --files <paths>`. It prints a
    line "needs a demo criterion for a screen change: <path>" for each screen file of the
-   change that no demo criterion covers. With 0, go on. With 1, keep each line that starts
-   with `needs a demo criterion for a screen change: `, and pass those lines, unchanged, to
+   change that no demo criterion covers. With 0, go on, whatever line it prints: a line
+   "Check the review for screen changes: ..." changes nothing in the review. With 1,
+   keep each line that starts with `needs a demo criterion for a screen change: `, and
+   pass those lines, unchanged, to
    `acceptance-reviewer` after the path of the input file when step 3 starts it: they are
    the one thing that a reviewer gets besides that path. With 2 or 3, end as "Failures"
    lists for the checks script.
@@ -168,7 +170,8 @@ agents" and "Count the starts" of `running-a-workflow` list, with `review-change
 as `<name>`. When `starts` exits with 1, start no reviewer for that name: its missing report
 counts in "The round".
 
-Pass each reviewer the path of the input file, `<inputs>`, and nothing else. Each reviewer
+Pass each reviewer the path of the input file, `<inputs>`, and nothing else, except the
+lines of step 2, which `acceptance-reviewer` gets after that path. Each reviewer
 reads every value of the review from `qory.review_session` of the input file, which qory
 writes: the commit, the diff, the earlier findings, `<reports>` and `<suite>`. It writes
 `<reports>/<agent>.json`, such as `<reports>/code-reviewer.json`. Read no report of a

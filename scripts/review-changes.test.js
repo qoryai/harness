@@ -79,7 +79,8 @@ test('the skill starts the members of the group reviewers that panel starts, in 
     'not from its `diff --git` lines, where a path may contain ` b/`',
     'Run `<skill folder>/checks.cjs panel --names "${qory:agents/reviewers}" --files <paths>`',
     'Start each member of a `Start:` line in turn');
-  says(reviewers, 'Pass each reviewer the path of the input file, `<inputs>`, and nothing else.');
+  says(reviewers, 'Pass each reviewer the path of the input file, `<inputs>`, and nothing ' +
+    'else, except the lines of step 2, which `acceptance-reviewer` gets after that path.');
   says(reviewers, 'reads every value of the review from `qory.review_session` of the input file');
   says(reviewers, 'Read no report of a reviewer, start no reviewer again, and fix no report');
 });
@@ -160,8 +161,20 @@ test('the session runs screens and passes its lines to the acceptance reviewer, 
     '"failing check: `checks.cjs screens` printed "needs a demo criterion for a screen ' +
     'change: <path>" for the paths of the change."');
   says(blocking, 'Its source is the line of your prompt, not `output_tail`.');
-  says(steps, 'An earlier finding of this step is true only while your prompt has its line: ' +
-    'with no such line, close it as `fixed`.');
+  // Only a review session ran screens: a session of qory.review gets no line by design, and
+  // closes no earlier finding of the step.
+  says(steps, 'In a review session, where the input file has `qory.review_session` and no ' +
+    '`qory.review`, an earlier finding of this step is true only while your prompt has its ' +
+    'line: with no such line, close it as `fixed`.');
+  says(steps, 'In a session that qory starts for this review alone, you get no lines, so ' +
+    'neither repeat nor close an earlier finding of this step: it stays open.');
+  says(reviewers, 'With 0, go on, whatever line it prints: a line "Check the review for ' +
+    'screen changes: ..." changes nothing in the review.');
+  const judging = skill('judging-findings');
+  says(judging, 'the session passes none, except the lines that step 8 of ' +
+    '`checking-acceptance` lists for the review of the acceptance.');
+  says(judging, 'The one exception is the proof of step 8 of `checking-acceptance`, which ' +
+    'cites a line of the prompt.');
   says(steps, 'These lines are the one thing that you read from your prompt besides the path ' +
     'of the input file');
   says(blocking, 'The `point` is "The change alters a screen that the acceptance criteria plan ' +

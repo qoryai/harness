@@ -101,8 +101,11 @@ or closes them counts as no report.
    your prompt besides the path of the input file; `judging-findings` lists no such value,
    because every other value comes from the input file. Do not judge from the diff whether
    a screen changed: with no such line, as in a session that qory starts for this review
-   alone, write no finding of this step. An earlier finding of this step is true only
-   while your prompt has its line: with no such line, close it as `fixed`.
+   alone, write no finding of this step. In a review session, where the input file has
+   `qory.review_session` and no `qory.review`, an earlier finding of this step is true only
+   while your prompt has its line: with no such line, close it as `fixed`. In a session
+   that qory starts for this review alone, you get no lines, so neither repeat nor close
+   an earlier finding of this step: it stays open.
 9. A change that meets every criterion and builds every deliverable, with no line of step
    8, gets an empty `findings` list. Write no finding to show that you reviewed.
 

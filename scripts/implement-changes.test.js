@@ -329,9 +329,9 @@ test('each new agent has guardrails, stop conditions, expected output and tier t
     // The condition is for a step fix:<id> only: the fast track, whose step is small-change,
     // never stops on a screen change.
     contains(section(text, 'Stop conditions'), 'In a step `fix:<id>`, if the finding to fix ' +
-      'is a screen change that the acceptance criteria plan no demo for, and the finding is ' +
-      'true, change no file, and report `Blocked: needs a demo criterion for a screen ' +
-      'change: <path>`, with the `file` of the finding as `<path>`.');
+      'is a screen change that the acceptance criteria plan no demo for, change no file, and ' +
+      'report `Blocked: needs a demo criterion for a screen change: <path>`, with the ' +
+      '`file` of the finding as `<path>`.');
     assert.match(section(text, 'Expected output'),
       /\nBlocked: needs a demo criterion for a screen change: <path>\n/);
     assert.match(section(text, 'Expected output'), /\nLeft out: none\n<done or blocked>\n```/);

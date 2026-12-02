@@ -2685,7 +2685,8 @@ tool's error. The first line of each reason starts with what to do. The guard de
   lists no tool: `tar`, `bsdtar`, `ditto`, `7z`, `pax`, `cpio` and `jar` fall under this
   rule alike. Two kinds of call may name the folder: the checks script alone with `resume`,
   `lock --verify`, `run locked`, `matrix`, `files`, `check`, `notes`, `starts`, `panel`,
-  `screens` or `findings round`, or `versions.cjs compare` alone; and the push of an artifact. No other call runs
+  `screens` or `findings round`, or `versions.cjs compare` alone; and the push of an
+  artifact. No other call runs
   `versions.cjs`: `copy` would write a stored version over the draft. No call writes a file
   of a stored version, `<artifact folder>/<type>/<name>/v<N>/<file>`, by a write tool or a
   shell command, with a first line that starts "Leave the version store"; a file at the top
@@ -4560,7 +4561,9 @@ replacement is a check of the list against the group in `findings round`.
   input file. The reviewer reports each such line as `blocking`, with a `failing check`
   proof and the point "The change alters a screen that the acceptance criteria plan no demo
   for: <path>." It does not judge from the diff whether a screen changed: the script
-  decides, as in Build. It reads the acceptance criteria, the spec and the
+  decides, as in Build. When `screens` exits 0, the session goes on and passes no
+  line, also after a line "Check the review for screen changes: ...". It reads the
+  acceptance criteria, the spec and the
   build plan from the folder of `qory.start_artifacts`, each at the `newest_version` of its
   entry `main`, or of its one entry, in `index.json`, with withdrawn entries left out. A bug
   that also breaks a criterion gets two findings: the cause from `code-reviewer`, and the
