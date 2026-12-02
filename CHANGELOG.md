@@ -1782,6 +1782,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   output, beside `demo-script`. Build's approval then covers the newest version of
   `feedback` that `triage-review` pushed in the stage, and members see Feedback among
   Build's outputs.
+- Each new row of the build ledger has `run` and `session`: the run id, `QORY_RUN_ID`, and
+  the number of the session in the run, `QORY_SESSION`, as the mark of the session has
+  them, so an unset number is 1. `step begin` writes both, and the schema of `build-ledger`
+  allows them. A row written before has neither.
 - `plan-the-build` gives `step begin` the `acceptance-criteria.json` of the target version,
   `acceptance-criteria/main/v<T>/acceptance-criteria.json`, and passes its path to the code
   explorer and the planner. A criteria version that `triage-review` pushed for a member's

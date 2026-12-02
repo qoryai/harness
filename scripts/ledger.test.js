@@ -782,6 +782,19 @@ test('ledger: the first row takes the head as its base', () => {
   assert.equal(stored(w).ledger.steps[0].base, head);
 });
 
+test('ledger: a new row has the run and the session that started it', () => {
+  const w = work();
+  // An unset QORY_SESSION counts as session 1, as the mark counts it.
+  const first = resumed(w);
+  assert.equal(begin(first, w, 'plan').status, 0);
+  assert.equal(first('step', 'end', 'plan', 'failed').status, 0);
+  // The next session of the same run, in the artifact folder of the first.
+  const second = resumed(w, { run: first.run, number: '2', artifacts: first.artifacts });
+  assert.equal(begin(second, w, 'checks').status, 0);
+  assert.deepEqual(stored(w).ledger.steps.map((row) => [row.id, row.run, row.session]),
+    [['plan', first.run, 1], ['checks', first.run, 2]]);
+});
+
 test('ledger: after a failed row, the next row starts on the commit before it', () => {
   const w = work();
   const call = resumed(w);

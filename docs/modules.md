@@ -3512,7 +3512,9 @@ A Build session records each step it runs in the build ledger, so that a session
 resumes where it stopped, and a step that is done replays and does not run again. The verbs
 `step` and `resume` of `checks.cjs` keep the rows, in `verbs/ledger.cjs` of
 `running-a-workflow`: the pass of each id, the state, the agent starts, the report, the
-replays, the 101st row and the escalation `ledger-full`. `ledger` of
+replays, the 101st row and the escalation `ledger-full`. Each new row has `run` and
+`session`, the id of the session that started it, as the mark of the session has them. A
+row written before these two members has neither. `ledger` of
 `running-a-software-workflow/workflow-checks.cjs`, in `lib/ledger.cjs`, adds the type
 `build-ledger` and its schema, the ids, the members `base`, `commit`, `script_sha256` and
 `reply`, and the checks of edits made outside a step. In a stack with no such rules, the
