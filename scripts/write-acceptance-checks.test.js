@@ -198,8 +198,17 @@ test('the stack names the step manifest that qory runs before the session of Ver
   assert.ok(entry[1].endsWith(', before_session: {artifact: acceptance-lock, member: ' +
     'step_manifest, pinned_by: {artifact: acceptance-criteria, member: criteria.version}, ' +
     'pushed_by: write-acceptance-checks}'), entry[1]);
+  // capture-demos, the first session of the Verify run when the work item has demo
+  // scenarios, declares the same: qory runs the steps before the first session only, and
+  // starts a later session only when its workflow has the same declaration.
+  const declared = (name) => {
+    const line = new RegExp(`\\n {2}${name}: \\{(.*)\\}\\n`).exec(stack);
+    assert.ok(line, `no one-line entry of ${name}`);
+    return line[1].slice(line[1].indexOf(', before_session: '));
+  };
+  assert.equal(declared('capture-demos'), declared('verify-a-ticket'));
   // No other workflow runs steps before its session.
-  assert.equal(stack.split('before_session:').length, 2);
+  assert.equal(stack.split('before_session:').length, 3);
 });
 
 test('the stack declares write-acceptance-checks with tier balanced, access write and its ' +

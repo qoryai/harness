@@ -157,9 +157,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the manifest again and fails on a difference. The stack entry `verify-a-ticket` declares
   `before_session: {artifact: acceptance-lock, member: step_manifest, pinned_by: {artifact:
   acceptance-criteria, member: criteria.version}, pushed_by: write-acceptance-checks}`, and
-  qory writes the results to the folder of `qory.step_results`. In Verify, `run locked` and
-  `run locked --second-run` run no check: they judge `first/<id>/` and `second/<id>/` of
-  that folder, and each check of
+  qory writes the results to the folder of `qory.step_results`. The entry `capture-demos`
+  declares the same `before_session`: when the work item has demo scenarios, it is the
+  first session of the Verify run, and qory runs the steps once, before the first session,
+  and starts `verify-a-ticket` after it only when both declare the same. In Verify, `run
+  locked` and `run locked --second-run` run no check: they judge `first/<id>/` and
+  `second/<id>/` of that folder, and each check of
   their records has `step`, `result_sha256`, and `no_result`, `stopped` and `oom_killed`
   when they apply. A timeout gets "Make the code that the locked check of ac-1 runs
   faster, or report to a member.", and the record has the minutes of the step manifest as

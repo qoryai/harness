@@ -502,7 +502,12 @@ pinned_by: {artifact: acceptance-criteria, member: criteria.version}, pushed_by:
 write-acceptance-checks}}`. With `before_session`, qory runs the steps of the member
 `step_manifest` of the acceptance lock in step containers before the session: the lock
 whose `criteria.version` is the approved version of the acceptance criteria, the earliest
-such version, pushed by a run of `write-acceptance-checks`. qory writes
+such version, pushed by a run of `write-acceptance-checks`. The entry `capture-demos`
+declares the same `before_session`, the same four keys with the same values. Verify is one
+run: when the work item has demo scenarios, `capture-demos` is its first session and
+`verify-a-ticket` its second. qory runs the steps once, before the first session of the run,
+and lets a later session start only when its workflow declares the same `before_session`
+and the run has the step results. qory writes
 `qory.review_session` in the `inputs.json` of the session, and its shape is not in a
 contract of qory. The agents read it as described here. Verify's stage in `process.yaml`
 runs the workflow, as the section "The process template, process.yaml" lists.
