@@ -31,8 +31,9 @@ const reviewComments = require('../types/review-comments.cjs');
 //   design, which it skips, and uncheckedSections, the titles of the ## sections of a
 //   Markdown file that it skips;
 // - stops: the patterns of the Blocked: lines that the skill lists, besides `needs <type>`,
-//   each with test(reason), and optionally finding(reason, root), the finding on a line that
-//   the session in the artifact folder root cannot end as the skill lists, or null;
+//   each a RegExp or an object with its match method, and optionally finding(reason, root),
+//   the finding on a line that the session in the artifact folder root cannot end as the
+//   skill lists, or null;
 // - records: the records at the end of a report, each { heading, fields, what, check(text) }:
 //   an agent whose Expected output has the heading writes the record, and check returns why a
 //   report breaks it, or null. fields, which may be left out, lists the lines of the record,
