@@ -114,8 +114,8 @@ write `Pages: none`.
 - In a step `fix:<id>`, if the finding to fix is a screen change that the acceptance
   criteria plan no demo for, change no file, and report
   `Blocked: needs a demo criterion for a screen change: <path>`, with the `file` of the
-  finding as `<path>`. Only a member adds the criterion or decides that the screen stays as
-  it was.
+  finding as `<path>`. Only a member adds the criterion or decides that the change to the
+  screen is undone.
 - In make-a-small-change, if a note asks for more than the kind of the first line of
   `## Track`, change no file, and report
   `Blocked: the note asks for more than the Fast track: <what the note asks for>`.
