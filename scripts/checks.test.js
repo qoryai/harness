@@ -7165,7 +7165,7 @@ test('command: a time-out names the limit first, fewer arguments only for a row 
 
 // The rows that the guard reads, as the lock type gives them to refused: the change commands
 // and the words of each command of a shell call.
-test('command: the guard finds the words of a row or a spelling anywhere after its program', () => {
+test('command: the guard finds a row as the command word, after options, or a spelling', () => {
   const { LIBRARY } = require('../modules/core/skills/running-a-workflow/lib/registry.cjs');
   const rows = [{ name: 'add', command: 'fake-pm add', spellings: ['install', 'i'] },
     { name: 'generate', command: 'fake-gen generate' }];
@@ -7179,37 +7179,42 @@ test('command: the guard finds the words of a row or a spelling anywhere after i
   for (const words of [
     ['/opt/fake-pm', 'add', 'x'], ['fake-pm', '--dir=web', 'add', 'x'], ['fake-pm', '-w', 'add'],
     ['fake-pm', 'i', 'x'], ['fake-pm', '--silent', 'install'], ['fake-pm', '--dir', 'web', 'add'],
-    // A word of the row after another word is a false match, which only steers to the verb.
-    ['fake-pm', 'test', '--', 'add'],
+    // A value of an option that is a word of the row counts too.
+    ['fake-pm', '--dir', 'add', 'list'],
   ]) {
     assert.match(ask(words) || '', ADD, words.join(' '));
   }
   assert.match(ask(['fake-gen', '--config=x.ts', 'generate']) || '',
     /^Run checks\.cjs command generate in place of fake-gen generate\./);
-  // The program as an argument of another program, and a word of the row in a quoted text,
-  // are no run.
+  // The program as an argument of another program, a word of the row after another word, and
+  // a word of the row in a quoted text, are no run.
   for (const words of [['fake-pm', 'list'], ['fake-pm'], ['fake-pm-extra', 'add'],
     ['add', 'fake-pm'], ['fake-gen', 'check'], ['echo', 'fake-pm', 'add'],
-    ['fake-run', 'fake-pm', 'add'],
+    ['fake-run', 'fake-pm', 'add'], ['fake-pm', 'test', '--', 'add'],
+    ['fake-pm', '--dir', 'web', 'exec', 'add'],
     ['git', 'commit', '-m', 'Use fake-pm to add zod'], ['grep', '-rn', 'fake-pm add', 'docs'],
     ['node', 'checks.cjs', 'film', 'record', '--cause', 'fake-pm could not add the package']]) {
     assert.equal(ask(words), null, words.join(' '));
   }
   // Options with their values in separate words come before the words of a row, as an agent
-  // writes them for a package manager; other commands of the tool are no run.
+  // writes them for a package manager; other commands of the tool, and a word of a row after
+  // them, are no run. A row whose words start with an option matches from that option.
   const pm = changes(() => [{ name: 'pnpm', rows: [
     { name: 'add', command: 'pnpm add', spellings: ['install', 'i'] },
-    { name: 'update', command: 'pnpm update' }] }]).changeRefused;
+    { name: 'update', command: 'pnpm update' },
+    { name: 'generate', command: 'pnpm --silent exec gen generate' }] }]).changeRefused;
   const pmAsk = (words) => pm({ command: words.join(' '), main: true, agent: null,
     io: () => ({ plugin: 'x' }), words: () => [words] });
   for (const [words, name] of [[['pnpm', '--filter', 'web', 'add', 'x'], 'add'],
     [['pnpm', '-C', 'dir', 'add', 'x'], 'add'], [['pnpm', '-F', 'web', 'install'], 'add'],
-    [['pnpm', '--dir=x', 'update'], 'update']]) {
+    [['pnpm', '--dir=x', 'update'], 'update'], [['pnpm', '--silent', 'add', 'x'], 'add'],
+    [['pnpm', '--silent', 'exec', 'gen', 'generate'], 'generate']]) {
     assert.match(pmAsk(words) || '', new RegExp(`^Run checks\\.cjs command ${name} in place ` +
-      `of pnpm ${name}\\.\\n`), words.join(' '));
+      `of pnpm `), words.join(' '));
   }
   for (const words of [['pnpm', 'run', 'lint'], ['pnpm', 'exec', 'tsc'],
-    ['pnpm', 'list', '--depth', '0']]) {
+    ['pnpm', 'list', '--depth', '0'], ['pnpm', 'exec', 'playwright', 'install'],
+    ['pnpm', 'test', '--', 'add'], ['pnpm', 'note', 'please', 'add', 'x']]) {
     assert.equal(pmAsk(words), null, words.join(' '));
   }
   // Rows that cannot be read deny each call, but one that runs only checks.cjs; a fault other

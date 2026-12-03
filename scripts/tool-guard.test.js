@@ -1286,9 +1286,7 @@ test('the guard denies the command of a change row run directly, in every sessio
     'env CI=1 fake-pm add x', 'FOO=1 fake-pm add x', 'cd sub && fake-pm add x',
     "sh -c 'fake-pm add x'", '"fake-pm" add x', 'fake-pm --dir=web add x',
     'fake-pm -w --silent add x', 'ls && /opt/fake-pm add x', 'fake-pm --filter web add x',
-    'fake-pm -C dir add x',
-    // A word of the row in an argument of the program, quoted or not, is a false match.
-    'fake-pm test -- add', 'fake-pm note "please add x"']) {
+    'fake-pm -C dir add x']) {
     for (const agent of [undefined, 'harness:software-developer', WRITER]) {
       firstLine(run(command, agent), ADD);
     }
@@ -1296,12 +1294,14 @@ test('the guard denies the command of a change row run directly, in every sessio
   firstLine(run('fake-pm exec fake-gen generate --name x', 'harness:software-developer'),
     'Run checks.cjs command generate in place of fake-pm exec fake-gen generate.');
   // Other words of the tool, the words of a row in another order, as the argument of another
-  // program or in a quoted text of it, and the verb itself, are no change command.
+  // program or in a quoted text, a word of the row after another word, and the verb itself,
+  // are no change command.
   const checks = path.join(HOOKS, '..', 'skills', 'running-a-workflow', 'checks.cjs');
   for (const command of ['fake-pm list', 'fake-pm exec fake-gen check', 'fake-pm',
     'add fake-pm', 'echo fake-pm add', 'git commit -m "Use fake-pm to add zod"',
     `node ${checks} film record --cause "fake-pm could not add the package"`,
-    'grep -rn "fake-pm add" docs', `node ${checks} command add x`]) {
+    'grep -rn "fake-pm add" docs', 'fake-pm test -- add', 'fake-pm note "please add x"',
+    `node ${checks} command add x`]) {
     assert.equal(run(command, 'harness:software-developer'), null, command);
   }
   // With no module that offers change commands, nothing is denied by this rule.
