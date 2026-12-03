@@ -2556,6 +2556,44 @@ test('build-plan: a targeted row per test tool, and no tracked file of two rows'
   /^Give the kind types one row in ## Commands of build-plan.md\.$/);
 });
 
+// The commands verb prints a targeted line for each module whose test files a checkout has
+// apart. The planner copies each line into ## Commands with module: <name> as Source.
+test('build-plan: the targeted lines of the vitest and playwright modules pass the check', () => {
+  // A harness home with the modules vitest and playwright of this tree, as qory links them.
+  const home = path.join(tmp, `module-home-${++folders}`);
+  fs.mkdirSync(path.join(home, 'modules'), { recursive: true });
+  for (const name of ['core', 'software-factory', 'vitest', 'playwright']) {
+    fs.symlinkSync(path.join(MODULES, name), path.join(home, 'modules', name));
+  }
+  const plugin = path.join(home, 'modules', 'core');
+  const asRow = (line) => {
+    const [kind, command, tests, result, format, source] = line.split(' | ');
+    return `| ${kind} | \`${command}\` | ${tests} | \`${result}\` | ${format} | ${source} |`;
+  };
+  const targeted = (cwd, name) => {
+    const verb = call({ cwd, artifacts: [], plugin }, ['commands']);
+    const line = verb.lines.find((one) => one.startsWith('targeted |') &&
+      one.endsWith(`| module: ${name}`));
+    assert.ok(line, `${name}: ${verb.out}`);
+    return asRow(line);
+  };
+  const checked = (cwd, md) => {
+    const root = fixture();
+    write(root, 'build-plan.md', md);
+    return call({ cwd, artifacts: [root], plugin }, ['check', 'build-plan',
+      path.join(root, 'build-plan.md')]);
+  };
+  // Vitest and Playwright in one checkout: one row each.
+  const both = checkoutOf(['pnpm-lock.yaml', 'tests/corrected-reply.test.ts',
+    'e2e/orders.spec.ts']);
+  passes(checked(both, targetedRows(targeted(both, 'vitest'), targeted(both, 'playwright'))),
+    'build-plan');
+  // Playwright alone: its row with {path}, and the check of d-2 a spec.
+  const alone = checkoutOf(['pnpm-lock.yaml', 'e2e/corrected-reply.spec.ts']);
+  passes(checked(alone, targetedRows(targeted(alone, 'playwright')).replace(
+    '`tests/corrected-reply.test.ts`', '`e2e/corrected-reply.spec.ts`')), 'build-plan');
+});
+
 test('build-plan: the Test files of a row are globs in backticks, or none', () => {
   const line = (value) => 'Write the Test files of targeted in build-plan.md as globs in ' +
     `backticks, such as \`**/*.test.ts\`.\nThe cell is ${value}.`;
