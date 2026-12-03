@@ -67,6 +67,57 @@ loads a `.cjs` file as CommonJS under any `package.json`, and no module ships a
 `qory.yaml` lists the module under `exports.modules`, so another repository selects it
 by the name `core`.
 
+## What each module contains
+
+`qory.yaml` lists three stacks and thirteen modules under `exports`, so another repository
+selects each by name. This repository composes its harness from the `core` stack too, with
+`extends: {path: ., stack: core}`. The files of the repository:
+
+```
+qory.yaml                         the qory version range, the exports, this repository's harness
+stacks/core/qory-stack.yaml       the core stack, and what an extending repository may add
+stacks/software/qory-stack.yaml   the software stack, its workflows, what a repository may add
+stacks/authoring/qory-stack.yaml  the authoring stack, which no run composes
+modules/core/                     the core module, as the tree at the top of this page shows
+modules/software-factory/         the software-factory module, with process.yaml and testdata/
+modules/browser-screens/          the agent browser-demo-author and the skill scripting-demos
+modules/harness-authoring/        the skills writing-agents and writing-skills, the agent
+                                  harness-reviewer
+modules/<tool>/                   a technology module: typescript, react, nextjs, pnpm,
+                                  vitest, playwright, drizzle, postgresql or redis
+scripts/check.sh                  the checks of this repository, as "What the script checks"
+                                  lists
+docs/                             extend.md and this page
+```
+
+Each `SKILL.md` and each agent file opens with a description: when to load the skill or
+start the agent, and what it contains. The sections of this page describe how the parts
+work together. [qory's compose format
+specification](https://github.com/qoryai/qory/blob/main/contracts/harness/v1/README.md)
+defines every file and key.
+
+- `core` contains 11 skills, 3 agents, the hooks (the end check, the tool guard, the step
+  limit and the guard of `.reports/`), the settings of each runtime that run the hooks, and
+  `scripts/push-check.cjs`. The stacks `core` and `software` compose it.
+- `software-factory` contains `process.yaml`, the skills of 16 workflows, 36 other skills,
+  32 agents, and the settings of Claude Code for a run of those workflows.
+  [The process template, process.yaml](#the-process-template-processyaml) describes the
+  process, and [Small workflows](#small-workflows) describes each workflow.
+- `browser-screens`: read [The module browser-screens](#the-module-browser-screens).
+- `harness-authoring`: read [The harness-authoring module](#the-harness-authoring-module).
+- The nine technology modules: read [Technology modules](#technology-modules).
+
+What a run of the `software` stack may read on Claude Code and on Codex:
+
+- In a read run, qory sets Claude Code's `dontAsk` mode. That mode denies, with no prompt,
+  each tool call that needs a permission and that no rule of the run's settings allows.
+- In the shell, a rule of Claude Code stops a command that contains a path outside the
+  working directories, or a link that leads outside them. Two reads still pass through a
+  link: a glob, and a recursive read that follows links. The shell search forms of
+  `run-artifacts` and `exploring-code` use neither.
+- Codex has no rule like `blockReadsOutsideWorkingDirectories`, so on Codex only the
+  sandbox limits what a run reads.
+
 ## The manifest, qory-module.yaml
 
 `modules/core/qory-module.yaml` sets four keys:
