@@ -268,7 +268,8 @@ exit 9
 // QORY_HARNESS_HOME, whose inputs.json differs, since the checks read the home of the plugin
 // folder only. The home has the module pnpm only when deps.install is set: the commit of most
 // locks here is no commit of their checkout, and the install row of pnpm makes the lock list
-// the files of that commit.
+// the files of that commit. deps.install may also be a list of [name, folder] of more modules,
+// which the home links for this call only.
 function call(deps, argv) {
   let out = '';
   let err = '';
@@ -279,15 +280,22 @@ function call(deps, argv) {
   const linked = fs.lstatSync(pnpm, { throwIfNoEntry: false });
   if (!deps.install && linked && linked.isSymbolicLink()) fs.unlinkSync(pnpm);
   if (deps.install && !linked) fs.symlinkSync(path.join(MODULES, 'pnpm'), pnpm);
-  const status = main(argv, {
-    out: { write: (chunk) => { out += chunk; } },
-    err: { write: (chunk) => { err += chunk; } },
-    plugin,
-    firstLine: first.firstLine,
-    spawn: viaSh,
-    ...deps,
-    ...(deps.env ? { env: { ...deps.env, QORY_HARNESS_HOME: DECOY } } : {}),
-  });
+  const more = Array.isArray(deps.install) ? deps.install : [];
+  for (const [name, folder] of more) fs.symlinkSync(folder, path.join(path.dirname(plugin), name));
+  let status;
+  try {
+    status = main(argv, {
+      out: { write: (chunk) => { out += chunk; } },
+      err: { write: (chunk) => { err += chunk; } },
+      plugin,
+      firstLine: first.firstLine,
+      spawn: viaSh,
+      ...deps,
+      ...(deps.env ? { env: { ...deps.env, QORY_HARNESS_HOME: DECOY } } : {}),
+    });
+  } finally {
+    for (const [name] of more) fs.unlinkSync(path.join(path.dirname(plugin), name));
+  }
   first.check(status, err);
   // check, push and end print the line of what they checked on stderr, first. out has it last,
   // as a session reads it.
@@ -302,7 +310,7 @@ function call(deps, argv) {
 
 // lock writes draft to the artifact folder root and runs lock on it in the working folder work.
 // In a run, lock gets --inputs with the inputs.json of the harness home, as the skill gives it.
-// With install, the home has the module pnpm, as call says.
+// With install, the home has the module pnpm, and the modules of a list, as call says.
 function lock(root, work, draft, qory = fakeQory(), install = false) {
   const file = path.join(root, 'acceptance-lock.json');
   writeJson(file, draft);
@@ -4522,6 +4530,66 @@ test('lock gives a further repository the row of its base, and never the setting
     'version 1 give 60.');
 });
 
+test('lock follows the files of a further repository at its base, not at its HEAD', () => {
+  // Catches: the files of a further repository listed at its HEAD, which a commit after the
+  // base changes.
+  const setup = (locked) => {
+    const { work, commit } = installWork(false);
+    const web = path.join(work, WEB_FOLDER);
+    writeJson(path.join(web, WEB_CHECK), CHECK_TEXT);
+    if (locked) writeJson(path.join(web, 'pnpm-lock.yaml'), 'lockfileVersion: 9.0\n');
+    const base = commitAll(web);
+    // A commit after the base removes the lockfile, or adds it.
+    if (locked) fs.rmSync(path.join(web, 'pnpm-lock.yaml'));
+    else writeJson(path.join(web, 'pnpm-lock.yaml'), 'lockfileVersion: 9.0\n');
+    commitAll(web);
+    const root = plansUpTo(artifacts({ plan: false }), 1);
+    const draft = { ...clone(DRAFT), commit };
+    draft.checks.push({ criterion: 'ac-4', repository: WEB, path: WEB_CHECK,
+      command: `npm test -- ${WEB_CHECK}`, failed_with: 1 });
+    const result = lock(root, work, draft, furtherRun(root, work, { [WEB]: base }), true);
+    exitsWith(result, 0);
+    return readJson(result.file).step_manifest.install;
+  };
+  assert.deepEqual(setup(true), [{ repository: WEB, ...PNPM_ENTRY }]);
+  assert.equal(setup(false), undefined);
+});
+
+// bunModule returns a module folder with an install row for a repository with bun.lock.
+function bunModule() {
+  const folder = next('bun');
+  writeJson(path.join(folder, 'check-commands.json'), [{ kind: 'install', when: ['bun.lock'],
+    command: 'bun install --frozen-lockfile' }]);
+  return folder;
+}
+
+test('two modules whose install rows apply stop lock and lock --verify', () => {
+  // Catches: the first row taken when two modules offer an install command.
+  const { work } = installWork();
+  writeJson(path.join(work, 'bun.lock'), '{}\n');
+  const commit = commitAll(work);
+  const both = [['bun', bunModule()]];
+  const lines = ['Set harness.extensions.software-factory.install_command in qory.yaml to the ' +
+    'install command.', '  Two modules offer install commands: bun and pnpm.'];
+  const result = lock(artifacts(), work, { ...DRAFT, commit }, fakeQory(), both);
+  exitsWith(result, 3);
+  assert.deepEqual(result.lines.slice(0, 2), lines);
+  // lock --verify of a lock with the pnpm row gives the same fix.
+  const good = atCommit(LOCK, commit);
+  good.step_manifest.install = [PNPM_ENTRY];
+  const checked = verify(stored(artifacts(), 1, good), work, [], fakeQory(), both);
+  exitsWith(checked, 1);
+  assert.deepEqual(checked.lines.slice(0, 2), lines);
+  // The setting joins the two commands, and both pass.
+  const joined = 'pnpm install --frozen-lockfile && bun install --frozen-lockfile';
+  settingsIn(work, { install_command: joined });
+  const set = lock(artifacts(), work, { ...DRAFT, commit }, fakeQory(), both);
+  exitsWith(set, 0);
+  assert.deepEqual(readJson(set.file).step_manifest.install, [{ command: joined,
+    minutes: 60 }]);
+  exitsWith(verify(stored(artifacts(), 1, readJson(set.file)), work, [], fakeQory(), both), 0);
+});
+
 test('lock --verify finds an edited install command or minutes, and a removed or added one',
   () => {
     // Catches: a compare that leaves out install, which runs a command that no lock gave
@@ -4587,18 +4655,33 @@ test('a relock keeps the install of the lock, which the check computes again', (
   const relock = atCommit(twoLock(1), commit);
   relock.step_manifest = { ...manifestFor(relock), install: [PNPM_ENTRY] };
   // check runs in the checkout, and push in its store, as qory runs it.
-  const results = (doc) => {
-    const checkRoot = relockRoot(old);
+  const results = (doc, newest = old) => {
+    const checkRoot = relockRoot(newest);
     const file = path.join(checkRoot, 'acceptance-lock.json');
     writeJson(file, doc);
     const files = next('files');
     writeJson(path.join(files, 'acceptance-lock.json'), doc);
     return [call({ cwd: work, artifacts: [checkRoot], install: true },
       ['check', 'acceptance-lock', file]),
-    call({ cwd: pushStore(relockRoot(old)), artifacts: [], install: true },
+    call({ cwd: pushStore(relockRoot(newest)), artifacts: [], install: true },
       ['push', 'acceptance-lock', path.join(files, 'acceptance-lock.json')])];
   };
   assert.deepEqual(results(relock).map((one) => one.status), [0, 0]);
+  // An install that the check cannot compute gives its fix, not the line to ask a member.
+  // Catches: each such stop read as a lock that differs.
+  settingsIn(work, { install_command: 'npm ci\nrm -rf /' });
+  const [broken] = results(relock);
+  assert.equal(broken.status, 1, broken.out);
+  assert.equal(broken.lines[0], 'Write install_command in qory.yaml on one line.');
+  fs.rmSync(path.join(work, '.qory', 'harness-report.json'));
+  // A further repository with no folder in the working folder gets that cause.
+  // Catches: the cause of a commit that is no full commit, given for a missing folder.
+  const shop = 'example-org/shop';
+  const [far] = results(withFurther(relock, shop, CHECK_PATH, C1), withFurther(old, shop,
+    CHECK_PATH, C1));
+  assert.equal(far.status, 1, far.out);
+  assert.deepEqual(far.lines.slice(0, 2), [`Report to a member: git ls-tree of "${shop}" at ` +
+    `${C1.slice(0, 12)} failed.`, '  The working folder has no folder of the repository.']);
   for (const edit of [(one) => { one.install[0].command = 'pnpm install'; },
     (one) => { delete one.install; }]) {
     const doc = clone(relock);

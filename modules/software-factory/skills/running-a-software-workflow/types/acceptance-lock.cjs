@@ -309,8 +309,14 @@ module.exports = (lib) => {
     const state = facts(context, all, locks, approved, target, same);
     const { entry, opens, reachable } = state;
     const { version } = data.criteria;
-    if (same || relocks(context, data, state) || (version === target && opens(target, locks))) {
+    const again = !same && relocks(context, data, state);
+    if (same || again === true || (version === target && opens(target, locks))) {
       tests(run, data, state);
+      return;
+    }
+    // A relock whose install cannot be computed gets the fix of that, not the line to ask.
+    if (again instanceof Missing) {
+      run.find([again.message, ...again.more].join('\n'));
       return;
     }
     const highest = highestOf(locks);
@@ -363,9 +369,10 @@ module.exports = (lib) => {
   // verifyManifest reads them. With no manifest in data and none in doc, the newest lock, it
   // is true; with one of them only, a plan without a Result file of targeted, or a manifest
   // without a step, it is false. install is the one of installsOf, with the modules of the
-  // plugin of context, the settings of context and the minutes of the install of data; an
-  // install that installsOf cannot compute, such as one of files that git cannot list, makes
-  // it false. env is the environment of the call, and top the working folder.
+  // plugin of context, the settings of context and the minutes of the install of data; for
+  // an install that installsOf cannot compute, such as one of files that git cannot list, two
+  // modules whose rows apply or an install_command of another form, it returns that Missing,
+  // whose fix the check gives. env is the environment of the call, and top the working folder.
   // shortcut: a push check and end --offline list no files of a commit, so there install is
   // the one of doc, which a relock keeps; compute it there when qory gives the push check the
   // list of files.
@@ -403,14 +410,15 @@ module.exports = (lib) => {
         settings: settings === undefined ? {} : settings, env });
       if (install.length) wanted.install = install;
     } catch (error) {
-      if (error instanceof Missing) return false;
+      if (error instanceof Missing) return error;
       throw error;
     }
     return isDeepStrictEqual(has, wanted);
   }
 
   // relocks reports whether data passes as the newest lock again with only other commands in
-  // its checks. A run locks again when the build plan changes its targeted command
+  // its checks, or returns the Missing of sameManifest when the install of 3 cannot be
+  // computed. A run locks again when the build plan changes its targeted command
   // (verbs/changes.cjs), with no criterion that changed, so the commands of the lock that
   // Verify runs are those of the plan. It passes only when all four hold; any other lock of a
   // locked criteria version needs a member's new version:
@@ -964,21 +972,27 @@ module.exports = (lib) => {
   }
 
   // filesAt returns the paths of the files of one, an entry of put_back.base, at its commit in
-  // its repository, whose top folder is folder, as git ls-tree lists them and listed of
-  // lib/check-commands.cjs reads them. A commit that git cannot list exits 3 with the line
-  // for a member and git's first line, and the error has unread set to one.
+  // its repository, whose top folder is folder, as git ls-tree --full-tree lists them and
+  // listed of lib/check-commands.cjs reads them. A commit that git cannot list exits 3 with
+  // the line for a member and git's first line, or the cause when the commit is no full
+  // commit or folder is missing, and the error has unread set to one.
   function filesAt(folder, one, env) {
     const { commit } = one;
-    const ran = typeof commit === 'string' && git.COMMIT.test(commit) && folder
-      ? git.git(folder, ['ls-tree', '-r', '-z', '--name-only', commit], { env, raw: true })
-      : null;
+    const full = typeof commit === 'string' && git.COMMIT.test(commit);
+    const there = Boolean(folder) && fs.existsSync(folder);
+    const ran = full && there ? git.git(folder, ['ls-tree', '-r', '-z', '--name-only',
+      '--full-tree', commit], { env, raw: true }) : null;
     if (ran && !ran.error && ran.status === 0) return checkCommands.listed(ran.stdout);
     const name = one.repository === undefined ? 'the run\'s repository'
       : short(one.repository, 40);
-    let why = !ran ? `${lib.schema.shown(commit ?? null)} is no full commit.`
-      : ran.error ? ran.error.message
-        : String(ran.stderr || '').split('\n').map((line) => line.trim()).find(Boolean) ||
-          `git ls-tree exited with ${ran.status}.`;
+    let why;
+    if (!full) why = `${lib.schema.shown(commit ?? null)} is no full commit.`;
+    else if (!there) why = 'The working folder has no folder of the repository.';
+    else if (ran.error) why = ran.error.message;
+    else {
+      why = String(ran.stderr || '').split('\n').map((line) => line.trim()).find(Boolean) ||
+        `git ls-tree exited with ${ran.status}.`;
+    }
     if (secrets.scanLine(why, secrets.secretValues(env))) {
       why = 'Its error line has a key, so the line is left out.';
     }
