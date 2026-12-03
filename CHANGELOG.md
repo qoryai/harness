@@ -8,6 +8,24 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The acceptance lock writes the install command of each repository into the step
+  manifest, and qory runs it before each locked check, so the checks run with the
+  dependencies of the repository. Before, a step ran its check with no install.
+  - A module offers the command as a row of the kind `install` in `check-commands.json`.
+    The module `pnpm` ships `pnpm install --frozen-lockfile --store-dir /tmp/pnpm-store`
+    for a repository with `pnpm-lock.yaml`.
+  - `harness.extensions.software-factory.install_command` in `qory.yaml` sets the command
+    of the run's repository, one line of 1 to 1000 characters, in place of a row. A
+    further repository takes only a row.
+  - Each entry has the limit of `full_suite`. A repository with no setting and no row that
+    applies at the lock's commit has none, and a manifest with no entry has no `install`.
+    Two modules with a row that applies stop the lock.
+  - `lock --verify` computes the install again, so a lock made before this change of a
+    pnpm repository, or after the rows or the setting changed, must be locked again.
+  - In Verify, a check whose install failed is red with no result, with the cause and the
+    install log of qory copied to `.reports/runs/`, and its criterion is not verified.
+  - `schemas/step-manifest.schema.json` is qory's file, byte for byte, and
+    `scripts/check.sh` compares the two.
 - In a walled Codex run, `checks.cjs` finds the harness home in the file
   `qory-harness-home`, which qory writes beside `skills/` in the Codex home with the path of
   the home. Before, the copied skills had no home above them, so `surfaces`, `panel`,

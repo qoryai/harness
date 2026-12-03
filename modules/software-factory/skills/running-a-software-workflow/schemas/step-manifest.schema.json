@@ -18,6 +18,14 @@
     },
     "put_back": {
       "$ref": "#/$defs/put_back"
+    },
+    "install": {
+      "description": "The commands that install what the steps need, at most one for each repository. Before each step, they run in that step's clone, in the order of the list.",
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "$ref": "#/$defs/install"
+      }
     }
   },
   "$defs": {
@@ -105,14 +113,17 @@
           "$ref": "#/$defs/id"
         },
         "repository": {
+          "description": "The repository that the command runs in, at its folder in the step's working folder; left out for the run's repository.",
           "$ref": "#/$defs/repository"
         },
         "command": {
+          "description": "The command, which runs in the repository's folder.",
           "type": "string",
           "minLength": 1,
           "maxLength": 1000
         },
         "result_file": {
+          "description": "The file that the command writes its result to, relative to the repository's folder.",
           "$ref": "#/$defs/path"
         },
         "minutes": {
@@ -125,6 +136,32 @@
           "items": {
             "$ref": "#/$defs/place"
           }
+        }
+      }
+    },
+    "install": {
+      "description": "One install command, which runs before each step in that step's clone.",
+      "type": "object",
+      "required": [
+        "command",
+        "minutes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "repository": {
+          "description": "The repository that the command runs in, at its folder in the step's working folder; left out for the run's repository.",
+          "$ref": "#/$defs/repository"
+        },
+        "command": {
+          "description": "The command, which runs in the repository's folder.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "minutes": {
+          "description": "The most minutes the command runs, from 1 to the run's time limit. This time limit is separate from the step's minutes.",
+          "type": "integer",
+          "minimum": 1
         }
       }
     },

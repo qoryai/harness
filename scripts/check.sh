@@ -1527,11 +1527,12 @@ printf '%s\n' "$OUT" | sed -n 1p
 
 expect "qory config exits 0" 0 "$ROOT" "$QORY" config
 
-# The primitives, verification and acceptance-criteria files beside the schemas of
-# software-factory are qory's files at the commit that QORY_SOURCE has, byte for byte: the
-# schema of pull-request refers to the $id of primitives.
+# The primitives, verification, acceptance-criteria and step-manifest files beside the schemas
+# of software-factory are qory's files at the commit that QORY_SOURCE has, byte for byte: the
+# schema of pull-request refers to the $id of primitives, and qory runs the step manifest that
+# the acceptance lock writes.
 SCHEMAS=$ROOT/modules/software-factory/skills/running-a-software-workflow/schemas
-for NAME in primitives verification acceptance-criteria; do
+for NAME in primitives verification acceptance-criteria step-manifest; do
 	QFILE=contracts/harness/v1/$NAME.schema.json
 	OUT=$(cmp "$SCHEMAS/$NAME.schema.json" "${QORY_SOURCE:-/nowhere}/$QFILE" 2>&1) ||
 		fail "the $NAME file of software-factory is qory's $QFILE at QORY_SOURCE"

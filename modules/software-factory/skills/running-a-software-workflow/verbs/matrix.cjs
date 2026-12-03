@@ -98,11 +98,15 @@ module.exports = (lib) => {
   }
 
   // byTests returns { state, text } of a criterion with a locked check from the checks of the
-  // record for id, or { reason } when none has a result, one did not run, or one has no result
-  // in the step results.
+  // record for id, or { reason } when none has a result, the install of one failed, one did
+  // not run, or one has no result in the step results.
   function byTests(checks, id) {
     const own = checks.filter((check) => isObject(check) && check.criterion === id);
     if (!own.length) return { reason: 'The locked checks have no check of this criterion.' };
+    if (own.some((check) => check.state === 'red' && check.install_failed === true)) {
+      return { reason: `The dependencies did not install, so the check of ${id} did not run: ` +
+        'read its install log.' };
+    }
     const unrun = own.find((check) => check.state === 'red' && (check.no_result === true ||
       (Array.isArray(check.reasons) && String(check.reasons[0]).startsWith('not run:'))));
     if (unrun) {
