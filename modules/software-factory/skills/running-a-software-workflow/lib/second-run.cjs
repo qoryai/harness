@@ -142,8 +142,9 @@ module.exports = (lib) => {
   // each from the top of the run's repository, a path of a further repository below its
   // folder; again is the set of the ids of put_back.steps, the checks that run a second time;
   // minutes maps the id of each step to its minutes, the limit that qory gave it, results to
-  // its result_file, and repositories to its repository; install is the list of install, each
-  // entry that is an object. A lock with no step manifest has none of them.
+  // its result_file, relative to the folder of its repository, where qory runs the step,
+  // repositories to its repository, and install is the list of install, each entry that is an
+  // object. A lock with no step manifest has none of them.
   function manifestOf(lock) {
     const manifest = isObject(lock.data.step_manifest) ? lock.data.step_manifest : {};
     const putBack = isObject(manifest.put_back) ? manifest.put_back : {};
@@ -343,11 +344,13 @@ module.exports = (lib) => {
   // the checkout of the work leaves out for the run's repository only. A folder that does not
   // exist, or in which git finds no repository, exit 128 with "not a git repository", has
   // none: baseOf reports it. Any other failure of git status stops the call of verb, such as
-  // run locked, as the clean test has no result.
-  function dirtyOf(top, env, name, verb) {
+  // run locked, as the clean test has no result. An untracked file of results, the Result
+  // files of the checks of the repository, is output of a check, not a change.
+  function dirtyOf(top, env, name, verb, results = new Set()) {
     try {
       const found = git.changes(Missing, top, env);
-      return found.paths.filter((file) => !found.ignores.has(file));
+      return found.paths.filter((file) => !found.ignores.has(file) &&
+        !(found.untracked.has(file) && results.has(path.posix.normalize(file))));
     } catch (error) {
       if (!(error instanceof Missing)) throw error;
       try {
@@ -421,11 +424,12 @@ module.exports = (lib) => {
   // untracked, or uncommitted for a tracked file that differs from HEAD. checks is the list
   // of the check folders that have the file, which FOLDERS_FILE leaves out. kept is the set
   // of the paths that the second run leaves as HEAD has them, from the top of the run's
-  // repository, as manifestOf returns it. resultFile is the Result file of targeted, which is
-  // output, not a file of the change. With topFolder, in Verify, a locked file at the top
-  // folder makes the top folder, '', a check folder, which FOLDERS_FILE shows as `.`; then an
-  // untracked entry under .qory of the run's repository is no file of the change.
-  function layout(io, { top, lock, commits, kept, resultFile, shown, record,
+  // repository, as manifestOf returns it. results maps the folder of each repository to the
+  // set of the Result files of its checks, relative to that folder, which are output, not
+  // files of the change. With topFolder, in Verify, a locked file at the top folder makes the
+  // top folder, '', a check folder, which FOLDERS_FILE shows as `.`; then an untracked entry
+  // under .qory of the run's repository is no file of the change.
+  function layout(io, { top, lock, commits, kept, results = new Map(), shown, record,
     topFolder = false, locked = null }) {
     const byFolder = new Map();
     for (const file of lock.files) {
@@ -447,8 +451,9 @@ module.exports = (lib) => {
       const above = new Set(['', ...repo.checkFolders.flatMap(aboveOf)]);
       repo.above = [...above].filter((one) => !repo.checkFolders.includes(one)).sort();
       Object.assign(repo, baseOf(io, repo, commits, locked));
+      const outputs = results.get(repo.folder) || new Set();
       const dirty = repo.problem || repo.folder === '' ? []
-        : dirtyOf(repo.top, io.env, repo.repository, 'run locked --second-run');
+        : dirtyOf(repo.top, io.env, repo.repository, 'run locked --second-run', outputs);
       if (dirty.length) {
         repo.problem = [fit((one) => `Commit or remove the changes in ${one}, then run locked ` +
           '--second-run again.', repo.repository), `${printable(repo.repository)} has ` +
@@ -499,11 +504,12 @@ module.exports = (lib) => {
       // An untracked file of a check folder is never copied: the copy has none. A file that
       // git lists as untracked under a name of another Unicode form than its tracked name is
       // listed once.
-      const result = repo.folder === '' && resultFile ? resultFile : '\0';
       const seen = new Set(repo.files.map((one) => realOf(repo.top, one.path)));
       for (const entry of untrackedOf(repo.top, io.env)) {
         if (!checksOf(entry).length || (repo.folder === '' && git.isQory(entry))) continue;
-        for (const one of without(repo.top, entry, result)) {
+        const left = [...outputs].reduce((list, skip) => list.flatMap((one) =>
+          without(repo.top, one, skip)), [entry]);
+        for (const one of left) {
           if (seen.has(realOf(repo.top, one))) continue;
           repo.files.push({ path: one, status: 'untracked', where: 'check',
             checks: checksOf(one), binary: false, put_back: true,
@@ -598,11 +604,13 @@ module.exports = (lib) => {
   // folder, and returns that folder. The caller removes it. Each repository is a clone at its
   // HEAD, with each file that putBack lists as on its base: an added file is removed, and the
   // others are checked out from the base. The untracked entries of each repository are copied,
-  // such as installed dependencies, except the entries of check folders, the Result file, and
-  // the folder .qory, of which only the further repositories count.
+  // such as installed dependencies, except the entries of check folders, the Result files of
+  // the checks of the repository, and the folder .qory, of which only the further
+  // repositories count. results maps the folder of each repository to the set of those Result
+  // files, relative to that folder.
   // shortcut: a filter driver of the config of the checkout does not run in the clone, so a
   // file that one writes is in the copy as git stores it; read the config when a run needs it.
-  function makeCopy(io, repos, resultFile) {
+  function makeCopy(io, repos, results = new Map()) {
     const folder = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'qory-second-run-')));
     return { folder, fill: () => {
       const further = repos.filter((repo) => repo.folder !== '').map((repo) => repo.folder);
@@ -610,15 +618,19 @@ module.exports = (lib) => {
         const target = path.join(folder, repo.folder);
         clone(io, repo.top, target, repo.head);
         const below = (rel, one) => one.startsWith(`${rel}/`);
+        const outputs = [...(results.get(repo.folder) || [])];
         // A check folder, or an entry in one, is skipped, and a folder above is opened, by
-        // real path, as layout tells them.
+        // real path, as layout tells them. A Result file is skipped, and a folder above it
+        // opened.
         const decide = (rel) => {
           if (repo.places.checksOf(rel).length) return 'skip';
           if (repo.places.isAbove(rel)) return 'open';
+          if (outputs.includes(rel)) return 'skip';
+          if (outputs.some((one) => below(rel, one))) return 'open';
           if (repo.folder !== '') return 'copy';
-          if (rel === resultFile || further.some((one) => rel === one)) return 'skip';
+          if (further.some((one) => rel === one)) return 'skip';
           if (rel === '.qory' || rel === '.qory/repositories' ||
-            further.some((one) => below(rel, one)) || (resultFile && below(rel, resultFile))) {
+            further.some((one) => below(rel, one))) {
             return 'open';
           }
           return git.isQory(rel) && !rel.startsWith('.qory/repositories/') ? 'skip' : 'copy';

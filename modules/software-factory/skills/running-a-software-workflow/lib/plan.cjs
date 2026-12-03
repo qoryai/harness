@@ -19,7 +19,7 @@ const path = require('node:path');
 module.exports = (lib) => {
   const {
     COMMAND_COLUMNS, Context, Missing, artifactFolder, brief, globs, isObject, isRow, lines,
-    oneRowStop, PLACEHOLDER, placeholders, plainLine, quote, readFile, rowNumbers, sections,
+    PLACEHOLDER, placeholders, plainLine, quote, readFile, rowNumbers, sections,
     table, testFiles,
   } = lib;
 
@@ -261,17 +261,11 @@ module.exports = (lib) => {
     return commands;
   }
 
-  // oneRow returns the row of kind in commands, as commandsOf returns them, that a caller
-  // takes: the first row with a command, else the first row, or undefined.
-  // shortcut: the lock, lock --verify, run locked and changes read one targeted row and add
-  // the path at the end of its command. So the rows that oneRowStop of
-  // lib/check-commands.cjs finds exit 3 here, for a plan that no check of the table read;
-  // replace each call for targeted with rowsFor and fill, as run targeted and probe do, and
-  // take this stop out. The kinds with one row, such as lint and serve, keep the pick.
+  // oneRow returns the row of kind in commands, as commandsOf returns them, that a caller of
+  // a kind with one row, such as lint or serve, takes: the first row with a command, else the
+  // first row, or undefined. A targeted row is picked by path, with rowsFor or checkRow.
   function oneRow(commands, kind) {
     const rows = commands[kind] || [];
-    const stop = oneRowStop(kind, rows, 'the build plan');
-    if (stop) throw new Missing(stop);
     return rows.find((row) => row.command) || rows[0];
   }
 
@@ -315,11 +309,10 @@ module.exports = (lib) => {
   // with the command null.
   function rowsFor(plan, entries, probe = false) {
     const rows = plan.commands.targeted || [];
-    const compiled = rows.map((row) => globs.compileGlobs(row.tests || []));
+    const matching = matcher(rows);
     const paths = rows.map(() => []);
     for (const entry of entries) {
-      const at = rows.flatMap((row, place) => (globs.matchesAny(compiled[place], entry.path)
-        ? [place] : []));
+      const at = matching(entry.path);
       const shown = brief(plainLine(entry.path), 80);
       const named = probe ? `The check ${shown}` : shown;
       if (!at.length) {
@@ -337,6 +330,50 @@ module.exports = (lib) => {
     }
     return rows.flatMap((row, place) => (paths[place].length
       ? [{ row, values: valuesOf(row.command, paths[place]) }] : []));
+  }
+
+  // matcher returns the function that returns the places in rows, targeted rows, whose Test
+  // files match a path, in the order of the table.
+  function matcher(rows) {
+    const compiled = rows.map((row) => globs.compileGlobs(row.tests || []));
+    return (file) => rows.flatMap((row, place) => (globs.matchesAny(compiled[place], file)
+      ? [place] : []));
+  }
+
+  // SHELL_PATH is the form of a check path that the lock puts in a shell command, which qory
+  // runs with /bin/sh -c: letters, digits and . _ / @ + -, with no - first, so that the path
+  // needs no quotes and is never read as an option.
+  const SHELL_PATH = /^[A-Za-z0-9._@+][A-Za-z0-9._/@+-]*$/;
+
+  // checkRow returns { row, command } of check, a check of the acceptance lock with criterion
+  // and path, from plan, { version, commands } as readPlan returns it: the targeted row whose
+  // Test files match the path, which is relative to the check's repository, and the row's
+  // command filled with that path, as run targeted fills it, or null when the row has no
+  // command. A path that the lock cannot put in a shell command, or that no row or two rows
+  // match, gives { problem }, the fix and the cause.
+  function checkRow(plan, check) {
+    const named = `the check of ${check.criterion}`;
+    const file = typeof check.path === 'string' ? check.path : '';
+    const shown = brief(plainLine(file), 80);
+    if (!SHELL_PATH.test(file)) {
+      return { problem: [`Rename ${named} to a path of letters, digits and . _ / @ + -, then ` +
+        'lock again.', `The lock puts the path in a shell command, and ${shown} ` +
+        `${file.startsWith('-') ? 'starts with -' : 'has another character'}.`] };
+    }
+    const rows = plan.commands.targeted || [];
+    const at = matcher(rows)(file);
+    if (!at.length) {
+      return { problem: [`Add a targeted row whose Test files match ${named} to the build ` +
+        `plan, then lock again.`, `No targeted row of build-plan version ${plan.version} ` +
+        `matches ${shown}.`] };
+    }
+    if (at.length > 1) {
+      return { problem: ['Change the Test files of the targeted rows so that one row matches ' +
+        `${named}.`, `Rows ${rowNumbers(at.map((place) => rows[place].row))} of build-plan ` +
+        `version ${plan.version} match ${shown}.`] };
+    }
+    const row = rows[at[0]];
+    return { row, command: row.command && fill(row.command, valuesOf(row.command, [file])) };
   }
 
   // approvedTrack returns what the track of the run and ## Track of the approved proposal in
@@ -492,6 +529,6 @@ module.exports = (lib) => {
   return {
     filesCell, covers, plainCell, isPath, appAddress, readPlan, writeScope, changesOf, STEP,
     planAt, planHash, planListed, newestPulled, sectionRows, approvedTrack, commandsOf,
-    deliverablesOf, oneRow, rowsFor, valuesOf, fill,
+    deliverablesOf, oneRow, rowsFor, checkRow, valuesOf, fill,
   };
 };

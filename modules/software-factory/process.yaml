@@ -798,7 +798,8 @@ artifact_types:
               "criterion",
               "path",
               "sha256",
-              "command"
+              "command",
+              "format"
             ],
             "oneOf": [
               {
@@ -839,6 +840,11 @@ artifact_types:
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 1000
+              },
+              "format": {
+                "enum": [
+                  "junit"
+                ]
               },
               "failed_with": {
                 "type": "integer",

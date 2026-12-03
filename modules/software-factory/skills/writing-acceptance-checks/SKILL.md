@@ -62,13 +62,19 @@ every row.
 
 ## The command
 
-The command of a check is the `targeted` command of the build plan, a space, and the Check
-path, such as `npm test -- tests/corrected-reply.test.ts` for the command `npm test --`.
-Give each check a path that matches the Test files of a targeted row of the build plan.
-`run targeted` and `probe` exit 3 for a path that no row matches. Add no flag, no variable
-and no other path. A row with two criteria has two entries under `checks`, each with the
-same path and command. `lock` writes the command of each check again from the build plan, so
-a copied check takes the targeted command of a newer plan.
+The command of a check is the command of the targeted row whose Test files match the Check
+path, with the path in place of `{path}`, its folder in place of `{folder}`, or the path at
+the end, such as `npm test -- tests/corrected-reply.test.ts` for the command `npm test --`.
+The path is relative to the check's repository. `run targeted <path>` runs that command,
+and its record has it as `command`. Give each check a path that matches the Test files of
+exactly one targeted row of the build plan, of letters, digits and `. _ / @ + -`: `run
+targeted`, `probe` and `lock` stop on another path. Add no flag, no variable and no other
+path. A row with two criteria has two entries under `checks`, each with the same path and
+command. Put checks of two criteria that share a folder under a `{folder}` row in one test
+file, or in separate folders. `lock` writes the command and the `format` of each check
+again from its row, so a copied check takes the command of a newer plan. When that command
+differs from the one of the newest lock, `lock` runs the check with it, as `run targeted`
+does, and writes the exit as `failed_with`.
 
 ## The run on the start commit
 
@@ -164,7 +170,8 @@ those criteria since the newest acceptance lock, and you write checks for the cr
 
 - Set `criteria.version`, `start_commit` and `commit` as the draft above lists them.
 - Copy the `checks` entry of each other criterion, with its `criterion`, `path`, `command`,
-  and `failed_with` or `not_run`, as it is. Run none of these checks again. Copy each
+  and `failed_with` or `not_run`, as it is. Run none of these checks again: `lock` runs
+  each one whose command changed. Copy each
   `support` entry that one of these checks still needs, with its `path`.
 - Leave out the `checks` entry of each criterion on "Checks to drop:".
 - For each criterion of "Checks to write:", write the check as the sections above list it,

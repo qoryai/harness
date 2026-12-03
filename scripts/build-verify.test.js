@@ -118,7 +118,7 @@ const LOCK_DOC = {
   start_commit: C1,
   commit: C2,
   checks: [{ criterion: 'ac-4', path: 'tests/corrected-reply.test.ts', sha256: H,
-    command: 'npm test -- tests/corrected-reply.test.ts', failed_with: 1,
+    command: 'npm test -- tests/corrected-reply.test.ts', format: 'junit', failed_with: 1,
     criterion_sha256: AC4_HASH }],
   step_manifest: {
     steps: [{ id: 'ac-4-1', command: 'npm test -- tests/corrected-reply.test.ts',
@@ -2530,27 +2530,18 @@ function checkIn(cwd, md) {
 }
 
 test('build-plan: a targeted row per test tool, and no tracked file of two rows', () => {
-  // The lock, lock --verify, run locked and changes read one targeted row and fill no
-  // placeholder, so the check of a session and of a push finds a second row with a command,
-  // and a placeholder, with the text of the stop of those verbs.
-  const stop = (cause) => 'Write one targeted row with no {path} or {folder} in ## Commands ' +
-    'of build-plan.md.\nThe acceptance lock still takes one targeted row and adds each ' +
-    `check's path at the end of its command. ${cause}`;
-  const lib = softwareLibrary();
+  // Catches: the stop of one targeted row, which the lock, lock --verify, run locked and
+  // changes no longer need: each check runs with the command of the row of its path. Two
+  // rows with commands, a row with {path} and a row with {folder} pass the session's check
+  // and the push.
   const two = targetedRows(unit('`**/*.test.ts`, `**/*.test.tsx`'),
     e2e('`e2e/**`', 'npm run e2e'));
   const held = targetedRows(e2e('`e2e/**`'));
   const folder = targetedRows(e2e('`e2e/**`', 'go test ./{folder}/...'));
   for (const run of [push, check]) {
-    exactly(run(fixture(), 'build-plan', planFile(two)), stop('Rows 1 and 2 have a command.'));
-    exactly(run(fixture(), 'build-plan', planFile(held)),
-      stop('The command of row 1 has {path}.'));
-    exactly(run(fixture(), 'build-plan', planFile(folder)),
-      stop('The command of row 1 has {folder}.'));
+    for (const md of [two, held, folder]) passes(run(fixture(), 'build-plan', planFile(md)),
+      'build-plan');
   }
-  // The check and the stop of the runs have one text, each with the name of its file.
-  assert.throws(() => lib.oneRow(lib.commandsOf(two), 'targeted'), { message:
-    stop('Rows 1 and 2 have a command.').replace('build-plan.md', 'the build plan') });
   // A second row with no command, and ${path} of a shell, are no finding.
   passes(push(fixture(), 'build-plan', planFile(targetedRows(
     '| targeted | none | none | none | none | The tool runs no folder. |',
@@ -2562,10 +2553,8 @@ test('build-plan: a targeted row per test tool, and no tracked file of two rows'
     'so that no file matches two rows\\.$'));
   fails(shared, /^ {2}e2e\/orders\.test\.ts matches the Test files of rows 1 and 2\.$/);
   // With no such file, and in a push check, which has no checkout, it is none.
-  for (const result of [checkIn(checkoutOf(['src/a.test.ts', 'e2e/orders.spec.ts']), two),
-    push(fixture(), 'build-plan', planFile(two))]) {
-    exactly(result, stop('Rows 1 and 2 have a command.'));
-  }
+  passes(checkIn(checkoutOf(['src/a.test.ts', 'e2e/orders.spec.ts']), two), 'build-plan');
+  passes(push(fixture(), 'build-plan', planFile(two)), 'build-plan');
   // Another kind keeps one row.
   fails(push(fixture(), 'build-plan', planFile(PLAN.replace('| serve |',
     '| types | none | none | none | none | No types. |\n| serve |'))),
@@ -2652,13 +2641,11 @@ test('build-plan: the Result format of a row with a Result file has a reader', (
 });
 
 test('build-plan: a targeted command has one placeholder at most, another kind none', () => {
-  // One placeholder is no finding of this rule; the rule of one targeted row finds it.
+  // One placeholder is no finding.
   for (const command of ['npm run e2e {path}', 'go test ./{folder}/...',
     'OUT=${path} npm run e2e {path}']) {
-    const result = push(fixture(), 'build-plan', planFile(targetedRows(e2e('`e2e/**`', command))));
-    assert.equal(result.status, 1, result.out);
-    assert.equal(result.lines.length, 3, result.out);
-    assert.match(result.lines[0], /^Write one targeted row with no \{path\} or \{folder\} in /);
+    passes(push(fixture(), 'build-plan', planFile(targetedRows(e2e('`e2e/**`', command)))),
+      'build-plan');
   }
   passes(push(fixture(), 'build-plan', planFile(targetedRows(e2e('`e2e/**`',
     'OUT=$${folder} npm run e2e')))), 'build-plan');
@@ -2711,32 +2698,14 @@ test('the plan reader returns the rows of each kind, and rowsFor the rows of the
     resultFile: 'reports/junit.xml', format: 'junit', source: 'found: `package.json:12`' }]);
   assert.equal(lib.oneRow(commands, 'types').command, 'npx tsc --noEmit');
   assert.equal(lib.oneRow(commands, 'locked'), undefined);
-  // The callers of oneRow read one row and fill no placeholder, so a second row with a
-  // command, and a placeholder, stop them.
-  const stop = (kind, cause) => ({ message: `Write one ${kind} row with no {path} or ` +
-    `{folder} in ## Commands of the build plan.\n${kind === 'targeted'
-      ? 'The acceptance lock still takes one targeted row and adds each check\'s path at the ' +
-        'end of its command' : kind === 'serve'
-        ? 'The app is started from one serve row, with its command as written'
-        : `run ${kind} runs one ${kind} row, with its command as written`}. ${cause}` });
-  assert.throws(() => lib.oneRow(commands, 'targeted'), stop('targeted',
-    'Rows 1, 2, and 3 have a command.'));
+  // Catches: the stop of one targeted row, which no caller needs: oneRow returns the
+  // first row with a command, also of two targeted rows or of a row with a placeholder.
+  assert.equal(lib.oneRow(commands, 'targeted').row, 1);
+  assert.equal(lib.oneRow(lib.commandsOf(targetedRows(e2e('`e2e/**`'))), 'targeted').command,
+    'npm run e2e {path}');
   const reason = '| targeted | none | none | none | none | The tool runs no folder. |';
-  assert.throws(() => lib.oneRow(lib.commandsOf(targetedRows(unit('`src/**`'), reason,
-    unit('`lib/**`'))), 'targeted'), stop('targeted', 'Rows 1 and 3 have a command.'));
-  assert.throws(() => lib.oneRow(lib.commandsOf(targetedRows(e2e('`e2e/**`'))), 'targeted'),
-    stop('targeted', 'The command of row 1 has {path}.'));
-  assert.throws(() => lib.oneRow(lib.commandsOf(targetedRows(reason,
-    e2e('`e2e/**`', 'go test ./{folder}/...'))), 'targeted'),
-  stop('targeted', 'The command of row 2 has {folder}.'));
-  assert.throws(() => lib.oneRow(lib.commandsOf(PLAN.replace('`npx tsc --noEmit`',
-    '`npx tsc {path}`')), 'types'), stop('types', 'The command of row 4 has {path}.'));
-  assert.throws(() => lib.oneRow(lib.commandsOf(PLAN.replace('`npm run dev`',
-    '`npm run dev -- {path}`')), 'serve'), ({ message }) => message.includes(
-    'The app is started from one serve row, with its command as written. The command of row ') &&
-    message.endsWith('has {path}.'));
-  // A row with a command after a row with none is the row, and ${path} of a shell stops
-  // no caller.
+  // A row with a command after a row with none is the row, and ${path} of a shell is no
+  // placeholder.
   const second = lib.oneRow(lib.commandsOf(targetedRows(reason,
     e2e('`e2e/**`', 'OUT=${path} npm run e2e'))), 'targeted');
   assert.deepEqual([second.row, second.command], [2, 'OUT=${path} npm run e2e']);

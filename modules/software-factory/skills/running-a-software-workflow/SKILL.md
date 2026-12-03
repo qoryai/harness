@@ -354,7 +354,7 @@ reads, prints the ids, and writes `.qory/build/changes.json` in the working fold
 guard denies an agent's writes below `.qory/build/`. A file written past it can change what is
 planned, but not a check's result: `keptFiles` and `lock --verify` refuse a wrong result. The
 last line of its output is one of these three. Of the build plan it reads only that a
-version exists and the targeted command of the newest version:
+version exists and the targeted rows of the newest version (Test files, command and format):
 
 - "Full run: <reason>." There is no lock that counts, no build plan or no approved criteria.
   Do the workflow whole, as you would without this section.
@@ -362,9 +362,9 @@ version exists and the targeted command of the newest version:
   agent, push nothing, and read no stop of the build plan, such as a missing check path:
   the workflow ends as its section "No criterion changed" lists. A build plan that is
   newer than the lock stays as it is. A line before it, such as "Commands to lock again:
-  ac-1, ac-2.", lists the criteria whose locked command is not the targeted command of the
-  build plan, a space, and the path of the check: `write-acceptance-checks` then locks
-  again as its section "Commands to lock again" lists.
+  ac-1, ac-2.", lists the criteria whose locked command or format is not that of the
+  targeted row of the check's path, filled with the path: `write-acceptance-checks` then
+  locks again as its section "Commands to lock again" lists.
 - "Changes since acceptance-lock version <N>: <a> changed, <b> added, <c> removed." The
   lines before it list the ids as "Changed: ac-2, ac-4.", "Added: ac-5.", "Removed: ac-3.",
   "Checks to write: ac-2, ac-5.", "Checks to drop: ac-3." and "Commands to lock again:
