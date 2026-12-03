@@ -37,9 +37,10 @@ and a check that the change meets each criterion.
 
 The harness sets no runtime, model or provider. Choose them each time you compose, with
 [the flags of `qory harness compose`](https://github.com/qoryai/qory/blob/main/docs/harness.md#flags-of-compose)
-or in [the qory configuration files](https://github.com/qoryai/qory/blob/main/docs/harness.md#the-qoryyaml-files).
-To pin `ref`, add modules, or extend the `software` stack, read
-[Extend the core stack](docs/extend.md).
+or in [the qory configuration
+files](https://github.com/qoryai/qory/blob/main/docs/harness.md#the-qoryyaml-files).
+In a software-factory workspace, write `stack: software` in the `extends` block. To pin
+`ref` or add modules, read [Extend the core stack](docs/extend.md).
 
 ## Stacks and modules
 
