@@ -388,7 +388,9 @@ test('plan-the-build has code-explorer, build-planner and plan-reviewer read the
   };
   const starts = [...workflow.matchAll(/start \$\{qory:agents\/([a-z-]+)\}([^.]*)/gi)]
     .filter((match) => explores(match[1]))
-    .concat([...workflow.matchAll(/start the planner once more([^.]*)/gi)]
+    // "More than 7 deliverables" of running-a-software-workflow starts the planner once more.
+    .concat([...skill('running-a-software-workflow')
+      .matchAll(/start the planner once more([^.]*)/gi)]
       .map((match) => [match[0], 'planner', match[1]]));
   assert.deepEqual(starts.map((match) => match[1]).sort(),
     ['explorer', 'plan-reviewer', 'planner', 'planner']);
@@ -712,7 +714,8 @@ function pushInputs(w, qory) {
 
 // ---- The workflow that may push a build plan -----------------------------------------------
 
-test('only a session of plan-the-build pushes a build plan: another workflow is stopped', () => {
+test('only plan-the-build and implement-changes push a build plan: another workflow is stopped',
+  () => {
   const w = work();
   const call = session(w);
   const file = path.join(w.artifacts, 'build-plan.md');
@@ -722,8 +725,8 @@ test('only a session of plan-the-build pushes a build plan: another workflow is 
     return fs.existsSync(dir) ? fs.readdirSync(dir).length : 0;
   };
   const push = () => qory(w, call, 'artifact', 'push', 'build-plan', file);
-  for (const name of ['implement-changes', 'review-changes', 'triage-review',
-    'write-acceptance-checks']) {
+  for (const name of ['review-changes', 'triage-review', 'write-acceptance-checks',
+    'make-a-small-change']) {
     pushInputs(w, { workflow: { name, judges: true } });
     const stopped = push();
     assert.notEqual(stopped.status, 0, stopped.err);
@@ -737,7 +740,8 @@ test('only a session of plan-the-build pushes a build plan: another workflow is 
     const stopped = push();
     assert.notEqual(stopped.status, 0, stopped.err);
     assert.deepEqual(stopped.err.split('\n').slice(0, 2), ['Leave the build plan to ' +
-      'plan-the-build: only its session may push one.', '  The inputs have no workflow name, ' +
+      'plan-the-build: only plan-the-build and implement-changes may push one.',
+    '  The inputs have no workflow name, ' +
       'so the push check cannot tell which workflow pushes it.']);
     assert.equal(versions(), 0);
   }
@@ -746,7 +750,8 @@ test('only a session of plan-the-build pushes a build plan: another workflow is 
   const unread = push();
   assert.notEqual(unread.status, 0, unread.err);
   const [fix, cause] = unread.err.split('\n');
-  assert.equal(fix, 'Leave the build plan to plan-the-build: only its session may push one.');
+  assert.equal(fix, 'Leave the build plan to plan-the-build: only plan-the-build and ' +
+    'implement-changes may push one.');
   assert.match(cause, /^ {2}The inputs file cannot be read: .+, so the push check cannot tell /);
   assert.equal(versions(), 0);
   // A push of plan-the-build is stored, and so is a push without the copy, outside a run.
@@ -758,12 +763,18 @@ test('only a session of plan-the-build pushes a build plan: another workflow is 
   const outside = push();
   assert.equal(outside.status, 0, outside.err);
   assert.equal(versions(), 2);
-  // The check of a session reads no workflow: check build-plan with --inputs finds nothing.
-  const inputs = path.join(fresh('in'), 'inputs.json');
-  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {},
-    workflow: { name: 'implement-changes' } } }));
-  const checked = call('check', 'build-plan', '--inputs', inputs, file);
-  assert.equal(checked.status, 0, checked.out);
+  // A push of implement-changes is stored when it keeps the plan of version 2, and stopped
+  // when it changes a row that is not built.
+  pushInputs(w, { workflow: { name: 'implement-changes', judges: false } });
+  const kept = push();
+  assert.equal(kept.status, 0, kept.err);
+  assert.equal(versions(), 3);
+  fs.writeFileSync(file, planOf(7).replace('`src/part-2.ts`, ', ''));
+  const moved = push();
+  assert.notEqual(moved.status, 0, moved.err);
+  assert.equal(moved.err.split('\n')[0], 'Keep the Id, Change, Criteria and Check of d-2, and ' +
+    'each path of its Files.');
+  assert.equal(versions(), 3);
 });
 
 // ---- A session of 7 deliverables, and one of 8 ---------------------------------------------
@@ -1096,7 +1107,26 @@ function allFenced(text) {
 }
 
 const words = (text) => text.split(/\s+/).filter(Boolean).length;
-const MORE = skill('workflow-plan-the-build');
+// The sections "More than 7 deliverables" and "More than a member allowed" are in
+// running-a-software-workflow, which implement-changes loads too.
+const MORE = skill('running-a-software-workflow');
+
+test('the two sections on more than 7 deliverables are in running-a-software-workflow, ' +
+  'unchanged', () => {
+  const text = MORE.slice(MORE.indexOf('## More than 7 deliverables\n'),
+    MORE.indexOf('## Checks per type\n'));
+  // The SHA-256 of the two sections as workflow-plan-the-build had them, with each
+  // `${qory:agents/questions-writer}` written as `questions-writer`.
+  assert.equal(require('node:crypto').createHash('sha256').update(text).digest('hex'),
+    'a22a0b87647c8f4afc09dc668fbc2ccd51a1b7ddb44fa653f19ca4fda071b869');
+  // The skill has no ${qory:...}: a compose writes a skill with one as a folder of links to
+  // its files, and the checks script refuses the checks of a folder with a link.
+  assert.doesNotMatch(MORE, /\$\{qory:/);
+  const plan = skill('workflow-plan-the-build');
+  assert.doesNotMatch(plan, /^## More than/m);
+  assert.ok(plan.replace(/\s+/g, ' ').includes('do "More than 7 deliverables" of ' +
+    '`running-a-software-workflow`, and go no further in this list.'));
+});
 
 // questionOf fills the item that the skill gives the questions writer, by the rules that the
 // skill states, and reads it as the questions writer does: the question, the context and the
@@ -1226,7 +1256,7 @@ test('a plan of 8 deliverables ends escalate: no plan is pushed, a question and 
   assert.equal(log.at(-1), `run verdict escalate --points ${points}`);
   assert.ok(!log.some((line) => line.startsWith('artifact push build-plan')), log.join('\n'));
   // The point of the skill is the text of this point.
-  assert.ok(skill('workflow-plan-the-build').includes(
+  assert.ok(MORE.includes(
     '"The build plan has <n> separate changes, and one build has at most 7."'));
   const ledger = latestLedger(w);
   assert.deepEqual(ledger.steps.map((row) => [row.id, row.state]), [['plan', 'failed']]);
@@ -1708,7 +1738,8 @@ test('a screen change with no demo: one question with two options and an answer 
   // The Why of a step of implement-changes, and "them" for several paths.
   assert.ok(offer.includes('"**Why:** Build changed <paths>, which members see, and the ' +
     'approved acceptance criteria plan no demo for it.", where "it" is "them" for more than ' +
-    'one path, and in plan-the-build "**Why:** The build plan changes <paths>'), offer);
+    'one path, and in plan-the-build and after a change to the build plan in ' +
+    'implement-changes "**Why:** The build plan changes <paths>'), offer);
   for (const option of ['1. `Add AC-<N>: "Demo: <what the demo shows>"`, with `recommended` set ' +
     'to `true` and with `proposal`', '2. `Undo the screen change`, with no `proposal`',
   '`about`: `{"type": "acceptance-criteria", "name": "main"}`, with no `item`']) {

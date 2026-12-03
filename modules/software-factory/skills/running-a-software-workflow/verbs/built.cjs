@@ -6,7 +6,8 @@
 // below QORY_SESSION, the session of the review. qory numbers the sessions of a run from 1 up,
 // so a row of this session or a later one is forged, and counts for none. A row with no run or
 // no session, from a ledger before those members, counts for none, so the reviewers start. A
-// row plan, the change to the build plan, counts as neither done nor failed.
+// row plan, the change to the build plan, counts as neither done nor failed, and so does a
+// failed fix of a non-blocking finding that needs a change to the build plan (deferred).
 //
 // The session built nothing when it has a failed row, no done row, and the base of its first
 // row is the commit of the review, qory.review_session.commit of the inputs. Then built writes
@@ -182,6 +183,14 @@ module.exports = (lib) => {
     return { form: 'other', reason: '' };
   }
 
+  // deferred reports whether row is a failed step fix:f<N> whose severity is non-blocking and
+  // whose report has the line of a change to the build plan. implement-changes changes no plan
+  // for such a finding, which stays open, and goes on with the next step, so the row counts as
+  // neither done nor failed. The ledger check of review-changes has the same rule for its open
+  // step. step begin sets the severity from the open-findings.json of qory.
+  const deferred = (row) => row.state === 'failed' && /^fix:f[1-9][0-9]*$/.test(String(row.id)) &&
+    row.severity === 'non-blocking' && causeOf(row).form === 'plan';
+
   // textOf returns the text of the point for the step, the cause, and whether the session's
   // plan row is done, cut to POINT_TEXT characters as the review cuts a list: first the words
   // of the step, then the reason.
@@ -236,7 +245,7 @@ module.exports = (lib) => {
     const commit = commitOf(io, inputs);
     const root = artifactFolder(io);
     const rows = lastSession(rowsOf(root), current.run, current.session);
-    const steps = rows.filter((row) => row.id !== 'plan');
+    const steps = rows.filter((row) => row.id !== 'plan' && !deferred(row));
     const failed = steps.filter((row) => row.state === 'failed');
     const done = steps.filter((row) => row.state === 'done');
     if (!failed.length || done.length || rows[0].base !== commit) {

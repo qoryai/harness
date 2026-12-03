@@ -1,7 +1,8 @@
 // What a member allowed for the work item: the number of deliverables that the check of
 // build-plan accepts. The limit is 7 unless a note of the kind answer is "Build all <n>
 // changes in this work item." with n of 8 or more: then the newest such note sets it.
-// The question that offers that answer is in workflow-plan-the-build/SKILL.md.
+// The question that offers that answer is in running-a-software-workflow/SKILL.md, which
+// plan-the-build and implement-changes load.
 'use strict';
 
 const childProcess = require('node:child_process');
@@ -18,7 +19,7 @@ module.exports = (lib) => {
   // of running-a-workflow reads `work-item show`.
   const NOTES_BYTES = 4 * 1024 * 1024;
 
-  // The titles of the options of the question in workflow-plan-the-build/SKILL.md, where
+  // The titles of the options of the question in running-a-software-workflow/SKILL.md, where
   // each <...> stands for a value that the session fills in. A test checks that SKILL.md
   // has each of them. When no criterion belongs
   // only to the later changes, option 1 starts with the first 7 changes, or with the first

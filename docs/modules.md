@@ -3662,10 +3662,26 @@ find:
   with a letter or digit and has no `..`, or is an IPv6 address in brackets, where an http
   address goes in backticks, such as ``App address: `http://localhost:3000/` ``, because the
   check of links finds a bare http link; and, in `## Deliverables` or `## Commands`, a table
-  with other columns than those that the check reads, or a second table with them. Only the
-  workflow that writes the plan, `plan-the-build`, may push one: in a push with `--inputs`,
-  a plan of a session whose `qory.workflow.name` is another workflow, or none, is stopped
-  with "Leave the build plan to plan-the-build: <workflow> may not push one.";
+  with other columns than those that the check reads, or a second table with them. Only
+  `plan-the-build`, which writes the plan, and `implement-changes`, which adds to it, may
+  push one: in a push with `--inputs`, a plan of a session whose `qory.workflow.name` is
+  another workflow is stopped with "Leave the build plan to plan-the-build: <workflow> may
+  not push one.", and one with no name or inputs that cannot be read with "Leave the build
+  plan to plan-the-build: only plan-the-build and implement-changes may push one." and the
+  cause. A plan of `implement-changes`, in its push and in a `check` with
+  `--inputs`, is compared with the version before it, which `context.history` returns: the
+  newest version of `main` that is no withdrawal, the plan of the session's start or an
+  earlier push of the same session. It may add a path to the Files of a row that the
+  build ledger does not list as built, and add rows after the last. The check finds a
+  changed `## Commands` with "Keep the section Commands of build-plan.md as version <N>
+  has it.", a changed `App address:` line, a changed row that the ledger lists as built
+  with "Keep row <d-N> as version <N> has it: the ledger lists it as built.", and a
+  missing, moved or changed row, or a path taken out of its Files, with "Keep the Id,
+  Change, Criteria and Check of <d-N>, and each path of its Files." With no version before
+  it, the check finds "Leave the first build plan to plan-the-build." and "implement-changes
+  only adds to a build plan, and no version of the build plan exists." The push check reads
+  `build-ledger` for the built rows. Such a plan skips the compare of change mode: the
+  criteria did not change;
 - `build-report`: sections other than those of the standard track, `## Summary`,
   `## Steps`, `## Review rounds`, `## Replies`, `## Checks`, `## Counts`, `## Not run` and
   `## Left out`, or those of the fast track, `## Checks that the change is <kind words>`,
@@ -3919,8 +3935,14 @@ replays, the 101st row and the escalation `ledger-full`. Each new row has `run` 
 row written before these two members has neither. `ledger` of
 `running-a-software-workflow/workflow-checks.cjs`, in `lib/ledger.cjs`, adds the type
 `build-ledger` and its schema, the ids, the members `base`, `commit`, `script_sha256`,
-`escalated` and `reply`, and the checks of edits made outside a step. In a stack with no such rules, the
-verbs `step` and `resume` exit 3.
+`severity`, `escalated` and `reply`, and the checks of edits made outside a step. `step
+begin` of a step `fix:f<N>` writes `severity`: `non-blocking` when the
+`open-findings.json` beside the input file of `--inputs` lists the finding so, else
+`blocking`, also when that file cannot be read. qory writes that file, but the session
+gives the `--inputs` path, and nothing checks that the file beside it is the one of qory,
+as `report-build` reads it too. The severity only leaves a failed fix out of the counts of
+`review-changes`: qory keeps the finding open either way. In a stack with no such rules,
+the verbs `step` and `resume` exit 3.
 
 Each change of the ledger pushes a new `build-ledger` version with
 `qory artifact push build-ledger`, from a file in a new temporary folder that the verb
@@ -4236,9 +4258,10 @@ push_checks:
 
 `decision-record` and `feedback` read `[acceptance-criteria, questions]`, `review-comments`
 reads `[questions]`, `acceptance-lock` reads `[acceptance-criteria, build-plan, questions]`,
-`build-plan` and `verification` read `[acceptance-criteria, acceptance-lock, questions]`,
-`demo-script` reads `[demo-scenarios, build-ledger]`, `demo-evidence`, `demo-video` and
-`screenshot` read `[demo-script]`, `walkthrough` reads
+`build-plan` reads `[acceptance-criteria, acceptance-lock, questions, build-ledger]`,
+`verification` reads `[acceptance-criteria, acceptance-lock, questions]`, `demo-script`
+reads `[demo-scenarios, build-ledger]`, `demo-evidence`, `demo-video` and `screenshot` read
+`[demo-script]`, `walkthrough` reads
 `[verification, acceptance-criteria, acceptance-lock, questions]`, and the other types read
 nothing. A module without
 `push_checks` pushes with no check. `core` declares the entries of `questions` and
@@ -4642,7 +4665,8 @@ new pass of `plan`, and the planner and the explorer get the path of that file. 
 deliverable that the planner changes gets a new id, the next unused number above the
 highest id of the newest `build-plan`, because
 `implement-changes` builds each id once; `plan-reviewer` reports a changed deliverable that
-keeps its id as a finding marked `break`, so the run pushes no such plan. It
+keeps its id as a finding marked `break`, so the run pushes no such plan. A path that
+`implement-changes` adds to the Files of a row that is not built is no such finding. It
 starts `code-explorer` first, with the question of "For a build plan" in `exploring-code`:
 for each approved criterion, the files that the change touches, the tests of that area and
 the commands that run the tests, the linter, the type check, the build and the app. Then it
@@ -4693,34 +4717,35 @@ the workflow with `tier: thinking`, `access: write` and `plan: build-plan`.
   and `plan-reviewer` apply the rule, and a missing path is a finding marked `writer`.
   `types/build-plan.cjs` does not check it.
 - **The limit of 7.** A build plan has at most 7 deliverables, unless a member's answer
-  allows more. The check `build-plan` fails a plan with more, with a finding that starts
-  "Plan at most <m> separate changes", where `<m>` is 7 or the allowed number. The session
-  then sends the finding to no writer, starts no reviewer, pushes no build plan and ends
-  the ledger step as `failed`. `build-planner` lists every deliverable under "Over the
-  limit:" in its report. The session passes that list to `questions-writer` for one
-  question with fixed texts: the context has the number of changes, that 7 are for the
-  criteria of the first 7 deliverables and the others for the criteria that only the later
-  deliverables list, each criterion as its first sentence in quotes. The options are to
-  build the first 7 changes here and take in the other criteria as a new work item
-  (recommended), or to build all of them here. When every criterion of the later
-  deliverables is in the first 7 too, option 1 takes in the other changes instead, each by
-  its Change cell. While the title of option 1 has more than 200 characters or the context
-  has more than 120 words, the session removes the last item of the list with the most
-  items, and the list ends with "and <m> more", where `<m>` counts the items removed. A
-  member allows more by answering "Build all <n> changes in this work item." with `<n>` of
-  8 or more: the check reads the newest note of the work item with the kind `answer` whose
-  text is that option, in `notes[]` of `qory work-item show` in a session, and in
-  `notes.json` in the working folder of the push check. Qory Apiary writes a pick of an
-  option, a typed answer, a review comment and a reply as notes of the kind `answer`, so
-  each of them counts when its text is exactly that option. Option 1 changes nothing: it
-  keeps 7 for the first question, and the allowed number for the question after an
-  allowance. Other notes change nothing. When the notes cannot be read, and in `end
+  allows more. The sections "More than 7 deliverables" and "More than a member allowed"
+  are in `running-a-software-workflow`, so that `implement-changes` follows them too. The
+  check `build-plan` fails a plan with more, with a finding that starts "Plan at most <m>
+  separate changes", where `<m>` is 7 or the allowed number. The session then sends the
+  finding to no writer, starts no reviewer, pushes no build plan and ends the ledger step as
+  `failed`. `build-planner` lists every deliverable under "Over the limit:" in its report.
+  The session passes that list to `questions-writer` for one question with fixed texts: the
+  context has the number of changes, that 7 are for the criteria of the first 7 deliverables
+  and the others for the criteria that only the later deliverables list, each criterion as
+  its first sentence in quotes. The options are to build the first 7 changes here and take
+  in the other criteria as a new work item (recommended), or to build all of them here. When
+  every criterion of the later deliverables is in the first 7 too, option 1 takes in the
+  other changes instead, each by its Change cell. While the title of option 1 has more than
+  200 characters or the context has more than 120 words, the session removes the last item
+  of the list with the most items, and the list ends with "and <m> more", where `<m>` counts
+  the items removed. A member allows more by answering "Build all <n> changes in this work
+  item." with `<n>` of 8 or more: the check reads the newest note of the work item with the
+  kind `answer` whose text is that option, in `notes[]` of `qory work-item show` in a
+  session, and in `notes.json` in the working folder of the push check. Qory Apiary writes a
+  pick of an option, a typed answer, a review comment and a reply as notes of the kind
+  `answer`, so each of them counts when its text is exactly that option. Option 1 changes
+  nothing: it keeps 7 for the first question, and the allowed number for the question after
+  an allowance. Other notes change nothing. When the notes cannot be read, and in `end
   --offline`, which runs no command, the limit is 7, and a later line of the finding says
-  why. `lib/member-allowance.cjs` reads the notes. The run pushes the question and ends
-  with `qory run verdict escalate --points <folder>/points.json`, where the one point has
-  the action `answer`. Nothing records the member's answer in the build report yet,
-  although the second option says so, and the planner of the next round does not read it.
-  The ledger step is `failed`, with no escalation reason.
+  why. `lib/member-allowance.cjs` reads the notes. The run pushes the question and ends with
+  `qory run verdict escalate --points <folder>/points.json`, where the one point has the
+  action `answer`. Nothing records the member's answer in the build report yet, although the
+  second option says so, and the planner of the next round does not read it. The ledger step
+  is `failed`, with no escalation reason.
 - **Blocks.** A criterion that cannot be built as written ends the planner's report with
   `Blocked: needs a change to criterion <ac-N>: <the change>`. The session ends as "A
   blocked criterion" of `running-a-software-workflow` lists: `step end plan failed`, one
@@ -4927,7 +4952,7 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   targeted` with each check path that is not locked and `run locked` with no criterion.
   With every check green, it runs `freeze` and `step end done` with one
   `--attempt <agent>,<role>,thinking` per attempt. A `blocked` report other than
-  the stop on the build plan ends the run as "Failures" of `running-a-workflow` lists.
+  a change to the build plan ends the run as "Failures" of `running-a-workflow` lists.
 - **A step that fails.** After a third red attempt, the session runs `step end failed` with
   the 3 attempts, so the deliverable or the finding stays open in the build ledger and in
   the build report. When the session ran no `step end done`, the run has no commit: the
@@ -4957,11 +4982,11 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   `Reply: disputed: <why the finding is not true>`, when it changed no file for it, and
   `step end done` records the reply. The report of a fix of a point of feedback has one line
   `Reply: fixed: <what changed>`, because a person's point has no dispute: a writer that
-  cannot build the point in the paths of the build plan reports the "Blocked:" line of the
-  stop on the build plan. Each report ends with `Left out: none`, or with the
+  cannot build the point in the paths of the build plan reports the "Blocked:" line of a
+  change to the build plan. Each report ends with `Left out: none`, or with the
   line `Left out:`, one line `- <item>: <risk>` per item left out and per `shortcut:`
   comment, and the line `# End`, so that `step end done` reads the list up to that line.
-- **The stop on the build plan.** A writer that cannot build the step as the build plan
+- **A change to the build plan.** A writer that cannot build the step as the build plan
   states it changes no file and reports `Blocked: needs a change to the build plan: <the
   change>`, which `checks.cjs report` accepts. In a step `fix:<id>`, a writer that gets the
   finding of a screen change that the acceptance criteria plan no demo for changes no file
@@ -4972,16 +4997,32 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   criterion as approved changes no file and reports
   `Blocked: needs a change to criterion <ac-N>: <the change>`: the session runs `step end
   failed`, does no later step, skips "The submission", and ends as "A blocked criterion" of
-  `running-a-software-workflow` lists, with one question and one `answer` point on it. For
-  the stop on the build plan, the session runs `step end failed`, starts `questions-writer`
-  for one question, and writes `points.json` with one `answer` point: "The build plan needs
-  a change before the run can build <the step>: <the change>.", with the first sentence of
-  the change. When a step kept a screen file inside the Files, both stops also ask the
-  question about a screen change, in the same start of `questions-writer`, and its `answer`
-  point comes after the others. The session runs
-  `qory run verdict escalate --points <folder>/points.json`, does no later step and starts
-  no other workflow. It writes no `pull-request` output, and the end check passes: an end
-  through `points.json` checks no output.
+  `running-a-software-workflow` lists, with one question and one `answer` point on it. When
+  a step kept a screen file inside the Files, the criterion stop also asks the question
+  about a screen change, in the same start of `questions-writer`, and its `answer` point
+  comes after the others. For a change to the build plan, the session runs `step end
+  failed`. A fix of a `non-blocking` finding changes no plan: the finding stays open, the
+  session goes on with the next step, and the end line adds "<f> non-blocking findings stay
+  open, because their fix needs a change to the build plan." Otherwise the session runs
+  `step begin plan implement-changes`, starts
+  `build-planner` with the "Blocked:" line and the writer's report in place of the code
+  explorer's report, runs `check build-plan --inputs` and `screens --inputs <inputs>
+  --plan`, starts `plan-reviewer` at most 3 times as
+  `implement-changes-<n>-plan-reviewer`, pushes `build-plan` and runs `step end plan
+  done`. The planner may add a path to the Files of a row that is not built, and add rows
+  after the last; the push check keeps the rest. The session then does "The submission"
+  when a step of this session ended done, writes no `points.json`, runs no verdict command
+  and does no later step: `review-changes` runs next, and the next round builds the step
+  from the changed plan. qory checks the commits of a session against the plan of its
+  start, so a push widens no scope of the session that made it. After the push, the run
+  ends with "The run added to the build plan what <the step> needs, so the next round can
+  build it." When `screens --plan` exits with 1, a path of the Files of the plan is a
+  screen file that no demo criterion covers: the session pushes nothing, runs `step end
+  plan failed`, and asks the question about a screen change with the paths of its lines,
+  as for a screen file outside the Files. With no push for another reason, or after 3 rows
+  `plan` of `implement-changes` in the run, the run ends with "The run could not change
+  the build plan for <the step>, so <the step> is not built." The session asks a member as "More than 7 deliverables" and "Stops on the spec" of
+  `running-a-software-workflow` list, as in `plan-the-build`.
 - **The submission.** After the last step, and after a step that fails, the session starts
   `submission-writer` and runs `checks.cjs report-build --inputs <input file>`, which writes
   `build-report.md` and the outbox file `<outbox>/pull-request/pull-request.json`, which
@@ -4994,8 +5035,8 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   it." With exit 1 of `check build-report`, it runs
   `report-build --drop --inputs <input file>` and ends with one `run_again` point; after a
   third push of `build-report` that fails, it runs the same command and ends with "The run
-  could not push its build report." A stop on the build plan and a case of "Demo scripts"
-  that ends the run skip it, and so does a session that ran no `step end done`, such as one
+  could not push its build report." A case of "Demo scripts"
+  that ends the run skips it, and so does a session that ran no `step end done`, such as one
   whose first step fails, also in a later round: qory fills `commits` with the commits of
   this run, and the type needs at least one. Such a run ends with a point, as "A step that
   fails" lists. `submission-writer` describes what the round built, also after a step that
@@ -5056,8 +5097,10 @@ The session runs no ledger step. In this order:
    `built` prints "Review the change: the last implement-changes session of this run has
    <k> done and <m> failed steps." and exits 0. It exits 3 in no run that qory started,
    without `QORY_SESSION`, with a ledger copy that is no JSON, or with inputs that have no
-   `qory.review_session.commit`. `built` counts every failed row: the severity of the
-   finding that a step fixes is not in the row.
+   `qory.review_session.commit`. `built` counts every failed row but one: a failed
+   `fix:f<N>` whose `severity` is `non-blocking` and whose report has a line that starts
+   with `Blocked: needs a change to the build plan:`, which `implement-changes` leaves open
+   and goes on from. Rows `plan` count for none.
 2. It reads the build plan of the run's start: the version that `newest_version` of
    `build-plan` lists in the `index.json` of the folder of `qory.start_artifacts`, as
    `lib/plan.cjs` of `running-a-software-workflow` reads it. It also reads
@@ -5069,19 +5112,19 @@ The session runs no ledger step. In this order:
    `started_at`, the session takes the later one in `steps`. An older failed row never
    counts, because a session of `implement-changes` starts no step after one that fails,
    and a row of another workflow, such as a failed `plan` row of `plan-the-build`, never
-   counts. With no build plan, or one that is withdrawn, the session ends with a
-   `run_again` point whose fix is "Plan the build, so that a run pushes the build plan."
-   While a deliverable is not built, it runs `qory run verdict changes-requested` with no
-   point and ends with "<k> of <n> planned changes are not built: d-2, "<Change cell>".",
-   cut to 500 characters. While the build has an open step, it ends the same way with "The
-   build stopped at the step fix:f1, which did not finish.", with the id of the step as
-   the ledger has it. When the open step is
-   the step of a deliverable of the plan, the line of the deliverables reports it, and the
-   session writes no second line. When both cases apply, it ends with both lines, the line
-   of the deliverables first. Then, with `checks.cjs feedback points`, while a `fix` point
-   of the newest feedback has no done row `fix:p<N>`, it ends the same way with "<k> of <n>
-   points of feedback are not built: p1, "<words>".", or "1 of <n> points of feedback is not
-   built: ...", cut to 500 characters.
+   counts. Nor does a failed non-blocking `fix:f<N>` that needs a change to the build plan,
+   as `built` leaves it out. With no build plan, or one that is withdrawn, the session ends
+   with a `run_again` point whose fix is "Plan the build, so that a run pushes the build
+   plan." While a deliverable is not built, it runs `qory run verdict changes-requested`
+   with no point and ends with "<k> of <n> planned changes are not built: d-2, "<Change
+   cell>".", cut to 500 characters. While the build has an open step, it ends the same way
+   with "The build stopped at the step fix:f1, which did not finish.", with the id of the
+   step as the ledger has it. When the open step is the step of a deliverable of the plan,
+   the line of the deliverables reports it, and the session writes no second line. When both
+   cases apply, it ends with both lines, the line of the deliverables first. Then, with
+   `checks.cjs feedback points`, while a `fix` point of the newest feedback has no done row
+   `fix:p<N>`, it ends the same way with "<k> of <n> points of feedback are not built: p1,
+   "<words>".", or "1 of <n> points of feedback is not built: ...", cut to 500 characters.
 3. It runs no `checks.cjs lock --verify`: the verb reads the checkout of the work with
    git, and the session has a copy of the commit with no git folder.
 4. It writes the paths of the change, from the header lines of the diff, to
@@ -7685,6 +7728,115 @@ in a stack without the module. `scripts/check.sh` composes a copy of this reposi
 each of these cases, with a test workflow `fixture-demos` whose skill starts the role: no
 module and no `fixture-demos`, no module and `fixture-demos`, and the module with
 `fixture-demos`.
+
+## Technology modules
+
+A technology module covers one tool: its role notes, and for some tools a reviewer, check
+commands and surface rules. This repository exports nine. The `software` stack lists none
+of them, so a repository lists the modules of its tools in its `qory.yaml`, as "Add a
+technology module" in [extend.md](extend.md) shows. Each manifest has `apiVersion`, `name`,
+`description` and `egress: []`: no module reaches a host.
+
+| Module | Role notes | Other files |
+|---|---|---|
+| `typescript` | `typescript-code` | `check-commands.json`: `types`, `lint` |
+| `react` | `react-components` | none |
+| `nextjs` | `nextjs-code`, `nextjs-build-plan`, `nextjs-exploring` | the reviewer `nextjs-reviewer` and its skill `checking-nextjs`; `check-commands.json`: `build`, `serve`; `surface-rules.json` |
+| `pnpm` | `pnpm-packages` | none |
+| `vitest` | `vitest-tests` | `check-commands.json`: `targeted`, `full` |
+| `playwright` | `playwright-tests` | none |
+| `drizzle` | `drizzle-migrations` | none |
+| `postgresql` | `postgresql-changes` | none |
+| `redis` | `redis-client` | none |
+
+The roles and paths of each role note, as its front matter sets them:
+
+| Role note | Roles | Paths |
+|---|---|---|
+| `typescript-code` | developer, debugger, check-writer, reviewers | `**/*.ts`, `**/*.tsx`, `**/tsconfig*.json` |
+| `react-components` | developer, debugger, check-writer, reviewers | `**/*.tsx`, `**/*.jsx`, `**/components/**`, `**/hooks/**`, `**/use*.ts` |
+| `nextjs-code` | developer, debugger, check-writer, reviewers | `**/app/**`, `**/actions/**`, `**/proxy.ts`, `**/middleware.ts`, `**/next.config.*` |
+| `nextjs-build-plan` | planner | `**/app/**`, `**/package.json`, `**/next.config.*` |
+| `nextjs-exploring` | explorer | `**/package.json`, `**/next.config.*` |
+| `pnpm-packages` | developer, debugger, planner, reviewers | `**/package.json`, `**/pnpm-lock.yaml`, `**/pnpm-workspace.yaml` |
+| `vitest-tests` | developer, debugger, check-writer, reviewers | `**/*.test.ts`, `**/*.test.tsx`, `**/vitest.config.*` |
+| `playwright-tests` | developer, debugger, check-writer, reviewers | `**/*.spec.ts`, `**/e2e/**`, `**/playwright.config.*` |
+| `drizzle-migrations` | developer, debugger, planner, reviewers | `**/drizzle.config.*`, `**/drizzle/**`, `**/db/schema.ts`, `**/db/schema/**` |
+| `postgresql-changes` | developer, debugger, planner, reviewers | `**/*.sql`, `**/migrations/**`, `**/db/**` |
+| `redis-client` | developer, debugger, reviewers | `**/redis*.*`, `**/redis/**`, `**/*-redis.*` |
+
+A role note matches on paths alone, as "Role notes" lists: `redis-client` reaches a file
+named after Redis, such as `lib/redis.ts`, and not every file that imports a Redis client.
+The role `reviewers` is a group, so the notes for it reach each member that a change
+starts, `data-reviewer` included. The software stack binds `explorer`, `developer` and
+`debugger`, and `software-factory` provides `planner`, `check-writer` and `reviewers`, so
+each role of a note has an agent. A start gets at most 3 role notes, in the order of
+`role-notes.json`. qory writes that file by layer, the modules of the repository before
+those of the base stack, then in the order that the repository's `qory.yaml` lists its
+modules, then by the name of the note. So list the most specific module first: with
+`nextjs`, `react`, `typescript` and `vitest` in that order, a developer start for
+`app/orders/page.test.tsx` gets `nextjs-code`, `react-components` and `typescript-code`, and
+lists `vitest-tests` as left out.
+
+The agents that get these notes run only the commands that their files allow: a developer
+runs the checks of the checks script, and no `pnpm add` or `drizzle-kit generate`. So a note
+lists which files change together and the command that writes them, such as `package.json`
+with `pnpm-lock.yaml`, and has no order to run that command.
+
+`nextjs-reviewer` has the form of `data-reviewer`: the tools Read, Grep, Glob, Skill and
+Write with the exception line of a reviewer, the tier `thinking`, the sections Guardrails,
+Stop conditions and Expected output, and the report of `reviewing-changes`. Its skill
+`checking-nextjs` reports, each with a proof: a secret in the code that reaches the
+browser, a Server Action or route handler with no validation of its input or no check of
+the session, data of one user in a cached route, a proxy matcher that skips a protected
+path, and a render that differs between the server and the browser. Its paths are those of
+`nextjs-code`, and `**/env.ts`. `nextjs` declares
+`provides: {agents: {reviewers: [nextjs-reviewer]}}`, so a compose with the module has 7
+members of `agents/reviewers`. The `settings/claude/settings.json` of `nextjs` allows
+`Skill(harness:checking-nextjs)` and `Agent(harness:nextjs-reviewer)`.
+
+The check commands of the three modules have one set of rows per package manager: pnpm,
+with `when: ["pnpm-lock.yaml"]` and the prefix `pnpm exec`; npm, with
+`when: ["package-lock.json"]` and `npx`; and Yarn, with `when: ["yarn.lock"]` and `yarn`.
+The table shows the pnpm rows:
+
+| Module | Kind | Command |
+|---|---|---|
+| `typescript` | `types` | `pnpm exec tsc --noEmit` |
+| `typescript` | `lint` | `pnpm exec eslint .`, only when `eslint.config.*` or `.eslintrc.*` is at the top of the checkout too |
+| `nextjs` | `build` | `pnpm exec next build` |
+| `nextjs` | `serve` | `pnpm exec next dev`, with the address `http://localhost:3000` |
+| `vitest` | `targeted`, `full` | `pnpm exec vitest run --reporter=default --reporter=junit --outputFile.junit=node_modules/.cache/qory/junit.xml` |
+
+In each file, the rows of one kind come in the order pnpm, npm, Yarn, and only the first row
+whose `when` applies counts. So a checkout that tracks two lockfiles, such as
+`pnpm-lock.yaml` and `package-lock.json`, gets the pnpm rows, and one with
+`package-lock.json` and `yarn.lock` gets the npm rows. A checkout with no lockfile at the
+top gets no row of these modules.
+
+The rows of `vitest` have the result file `node_modules/.cache/qory/junit.xml` in the format
+`junit`, because `vitest run` writes no JUnit file unless the command asks for one. A
+`targeted` row has no placeholder, so the runs add the paths of the test files at the end of
+the command. Its `tests` are `**/*.test.ts` and `**/*.test.tsx`: a `*.spec.ts` file, which
+the `playwright-tests` note covers, matches no `targeted` row of `vitest`. The `pnpm` module
+offers no command: the rows of the other modules run with pnpm.
+
+`surface-rules.json` of `nextjs` maps `**/app/**/route.<ext>`, `pages/api/**` and
+`src/pages/api/**` to `program-interface`, then `**/app/**/<name>.<ext>` to
+`browser-screens` for each `<name>` of `page`, `layout`, `loading`, `error`, `not-found`
+and `template`, then `pages/**` and `src/pages/**` to `browser-screens`. `<ext>` is `tsx`,
+`jsx`, `ts` or `js`, written out one row each, so the file has 32 rows. Next.js reads pages
+only from `pages/` and `src/pages/` at the top of the app, so a folder named `pages`
+elsewhere, such as `e2e/pages/`, is unknown. The file lists `browser-screens` under
+`screens`. A change to `app/orders/route.ts` alone reaches `program-interface`, and a change
+to `components/AddressField.tsx` alone is unknown.
+
+`scripts/check.sh` checks each `check-commands.json` of a module against its schema, and
+runs `scripts/technology-modules.test.js`. The test checks the manifests and the exports,
+the data files against their schemas, the example report of `nextjs-reviewer` against
+qory's review report schema, and a compose of the nine modules with the `software` stack:
+7 members of `agents/reviewers`, 11 rows of `role-notes.json`, the role notes that sample
+files get, and the lines of the verbs `commands` and `surfaces`.
 
 ## The harness-authoring module
 

@@ -641,6 +641,32 @@ test('a newest row of implement-changes that failed gives the line of the open s
     'feedback is not built or the build stopped at a step that did not finish');
 });
 
+// implement-changes adds a row plan after a step that needs a change to the build plan. When
+// that change fails, the line names the step that needed it, which a person knows.
+test('a newest failed change to the build plan gives the line of the step before it', () => {
+  const ledger = section(WORKFLOW, 'The ledger check');
+  inOrder(ledger, 'take the one with the latest `started_at`',
+    'When that row is a failed change to the build plan, the row whose id is plan, take the ' +
+      'row before it by the same order: the step that needed the change, which the person ' +
+      'knows.',
+    'The build has an open step only when that row has the `state` `failed`');
+  // The rule, as the skill states it, on the rows of a done step, a blocked fix:f1 and a
+  // failed plan change: the open step is fix:f1, not plan.
+  const rows = [
+    { id: 'deliverable:d-1', workflow: 'implement-changes', state: 'done',
+      started_at: '2026-11-18T10:00:00Z' },
+    { id: 'fix:f1', workflow: 'implement-changes', state: 'failed',
+      started_at: '2026-11-18T10:05:00Z', severity: 'blocking' },
+    { id: 'plan', workflow: 'implement-changes', state: 'failed',
+      started_at: '2026-11-18T10:09:00Z' },
+  ];
+  const ordered = rows.filter((row) => row.workflow === 'implement-changes');
+  let at = ordered.length - 1;
+  if (ordered[at].id === 'plan' && ordered[at].state === 'failed') at -= 1;
+  assert.deepEqual([ordered[at].id, ordered[at].state], ['fix:f1', 'failed']);
+  assert.doesNotMatch(oneLine(ledger), /`plan`/);
+});
+
 test('an older failed row with a newer done row of another step gives no line', () => {
   const ledger = section(WORKFLOW, 'The ledger check');
   // Only the newest row is read, and only its state: a done row gives no open step.
@@ -703,7 +729,7 @@ test('the ledger check has no list of the kinds of steps', () => {
   // The rule reads the workflow, the time and the state of a row, so of the ids of the
   // ledger the text has only the two examples, and it gives no kind.
   assert.deepEqual([...new Set(ledger.match(/\b[a-z-]+:[a-z]+-?(?:<N>|\d+)/g))].sort(),
-    ['deliverable:d-<N>', 'fix:f1', 'fix:p<N>']);
+    ['deliverable:d-<N>', 'fix:f1', 'fix:f<N>', 'fix:p<N>']);
   assert.doesNotMatch(ledger, /`(?:script|plan|checks|small-change)`/);
   assert.doesNotMatch(ledger, /`kind` (?:is|of) `/);
 });
@@ -1097,6 +1123,29 @@ test('built goes on when the last session built a change or did not start at the
   fs.rmSync(path.join(w.artifacts, '.reports/build-ledger.json'));
   assert.equal(built().status, 0);
   assert.equal(fs.existsSync(path.join(w.artifacts, '.reports/nothing-built.json')), false);
+});
+
+// A failed fix of a non-blocking finding that needs a change to the build plan changes no plan,
+// and implement-changes goes on, so built and the open step leave the row out.
+test('a failed non-blocking fix that needs a plan change counts as neither done nor failed',
+  () => {
+  const minor = { id: 'fix:f2', state: 'failed', severity: 'non-blocking', report: STOP };
+  let { w, built } = builtWork([minor]);
+  assert.deepEqual([built().status, built().lines], [0, ['Review the change: the last ' +
+    'implement-changes session of this run has 0 done and 0 failed steps.']]);
+  assert.deepEqual(logOf(w), []);
+  // A blocking fix, a row with no severity, and another reason of a non-blocking fix count.
+  for (const row of [{ severity: 'blocking' }, { severity: undefined },
+    { report: 'Cause: the export test stays red.' }]) {
+    ({ w, built } = builtWork([{ ...minor, ...row }]));
+    assert.equal(built().status, 1, JSON.stringify(row));
+  }
+  // Beside it, a failed blocking fix still makes a session that built nothing.
+  ({ w, built } = builtWork([minor, { id: 'fix:f1', state: 'failed', report: STOP }]));
+  assert.equal(built().status, 1);
+  says(section(WORKFLOW, 'The ledger check'), 'Leave out each `failed` row `fix:f<N>` whose ' +
+    '`severity` is `non-blocking` and whose `report` has a line that starts with `Blocked: ' +
+    'needs a change to the build plan:`');
 });
 
 test('built ends with no verdict when qory run verdict fails, and exits 2 and 3', () => {
