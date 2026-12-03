@@ -317,9 +317,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   writer's line `Blocked: needs a demo criterion for a screen change: <path>` ends the same
   way, with no path to restore. `screens --files` counts no screen file that the change
   leaves as it is at `qory.branch_base.commit`, so the step that undoes a screen change ends
-  the round. A step lists no file under `.qory`, which no commit has. A stop on the build
-  plan, and a criterion that a writer cannot meet, also ask the question about a screen
-  file that an earlier step kept inside the Files.
+  the round. A step lists no file under `.qory`, which no commit has. A criterion that a
+  writer cannot meet also asks the question about a screen file that an earlier step kept
+  inside the Files.
 - `software-developer` and `software-debugger` report a criterion that the step cannot meet
   as approved with `Blocked: needs a change to criterion <ac-N>: <the change>`. The session
   of `implement-changes` ends that step `failed`, skips "The submission", and ends as "A
@@ -2262,6 +2262,40 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `implement-changes` changes the build plan when a step needs it. Before, a writer's line
+  `Blocked: needs a change to the build plan: <the change>` ended the session with a
+  question to a member. Now the session runs `step begin plan implement-changes`, starts
+  `build-planner` with that line and the writer's report, checks the plan with `check
+  build-plan --inputs` and `screens --plan`, starts `plan-reviewer` at most 3 times, pushes
+  `build-plan` and ends with "The run added to the build plan what <the step> needs, so the
+  next round can build it." `review-changes` runs next, and the next round builds the step
+  from the changed plan; this session keeps the scope of the plan of its start. When the
+  changed plan adds a screen file that no demo criterion covers, the session pushes no plan
+  and asks a member the question about a screen change, as for a screen file outside the
+  Files. With no push for another reason, or after 3 changes to the plan in a run, it ends
+  with "The run could not change the build plan for <the step>, so <the step> is not
+  built." A fix of a `non-blocking` finding
+  changes no plan: the finding stays open, the session goes on with the next step, and the
+  end line adds "<f> non-blocking findings stay open, because their fix needs a change to
+  the build plan."
+- The push check of `build-plan` lets a session of `implement-changes` push a plan, and
+  compares it with the version before it: the plan may add a path to the Files of a row
+  that the build ledger does not list as built, and add rows after the last. A changed
+  `## Commands` or `App address:` line, a changed row that the ledger lists as built, and a
+  missing, moved or changed row, or a path taken out of its Files, are stopped. So is a
+  first plan of `implement-changes`. `check build-plan --inputs` makes the same compare. The
+  push check reads `build-ledger` for the built rows.
+- A row of a step `fix:f<N>` in the build ledger has `severity`, `blocking` or
+  `non-blocking`, from the `open-findings.json` beside the input file. `built` and the
+  ledger check of `review-changes` leave out a failed non-blocking fix whose report needs a
+  change to the build plan.
+- The sections "More than 7 deliverables" and "More than a member allowed" move from
+  `workflow-plan-the-build` to `running-a-software-workflow`, which `implement-changes`
+  loads too. The text stays the same, except that each start of `questions-writer` is
+  written with no `${qory:...}`: with one, a compose writes the skill as a folder of links,
+  and the run refuses the checks of such a folder. `planning-builds` has the section "A
+  change to the build plan", and `checking-build-plans` reads a plan change against the
+  writer's report.
 - `write-acceptance-checks` runs no check while the checkout can have Build's commits. In a
   later round, the checkout of the workflow can start on Build's commits, so a check that
   ran there ran code of the change before the lock existed. The rule reads only

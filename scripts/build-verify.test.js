@@ -908,7 +908,8 @@ test('qory-module.yaml has a push check per type, with the types that each check
   const manifest = fs.readFileSync(MANIFEST, 'utf8');
   const program = 'skills/running-a-software-workflow/workflow-checks.cjs';
   const reads = {
-    'pull-request': null, 'build-plan': 'acceptance-criteria, acceptance-lock, questions',
+    'pull-request': null,
+    'build-plan': 'acceptance-criteria, acceptance-lock, questions, build-ledger',
     'build-report': null,
     'build-ledger': null, 'acceptance-lock': 'acceptance-criteria, build-plan, questions',
     'demo-script': 'demo-scenarios, build-ledger', 'demo-evidence': 'demo-script',
@@ -2127,6 +2128,121 @@ test('build-plan: the plan passes check and push', () => {
   const result = check(fixture(), 'build-plan', planFile(PLAN));
   passes(result, 'build-plan');
   assert.match(result.lines.at(-1), /; 2 deliverables; 0 findings\.$/);
+});
+
+// planned returns a fixture with PLAN as build-plan version 1, and a ledger in which done, the
+// ids of deliverables, are built.
+function planned(done = []) {
+  const root = fixture();
+  version(root, 'build-plan', 'main', 1, 'build-plan.md', PLAN);
+  listed(root, 'build-plan', 1, 'av_bp1');
+  if (done.length) {
+    version(root, 'build-ledger', 'main', 1, 'build-ledger.json',
+      { steps: done.map((id) => ledgerRow(`deliverable:${id}`, 1)), escalations: [] });
+    listed(root, 'build-ledger', 1, 'av_bl1');
+  }
+  return root;
+}
+
+// inputsOf returns the path of an inputs.json whose qory.workflow is workflow, with no
+// qory.workflow for null, or with workflow as the whole file for a string.
+function inputsOf(workflow) {
+  const file = path.join(tmp, `inputs-${++folders}`, 'inputs.json');
+  fs.mkdirSync(path.dirname(file));
+  fs.writeFileSync(file, typeof workflow === 'string' && workflow.startsWith('{') ? workflow
+    : JSON.stringify({ qory: workflow === null ? {} : { workflow } }));
+  return file;
+}
+
+const CHANGER = { name: 'implement-changes', judges: false };
+
+// planPush runs the push check of build-plan on md, as qory runs it for a session whose
+// inputs.json has qory.workflow, that of implement-changes by default.
+function planPush(root, md, workflow = CHANGER) {
+  const folder = path.join(tmp, `files-${++folders}`);
+  fs.mkdirSync(folder);
+  write(folder, 'build-plan.md', md);
+  return call({ cwd: pushStore(root, 'build-plan'), artifacts: [] },
+    ['push', 'build-plan', '--inputs', inputsOf(workflow), path.join(folder, 'build-plan.md')]);
+}
+
+// planCheck runs check build-plan --inputs on md in the artifact folder root, as a session runs
+// it.
+function planCheck(root, md, workflow = CHANGER) {
+  write(root, 'build-plan.md', md);
+  return call({ cwd: tmp, artifacts: [root] }, ['check', 'build-plan', '--inputs',
+    inputsOf(workflow), path.join(root, 'build-plan.md')]);
+}
+
+const D2 = '| d-2 | Send a corrected reply to each customer. | ' +
+  `${CR4} | \`jobs/corrected-reply.ts\` | \`tests/corrected-reply.test.ts\` |`;
+const D3 = `| d-3 | Add the labels of the reply. | ${CR4} | \`jobs/labels.ts\` | n/a |`;
+const KEEP_ROW = 'Keep the Id, Change, Criteria and Check of d-2, and each path of its Files.';
+const KEEP_COMMANDS = /^Keep the section Commands of build-plan\.md as version 1 has it\.$/;
+const WIDER = PLAN.replace(D2, `${D2.replace('`jobs/corrected-reply.ts`',
+  '`jobs/corrected-reply.ts`, `jobs/labels.ts`')}\n${D3}`);
+const COMMANDS = PLAN.replace('| full | `npm test` |', '| full | `npm run test` |');
+
+test('build-plan: a plan of implement-changes may add paths and rows, and keeps the rest',
+  () => {
+  const root = planned(['d-1']);
+  assert.ok(PLAN.includes(D2) && COMMANDS !== PLAN);
+  // A path in the Files of a row that is not built, and a row after the last.
+  passes(planPush(root, WIDER), 'build-plan');
+  fails(planPush(root, COMMANDS), KEEP_COMMANDS);
+  fails(planPush(root, PLAN.replace('http://localhost:3000/', 'http://localhost:4000/')),
+    /^Keep the line App address of build-plan\.md as version 1 has it\.$/);
+  fails(planPush(root, PLAN.replace('Send a corrected reply', 'Send a new reply')),
+    new RegExp(`^${KEEP_ROW}$`));
+  fails(planPush(root, PLAN.replace('`jobs/corrected-reply.ts`', '`jobs/other.ts`')),
+    new RegExp(`^${KEEP_ROW}$`));
+  // A row that leaves, or that moves after a new row.
+  fails(planPush(root, PLAN.replace(`${D2}\n`, '')), new RegExp(`^${KEEP_ROW}$`));
+  fails(planPush(root, PLAN.replace(D2, `${D3}\n${D2}`)), new RegExp(`^${KEEP_ROW}$`));
+  // A row that the ledger lists as built keeps each cell, also its Files.
+  const builtWider = PLAN.replace('`replies/delayed-order.md`',
+    '`replies/delayed-order.md`, `replies/labels.md`');
+  fails(planPush(root, builtWider),
+    /^Keep row d-1 as version 1 has it: the ledger lists it as built\.$/);
+  passes(planPush(planned(), builtWider), 'build-plan');
+  // A second push of the session is compared with the version that the first one stored.
+  version(root, 'build-plan', 'main', 2, 'build-plan.md', WIDER);
+  listed(root, 'build-plan', 2, 'av_bp2');
+  passes(planPush(root, WIDER), 'build-plan');
+  fails(planPush(root, PLAN), /^Keep the Id, Change, Criteria and Check of d-2, and each path/);
+  // check build-plan --inputs in the session compares as the push check does.
+  fails(planCheck(planned(), COMMANDS), KEEP_COMMANDS);
+  passes(planCheck(planned(), WIDER), 'build-plan');
+});
+
+test('build-plan: only a plan of implement-changes keeps the version before it, of main', () => {
+  const root = planned();
+  passes(planPush(root, COMMANDS, { name: 'plan-the-build', judges: true }), 'build-plan');
+  passes(planCheck(planned(), COMMANDS, { name: 'plan-the-build', judges: true }),
+    'build-plan');
+  // Without --inputs, outside a run, and in a session with no qory.workflow, nothing compares.
+  passes(push(root, 'build-plan', planFile(COMMANDS)), 'build-plan');
+  passes(planCheck(planned(), COMMANDS, null), 'build-plan');
+  // Inputs of a session that cannot be read, or whose qory.workflow is no map, fail.
+  const INPUTS_FIX = 'Give --inputs the inputs\\.json that qory wrote for the run\\.';
+  fails(planCheck(planned(), PLAN, 'run'), new RegExp(`^${INPUTS_FIX} qory\\.workflow in ` +
+    'inputs\\.json is a string, not a map\\.$'));
+  fails(planCheck(planned(), PLAN, '{"qory":'), new RegExp(`^${INPUTS_FIX} .*is no valid JSON`));
+  // The check gets no name: a plan pushed as another name is compared with main.
+  version(root, 'build-plan', 'other', 1, 'build-plan.md', COMMANDS);
+  indexed(root, (index) => index.artifacts.push({ type: 'build-plan', name: 'other',
+    approved_version: null, newest_version: 1, versions: [{ id: 'av_other1', number: 1,
+      writer: { kind: 'run', run_id: 'run_7c3k1' }, at: T, files: [] }] }));
+  fails(planPush(root, COMMANDS), KEEP_COMMANDS);
+  // After a withdrawal of main, the compare reads the version before it.
+  listed(root, 'build-plan', 2, 'av_bp2', { withdrawn: true });
+  fails(planPush(root, COMMANDS), KEEP_COMMANDS);
+  // With no version of main that is no withdrawal, the plan is a first plan.
+  const first = fixture();
+  listed(first, 'build-plan', 1, 'av_bp1', { withdrawn: true });
+  fails(planPush(first, PLAN), new RegExp('^Leave the first build plan to plan-the-build\\. ' +
+    'implement-changes only adds to a build plan, and no version of the build plan exists\\.$'));
+  fails(planPush(fixture(), PLAN), /^Leave the first build plan to plan-the-build\./);
 });
 
 test('build-plan: its three sections in order', () => {
