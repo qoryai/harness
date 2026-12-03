@@ -1,0 +1,5 @@
+[
+  {"kind": "targeted", "when": ["pnpm-lock.yaml"], "command": "PLAYWRIGHT_JUNIT_OUTPUT_FILE=node_modules/.cache/qory/playwright-junit.xml pnpm --config.verify-deps-before-run=false exec playwright test --reporter=list,junit --output=node_modules/.cache/qory/playwright {path}", "tests": ["**/*.spec.ts"], "result": {"file": "node_modules/.cache/qory/playwright-junit.xml", "format": "junit"}},
+  {"kind": "targeted", "when": ["package-lock.json"], "command": "PLAYWRIGHT_JUNIT_OUTPUT_FILE=node_modules/.cache/qory/playwright-junit.xml npx playwright test --reporter=list,junit --output=node_modules/.cache/qory/playwright {path}", "tests": ["**/*.spec.ts"], "result": {"file": "node_modules/.cache/qory/playwright-junit.xml", "format": "junit"}},
+  {"kind": "targeted", "when": ["yarn.lock"], "command": "PLAYWRIGHT_JUNIT_OUTPUT_FILE=node_modules/.cache/qory/playwright-junit.xml yarn playwright test --reporter=list,junit --output=node_modules/.cache/qory/playwright {path}", "tests": ["**/*.spec.ts"], "result": {"file": "node_modules/.cache/qory/playwright-junit.xml", "format": "junit"}}
+]
