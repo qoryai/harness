@@ -184,7 +184,8 @@ const MUTATIONS = {
     fn: (a) => ({ ...a, call: (i) => { const c = a.call(i); return { ...c,
       id: `${c.id}-${process.pid}` }; } }) },
   oneAgent: { what: 'agent returns one id for every agent',
-    fn: (a) => ({ ...a, agent: (i) => { const w = a.agent(i); return w && { ...w, id: 'one' }; } }) },
+    fn: (a) => ({ ...a, agent: (i) => { const w = a.agent(i); return w && { ...w,
+      id: 'one' }; } }) },
   noStepCalls: { what: 'the step event loses its calls: a batch end lists none and a request ' +
     'start reads as a call',
     fn: (a) => ({ ...a, stepCalls: () => [],
@@ -247,7 +248,8 @@ const RULES = [
     reads(run, who, LIMIT);
     assert.equal(one(run, who, run.fixtures.write('notes.md')), null, 'the write');
     reads(run, who, LIMIT - 1);
-    firstLine(one(run, who, run.fixtures.write(CHECK_PATH)), LOCKED, 'the write of the locked file');
+    firstLine(one(run, who, run.fixtures.write(CHECK_PATH)), LOCKED,
+      'the write of the locked file');
     limited(run, who);
   } },
   { title: 'each agent has its count: a write of one agent leaves the count of another',
@@ -341,6 +343,8 @@ const RULES = [
   { title: 'a guard that throws denies the call with the error',
   mutations: ['denyPasses'],
   check(name, options) {
+    const plain = place(name, options);
+    assert.equal(one(plain, plain.who('worker'), plain.fixtures.read('notes.md')), null);
     const run = place(name, { ...options, preload: crashPreload() });
     const reason = one(run, run.who('worker'), run.fixtures.read('notes.md'));
     firstLine(reason, CRASHED, 'crash');
