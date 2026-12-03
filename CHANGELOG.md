@@ -32,9 +32,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `browser-screens`. `typescript`, `nextjs`, `vitest` and `playwright` ship
   `check-commands.json` with pnpm, npm and Yarn commands for `types`, `lint`, `build`,
   `serve`, `targeted` and `full`. The `targeted` rows of `playwright` run
-  `playwright test --reporter=list,junit` on `**/*.spec.ts`, with the JUnit file set by
-  `PLAYWRIGHT_JUNIT_OUTPUT_FILE`, so a project needs no change to its Playwright config,
-  and those of `vitest` on `**/*.test.ts` and `**/*.test.tsx`, so no file matches both.
+  `playwright test --reporter=list,junit` on `**/*.spec.ts`, `**/*.spec.js` and
+  `**/*.spec.mjs`. They set the JUnit file with `PLAYWRIGHT_JUNIT_OUTPUT_FILE` and
+  `PLAYWRIGHT_JUNIT_OUTPUT_NAME`, so a project needs no change to its Playwright config.
+  The `targeted` rows of `vitest` run `**/*.test.ts` and `**/*.test.tsx`, so no file
+  matches both. A build plan has a `targeted` row per test tool, so a repository with both
+  modules needs no pick in `qory.yaml`.
   The pnpm rows run `pnpm --config.verify-deps-before-run=false exec <tool>`, so that
   `pnpm exec` installs no package first. `pnpm` ships the change command `add`, which runs
   `pnpm add` with 1 to 5 package names of the registry, and `update`, which runs

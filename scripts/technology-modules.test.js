@@ -86,9 +86,12 @@ test('each check-commands.json, change-commands.json and surface-rules.json pass
 // The prefix of a pnpm row: the option before exec keeps pnpm exec from installing first.
 const PNPM = 'pnpm --config.verify-deps-before-run=false exec';
 // The command of a playwright row for the package manager whose commands start with run.
-const playwrightLine = (run) => 'PLAYWRIGHT_JUNIT_OUTPUT_FILE=node_modules/.cache/qory/' +
-  `playwright-junit.xml ${run} playwright test --reporter=list,junit ` +
-  '--output=node_modules/.cache/qory/playwright {path}';
+// Playwright 1.44.0 and later read the first variable, and earlier versions the second.
+const PLAYWRIGHT_JUNIT = 'node_modules/.cache/qory/playwright-junit.xml';
+const playwrightLine = (run) => `PLAYWRIGHT_JUNIT_OUTPUT_FILE=${PLAYWRIGHT_JUNIT} ` +
+  `PLAYWRIGHT_JUNIT_OUTPUT_NAME=${PLAYWRIGHT_JUNIT} ${run} playwright test ` +
+  '--reporter=list,junit --output=node_modules/.cache/qory/playwright {path}';
+const SPEC_GLOBS = ['**/*.spec.ts', '**/*.spec.js', '**/*.spec.mjs'];
 // The package managers of the rows: the lockfile that a row's when has, and the prefix of its
 // command, in the order of the rows of each kind.
 const MANAGERS = [['pnpm-lock.yaml', PNPM], ['package-lock.json', 'npx'], ['yarn.lock', 'yarn']];
@@ -117,8 +120,8 @@ test('each module has one row set per package manager, pnpm first', () => {
   assert.deepEqual(rows('playwright'), MANAGERS.map(([lock, run]) =>
     `targeted ${lock} ${playwrightLine(run)}`));
   for (const row of readJson(path.join(MODULES, 'playwright/check-commands.json'))) {
-    assert.deepEqual([row.tests, row.result], [['**/*.spec.ts'],
-      { file: 'node_modules/.cache/qory/playwright-junit.xml', format: 'junit' }]);
+    assert.deepEqual([row.tests, row.result], [SPEC_GLOBS,
+      { file: PLAYWRIGHT_JUNIT, format: 'junit' }]);
   }
 });
 
@@ -299,7 +302,7 @@ const vitestLine = (run) => `${run} vitest run --reporter=default --reporter=jun
   '--outputFile.junit=node_modules/.cache/qory/junit.xml';
 const JUNIT = 'node_modules/.cache/qory/junit.xml | junit';
 const TESTS = '`**/*.test.ts`, `**/*.test.tsx`';
-const SPECS = '`**/*.spec.ts` | node_modules/.cache/qory/playwright-junit.xml | junit';
+const SPECS = `${SPEC_GLOBS.map((glob) => `\`${glob}\``).join(', ')} | ${PLAYWRIGHT_JUNIT} | junit`;
 
 // expectedLines returns the lines of the verb for the package manager whose commands start
 // with run, with a lint line when lint is true. The targeted lines come in the order of the
@@ -335,8 +338,9 @@ test('the verb commands prints the rows of the package manager of the checkout',
 // The test files of usual layouts: Playwright specs in e2e/ or tests/, and Vitest tests beside
 // the code or in tests/.
 const LAYOUTS = ['e2e/orders.spec.ts', 'e2e/orders/list.spec.ts', 'tests/home.spec.ts',
-  'apps/web/e2e/login.spec.ts', 'src/lib/total.test.ts', 'src/components/Cart.test.tsx',
-  'tests/unit/total.test.ts', 'app/orders/page.test.tsx'];
+  'apps/web/e2e/login.spec.ts', 'e2e/cart.spec.js', 'tests/search.spec.mjs',
+  'src/lib/total.test.ts', 'src/components/Cart.test.tsx', 'tests/unit/total.test.ts',
+  'app/orders/page.test.tsx'];
 
 test('no test file of a usual layout matches the tests of vitest and of playwright', () => {
   const { LIBRARY } = require(path.join(WORKFLOW, 'lib/registry.cjs'));
@@ -349,7 +353,7 @@ test('no test file of a usual layout matches the tests of vitest and of playwrig
   const { compileGlobs, matchesAny } = LIBRARY.globs;
   const [unit, browser] = lists.map((list) => compileGlobs(list));
   assert.deepEqual(LAYOUTS.map((file) => matchesAny(browser, file) ? 'playwright'
-    : matchesAny(unit, file) ? 'vitest' : 'none'), [...Array(4).fill('playwright'),
+    : matchesAny(unit, file) ? 'vitest' : 'none'), [...Array(6).fill('playwright'),
     ...Array(4).fill('vitest')]);
   // The check finds a shared file when there is one: e2e/** would take e2e/x.test.ts too.
   assert.deepEqual(sharedFile([tests('vitest'), ['e2e/**']], ['e2e/x.test.ts']),
@@ -475,11 +479,15 @@ test('the guard denies pnpm add, install, update and drizzle-kit generate, and n
   const checkRows = ['typescript', 'nextjs', 'vitest', 'playwright'].flatMap((name) =>
     readJson(path.join(MODULES, name, 'check-commands.json'))).map((row) => row.command);
   // The guard reads the words right after pnpm and its options, so a word of a row later in
-  // the command is no run.
+  // the command is no run. The hook passes the words of the program without the NAME=value
+  // words before it, as commandWords of tool-guard.cjs does, so the test strips them too.
+  const program = (words) => words.slice(words.findIndex((word) =>
+    !/^[A-Za-z_][A-Za-z0-9_]*=/.test(word)));
   for (const command of [...checkRows, 'pnpm exec drizzle-kit migrate', 'pnpm list',
     'pnpm exec playwright install', 'git add package.json']) {
-    assert.equal(ask(command.split(' ')), null, command);
+    assert.equal(ask(program(command.split(' '))), null, command);
   }
+  assert.equal(program(['A=1', 'B=2', 'pnpm', 'list'])[0], 'pnpm');
   // The gap that docs/modules.md names: the guard skips an option but not its value, so a
   // row run with an option that takes a value passes.
   assert.equal(ask(['pnpm', '--filter', 'web', 'add', 'x']), null);

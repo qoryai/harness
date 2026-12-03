@@ -121,8 +121,8 @@ order of the modules in `qory.yaml`. A module adds role notes that the agents ge
 files of their work, and `nextjs` adds the reviewer `nextjs-reviewer`. `typescript`,
 `nextjs`, `vitest` and `playwright` offer check commands for a checkout that tracks
 `pnpm-lock.yaml`, `package-lock.json` or `yarn.lock`. A command of your repository wins
-over a module's command for its kind. "Technology modules" in [modules.md](modules.md) lists what each
-module ships.
+over a module's command for its kind. "Technology modules" in [modules.md](modules.md)
+lists what each module ships.
 
 ## Add a test tool
 
