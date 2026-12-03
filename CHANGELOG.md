@@ -625,8 +625,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   command and the run it rests on, and a relock with only new commands needs no writer. A
   green run, and a run that did not happen, exit 1 with "Ask a member to write the change
   in a request for changes.", as a relock that changes more than its commands, and the
-  second line has what the member decides: "Then change ac-3 so that its check is written
-  again, or keep the earlier command in the build plan: ...". With either, the lock writes
+  second line has what the member writes: "In that request, change ac-3, so that its check
+  is written again: ...". With either, the lock writes
   nothing. For such a check alone, the compare with the newest lock, in the
   check of a kept criterion and of a relock, leaves out `failed_with` and `not_run`.
 - `run locked` runs each check with the command of its row, in the top folder of its

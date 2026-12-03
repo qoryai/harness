@@ -2786,9 +2786,8 @@ test('lock writes each command from the build plan; a lock new only in commands 
   exitsWith(passed, 1);
   // A member decides it, as for a relock that changes more than its commands.
   assert.deepEqual(passed.lines.slice(0, 2), ['Ask a member to write the change in a request ' +
-    'for changes.', '  Then change ac-4 so that its check is written again, or keep the ' +
-    `earlier command in the build plan: "${CHECK_PATH}" passed with the command of its ` +
-    'targeted row, so it proves nothing.']);
+    'for changes.', '  In that request, change ac-4, so that its check is written again: ' +
+    `"${CHECK_PATH}" passed with the command of its targeted row, so it proves nothing.`]);
   assert.match(passed.lines[2],
     /^ {2}The output and the record are in \.reports\/runs\/, as \S+\.$/);
   assert.equal(passed.lines.at(-1), 'Locked nothing: 1 finding on the draft.');
@@ -2886,9 +2885,8 @@ test('lock asks a member when the run of a kept check whose command changed cann
   const stopped = call({ cwd: work, artifacts: [root], env: inRun.env },
     ['lock', file, '--inputs', inputs]);
   exitsWith(stopped, 1);
-  assert.deepEqual(stopped.lines, [ASK, '  Then change ac-4 so that its check is written ' +
-    'again, or keep the earlier command in the build plan: ' +
-    `"${CHECK_PATH}" did not run with the command of its targeted row.`,
+  assert.deepEqual(stopped.lines, [ASK, '  In that request, change ac-4, so that its check ' +
+    `is written again: "${CHECK_PATH}" did not run with the command of its targeted row.`,
   '  Set command_limits_minutes.targeted_checks in qory.yaml to at most 60.', '  It is 90.',
   'Locked nothing: 1 finding on the draft.']);
   assert.deepEqual(readJson(file), LOCK);

@@ -3752,9 +3752,9 @@ find:
   `"not_run": "branch-commits"` in its place, and Verify runs the check first. A green run
   proves nothing, and the writer cannot change a kept check: `lock` exits 1 with the line
   of a relock that changes more than its commands, "Ask a member to write the change in a
-  request for changes.", whose second line has what the member decides: "Then change ac-3
-  so that its check is written again, or keep the earlier command in the build plan:
-  "tests/a.test.ts" passed with the command of its targeted row, so it proves nothing.".
+  request for changes.", whose second line has what the member writes: "In that request,
+  change ac-3, so that its check is written again: "tests/a.test.ts" passed with the
+  command of its targeted row, so it proves nothing.".
   A run that did not happen gets the same line, with "did not run with the command of its
   targeted row" and the fix of the stop. With either, `lock` writes nothing. For such a
   check alone, the compare leaves out `failed_with` and

@@ -148,7 +148,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
       'It ran zero tests, and a run with zero tests is red.'],
     // A probe of a check under a {folder} row judges the testcases of the check's file only.
     unnamed: () => ['Make the test tool write the file of each test into the result file, ' +
-      'then probe again.', 'The result file names no file for its tests, so the probe cannot ' +
+      'then probe again.', 'The result file has no file path for its tests, so the probe cannot ' +
       'tell the tests of the check from the other tests of its folder.'],
     skipped: (count) => [`Remove the skip from ${count === 1 ? 'the skipped test' :
       `the ${count} skipped tests`}, or end the step as failed.\nA skipped test is red.`],

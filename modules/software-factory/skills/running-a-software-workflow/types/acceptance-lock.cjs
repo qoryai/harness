@@ -796,9 +796,9 @@ module.exports = (lib) => {
     const found = [];
     // A member decides each finding, as a relock that changes more than its commands: the
     // writer cannot change a kept check, whose file the lock keeps.
-    const ask = (check, why, more) => [ASK.split('\n')[0], `Then change ${check.criterion} so ` +
-      'that its check is written again, or keep the earlier command in the build plan: ' +
-      `${short(check.path, 60)} ${why}.`, ...more];
+    const ask = (check, why, more) => [ASK.split('\n')[0], `In that request, change ` +
+      `${check.criterion}, so that its check is written again: ${short(check.path, 60)} ` +
+      `${why}.`, ...more];
     for (const check of changed) {
       const ran = runTargeted(io, check.path);
       if (ran.stop) {

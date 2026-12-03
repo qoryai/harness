@@ -1233,9 +1233,9 @@ test('a relock whose check passes with its new command goes to a member', () => 
   const { locked } = relockSession(next, call);
   assert.equal(locked.status, 1, locked.out);
   assert.deepEqual(locked.lines.slice(0, 2), ['Ask a member to write the change in a request ' +
-    'for changes.', '  Then change ac-1 so that its check is written again, or keep the ' +
-    'earlier command in the build plan: "tests/lines.check.cjs" passed with the command of ' +
-    'its targeted row, so it proves nothing.']);
+    'for changes.', '  In that request, change ac-1, so that its check is written again: ' +
+    '"tests/lines.check.cjs" passed with the command of its targeted row, so it proves ' +
+    'nothing.']);
   assert.equal(locks(w), 1);
   assert.ok(!logOf(w).includes('run verdict passed'), logOf(w));
 });

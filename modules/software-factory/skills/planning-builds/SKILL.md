@@ -123,8 +123,9 @@ harness offer for this repository, one line per kind of check, and one per modul
 or "No module offers check commands.". A command of the repository wins for its kind when it
 meets the rules of that kind in "The commands". Else copy the module line into the row: its
 command, its test files, its result file, its format, and `module: <name>` as Source. Copy
-each `targeted` line into a separate row, one row per test tool, with its `{path}` or
-`{folder}` as it is; no file matches the globs of two targeted rows. A line
+each `targeted` line into a separate row, with its `{path}` or `{folder}` unchanged. If a
+tracked file matches the Test files of two targeted rows, narrow the globs: `check
+build-plan` reports such a file. A line
 `App address: <url>` after the `serve` line is the address for "The app address". With no
 module line for a kind, "The commands" and "No full test suite" apply as they are.
 `check build-plan` finds a `module: <name>` Source whose module offers no such command.

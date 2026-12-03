@@ -595,8 +595,9 @@ test('probe: under a {folder} row only a failed test of the check\'s file catche
   const unnamed = folderProbe('checks/a.test.js', { 'checks/a.test.js': ADD_TEST }, true);
   assert.equal(unnamed.got.status, 4, unnamed.got.out);
   assert.deepEqual(unnamed.got.lines.slice(0, 2), ['Make the test tool write the file of each ' +
-    'test into the result file, then probe again.', '  The result file names no file for its ' +
-    'tests, so the probe cannot tell the tests of the check from the other tests of its folder.']);
+    'test into the result file, then probe again.', '  The result file has no file path for ' +
+    'its tests, so the probe cannot tell the tests of the check from the other tests of its ' +
+    'folder.']);
   assert.equal(lastRecord(unnamed.dir).state, 'no proof');
   // A check that the run of its folder does not run proves nothing.
   const none = folderProbe('checks/c.check.ts', { 'checks/c.check.ts': '\n',
