@@ -128,8 +128,8 @@ run whose input file has no `target`.
    each `command` and each `format`, which `lock` writes, and the files that it lists, so
    any other edit of them needs a new review. When it prints a line on the draft or on a
    listed file, such as "Write acceptance-lock.json as valid JSON." or `Write
-   "tests/orders.check.cjs", then end the step again.`, do with it as step 8 lists for a line
-   of `lock`.
+   "tests/orders.check.cjs", then end the step again.`, do with it as step 8 lists for a
+   line of `lock`.
    Start ${qory:agents/check-reviewer} with the input file's path, the artifact folder, the
    line "Working folder: read", the run's number, the notes, the path of the report file,
    the writer's newest report, unchanged, and the two outputs under "Changed paths:",

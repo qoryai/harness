@@ -864,7 +864,8 @@ test('the skills of the plans and of the proposal list the rule for a repository
   }
 });
 
-test('the skill of the plans writes one targeted row per test tool, with {path} or {folder}', () => {
+test('the skill of the plans writes one targeted row per test tool, with {path} or {folder}',
+  () => {
   // Catches: the rule of one targeted row, which leaves a repository with two test tools
   // with one row or with no plan.
   const skill = fs.readFileSync(path.join(MODULES,
@@ -6212,7 +6213,8 @@ const FRESH = (name) =>
 test('run locked --second-run: two targeted rows run in a copy with no Result file of the ' +
   'first run', () => {
   // Catches: the copy of a further repository made with the Result files of the top folder,
-  // which copies the Result file of its own row from the first run, so its check turns red.
+  // which copies the Result file of the row of its check from the first run, so that check
+  // turns red.
   const row = (name, tests, tool) => `| targeted | \`node ${tool} ${name}\` | \`${tests}\` | ` +
     `\`out/${name}.xml\` | junit | found: \`package.json:7\` |`;
   const dir = checkout(PLAN({ targeted: [row('unit', 'tests/**', 'tool/named.js'),

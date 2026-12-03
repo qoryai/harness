@@ -638,6 +638,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   command or format differs from its row under "Commands to lock again". The rule of one
   `targeted` row, with its fix "Write one targeted row with no {path} or {folder} in ##
   Commands of build-plan.md.", is gone from the check of a build plan and from every verb.
+  The skill of the plans writes one targeted row per test tool, with `{path}` or `{folder}`.
 - `checks.cjs probe` of a check under a `{folder}` row judges each run by the testcases of
   the check's file alone, so another test of the folder, or the exit status alone, decides
   nothing: the fault is caught only when a testcase of the check's file fails. A result
