@@ -1,0 +1,6 @@
+apiVersion: qory.dev/v1alpha1
+name: pnpm
+description: >-
+  The technology module of pnpm: the role note pnpm-packages. The modules typescript,
+  nextjs and vitest offer the check commands that run with pnpm.
+egress: []

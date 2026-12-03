@@ -369,8 +369,8 @@ run of those workflows:
   escalate` and one question to a member about the criteria of the first 7 changes and of
   the others.
 - `planning-builds`: load it before you draft a build plan. The skill contains the three
-  sections, the form of each cell, the Files rule for check files, the address of the app
-  and an example plan.
+  sections, the form of each cell, the Files rule for check files, the address of the app,
+  a change to the build plan in `implement-changes` and an example plan.
 - `checking-build-plans`: load it before you write or review a build plan. The skill
   contains the steps of a review and the check list.
 - `judging-findings`: load it before you review a change to software, with
@@ -414,12 +414,13 @@ run of those workflows:
   from the agent's `.toml` or `config.toml`, else `unknown`; after a third red attempt,
   `step end failed` records it and the session ends with no point, or, when it ran no
   `step end done`, with one `run_again` point and `escalate`. A writer's line
-  `Blocked: needs a change to the build plan: <the change>` ends the session with one
-  `answer` point. Before the steps, the session withdraws the demo
-  script of each removed demo scenario. After the last step, and after a step that fails, it
-  starts `submission-writer` and runs `checks.cjs report-build`, which writes
-  `build-report.md` and the outbox file `pull-request.json`, then checks and pushes
-  `build-report`. A session that ran no `step end done` skips these, because qory
+  `Blocked: needs a change to the build plan: <the change>` starts `build-planner` and
+  `plan-reviewer`, and the session pushes the changed plan for the next round; a fix of a
+  `non-blocking` finding changes no plan, and the finding stays open. Before the steps, the
+  session withdraws the demo script of each removed demo scenario. After the last step, and
+  after a step that fails, it starts `submission-writer` and runs `checks.cjs report-build`,
+  which writes `build-report.md` and the outbox file `pull-request.json`, then checks and
+  pushes `build-report`. A session that ran no `step end done` skips these, because qory
   opens a pull request only from at least one commit. Its stack entry sets `judges: false`,
   so it ends with no verdict command once qory writes `qory.workflow.judges` (see the
   `shortcut:` note in `scripts/checks.test.js`), and `review-changes` runs next.
@@ -612,14 +613,15 @@ modules/core/scripts/push-check.cjs        the push program of questions and rev
 modules/software-factory/                  the software-factory module and its testdata/
 modules/browser-screens/                   the browser-screens module: the agent browser-demo-author and the skill scripting-demos
 modules/harness-authoring/                 the harness-authoring module: its manifest, skills and agent
+modules/<tool>/                            a technology module: typescript, react, nextjs, pnpm, vitest, playwright, drizzle, postgresql or redis
 scripts/check.sh                           checks that qory reads this repository and composes its stacks, and the rules on agents and skills
 docs/                                      extend.md and modules.md
 ```
 
 `qory.yaml` lists the `core`, `software` and `authoring` stacks and the `core`,
-`software-factory`, `browser-screens` and `harness-authoring` modules under `exports`, so
-other repositories select them by name. This repository composes its harness from the `core`
-stack too, with `extends: {path: ., stack: core}`.
+`software-factory`, `browser-screens` and `harness-authoring` modules under `exports`, with
+the nine technology modules, so other repositories select them by name. This repository
+composes its harness from the `core` stack too, with `extends: {path: ., stack: core}`.
 
 For the module and skill files, read [How a module is laid out](docs/modules.md).
 [qory's compose format specification](https://github.com/qoryai/qory/blob/main/contracts/harness/v1/README.md)

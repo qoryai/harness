@@ -14,7 +14,9 @@ const MODULES = path.join(__dirname, '../modules');
 const SCRIPT = path.join(MODULES, 'core/skills/running-a-workflow/checks.cjs');
 const SKILL = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
 const TESTDATA = path.join(MODULES, 'software-factory/testdata');
-const PLAN_SKILL = path.join(MODULES, 'software-factory/skills/workflow-plan-the-build/SKILL.md');
+// The questions over the limit are in running-a-software-workflow, which plan-the-build and
+// implement-changes load.
+const PLAN_SKILL = path.join(SKILL, 'SKILL.md');
 const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');
 const { shSpawn } = require('./sh-fakes.js');
@@ -303,7 +305,7 @@ test('a note that is no object is skipped, and the others count', () => {
 
 // ---- The option texts ------------------------------------------------------------------
 
-test('the option texts of the check are in workflow-plan-the-build/SKILL.md', () => {
+test('the option texts of the check are in running-a-software-workflow/SKILL.md', () => {
   const skill = fs.readFileSync(PLAN_SKILL, 'utf8').replace(/\s+/g, ' ');
   const options = allowance.MEMBER_OPTIONS;
   assert.deepEqual(Object.keys(options),
