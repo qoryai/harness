@@ -27,8 +27,8 @@ The `software` stack has this module, with `core` and `browser-screens`. Write
 | [`write-acceptance-checks`][] | Build | Writes the acceptance checks and locks them. |
 | [`implement-changes`][] | Build | Builds the planned changes; fixes open findings. |
 | [`review-changes`][] | Build | Starts the reviewers, once per round, up to 3. |
-| [`make-a-small-change`][] | Fast track | Makes the change that the proposal states. |
-| [`review-a-small-change`][] | Fast track | Starts `code-reviewer` on that change. |
+| [`make-a-small-change`][] | Build | Fast track: makes the change of the proposal. |
+| [`review-a-small-change`][] | Build | Fast track: starts `code-reviewer` on it. |
 | [`capture-demos`][] | Verify | Films each approved demo scenario. |
 | [`verify-a-ticket`][] | Verify | Marks each criterion Met or Not met. |
 | [`review-verification`][] | Verify | Starts the two reviewers of the verification. |
@@ -41,15 +41,9 @@ has no workflow: a member reviews each draft at your destination and merges it.
 | Part | What it is for |
 |---|---|
 | [`process.yaml`][] | The process template of a workspace: tracks, stages, gates. |
-| [Writing skills][skills] | 12 skills to explore, plan, sort feedback and write. |
-| [Checking skills][skills] | 19 check lists of the reviewers, such as `checking-code`. |
-| [Code skills][skills] | `changing-code`, `debugging-failures`, `making-small-changes`. |
-| [Run skills][skills] | The checks script and how to run checks. |
-| [Writer agents][agents] | 11 agents that write or plan, such as `spec-writer`. |
-| [Reviewer agents][agents] | 18 agents, such as `code-reviewer`. |
-| [Code agents][agents] | `code-explorer`, `software-developer` and `software-debugger`. |
-| [Push checks][checks] | Check 17 kinds of documents before qory pushes them. |
-| [Scope check][checks] | Checks each changed path against the plan, and scans for keys. |
+| [Other skills][skills] | 36 skills to explore, plan, write, check and change code. |
+| [Agents][agents] | 32 agents: 11 write or plan, 18 review, 3 read or change code. |
+| [Checks][checks] | Checks of 17 kinds of documents, and of the paths of a change. |
 | [`credential-variables.json`][] | Keys, such as `ANTHROPIC_*`, kept out of the app. |
 | [`settings.json`][] | Claude Code permissions; no `.env` reads, no background tasks. |
 
