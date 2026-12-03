@@ -1223,6 +1223,23 @@ test('a relock with one changed command ends with a lock after one run of that c
     ['node check-runner.cjs tests/header.check.cjs', 1, undefined]]);
 });
 
+test('a relock whose check passes with its new command goes to a member', () => {
+  // Catches: a kept check locked on a green run, which proves nothing, and the line sent to a
+  // writer, who cannot change a kept check.
+  const { w, next, call } = relocked({ text: PLAN.replace('| targeted | `node check-runner.cjs` |',
+    '| targeted | `node ./check-runner.cjs` |') });
+  writeFile(next, 'src/orders.cjs', "'use strict';\nmodule.exports = { exportOrders: (list) " +
+    "=> ['id', ...list.map((one) => String(one.id))].join('\\n') };\n");
+  const { locked } = relockSession(next, call);
+  assert.equal(locked.status, 1, locked.out);
+  assert.deepEqual(locked.lines.slice(0, 2), ['Ask a member to write the change in a request ' +
+    'for changes.', '  Then change ac-1 so that its check is written again, or keep the ' +
+    'earlier command in the build plan: "tests/lines.check.cjs" passed with the command of ' +
+    'its targeted row, so it proves nothing.']);
+  assert.equal(locks(w), 1);
+  assert.ok(!logOf(w).includes('run verdict passed'), logOf(w));
+});
+
 test('a session that locks again with a changed check or a dropped check is stopped', () => {
   const ask = ['Ask a member to write the change in a request for changes.',
     '  Then lock that version: acceptance-lock version 1 already locks criteria version 1.'];

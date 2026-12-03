@@ -764,8 +764,9 @@ module.exports = (lib) => {
   // sets failed_with to the exit of a red run. Off the base under the rule of
   // lib/branch-commits.cjs, where run targeted runs no check, it sets "not_run":
   // "branch-commits" in place of failed_with, as run targeted asks. It returns the findings:
-  // a green run, which proves nothing, and a run that stopped, with its fix. A check with
-  // not_run keeps it: Verify runs it first.
+  // a green run, which proves nothing, and a run that did not happen, each with the line of a
+  // member, who changes the criterion or keeps the earlier command. A check with not_run
+  // keeps it: Verify runs it first.
   function rerunKept(data, folder, io) {
     if (!io || !isObject(data) || !Array.isArray(data.checks)) return [];
     const context = new Context(folder, 'check', io.home);
@@ -793,21 +794,24 @@ module.exports = (lib) => {
       return [];
     }
     const found = [];
+    // A member decides each finding, as a relock that changes more than its commands: the
+    // writer cannot change a kept check, whose file the lock keeps.
+    const ask = (check, why, more) => [ASK.split('\n')[0], `Then change ${check.criterion} so ` +
+      'that its check is written again, or keep the earlier command in the build plan: ' +
+      `${short(check.path, 60)} ${why}.`, ...more];
     for (const check of changed) {
       const ran = runTargeted(io, check.path);
-      const named = `the check of ${check.criterion}`;
       if (ran.stop) {
-        found.push([ran.stop[0], `Lock ran ${named} with the command of its targeted row, as ` +
-          'run targeted does, and the run stopped.', ...ran.stop.slice(1, 3)]);
+        found.push(ask(check, 'did not run with the command of its targeted row',
+          ran.stop.slice(0, 2)));
       } else if (ran.state === 'green') {
-        found.push([`Change ${named} so that it fails with the command of its targeted row.`,
-          `Lock ran ${short(check.path, 60)} with ${quote(check.command)}, and it passed, so ` +
-          `it proves nothing. ${ran.line}`]);
+        found.push(ask(check, 'passed with the command of its targeted row, so it proves ' +
+          'nothing', [ran.line]));
       } else if (ran.state === 'red' && Number.isInteger(ran.exit)) {
         check.failed_with = ran.exit;
       } else {
-        found.push([`Run ${named} with run targeted, then lock again.`, 'Lock ran it with the ' +
-          `command of its targeted row, and the run has no exit. ${ran.line}`]);
+        found.push(ask(check, 'ran with the command of its targeted row, and the run has no ' +
+          'exit', [ran.line]));
       }
     }
     return found;
