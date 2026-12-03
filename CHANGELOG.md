@@ -342,7 +342,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   step's deliverable or, for a fix, of any deliverable, is inside the Files: the step and
   the later steps go on, and after "The submission" the run ends with the question about a
   screen change in place of "The change is ready for review". A run that ends as "A step
-  that fails" or after a change to the build plan does not ask about such a file. Any
+  that fails", or with a change to the build plan that it pushed or could not make, does
+  not ask about such a file. Any
   other screen file of a line of `screens` is outside the Files: the session restores each
   such path with `git --literal-pathspecs add -- <path>...` and
   `git --literal-pathspecs restore -s <base> -SW -- <path>...`, as `screens` prints the
@@ -409,8 +410,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   type `screenshot` lists. The session first removes `.film/pages/`, so that the report
   lists only the pictures of that session, and a line that the check of the report does not
   pass, such as one with a path of the machine or a link, is left out. No step withdraws
-  `screenshot pages` of an earlier round, so after a round that takes no picture, Outputs
-  of Build still lists the pictures of the earlier round.
+  `screenshot pages` of an earlier round.
 - On the fast track, `film pages` puts back each path of the top checkout that the app
   changed while it ran, its content and permission bits, and prints "Restored <n> paths
   that the app changed: <paths>.", after the fix on a failure and before the last line on

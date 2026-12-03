@@ -570,7 +570,7 @@ the list, as "The check runners" lists, and "Mark the files that are screens" in
 
 `surfaces` and `screens` read the rules only of the harness home that "The harness home of
 the checks" describes, and none from `QORY_HARNESS_HOME`. With no home, they stop with exit
-3 and the fix "Run surfaces in a session that qory launched", for either verb.
+3.
 
 A file of rules that is no regular file of at most 64 KB, is not valid JSON or breaks the
 schema stops `surfaces` and `screens` with exit 3 and the fix "Fix the surface rules of a
@@ -4989,9 +4989,11 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   demo criterion covers. A path below a Files cell that ends in `/`, of the step's
   deliverable or, for a fix, of any deliverable, is inside the Files: the step goes on, and
   after the last step and "The submission" the session asks about it in place of the line
-  "The change is ready for review". A stop for a screen file outside the Files, or for a
-  blocked criterion, asks about the kept paths too. A run that ends as "A step that fails"
-  or after a change to the build plan does not ask about them. `screens` reads the Files
+  "The change is ready for review". A stop for a screen file outside the Files, for a
+  changed build plan whose Files have a screen file with no demo, or for a blocked
+  criterion asks about the kept paths too. A run that ends as "A step that fails", or with
+  a change to the build plan that it pushed or could not make, does not ask about them.
+  `screens` reads the Files
   of every deliverable, not only those of the step: a screen file that a file cell of any
   deliverable lists gets no line, and nor does one below a folder cell of any deliverable
   while a live `Demo:` criterion exists. Any other path is outside the Files: the session
@@ -6724,9 +6726,8 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     for a path of more than 200 characters or with a space or another character that a
     URL path does not have, nor for a line that the check of the report does not pass,
     such as one with a path of the machine or a link. The lines show the pictures of this
-    session: no step withdraws `screenshot pages` of an earlier round, so after a round
-    that takes no picture, Outputs of Build still lists the pictures of the earlier round.
-    The report of `--escalate` has the same lines;
+    session, and no step withdraws `screenshot pages` of an earlier round. The report of
+    `--escalate` has the same lines;
   - `## Not run`: the three fixed lines "Shape: a member picked the Fast track in Explore,
     for a change that is <kind>.", "The build plan and the acceptance checks: the checks of
     the kind replace them." and "Verify's run: a member approves the change from the draft.";
@@ -6949,9 +6950,7 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     commit does not have. So the step that undoes a screen change after a member picked
     `Undo the screen change` passes, and the round ends. qory reviews the change from the
     base that Qory Apiary stores for the target, the start of the first run that pushed the
-    branch, which is that commit when no run pushed before the branch was cut. The check
-    compares with `branch_base`, not with the `base` of the step: a path that a step
-    restores to its `base`, after an earlier step of the run changed it, still counts. Every
+    branch, which is that commit when no run pushed before the branch was cut. Every
     screen file counts with no `branch_base`, with a `commit` that is no full commit id,
     with a base that the checkout lacks, outside a git checkout, or when a git call fails.
   - With `--plan`, for plan-the-build, the paths are the file cells of the Files of the
