@@ -589,7 +589,8 @@ const ONE_ROW = `| targeted | npm test -- | \`**\` | ${RESULT_FILE} | junit | pa
 const rowsPlan = (...rows) => planText(1).replace(ONE_ROW, rows.map((row) => `${row}\n`)
   .join(''));
 // UNIT_ROW runs the checks in checks/, and E2E_ROW those in e2e/, each with its Result file.
-const UNIT_ROW = '| targeted | npm test -- | `checks/**` | reports/checks.xml | junit | package.json |';
+const UNIT_ROW = '| targeted | npm test -- | `checks/**` | reports/checks.xml | junit | ' +
+  'package.json |';
 const E2E_ROW = '| targeted | npx playwright test {path} | `e2e/**` | reports/e2e.xml | junit | ' +
   'package.json |';
 const E2E_CHECK = 'e2e/hours.spec.ts';
@@ -643,12 +644,13 @@ test('lock fills each check from the targeted row of its path, with the Result f
 test('the checks of two criteria in one folder of a {folder} row stop the lock and the push',
   () => {
     // Catches: two checks that one run of a folder judges together, so the result of one
-    // decides the other. Each check of another criterion goes in its own file or folder.
+    // decides the other. Checks of two criteria share one file, or sit in two folders.
     const FOLDER_ROW = `| targeted | go test ./{folder}/... | \`**\` | ${RESULT_FILE} | junit | ` +
       'package.json |';
     const plan = rowsPlan(FOLDER_ROW);
     const root = planAs(artifacts(), plan);
-    const criteria = path.join(root, 'acceptance-criteria', 'main', 'v1', 'acceptance-criteria.json');
+    const criteria = path.join(root, 'acceptance-criteria', 'main', 'v1',
+      'acceptance-criteria.json');
     const doc = readJson(criteria);
     TWO(doc);
     writeJson(criteria, doc);
@@ -2595,6 +2597,17 @@ test('a path run targeted does not take is named first, in the push and the lock
     'lock again.', `  The lock puts the path in a shell command, and ${odd} has another ` +
     'character.'];
   assert.deepEqual(result.lines.slice(0, 2), rename);
+  // A ; that would end the command, and a first - that the tool would read as an option.
+  for (const [path_, cause] of [['checks/a;id', 'has another character'],
+    ['-checks/reply.check.ts', 'starts with -']]) {
+    const other = clone(LOCK);
+    other.checks[0].path = path_;
+    other.checks[0].command = `npm test -- ${path_}`;
+    const found = pushed(other);
+    exitsWith(found, 1);
+    assert.deepEqual(found.lines.slice(0, 2), [rename[0], `  The lock puts the path in a ` +
+      `shell command, and ${path_} ${cause}.`]);
+  }
   // lock stops on such a path with the same finding, and leaves the draft as it is.
   const root = artifacts();
   const kept = clone(doc);

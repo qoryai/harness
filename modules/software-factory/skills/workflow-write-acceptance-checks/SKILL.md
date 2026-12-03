@@ -147,8 +147,8 @@ run whose input file has no `target`.
    last `freeze`. When `freeze` exits with 1, end as "Failures" lists.
 8. Run `<skill folder>/checks.cjs lock <folder>/acceptance-lock.json --inputs <inputs>` from
    the working folder, as "Locked files" of `running-a-workflow` lists. It writes the
-   command of each check: the targeted command of the build plan, a space, and the path of
-   the check. Its last line has the number of
+   command and the format of each check from the targeted row of its path. Its last line
+   has the number of
    the version that the push stored. When it exits with 1, do as "Locked files" lists: give
    the writer every line that does not start with "Ask a member", at most twice, then do
    steps 5 to 8 again. With no start of the reviewer left, start no writer, and end as

@@ -576,7 +576,8 @@ function folderProbe(check, files, nofile = false) {
   return { dir, got: call(dir, ['probe', '.qory/artifacts/.reports/p.patch', 'targeted', check]) };
 }
 
-test('probe: under a {folder} row only a failed test of the check\'s file catches the fault', () => {
+test('probe: under a {folder} row only a failed test of the check\'s file catches the fault',
+  () => {
   // Catches: a probe of a {folder} row judged by its exit status or by the other tests of the
   // folder. The other test fails with and without the patch, and the check catches the fault.
   const caught = folderProbe('checks/a.test.js', { 'checks/a.test.js': ADD_TEST,
@@ -3325,23 +3326,29 @@ test('run locked: a command other than the targeted command and the path is red'
 });
 
 test('run locked: each check runs with the command of its row and reads its Result file', () => {
-  // Catches: one targeted row for every check, or one Result file for every check. The plan
-  // has a row per test tool, each with its own Result file.
-  const dir = tools([UNIT, E2E]);
+  // Catches: one targeted row for every check, or one Result file for every check, also as
+  // a change of the checkout. The plan has a row per test tool, each with a Result file.
+  const dir = tools([UNIT, E2E], { '.gitignore': '.qory/\ncalls-*.log\n' });
   lockOf(dir, [{ checks: [
-    { criterion: 'ac-1', path: 'tests/a.test.js', command: 'node tool/args.js unit tests/a.test.js' },
+    { criterion: 'ac-1', path: 'tests/a.test.js',
+      command: 'node tool/args.js unit tests/a.test.js' },
     { criterion: 'ac-2', path: 'e2e/a.spec.js',
       command: 'node tool/args.js e2e e2e/a.spec.js --trace' },
   ] }]);
   const got = call(dir, ['run', 'locked']);
   assert.equal(got.status, 0, got.out);
-  assert.match(got.lines.at(-1), /: 2 green, 0 red\.$/);
-  assert.deepEqual([calls(dir, 'unit'), calls(dir, 'e2e')], [[['tests/a.test.js']],
-    [['e2e/a.spec.js', '--trace']]]);
+  assert.match(got.lines.at(-1),
+    /^Ran 2 locked checks of acceptance-lock version 1 on [0-9a-f]{12}: 2 green, 0 red\.$/);
+  // The Result files of both rows are no change: a second call is clean too.
+  const again = call(dir, ['run', 'locked']);
+  assert.equal(again.status, 0, again.out);
+  assert.match(again.lines.at(-1), /on [0-9a-f]{12}: 2 green, 0 red\.$/);
+  assert.deepEqual([calls(dir, 'unit').slice(0, 1), calls(dir, 'e2e').slice(0, 1)],
+    [[['tests/a.test.js']], [['e2e/a.spec.js', '--trace']]]);
   assert.deepEqual(lastRecord(dir).checks.map((one) => [one.criterion, one.counts.tests]),
     [['ac-1', 1], ['ac-2', 1]]);
   // A check whose Result file the run of its row does not write is red, though the other
-  // row wrote its own.
+  // row wrote its file.
   fs.rmSync(path.join(dir, 'out'), { recursive: true });
   write(dir, 'tool/args.js', ARGS.replace("'out/' + name + '.xml'",
     "'out/' + (name === 'e2e' ? 'unit' : name) + '.xml'"));

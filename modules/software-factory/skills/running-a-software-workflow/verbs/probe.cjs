@@ -296,7 +296,7 @@ module.exports = (lib) => {
       };
       // noTest returns the reason of a run of the folder with no test of the check, the run
       // with the patch when patched is set.
-      const noTest = (patched) => [`Make the run of the folder of ${named(check)} run its ` +
+      const noTest = (patched) => [`Make the run of the folder of ${named(check, 35)} run its ` +
         'tests, then probe again.', `${patched ? 'With the patch, the' : 'The'} result file ` +
         `has no test of ${shown(check)}, so the probe proves nothing.`];
       const base = { verb: 'probe', check: secrets.shown(check, values),
@@ -354,9 +354,9 @@ module.exports = (lib) => {
       // Under a {folder} row the exit status alone proves nothing: the fault is caught only
       // when a testcase of the check's file failed.
       if (folder && after.state === 'red' && !(after.counts && after.counts.failed > 0)) {
-        return noProof({ after: after.state }, [`Plant a fault that a test of ${named(check)} ` +
-          'fails on, then probe again.', `With the patch no test of ${shown(check)} failed, so ` +
-          'the probe proves nothing.']);
+        return noProof({ after: after.state }, [`Plant a fault that a test of ` +
+          `${named(check, 35)} fails on, then probe again.`, `With the patch no test of ` +
+          `${shown(check)} failed, so the probe proves nothing.`]);
       }
       const state = after.state === 'red' ? 'caught' : 'missed';
       record.write({ ...base, after: after.state, state });

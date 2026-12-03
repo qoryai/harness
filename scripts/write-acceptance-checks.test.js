@@ -1376,10 +1376,15 @@ test('a helper outside support changes unseen; under support, lock --verify find
 });
 
 test('the writer gives each check a path that matches the Test files of a targeted row', () => {
-  // run targeted and probe exit 3 for a check path that no targeted row matches.
-  says(section(skill('writing-acceptance-checks'), 'The command'), 'Give each check a path ' +
-    'that matches the Test files of a targeted row of the build plan. `run targeted` and ' +
-    '`probe` exit 3 for a path that no row matches.');
+  // run targeted, probe and lock stop on a check path that no targeted row matches, that two
+  // rows match, or with another character; checks of two criteria share no folder of a
+  // {folder} row.
+  const command = section(skill('writing-acceptance-checks'), 'The command');
+  says(command, 'Give each check a path that matches the Test files of exactly one targeted ' +
+    'row of the build plan, of letters, digits and `. _ / @ + -`: `run targeted`, `probe` and ' +
+    '`lock` stop on another path.');
+  says(command, 'Put checks of two criteria that share a folder under a `{folder}` row in one ' +
+    'test file, or in separate folders.');
 });
 
 test('check-reviewer reports a skip, xfail or only mark, and a skipped test is red', () => {

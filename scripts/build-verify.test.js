@@ -2409,7 +2409,7 @@ function checkIn(cwd, md) {
 
 test('build-plan: a targeted row per test tool, and no tracked file of two rows', () => {
   // Catches: the stop of one targeted row, which the lock, lock --verify, run locked and
-  // changes no longer need: each check runs with the command of its own row, filled. Two
+  // changes no longer need: each check runs with the command of the row of its path. Two
   // rows with commands, a row with {path} and a row with {folder} pass the session's check
   // and the push.
   const two = targetedRows(unit('`**/*.test.ts`, `**/*.test.tsx`'),
@@ -2576,7 +2576,7 @@ test('the plan reader returns the rows of each kind, and rowsFor the rows of the
     resultFile: 'reports/junit.xml', format: 'junit', source: 'found: `package.json:12`' }]);
   assert.equal(lib.oneRow(commands, 'types').command, 'npx tsc --noEmit');
   assert.equal(lib.oneRow(commands, 'locked'), undefined);
-  // Catches: the stop of one targeted row, which no caller needs now: oneRow returns the
+  // Catches: the stop of one targeted row, which no caller needs: oneRow returns the
   // first row with a command, also of two targeted rows or of a row with a placeholder.
   assert.equal(lib.oneRow(commands, 'targeted').row, 1);
   assert.equal(lib.oneRow(lib.commandsOf(targetedRows(e2e('`e2e/**`'))), 'targeted').command,

@@ -62,13 +62,17 @@ every row.
 
 ## The command
 
-The command of a check is the `targeted` command of the build plan, a space, and the Check
-path, such as `npm test -- tests/corrected-reply.test.ts` for the command `npm test --`.
-Give each check a path that matches the Test files of a targeted row of the build plan.
-`run targeted` and `probe` exit 3 for a path that no row matches. Add no flag, no variable
-and no other path. A row with two criteria has two entries under `checks`, each with the
-same path and command. `lock` writes the command of each check again from the build plan, so
-a copied check takes the targeted command of a newer plan.
+The command of a check is the command of the targeted row whose Test files match the Check
+path, with the path in place of `{path}`, its folder in place of `{folder}`, or the path at
+the end, such as `npm test -- tests/corrected-reply.test.ts` for the command `npm test --`.
+The path is relative to the check's repository. `run targeted <path>` runs that command,
+and its record has it as `command`. Give each check a path that matches the Test files of
+exactly one targeted row of the build plan, of letters, digits and `. _ / @ + -`: `run
+targeted`, `probe` and `lock` stop on another path. Add no flag, no variable and no other
+path. A row with two criteria has two entries under `checks`, each with the same path and
+command. Put checks of two criteria that share a folder under a `{folder}` row in one test
+file, or in separate folders. `lock` writes the command and the `format` of each check
+again from its row, so a copied check takes the command of a newer plan.
 
 ## The run on the start commit
 

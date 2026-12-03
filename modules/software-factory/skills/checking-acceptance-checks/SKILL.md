@@ -75,7 +75,7 @@ while the finding is left, not what `reviewing-drafts` defines for it.
    green with no change to the code.
 7. The test setup: a check whose command or whose files change the setup of the tests is a
    finding marked `writer`, `no direction` and `break`. Such a change is a flag or a
-   variable in the command that the `targeted` command of the build plan lacks, a check
+   variable in the command that the targeted row of the check's path lacks, a check
    that writes to a setup file or a config of the test runner, or a changed file that sets
    up the tests of other files.
 8. The marks: a test of a check with a skip, xfail or only mark, or the runtime's
@@ -83,7 +83,8 @@ while the finding is left, not what `reviewing-drafts` defines for it.
    `@pytest.mark.xfail`, `t.Skip()` or `@Disabled`, is a finding marked `writer`,
    `no direction` and `break`. A locked check with such a mark shows nothing about its
    criterion.
-9. Each command is the `targeted` command of the build plan, a space, and the check's path.
+9. Each check path matches the Test files of exactly one targeted row of the build plan, and
+   its command is that row's, filled with the path.
 10. A note or a line that starts with "Fix first:" that concerns the checks is applied. A
     change that nobody asked for is a finding.
 
