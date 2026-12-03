@@ -427,6 +427,53 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
     Array.isArray(data.read_only) && lib.isObject(data.result_file) &&
     (data.exit !== null || data.signal !== null || data.timed_out || data.oom_killed === true);
 
+  // The members of an entry of install of a result.json, as qory writes it.
+  const INSTALL_KEYS = new Set(['repository', 'exit', 'signal', 'timed_out', 'ms']);
+
+  // installEntry reports whether entry, an entry of install of a result.json, has the form
+  // that qory writes: { repository?, exit, signal, timed_out, ms }, with an exit or a signal
+  // unless it timed out.
+  const installEntry = (entry) => lib.isObject(entry) &&
+    Object.keys(entry).every((key) => INSTALL_KEYS.has(key)) &&
+    ['undefined', 'string'].includes(typeof entry.repository) &&
+    (entry.exit === null || Number.isInteger(entry.exit)) &&
+    (entry.signal === null || Number.isInteger(entry.signal)) &&
+    typeof entry.timed_out === 'boolean' && Number.isFinite(entry.ms) &&
+    (entry.exit !== null || entry.signal !== null || entry.timed_out);
+
+  // installEnd returns how the installs of data, a result.json of a step that ran, ended, as
+  // installs, the install of the step manifest, lists them: null when each ran and none
+  // failed, { at, entry } of the one that failed, which is the last, or undefined for a list
+  // of another form. An install failed when it timed out, ended on a signal or exited other
+  // than 0. Another form is an entry of another form or repository than the manifest's at its
+  // place, more entries than the manifest, a failed entry before the last, fewer entries with
+  // none failed, or no install while the manifest has one.
+  function installEnd(data, installs) {
+    const list = data.install;
+    if (list === undefined) return installs.length ? undefined : null;
+    if (!Array.isArray(list) || list.length > installs.length) return undefined;
+    for (const [at, entry] of list.entries()) {
+      if (!installEntry(entry) || entry.repository !== installs[at].repository) return undefined;
+      if (entry.timed_out || entry.signal !== null || entry.exit !== 0) {
+        return at === list.length - 1 ? { at, entry } : undefined;
+      }
+    }
+    return list.length === installs.length ? null : undefined;
+  }
+
+  // installLines returns the finding of the failed install of the locked check of criterion:
+  // entry, as installEnd returns it, of the install of the step manifest that has command and
+  // minutes. The cause is the first of a timeout, a signal and an exit, as exitReason orders
+  // them. log is the name of the copy of install.log in .reports/runs/, or null for none.
+  function installLines(criterion, { command, minutes }, entry, log) {
+    const how = entry.timed_out ? `ran longer than ${minutes} minutes`
+      : entry.signal !== null ? `was stopped (signal ${entry.signal})`
+        : `exited with ${entry.exit}`;
+    return [`Read the install log of ${criterion}, fix why the dependencies did not install, ` +
+      'then verify again.', `${lib.cut(command, 100)} ${how}, so the check of ${criterion} did ` +
+      `not run.${log ? ` Its output is in .reports/runs/${log}.` : ''}`];
+  }
+
   // qoryLine returns line, a first line that qory wrote, with each control character
   // escaped and cut to at most 100 characters, so that it stays one line of the output.
   function qoryLine(line) {
@@ -456,10 +503,14 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
   // look-up of the Result file in that commit failed, and foreign the cause of a step whose
   // repository has no locked file (foreignOf of run): either check is red with no result. A call
   // again reads the same results, so no line asks for one. format is the format of the Result
-  // file, which judge reads with its reader.
+  // file, which judge reads with its reader. installs is the install of the step manifest,
+  // each { repository?, command, minutes }: a step whose install failed is red with no result
+  // and installFailed true, with the lines of installLines, and its install.log copied to
+  // installLog, which the result has, or null when it cannot. The hashes of the locked files
+  // count then too. Its install of another form is red as a result.json of another form.
   function readStep({
     dir, place, id, pass, criterion, resultFile, format, minutes, fromLock, locked, what, log,
-    committed = null, unread = null, foreign = null,
+    committed = null, unread = null, foreign = null, installs = [], installLog = null,
   }) {
     const check = lockedWords(criterion);
     const Check = `The locked check of ${criterion}`;
@@ -507,10 +558,44 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
     if (data.state === 'stopped' && typeof data.stop === 'string' && data.stop.trim()) {
       return red([qoryLine(data.stop)], { noResult: true, stopped: true, sha256 });
     }
-    if (!ranStep(data)) {
-      return red(words.noResult(place, 'has a result.json of another form'),
-        { noResult: true, sha256 });
+    const other = () => red(words.noResult(place, 'has a result.json of another form'),
+      { noResult: true, sha256 });
+    // changedOf returns the finding of each locked file whose hash in read_only differs.
+    const changedOf = () => {
+      const changed = [];
+      for (const file of locked) {
+        const entry = data.read_only.find((one) => lib.isObject(one) && one.path === file.path &&
+          (one.repository === undefined ? null : one.repository) === file.repository);
+        if (!entry) {
+          if (file.required) changed.push(words.noHash(file.brief, file.shown));
+        } else if (entry.before !== file.sha256) {
+          changed.push([`Restore ${file.brief}.`,
+            `The bytes of ${file.shown} differ from ${what}.`]);
+        } else if (entry.after !== file.sha256) {
+          changed.push(words.changedBy(file.shown, what));
+        }
+      }
+      return changed;
+    };
+    const installed = data.state === 'ran' ? installEnd(data, installs) : null;
+    if (installed === undefined) return other();
+    if (installed) {
+      if (!Array.isArray(data.read_only)) return other();
+      const output = regular(path.join(dir, 'install.log'), MAX_LOG_BYTES);
+      let copy = null;
+      try {
+        if (output && installLog) {
+          fs.writeFileSync(installLog, output);
+          copy = installLog;
+        }
+      } catch {
+        // The record then has no install log.
+      }
+      return red(installLines(criterion, installs[installed.at], installed.entry,
+        copy && path.basename(copy)), { noResult: true, sha256, changed: changedOf(),
+        installFailed: true, installLog: copy });
     }
+    if (!ranStep(data)) return other();
     const copied = regular(path.join(dir, 'log'), MAX_LOG_BYTES);
     try {
       if (copied) fs.writeFileSync(log, copied);
@@ -521,18 +606,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
       timedOut: data.timed_out, ms: Number.isFinite(data.ms) ? data.ms : 0,
       oomKilled: data.oom_killed === true };
     const kept = { result, sha256, log: copied ? log : null };
-    const changed = [];
-    for (const file of locked) {
-      const entry = data.read_only.find((one) => lib.isObject(one) && one.path === file.path &&
-        (one.repository === undefined ? null : one.repository) === file.repository);
-      if (!entry) {
-        if (file.required) changed.push(words.noHash(file.brief, file.shown));
-      } else if (entry.before !== file.sha256) {
-        changed.push([`Restore ${file.brief}.`, `The bytes of ${file.shown} differ from ${what}.`]);
-      } else if (entry.after !== file.sha256) {
-        changed.push(words.changedBy(file.shown, what));
-      }
-    }
+    const changed = changedOf();
     const { refused, present } = data.result_file;
     if (typeof refused === 'string' && refused.trim()) {
       return { ...red([qoryLine(refused)]), ...kept, changed };

@@ -60,6 +60,7 @@ const FORMS = {
     'a list of names'],
   minItems: [isCount, 'a whole number of 0 or more'],
   minLength: [isCount, 'a whole number of 0 or more'],
+  maxLength: [isCount, 'a whole number of 0 or more'],
   minimum: [Number.isInteger, 'a whole number'],
   maximum: [Number.isInteger, 'a whole number'],
   pattern: [(value) => typeof value === 'string', 'text'],
@@ -222,6 +223,10 @@ function visit(part, node, path, out, keys) {
     if (part.minLength !== undefined && count < part.minLength) {
       short = true;
       put(finding(`Write ${at} as text of at least ${plural(part.minLength, 'character')}.`,
+        `It has ${plural(count, 'character')}.`));
+    }
+    if (part.maxLength !== undefined && count > part.maxLength) {
+      put(finding(`Write ${at} as text of at most ${plural(part.maxLength, 'character')}.`,
         `It has ${plural(count, 'character')}.`));
     }
     if (part.pattern && !short && !new RegExp(part.pattern, 'u').test(node)) {

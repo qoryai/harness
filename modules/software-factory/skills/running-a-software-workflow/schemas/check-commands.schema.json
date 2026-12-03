@@ -13,14 +13,15 @@
     "additionalProperties": false,
     "properties": {
       "kind": {
-        "description": "The kind of check.",
+        "description": "The kind of check, or install: the command that installs what the checks need, which the acceptance lock writes into the step manifest.",
         "enum": [
           "targeted",
           "lint",
           "types",
           "build",
           "full",
-          "serve"
+          "serve",
+          "install"
         ]
       },
       "when": {
@@ -191,7 +192,8 @@
               "enum": [
                 "lint",
                 "types",
-                "build"
+                "build",
+                "install"
               ]
             }
           }

@@ -921,7 +921,7 @@ test('proposal: a harness report with changes in another form is refused', () =>
   for (const [changes, pattern] of [
     // The shape of each key is the check of lib/repository-settings.cjs, with its texts.
     ['a list', /^Write harness\.extensions\.software-factory in qory\.yaml as a map\. It is text\.$/],
-    [{ add_kinds: ['a picture'] }, /^Remove the key "add_kinds" from harness\.extensions\.software-factory in qory\.yaml\. The schema has no such key\. Its keys are remove_kinds, remove_sensitive_areas, add_sensitive_areas, check_commands, change_commands, command_limits_minutes\.$/],
+    [{ add_kinds: ['a picture'] }, /^Remove the key "add_kinds" from harness\.extensions\.software-factory in qory\.yaml\. The schema has no such key\. Its keys are remove_kinds, remove_sensitive_areas, add_sensitive_areas, check_commands, install_command, change_commands, command_limits_minutes\.$/],
     [{ remove_kinds: 'a comment' }, /^Write remove_kinds in qory\.yaml as a list\. It is text\.$/],
     [{ remove_kinds: null }, /^Write remove_kinds in qory\.yaml as a list\. It is null\.$/],
     [{ remove_sensitive_areas: null }, /^Write remove_sensitive_areas in qory\.yaml as a list\. It is null\.$/],
@@ -6563,8 +6563,11 @@ test('commands: the kinds of a row are the keys of check_commands in qory.yaml',
   const skill = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
   const read = (file) => JSON.parse(fs.readFileSync(path.join(skill, file), 'utf8'));
   const kinds = read('schemas/check-commands.schema.json').items.properties.kind.enum;
-  const keys = Object.keys(read('extensions.schema.json').properties.check_commands.properties);
-  assert.deepEqual([...keys].sort(), [...kinds].sort());
+  const settings = read('extensions.schema.json').properties;
+  const keys = Object.keys(settings.check_commands.properties);
+  // install is no check: its setting is install_command, a command and no module name.
+  assert.deepEqual([...keys, 'install'].sort(), [...kinds].sort());
+  assert.equal(settings.install_command.maxLength, 1000);
 });
 
 test('cut keeps a combining mark with its character', () => {
@@ -6823,9 +6826,9 @@ test('commands: a kind that the schema gains takes no placeholder and no tests',
   // A copy of the schema in memory, with one more kind.
   const loaded = LIBRARY.schema.load(path.join(MODULES,
     'software-factory/skills/running-a-software-workflow/schemas'), 'check-commands');
-  loaded.schema.items.properties.kind.enum.push('install');
+  loaded.schema.items.properties.kind.enum.push('scan');
   const errors = (fields) => LIBRARY.schema.errors(loaded,
-    [{ kind: 'install', when: ['x'], command: 'tool', ...fields }], 'the file');
+    [{ kind: 'scan', when: ['x'], command: 'tool', ...fields }], 'the file');
   assert.deepEqual(errors({}), []);
   assert.deepEqual(errors({ command: 'tool {path}' }), ['Write /0/command of the file so ' +
     'that it matches its pattern.\nOnly a targeted command has {path} or {folder}. It is ' +
@@ -6834,6 +6837,110 @@ test('commands: a kind that the schema gains takes no placeholder and no tests',
   assert.match(tests, /^Write \/0\/tests of the file in another form\./);
   assert.deepEqual(more, []);
 });
+
+// INSTALL_ROWS are the install rows of two package managers, with the pnpm row of the pnpm
+// module first.
+const INSTALL_ROWS = {
+  pnpm: [{ kind: 'install', when: ['pnpm-lock.yaml'],
+    command: 'pnpm install --frozen-lockfile --store-dir /tmp/pnpm-store' }],
+  bun: [{ kind: 'install', when: ['bun.lock'], command: 'bun install --frozen-lockfile' },
+    { kind: 'install', when: ['package.json'], command: 'bun install' }],
+};
+
+// installLib returns the library of lib/check-commands.cjs.
+const installLib = () => {
+  const { LIBRARY } = require('../modules/core/skills/running-a-workflow/lib/registry.cjs');
+  return require(path.join(MODULES,
+    'software-factory/skills/running-a-software-workflow/lib/check-commands.cjs'))(LIBRARY);
+};
+
+test('commands: an install row has no result, address, tests or placeholder', () => {
+  // Catches: an install kind that takes the members of a check, which no step reads.
+  const { LIBRARY } = require('../modules/core/skills/running-a-workflow/lib/registry.cjs');
+  const loaded = LIBRARY.schema.load(path.join(MODULES,
+    'software-factory/skills/running-a-software-workflow/schemas'), 'check-commands');
+  const errors = (fields) => LIBRARY.schema.errors(loaded, [{ ...INSTALL_ROWS.pnpm[0],
+    ...fields }], 'the file');
+  assert.deepEqual(errors({}), []);
+  for (const fields of [{ result: { file: 'out.xml', format: 'junit' } },
+    { address: 'http://localhost:3000' }, { tests: ['**/*.test.ts'] },
+    { command: 'pnpm install {path}' }]) {
+    assert.equal(errors(fields).length, 1, JSON.stringify(fields));
+  }
+});
+
+test('commands: the setting install_command wins over an install row, and two rows stop', () => {
+  const lib = installLib();
+  const modules = [{ name: 'bun', rows: INSTALL_ROWS.bun }, { name: 'pnpm',
+    rows: INSTALL_ROWS.pnpm }, { name: 'vitest', rows: COMMAND_ROWS.vitest }];
+  const pnpm = INSTALL_ROWS.pnpm[0].command;
+  // One module whose row applies; the first row of a module that applies counts.
+  assert.equal(lib.installOf({ modules, files: ['pnpm-lock.yaml'] }), pnpm);
+  assert.equal(lib.installOf({ modules, files: ['bun.lock', 'package.json'] }),
+    'bun install --frozen-lockfile');
+  // No row that applies: no command.
+  assert.equal(lib.installOf({ modules, files: ['yarn.lock'] }), null);
+  // The setting wins over a row, and counts alone too.
+  assert.equal(lib.installOf({ modules, files: ['pnpm-lock.yaml'], setting: 'npm ci' }),
+    'npm ci');
+  assert.equal(lib.installOf({ modules: [], files: [], setting: 'npm ci' }), 'npm ci');
+  // Two modules with a row that applies: the setting joins them, in the run's repository.
+  const both = ['pnpm-lock.yaml', 'package.json'];
+  assert.equal(lib.installOf({ modules, files: both, setting: 'pnpm install && bun install' }),
+    'pnpm install && bun install');
+  const stop = (repository) => {
+    try {
+      lib.installOf({ modules, files: both, repository });
+    } catch (error) {
+      return [error.message, ...error.more];
+    }
+    return null;
+  };
+  assert.deepEqual(stop(), ['Set harness.extensions.software-factory.install_command in ' +
+    'qory.yaml to the install command.', 'Two modules offer install commands: bun and pnpm.']);
+  assert.ok(stop()[0].length <= 100);
+  // A further repository takes no setting, so only a member can change its modules.
+  assert.deepEqual(stop('example/shared-ui'), ['Report to a member: two modules offer install ' +
+    'commands for example/shared-ui.', 'bun and pnpm offer one each, and the setting in ' +
+    'qory.yaml applies to the run\'s repository only.']);
+  assert.ok(stop('example/'.repeat(30))[0].length <= 100);
+});
+
+test('commands: install_command is one line of 1 to 1000 characters, and no pick of a check',
+  () => {
+    const lib = installLib();
+    assert.equal(lib.installSetting({ install_command: 'npm ci' }), 'npm ci');
+    assert.equal(lib.installSetting({}), undefined);
+    const findings = (value) => {
+      try {
+        lib.installSetting({ install_command: value });
+      } catch (error) {
+        return [error.message, ...error.more];
+      }
+      return [];
+    };
+    assert.deepEqual(findings('npm ci\nrm -rf /'), ['Write install_command in qory.yaml on ' +
+      'one line.\nIt has a line break, tab, control or invisible character: ' +
+      '"npm ci\\nrm -rf /".']);
+    assert.deepEqual(findings('x'.repeat(1001)), ['Write install_command in qory.yaml as text ' +
+      'of at most 1000 characters.\nIt has 1001 characters.']);
+    assert.deepEqual(findings('x'.repeat(1000)), []);
+    assert.deepEqual(findings(''), ['Write install_command in qory.yaml as text of at least 1 ' +
+      'character.\nIt has 0 characters.']);
+    // The verb commands prints no install line, and the setting is no pick of a check.
+    const plugin = commandModules({ pnpm: INSTALL_ROWS.pnpm, bun: INSTALL_ROWS.bun,
+      vitest: COMMAND_ROWS.vitest });
+    const checkout = commandCheckout(['pnpm-lock.yaml', 'package.json']);
+    const before = commands(plugin, checkout);
+    assert.equal(before.status, 0, before.out);
+    assert.deepEqual(before.lines.map((line) => line.split(' | ')[0]), ['targeted', 'full']);
+    fs.mkdirSync(path.join(checkout, '.qory'));
+    fs.writeFileSync(path.join(checkout, '.qory/harness-report.json'), JSON.stringify({
+      extensions: { 'software-factory': { install_command: 'pnpm install' } } }));
+    const after = commands(plugin, checkout);
+    assert.equal(after.status, 0, after.out);
+    assert.deepEqual(after.lines, before.lines);
+  });
 
 // buildRow returns a fast-track proposal fixture whose ## Commands has the lint and full rows
 // of LINT and FULL, and a build row with command and source.
@@ -8566,29 +8673,35 @@ test('plugin: a module file or qory-harness-home off the walked path changes not
   }
 });
 
-// qory refuses a module that ships files/codex/qory-harness-home, but not the same file for
-// another runtime. For Claude Code, Gemini CLI and OpenCode, the file of
-// files/<runtime>/qory-harness-home is a link in <home>/<runtime>, beside skills/: a check that
-// starts there finds no home. .claude and .gemini of the checkout link it too, but the walk
-// from there starts from the real path of the skills and reads no such file, and
-// <home>/claude/plugin has none.
-test('plugin: a qory-harness-home that a module ships for another runtime stops its checks', () => {
-  const { execFileSync } = require('node:child_process');
+// The compose of qory stops with exit status 2 on a module that ships
+// files/<runtime>/qory-harness-home, and the home keeps no such file. The checks are a second
+// guard: the test then puts a link to the module's file in <home>/<runtime>, beside skills/,
+// where a qory before 268fd471 linked it for Claude Code, Gemini CLI and OpenCode, and a check
+// that starts there finds no home. The walk from .claude or .gemini of the checkout starts from
+// the real path of the skills and reads no such file, and <home>/claude/plugin has none.
+test('plugin: a qory-harness-home that a module ships stops the compose and the checks', () => {
+  const { spawnSync } = require('node:child_process');
   const decoy = harnessHome();
   for (const [runtime, places] of [['claude', ['.claude', '.qory/harness/claude/plugin']],
     ['gemini', ['.gemini']], ['opencode', []]]) {
     const { root, source, checkout, home } = composedHome({ runtime });
     const folder = path.join(home, runtime);
+    const pointer = path.join(folder, 'qory-harness-home');
     assert.ok(fs.lstatSync(path.join(folder, 'skills', 'running-a-workflow')).isDirectory(),
       runtime);
     assert.equal(homeFrom(path.join(folder, CHECKS)), home, runtime);
     const files = path.join(source, 'modules', 'core', 'files', runtime);
     fs.mkdirSync(files, { recursive: true });
     fs.writeFileSync(path.join(files, 'qory-harness-home'), `${decoy}\n`);
-    execFileSync(process.env.QORY, ['harness', 'compose', '--runtime', runtime],
+    const run = spawnSync(process.env.QORY, ['harness', 'compose', '--runtime', runtime],
       { cwd: checkout, env: { ...process.env, HOME: root, XDG_CONFIG_HOME: root },
-        stdio: 'pipe' });
-    assert.ok(fs.lstatSync(path.join(folder, 'qory-harness-home')).isSymbolicLink(), runtime);
+        encoding: 'utf8' });
+    assert.equal(run.status, 2, `${runtime}: ${run.stdout}${run.stderr}`);
+    assert.equal(run.stderr.split('\n')[0],
+      `✗ Remove \`files/${runtime}/qory-harness-home\` from module core.`, runtime);
+    assert.equal(fs.lstatSync(pointer, { throwIfNoEntry: false }), undefined, runtime);
+    assert.equal(homeFrom(path.join(folder, CHECKS)), home, runtime);
+    fs.symlinkSync(path.join(files, 'qory-harness-home'), pointer);
     assert.equal(homeFrom(path.join(folder, CHECKS)), null, runtime);
     for (const place of places) {
       assert.equal(homeFrom(path.join(checkout, place, CHECKS)), home, `${runtime}: ${place}`);
@@ -13112,7 +13225,7 @@ test('check and end: every finding of the extensions is reported, each with its 
     'Write name of area 1 of add_sensitive_areas in qory.yaml as text of at least 1 character.',
     '  It has 0 characters.',
     'Remove the key "other" from harness.extensions.software-factory in qory.yaml.',
-    '  The schema has no such key. Its keys are remove_kinds, remove_sensitive_areas, add_sensitive_areas, check_commands, change_commands, command_limits_minutes.']);
+    '  The schema has no such key. Its keys are remove_kinds, remove_sensitive_areas, add_sensitive_areas, check_commands, install_command, change_commands, command_limits_minutes.']);
   // The end check counts each of them as a finding of the proposal draft.
   const root = fastWith('docs/opening-hours.md');
   started(root, {});

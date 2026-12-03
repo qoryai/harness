@@ -192,8 +192,14 @@ is in Build. In Verify, qory runs the locked checks that bind, and their second 
 copy, in step containers before the session, and writes the results to the folder in
 `qory.step_results` of the input file. There `run locked` and `run locked --second-run` run
 no check: they judge those results, and the hashes of the locked files before and after each
-check come from qory. The change wrote the checkout: a file there can make the call red or
-its record unclean, and no file there makes a check green. A check that ran past the minutes
+check come from qory. Before each check, qory runs the install command of each repository
+that the step manifest of the lock lists, such as
+`pnpm install --frozen-lockfile --store-dir /tmp/pnpm-store`. When an install fails, the
+check does not run, and it is red with no result: the line starts with "Read the install log
+of ac-1" and gives the cause, an exit, a signal or a timeout, and the copy of the install log
+in `.reports/runs/`. Read that log for why the dependencies did not install. The change
+wrote the checkout: a file there can make the call red or its record unclean, and no file
+there makes a check green. A check that ran past the minutes
 that the lock gives its step gets "Make the code that the locked check of ac-1 runs faster,
 or report to a member." In Verify, both calls read no build plan: the Result file of each
 check is the one of its step in the step manifest of the lock. They read the lock version

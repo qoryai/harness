@@ -205,7 +205,7 @@ A module may offer commands for the kinds of checks of a build plan, in
 `check-commands.json` at the top of the module. `schemas/check-commands.schema.json` of
 `running-a-software-workflow` defines the form: a list of rows, each with these members.
 
-- `kind`: `targeted`, `lint`, `types`, `build`, `full` or `serve`.
+- `kind`: `targeted`, `lint`, `types`, `build`, `full`, `serve` or `install`.
 - `when`: a list of globs. The row applies when each glob matches a file that
   `git ls-files` lists, matched as `lib/globs.cjs` of `running-a-workflow` matches.
 - `command`: one line with no `|` and no backtick, so that it fits in a table cell. A
@@ -227,6 +227,36 @@ A module may offer commands for the kinds of checks of a build plan, in
   format of the enum. A new format is a new reader in that file, a change to the harness: a
   module adds no reader.
 - `address`: only `serve` has it, and needs it. It is the http or https address of the app.
+
+An `install` row has the command that installs what the checks need, such as the
+dependencies of a package manager. It has no `tests`, `result`, `address` or placeholder.
+No build plan has the kind, so the verb `commands` prints no `install` line. The
+acceptance lock writes the command into the step manifest, and qory runs it in the
+repository's folder before each locked check. The module `pnpm` ships one row:
+
+```json
+[{"kind": "install", "when": ["pnpm-lock.yaml"],
+  "command": "pnpm install --frozen-lockfile --store-dir /tmp/pnpm-store"}]
+```
+
+A step gets no variable of a module, so the row names in its command the store folder
+that `env:` of `modules/pnpm/qory-module.yaml` sets for the set-up and the session.
+
+The lock takes one install command per repository with a locked file. For the run's
+repository, `harness.extensions.software-factory.install_command` in `qory.yaml` counts
+first: one line of 1 to 1000 characters, such as `npm ci`. Else the install row of a module
+counts, the first of the module that applies to the files of the lock's commit. A further
+repository takes only a row, for the files of its base; the setting applies to the run's
+repository only. With no setting and no row, the repository has no install command. Two
+modules with a row that applies stop the lock: in the run's repository with
+`Set harness.extensions.software-factory.install_command in qory.yaml to the install
+command.`, so that the setting joins their commands, such as
+`pnpm install --frozen-lockfile && pip install -r requirements.txt`; in a further
+repository with "Report to a member: two modules offer install commands for
+example/shared-ui.". The install command of a repository counts at the lock's commit: when
+the harness pin of a run moves and the rows change, or the setting in `qory.yaml` changes,
+`lock --verify` in Verify finds a step manifest that differs from the lock, and the checks
+must be locked again.
 
 ```json
 [{"kind": "targeted", "when": ["pnpm-lock.yaml"],
@@ -513,14 +543,16 @@ folder in that file:
   that needs the home stops. The walk does not run in its place.
 
 So a `modules/core/qory-module.yaml` that a session writes at the root of the Codex home
-does not change the home. qory stops a compose with a module that ships
-`files/codex/qory-harness-home`, but not one that ships the file for another runtime:
+does not change the home. qory stops a compose with exit status 2 when a module ships
+`qory-harness-home` under `files/<runtime>/`, for every runtime. The checks are a second
+guard:
 
-- For Claude Code, Gemini CLI and OpenCode, whose folder in the home has `skills/`, the
-  file of `files/<runtime>/qory-harness-home` is a link in `<home>/<runtime>`. A check that
-  starts from `<home>/<runtime>` finds no home and stops. The walk from `.claude` or
-  `.gemini` of the checkout starts from the real path of the skills, reads no such file
-  and finds the home, and `<home>/claude/plugin` has no such file.
+- For Claude Code, Gemini CLI and OpenCode, whose folder in the home has `skills/`, qory
+  before commit `268fd471` composes such a module and links the file of
+  `files/<runtime>/qory-harness-home` in `<home>/<runtime>`. A check that starts from
+  `<home>/<runtime>` then finds no home and stops. The walk from `.claude` or `.gemini` of
+  the checkout starts from the real path of the skills, reads no such file and finds the
+  home, and `<home>/claude/plugin` has no such file.
 - A module that ships `qory-harness-home` at the top of its folder changes nothing while
   qory links the module. In a copy of the module, the file stops the checks that start
   there, unless it has the path of the home. In a copy of core, the tool guard then finds
@@ -1916,7 +1948,8 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   `acceptance-lock` also sets `step_manifest`, the steps that qory runs in step containers
   before the session of Verify, in the form of qory's contract
   `contracts/harness/v1/step-manifest.schema.json`, of which
-  `schemas/step-manifest.schema.json` is a copy. Each check is one step, in the order of
+  `schemas/step-manifest.schema.json` is a copy, byte for byte, which `scripts/check.sh`
+  compares. Each check is one step, in the order of
   `checks`, with the id `<criterion>-<n>`, `n` counting the checks of the criterion from 1,
   such as `ac-4-2`, its `repository`, its `command`, `result_file`, the Result file of the
   targeted row of its path, relative to the folder of its repository, where qory runs the
@@ -1925,7 +1958,14 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   for the run's repository and the start commit of each further repository, `folders`, the
   folder of each locked file, `.` for the top folder, `keep`, each file of a Files cell of
   the plan in one of those folders that is not locked, and `steps`, every step id, which
-  qory runs a second time in the put-back copy. A row of a check with no Result file
+  qory runs a second time in the put-back copy. `install` has the install command of each
+  repository of `put_back.base`, in that order, as "Default check commands" says, each with
+  `repository` for a further repository, `command`, and `minutes`, the limit of
+  `full_suite` of the run's settings; a manifest with no install command has no `install`.
+  `git ls-tree` lists the files of the lock's commit, or of the base of a further
+  repository, for the `when` of the install rows; a list that fails exits 3 with "Report
+  to a member: git ls-tree of the run's repository at a1b2c3d4e5f6 failed." and git's first
+  line. A row of a check with no Result file
   exits 3 with "Set the Result file of targeted in the build plan to a path in the
   checkout, then push it.", a check of a further repository outside a run with "Lock the
   checks of example-org/web in a run.", and a manifest that breaks a rule of the contract,
@@ -1936,24 +1976,30 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   SHA-256 differs from `index.json` exits 3 with "Report to a member: the bytes of
   build-plan version 2 differ from index.json.". `lock --verify` computes the manifest
   again from the lock and the plan version that it records, with the minutes and the
-  further bases of the stored manifest, and exits 1 with "Lock the checks again: the step
-  manifest differs from the lock." on a difference, "Lock the checks again: the lock has no
+  further bases of the stored manifest, and the install of the settings of the run's
+  `inputs.json`, or of the harness report outside a run, with their `full_suite` limit, and
+  exits 1 with "Lock the checks again: the step manifest differs from the lock." on a
+  difference, such as an edited install command or other install minutes, "Lock the checks again: the lock has no
   step manifest." without one, "Lock the checks again: the lock records no build plan."
   without `build_plan`, "Lock the checks again: the step manifest has no put_back.", "Lock
   the checks again: the step manifest has a repository with no locked file.", also for a
   step whose `repository` has no locked file, and "Lock the checks again: the step manifest
   has a path with //.", which `lock` gives too, as the lock lists each path in one spelling,
   and "Restore the history of example-org/web on its HEAD, then verify again." when a
-  further base is no ancestor of the HEAD of that repository. A plan version that
-  `index.json` lists with another SHA-256 than the lock records gives "Lock the checks
-  again: index.json lists another SHA-256 of build-plan version 1.", and a plan file with
-  other bytes than the lock records "Report to a member: the bytes of build-plan version 1
-  differ from the lock.". Without the plan, as in Verify, whose `index.json` may list no
-  build plan and where a version that it does not list is no finding, the manifest counts as
-  written with the Result file of each step as it stands, one per targeted row, when each
-  file of `keep` is no locked file
-  and lies in a folder of `put_back.folders`, with "Lock the checks again: put_back.keep of
-  the step manifest has a locked file." or "... has a file of no check folder." otherwise.
+  further base is no ancestor of the HEAD of that repository, also ahead of the install when `git
+  ls-tree` cannot list the files of that base. The check of a lock that only changes its commands
+  computes `install` too, and gives the fix when it cannot, such as "Write install_command in
+  qory.yaml on one line.". A relock passes the push check and `end --offline`, which list no files
+  of a commit, only when each `install` entry has an install row of a composed module or the
+  `install_command` setting as its command, and at most the `full_suite` limit as its minutes. A
+  plan version that `index.json` lists with another SHA-256 than the lock records gives "Lock the
+  checks again: index.json lists another SHA-256 of build-plan version 1.", and a plan file with
+  other bytes than the lock records "Report to a member: the bytes of build-plan version 1 differ
+  from the lock.". Without the plan, as in Verify, whose `index.json` may list no build plan and
+  where a version that it does not list is no finding, the manifest counts as written with the
+  Result file of each step as it stands, one per targeted row, when each file of `keep` is no locked
+  file and lies in a folder of `put_back.folders`, with "Lock the checks again: put_back.keep of the
+  step manifest has a locked file." or "... has a file of no check folder." otherwise.
   In a walled run, qory runs the push check of the type
   before Qory Apiary stores the lock, and a lock that fails the check is not stored. A file
   that is missing or cannot be read, a path that leads outside the working folder, passes a
@@ -6149,16 +6195,28 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   with "Report to a member: the result of the locked check of ac-1 is of another step.",
   one whose `pass` is not the folder `first` or `second` that it is in with "Report to a
   member: the result of the locked check of ac-1 is of another run of the step.", and a
-  missing Result file with
-  "out/junit.xml is the Result file of the step, so no test counts." as its cause. The call
-  copies the `log` of each step beside its record. Each check of the record has `step`, its
-  step id, `result_sha256`, the SHA-256 of the `result.json` that it judged, null with
-  none, `no_result: true` for a check with no result, `stopped: true` for a step that qory
-  stopped and `oom_killed: true` for a step that ran out of memory. The record has
-  `limit_minutes`, the most minutes of a step in the step manifest, with `limit_source`
-  `step_manifest`. The change wrote the checkout: a locked file there that differs from the
-  lock makes the call red, and an uncommitted change makes its record unclean, and no file
-  there makes a check green.
+  missing Result file with "out/junit.xml is the Result file of the step, so no test counts." as its
+  cause. Before each step, qory ran the `install` of the step manifest, and `install` of
+  `result.json` lists each install that ran, in the order of the manifest, each `{repository?, exit,
+  signal, timed_out, ms}`. An install failed when it timed out, ended on a signal or exited other
+  than 0; qory then ran no command, and the failed install is the last of the list. Such a check is
+  red with no result, with "Read the install log of ac-1, fix why the dependencies did not install,
+  then verify again." and the cause, the first of a timeout, a signal and an exit: "pnpm install
+  --frozen-lockfile ran longer than 20 minutes, so the check of ac-1 did not run.", "... was stopped
+  (signal 9), ..." or "... exited with 1, ...", with "Its output is in .reports/runs/<log>." when
+  the step folder has `install.log`, which the call copies beside its record. The hashes of the
+  locked files count there too. A list with an entry of another form or repository than the
+  manifest's, more entries than the manifest, a failed entry before the last, fewer entries with
+  none failed, or no `install` while the manifest has one, is a `result.json` of another form. A
+  step that qory stopped is read by its `stop` line. The call copies the `log` of each step beside
+  its record. Each check of the record has `step`, its step id, `result_sha256`, the SHA-256 of the
+  `result.json` that it judged, null with none, `no_result: true` for a check with no result,
+  `stopped: true` for a step that qory stopped, `oom_killed: true` for a step that ran out of
+  memory, and `install_failed: true` for a step whose install failed, with `install_log`, the name
+  of the copy of its `install.log`. The record has `limit_minutes`, the most minutes of a step in
+  the step manifest, with `limit_source` `step_manifest`. The change wrote the checkout: a locked
+  file there that differs from the lock makes the call red, and an uncommitted change makes its
+  record unclean, and no file there makes a check green.
 - `run locked --second-run [--inputs <path>] [--artifacts <folder>]`: the second run of
   Verify, in a Bash call after `run locked`. Every locked check runs again in a copy of the
   checkout, in Verify before the session in a step container of qory, and the call
@@ -7033,7 +7091,11 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     red, with the exit status and the counts. It is not verified when the newest record does
     not count, when the record has no check of it, and when its check did not run because
     the call ran out of time or has no result in the step results (`no_result`), with "The
-    locked check `<path>` did not run, so it shows nothing.". In a run with step results, a
+    locked check `<path>` did not run, so it shows nothing.", and "The dependencies did not
+    install, so the check of ac-4 did not run: read its install log." for a check whose
+    install failed (`install_failed`); the second run gives "The dependencies did not
+    install, so the second run of ac-4 did not run: read its install log.". In a run with
+    step results, a
     record counts only when the `result.json` of each of its checks in `qory.step_results`
     has the SHA-256 `result_sha256` of the check, so a record that the session wrote before
     qory wrote the results, or with other results, counts for nothing: "The record of run
@@ -7900,9 +7962,9 @@ says.
 | `typescript` | `typescript-code` | `check-commands.json`: `types`, `lint` |
 | `react` | `react-components` | none |
 | `nextjs` | `nextjs-code`, `nextjs-build-plan`, `nextjs-exploring` | the reviewer `nextjs-reviewer` and its skill `checking-nextjs`; `check-commands.json`: `build`, `serve`; `surface-rules.json` |
-| `pnpm` | `pnpm-packages` | `change-commands.json`: `add`, `update` |
+| `pnpm` | `pnpm-packages` | `change-commands.json`: `add`, `update`; `check-commands.json`: `install` |
 | `vitest` | `vitest-tests` | `check-commands.json`: `targeted`, `full` |
-| `playwright` | `playwright-tests` | none |
+| `playwright` | `playwright-tests` | `check-commands.json`: `targeted` |
 | `drizzle` | `drizzle-migrations` | `change-commands.json`: `generate` |
 | `postgresql` | `postgresql-changes` | none |
 | `redis` | `redis-client` | none |
@@ -7955,14 +8017,15 @@ path, and a render that differs between the server and the browser. Its paths ar
 members of `agents/reviewers`. The `settings/claude/settings.json` of `nextjs` allows
 `Skill(harness:checking-nextjs)` and `Agent(harness:nextjs-reviewer)`.
 
-The check commands of the three modules have one set of rows per package manager: pnpm,
+The check commands of the four modules have one set of rows per package manager: pnpm,
 with `when: ["pnpm-lock.yaml"]` and the prefix
 `pnpm --config.verify-deps-before-run=false exec`; npm, with `when: ["package-lock.json"]`
 and `npx`; and Yarn, with `when: ["yarn.lock"]` and `yarn`. The option keeps `pnpm exec`
 from installing packages before the tool runs: pnpm 11 does that by default when
 `node_modules` does not match `pnpm-lock.yaml`, and pnpm 10 when the repository sets
 `verifyDepsBeforeRun`. It stands before `exec`, because pnpm passes each word after `exec`
-to the tool. The table shows the pnpm rows, with `<pnpm>` for that prefix:
+to the tool. The `playwright` rows set two variables before the prefix, such as
+`PLAYWRIGHT_JUNIT_OUTPUT_FILE=<file> <pnpm> playwright test`. The table shows the pnpm rows, with `<pnpm>` for that prefix:
 
 | Module | Kind | Command |
 |---|---|---|
@@ -7971,18 +8034,59 @@ to the tool. The table shows the pnpm rows, with `<pnpm>` for that prefix:
 | `nextjs` | `build` | `<pnpm> next build` |
 | `nextjs` | `serve` | `<pnpm> next dev`, with the address `http://localhost:3000` |
 | `vitest` | `targeted`, `full` | `<pnpm> vitest run --reporter=default --reporter=junit --outputFile.junit=node_modules/.cache/qory/junit.xml` |
+| `playwright` | `targeted` | `PLAYWRIGHT_JUNIT_OUTPUT_FILE=node_modules/.cache/qory/playwright-junit.xml PLAYWRIGHT_JUNIT_OUTPUT_NAME=node_modules/.cache/qory/playwright-junit.xml <pnpm> playwright test --reporter=list,junit --output=node_modules/.cache/qory/playwright {path}` |
 
 In each file, the rows of one kind come in the order pnpm, npm, Yarn, and only the first row
 whose `when` applies counts. So a checkout that tracks two lockfiles, such as
 `pnpm-lock.yaml` and `package-lock.json`, gets the pnpm rows, and one with
 `package-lock.json` and `yarn.lock` gets the npm rows. A checkout with no lockfile at the
-top gets no row of these modules.
+top gets no row of these modules. The rows run at the top of the checkout, so Playwright and
+Vitest read no config in a subfolder, such as `apps/web/playwright.config.ts`.
 
 The rows of `vitest` have the result file `node_modules/.cache/qory/junit.xml` in the format
 `junit`, because `vitest run` writes no JUnit file unless the command asks for one. A
 `targeted` row has no placeholder, so the runs add the paths of the test files at the end of
 the command. Its `tests` are `**/*.test.ts` and `**/*.test.tsx`: a `*.spec.ts` file, which
 the `playwright-tests` note covers, matches no `targeted` row of `vitest`.
+
+The `targeted` rows of `playwright` run `playwright test` with the paths in place of
+`{path}`. Their `tests` are `**/*.spec.ts`, `**/*.spec.js` and `**/*.spec.mjs`, so no file
+matches the `tests` of both `vitest` and `playwright`. A build plan has a `targeted` row per
+test tool, so a repository with both modules gets both rows, and `qory.yaml` needs no pick.
+The command sets the reporters and the result file, so the project needs no change to
+`playwright.config.*`:
+
+- `--reporter=list,junit` replaces the reporters of the config for this run: `list` prints
+  each test to the output, and `junit` writes JUnit XML.
+- `PLAYWRIGHT_JUNIT_OUTPUT_FILE` and `PLAYWRIGHT_JUNIT_OUTPUT_NAME` both set the result
+  file, `node_modules/.cache/qory/playwright-junit.xml`, relative to the folder that the
+  command runs in, the top of the checkout. Playwright 1.44.0 and later read
+  `PLAYWRIGHT_JUNIT_OUTPUT_FILE`, and earlier versions `PLAYWRIGHT_JUNIT_OUTPUT_NAME`, as
+  the source of versions 1.30.0 to 1.64.0 shows. Without either, the `junit` reporter
+  prints the XML to the output and writes no file.
+- `--output=node_modules/.cache/qory/playwright` puts the traces and screenshots of failed
+  tests there, in place of `test-results/` beside the config, so a run adds no untracked
+  `test-results/` folder to the checkout.
+
+The rows of `playwright` have these limits:
+
+- Playwright has no `full` row: `full` runs Vitest only, and a second module that offered
+  `full` would need a pick in `qory.yaml` in each repository with both.
+- A repository whose Vitest tests are named `*.spec.ts` gets them run by the `playwright`
+  row, and one whose Playwright tests are named `*.test.ts` gets them run by the `vitest`
+  row. Rename such files to fit the `tests` of their tool.
+- Playwright reads each path after `playwright test` as a regular expression that it
+  searches in the full path of each test file, case-insensitive, so `e2e/orders.spec.ts`
+  also runs `web/e2e/orders.spec.ts` when the config finds both. A path with a character
+  that a regular expression reads in another way, such as `+`, matches no file:
+  `e2e/a+b.spec.ts` finds no test, and the run is red.
+- A test that `test.skip` or `test.fixme` skips makes the `targeted` run red, as any skipped
+  test does.
+- The JUnit XML of Playwright has no `file` attribute on a testcase. The `classname` is the
+  path of the test file relative to the `testDir` of the config, such as
+  `orders/list.spec.ts` for `e2e/orders/list.spec.ts` with `testDir: './e2e'`. So a failed
+  test of a `targeted` run does not run once more alone, as `run targeted` does for a tool
+  that writes the attribute.
 
 `pnpm` offers two change commands and `drizzle` one, as "Change commands" describes, for a
 checkout that tracks `pnpm-lock.yaml`:
@@ -8046,7 +8150,9 @@ to `components/AddressField.tsx` alone is unknown.
 
 `scripts/check.sh` checks each `check-commands.json` of a module against its schema, and
 runs `scripts/technology-modules.test.js`. The test checks the manifests and the exports,
-the data files against their schemas, `change-commands.json` included, the example report of
+the data files against their schemas, `change-commands.json` included, that no test file of
+a usual layout, such as `e2e/orders.spec.ts` or `src/lib/total.test.ts`, matches the `tests`
+of both `vitest` and `playwright`, the example report of
 `nextjs-reviewer` against qory's review report schema, and a compose of the nine modules
 with the `software` stack: 7 members of `agents/reviewers`, 11 rows of `role-notes.json`,
 the two store variables of `pnpm` as defaults of the Claude Code launch, the role notes

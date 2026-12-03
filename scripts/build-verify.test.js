@@ -811,7 +811,12 @@ test('the lock schema requires the step manifest, with the definitions of the ag
   for (const change of [() => {}, (one) => { one.put_back.folders[0].path = '.'; },
     (one) => { one.put_back.folders[0].path = './tests'; },
     (one) => { one.steps[0].result_file = 'reports/a\u0001.xml'; },
-    (one) => { one.steps[0].id = 'AC-4'; }]) {
+    (one) => { one.steps[0].id = 'AC-4'; },
+    (one) => { one.install = [{ command: 'npm ci', minutes: 60 }]; },
+    (one) => {
+      one.install = [{ repository: 'example/shared-ui', command: 'npm ci', minutes: 0 }];
+    },
+    (one) => { one.install = [{ command: 'npm ci', minutes: 5, result_file: 'a.xml' }]; }]) {
     const sample = clone(doc);
     change(sample);
     assert.equal(core.errors(alone, sample, 'x.json').length === 0,
@@ -2554,6 +2559,44 @@ test('build-plan: a targeted row per test tool, and no tracked file of two rows'
   fails(push(fixture(), 'build-plan', planFile(PLAN.replace('| serve |',
     '| types | none | none | none | none | No types. |\n| serve |'))),
   /^Give the kind types one row in ## Commands of build-plan.md\.$/);
+});
+
+// The commands verb prints a targeted line for each module whose test files a checkout has
+// apart. The planner copies each line into ## Commands with module: <name> as Source.
+test('build-plan: the targeted lines of the vitest and playwright modules pass the check', () => {
+  // A harness home with the modules vitest and playwright of this tree, as qory links them.
+  const home = path.join(tmp, `module-home-${++folders}`);
+  fs.mkdirSync(path.join(home, 'modules'), { recursive: true });
+  for (const name of ['core', 'software-factory', 'vitest', 'playwright']) {
+    fs.symlinkSync(path.join(MODULES, name), path.join(home, 'modules', name));
+  }
+  const plugin = path.join(home, 'modules', 'core');
+  const asRow = (line) => {
+    const [kind, command, tests, result, format, source] = line.split(' | ');
+    return `| ${kind} | \`${command}\` | ${tests} | \`${result}\` | ${format} | ${source} |`;
+  };
+  const targeted = (cwd, name) => {
+    const verb = call({ cwd, artifacts: [], plugin }, ['commands']);
+    const line = verb.lines.find((one) => one.startsWith('targeted |') &&
+      one.endsWith(`| module: ${name}`));
+    assert.ok(line, `${name}: ${verb.out}`);
+    return asRow(line);
+  };
+  const checked = (cwd, md) => {
+    const root = fixture();
+    write(root, 'build-plan.md', md);
+    return call({ cwd, artifacts: [root], plugin }, ['check', 'build-plan',
+      path.join(root, 'build-plan.md')]);
+  };
+  // Vitest and Playwright in one checkout: one row each.
+  const both = checkoutOf(['pnpm-lock.yaml', 'tests/corrected-reply.test.ts',
+    'e2e/orders.spec.ts']);
+  passes(checked(both, targetedRows(targeted(both, 'vitest'), targeted(both, 'playwright'))),
+    'build-plan');
+  // Playwright alone: its row with {path}, and the check of d-2 a spec.
+  const alone = checkoutOf(['pnpm-lock.yaml', 'e2e/corrected-reply.spec.ts']);
+  passes(checked(alone, targetedRows(targeted(alone, 'playwright')).replace(
+    '`tests/corrected-reply.test.ts`', '`e2e/corrected-reply.spec.ts`')), 'build-plan');
 });
 
 test('build-plan: the Test files of a row are globs in backticks, or none', () => {

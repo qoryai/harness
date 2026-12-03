@@ -4,7 +4,9 @@
 // the check of ## Commands of a build plan and a proposal reads them for a Source of the form
 // "module: <name>". A repository picks one module for a kind under
 // harness.extensions.software-factory.check_commands of its qory.yaml. The kind targeted takes
-// a row of each module, one per test tool, while no tracked file matches the tests of two.
+// a row of each module, one per test tool, while no tracked file matches the tests of two. A
+// row of the kind install is no check: installOf picks it for the step manifest of the
+// acceptance lock, and the setting install_command counts in its place.
 'use strict';
 
 const fs = require('node:fs');
@@ -19,6 +21,10 @@ const FILE = 'check-commands.json';
 // schemas/change-commands.schema.json, which lib/change-commands.cjs reads with moduleRows.
 const CHANGE_FILE = 'change-commands.json';
 const KEY = 'check_commands';
+// The kind of the rows that install what the checks need, and the setting of the run's
+// repository that counts in their place: a command, not a module name.
+const INSTALL = 'install';
+const INSTALL_KEY = 'install_command';
 // The most bytes of one check-commands.json: a module has a few rows.
 const MAX_BYTES = 256 * 1024;
 // The most characters of the first line of a finding: the fix.
@@ -46,8 +52,10 @@ module.exports = (lib) => {
     if (!loaded.has(base)) loaded.set(base, schema.load(SCHEMAS, base.replace(/\.json$/, '')));
     return loaded.get(base);
   };
-  // kinds returns the kinds of a row, in the order of the schema, which the verb prints.
-  const kinds = () => rowSchema().schema.items.properties.kind.enum;
+  // kinds returns the kinds of a row, in the order of the schema, which the verb prints, with
+  // no install: no build plan has that kind.
+  const kinds = () => rowSchema().schema.items.properties.kind.enum
+    .filter((kind) => kind !== INSTALL);
 
   // fitted returns make(label), where label is the path of the file base of the module name,
   // with name cut so that the first line of the text keeps at most LINE characters. A line
@@ -202,6 +210,39 @@ module.exports = (lib) => {
     return (settings && settings[KEY]) || {};
   }
 
+  // installSetting returns install_command of settings, the object software-factory, or
+  // undefined. A value in another form exits 3 with the findings of the schema, as picks does.
+  function installSetting(settings) {
+    const findings = repositorySettings.check(settings, [INSTALL_KEY]);
+    if (findings.length) throw new Missing(findings[0], findings.slice(1), true);
+    return settings ? settings[INSTALL_KEY] : undefined;
+  }
+
+  // installOf returns the install command of a repository whose tracked files are files: the
+  // setting, when given, else the first install row that applies of the one module of modules
+  // that has such a row, else null. repository is the name of a further repository, undefined
+  // for the run's repository, which alone takes the setting. Two modules or more with a row
+  // that applies exit 3: the setting joins their commands in the run's repository, and only a
+  // member can change the modules of a further one.
+  function installOf({ modules, files, setting, repository }) {
+    if (setting !== undefined) return setting;
+    const offered = modules.flatMap(({ name, rows }) => {
+      const row = rows.find((one) => one.kind === INSTALL && applies(one, files));
+      return row ? [{ module: name, command: row.command }] : [];
+    });
+    if (offered.length < 2) return offered.length ? offered[0].command : null;
+    const list = offered.map((one) => one.module);
+    const count = (word) => (list.length === 2 ? word : String(list.length));
+    if (repository === undefined) {
+      throw new Missing(`Set harness.extensions.software-factory.${INSTALL_KEY} in qory.yaml to ` +
+        'the install command.', [`${count('Two')} modules offer install commands: ` +
+        `${names(list, 'and')}.`]);
+    }
+    throw new Missing(`Report to a member: ${count('two')} modules offer install commands for ` +
+      `${cut(repository, 40)}.`, [`${names(list, 'and')} offer one each, and the setting in ` +
+      'qory.yaml applies to the run\'s repository only.']);
+  }
+
   // names returns the names of list, one module each, joined with word, such as "jest or
   // vitest", and with commas from three names on, such as "ava, jest, or vitest".
   const names = (list, word) => {
@@ -333,7 +374,7 @@ module.exports = (lib) => {
   return {
     offeredCommands, lineText, moduleSource, checkoutFiles, sharedFile, placeholders, testsRule,
     testFiles, COMMAND_COLUMNS, PLACEHOLDER, moduleRows, applies, listed,
-    CHANGE_FILE,
+    CHANGE_FILE, INSTALL, installSetting, installOf,
     // The kinds whose row may have Test files, and the kinds whose command may have a
     // placeholder, each in words with a verb, as kindWords returns them.
     testKinds: (verb) => kindWords([...BY_TESTS, ...MAY_TEST], verb),

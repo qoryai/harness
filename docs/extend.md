@@ -120,10 +120,10 @@ before `react` and `typescript`: an agent gets at most 3 role notes at a start, 
 order of the modules in `qory.yaml`. A module adds role notes that the agents get for the
 files of their work. `nextjs` adds the reviewer `nextjs-reviewer`, and surface rules that
 mark its pages as screens, as "Mark the files that are screens" describes. `typescript`,
-`nextjs` and `vitest` offer check commands for a checkout that tracks `pnpm-lock.yaml`,
-`package-lock.json` or `yarn.lock`. A command of your repository wins over a module's
-command for its kind. "Technology modules" in [modules.md](modules.md) lists what each
-module ships.
+`nextjs`, `vitest` and `playwright` offer check commands for a checkout that tracks
+`pnpm-lock.yaml`, `package-lock.json` or `yarn.lock`. A command of your repository wins
+over a module's command for its kind. "Technology modules" in [modules.md](modules.md)
+lists what each module ships.
 
 ## Add a test tool
 
@@ -209,6 +209,10 @@ every key of `software-factory` and its shape:
   the module whose command counts, with the optional keys `targeted`, `lint`, `types`,
   `build`, `full` and `serve`, each the name of a module, and no other key. See "Default
   check commands" in `docs/modules.md`.
+- `install_command`: the command that installs what the checks need in the run's
+  repository, such as `npm ci`, one line of 1 to 1000 characters. It counts in place of the
+  install row of a module, and the acceptance lock writes it into the step manifest. See
+  "Default check commands" in `docs/modules.md`.
 - `command_limits_minutes`: time limits for the checks' commands, in whole minutes, with
   the optional keys `full_suite`, `fast_checks` and `targeted_checks`, each a whole number
   from 1 to 60, and no other key.

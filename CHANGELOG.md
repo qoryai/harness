@@ -8,6 +8,24 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The acceptance lock writes the install command of each repository into the step
+  manifest, and qory runs it before each locked check, so the checks run with the
+  dependencies of the repository. Before, a step ran its check with no install.
+  - A module offers the command as a row of the kind `install` in `check-commands.json`.
+    The module `pnpm` ships `pnpm install --frozen-lockfile --store-dir /tmp/pnpm-store`
+    for a repository with `pnpm-lock.yaml`.
+  - `harness.extensions.software-factory.install_command` in `qory.yaml` sets the command
+    of the run's repository, one line of 1 to 1000 characters, in place of a row. A
+    further repository takes only a row.
+  - Each entry has the limit of `full_suite`. A repository with no setting and no row that
+    applies at the lock's commit has none, and a manifest with no entry has no `install`.
+    Two modules with a row that applies stop the lock.
+  - `lock --verify` computes the install again, so a lock made before this change of a
+    pnpm repository, or after the rows or the setting changed, must be locked again.
+  - In Verify, a check whose install failed is red with no result, with the cause and the
+    install log of qory copied to `.reports/runs/`, and its criterion is not verified.
+  - `schemas/step-manifest.schema.json` is qory's file, byte for byte, and
+    `scripts/check.sh` compares the two.
 - In a walled Codex run, `checks.cjs` finds the harness home in the file
   `qory-harness-home`, which qory writes beside `skills/` in the Codex home with the path of
   the home. Before, the copied skills had no home above them, so `surfaces`, `panel`,
@@ -20,18 +38,26 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     walk does not try the plugin folder, so a `modules/core/qory-module.yaml` that a
     session writes at the root of the Codex home no longer makes that folder the home.
   - The checks read no such file in `.agents`, `.claude` or `.gemini` of a checkout, whose
-    skills link into the home, nor in a linked module. A module that ships
-    `files/<runtime>/qory-harness-home` for Claude Code, Gemini CLI or OpenCode stops the
-    checks that start from `<home>/<runtime>`, where the file is a link beside `skills/`.
+    skills link into the home, nor in a linked module. qory stops the compose of a module
+    that ships `files/<runtime>/qory-harness-home`. Where qory before commit `268fd471`
+    links the file beside `skills/` in `<home>/<runtime>`, for Claude Code, Gemini CLI or
+    OpenCode, the checks that start from `<home>/<runtime>` stop.
 - Nine technology modules, one per tool: `typescript`, `react`, `nextjs`, `pnpm`, `vitest`,
   `playwright`, `drizzle`, `postgresql` and `redis`. `qory.yaml` exports them, and the
   `software` stack lists none of them: a repository lists the modules of its tools in its
   `qory.yaml`. Each module ships role notes for its tool. `nextjs` also ships the reviewer
   `nextjs-reviewer`, a member of `agents/reviewers`, with the skill `checking-nextjs`, and
   `surface-rules.json`, which maps route handlers to `program-interface` and pages to
-  `browser-screens`, and lists `browser-screens` under `screens`. `typescript`, `nextjs`
-  and `vitest` ship `check-commands.json` with pnpm, npm and Yarn commands for `types`,
-  `lint`, `build`, `serve`, `targeted` and `full`.
+  `browser-screens`, and lists `browser-screens` under `screens`. `typescript`, `nextjs`,
+  `vitest` and `playwright` ship `check-commands.json` with pnpm, npm and Yarn commands for
+  `types`, `lint`, `build`, `serve`, `targeted` and `full`. The `targeted` rows of
+  `playwright` run
+  `playwright test --reporter=list,junit` on `**/*.spec.ts`, `**/*.spec.js` and
+  `**/*.spec.mjs`. They set the JUnit file with `PLAYWRIGHT_JUNIT_OUTPUT_FILE` and
+  `PLAYWRIGHT_JUNIT_OUTPUT_NAME`, so a project needs no change to its Playwright config.
+  The `targeted` rows of `vitest` run `**/*.test.ts` and `**/*.test.tsx`, so no file
+  matches both. A build plan has a `targeted` row per test tool, so a repository with both
+  modules needs no pick in `qory.yaml`.
   The pnpm rows run `pnpm --config.verify-deps-before-run=false exec <tool>`, so that
   `pnpm exec` installs no package first. `pnpm` ships the change command `add`, which runs
   `pnpm add` with 1 to 5 package names of the registry, and `update`, which runs
@@ -2610,6 +2636,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   nothing: no --inputs, so the run is on the standard track."), and `check pull-request`
   with no `--inputs` runs no proof, where it had the finding "Give --inputs the inputs.json
   that qory wrote for the run".
+- `.github/workflows/check.yml` builds qory at `268fd471`, in place of `4f46875f`. Its
+  compose stops with exit status 2 on a module that ships `qory-harness-home` under
+  `files/<runtime>/`, for every runtime, so no such file gets into the harness home.
 - `.github/workflows/check.yml` builds qory at `4f46875f`, in place of `4ffb0529`. It
   lets a variable of a module's `env` name an absolute path, such as `/tmp/pnpm-store` of
   the `pnpm` module, which `4ffb0529` refuses.
