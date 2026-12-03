@@ -118,7 +118,8 @@ harness:
 Use the same `<commit>` in each line. List the most specific module first, such as `nextjs`
 before `react` and `typescript`: an agent gets at most 3 role notes at a start, in the
 order of the modules in `qory.yaml`. A module adds role notes that the agents get for the
-files of their work, and `nextjs` adds the reviewer `nextjs-reviewer`. `typescript`,
+files of their work. `nextjs` adds the reviewer `nextjs-reviewer`, and surface rules that
+mark its pages as screens, as "Mark the files that are screens" describes. `typescript`,
 `nextjs` and `vitest` offer check commands for a checkout that tracks `pnpm-lock.yaml`,
 `package-lock.json` or `yarn.lock`. A command of your repository wins over a module's
 command for its kind. "Technology modules" in [modules.md](modules.md) lists what each
@@ -134,6 +135,54 @@ checks read the Result file of a `targeted` command by its `format`, and they re
 format: `junit`, for JUnit XML. A tool that writes another format needs a reader in
 `lib/result-readers.cjs` of `running-a-software-workflow`, which is a change to the harness:
 a module adds no reader.
+
+## Mark the files that are screens
+
+Build asks a member before it builds a change to a screen that no demo covers. It finds the
+screens of a change by data: a module ships surface rules in `surface-rules.json` at the
+top of its folder, and lists under `screens` the surfaces that people see. A tool or a
+framework fits with this file alone, with no change to the code of the harness. A module of
+your repository can ship the file too. For example, for an app whose pages are templates:
+
+```json
+{"rules": [
+  {"glob": "**/templates/api/**", "surface": "program-interface"},
+  {"glob": "**/templates/**/*.html", "surface": "browser-screens"}
+], "screens": ["browser-screens"]}
+```
+
+- A glob matches a path from the top of the checkout, as `lib/globs.cjs` of
+  `running-a-workflow` matches, and has no braces: write one row for each name, such as
+  one for `page.tsx` and one for `page.ts`.
+- In the file of one module, the first row that matches a path sets the surface of that
+  path. So put a narrow glob before a wide one, as `**/templates/api/**` in the example.
+- A surface is a screen when the file of any module lists it under `screens`, whichever
+  module's row set the surface of a path.
+- A path that no row of any module matches is unknown, and never counts as a screen file.
+  When no row matches any path of a change, the acceptance reviewer judges the change from
+  the diff.
+- `schemas/surface-rules.schema.json` of `running-a-workflow` defines the form. A file that
+  breaks it, is no valid JSON or has more than 64 KB stops the checks that read the rules
+  with exit 3 and "Fix the surface rules of a module, then compose the harness with qory
+  again."
+
+A changed file that the rules map to a screen counts at four places:
+
+1. `plan-the-build`: a file of the Files of the build plan needs a live `Demo:` criterion.
+2. `implement-changes`: a file that a step changes needs its path in the Files, or a folder
+   cell of the Files that contains it while a live `Demo:` criterion exists.
+3. `review-changes`: the acceptance reviewer reports each screen file with no demo as a
+   `blocking` finding.
+4. The fast track: the session takes pictures of the changed pages with `film pages`, when
+   the proposal has a `serve` row and the line `App address: <url>`.
+
+At the first two places, a screen file with no demo ends the run with a question to a
+member: add a `Demo:` criterion and its demo scenario, or undo the change to the screen.
+"Surface rules" and the verb `screens` in [modules.md](modules.md) give the details.
+
+The rules find screens of any kind. To record the demo of a screen, the stack also needs a
+module that writes demo scripts for that kind of screen, such as `browser-screens` for
+screens in a browser. `film pages` takes its pictures in a browser.
 
 ## Change the lists of the fast track
 
