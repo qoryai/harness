@@ -811,7 +811,12 @@ test('the lock schema requires the step manifest, with the definitions of the ag
   for (const change of [() => {}, (one) => { one.put_back.folders[0].path = '.'; },
     (one) => { one.put_back.folders[0].path = './tests'; },
     (one) => { one.steps[0].result_file = 'reports/a\u0001.xml'; },
-    (one) => { one.steps[0].id = 'AC-4'; }]) {
+    (one) => { one.steps[0].id = 'AC-4'; },
+    (one) => { one.install = [{ command: 'npm ci', minutes: 60 }]; },
+    (one) => {
+      one.install = [{ repository: 'example/shared-ui', command: 'npm ci', minutes: 0 }];
+    },
+    (one) => { one.install = [{ command: 'npm ci', minutes: 5, result_file: 'a.xml' }]; }]) {
     const sample = clone(doc);
     change(sample);
     assert.equal(core.errors(alone, sample, 'x.json').length === 0,
