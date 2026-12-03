@@ -8554,29 +8554,35 @@ test('plugin: a module file or qory-harness-home off the walked path changes not
   }
 });
 
-// qory refuses a module that ships files/codex/qory-harness-home, but not the same file for
-// another runtime. For Claude Code, Gemini CLI and OpenCode, the file of
-// files/<runtime>/qory-harness-home is a link in <home>/<runtime>, beside skills/: a check that
-// starts there finds no home. .claude and .gemini of the checkout link it too, but the walk
-// from there starts from the real path of the skills and reads no such file, and
-// <home>/claude/plugin has none.
-test('plugin: a qory-harness-home that a module ships for another runtime stops its checks', () => {
-  const { execFileSync } = require('node:child_process');
+// The compose of qory stops with exit status 2 on a module that ships
+// files/<runtime>/qory-harness-home, and the home keeps no such file. The checks are a second
+// guard: the test then puts a link to the module's file in <home>/<runtime>, beside skills/,
+// where a qory before 268fd471 linked it for Claude Code, Gemini CLI and OpenCode, and a check
+// that starts there finds no home. The walk from .claude or .gemini of the checkout starts from
+// the real path of the skills and reads no such file, and <home>/claude/plugin has none.
+test('plugin: a qory-harness-home that a module ships stops the compose and the checks', () => {
+  const { spawnSync } = require('node:child_process');
   const decoy = harnessHome();
   for (const [runtime, places] of [['claude', ['.claude', '.qory/harness/claude/plugin']],
     ['gemini', ['.gemini']], ['opencode', []]]) {
     const { root, source, checkout, home } = composedHome({ runtime });
     const folder = path.join(home, runtime);
+    const pointer = path.join(folder, 'qory-harness-home');
     assert.ok(fs.lstatSync(path.join(folder, 'skills', 'running-a-workflow')).isDirectory(),
       runtime);
     assert.equal(homeFrom(path.join(folder, CHECKS)), home, runtime);
     const files = path.join(source, 'modules', 'core', 'files', runtime);
     fs.mkdirSync(files, { recursive: true });
     fs.writeFileSync(path.join(files, 'qory-harness-home'), `${decoy}\n`);
-    execFileSync(process.env.QORY, ['harness', 'compose', '--runtime', runtime],
+    const run = spawnSync(process.env.QORY, ['harness', 'compose', '--runtime', runtime],
       { cwd: checkout, env: { ...process.env, HOME: root, XDG_CONFIG_HOME: root },
-        stdio: 'pipe' });
-    assert.ok(fs.lstatSync(path.join(folder, 'qory-harness-home')).isSymbolicLink(), runtime);
+        encoding: 'utf8' });
+    assert.equal(run.status, 2, `${runtime}: ${run.stdout}${run.stderr}`);
+    assert.equal(run.stderr.split('\n')[0],
+      `✗ Remove \`files/${runtime}/qory-harness-home\` from module core.`, runtime);
+    assert.equal(fs.lstatSync(pointer, { throwIfNoEntry: false }), undefined, runtime);
+    assert.equal(homeFrom(path.join(folder, CHECKS)), home, runtime);
+    fs.symlinkSync(path.join(files, 'qory-harness-home'), pointer);
     assert.equal(homeFrom(path.join(folder, CHECKS)), null, runtime);
     for (const place of places) {
       assert.equal(homeFrom(path.join(checkout, place, CHECKS)), home, `${runtime}: ${place}`);
