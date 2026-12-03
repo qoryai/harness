@@ -2373,9 +2373,19 @@ Only Claude Code and Codex are tested: on Claude Code 2.1.319, a `Stop` hook tha
 keeps a headless `claude -p` session going. On Codex 0.167.2, a `Stop` hook in
 `$CODEX_HOME/config.toml` that exits 2 keeps a `codex exec` turn going, and
 `QORY_HARNESS_HOME` reaches the hook. A hook in `$CODEX_HOME` runs only when its hash is
-trusted. qory at `0e02282` writes no `trusted_hash` into `config.toml`, and neither qory
-nor the Forager commit it pins, `123b34ab`, starts Codex with
-`--dangerously-bypass-hook-trust`, so in a run on Codex the hook does not run.
+trusted. qory at `b49421da` trusts the command hooks of this harness in both kinds of run,
+as its `docs/harness.md`, section "Hooks on Codex", states:
+
+- In a run without a wall, qory writes a `trusted_hash` for each `command` hook into the
+  `config.toml` of the Codex home (`trustedHooks` in `internal/render/codex/hooktrust.go`).
+  qory starts Codex without `--dangerously-bypass-hook-trust`, which would also run hooks
+  that the agent writes.
+- In a walled run, qory binds every hook in `/etc/codex/hooks.json`, read-only, where Codex
+  runs it with no hash.
+
+qory writes no hash for an `mcp_tool` hook, or for a hook with U+2028 or U+2029 in its
+command, and Codex skips every hook when `harness.launch.codex.env` sets `CODEX_HOME`. The
+hooks of `core` are command hooks with neither character.
 The other three follow their documentation. Cursor's
 [hooks page](https://cursor.com/docs/hooks) does not say whether these hooks run in
 `cursor-agent`, the Cursor CLI; its [CLI changelog](https://cursor.com/docs/cli/changelog)
