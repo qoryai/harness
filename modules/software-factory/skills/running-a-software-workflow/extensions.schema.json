@@ -53,6 +53,13 @@
         "serve": { "type": "string", "minLength": 1, "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\u00ad\u0600-\u0605\u061c\u06dd\u070f\u0890\u0891\u08e2\u180e\u200b\u200e\u200f\u2028-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\ud804\udcbd\ud804\udccd\ud80d\udc30-\ud80d\udc3f\ud82f\udca0-\ud82f\udca3\ud834\udd73-\ud834\udd7a\udb40\udc01\udb40\udc20-\udb40\udc7f]+$" }
       }
     },
+    "install_command": {
+      "description": "The command that installs what the checks need in the run's repository, such as npm ci. It applies to the run's repository only, and it counts in place of the install row of a module. The acceptance lock writes it into the step manifest.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\u00ad\u0600-\u0605\u061c\u06dd\u070f\u0890\u0891\u08e2\u180e\u200b\u200e\u200f\u2028-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\ud804\udcbd\ud804\udccd\ud80d\udc30-\ud80d\udc3f\ud82f\udca0-\ud82f\udca3\ud834\udd73-\ud834\udd7a\udb40\udc01\udb40\udc20-\udb40\udc7f]+$"
+    },
     "change_commands": {
       "description": "For the name of a change command that two modules offer, the name of the module whose row checks.cjs command runs, such as {\"add\": \"example-repo\"}. lib/change-commands.cjs checks each name and module.",
       "type": "object",

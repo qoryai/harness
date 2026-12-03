@@ -1,9 +1,10 @@
 apiVersion: qory.dev/v1alpha1
 name: pnpm
 description: >-
-  The technology module of pnpm: the role note pnpm-packages and the change commands add
-  and update, which download packages from the npm registry. The modules typescript, nextjs
-  and vitest offer the check commands that run with pnpm.
+  The technology module of pnpm: the role note pnpm-packages and three commands that download
+  packages from the npm registry, the change commands add and update and the install command
+  that runs before each locked check. The modules typescript, nextjs and vitest offer the
+  check commands that run with pnpm.
 egress: [registry.npmjs.org]
 env:
   npm_config_store_dir: /tmp/pnpm-store

@@ -42,7 +42,8 @@ test('each technology module has a manifest with its name and its egress, and is
   for (const name of TECHNOLOGY) {
     const manifest = fs.readFileSync(path.join(MODULES, name, 'qory-module.yaml'), 'utf8');
     assert.match(manifest, new RegExp(`^name: ${name}$`, 'm'), name);
-    // Only pnpm reaches a host: the npm registry, for its change commands add and update.
+    // Only pnpm reaches a host: the npm registry, for its change commands add and update and
+    // its install command.
     assert.match(manifest, name === 'pnpm' ? /^egress: \[registry\.npmjs\.org\]$/m
       : /^egress: \[\]$/m, name);
     assert.ok(exported.includes(name), `qory.yaml exports no module ${name}`);
@@ -75,7 +76,7 @@ test('each check-commands.json, change-commands.json and surface-rules.json pass
       assert.deepEqual(schema.errors(loaded, readJson(full), `${name}/${file}`), [], full);
     }
   }
-  assert.deepEqual(found.commands.sort(), ['nextjs', 'typescript', 'vitest']);
+  assert.deepEqual(found.commands.sort(), ['nextjs', 'pnpm', 'typescript', 'vitest']);
   assert.deepEqual(found.changes.sort(), ['drizzle', 'pnpm']);
   assert.deepEqual(found.rules, ['nextjs']);
   assert.deepEqual(readJson(path.join(MODULES, 'nextjs/surface-rules.json')).screens,
@@ -107,6 +108,18 @@ test('each module has one row set per package manager, pnpm first', () => {
     assert.deepEqual(row.tests, row.kind === 'targeted' ? ['**/*.test.ts', '**/*.test.tsx']
       : undefined);
   }
+});
+
+test('pnpm offers one install row, with the store folder of its variables', () => {
+  // Catches: a row with no --store-dir, whose pnpm uses another store than the session and
+  // stops pnpm add (ERR_PNPM_UNEXPECTED_STORE), as the step gets no variable of the module.
+  assert.deepEqual(readJson(path.join(MODULES, 'pnpm/check-commands.json')), [{ kind: 'install',
+    when: ['pnpm-lock.yaml'],
+    command: 'pnpm install --frozen-lockfile --store-dir /tmp/pnpm-store' }]);
+  const store = /^ {2}pnpm_config_store_dir: (.+)$/m.exec(fs.readFileSync(path.join(MODULES,
+    'pnpm/qory-module.yaml'), 'utf8'))[1];
+  assert.ok(readJson(path.join(MODULES, 'pnpm/check-commands.json'))[0].command
+    .endsWith(` --store-dir ${store}`));
 });
 
 test('the settings of nextjs allow its skill and its agent, and nothing else', () => {
