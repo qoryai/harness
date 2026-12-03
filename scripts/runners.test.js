@@ -608,6 +608,20 @@ test('probe: under a {folder} row only a failed test of the check\'s file catche
   assert.equal(lastRecord(none.dir).state, 'no proof');
 });
 
+test('probe: under a {folder} row a red run with no failed test of the check proves nothing',
+  () => {
+  // Catches: a probe of a {folder} row whose run with the patch is red with no failed test of
+  // the check's file, here with no Result file, judged as caught.
+  const got = folderProbe('checks/a.test.js', { 'checks/a.test.js':
+    "if (require('../src/a.js').add(1, 2) !== 3) process.exit(1);\n" });
+  assert.equal(got.got.status, 4, got.got.out);
+  assert.deepEqual(got.got.lines.slice(0, 2), ['Plant a fault that a test of ' +
+    '"checks/a.test.js" fails on, then probe again.', '  With the patch no test of ' +
+    '"checks/a.test.js" failed, so the probe proves nothing.']);
+  assert.deepEqual(['before', 'after', 'state'].map((key) => lastRecord(got.dir)[key]),
+    ['green', 'red', 'no proof']);
+});
+
 test('run targeted: in a run that a person starts, it reads the inputs.json of the home', () => {
   // Catches: a person's run, for which qory writes inputs.json in the harness home with
   // qory.start_artifacts "", no destinations and no records, read as a dispatched run.
@@ -6172,6 +6186,64 @@ test('run locked --second-run: a file that the review copy lacks is the finding'
     [['vendor'], true]);
 });
 
+// NAMED is a test tool of a targeted row: `node <path>/named.js <name> <file>...` runs each
+// file, writes out/<name>.xml with one test per file, failed when the file throws, and exits
+// 1 when a test failed.
+const NAMED = `
+const fs = require('fs');
+const path = require('path');
+const [name, ...files] = process.argv.slice(2);
+const cases = files.map((file) => {
+  let failed = false;
+  try { require(path.resolve(file)); } catch { failed = true; }
+  return '<testcase name="' + file + '" file="' + file + '">' +
+    (failed ? '<failure message="x"/>' : '') + '</testcase>';
+});
+fs.mkdirSync('out', { recursive: true });
+fs.writeFileSync('out/' + name + '.xml', '<testsuites><testsuite name="t">' + cases.join('') +
+  '</testsuite></testsuites>');
+process.exitCode = cases.some((one) => one.includes('<failure')) ? 1 : 0;
+`;
+
+// FRESH returns a check that fails when out/<name>.xml is in the folder that it runs in.
+const FRESH = (name) =>
+  `if (require('fs').existsSync('out/${name}.xml')) throw new Error('old');\n`;
+
+test('run locked --second-run: two targeted rows run in a copy with no Result file of the ' +
+  'first run', () => {
+  // Catches: the copy of a further repository made with the Result files of the top folder,
+  // which copies the Result file of its own row from the first run, so its check turns red.
+  const row = (name, tests, tool) => `| targeted | \`node ${tool} ${name}\` | \`${tests}\` | ` +
+    `\`out/${name}.xml\` | junit | found: \`package.json:7\` |`;
+  const dir = checkout(PLAN({ targeted: [row('unit', 'tests/**', 'tool/named.js'),
+    row('web', 'checks/**', '../../../../tool/named.js')].join('\n') }));
+  const commit = commitFiles(dir, 'checks', { 'tool/named.js': NAMED,
+    'tests/unit.test.js': FRESH('unit') });
+  const web = path.join(dir, '.qory/repositories/example-org/web');
+  fs.mkdirSync(web, { recursive: true });
+  sh(web, 'init', '-q');
+  const start = commitFiles(web, 'start', { 'checks/login.test.js': FRESH('web') });
+  lockOf(dir, [{ commit, checks: [
+    { criterion: 'ac-1', path: 'tests/unit.test.js',
+      command: 'node tool/named.js unit tests/unit.test.js' },
+    { criterion: 'ac-2', repository: 'example-org/web', path: 'checks/login.test.js',
+      command: 'node ../../../../tool/named.js web checks/login.test.js' }] }]);
+  // A file beside the checks of each repository changed, so the second run runs both checks.
+  commitFiles(dir, 'notes', { 'tests/notes.txt': 'x\n' });
+  commitFiles(web, 'notes', { 'checks/notes.txt': 'x\n' });
+  const inputs = ['--inputs', inputsFile({ qory: { harness_extensions: {}, start_commits: [
+    { path: dir, commit }, { path: web, commit: start }] } })];
+  const got = twice(dir, { inputs });
+  assert.equal(got.status, 0, got.out);
+  assert.match(got.lines.at(-1), /^Ran 2 locked checks again on .*: 2 same, 0 different\.$/);
+  assert.deepEqual(lastRecord(dir).checks.map((one) => [one.criterion, one.state]),
+    [['ac-1', 'green'], ['ac-2', 'green']]);
+  // The first run left the Result file of each row in its repository.
+  assert.ok(fs.existsSync(path.join(dir, 'out/unit.xml')));
+  assert.ok(fs.existsSync(path.join(web, 'out/web.xml')));
+  assert.deepEqual(copies(), []);
+});
+
 test('second run: the review copy stops at a path with a .. segment and marks an unread path',
   () => {
     // Catches: a path with a .. segment written, which leads out of the review copy.
@@ -6626,6 +6698,21 @@ test('run locked in Verify: a failed test, zero tests, a skip, no result file, a
     { 'ac-1-1': { result: null } });
   assert.equal(named.lines[1], '  out/step.xml is the Result file of the step, so no test ' +
     'counts.');
+});
+
+test('run locked in Verify: a check of the lock with no format is red, read as no format',
+  () => {
+  // Catches: the result of a check with no format read as JUnit, which passes it.
+  const dir = checkout();
+  commitFiles(dir, 'checks', { 'tests/ac1.test.js': "if (require('../src/a.js').add(2, 2) " +
+    "!== 4) throw new Error('ac-1');\n" });
+  lockOf(dir, [{ checks: [{ criterion: 'ac-1', path: 'tests/ac1.test.js',
+    command: 'node tool/runner.js tests/ac1.test.js', format: null }] }]);
+  const got = inVerify(dir, {});
+  assert.equal(got.status, 1, got.out);
+  assert.equal(got.lines[0], 'Ask a workspace member to fix the check for ac-1: Qory ' +
+    'can\'t read its "none" results.');
+  assert.equal(lastRecord(dir).checks[0].state, 'red');
 });
 
 test('run locked in Verify: a stopped step, a Result file that qory did not copy and an OOM ' +

@@ -2866,6 +2866,36 @@ test('lock writes each command from the build plan; a lock new only in commands 
     `"node exit-runner.js 4 ${CHECK_PATH}".`]);
 });
 
+test('lock asks a member when the run of a kept check whose command changed cannot start',
+  () => {
+  // Catches: a kept check whose run with the new command stopped before it ran, locked with
+  // the failed_with of the old command or with no result.
+  const root = stored(artifacts(), 1, LOCK);
+  const work = working();
+  fs.writeFileSync(path.join(work, 'exit-runner.js'), EXIT_RUNNER);
+  // In a run, lock reads the plan of qory.start_artifacts, and run targeted the limits of
+  // inputs.json: a limit above 60 minutes stops the run before the check runs.
+  const start = planAs(artifacts(), exitRow(1));
+  const inRun = fakeQory({ run: true });
+  const inputs = path.join(inRun.env.QORY_HARNESS_HOME, 'inputs.json');
+  writeJson(inputs, { qory: { run_id: 'run-1', harness_extensions: { 'software-factory': {
+    command_limits_minutes: { targeted_checks: 90 } } }, start_commits: [],
+  start_artifacts: start } });
+  const file = path.join(root, 'acceptance-lock.json');
+  writeJson(file, LOCK);
+  const stopped = call({ cwd: work, artifacts: [root], env: inRun.env },
+    ['lock', file, '--inputs', inputs]);
+  exitsWith(stopped, 1);
+  assert.deepEqual(stopped.lines, [ASK, '  Then change ac-4 so that its check is written ' +
+    'again, or keep the earlier command in the build plan: ' +
+    `"${CHECK_PATH}" did not run with the command of its targeted row.`,
+  '  Set command_limits_minutes.targeted_checks in qory.yaml to at most 60.', '  It is 90.',
+  'Locked nothing: 1 finding on the draft.']);
+  assert.deepEqual(readJson(file), LOCK);
+  assert.deepEqual(inRun.calls(), []);
+  assert.equal(fs.existsSync(path.join(root, '.reports', 'runs')), false);
+});
+
 test('a lock of a cancelled run counts for nothing: the next lock of the approval passes', () => {
   const make = () => stored(artifacts(), 1, LOCK, { cancelled: true });
   for (const result of both(make, SECOND)) assert.equal(result.status, 0, result.out);
@@ -4303,6 +4333,17 @@ test('changes lists the criteria whose command is not the one the newest build p
   const none = changes(planned(twoRoot(() => {}), PLAN.replace('`npm test --`', 'none')));
   assert.deepEqual(none.lines, ['No criterion changed since acceptance-lock version 1.']);
   assert.deepEqual(none.record.commands, []);
+  // A lock whose checks have the commands of the plan and no format, as a lock before formats,
+  // is locked again too: the format of the row differs.
+  const unformatted = (doc) => {
+    for (const check of doc.checks) delete check.format;
+    return doc;
+  };
+  assert.ok(twoLock(1).checks.every((check) => check.format === 'junit'));
+  const format = changes(planned(twoRoot(() => {}, unformatted)));
+  exitsWith(format, 0);
+  assert.deepEqual(format.lines, ['Commands to lock again: ac-4, ac-2.',
+    'No criterion changed since acceptance-lock version 1.']);
 });
 
 test('changes reads the target that an answer opens before lock 2, and no other', () => {
