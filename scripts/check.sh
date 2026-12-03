@@ -1,7 +1,7 @@
 #!/bin/sh
 # Checks that qory reads this repository and composes the core, software and authoring
-# stacks, and that the agents and skills follow the rules that docs/modules.md lists in
-# the section "What the script checks".
+# stacks, and that the agents and skills follow the rules of this repository. The comment
+# above each rule_* function states its rule.
 #
 # Usage: scripts/check.sh
 # Set `QORY` to the qory binary to run; the default is `qory`.
@@ -867,8 +867,8 @@ EOF
 	[ -z "$OUT" ]
 }
 
-# With this variable set to 1, Claude Code 2.1.316 runs an Agent call in the foreground, in a
-# test with a scripted API. See docs/modules.md, section "Agents".
+# With this variable set to 1, Claude Code 2.1.316 runs an Agent call in the foreground in a test
+# that modules/software-factory/docs/settings.md describes, section "Agents in the foreground".
 BACKGROUND_VAR=CLAUDE_CODE_DISABLE_BACKGROUND_TASKS
 
 # json_strings FILE: prints each string value of a JSON file as <path> <value>, with one tab
@@ -1807,7 +1807,7 @@ good_agent | sed 's/^## Guardrails$/## Guardrails  /' >"$AGENT"
 expect_passes "rule 1 passes on a section heading with trailing whitespace" rule_sections "$FIX"
 good_agent | awk '{ printf "%s\r\n", $0 }' >"$AGENT"
 expect_passes "rule 1 passes on an agent with CRLF lines" rule_sections "$FIX"
-# A byte order mark at the start of a file changes no result of rules 1, 2 and 4.
+# A byte order mark at the start of a file changes no result of rules 1 to 4, 8 and 15.
 fixture
 good_agent | grep -Fvx '## Guardrails' |
 	awk 'NR == 2 { print "## Guardrails" } { print }' >"$AGENT"

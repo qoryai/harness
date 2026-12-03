@@ -7232,7 +7232,7 @@ test('a copy or a move of a named file into a folder above the artifact folder p
     `install --strip "$f" ${above}`, `install -S "$f" ${above}`,
     // GNU cp reads --suf as --suffix, which takes the next word, after the destination too.
     `cp -R src/. ${above} --suf x`,
-    // The forms that the docs list as denied, with .step-reports or a link to it as the source.
+    // The forms that tool-guard.cjs lists as denied, with .step-reports or a link to it as source.
     ...[`${artifacts}/.step-reports`, `${artifacts}/link`].flatMap((source) => [
       `sh -c 'mv ${source} /x'`, `find ${source}/ -exec mv {} /x \\;`,
       `echo ${source} | xargs -I{} mv {} /x`, `mv ${source} /x 2>&1 > "a.log"`,
@@ -8408,7 +8408,7 @@ test('Gemini CLI 0.68.0 runs a registered hook with no preload and no BASH_ENV f
   assert.equal(found, '0.68.0', `gemini --version prints ${found}, not 0.68.0. Read ` +
     'executeCommandHook in the bundle of that version of Gemini CLI to see that the field env ' +
     'of a hook still reaches the hook, then run this test with that version and change 0.68.0 ' +
-    'here and in docs/modules.md.');
+    'here and in modules/core/docs/hook-environment.md.');
   const [bare, both, project, projectBoth] = await pooled([
     // The hook as registered, with the variables in .gemini/.env, which excludedEnvVars skips.
     () => geminiRun({ advanced: true, envFile: '.gemini/.env' }),

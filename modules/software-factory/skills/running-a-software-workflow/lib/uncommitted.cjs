@@ -1,6 +1,6 @@
 // The registry member end: a Build write session cannot end while a checkout that it can write
-// has a change that no commit contains. docs/modules.md lists the sessions and the changes
-// that count.
+// has a change that no commit contains. modules/software-factory/docs/check-runners.md lists
+// the sessions and the changes that count, in "Uncommitted changes at the end of a Build session".
 'use strict';
 
 const fs = require('node:fs');

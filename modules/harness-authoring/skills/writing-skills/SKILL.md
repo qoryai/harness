@@ -124,8 +124,8 @@ An `<agent reference>` is a dollar sign followed by `{qory:agents/<name>}`, and 
 - `description`: what the skill contains and when to load it. A reader sees only this line
   before the skill loads, so every detail goes in the body.
 
-`docs/modules.md` in the harness repository, section "Skills", states what the compose does
-with a skill's directory.
+qory's compose format specification, `contracts/harness/v1/README.md` of qory, states what
+the compose does with a skill's directory.
 
 ## Rules of the work
 
@@ -165,7 +165,7 @@ such key loads without one.
 
 ## What the script checks
 
-`scripts/check.sh` exists only in the harness repository, and `docs/modules.md` there,
-section "What the script checks", lists what it checks. In that repository, run the script,
+`scripts/check.sh` exists only in the harness repository, and the comment above each rule
+function there states what that rule checks. In that repository, run the script,
 and do not check those rules by eye. In a repository with no such script, check those rules
 by hand, and `harness-reviewer` judges them too.

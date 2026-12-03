@@ -90,7 +90,8 @@ A note is a text on one tool that an agent gets when its work has files of that 
 [`postgresql`]: modules/postgresql/README.md
 [`redis`]: modules/redis/README.md
 
-[docs/modules.md](docs/modules.md#what-each-module-contains) says what each module contains.
+Each module's README says what it contains. [docs/modules.md](docs/modules.md) shows how a
+module is laid out.
 
 ## Format
 

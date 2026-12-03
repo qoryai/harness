@@ -115,8 +115,8 @@ on a name that no module ships. `docs/modules.md` in the harness repository, sec
   the person who composes the harness chooses the model for each tier. If the table does not
   list the agent, set no `model` key.
 
-`docs/modules.md` in the harness repository, section "Agents", states what each runtime does
-with the `tools` key.
+`modules/harness-authoring/docs/runtimes.md` in the harness repository states what Codex
+does with the `tools` key.
 
 ## Tools
 
@@ -171,7 +171,7 @@ shape, change both together.
 
 ## What the script checks
 
-`scripts/check.sh` exists only in the harness repository, and `docs/modules.md` there,
-section "What the script checks", lists what it checks. In that repository, run the script,
+`scripts/check.sh` exists only in the harness repository, and the comment above each rule
+function there states what that rule checks. In that repository, run the script,
 and do not check those rules by eye. In a repository with no such script, check those rules
 by hand, and `harness-reviewer` judges them too.

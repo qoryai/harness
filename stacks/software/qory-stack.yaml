@@ -12,6 +12,9 @@ bind:
     explorer: code-explorer
     developer: software-developer
     debugger: software-debugger
+# A workflow takes the tier thinking where the session's decisions on findings shape the
+# result, balanced where the findings go to agents on thinking or to the checks of qory, and
+# light where a script does the work.
 workflows:
   explore-a-ticket: {tier: thinking, access: read}
   write-specs: {tier: thinking, access: read}

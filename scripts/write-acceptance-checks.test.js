@@ -1570,8 +1570,7 @@ test('scope checks takes a helper folder below the first folder of the Check pat
     '`src/export/export.test.ts`, is in scope, and `check-reviewer` reports a write there to ' +
     'code under test';
   for (const text of [WORKFLOW, skill('writing-acceptance-checks'),
-    skill('checking-acceptance-checks'), agent('acceptance-check-writer'),
-    read(ROOT, 'docs/modules.md')]) says(text, rule);
+    skill('checking-acceptance-checks'), agent('acceptance-check-writer')]) says(text, rule);
   // Check tests/lines.check.cjs, Files src/orders.cjs and tests/helpers/ only.
   const plan = PLAN.replace('`src/orders.cjs`, `tests/` |',
     '`src/orders.cjs`, `tests/helpers/` |');
@@ -1711,12 +1710,12 @@ test('a Check cell of none, N/A, - or TBD is no check path, and its Files stay o
   const w = work({ plan });
   writeFile(w, 'docs/export.md', 'The export.\n');
   assert.equal(session(w)('scope', 'checks', '--inputs', w.inputs).status, 0);
-  // The skills and the docs state the same definition of a check path.
+  // The workflow and two skills state the same definition of a check path.
   const phrase = 'A check path is a relative path with no space and no `.` or `..` part, ' +
     'whose file name has an extension, such as `tests/export.test.ts`; `n/a`, `none`, `-`, ' +
     '`TBD` and a scenario id are none.';
   for (const text of [WORKFLOW, skill('writing-acceptance-checks'),
-    skill('checking-acceptance-checks'), read(ROOT, 'docs/modules.md')]) says(text, phrase);
+    skill('checking-acceptance-checks')]) says(text, phrase);
 });
 
 test('check-reviewer gets the changed paths, writes one file and marks each missing path', () => {
