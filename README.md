@@ -60,15 +60,35 @@ repository extends.
 | `core` | stack | The `core` module, for any repository. |
 | `software` | stack | `core`, `software-factory` and `browser-screens`. |
 | `authoring` | stack | `harness-authoring`, and `simple-communication` from `core`. |
-| `core` | module | Rules for plain texts, questions, replies and reviews; the hooks. |
-| `software-factory` | module | The stages of software work, with their agents and checks. |
-| `browser-screens` | module | An agent that writes demo scripts for web app screens. |
-| `harness-authoring` | module | Templates for agents and skills, and their reviewer. |
-| 9 technology modules | module | Notes for agents on one tool each. |
+| [`core`][] | module | Rules for plain texts, questions, replies and reviews; the hooks. |
+| [`software-factory`][] | module | The stages of software work, with agents and checks. |
+| [`browser-screens`][] | module | An agent that writes demo scripts for web app screens. |
+| [`harness-authoring`][] | module | Templates for agents and skills, and their reviewer. |
+| [`typescript`][] | module | Notes on TypeScript; commands that check types and lint. |
+| [`react`][] | module | Notes on React components and hooks. |
+| [`nextjs`][] | module | Notes on Next.js; a reviewer; commands to build and serve. |
+| [`pnpm`][] | module | Notes on pnpm; commands that install, add and update packages. |
+| [`vitest`][] | module | Notes on Vitest tests; commands that run them. |
+| [`playwright`][] | module | Notes on Playwright tests; a command that runs them. |
+| [`drizzle`][] | module | Notes on Drizzle; a command that generates a migration. |
+| [`postgresql`][] | module | Notes on changes to a PostgreSQL database. |
+| [`redis`][] | module | Notes on code that uses Redis. |
 
-The nine technology modules are `typescript`, `react`, `nextjs`, `pnpm`, `vitest`,
-`playwright`, `drizzle`, `postgresql` and `redis`. Some of them also have the commands that
-check or change the code, and `nextjs` has a reviewer.
+A note is a text on one tool that an agent gets when its work has files of that tool.
+
+[`core`]: modules/core/README.md
+[`software-factory`]: modules/software-factory/README.md
+[`browser-screens`]: modules/browser-screens/README.md
+[`harness-authoring`]: modules/harness-authoring/README.md
+[`typescript`]: modules/typescript/README.md
+[`react`]: modules/react/README.md
+[`nextjs`]: modules/nextjs/README.md
+[`pnpm`]: modules/pnpm/README.md
+[`vitest`]: modules/vitest/README.md
+[`playwright`]: modules/playwright/README.md
+[`drizzle`]: modules/drizzle/README.md
+[`postgresql`]: modules/postgresql/README.md
+[`redis`]: modules/redis/README.md
 
 [docs/modules.md](docs/modules.md#what-each-module-contains) says what each module contains.
 

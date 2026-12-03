@@ -1,0 +1,26 @@
+# vitest
+
+The `vitest` module helps the agents of a software-factory workspace work on Vitest tests.
+It adds a role note: a skill that an agent gets at its start when a file of its work
+matches the paths of the note. It also offers the commands that run the tests.
+
+## When to use it
+
+Use it when your tests run with Vitest. No stack has this module: list it under
+`harness.modules` in your `qory.yaml`, as
+[Add a technology module](../../docs/extend.md#add-a-technology-module) shows.
+
+## Parts
+
+| Part | Kind | What it is for |
+|---|---|---|
+| [`vitest-tests`][] | role note | `vitest run`, mocks, skipped tests, a fixed time zone. |
+| [`check-commands.json`][] | checks | `targeted` runs listed test files; `full` runs all. |
+
+The role note is for the developer, the debugger, the acceptance check writer and the
+reviewers, on `*.test.ts`, `*.test.tsx` and `vitest.config.*`. Each command has a row for
+pnpm, npm and yarn, by the lockfile that your checkout tracks, and writes its result as
+JUnit XML.
+
+[`vitest-tests`]: skills/vitest-tests/SKILL.md
+[`check-commands.json`]: check-commands.json
