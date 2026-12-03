@@ -29,8 +29,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `qory.yaml`. Each module ships role notes for its tool. `nextjs` also ships the reviewer
   `nextjs-reviewer`, a member of `agents/reviewers`, with the skill `checking-nextjs`, and
   `surface-rules.json`, which maps route handlers to `program-interface` and pages to
-  `browser-screens`. `typescript`, `nextjs` and `vitest` ship `check-commands.json` with
-  pnpm, npm and Yarn commands for `types`, `lint`, `build`, `serve`, `targeted` and `full`.
+  `browser-screens`, and lists `browser-screens` under `screens`. `typescript`, `nextjs`
+  and `vitest` ship `check-commands.json` with pnpm, npm and Yarn commands for `types`,
+  `lint`, `build`, `serve`, `targeted` and `full`.
   The pnpm rows run `pnpm --config.verify-deps-before-run=false exec <tool>`, so that
   `pnpm exec` installs no package first. `pnpm` ships the change command `add`, which runs
   `pnpm add` with 1 to 5 package names of the registry, and `update`, which runs
@@ -272,11 +273,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   of a wrong step id of `step` lists `fix:p1` too.
 - `surface-rules.json` of a module can list under `screens` the surfaces that are screens,
   the parts of the product that people see, such as `browser-screens`. A surface is a
-  screen when the file of any module lists it. See "Surface rules" in `docs/modules.md`.
-- `checks.cjs screens` lists the screen files of a change, or of a draft build plan, that no
-  demo criterion covers, each as `needs a demo criterion for a screen change: <path>`. For a
-  step, in a run, it reads the build plan the run started with, as `scope` does. See "The
-  check runners" in `docs/modules.md`.
+  screen when the file of any module lists it. A tool or a framework then fits by this data,
+  with no change to the code of the harness. See "Surface rules" in `docs/modules.md` and
+  "Mark the files that are screens" in `docs/extend.md`.
+- `checks.cjs screens` lists the screen files of a change, or of a draft build plan, that
+  the build plan does not cover, each as `needs a demo criterion for a screen change:
+  <path>`. In the draft, each screen file needs a live `Demo:` criterion. For a step, a
+  screen file is covered when a file cell of the Files of any deliverable lists it, or when
+  a folder cell contains it and a live `Demo:` criterion exists. For a step, in a run, it
+  reads the build plan the run started with, as `scope` does. A path that no rule matches
+  never counts as a screen file. See "The check runners" in `docs/modules.md`.
 - The acceptance review reports a screen change with no demo as `blocking`. The session of
   `review-changes` runs `checks.cjs screens --inputs <inputs> --files <paths>`, which the tool
   guard lets a review session run, and passes each line "needs a demo criterion for a screen
@@ -290,8 +296,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   lines change what a person sees is a `blocking` finding with a `failing input` proof.
   `software-developer` and `software-debugger` change no file for such a finding and report
   `Blocked: needs a demo criterion for a screen change: <path>`, which `checks.cjs report`
-  accepts: only a member adds the criterion or decides that the screen stays as it was. See
-  "Small workflows" in `docs/modules.md`.
+  accepts: only a member adds the criterion or decides that the change to the screen is
+  undone. In a later round, the reviewer repeats such a finding while `screens` prints its
+  line. See "Small workflows" in `docs/modules.md`.
 - The questions check reads the question about a screen change that no demo criterion
   covers. It has 2 options: `Add AC-N: "Demo: <what the demo shows>"` with the text of the
   new criterion and the steps of its demo in `proposal`, two parts with a blank line between
@@ -310,7 +317,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   read, so the triage session runs it before the writer starts. The session then pushes
   that version again, unchanged, linked to the answer, which ends its group, and ends with
   a point to run Build again; the next round reads only a newer answer of the member.
-  `feedback amended` fails a draft whose first new criterion has another id. See "Small
+  `feedback amended` fails a draft whose first new criterion has another id. The triager
+  writes no point that adds a scenario: the criteria version with the new `Demo:` criterion
+  adds a ripple point to the group of `demo-scenarios`, and `scenario-writer` writes the
+  scenario from the criterion. No step reads the demo steps of the `proposal`. See "Small
   workflows" in `docs/modules.md`.
 - `plan-the-build` runs `checks.cjs screens --inputs <input file> --plan` at its step 5,
   when `check build-plan` passes and before the plan review. A screen file in the Files of
@@ -322,30 +332,29 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   "The change alters a screen that the acceptance criteria plan no demo for: <paths>." and
   the last line "Answer the question on the screen change, so that Build can go on:
   <paths>." Its `**Why:**` reads "The build plan changes <paths>" in `plan-the-build` and
-  "Build changed <paths>" in `implement-changes`, and the option `Undo the screen change`
-  explains "Build undoes the change to <paths> in its next round, and adds no demo." See
-  "Small workflows" in `docs/modules.md`.
+  after a change to the build plan in `implement-changes`, else "Build changed <paths>",
+  and the option `Undo the screen change` explains "Build undoes the change to <paths> in
+  its next round, and adds no demo." When an open question already has that option, the
+  point goes on it, and the run writes no new question. See "Small workflows" in
+  `docs/modules.md`.
 - `implement-changes` checks the paths that each attempt of a step changed with
-  `checks.cjs screens --files`. A screen file below a Files cell that ends in `/` is inside
-  the Files: the step and the later steps go on, and after "The submission" the run ends
-  with the question about a screen change in place of "The change is ready for review". Any
-  other screen file is outside the Files: the session restores each such path with
-  `git --literal-pathspecs add -- <path>...` and
+  `checks.cjs screens --files`. A screen file below a Files cell that ends in `/`, of the
+  step's deliverable or, for a fix, of any deliverable, is inside the Files: the step and
+  the later steps go on, and after "The submission" the run ends with the question about a
+  screen change in place of "The change is ready for review". A run that ends as "A step
+  that fails" or after a change to the build plan does not ask about such a file. Any
+  other screen file of a line of `screens` is outside the Files: the session restores each
+  such path with `git --literal-pathspecs add -- <path>...` and
   `git --literal-pathspecs restore -s <base> -SW -- <path>...`, as `screens` prints the
   paths outside the Files first, until it prints none that the session has not restored,
-  then ends the step `failed`, skips "The submission", and asks the same question. A
-  writer's line `Blocked: needs a demo criterion for a screen change: <path>` ends the same
-  way, with no path to restore. `screens --files` counts no screen file that the change
+  then ends the step `failed`, skips "The submission", and asks the same question. The
+  other changes of the step stay in the checkout, with no commit. A writer's line
+  `Blocked: needs a demo criterion for a screen change: <path>` ends the same way, with no
+  path to restore. `screens --files` counts no screen file that the change
   leaves as it is at `qory.branch_base.commit`, so the step that undoes a screen change ends
   the round. A step lists no file under `.qory`, which no commit has. A criterion that a
   writer cannot meet also asks the question about a screen file that an earlier step kept
   inside the Files.
-- `software-developer` and `software-debugger` report a criterion that the step cannot meet
-  as approved with `Blocked: needs a change to criterion <ac-N>: <the change>`. The session
-  of `implement-changes` ends that step `failed`, skips "The submission", and ends as "A
-  blocked criterion" of `running-a-software-workflow` lists, with one question and one
-  `answer` point. `check points` and the end check read the newest report of the agents of
-  `developer` and `debugger` too.
 - The workflow `make-a-small-change` of `software-factory`, the Build session of the fast
   track. The stack lists it with `tier: balanced`, `access: write`, `plan: proposal` and
   `judges: false`. Its skill reads the approved proposal that the run started with, and runs
@@ -392,17 +401,21 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   one line per page to `## Checks that the change is <kind>`, such as "Check the pictures
   of the changed page /orders at 360, 768 and 1280 pixels wide, in screenshot pages under
   Outputs of Build." The pictures are an optional output `screenshot` of Build, so the stage
-  tab of Build lists them under Outputs. A change with no screen
-  file takes no picture. A picture that cannot be taken ends nothing: the report has no
-  line for it, and the output of the session says why. The developer lists at most 3
-  pages, and the session takes pictures of the first 3, because a `screenshot` version has
-  at most 10 files in Qory Apiary. The session first removes `.film/pages/`, so that the
-  report lists only the pictures of that session, and a line that the check of the report
-  refuses, such as one with a path of the machine or a link, is left out.
+  tab of Build lists them under Outputs. A change with no screen file takes no picture, and
+  so does a change in a repository whose modules have no rules that find screens: of the
+  modules of this repository, only `nextjs` has them. A picture that cannot be taken ends
+  nothing: the report has no line for it, and the output of the session says why. The
+  developer lists at most 3 pages, and the session takes pictures of the first 3, as the
+  type `screenshot` lists. The session first removes `.film/pages/`, so that the report
+  lists only the pictures of that session, and a line that the check of the report does not
+  pass, such as one with a path of the machine or a link, is left out. No step withdraws
+  `screenshot pages` of an earlier round, so after a round that takes no picture, Outputs
+  of Build still lists the pictures of the earlier round.
 - On the fast track, `film pages` puts back each path of the top checkout that the app
   changed while it ran, its content and permission bits, and prints "Restored <n> paths
-  that the app changed: <paths>." after the fix of a failure, so that a file that the app
-  writes, such as a log, goes into no commit of the run. A path that cannot be restored
+  that the app changed: <paths>.", after the fix on a failure and before the last line on
+  success, so that a file that the app writes, such as a log, goes into no commit of the
+  run. A path that cannot be restored
   keeps the content of the app and is listed as "Could not restore: <paths>.". A further
   repository in the checkout is not put back.
 - The fast-track proposal may have a `serve` row in `## Commands`, with the line
@@ -415,7 +428,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   change, not in a review session.".
 - The type `screenshot` accepts a version of pictures of pages, `pages-<N>-<width>.png`, at
   each width that `film pages` takes, for each page from 1 to the highest, and at most 3
-  pages. A version with
+  pages, because a `screenshot` version has at most 10 files in Qory Apiary. A version with
   pictures of pages and of a scenario is a finding, and the pictures of a scenario are
   checked as before.
 - The workflow `review-a-small-change` of `software-factory`, the review session of the
@@ -908,13 +921,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the newest version already meets under "Already so:". Where the spec and a newer criterion
   differ, the build planner, the plan reviewer, the check writer and the code reviewer apply
   the criterion.
-- A criterion that the build planner or the check writer cannot meet as approved ends the
-  run with one question about it: "What do you want to do with AC-3, "…"?", with the proof
-  in its `context` and the answers `Change AC-3, "…"`, `Make it met another way` and
-  `Withdraw AC-3, "…"`, and one `answer` point on it. `check points` exits with 1 for a
-  `points.json` with no such point, and the check at the end stops a session that ends with
-  such a `Blocked:` line and no `points.json`. Core's registry has the member `points`, the
-  rules of `points.json`.
+- A criterion that the build planner, the check writer, `software-developer` or
+  `software-debugger` cannot meet as approved ends the run with one question about it:
+  "What do you want to do with AC-3, "…"?", with the proof in its `context` and the answers
+  `Change AC-3, "…"`, `Make it met another way` and `Withdraw AC-3, "…"`, and one `answer`
+  point on it. The developer and the debugger report it with
+  `Blocked: needs a change to criterion <ac-N>: <the change>`, and the session of
+  `implement-changes` then ends that step `failed` and skips "The submission". `check
+  points` exits with 1 for a `points.json` with no such point, and the check at the end
+  stops a session that ends with such a `Blocked:` line and no `points.json`. Core's
+  registry has the member `points`, the rules of `points.json`.
 - The review of a step's file, which `step end <id> done` needs for the plan, the checks and
   each demo script, the first script of a scenario included. `plan-reviewer` and
   `check-reviewer` write `.step-reports/<agent>/<sha256>.json`, named by the SHA-256 of the
@@ -1350,11 +1366,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   one `run_again` point, "The run stopped, because the checks still fail after 3 changes to
   <the step>.", and `escalate`. A writer's line
   `Blocked: needs a change to the build plan: <the change>` ends the session with one
-  `answer` point, and `checks.cjs report` accepts that line; any other `blocked` report ends
-  the run as "Failures" of `running-a-workflow` lists. Before the steps, the session
-  withdraws the demo script of each demo scenario that a rework of Shape removed, approved
-  ones too, with `qory artifact push demo-script --name <scenario> --withdraw`. It skips a
-  name with no version outside cancelled runs, one already withdrawn and one that a member
+  `answer` point, and `checks.cjs report` accepts that line. A screen change with no demo
+  and a criterion that the writer cannot meet end with a question, as their entries list.
+  Any other `blocked` report ends the run as "Failures" of `running-a-workflow` lists.
+  Before the steps, the session withdraws the demo script of each demo scenario that a
+  rework of Shape removed, approved ones too, with
+  `qory artifact push demo-script --name <scenario> --withdraw`. It skips a name with no
+  version outside cancelled runs, one already withdrawn and one that a member
   uploaded, and writes "<scenario>: removed by Shape, still on the gate" for each such
   upload and each withdrawal that exits with 4. After the last step, and after a step that
   fails, the session starts `submission-writer` and runs `checks.cjs report-build`, which
@@ -2403,7 +2421,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   with "Run no check on this checkout: Verify runs the locked checks first.", each after the
   stops of a review session. `probe` then ends with "Checked nothing: the rule for Build's
   commits stops probe.". `preflight`, `demo run`, `film` and `film pages` start the app with
-  the `serve` command of the build plan, so they stop in the same order as `probe`. In a
+  the `serve` command of the build plan, or of the approved proposal for `film pages` on the
+  fast track, so they stop in the same order as `probe`. In a
   review session they stop with "Run preflight in Build: a review session runs no command
   from the checkout.", and `film` and `film pages` with "Run film in capture-demos: a review
   session runs no command from the checkout.". Off the base they stop with "Run no preflight
