@@ -7178,7 +7178,9 @@ test('command: the guard finds a row as the command word, after options, or a sp
   const ADD = /^Run checks\.cjs command add in place of fake-pm add\.\n/;
   for (const words of [
     ['/opt/fake-pm', 'add', 'x'], ['fake-pm', '--dir=web', 'add', 'x'], ['fake-pm', '-w', 'add'],
-    ['fake-pm', 'i', 'x'], ['fake-pm', '--silent', 'install'],
+    ['fake-pm', 'i', 'x'], ['fake-pm', '--silent', 'install'], ['fake-pm', '--dir', 'web', 'add'],
+    // A value of an option that is a word of the row counts too.
+    ['fake-pm', '--dir', 'add', 'list'],
   ]) {
     assert.match(ask(words) || '', ADD, words.join(' '));
   }
@@ -7189,9 +7191,31 @@ test('command: the guard finds a row as the command word, after options, or a sp
   for (const words of [['fake-pm', 'list'], ['fake-pm'], ['fake-pm-extra', 'add'],
     ['add', 'fake-pm'], ['fake-gen', 'check'], ['echo', 'fake-pm', 'add'],
     ['fake-run', 'fake-pm', 'add'], ['fake-pm', 'test', '--', 'add'],
+    ['fake-pm', '--dir', 'web', 'exec', 'add'],
     ['git', 'commit', '-m', 'Use fake-pm to add zod'], ['grep', '-rn', 'fake-pm add', 'docs'],
     ['node', 'checks.cjs', 'film', 'record', '--cause', 'fake-pm could not add the package']]) {
     assert.equal(ask(words), null, words.join(' '));
+  }
+  // Options with their values in separate words come before the words of a row, as an agent
+  // writes them for a package manager; other commands of the tool, and a word of a row after
+  // them, are no run. A row whose words start with an option matches from that option.
+  const pm = changes(() => [{ name: 'pnpm', rows: [
+    { name: 'add', command: 'pnpm add', spellings: ['install', 'i'] },
+    { name: 'update', command: 'pnpm update' },
+    { name: 'generate', command: 'pnpm --silent exec gen generate' }] }]).changeRefused;
+  const pmAsk = (words) => pm({ command: words.join(' '), main: true, agent: null,
+    io: () => ({ plugin: 'x' }), words: () => [words] });
+  for (const [words, name] of [[['pnpm', '--filter', 'web', 'add', 'x'], 'add'],
+    [['pnpm', '-C', 'dir', 'add', 'x'], 'add'], [['pnpm', '-F', 'web', 'install'], 'add'],
+    [['pnpm', '--dir=x', 'update'], 'update'], [['pnpm', '--silent', 'add', 'x'], 'add'],
+    [['pnpm', '--silent', 'exec', 'gen', 'generate'], 'generate']]) {
+    assert.match(pmAsk(words) || '', new RegExp(`^Run checks\\.cjs command ${name} in place ` +
+      `of pnpm `), words.join(' '));
+  }
+  for (const words of [['pnpm', 'run', 'lint'], ['pnpm', 'exec', 'tsc'],
+    ['pnpm', 'list', '--depth', '0'], ['pnpm', 'exec', 'playwright', 'install'],
+    ['pnpm', 'test', '--', 'add'], ['pnpm', 'note', 'please', 'add', 'x']]) {
+    assert.equal(pmAsk(words), null, words.join(' '));
   }
   // Rows that cannot be read deny each call, but one that runs only checks.cjs; a fault other
   // than a bad file gets a fixed line.
