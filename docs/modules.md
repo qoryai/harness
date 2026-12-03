@@ -7661,6 +7661,115 @@ each of these cases, with a test workflow `fixture-demos` whose skill starts the
 module and no `fixture-demos`, no module and `fixture-demos`, and the module with
 `fixture-demos`.
 
+## Technology modules
+
+A technology module covers one tool: its role notes, and for some tools a reviewer, check
+commands and surface rules. This repository exports nine. The `software` stack lists none
+of them, so a repository lists the modules of its tools in its `qory.yaml`, as "Add a
+technology module" in [extend.md](extend.md) shows. Each manifest has `apiVersion`, `name`,
+`description` and `egress: []`: no module reaches a host.
+
+| Module | Role notes | Other files |
+|---|---|---|
+| `typescript` | `typescript-code` | `check-commands.json`: `types`, `lint` |
+| `react` | `react-components` | none |
+| `nextjs` | `nextjs-code`, `nextjs-build-plan`, `nextjs-exploring` | the reviewer `nextjs-reviewer` and its skill `checking-nextjs`; `check-commands.json`: `build`, `serve`; `surface-rules.json` |
+| `pnpm` | `pnpm-packages` | none |
+| `vitest` | `vitest-tests` | `check-commands.json`: `targeted`, `full` |
+| `playwright` | `playwright-tests` | none |
+| `drizzle` | `drizzle-migrations` | none |
+| `postgresql` | `postgresql-changes` | none |
+| `redis` | `redis-client` | none |
+
+The roles and paths of each role note, as its front matter sets them:
+
+| Role note | Roles | Paths |
+|---|---|---|
+| `typescript-code` | developer, debugger, check-writer, reviewers | `**/*.ts`, `**/*.tsx`, `**/tsconfig*.json` |
+| `react-components` | developer, debugger, check-writer, reviewers | `**/*.tsx`, `**/*.jsx`, `**/components/**`, `**/hooks/**`, `**/use*.ts` |
+| `nextjs-code` | developer, debugger, check-writer, reviewers | `**/app/**`, `**/actions/**`, `**/proxy.ts`, `**/middleware.ts`, `**/next.config.*` |
+| `nextjs-build-plan` | planner | `**/app/**`, `**/package.json`, `**/next.config.*` |
+| `nextjs-exploring` | explorer | `**/package.json`, `**/next.config.*` |
+| `pnpm-packages` | developer, debugger, planner, reviewers | `**/package.json`, `**/pnpm-lock.yaml`, `**/pnpm-workspace.yaml` |
+| `vitest-tests` | developer, debugger, check-writer, reviewers | `**/*.test.ts`, `**/*.test.tsx`, `**/vitest.config.*` |
+| `playwright-tests` | developer, debugger, check-writer, reviewers | `**/*.spec.ts`, `**/e2e/**`, `**/playwright.config.*` |
+| `drizzle-migrations` | developer, debugger, planner, reviewers | `**/drizzle.config.*`, `**/drizzle/**`, `**/db/schema.ts`, `**/db/schema/**` |
+| `postgresql-changes` | developer, debugger, planner, reviewers | `**/*.sql`, `**/migrations/**`, `**/db/**` |
+| `redis-client` | developer, debugger, reviewers | `**/redis*.*`, `**/redis/**`, `**/*-redis.*` |
+
+A role note matches on paths alone, as "Role notes" lists: `redis-client` reaches a file
+named after Redis, such as `lib/redis.ts`, and not every file that imports a Redis client.
+The role `reviewers` is a group, so the notes for it reach each member that a change
+starts, `data-reviewer` included. The software stack binds `explorer`, `developer` and
+`debugger`, and `software-factory` provides `planner`, `check-writer` and `reviewers`, so
+each role of a note has an agent. A start gets at most 3 role notes, in the order of
+`role-notes.json`. qory writes that file by layer, the modules of the repository before
+those of the base stack, then in the order that the repository's `qory.yaml` lists its
+modules, then by the name of the note. So list the most specific module first: with
+`nextjs`, `react`, `typescript` and `vitest` in that order, a developer start for
+`app/orders/page.test.tsx` gets `nextjs-code`, `react-components` and `typescript-code`, and
+lists `vitest-tests` as left out.
+
+The agents that get these notes run only the commands that their files allow: a developer
+runs the checks of the checks script, and no `pnpm add` or `drizzle-kit generate`. So a note
+lists which files change together and the command that writes them, such as `package.json`
+with `pnpm-lock.yaml`, and has no order to run that command.
+
+`nextjs-reviewer` has the form of `data-reviewer`: the tools Read, Grep, Glob, Skill and
+Write with the exception line of a reviewer, the tier `thinking`, the sections Guardrails,
+Stop conditions and Expected output, and the report of `reviewing-changes`. Its skill
+`checking-nextjs` reports, each with a proof: a secret in the code that reaches the
+browser, a Server Action or route handler with no validation of its input or no check of
+the session, data of one user in a cached route, a proxy matcher that skips a protected
+path, and a render that differs between the server and the browser. Its paths are those of
+`nextjs-code`, and `**/env.ts`. `nextjs` declares
+`provides: {agents: {reviewers: [nextjs-reviewer]}}`, so a compose with the module has 7
+members of `agents/reviewers`. The `settings/claude/settings.json` of `nextjs` allows
+`Skill(harness:checking-nextjs)` and `Agent(harness:nextjs-reviewer)`.
+
+The check commands of the three modules have one set of rows per package manager: pnpm,
+with `when: ["pnpm-lock.yaml"]` and the prefix `pnpm exec`; npm, with
+`when: ["package-lock.json"]` and `npx`; and Yarn, with `when: ["yarn.lock"]` and `yarn`.
+The table shows the pnpm rows:
+
+| Module | Kind | Command |
+|---|---|---|
+| `typescript` | `types` | `pnpm exec tsc --noEmit` |
+| `typescript` | `lint` | `pnpm exec eslint .`, only when `eslint.config.*` or `.eslintrc.*` is at the top of the checkout too |
+| `nextjs` | `build` | `pnpm exec next build` |
+| `nextjs` | `serve` | `pnpm exec next dev`, with the address `http://localhost:3000` |
+| `vitest` | `targeted`, `full` | `pnpm exec vitest run --reporter=default --reporter=junit --outputFile.junit=node_modules/.cache/qory/junit.xml` |
+
+In each file, the rows of one kind come in the order pnpm, npm, Yarn, and only the first row
+whose `when` applies counts. So a checkout that tracks two lockfiles, such as
+`pnpm-lock.yaml` and `package-lock.json`, gets the pnpm rows, and one with
+`package-lock.json` and `yarn.lock` gets the npm rows. A checkout with no lockfile at the
+top gets no row of these modules.
+
+The rows of `vitest` have the result file `node_modules/.cache/qory/junit.xml` in the format
+`junit`, because `vitest run` writes no JUnit file unless the command asks for one. A
+`targeted` row has no placeholder, so the runs add the paths of the test files at the end of
+the command. Its `tests` are `**/*.test.ts` and `**/*.test.tsx`: a `*.spec.ts` file, which
+the `playwright-tests` note covers, matches no `targeted` row of `vitest`. The `pnpm` module
+offers no command: the rows of the other modules run with pnpm.
+
+`surface-rules.json` of `nextjs` maps `**/app/**/route.<ext>`, `pages/api/**` and
+`src/pages/api/**` to `program-interface`, then `**/app/**/<name>.<ext>` to
+`browser-screens` for each `<name>` of `page`, `layout`, `loading`, `error`, `not-found`
+and `template`, then `pages/**` and `src/pages/**` to `browser-screens`. `<ext>` is `tsx`,
+`jsx`, `ts` or `js`, written out one row each, so the file has 32 rows. Next.js reads pages
+only from `pages/` and `src/pages/` at the top of the app, so a folder named `pages`
+elsewhere, such as `e2e/pages/`, is unknown. The file lists `browser-screens` under
+`screens`. A change to `app/orders/route.ts` alone reaches `program-interface`, and a change
+to `components/AddressField.tsx` alone is unknown.
+
+`scripts/check.sh` checks each `check-commands.json` of a module against its schema, and
+runs `scripts/technology-modules.test.js`. The test checks the manifests and the exports,
+the data files against their schemas, the example report of `nextjs-reviewer` against
+qory's review report schema, and a compose of the nine modules with the `software` stack:
+7 members of `agents/reviewers`, 11 rows of `role-notes.json`, the role notes that sample
+files get, and the lines of the verbs `commands` and `surfaces`.
+
 ## The harness-authoring module
 
 The `authoring` stack composes the `harness-authoring` module and, from the `core` module,

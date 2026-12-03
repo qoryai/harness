@@ -3026,6 +3026,52 @@ expect "the outbox tests pass" 0 "$ROOT" node --test scripts/outbox.test.js
 # The tests of the notes in an agent's start: the notes verb, and the report check of the list
 # "Notes read:".
 expect "the notes tests pass" 0 "$ROOT" node --test scripts/notes.test.js
+# rule_check_commands DIR: each modules/*/check-commands.json under DIR passes
+# schemas/check-commands.schema.json of running-a-software-workflow, the schema that the verb
+# commands reads it with. Each finding starts with its fix. The rule runs on a bad file too.
+rule_check_commands() {
+	run "$1" node -e '
+const fs = require("fs");
+const path = require("path");
+const schema = require(path.join(process.argv[1],
+  "modules/core/skills/running-a-workflow/lib/schema.cjs"));
+const loaded = schema.load(path.join(process.argv[1], "modules/software-factory/skills",
+  "running-a-software-workflow/schemas"), "check-commands");
+let found = 0;
+for (const name of fs.readdirSync(path.join(process.argv[2], "modules")).sort()) {
+  const file = path.join("modules", name, "check-commands.json");
+  if (!fs.existsSync(path.join(process.argv[2], file))) continue;
+  let data;
+  try {
+    data = JSON.parse(fs.readFileSync(path.join(process.argv[2], file), "utf8"));
+  } catch (error) {
+    console.log(`Write valid JSON in ${file}. ${error.message}`);
+    found += 1;
+    continue;
+  }
+  for (const line of schema.errors(loaded, data, file)) {
+    console.log(line);
+    found += 1;
+  }
+}
+process.exit(found ? 1 : 0);
+' "$ROOT" "$1"
+}
+rule_check_commands "$ROOT"
+[ "$RC" -eq 0 ] || fail "each check-commands.json of a module passes its schema"
+pass "each check-commands.json of a module passes its schema"
+mkdir -p "$TMP/bad-commands/modules/sample" || exit 1
+printf '[{"kind": "targeted", "when": ["pnpm-lock.yaml"], "command": "vitest run"}]\n' \
+	>"$TMP/bad-commands/modules/sample/check-commands.json" || exit 1
+rule_check_commands "$TMP/bad-commands"
+if [ "$RC" -ne 1 ] ||
+	! printf '%s\n' "$OUT" | grep -Fq 'Add the member tests to /0 of modules/sample/check-commands.json'; then
+	fail "the check of check-commands.json fails on a targeted row with no tests (exit status $RC)"
+fi
+pass "the check of check-commands.json fails on a targeted row with no tests"
+# The tests of the technology modules: their manifests, data files and example report, and a
+# compose of all nine with the software stack.
+expect "the technology module tests pass" 0 "$ROOT" node --test scripts/technology-modules.test.js
 # The tests of plan-the-build: a scripted session on a qory stub, the plan of 7 and of 8
 # deliverables, the question of a plan over 7, and the example plan of planning-builds.
 expect "the plan-the-build tests pass" 0 "$ROOT" node --test scripts/plan-the-build.test.js

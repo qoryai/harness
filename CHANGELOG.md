@@ -8,6 +8,19 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Nine technology modules, one per tool: `typescript`, `react`, `nextjs`, `pnpm`, `vitest`,
+  `playwright`, `drizzle`, `postgresql` and `redis`. `qory.yaml` exports them, and the
+  `software` stack lists none of them: a repository lists the modules of its tools in its
+  `qory.yaml`. Each module ships role notes for its tool. `nextjs` also ships the reviewer
+  `nextjs-reviewer`, a member of `agents/reviewers`, with the skill `checking-nextjs`, and
+  `surface-rules.json`, which maps route handlers to `program-interface` and pages to
+  `browser-screens`. `typescript`, `nextjs` and `vitest` ship `check-commands.json` with
+  pnpm, npm and Yarn commands for `types`, `lint`, `build`, `serve`, `targeted` and `full`.
+  See
+  "Technology modules" in `docs/modules.md` and "Add a technology module" in
+  `docs/extend.md`.
+- `scripts/check.sh` checks each `check-commands.json` of a module against its schema, and
+  runs `scripts/technology-modules.test.js`.
 - The workflow `review-verification` of `software-factory`, the review session of Verify.
   Before, the session of `verify-a-ticket`, at `write-no-push`, started `tamper-reviewer`
   and `verification-reviewer`, ran the round and recorded `passed` or `changes-requested`.

@@ -1,0 +1,5 @@
+apiVersion: qory.dev/v1alpha1
+name: drizzle
+description: >-
+  The technology module of Drizzle: the role note drizzle-migrations.
+egress: []

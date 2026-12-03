@@ -1,0 +1,11 @@
+[
+  {"kind": "types", "when": ["pnpm-lock.yaml"], "command": "pnpm exec tsc --noEmit"},
+  {"kind": "types", "when": ["package-lock.json"], "command": "npx tsc --noEmit"},
+  {"kind": "types", "when": ["yarn.lock"], "command": "yarn tsc --noEmit"},
+  {"kind": "lint", "when": ["pnpm-lock.yaml", "eslint.config.*"], "command": "pnpm exec eslint ."},
+  {"kind": "lint", "when": ["pnpm-lock.yaml", ".eslintrc.*"], "command": "pnpm exec eslint ."},
+  {"kind": "lint", "when": ["package-lock.json", "eslint.config.*"], "command": "npx eslint ."},
+  {"kind": "lint", "when": ["package-lock.json", ".eslintrc.*"], "command": "npx eslint ."},
+  {"kind": "lint", "when": ["yarn.lock", "eslint.config.*"], "command": "yarn eslint ."},
+  {"kind": "lint", "when": ["yarn.lock", ".eslintrc.*"], "command": "yarn eslint ."}
+]
