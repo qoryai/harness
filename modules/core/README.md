@@ -66,6 +66,7 @@ These files explain why the parts work as they do. Agents do not load them.
 | [`end-check.md`][] | What the end check does on each runtime. |
 | [`hook-environment.md`][] | The variables that a hook gets. |
 | [`tool-guard.md`][] | Limits and measurements of the tool guard and the step limit. |
+| [`reports-guard.md`][] | Reasons and measurements behind the guard of `.reports`. |
 | [`workflows.md`][] | How deep one workflow follows another. |
 | [`simple-communication/README.md`][sc-readme] | Why its rules are all in `SKILL.md`. |
 
@@ -74,5 +75,6 @@ These files explain why the parts work as they do. Agents do not load them.
 [`end-check.md`]: docs/end-check.md
 [`hook-environment.md`]: docs/hook-environment.md
 [`tool-guard.md`]: docs/tool-guard.md
+[`reports-guard.md`]: docs/reports-guard.md
 [`workflows.md`]: docs/workflows.md
 [sc-readme]: skills/simple-communication/README.md
