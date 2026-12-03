@@ -6472,9 +6472,17 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   repository, such as `$XDG_CONFIG_HOME/git/attributes` or the system one, no global or
   system git config (git 2.32 or later), `diff.ignoreSubmodules=none` and `LC_ALL=C`, and a
   pattern in
-  `.git/info/exclude` is red, other than the line `/.qory`, which qory writes there, and a
-  line that starts with `/.qory/`. A line that is empty, has only spaces or starts with `#`
-  is no pattern, and no white space is trimmed. The finding is "Remove this line from
+  `.git/info/exclude` is red, other than the line `/.qory`, which qory writes there, a
+  line that starts with `/.qory/`, and, outside a run, a line equal to one in `exclude_lines`
+  of `.qory/harness-report.json` at the top of the checkout: the list of lines that qory
+  writes to `.git/info/exclude`, such as `/.claude/agents` for a link. A call is in a run
+  when the harness home has `inputs.json`, or when the checks start in no harness home. In a
+  run, an agent can write the report, so the report counts for nothing there. A walled run
+  and a run from a run code write no link line. A person's unwalled `qory run` in a linked
+  checkout writes link lines, so the verbs stop on them there. A report with no
+  `exclude_lines`, or one that cannot be read or whose `exclude_lines` is no list of texts,
+  counts as no report. A line that is empty, has only spaces or starts with `#` is no
+  pattern, and no white space is trimmed. The finding is "Remove this line from
   .git/info/exclude, then run the verb again.", with the first such pattern in quotes on the
   next line. `git status` runs with `--ignore-submodules=none`, so a changed submodule
   counts whatever its `ignore` setting. An ignored path is no change, but an untracked
@@ -7358,7 +7366,8 @@ Exit status:
   the folder, 0 needs a range with no changed path.
 - 1: a path outside the Files, including a path under `.qory`; any changed path when the
   folder has no build plan; a key; more than 500 commits since the start commit; or a
-  pattern in `.git/info/exclude` other than `/.qory` or a line that starts with `/.qory/`.
+  pattern in `.git/info/exclude` other than `/.qory`, a line that starts with `/.qory/`, or,
+  outside a run, a line in `exclude_lines` of `.qory/harness-report.json`.
   One or more lines per finding, the fix first, and never the value of a key.
 - 2: wrong arguments, with the usage on stderr.
 - 3: a missing input, such as no folder at `--artifacts`, no `index.json`, a listed build

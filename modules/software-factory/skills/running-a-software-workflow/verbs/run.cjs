@@ -157,7 +157,7 @@ module.exports = (lib) => {
       : live.map((one) => ({ row: one, values: lib.valuesOf(one.command, []) })))
       .map((one) => ({ ...one, command: one.row.command && lib.fill(one.row.command,
         one.values) }));
-    const work = git.checkout(Missing, io);
+    const work = git.checkout(Missing, io, lib.runId);
     // A bad file of --inputs exits 3; a bad harness report is a red check, below.
     const limit = limits({ inputs: inputs && path.resolve(io.cwd, inputs), top: work.top,
       env: io.env });
@@ -310,7 +310,7 @@ module.exports = (lib) => {
     const { lockType, readLock, changedFiles } = lib.lockReader;
     const plan = steps ? null : lib.readPlan(pinned);
     const table = plan && { version: plan.version, commands: plan.commands };
-    const work = git.checkout(Missing, io);
+    const work = git.checkout(Missing, io, lib.runId);
     // A record under .reports/ that git tracks is no record of this call, and matrix ignores
     // it; the call refuses a commit that tracks one, so the writer learns it at once.
     const held = git.ok(Missing, work.top, ['ls-files', '-z', '--', '.reports'],
