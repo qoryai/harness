@@ -519,10 +519,10 @@ guard:
 
 - For Claude Code, Gemini CLI and OpenCode, whose folder in the home has `skills/`, qory
   before commit `268fd471` composes such a module and links the file of
-  `files/<runtime>/qory-harness-home` in `<home>/<runtime>`. A check that starts from `<home>/<runtime>` then finds no home and
-  stops. The walk from `.claude` or `.gemini` of the checkout starts from the real path of
-  the skills, reads no such file and finds the home, and `<home>/claude/plugin` has no
-  such file.
+  `files/<runtime>/qory-harness-home` in `<home>/<runtime>`. A check that starts from
+  `<home>/<runtime>` then finds no home and stops. The walk from `.claude` or `.gemini` of
+  the checkout starts from the real path of the skills, reads no such file and finds the
+  home, and `<home>/claude/plugin` has no such file.
 - A module that ships `qory-harness-home` at the top of its folder changes nothing while
   qory links the module. In a copy of the module, the file stops the checks that start
   there, unless it has the path of the home. In a copy of core, the tool guard then finds
