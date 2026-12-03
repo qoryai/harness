@@ -3723,14 +3723,14 @@ find:
   fails checks of two criteria at two paths of one folder under a `{folder}` row ("Put both
   checks in one test file, or in separate folders."): one run of the folder would judge
   both. This rule also applies to the newest lock pushed again. When qory gives the push a
-  read-only clone of the pushed commit, as `push acceptance-lock --clone <folder>`, the push hashes each locked file in
-  that clone, a check file or a support file, and fails a lock whose file differs ("Lock
-  the checks again: <path> differs in the pushed commit.") or is missing there ("Commit
-  <path>, then lock the checks again."). It reads the files without following a link and
-  runs nothing from the clone. A file with `repository` is hashed at
-  `.qory/repositories/<repository>/<path>` of the clone, where qory clones each further
-  repository at its start commit, and a missing folder or file there is missing. A file
-  that an agent wrote under `.qory/repositories` reaches no commit, so it fails there.
+  read-only clone of the pushed commit, as `push acceptance-lock --clone <folder>`, the
+  push hashes each locked file in that clone, a check file or a support file, and fails a
+  lock whose file differs ("Lock the checks again: <path> differs in the pushed commit.") or
+  is missing there ("Commit <path>, then lock the checks again."). It reads the files
+  without following a link and runs nothing from the clone. A file with `repository` is
+  hashed at `.qory/repositories/<repository>/<path>` of the clone, where qory clones each
+  further repository at its start commit, and a missing folder or file there is missing. A
+  file that an agent wrote under `.qory/repositories` reaches no commit, so it fails there.
   Without `--clone`, the push compares no file.
   A version's `note` never counts, because the run that stores the version writes the note.
   `criteriaTarget` uses the same test (`linkProblem` of `lib/build.cjs`) beside the newest
@@ -3767,15 +3767,16 @@ find:
   plan. Any other lock of that criteria version needs a newer criteria
   version that a member stores. A run locks again when the build plan changes the command
   of a row, with no criterion that changed. A support file of the newest lock keeps its
-  hash: a new lock that lists its path (with `//` collapsed and the repository in lower case) with other bytes is refused, so a
-  helper that changes gets a new path, and a new lock that leaves it out is refused while
-  the lock keeps a check of an unchanged criterion. The lock links a support file to no
-  criterion, so every support file stays listed. When the store lacks the newest lock, the
-  check fails closed with "Report to a member: the store lacks acceptance-lock version
-  <N>.". A finding has the fix to set the criteria version only to the target, and only when
-  a lock of the target passes: a new lock, or the newest lock again when it locks the
-  target. Else, with an approved version, the finding opens with its one action, "Ask a
-  member to write the change in a request for changes.", and its second line has the next
+  hash: a new lock that lists its path (with `//` collapsed and the repository in lower
+  case) with other bytes is refused, so a helper that changes gets a new path, and a new
+  lock that leaves it out is refused while the lock keeps a check of an unchanged
+  criterion. The lock links a support file to no criterion, so every support file stays
+  listed. When the store lacks the newest lock, the check fails closed with "Report to a
+  member: the store lacks acceptance-lock version <N>.". A finding has the fix to set the
+  criteria version only to the target, and only when a lock of the target passes: a new
+  lock, or the newest lock again when it locks the target. Else, with an approved version,
+  the finding opens with its one action, "Ask a member to write the change in a request for
+  changes.", and its second line has the next
   step and the reason after the colon: "Then lock that version: acceptance-lock version 1
   already locks criteria
   version 1." or "Then lock that version: no member wrote criteria after acceptance-lock
@@ -4134,10 +4135,10 @@ SHA-256 of the content of the lock with no `commit`, no `/criteria/sha256`, and 
 `criterion_sha256`, no `command` and no `format` of a check, with the `sha256` of each
 listed file from the working folder, and with the members of each object in the order of
 their names. `lock` fills the two hash members and each command and format again, and the
-push check verifies them, so the review leaves them out. So it is the same before and after `freeze` and `lock`, and an
-edit of the draft or of a check file after the review changes it. A listed file with no
-hash, such as a missing file or a link, is a finding of `step end`, and so is a lock that
-is no JSON: "Write acceptance-lock.json as valid JSON."
+push check verifies them, so the review leaves them out. So it is the same before and
+after `freeze` and `lock`, and an edit of the draft or of a check file after the review
+changes it. A listed file with no hash, such as a missing file or a link, is a finding of
+`step end`, and so is a lock that is no JSON: "Write acceptance-lock.json as valid JSON."
 
 With no report, an invalid one or one whose path has a link, the first line of the finding
 is "Start <reviewer> on <file>, then run step end <id> done again." With a blocking finding,
@@ -5801,17 +5802,17 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   check of ac-1 with the command of its targeted row in the build plan." and a second line
   with both commands. A path of no row, of two rows, or with another character is red with
   the finding of the lock and ", so the check did not run.". In Build, the build plan comes
-  from the same folder as for `run targeted`. No lock that counts exits 3, and so does a commit
-  in which git tracks a file under `.reports/` of the checkout, with the first line "Remove
-  <file> from the commit, then run locked again." and a second line that lists up to 3
-  files. One
-  record has every check, and `run_id`, the `qory.run_id` in `inputs.json` of the harness
-  home or null, shows the run that wrote it. In Build, the session runs it beside `lock
-  --verify` as an early warning, because both read a store that the agent can change; in
-  Verify, qory runs the locked checks that bind before the session, and `run locked` judges
-  their results, as the paragraph on Verify below states. In Build, code under test runs
-  inside the check, so it can change a locked file and restore it within one check, and the
-  hashes after the check see only a change still on disk. The only guard against that in
+  from the same folder as for `run targeted`. No lock that counts exits 3, and so does a
+  commit in which git tracks a file under `.reports/` of the checkout, with the first line
+  "Remove <file> from the commit, then run locked again." and a second line that lists up
+  to 3 files. One record has every check, and `run_id`, the `qory.run_id` in `inputs.json`
+  of the harness home or null, shows the run that wrote it. In Build, the session runs it
+  beside `lock --verify` as an early warning, because both read a store that the agent can
+  change; in Verify, qory runs the locked checks that bind before the session, and `run
+  locked` judges their results, as the paragraph on Verify below states. In Build, code
+  under test runs inside the check, so it can change a locked file and restore it within
+  one check, and the hashes after the check see only a change still on disk. The only guard
+  against that in
   this repository is the stop at the end of each check: the script stops the process group
   of the command and, on Linux, each marked process, so a process left running by accident
   does not change a file during a later check. Before the lock, `check-reviewer` of

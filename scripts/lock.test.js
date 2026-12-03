@@ -663,9 +663,9 @@ test('the checks of two criteria in one folder of a {folder} row stop the lock a
     const draft = clone(DRAFT);
     draft.checks.push({ criterion: 'ac-2', path: 'checks/hours.check.ts', command: 'x',
       failed_with: 1 });
-    const clash = new RegExp(`^ {2}"${CHECK_PATH.replace(/\./g, '\\.')}" of ac-4 and "checks/hours\\.check\\.ts" of ` +
-      'ac-2 are both in "checks", and the command of their targeted row runs every test in ' +
-      'it\\.$');
+    const clash = new RegExp(`^ {2}"${CHECK_PATH.replace(/\./g, '\\.')}" of ac-4 and ` +
+      '"checks/hours\\.check\\.ts" of ac-2 are both in "checks", and the command of their ' +
+      'targeted row runs every test in it\\.$');
     const stopped = lock(root, work, draft);
     exitsWith(stopped, 1);
     assert.equal(stopped.lines[0], 'Put both checks in one test file, or in separate folders.');
