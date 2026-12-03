@@ -8402,7 +8402,14 @@ test('plugin: the Codex home of a walled run finds the home in qory-harness-home
   fs.writeFileSync(path.join(decoy, 'modules', 'decoy-module', 'surface-rules.json'),
     JSON.stringify(DECOY_RULES['decoy-module']));
   fs.writeFileSync(path.join(root, 'files.txt'), 'a.ts\n');
-  const verbs = [['surfaces'], ['panel', '--names', 'a-reviewer'], ['notes', 'a-reviewer']];
+  fs.mkdirSync(path.join(root, '.qory', 'artifacts'), { recursive: true });
+  // The members of the group reviewers in roles.json of the home, in their order.
+  const reviewers = JSON.parse(fs.readFileSync(path.join(home, 'roles.json'), 'utf8')).roles
+    .filter((row) => row.role === 'agents/reviewers' && row.group === true)
+    .map((row) => row.agent);
+  assert.ok(reviewers.length > 0);
+  const verbs = [['surfaces'], ['panel', '--names', reviewers.join(',')],
+    ['notes', reviewers[0]]];
   const runVerb = ([verb, ...args]) => spawnSync(process.execPath,
     [script, verb, ...args, '--files', 'files.txt'], { cwd: root, encoding: 'utf8',
       timeout: 20000, env: { ...process.env, QORY_HARNESS_HOME: decoy } });
@@ -8419,11 +8426,9 @@ test('plugin: the Codex home of a walled run finds the home in qory-harness-home
   for (const verb of verbs) {
     const run = runVerb(verb);
     const out = `${run.stdout}${run.stderr}`;
-    assert.notEqual(out.split('\n')[0], stop(verb[0]), verb[0]);
+    assert.equal(run.status, 0, `${verb[0]}: ${out}`);
     assert.doesNotMatch(out, /decoy/, verb[0]);
   }
-  const surfaces = runVerb(verbs[0]);
-  assert.equal(surfaces.status, 0, `${surfaces.stdout}${surfaces.stderr}`);
   // A modules/core/qory-module.yaml beside skills/, which a session can write there, does
   // not make the Codex home the home.
   plantModule(codex);
@@ -8451,7 +8456,11 @@ test('plugin: a wrong qory-harness-home gives no home', () => {
     ['an empty file', ''],
     ['no line break', home],
     ['a carriage return', `${home}\r\n`],
+    ['a NUL byte', `${home}\0\n`],
+    ['more than 4097 bytes', `${home}${'/.'.repeat(2100)}\n`],
+    ['a home that is a link', `${path.join(root, 'linked-home')}\n`],
   ];
+  fs.symlinkSync(home, path.join(root, 'linked-home'));
   for (const [what, text] of wrong) {
     fs.writeFileSync(pointer, text);
     assert.equal(homeFrom(script), null, what);
@@ -8466,8 +8475,17 @@ test('plugin: a wrong qory-harness-home gives no home', () => {
   fs.mkdirSync(pointer);
   assert.equal(homeFrom(script), null, 'a folder');
   fs.rmdirSync(pointer);
+  // The same home in 4097 bytes passes.
+  const padded = `${home}${'/.'.repeat((4096 - home.length) >> 1)}`;
+  fs.writeFileSync(pointer, `${padded}\n`);
+  assert.ok(fs.statSync(pointer).size > 4000);
+  assert.equal(homeFrom(script), padded);
   fs.writeFileSync(pointer, `${home}\n`);
   assert.equal(homeFrom(script), home);
+  // A start through a link to the Codex home reads no qory-harness-home, as the walk reads
+  // nothing in a link, and finds no home.
+  fs.symlinkSync(codex, path.join(root, 'codex-link'));
+  assert.equal(homeFrom(path.join(root, 'codex-link', CHECKS)), null);
 });
 
 // plantModule writes modules/core/qory-module.yaml in folder, as a session could.
@@ -8494,24 +8512,32 @@ test('plugin: a module file or qory-harness-home off the walked path changes not
 });
 
 // qory refuses a module that ships files/codex/qory-harness-home, but not the same file for
-// another runtime. A module that ships files/claude/qory-harness-home gets it in <home>/claude
-// and, as a link, in .claude of the checkout: no plugin folder that the walk starts from as
-// started, and so no file that the checks read.
-test('plugin: a qory-harness-home that a module ships for Claude Code changes nothing', () => {
+// another runtime. For Claude Code, Gemini CLI and OpenCode, the file of
+// files/<runtime>/qory-harness-home is a link in <home>/<runtime>, beside skills/: a check that
+// starts there finds no home. .claude and .gemini of the checkout link it too, but the walk
+// from there starts from the real path of the skills and reads no such file, and
+// <home>/claude/plugin has none.
+test('plugin: a qory-harness-home that a module ships for another runtime stops its checks', () => {
   const { execFileSync } = require('node:child_process');
   const decoy = harnessHome();
-  const { root, source, checkout, home } = composedHome({ runtime: 'claude' });
-  const files = path.join(source, 'modules', 'core', 'files', 'claude');
-  fs.mkdirSync(files, { recursive: true });
-  fs.writeFileSync(path.join(files, 'qory-harness-home'), `${decoy}\n`);
-  execFileSync(process.env.QORY, ['harness', 'compose', '--runtime', 'claude'],
-    { cwd: checkout, env: { ...process.env, HOME: root, XDG_CONFIG_HOME: root },
-      stdio: 'pipe' });
-  assert.equal(fs.readFileSync(path.join(home, 'claude', 'qory-harness-home'), 'utf8'),
-    `${decoy}\n`);
-  assert.ok(fs.lstatSync(path.join(checkout, '.claude', 'qory-harness-home')).isSymbolicLink());
-  for (const plugin of [path.join(checkout, '.claude'), path.join(home, 'claude', 'plugin')]) {
-    assert.equal(homeFrom(path.join(plugin, CHECKS)), home, plugin);
+  for (const [runtime, places] of [['claude', ['.claude', '.qory/harness/claude/plugin']],
+    ['gemini', ['.gemini']], ['opencode', []]]) {
+    const { root, source, checkout, home } = composedHome({ runtime });
+    const folder = path.join(home, runtime);
+    assert.ok(fs.lstatSync(path.join(folder, 'skills', 'running-a-workflow')).isDirectory(),
+      runtime);
+    assert.equal(homeFrom(path.join(folder, CHECKS)), home, runtime);
+    const files = path.join(source, 'modules', 'core', 'files', runtime);
+    fs.mkdirSync(files, { recursive: true });
+    fs.writeFileSync(path.join(files, 'qory-harness-home'), `${decoy}\n`);
+    execFileSync(process.env.QORY, ['harness', 'compose', '--runtime', runtime],
+      { cwd: checkout, env: { ...process.env, HOME: root, XDG_CONFIG_HOME: root },
+        stdio: 'pipe' });
+    assert.ok(fs.lstatSync(path.join(folder, 'qory-harness-home')).isSymbolicLink(), runtime);
+    assert.equal(homeFrom(path.join(folder, CHECKS)), null, runtime);
+    for (const place of places) {
+      assert.equal(homeFrom(path.join(checkout, place, CHECKS)), home, `${runtime}: ${place}`);
+    }
   }
 });
 

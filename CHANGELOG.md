@@ -15,13 +15,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   workflow could finish there.
   - The checks read the file when they start from a plugin folder that is no link and has
     the entry `qory-harness-home`. The entry must be a regular file, not a link, with one
-    line, an absolute path that ends in one line break, of a folder that is a harness home.
+    line, an absolute path that ends in one line break, of a harness home that is no link.
   - Any other entry gives no home, and so does another home above the plugin folder. The
     walk does not try the plugin folder, so a `modules/core/qory-module.yaml` that a
     session writes at the root of the Codex home no longer makes that folder the home.
   - The checks read no such file in `.agents`, `.claude` or `.gemini` of a checkout, whose
     skills link into the home, nor in a linked module. A module that ships
-    `files/claude/qory-harness-home` changes no home.
+    `files/<runtime>/qory-harness-home` for Claude Code, Gemini CLI or OpenCode stops the
+    checks that start from `<home>/<runtime>`, where the file is a link beside `skills/`.
 - The workflow `review-verification` of `software-factory`, the review session of Verify.
   Before, the session of `verify-a-ticket`, at `write-no-push`, started `tamper-reviewer`
   and `verification-reviewer`, ran the round and recorded `passed` or `changes-requested`.
@@ -2252,7 +2253,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   repository or a fork as your checkout is never the home. In a walled Codex run, the copied
   skills have no home above them, and the checks read the home in `qory-harness-home`
   beside `skills/`. `checks.cjs` reads none from `QORY_HARNESS_HOME`. A session can still
-  change a skill link of the checkout, and the walk then reads the folder it chose.
+  change a skill link of the checkout, or the root of a plugin folder of copied skills with
+  no `qory-harness-home`, such as `<home>/codex` outside a wall, and the walk then reads the
+  folder it chose.
 - The skill `simple-communication` has a rule for UI text, CLI output and error messages:
   write for the person who reads them, never for agents or for the team that built the
   product, with only words that person knows. Internal parts and edge-case rules go to

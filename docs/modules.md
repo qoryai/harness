@@ -499,7 +499,8 @@ started, that folder is no link, and it has an entry `qory-harness-home`, the ho
 folder in that file:
 
 - The entry must be a regular file, not a link, with one line that ends in one line break.
-  The line must be an absolute path of a folder that passes the test of the walk for a home.
+  The line must be an absolute path of a folder that is no link and that passes the test of
+  the walk for a home.
 - The walk does not try the plugin folder. It starts from the folder above it, and a home
   that it finds there must be the folder in the file.
 - Any other entry, or another home above the plugin folder, gives no home, and each check
@@ -507,18 +508,26 @@ folder in that file:
 
 So a `modules/core/qory-module.yaml` that a session writes at the root of the Codex home
 does not change the home. qory stops a compose with a module that ships
-`files/codex/qory-harness-home`. A module that ships the file for another runtime, such as
-`files/claude/qory-harness-home`, gets it in `<home>/claude` and, as a link, in `.claude` of
-the checkout. The walk from `.claude` starts from the real path of the skills and reads no
-such file, and `<home>/claude/plugin` has none. A module that ships `qory-harness-home` at
-the top of its folder changes nothing while qory links the module. In a copy of the module,
-the file stops the checks that start there, unless it has the path of the home.
+`files/codex/qory-harness-home`, but not one that ships the file for another runtime:
+
+- For Claude Code, Gemini CLI and OpenCode, whose folder in the home has `skills/`, the
+  file of `files/<runtime>/qory-harness-home` is a link in `<home>/<runtime>`. A check that
+  starts from `<home>/<runtime>` finds no home and stops. The walk from `.claude` or
+  `.gemini` of the checkout starts from the real path of the skills, reads no such file
+  and finds the home, and `<home>/claude/plugin` has no such file.
+- A module that ships `qory-harness-home` at the top of its folder changes nothing while
+  qory links the module. In a copy of the module, the file stops the checks that start
+  there, unless it has the path of the home. In a copy of core, the tool guard then finds
+  no home and reads the lock as outside a run, so it skips the check of the locked files.
 
 `checks.cjs` reads no `QORY_HARNESS_HOME` for this. A session can still change what the walk
-reads: it can replace a skill link of the checkout with a folder or with a link into another
-home, and the walk then takes that folder. The checks that a session starts are no
-boundary against that session. `surfaces`, `commands`, the check of `## Commands`, the
-checks that read `roles.json` and `end --offline` use this home, and so does the tool guard.
+reads in two ways, and the walk then takes the folder that the session chose. It can replace
+a skill link of the checkout with a folder or with a link into another home. It can write
+`modules/core/qory-module.yaml` at the root of a plugin folder of copied skills that has no
+`qory-harness-home`, such as `<home>/codex` outside a wall. The checks that a session starts
+are no boundary against that session. `surfaces`, `commands`, the check of `## Commands`,
+the checks that read `roles.json` and `end --offline` use this home, and so does the tool
+guard.
 
 ### Surface rules
 
@@ -5822,9 +5831,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   `<home>/modules/<module>`, `<home>/claude/plugin`, `<home>/codex` and the plugin folder
   below `<home>/copilot` all find the home that qory composed. The copied skills of a walled
   Codex run find it in the file `qory-harness-home` beside `skills/`, as "The harness home
-  of the checks" lists. They read `inputs.json`
-  there, the home copy, and never `QORY_HARNESS_HOME`: an agent can set that variable on its
-  command, and with it name another `inputs.json`.
+  of the checks" lists. They read `inputs.json` there, the home copy, and never
+  `QORY_HARNESS_HOME`: an agent can set that variable on its command, and with it name
+  another `inputs.json`.
   The run's ID comes from `qory.run_id` of the home copy too, never from `QORY_RUN_ID`, for
   the same reason. `runId` of `lib/run-id.cjs` in core reads it, for these verbs and for
   `end`, `lock`, `lock --verify`, `notes`, `report`, `step` and `resume` of `checks.cjs`.
@@ -6222,7 +6231,7 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   with its schema in `key-shapes.schema.json`, and the shapes that the deployment adds. qory
   is to write those in `key-shapes.json` of the harness home and set `qory.key_shapes` of
   the `inputs.json` of the home to the file name. The checks read the lists from the
-  `inputs.json` of the harness home that the walk of `preflight` below finds above the
+  `inputs.json` of the harness home that the walk of `preflight` below finds from the
   plugin folder of the verb; `--inputs` still gives the start commits and the limits. qory
   also names that folder in `$QORY_HARNESS_HOME`, but the variable on an agent's
   command changes neither the module rows nor the lists. The harness uses its defaults, the

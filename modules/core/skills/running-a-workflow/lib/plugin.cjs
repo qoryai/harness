@@ -79,15 +79,30 @@ function pluginHome(plugin) {
 
 // pointerHome returns the path in file, a POINTER file, or null. The file must be a regular
 // file, not a link, of at most MAX_POINTER bytes, with one line that ends in one line break,
-// and that line an absolute path with no carriage return, of a folder that isHome accepts.
+// and that line an absolute path with no carriage return, of a folder that is no link, as the
+// walk skips links, and that isHome accepts. The open follows no link and does not wait on a
+// pipe, and the checks and the read use the file that the open got.
 function pointerHome(file) {
+  let fd;
   try {
-    const stat = fs.lstatSync(file);
-    if (!stat.isFile() || stat.size > MAX_POINTER) return null;
-    const match = /^([^\n\r\0]+)\n$/.exec(fs.readFileSync(file, 'utf8'));
-    return match && path.isAbsolute(match[1]) && isHome(match[1]) ? match[1] : null;
+    fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW |
+      fs.constants.O_NONBLOCK);
   } catch {
     return null;
+  }
+  try {
+    const stat = fs.fstatSync(fd);
+    if (!stat.isFile() || stat.size > MAX_POINTER) return null;
+    const buffer = Buffer.alloc(MAX_POINTER + 1);
+    const length = fs.readSync(fd, buffer, 0, buffer.length, 0);
+    if (length > MAX_POINTER) return null;
+    const match = /^([^\n\r\0]+)\n$/.exec(buffer.toString('utf8', 0, length));
+    const home = match ? match[1] : null;
+    return home && path.isAbsolute(home) && !isLink(home) && isHome(home) ? home : null;
+  } catch {
+    return null;
+  } finally {
+    fs.closeSync(fd);
   }
 }
 
