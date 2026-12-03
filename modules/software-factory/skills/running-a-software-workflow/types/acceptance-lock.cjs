@@ -12,6 +12,8 @@ const { isDeepStrictEqual } = require('node:util');
 
 const git = require('../lib/git.cjs');
 const { MOST, limits } = require('../lib/limits.cjs');
+const repositorySettings = require('../lib/repository-settings.cjs');
+const secrets = require('../lib/secrets.cjs');
 const { FULL } = require('../lib/start.cjs');
 const { lockedCommand, TAKES } = require('../verbs/run.cjs');
 
@@ -37,6 +39,7 @@ module.exports = (lib) => {
   const runner = require('../lib/runner.cjs')(lib);
   const secondRuns = require('../lib/second-run.cjs')(lib);
   const branches = require('../lib/branch-commits.cjs')(lib);
+  const checkCommands = require('../lib/check-commands.cjs')(lib);
 
   // The line for a lock in the store that index.json does not list, or a lock in index.json
   // that the store does not have: the time of that lock, or the criteria version that it
@@ -359,9 +362,16 @@ module.exports = (lib) => {
   // has, which come from the run and which lock --verify holds to their rules, as
   // verifyManifest reads them. With no manifest in data and none in doc, the newest lock, it
   // is true; with one of them only, a plan without a Result file of targeted, or a manifest
-  // without a step, it is false. env is the environment of the call, and top the working
-  // folder.
-  function sameManifest(data, doc, plan, env, top) {
+  // without a step, it is false. install is the one of installsOf, with the modules of the
+  // plugin of context, the settings of context and the minutes of the install of data; an
+  // install that installsOf cannot compute, such as one of files that git cannot list, makes
+  // it false. env is the environment of the call, and top the working folder.
+  // shortcut: a push check and end --offline list no files of a commit, so there install is
+  // the one of doc, which a relock keeps; compute it there when qory gives the push check the
+  // list of files.
+  function sameManifest(data, doc, plan, context) {
+    const { env } = context;
+    const top = context.workingFolder || process.cwd();
     const has = data.step_manifest;
     if (has === undefined && doc.step_manifest === undefined) return true;
     if (!plan || !isObject(has) || !Array.isArray(has.steps) || !isObject(has.steps[0]) ||
@@ -379,8 +389,24 @@ module.exports = (lib) => {
     const { homes, names } = homesOf(data, env, 'lock', null);
     const bases = new Map(has.put_back.base.filter((one) => isObject(one) &&
       one.repository !== undefined).map((one) => [one.repository, one.commit]));
-    return isDeepStrictEqual(has, manifestOf(data, { ...inputs,
-      minutes: has.steps[0].minutes, homes, bases, names }));
+    const wanted = manifestOf(data, { ...inputs, minutes: has.steps[0].minutes, homes, bases,
+      names });
+    if (context.mode !== 'check' || context.offline) {
+      const kept = isObject(doc.step_manifest) ? doc.step_manifest.install : undefined;
+      if (kept !== undefined) wanted.install = kept;
+      return isDeepStrictEqual(has, wanted);
+    }
+    try {
+      const settings = context.extensions()['software-factory'];
+      const install = installsOf(wanted.put_back.base, { plugin: context.plugin,
+        top: fs.realpathSync(top), homes, minutes: installMinutes(has, has.steps[0].minutes),
+        settings: settings === undefined ? {} : settings, env });
+      if (install.length) wanted.install = install;
+    } catch (error) {
+      if (error instanceof Missing) return false;
+      throw error;
+    }
+    return isDeepStrictEqual(has, wanted);
   }
 
   // relocks reports whether data passes as the newest lock again with only other commands in
@@ -420,7 +446,7 @@ module.exports = (lib) => {
       const built = isObject(check) ? lockedCommand(targeted && targeted.command, check.path)
         : null;
       return built !== null && check.command === built;
-    }) && sameManifest(data, doc, plan, context.env, context.workingFolder || process.cwd());
+    }) && sameManifest(data, doc, plan, context);
   }
 
   // tests finds each check of a criterion that criteria version /criteria/version does not
@@ -937,6 +963,71 @@ module.exports = (lib) => {
     return { steps, put_back: { base, folders, keep, steps: steps.map((step) => step.id) } };
   }
 
+  // filesAt returns the paths of the files of one, an entry of put_back.base, at its commit in
+  // its repository, whose top folder is folder, as git ls-tree lists them and listed of
+  // lib/check-commands.cjs reads them. A commit that git cannot list exits 3 with the line
+  // for a member and git's first line, and the error has unread set to one.
+  function filesAt(folder, one, env) {
+    const { commit } = one;
+    const ran = typeof commit === 'string' && git.COMMIT.test(commit) && folder
+      ? git.git(folder, ['ls-tree', '-r', '-z', '--name-only', commit], { env, raw: true })
+      : null;
+    if (ran && !ran.error && ran.status === 0) return checkCommands.listed(ran.stdout);
+    const name = one.repository === undefined ? 'the run\'s repository'
+      : short(one.repository, 40);
+    let why = !ran ? `${lib.schema.shown(commit ?? null)} is no full commit.`
+      : ran.error ? ran.error.message
+        : String(ran.stderr || '').split('\n').map((line) => line.trim()).find(Boolean) ||
+          `git ls-tree exited with ${ran.status}.`;
+    if (secrets.scanLine(why, secrets.secretValues(env))) {
+      why = 'Its error line has a key, so the line is left out.';
+    }
+    const error = new Missing(`Report to a member: git ls-tree of ${name} at ` +
+      `${String(commit).slice(0, 12)} failed.`, [why.slice(0, 100)]);
+    error.unread = one;
+    throw error;
+  }
+
+  // installsOf returns the member install of a step manifest whose put_back.base is base: one
+  // entry { repository?, command, minutes } for each repository of base that has an install
+  // command, in the order of base, with minutes the full-suite limit. The run's repository
+  // takes install_command of settings, the object software-factory, and else, as a further
+  // repository does, the install row of a module of plugin that applies to its files at its
+  // commit of base (installOf of lib/check-commands.cjs). top is the working folder, and homes
+  // the folder of each further repository below it, by its name. With no install row in any
+  // module, it lists no files. A list of files that git cannot read, and two modules whose
+  // rows apply, exit 3 with their fix (filesAt, installOf).
+  function installsOf(base, { plugin, top, homes, minutes, settings, env }) {
+    const setting = checkCommands.installSetting(settings);
+    let modules = null;
+    const out = [];
+    for (const one of base) {
+      const further = one.repository !== undefined;
+      let command = further ? undefined : setting;
+      if (command === undefined) {
+        modules = modules || checkCommands.moduleRows(plugin);
+        if (!modules.some((module) => module.rows.some((row) =>
+          row.kind === checkCommands.INSTALL))) continue;
+        const folder = further ? homes.get(one.repository) : '';
+        const files = filesAt(folder === undefined ? null : path.join(top, folder), one, env);
+        command = checkCommands.installOf({ modules, files, repository: one.repository });
+      }
+      if (command !== null) {
+        out.push({ ...(further ? { repository: one.repository } : {}), command, minutes });
+      }
+    }
+    return out;
+  }
+
+  // installMinutes returns the minutes of the install of manifest, a stored step manifest, as
+  // its first entry has them, at most MOST, so that more minutes differ from the lock; else
+  // fallback.
+  function installMinutes(manifest, fallback) {
+    const first = Array.isArray(manifest.install) ? manifest.install[0] : undefined;
+    return isObject(first) && Number.isInteger(first.minutes) ? Math.min(first.minutes, MOST)
+      : fallback;
+  }
+
   // realOf returns the path of rel below top as the file system names it: the real path of
   // the deepest entry of rel that exists, with the rest of rel after it, so that a link on the
   // path counts by where it leads.
@@ -1128,8 +1219,9 @@ module.exports = (lib) => {
   // number of store, whose index.json lists sha256 for its file, from the working folder of
   // io. start is the start of the run, as readStart returns it, and inputs the path of its
   // inputs.json, undefined outside a run. The base of a further repository is its commit in
-  // start.commits. A plan whose bytes have another SHA-256, and a manifest with a fault, exit
-  // 3 with its fix.
+  // start.commits. install is the one of installsOf, with the full-suite limit and the
+  // settings of inputs. A plan whose bytes have another SHA-256, and a manifest with a fault,
+  // exit 3 with its fix.
   function writeManifest(data, io, store, number, sha256, start, inputs) {
     const top = fs.realpathSync(io.cwd);
     const plan = lib.planAt(store, io, number);
@@ -1145,6 +1237,7 @@ module.exports = (lib) => {
     const { resultFile, cells } = planInputs(plan, number, top);
     const limit = limits({ inputs, top, env: io.env });
     if (limit.problem) throw new Missing(limit.problem, limit.more, limit.listed);
+    const { settings } = repositorySettings.read({ inputs, top, env: io.env });
     const { homes, names } = homesOf(data, io.env || {}, 'lock', io);
     const bases = new Map();
     for (const [repository, folder] of homes) {
@@ -1164,6 +1257,9 @@ module.exports = (lib) => {
     }
     const manifest = manifestOf(data, { resultFile, cells, homes, bases, names,
       minutes: limit.minutes.targeted_checks });
+    const install = installsOf(manifest.put_back.base, { plugin: io.plugin, top, homes,
+      minutes: limit.minutes.full_suite, settings, env: io.env });
+    if (install.length) manifest.install = install;
     const problem = manifestProblem(manifest, top, homes);
     if (problem) throw new Missing(problem[0], problem.slice(1));
     return manifest;
@@ -1251,7 +1347,11 @@ module.exports = (lib) => {
   // that version is absent, as in Verify, whose start pulls no build plan, they are taken
   // from the manifest as written, when they pass the rules that need no plan: every step has
   // one Result file, and each kept file lies in a folder of put_back.folders and is no locked
-  // file. qory runs the lock that source.json of the step results names.
+  // file. qory runs the lock that source.json of the step results names. install is the one of
+  // installsOf, with the minutes of the install that the manifest has and the settings of the
+  // inputs.json of the run, or of the harness report outside one. A further base whose files
+  // git cannot list gets the finding on the history of its repository, ahead of any finding on
+  // install.
   function verifyManifest(data, io) {
     const stored = data.step_manifest;
     // A file that lockedFiles stops on has its finding, and the manifest adds nothing to it.
@@ -1291,6 +1391,32 @@ module.exports = (lib) => {
     const { resultFile, cells } = plan ? planInputs(plan, number, top)
       : { resultFile: stored.steps[0].result_file, cells: [] };
     const wanted = manifestOf(data, { resultFile, cells, minutes, homes, bases, names });
+    // descends returns the finding of each further repository whose HEAD does not descend
+    // from its base in the step manifest.
+    const descends = () => {
+      const findings = [];
+      for (const [repository, commit] of bases) {
+        const folder = path.join(top, homes.get(repository));
+        const head = git.head(folder, io.env);
+        // The schema of manifestProblem lets only a full commit reach git, no name or option.
+        if (!head || git.git(folder, ['merge-base', '--is-ancestor', commit, head],
+          { env: io.env }).status !== 0) {
+          findings.push([`Restore the history of ${short(repository, 40)} on its HEAD, then ` +
+            'verify again.', `HEAD of ${repository} does not descend from ` +
+            `${commit.slice(0, 12)}, its base in the step manifest.`]);
+        }
+      }
+      return findings;
+    };
+    try {
+      const install = installsOf(wanted.put_back.base, { plugin: io.plugin, top, homes,
+        minutes: installMinutes(stored, minutes), settings: settingsOf(io, top), env: io.env });
+      if (install.length) wanted.install = install;
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+      const history = error.unread && error.unread.repository !== undefined ? descends() : [];
+      return history.length ? history : [[error.message, ...error.more]];
+    }
     if (!plan) {
       const files = new Set(stored.steps.map((step) => step.result_file));
       if (files.size > 1) {
@@ -1320,19 +1446,18 @@ module.exports = (lib) => {
         `${plan ? `and build-plan version ${num(number)} give` : 'gives'} ` +
         `${lib.schema.shown(valueAt(wanted, at) ?? null, 80)}.`]];
     }
-    const findings = [];
-    for (const [repository, commit] of bases) {
-      const folder = path.join(top, homes.get(repository));
-      const head = git.head(folder, io.env);
-      // The schema of manifestProblem lets only a full commit reach git, no name or option.
-      if (!head || git.git(folder, ['merge-base', '--is-ancestor', commit, head],
-        { env: io.env }).status !== 0) {
-        findings.push([`Restore the history of ${short(repository, 40)} on its HEAD, then ` +
-          'verify again.', `HEAD of ${repository} does not descend from ` +
-          `${commit.slice(0, 12)}, its base in the step manifest.`]);
-      }
-    }
-    return findings;
+    return descends();
+  }
+
+  // settingsOf returns the object software-factory of the settings that lock --verify reads:
+  // of the inputs.json of the run (homeStart of lib/start.cjs), or of the harness report of
+  // top outside a run. Settings that cannot be read exit 3 with the fix.
+  function settingsOf(io, top) {
+    const inputs = starts.runId(io, 'lock --verify')
+      ? starts.homeStart(io, undefined, undefined, 'lock --verify').inputs : undefined;
+    const got = repositorySettings.read({ inputs, top, env: io.env });
+    if (got.problem) throw new Missing(got.problem, got.more);
+    return got.settings;
   }
 
   // verifyPlan returns the findings of lock --verify on build_plan and step_manifest of data,
