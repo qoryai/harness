@@ -1961,18 +1961,18 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   has a path with //.", which `lock` gives too, as the lock lists each path in one spelling,
   and "Restore the history of example-org/web on its HEAD, then verify again." when a
   further base is no ancestor of the HEAD of that repository, also ahead of the install
-  when `git ls-tree` cannot list the files of that base. The check of a lock that only
-  changes its commands computes `install` too; the push check and `end --offline` list no
-  files of a commit, so there `install` must be the one of the newest lock. A plan version that
-  `index.json` lists with another SHA-256 than the lock records gives "Lock the checks
-  again: index.json lists another SHA-256 of build-plan version 1.", and a plan file with
-  other bytes than the lock records "Report to a member: the bytes of build-plan version 1
-  differ from the lock.". Without the plan, as in Verify, whose `index.json` may list no
-  build plan and where a version that it does not list is no finding, the manifest counts as
-  written when every step has one Result file, with "Lock the checks again: the steps of the
-  step manifest have 2 Result files." otherwise, and each file of `keep` is no locked file
-  and lies in a folder of `put_back.folders`, with "Lock the checks again: put_back.keep of
-  the step manifest has a locked file." or "... has a file of no check folder." otherwise.
+  when `git ls-tree` cannot list the files of that base. The check of a lock that only changes its
+  commands computes `install` too, and gives the fix when it cannot, such as "Write install_command
+  in qory.yaml on one line."; the push check and `end --offline` list no files of a commit, so there
+  `install` must be the one of the newest lock. A plan version that `index.json` lists with another
+  SHA-256 than the lock records gives "Lock the checks again: index.json lists another SHA-256 of
+  build-plan version 1.", and a plan file with other bytes than the lock records "Report to a
+  member: the bytes of build-plan version 1 differ from the lock.". Without the plan, as in Verify,
+  whose `index.json` may list no build plan and where a version that it does not list is no finding,
+  the manifest counts as written when every step has one Result file, with "Lock the checks again:
+  the steps of the step manifest have 2 Result files." otherwise, and each file of `keep` is no
+  locked file and lies in a folder of `put_back.folders`, with "Lock the checks again: put_back.keep
+  of the step manifest has a locked file." or "... has a file of no check folder." otherwise.
   In a walled run, qory runs the push check of the type
   before Qory Apiary stores the lock, and a lock that fails the check is not stored. A file
   that is missing or cannot be read, a path that leads outside the working folder, passes a
@@ -6114,31 +6114,28 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   with "Report to a member: the result of the locked check of ac-1 is of another step.",
   one whose `pass` is not the folder `first` or `second` that it is in with "Report to a
   member: the result of the locked check of ac-1 is of another run of the step.", and a
-  missing Result file with
-  "out/junit.xml is the Result file of the step, so no test counts." as its cause. Before
-  each step, qory ran the `install` of the step manifest, and `install` of `result.json`
-  lists each install that ran, in the order of the manifest, each `{repository?, exit,
-  signal, timed_out, ms}`. An install failed when it timed out, ended on a signal or exited
-  other than 0; qory then ran no command, and the failed install is the last of the list.
-  Such a check is red with no result, with "Read the install log of ac-1, fix why the
-  dependencies did not install, then verify again." and the cause, the first of a timeout,
-  a signal and an exit: "pnpm install --frozen-lockfile ran longer than 20 minutes, so the
-  check of ac-1 did not run.", "... was stopped (signal 9), ..." or "... exited with 1, ...",
-  with "Its output is in .reports/runs/<log>." when the step folder has `install.log`, which
-  the call copies beside its record. The hashes of the locked files count there too. A list
-  with an entry of another form or repository than the manifest's, more entries than the
-  manifest, a failed entry before the last, fewer entries with none failed, or no `install`
-  while the manifest has one, is a `result.json` of another form. A step that qory stopped
-  is read by its `stop` line. The call copies the `log` of each step beside its record. Each check of the record has `step`, its
-  step id, `result_sha256`, the SHA-256 of the `result.json` that it judged, null with
-  none, `no_result: true` for a check with no result, `stopped: true` for a step that qory
-  stopped, `oom_killed: true` for a step that ran out of memory, and `install_failed: true`
-  for a step whose install failed, with `install_log`, the name of the copy of its
-  `install.log`. The record has
-  `limit_minutes`, the most minutes of a step in the step manifest, with `limit_source`
-  `step_manifest`. The change wrote the checkout: a locked file there that differs from the
-  lock makes the call red, and an uncommitted change makes its record unclean, and no file
-  there makes a check green.
+  missing Result file with "out/junit.xml is the Result file of the step, so no test counts." as its
+  cause. Before each step, qory ran the `install` of the step manifest, and `install` of
+  `result.json` lists each install that ran, in the order of the manifest, each `{repository?, exit,
+  signal, timed_out, ms}`. An install failed when it timed out, ended on a signal or exited other
+  than 0; qory then ran no command, and the failed install is the last of the list. Such a check is
+  red with no result, with "Read the install log of ac-1, fix why the dependencies did not install,
+  then verify again." and the cause, the first of a timeout, a signal and an exit: "pnpm install
+  --frozen-lockfile ran longer than 20 minutes, so the check of ac-1 did not run.", "... was stopped
+  (signal 9), ..." or "... exited with 1, ...", with "Its output is in .reports/runs/<log>." when
+  the step folder has `install.log`, which the call copies beside its record. The hashes of the
+  locked files count there too. A list with an entry of another form or repository than the
+  manifest's, more entries than the manifest, a failed entry before the last, fewer entries with
+  none failed, or no `install` while the manifest has one, is a `result.json` of another form. A
+  step that qory stopped is read by its `stop` line. The call copies the `log` of each step beside
+  its record. Each check of the record has `step`, its step id, `result_sha256`, the SHA-256 of the
+  `result.json` that it judged, null with none, `no_result: true` for a check with no result,
+  `stopped: true` for a step that qory stopped, `oom_killed: true` for a step that ran out of
+  memory, and `install_failed: true` for a step whose install failed, with `install_log`, the name
+  of the copy of its `install.log`. The record has `limit_minutes`, the most minutes of a step in
+  the step manifest, with `limit_source` `step_manifest`. The change wrote the checkout: a locked
+  file there that differs from the lock makes the call red, and an uncommitted change makes its
+  record unclean, and no file there makes a check green.
 - `run locked --second-run [--inputs <path>] [--artifacts <folder>]`: the second run of
   Verify, in a Bash call after `run locked`. Every locked check runs again in a copy of the
   checkout, in Verify before the session in a step container of qory, and the call
