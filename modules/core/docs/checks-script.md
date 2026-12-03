@@ -44,9 +44,8 @@ When `versions.cjs copy` fails, the writer copies the files with Read and Write
 version in a byte, such as a line end, so the run may then push a version with no change
 that a member sees.
 
-A run cannot remove a whole artifact. The run API of Qory Apiary, `/v1/runs/:run_id` in
-`lib/apiary_web/routes.ex` of apiary-core at `962c97fa`, has calls that read and push
-artifacts, and no call that removes one.
+A run cannot remove a whole artifact. The run API of Qory Apiary has calls that read and
+push artifacts, and no call that removes one.
 
 ## Why trusted-checks.json marks the modules of the stack
 
