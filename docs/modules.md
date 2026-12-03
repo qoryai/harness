@@ -6399,9 +6399,11 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   system git config (git 2.32 or later), `diff.ignoreSubmodules=none` and `LC_ALL=C`, and a
   pattern in
   `.git/info/exclude` is red, other than the line `/.qory`, which qory writes there, a
-  line that starts with `/.qory/`, and a line equal to one in `exclude_lines` of
-  `.qory/harness-report.json` at the top of the checkout: the list of lines that qory writes
-  to `.git/info/exclude`, such as `/.claude/agents` for a link. A report with no
+  line that starts with `/.qory/`, and, outside a run, a line equal to one in `exclude_lines`
+  of `.qory/harness-report.json` at the top of the checkout: the list of lines that qory
+  writes to `.git/info/exclude`, such as `/.claude/agents` for a link. A call is in a run
+  when the harness home has `inputs.json`, or when the checks start in no harness home; in a
+  run, qory writes no link line, so the report counts for nothing there. A report with no
   `exclude_lines`, or one that cannot be read or whose `exclude_lines` is no list of texts,
   counts as no report. A line that is empty, has only spaces or starts with `#` is no
   pattern, and no white space is trimmed. The finding is "Remove this line from
@@ -7288,8 +7290,8 @@ Exit status:
   the folder, 0 needs a range with no changed path.
 - 1: a path outside the Files, including a path under `.qory`; any changed path when the
   folder has no build plan; a key; more than 500 commits since the start commit; or a
-  pattern in `.git/info/exclude` other than `/.qory`, a line that starts with `/.qory/`, or a
-  line in `exclude_lines` of `.qory/harness-report.json`.
+  pattern in `.git/info/exclude` other than `/.qory`, a line that starts with `/.qory/`, or,
+  outside a run, a line in `exclude_lines` of `.qory/harness-report.json`.
   One or more lines per finding, the fix first, and never the value of a key.
 - 2: wrong arguments, with the usage on stderr.
 - 3: a missing input, such as no folder at `--artifacts`, no `index.json`, a listed build

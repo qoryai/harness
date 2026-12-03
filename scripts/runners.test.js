@@ -3860,6 +3860,27 @@ test('run locked, diff, probe and revert-attempt: a line in exclude_lines of the
   assert.equal(reverted.status, 0, reverted.out + reverted.err);
 });
 
+test('diff, run and revert-attempt in a run: a line in exclude_lines of the report is the finding', () => {
+  // In a run, qory writes no link line, so the report in the checkout counts for nothing.
+  const dir = lockedCheckout();
+  exclude(dir, LINKED);
+  listed(dir, ['/.qory', '/.claude/agents']);
+  const plugin = pluginIn(harnessHome({}));
+  const finding = [EXCLUDED, '  "/.claude/agents"'];
+  const head = sh(dir, 'rev-parse', 'HEAD');
+  for (const argv of [['diff', '--from', head], ['run', 'lint', ...inputsOf(plugin)],
+    ['revert-attempt', '--base', head]]) {
+    const got = call(dir, argv, { plugin });
+    assert.notEqual(got.status, 0, `${argv.join(' ')}: ${got.out}`);
+    assert.deepEqual(got.lines.slice(0, 2), finding, argv.join(' '));
+  }
+  // The same checkout outside a run, from a home with no inputs.json, passes.
+  assert.equal(call(dir, ['diff', '--from', head]).status, 0);
+  // A plugin folder in no home counts as a run.
+  const none = call(dir, ['diff', '--from', head], { plugin: NO_HOME });
+  assert.deepEqual(none.lines.slice(0, 2), finding, none.out);
+});
+
 test('diff: a line that exclude_lines of the report leaves out is the finding', () => {
   const dir = lockedCheckout();
   listed(dir, ['/.qory', '/.claude/agents']);

@@ -290,11 +290,12 @@ function hidden(Missing, cwd, env, fix, listed) {
 
 // excluded returns the finding of the first pattern in .git/info/exclude, as it hides files from
 // git status, else null. /.qory, which qory writes, and a line that starts with /.qory/ are no
-// finding, nor is a line equal to one in exclude_lines of the harness report at the top of the
-// checkout: the lines that qory writes there, such as /.claude/agents for a link. A report that
-// cannot be read, or whose exclude_lines is no list of texts, counts as no report. A line is
-// blank when it is empty or only ASCII spaces, as in git; none is trimmed.
-function excluded(Missing, cwd, env) {
+// finding. When linked is true, outside a run, neither is a line equal to one in exclude_lines
+// of the harness report at the top of the checkout: the lines that qory writes there, such as
+// /.claude/agents for a link. A report that cannot be read, or whose exclude_lines is no list
+// of texts, counts as no report. A line is blank when it is empty or only ASCII spaces, as in
+// git; none is trimmed.
+function excluded(Missing, cwd, env, linked) {
   const file = ok(Missing, cwd, ['rev-parse', '--git-path', 'info/exclude'],
     'Run the verb in the checkout of the work', { env }).trim();
   let text = '';
@@ -305,7 +306,7 @@ function excluded(Missing, cwd, env) {
   }
   // shortcut: with core.ignorecase such a line also hides a folder .QORY, as .qory/ is hidden in
   // any case; read core.ignorecase here when a checkout has files to check in a folder .QORY.
-  const kept = composed(cwd);
+  const kept = linked ? composed(cwd) : [];
   const found = text.split(/\r?\n/).find((line) => !/^ *$/.test(line) && !line.startsWith('#') &&
     line !== '/.qory' && !line.startsWith('/.qory/') && !kept.includes(line));
   if (found === undefined) return null;
@@ -317,9 +318,6 @@ function excluded(Missing, cwd, env) {
 
 // composed returns exclude_lines of the harness report at the top of the checkout top, or []
 // when the report cannot be read or exclude_lines is no list of texts.
-// shortcut: tool-guard.cjs denies no write to the report or to .git/info/exclude, so an agent
-// that lists a line in both hides that path; read the list from inputs.json in a run, or guard
-// both files, when a run can write them.
 function composed(top) {
   const got = settings.readJson(path.join(top, settings.REPORT), settings.REPORT, true);
   const lines = got && got.data && got.data.exclude_lines;
@@ -390,11 +388,26 @@ function emptyBlob(Missing, cwd, env) {
 // docs/run.md, "Changes left by run"), so the runners count no such path.
 const isQory = (file) => file === '.qory' || file.startsWith('.qory/');
 
+// outsideRun reports whether runId, runId of core, returns null for io: the harness home has no
+// inputs.json. No runId, and a Missing of runId, such as for no home, are false.
+function outsideRun(Missing, io, runId) {
+  if (typeof runId !== 'function') return false;
+  try {
+    return runId(io, 'the check') === null;
+  } catch (error) {
+    if (error instanceof Missing) return false;
+    throw error;
+  }
+}
+
 // checkout returns { top, commit, changed, qory, untracked, ignores, excluded } of the checkout of
 // io: changed lists each changed path that is not under .qory, qory each tracked path under .qory
 // that has a change, ignores is the set of the untracked .gitignore files that git ignores, and
-// excluded is what excluded returns.
-function checkout(Missing, io) {
+// excluded is what excluded returns. runId is runId of core, or undefined: excluded reads the
+// harness report only when runId returns null, outside a run. In a run, qory writes no link
+// line, so a report in the checkout can only be one that the agent wrote. A home that runId
+// cannot read counts as a run.
+function checkout(Missing, io, runId) {
   const dir = top(Missing, io.cwd, io.env);
   const found = changes(Missing, dir, io.env);
   return {
@@ -404,7 +417,7 @@ function checkout(Missing, io) {
     qory: found.paths.filter((file) => isQory(file) && !found.untracked.has(file)),
     untracked: found.untracked,
     ignores: found.ignores,
-    excluded: excluded(Missing, dir, io.env),
+    excluded: excluded(Missing, dir, io.env, outsideRun(Missing, io, runId)),
   };
 }
 

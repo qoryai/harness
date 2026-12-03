@@ -354,8 +354,9 @@ A check is green only when its result shows it. These are red:
 - A lint, types or build command that exits with a status other than 0.
 - A result file whose testsuite element counts more tests, failures, errors or skips than
   its testcase elements, or with a failure or error outside a testcase.
-- A pattern in `.git/info/exclude` other than `/.qory`, `/.qory/…` or a line that
-  `exclude_lines` of `.qory/harness-report.json` lists: it hides files from git status.
+- A pattern in `.git/info/exclude` other than `/.qory`, `/.qory/…` or, outside a run, a
+  line that `exclude_lines` of `.qory/harness-report.json` lists: it hides files from git
+  status.
   Remove the line that the finding shows.
 
 A failed test runs once more alone, by its file, before it counts as failed, when the result

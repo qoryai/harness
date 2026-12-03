@@ -3607,15 +3607,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- A line in `.git/info/exclude` that `exclude_lines` of `.qory/harness-report.json` lists is
-  no finding of `scope`, `freeze`, `run`, `diff`, `probe` and `revert-attempt`. The field is
-  the list of lines that qory writes to the file, such as `/.claude/agents` for a link in a
-  linked checkout. Before, such a line stopped each of these verbs. A line must equal a
-  listed line, with no white space trimmed and no pattern matched. With no report, a report
-  with no `exclude_lines`, a report that cannot be read, or an `exclude_lines` that is no list
-  of texts, only `/.qory` and the lines that start with `/.qory/` pass, as before. qory at
-  `b49421da`, the commit that CI builds, writes no `exclude_lines`, so with that qory a link
-  line still stops these verbs.
+- In a linked checkout, the lines of `.git/info/exclude` that qory lists in `exclude_lines`
+  of `.qory/harness-report.json`, such as `/.claude/agents`, no longer stop `scope`,
+  `freeze`, `run`, `diff`, `probe` and `revert-attempt`. In a run, and with no such list,
+  only `/.qory` and the lines that start with `/.qory/` pass, as before.
 - The verbs of `running-a-software-workflow` that read the run's `inputs.json` in the
   harness home find that home from the plugin folder that `checks.cjs` starts from: the
   first folder at or above it, up to six folders up, that holds `modules` with
