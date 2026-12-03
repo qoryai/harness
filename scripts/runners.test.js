@@ -850,6 +850,23 @@ test('the skills of the plans and of the proposal list the rule for a repository
   }
 });
 
+test('the skill of the plans writes one targeted row per test tool, with {path} or {folder}', () => {
+  // Catches: the rule of one targeted row, which leaves a repository with two test tools
+  // with one row or with no plan.
+  const skill = fs.readFileSync(path.join(MODULES,
+    'software-factory/skills/planning-builds/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  for (const sentence of ['one `targeted` row per test tool', 'one row per test tool. Write ' +
+    '`{path}` where the paths of the test files go, or `{folder}` where their folder goes',
+  'no file matches the globs of two targeted rows', 'Copy each `targeted` line into a row of ' +
+    'its own']) {
+    assert.ok(skill.includes(sentence), sentence);
+  }
+  for (const old of ['write no second `targeted` row', 'read one `targeted` row',
+    'two `targeted` lines or more']) {
+    assert.ok(!skill.includes(old), old);
+  }
+});
+
 // proposed returns the path of an inputs.json whose qory.start_artifacts is a copy of the
 // artifact folder of dir with proposal version 1 added, approved unless approved is null, and
 // with its file unless file is false. track is the member track of the inputs, the track of
