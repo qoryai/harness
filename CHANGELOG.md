@@ -16,9 +16,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `surface-rules.json`, which maps route handlers to `program-interface` and pages to
   `browser-screens`. `typescript`, `nextjs` and `vitest` ship `check-commands.json` with
   pnpm, npm and Yarn commands for `types`, `lint`, `build`, `serve`, `targeted` and `full`.
-  See
-  "Technology modules" in `docs/modules.md` and "Add a technology module" in
-  `docs/extend.md`.
+  The pnpm rows run `pnpm --config.verify-deps-before-run=false exec <tool>`, so that
+  `pnpm exec` installs no package first. `pnpm` ships the change command `add`, which runs
+  `pnpm add` with 1 to 5 package names of the registry, and `update`, which runs
+  `pnpm update` with 0 to 5 of them. Its `env` keeps the pnpm store in `/tmp/pnpm-store`
+  for the set-up and the session, for pnpm 10 and 11. `drizzle` ships the change command
+  `generate`, which runs `drizzle-kit generate` and may write only `drizzle/**`. The notes
+  `pnpm-packages` and `drizzle-migrations` tell the developer and the debugger to run them
+  with `checks.cjs command`. See "Technology modules" in
+  `docs/modules.md` and "Add a technology module" in `docs/extend.md`.
 - `scripts/check.sh` checks each `check-commands.json` of a module against its schema, and
   runs `scripts/technology-modules.test.js`.
 - The workflow `review-verification` of `software-factory`, the review session of Verify.
@@ -108,7 +114,6 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `harness.extensions.software-factory.change_commands.<name>` in `qory.yaml` picks the
   module whose row runs; without a pick, the verb stops. See "Change commands" in
   `docs/modules.md`.
-
 - With `checks.cjs built --inputs <inputs>`, a verb of `running-a-software-workflow`, the
   review session of Build checks whether the last session of `implement-changes` in the run
   built nothing. `built` reads the rows of `.reports/build-ledger.json` whose `run` is this
@@ -2519,6 +2524,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   nothing: no --inputs, so the run is on the standard track."), and `check pull-request`
   with no `--inputs` runs no proof, where it had the finding "Give --inputs the inputs.json
   that qory wrote for the run".
+- `.github/workflows/check.yml` builds qory at `4f46875f`, in place of `4ffb0529`. It
+  lets a variable of a module's `env` name an absolute path, such as `/tmp/pnpm-store` of
+  the `pnpm` module, which `4ffb0529` refuses.
 - `.github/workflows/check.yml` builds qory at `4ffb0529`, in place of `688b3fdd`. It
   writes inputs.json with `qory.run_id` in the harness home of every run, a run that a
   person starts too, runs the steps of a workflow before its session, and its questions
