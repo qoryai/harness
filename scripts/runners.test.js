@@ -3826,6 +3826,19 @@ const LINKED = '/.qory\n/.claude/agents\n';
 const listed = (dir, value) => write(dir, '.qory/harness-report.json',
   JSON.stringify({ version: 1, exclude_lines: value }));
 
+test('scope and freeze: a line in exclude_lines of the report is no finding', () => {
+  const dir = checkout();
+  exclude(dir, LINKED);
+  listed(dir, ['/.qory', '/.claude/agents']);
+  write(dir, '.claude/agents/a.md', 'An agent.\n');
+  write(dir, 'src/a.js', 'exports.add = (a, b) => b + a;\n');
+  const scope = call(dir, ['scope', 'deliverable:d-1']);
+  assert.equal(scope.status, 0, scope.out);
+  const freeze = call(dir, ['freeze', 'deliverable:d-1']);
+  assert.equal(freeze.status, 0, freeze.out);
+  assert.equal(sh(dir, 'show', '--name-only', '--format=', 'HEAD'), 'src/a.js');
+});
+
 test('run locked, diff, probe and revert-attempt: a line in exclude_lines of the report is no finding', () => {
   const dir = lockedCheckout();
   exclude(dir, LINKED);

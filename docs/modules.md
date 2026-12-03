@@ -6400,19 +6400,19 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   pattern in
   `.git/info/exclude` is red, other than the line `/.qory`, which qory writes there, a
   line that starts with `/.qory/`, and a line equal to one in `exclude_lines` of
-  `.qory/harness-report.json` at the top of the checkout. qory lists in `exclude_lines` each
-  line that it writes to `.git/info/exclude`, such as `/.claude/agents` for a link. A report
-  that cannot be read, or whose `exclude_lines` is no list of texts, counts as no report. A
-  line that is empty, has only spaces or starts with `#` is no pattern, and no white space is
-  trimmed. The finding is "Remove this line from .git/info/exclude, then run the verb
-  again.", with the first such pattern in quotes on the next line. `git status` runs with
-  `--ignore-submodules=none`, so a changed submodule counts whatever its `ignore` setting.
-  An ignored path is no change, but an untracked `.gitignore` file is one, also when it
-  ignores itself; one inside an ignored folder is none. git compares change times by the
-  second, so a tracked file whose times or size differ from its index entry by a nanosecond
-  or a byte is hashed, and counts when its content differs. Stat data that an agent writes
-  into the index file is not checked. With a base, it also scans each commit since the base
-  for keys, as `freeze` does.
+  `.qory/harness-report.json` at the top of the checkout: the list of lines that qory writes
+  to `.git/info/exclude`, such as `/.claude/agents` for a link. A report with no
+  `exclude_lines`, or one that cannot be read or whose `exclude_lines` is no list of texts,
+  counts as no report. A line that is empty, has only spaces or starts with `#` is no
+  pattern, and no white space is trimmed. The finding is "Remove this line from
+  .git/info/exclude, then run the verb again.", with the first such pattern in quotes on the
+  next line. `git status` runs with `--ignore-submodules=none`, so a changed submodule
+  counts whatever its `ignore` setting. An ignored path is no change, but an untracked
+  `.gitignore` file is one, also when it ignores itself; one inside an ignored folder is
+  none. git compares change times by the second, so a tracked file whose times or size
+  differ from its index entry by a nanosecond or a byte is hashed, and counts when its
+  content differs. Stat data that an agent writes into the index file is not checked. With a
+  base, it also scans each commit since the base for keys, as `freeze` does.
 - `freeze <step> | --plan [--base <commit>] [--inputs <path>] [--artifacts <folder>]`: runs
   `scope`, stages the change in a temporary index, checks every path of the tree to commit
   against the scope, scans the names and added lines of the change and of the commits that

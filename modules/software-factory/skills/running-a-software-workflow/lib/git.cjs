@@ -317,6 +317,9 @@ function excluded(Missing, cwd, env) {
 
 // composed returns exclude_lines of the harness report at the top of the checkout top, or []
 // when the report cannot be read or exclude_lines is no list of texts.
+// shortcut: tool-guard.cjs denies no write to the report or to .git/info/exclude, so an agent
+// that lists a line in both hides that path; read the list from inputs.json in a run, or guard
+// both files, when a run can write them.
 function composed(top) {
   const got = settings.readJson(path.join(top, settings.REPORT), settings.REPORT, true);
   const lines = got && got.data && got.data.exclude_lines;
