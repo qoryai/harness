@@ -16,8 +16,16 @@ const MODULES = path.join(__dirname, '../modules');
 const HOOKS = path.join(MODULES, 'core', 'hooks');
 const TESTDATA = path.join(MODULES, 'software-factory/testdata');
 const guardModule = require(path.join(HOOKS, 'tool-guard.cjs'));
-const { lockedFiles, patchPaths, countsAsWrite, budget } = guardModule;
+const { lockedFiles, patchPaths, budget } = guardModule;
 const { shSpawn } = require('./sh-fakes.js');
+// The runtime adapters, by the name that a test passes as runtime. A call with no runtime, or
+// with a runtime that has no adapter, reads the tools of both runtimes and has no agent names.
+const ADAPTERS = { claude: require(path.join(HOOKS, 'runtime-claude.cjs')),
+  codex: require(path.join(HOOKS, 'runtime-codex.cjs')) };
+const NO_ROUTE = { ...ADAPTERS.claude, agentName: () => null, writingTools: null };
+const adapterOf = (runtime) => ADAPTERS[runtime] || NO_ROUTE;
+const countsAsWrite = (name, args, place) => guardModule.countsAsWrite(
+  guardModule.callOf(NO_ROUTE, { tool_name: name, tool_input: args }), place);
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'tool-guard-test-')));
 // The folders of the checks go a few at a time: some hold 50,000 files, and the removal of a
@@ -34,7 +42,8 @@ const RUN_FOLDER = path.join(tmp, 'qory-artifacts');
 // viaSh starts each fake qory in tmp through /bin/sh; see scripts/sh-fakes.js. A test that
 // sets spawn replaces it.
 const viaSh = shSpawn(tmp);
-const decide = (args) => guardModule.decide({ runFolder: RUN_FOLDER, spawn: viaSh, ...args });
+const decide = (args) => guardModule.decide({ runFolder: RUN_FOLDER, spawn: viaSh, ...args,
+  adapter: adapterOf(args.runtime) });
 
 let folders = 0;
 const next = (name) => path.join(tmp, `${name}-${++folders}`);
@@ -2097,7 +2106,7 @@ test('lockedFiles reads the files of the lock with the reader of checks.cjs', ()
     'Run `qory artifact pull acceptance-lock`, then write again.\nThe pull exited with 3.');
 });
 
-test('each adapter prints the deny of its runtime', () => {
+test('each entry file prints the deny of its runtime', () => {
   const home = harnessHome();
   const env = { ...fakeQory(server()), QORY_HARNESS_HOME: home };
   delete env.CLAUDE_PROJECT_DIR;
@@ -2154,10 +2163,16 @@ test('each adapter prints the deny of its runtime', () => {
 // The step limit of step-limit.cjs, with the hook inputs of Claude Code and Codex. Claude Code
 // ends a step with PostToolBatch, whose tool_calls list every call of the step; Codex starts
 // a step with PreModelRequest, and PreToolUse appends each call of the step.
-const steps = require(path.join(HOOKS, 'step-limit.cjs'));
+const stepLimit = require(path.join(HOOKS, 'step-limit.cjs'));
+// The step limit with the name of a runtime in place of its adapter.
+const withAdapter = (args) => ({ ...args, adapter: adapterOf(args.runtime) });
+const steps = { ...stepLimit,
+  readOnly: (home, type, runtime, root) => stepLimit.readOnly(home, type, adapterOf(runtime), root),
+  limited: (args, write) => stepLimit.limited(withAdapter(args), write),
+  endStep: (args, wrote) => stepLimit.endStep(withAdapter(args), wrote) };
 
 // stepRun returns a folder that stands for the working folder of a run, a harness home, and
-// hook(runtime, input), which runs the adapter of runtime on input and returns its deny
+// hook(runtime, input), which runs the entry file of runtime on input and returns its deny
 // reason, or null.
 function stepRun() {
   const root = next('steps');
@@ -2750,7 +2765,8 @@ test('a guard that throws denies the call and asks the agent to report the error
   const script = path.join(next('adapter'), 'tool-guard-broken.js');
   fs.mkdirSync(path.dirname(script));
   fs.writeFileSync(script, `require(${JSON.stringify(path.join(HOOKS, 'tool-guard.cjs'))})` +
-    ".run({ runtime: 'codex', before: () => { throw new Error('a fault of the guard'); } });\n");
+    `.run(require(${JSON.stringify(path.join(HOOKS, 'runtime-codex.cjs'))}), ` +
+    "{ before: () => { throw new Error('a fault of the guard'); } });\n");
   const ran = childProcess.spawnSync(process.execPath, [script], { encoding: 'utf8',
     input: JSON.stringify(codex('Bash', { command: 'ls' })),
     env: { ...process.env, QORY_RUN_ID: 'run-1', CLAUDE_PROJECT_DIR: next('crash') } });
@@ -2775,7 +2791,8 @@ test('a lost count, a failed step end and a Codex step with no call still count'
   fs.mkdirSync(path.dirname(script));
   fs.writeFileSync(script, `const steps = require(${JSON.stringify(path.join(HOOKS,
     'step-limit.cjs'))});\nsteps.takeDenied = () => { throw new Error('a lost file'); };\n` +
-    `require(${JSON.stringify(path.join(HOOKS, 'tool-guard.cjs'))}).run({ runtime: 'claude' });\n`);
+    `require(${JSON.stringify(path.join(HOOKS, 'tool-guard.cjs'))})` +
+    `.run(require(${JSON.stringify(path.join(HOOKS, 'runtime-claude.cjs'))}));\n`);
   const ran = childProcess.spawnSync(process.execPath, [script], { encoding: 'utf8', env,
     input: JSON.stringify({ cwd: root, ...fresh, hook_event_name: 'PostToolBatch',
       tool_calls: [{ ...WRITE, tool_response: 'ok' }] }) });
@@ -3589,6 +3606,7 @@ test('many commands with paths end in under 2 seconds in under 300 MB of heap', 
   // a copy of the paths made before each command.
   const script = `
     const guard = require(${JSON.stringify(path.join(HOOKS, 'tool-guard.cjs'))});
+    const adapter = require(${JSON.stringify(path.join(HOOKS, 'runtime-claude.cjs'))});
     const [root, locked, runFolder] = process.argv.slice(1);
     const out = [];
     for (const command of ['A=1 B=2 rg -n x src ; '.repeat(40000),
@@ -3598,11 +3616,12 @@ test('many commands with paths end in under 2 seconds in under 300 MB of heap', 
         const input = { tool_name: 'Bash', tool_input: { command }, cwd: root,
           ...(agent ? { agent_id: 'a1', agent_type: agent } : {}) };
         const reason = guard.decide({ input, env: { QORY_RUN_ID: 'r', HOME: process.env.HOME },
-          locked: () => ({ what: 'lock', files: [locked] }), root, runFolder });
+          locked: () => ({ what: 'lock', files: [locked] }), root, runFolder, adapter });
         out.push({ ms: Date.now() - start, kind: typeof reason });
       }
       const start = Date.now();
-      guard.countsAsWrite('Bash', { command }, { cwd: root, root });
+      guard.countsAsWrite(guard.callOf(adapter, { tool_name: 'Bash', tool_input: { command } }),
+        { cwd: root, root });
       out.push({ ms: Date.now() - start, kind: 'count' });
     }
     process.stdout.write(JSON.stringify(out));`;
@@ -3814,7 +3833,7 @@ test('a disk that ignores case reads U+017F as s and U+212A as k: the guard does
   }
 });
 
-test('a call nested 3,000 levels deep is decided like any other call, and denied when it hides a .reports JSON path, on each of the three adapters; a throw of decide blocks the call', () => {
+test('a call nested 3,000 levels deep is decided like any other call, and denied when it hides a .reports JSON path, on each of the three entry files; a throw of decide blocks the call', () => {
   const home = harnessHome();
   const env = { ...process.env, QORY_RUN_ID: 'run-1', QORY_HARNESS_HOME: home };
   // run starts the real adapter as a process, and kills it after 5 s.
@@ -4475,7 +4494,7 @@ test('flat cuts each `..` out of a path as path.posix.normalize does, in linear 
   }
 });
 
-test('a glob that makes fs.globSync stall is denied before the call, in under 1 second, on each adapter', async () => {
+test('a glob that makes fs.globSync stall is denied before the call, in under 1 second, on each entry file', async () => {
   const reports = require(path.join(HOOKS, 'reports-guard.cjs'));
   // A folder with a file name of 254 `a` and `!`, the worst name for a glob with `*`, and 5,000
   // files; the guard was measured to 50,000 files too (CHANGELOG).
@@ -5568,7 +5587,7 @@ test('a reviewer session allows three MCP tools of qory on Codex, by their exact
   assert.ok(!onClaude(claude('mcp__fs__read_file', {})).includes('qory_review'));
 });
 
-test('the adapters of Codex and Claude Code allow the qory review tools on Codex only', () => {
+test('the runtime adapters allow the qory review tools on Codex only', () => {
   const reviewHome = (withReview) => {
     const home = harnessHome();
     const report = path.join(next('adapter-reports'), 'report.json');
@@ -6125,7 +6144,8 @@ test('an agent whose name only looks like a reviewer writes no report', () => {
 });
 
 test('reportName reads harness:<name> on Claude Code and a role of the home on Codex', () => {
-  const { reportName } = guardModule;
+  const reportName = (type, runtime, home) => guardModule.reportName(type, adapterOf(runtime),
+    home);
   const { home } = sessionSetup();
   fs.writeFileSync(path.join(home, 'codex', 'agents', 'full-suite.toml'), 'name = "full-suite"\n');
   fs.writeFileSync(path.join(home, 'codex', 'agents', 'verification.toml'),

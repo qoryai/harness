@@ -11252,7 +11252,7 @@ test('end-gate runs no check in the session of a hook\'s agent', (t) => {
   }
 });
 
-test('each end-gate adapter turns the end check into what its runtime reads', (t) => {
+test('each end-gate entry file turns the end check into what its runtime reads', (t) => {
   if (fs.existsSync('/tmp/qory-artifacts')) {
     t.skip('/tmp/qory-artifacts exists, so a run checks that folder');
     return;
@@ -11682,7 +11682,7 @@ test('reports-guard reads a write of 250,000 path characters in under 1 second',
   assert.equal(write({ file_path: '.reports/a/end.txt' }), null);
 });
 
-test('each reports-guard adapter writes the deny of its runtime', () => {
+test('each reports-guard entry file writes the deny of its runtime', () => {
   const { spawnSync } = require('node:child_process');
   const home = harnessHome();
   const env = { ...process.env, QORY_RUN_ID: 'run-1', QORY_HARNESS_HOME: home };

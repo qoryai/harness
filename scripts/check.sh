@@ -3110,6 +3110,7 @@ expect "the walkthrough tests pass" 0 "$ROOT" node --test scripts/walkthrough.te
 expect "the triage-review tests pass" 0 "$ROOT" node --test scripts/triage-review.test.js
 # The tests of the guard of tool calls, with the hook input of Claude Code and of Codex.
 expect "the tool guard's tests pass" 0 "$ROOT" node --test scripts/tool-guard.test.js
+expect "the adapter conformance suite passes" 0 "$ROOT" node --test scripts/runtime-adapters.test.js
 # The tests of the preflight: the browser, the app of the serve command and the sign-in of
 # the demo scripts, and of the verb film. The tests that open a page start a browser, and skip
 # when the machine has none; the tests of a film also skip with no ffmpeg and ffprobe.

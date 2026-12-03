@@ -1,10 +1,10 @@
 // The end check for Codex, run by the Stop hook of settings/codex/config.toml.
 // Exit status 2 with text on stderr keeps the session going, and Codex passes that text to
 // the model as the next prompt. On exit status 0, Codex reads stdout as JSON and drops
-// stderr, so the adapter prints there what the user sees: the findings when the run ends at
+// stderr, so the entry file prints there what the user sees: the findings when the run ends at
 // the third failed check, or the text of a check that failed itself, as systemMessage.
 // Codex's stop_hook_active is not read: checks.cjs counts the failed checks and lets the
-// session end at the third, as on Claude Code. Each time the session ends, the adapter
+// session end at the third, as on Claude Code. Each time the session ends, the entry file
 // removes the step counts of its agents, which step-limit.cjs keeps.
 'use strict';
 
@@ -18,7 +18,7 @@ function end(text) {
 
 const input = readInput();
 const result = check({ cwd: typeof input.cwd === 'string' ? input.cwd : undefined });
-const root = steps.rootOf('codex', process.env);
+const root = steps.rootOf(require('./runtime-codex.cjs'), process.env);
 if (result.status !== 1 && root) steps.clear(root, input.session_id);
 if (result.status === 1) {
   process.stderr.write(`${result.text}\n`);

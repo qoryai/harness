@@ -46,6 +46,9 @@ modules/core/
     end-gate-<runtime>.cjs
     reports-guard.cjs
     reports-guard-<runtime>.cjs
+    runtime-<runtime>.cjs
+    step-limit.cjs
+    tool-calls.cjs
     tool-guard.cjs
     tool-guard-<runtime>.cjs
   settings/
@@ -2272,7 +2275,7 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   it exits 1 with no `points.json`, so a caller counts exit 1 with no valid `points.json` as
   4. qory at `0e02282` runs no `end --offline`.
 
-The hook runs `checks.cjs end` through an adapter in `modules/core/hooks/`,
+The hook runs `checks.cjs end` through an entry file in `modules/core/hooks/`,
 which the compose places at `$QORY_HARNESS_HOME/hooks/`. `end-gate.cjs` picks the folder:
 `/tmp/qory-artifacts` when `QORY_RUN_ID` is set and the folder exists, else the first
 `.qory/artifacts` up to the folder with `.git`. The walk starts at `CLAUDE_PROJECT_DIR`
@@ -2280,7 +2283,7 @@ when it is set, else at the session's working folder, so a session in a subfolde
 the checkout's folder. Claude Code sets `CLAUDE_PROJECT_DIR` to the project folder, and
 Gemini CLI sets it to the session's working folder.
 In the session of a hook's agent, when the `inputs.json` of `$QORY_HARNESS_HOME` has the
-member `qory.hook_session` with any value, `end-gate.cjs` runs no check and every adapter
+member `qory.hook_session` with any value, `end-gate.cjs` runs no check and every entry file
 lets the session end: qory checks the report of the hook after its agent
 exits. `HOOK_SESSION` of `end-gate.cjs` is the name of the member, and the tool guard reads
 it from there.
@@ -2290,8 +2293,9 @@ and prints the fix first: "Send this error to the harness maintainers: the end c
 crashed, so the session ended without checking its drafts and reports.", then the error's
 first line and its stack. A crash writes no `points.json`. Without exit 4, node exits 1
 for a script that does not load, the status of findings, and the session goes on without
-a count of failed checks. Each runtime's adapter turns exit 1 into what that runtime reads,
-and lets the session end on any other status. Each fragment is in `modules/core/settings/`:
+a count of failed checks. Each runtime's entry file turns exit 1 into what that runtime
+reads, and lets the session end on any other status. Each fragment is in
+`modules/core/settings/`:
 
 | Runtime | Fragment | Event | How the session goes on |
 |---|---|---|---|
@@ -2302,9 +2306,9 @@ and lets the session end on any other status. Each fragment is in `modules/core/
 | Codex | `settings/codex/config.toml` | `Stop` | exit 2, findings on stderr |
 
 On Claude Code and Codex, an end at the third check prints the findings as
-`systemMessage`, which the runtime shows to the user. On Codex, the adapter also prints a
+`systemMessage`, which the runtime shows to the user. On Codex, the entry file also prints a
 check that failed itself as `systemMessage` and exits 0, because Codex drops stderr on exit
-0. On Cursor, the adapter checks only a stop whose `status` is `completed`, so a session
+0. On Cursor, the entry file checks only a stop whose `status` is `completed`, so a session
 that the user stopped, or that failed, ends with no check.
 
 On Codex, the end check tracks no agent that the session started, so an agent can still run
@@ -2580,9 +2584,9 @@ of backslashes and braces, so that only the limit of the child decides), `waitMs
 for
 the time of all the calls instead of 600 ms) and `inline` (no child) belong to `decide`, and
 the
-adapters build their call from fixed fields, so no adapter sets them. The checks reach the
-wrappers with these options through a copy of the hooks that the check patches. The 600 ms
-limit counts from the start of the child's work, so the 40 ms to start the child do not
+entry files build their call from fixed fields, so no entry file sets them. The checks reach
+the wrappers with these options through a copy of the hooks that the check patches. The
+600 ms limit counts from the start of the child's work, so the 40 ms to start the child do not
 count;
 it is wall time, which a loaded machine can pass for a folder of 50,000 names.
 
@@ -2634,11 +2638,12 @@ unless `failClosed` is true, and exit code 2 blocks it. Gemini CLI: an exit code
 0
 and 2 is a warning, and the CLI continues ([hooks](https://geminicli.com/docs/hooks/)).
 Copilot CLI: a command hook of `preToolUse` that errors denies the call, with "Denied by
-preToolUse hook (hook errored)". Each adapter of Gemini CLI, Cursor and Copilot CLI calls
+preToolUse hook (hook errored)". Each entry file of Gemini CLI, Cursor and Copilot CLI calls
 `safeDecide`, and when `decide` throws it prints the deny of its runtime, and exits with the
 code that blocks there: 2 on Cursor. A crash outside `decide`, such as running out of memory
-or an error before `safeDecide`, is outside what the adapter can catch. On Cursor, the guard
-never prints `allow`, for the reason in the paragraph after the list of hooks. The hooks:
+or an error before `safeDecide`, is outside what the entry file can catch. On Cursor, the
+guard never prints `allow`, for the reason in the paragraph after the list of hooks. The
+hooks:
 
 - Gemini CLI: the `BeforeTool` hook, for `write_file`, `replace` and `run_shell_command`.
   It denies with `decision: deny` and `reason`.
@@ -2652,7 +2657,7 @@ never prints `allow`, for the reason in the paragraph after the list of hooks. T
   `write_powershell`, which type text into a running shell. It denies with
   `permissionDecision: deny` and `permissionDecisionReason`.
 
-On a call that the guard does not deny, the Cursor adapter prints nothing and exits 0. It
+On a call that the guard does not deny, the Cursor entry file prints nothing and exits 0. It
 never prints `permission: allow`, because
 [Cursor's hooks page](https://cursor.com/docs/agent/hooks) does not say whether `allow`
 skips Cursor's approval prompt and allowlist. The same page states that exit code 2 blocks
@@ -2771,13 +2776,81 @@ The test of the real Gemini CLI runs when `gemini` is on `PATH`, and fails when 
 is not 0.68.0, because the field `env` is read from the source of that version. CI has no
 `gemini`, so it skips that test.
 
+Each fact of a runtime that the guard and the step limit read is in the runtime adapter
+`modules/core/hooks/runtime-<runtime>.cjs`: the hook events, the tool names and their input
+keys, the folder and the session of a call, the agent fields, the working folder, the deny
+that the runtime reads, the tools of a reviewer session and the shell of the hook commands.
+The runtime adapters of Claude Code and Codex take the reader of calls, the step events, the
+tool tables and the deny from `tool-calls.cjs`, which both runtimes share.
+`tool-guard-<runtime>.cjs` and `end-gate-<runtime>.cjs` pass the runtime adapter to
+`tool-guard.cjs` and `step-limit.cjs`, which have no branch on a runtime, read no field of
+the hook's input and have no table of tools. `tool-guard.cjs` lists the members of a runtime
+adapter above its function `run`. To add a runtime to the guard, add its runtime adapter,
+its entry files and its settings `settings/<runtime>/<file>`. The shared code knows the step
+models `batch` and `request`, so a runtime with another step model needs a change of the
+shared code. Some texts and checks of the shared code still name Claude Code and Codex or
+their tools, on every runtime, and `tool-guard.cjs` lists them as a shortcut above `run`:
+
+- the deny for a run with no working folder, the deny for a reviewer with no report name,
+  and the deny of an agent in the background, which names `run_in_background`;
+- the denies that name the tools Write and `apply_patch`, or Read, Grep and Glob: those of
+  the report of a reviewer or a hook session, of an agent whose writes the guard confines,
+  of a tool that a reviewer session denies, and of a reviewer of a step;
+- the `.claude` folder of the working folder, which a reviewer's report path must not reach;
+- the reader of an `apply_patch` patch in every shell command;
+- `reports-guard.cjs`, which gets the input of a call and skips the input keys of named
+  tools, and `end-gate.cjs`, which reads `CLAUDE_PROJECT_DIR`.
+
+Changing them changes the denies, so they stay as they are. The runtime adapters of Claude
+Code and Codex list the tool names and the step events of both runtimes, so the guard
+decides a call or a step event of the other runtime as it did before the runtime adapters.
+
+`scripts/runtime-adapters.test.js` runs 12 rules on each runtime adapter with an entry file
+`tool-guard-<runtime>.cjs`, through that entry file and the inputs in `fixtures` of the
+runtime adapter:
+
+1. After 12 steps that write nothing, every call of an agent but a write is denied. The
+   main session and an agent whose `tools` key lists no write tool are exempt.
+2. A step that writes sets the count back to 0, and a write that the guard denies does not.
+3. Each agent of each session has its count.
+4. The step event counts the writes of a step by the step model: `batch` from the calls that
+   the step end lists, `request` from the calls whose call event ran.
+5. A write and a shell command of a locked file are denied, by its path from the folder of
+   the call.
+6. A write and a shell command of `.qory/build/`, and a write of `.reports/*.json`, are
+   denied.
+7. A write below a harness home that lies in the working folder is denied.
+8. The main session writes in the artifact folder only.
+9. An agent whose type ends in `-reviewer` writes no file, and a reviewer session allows
+   only the tools of a reviewer.
+10. A reviewer of a step writes only its report in `.step-reports/`.
+11. An agent started in the background is denied.
+12. A guard that throws denies the call with the error.
+
+Each rule has a call that it lets run and a call that it denies, and each run checks that
+the entry file prints what `deny` or `pass` of the runtime adapter returns. The hook process
+runs in a folder other than the working folder and the folder of the call, unless the
+runtime adapter reads the working folder from it. For each rule, the suite writes variants
+of the runtime adapter into the harness home of the run that break the facts the rule reads,
+such as `agent` returning null for every call or `session` one id for every session, and
+checks that the rule fails on each. A rule or variant that reads a fact which a runtime does
+not have is skipped on its runtime adapter: rule 11 on Codex, which starts no agent in the
+background; a variant whose call ids change between a call and the end of its step, on the
+step model `request`, which reads no id; a variant with no `writingTools`, on a runtime
+adapter that has none; and a variant whose working folder is the folder of the hook
+process, on a runtime adapter that reads it from there. The suite also checks that a
+runtime adapter exports every member that the shared code reads and no other. A new runtime
+adapter needs a new case only for a fact that no rule reads. `runtime-gemini.cjs` has only
+`hookShell`: on Gemini CLI, Cursor and Copilot CLI the hooks run
+`reports-guard-<runtime>.cjs` and `end-gate-<runtime>.cjs`, which read no runtime adapter.
+
 In a run, a guard runs before each tool call: `tool-guard-claude.cjs` on Claude Code and
 `tool-guard-codex.cjs` on Codex, through `tool-guard.cjs`. The `PreToolUse` hooks of
 `settings/claude/settings.json` and `settings/codex/config.toml` match every tool (`*`),
 because the step limit of `step-limit.cjs` reads every call. Each call costs about 30 ms,
 the start of `node`: on a Mac with Node 24, a call that the guard lets run took 30.5 ms, and
 `node -e 0` 27.4 ms. Codex writes `apply_patch` and `Bash` into the hook's input for its
-write and shell tools. Both adapters deny a call with
+write and shell tools. Both entry files deny a call with
 `permissionDecision: deny` on stdout, and the runtime sends the reason to the model as the
 tool's error. The first line of each reason starts with what to do. The guard denies:
 
@@ -2899,8 +2972,8 @@ tool's error. The first line of each reason starts with what to do. The guard de
   `WebSearch`, `LS`, `NotebookRead`, `ExitPlanMode`, each other `mcp__*` name, each `mcp__*`
   name on Claude Code, `exec_command`, `shell` and a tool name that it does not know. In a
   session that is no reviewer's, the guard allows an unknown tool name and each `mcp__*`
-  name. The three names are the constants `REVIEW_MCP_PREFIX` and `REVIEW_MCP_TOOLS` in
-  `tool-guard.cjs`. They follow the source of Codex rust-v0.169.0, where `tool_name` is
+  name. The three names are the constant `REVIEW_MCP` in `runtime-codex.cjs`. They follow
+  the source of Codex rust-v0.169.0, where `tool_name` is
   `mcp__`, the server id and the tool name joined by `__`, with each character outside
   `A-Za-z0-9_` replaced by `_`. They were not run against Codex 0.169.0. A deny is two or
   more lines: the first is the fix, and for a shell command the second is `Refused: ` and
@@ -8384,17 +8457,23 @@ name from `review_group` of the stack entry `review-verification`.
 
 The script also runs `scripts/pack-mockups.test.js`, `scripts/render-mockups.test.js`,
 `scripts/versions.test.js`, `scripts/checks.test.js`, `scripts/tool-guard.test.js`,
-`scripts/preflight.test.js` and rule 9 with `node`, and exits 1 at its start with an
-instruction to install `node` when `node` is missing. Only the tests of
-`scripts/preflight.test.js` that open a page start a browser, and they skip when the machine
-has none. The tests of a film also need `ffmpeg` and `ffprobe`, and skip without them.
+`scripts/runtime-adapters.test.js`, `scripts/preflight.test.js` and rule 9 with `node`, and
+exits 1 at its start with an instruction to install `node` when `node` is missing. Only the
+tests of `scripts/preflight.test.js` that open a page start a browser, and they skip when
+the machine has none. The tests of a film also need `ffmpeg` and `ffprobe`, and skip without
+them.
 
 Before its first `qory` call, the script runs `node scripts/hook-commands.js`. It reads the
-13 hook commands of the settings fragments of `core`: 3 for Claude Code, 3 for Codex, 2 for
-Copilot CLI, 3 for Cursor and 2 for Gemini CLI. Each command must pass `sh -n`, `bash -n`
-and `shellcheck -s sh`. A Gemini CLI command, which Gemini starts through `bash -c`, must
-also pass `shellcheck -s bash`. Each file of `modules/core/hooks/` must pass `node --check`,
-and each file that a command runs must exist there. Without `shellcheck` on the `PATH`, the
+hook commands of each settings fragment `settings/<runtime>/<file>` of every module: a file
+whose name ends in `.toml` as TOML, any other file as JSON. On 2026-11-26 the fragments of
+`core` have 13 commands: 3 for Claude Code, 3 for Codex, 2 for Copilot CLI, 3 for Cursor and
+2 for Gemini CLI. A file whose name starts with a dot is skipped, and a file or folder that
+is no JSON or TOML file of hooks is a finding. Each command must pass `sh -n`, `bash -n`
+and `shellcheck -s sh`. A command of a runtime whose runtime adapter
+`hooks/runtime-<runtime>.cjs` has `hookShell` set to `bash` must also pass
+`shellcheck -s bash`: Gemini CLI starts a hook through `bash -c`. Each file of the
+`hooks/` folder of each module must pass `node --check`, and each file that a command runs
+must exist in one of those folders. Without `shellcheck` on the `PATH`, the
 step prints a line that starts with `SKIP` and runs the other checks. When the variable `CI`
 is set, as on GitHub Actions, a missing `shellcheck` fails the step.
 `scripts/hook-commands.test.js` runs the step on a command with an unquoted variable and on

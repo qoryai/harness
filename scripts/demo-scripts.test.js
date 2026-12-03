@@ -1504,7 +1504,7 @@ test('a composed harness keeps the writes key, and the tool guard reads it there
     agent_id: 'a1', agent_type: 'harness:walkthrough-writer' },
   env: { QORY_RUN_ID: 'run-1', HOME: checkout, QORY_HARNESS_HOME: harness },
   locked: () => ({ what: 'acceptance-lock version 1', files: [] }), root: checkout, runFolder,
-  runtime: 'claude' });
+  adapter: require(path.join(harness, 'hooks', 'runtime-claude.cjs')) });
   assert.equal(write('walkthrough.md'), null);
   assert.match(write('notes.md'), /^Write only walkthrough\.md in the artifact folder/);
 });

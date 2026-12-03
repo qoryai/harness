@@ -1,9 +1,10 @@
-// The hook commands that the fragments of modules/core/settings/ register, and the checks of
+// The hook commands that the settings fragments of the modules register, and the checks of
 // scripts/check.sh on them: each command parses with sh and bash, passes shellcheck, and runs
-// a file of modules/core/hooks/ that passes `node --check`.
+// a file of the hooks/ folders of the modules that passes `node --check`.
 //
-// Usage: node scripts/hook-commands.js [CORE_DIR]
-// CORE_DIR is a folder with settings/ and hooks/; the default is modules/core. The script
+// Usage: node scripts/hook-commands.js [MODULE_DIR]
+// MODULE_DIR is a folder with settings/ and hooks/; the default is each folder of modules/. A
+// fragment is each file settings/<runtime>/<file> of a module. The script
 // prints one line per finding to stderr and exits 1 on a finding. The checks need no package.
 // Without shellcheck on the PATH, the script skips shellcheck with a message and exits 0,
 // unless the environment variable CI is set: GitHub Actions sets it, and there a missing
@@ -15,34 +16,67 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-// The fragments, relative to settings/. Gemini CLI starts a hook through `bash -c`; the other
-// runtimes start it through the shell of the system, so those commands must also run in sh.
-const FRAGMENTS = ['claude/settings.json', 'codex/config.toml', 'copilot/hooks.json',
-  'cursor/hooks.json', 'gemini/settings.json'];
-const BASH_ONLY = new Set(['gemini/settings.json']);
+// The folder of the modules, and the hooks folder of core, where the adapters of the runtimes
+// lie.
+const MODULES = path.join(__dirname, '..', 'modules');
+const CORE_HOOKS = path.join(MODULES, 'core', 'hooks');
+
+// hookShells returns { <runtime>: <shell> }, the hookShell of each adapter runtime-<runtime>.cjs
+// of the folders hooksDirs. Every command of a runtime runs in sh, through the shell of the
+// system, or in bash; with hookShell bash it must pass the checks of bash too. A runtime with no
+// adapter runs its commands in sh.
+function hookShells(hooksDirs) {
+  const shells = {};
+  for (const dir of hooksDirs) {
+    for (const name of fs.readdirSync(dir).sort()) {
+      const runtime = /^runtime-([a-z0-9-]+)\.cjs$/.exec(name);
+      if (runtime) shells[runtime[1]] = require(path.resolve(dir, name)).hookShell;
+    }
+  }
+  return shells;
+}
 
 // hookCommands returns each command that a fragment under dir (a settings/ folder) registers as
-// a hook, as { file, command }, where file is the path of the fragment below dir. Copilot CLI
-// names a command `bash`; the other JSON fragments name it `command`. Codex registers it as a
-// line `command = "..."` of its TOML, and a TOML basic string reads as a JSON string.
-function hookCommands(dir) {
+// a hook, as { file, command }, where file is the path of the fragment below dir: each file of
+// each folder <runtime>/ of dir whose name does not start with a dot. A fragment whose name
+// ends in .toml registers a command as a line `command = "..."`, and a TOML basic string reads
+// as a JSON string. Any other fragment is JSON, whose member hooks names a command `command`
+// or, on Copilot CLI, `bash`. The path of each fragment that cannot be read so goes to
+// unreadable, when it is given.
+function hookCommands(dir, unreadable = []) {
   const found = [];
-  const walk = (file, value) => {
-    if (Array.isArray(value)) value.forEach((one) => walk(file, one));
+  const walk = (file, value, into) => {
+    if (Array.isArray(value)) value.forEach((one) => walk(file, one, into));
     else if (value !== null && typeof value === 'object') {
       for (const [key, one] of Object.entries(value)) {
         if (typeof one === 'string' && (key === 'command' || key === 'bash')) {
-          found.push({ file, command: one });
-        } else walk(file, one);
+          into.push({ file, command: one });
+        } else walk(file, one, into);
       }
     }
   };
-  for (const file of FRAGMENTS.filter((one) => one.endsWith('.json'))) {
-    walk(file, JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')).hooks);
-  }
-  const toml = fs.readFileSync(path.join(dir, 'codex/config.toml'), 'utf8');
-  for (const [, quoted] of toml.matchAll(/^command = (".*")$/gm)) {
-    found.push({ file: 'codex/config.toml', command: JSON.parse(quoted) });
+  const runtimes = fs.readdirSync(dir, { withFileTypes: true }).filter((one) => one.isDirectory())
+    .map((one) => one.name).sort();
+  for (const runtime of runtimes) {
+    const entries = fs.readdirSync(path.join(dir, runtime), { withFileTypes: true })
+      .filter((one) => !one.name.startsWith('.')).sort((a, b) => (a.name < b.name ? -1 : 1));
+    for (const entry of entries) {
+      const file = `${runtime}/${entry.name}`;
+      const commands = [];
+      try {
+        if (!entry.isFile()) throw new Error('no file');
+        const text = fs.readFileSync(path.join(dir, file), 'utf8');
+        if (entry.name.endsWith('.toml')) {
+          for (const [, quoted] of text.matchAll(/^command = (".*")$/gm)) {
+            commands.push({ file, command: JSON.parse(quoted) });
+          }
+        } else walk(file, JSON.parse(text).hooks, commands);
+      } catch {
+        unreadable.push(file);
+        continue;
+      }
+      found.push(...commands);
+    }
   }
   return found;
 }
@@ -62,9 +96,11 @@ function hasShellcheck() {
 }
 
 // checkCommands returns one finding string for each failed check of the commands: sh -n and
-// bash -n on each, shellcheck -s sh on each, and shellcheck -s bash on the commands that only
-// run in bash. Each command goes to a file of a scratch folder that this function removes.
-function checkCommands(commands, { shellcheck }) {
+// bash -n on each, shellcheck -s sh on each, and shellcheck -s bash on the commands of a
+// runtime whose shell in shells, as hookShells returns them, is bash. The runtime of a command is
+// the folder of its fragment. Each command goes to a file of a scratch folder that this
+// function removes.
+function checkCommands(commands, { shellcheck, shells = hookShells([CORE_HOOKS]) }) {
   const findings = [];
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'hook-commands-'));
   try {
@@ -75,7 +111,9 @@ function checkCommands(commands, { shellcheck }) {
       const checks = [['sh', ['-n', script]], ['bash', ['-n', script]]];
       if (shellcheck) {
         checks.push(['shellcheck', ['-s', 'sh', script]]);
-        if (BASH_ONLY.has(file)) checks.push(['shellcheck', ['-s', 'bash', script]]);
+        if (shells[path.basename(path.dirname(file))] === 'bash') {
+          checks.push(['shellcheck', ['-s', 'bash', script]]);
+        }
       }
       for (const [program, args] of checks) {
         const ran = run(program, args);
@@ -91,21 +129,29 @@ function checkCommands(commands, { shellcheck }) {
   return findings;
 }
 
-// checkHookFiles returns one finding string for each file of hooksDir with the extension .cjs
-// that fails `node --check`, and for each file that a command runs from hooks/ and that is
-// missing there.
-function checkHookFiles(hooksDir, commands) {
+// checkHookFiles returns one finding string for each file of the folder hooksDirs, or of the
+// folders of that list, with the extension .cjs that fails `node --check`, and for each file
+// that a command runs from hooks/ and that is missing in all of them: the compose puts the
+// hooks of every module in one folder hooks/. With more than one folder, a finding names the
+// module of its file.
+function checkHookFiles(hooksDirs, commands) {
+  const dirs = [].concat(hooksDirs);
   const findings = [];
-  const files = new Set(fs.readdirSync(hooksDir).filter((one) => one.endsWith('.cjs')));
+  const listed = dirs.map((dir) => fs.readdirSync(dir).filter((one) => one.endsWith('.cjs'))
+    .sort());
+  const files = new Set(listed.flat());
   for (const { file, command } of commands) {
     for (const [, name] of command.matchAll(/\/hooks\/([A-Za-z0-9._-]+)"/g)) {
       if (!files.has(name)) findings.push(`${file}: the command runs hooks/${name}, which is missing.`);
     }
   }
-  for (const name of [...files].sort()) {
-    const ran = run(process.execPath, ['--check', path.join(hooksDir, name)]);
-    if (ran.status !== 0) findings.push(`hooks/${name}: node --check fails.\n${ran.text}`);
-  }
+  dirs.forEach((dir, at) => {
+    const shown = dirs.length > 1 ? `${path.basename(path.dirname(dir))}/hooks` : 'hooks';
+    for (const name of listed[at]) {
+      const ran = run(process.execPath, ['--check', path.join(dir, name)]);
+      if (ran.status !== 0) findings.push(`${shown}/${name}: node --check fails.\n${ran.text}`);
+    }
+  });
   return findings;
 }
 
@@ -141,12 +187,23 @@ function checkCommandNames(commands) {
   return findings;
 }
 
-// check runs every check on the core folder and returns { findings, skipped }, where skipped
-// is the text of a check that did not run, or ''. A missing shellcheck is a finding when
-// required is true.
-function check(core, { required }) {
-  const commands = hookCommands(path.join(core, 'settings'));
-  const findings = [];
+// check runs every check on folders, a module folder or a list of them, and returns
+// { commands, findings, skipped }, where skipped is the text of a check that did not run, or
+// ''. With more than one folder, the file of a command starts with its module and settings/. A
+// missing shellcheck is a finding when required is true.
+function check(folders, { required }) {
+  const dirs = [].concat(folders);
+  const has = (dir, name) => fs.existsSync(path.join(dir, name));
+  const shown = (dir, file) => (dirs.length > 1 ? `${path.basename(dir)}/settings/${file}` : file);
+  const unreadable = [];
+  const commands = dirs.filter((dir) => has(dir, 'settings')).flatMap((dir) => {
+    const bad = [];
+    const found = hookCommands(path.join(dir, 'settings'), bad);
+    unreadable.push(...bad.map((file) => shown(dir, file)));
+    return found.map((one) => ({ ...one, file: shown(dir, one.file) }));
+  });
+  const hooksDirs = dirs.filter((dir) => has(dir, 'hooks')).map((dir) => path.join(dir, 'hooks'));
+  const findings = unreadable.map((file) => `${file}: not a JSON or TOML file of hooks.`);
   let skipped = '';
   const shellcheck = hasShellcheck();
   if (!shellcheck) {
@@ -154,15 +211,17 @@ function check(core, { required }) {
     if (required) findings.push(text);
     else skipped = `${text} The shellcheck checks did not run.`;
   }
-  findings.push(...checkCommands(commands, { shellcheck }));
-  findings.push(...checkHookFiles(path.join(core, 'hooks'), commands));
+  findings.push(...checkCommands(commands, { shellcheck, shells: hookShells(hooksDirs) }));
+  findings.push(...checkHookFiles(hooksDirs, commands));
   findings.push(...checkCommandNames(commands));
   return { commands, findings, skipped };
 }
 
 function main(argv) {
-  const core = argv[0] || path.join(__dirname, '..', 'modules', 'core');
-  const { commands, findings, skipped } = check(core, { required: Boolean(process.env.CI) });
+  const folders = argv[0] ? [argv[0]] : fs.readdirSync(MODULES).sort()
+    .map((name) => path.join(MODULES, name))
+    .filter((dir) => fs.statSync(dir).isDirectory());
+  const { commands, findings, skipped } = check(folders, { required: Boolean(process.env.CI) });
   if (skipped !== '') process.stderr.write(`SKIP  ${skipped}\n`);
   for (const finding of findings) process.stderr.write(`${finding}\n`);
   if (findings.length > 0) return 1;
@@ -172,5 +231,5 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { hookCommands, checkCommands, checkHookFiles, checkCommandNames, check,
-  hasShellcheck };
+module.exports = { hookShells, hookCommands, checkCommands, checkHookFiles, checkCommandNames,
+  check, hasShellcheck };

@@ -1,4 +1,4 @@
-// The part of the guard of .reports/*.json that the adapters for Gemini CLI, Cursor and
+// The part of the guard of .reports/*.json that the entry files for Gemini CLI, Cursor and
 // Copilot CLI share. Only checks.cjs writes the JSON files under .reports/ of the artifact
 // folder: the report checks, the start counts and the count of failed end checks. On Claude
 // Code and Codex, tool-guard.cjs runs decide for each call; the other runtimes run
@@ -57,13 +57,13 @@
 // size is the length of each string, the length of each key plus 16 for each entry of an object,
 // 8 for each item of an array, and the length of cwd, a measure of the work and not an exact
 // count. In a run, a child process, with no NODE_OPTIONS in its environment, reads stdin and
-// stops at 16 MiB + 1 byte, so the adapters deny an input of more than 16 MiB before they parse
+// stops at 16 MiB + 1 byte, so the entry files deny an input of more than 16 MiB before they parse
 // it, with a separate text, an input that does not end by 8 s with the 8 s deny, and an input
 // that is not a JSON object. The clock is read once for each call. A backslash at the end of a
 // word or command is dropped by the shell: .reports\ is .reports.
 // QORY_REPORTS_GUARD_TEST (globMs, stall, fail) can only lower the limit of the child or deny
 // a call: a file of the workspace can reach the environment of a hook, so no field turns off a
-// check, and the options noCaps and waitMs belong to decide, which the adapters call with fixed
+// check, and the options noCaps and waitMs belong to decide, which the entry files call with fixed
 // fields.
 // decide splits the command into words in Node and runs no shell. A command still reaches
 // .reports past these checks through a variable built without .r, or with a .r after a
@@ -74,12 +74,12 @@
 // an edited file runs. A shell command that writes through an existing link to .reports is not
 // followed to the target: the write tools follow links, the shell kind does not. A path with
 // backslash separators is read as POSIX, so `art\.reports\x.json` is one name, which a tool of
-// Windows reads as a path under .reports. The adapters
+// Windows reads as a path under .reports. The entry files
 // of Gemini CLI, Cursor and Copilot CLI call safeDecide, which denies a call for which decide
 // throws. A guard that runs past the timeout of its hook lets the command run on Cursor and
 // Copilot CLI. Outside a run decide denies nothing, as checks.cjs end checks nothing there.
 //
-// The adapter lies at <home>/hooks/, and checks.cjs at
+// The entry file lies at <home>/hooks/, and checks.cjs at
 // <home>/modules/core/skills/running-a-workflow/checks.cjs, as end-gate.cjs lists.
 'use strict';
 
@@ -842,7 +842,7 @@ function clock() {
 }
 
 // overTime throws Over when the globs of a command have taken more than MAX_GLOB_MS, or
-// budget.hooks.waitMs, an option of decide for checks of the guard that no adapter sets.
+// budget.hooks.waitMs, an option of decide for checks of the guard that no entry file sets.
 function overTime(budget) {
   const limit = budget.hooks.waitMs > 0 ? budget.hooks.waitMs : MAX_GLOB_MS;
   if (clock() - budget.start > limit) {
@@ -1289,7 +1289,7 @@ function startsEmpty(pattern) {
 // braces of it. A pattern with no `*`, `?` or `[` is not scanned. It throws the error of
 // fs.globSync, and Over when pattern passes a limit before any scan, or when budget, which counts
 // the calls, matches and time of all the globs of a command, has none left. It checks the time
-// before each folder part, so a long pattern ends at the limit. budget.hooks.noCaps, an option of decide that no adapter sets and no
+// before each folder part, so a long pattern ends at the limit. budget.hooks.noCaps, an option of decide that no entry file sets and no
 // environment variable or file can set, turns off the checks of backslashes and braces, so that the limit of the child process decides.
 function globbed(pattern, cwd, budget) {
   overTime(budget);
@@ -1462,7 +1462,7 @@ function globsInChild(list, cwd, noCaps, waitMs, deadline) {
 // or `[` is expanded by fs.globSync in a child process, unless inline is true; one with only
 // braces is read as text, in this process. inline and noCaps (no early deny of backslashes and
 // braces, so that only the limit of the child decides) and waitMs (the 600 ms in all) are
-// options of decide for checks of the guard: the adapters build their call from fixed fields and
+// options of decide for checks of the guard: the entry files build their call from fixed fields and
 // set none of them.
 function hidden(command, cwd, env, globs, inline, noCaps, waitMs, deadline) {
   const pending = [];
@@ -1541,10 +1541,10 @@ function decide({ kind, args, env = process.env, script = process.argv[1], cwd,
 const FAILED_REASON = 'Send a smaller call: the guard failed on this call and blocks it.\n';
 
 // safeDecide returns what decide returns for call, or, when decide throws in a run, a deny with
-// FAILED_REASON and the error. The adapters call it, so that a call that the guard cannot read
+// FAILED_REASON and the error. The entry files call it, so that a call that the guard cannot read
 // is blocked.
 // HOOK_MS is the time from the start of a hook process after which safeDecide denies a call
-// before it reads it: the hook has 10 s, and the adapter of Copilot CLI calls safeDecide once
+// before it reads it: the hook has 10 s, and the entry file of Copilot CLI calls safeDecide once
 // for each string argument of a typing tool, with in-process work for each that no child bounds.
 const HOOK_MS = 8000;
 // HOOK_CHARS is the number of characters of text, in all the strings of all the calls of one hook
@@ -1606,10 +1606,10 @@ function readStdin(env = process.env) {
   return { text: read.status === 0 ? read.stdout.toString('utf8') : '', reason: null };
 }
 
-// readGuardInput returns { input, reason } for the adapters: input is the JSON object on stdin,
+// readGuardInput returns { input, reason } for the entry files: input is the JSON object on stdin,
 // or {} when there is none. In a run, reason is the reason of readStdin for an input over the
 // limit or one that does not end in time, and UNREADABLE_REASON for stdin that is not a JSON
-// object, and the adapter denies the call with it. Outside a run, reason is null and an input that cannot be read is {}.
+// object, and the entry file denies the call with it. Outside a run, reason is null and an input that cannot be read is {}.
 function readGuardInput(env = process.env) {
   const { text, reason } = readStdin(env);
   if (reason) return { input: {}, reason };
@@ -1671,7 +1671,7 @@ function safeDecide(call) {
       hookChars += textChars(call.args) + textChars(call.cwd);
       if (hookChars > HOOK_CHARS) return SIZE_REASON;
     }
-    // An adapter may call safeDecide for each text of one tool call: all the children of that
+    // An entry file may call safeDecide for each text of one tool call: all the children of that
     // hook process share the deadline of the first call, GLOB_CHILD_MS after it.
     if (hookEnd === undefined) hookEnd = clock() + GLOB_CHILD_MS;
     return decide({ ...call, deadline: hookEnd });

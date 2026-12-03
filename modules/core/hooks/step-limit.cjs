@@ -1,39 +1,38 @@
-// The step limit of an agent that writes files, which the adapters of tool-guard.cjs run in
+// The step limit of an agent that writes files, which the entry files of tool-guard.cjs run in
 // a run, when QORY_RUN_ID is set. After LIMIT steps in a row that write no file and push no
 // artifact, the guard denies each call of the agent except a write, until a step writes. A
 // step is one model step: one answer of the model with its calls, however many run at once.
 // A step writes when one of its calls writes a file below the working folder outside .qory/,
 // or in the artifact folder (.qory/artifacts or /tmp/qory-artifacts), or pushes an
-// artifact, as countsAsWrite of tool-guard.cjs reads it. The main session,
-// whose input has no agent_id, and a read-only agent on Claude Code are exempt: their stop is
+// artifact, as countsAsWrite of tool-guard.cjs reads it. Each function takes the runtime
+// adapter, runtime-<name>.cjs, whose members tool-guard.cjs lists. The main session, for
+// which agent of the adapter returns null, and a read-only agent are exempt: their stop is
 // the time limit and the end check. A read-only agent is one whose file
 // $QORY_HARNESS_HOME/modules/<module>/agents/<name>.md has a `tools` key that lists tools,
-// none of them in WRITING, or Write alone for an agent of STEP_REVIEWERS, which writes one
-// report; readOnly reads the name from agent_type. On Codex, every agent counts, because
-// apply_patch writes in every role.
+// none of them in writingTools of the adapter, or reportTool alone for an agent of
+// STEP_REVIEWERS, which writes one report; readOnly reads the name with agentName of the
+// adapter. An adapter with no writingTools has no read-only agent.
 //
 // The count of an agent is in <root>/.qory/build/steps/<session_id>--<agent_id>.json, where
-// root is the working folder of the run. The guard denies an agent's write to .qory/build/,
-// so only this file's code changes the count. A count file that exists but cannot be read,
-// or that writable reports cannot be written, counts as LIMIT, and so does a missing count
-// file of an agent with the marker file <session_id>--<agent_id>.seen, which save writes
-// beside the count. A new agent, with
-// neither file, starts at 0. Only the event at the end of a step changes the count, and
-// PreToolUse only reads it:
-// - Claude Code fires PostToolBatch once per step, in an agent too, with agent_id,
-//   agent_type and tool_calls, every call of the step, a call that the guard denied
-//   included. A step that only returns the report fires it; a last step with text alone
-//   fires none. PreToolUse appends the tool_use_id of each call it denies to
-//   <session_id>--<agent_id>.denied, and PostToolBatch counts no write of those calls, so
-//   a write that the guard denied does not reset the count.
-// - Codex fires PreModelRequest before each model request, with agent_id and agent_type in an
-//   agent. PreToolUse appends one line per call to <session_id>--<agent_id>.calls, so calls
-//   at once do not race; PreModelRequest reads the lines of the step before it, sets the
-//   count and removes the file. A step with no line, such as the first request of a turn,
-//   counts as a step that wrote nothing; the first request of a new agent sets its count
-//   to 0.
+// root is the working folder of the run, session_id is what session of the adapter returns
+// and agent_id the id that agent of the adapter returns. The guard denies an agent's write to
+// .qory/build/, so only this file's code changes the count. A count file that exists but
+// cannot be read, or that writable reports cannot be written, counts as LIMIT, and so does a
+// missing count file of an agent with the marker file <session_id>--<agent_id>.seen, which
+// save writes beside the count. A new agent, with neither file, starts at 0. Only the event
+// at the end of a step changes the count, and a call only reads it. stepModel of the runtime
+// adapter sets how a step ends, and the event of the step, stepEnd or stepStart, reads it:
+// - batch: the runtime fires one event at the end of each step, with every call of the step,
+//   a call that the guard denied included. The guard appends the id of each call it denies
+//   to <session_id>--<agent_id>.denied, and the end of the step counts no write of those
+//   calls, so a write that the guard denied does not reset the count.
+// - request: the runtime fires one event before each model request. Each call appends one
+//   line to <session_id>--<agent_id>.calls, so calls at once do not race; the request reads
+//   the lines of the step before it, sets the count and removes the file. A step with no
+//   line, such as the first request of a turn, counts as a step that wrote nothing; the
+//   first request of a new agent sets its count to 0.
 // An error while the end of a step reads its calls still counts the step, as one that
-// wrote nothing. PostToolBatch saves that count before it reads the calls, so a hook process
+// wrote nothing. A batch end saves that count before it reads the calls, so a hook process
 // that ends while it reads them, as when it runs out of memory, leaves the step counted too.
 // end-gate-claude.cjs and end-gate-codex.cjs remove the files of the session when it ends.
 'use strict';
@@ -48,13 +47,13 @@ const REASON = `Write your output now: ${LIMIT} steps in a row wrote nothing.\n`
 // The first line of the deny when the count cannot be written, so that it cannot go up.
 const UNWRITABLE = 'Report to a member: the step limit cannot write the step count of this ' +
   'agent.\nThe count folder is ';
-// The tools whose presence in an agent's `tools` key make it an agent that may write.
-const WRITING = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'Bash', 'apply_patch']);
 // The agents that review the file of a step inside a session: tool-guard.cjs lets each of them
-// write one file, its report, so Write in their `tools` key leaves them read-only agents.
+// write one file, its report, so reportTool in their `tools` key leaves them read-only agents.
 const STEP_REVIEWERS = new Set(['check-reviewer', 'plan-reviewer']);
-// The prefix of an agent of the harness's Claude Code plugin in agent_type.
-const PLUGIN = 'harness:';
+// The form of the name of an agent of the harness, which becomes a part of the path of its file:
+// of an agent's file here, of a report file of a review session in tool-guard.cjs and of a
+// role file in the runtime adapter of Codex.
+const AGENT_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 // The folder of the counts, below the working folder, in the folder that the guard keeps
 // agents from writing.
 const STEPS = path.join('.qory', 'build', 'steps');
@@ -62,37 +61,53 @@ const STEPS = path.join('.qory', 'build', 'steps');
 // safe returns text as a part of a file name.
 const safe = (text) => String(text).replace(/[^A-Za-z0-9_.-]/g, '_');
 
+// statOf returns the stat of file, or undefined when it is missing or cannot be read: the stat
+// that agentName of a runtime adapter takes.
+// shortcut: readOnly passes statOf, but no runtime adapter reaches it there: Claude Code reads
+// no stat and Codex has no writingTools. It stays so that a runtime adapter with writingTools
+// and an agentName that reads a stat needs no change of this file.
+function statOf(file) {
+  try {
+    return fs.statSync(file, { throwIfNoEntry: false });
+  } catch {
+    return undefined;
+  }
+}
+
 // folderOf returns the folder of the counts of a session in the working folder root.
 const folderOf = (root) => path.join(root, STEPS);
 
-// filesOf returns { count, calls }, the files of the agent of input below root, or null for
-// the main session.
-function filesOf(root, input) {
-  if (typeof input.agent_id !== 'string' || input.agent_id === '') return null;
-  const base = path.join(folderOf(root), `${safe(input.session_id || 'session')}--` +
-    `${safe(input.agent_id)}`);
+// filesOf returns { count, calls }, the files of the agent of input below root, as agent of
+// adapter reads it, or null for the main session.
+function filesOf(root, input, adapter) {
+  const agent = adapter.agent(input);
+  if (agent === null) return null;
+  const base = path.join(folderOf(root), `${safe(adapter.session(input) || 'session')}--` +
+    `${safe(agent.id)}`);
   return { count: `${base}.json`, calls: `${base}.calls`, denied: `${base}.denied`,
     seen: `${base}.seen` };
 }
 
-// readOnly reports whether the agent of agent_type has a `tools` key that lists tools, none
-// of them in WRITING but the Write of an agent of STEP_REVIEWERS, in its file under
-// <home>/modules/*/agents/, where home is the composed harness. Only on Claude Code, where
-// agent_type is PLUGIN and the name: a bare name can also be an agent of the project, so it
-// may write. On Codex, every role can run apply_patch, whatever its file lists, so no agent
-// is read-only. The key lists its tools on its line, split by commas, or as a YAML list on
-// the lines after it. An agent with no file, no `tools` key or an empty list may write.
+// readOnly reports whether the agent of agentType has a `tools` key that lists tools, none
+// of them in writingTools of adapter but the reportTool of an agent of STEP_REVIEWERS, in its
+// file under <home>/modules/*/agents/, where home is the composed harness. The name of the
+// file is agentName of adapter; a type with no name may write, and so does each agent of an
+// adapter with no writingTools. The key lists its tools on its line, split by commas, or as
+// a YAML list on the lines after it. An agent with no file, no `tools` key or an empty list
+// may write.
 // When the home or the agent's file lies below root, the working folder, the file must lie
 // in the real folder of the home, below root, where tool-guard.cjs denies each write; else
 // an agent could edit its `tools` key.
-function readOnly(home, agentType, runtime, root) {
+function readOnly(home, agentType, adapter, root) {
   if (typeof agentType !== 'string' || agentType === '') return false;
-  if (runtime !== 'claude' || !agentType.startsWith(PLUGIN)) return false;
-  const name = agentType.slice(PLUGIN.length);
+  const writing = adapter.writingTools;
+  if (!writing) return false;
+  const name = adapter.agentName(agentType, home, statOf);
+  if (name === null) return false;
   const front = agentFront(home, name, root);
   const tools = front && listOf(front, 'tools');
-  return Boolean(tools && tools.length) && !tools.some((one) => WRITING.has(one) &&
-    !(one === 'Write' && STEP_REVIEWERS.has(name)));
+  return Boolean(tools && tools.length) && !tools.some((one) => writing.includes(one) &&
+    !(one === adapter.reportTool && STEP_REVIEWERS.has(name)));
 }
 
 // agentFront returns the front matter of the file of the agent name under
@@ -101,7 +116,7 @@ function readOnly(home, agentType, runtime, root) {
 // could change, as guarded reads it.
 function agentFront(home, name, root) {
   if (typeof home !== 'string' || home === '') return null;
-  if (typeof name !== 'string' || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(name)) return null;
+  if (typeof name !== 'string' || !AGENT_NAME.test(name)) return null;
   let modules;
   try {
     modules = fs.readdirSync(path.join(home, 'modules')).sort();
@@ -195,11 +210,13 @@ function listOf(front, key) {
 
 // counted returns the files of the agent of input when its steps count: in a run, in an
 // agent that may write. The composed harness is at QORY_HARNESS_HOME, root is the working
-// folder, and runtime is claude or codex.
-function counted({ input, env, root, runtime }) {
+// folder, and adapter is the runtime adapter.
+function counted({ input, env, root, adapter }) {
   if (!env.QORY_RUN_ID) return null;
-  const files = filesOf(root, input);
-  if (!files || readOnly(env.QORY_HARNESS_HOME, input.agent_type, runtime, root)) return null;
+  const files = filesOf(root, input, adapter);
+  if (!files || readOnly(env.QORY_HARNESS_HOME, adapter.agent(input).type, adapter, root)) {
+    return null;
+  }
   return files;
 }
 
@@ -284,7 +301,7 @@ function endStep(args, wrote) {
   return steps;
 }
 
-// stepWithoutCalls sets the count at a Codex step with no line of a call: 0 for a new agent,
+// stepWithoutCalls sets the count at a request step with no line of a call: 0 for a new agent,
 // with no count file and no marker file, else one more, as a step that wrote nothing.
 function stepWithoutCalls(args) {
   const files = counted(args);
@@ -296,7 +313,7 @@ function stepWithoutCalls(args) {
   return endStep(args, false);
 }
 
-// appendCall adds the line of one call of a Codex step: write reports whether it writes.
+// appendCall adds the line of one call of a request step: write reports whether it writes.
 function appendCall(args, write) {
   const files = counted(args);
   if (!files) return;
@@ -304,7 +321,7 @@ function appendCall(args, write) {
   fs.appendFileSync(files.calls, `${JSON.stringify({ write })}\n`);
 }
 
-// appendDenied adds id, the tool_use_id of a Claude Code call that the guard denied.
+// appendDenied adds id, the id of a call of a batch step that the guard denied.
 function appendDenied(args, id) {
   const files = counted(args);
   if (!files || typeof id !== 'string' || id === '') return;
@@ -312,7 +329,7 @@ function appendDenied(args, id) {
   fs.appendFileSync(files.denied, `${JSON.stringify(id)}\n`);
 }
 
-// takeDenied returns the set of tool_use_ids that the guard denied in the Claude Code step
+// takeDenied returns the set of the ids of the calls that the guard denied in the batch step
 // that ended, and removes them.
 function takeDenied(args) {
   const files = counted(args);
@@ -333,7 +350,7 @@ function takeDenied(args) {
   }));
 }
 
-// takeCalls returns the lines of the calls of the Codex step that ended, and removes them, or
+// takeCalls returns the lines of the calls of the request step that ended, and removes them, or
 // null when the step had no call or the agent is exempt.
 function takeCalls(args) {
   const files = counted(args);
@@ -354,18 +371,11 @@ function takeCalls(args) {
   });
 }
 
-// rootOf returns the working folder of the run, read through its links and in the case of
-// its name on the disk, or null when none is known. It never reads the cwd of the hook's
-// input, which on Codex is the folder that the model gives a shell call
-// (core/src/tools/handlers/unified_exec/exec_command.rs:349-364 of Codex 0.167.2):
-// - on Claude Code, CLAUDE_PROJECT_DIR, which Claude Code sets for each hook;
-// - on Codex, start, the folder that the hook process runs in. Codex runs every hook in the
-//   folder of the session (core/src/hook_runtime.rs:264-269,
-//   hooks/src/engine/command_runner.rs:281).
-function rootOf(runtime, env, start = process.cwd()) {
-  let dir = null;
-  if (runtime === 'claude') dir = env.CLAUDE_PROJECT_DIR;
-  else if (runtime === 'codex') dir = start;
+// rootOf returns the working folder of the run, as root of adapter returns it from env and
+// start, the folder that the hook process runs in, read through its links and in the case of
+// its name on the disk, or null when none is known.
+function rootOf(adapter, env, start = process.cwd()) {
+  const dir = adapter.root(env, start);
   if (typeof dir !== 'string' || dir === '') return null;
   try {
     return fs.realpathSync.native(dir);
@@ -389,6 +399,6 @@ function clear(root, session) {
   }
 }
 
-module.exports = { LIMIT, REASON, UNWRITABLE, STEP_REVIEWERS, readOnly, writesOf, limited, endStep,
-  stepWithoutCalls, appendCall, takeCalls, appendDenied, takeDenied, clear, folderOf, rootOf,
-  homeBelow };
+module.exports = { LIMIT, REASON, UNWRITABLE, STEP_REVIEWERS, AGENT_NAME, readOnly, writesOf,
+  limited, endStep, stepWithoutCalls, appendCall, takeCalls, appendDenied, takeDenied, clear,
+  folderOf, rootOf, homeBelow };
