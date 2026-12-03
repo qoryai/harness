@@ -36,6 +36,9 @@ The record `.reports/note-starts.json` keeps the SHA-256 of each notes file
 
 ## Versions of an artifact
 
+`versions.cjs` works only in `/tmp/qory-artifacts`, the artifact folder of a read run
+(`preparation.TempStore` in qory).
+
 When `versions.cjs copy` fails, the writer copies the files with Read and Write
 (`modules/core/skills/reading-the-work/SKILL.md:82-84`). Such a copy can differ from the
 version in a byte, such as a line end, so the run may then push a version with no change
