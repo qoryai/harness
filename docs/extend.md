@@ -160,6 +160,10 @@ every key of `software-factory` and its shape:
   the module whose command counts, with the optional keys `targeted`, `lint`, `types`,
   `build`, `full` and `serve`, each the name of a module, and no other key. See "Default
   check commands" in `docs/modules.md`.
+- `install_command`: the command that installs what the checks need in the run's
+  repository, such as `npm ci`, one line of 1 to 1000 characters. It counts in place of the
+  install row of a module, and the acceptance lock writes it into the step manifest. See
+  "Default check commands" in `docs/modules.md`.
 - `command_limits_minutes`: time limits for the checks' commands, in whole minutes, with
   the optional keys `full_suite`, `fast_checks` and `targeted_checks`, each a whole number
   from 1 to 60, and no other key.
