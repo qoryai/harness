@@ -1040,6 +1040,18 @@ test('matrix: a record whose result is not in the step results counts for nothin
   assert.equal(matrix(stopped).status, 0);
   assert.equal(reasonOf4(stopped), 'The second run of locked check `tests/ac-4.test.js` did ' +
     'not run, so it has no result.');
+  // A check whose install failed sends the reader to its install log, in either run.
+  // Catches: the line of a check that did not run, which gives no cause.
+  const uninstalled = work({ records: [{ state: 'red', checks: [check('ac-4', 'red',
+    { no_result: true, install_failed: true })] }] });
+  assert.equal(matrix(uninstalled).status, 0);
+  assert.equal(reasonOf4(uninstalled), 'The dependencies did not install, so the check of ' +
+    'ac-4 did not run: read its install log.');
+  const again4 = work({ ...green, second: { state: 'red', checks: [again('ac-4', 'red',
+    { no_result: true, install_failed: true })] } });
+  assert.equal(matrix(again4).status, 0);
+  assert.equal(reasonOf4(again4), 'The dependencies did not install, so the second run of ' +
+    'ac-4 did not run: read its install log.');
 });
 
 test('matrix: a green record of the second run after a red one stays not met', () => {

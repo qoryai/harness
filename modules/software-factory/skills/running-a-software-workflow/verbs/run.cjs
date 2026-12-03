@@ -481,14 +481,17 @@ module.exports = (lib) => {
   // Result file the result_file of that step, which qory copied, else resultFile.
   // A check whose Result file the commit under review has is red (committedOf), and so is a
   // check whose Result file git cannot look up, or whose step has a repository with no locked
-  // file (foreignOf), with no result.
+  // file (foreignOf), with no result. A check whose install failed is red with no result, and
+  // its entry has install_failed and the copy of its install.log as install_log.
   function readChecks({ io, lock, record, resultFile, minutes, values, steps, work }, pass,
     checks) {
     const ids = new Map(secondRuns.stepIds(lock.data.checks)
       .map((id, at) => [lock.data.checks[at], id]));
-    const { minutes: limits, results: files, repositories } = secondRuns.manifestOf(lock);
+    const { minutes: limits, results: files, repositories, install } =
+      secondRuns.manifestOf(lock);
     const support = lock.data.support || [];
     const shown = (file) => secrets.shown(file, values);
+    const installs = install.map((one) => ({ ...one, command: shown(String(one.command)) }));
     const swapped = [];
     const byCheck = [];
     // A first line has the path of a file shortened, as lock --verify has it.
@@ -513,13 +516,15 @@ module.exports = (lib) => {
         what: lock.what,
         locked: locked.map((file) => ({ ...file,
           required: file.entry === check || support.includes(file.entry) })),
-        log: record.log(place) });
+        log: record.log(place), installs, installLog: record.log(`${place}-install`) });
       byCheck[place] = got.findings;
       swapped.push(...got.changed);
       return {
         criterion: check.criterion, path: shown(check.path), command: check.command,
         state: got.state, reasons: got.reasons, step: id, result_sha256: got.sha256,
         ...(got.noResult ? { no_result: true } : {}), ...(got.stopped ? { stopped: true } : {}),
+        ...(got.installFailed ? { install_failed: true } : {}),
+        ...(got.installLog ? { install_log: path.basename(got.installLog) } : {}),
         exit: got.result.exit, signal: got.result.signal,
         timed_out: Boolean(got.result.timedOut),
         ...(got.result.oomKilled ? { oom_killed: true } : {}),

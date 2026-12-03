@@ -3062,6 +3062,7 @@ function lockOf(dir, versions) {
           read_only: [] })),
         put_back: { base: [{ commit: lock.commit }], folders: [{ path: '.' }], keep: one.keep,
           steps: one.again || ids },
+        ...(one.install ? { install: one.install } : {}),
       };
     }
     write(dir, `.qory/artifacts/acceptance-lock/main/v${at + 1}/acceptance-lock.json`,
@@ -5322,11 +5323,11 @@ const LOGIN_CHECK = [
 // more, files by path. The lock has the check, with the lock commit as its commit, and
 // records build-plan version buildPlan, none when it is null. keep is put_back.keep of the
 // step manifest of the lock, and no step manifest when it is undefined.
-function againCheckout({ plan, more = {}, checks, buildPlan = 1, keep } = {}) {
+function againCheckout({ plan, more = {}, checks, buildPlan = 1, keep, install } = {}) {
   const dir = checkout(plan);
   const commit = commitFiles(dir, 'checks', { 'src/login.js': 'exports.ok = false;\n',
     'checks/login.test.js': LOGIN_CHECK, 'checks/fixture': 'x\n', ...more });
-  lockOf(dir, [{ commit, buildPlan, keep, checks: checks || [{ criterion: 'ac-1',
+  lockOf(dir, [{ commit, buildPlan, keep, install, checks: checks || [{ criterion: 'ac-1',
     path: 'checks/login.test.js', command: 'node tool/runner.js checks/login.test.js' }] }]);
   return { dir, commit };
 }
@@ -6576,6 +6577,127 @@ test('run locked in Verify: a missing, unreadable or other result.json is red wi
     assert.equal(lastRecord(dir).checks[0].result_sha256, null);
   });
 
+// The install of a step manifest of pnpm, and the entry of result.json of an install that
+// ran, which passed by default.
+const INSTALL = [{ command: 'pnpm install --frozen-lockfile', minutes: 20 }];
+const ranInstall = (fields = {}) => ({ exit: 0, signal: null, timed_out: false, ms: 900,
+  ...fields });
+
+// uninstalled returns a change of stepResults: a step whose install ended with list, each
+// entry of result.json, so that its command did not run, as qory writes it.
+const uninstalled = (list, fields = {}) => (data) => {
+  const { result_file: _, ...rest } = data;
+  return { ...rest, exit: null, signal: null, timed_out: null, ms: null, install: list,
+    ...fields };
+};
+
+// installVerify returns run locked ac-1 in Verify of dir, with the first results of
+// stepResults for change, and the install.log of each step id of logs.
+function installVerify(dir, change, logs = {}) {
+  const run = verifyRun(dir);
+  stepResults(dir, run.folder, 'first', change);
+  for (const [id, text] of Object.entries(logs)) {
+    fs.writeFileSync(path.join(run.folder, 'first', id, 'install.log'), text);
+  }
+  return call(dir, ['run', 'locked', 'ac-1'], run);
+}
+
+test('run locked in Verify: a failed install is red by its cause, with its log copied', () => {
+  // Catches: a failed install read as a result of another form, which sends the reader to a
+  // member, and a signal read before a timeout.
+  const dir = lockedCheckout({ keep: [], install: INSTALL });
+  const first = 'Read the install log of ac-1, fix why the dependencies did not install, then ' +
+    'verify again.';
+  for (const [entry, how] of [[{ exit: 1 }, 'exited with 1'],
+    [{ exit: null, signal: 9 }, 'was stopped (signal 9)'],
+    [{ exit: null, signal: 9, timed_out: true }, 'ran longer than 20 minutes']]) {
+    const got = installVerify(dir, { 'ac-1-1': uninstalled([ranInstall(entry)]) },
+      { 'ac-1-1': 'ERR_PNPM_FETCH_404\n' });
+    assert.equal(got.status, 1, got.out);
+    const [check] = lastRecord(dir).checks;
+    assert.deepEqual([check.state, check.no_result, check.install_failed, check.timed_out],
+      ['red', true, true, false]);
+    assert.match(check.install_log, /^.+-0-install\.log$/);
+    assert.deepEqual(got.lines.slice(0, 2), [first, `  pnpm install --frozen-lockfile ${how}, ` +
+      'so the check of ac-1 did not run. Its output is in .reports/runs/' +
+      `${check.install_log}.`]);
+    assert.equal(fs.readFileSync(path.join(dir, '.qory/artifacts/.reports/runs',
+      check.install_log), 'utf8'), 'ERR_PNPM_FETCH_404\n');
+    assert.match(got.lines.at(-1), /: 0 green, 1 red\.$/);
+  }
+  // With no install.log, the line has no copy to read.
+  const bare = installVerify(dir, { 'ac-1-1': uninstalled([ranInstall({ exit: 1 })]) });
+  assert.equal(bare.lines[1], '  pnpm install --frozen-lockfile exited with 1, so the check of ' +
+    'ac-1 did not run.');
+  assert.equal('install_log' in lastRecord(dir).checks[0], false);
+  // A locked file that the failed install changed is a finding too.
+  // Catches: a failed install that skips the hashes of the locked files.
+  const changed = installVerify(dir, { 'ac-1-1': (data) => uninstalled([ranInstall({
+    exit: 1 })])({ ...data, read_only: data.read_only.map((one, at) => (at === 0
+    ? { ...one, after: 'f'.repeat(64) } : one)) }) });
+  assert.equal(changed.status, 1, changed.out);
+  assert.ok(changed.lines.includes('Fix the code so that the locked check of ac-1 changes no ' +
+    'locked file.'), changed.out);
+});
+
+test('run locked in Verify: installs that passed leave the verdict to the check', () => {
+  // Catches: an install that hides the result of its check, and a rule that needs an install
+  // with no install in the manifest.
+  const dir = lockedCheckout({ keep: [], install: INSTALL });
+  const green = installVerify(dir, { 'ac-1-1': { install: [ranInstall()] } });
+  assert.equal(green.status, 0, green.out);
+  const red = installVerify(dir, { 'ac-1-1': { install: [ranInstall()], exit: 1,
+    result: junitOf(1, 1) } });
+  assert.equal(red.status, 1, red.out);
+  assert.deepEqual(red.lines.slice(0, 2), ['Fix the code until the locked check of ac-1 passes.',
+    '  1 of 1 tests failed.']);
+  // A manifest with no install takes a result.json with no install or with none.
+  const plain = lockedCheckout({ keep: [] });
+  for (const change of [{}, { install: [] }]) {
+    const got = installVerify(plain, { 'ac-1-1': change });
+    assert.equal(got.status, 0, got.out);
+  }
+  // A step that qory stopped is read by its stop, with no install.
+  const stop = 'Restore tests/.gitattributes, then run Verify again.';
+  const stopped = installVerify(dir, { 'ac-1-1': { state: 'stopped', stop, exit: null,
+    ms: null, result: null, install: [] } });
+  assert.equal(stopped.lines[0], stop);
+});
+
+test('run locked in Verify: an install list of another form is red with no result', () => {
+  // Catches: an install that the reader takes as passed when qory did not run each of the
+  // manifest, or ran them in another place.
+  const two = [{ command: 'pnpm install --frozen-lockfile', minutes: 20 },
+    { repository: 'example-org/web', command: 'pnpm install', minutes: 20 }];
+  const dir = lockedCheckout({ keep: [], install: two });
+  const web = (fields) => ranInstall({ repository: 'example-org/web', ...fields });
+  const lack = 'Report to a member: the step results lack the result of the locked check of ' +
+    'ac-1.';
+  const other = '  first/ac-1-1 has a result.json of another form, so the check has no result.';
+  for (const [what, change] of [
+    ['no install', {}],
+    ['fewer, none failed', { install: [ranInstall()] }],
+    ['failed before the last', uninstalled([ranInstall({ exit: 1 }), web()])],
+    ['more than the manifest', { install: [ranInstall(), web(), web()] }],
+    ['another repository', { install: [ranInstall(), ranInstall()] }],
+    ['another form', { install: [ranInstall({ exit: '1' }), web()] }],
+    ['no exit and no signal', uninstalled([ranInstall({ exit: null })])],
+    ['another member', { install: [ranInstall({ log: 'x' }), web()] }],
+    ['no list', { install: {} }],
+    ['read_only of a failed install that is no list',
+      uninstalled([ranInstall(), web({ exit: 1 })], { read_only: {} })],
+  ]) {
+    const got = installVerify(dir, { 'ac-1-1': change });
+    assert.equal(got.status, 1, `${what}: ${got.out}`);
+    assert.deepEqual(got.lines.slice(0, 2), [lack, other], what);
+    assert.equal(lastRecord(dir).checks[0].no_result, true, what);
+  }
+  // The second install failed, the last that ran: its command is in the line.
+  const failed = installVerify(dir, { 'ac-1-1': uninstalled([ranInstall(), web({ exit: 2 })]) });
+  assert.equal(failed.lines[1], '  pnpm install exited with 2, so the check of ac-1 did not ' +
+    'run.');
+});
+
 test('run locked in Verify: a result of the other pass is red with no result', () => {
   // Catches: a first result copied into the folder of the second run, or the other way.
   const dir = lockedCheckout();
@@ -7448,6 +7570,24 @@ test('run locked --second-run in Verify: judges the second results, and makes no
     'Put back the files beside locked check ac-1: they change its result.');
   assert.match(differs.lines.at(-1), /with 0 files put back: 0 same, 1 different\.$/);
 });
+
+test('run locked --second-run in Verify: a failed install of the second run has no result',
+  () => {
+    // Catches: a second run whose install failed, compared as a result that differs.
+    const { dir } = againCheckout({ keep: [], install: INSTALL });
+    const run = verifyRun(dir);
+    stepResults(dir, run.folder, 'first', { 'ac-1-1': { install: [ranInstall()] } });
+    stepResults(dir, run.folder, 'second', { 'ac-1-1': uninstalled([ranInstall({ exit: 1 })]) });
+    const first = call(dir, ['run', 'locked'], run);
+    assert.equal(first.status, 0, first.out);
+    const got = call(dir, ['run', 'locked', '--second-run'], run);
+    assert.equal(got.status, 1, got.out);
+    assert.equal(got.lines[0], 'Read the install log of ac-1, fix why the dependencies did not ' +
+      'install, then verify again.');
+    assert.match(got.lines.at(-1), /: 0 same, 0 different, 1 with no result\.$/);
+    const [entry] = lastRecord(dir).checks;
+    assert.deepEqual([entry.state, entry.no_result, entry.install_failed], ['red', true, true]);
+  });
 
 test('run locked in Verify: reads no build plan, and takes each Result file from the lock',
   () => {

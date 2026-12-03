@@ -137,13 +137,13 @@ module.exports = (lib) => {
 
   const short = (commit) => commit.slice(0, 12);
 
-  // manifestOf returns { kept, again, minutes, results, repositories } of the step manifest
-  // of lock, as readLock returns it: kept is the set of the paths of put_back.keep, each from
-  // the top of the run's repository, a path of a further repository below its folder; again
-  // is the set of the ids of put_back.steps, the checks that run a second time; minutes maps
-  // the id of each step to its minutes, the limit that qory gave it, results to its
-  // result_file, and repositories to its repository. A lock with no step manifest has none of
-  // them.
+  // manifestOf returns { kept, again, minutes, results, repositories, install } of the step
+  // manifest of lock, as readLock returns it: kept is the set of the paths of put_back.keep,
+  // each from the top of the run's repository, a path of a further repository below its
+  // folder; again is the set of the ids of put_back.steps, the checks that run a second time;
+  // minutes maps the id of each step to its minutes, the limit that qory gave it, results to
+  // its result_file, and repositories to its repository; install is the list of install, each
+  // entry that is an object. A lock with no step manifest has none of them.
   function manifestOf(lock) {
     const manifest = isObject(lock.data.step_manifest) ? lock.data.step_manifest : {};
     const putBack = isObject(manifest.put_back) ? manifest.put_back : {};
@@ -165,6 +165,7 @@ module.exports = (lib) => {
         .map((one) => [one.id, one.minutes])),
       repositories: new Map(steps.filter((one) => typeof one.repository === 'string')
         .map((one) => [one.id, one.repository])),
+      install: (Array.isArray(manifest.install) ? manifest.install : []).filter(isObject),
     };
   }
 
@@ -865,7 +866,10 @@ module.exports = (lib) => {
       const unread = Array.isArray(entry.unread) ? entry.unread : [];
       configs.push(...unread.map((file) => unreadText(file, id)));
       if (entry.ran === false) continue;
-      if (entry.timed_out) {
+      if (entry.install_failed === true) {
+        reason = reason || 'The dependencies did not install, so the second run of ' +
+          `${id} did not run: read its install log.`;
+      } else if (entry.timed_out) {
         reason = reason || `The second run of locked check \`${shown}\` timed out after ` +
           `${entry.seconds} s, so it has no result.`;
       } else if (!['green', 'red'].includes(entry.state) || entry.no_result === true ||
