@@ -3820,6 +3820,76 @@ test('run locked and probe: the line that qory writes to .git/info/exclude is no
   assert.equal(probe.status, 0, probe.out);
 });
 
+// The lines that qory writes to .git/info/exclude of a linked checkout, and the harness report
+// that lists them in exclude_lines.
+const LINKED = '/.qory\n/.claude/agents\n';
+const listed = (dir, value) => write(dir, '.qory/harness-report.json',
+  JSON.stringify({ version: 1, exclude_lines: value }));
+
+test('run locked, diff, probe and revert-attempt: a line in exclude_lines of the report is no finding', () => {
+  const dir = lockedCheckout();
+  exclude(dir, LINKED);
+  listed(dir, ['/.qory', '/.claude/agents']);
+  write(dir, '.claude/agents/a.md', 'An agent.\n');
+  const locked = call(dir, ['run', 'locked']);
+  assert.equal(locked.status, 0, locked.out);
+  assert.equal(lastRecord(dir).state, 'green');
+  const diff = call(dir, ['diff', '--from', sh(dir, 'rev-parse', 'HEAD')]);
+  assert.equal(diff.status, 0, diff.out);
+  write(dir, '.qory/artifacts/p.patch',
+    PATCH('exports.add = (a, b) => a + b;', 'exports.add = (a, b) => a - b;'));
+  const probe = call(dir, ['probe', '.qory/artifacts/p.patch', 'targeted', 'tests/a.test.js']);
+  assert.equal(probe.status, 0, probe.out);
+  const { dir: tried, start } = attempted();
+  exclude(tried, LINKED);
+  listed(tried, ['/.qory', '/.claude/agents']);
+  const reverted = call(tried, ['revert-attempt', '--base', start]);
+  assert.equal(reverted.status, 0, reverted.out + reverted.err);
+});
+
+test('diff: a line that exclude_lines of the report leaves out is the finding', () => {
+  const dir = lockedCheckout();
+  listed(dir, ['/.qory', '/.claude/agents']);
+  for (const [text, shown] of [['/.claude/skills', '"/.claude/skills"'],
+    ['/.claude/agents/', '"/.claude/agents/"'], ['/.claude/agent', '"/.claude/agent"'],
+    ['/.claude/agents*', '"/.claude/agents*"'], [' /.claude/agents', '" /.claude/agents"'],
+    ['/.claude/agents ', '"/.claude/agents "'], ['/.CLAUDE/agents', '"/.CLAUDE/agents"']]) {
+    exclude(dir, `${LINKED}${text}\n`);
+    const got = call(dir, ['diff', '--from', sh(dir, 'rev-parse', 'HEAD')]);
+    assert.equal(got.status, 1, `${JSON.stringify(text)}: ${got.out}`);
+    assert.deepEqual(got.lines.slice(0, 2), [EXCLUDED, `  ${shown}`], JSON.stringify(text));
+  }
+});
+
+test('diff: with no list of lines in the report, only the lines that start with /.qory pass', () => {
+  const dir = lockedCheckout();
+  const report = path.join(dir, '.qory/harness-report.json');
+  const reports = [() => {}, () => write(dir, '.qory/harness-report.json', '{"version": 1}'),
+    () => listed(dir, '/.claude/agents'), () => listed(dir, null), () => listed(dir, {}),
+    () => listed(dir, ['/.claude/agents', 2]), () => write(dir, '.qory/harness-report.json', '[]'),
+    () => write(dir, '.qory/harness-report.json', '{"exclude_lines": ["/.claude/agents"]'),
+    () => fs.mkdirSync(report),
+    () => listed(dir, ['/.claude/agents', 'x'.repeat(1024 * 1024)])];
+  for (const [at, make] of reports.entries()) {
+    fs.rmSync(report, { recursive: true, force: true });
+    make();
+    exclude(dir, LINKED);
+    const got = call(dir, ['diff', '--from', sh(dir, 'rev-parse', 'HEAD')]);
+    assert.equal(got.status, 1, `report ${at + 1}: ${got.out}`);
+    assert.deepEqual(got.lines.slice(0, 2), [EXCLUDED, '  "/.claude/agents"'], `report ${at + 1}`);
+    exclude(dir, '/.qory\n/.qory/in/\n');
+    const qory = call(dir, ['diff', '--from', sh(dir, 'rev-parse', 'HEAD')]);
+    assert.equal(qory.status, 0, `report ${at + 1}: ${qory.out}`);
+  }
+  // An empty list keeps the lines that start with /.qory.
+  fs.rmSync(report, { recursive: true, force: true });
+  listed(dir, []);
+  exclude(dir, '/.qory\n/.qory/in/\n');
+  assert.equal(call(dir, ['diff', '--from', sh(dir, 'rev-parse', 'HEAD')]).status, 0);
+  exclude(dir, LINKED);
+  assert.equal(call(dir, ['diff', '--from', sh(dir, 'rev-parse', 'HEAD')]).status, 1);
+});
+
 test('limits: run reads the harness report at the top of the checkout, and never qory.yaml', () => {
   const dir = checkout();
   write(dir, 'qory.yaml', 'harness:\n  extensions:\n    software-factory:\n      command_limits_minutes: {fast_checks: 2}\n');

@@ -6398,17 +6398,21 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   repository, such as `$XDG_CONFIG_HOME/git/attributes` or the system one, no global or
   system git config (git 2.32 or later), `diff.ignoreSubmodules=none` and `LC_ALL=C`, and a
   pattern in
-  `.git/info/exclude` is red, other than the line `/.qory`, which qory writes there, and a
-  line that starts with `/.qory/`. A line that is empty, has only spaces or starts with `#`
-  is no pattern, and no white space is trimmed. The finding is "Remove this line from
-  .git/info/exclude, then run the verb again.", with the first such pattern in quotes on the
-  next line. `git status` runs with `--ignore-submodules=none`, so a changed submodule
-  counts whatever its `ignore` setting. An ignored path is no change, but an untracked
-  `.gitignore` file is one, also when it ignores itself; one inside an ignored folder is
-  none. git compares change times by the second, so a tracked file whose times or size
-  differ from its index entry by a nanosecond or a byte is hashed, and counts when its
-  content differs. Stat data that an agent writes into the index file is not checked. With a
-  base, it also scans each commit since the base for keys, as `freeze` does.
+  `.git/info/exclude` is red, other than the line `/.qory`, which qory writes there, a
+  line that starts with `/.qory/`, and a line equal to one in `exclude_lines` of
+  `.qory/harness-report.json` at the top of the checkout. qory lists in `exclude_lines` each
+  line that it writes to `.git/info/exclude`, such as `/.claude/agents` for a link. A report
+  that cannot be read, or whose `exclude_lines` is no list of texts, counts as no report. A
+  line that is empty, has only spaces or starts with `#` is no pattern, and no white space is
+  trimmed. The finding is "Remove this line from .git/info/exclude, then run the verb
+  again.", with the first such pattern in quotes on the next line. `git status` runs with
+  `--ignore-submodules=none`, so a changed submodule counts whatever its `ignore` setting.
+  An ignored path is no change, but an untracked `.gitignore` file is one, also when it
+  ignores itself; one inside an ignored folder is none. git compares change times by the
+  second, so a tracked file whose times or size differ from its index entry by a nanosecond
+  or a byte is hashed, and counts when its content differs. Stat data that an agent writes
+  into the index file is not checked. With a base, it also scans each commit since the base
+  for keys, as `freeze` does.
 - `freeze <step> | --plan [--base <commit>] [--inputs <path>] [--artifacts <folder>]`: runs
   `scope`, stages the change in a temporary index, checks every path of the tree to commit
   against the scope, scans the names and added lines of the change and of the commits that
@@ -7284,7 +7288,8 @@ Exit status:
   the folder, 0 needs a range with no changed path.
 - 1: a path outside the Files, including a path under `.qory`; any changed path when the
   folder has no build plan; a key; more than 500 commits since the start commit; or a
-  pattern in `.git/info/exclude` other than `/.qory` or a line that starts with `/.qory/`.
+  pattern in `.git/info/exclude` other than `/.qory`, a line that starts with `/.qory/`, or a
+  line in `exclude_lines` of `.qory/harness-report.json`.
   One or more lines per finding, the fix first, and never the value of a key.
 - 2: wrong arguments, with the usage on stderr.
 - 3: a missing input, such as no folder at `--artifacts`, no `index.json`, a listed build

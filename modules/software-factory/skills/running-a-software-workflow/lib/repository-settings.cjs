@@ -418,5 +418,5 @@ function ofModule(extensions, source) {
 
 module.exports = {
   INPUTS, REPORT, PLACE, LOADED, MAX_INPUTS, check, loadSchema, paths, read, readQory,
-  parseQory, setting, kindOf, isMap,
+  parseQory, readJson, setting, kindOf, isMap,
 };

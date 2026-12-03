@@ -21,6 +21,7 @@ const childProcess = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
+const settings = require('./repository-settings.cjs');
 const secrets = require('./secrets.cjs');
 const { shown } = require('./shown.cjs');
 
@@ -289,7 +290,10 @@ function hidden(Missing, cwd, env, fix, listed) {
 
 // excluded returns the finding of the first pattern in .git/info/exclude, as it hides files from
 // git status, else null. /.qory, which qory writes, and a line that starts with /.qory/ are no
-// finding. A line is blank when it is empty or only ASCII spaces, as in git; none is trimmed.
+// finding, nor is a line equal to one in exclude_lines of the harness report at the top of the
+// checkout: the lines that qory writes there, such as /.claude/agents for a link. A report that
+// cannot be read, or whose exclude_lines is no list of texts, counts as no report. A line is
+// blank when it is empty or only ASCII spaces, as in git; none is trimmed.
 function excluded(Missing, cwd, env) {
   const file = ok(Missing, cwd, ['rev-parse', '--git-path', 'info/exclude'],
     'Run the verb in the checkout of the work', { env }).trim();
@@ -301,13 +305,22 @@ function excluded(Missing, cwd, env) {
   }
   // shortcut: with core.ignorecase such a line also hides a folder .QORY, as .qory/ is hidden in
   // any case; read core.ignorecase here when a checkout has files to check in a folder .QORY.
+  const kept = composed(cwd);
   const found = text.split(/\r?\n/).find((line) => !/^ *$/.test(line) && !line.startsWith('#') &&
-    line !== '/.qory' && !line.startsWith('/.qory/'));
+    line !== '/.qory' && !line.startsWith('/.qory/') && !kept.includes(line));
   if (found === undefined) return null;
   // shortcut: the scan reads 65536 characters, as a line of megabytes overflows its stack, so a
   // secret value of more than 65000 characters can show its start; read more when one exists.
   const name = secrets.shown(found.slice(0, 65536), secrets.secretValues(env));
   return `${EXCLUDED}\n${shownPattern(name, 80)}`;
+}
+
+// composed returns exclude_lines of the harness report at the top of the checkout top, or []
+// when the report cannot be read or exclude_lines is no list of texts.
+function composed(top) {
+  const got = settings.readJson(path.join(top, settings.REPORT), settings.REPORT, true);
+  const lines = got && got.data && got.data.exclude_lines;
+  return Array.isArray(lines) && lines.every((line) => typeof line === 'string') ? lines : [];
 }
 
 // UNSEEN is each character that shows nothing and that checks.cjs removes from a line that it
