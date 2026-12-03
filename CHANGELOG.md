@@ -21,9 +21,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     session writes at the root of the Codex home no longer makes that folder the home.
   - The checks read no such file in `.agents`, `.claude` or `.gemini` of a checkout, whose
     skills link into the home, nor in a linked module. qory stops the compose of a module
-    that ships `files/<runtime>/qory-harness-home`. Where a qory that composes such a
-    module links the file beside `skills/` in `<home>/<runtime>`, for Claude Code, Gemini
-    CLI or OpenCode, the checks that start from `<home>/<runtime>` stop.
+    that ships `files/<runtime>/qory-harness-home`. Where qory before commit `268fd471`
+    links the file beside `skills/` in `<home>/<runtime>`, for Claude Code, Gemini CLI or
+    OpenCode, the checks that start from `<home>/<runtime>` stop.
 - Nine technology modules, one per tool: `typescript`, `react`, `nextjs`, `pnpm`, `vitest`,
   `playwright`, `drizzle`, `postgresql` and `redis`. `qory.yaml` exports them, and the
   `software` stack lists none of them: a repository lists the modules of its tools in its
