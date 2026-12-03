@@ -562,16 +562,19 @@ unknown. `checks.cjs surfaces` lists the surfaces that the files of a change rea
 The optional `screens` lists the surfaces that are screens, the parts of the product that
 people see: at least one surface name, each once. A surface is a screen when the file of any
 module lists it under `screens`, whichever module's row set the surface of a file. A file
-with no `screens` adds no screen. `surfaces` prints the same lines with or without
-`screens`. The verb `screens` of `running-a-software-workflow` reads the list, as "The check
-runners" lists.
+with no `screens` adds no screen. No check compares the names under `screens` with the
+surfaces of the rows, so a name that no row sets finds no file. `surfaces` prints the same
+lines with or without `screens`. The verb `screens` of `running-a-software-workflow` reads
+the list, as "The check runners" lists, and "Mark the files that are screens" in
+[extend.md](extend.md) shows how a module adds it.
 
-`surfaces` reads the rules only of the harness home that "The harness home of the checks"
-describes, and none from `QORY_HARNESS_HOME`. With no home, it stops with exit 3.
+`surfaces` and `screens` read the rules only of the harness home that "The harness home of
+the checks" describes, and none from `QORY_HARNESS_HOME`. With no home, they stop with exit
+3 and the fix "Run surfaces in a session that qory launched", for either verb.
 
 A file of rules that is no regular file of at most 64 KB, is not valid JSON or breaks the
-schema stops `surfaces` with exit 3 and the fix "Fix the surface rules of a module, then
-compose the harness with qory again."
+schema stops `surfaces` and `screens` with exit 3 and the fix "Fix the surface rules of a
+module, then compose the harness with qory again."
 
 ### The review of a change
 
@@ -1350,7 +1353,9 @@ point has `answer` and the question's id. So does a writer's report of
 `Blocked: needs <type>`, `Blocked: needs a change to criterion <ac-N>: <the change>`,
 `Blocked: needs a new criterion: <the change>` or
 `Blocked: needs a change to the spec: <the change>`, where `<the change>` is the change to
-the spec in plain words that a member can act on, and the point has it. The run pushes
+the spec in plain words that a member can act on, and the point has it. In Build, so does
+`Blocked: needs a demo criterion for a screen change: <path>`, with the question about a
+screen change that "A screen change with no demo" lists. The run pushes
 those questions before the verdict. Any other finding, except a finding marked `sentence`,
 and a failure that another round can fix, gets `run_again`. A point contains no name of a
 file that the run writes, question id, agent name or label of a finding: the reviewer notes
@@ -3043,10 +3048,9 @@ tool's error. The first line of each reason starts with what to do. The guard de
   as `cp a.ts /tmp/`, runs. The guard lists no tool: `tar`, `bsdtar`, `ditto`, `7z`, `pax`,
   `cpio` and `jar` fall under this rule alike. Two kinds of call may name the folder: the
   checks script alone with `resume`, `matrix`, `files`, `check`, `notes`, `starts`,
-  `panel`, `screens` or `findings round`, or `versions.cjs compare` alone; and the push of
-  an
-  artifact. No other call runs `versions.cjs`: `copy` would write a
-  stored version over the draft. No call writes a file of a stored version, `<artifact
+  `panel`, `built`, `screens` or `findings round`, or `versions.cjs compare` alone; and the
+  push of an artifact. No other call runs `versions.cjs`: `copy` would write a stored
+  version over the draft. No call writes a file of a stored version, `<artifact
   folder>/<type>/<name>/v<N>/<file>`, by a write tool or a shell command, with a first line
   that starts "Leave the version store"; a file at the top of the folder or in `.notes/`,
   such as `questions.json` or `.notes/changed-files.txt`, stays open to a write tool.
@@ -3447,11 +3451,11 @@ The checks:
   what a rule tests. The same skill adds the rule for `acceptance-criteria`, which reads a
   question in two cases: it has an option titled `Change AC-N`, `Make it met another way`
   or `Withdraw AC-N`, the three answers of a criterion that Build cannot meet as approved;
-  or, in a check, the question is new and the newest report of the agent of `planner` or
-  `check-writer` (`build-planner` or `acceptance-check-writer` unless `roles.json` binds
-  another) has the line `Blocked: needs a change to criterion <about.item>`. A report of
-  `software-developer` or `software-debugger` does not count, unless the check finds no
-  harness home: then the report of any agent counts.
+  or, in a check, the question is new and the newest report of the agent of `planner`,
+  `check-writer`, `developer` or `debugger` (`build-planner`, `acceptance-check-writer`,
+  `software-developer` or `software-debugger` unless `roles.json` binds another) has the
+  line `Blocked: needs a change to criterion <about.item>`. A report of another agent does
+  not count, unless the check finds no harness home: then the report of any agent counts.
   A question fails the rule with other than 3 options, with other than one option of each
   of the three titles, with the number of `Change AC-N` or `Withdraw AC-N` not the number of
   `about.item`, with no `proposal` on the change option, with a `context` that has no
@@ -3465,7 +3469,7 @@ The checks:
   fails with other than 2 options, with other than one option of each title, with an Add
   title whose words after the id do not start with `Demo: `, in quotes or not, with an Add
   option whose `proposal` is empty or has no second part after a blank line, with a
-  `proposal` on the Keep option, with a `context` that has no paragraph starting `**Why:**`
+  `proposal` on the Undo option, with a `context` that has no paragraph starting `**Why:**`
   or none starting `**Checked:**`, and with an `about.item`, since the Add option adds a
   criterion. The first part of the `proposal` is the text of the new criterion, and the
   second part has the steps of its demo. The same skill adds the reader of `feedback`, whose
@@ -3925,7 +3929,9 @@ find:
   with a second such point or a `criterion-change` of `demo-scenarios` with no item, which
   adds a scenario, or picked `Undo the screen change` with no `fix`, or with a
   `criterion-change` of `acceptance-criteria` with no item whose `quote` is not in the note
-  beside the option; a question of two points, or one that the newest questions have; in a
+  beside the option (an `Add AC-N` or `Undo` pick counts only on a question with no
+  `about.item`, and a `Change AC-N`, `Withdraw AC-N` or `Make it met another way` pick only
+  on a question with one); a question of two points, or one that the newest questions have; in a
   check with a draft `questions.json`, a point whose question it lacks, and a new question
   of a point that breaks the rule for the question of a point, whatever its `about`; a
   `reply` of more than 3 sentences; and, in a push, a new point with no `reply`;
@@ -4686,7 +4692,11 @@ as a `criterion-change`, whose group's `wording` the writer writes,
 removes the criterion, with the question of a removed criterion when a built part is not
 mentioned. It sorts an answer to the question about a screen change the same way: `Add AC-N`
 as a `criterion-change` of `acceptance-criteria` with no item, which adds the criterion, and
-`Undo the screen change` as a `fix`. After it, `feedback open` prints a line `Question of
+`Undo the screen change` as a `fix`. For an Add pick, the triager writes no point that adds
+a demo scenario: the new criterion is checked by `Demo:`, so its criteria version adds a
+ripple point with no `item` to the group of `demo-scenarios`, as `feedback open` lists, and
+`scenario-writer` writes the scenario from the criterion. The steps in the second part of the option's `proposal` show
+the member what the demo shows; no step of the run reads them. After it, `feedback open` prints a line `Question of
 <id>: <question>` with the question whose answer has the text and the time of the note, and
 a line `Note of <id>: <note>` with the note that the member wrote beside the option, which
 the note of the work item lacks. A point may quote the text of its source or that note.
@@ -6847,9 +6857,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   note beside the option, up to a blank line, else the `proposal`. For a question about an
   output with no item, such as the question about a screen change, the label is "Add: ",
   as Qory Apiary writes it, or the id of the title of the picked option, as "Add AC-5: ",
-  and the `proposal` is read up to its first blank line; such a group also has `adds`, that id in lower case, such as `ac-5`.
-  While a source has a group of
-  `acceptance-criteria` with no `waiting`, its group of `demo-scenarios` is left out, so
+  and the `proposal` is read up to its first blank line; such a group also has `adds`, that
+  id in lower case, such as `ac-5`. While a source has a group of `acceptance-criteria` with
+  no `waiting`, its group of `demo-scenarios` is left out, so
   that the group after the criteria version has both kinds of points. A criterion change has
   ended when a version of its output that counts, from a run, has the id of its source as
   `decision`. A criteria version from a run, linked to a source, that adds, changes or
