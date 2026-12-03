@@ -513,14 +513,16 @@ folder in that file:
   that needs the home stops. The walk does not run in its place.
 
 So a `modules/core/qory-module.yaml` that a session writes at the root of the Codex home
-does not change the home. qory stops a compose with a module that ships
-`files/codex/qory-harness-home`, but not one that ships the file for another runtime:
+does not change the home. qory stops a compose with exit status 2 when a module ships
+`qory-harness-home` under `files/<runtime>/`, for every runtime. The checks are a second
+guard:
 
-- For Claude Code, Gemini CLI and OpenCode, whose folder in the home has `skills/`, the
-  file of `files/<runtime>/qory-harness-home` is a link in `<home>/<runtime>`. A check that
-  starts from `<home>/<runtime>` finds no home and stops. The walk from `.claude` or
-  `.gemini` of the checkout starts from the real path of the skills, reads no such file
-  and finds the home, and `<home>/claude/plugin` has no such file.
+- For Claude Code, Gemini CLI and OpenCode, whose folder in the home has `skills/`, a qory
+  that composes such a module links the file of `files/<runtime>/qory-harness-home` in
+  `<home>/<runtime>`. A check that starts from `<home>/<runtime>` then finds no home and
+  stops. The walk from `.claude` or `.gemini` of the checkout starts from the real path of
+  the skills, reads no such file and finds the home, and `<home>/claude/plugin` has no
+  such file.
 - A module that ships `qory-harness-home` at the top of its folder changes nothing while
   qory links the module. In a copy of the module, the file stops the checks that start
   there, unless it has the path of the home. In a copy of core, the tool guard then finds
