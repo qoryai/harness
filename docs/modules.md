@@ -1816,10 +1816,12 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   `qory.start_artifacts` in the inputs.json of `--inputs`, and without `--inputs` outside
   a run, or with an empty `start_artifacts`, the one of the artifact folder; in a run, no
   `--inputs` exits 3, as `run` does. A path that no row matches, that two rows match, or
-  with a character other than letters, digits and `. _ / @ + -` or a first `-`, exits 3
-  with the fix, and so do checks of two criteria at two paths of one folder under a
-  `{folder}` row. A row with no command leaves the command of the draft, and the push
-  check finds it. The working folder is the working directory, where
+  with a character other than letters, digits and `. _ / @ + -` or a first `-`, is a
+  finding with the fix and the path, and so are checks of two criteria at two paths of one
+  folder under a `{folder}` row, with both paths. With any of these, the lock exits 1 with
+  them, writes nothing and records no step manifest, and the writer fixes them as any
+  other finding of the lock. A row with no command leaves the command of the draft, and
+  the push check finds it. The working folder is the working directory, where
   qory starts each session; core makes no other test of it. A type may refuse the folder:
   `acceptance-lock` runs `git rev-parse --show-toplevel` there, with no global or system
   git config (git 2.32 or later), as the check runners do, and a top folder other than the

@@ -148,12 +148,14 @@ run whose input file has no `target`.
 8. Run `<skill folder>/checks.cjs lock <folder>/acceptance-lock.json --inputs <inputs>` from
    the working folder, as "Locked files" of `running-a-workflow` lists. It writes the
    command and the format of each check from the targeted row of its path. Its last line
-   has the number of
-   the version that the push stored. When it exits with 1, do as "Locked files" lists: give
-   the writer every line that does not start with "Ask a member", at most twice, then do
-   steps 5 to 8 again. With no start of the reviewer left, start no writer, and end as
-   "Failures" lists. A line such as "Add a check of ac-3 to acceptance-lock.json, then
-   lock again." is about a criterion planned as `Tests` with no check in the draft.
+   has the number of the version that the push stored. When it exits with 1, do as "Locked
+   files" lists: give the writer every line that does not start with "Ask a member", at
+   most twice, then do steps 5 to 8 again. With no start of the reviewer left, start no
+   writer, and end as "Failures" lists. A line such as "Add a check of ac-3 to
+   acceptance-lock.json, then lock again." is about a criterion planned as `Tests` with no
+   check in the draft. A line such as "Add a targeted row whose Test files match the check
+   of ac-3 to the build plan, then lock again." is about the path of that check: the writer
+   moves the check to a path that one targeted row matches.
 9. Run `step end checks done`, as "The build ledger" lists, with the writer's last report,
    one `--attempt` per agent start, and `--pushed acceptance-lock/main/<N>`, with the
    version `<N>` that `lock` stored. The checks are committed and locked, so the step is

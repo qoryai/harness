@@ -10,7 +10,9 @@
 // the tool guard passes to writable for the file. folder, which a type may leave
 // out, returns the line, or the lines, that refuse dir as the working folder, or null.
 // env is the environment of the call, and verb is `lock`, `lock --verify` or `step end`, as a
-// line of the type shows it. A type may also have record(data, folder, io), which sets the
+// line of the type shows it. fill may return findings on the draft, each a line or a list of
+// lines: with any, lock writes nothing, records nothing and pushes nothing, and exits 1 with
+// them. A type may also have record(data, folder, io), which sets the
 // members of data that the lock records from folder, the artifact folder of the draft, after
 // fill and before lock writes it, and verify(data, store, io), which returns the findings of
 // lock --verify on those members against store, the folder of the pulled lock: each a line or
@@ -351,7 +353,12 @@ function lockFile(io, def, draft) {
     return 1;
   }
   // fill first: what record derives, such as a step manifest, reads the filled members.
-  if (typeof def.lock.fill === 'function') def.lock.fill(data, root, io);
+  const filled = typeof def.lock.fill === 'function' ? def.lock.fill(data, root, io) : null;
+  if (Array.isArray(filled) && filled.length) {
+    printFindings(io, filled, 'lock again',
+      `Locked nothing: ${plural(filled.length, 'finding')} on the draft.`);
+    return 1;
+  }
   if (typeof def.lock.record === 'function') def.lock.record(data, root, io);
   writeJson(draft, data);
   const checked = checkFiles('check', root, def, [draft], io.home, io.plugin, root, null,

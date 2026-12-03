@@ -675,6 +675,40 @@ test('lock writes the command of the plan after the review, and the review still
   assert.equal(newest(w, 'acceptance-lock', 'acceptance-lock.json').checks[0].command, planned);
 });
 
+test('a check path of no targeted row is a lock finding with exit 1, and the writer locks again',
+  () => {
+    // Catches: a path that no row of the build plan matches as a stop of the run (exit 3),
+    // which the writer never sees, and a step manifest written for a check with no command.
+    const w = work();
+    const call = session(w);
+    begin(w, call);
+    writeChecks(w, call);
+    // The plan of the start artifacts gets a targeted row of src/ only, after the checks are
+    // frozen.
+    const planFile = path.join(w.artifacts, 'build-plan', 'main', 'v1', 'build-plan.md');
+    const narrow = PLAN.replace(/(\| targeted \| `node check-runner\.cjs` \| )`\*\*`/,
+      '$1`src/**`');
+    assert.notEqual(narrow, PLAN);
+    const { locked } = lockChecks(w, (...args) => {
+      if (args[0] === 'lock') fs.writeFileSync(planFile, narrow);
+      return call(...args);
+    });
+    assert.equal(locked.status, 1, locked.out);
+    const rowFor = (file, criterion) => [`Add a targeted row whose Test files match the check ` +
+      `of ${criterion} to the build plan, then lock again.`, '  No targeted row of build-plan ' +
+      `version 1 matches ${file}.`];
+    assert.deepEqual(locked.lines, [...rowFor('tests/lines.check.cjs', 'ac-1'),
+      ...rowFor('tests/header.check.cjs', 'ac-2'), 'Locked nothing: 2 findings on the draft.']);
+    const draft = path.join(w.artifacts, 'acceptance-lock.json');
+    assert.equal(JSON.parse(fs.readFileSync(draft, 'utf8')).step_manifest, undefined);
+    assert.ok(!fs.existsSync(path.join(w.store, 'acceptance-lock')));
+    // The writer gets the lines; with the row fixed, the same draft locks.
+    fs.writeFileSync(planFile, PLAN);
+    const again = call('lock', draft, '--inputs', w.inputs);
+    assert.equal(again.status, 0, again.out);
+    assert.deepEqual(fs.readdirSync(path.join(w.store, 'acceptance-lock', 'main')), ['v1']);
+  });
+
 test('a session on a test work item stores the checks and acceptance-lock and ends passed', () => {
   // A later session whose `step begin` replays the step writes and locks nothing.
   says(section(WORKFLOW, 'The order of the run'), 'With "Replay checks", start no agent and ' +

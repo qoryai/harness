@@ -367,12 +367,14 @@ module.exports = (lib) => {
       check.format === got.row.format;
   }
 
-  // folderProblem returns the fix and the cause of two checks of checks, of two criteria, at
-  // two paths of one folder of one repository whose targeted row in table has {folder}: the
-  // step of each check runs every test of that folder, so each would run the other's tests.
-  // Two checks in one test file are no problem, as with {path}. Else it returns null.
-  function folderProblem(table, checks) {
+  // folderProblems returns the fix and the cause of each check of checks that is at another
+  // path of one folder of one repository than a check of another criterion before it, where
+  // the targeted row of both in table has {folder}: the step of each check runs every test of
+  // that folder, so each would run the other's tests. The cause names both paths. Two checks
+  // in one test file are no problem, as with {path}.
+  function folderProblems(table, checks) {
     const seen = new Map();
+    const found = [];
     for (const check of checks.filter((one) => isObject(one) && typeof one.path === 'string')) {
       const { row } = lib.checkRow(table, check);
       if (!row || !row.command || !lib.placeholders(row.command).includes('{folder}')) continue;
@@ -383,13 +385,14 @@ module.exports = (lib) => {
       const other = before.find((one) => one.criterion !== check.criterion &&
         one.path !== check.path);
       if (other) {
-        return ['Put both checks in one test file, or in separate folders.', `The checks of ` +
-          `${other.criterion} and ${check.criterion} are both in ${short(folder, 60)}, and the ` +
-          'command of their targeted row runs every test in it.'];
+        found.push(['Put both checks in one test file, or in separate folders.',
+          `${short(other.path, 40)} of ${other.criterion} and ${short(check.path, 40)} of ` +
+          `${check.criterion} are both in ${short(folder, 40)}, and the command of their ` +
+          'targeted row runs every test in it.']);
       }
       seen.set(key, [...before, check]);
     }
-    return null;
+    return found;
   }
 
   // sameManifest reports whether step_manifest of data is the one that lock records for
@@ -542,7 +545,7 @@ module.exports = (lib) => {
   // commands finds, in a push, each check of data whose command or format is not that of the
   // targeted row of its path in the newest build plan in the store, the command filled with
   // the path (checkRow of lib/plan.cjs), a path that no row or two rows match or that the
-  // lock cannot put in a shell command, and two checks that folderProblem finds. lock fills
+  // lock cannot put in a shell command, and each check that folderProblems finds. lock fills
   // each command and format from the build plan that the run started with, and run locked
   // runs no other command. A store with no build plan, or a plan with no targeted command,
   // fails every lock.
@@ -580,8 +583,7 @@ module.exports = (lib) => {
           `has ${short(String(check.format ?? 'none'), 30)}.`);
       }
     });
-    const clash = folderProblem(table, data.checks);
-    if (clash) run.find(clash.join('\n'));
+    for (const clash of folderProblems(table, data.checks)) run.find(clash.join('\n'));
   }
 
   // cloned finds, in a push with the folder of push --clone, each locked file whose bytes in
@@ -724,10 +726,11 @@ module.exports = (lib) => {
 
   // fillLock fills a draft of the lock for lock <file>: the criterion hashes (fillCriteria),
   // and the command of each check (fillCommands), both from folder, the artifact folder of
-  // the draft.
+  // the draft. It returns the findings of fillCommands: with any, lock exits 1 with them and
+  // records no step manifest.
   function fillLock(data, folder, io) {
     fillCriteria(data, folder);
-    fillCommands(data, io, folder);
+    return fillCommands(data, io, folder);
   }
 
   // draftPlan returns the build plan that lock writes the commands of a draft from, and that
@@ -751,28 +754,36 @@ module.exports = (lib) => {
   // lib/plan.cjs), as the push check reads them (commands), also for a check that the newest
   // lock keeps. The build plan is the one of draftPlan: that of qory.start_artifacts in the
   // inputs.json of lock --inputs, and without --inputs outside a run, or with an empty
-  // start_artifacts, the one of the artifact folder; in a run, no --inputs exits 3. A path
-  // that no row or two rows match, or that the lock cannot put in a shell command, and two
-  // checks that folderProblem finds, exit 3 with the fix. A row with no command leaves the
-  // check as the draft has it, and the push check finds it; so does a draft with no plan,
-  // whose lock exits 3 in recordPlan.
+  // start_artifacts, the one of the artifact folder; in a run, no --inputs exits 3. It
+  // returns the findings, each the fix and the cause, both with the check's path: a path that
+  // no row or two rows match, or that the lock cannot put in a shell command, and each check
+  // that folderProblems finds among the others. It skips each check with no row, and lock
+  // exits 1 with the findings and writes nothing, so the writer fixes them as any other
+  // finding of lock. A row with no command
+  // leaves the check as the draft has it, and the push check finds it; so does a draft with
+  // no plan, whose lock exits 3 in recordPlan.
   function fillCommands(data, io, folder) {
-    if (!io || !isObject(data) || !Array.isArray(data.checks)) return;
+    if (!io || !isObject(data) || !Array.isArray(data.checks)) return [];
     const plan = draftPlan({ cwd: io.cwd, inputs: io.inputs === null ? undefined : io.inputs,
       env: io.env, folder, io });
-    if (!plan) return;
+    if (!plan) return [];
     const table = tableOf(plan);
     const checks = data.checks.filter((check) => isObject(check) &&
       typeof check.path === 'string');
+    const found = [];
+    const filled = [];
     for (const check of checks) {
       const got = lib.checkRow(table, check);
-      if (got.problem) throw new Missing(got.problem[0], got.problem.slice(1));
+      if (got.problem) {
+        found.push(got.problem);
+        continue;
+      }
+      filled.push(check);
       if (!got.command) continue;
       check.command = got.command;
       if (got.row.format) check.format = got.row.format;
     }
-    const clash = folderProblem(table, checks);
-    if (clash) throw new Missing(clash[0], clash.slice(1));
+    return found.concat(folderProblems(table, filled));
   }
 
   // fillCriteria writes criterion_sha256 into each check of data, a draft of the lock, and the
@@ -1183,7 +1194,7 @@ module.exports = (lib) => {
   // which is top for the run's repository and below top for a further repository, by homes
   // and names as homesOf returns them; cells has the paths of every Files cell. A path that
   // no row or two rows match, or that the lock cannot put in a shell command, and a row with
-  // no Result file, exit 3 with the fix.
+  // no Result file, exit 3 with the fix. lock finds the paths first, in fillLock, with exit 1.
   function planInputs(plan, number, data, top, homes, names) {
     const table = { version: number, commands: plan.commands };
     const results = data.checks.map((check) => {

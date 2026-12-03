@@ -626,12 +626,15 @@ test('lock fills each check from the targeted row of its path, with the Result f
     exitsWith(differs, 1);
     assert.equal(differs.lines[0], 'Lock the checks again: the step manifest differs from the ' +
       'lock.');
-    // A path of no row and a path of two rows each stop the lock, and lock writes nothing.
+    // A path of no row and a path of two rows are each a finding with exit 1, which goes back
+    // to the writer, and lock writes nothing: no command and no step manifest.
     const stops = (plan, lines) => {
       const stopped = lock(planAs(artifacts(), plan), work, draft);
-      exitsWith(stopped, 3);
-      assert.deepEqual(stopped.lines.slice(0, 2), lines);
-      assert.equal(readJson(stopped.file).checks[0].command, 'written by the session');
+      exitsWith(stopped, 1);
+      assert.deepEqual(stopped.lines, [...lines, 'Locked nothing: 1 finding on the draft.']);
+      const left = readJson(stopped.file);
+      assert.equal(left.checks[0].command, 'written by the session');
+      assert.equal(left.step_manifest, undefined);
     };
     stops(rowsPlan(UNIT_ROW), ['Add a targeted row whose Test files match the check of ac-4 ' +
       'to the build plan, then lock again.', `  No targeted row of build-plan version 1 ` +
@@ -660,12 +663,15 @@ test('the checks of two criteria in one folder of a {folder} row stop the lock a
     const draft = clone(DRAFT);
     draft.checks.push({ criterion: 'ac-2', path: 'checks/hours.check.ts', command: 'x',
       failed_with: 1 });
-    const clash = new RegExp('^ {2}The checks of ac-4 and ac-2 are both in "checks", and the ' +
-      'command of their targeted row runs every test in it\\.$');
+    const clash = new RegExp(`^ {2}"${CHECK_PATH.replace(/\./g, '\\.')}" of ac-4 and "checks/hours\\.check\\.ts" of ` +
+      'ac-2 are both in "checks", and the command of their targeted row runs every test in ' +
+      'it\\.$');
     const stopped = lock(root, work, draft);
-    exitsWith(stopped, 3);
+    exitsWith(stopped, 1);
     assert.equal(stopped.lines[0], 'Put both checks in one test file, or in separate folders.');
     assert.match(stopped.lines[1], clash);
+    assert.equal(stopped.lines.at(-1), 'Locked nothing: 1 finding on the draft.');
+    assert.equal(readJson(stopped.file).step_manifest, undefined);
     // The push check finds the same.
     const pushedLock = clone(twoLock(1));
     for (const check of pushedLock.checks) check.command = 'go test ./checks/...';
@@ -2608,7 +2614,7 @@ test('a path run targeted does not take is named first, in the push and the lock
     assert.deepEqual(found.lines.slice(0, 2), [rename[0], `  The lock puts the path in a ` +
       `shell command, and ${path_} ${cause}.`]);
   }
-  // lock stops on such a path with the same finding, and leaves the draft as it is.
+  // lock exits 1 on such a path with the same finding, and leaves the draft as it is.
   const root = artifacts();
   const kept = clone(doc);
   kept.checks[0].command = 'kept by the draft';
@@ -2618,8 +2624,8 @@ test('a path run targeted does not take is named first, in the push and the lock
   writeJson(path.join(oddWork, odd), CHECK_TEXT);
   const stopped = call({ cwd: oddWork, artifacts: [root], env: fakeQory().env },
     ['lock', file]);
-  exitsWith(stopped, 3);
-  assert.deepEqual(stopped.lines.slice(0, 2), rename);
+  exitsWith(stopped, 1);
+  assert.deepEqual(stopped.lines, [...rename, 'Locked nothing: 1 finding on the draft.']);
   assert.equal(readJson(file).checks[0].command, 'kept by the draft');
   // For a row with no command, lock keeps the command of the draft; the push check then
   // finds the row.

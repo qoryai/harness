@@ -607,15 +607,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   step of the step manifest gets the Result file of that row, relative to the folder of
   its repository, where qory runs the step. A path that no row matches, that two rows
   match, or with a character other than letters, digits and `. _ / @ + -` or a first `-`,
-  stops the lock with exit 3: "Add a targeted row whose Test files match the check of ac-3
-  to the build plan, then lock again.", "Change the Test files of the targeted rows so that
-  one row matches the check of ac-3." and "Rename the check of ac-3 to a path of letters,
-  digits and . _ / @ + -, then lock again.". So do checks of two criteria at two paths of
-  one folder under a `{folder}` row: "Put both checks in one test file, or in separate
-  folders.". The push check of `acceptance-lock` finds the same, a command other than the
-  filled one ("Set the command of the check of ac-3 to the command on the next line, then
-  lock again."), and a `format` other than the row's. A lock with no `format` breaks the
-  schema: lock again.
+  is a finding of the lock with exit 1, which goes back to the writer: "Add a targeted row
+  whose Test files match the check of ac-3 to the build plan, then lock again.", "Change
+  the Test files of the targeted rows so that one row matches the check of ac-3." and
+  "Rename the check of ac-3 to a path of letters, digits and . _ / @ + -, then lock
+  again.", each with the path on its second line. So are checks of two criteria at two
+  paths of one folder under a `{folder}` row: "Put both checks in one test file, or in
+  separate folders.", with both paths. With any of these, the lock writes nothing and no
+  step manifest. The push check of `acceptance-lock` finds the same, a command other than
+  the filled one ("Set the command of the check of ac-3 to the command on the next line,
+  then lock again."), and a `format` other than the row's. A lock with no `format` breaks
+  the schema: lock again.
 - `run locked` runs each check with the command of its row, in the top folder of its
   repository, and reads the Result file of that row in the check's `format`; in Verify, the
   Result file of its step. A check whose command is not that of its row is red with "Lock
