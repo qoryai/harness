@@ -2748,17 +2748,57 @@ function planAs(root, text) {
   return root;
 }
 
+// EXIT_RUNNER is a test tool that writes out/junit.xml, the Result file of PLAN, with one
+// test, failed for a nonzero exit given as its first argument, and exits with it.
+const EXIT_RUNNER = `const fs = require('node:fs');
+const code = Number(process.argv[2]);
+fs.mkdirSync('out', { recursive: true });
+fs.writeFileSync('out/junit.xml', '<testsuite tests="1" failures="' + (code ? 1 : 0) + '">' +
+  '<testcase classname="c" name="t">' + (code ? '<failure message="m"/>' : '') +
+  '</testcase></testsuite>');
+process.exit(code);
+`;
+
+// exitRow returns PLAN with the targeted command `node exit-runner.js <code>`.
+const exitRow = (code) => PLAN.replace('`npm test --`', `\`node exit-runner.js ${code}\``);
+
 test('lock writes each command from the build plan; a lock new only in commands passes', () => {
   // Catches: a relock of a kept check whose row stays and whose command changed, stopped, or
-  // stored with the old command, so the diff of the locks would not show the new command.
-  const vitest = PLAN.replace('`npm test --`', '`npx vitest run`');
+  // stored with the old command, so the diff of the locks would not show the new command; a
+  // kept failed_with of the old command locked with the new one; and a check that passes
+  // with the new command locked.
+  const vitest = exitRow(1);
   const root = planAs(stored(artifacts(), 1, LOCK), vitest);
-  // The draft is lock version 1, as the session copies it when only the plan changed.
+  // The draft is lock version 1, as the session copies it when only the plan changed. lock
+  // runs the check with the new command, as run targeted does, and it fails with 1.
   const work = working();
+  fs.writeFileSync(path.join(work, 'exit-runner.js'), EXIT_RUNNER);
+  const records = (folder) => fs.readdirSync(path.join(folder, '.reports', 'runs'))
+    .filter((name) => name.endsWith('.json')).map((name) => readJson(path.join(folder,
+      '.reports', 'runs', name)));
   const result = lock(root, work, clone(LOCK));
   exitsWith(result, 0);
+  assert.deepEqual(records(root).map((one) => [one.kind, one.paths, one.state, one.exit]),
+    [['targeted', [CHECK_PATH], 'red', 1]]);
+  // With a new command that passes, the check proves nothing, and lock writes nothing.
+  const green = planAs(stored(artifacts(), 1, LOCK), exitRow(0));
+  const passed = lock(green, work, clone(LOCK));
+  exitsWith(passed, 1);
+  assert.equal(passed.lines[0], 'Change the check of ac-4 so that it fails with the command ' +
+    'of its targeted row.');
+  const dotted = CHECK_PATH.replace(/\./g, '\\.');
+  assert.match(passed.lines[1], new RegExp(`^ {2}Lock ran "${dotted}" with "node ` +
+    `exit-runner\\.js 0 ${dotted}", and it passed, so it proves nothing\\. The output and ` +
+    'the record are in \\.reports/runs/, as \\S+\\.$'));
+  assert.equal(passed.lines.at(-1), 'Locked nothing: 1 finding on the draft.');
+  assert.deepEqual(readJson(path.join(green, 'acceptance-lock.json')), LOCK);
+  // With a new command that fails with 2, the lock takes failed_with 2.
+  const other = planAs(stored(artifacts(), 1, LOCK), exitRow(2));
+  const two = lock(other, work, clone(LOCK));
+  exitsWith(two, 0);
+  assert.equal(readJson(two.file).checks[0].failed_with, 2);
   const written = readJson(result.file);
-  assert.equal(written.checks[0].command, `npx vitest run ${CHECK_PATH}`);
+  assert.equal(written.checks[0].command, `node exit-runner.js 1 ${CHECK_PATH}`);
   // The step manifest is built from the written command: lock fills the commands first.
   assert.deepEqual(written.step_manifest, manifestFor(written));
   const back = clone(written);
@@ -2767,19 +2807,24 @@ test('lock writes each command from the build plan; a lock new only in commands 
   const { build_plan: plan, step_manifest: manifest, ...rest } = LOCK;
   assert.deepEqual(back, rest);
   exitsWith(pushed(written, { root, plan: vitest }), 0);
-  // A lock of the same criteria version that changes more than its commands is a second lock.
-  const more = clone(written);
-  more.checks[0].failed_with = 2;
-  const second = pushed(more, { root, plan: vitest });
-  exitsWith(second, 1);
-  assert.equal(second.lines[0], ASK);
+  // A check whose command changed takes failed_with from its run with the new command; a lock
+  // of the same criteria version that changes more than that, such as failed_with of a check
+  // whose command stays, is a second lock.
+  const rerun = clone(written);
+  rerun.checks[0].failed_with = 2;
+  exitsWith(pushed(rerun, { root, plan: vitest }), 0);
+  const kept = clone(LOCK);
+  kept.checks[0].failed_with = 2;
+  const same = pushed(kept, { root, plan: PLAN });
+  exitsWith(same, 1);
+  assert.equal(same.lines[0], ASK);
   // In a run, lock reads the build plan of qory.start_artifacts only, not the one of the
   // artifact folder. The first lock of a work item shows it, as its check reads no command.
   const first = planAs(artifacts(), vitest);
   const file = path.join(first, 'acceptance-lock.json');
   writeJson(file, LOCK);
   // The run pulled the plan of start at its start, as its home copy of inputs.json says.
-  const start = planAs(artifacts(), PLAN.replace('`npm test --`', '`pnpm vitest`'));
+  const start = planAs(artifacts(), exitRow(4));
   const inRun = fakeQory({ run: true });
   const inputs = path.join(inRun.env.QORY_HARNESS_HOME, 'inputs.json');
   writeJson(inputs, { qory: { run_id: 'run-1', harness_extensions: {}, start_commits: [],
@@ -2793,31 +2838,31 @@ test('lock writes each command from the build plan; a lock new only in commands 
   const pinned = call({ cwd: work, artifacts: [first], env: inRun.env },
     ['lock', file, '--inputs', inputs]);
   exitsWith(pinned, 0);
-  assert.equal(readJson(file).checks[0].command, `pnpm vitest ${CHECK_PATH}`);
+  assert.equal(readJson(file).checks[0].command, `node exit-runner.js 4 ${CHECK_PATH}`);
   // A relock in a run, whose newest lock is LOCK, while the plan of the artifact folder has
   // another targeted command than the one of qory.start_artifacts: the check of the draft
   // reads the plan that lock wrote the commands from, so lock passes and pushes.
   const relock = path.join(root, 'acceptance-lock.json');
   writeJson(relock, LOCK);
   // The stub runs the push check on a store whose plan is the one of the start artifacts.
-  const checking = fakeQory({ run: true, checkIn: pushStore(root, false,
-    PLAN.replace('`npm test --`', '`pnpm vitest`')) });
+  const checking = fakeQory({ run: true, checkIn: pushStore(root, false, exitRow(4)) });
   writeJson(path.join(checking.env.QORY_HARNESS_HOME, 'inputs.json'), readJson(inputs));
   const again = call({ cwd: work, artifacts: [root], env: checking.env },
     ['lock', relock, '--inputs', inputs]);
   exitsWith(again, 0);
   assert.equal(checking.calls().filter((one) => one.startsWith('artifact push')).length, 1);
   const relocked = readJson(relock);
-  assert.equal(relocked.checks[0].command, `pnpm vitest ${CHECK_PATH}`);
+  assert.equal(relocked.checks[0].command, `node exit-runner.js 4 ${CHECK_PATH}`);
+  assert.equal(relocked.checks[0].failed_with, 4);
   // The push check judges the commands by the plan of the store: it passes when the store
   // has the plan of the start artifacts, and stops them when it has another.
-  exitsWith(pushed(relocked, { root, plan: PLAN.replace('`npm test --`', '`pnpm vitest`') }), 0);
+  exitsWith(pushed(relocked, { root, plan: exitRow(4) }), 0);
   const stale = pushed(relocked, { root, plan: vitest });
   exitsWith(stale, 1);
   assert.deepEqual(stale.lines.slice(0, 2), ['Set the command of the check of ac-4 to the ' +
     'command on the next line, then lock again.', `  The command for "${CHECK_PATH}" is ` +
-    `"npx vitest run ${CHECK_PATH}", and acceptance-lock.json has ` +
-    `"pnpm vitest ${CHECK_PATH}".`]);
+    `"node exit-runner.js 1 ${CHECK_PATH}", and acceptance-lock.json has ` +
+    `"node exit-runner.js 4 ${CHECK_PATH}".`]);
 });
 
 test('a lock of a cancelled run counts for nothing: the next lock of the approval passes', () => {
@@ -4123,9 +4168,13 @@ test('a lock new only in commands passes only with all four of the relock rule',
   added.checks.push({ ...relock.checks[1], path: 'checks/hours-2.check.ts',
     command: 'npm test -- checks/hours-2.check.ts', sha256: sha('the third check') });
   stopped(added, 'added');
-  // 3. Any other member that differs is no relock: a hash, an exit, a support file, the commit.
+  // 3. Any other member that differs is no relock: a hash, a support file, the commit. The
+  // exit of a check whose command changed comes from its run with the new command, so another
+  // failed_with passes; the first test holds the exit of a check whose command stays.
+  const exit = clone(relock);
+  exit.checks[1].failed_with = 2;
+  assert.deepEqual(both(make, exit).map((one) => one.status), [0, 0]);
   for (const [what, edit] of [['sha256', (doc) => { doc.checks[0].sha256 = sha('other'); }],
-    ['failed_with', (doc) => { doc.checks[1].failed_with = 2; }],
     ['support', (doc) => { doc.support[0].sha256 = sha('other'); }],
     ['commit', (doc) => { doc.commit = 'c'.repeat(40); }]]) {
     const doc = clone(relock);

@@ -343,13 +343,18 @@ module.exports = (lib) => {
   // and no step_manifest: lock fills command and format from the targeted row of each check
   // and records build_plan from the newest build plan (recordPlan), the plan whose rows a
   // relock follows, and lock --verify holds it to that plan; relocks compares step_manifest
-  // with the manifest of the lock (sameManifest).
-  const bare = (doc) => {
+  // with the manifest of the lock (sameManifest). A check whose command differs from that of
+  // the check in the same place of other, the lock it is compared with, also has no
+  // failed_with and no not_run: they come from a run with the new command (proved).
+  const bare = (doc, other) => {
     const { build_plan: plan, step_manifest: manifest, ...rest } = doc;
-    return { ...rest, checks: doc.checks.map((check) => {
+    return { ...rest, checks: doc.checks.map((check, place) => {
       if (!isObject(check)) return check;
       const { command, format, ...kept } = check;
-      return kept;
+      const that = other.checks[place];
+      if (!isObject(that) || that.command === command) return kept;
+      const { failed_with: failed, not_run: notRun, ...left } = kept;
+      return left;
     }) };
   };
 
@@ -434,8 +439,9 @@ module.exports = (lib) => {
   // 1. the criteria version of the newest lock, which is the target;
   // 2. the same checks, none dropped and none added;
   // 3. every member other than command, format, build_plan and step_manifest as the newest
-  //    lock has it, and step_manifest the one that lock records with the plan of 4
-  //    (sameManifest);
+  //    lock has it, but failed_with and not_run of a check whose command changed, which come
+  //    from its run with the new command (bare); and step_manifest the one that lock records
+  //    with the plan of 4 (sameManifest);
   // 4. every command and format those of the targeted row of the check's path in the newest
   //    build plan, the command filled with the path (checkRow of lib/plan.cjs), as commands
   //    holds them. A check of a draft reads the plan of draftPlan, the one that lock fills the
@@ -452,7 +458,7 @@ module.exports = (lib) => {
     const { doc } = newest;
     if (!isObject(doc) || !Array.isArray(doc.checks) || !Array.isArray(data.checks) ||
       doc.checks.length !== data.checks.length) return false;
-    if (!isDeepStrictEqual(bare(doc), bare(data))) return false;
+    if (!isDeepStrictEqual(bare(doc, data), bare(data, doc))) return false;
     const plan = context.mode === 'check' && !context.offline
       ? draftPlan({ cwd: context.workingFolder || process.cwd(),
         inputs: context.inputs || undefined, env: context.env,
@@ -623,15 +629,30 @@ module.exports = (lib) => {
 
   // The members of a check that a lock keeps for a criterion that did not change. The command
   // is left out: lock writes the one that the build plan gives, so a kept check takes the
-  // targeted command of a newer build plan, and the push check holds it to that plan.
+  // targeted command of a newer build plan, and the push check holds it to that plan. With a
+  // new command, it takes failed_with or not_run from its run with that command (keeps).
   const KEPT = ['sha256', 'path', 'repository', 'failed_with', 'not_run', 'criterion_sha256'];
+  // The members of KEPT that come from the run of a check.
+  const RESULT = ['failed_with', 'not_run'];
+
+  // keeps reports whether check, of a new lock, keeps old, a check of the same criterion in
+  // the newest lock: every member of KEPT the same, but failed_with and not_run when the
+  // command of check, which lock fills from its row, differs from that of old. Such a check
+  // runs again with the new command and takes the result of that run (proved).
+  function keeps(old, check) {
+    const [was, is] = [spelled(old), spelled(check)];
+    const keys = old.command === check.command ? KEPT
+      : KEPT.filter((key) => !RESULT.includes(key));
+    return keys.every((key) => isDeepStrictEqual(was[key], is[key]));
+  }
 
   // keptFiles finds each check of data, a new lock, that does not keep what the newest lock
   // has for the same criterion hash, and each support file that has the path of one of the
   // newest lock and other bytes, or that a new lock leaves out: a criterion that did not
-  // change keeps its checks, as a whole list, and a locked support file keeps its hash, so a
-  // changed support file gets a new path. The lock pushed again is the newest lock, and a push
-  // whose store lacks the newest lock gets a finding: the check fails closed.
+  // change keeps its checks, as a whole list (keeps), and a locked support file keeps its
+  // hash, so a changed support file gets a new path. The lock pushed again is the newest
+  // lock, and a push whose store lacks the newest lock gets a finding: the check fails
+  // closed.
   // shortcut: a lock links no support file to a criterion, so every support file of the newest
   // lock stays listed while the new lock keeps a check of an unchanged criterion; replace it
   // when a lock links a support file to its criteria.
@@ -645,7 +666,6 @@ module.exports = (lib) => {
       return;
     }
     const before = Array.isArray(last.checks) ? last.checks.filter(isObject) : [];
-    const whole = (check) => JSON.stringify(KEPT.map((key) => spelled(check)[key]));
     let unchanged = false;
     for (const criterion of new Set(data.checks.map((check) => check.criterion))) {
       const now = data.checks.filter((check) => check.criterion === criterion);
@@ -653,9 +673,9 @@ module.exports = (lib) => {
       if (!old.some((check) => check.criterion_sha256 !== undefined &&
         now.some((one) => one.criterion_sha256 === check.criterion_sha256))) continue;
       unchanged = true;
-      const left = old.map(whole);
+      const left = [...old];
       now.forEach((check) => {
-        const at = left.indexOf(whole(check));
+        const at = left.findIndex((one) => keeps(one, check));
         if (at >= 0) {
           left.splice(at, 1);
         } else {
@@ -693,8 +713,10 @@ module.exports = (lib) => {
   // new check has "not_run": "branch-commits" and no failed_with, as no check ran on the
   // checkout; else it has failed_with, the exit of its run on the start commit, and no not_run.
   // A check that the newest lock has keeps its values, and keptFiles of the check compares it.
-  // The schema of the check, which passed, limits each criterion to an id such as ac-4, and
-  // gives each check exactly one of failed_with and not_run.
+  // A kept check whose command changed took failed_with from the run of rerunKept; with the
+  // not_run of that run off the base, it gets the rule of a new check. The schema of the
+  // check, which passed, limits each criterion to an id such as ac-4, and gives each check
+  // exactly one of failed_with and not_run.
   function gate(data, root, io) {
     if (!isObject(data) || !Array.isArray(data.checks)) return [];
     const state = branches.branchState(io, 'lock');
@@ -704,13 +726,12 @@ module.exports = (lib) => {
     const last = newestOf(history(context, JSON.stringify(data)).all);
     const before = last && isObject(last.doc) && Array.isArray(last.doc.checks)
       ? last.doc.checks.filter(isObject) : [];
-    const whole = (check) => JSON.stringify(['criterion', ...KEPT]
-      .map((key) => spelled(check)[key]));
     // A second copy of a carried check never reaches the gate: keptFiles finds it.
-    const carried = new Set(before.map(whole));
     const found = [];
     data.checks.forEach((check, place) => {
-      if (!isObject(check) || carried.has(whole(check))) return;
+      if (!isObject(check)) return;
+      const kept = before.find((old) => old.criterion === check.criterion && keeps(old, check));
+      if (kept && (check.failed_with !== undefined || kept.not_run === check.not_run)) return;
       const which = `check ${place + 1} of ${FILE}`;
       if (off && check.not_run !== branches.NOT_RUN) {
         found.push([`Set "not_run": "${branches.NOT_RUN}" in ${which}, in place of failed_with.`,
@@ -726,11 +747,97 @@ module.exports = (lib) => {
 
   // fillLock fills a draft of the lock for lock <file>: the criterion hashes (fillCriteria),
   // and the command of each check (fillCommands), both from folder, the artifact folder of
-  // the draft. It returns the findings of fillCommands: with any, lock exits 1 with them and
-  // records no step manifest.
+  // the draft, and then the result of each kept check whose command changed (rerunKept). It
+  // returns the findings of fillCommands, or else of rerunKept: with any, lock exits 1 with
+  // them and records no step manifest.
   function fillLock(data, folder, io) {
     fillCriteria(data, folder);
-    return fillCommands(data, io, folder);
+    const found = fillCommands(data, io, folder);
+    return found.length ? found : rerunKept(data, folder, io);
+  }
+
+  // rerunKept runs each check of data, a draft whose commands fillCommands filled, in the
+  // artifact folder folder, that keeps a check of the newest lock with another command and
+  // has failed_with: that exit came from the other command. It runs the check as
+  // `run targeted <path>` does, with the --inputs of lock, through the verb run of the
+  // registry, so the run has the same checkout, time limit and record in .reports/runs/, and
+  // sets failed_with to the exit of a red run. Off the base under the rule of
+  // lib/branch-commits.cjs, where run targeted runs no check, it sets "not_run":
+  // "branch-commits" in place of failed_with, as run targeted asks. It returns the findings:
+  // a green run, which proves nothing, and a run that stopped, with its fix. A check with
+  // not_run keeps it: Verify runs it first.
+  function rerunKept(data, folder, io) {
+    if (!io || !isObject(data) || !Array.isArray(data.checks)) return [];
+    const context = new Context(folder, 'check', io.home);
+    if (!context.index) return [];
+    let last;
+    try {
+      last = newestOf(history(context, JSON.stringify(data)).all);
+    } catch (error) {
+      // The check of the draft reports a store that lacks a lock.
+      if (error instanceof Missing) return [];
+      throw error;
+    }
+    const before = last && isObject(last.doc) && Array.isArray(last.doc.checks)
+      ? last.doc.checks.filter(isObject) : [];
+    const changed = data.checks.filter((check) => isObject(check) &&
+      check.failed_with !== undefined && before.some((old) =>
+        old.criterion === check.criterion && old.command !== check.command && keeps(old, check)));
+    if (!changed.length) return [];
+    const state = branches.branchState(io, 'lock');
+    if (state !== null && !state.onBase) {
+      for (const check of changed) {
+        delete check.failed_with;
+        check.not_run = branches.NOT_RUN;
+      }
+      return [];
+    }
+    const found = [];
+    for (const check of changed) {
+      const ran = runTargeted(io, check.path);
+      const named = `the check of ${check.criterion}`;
+      if (ran.stop) {
+        found.push([ran.stop[0], `Lock ran ${named} with the command of its targeted row, as ` +
+          'run targeted does, and the run stopped.', ...ran.stop.slice(1, 3)]);
+      } else if (ran.state === 'green') {
+        found.push([`Change ${named} so that it fails with the command of its targeted row.`,
+          `Lock ran ${short(check.path, 60)} with ${quote(check.command)}, and it passed, so ` +
+          `it proves nothing. ${ran.line}`]);
+      } else if (ran.state === 'red' && Number.isInteger(ran.exit)) {
+        check.failed_with = ran.exit;
+      } else {
+        found.push([`Run ${named} with run targeted, then lock again.`, 'Lock ran it with the ' +
+          `command of its targeted row, and the run has no exit. ${ran.line}`]);
+      }
+    }
+    return found;
+  }
+
+  // runTargeted runs `run targeted path` with the io of lock and its --inputs, through the
+  // verb run of the registry, and returns { state, exit, line } from its record, line the
+  // line that names the record, or { stop } with the lines of a stop of the run.
+  function runTargeted(io, file) {
+    const verb = io.registry().verbs.run;
+    const lines = [];
+    const print = (findings, end) => {
+      for (const finding of findings) lines.push(...[].concat(finding).join('\n').split('\n'));
+      if (end !== null && end !== undefined) lines.push(String(end));
+    };
+    const sink = { write: (text) => lines.push(...String(text).split('\n').filter(Boolean)) };
+    const sub = { ...io, out: sink, err: sink, print, firstLine: undefined };
+    const rest = [file, ...(io.inputs ? ['--inputs', io.inputs] : [])];
+    try {
+      const why = verb.args(sub, 'targeted', rest);
+      if (why) return { stop: why.split('\n') };
+      verb.run(sub, 'targeted', rest);
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+      return { stop: [error.message, ...(error.more || [])].join('\n').split('\n') };
+    }
+    const line = lines.find((one) => one.startsWith('The output and the record are in')) || '';
+    const id = /, as (\S+)\.$/.exec(line);
+    const record = id && lib.readRecords(lib.artifactFolder(io)).find((one) => one.id === id[1]);
+    return record ? { state: record.state, exit: record.exit, line } : { state: null, line };
   }
 
   // draftPlan returns the build plan that lock writes the commands of a draft from, and that

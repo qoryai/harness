@@ -926,8 +926,9 @@ function startOf(w) {
 // QUIET; next is a later session of write-acceptance-checks, with an artifact folder and start
 // artifacts that qory pulled after that push, and call runs its checks script.
 // With criteria2 set, a member then approves criteria version 2, which changes no criterion,
-// so that it is the target while the lock locks version 1.
-function relocked({ criteria2 = false } = {}) {
+// so that it is the target while the lock locks version 1. With text, version 2 of the plan
+// is text in place of the one with QUIET.
+function relocked({ criteria2 = false, text = null } = {}) {
   const w = work();
   const first = session(w);
   begin(w, first);
@@ -944,7 +945,7 @@ function relocked({ criteria2 = false } = {}) {
     fs.writeFileSync(file, JSON.stringify(index));
   }
   const before = startOf(w);
-  const plan = PLAN.replace('| targeted | `node check-runner.cjs` |',
+  const plan = text || PLAN.replace('| targeted | `node check-runner.cjs` |',
     `| targeted | \`${QUIET}\` |`);
   assert.notEqual(plan, PLAN);
   // A session of plan-the-build pushes the plan, with its workflow in the copy of inputs.json.
@@ -1177,6 +1178,49 @@ test('a relock with a newer plan passes the tool guard and the end check', () =>
   assert.equal(ended.err, 'Checked the drafts and reports at the end: 0 findings.\n');
   says(oneLine(section(WORKFLOW, 'Commands to lock again')), 'end with "No criterion ' +
     'changed. The plan\'s test command changed, so the run locked the checks again with it."');
+});
+
+test('a relock with one changed command ends with a lock after one run of that check', () => {
+  // Catches: a kept check locked with a new command and the failed_with of the old one, a
+  // relock stopped for want of that run, and a run of a check whose command stays.
+  const row = (command, files) => `| targeted | \`${command}\` | \`${files}\` | ` +
+    '`reports/junit.xml` | junit | repository: `check-runner.cjs` |';
+  const planned = PLAN.replace(row('node check-runner.cjs', '**'),
+    `${row(QUIET, 'tests/lines.check.cjs')}\n${row('node check-runner.cjs', 'tests/header.*')}`);
+  const { w, next, call } = relocked({ text: planned });
+  assert.deepEqual(call('changes').lines[0], 'Commands to lock again: ac-1.');
+  const draft = path.join(next.artifacts, 'acceptance-lock.json');
+  fs.copyFileSync(path.join(next.artifacts, 'acceptance-lock', 'main', 'v1',
+    'acceptance-lock.json'), draft);
+  const folder = path.join(next.artifacts, '.reports', 'runs');
+  const runs = () => (fs.existsSync(folder) ? fs.readdirSync(folder)
+    .filter((name) => name.endsWith('.json'))
+    .map((name) => JSON.parse(fs.readFileSync(path.join(folder, name), 'utf8'))) : []);
+  assert.deepEqual(runs(), []);
+  // lock runs the check of ac-1, whose command changed, once, as run targeted does, and
+  // stores the lock with the exit of that run.
+  const locked = call('lock', draft, '--inputs', next.inputs);
+  assert.equal(locked.status, 0, locked.out);
+  assert.deepEqual(runs().map((one) => [one.kind, one.paths, one.command, one.state, one.exit]),
+    [['targeted', ['tests/lines.check.cjs'], `${QUIET} tests/lines.check.cjs`, 'red', 1]]);
+  assert.equal(locks(w), 2);
+  assert.deepEqual(newest(w, 'acceptance-lock', 'acceptance-lock.json').checks
+    .map((check) => [check.command, check.failed_with]), [
+    [`${QUIET} tests/lines.check.cjs`, 1], ['node check-runner.cjs tests/header.check.cjs', 1]]);
+  // Off the base, as run targeted runs no check there, lock runs none and locks that check
+  // with "not_run": "branch-commits"; Verify runs it first.
+  const off = relocked({ text: planned });
+  offBase(off.next);
+  const offDraft = path.join(off.next.artifacts, 'acceptance-lock.json');
+  fs.copyFileSync(path.join(off.next.artifacts, 'acceptance-lock', 'main', 'v1',
+    'acceptance-lock.json'), offDraft);
+  const offLocked = off.call('lock', offDraft, '--inputs', off.next.inputs);
+  assert.equal(offLocked.status, 0, offLocked.out);
+  assert.ok(!fs.existsSync(path.join(off.next.artifacts, '.reports', 'runs')), 'a check ran');
+  assert.deepEqual(newest(off.w, 'acceptance-lock', 'acceptance-lock.json').checks
+    .map((check) => [check.command, check.failed_with, check.not_run]), [
+    [`${QUIET} tests/lines.check.cjs`, undefined, 'branch-commits'],
+    ['node check-runner.cjs tests/header.check.cjs', 1, undefined]]);
 });
 
 test('a session that locks again with a changed check or a dropped check is stopped', () => {
