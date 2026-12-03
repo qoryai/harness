@@ -2405,6 +2405,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `README.md` is one short page: what the harness gives you, how to use it, and a table of
+  the stacks and modules. The description of each module moves to `docs/modules.md`,
+  section "What each module contains".
+
 - `implement-changes` changes the build plan when a step needs it. Before, a writer's line
   `Blocked: needs a change to the build plan: <the change>` ended the session with a
   question to a member. Now the session runs `step begin plan implement-changes`, starts

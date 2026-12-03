@@ -6206,8 +6206,8 @@ test('process.yaml describes Build and its approval as approved', () => {
       'member reviews each draft there and merges it. The stage ends when the destination has ' +
       'the change for each repository.',
   ]);
-  // The README, the docs and the CHANGELOG say the same of Build's approval.
-  for (const file of ['README.md', 'docs/modules.md', 'CHANGELOG.md']) {
+  // The docs and the CHANGELOG say the same of Build's approval.
+  for (const file of ['docs/modules.md', 'CHANGELOG.md']) {
     const text = fs.readFileSync(path.join(__dirname, '..', file), 'utf8').replace(/\s+/g, ' ');
     assert.ok(text.includes(`records the stage's approval ${approval}`), file);
   }
