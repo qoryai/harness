@@ -254,14 +254,15 @@ version `<N>` do not have. Start no agent, write no check and run no `step begin
 `<folder>/acceptance-lock/main/v<N>/acceptance-lock.json`, with Read and Write, with
 `criteria.version` set to `target` of `.qory/build/changes.json` in the working folder,
 the criteria version that `changes` read as the target, and nothing else changed. Run
-`lock` as step 8 lists. It writes the command of each check from the build plan, so the
-new lock differs from version `<N>` only in its commands and its criteria version. When it
-exits with 1, start no writer and push nothing more: a line that starts with "Ask a member"
-ends the run as "Locked files" of `running-a-workflow` lists, and any other line ends it
-as "Failures" lists. When the run is alone, run
-`<qory> run verdict passed`, and end with "No criterion changed. The plan's test command
-changed, so the run locked the checks again with it." Under a higher workflow, return that
-line as the report.
+`lock` as step 8 lists. It writes the command of each check from the build plan, and runs
+each check whose command changed with that command, as `run targeted` does, and writes the
+result of that run, so the new lock differs from version `<N>` only in its commands, those
+results and its criteria version. Run no check yourself. When it exits with 1, start no
+writer and push nothing more: a line that starts with "Ask a member" ends the run as
+"Locked files" of `running-a-workflow` lists, and any other line ends it as "Failures"
+lists. When the run is alone, run `<qory> run verdict passed`, and end with "No criterion
+changed. The plan's test command changed, so the run locked the checks again with it."
+Under a higher workflow, return that line as the report.
 
 ## No check to write
 

@@ -618,6 +618,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the filled one ("Set the command of the check of ac-3 to the command on the next line,
   then lock again."), and a `format` other than the row's. A lock with no `format` breaks
   the schema: lock again.
+- `checks.cjs lock` runs each kept check whose command changed and that has `failed_with`,
+  as `run targeted <path>` does, with the same checkout, time limit and record in
+  `.reports/runs/`, and writes the exit of a red run as its `failed_with`; off the base it
+  writes `"not_run": "branch-commits"` in its place. So the diff of the locks shows the new
+  command and the run it rests on, and a relock with only new commands needs no writer. A
+  green run exits 1 with "Change the check of ac-3 so that it fails with the command of its
+  targeted row.", and a run that stops exits 1 with the fix of the stop; with either, the
+  lock writes nothing. For such a check alone, the compare with the newest lock, in the
+  check of a kept criterion and of a relock, leaves out `failed_with` and `not_run`.
 - `run locked` runs each check with the command of its row, in the top folder of its
   repository, and reads the Result file of that row in the check's `format`; in Verify, the
   Result file of its step. A check whose command is not that of its row is red with "Lock

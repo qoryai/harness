@@ -3745,11 +3745,21 @@ find:
   check is refused, and so is a second check that the new lock drops. The `command` and the
   `format` are left out: `lock` writes them from the build plan, so a kept check takes the
   command of its row in a newer plan, and the push check holds every command to the plan.
+  A kept check whose command changed, and that has `failed_with`, is no longer proved by
+  that exit, so `lock` runs it with the new command, as `run targeted <path>` does, with
+  the same checkout, time limit and record in `.reports/runs/`, and writes the exit of a
+  red run as its `failed_with`. Off the base, where `run targeted` runs no check, it writes
+  `"not_run": "branch-commits"` in its place, and Verify runs the check first. A green run
+  proves nothing: `lock` exits 1 with "Change the check of ac-3 so that it fails with the
+  command of its targeted row." and writes nothing, and so does a run that stops, with the
+  fix of the stop. For such a check alone, the compare leaves out `failed_with` and
+  `not_run` too. A kept check with `not_run` keeps it and runs no check.
   The newest lock again with other commands passes as a new lock only when all four hold:
   it has the criteria version of the newest lock, which is the target; it has the same
   checks, none dropped and none added; every member other than `command` and `format` is as
-  the newest lock has it; and every `command` and `format` is that of the row of its check
-  in the newest build plan. Any other lock of that criteria version needs a newer criteria
+  the newest lock has it, but `failed_with` and `not_run` of a check whose command changed;
+  and every `command` and `format` is that of the row of its check in the newest build
+  plan. Any other lock of that criteria version needs a newer criteria
   version that a member stores. A run locks again when the build plan changes the command
   of a row, with no criterion that changed. A support file of the newest lock keeps its
   hash: a new lock that lists its path (with `//` collapsed and the repository in lower case) with other bytes is refused, so a
@@ -7305,7 +7315,8 @@ with another character, or a row with no command, lists none.
 With an id, the line "Commands to lock again: <ids>." comes before the last line, in both
 modes, and `write-acceptance-checks` locks again: with no criterion that changed, the
 session copies the newest lock as the draft, with `criteria.version` set to `target` of the
-record, starts no agent, and runs `lock`, which writes each command from the build plan.
+record, starts no agent, and runs `lock`, which writes each command from the build plan
+and runs each check whose command changed.
 `changes` reads the newest build plan of the artifact folder of the session. `lock` writes
 the commands from the build plan of `qory.start_artifacts` in the input file of
 `--inputs`, and every check of the draft with `--inputs` compares them with that plan: the

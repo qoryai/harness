@@ -72,7 +72,9 @@ targeted`, `probe` and `lock` stop on another path. Add no flag, no variable and
 path. A row with two criteria has two entries under `checks`, each with the same path and
 command. Put checks of two criteria that share a folder under a `{folder}` row in one test
 file, or in separate folders. `lock` writes the command and the `format` of each check
-again from its row, so a copied check takes the command of a newer plan.
+again from its row, so a copied check takes the command of a newer plan. When that command
+differs from the one of the newest lock, `lock` runs the check with it, as `run targeted`
+does, and writes the exit as `failed_with`.
 
 ## The run on the start commit
 
@@ -168,7 +170,8 @@ those criteria since the newest acceptance lock, and you write checks for the cr
 
 - Set `criteria.version`, `start_commit` and `commit` as the draft above lists them.
 - Copy the `checks` entry of each other criterion, with its `criterion`, `path`, `command`,
-  and `failed_with` or `not_run`, as it is. Run none of these checks again. Copy each
+  and `failed_with` or `not_run`, as it is. Run none of these checks again: `lock` runs
+  each one whose command changed. Copy each
   `support` entry that one of these checks still needs, with its `path`.
 - Leave out the `checks` entry of each criterion on "Checks to drop:".
 - For each criterion of "Checks to write:", write the check as the sections above list it,
