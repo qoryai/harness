@@ -278,9 +278,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   "Mark the files that are screens" in `docs/extend.md`.
 - `checks.cjs screens` lists the screen files of a change, or of a draft build plan, that
   the build plan does not cover, each as `needs a demo criterion for a screen change:
-  <path>`. In the draft, each screen file needs a live `Demo:` criterion. For a step, a
-  screen file is covered when a file cell of the Files of any deliverable lists it, or when
-  a folder cell contains it and a live `Demo:` criterion exists. For a step, in a run, it
+  <path>`. In the draft, each screen file needs a live `Demo:` criterion. For a step,
+  `screens <step>` reads the Files by which `scope <step>` judges it, with the same code: a
+  screen file is covered when a file cell of those Files lists it, or when a folder cell of
+  them contains it and a live `Demo:` criterion exists; with no step, as in a review, the
+  Files of every deliverable count. For a step, in a run, it
   reads the build plan the run started with, as `scope` does. A path that no rule matches
   never counts as a screen file: one line "Check the review for screen changes: ..." counts
   such paths and, beside paths that a rule matches, lists at most 20 of them. See "The
@@ -342,13 +344,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   point goes on it, and the run writes no new question. See "Small workflows" in
   `docs/modules.md`.
 - `implement-changes` checks the paths that each attempt of a step changed with
-  `checks.cjs screens --files`. A screen file below a Files cell that ends in `/`, of any
-  deliverable of the build plan, is inside the Files: the step and
-  the later steps go on, and after "The submission" the run ends with the question about a
-  screen change in place of "The change is ready for review". A run that ends as "A step
-  that fails", or with a change to the build plan that it pushed or could not make, does
-  not ask about such a file. Any
-  other screen file of a line of `screens` is outside the Files: the session restores each
+  `checks.cjs screens <id> --files`, which reads the Files by which `scope <id>` judges the
+  step. A screen file below a Files cell that ends in `/`, of the step's deliverable or, for
+  a fix, of any deliverable, is inside the Files: the step and the later steps go on, and
+  after "The submission" the run ends with the question about a screen change in place of
+  "The change is ready for review". A run that ends as "A step that fails", or with a
+  change to the build plan that it pushed or could not make, does not ask about such a
+  file. Any other screen file of a line "needs a demo criterion for a screen change:
+  <path>" is outside the Files: the session restores each
   such path with `git --literal-pathspecs add -- <path>...` and
   `git --literal-pathspecs restore -s <base> -SW -- <path>...`, as `screens` prints the
   paths outside the Files first, until it prints none that the session has not restored,

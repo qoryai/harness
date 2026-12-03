@@ -1771,7 +1771,8 @@ test('each change to the build plan has 3 starts of the plan reviewer, named by 
 
 // screensOf returns a call of `checks.cjs screens` in the session of w, from a harness home with
 // the modules of this repository and example-web, whose surface rules make each .tsx file under
-// app/ or tests/ a screen.
+// app/ or tests/ a screen. The call takes the file of paths and the id of the step, as step 2.4
+// of "A step" runs it.
 function screensOf(w, call) {
   const home = fresh('home');
   fs.mkdirSync(path.join(home, 'modules', 'example-web'), { recursive: true });
@@ -1781,10 +1782,10 @@ function screensOf(w, call) {
   fs.writeFileSync(path.join(home, 'modules', 'example-web', 'surface-rules.json'),
     JSON.stringify({ rules: [{ glob: 'app/**/*.tsx', surface: 'browser-screens' },
       { glob: 'tests/**/*.tsx', surface: 'browser-screens' }], screens: ['browser-screens'] }));
-  return (file) => {
+  return (file, step = 'deliverable:d-1') => {
     let out = '';
     const first = watch();
-    const status = main(['screens', '--inputs', w.inputs, '--files', file], {
+    const status = main(['screens', step, '--inputs', w.inputs, '--files', file], {
       cwd: w.repo, artifacts: [w.artifacts], env: call.env,
       plugin: path.join(home, 'modules', 'core'), qory: w.qory,
       out: { write: (text) => { out += text; } }, err: { write: () => {} },
@@ -1818,11 +1819,18 @@ const screenLine = (file) => `needs a demo criterion for a screen change: ${file
 
 test('a screen file outside the Files: the paths are restored, and the step ends failed', () => {
   const screen = section(WORKFLOW, 'A screen file with no demo');
-  contains(section(WORKFLOW, 'A step'), 'Run `<skill folder>/checks.cjs screens --inputs ' +
+  contains(section(WORKFLOW, 'A step'), 'Run `<skill folder>/checks.cjs screens <id> --inputs ' +
     '<inputs> --files <folder>/.notes/step-files.txt`. With 1, each line that starts with ' +
     '`needs a demo criterion for a screen change: ` has a screen file that no demo criterion ' +
-    'covers: do "A screen file with no demo" for it.');
-  inOrder(section(WORKFLOW, 'A step'), 'checks.cjs screens --inputs', 'checks.cjs scope <id>');
+    'covers: do "A screen file with no demo" for it. A line that starts with `Check the ' +
+    'review for screen changes: ` is for the review: leave it.');
+  inOrder(section(WORKFLOW, 'A step'), 'checks.cjs screens <id> --inputs',
+    'checks.cjs scope <id>');
+  // The paths of the section come only from the lines of screen files, never from the line
+  // for the review.
+  contains(screen, 'Each case has its paths: those of the lines of `screens` that start with ' +
+    '`needs a demo criterion for a screen change: `, or the path of the writer\'s "Blocked:" ' +
+    'line.');
   contains(screen, 'Run `step end <id> failed --report <file>`');
   contains(screen, 'Ask as "A screen change with no demo" lists, with these paths and each ' +
     'path kept for "The end". Do no later step, and skip "The submission".');
@@ -1904,9 +1912,10 @@ test('a screen file outside the Files: the paths are restored, and the step ends
 
 test('a screen file inside the Files: the step goes on, and the end is the question', () => {
   const screen = section(WORKFLOW, 'A screen file with no demo');
-  contains(screen, '**Inside the Files:** a path below a Files cell that ends in `/`, of any ' +
-    'deliverable of the build plan, as `screens` reads the Files. Keep the path for "The ' +
-    'end", and go on with the step: it can end done, and the later steps run.');
+  contains(screen, '**Inside the Files:** a path below a Files cell that ends in `/`, of the ' +
+    'deliverable of the step, or of any deliverable for a fix: the Files by which `scope ' +
+    '<id>` judges the step, which `screens <id>` reads too. Keep the path for "The end", and ' +
+    'go on with the step: it can end done, and the later steps run.');
   contains(section(WORKFLOW, 'The end'), 'When a step kept a screen file inside the Files, as ' +
     '"A screen file with no demo" lists, do "The submission". When no case of it ends the run, ' +
     'ask as "A screen change with no demo" of `running-a-software-workflow` lists, with each ' +
@@ -1946,9 +1955,9 @@ test('screens lists the paths outside the Files first, and the session restores 
     'of the file, as for a name with a control character, and git restored no path: run the ' +
     'two commands for each path alone, and leave a path whose `git add` exits with 128 as it ' +
     'is, with the other changes of the step.');
-  contains(screen, '`screens` lists the paths outside the Files first, at most 20: write the ' +
-    'list of step 2.4 again, and run `screens` again. While it prints a path outside the ' +
-    'Files that this step 1 has not taken, do this step 1 for those paths.');
+  contains(screen, '`screens <id>` lists the paths outside the Files first, at most 20: write ' +
+    'the list of step 2.4 again, and run `screens <id>` again. While it prints a path ' +
+    'outside the Files that this step 1 has not taken, do this step 1 for those paths.');
   const w = work();
   const views = Array.from({ length: 20 },
     (_, at) => `tests/v${String(at + 1).padStart(2, '0')}.tsx`);
@@ -2082,16 +2091,16 @@ test('a step that undoes a screen change, as a member asked, ends in one round',
   fs.rmSync(path.join(w.repo, 'tests/view.tsx'));
   const { file, paths } = stepPaths(w);
   assert.deepEqual([...paths].sort(), ['tests/old.tsx', 'tests/view.tsx']);
-  const undone = screens(file);
+  const undone = screens(file, 'fix:p1');
   assert.equal(undone.status, 0, undone.lines.join('\n'));
   assert.equal(undone.lines.at(-1), 'Passed: no screen file among 2 changed files.');
   // With no branch_base, each path counts, as before.
   withBase(w, null);
-  assert.equal(screens(file).status, 1);
+  assert.equal(screens(file, 'fix:p1').status, 1);
   withBase(w, cut);
   // A deleted page that the cut has is a change.
   fs.rmSync(path.join(w.repo, 'tests/old.tsx'));
-  assert.equal(screens(stepPaths(w).file).lines[0], screenLine('tests/old.tsx'));
+  assert.equal(screens(stepPaths(w).file, 'fix:p1').lines[0], screenLine('tests/old.tsx'));
   writeFile(w, 'tests/old.tsx', page);
   assert.equal(second('freeze', 'fix:p1', '--inputs', w.inputs).status, 0);
   const fixed = report(w, 'software-developer', writerReport(['tests/old.tsx',

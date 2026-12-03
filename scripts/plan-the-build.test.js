@@ -1959,6 +1959,36 @@ test('screens: a folder cell covers a screen file below it only with a live Demo
   assert.deepEqual(draft.lines, ['Passed: no screen file among 1 changed file.']);
 });
 
+test('screens <step>: a screen file counts by the Files that scope judges the step by', () => {
+  // Catches: a screen file below a folder cell of another deliverable kept as inside the
+  // Files, which scope <step> then finds outside the scope of the step.
+  const plan = screensPlan('`lib/a.ts`').replace(/^(\| d-1 .*)\n/m, '$1\n| d-2 | Add the ' +
+    `list. | ${quoted('ac-1')} | \`app/a/\` | \`tests/part-2.test.ts\` |\n`);
+  assert.match(plan, /\| d-2 /);
+  const call = (step, check = DEMO) => screensSetup({ plan, check, files: ['app/a/page.tsx'] })(
+    ...(step ? [step] : []), '--files', 'files.txt');
+  const other = call('deliverable:d-1');
+  assert.equal(other.status, 1, other.out);
+  assert.deepEqual(other.lines, [needs('app/a/page.tsx'),
+    'Checked 1 screen file against build plan version 1: 1 with no demo criterion.']);
+  const passed = ['Passed: 1 screen file of 1 changed file, each covered by build plan ' +
+    'version 1.'];
+  // The step of d-2, a fix and a review, with no step, have the folder cell of d-2.
+  for (const step of ['deliverable:d-2', 'fix:f1', null]) {
+    const got = call(step);
+    assert.equal(got.status, 0, `${step}: ${got.out}`);
+    assert.deepEqual(got.lines, passed);
+  }
+  // Below the folder cell of the step, with no Demo: criterion, the file is inside the Files
+  // and still listed.
+  assert.equal(call('deliverable:d-2', 'Tests').status, 1);
+  // A deliverable that the build plan lacks exits 3, as for scope.
+  const none = call('deliverable:d-9');
+  assert.equal(none.status, 3, none.out);
+  assert.equal(none.lines[0], 'Give screens a deliverable of the build plan: version 1 has no ' +
+    'd-9.');
+});
+
 test('screens: with no rules that find screens, or only files that no rule matches, exit 0 ' +
   'with a line', () => {
   const plan = screensPlan('`lib/a.ts`');
@@ -2053,12 +2083,13 @@ test('screens: a missing file, no draft and wrong arguments exit 3 or 2 with the
   assert.equal(noDraft.status, 3, noDraft.out);
   assert.equal(noDraft.lines[0],
     'Write build-plan.md at the top of the artifact folder, then run screens --plan again.');
-  for (const argv of [[], ['--plan', '--files', 'files.txt'], ['--files'], ['--other']]) {
+  const lines = ['Give screens [<step>] --inputs <path> --files <file>, or --inputs <path> ' +
+    '--plan.', 'Give --files once, with the file that lists the paths of the change.'];
+  for (const argv of [[], ['--plan', '--files', 'files.txt'], ['--files'], ['--other'],
+    ['deliverable:d-1', '--plan'], ['deliverable:d-1', 'fix:f1', '--files', 'files.txt']]) {
     const wrong = call(...argv);
     assert.equal(wrong.status, 2, argv.join(' '));
-    assert.match(wrong.err, new RegExp('^Give (screens --inputs <path> with --files <file>, the ' +
-      'paths of the change, or with --plan|--files once, with the file that lists the paths ' +
-      'of the change)\\.\n'));
+    assert.ok(lines.includes(wrong.err.split('\n')[0]), wrong.err);
   }
 });
 

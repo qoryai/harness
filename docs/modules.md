@@ -4988,20 +4988,19 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   before. After each start, it writes the paths that the step changed, from
   `git diff --name-only --no-renames <base>` and
   `git ls-files --others --exclude-standard -- ':!/[.]qory' ':!/[.]qory/*'`, to
-  `.notes/step-files.txt`, and runs `screens --inputs <input file> --files` with that file.
-  Each line "needs a demo criterion for a screen change: <path>" is a screen file that no
-  demo criterion covers. A path below a Files cell that ends in `/`, of any deliverable of
-  the build plan, is inside the Files: the step goes on, and
-  after the last step and "The submission" the session asks about it in place of the line
-  "The change is ready for review". A stop for a screen file outside the Files, for a
-  changed build plan whose Files have a screen file with no demo, or for a blocked
-  criterion asks about the kept paths too. A run that ends as "A step that fails", or with
-  a change to the build plan that it pushed or could not make, does not ask about them.
-  `screens` reads the Files
-  of every deliverable, not only those of the step: a screen file that a file cell of any
-  deliverable lists gets no line, and nor does one below a folder cell of any deliverable
-  while a live `Demo:` criterion exists. Any other path is outside the Files: the session
-  runs
+  `.notes/step-files.txt`, and runs `screens <id> --inputs <input file> --files` with that
+  file. Each line "needs a demo criterion for a screen change: <path>" is a screen file that
+  no demo criterion covers; the session takes paths from these lines only, and leaves the
+  line "Check the review for screen changes: ..." to the review. `screens <id>` reads the
+  Files by which `scope <id>` judges the step, with the same code: the Files of the step's
+  deliverable, or of every deliverable for a fix. A path below a Files cell of those Files
+  that ends in `/` is inside the Files: the step goes on, and after the last step and "The
+  submission" the session asks about it in place of the line "The change is ready for
+  review". A stop for a screen file outside the Files, for a changed build plan whose Files
+  have a screen file with no demo, or for a blocked criterion asks about the kept paths
+  too. A run that ends as "A step that fails", or with a change to the build plan that it
+  pushed or could not make, does not ask about them. Any other path of such a line is
+  outside the Files: the session runs
   `git --literal-pathspecs add -- <path>...` and
   `git --literal-pathspecs restore -s <base> -SW -- <path>...`, which brings each path back
   as it was at the base of the step and removes a new one, with no path read as a pattern.
@@ -6936,20 +6935,25 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   a draft over 256 KB, it exits with 1 and the finding "Cut acceptance-criteria.json to at
   most 256 KB." before it reads the draft, with the last line "No part of
   acceptance-criteria.json was checked."
-- `screens --inputs <path> --files <file> | --plan`: lists the screen files that no demo
-  criterion covers. A screen file is a path that the surface rules map to a surface that a
-  module lists under `screens`, as "Surface rules" lists. `--inputs` is the run's
-  `inputs.json`, read as for `scope`.
-  - With `--files`, for a step, the paths are those of the file, read as for `panel`. The
-    build plan is the newest pulled version, read as for `scope`: in a run, a file of
-    `--inputs` with no start artifacts, when the run started with a build plan, exits 3 with
-    "Give --inputs $QORY_HARNESS_HOME/inputs.json to read the build plan the run started
-    with.". The rule of the start artifacts applies only in a run. A screen file is covered
-    when a file cell of the Files of any deliverable is its path, with or without a `Demo:`
-    criterion, or when a folder cell of any deliverable, which ends in `/`, contains it and
-    a live criterion checked by `Demo: <title>` exists. A file cell covers no file beside
-    it: with `app/a/page.tsx` in the Files, a changed `app/a/new.tsx` is not covered. The
-    lines list first the paths that no folder cell contains. When the start artifacts list
+- `screens [<step>] --inputs <path> --files <file> | --inputs <path> --plan`: lists the
+  screen files that no demo criterion covers. A screen file is a path that the surface rules
+  map to a surface that a module lists under `screens`, as "Surface rules" lists. `--inputs`
+  is the run's `inputs.json`, read as for `scope`.
+  - With `--files`, the paths are those of the file, read as for `panel`. The build plan is
+    the newest pulled version, read as for `scope`: in a run, a file of `--inputs` with no
+    start artifacts, when the run started with a build plan, exits 3 with "Give --inputs
+    $QORY_HARNESS_HOME/inputs.json to read the build plan the run started with.". The rule
+    of the start artifacts applies only in a run. `<step>` is a step id, as for `scope`,
+    such as `deliverable:d-2`. The Files are those by which `scope <step>` judges the step,
+    read by the same code: the Files of the step's deliverable, or of every deliverable for
+    a fix. With no step, as in a review, they are the Files of every deliverable. A step
+    whose deliverable the build plan lacks exits 3 with "Give screens a deliverable of the
+    build plan: version 2 has no d-9.". A screen file is covered when a file cell of those
+    Files is its path, with or without a `Demo:` criterion, or when a folder cell of them,
+    which ends in `/`, contains it and a live criterion checked by `Demo: <title>` exists. A
+    file cell covers no file beside it: with `app/a/page.tsx` in the Files, a changed
+    `app/a/new.tsx` is not covered. The lines list first the paths that no folder cell of
+    those Files contains. When the start artifacts list
     no build plan, no screen file is covered, and the last line has "against no build
     plan"; on the fast track it has "against the fast track, which has no build plan".
   - A screen file that the change leaves as it is at `qory.branch_base.commit` of
