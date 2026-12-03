@@ -161,13 +161,13 @@ the path of a locked file.
    the call is red: restore the file. The script hashes the file of each check and the
    support files again just before that check runs, and every locked file after the last
    check: a change makes the call red, and no later check runs.
-2. Each check runs once, in the top folder of the checkout, with no path and no rerun, with
-   the limit of the targeted checks. Its command is the `targeted` command of the build
-   plan, a space, and the path of the check. A check whose command in the lock is other
-   text is red and does not run.
-3. A check is green only when its command exits 0 and writes the Result file of targeted
-   of the build plan anew, with 1 test or more, none skipped or failed. Every other result
-   is red, as for `run targeted`.
+2. Each check runs once, in the top folder of its repository, with no path and no rerun,
+   with the limit of the targeted checks. Its command is the command of the targeted row
+   whose Test files match its path, filled with that path. A check whose command in the
+   lock is other text is red and does not run.
+3. A check is green only when its command exits 0 and writes the Result file of its row
+   anew, in the format that the lock gives it, with 1 test or more, none skipped or failed.
+   Every other result is red, as for `run targeted`.
 4. One record lists every check of the call, with its state, exit and counts.
 5. `run locked --second-run`, which Verify runs after `run locked`, compares every locked
    check with its run in a copy of the checkout. A check folder is the folder of a locked
@@ -526,7 +526,11 @@ depth and no `.qory`. Plant the fault in the code, never in the check. It exits 
 the check turns red with the patch, so the tests catch the fault, with 1 when the check
 stays green, which is the proof of a finding, and with 4 when the probe proves nothing: the
 check is red without the patch, the run with the patch ran past the limit, or HEAD, a ref
-or an index entry of the checkout changed during the runs. A link in the copy whose real
+or an index entry of the checkout changed during the runs. With a `{folder}` row the run
+holds every test of the check's folder, so `probe` judges only the tests of the check's
+file: the check turns red only when one of them fails, whatever the exit status. Such a
+probe also proves nothing when the Result file names no file for its tests, or has no test
+of the check's file. A link in the copy whose real
 path is in the checkout or its `.git` folder, or that leads to no file, stops the probe:
 make such a link relative, or remove it. A link to a file outside the checkout, such as the
 system interpreter of a `.venv`, stays a link. The checkout stays as it is.

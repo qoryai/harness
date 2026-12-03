@@ -14,7 +14,10 @@
 // is, so reviewers can probe at once. probe runs the targeted check only, not a locked
 // check. The command is that of the targeted row of the check's path, filled with the path
 // as run targeted fills it, from the build plan of --artifacts or qory.start_artifacts, as
-// in run; the patch and the records stay in the artifact folder of the session. In a review
+// in run; the patch and the records stay in the artifact folder of the session. A row with
+// {folder} runs every test of the check's folder, so both runs are judged by the testcases of
+// the check's file alone: the fault is caught only when one of them fails, and a result file
+// with no test of that file, or with a test of no file, proves nothing. In a review
 // session probe exits 3 and runs nothing, as run targeted does, and so it does off the base
 // under the rule of lib/branch-commits.cjs.
 'use strict';
@@ -275,11 +278,27 @@ module.exports = (lib) => {
       const deadline = Date.now() + minutes * (io.minuteMs || 60000);
       // The reserve before the cap of the Bash call ends both runs too.
       const cap = runner.capOf(io);
+      // A row with {folder} runs every test of the check's folder, so each run is judged by
+      // the testcases of the check's file alone, and only a failed testcase of that file
+      // catches the fault.
+      const folder = lib.placeholders(row.command).includes('{folder}');
       const once = (name) => runner.targeted({ cwd: dest, command: row.command, resultFile,
         format: row.format || 'none', values: picked.values, minutes, deadline, cap,
-        allowed: (one) => one === check,
+        allowed: (one) => one === check, only: folder ? check : null,
         logOf: (at) => record.log(`${name}-${at}`), env, minuteMs: io.minuteMs,
         proc: io.proc });
+      // noProof writes the record of a probe that proves nothing for reason, the fix and the
+      // cause, and prints it.
+      const noProof = (data, reason) => {
+        record.write({ ...base, ...data, state: 'no proof', reasons: reason });
+        io.print([reason.join('\n')], last);
+        return NO_PROOF;
+      };
+      // noTest returns the reason of a run of the folder with no test of the check, the run
+      // with the patch when patched is set.
+      const noTest = (patched) => [`Make the run of the folder of ${named(check, 35)} run its ` +
+        'tests, then probe again.', `${patched ? 'With the patch, the' : 'The'} result file ` +
+        `has no test of ${shown(check)}, so the probe proves nothing.`];
       const base = { verb: 'probe', check: secrets.shown(check, values),
         patch: secrets.shown(path.basename(file), values), commit: work.commit,
         build_plan: plan.version, limit_minutes: minutes, limit_source: limit.source,
@@ -298,6 +317,8 @@ module.exports = (lib) => {
       const first = once('before');
       base.before = first.state;
       if (changedRepository({})) return NO_PROOF;
+      if (first.unnamed) return noProof({}, first.findings[0]);
+      if (folder && first.counts && first.counts.tests === 0) return noProof({}, noTest(false));
       if (first.state !== 'green') {
         // The record lists each entry of the reasons; the print has each finding as one text.
         record.write({ ...base, state: 'no proof', reasons: first.reasons });
@@ -325,6 +346,17 @@ module.exports = (lib) => {
           'proves nothing.' : 'With the patch, the check ran past the shared limit of ' +
           `${minutes} minutes, so the probe proves nothing.`}`], last);
         return NO_PROOF;
+      }
+      if (after.unnamed) return noProof({ after: after.state }, after.findings[0]);
+      if (folder && after.counts && after.counts.tests === 0) {
+        return noProof({ after: after.state }, noTest(true));
+      }
+      // Under a {folder} row the exit status alone proves nothing: the fault is caught only
+      // when a testcase of the check's file failed.
+      if (folder && after.state === 'red' && !(after.counts && after.counts.failed > 0)) {
+        return noProof({ after: after.state }, [`Plant a fault that a test of ` +
+          `${named(check, 35)} fails on, then probe again.`, `With the patch no test of ` +
+          `${shown(check)} failed, so the probe proves nothing.`]);
       }
       const state = after.state === 'red' ? 'caught' : 'missed';
       record.write({ ...base, after: after.state, state });
