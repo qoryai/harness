@@ -3823,6 +3823,7 @@ test('run locked and probe: the line that qory writes to .git/info/exclude is no
 // The lines that qory writes to .git/info/exclude of a linked checkout, and the harness report
 // that lists them in exclude_lines.
 const LINKED = '/.qory\n/.claude/agents\n';
+const EXCLUDED_LINK = [EXCLUDED, '  "/.claude/agents"'];
 const listed = (dir, value) => write(dir, '.qory/harness-report.json',
   JSON.stringify({ version: 1, exclude_lines: value }));
 
@@ -3839,7 +3840,7 @@ test('scope and freeze: a line in exclude_lines of the report is no finding', ()
   assert.equal(sh(dir, 'show', '--name-only', '--format=', 'HEAD'), 'src/a.js');
 });
 
-test('run locked, diff, probe and revert-attempt: a line in exclude_lines of the report is no finding', () => {
+test('run locked, run lint, diff, probe and revert-attempt: a line in exclude_lines of the report is no finding', () => {
   const dir = lockedCheckout();
   exclude(dir, LINKED);
   listed(dir, ['/.qory', '/.claude/agents']);
@@ -3847,6 +3848,8 @@ test('run locked, diff, probe and revert-attempt: a line in exclude_lines of the
   const locked = call(dir, ['run', 'locked']);
   assert.equal(locked.status, 0, locked.out);
   assert.equal(lastRecord(dir).state, 'green');
+  const lint = call(dir, ['run', 'lint']);
+  assert.equal(lint.status, 0, lint.out);
   const diff = call(dir, ['diff', '--from', sh(dir, 'rev-parse', 'HEAD')]);
   assert.equal(diff.status, 0, diff.out);
   write(dir, '.qory/artifacts/p.patch',
@@ -3860,25 +3863,71 @@ test('run locked, diff, probe and revert-attempt: a line in exclude_lines of the
   assert.equal(reverted.status, 0, reverted.out + reverted.err);
 });
 
-test('diff, run and revert-attempt in a run: a line in exclude_lines of the report is the finding', () => {
-  // In a run, qory writes no link line, so the report in the checkout counts for nothing.
+test('every verb in a run: a line in exclude_lines of the report is the finding', () => {
+  // In a run, an agent can write the report, so the report in the checkout counts for nothing.
   const dir = lockedCheckout();
   exclude(dir, LINKED);
   listed(dir, ['/.qory', '/.claude/agents']);
-  const plugin = pluginIn(harnessHome({}));
-  const finding = [EXCLUDED, '  "/.claude/agents"'];
+  write(dir, '.qory/artifacts/p.patch',
+    PATCH('exports.add = (a, b) => a + b;', 'exports.add = (a, b) => a - b;'));
   const head = sh(dir, 'rev-parse', 'HEAD');
-  for (const argv of [['diff', '--from', head], ['run', 'lint', ...inputsOf(plugin)],
-    ['revert-attempt', '--base', head]]) {
+  const plugin = pluginIn(harnessHome({ start_commits: [{ path: dir, commit: head }],
+    start_artifacts: snapshot(dir) }));
+  const inputs = inputsOf(plugin);
+  for (const argv of [['diff', '--from', head], ['run', 'lint', ...inputs],
+    ['revert-attempt', '--base', head],
+    ['probe', '.qory/artifacts/p.patch', 'targeted', 'tests/a.test.js', ...inputs],
+    ['scope', 'deliverable:d-1', ...inputs], ['freeze', 'deliverable:d-1', ...inputs]]) {
     const got = call(dir, argv, { plugin });
     assert.notEqual(got.status, 0, `${argv.join(' ')}: ${got.out}`);
-    assert.deepEqual(got.lines.slice(0, 2), finding, argv.join(' '));
+    assert.deepEqual(got.lines.slice(0, 2), EXCLUDED_LINK, argv.join(' '));
   }
+  // run locked in Verify, which reads the results of the steps that qory ran.
+  const verify = verifyRun(dir);
+  stepResults(dir, verify.folder);
+  const locked = call(dir, ['run', 'locked'], verify);
+  assert.notEqual(locked.status, 0, locked.out);
+  assert.deepEqual(locked.lines.slice(0, 2), EXCLUDED_LINK, locked.out);
+  assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
   // The same checkout outside a run, from a home with no inputs.json, passes.
   assert.equal(call(dir, ['diff', '--from', head]).status, 0);
-  // A plugin folder in no home counts as a run.
-  const none = call(dir, ['diff', '--from', head], { plugin: NO_HOME });
-  assert.deepEqual(none.lines.slice(0, 2), finding, none.out);
+});
+
+test('diff: a home in which runId reads no run ID counts as a run', () => {
+  const dir = lockedCheckout();
+  exclude(dir, LINKED);
+  listed(dir, ['/.qory', '/.claude/agents']);
+  const head = sh(dir, 'rev-parse', 'HEAD');
+  // A plugin folder in no home, and an inputs.json with no qory.run_id.
+  for (const plugin of [NO_HOME, pluginIn(harnessHome({}, { 'inputs.json': '{"qory": {}}' }))]) {
+    const got = call(dir, ['diff', '--from', head], { plugin });
+    assert.notEqual(got.status, 0, `${plugin}: ${got.out}`);
+    assert.deepEqual(got.lines.slice(0, 2), EXCLUDED_LINK, plugin);
+  }
+});
+
+test('scope and freeze on the fast track: the report counts only outside a run', () => {
+  const { dir, commit } = fastRepo({ track: 'Fast track: a document. Change the hours.\n\n' +
+    `Reason: It keeps what the product does.\n\n## Commands\n\n${proposalText('', COMMAND_ROWS)
+      .split('## Commands\n\n')[1]}` });
+  exclude(dir, LINKED);
+  listed(dir, ['/.qory', '/.claude/agents']);
+  const file = path.join(dir, '.qory/in/inputs.json');
+  const verbs = (inputs) => [['scope', '--plan', '--inputs', inputs],
+    ['freeze', '--plan', '--inputs', inputs]];
+  for (const argv of verbs(file)) {
+    const got = call(dir, argv);
+    assert.equal(got.status, 0, `${argv.join(' ')}: ${got.out}`);
+  }
+  const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  data.qory.run_id = 'run_1';
+  const plugin = pluginIn(harnessHome({}, { 'inputs.json': JSON.stringify(data) }));
+  for (const argv of verbs(inputsOf(plugin)[1])) {
+    const got = call(dir, argv, { plugin });
+    assert.notEqual(got.status, 0, `${argv.join(' ')}: ${got.out}`);
+    assert.deepEqual(got.lines.slice(0, 2), EXCLUDED_LINK, argv.join(' '));
+  }
+  assert.equal(sh(dir, 'rev-parse', 'HEAD'), commit);
 });
 
 test('diff: a line that exclude_lines of the report leaves out is the finding', () => {

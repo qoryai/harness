@@ -356,8 +356,7 @@ A check is green only when its result shows it. These are red:
   its testcase elements, or with a failure or error outside a testcase.
 - A pattern in `.git/info/exclude` other than `/.qory`, `/.qory/…` or, outside a run, a
   line that `exclude_lines` of `.qory/harness-report.json` lists: it hides files from git
-  status.
-  Remove the line that the finding shows.
+  status. Remove the line that the finding shows.
 
 A failed test runs once more alone, by its file, before it counts as failed, when the result
 file has the file of each failed test in its `file` attribute, tests failed in at most 10

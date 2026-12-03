@@ -6402,8 +6402,10 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   line that starts with `/.qory/`, and, outside a run, a line equal to one in `exclude_lines`
   of `.qory/harness-report.json` at the top of the checkout: the list of lines that qory
   writes to `.git/info/exclude`, such as `/.claude/agents` for a link. A call is in a run
-  when the harness home has `inputs.json`, or when the checks start in no harness home; in a
-  run, qory writes no link line, so the report counts for nothing there. A report with no
+  when the harness home has `inputs.json`, or when the checks start in no harness home. In a
+  run, an agent can write the report, so the report counts for nothing there. A walled run
+  and a run from a run code write no link line. A person's unwalled `qory run` in a linked
+  checkout writes link lines, so the verbs stop on them there. A report with no
   `exclude_lines`, or one that cannot be read or whose `exclude_lines` is no list of texts,
   counts as no report. A line that is empty, has only spaces or starts with `#` is no
   pattern, and no white space is trimmed. The finding is "Remove this line from
