@@ -205,7 +205,7 @@ A module may offer commands for the kinds of checks of a build plan, in
 `check-commands.json` at the top of the module. `schemas/check-commands.schema.json` of
 `running-a-software-workflow` defines the form: a list of rows, each with these members.
 
-- `kind`: `targeted`, `lint`, `types`, `build`, `full` or `serve`.
+- `kind`: `targeted`, `lint`, `types`, `build`, `full`, `serve` or `install`.
 - `when`: a list of globs. The row applies when each glob matches a file that
   `git ls-files` lists, matched as `lib/globs.cjs` of `running-a-workflow` matches.
 - `command`: one line with no `|` and no backtick, so that it fits in a table cell. A
@@ -227,6 +227,36 @@ A module may offer commands for the kinds of checks of a build plan, in
   format of the enum. A new format is a new reader in that file, a change to the harness: a
   module adds no reader.
 - `address`: only `serve` has it, and needs it. It is the http or https address of the app.
+
+An `install` row has the command that installs what the checks need, such as the
+dependencies of a package manager. It has no `tests`, `result`, `address` or placeholder.
+No build plan has the kind, so the verb `commands` prints no `install` line. The
+acceptance lock writes the command into the step manifest, and qory runs it in the
+repository's folder before each locked check. The module `pnpm` ships one row:
+
+```json
+[{"kind": "install", "when": ["pnpm-lock.yaml"],
+  "command": "pnpm install --frozen-lockfile --store-dir /tmp/pnpm-store"}]
+```
+
+A step gets no variable of a module, so the row names in its command the store folder
+that `env:` of `modules/pnpm/qory-module.yaml` sets for the set-up and the session.
+
+The lock takes one install command per repository with a locked file. For the run's
+repository, `harness.extensions.software-factory.install_command` in `qory.yaml` counts
+first: one line of 1 to 1000 characters, such as `npm ci`. Else the install row of a module
+counts, the first of the module that applies to the files of the lock's commit. A further
+repository takes only a row, for the files of its base; the setting applies to the run's
+repository only. With no setting and no row, the repository has no install command. Two
+modules with a row that applies stop the lock: in the run's repository with
+`Set harness.extensions.software-factory.install_command in qory.yaml to the install
+command.`, so that the setting joins their commands, such as
+`pnpm install --frozen-lockfile && pip install -r requirements.txt`; in a further
+repository with "Report to a member: two modules offer install commands for
+example/shared-ui.". The install command of a repository counts at the lock's commit: when
+the harness pin of a run moves and the rows change, or the setting in `qory.yaml` changes,
+`lock --verify` in Verify finds a step manifest that differs from the lock, and the checks
+must be locked again.
 
 ```json
 [{"kind": "targeted", "when": ["pnpm-lock.yaml"],
@@ -1893,7 +1923,8 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   `acceptance-lock` also sets `step_manifest`, the steps that qory runs in step containers
   before the session of Verify, in the form of qory's contract
   `contracts/harness/v1/step-manifest.schema.json`, of which
-  `schemas/step-manifest.schema.json` is a copy. Each check is one step, in the order of
+  `schemas/step-manifest.schema.json` is a copy, byte for byte, which `scripts/check.sh`
+  compares. Each check is one step, in the order of
   `checks`, with the id `<criterion>-<n>`, `n` counting the checks of the criterion from 1,
   such as `ac-4-2`, its `repository`, its `command`, `result_file`, the Result file of
   targeted in the build plan, `minutes`, the limit of `targeted_checks` of the run's
@@ -1901,7 +1932,14 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   for the run's repository and the start commit of each further repository, `folders`, the
   folder of each locked file, `.` for the top folder, `keep`, each file of a Files cell of
   the plan in one of those folders that is not locked, and `steps`, every step id, which
-  qory runs a second time in the put-back copy. A plan with no Result file of targeted
+  qory runs a second time in the put-back copy. `install` has the install command of each
+  repository of `put_back.base`, in that order, as "Default check commands" says, each with
+  `repository` for a further repository, `command`, and `minutes`, the limit of
+  `full_suite` of the run's settings; a manifest with no install command has no `install`.
+  `git ls-tree` lists the files of the lock's commit, or of the base of a further
+  repository, for the `when` of the install rows; a list that fails exits 3 with "Report
+  to a member: git ls-tree of the run's repository at a1b2c3d4e5f6 failed." and git's first
+  line. A plan with no Result file of targeted
   exits 3 with "Set the Result file of targeted in the build plan to a path in the
   checkout, then push it.", a check of a further repository outside a run with "Lock the
   checks of example-org/web in a run.", and a manifest that breaks a rule of the contract,
@@ -1912,15 +1950,20 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   SHA-256 differs from `index.json` exits 3 with "Report to a member: the bytes of
   build-plan version 2 differ from index.json.". `lock --verify` computes the manifest
   again from the lock and the plan version that it records, with the minutes and the
-  further bases of the stored manifest, and exits 1 with "Lock the checks again: the step
-  manifest differs from the lock." on a difference, "Lock the checks again: the lock has no
+  further bases of the stored manifest, the minutes of its first install, and the settings
+  of the run's `inputs.json`, or of the harness report outside a run, and exits 1 with "Lock
+  the checks again: the step manifest differs from the lock." on a difference, such as an
+  edited install command, "Lock the checks again: the lock has no
   step manifest." without one, "Lock the checks again: the lock records no build plan."
   without `build_plan`, "Lock the checks again: the step manifest has no put_back.", "Lock
   the checks again: the step manifest has a repository with no locked file.", also for a
   step whose `repository` has no locked file, and "Lock the checks again: the step manifest
   has a path with //.", which `lock` gives too, as the lock lists each path in one spelling,
   and "Restore the history of example-org/web on its HEAD, then verify again." when a
-  further base is no ancestor of the HEAD of that repository. A plan version that
+  further base is no ancestor of the HEAD of that repository, also ahead of the install
+  when `git ls-tree` cannot list the files of that base. The check of a lock that only
+  changes its commands computes `install` too; the push check and `end --offline` list no
+  files of a commit, so there `install` must be the one of the newest lock. A plan version that
   `index.json` lists with another SHA-256 than the lock records gives "Lock the checks
   again: index.json lists another SHA-256 of build-plan version 1.", and a plan file with
   other bytes than the lock records "Report to a member: the bytes of build-plan version 1
@@ -6072,11 +6115,26 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   one whose `pass` is not the folder `first` or `second` that it is in with "Report to a
   member: the result of the locked check of ac-1 is of another run of the step.", and a
   missing Result file with
-  "out/junit.xml is the Result file of the step, so no test counts." as its cause. The call
-  copies the `log` of each step beside its record. Each check of the record has `step`, its
+  "out/junit.xml is the Result file of the step, so no test counts." as its cause. Before
+  each step, qory ran the `install` of the step manifest, and `install` of `result.json`
+  lists each install that ran, in the order of the manifest, each `{repository?, exit,
+  signal, timed_out, ms}`. An install failed when it timed out, ended on a signal or exited
+  other than 0; qory then ran no command, and the failed install is the last of the list.
+  Such a check is red with no result, with "Read the install log of ac-1, fix why the
+  dependencies did not install, then verify again." and the cause, the first of a timeout,
+  a signal and an exit: "pnpm install --frozen-lockfile ran longer than 20 minutes, so the
+  check of ac-1 did not run.", "... was stopped (signal 9), ..." or "... exited with 1, ...",
+  with "Its output is in .reports/runs/<log>." when the step folder has `install.log`, which
+  the call copies beside its record. The hashes of the locked files count there too. A list
+  with an entry of another form or repository than the manifest's, more entries than the
+  manifest, a failed entry before the last, fewer entries with none failed, or no `install`
+  while the manifest has one, is a `result.json` of another form. A step that qory stopped
+  is read by its `stop` line. The call copies the `log` of each step beside its record. Each check of the record has `step`, its
   step id, `result_sha256`, the SHA-256 of the `result.json` that it judged, null with
   none, `no_result: true` for a check with no result, `stopped: true` for a step that qory
-  stopped and `oom_killed: true` for a step that ran out of memory. The record has
+  stopped, `oom_killed: true` for a step that ran out of memory, and `install_failed: true`
+  for a step whose install failed, with `install_log`, the name of the copy of its
+  `install.log`. The record has
   `limit_minutes`, the most minutes of a step in the step manifest, with `limit_source`
   `step_manifest`. The change wrote the checkout: a locked file there that differs from the
   lock makes the call red, and an uncommitted change makes its record unclean, and no file
@@ -6927,7 +6985,11 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     red, with the exit status and the counts. It is not verified when the newest record does
     not count, when the record has no check of it, and when its check did not run because
     the call ran out of time or has no result in the step results (`no_result`), with "The
-    locked check `<path>` did not run, so it shows nothing.". In a run with step results, a
+    locked check `<path>` did not run, so it shows nothing.", and "The dependencies did not
+    install, so the check of ac-4 did not run: read its install log." for a check whose
+    install failed (`install_failed`); the second run gives "The dependencies did not
+    install, so the second run of ac-4 did not run: read its install log.". In a run with
+    step results, a
     record counts only when the `result.json` of each of its checks in `qory.step_results`
     has the SHA-256 `result_sha256` of the check, so a record that the session wrote before
     qory wrote the results, or with other results, counts for nothing: "The record of run

@@ -98,7 +98,10 @@ report and no submission text. Start no agent that is not one of the two walkthr
 5. Run `<skill folder>/checks.cjs run locked --inputs <inputs>` from the working folder,
    once. qory has already run each locked check before the session, on the commit under
    review, and its second run in a copy in which each file beside the checks that the lock
-   does not keep is as on its base commit. qory wrote the results to the folder in
+   does not keep is as on its base commit. Before each check, qory ran the install commands
+   of the step manifest of the lock; a check whose install failed did not run, and it is
+   red with no result, with the cause and the copy of its install log in
+   `<folder>/.reports/runs/`. qory wrote the results to the folder in
    `qory.step_results` of the input file. `run locked` reads the start of the run from the
    `inputs.json` of the harness home, judges each first result, runs no check, and writes
    its record under `<folder>/.reports/runs/`. The change wrote the checkout: a file there
