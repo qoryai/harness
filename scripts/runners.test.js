@@ -540,6 +540,73 @@ test('probe: a check that two targeted rows match exits 3, and no row runs', () 
   assert.deepEqual([calls(dir, 'unit'), calls(dir, 'e2e'), calls(dir, 'all')], [[], [], []]);
 });
 
+// FOLDER_TOOL is a test tool that runs each .js file of the folder of its second argument and
+// writes out/<first argument>.xml, each testcase with the attribute file unless its third
+// argument is nofile, and exits 1 when a test failed.
+const FOLDER_TOOL = `
+const fs = require('fs');
+const path = require('path');
+const [name, folder, mode] = process.argv.slice(2);
+const files = fs.readdirSync(folder).filter((one) => one.endsWith('.js'))
+  .map((one) => path.posix.join(folder, one));
+const cases = files.map((file) => {
+  let failed = false;
+  try { require(path.resolve(file)); } catch { failed = true; }
+  return '<testcase name="' + file + '"' + (mode === 'nofile' ? '' : ' file="' + file + '"') +
+    '>' + (failed ? '<failure message="x"/>' : '') + '</testcase>';
+});
+fs.mkdirSync('out', { recursive: true });
+fs.writeFileSync('out/' + name + '.xml', '<testsuites><testsuite name="t">' + cases.join('') +
+  '</testsuite></testsuites>');
+process.exitCode = cases.some((one) => one.includes('<failure')) ? 1 : 0;
+`;
+
+// ADD_TEST fails when add of src/a.js does not add.
+const ADD_TEST = "if (require('../src/a.js').add(1, 2) !== 3) throw new Error('add');\n";
+
+// folderProbe returns the result of a probe of check with a patch that breaks add of
+// src/a.js, in a checkout whose one
+// targeted row runs FOLDER_TOOL on the folder of the check, with the files of files, and with
+// nofile as the third argument of FOLDER_TOOL when nofile is set.
+function folderProbe(check, files, nofile = false) {
+  const command = `node tool/folder.js dir {folder}${nofile ? ' nofile' : ''}`;
+  const dir = tools([targetedRow('dir', 'checks/**', command)], { 'tool/folder.js': FOLDER_TOOL,
+    '.qory/artifacts/.reports/p.patch': PATCH('exports.add = (a, b) => a + b;',
+      'exports.add = (a, b) => a - b;'), ...files });
+  return { dir, got: call(dir, ['probe', '.qory/artifacts/.reports/p.patch', 'targeted', check]) };
+}
+
+test('probe: under a {folder} row only a failed test of the check\'s file catches the fault', () => {
+  // Catches: a probe of a {folder} row judged by its exit status or by the other tests of the
+  // folder. The other test fails with and without the patch, and the check catches the fault.
+  const caught = folderProbe('checks/a.test.js', { 'checks/a.test.js': ADD_TEST,
+    'checks/other.test.js': "throw new Error('always');\n" });
+  assert.equal(caught.got.status, 0, caught.got.out);
+  assert.deepEqual(['before', 'after', 'state'].map((key) => lastRecord(caught.dir)[key]),
+    ['green', 'red', 'caught']);
+  // The other test of the folder catches the fault, and the check, which tests nothing of
+  // it, stays green: the fault is missed, though the run exits 1.
+  const missed = folderProbe('checks/a.test.js', { 'checks/a.test.js': '\n',
+    'checks/b.test.js': ADD_TEST });
+  assert.equal(missed.got.status, 1, missed.got.out);
+  assert.equal(lastRecord(missed.dir).state, 'missed');
+  // A result file with no file of its tests proves nothing, before any patch.
+  const unnamed = folderProbe('checks/a.test.js', { 'checks/a.test.js': ADD_TEST }, true);
+  assert.equal(unnamed.got.status, 4, unnamed.got.out);
+  assert.deepEqual(unnamed.got.lines.slice(0, 2), ['Make the test tool write the file of each ' +
+    'test into the result file, then probe again.', '  The result file names no file for its ' +
+    'tests, so the probe cannot tell the tests of the check from the other tests of its folder.']);
+  assert.equal(lastRecord(unnamed.dir).state, 'no proof');
+  // A check that the run of its folder does not run proves nothing.
+  const none = folderProbe('checks/c.check.ts', { 'checks/c.check.ts': '\n',
+    'checks/a.test.js': ADD_TEST });
+  assert.equal(none.got.status, 4, none.got.out);
+  assert.deepEqual(none.got.lines.slice(0, 2), ['Make the run of the folder of ' +
+    '"checks/c.check.ts" run its tests, then probe again.', '  The result file has no test of ' +
+    '"checks/c.check.ts", so the probe proves nothing.']);
+  assert.equal(lastRecord(none.dir).state, 'no proof');
+});
+
 test('run targeted: in a run that a person starts, it reads the inputs.json of the home', () => {
   // Catches: a person's run, for which qory writes inputs.json in the harness home with
   // qory.start_artifacts "", no destinations and no records, read as a dispatched run.
@@ -3257,6 +3324,32 @@ test('run locked: a command other than the targeted command and the path is red'
     'version 1 matches tests/ac2.test.js, so the check did not run.']);
 });
 
+test('run locked: each check runs with the command of its row and reads its Result file', () => {
+  // Catches: one targeted row for every check, or one Result file for every check. The plan
+  // has a row per test tool, each with its own Result file.
+  const dir = tools([UNIT, E2E]);
+  lockOf(dir, [{ checks: [
+    { criterion: 'ac-1', path: 'tests/a.test.js', command: 'node tool/args.js unit tests/a.test.js' },
+    { criterion: 'ac-2', path: 'e2e/a.spec.js',
+      command: 'node tool/args.js e2e e2e/a.spec.js --trace' },
+  ] }]);
+  const got = call(dir, ['run', 'locked']);
+  assert.equal(got.status, 0, got.out);
+  assert.match(got.lines.at(-1), /: 2 green, 0 red\.$/);
+  assert.deepEqual([calls(dir, 'unit'), calls(dir, 'e2e')], [[['tests/a.test.js']],
+    [['e2e/a.spec.js', '--trace']]]);
+  assert.deepEqual(lastRecord(dir).checks.map((one) => [one.criterion, one.counts.tests]),
+    [['ac-1', 1], ['ac-2', 1]]);
+  // A check whose Result file the run of its row does not write is red, though the other
+  // row wrote its own.
+  fs.rmSync(path.join(dir, 'out'), { recursive: true });
+  write(dir, 'tool/args.js', ARGS.replace("'out/' + name + '.xml'",
+    "'out/' + (name === 'e2e' ? 'unit' : name) + '.xml'"));
+  const lost = call(dir, ['run', 'locked']);
+  assert.equal(lost.status, 1, lost.out);
+  assert.match(lost.lines.at(-1), /: 1 green, 1 red\.$/);
+});
+
 test('run locked: names a path run targeted does not take, and where commands differ', () => {
   // A new checkout whose plan has a long targeted command, with one lock stored once.
   const long = 'node tool/runner.js --reporter=verbose --config tool/runner.config.js --bail';
@@ -3881,16 +3974,19 @@ test('result readers: run locked judges a check by its format, and an unknown on
     'check of ac-3 wrote invalid JUnit XML.', MISMATCH_WHY]]);
 });
 
-test('result readers: the formats of result.format in check-commands.json have readers', () => {
+test('result readers: the formats of check-commands.json and of a lock have readers', () => {
+  // Catches: a format that a lock takes and no reader reads, or a reader that no lock takes.
   const { FORMATS } = require(path.join(SKILL, 'lib/result-readers.cjs'));
-  const schema = JSON.parse(fs.readFileSync(path.join(SKILL,
-    'schemas/check-commands.schema.json'), 'utf8'));
-  const found = [];
-  JSON.stringify(schema, (key, value) => {
-    if (key === 'format' && value && Array.isArray(value.enum)) found.push(value.enum);
-    return value;
-  });
-  assert.deepEqual(found, [FORMATS]);
+  for (const name of ['check-commands', 'acceptance-lock']) {
+    const schema = JSON.parse(fs.readFileSync(path.join(SKILL, `schemas/${name}.schema.json`),
+      'utf8'));
+    const found = [];
+    JSON.stringify(schema, (key, value) => {
+      if (key === 'format' && value && Array.isArray(value.enum)) found.push(value.enum);
+      return value;
+    });
+    assert.deepEqual(found, [FORMATS], name);
+  }
 });
 
 // ---- the build plan's Files ----------------------------------------------------------------
@@ -6616,6 +6712,17 @@ test('run locked in Verify: a Result file that the commit under review has is re
   assert.equal(further.status, 1, further.out);
   assert.equal(further.lines[0], 'Remove ".qory/repositories/...-org/web/out/r.xml" from ' +
     'the commit: the locked checks write it.');
+  // Catches: the Result file of a step of a further repository read from the top folder. qory
+  // runs such a step in the folder of its repository, so its Result file is relative to it.
+  lock.step_manifest = { steps: [{ id: 'ac-1-1', repository: 'example-org/web',
+    result_file: 'out/r.xml' }] };
+  fs.writeFileSync(file, JSON.stringify(lock));
+  const relative = inVerify(top, {});
+  assert.equal(relative.status, 1, relative.out);
+  assert.equal(relative.lines[0], further.lines[0]);
+  sh(web, 'rm', '-q', '--cached', 'out/r.xml');
+  sh(web, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'unplant');
+  assert.equal(inVerify(top, {}).status, 0);
   // A committed link on a folder of the path of the Result file, to a folder with committed
   // bytes, is red too: git ls-tree of the file descends through no link.
   // linked commits fake/<name> in repo, with the link at on the path to it, a link to the

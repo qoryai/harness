@@ -294,8 +294,11 @@ module.exports = (lib) => {
         io.print([reason.join('\n')], last);
         return NO_PROOF;
       };
-      const noTest = [`Make the run of the folder of ${named(check)} run its tests, then probe ` +
-        'again.', `The result file has no test of ${shown(check)}, so the probe proves nothing.`];
+      // noTest returns the reason of a run of the folder with no test of the check, the run
+      // with the patch when patched is set.
+      const noTest = (patched) => [`Make the run of the folder of ${named(check)} run its ` +
+        'tests, then probe again.', `${patched ? 'With the patch, the' : 'The'} result file ` +
+        `has no test of ${shown(check)}, so the probe proves nothing.`];
       const base = { verb: 'probe', check: secrets.shown(check, values),
         patch: secrets.shown(path.basename(file), values), commit: work.commit,
         build_plan: plan.version, limit_minutes: minutes, limit_source: limit.source,
@@ -315,7 +318,7 @@ module.exports = (lib) => {
       base.before = first.state;
       if (changedRepository({})) return NO_PROOF;
       if (first.unnamed) return noProof({}, first.findings[0]);
-      if (folder && first.counts && first.counts.tests === 0) return noProof({}, noTest);
+      if (folder && first.counts && first.counts.tests === 0) return noProof({}, noTest(false));
       if (first.state !== 'green') {
         // The record lists each entry of the reasons; the print has each finding as one text.
         record.write({ ...base, state: 'no proof', reasons: first.reasons });
@@ -345,6 +348,9 @@ module.exports = (lib) => {
         return NO_PROOF;
       }
       if (after.unnamed) return noProof({ after: after.state }, after.findings[0]);
+      if (folder && after.counts && after.counts.tests === 0) {
+        return noProof({ after: after.state }, noTest(true));
+      }
       // Under a {folder} row the exit status alone proves nothing: the fault is caught only
       // when a testcase of the check's file failed.
       if (folder && after.state === 'red' && !(after.counts && after.counts.failed > 0)) {

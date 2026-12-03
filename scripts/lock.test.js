@@ -426,7 +426,8 @@ test('lock writes the step manifest of checks in two repositories, with the base
   const result = lock(root, work, draft, furtherRun(root, work, { [WEB]: base }));
   exitsWith(result, 0);
   // Each step keeps every locked file read-only, the check of the further repository with
-  // its repository.
+  // its repository. The Result file of each step is relative to the folder of its
+  // repository, where qory runs the step.
   const readOnly = [{ path: CHECK_PATH }, { repository: WEB, path: WEB_CHECK },
     { path: SUPPORT_PATH }];
   assert.deepEqual(readJson(result.file).step_manifest, {
@@ -581,6 +582,103 @@ test('lock gives the step manifest the limit of the targeted checks and the plan
     'to a path in the checkout, then push it.', '  Row 1 of targeted in build-plan version 1 has ' +
     'none, and the step manifest of the lock needs it.']);
 });
+
+// The targeted row of planText, and rowsPlan, the text of build-plan version 1 with rows in
+// its place.
+const ONE_ROW = `| targeted | npm test -- | \`**\` | ${RESULT_FILE} | junit | package.json |\n`;
+const rowsPlan = (...rows) => planText(1).replace(ONE_ROW, rows.map((row) => `${row}\n`)
+  .join(''));
+// UNIT_ROW runs the checks in checks/, and E2E_ROW those in e2e/, each with its Result file.
+const UNIT_ROW = '| targeted | npm test -- | `checks/**` | reports/checks.xml | junit | package.json |';
+const E2E_ROW = '| targeted | npx playwright test {path} | `e2e/**` | reports/e2e.xml | junit | ' +
+  'package.json |';
+const E2E_CHECK = 'e2e/hours.spec.ts';
+
+test('lock fills each check from the targeted row of its path, with the Result file of the row',
+  () => {
+    // Catches: one targeted row for every check, a command that is not the filled command of
+    // the row of its path, a format kept from the draft, and one Result file for every step.
+    assert.notEqual(rowsPlan(UNIT_ROW), planText(1));
+    const root = planAs(artifacts(), rowsPlan(UNIT_ROW, E2E_ROW));
+    const work = working();
+    writeJson(path.join(work, E2E_CHECK), CHECK_TEXT);
+    const draft = clone(DRAFT);
+    draft.checks[0].command = 'written by the session';
+    delete draft.checks[0].format;
+    draft.checks.push({ criterion: 'ac-4', path: E2E_CHECK, command: 'x', failed_with: 1 });
+    const result = lock(root, work, draft);
+    exitsWith(result, 0);
+    const written = readJson(result.file);
+    assert.deepEqual(written.checks.map((one) => [one.command, one.format]), [
+      [`npm test -- ${CHECK_PATH}`, 'junit'], [`npx playwright test ${E2E_CHECK}`, 'junit']]);
+    assert.deepEqual(written.step_manifest.steps.map((one) => [one.id, one.command,
+      one.result_file]), [['ac-4-1', `npm test -- ${CHECK_PATH}`, 'reports/checks.xml'],
+      ['ac-4-2', `npx playwright test ${E2E_CHECK}`, 'reports/e2e.xml']]);
+    // lock --verify passes the lock, and finds the two Result files swapped.
+    const server = () => stored(planAs(artifacts(), rowsPlan(UNIT_ROW, E2E_ROW)), 1, written);
+    exitsWith(verify(server(), work), 0);
+    const swapped = clone(written);
+    const [one, two] = swapped.step_manifest.steps;
+    [one.result_file, two.result_file] = [two.result_file, one.result_file];
+    const differs = verify(stored(planAs(artifacts(), rowsPlan(UNIT_ROW, E2E_ROW)), 1, swapped),
+      work);
+    exitsWith(differs, 1);
+    assert.equal(differs.lines[0], 'Lock the checks again: the step manifest differs from the ' +
+      'lock.');
+    // A path of no row and a path of two rows each stop the lock, and lock writes nothing.
+    const stops = (plan, lines) => {
+      const stopped = lock(planAs(artifacts(), plan), work, draft);
+      exitsWith(stopped, 3);
+      assert.deepEqual(stopped.lines.slice(0, 2), lines);
+      assert.equal(readJson(stopped.file).checks[0].command, 'written by the session');
+    };
+    stops(rowsPlan(UNIT_ROW), ['Add a targeted row whose Test files match the check of ac-4 ' +
+      'to the build plan, then lock again.', `  No targeted row of build-plan version 1 ` +
+      `matches ${E2E_CHECK}.`]);
+    stops(rowsPlan(UNIT_ROW, E2E_ROW.replace('`e2e/**`', '`**`')), ['Change the Test files ' +
+      'of the targeted rows so that one row matches the check of ac-4.', '  Rows 1 and 2 of ' +
+      `build-plan version 1 match ${CHECK_PATH}.`]);
+  });
+
+test('the checks of two criteria in one folder of a {folder} row stop the lock and the push',
+  () => {
+    // Catches: two checks that one run of a folder judges together, so the result of one
+    // decides the other. Each check of another criterion goes in its own file or folder.
+    const FOLDER_ROW = `| targeted | go test ./{folder}/... | \`**\` | ${RESULT_FILE} | junit | ` +
+      'package.json |';
+    const plan = rowsPlan(FOLDER_ROW);
+    const root = planAs(artifacts(), plan);
+    const criteria = path.join(root, 'acceptance-criteria', 'main', 'v1', 'acceptance-criteria.json');
+    const doc = readJson(criteria);
+    TWO(doc);
+    writeJson(criteria, doc);
+    writeJson(path.join(root, 'acceptance-criteria.json'), doc);
+    const work = working();
+    writeJson(path.join(work, 'checks/hours.check.ts'), 'the second check');
+    const draft = clone(DRAFT);
+    draft.checks.push({ criterion: 'ac-2', path: 'checks/hours.check.ts', command: 'x',
+      failed_with: 1 });
+    const clash = new RegExp('^ {2}The checks of ac-4 and ac-2 are both in "checks", and the ' +
+      'command of their targeted row runs every test in it\\.$');
+    const stopped = lock(root, work, draft);
+    exitsWith(stopped, 3);
+    assert.equal(stopped.lines[0], 'Put both checks in one test file, or in separate folders.');
+    assert.match(stopped.lines[1], clash);
+    // The push check finds the same.
+    const pushedLock = clone(twoLock(1));
+    for (const check of pushedLock.checks) check.command = 'go test ./checks/...';
+    const push = pushed(pushedLock, { plan: PLAN.replace('| `npm test --` | `**` |',
+      '| `go test ./{folder}/...` | `**` |') });
+    exitsWith(push, 1, clash);
+    // Checks of two criteria in one test file, and checks in two folders, pass.
+    const shared = clone(draft);
+    shared.checks[1].path = CHECK_PATH;
+    exitsWith(lock(root, work, shared), 0);
+    const moved = clone(draft);
+    moved.checks[1].path = 'more/hours.check.ts';
+    writeJson(path.join(work, 'more/hours.check.ts'), 'the second check');
+    exitsWith(lock(root, work, moved), 0);
+  });
 
 // verifyOf returns a fake qory of a run of Verify of the working folder work, whose pull prints
 // root, with the step results of the stored acceptance-lock version 1 of root in a new folder:
@@ -2423,6 +2521,27 @@ test('the push check fails every lock with no build plan, or with no targeted co
     'can run.']);
 });
 
+test('the push check finds a check of no targeted row, of two rows, or of a row with none', () => {
+  // Catches: a check that the push takes with a command of no row of its path.
+  const ROW = '| targeted | `npm test --` | `**` | `out/junit.xml` | junit | repository: ' +
+    '`package.json` |';
+  assert.ok(PLAN.includes(ROW));
+  const finds = (rows, lines) => {
+    const result = pushed(LOCK, { plan: PLAN.replace(ROW, rows.join('\n')) });
+    exitsWith(result, 1);
+    assert.deepEqual(result.lines.slice(0, 2), lines);
+  };
+  finds([ROW.replace('`**`', '`src/**`')], ['Add a targeted row whose Test files match the ' +
+    'check of ac-4 to the build plan, then lock again.', '  No targeted row of build-plan ' +
+    `version 1 matches ${CHECK_PATH}.`]);
+  finds([ROW, ROW.replace('`npm test --`', '`npx jest`')], ['Change the Test files of the ' +
+    'targeted rows so that one row matches the check of ac-4.', '  Rows 1 and 2 of build-plan ' +
+    `version 1 match ${CHECK_PATH}.`]);
+  finds([ROW.replace('`**`', '`src/**`'), '| targeted | none | `checks/**` | none | none | ' +
+    'repository: `package.json` |'], ['Set a command in targeted row 2 of the build plan, then ' +
+    `push it.`, `  The row of "${CHECK_PATH}" has none, so the check of ac-4 cannot run.`]);
+});
+
 test('with a clone, the push check fails a locked file that differs or is missing there', () => {
   const tree = next('clone');
   writeJson(path.join(tree, CHECK_PATH), CHECK_TEXT);
@@ -2611,6 +2730,8 @@ function planAs(root, text) {
 }
 
 test('lock writes each command from the build plan; a lock new only in commands passes', () => {
+  // Catches: a relock of a kept check whose row stays and whose command changed, stopped, or
+  // stored with the old command, so the diff of the locks would not show the new command.
   const vitest = PLAN.replace('`npm test --`', '`npx vitest run`');
   const root = planAs(stored(artifacts(), 1, LOCK), vitest);
   // The draft is lock version 1, as the session copies it when only the plan changed.
