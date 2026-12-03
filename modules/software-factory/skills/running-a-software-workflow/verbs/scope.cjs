@@ -165,7 +165,7 @@ module.exports = (lib) => {
   // with no build plan on a track other than the fast track: then no path of that commit is
   // outside, and a path that is changed now is judged by scope as ever.
   function inScope(io, verb, given) {
-    const work = git.checkout(Missing, io);
+    const work = git.checkout(Missing, io, lib.runId);
     const start = starts.readStart(io.cwd, given.inputs, io.env);
     const plan = lib.readPlan(starts.planIo(io, given.artifacts, start), { none: true });
     const scope = lib.writeScope(plan, given.step, false, verb);
@@ -306,7 +306,7 @@ module.exports = (lib) => {
   // none of, and each commit is scanned for keys as scope does. The start commit is --base, or
   // the start commit of inputs.json. verb is scope or freeze, for the lines.
   function scopeFast(io, given, track, verb = 'scope') {
-    const work = git.checkout(Missing, io);
+    const work = git.checkout(Missing, io, lib.runId);
     const start = starts.readStart(io.cwd, given.inputs, io.env);
     const base = starts.baseOf(io, verb, work, given.base, start);
     if (!base) {

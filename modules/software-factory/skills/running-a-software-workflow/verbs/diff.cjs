@@ -21,7 +21,7 @@ module.exports = (lib) => {
   }
 
   function run(io, flag, [given]) {
-    const work = git.checkout(Missing, io);
+    const work = git.checkout(Missing, io, lib.runId);
     // An untracked result file of a check is no change. Without a pulled plan, every path is.
     let changed = work.changed;
     try {
