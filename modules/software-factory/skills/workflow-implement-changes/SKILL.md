@@ -208,10 +208,11 @@ stay, and qory pushes them.
       `steps` in `<folder>/.reports/build-ledger.json`, the commit on which the step
       started. `step begin` passes a file that no commit has only under `.qory`, so the
       list has no file from before the step. Run
-      `<skill folder>/checks.cjs screens --inputs <inputs> --files
+      `<skill folder>/checks.cjs screens <id> --inputs <inputs> --files
       <folder>/.notes/step-files.txt`. With 1, each line that starts with `needs a demo
       criterion for a screen change: ` has a screen file that no demo criterion covers: do
-      "A screen file with no demo" for it. With 2 or 3, end as "Failures" of
+      "A screen file with no demo" for it. A line that starts with `Check the review for
+      screen changes: ` is for the review: leave it. With 2 or 3, end as "Failures" of
       `running-a-workflow` lists for the checks script.
    5. When that section does not end the step, run these calls, each in a separate Bash
       call, in this order:
@@ -374,14 +375,16 @@ session starts with the changed plan, also after **Run another round**.
 A screen file is a changed file that people see. When no demo criterion covers it, only a
 member decides between a new criterion checked by `Demo:` and undoing the change, so the
 run asks as "A screen change with no demo" of `running-a-software-workflow` lists. Each
-case has its paths: those of the lines of `screens`, or the path of the writer's
-"Blocked:" line.
+case has its paths: those of the lines of `screens` that start with `needs a demo
+criterion for a screen change: `, or the path of the writer's "Blocked:" line.
 
 - **Inside the Files:** a path below a Files cell that ends in `/`, of the deliverable of
-  the step, or of any deliverable for a fix. Keep the path for "The end", and go on with the
+  the step, or of any deliverable for a fix: the Files by which `scope <id>` judges the
+  step, which `screens <id>` reads too. Keep the path for "The end", and go on with the
   step: it can end done, and the later steps run.
-- **Outside the Files:** any other path of a line of `screens`. The step changed a screen
-  that the build plan does not list for it.
+- **Outside the Files:** any other path of a line of `screens` that starts with `needs a
+  demo criterion for a screen change: `. The step changed a screen that the build plan does
+  not list for it.
   1. Restore each such path as `scope` states it, at the top of the checkout, with
      `<base>` of step 2.4 of "A step":
 
@@ -396,9 +399,9 @@ case has its paths: those of the lines of `screens`, or the path of the writer's
      a path of the line differs from the path of the file, as for a name with a control
      character, and git restored no path: run the two commands for each path alone, and
      leave a path whose `git add` exits with 128 as it is, with the other changes of the
-     step. `screens` lists the paths outside the Files first, at most 20: write the list
-     of step 2.4 again, and run `screens` again. While it prints a path outside the Files
-     that this step 1 has not taken, do this step 1 for those paths.
+     step. `screens <id>` lists the paths outside the Files first, at most 20: write the
+     list of step 2.4 again, and run `screens <id>` again. While it prints a path outside
+     the Files that this step 1 has not taken, do this step 1 for those paths.
   2. Run `step end <id> failed --report <file>`, with the newest report of the agent and
      one `--attempt` per start of an attempt of the step.
   3. Ask as "A screen change with no demo" lists, with these paths and each path kept for

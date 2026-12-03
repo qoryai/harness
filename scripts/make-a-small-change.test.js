@@ -281,7 +281,8 @@ test('a change that shows on a screen never stops the run, and the session takes
     '`git -c core.quotePath=false diff --name-only --no-renames <base>`',
     'Run `<skill folder>/checks.cjs screens --inputs <inputs> --files ' +
     '<folder>/.notes/step-files.txt`.', 'With 0, `screens` found no screen file: the change ' +
-    'has none, no module has rules that find screens, or no rule matches a changed path. Take ' +
+    'has none, no module has rules that find screens, or no rule matches any changed path. ' +
+    'Take ' +
     'no picture,',
     'With 1, each line that starts with `needs a demo criterion for a screen change: ` has a ' +
     'screen file.', 'With `Pages: none` in the report of the developer',

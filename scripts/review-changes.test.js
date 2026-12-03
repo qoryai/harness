@@ -155,7 +155,8 @@ test('the session runs screens and passes its lines to the acceptance reviewer, 
     'the colon is a screen file of the change that no demo criterion covers. The script ' +
     'found that file: write its finding, and do not judge it from the diff.',
     '- A line that starts with `Check the review for screen changes: `',
-    '- With neither line, write no new finding of this step.',
+    '- With no line `Check the review for screen changes: `, judge no file from the diff for ' +
+    'a new finding of this step.',
     '9. A change that meets every criterion and builds every deliverable, with no finding of ' +
     'step 8, gets an empty `findings` list.');
   const sorted = section(checking, 'Blocking in this area');
@@ -178,9 +179,10 @@ test('the session runs screens and passes its lines to the acceptance reviewer, 
     '`qory.review`, with no such line for its `file`:');
   // A judged finding is judged again, also when a later change has a path that a rule
   // matches and screens prints no line; only a finding of the script closes with no line.
-  says(steps, '- With the line `Check the review for screen changes: `, or with a `failing ' +
-    'input` proof, judge its `file` from the diff again, and repeat it or close it as ' +
-    '`fixed`. - Else, with a `failing check` proof, close it as `fixed`.');
+  says(steps, '- When you judge its `file` after the line `Check the review for screen ' +
+    'changes: `, or with a `failing input` proof, judge its `file` from the diff again, and ' +
+    'repeat it or close it as `fixed`. - Else, with a `failing check` proof, close it as ' +
+    '`fixed`.');
   says(steps, 'Judge from the diff only the `file` of an earlier finding of this step whose ' +
     'proof is a `failing input`.');
   says(steps, 'In a session that qory starts for this review alone, you get no lines, so ' +
@@ -910,22 +912,35 @@ test('with no rules that find screens, or a file that no rule matches, the sessi
   const known = screens(screenWork('Tests', ['src/jobs/export.cjs']));
   assert.equal(known.status, 0, known.out + known.err);
   assert.deepEqual(passedLines(known.lines), []);
+  // A file that no rule matches, beside a file that a rule matches: the session passes the
+  // line that lists it, beside the line of a screen file.
+  const mixed = screens(screenWork('Tests', ['docs/guide.md', 'src/pages/list.cjs']));
+  assert.equal(mixed.status, 1, mixed.out + mixed.err);
+  assert.deepEqual(passedLines(mixed.lines), ['needs a demo criterion for a screen change: ' +
+    'src/pages/list.cjs', 'Check the review for screen changes: no screen rule matches 1 of 2 ' +
+    'changed files: docs/guide.md.']);
 
   const reviewers = section(WORKFLOW, 'The reviewers');
   says(reviewers, 'When no module has rules that find screens, or no rule matches any path of ' +
     'the change, it prints one line that starts with `Check the review for screen changes: ` ' +
     'instead: the script checked no file, so the reviewer judges the change from the diff.');
+  says(reviewers, 'When a rule matches some paths of the change and no rule matches others, it ' +
+    'also prints such a line, which lists those others: the reviewer judges them from the diff.');
   assert.doesNotMatch(oneLine(reviewers), /changes nothing in the review/);
   const checking = skill('checking-acceptance');
   const steps = section(checking, 'Review of the acceptance');
-  says(steps, '- A line that starts with `Check the review for screen changes: `: no module has ' +
-    'rules that find screens, or no rule matches any path of the change, so the script checked ' +
-    'no file. Judge each file of the change from the diff: when no live criterion has a ' +
-    '`check` that starts with `Demo: `, find each file whose lines change what a person sees ' +
-    'on a screen of the product, such as a text, a field or a button. Judge by the lines of ' +
-    'the diff, not by the name or the kind of the file.');
-  says(steps, '- With the line `Check the review for screen changes: `, or with a `failing ' +
-    'input` proof, judge its `file` from the diff again');
+  says(steps, '- A line that starts with `Check the review for screen changes: `: the script ' +
+    'did not check some files of the change. Judge those files from the diff: - When the line ' +
+    'lists paths after "changed files: ", no rule matches those paths, though a rule matches ' +
+    'other files of the change: judge each path that it lists. When the line ends with ", and ' +
+    '<n> more.", it lists only the first 20: judge each file of the change that no line of your ' +
+    'prompt has. - Else no module has rules that find screens, or no rule matches any path of ' +
+    'the change, so the script checked no file: judge each file of the change. When no live ' +
+    'criterion has a `check` that starts with `Demo: `, find each file that you judge whose ' +
+    'lines change what a person sees on a screen of the product, such as a text, a field or a ' +
+    'button. Judge by the lines of the diff, not by the name or the kind of the file.');
+  says(steps, '- When you judge its `file` after the line `Check the review for screen ' +
+    'changes: `, or with a `failing input` proof, judge its `file` from the diff again');
   // A judged finding is blocking with a failing input, never judgement alone.
   const [blocking] = oneLine(section(checking, 'Blocking in this area'))
     .split('- `non-blocking`: ');
@@ -934,8 +949,8 @@ test('with no rules that find screens, or a file that no rule matches, the sessi
     'what a person sees, and the version of the acceptance criteria, in which no live ' +
     'criterion has a `check` that starts with `Demo: `.');
   says(section(checking, 'Check list'), 'With the line `Check the review for screen changes: ` ' +
-    'and no live `Demo:` criterion, each file whose lines change what a person sees on a ' +
-    'screen has a `blocking` finding.');
+    'and no live `Demo:` criterion, each file that you judge after that line, whose lines ' +
+    'change what a person sees on a screen, has a `blocking` finding.');
   // A report with a judged finding passes the check of the round.
   const w = work(CLEAN);
   const file = 'src/pages/list.cjs';

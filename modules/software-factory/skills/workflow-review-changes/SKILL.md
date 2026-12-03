@@ -178,7 +178,9 @@ each other member starts only when a path of the change matches its paths.
    change that no demo criterion covers. When no module has rules that find screens, or no
    rule matches any path of the change, it prints one line that starts with `Check the
    review for screen changes: ` instead: the script checked no file, so the reviewer judges
-   the change from the diff. With 0 or 1, keep each line that starts with `needs a
+   the change from the diff. When a rule matches some paths of the change and no rule
+   matches others, it also prints such a line, which lists those others: the reviewer
+   judges them from the diff. With 0 or 1, keep each line that starts with `needs a
    demo criterion for a screen change: ` or `Check the review for screen changes: `, and
    pass those lines, unchanged, to `acceptance-reviewer` after the path of the input file
    when step 3 starts it: they are the one thing that a reviewer gets besides that path.

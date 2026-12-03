@@ -2,8 +2,8 @@
 // path that the surface rules of a module (lib/surfaces.cjs of core) map to a surface that a
 // module lists under screens.
 //
-//   screens --inputs <path> --files <file>   for a step: the paths of --files, read as for
-//                                             panel, are the changed paths
+//   screens [<step>] --inputs <path> --files <file>   for a change: the paths of --files,
+//                                             read as for panel, are the changed paths
 //   screens --inputs <path> --plan           for plan-the-build: the paths are the file cells
 //                                             of Files in the draft build-plan.md
 //
@@ -13,10 +13,12 @@
 // in /, maps to no surface, so the check of a step covers the files below it. --plan takes no
 // --files: its paths come from the draft.
 //
-// For a step, the build plan is the newest pulled version, read from the folder that --inputs
-// gives, as scope reads it (lib/plan.cjs). A screen file is covered when a file cell of the
-// Files of a deliverable is its path, or when a folder cell contains it and a live `Demo: `
-// criterion exists. No folder is inferred from a file cell.
+// With --files, the build plan is the newest pulled version, read from the folder that
+// --inputs gives, as scope reads it (lib/plan.cjs). The Files are those that scope <step>
+// judges the step by, from the same call of writeScope: the step's deliverable, every
+// deliverable for a fix; with no step, as for a review, every deliverable. A screen file is
+// covered when a file cell of those Files is its path, or when a folder cell of them contains
+// it and a live `Demo: ` criterion exists. No folder is inferred from a file cell.
 //
 // With --files, a screen file that the change leaves as it is at the base counts as none: a
 // file with the bytes and the mode that the base has, or a deleted path that the base does
@@ -37,8 +39,11 @@
 // screen, or when no rule matches any path. Exit 1 prints a line "needs a demo criterion for
 // a screen change: <path>" for each screen file that is not covered, at most MOST, then one
 // line with the count of the rest. The path has no control, refused or hidden character, so it
-// can differ from the path of the file. Exit 3 when an input cannot be read, or when the
-// Deliverables table of the draft has no row. screens writes nothing.
+// can differ from the path of the file. When a rule matches some paths and no rule matches
+// others, a line before the last line counts those others and lists at most MOST of them, at
+// exit 0 or 1, so that the acceptance review judges them from the diff. Exit 3 when an input
+// cannot be read, or when the Deliverables table of the draft has no row. screens writes
+// nothing.
 'use strict';
 
 const fs = require('node:fs');
@@ -55,8 +60,7 @@ const COLUMNS = ['Id', 'Change', 'Criteria', 'Files', 'Check'];
 // At most this many screen files with no demo criterion are listed; one line counts the rest.
 const MOST = 20;
 
-const USAGE = 'Give screens --inputs <path> with --files <file>, the paths of the change, or ' +
-  'with --plan.';
+const USAGE = 'Give screens [<step>] --inputs <path> --files <file>, or --inputs <path> --plan.';
 const FILES_USAGE = 'Give --files once, with the file that lists the paths of the change.';
 
 // The fix of a draft whose Deliverables table sectionRows of lib/plan.cjs does not find, or
@@ -67,15 +71,20 @@ const DRAFT_LACK = { fix: `Fix ## Deliverables of ${FILE} as check build-plan li
 // The line of a screen file with no demo criterion. A Blocked: line of an agent repeats it.
 const uncoveredLine = (file) => `needs a demo criterion for a screen change: ${file}`;
 
-// options returns { plan, inputs, files } of the arguments, or { problem }, the line of wrong
-// arguments.
-function options(args) {
-  const got = { plan: false };
+// The start of the lines of files that screens did not check, which the acceptance review judges.
+const REVIEW = 'Check the review for screen changes: ';
+
+// options returns { plan, inputs, files, step } of the arguments, or { problem }, the line of
+// wrong arguments. A step is an id that STEP of lib/plan.cjs matches, as for scope.
+function options(args, STEP) {
+  const got = { plan: false, step: null };
   const lines = { '--inputs': INPUTS_USAGE, '--files': FILES_USAGE };
   for (let at = 0; at < args.length; at += 1) {
     const arg = args[at];
     if (arg === '--plan' && !got.plan) {
       got.plan = true;
+    } else if (got.step === null && STEP.test(arg || '')) {
+      got.step = arg;
     } else if (Object.hasOwn(lines, arg)) {
       const value = args[at + 1];
       at += 1;
@@ -88,16 +97,18 @@ function options(args) {
       return { problem: USAGE };
     }
   }
-  if (got['--inputs'] === undefined || got.plan === (got['--files'] !== undefined)) {
+  if (got['--inputs'] === undefined || got.plan === (got['--files'] !== undefined) ||
+    (got.plan && got.step !== null)) {
     return { problem: USAGE };
   }
-  return { plan: got.plan, inputs: got['--inputs'], files: got['--files'] };
+  return { plan: got.plan, inputs: got['--inputs'], files: got['--files'], step: got.step };
 }
 
 module.exports = (lib) => {
   const {
-    Context, Missing, artifactFolder, brief, changed, covers, filesCell, isObject, liveCriteria,
-    plainText, plural, reach, readFile, readPlan, readRules, sectionRows, writeScope,
+    Context, Missing, STEP, artifactFolder, brief, changed, covers, filesCell, isObject,
+    liveCriteria, plainText, plural, reach, readFile, readPlan, readRules, sectionRows,
+    writeScope,
   } = lib;
   const starts = require('../lib/start.cjs')(lib);
 
@@ -193,13 +204,14 @@ module.exports = (lib) => {
     return same;
   }
 
-  // stepMissing returns { missing, words }: the screen files of a step that the Files of the
-  // build plan do not cover, and the words of that plan. start is what readStart returns.
-  // missing has first each path that no folder cell contains, which the session restores, so
-  // that the lines of at most MOST show it before the paths that it keeps.
-  function stepMissing(io, start, screens) {
+  // stepMissing returns { missing, words }: the screen files that the Files of step do not
+  // cover, and the words of the build plan. The Files come from writeScope, the call of scope
+  // <step>, so both verbs judge a path by the same Files; a null step has every deliverable.
+  // start is what readStart returns. missing has first the paths below no folder cell of those
+  // Files, which the session restores, so that the lines of at most MOST show them first.
+  function stepMissing(io, start, screens, step) {
     const plan = readPlan(starts.planIo(io, undefined, start), { none: true });
-    const cells = writeScope(plan, null, false, 'screens').paths;
+    const cells = writeScope(plan, step, false, 'screens').paths;
     const files = cells.filter((one) => !one.endsWith('/'));
     const folders = cells.filter((one) => one.endsWith('/'));
     const open = screens.filter((file) => !files.includes(file));
@@ -221,7 +233,7 @@ module.exports = (lib) => {
       : changed(path.resolve(io.cwd, given.files));
     const rules = readRules(io.plugin);
     if (!rules.some((one) => one.screens.length)) {
-      io.print([], 'Check the review for screen changes: no module has rules that find screens.');
+      io.print([], `${REVIEW}no module has rules that find screens.`);
       return 0;
     }
     const found = screenFiles(rules, paths);
@@ -229,14 +241,20 @@ module.exports = (lib) => {
     const same = given.plan ? new Set() : unchanged(io, given.inputs, found.screens);
     const screens = found.screens.filter((one) => !same.has(one));
     if (paths.length && unknown.length === paths.length) {
-      io.print([], 'Check the review for screen changes: no screen rule matches ' +
-        `${plural(paths.length, 'changed file')}.`);
+      io.print([], `${REVIEW}no screen rule matches ${plural(paths.length, 'changed file')}.`);
       return 0;
     }
     const { missing, words } = given.plan
       ? { missing: screens.length && !hasDemo(io) ? screens : [], words: `the Files of ${FILE}` }
-      : stepMissing(io, start, screens);
+      : stepMissing(io, start, screens, given.step);
+    // The paths that no rule matches, beside paths that a rule matches: one line lists them,
+    // whole, as the lines of screen files do.
+    const listed = unknown.slice(0, MOST).map(plainText).join(', ') +
+      (unknown.length > MOST ? `, and ${unknown.length - MOST} more` : '');
+    const others = unknown.length ? [`${REVIEW}no screen rule matches ${unknown.length} of ` +
+      `${plural(paths.length, 'changed file')}: ${listed}.`] : [];
     if (!missing.length) {
+      io.out.write(others.map((line) => `${line}\n`).join(''));
       const each = given.plan ? 'with a demo criterion' : `each covered by ${words}`;
       io.print([], screens.length
         ? `Passed: ${plural(screens.length, 'screen file')} of ` +
@@ -250,7 +268,7 @@ module.exports = (lib) => {
     if (missing.length > MOST) {
       lines.push(`${plural(missing.length - MOST, 'more screen file')} with no demo criterion.`);
     }
-    io.out.write(`${lines.join('\n')}\n`);
+    io.out.write(`${[...lines, ...others].join('\n')}\n`);
     io.print([], `Checked ${plural(screens.length, 'screen file')} against ${words}: ` +
       `${missing.length} with no demo criterion.`);
     return 1;
@@ -258,11 +276,11 @@ module.exports = (lib) => {
 
   return {
     screens: {
-      usage: ['screens --inputs <path> --files <file> | --plan'],
-      args: (io, what, rest) => options([what, ...rest].filter((one) => one !== undefined))
-        .problem || null,
+      usage: ['screens [<step>] --inputs <path> --files <file> | --inputs <path> --plan'],
+      args: (io, what, rest) => options([what, ...rest].filter((one) => one !== undefined),
+        STEP).problem || null,
       run: (io, what, rest) => run(io, options([what, ...rest]
-        .filter((one) => one !== undefined))),
+        .filter((one) => one !== undefined), STEP)),
     },
   };
 };

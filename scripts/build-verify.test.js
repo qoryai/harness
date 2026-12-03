@@ -3237,8 +3237,8 @@ test('demo-script: a link counts whatever the question and the option of the ans
   // The answer is to a question about another criterion, and the version only adds one.
   passes(thirdScript(root('A', { type: 'acceptance-criteria', name: 'main', item: 'ac-1' })),
     'demo-script');
-  // The answer picked the option that keeps the screen as it is.
-  passes(thirdScript(root('Keep the screen as it is', { type: 'acceptance-criteria',
+  // The answer picked the option that undoes the screen change.
+  passes(thirdScript(root('Undo the screen change', { type: 'acceptance-criteria',
     name: 'main' })), 'demo-script');
 });
 

@@ -594,16 +594,19 @@ unknown. `checks.cjs surfaces` lists the surfaces that the files of a change rea
 The optional `screens` lists the surfaces that are screens, the parts of the product that
 people see: at least one surface name, each once. A surface is a screen when the file of any
 module lists it under `screens`, whichever module's row set the surface of a file. A file
-with no `screens` adds no screen. `surfaces` prints the same lines with or without
-`screens`. The verb `screens` of `running-a-software-workflow` reads the list, as "The check
-runners" lists.
+with no `screens` adds no screen. No check compares the names under `screens` with the
+surfaces of the rows, so a name that no row sets finds no file. `surfaces` prints the same
+lines with or without `screens`. The verb `screens` of `running-a-software-workflow` reads
+the list, as "The check runners" lists, and "Mark the files that are screens" in
+[extend.md](extend.md) shows how a module adds it.
 
-`surfaces` reads the rules only of the harness home that "The harness home of the checks"
-describes, and none from `QORY_HARNESS_HOME`. With no home, it stops with exit 3.
+`surfaces` and `screens` read the rules only of the harness home that "The harness home of
+the checks" describes, and none from `QORY_HARNESS_HOME`. With no home, they stop with exit
+3.
 
 A file of rules that is no regular file of at most 64 KB, is not valid JSON or breaks the
-schema stops `surfaces` with exit 3 and the fix "Fix the surface rules of a module, then
-compose the harness with qory again."
+schema stops `surfaces` and `screens` with exit 3 and the fix "Fix the surface rules of a
+module, then compose the harness with qory again."
 
 ### The review of a change
 
@@ -626,7 +629,8 @@ both:
   and the two other members from `qory.review_session`, and the prompt passes only the path
   of the input file, so the session cannot point a reviewer at another commit. The one
   exception is `acceptance-reviewer`, which also gets the lines of `checks.cjs screens` on
-  the screen files of the change, or its line "Check the review for screen changes: ...".
+  the screen files of the change, and its line "Check the review for screen changes: ..." on
+  the files that it did not check.
 - **A separate session per reviewer.** qory starts the reviewer as the main agent of a
   session, with the tools Read, Grep, Glob, Skill and Write, no shell and no network. The
   values are in the member `qory.review` of the `inputs.json` that qory writes: `commit`,
@@ -885,7 +889,8 @@ and the verdict stays as it is.
 
 ### The workflow capture-demos
 
-`workflow-capture-demos` films the demo scripts of the approved demo scenarios on the
+`workflow-capture-demos` films the demo scripts of the version of the demo scenarios that a
+person accepted, as "Small workflows" lists for `film todo`, on the
 checkout of the work, with the access `write-no-push` and no `plan`: the stack entry is
 `capture-demos: {tier: light, access: write-no-push}`. qory rejects a stack entry with a
 `plan` and an access other than `write`, so `film`, `preflight` and `demo run` read the build
@@ -902,12 +907,16 @@ never the role `demo-author`, and loads no `scripting-demos`, so a stack without
 `browser-screens` composes it. Its steps, in order:
 
 1. It pulls, runs `work-item show`, and runs `film todo`, which prints the scenarios to film
-   and the artifacts to withdraw. A scenario is to film when the approved demo scenarios have
-   it, it has a demo script that counts, and it has no `demo-evidence` for the commit of the
-   checkout and that version of the script, or its `demo-evidence` for this commit has the
-   class `setup`, so a rerun films only the scenarios that lack a verdict and those that a
-   setup fault stopped. For each artifact of a removed scenario, it runs `qory artifact push <type>
-   --name <id> --withdraw` for `demo-evidence`, `demo-video` and `screenshot`.
+   and the artifacts to withdraw. A scenario is to film when the accepted demo scenarios
+   have it, it has a demo script that counts, and it has no `demo-evidence` for the commit
+   of the checkout and that version of the script, or its `demo-evidence` for this commit
+   has the class `setup`, so a rerun films only the scenarios that lack a verdict and those
+   that a setup fault stopped. For each artifact of a removed scenario, it runs
+   `qory artifact push <type> --name <id> --withdraw` for `demo-evidence`, `demo-video` and
+   `screenshot`. When `film todo` exits 3 with the first line "End the run, and film
+   nothing: no version of the demo scenarios is accepted yet.", the session films and
+   withdraws nothing and ends with the verdict `passed`, as with nothing to film. Any other
+   exit 3 of `film todo` ends the run as a failure.
 2. It runs `preflight`, then, for each scenario: `film <id>`, `film recode <id>` when the
    first call exits 4, `film frames <id>` for a film, and starts `demo-reviewer` on the
    frames. A run that fails in a step after it recorded something exits 5 and keeps the film
@@ -1382,7 +1391,9 @@ point has `answer` and the question's id. So does a writer's report of
 `Blocked: needs <type>`, `Blocked: needs a change to criterion <ac-N>: <the change>`,
 `Blocked: needs a new criterion: <the change>` or
 `Blocked: needs a change to the spec: <the change>`, where `<the change>` is the change to
-the spec in plain words that a member can act on, and the point has it. The run pushes
+the spec in plain words that a member can act on, and the point has it. In Build, so does
+`Blocked: needs a demo criterion for a screen change: <path>`, with the question about a
+screen change that "A screen change with no demo" lists. The run pushes
 those questions before the verdict. Any other finding, except a finding marked `sentence`,
 and a failure that another round can fix, gets `run_again`. A point contains no name of a
 file that the run writes, question id, agent name or label of a finding: the reviewer notes
@@ -3089,10 +3100,9 @@ tool's error. The first line of each reason starts with what to do. The guard de
   as `cp a.ts /tmp/`, runs. The guard lists no tool: `tar`, `bsdtar`, `ditto`, `7z`, `pax`,
   `cpio` and `jar` fall under this rule alike. Two kinds of call may name the folder: the
   checks script alone with `resume`, `matrix`, `files`, `check`, `notes`, `starts`,
-  `panel`, `screens` or `findings round`, or `versions.cjs compare` alone; and the push of
-  an
-  artifact. No other call runs `versions.cjs`: `copy` would write a
-  stored version over the draft. No call writes a file of a stored version, `<artifact
+  `panel`, `built`, `screens` or `findings round`, or `versions.cjs compare` alone; and the
+  push of an artifact. No other call runs `versions.cjs`: `copy` would write a stored
+  version over the draft. No call writes a file of a stored version, `<artifact
   folder>/<type>/<name>/v<N>/<file>`, by a write tool or a shell command, with a first line
   that starts "Leave the version store"; a file at the top of the folder or in `.notes/`,
   such as `questions.json` or `.notes/changed-files.txt`, stays open to a write tool.
@@ -3493,11 +3503,11 @@ The checks:
   what a rule tests. The same skill adds the rule for `acceptance-criteria`, which reads a
   question in two cases: it has an option titled `Change AC-N`, `Make it met another way`
   or `Withdraw AC-N`, the three answers of a criterion that Build cannot meet as approved;
-  or, in a check, the question is new and the newest report of the agent of `planner` or
-  `check-writer` (`build-planner` or `acceptance-check-writer` unless `roles.json` binds
-  another) has the line `Blocked: needs a change to criterion <about.item>`. A report of
-  `software-developer` or `software-debugger` does not count, unless the check finds no
-  harness home: then the report of any agent counts.
+  or, in a check, the question is new and the newest report of the agent of `planner`,
+  `check-writer`, `developer` or `debugger` (`build-planner`, `acceptance-check-writer`,
+  `software-developer` or `software-debugger` unless `roles.json` binds another) has the
+  line `Blocked: needs a change to criterion <about.item>`. A report of another agent does
+  not count, unless the check finds no harness home: then the report of any agent counts.
   A question fails the rule with other than 3 options, with other than one option of each
   of the three titles, with the number of `Change AC-N` or `Withdraw AC-N` not the number of
   `about.item`, with no `proposal` on the change option, with a `context` that has no
@@ -3511,7 +3521,7 @@ The checks:
   fails with other than 2 options, with other than one option of each title, with an Add
   title whose words after the id do not start with `Demo: `, in quotes or not, with an Add
   option whose `proposal` is empty or has no second part after a blank line, with a
-  `proposal` on the Keep option, with a `context` that has no paragraph starting `**Why:**`
+  `proposal` on the Undo option, with a `context` that has no paragraph starting `**Why:**`
   or none starting `**Checked:**`, and with an `about.item`, since the Add option adds a
   criterion. The first part of the `proposal` is the text of the new criterion, and the
   second part has the steps of its demo. The same skill adds the reader of `feedback`, whose
@@ -3610,11 +3620,12 @@ when a person accepted the newest version by a link, which the push check cannot
 check never reads `source.version`. A script with no `source.sha256`, or with another hash,
 such as the one of the newest version, is compared with the newest version. So when a newer
 version that does not count changes a scenario, a script of that scenario with no
-`source.sha256`, written from the approved version, does not pass the push until the newer
-version counts. The hash is a value of `index.json` that an agent can read, so it shows
-which version a script states, not who wrote the script. A pull writes a hidden character in
-a file as `<U+XXXX>`, so the hash of such a scenarios file differs from the one in
-`index.json`, and its scripts are compared with the newest version.
+`source.sha256`, written from the approved version, fails the push, and fails it also after
+the newer version counts: write the script again with `demo write`. The hash is a value of
+`index.json` that an agent can read, so it shows which version a script states, not who
+wrote the script. A pull writes a hidden character in a file as `<U+XXXX>`, so the hash of
+such a scenarios file differs from the one in `index.json`, and its scripts are compared
+with the newest version.
 
 `build-plan`, `verification`, `walkthrough` and `acceptance-lock` read one criteria version,
 the target: the approved version, or the newest version that a person stored after it (a
@@ -3932,10 +3943,11 @@ find:
   script of the scenario. The check reads no byte of the film;
 - `screenshot`: pictures other than `scenario-<N>-step-<S>.png` of one scenario, one per
   step of the newest demo script of the scenario, and any picture of a scenario whose
-  script has the evidence `film`. A version of pictures of pages, the artifact `pages` of
-  the fast track, has only `pages-<N>-<width>.png`, at each width that `film pages` takes,
-  360, 768 and 1280 px, for each page from 1 to the highest, and at most 3 pages, because a
-  version has at most 10 files (`SCREENSHOT_MOST_FILES` of `lib/capture.cjs`); a version
+  script has the evidence `film`. A version of pictures of pages, which the fast track
+  pushes as the artifact `pages` and the check reads under any name, has only
+  `pages-<N>-<width>.png`, at each width that `film pages` takes, 360, 768 and 1280 px,
+  for each page from 1 to the highest, and at most 3 pages, because a version has at most
+  10 files (`SCREENSHOT_MOST_FILES` of `lib/capture.cjs`); a version
   with pictures of pages and of a scenario is a finding;
 - `verification`: a `target_version` that is not a full commit id, 40 or 64 lower-case
   hexadecimal digits, though the format of the contract accepts any version of a target; a
@@ -3971,10 +3983,12 @@ find:
   with a second such point or a `criterion-change` of `demo-scenarios` with no item, which
   adds a scenario, or picked `Undo the screen change` with no `fix`, or with a
   `criterion-change` of `acceptance-criteria` with no item whose `quote` is not in the note
-  beside the option; a question of two points, or one that the newest questions have; in a
-  check with a draft `questions.json`, a point whose question it lacks, and a new question
-  of a point that breaks the rule for the question of a point, whatever its `about`; a
-  `reply` of more than 3 sentences; and, in a push, a new point with no `reply`;
+  beside the option (an `Add AC-N` or `Undo` pick counts only on a question with no
+  `about.item`, and a `Change AC-N`, `Withdraw AC-N` or `Make it met another way` pick only
+  on a question with one); a question of two points, or one that the newest questions
+  have; in a check with a draft `questions.json`, a point whose question it lacks, and a
+  new question of a point that breaks the rule for the question of a point, whatever its
+  `about`; a `reply` of more than 3 sentences; and, in a push, a new point with no `reply`;
 - `walkthrough`: a file that does not start with `# Walkthrough: <title>` and one header
   line `Commit <7 or more hex digits>`, optionally followed by ` · <text>`, with no other
   text before the first `##`. The commit must be the start of the verified commit, the
@@ -4732,10 +4746,15 @@ as a `criterion-change`, whose group's `wording` the writer writes,
 removes the criterion, with the question of a removed criterion when a built part is not
 mentioned. It sorts an answer to the question about a screen change the same way: `Add AC-N`
 as a `criterion-change` of `acceptance-criteria` with no item, which adds the criterion, and
-`Undo the screen change` as a `fix`. After it, `feedback open` prints a line `Question of
-<id>: <question>` with the question whose answer has the text and the time of the note, and
-a line `Note of <id>: <note>` with the note that the member wrote beside the option, which
-the note of the work item lacks. A point may quote the text of its source or that note.
+`Undo the screen change` as a `fix`. For an Add pick, the triager writes no point that adds
+a demo scenario: the new criterion is checked by `Demo:`, so its criteria version adds a
+ripple point with no `item` to the group of `demo-scenarios`, as `feedback open` lists, and
+`scenario-writer` writes the scenario from the criterion. The steps in the second part of
+the option's `proposal` show the member what the demo shows; no step of the run reads them.
+After it, `feedback open` prints a line `Question of <id>: <question>` with the question
+whose answer has the text and the time of the note, and a line `Note of <id>: <note>` with
+the note that the member wrote beside the option, which the note of the work item lacks. A
+point may quote the text of its source or that note.
 
 `workflow-plan-the-build`, process entry `plan-the-build`, writes the build plan of one
 ticket. The session pulls, runs `checks.cjs resume`, and starts the ledger step `plan`. The
@@ -4852,20 +4871,21 @@ the workflow with `tier: thinking`, `access: write` and `plan: build-plan`.
   of `running-a-software-workflow` lists. `build-planner` reports
   `Blocked: needs a demo criterion for a screen change: <path>` for such a file, and that
   line ends the run the same way, through "Stops on the spec". The session starts
-  `questions-writer` for one question, unless an open one has the option
-  `Undo the screen change`: "Add a demo of the changed <screen> to the acceptance
-  criteria?", with the `**Why:**` and `**Checked:**` paragraphs, an `about` of the
-  acceptance criteria with no `item`, and two options. The first,
-  `Add AC-<N>: "Demo: <what the demo shows>"`, is recommended and has a `proposal` with the
-  new criterion and the steps of its demo; `<N>` is one more than the largest id number of
-  the newest criteria, a removed criterion included. The second, `Undo the screen change`,
-  has none, and the explanation "Build undoes the change to <paths> in its next round, and
-  adds no demo." The `**Why:**` paragraph reads "The build plan changes <paths>" at this
-  step, and "Build changed <paths>" in `implement-changes`. The one `answer`
-  point is "The change alters a screen that the acceptance criteria plan no demo for:
-  <paths>.", and the run records `escalate` and ends with "Answer the question on the
-  screen change, so that Build can go on: <paths>." `<paths>` joins the paths, each once,
-  with ", ", and past 3 ends with ", and <m> more".
+  `questions-writer` for one question, unless an open question of the newest `questions`
+  has the option `Undo the screen change`, which then gets the point: "Add a demo of the
+  changed <screen> to the acceptance criteria?", with the `**Why:**` and `**Checked:**`
+  paragraphs, an `about` of the acceptance criteria with no `item`, and two options. The
+  first, `Add AC-<N>: "Demo: <what the demo shows>"`, is recommended and has a `proposal`
+  with the new criterion and the steps of its demo; `<N>` is one more than the largest id
+  number of the newest criteria, a removed criterion included. The second, `Undo the screen
+  change`, has none, and the explanation "Build undoes the change to <paths> in its next
+  round, and adds no demo." The `**Why:**` paragraph reads "The build plan changes
+  <paths>" at this step and after a change to the build plan in `implement-changes`, and
+  "Build changed <paths>" in the other cases of `implement-changes`. The one `answer` point
+  is "The change alters a screen that the acceptance criteria plan no demo for: <paths>.",
+  and the run records `escalate` and ends with "Answer the question on the screen change,
+  so that Build can go on: <paths>." `<paths>` joins the paths, each once, with ", ", and
+  past 3 ends with ", and <m> more".
 
 `workflow-write-acceptance-checks`, process entry `write-acceptance-checks`, writes and
 locks the acceptance checks of one ticket, after its build plan and before any step changes
@@ -4994,15 +5014,15 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   its output.
 - **Demo scripts.** After the last deliverable, so that the screens exist, the session runs
   `checks.cjs demo check --inputs <path>`. With no scenario that is not removed in the
-  approved demo scenarios, or with a demo script that counts and no fault for each of
-  them, it does nothing more. With a scenario and no skill `scripting-demos` in the
-  composed harness, it starts no agent and ends with one `run_again` point: "The demo
-  scenarios need a module that scripts demos, and this workspace has none, so the run wrote
-  no demo script.", with the fix "Add a module that writes demo scripts, such as
-  browser-screens, then run another round." Otherwise it loads
-  `scripting-demos` by name, which scripts each scenario that has no script and corrects
-  each script that `demo check` refuses or whose draft changes a frozen script, as "The
-  module browser-screens" lists.
+  version of the demo scenarios that a person accepted, or with a demo script that counts
+  and no fault for each of them, it does nothing more. With a scenario and no skill
+  `scripting-demos` in the composed harness, it starts no agent and ends with one
+  `run_again` point: "The demo scenarios need a module that scripts demos, and this
+  workspace has none, so the run wrote no demo script.", with the fix "Add a module that
+  writes demo scripts, such as browser-screens, then run another round." Otherwise it
+  loads `scripting-demos` by name, which scripts each scenario that has no script and
+  corrects each script that `demo check` refuses or whose draft changes a frozen script, as
+  "The module browser-screens" lists.
   The name is no `${qory:...}` reference, so a stack without the module still composes
   `implement-changes`.
 - **A step.** The session runs `step begin` with the build plan, the skill, the two agent
@@ -5014,12 +5034,19 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   before. After each start, it writes the paths that the step changed, from
   `git diff --name-only --no-renames <base>` and
   `git ls-files --others --exclude-standard -- ':!/[.]qory' ':!/[.]qory/*'`, to
-  `.notes/step-files.txt`, and runs `screens --inputs <input file> --files` with that file.
-  Each line "needs a demo criterion for a screen change: <path>" is a screen file that no
-  demo criterion covers. A path below a Files cell that ends in `/`, of the step's
-  deliverable or, for a fix, of any deliverable, is inside the Files: the step goes on, and
-  after the last step and "The submission" the session asks about it in place of the line
-  "The change is ready for review". Any other path is outside the Files: the session runs
+  `.notes/step-files.txt`, and runs `screens <id> --inputs <input file> --files` with that
+  file. Each line "needs a demo criterion for a screen change: <path>" is a screen file that
+  no demo criterion covers; the session takes paths from these lines only, and leaves the
+  line "Check the review for screen changes: ..." to the review. `screens <id>` reads the
+  Files by which `scope <id>` judges the step, with the same code: the Files of the step's
+  deliverable, or of every deliverable for a fix. A path below a Files cell of those Files
+  that ends in `/` is inside the Files: the step goes on, and after the last step and "The
+  submission" the session asks about it in place of the line "The change is ready for
+  review". A stop for a screen file outside the Files, for a changed build plan whose Files
+  have a screen file with no demo, or for a blocked criterion asks about the kept paths
+  too. A run that ends as "A step that fails", or with a change to the build plan that it
+  pushed or could not make, does not ask about them. Any other path of such a line is
+  outside the Files: the session runs
   `git --literal-pathspecs add -- <path>...` and
   `git --literal-pathspecs restore -s <base> -SW -- <path>...`, which brings each path back
   as it was at the base of the step and removes a new one, with no path read as a pattern.
@@ -5027,15 +5054,17 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   runs `screens` again until it prints no such path that it has not restored; a path whose
   `git add` exits with 128, as one with a control character, stays as it is. Then the
   session runs `step end failed`, does no later step, skips "The submission", and asks.
-  The question, its point and the last line are those of "A screen change with no demo" of
+  The other changes of the step stay in the checkout, with no commit. The question, its
+  point and the last line are those of "A screen change with no demo" of
   `running-a-software-workflow`, as plan-the-build has them. Then it runs `scope`, `run
   lint`, `run types`, `run build`
   and the targeted checks of the step: `run locked <criterion>` for a Check cell that is a
   locked check, `run targeted <path>` for another check path, and for a fix, `run
   targeted` with each check path that is not locked and `run locked` with no criterion.
   With every check green, it runs `freeze` and `step end done` with one
-  `--attempt <agent>,<role>,thinking` per attempt. A `blocked` report other than
-  a change to the build plan ends the run as "Failures" of `running-a-workflow` lists.
+  `--attempt <agent>,<role>,thinking` per attempt. A `blocked` report other than a change
+  to the build plan, a screen change with no demo or a criterion that the writer cannot
+  meet ends the run as "Failures" of `running-a-workflow` lists.
 - **A step that fails.** After a third red attempt, the session runs `step end failed` with
   the 3 attempts, so the deliverable or the finding stays open in the build ledger and in
   the build report. When the session ran no `step end done`, the run has no commit: the
@@ -5075,8 +5104,8 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   finding of a screen change that the acceptance criteria plan no demo for changes no file
   and reports `Blocked: needs a demo criterion for a screen change: <path>`, with the
   `file` of the finding, which `checks.cjs report` accepts too: only a member adds the
-  criterion or decides that the screen stays as it was. The session ends that line as a
-  screen file outside the Files, with no path to restore. A writer that cannot meet a
+  criterion or decides that the change to the screen is undone. The session ends that line
+  as a screen file outside the Files, with no path to restore. A writer that cannot meet a
   criterion as approved changes no file and reports
   `Blocked: needs a change to criterion <ac-N>: <the change>`: the session runs `step end
   failed`, does no later step, skips "The submission", and ends as "A blocked criterion" of
@@ -5255,15 +5284,25 @@ replacement is a check of the list against the group in `findings round`.
   that line too. The reviewer then judges each file from the diff: with no live `Demo:`
   criterion, a file whose lines change what a person sees on a screen is a `blocking`
   finding with a `failing input` proof, which quotes those lines of the diff and the
-  version of the criteria. Limit: a path that no rule matches, in a change with a path that
-  a rule matches, gets neither a line of `screens` nor a judgement, because `screens`
-  prints no line for it. The reviewer reads the acceptance criteria, the spec and the build
-  plan from the folder of `qory.start_artifacts`, each at the `newest_version` of its
+  version of the criteria. When a rule matches some paths of the change and no rule
+  matches others, `screens` also prints a line "Check the review for screen changes: ..."
+  that lists those others, as the entry of `screens` in "The check runners" shows, and the
+  session passes it too. The reviewer judges each listed path from the diff in the same
+  way; past 20 paths, it judges each file of the change that no line of its prompt has. In
+  a later round, the reviewer repeats an earlier finding of a
+  screen file while `screens` prints its line. With no such line, it judges the file from
+  the diff again when it judges that file after a line "Check the review for screen
+  changes: ..." or the finding has a `failing input` proof, and else closes the finding as
+  `fixed`. In a
+  session that qory starts for `acceptance-reviewer` alone, the reviewer gets no lines, so
+  such a finding stays open. The reviewer reads the acceptance criteria, the spec and the
+  build plan from the folder of `qory.start_artifacts`, each at the `newest_version` of its
   entry `main`, or of its one entry, in `index.json`, with withdrawn entries left out. A bug
   that also breaks a criterion gets two findings: the cause from `code-reviewer`, and the
   criterion from `acceptance-reviewer`. A red suite is a finding that `findings round`
   writes from `suite_result`; qory writes the finding of a red locked check. A `failing
-  check` proof cites the lines of `output_tail` of `suite_result`.
+  check` proof cites the lines of `output_tail` of `suite_result`, except that of a screen
+  file, which cites the line of `screens`.
 - **The group role `reviewers`.** `software-factory` declares `roles: {agents: {reviewers:
   many}}` and lists all six reviewers under `provides.agents.reviewers`. `code-reviewer`,
   `test-reviewer` and `acceptance-reviewer` have no `paths` key, so qory expects their
@@ -5358,15 +5397,19 @@ verdict, because the review session judges the round. In this order:
 5. It removes `.film/pages/`, so that the build report lists only the pictures of this
    session. It writes the paths that the step changed since the `base` of its ledger row,
    from `git diff --name-only --no-renames` and `git ls-files --others --exclude-standard`,
-   and runs `screens --files` on them. The fast track has no build plan, so `screens` exits 1 with a
-   line for each screen file. With exit 0, `screens` found no screen file, or no module has
-   rules that find screens, and the session takes no picture. With a screen file and a line
-   `Pages:` with address paths in the report, the session runs `film pages` for the first 3
-   of them, which reads the `serve` row and the App address of the approved proposal, and
-   pushes the pictures with `<qory> artifact push screenshot --name pages
-   <folder>/.film/pages/pages-*.png`. One `screenshot` version has at most 10 files in Qory
-   Apiary, and each page has 3 pictures, so the developer lists at most 3 pages. After a
-   push that exits with 4, which is not tried again, or a third push that fails, the
+   and runs `screens --files` on them. The fast track has no build plan, so `screens`
+   exits 1 with a line for each screen file that differs from the base, at most 20. With
+   exit 0, the change has no such screen file, no module has rules that find screens, or
+   no rule matches any changed path, and the session takes no picture. Of the modules of
+   this repository, only `nextjs` has rules that find screens, so a repository whose
+   modules include neither `nextjs` nor another module with such rules gets no picture. A
+   changed file that no rule matches, such as a style sheet under the rules of `nextjs`,
+   gets no picture either. With a screen file and a line `Pages:` with address paths in
+   the report, the session runs `film pages` for the first 3 of them, which reads the
+   `serve` row and the App address of the approved proposal, and pushes the pictures with
+   `<qory> artifact push screenshot --name pages <folder>/.film/pages/pages-*.png`. The
+   developer lists at most 3 pages, as the type `screenshot` lists. After a push that
+   exits with 4, which is not tried again, or a third push that fails, the
    session removes `.film/pages/`. A change with no screen file takes no picture. No exit of
    `screens`, `film pages` or the push ends the run or fails the step: a change that shows
    on a screen does not stop the fast track. For each picture that is not taken, the
@@ -5921,8 +5964,10 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     `qory.start_artifacts`, and also writes `.film/pages/pages.json` with the list `paths`,
     which `report-build --fast` reads. There it exits 3 with "Add a serve row with a command
     to ## Commands of the proposal, then get it approved." when the proposal has no `serve`
-    command, and with "Add the line "App address: <url>" to ## Commands of the proposal,
-    then get it approved." when it has no http or https address. On the fast track, after
+    command, with "Set the App address host in ## Commands of the proposal to letters,
+    digits, . and -." when the host of the address has another character, and with "Add
+    the line "App address: <url>" to ## Commands of the proposal, then get it approved."
+    when it has no http or https address. On the fast track, after
     the run, it puts back each path of the top checkout that the app changed, as
     `git status` compares it before and after the run (`lib/restore.cjs`): a changed file
     gets its content and permission bits again, and a new file goes. Only the top checkout
@@ -6054,7 +6099,8 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   commit is <12 digits>, and the commit where the work branch was cut is <12 digits>: the
   checkout can have Build's commits.", where a missing commit is `unknown`. `probe` then
   ends with "Checked nothing: the rule for Build's commits stops probe.". `preflight`, `demo
-  run`, `film` and `film pages` start the `serve` command of the build plan, so they stop in
+  run`, `film` and `film pages` start the `serve` command of the build plan, or of the
+  approved proposal for `film pages` on the fast track, so they stop in
   the same order, with the verb of the call: in a review session with "Run preflight in
   Build: a review session runs no command from the checkout.", for `film` and `film pages`
   with "Run film in capture-demos: a review session runs no command from the checkout.",
@@ -6742,8 +6788,11 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     /orders at 360, 768 and 1280 pixels wide, in screenshot pages under Outputs of Build.",
     where the stage tab of Build lists the version, as "screenshot pages v<N>". With no such
     file, or a page with a picture missing, there is no line for it, and neither is there
-    for a line that the check of the report refuses, such as one with a path of the machine
-    or a link. The report of `--escalate` has the same lines;
+    for a path of more than 201 characters or with a space or another character that a
+    URL path does not have, nor for a line that the check of the report does not pass,
+    such as one with a path of the machine or a link. The lines show the pictures of this
+    session, and no step withdraws `screenshot pages` of an earlier round. The report of
+    `--escalate` has the same lines;
   - `## Not run`: the three fixed lines "Shape: a member picked the Fast track in Explore,
     for a change that is <kind>.", "The build plan and the acceptance checks: the checks of
     the kind replace them." and "Verify's run: a member approves the change from the draft.";
@@ -6905,9 +6954,9 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   note beside the option, up to a blank line, else the `proposal`. For a question about an
   output with no item, such as the question about a screen change, the label is "Add: ",
   as Qory Apiary writes it, or the id of the title of the picked option, as "Add AC-5: ",
-  and the `proposal` is read up to its first blank line; such a group also has `adds`, that id in lower case, such as `ac-5`.
-  While a source has a group of
-  `acceptance-criteria` with no `waiting`, its group of `demo-scenarios` is left out, so
+  and the `proposal` is read up to its first blank line; such a group also has `adds`, that
+  id in lower case, such as `ac-5`. While a source has a group of `acceptance-criteria` with
+  no `waiting`, its group of `demo-scenarios` is left out, so
   that the group after the criteria version has both kinds of points. A criterion change has
   ended when a version of its output that counts, from a run, has the id of its source as
   `decision`. A criteria version from a run, linked to a source, that adds, changes or
@@ -6944,51 +6993,72 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   a draft over 256 KB, it exits with 1 and the finding "Cut acceptance-criteria.json to at
   most 256 KB." before it reads the draft, with the last line "No part of
   acceptance-criteria.json was checked."
-- `screens --inputs <path> --files <file> | --plan`: lists the screen files that no demo
-  criterion covers. A screen file is a path that the surface rules map to a surface that a
-  module lists under `screens`, as "Surface rules" lists. `--inputs` is the run's
-  `inputs.json`, read as for `scope`.
-  - With `--files`, for a step, the paths are those of the file, read as for `panel`. The
-    build plan is the newest pulled version, read as for `scope`: in a run, a file of
-    `--inputs` with no start artifacts, when the run started with a build plan, exits 3 with
-    "Give --inputs $QORY_HARNESS_HOME/inputs.json to read the build plan the run started
-    with.". A screen file is covered
-    when a file cell of the Files of a deliverable is its path, or when a folder cell, which
-    ends in `/`, contains it and a live criterion checked by `Demo: <title>` exists. A file
-    cell covers no file beside it: with `app/a/page.tsx` in the Files, a changed
-    `app/a/new.tsx` is not covered. A screen file that the change leaves as it is at
-    `qory.branch_base.commit` of `inputs.json`, the commit where the work branch was cut,
-    counts as none: a file with the bytes and the mode that it has there, or a deleted path
-    that the commit does not have. So the step that undoes a screen change after a member
-    picked `Undo the screen change` passes, and the round ends. qory reviews the change from
-    the base that Qory Apiary stores for the target, the start of the first run that pushed
-    the branch, which is that commit when no run pushed before the branch was cut. With no
-    `branch_base`, or with a base that the checkout lacks, every screen file counts.
+- `screens [<step>] --inputs <path> --files <file> | --inputs <path> --plan`: lists the
+  screen files that no demo criterion covers. A screen file is a path that the surface rules
+  map to a surface that a module lists under `screens`, as "Surface rules" lists. `--inputs`
+  is the run's `inputs.json`, read as for `scope`.
+  - With `--files`, the paths are those of the file, read as for `panel`. The build plan is
+    the newest pulled version, read as for `scope`: in a run, a file of `--inputs` with no
+    start artifacts, when the run started with a build plan, exits 3 with "Give --inputs
+    $QORY_HARNESS_HOME/inputs.json to read the build plan the run started with.". The rule
+    of the start artifacts applies only in a run. `<step>` is a step id, as for `scope`,
+    such as `deliverable:d-2`. The Files are those by which `scope <step>` judges the step,
+    read by the same code: the Files of the step's deliverable, or of every deliverable for
+    a fix. With no step, as in a review, they are the Files of every deliverable. A step
+    whose deliverable the build plan lacks exits 3 with "Give screens a deliverable of the
+    build plan: version 2 has no d-9.". A screen file is covered when a file cell of those
+    Files is its path, with or without a `Demo:` criterion, or when a folder cell of them,
+    which ends in `/`, contains it and a live criterion checked by `Demo: <title>` exists. A
+    file cell covers no file beside it: with `app/a/page.tsx` in the Files, a changed
+    `app/a/new.tsx` is not covered. The lines list first the paths that no folder cell of
+    those Files contains. When the start artifacts list
+    no build plan, no screen file is covered, and the last line has "against no build
+    plan"; on the fast track it has "against the fast track, which has no build plan".
+  - A screen file that the change leaves as it is at `qory.branch_base.commit` of
+    `inputs.json`, the commit where the work branch was cut, counts as none: a regular file
+    with the bytes and the executable bit that it has there, or a deleted path that the
+    commit does not have. So the step that undoes a screen change after a member picked
+    `Undo the screen change` passes, and the round ends. qory reviews the change from the
+    base that Qory Apiary stores for the target, the start of the first run that pushed the
+    branch, which is that commit when no run pushed before the branch was cut. Every
+    screen file counts with no `branch_base`, with a `commit` that is no full commit id,
+    with a base that the checkout lacks, outside a git checkout, or when a git call fails.
   - With `--plan`, for plan-the-build, the paths are the file cells of the Files of the
-    draft `build-plan.md` at the top of the artifact folder, never of a pulled version. Each
-    screen file needs a live `Demo:` criterion. A folder cell maps to no surface, so the
-    check of a step covers the files below it. `--plan` takes no `--files`.
+    draft `build-plan.md` at the top of the artifact folder, never of a pulled version, each
+    once. Folder cells are left out, so the check of a step covers the files below them.
+    Each screen file needs a live `Demo:` criterion, and the check of the base does not
+    apply. With no draft, it exits 3 with "Write build-plan.md at the top of the artifact
+    folder, then run screens --plan again.". `--plan` takes no `--files`.
 
   The criteria are the version that the check of `build-plan` reads, in the artifact folder
-  of the session, and a finding on them has the words of that check. When every screen file
-  is covered, it exits 0 with a line such as "Passed: 1 screen file of 3 changed files, each
-  covered by build plan version 2." Else it exits 1 and prints "needs a demo criterion for a
-  screen change: <path>" for each screen file that is not covered, with the whole path less
-  any control, refused or hidden character, at most 20 such lines, then "<n> more screen
-  files with no demo criterion." for the rest, then "Checked <n> screen files against build
-  plan version 2: <n> with no demo criterion." With no file of surface rules, or no module
-  that lists `screens`, it exits 0 with "Check the review for screen changes: no module has
-  rules that find screens." When no rule matches any path, it exits 0 with "Check the review
-  for screen changes: no screen rule matches 4 changed files." A path that no rule matches
-  never makes it exit 1. It exits 3 when `--inputs`, `--files`, the draft, the build plan or
-  the criteria cannot be read, when a Files cell is not a list of paths, when the table of
-  `## Deliverables` of the draft has no row, and when the session has no harness home, and
-  2 on wrong arguments. It writes no file. The session of
-  `review-changes` runs it with `--files`, and the acceptance review reports each of its
-  lines on a screen file as a `blocking` finding. After a line "Check the review for screen
-  changes: ...", the acceptance review judges the change from the diff.
-  `software-developer` and `software-debugger` report that line, "needs a demo criterion
-  for a screen change: <path>", as their `Blocked:` line for such a finding.
+  of the session, and a finding on them has the words of that check. The verb reads them
+  only when it needs them: with `--plan` when there is a screen file, and for a step when a
+  screen file lies below a folder cell. When every screen file is covered, it exits 0 with
+  "Passed: 1 screen file of 3 changed files, each covered by build plan version 2." for a
+  step, or "Passed: 1 screen file of 3 changed files, with a demo criterion." with
+  `--plan`. With no screen file, it exits 0 with "Passed: no screen file among 3 changed
+  files.", also for an empty list of paths. Else it exits 1 and prints "needs a demo
+  criterion for a screen change: <path>" for each screen file that is not covered, with the
+  whole path less any control, refused or hidden character, at most 20 such lines, then
+  "<n> more screen files with no demo criterion." for the rest, then "Checked <n> screen
+  files against build plan version 2: <n> with no demo criterion.", or "against the Files
+  of build-plan.md" with `--plan`. With no file of surface rules, or no module that lists
+  `screens`, it exits 0 with "Check the review for screen changes: no module has rules that
+  find screens." When at least one path is given and no rule matches any of them, it exits 0
+  with "Check the review for screen changes: no screen rule matches 4 changed files." When
+  a rule matches some paths and no rule matches others, at exit 0 or 1, the line before the
+  last line is "Check the review for screen changes: no screen rule matches 2 of 5 changed
+  files: <path>, <path>.", which lists at most 20 of those paths, each as the lines of
+  screen files show it, and ends with ", and <n> more." past 20. A path that no rule
+  matches never makes it exit 1. It exits 3 when `--inputs`, `--files`,
+  the draft, the build plan or the criteria that it needs cannot be read, when a file of
+  surface rules breaks its form, when a Files cell is not a list of paths, when the table
+  of `## Deliverables` of the draft has no row, and when the session has no harness home.
+  With no harness home, it prints the line of `surfaces`, "Run surfaces in a session that
+  qory launched: this checks.cjs is in no harness home.", because both verbs read the
+  surface rules with the same code. It exits 2 on wrong arguments. It writes no file.
+  `review-changes`, `implement-changes`, `plan-the-build` and `make-a-small-change` run it,
+  as their workflows list.
 - `matrix --version <N>`: writes the draft `verification.json` of Verify, and
   `.reports/matrix-record.json`, to the artifact folder, so that no agent types a state. It
   exits 3 with no `qory.run_id` in `inputs.json` of the harness home, because nothing can be
