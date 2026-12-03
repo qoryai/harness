@@ -124,11 +124,12 @@ run whose input file has no `target`.
    The reviewer reads files only, so it judges the changes by these lists. The first command
    lists each new file, not only its folder. Then run `<skill folder>/checks.cjs step end
    checks done` for the path of the report file, as "The build ledger" lists, also when no
-   file changed. The SHA-256 in the path covers the draft, but for `commit`, each `sha256`
-   and each `command`, which `lock` writes, and the files that it lists, so any other edit
-   of them needs a new review. When it prints a line on the draft or on a listed file, such
-   as "Write acceptance-lock.json as valid JSON." or `Write "tests/orders.check.cjs", then
-   end the step again.`, do with it as step 8 lists for a line of `lock`.
+   file changed. The SHA-256 in the path covers the draft, but for `commit`, each `sha256`,
+   each `command` and each `format`, which `lock` writes, and the files that it lists, so
+   any other edit of them needs a new review. When it prints a line on the draft or on a
+   listed file, such as "Write acceptance-lock.json as valid JSON." or `Write
+   "tests/orders.check.cjs", then end the step again.`, do with it as step 8 lists for a line
+   of `lock`.
    Start ${qory:agents/check-reviewer} with the input file's path, the artifact folder, the
    line "Working folder: read", the run's number, the notes, the path of the report file,
    the writer's newest report, unchanged, and the two outputs under "Changed paths:",
@@ -248,9 +249,9 @@ higher workflow, return that line as the report.
 ## Commands to lock again
 
 When `changes` prints "No criterion changed since acceptance-lock version <N>." and a line
-"Commands to lock again:", the build plan has a targeted command that the commands of lock
-version `<N>` do not have. Start no agent, write no check and run no `step begin`. Write
-`<folder>/acceptance-lock.json` as a copy of
+"Commands to lock again:", the command or the format of the targeted row of a check's path
+in the build plan differs from those of the check in lock version `<N>`. Start no agent,
+write no check and run no `step begin`. Write `<folder>/acceptance-lock.json` as a copy of
 `<folder>/acceptance-lock/main/v<N>/acceptance-lock.json`, with Read and Write, with
 `criteria.version` set to `target` of `.qory/build/changes.json` in the working folder,
 the criteria version that `changes` read as the target, and nothing else changed. Run

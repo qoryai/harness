@@ -238,7 +238,7 @@ reads, prints the ids, and writes `.qory/build/changes.json` in the working fold
 guard denies an agent's writes below `.qory/build/`. A file written past it can change what is
 planned, but not a check's result: `keptFiles` and `lock --verify` refuse a wrong result. The
 last line of its output is one of these three. Of the build plan it reads only that a
-version exists and the targeted command of the newest version:
+version exists and the targeted rows of the newest version: Test files, command and format:
 
 - "Full run: <reason>." There is no lock that counts, no build plan or no approved criteria.
   Do the workflow whole, as you would without this section.

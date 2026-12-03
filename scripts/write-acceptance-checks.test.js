@@ -1736,8 +1736,8 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
   says(reviewer, 'Write it as the section "The report file" of `reviewing-drafts` lists');
   says(order, '`<skill folder>/checks.cjs step end checks done` for the path of the report file');
   says(order, 'lists, also when no file changed. The SHA-256 in the path covers the draft, but ' +
-    'for `commit`, each `sha256` and each `command`, which `lock` writes, and the files that ' +
-    'it lists, so any other edit of them needs a new review.');
+    'for `commit`, each `sha256`, each `command` and each `format`, which `lock` writes, and ' +
+    'the files that it lists, so any other edit of them needs a new review.');
   says(order, 'a line on the draft or on a listed file, such as "Write acceptance-lock.json as ' +
     'valid JSON." or `Write "tests/orders.check.cjs", then end the step again.`');
   says(order, 'After each review, run the same call again for the report that the reviewer ' +
