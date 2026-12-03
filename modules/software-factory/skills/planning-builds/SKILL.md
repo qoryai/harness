@@ -123,7 +123,7 @@ harness offer for this repository, one line per kind of check, and one per modul
 or "No module offers check commands.". A command of the repository wins for its kind when it
 meets the rules of that kind in "The commands". Else copy the module line into the row: its
 command, its test files, its result file, its format, and `module: <name>` as Source. Copy
-each `targeted` line into a row of its own, one row per test tool, with its `{path}` or
+each `targeted` line into a separate row, one row per test tool, with its `{path}` or
 `{folder}` as it is; no file matches the globs of two targeted rows. A line
 `App address: <url>` after the `serve` line is the address for "The app address". With no
 module line for a kind, "The commands" and "No full test suite" apply as they are.

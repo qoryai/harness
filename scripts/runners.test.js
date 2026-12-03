@@ -857,8 +857,8 @@ test('the skill of the plans writes one targeted row per test tool, with {path} 
     'software-factory/skills/planning-builds/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
   for (const sentence of ['one `targeted` row per test tool', 'one row per test tool. Write ' +
     '`{path}` where the paths of the test files go, or `{folder}` where their folder goes',
-  'no file matches the globs of two targeted rows', 'Copy each `targeted` line into a row of ' +
-    'its own']) {
+  'no file matches the globs of two targeted rows', 'Copy each `targeted` line into a ' +
+    'separate row']) {
     assert.ok(skill.includes(sentence), sentence);
   }
   for (const old of ['write no second `targeted` row', 'read one `targeted` row',
