@@ -1956,10 +1956,10 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   SHA-256 differs from `index.json` exits 3 with "Report to a member: the bytes of
   build-plan version 2 differ from index.json.". `lock --verify` computes the manifest
   again from the lock and the plan version that it records, with the minutes and the
-  further bases of the stored manifest, the minutes of its first install, and the settings
-  of the run's `inputs.json`, or of the harness report outside a run, and exits 1 with "Lock
-  the checks again: the step manifest differs from the lock." on a difference, such as an
-  edited install command, "Lock the checks again: the lock has no
+  further bases of the stored manifest, and the install of the settings of the run's
+  `inputs.json`, or of the harness report outside a run, with their `full_suite` limit, and
+  exits 1 with "Lock the checks again: the step manifest differs from the lock." on a
+  difference, such as an edited install command or other install minutes, "Lock the checks again: the lock has no
   step manifest." without one, "Lock the checks again: the lock records no build plan."
   without `build_plan`, "Lock the checks again: the step manifest has no put_back.", "Lock
   the checks again: the step manifest has a repository with no locked file.", also for a

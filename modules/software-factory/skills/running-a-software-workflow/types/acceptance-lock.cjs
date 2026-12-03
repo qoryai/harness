@@ -1362,8 +1362,8 @@ module.exports = (lib) => {
   // from the manifest as written, when they pass the rules that need no plan: every step has
   // one Result file, and each kept file lies in a folder of put_back.folders and is no locked
   // file. qory runs the lock that source.json of the step results names. install is the one of
-  // installsOf, with the minutes of the install that the manifest has and the settings of the
-  // inputs.json of the run, or of the harness report outside one. A further base whose files
+  // installsOf, with the settings of the inputs.json of the run, or of the harness report
+  // outside one, and their full-suite limit as its minutes (settingsOf). A further base whose files
   // git cannot list gets the finding on the history of its repository, ahead of any finding on
   // install.
   function verifyManifest(data, io) {
@@ -1423,8 +1423,9 @@ module.exports = (lib) => {
       return findings;
     };
     try {
+      const { settings, minutes: full } = settingsOf(io, top);
       const install = installsOf(wanted.put_back.base, { plugin: io.plugin, top, homes,
-        minutes: installMinutes(stored, minutes), settings: settingsOf(io, top), env: io.env });
+        minutes: full, settings, env: io.env });
       if (install.length) wanted.install = install;
     } catch (error) {
       if (!(error instanceof Missing)) throw error;
@@ -1463,15 +1464,19 @@ module.exports = (lib) => {
     return descends();
   }
 
-  // settingsOf returns the object software-factory of the settings that lock --verify reads:
-  // of the inputs.json of the run (homeStart of lib/start.cjs), or of the harness report of
-  // top outside a run. Settings that cannot be read exit 3 with the fix.
+  // settingsOf returns { settings, minutes } of the install that lock --verify computes:
+  // settings, the object software-factory of the inputs.json of the run (homeStart of
+  // lib/start.cjs), or of the harness report of top outside a run, and minutes, the full-suite
+  // limit of those settings, as lock writes them. Settings that cannot be read, or limits of
+  // another form, exit 3 with the fix.
   function settingsOf(io, top) {
     const inputs = starts.runId(io, 'lock --verify')
       ? starts.homeStart(io, undefined, undefined, 'lock --verify').inputs : undefined;
+    const limit = limits({ inputs, top, env: io.env });
+    if (limit.problem) throw new Missing(limit.problem, limit.more, limit.listed);
     const got = repositorySettings.read({ inputs, top, env: io.env });
     if (got.problem) throw new Missing(got.problem, got.more);
-    return got.settings;
+    return { settings: got.settings, minutes: limit.minutes.full_suite };
   }
 
   // verifyPlan returns the findings of lock --verify on build_plan and step_manifest of data,

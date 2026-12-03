@@ -4515,7 +4515,7 @@ test('lock gives a further repository the row of its base, and never the setting
   assert.deepEqual(unset.lines.slice(0, 2), ['Lock the checks again: the step manifest ' +
     'differs from the lock.', '  /install/0/repository is null, and the lock and build-plan ' +
     'version 1 give "example-org/web".']);
-  // Each install has the minutes of the first.
+  // Each install has the full-suite limit of the run's settings.
   const minutes = clone(written);
   minutes.step_manifest.install[1].minutes = 30;
   const timed = next('server');
@@ -4609,13 +4609,19 @@ test('lock --verify finds an edited install command or minutes, and a removed or
     };
     assert.match(differs((one) => { one.install[0].command = 'pnpm install'; }),
       /^ {2}\/install\/0\/command is "pnpm install", and the lock /);
-    // Minutes from 1 to 60 come from the settings of the run that made the lock, as those of
-    // the steps do; more minutes than a step may have differ from the lock.
-    const shorter = clone(good);
-    shorter.step_manifest.install[0].minutes = 59;
-    exitsWith(verify(stored(artifacts(), 1, shorter), work, [], fakeQory(), true), 0);
+    // The minutes are the full-suite limit of the settings that give the command, not those
+    // that the lock stores.
+    // Catches: stored minutes taken as they are, which a lock can raise or lower.
+    assert.match(differs((one) => { one.install[0].minutes = 59; }),
+      /^ {2}\/install\/0\/minutes is 59, and the lock .* give 60\.$/);
     assert.match(differs((one) => { one.install[0].minutes = 61; }),
       /^ {2}\/install\/0\/minutes is 61, and the lock .* give 60\.$/);
+    settingsIn(work, { command_limits_minutes: { full_suite: 30 } });
+    const thirty = clone(good);
+    thirty.step_manifest.install[0].minutes = 30;
+    exitsWith(verify(stored(artifacts(), 1, thirty), work, [], fakeQory(), true), 0);
+    assert.match(differs(() => {}), /^ {2}\/install\/0\/minutes is 60, and the lock .* give 30\.$/);
+    fs.rmSync(path.join(work, '.qory', 'harness-report.json'));
     assert.match(differs((one) => { delete one.install; }), /^ {2}\/install is null, /);
     assert.match(differs((one) => { one.install.push({ ...PNPM_ENTRY }); }),
       /^ {2}\/install\/1 is /);
