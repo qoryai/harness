@@ -25,6 +25,8 @@ The role note is for the developer, the debugger, the planner and the reviewers,
 `package.json`, `pnpm-lock.yaml` and `pnpm-workspace.yaml`. The developer and the debugger
 run `add` and `update` through the checks script, with at most 5 packages per command. A
 run with this module can reach `registry.npmjs.org`, where these commands download packages.
+For the store folder, the option before `exec` and the arguments of `add` and `update`,
+read [pnpm commands](docs/commands.md).
 
 [`pnpm-packages`]: skills/pnpm-packages/SKILL.md
 [`check-commands.json`]: check-commands.json

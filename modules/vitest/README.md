@@ -20,7 +20,8 @@ Use it when your tests run with Vitest. No stack has this module: list it under
 The role note is for the developer, the debugger, the acceptance check writer and the
 reviewers, on `*.test.ts`, `*.test.tsx` and `vitest.config.*`. Each command has a row for
 pnpm, npm and yarn, by the lockfile that your checkout tracks, and writes its result as
-JUnit XML.
+JUnit XML. For the result file and the test files of the rows, read
+[Vitest check commands](docs/check-commands.md).
 
 [`vitest-tests`]: skills/vitest-tests/SKILL.md
 [`check-commands.json`]: check-commands.json

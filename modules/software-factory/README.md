@@ -47,6 +47,22 @@ has no workflow: a member reviews each draft at your destination and merges it.
 | [`credential-variables.json`][] | Keys, such as `ANTHROPIC_*`, kept out of the app. |
 | [`settings.json`][] | Claude Code permissions; no `.env` reads, no background tasks. |
 
+## Details for maintainers
+
+| File | What it covers |
+|---|---|
+| [`process.md`][] | How Qory Apiary runs the stages, gates and fast track. |
+| [`check-runners.md`][] | Facts about the verbs of the checks script. |
+| [`run-locked.md`][] | What the locked checks do not catch. |
+| [`tool-guard.md`][] | Limits of the tool guard in a reviewer session. |
+| [`settings.md`][] | Why the Claude Code settings allow and deny what they do. |
+| [`read-access.md`][] | What a run may read on Claude Code and Codex. |
+| [`artifact-checks.md`][] | The push check of a demo script. |
+| [`decision-record.md`][] | Why the decision record has no spec version. |
+| [`plan-the-build.md`][] | The answer to the limit of 7 deliverables. |
+| [`implement-changes.md`][] | Why `scripting-demos` is loaded by name. |
+| [`reviewers.md`][] | Why three reviewers have no `paths` key. |
+
 [`explore-a-ticket`]: skills/workflow-explore-a-ticket/SKILL.md
 [`shape-a-ticket`]: skills/workflow-shape-a-ticket/SKILL.md
 [`write-specs`]: skills/workflow-write-specs/SKILL.md
@@ -69,3 +85,14 @@ has no workflow: a member reviews each draft at your destination and merges it.
 [checks]: skills/running-a-software-workflow/workflow-checks.cjs
 [`credential-variables.json`]: credential-variables.json
 [`settings.json`]: settings/claude/settings.json
+[`process.md`]: docs/process.md
+[`check-runners.md`]: docs/check-runners.md
+[`run-locked.md`]: docs/run-locked.md
+[`tool-guard.md`]: docs/tool-guard.md
+[`settings.md`]: docs/settings.md
+[`read-access.md`]: docs/read-access.md
+[`artifact-checks.md`]: docs/artifact-checks.md
+[`decision-record.md`]: docs/decision-record.md
+[`plan-the-build.md`]: docs/plan-the-build.md
+[`implement-changes.md`]: docs/implement-changes.md
+[`reviewers.md`]: docs/reviewers.md
