@@ -7832,7 +7832,7 @@ says.
 | `nextjs` | `nextjs-code`, `nextjs-build-plan`, `nextjs-exploring` | the reviewer `nextjs-reviewer` and its skill `checking-nextjs`; `check-commands.json`: `build`, `serve`; `surface-rules.json` |
 | `pnpm` | `pnpm-packages` | `change-commands.json`: `add`, `update` |
 | `vitest` | `vitest-tests` | `check-commands.json`: `targeted`, `full` |
-| `playwright` | `playwright-tests` | none |
+| `playwright` | `playwright-tests` | `check-commands.json`: `targeted` |
 | `drizzle` | `drizzle-migrations` | `change-commands.json`: `generate` |
 | `postgresql` | `postgresql-changes` | none |
 | `redis` | `redis-client` | none |
@@ -7885,14 +7885,15 @@ path, and a render that differs between the server and the browser. Its paths ar
 members of `agents/reviewers`. The `settings/claude/settings.json` of `nextjs` allows
 `Skill(harness:checking-nextjs)` and `Agent(harness:nextjs-reviewer)`.
 
-The check commands of the three modules have one set of rows per package manager: pnpm,
+The check commands of the four modules have one set of rows per package manager: pnpm,
 with `when: ["pnpm-lock.yaml"]` and the prefix
 `pnpm --config.verify-deps-before-run=false exec`; npm, with `when: ["package-lock.json"]`
 and `npx`; and Yarn, with `when: ["yarn.lock"]` and `yarn`. The option keeps `pnpm exec`
 from installing packages before the tool runs: pnpm 11 does that by default when
 `node_modules` does not match `pnpm-lock.yaml`, and pnpm 10 when the repository sets
 `verifyDepsBeforeRun`. It stands before `exec`, because pnpm passes each word after `exec`
-to the tool. The table shows the pnpm rows, with `<pnpm>` for that prefix:
+to the tool. The `playwright` rows set two variables before the prefix, such as
+`PLAYWRIGHT_JUNIT_OUTPUT_FILE=<file> <pnpm> playwright test`. The table shows the pnpm rows, with `<pnpm>` for that prefix:
 
 | Module | Kind | Command |
 |---|---|---|
@@ -7901,18 +7902,59 @@ to the tool. The table shows the pnpm rows, with `<pnpm>` for that prefix:
 | `nextjs` | `build` | `<pnpm> next build` |
 | `nextjs` | `serve` | `<pnpm> next dev`, with the address `http://localhost:3000` |
 | `vitest` | `targeted`, `full` | `<pnpm> vitest run --reporter=default --reporter=junit --outputFile.junit=node_modules/.cache/qory/junit.xml` |
+| `playwright` | `targeted` | `PLAYWRIGHT_JUNIT_OUTPUT_FILE=node_modules/.cache/qory/playwright-junit.xml PLAYWRIGHT_JUNIT_OUTPUT_NAME=node_modules/.cache/qory/playwright-junit.xml <pnpm> playwright test --reporter=list,junit --output=node_modules/.cache/qory/playwright {path}` |
 
 In each file, the rows of one kind come in the order pnpm, npm, Yarn, and only the first row
 whose `when` applies counts. So a checkout that tracks two lockfiles, such as
 `pnpm-lock.yaml` and `package-lock.json`, gets the pnpm rows, and one with
 `package-lock.json` and `yarn.lock` gets the npm rows. A checkout with no lockfile at the
-top gets no row of these modules.
+top gets no row of these modules. The rows run at the top of the checkout, so Playwright and
+Vitest read no config in a subfolder, such as `apps/web/playwright.config.ts`.
 
 The rows of `vitest` have the result file `node_modules/.cache/qory/junit.xml` in the format
 `junit`, because `vitest run` writes no JUnit file unless the command asks for one. A
 `targeted` row has no placeholder, so the runs add the paths of the test files at the end of
 the command. Its `tests` are `**/*.test.ts` and `**/*.test.tsx`: a `*.spec.ts` file, which
 the `playwright-tests` note covers, matches no `targeted` row of `vitest`.
+
+The `targeted` rows of `playwright` run `playwright test` with the paths in place of
+`{path}`. Their `tests` are `**/*.spec.ts`, `**/*.spec.js` and `**/*.spec.mjs`, so no file
+matches the `tests` of both `vitest` and `playwright`. A build plan has a `targeted` row per
+test tool, so a repository with both modules gets both rows, and `qory.yaml` needs no pick.
+The command sets the reporters and the result file, so the project needs no change to
+`playwright.config.*`:
+
+- `--reporter=list,junit` replaces the reporters of the config for this run: `list` prints
+  each test to the output, and `junit` writes JUnit XML.
+- `PLAYWRIGHT_JUNIT_OUTPUT_FILE` and `PLAYWRIGHT_JUNIT_OUTPUT_NAME` both set the result
+  file, `node_modules/.cache/qory/playwright-junit.xml`, relative to the folder that the
+  command runs in, the top of the checkout. Playwright 1.44.0 and later read
+  `PLAYWRIGHT_JUNIT_OUTPUT_FILE`, and earlier versions `PLAYWRIGHT_JUNIT_OUTPUT_NAME`, as
+  the source of versions 1.30.0 to 1.64.0 shows. Without either, the `junit` reporter
+  prints the XML to the output and writes no file.
+- `--output=node_modules/.cache/qory/playwright` puts the traces and screenshots of failed
+  tests there, in place of `test-results/` beside the config, so a run adds no untracked
+  `test-results/` folder to the checkout.
+
+The rows of `playwright` have these limits:
+
+- Playwright has no `full` row: `full` runs Vitest only, and a second module that offered
+  `full` would need a pick in `qory.yaml` in each repository with both.
+- A repository whose Vitest tests are named `*.spec.ts` gets them run by the `playwright`
+  row, and one whose Playwright tests are named `*.test.ts` gets them run by the `vitest`
+  row. Rename such files to fit the `tests` of their tool.
+- Playwright reads each path after `playwright test` as a regular expression that it
+  searches in the full path of each test file, case-insensitive, so `e2e/orders.spec.ts`
+  also runs `web/e2e/orders.spec.ts` when the config finds both. A path with a character
+  that a regular expression reads in another way, such as `+`, matches no file:
+  `e2e/a+b.spec.ts` finds no test, and the run is red.
+- A test that `test.skip` or `test.fixme` skips makes the `targeted` run red, as any skipped
+  test does.
+- The JUnit XML of Playwright has no `file` attribute on a testcase. The `classname` is the
+  path of the test file relative to the `testDir` of the config, such as
+  `orders/list.spec.ts` for `e2e/orders/list.spec.ts` with `testDir: './e2e'`. So a failed
+  test of a `targeted` run does not run once more alone, as `run targeted` does for a tool
+  that writes the attribute.
 
 `pnpm` offers two change commands and `drizzle` one, as "Change commands" describes, for a
 checkout that tracks `pnpm-lock.yaml`:
@@ -7976,7 +8018,9 @@ to `components/AddressField.tsx` alone is unknown.
 
 `scripts/check.sh` checks each `check-commands.json` of a module against its schema, and
 runs `scripts/technology-modules.test.js`. The test checks the manifests and the exports,
-the data files against their schemas, `change-commands.json` included, the example report of
+the data files against their schemas, `change-commands.json` included, that no test file of
+a usual layout, such as `e2e/orders.spec.ts` or `src/lib/total.test.ts`, matches the `tests`
+of both `vitest` and `playwright`, the example report of
 `nextjs-reviewer` against qory's review report schema, and a compose of the nine modules
 with the `software` stack: 7 members of `agents/reviewers`, 11 rows of `role-notes.json`,
 the two store variables of `pnpm` as defaults of the Claude Code launch, the role notes

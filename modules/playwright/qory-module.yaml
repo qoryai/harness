@@ -1,5 +1,6 @@
 apiVersion: qory.dev/v1alpha1
 name: playwright
 description: >-
-  The technology module of Playwright: the role note playwright-tests.
+  The technology module of Playwright: the role note playwright-tests, and check commands for
+  targeted.
 egress: []
