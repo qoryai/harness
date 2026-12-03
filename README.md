@@ -48,8 +48,7 @@ The harness sets neither. In a software-factory workspace, write `stack: softwar
 `extends` block. To pin `ref` or add modules, read [Extend the core stack](docs/extend.md).
 
 The harness has hooks for Claude Code, Codex, Gemini CLI, Cursor and Copilot CLI. On all
-five, a hook checks the agents' texts and reports before a session ends, and a second hook
-denies a write to those reports by any other tool.
+five, a hook checks the texts the agents wrote before a session ends.
 
 ## Stacks and modules
 
@@ -71,8 +70,7 @@ The nine technology modules are `typescript`, `react`, `nextjs`, `pnpm`, `vitest
 `playwright`, `drizzle`, `postgresql` and `redis`. Some of them also have the commands that
 check or change the code, and `nextjs` has a reviewer.
 
-Read [What each module contains](docs/modules.md#what-each-module-contains), in
-[How a module is laid out](docs/modules.md).
+[docs/modules.md](docs/modules.md#what-each-module-contains) says what each module contains.
 
 ## Format
 
