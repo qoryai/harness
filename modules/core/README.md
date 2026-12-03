@@ -54,3 +54,25 @@ stack, read [Extend the core stack](../../docs/extend.md).
 [hooks]: hooks/
 [settings]: settings/
 [`push-check.cjs`]: scripts/push-check.cjs
+
+## Notes for maintainers
+
+These files explain why the parts work as they do. Agents do not load them.
+
+| File | What it explains |
+|---|---|
+| [`checks-script.md`][] | Choices in the checks script and `versions.cjs`. |
+| [`settings.md`][] | The deny rules of the Claude Code settings. |
+| [`end-check.md`][] | What the end check does on each runtime. |
+| [`hook-environment.md`][] | The variables that a hook gets. |
+| [`tool-guard.md`][] | Limits and measurements of the tool guard and the step limit. |
+| [`workflows.md`][] | How deep one workflow follows another. |
+| [`simple-communication/README.md`][sc-readme] | Why its rules are all in `SKILL.md`. |
+
+[`checks-script.md`]: docs/checks-script.md
+[`settings.md`]: docs/settings.md
+[`end-check.md`]: docs/end-check.md
+[`hook-environment.md`]: docs/hook-environment.md
+[`tool-guard.md`]: docs/tool-guard.md
+[`workflows.md`]: docs/workflows.md
+[sc-readme]: skills/simple-communication/README.md

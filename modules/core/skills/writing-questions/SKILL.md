@@ -52,7 +52,7 @@ the newest questions, in `questions.json` at the top of the artifact folder and 
 report. The reason states the source that settled the point, in at most 2 sentences and
 at most 40 words. When you learn more that changes a decision, withdraw its question and
 decide again in a new question. When a person answers a decided question, the draft
-follows the answer.
+follows the answer. A decided question is not open, so it blocks no approval of the work.
 
 ## Write the document
 

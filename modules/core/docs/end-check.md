@@ -1,0 +1,35 @@
+# The end check on each runtime
+
+This file lists what the end check of `hooks/end-gate*.cjs` does not do, and which
+runtimes were checked by hand. Paths are relative to `modules/core/`.
+
+## What the end check does not do
+
+- When `checks.cjs` crashes in the end check, the runner exits 4
+  (`hooks/end-gate.cjs:105-108`) and writes no `points.json`.
+- On Codex, the end check keeps no record of the agents that the session started, so an
+  agent can still run when the main session ends. Codex 0.167.2 runs no stop hook for a turn
+  of an agent that ends in an error or is aborted, so a record of running agents could not
+  be kept reliably.
+
+## Runtimes checked by hand
+
+Only Claude Code and Codex were checked in a real session:
+
+- On Claude Code 2.1.319, a `Stop` hook that exits 2 keeps a headless `claude -p` session
+  going.
+- On Codex 0.167.2, a `Stop` hook in `$CODEX_HOME/config.toml` that exits 2 keeps a
+  `codex exec` turn going, and `QORY_HARNESS_HOME` reaches the hook. Such a hook runs only
+  when its hash is trusted, as `settings/codex/config.toml:5-11` explains.
+
+The adapters of Gemini CLI, Cursor and Copilot CLI follow the documentation of each
+runtime:
+
+- Cursor: the [hooks page](https://cursor.com/docs/hooks) does not say whether these hooks
+  run in `cursor-agent`, the Cursor CLI. Its
+  [CLI changelog](https://cursor.com/docs/cli/changelog) lists stop hooks from January 2026.
+- Copilot CLI reads the hook only from the `hooks` folder of its settings folder at the top
+  of the working folder, which a compose with links writes.
+
+OpenCode has no hook that keeps a headless `opencode run` going, and Amp and Goose render no
+hooks. These three runtimes end with no check.
