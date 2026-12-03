@@ -122,7 +122,7 @@ test('node --check fails a hook file with a syntax error and a command of a miss
   assert.match(findings[1], /^hooks\/bad\.cjs: node --check fails\./);
 });
 
-test('the checks read the fragments of each module and the shell of each adapter', () => {
+test('the checks read the fragments of each module and the shell of each runtime adapter', () => {
   assert.deepEqual(hooks.hookShells([path.join(CORE, 'hooks')]),
     { claude: 'sh', codex: 'sh', gemini: 'bash' });
   // A second module with a TOML fragment of a runtime that has no adapter: its command runs in
@@ -145,6 +145,24 @@ test('the checks read the fragments of each module and the shell of each adapter
     [`${name}/settings/other/hooks.toml: the command runs hooks/tool-guard-other.cjs, which is ` +
       'missing.']);
 });
+
+test('a hidden settings file is skipped, and a file or folder that is no fragment is a finding',
+  () => {
+    const core = copyCore();
+    const claude = path.join(core, 'settings', 'claude');
+    fs.writeFileSync(path.join(claude, '.DS_Store'), '\0\x01binary');
+    assert.deepEqual(hooks.check(core, { required: false }).findings, []);
+    fs.writeFileSync(path.join(claude, 'notes.txt'), 'some notes\n');
+    fs.mkdirSync(path.join(claude, 'old'));
+    const { commands, findings } = hooks.check(core, { required: false });
+    assert.equal(commands.length, 13);
+    assert.deepEqual(findings, ['claude/notes.txt: not a JSON or TOML file of hooks.',
+      'claude/old: not a JSON or TOML file of hooks.']);
+    const ran = cli(core);
+    assert.equal(ran.status, 1, ran.out);
+    assert.match(ran.out, /^claude\/notes\.txt: not a JSON or TOML file of hooks\.$/m);
+    assert.doesNotMatch(ran.out, /SyntaxError|EISDIR|    at /);
+  });
 
 test('the script exits 0 on the real folder and 1 on a fragment with an unquoted variable',
   withShellcheck, () => {

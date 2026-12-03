@@ -4,7 +4,7 @@
 // that the guard can deny: one with .r, .env, a glob character, $, a backtick, a quote, a
 // backslash, ~ or eval. So an ordinary command such as ls -la never starts the hook. A glob in a
 // command expands from cwd of the input, or else from the first of workspace_roots. On a deny,
-// the adapter prints permission "deny", with user_message for the user and agent_message for
+// the entry file prints permission "deny", with user_message for the user and agent_message for
 // the model, and exits 2, which blocks the call. On a pass, it prints nothing and exits 0, and
 // never prints "allow", because Cursor's hooks page does not say whether "allow" skips its
 // approval prompt and allowlist. The page (https://cursor.com/docs/agent/hooks) states that a

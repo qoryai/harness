@@ -1,7 +1,7 @@
 // The end check for Gemini CLI, run by the AfterAgent hook of settings/gemini/settings.json.
 // Gemini CLI reads JSON on stdout: decision "deny" rejects the end of the turn, and the text
 // of reason goes to the model as a new prompt. With no decision, the turn ends. When the
-// check itself fails, the adapter prints the text on stderr and lets the turn end.
+// check itself fails, the entry file prints the text on stderr and lets the turn end.
 'use strict';
 
 const { readInput, check } = require('./end-gate.cjs');

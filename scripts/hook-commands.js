@@ -38,32 +38,44 @@ function hookShells(hooksDirs) {
 
 // hookCommands returns each command that a fragment under dir (a settings/ folder) registers as
 // a hook, as { file, command }, where file is the path of the fragment below dir: each file of
-// each folder <runtime>/ of dir. A fragment whose name ends in .toml registers a command as a
-// line `command = "..."`, and a TOML basic string reads as a JSON string. Any other fragment is
-// JSON, whose member hooks names a command `command` or, on Copilot CLI, `bash`.
-function hookCommands(dir) {
+// each folder <runtime>/ of dir whose name does not start with a dot. A fragment whose name
+// ends in .toml registers a command as a line `command = "..."`, and a TOML basic string reads
+// as a JSON string. Any other fragment is JSON, whose member hooks names a command `command`
+// or, on Copilot CLI, `bash`. The path of each fragment that cannot be read so goes to
+// unreadable, when it is given.
+function hookCommands(dir, unreadable = []) {
   const found = [];
-  const walk = (file, value) => {
-    if (Array.isArray(value)) value.forEach((one) => walk(file, one));
+  const walk = (file, value, into) => {
+    if (Array.isArray(value)) value.forEach((one) => walk(file, one, into));
     else if (value !== null && typeof value === 'object') {
       for (const [key, one] of Object.entries(value)) {
         if (typeof one === 'string' && (key === 'command' || key === 'bash')) {
-          found.push({ file, command: one });
-        } else walk(file, one);
+          into.push({ file, command: one });
+        } else walk(file, one, into);
       }
     }
   };
   const runtimes = fs.readdirSync(dir, { withFileTypes: true }).filter((one) => one.isDirectory())
     .map((one) => one.name).sort();
   for (const runtime of runtimes) {
-    for (const name of fs.readdirSync(path.join(dir, runtime)).sort()) {
-      const file = `${runtime}/${name}`;
-      const text = fs.readFileSync(path.join(dir, file), 'utf8');
-      if (name.endsWith('.toml')) {
-        for (const [, quoted] of text.matchAll(/^command = (".*")$/gm)) {
-          found.push({ file, command: JSON.parse(quoted) });
-        }
-      } else walk(file, JSON.parse(text).hooks);
+    const entries = fs.readdirSync(path.join(dir, runtime), { withFileTypes: true })
+      .filter((one) => !one.name.startsWith('.')).sort((a, b) => (a.name < b.name ? -1 : 1));
+    for (const entry of entries) {
+      const file = `${runtime}/${entry.name}`;
+      const commands = [];
+      try {
+        if (!entry.isFile()) throw new Error('no file');
+        const text = fs.readFileSync(path.join(dir, file), 'utf8');
+        if (entry.name.endsWith('.toml')) {
+          for (const [, quoted] of text.matchAll(/^command = (".*")$/gm)) {
+            commands.push({ file, command: JSON.parse(quoted) });
+          }
+        } else walk(file, JSON.parse(text).hooks, commands);
+      } catch {
+        unreadable.push(file);
+        continue;
+      }
+      found.push(...commands);
     }
   }
   return found;
@@ -182,11 +194,16 @@ function checkCommandNames(commands) {
 function check(folders, { required }) {
   const dirs = [].concat(folders);
   const has = (dir, name) => fs.existsSync(path.join(dir, name));
-  const commands = dirs.filter((dir) => has(dir, 'settings')).flatMap((dir) =>
-    hookCommands(path.join(dir, 'settings')).map((one) => (dirs.length > 1
-      ? { ...one, file: `${path.basename(dir)}/settings/${one.file}` } : one)));
+  const shown = (dir, file) => (dirs.length > 1 ? `${path.basename(dir)}/settings/${file}` : file);
+  const unreadable = [];
+  const commands = dirs.filter((dir) => has(dir, 'settings')).flatMap((dir) => {
+    const bad = [];
+    const found = hookCommands(path.join(dir, 'settings'), bad);
+    unreadable.push(...bad.map((file) => shown(dir, file)));
+    return found.map((one) => ({ ...one, file: shown(dir, one.file) }));
+  });
   const hooksDirs = dirs.filter((dir) => has(dir, 'hooks')).map((dir) => path.join(dir, 'hooks'));
-  const findings = [];
+  const findings = unreadable.map((file) => `${file}: not a JSON or TOML file of hooks.`);
   let skipped = '';
   const shellcheck = hasShellcheck();
   if (!shellcheck) {

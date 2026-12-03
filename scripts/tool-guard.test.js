@@ -2106,7 +2106,7 @@ test('lockedFiles reads the files of the lock with the reader of checks.cjs', ()
     'Run `qory artifact pull acceptance-lock`, then write again.\nThe pull exited with 3.');
 });
 
-test('each adapter prints the deny of its runtime', () => {
+test('each entry file prints the deny of its runtime', () => {
   const home = harnessHome();
   const env = { ...fakeQory(server()), QORY_HARNESS_HOME: home };
   delete env.CLAUDE_PROJECT_DIR;
@@ -2172,7 +2172,7 @@ const steps = { ...stepLimit,
   endStep: (args, wrote) => stepLimit.endStep(withAdapter(args), wrote) };
 
 // stepRun returns a folder that stands for the working folder of a run, a harness home, and
-// hook(runtime, input), which runs the adapter of runtime on input and returns its deny
+// hook(runtime, input), which runs the entry file of runtime on input and returns its deny
 // reason, or null.
 function stepRun() {
   const root = next('steps');
@@ -3833,7 +3833,7 @@ test('a disk that ignores case reads U+017F as s and U+212A as k: the guard does
   }
 });
 
-test('a call nested 3,000 levels deep is decided like any other call, and denied when it hides a .reports JSON path, on each of the three adapters; a throw of decide blocks the call', () => {
+test('a call nested 3,000 levels deep is decided like any other call, and denied when it hides a .reports JSON path, on each of the three entry files; a throw of decide blocks the call', () => {
   const home = harnessHome();
   const env = { ...process.env, QORY_RUN_ID: 'run-1', QORY_HARNESS_HOME: home };
   // run starts the real adapter as a process, and kills it after 5 s.
@@ -4494,7 +4494,7 @@ test('flat cuts each `..` out of a path as path.posix.normalize does, in linear 
   }
 });
 
-test('a glob that makes fs.globSync stall is denied before the call, in under 1 second, on each adapter', async () => {
+test('a glob that makes fs.globSync stall is denied before the call, in under 1 second, on each entry file', async () => {
   const reports = require(path.join(HOOKS, 'reports-guard.cjs'));
   // A folder with a file name of 254 `a` and `!`, the worst name for a glob with `*`, and 5,000
   // files; the guard was measured to 50,000 files too (CHANGELOG).
@@ -5587,7 +5587,7 @@ test('a reviewer session allows three MCP tools of qory on Codex, by their exact
   assert.ok(!onClaude(claude('mcp__fs__read_file', {})).includes('qory_review'));
 });
 
-test('the adapters of Codex and Claude Code allow the qory review tools on Codex only', () => {
+test('the runtime adapters allow the qory review tools on Codex only', () => {
   const reviewHome = (withReview) => {
     const home = harnessHome();
     const report = path.join(next('adapter-reports'), 'report.json');

@@ -1,7 +1,7 @@
 // The guard of a run's tool calls that the entry files tool-guard-<runtime>.cjs share. Each
-// runtime with an adapter runtime-<runtime>.cjs runs its entry file before each tool call,
-// and at each step of an agent for the step limit of step-limit.cjs; run lists the members of
-// an adapter. Only in a run, when QORY_RUN_ID is set, decide denies:
+// runtime with a runtime adapter runtime-<runtime>.cjs runs its entry file before each tool
+// call, and at each step of an agent for the step limit of step-limit.cjs; run lists the
+// members of a runtime adapter. Only in a run, when QORY_RUN_ID is set, decide denies:
 // - an agent started in the background: a call of kind agent with background, as call of the
 //   adapter reads it;
 // - a write to a path under .qory/build/, where step-limit.cjs keeps the step counts, and a
@@ -108,7 +108,7 @@
 // qory.yaml, .qory/ outside .qory/build/ and the harness home, the hooks or the modules
 // outside a harness home below the working folder: agents may change them.
 //
-// The adapter lies at <home>/hooks/, and checks.cjs at
+// The entry file lies at <home>/hooks/, and checks.cjs at
 // <home>/modules/core/skills/running-a-workflow/checks.cjs, as end-gate.cjs lists.
 'use strict';
 
@@ -3735,7 +3735,7 @@ function stepsSession(env) {
 const RESERVED = new Set(['full-suite', 'verification']);
 
 // The form of the name of a report file of a review session.
-const REPORT_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const REPORT_NAME = steps.AGENT_NAME;
 // reportName returns the name of the report file of the agent of agentType in a review
 // session, as agentName of adapter reads it with home, the harness home, and the stat of disk.
 // It returns null for a type with no name, for a name that does not match REPORT_NAME, and for
@@ -4155,20 +4155,28 @@ function readHookInput(text) {
 //
 // A runtime adapter, hooks/runtime-<name>.cjs, exports the facts of one runtime, so this file
 // and step-limit.cjs read no field of the hook's input and have no table of tools. They know
-// the two step models batch and request, and NO_ROOT and SESSION_NAME name Claude Code and
-// Codex. The members:
-// - event(input): call, stepEnd or stepStart, the event of the hook's input;
+// the two step models batch and request.
+// shortcut: these texts and checks of this file name Claude Code and Codex or their tools, on
+// every runtime: NO_ROOT, SESSION_NAME, BACKGROUND (run_in_background), the denies that name
+// Write and apply_patch or Read, Grep and Glob (REVIEW_ONLY, SCOPED, SCOPED_SHELL, HOOK_ONLY,
+// reviewToolDeny, SESSION_ONLY, STEP_ONLY), the .claude folder that reviewDeny keeps from a
+// report path, and the reader of an apply_patch patch in any shell command (PATCH, patchPaths,
+// READERS). reports-guard.cjs gets the input of a call and skips the input keys of TEXT_KEYS,
+// and end-gate.cjs reads CLAUDE_PROJECT_DIR. Replace them in the part that adds the next
+// runtime: changing them changes the denies. The members:
+// - event(input): call, stepEnd or stepStart, the event of the hook's input; stepEnd reads the
+//   calls of the step, which stepCalls(input) returns, and stepStart the lines of its calls;
 // - call(input): { name, input, id, kind, form, paths, patch, command, background } of a tool
 //   call: the tool's name, its input and the call's id as the hook got them, and kind write,
 //   shell, agent or other; a write has form file, edit or patch, with paths or patch, a shell
 //   call command, and an agent background;
-// - stepModel: batch, when stepEnd has every call of the step, which stepCalls(input)
-//   returns, or request, when stepStart starts a step whose calls run after it;
+// - stepModel: what a call records for the event of its step: batch, the id of a call that the
+//   guard denied, for a stepEnd with every call of the step, or request, the call's line, for
+//   a stepStart that starts a step whose calls run after it;
 // - cwd(input): the folder from which the relative paths of the call resolve, or no string
 //   for the folder of the hook process; session(input): the id of the session;
 // - agent(input): { id, type } of the agent of the call, or null for the main session;
-//   agentName(type, home, stat): the agent's name in the harness, or null; identity: named,
-//   when the input says which agent calls;
+//   agentName(type, home, stat): the agent's name in the harness, or null;
 // - root(env, start): the working folder, from the environment or start, the folder of the
 //   hook process; rootSource: { env } or { cwd: true }, where root reads it;
 // - deny(reason) and pass(): { stdout, exitCode } that deny the call or let it run;
@@ -4177,7 +4185,6 @@ function readHookInput(text) {
 // - writingTools, the tools of an agent's `tools` key that may write, or null when every agent
 //   may write, and reportTool, the one that writes the report of a step;
 // - hookShell: sh or bash, the shell that starts the hook commands of the runtime;
-// - limitUnit: the unit of the step count in the deny at the limit;
 // - fixtures: the inputs of the runtime for the conformance suite of the harness source.
 function run(adapter, { before } = {}) {
   const env = process.env;
@@ -4221,7 +4228,7 @@ function run(adapter, { before } = {}) {
         fault(error);
       }
     };
-    if (adapter.stepModel === 'batch') {
+    if (event === 'stepEnd') {
       end(() => steps.endStep(args, false));
       end(() => {
         const place = placeOf(adapter, input, args.root, env);

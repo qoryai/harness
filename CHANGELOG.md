@@ -2405,14 +2405,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- The tool guard and the step limit read the events, the tools, the agent fields, the
-  folder and session of a call, the working folder and the deny of each runtime from its
+- The tool guard and the step limit read the events, the tools, the agent fields, the folder
+  and session of a call, the working folder and the deny of each runtime from its runtime
   adapter `modules/core/hooks/runtime-<runtime>.cjs`, in place of branches on Claude Code
-  and Codex and reads of their hook input in the shared hook code. Claude Code and Codex
-  decide each call as before, and the hooks of Gemini CLI, Cursor and Copilot CLI are
-  unchanged. `scripts/hook-commands.js` reads the settings fragments of every module.
-  `scripts/runtime-adapters.test.js` runs 12 rules of the guard and the step limit on each
-  adapter, and checks that each rule fails on a variant of the adapter that breaks it.
+  and Codex and reads of their hook input in the shared hook code. The runtime adapters of
+  Claude Code and Codex share the reader of calls in `modules/core/hooks/tool-calls.cjs`.
+  Claude Code and Codex decide each call as before, and the hooks of Gemini CLI, Cursor and
+  Copilot CLI are unchanged. `scripts/hook-commands.js` reads the settings fragments of
+  every module, skips a hidden file there, and reports a file that is no fragment as a
+  finding. `scripts/runtime-adapters.test.js` runs 12 rules of the guard and the step limit
+  on each runtime adapter, and checks that each rule fails on variants of the runtime
+  adapter that break it.
 - `implement-changes` changes the build plan when a step needs it. Before, a writer's line
   `Blocked: needs a change to the build plan: <the change>` ended the session with a
   question to a member. Now the session runs `step begin plan implement-changes`, starts

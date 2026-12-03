@@ -1,4 +1,4 @@
-// The step limit of an agent that writes files, which the adapters of tool-guard.cjs run in
+// The step limit of an agent that writes files, which the entry files of tool-guard.cjs run in
 // a run, when QORY_RUN_ID is set. After LIMIT steps in a row that write no file and push no
 // artifact, the guard denies each call of the agent except a write, until a step writes. A
 // step is one model step: one answer of the model with its calls, however many run at once.
@@ -20,8 +20,8 @@
 // cannot be read, or that writable reports cannot be written, counts as LIMIT, and so does a
 // missing count file of an agent with the marker file <session_id>--<agent_id>.seen, which
 // save writes beside the count. A new agent, with neither file, starts at 0. Only the event
-// at the end of a step changes the count, and a call only reads it. stepModel of the adapter
-// sets how a step ends:
+// at the end of a step changes the count, and a call only reads it. stepModel of the runtime
+// adapter sets how a step ends, and the event of the step, stepEnd or stepStart, reads it:
 // - batch: the runtime fires one event at the end of each step, with every call of the step,
 //   a call that the guard denied included. The guard appends the id of each call it denies
 //   to <session_id>--<agent_id>.denied, and the end of the step counts no write of those
@@ -42,19 +42,17 @@ const path = require('node:path');
 
 // The steps in a row that write nothing, after which the guard denies all but a write.
 const LIMIT = 12;
-// limitReason returns the deny at LIMIT, with unit, the limitUnit of the adapter, as the unit
-// of the count.
-const limitReason = (unit) => `Write your output now: ${LIMIT} ${unit} in a row wrote ` +
-  'nothing.\nA write or `qory artifact push` resets the count; until then every other call ' +
-  'is denied.';
-const REASON = limitReason('steps');
+const REASON = `Write your output now: ${LIMIT} steps in a row wrote nothing.\n` +
+  'A write or `qory artifact push` resets the count; until then every other call is denied.';
 // The first line of the deny when the count cannot be written, so that it cannot go up.
 const UNWRITABLE = 'Report to a member: the step limit cannot write the step count of this ' +
   'agent.\nThe count folder is ';
 // The agents that review the file of a step inside a session: tool-guard.cjs lets each of them
 // write one file, its report, so reportTool in their `tools` key leaves them read-only agents.
 const STEP_REVIEWERS = new Set(['check-reviewer', 'plan-reviewer']);
-// The form of the name of an agent of the harness, which becomes a part of the path of its file.
+// The form of the name of an agent of the harness, which becomes a part of the path of its file:
+// of an agent's file here, of a report file of a review session in tool-guard.cjs and of a
+// role file in the runtime adapter of Codex.
 const AGENT_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 // The folder of the counts, below the working folder, in the folder that the guard keeps
 // agents from writing.
@@ -64,7 +62,10 @@ const STEPS = path.join('.qory', 'build', 'steps');
 const safe = (text) => String(text).replace(/[^A-Za-z0-9_.-]/g, '_');
 
 // statOf returns the stat of file, or undefined when it is missing or cannot be read: the stat
-// that agentName of an adapter takes.
+// that agentName of a runtime adapter takes.
+// shortcut: readOnly passes statOf, but no runtime adapter reaches it there: Claude Code reads
+// no stat and Codex has no writingTools. It stays so that a runtime adapter with writingTools
+// and an agentName that reads a stat needs no change of this file.
 function statOf(file) {
   try {
     return fs.statSync(file, { throwIfNoEntry: false });
@@ -268,8 +269,8 @@ function writable(files) {
 }
 
 // limited returns, for a call that writes nothing, UNWRITABLE when the count of the agent of
-// input cannot be written, so that it cannot go up, and the limitReason of the adapter's
-// limitUnit when the agent reached LIMIT; else null. write reports whether the call writes.
+// input cannot be written, so that it cannot go up, and REASON when the agent reached LIMIT;
+// else null. write reports whether the call writes.
 function limited(args, write) {
   const files = counted(args);
   if (!files || write) return null;
@@ -277,7 +278,7 @@ function limited(args, write) {
     return `${UNWRITABLE}${path.dirname(files.count)}; until it can be written, each call ` +
       'that writes nothing is denied.';
   }
-  return count(files) >= LIMIT ? limitReason(args.adapter.limitUnit) : null;
+  return count(files) >= LIMIT ? REASON : null;
 }
 
 // endStep sets the count of the agent of input at the end of a step: 0 when wrote, else one
@@ -398,6 +399,6 @@ function clear(root, session) {
   }
 }
 
-module.exports = { LIMIT, REASON, limitReason, UNWRITABLE, STEP_REVIEWERS, readOnly, writesOf,
+module.exports = { LIMIT, REASON, UNWRITABLE, STEP_REVIEWERS, AGENT_NAME, readOnly, writesOf,
   limited, endStep, stepWithoutCalls, appendCall, takeCalls, appendDenied, takeDenied, clear,
   folderOf, rootOf, homeBelow };

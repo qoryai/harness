@@ -1,5 +1,5 @@
-// The part of the end check that every runtime's adapter shares: it picks the artifact
-// folder and runs `checks.cjs end` on it. Each adapter, end-gate-<runtime>.cjs, turns the
+// The part of the end check that every runtime's entry file shares: it picks the artifact
+// folder and runs `checks.cjs end` on it. Each entry file, end-gate-<runtime>.cjs, turns the
 // result into what its runtime reads from a hook that runs when the session tries to end.
 //
 // The artifact folder is /tmp/qory-artifacts in a run, when QORY_RUN_ID is set and the
@@ -12,7 +12,7 @@
 // harness home has no inputs.json, so a /tmp/qory-artifacts left from an earlier run never
 // stops a session outside a run.
 //
-// The adapter lies at <home>/hooks/, where <home> is the composed harness, QORY_HARNESS_HOME.
+// The entry file lies at <home>/hooks/, where <home> is the composed harness, QORY_HARNESS_HOME.
 // checks.cjs lies at <home>/modules/core/skills/running-a-workflow/checks.cjs.
 //
 // In a run, qory writes a copy of the run's inputs.json at $QORY_HARNESS_HOME/inputs.json.
@@ -145,7 +145,7 @@ try {
 // check runs `checks.cjs end` through RUNNER and returns { status, text }. status is that of
 // checks.cjs: 0 when the session may end, 1 while it must go on with text; CRASHED when the
 // script threw; any other number, or null when the script could not run, for another
-// failure of the check itself. Every status but 0 and 1 ends the session in each adapter.
+// failure of the check itself. Every status but 0 and 1 ends the session in each entry file.
 // In the session of a hook's agent it runs no check and returns { status: 0, text: '' }.
 function check({ cwd, script = process.argv[1], env = process.env } = {}) {
   if (hookSession(env)) return { status: 0, text: '' };
