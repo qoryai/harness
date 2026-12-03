@@ -1170,9 +1170,11 @@ words, behind "Read more"; `## Proposed solution`, which opens with the recommen
 sentence of at most 30 words and a table of 0 to 3 alternatives with the columns
 "Alternative" and "Why not", then has a `###` heading for each part of the work; `## Track`,
 Standard or Fast track, as the section "The track" of `writing-proposals` lists; on the fast
-track, `## Commands`, a table of the commands of `lint`, `build` and `full`, as the section
-"The commands" of `writing-proposals` lists, which `checks.cjs run` reads from the approved
-proposal because the fast track has no build plan; and `## Sources`. Each part starts with
+track, `## Commands`, a table of the commands of `lint`, `build` and `full`, and of `serve`
+when a command starts the app, with the line `App address: <url>` under the table for a
+`serve` command, as the section "The commands" of `writing-proposals` lists, which
+`checks.cjs run` and `film pages` read from the approved proposal because the fast track has
+no build plan; and `## Sources`. Each part starts with
 one picture: a Mermaid diagram for a flow or a sequence of steps, an SVG wireframe for a
 screen, an email or a form, with today and after side by side, or a table with the columns
 "Today" and "After" for a change of values or rules. A Today/After table has 2 to 6 rows,
@@ -3854,7 +3856,11 @@ find:
   script of the scenario. The check reads no byte of the film;
 - `screenshot`: pictures other than `scenario-<N>-step-<S>.png` of one scenario, one per
   step of the newest demo script of the scenario, and any picture of a scenario whose
-  script has the evidence `film`;
+  script has the evidence `film`. A version of pictures of pages, the artifact `pages` of
+  the fast track, has only `pages-<N>-<width>.png`, at each width that `film pages` takes,
+  360, 768 and 1280 px, for each page from 1 to the highest, and at most 3 pages, because a
+  version has at most 10 files (`SCREENSHOT_MOST_FILES` of `lib/capture.cjs`); a version
+  with pictures of pages and of a scenario is a finding;
 - `verification`: a `target_version` that is not a full commit id, 40 or 64 lower-case
   hexadecimal digits, though the format of the contract accepts any version of a target; a
   criterion that is not removed and is in neither `matrix` nor `not_verified`, or in them
@@ -5273,10 +5279,23 @@ verdict, because the review session judges the round. In this order:
    change of the first line of `## Track` in the files that the line lists, meets each note,
    and fixes the open findings. It runs only `run lint` and `run build`, and ends its report
    with the list `Left out:`.
-5. When the report has a line `Pages:` with address paths, the session runs `film pages`
-   for them. No exit of that call ends the run or fails the step: a change that shows on a
-   screen does not stop the fast track. `film pages` exits 3 there, because a proposal has
-   no `serve` row and no App address, so the run takes no picture yet.
+5. It removes `.film/pages/`, so that the build report lists only the pictures of this
+   session. It writes the paths that the step changed since the `base` of its ledger row,
+   from `git diff --name-only --no-renames` and `git ls-files --others --exclude-standard`,
+   and runs `screens --files` on them. The fast track has no build plan, so `screens` exits 1 with a
+   line for each screen file. With exit 0, `screens` found no screen file, or no module has
+   rules that find screens, and the session takes no picture. With a screen file and a line
+   `Pages:` with address paths in the report, the session runs `film pages` for the first 3
+   of them, which reads the `serve` row and the App address of the approved proposal, and
+   pushes the pictures with `<qory> artifact push screenshot --name pages
+   <folder>/.film/pages/pages-*.png`. One `screenshot` version has at most 10 files in Qory
+   Apiary, and each page has 3 pictures, so the developer lists at most 3 pages. After a
+   push that exits with 4, which is not tried again, or a third push that fails, the
+   session removes `.film/pages/`. A change with no screen file takes no picture. No exit of
+   `screens`, `film pages` or the push ends the run or fails the step: a change that shows
+   on a screen does not stop the fast track. For each picture that is not taken, the
+   session writes the reason in its output, such as "The run took no picture of the
+   changed pages: the developer listed none."
 6. It commits the change. On the fast track, `prove` and `freeze` read only commits, and
    `freeze` makes none. They read the commits since the start commit of the session in
    `qory.start_commits`, which qory writes before each session as the newest commit that it
@@ -5819,12 +5838,29 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     and the line `Class: <class>` of the report of `demo-reviewer`, and gives each step of a
     film two frame times, the start of its cue and a frame before its end.
   - `film pages <path>...` takes pictures of the pages that the paths open, for the two
-    screen reviewers: `.film/pages/pages-<N>-<width>.png` for the Nth path at 360, 768 and
-    1280 px, each taken after the page loads. A path starts with `/` and is a page under the
-    `App address:`, by the rule of `demo check`; otherwise the call exits 1 with "Open only
-    pages under <App address>, as paths that start with /." and takes no picture. The setup
-    of the first demo script that counts is the sign-in; with no script, the pages open
-    with no sign-in.
+    screen reviewers and for the build report of the fast track:
+    `.film/pages/pages-<N>-<width>.png` for the Nth path at 360, 768 and 1280 px, each taken
+    after the page loads. On the fast track, which has no build plan, it reads the `serve`
+    row and the line `App address: <url>` of `## Commands` of the approved proposal in
+    `qory.start_artifacts`, and also writes `.film/pages/pages.json` with the list `paths`,
+    which `report-build --fast` reads. There it exits 3 with "Add a serve row with a command
+    to ## Commands of the proposal, then get it approved." when the proposal has no `serve`
+    command, and with "Add the line "App address: <url>" to ## Commands of the proposal,
+    then get it approved." when it has no http or https address. On the fast track, after
+    the run, it puts back each path of the top checkout that the app changed, as
+    `git status` compares it before and after the run (`lib/restore.cjs`): a changed file
+    gets its content and permission bits again, and a new file goes. Only the top checkout
+    is put back: a further repository in it, a submodule or another folder that `git status`
+    lists is left as it is. Each path is restored apart, and when one fails, the others are
+    still restored and the path keeps the content that the app wrote. The call prints
+    "Restored <n> paths that the app changed: <paths>." and "Could not restore: <paths>.",
+    each with at most 5 paths: on a failure in the finding after the fix, else before the
+    last line. The artifact folder, `.film/` when the artifact folder is the top, and
+    `.qory` are left as they are. A path starts with `/` and is a page
+    under the `App address:`, by the rule of `demo check`; otherwise the call exits 1 with
+    "Open only pages under <App address>, as paths that start with /." and takes no picture.
+    The setup of the first demo script that counts is the sign-in; with no script, the
+    pages open with no sign-in.
 - `run locked [<criterion>...] [--inputs <path>] [--artifacts <folder>]`: runs the checks of
   the acceptance lock that counts, the newest `acceptance-lock` version that no cancelled
   run wrote, which it reads with `lockReader.readLock` of core's `verbs/lock.cjs`, the
@@ -5944,8 +5980,10 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   the same order, with the verb of the call: in a review session with "Run preflight in
   Build: a review session runs no command from the checkout.", for `film` and `film pages`
   with "Run film in capture-demos: a review session runs no command from the checkout.",
-  whose cause names the file with the member, and then under the rule and off the base with
-  "Run no preflight on this checkout: Verify runs the locked checks first." and the same
+  whose cause names the file with the member, and for `film pages` on the fast track with
+  only the line "Run film pages in the session that builds the change, not in a review
+  session.", and then under the rule and off the base with "Run no preflight on this
+  checkout: Verify runs the locked checks first." and the same
   cause. `capture-demos` is not under the rule: its `preflight` and `film` run off the base
   as before. Step results mark no review session: qory writes `qory.step_results` for each
   session of a run whose steps ran, so `capture-demos`, the first session of a Verify run
@@ -6604,7 +6642,14 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     link to the draft, because qory sends the draft after the gate, and no sentence on the
     review;
   - `## Checks that the change is <kind>`: the table Check and Result, with the rows "The
-    change is <kind>" and "No changed file is in a sensitive area", each `passed`;
+    change is <kind>" and "No changed file is in a sensitive area", each `passed`. After
+    the table, one line for each page of `.film/pages/pages.json` of the artifact folder
+    whose pictures exist at each width, such as "Check the pictures of the changed page
+    /orders at 360, 768 and 1280 pixels wide, in screenshot pages under Outputs of Build.",
+    where the stage tab of Build lists the version, as "screenshot pages v<N>". With no such
+    file, or a page with a picture missing, there is no line for it, and neither is there
+    for a line that the check of the report refuses, such as one with a path of the machine
+    or a link. The report of `--escalate` has the same lines;
   - `## Not run`: the three fixed lines "Shape: a member picked the Fast track in Explore,
     for a change that is <kind>.", "The build plan and the acceptance checks: the checks of
     the kind replace them." and "Verify's run: a member approves the change from the draft.";
@@ -7499,9 +7544,9 @@ template that a software-factory workspace starts with. The file sets these keys
   `checks.cjs changes` after `resume`, as "The verb changes and change mode" lists. When its
   last line is "No criterion changed since acceptance-lock version <N>.", the session ends
   `passed` and pushes nothing. After those two entries, Build runs a loop of at most 3
-  rounds of `implement-changes` and `review-changes`. Its outputs are
-  `pull-request` and `build-report`, both required, and `questions`, `build-plan`,
-  `acceptance-lock`, `build-ledger`, `demo-script` and `feedback`, which are optional. Verify has
+  rounds of `implement-changes` and `review-changes`. Its outputs are `pull-request` and
+  `build-report`, both required, and `questions`, `build-plan`, `acceptance-lock`,
+  `build-ledger`, `demo-script`, `screenshot` and `feedback`, which are optional. Verify has
   `shared_run: true`, so its workflows run as sessions of one run: `capture-demos`, when the
   work item has `demo-scenarios`, then `verify-a-ticket`, then `review-verification`. The
   entries `capture-demos` and `review-verification` each have the return key

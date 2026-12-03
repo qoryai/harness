@@ -1,6 +1,6 @@
 ---
 name: workflow-make-a-small-change
-description: "Orchestrate the change of one ticket on the fast track in a Build run: the developer makes the exact change that the approved proposal states, or fixes the open findings of the work item and meets the notes of members, as the one step small-change of the build ledger. The session runs film pages for the pages that show the change, commits the change, proves the commits against the kind of the proposal, and runs lint and build with the commands of the proposal. Then the submission writer writes the text of the change, and report-build writes the short build report, which the session checks and pushes. A check that is red ends the run with a point. A change that is not for the fast track goes to a member with the short build report and one point: it fails the proof of the kind, touches a sensitive area, or has a review finding that says so. The session records no verdict: the review session comes next. Use in a headless run of the workflow make-a-small-change."
+description: "Orchestrate the change of one ticket on the fast track in a Build run: the developer makes the exact change that the approved proposal states, or fixes the open findings of the work item and meets the notes of members, as the one step small-change of the build ledger. On a change with a screen file, the session takes pictures of the pages that show the change and pushes them, commits the change, proves the commits against the kind of the proposal, and runs lint and build with the commands of the proposal. Then the submission writer writes the text of the change, and report-build writes the short build report, which lists the pictures, and the session checks and pushes it. A check that is red ends the run with a point. A change that is not for the fast track goes to a member with the short build report and one point: it fails the proof of the kind, touches a sensitive area, or has a review finding that says so. The session records no verdict: the review session comes next. Use in a headless run of the workflow make-a-small-change."
 ---
 
 # Make a small change
@@ -109,15 +109,58 @@ fix of each open finding.
 
 ## Pictures
 
-A change that shows on a screen never stops this workflow. The developer lists the pages
-that show the change in the line "Pages:" of its report.
+A change that shows on a screen never stops this workflow. The session takes pictures only of
+a change with a screen file: a changed file that the surface rules of a module map to a
+screen. A picture that cannot be taken ends nothing.
 
-1. With `Pages: none`, or with no such line, skip this section.
-2. Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>`, with each
-   address path of that line, such as `film pages /orders /settings --inputs <inputs>`.
-3. Go on with the step, whatever the exit of the call, 2, 3 and 4 too. No exit of this call
-   ends the run or fails the step. On the fast track the call exits 3, because a proposal
-   has no `serve` row and no App address, so the run takes no picture yet.
+1. Remove the folder `<folder>/.film/pages/`, so that the build report lists only the
+   pictures that this session takes. Write the paths that the step changed to
+   `<folder>/.notes/step-files.txt`, one per line: the lines that
+   `git -c core.quotePath=false diff --name-only --no-renames <base>` and
+   `git -c core.quotePath=false ls-files --others --exclude-standard` print at the top of the
+   checkout, where `<base>` is the `base` of the last row of `steps` in
+   `<folder>/.reports/build-ledger.json`, the commit on which the step started. Run
+   `<skill folder>/checks.cjs screens --inputs <inputs> --files
+   <folder>/.notes/step-files.txt`.
+   - With 0, `screens` found no screen file: the change has none, no module has rules that
+     find screens, or no rule matches a changed path. Take no picture, write "The run took
+     no picture of the changed pages: " and the last line of `screens` in your output, and
+     skip the rest of this section.
+   - With 1, each line that starts with `needs a demo criterion for a screen change: ` has a
+     screen file. The fast track has no build plan, so `screens` lists each screen file so.
+     Go on with step 2.
+   - With any other exit, take no picture, write "The run took no picture of the changed
+     pages: " and the first line of `screens` in your output, and skip the rest of this
+     section.
+2. With `Pages: none` in the report of the developer, or with no such line, take no
+   picture, write "The run took no picture of the changed pages: the developer listed none."
+   in your output, and skip the rest of this section.
+3. Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>`, with the first 3
+   address paths of that line, such as `film pages /orders /settings --inputs <inputs>`, and
+   a tool timeout of at least 600 s. One screenshot version has at most 10 files, and each
+   page has 3 pictures. The call reads the `serve` row and the line `App address:` of
+   `## Commands` of the approved proposal, and puts back each file of the checkout that the
+   app changed while it ran. Only the top checkout is put back; further repositories are
+   not. With an exit other than 0, write "The run took no picture of
+   the changed pages: " and the first line of `film pages` in your output, and skip the
+   rest of this section.
+4. Push the pictures:
+
+   ```
+   <qory> artifact push screenshot --name pages <folder>/.film/pages/pages-*.png
+   ```
+
+   When the push exits with 4, the check refused the pictures: push them no more. With any
+   other exit than 0, push again, at most twice more. After a push that exits with 4, or a
+   third push that fails, remove the folder `<folder>/.film/pages/`, so that the build
+   report lists no picture, and write "The run took pictures of the changed pages and could
+   not push them: " and the first line of the push in your output.
+5. Go on with the step, whatever the exit of each call of this section. No exit of
+   `screens`, `film pages` or the push ends the run or fails the step. `report-build --fast`
+   of "The submission" lists each page with pictures in the first section of the build
+   report, as "Check the pictures of the changed page /orders at 360, 768 and 1280 pixels
+   wide, in screenshot pages under Outputs of Build." The member finds the pictures there
+   on the stage tab of Build.
 
 ## A session with no commit
 
@@ -332,8 +375,8 @@ suite and the review read only committed work.`, then `Not committed:` with the 
 
 A failure of an agent, a missing report, a report that still fails its check after two
 fixes, and an exit of the checks script with 2, 3 or 4 end the run as "Failures" of
-`running-a-workflow` lists. There, the work is "The change". The one exception is the call
-`film pages` of "Pictures": no exit of it ends the run. After `step begin` and before
-`step end`, run `step end small-change failed` before you end the run on a failure. A
-failure after the `step end` of "Escalation" needs no second one. When
-`step begin` prints "Start no new step", end as "The build ledger" lists.
+`running-a-workflow` lists. There, the work is "The change". The one exception is
+"Pictures": no exit of `screens`, `film pages` or the push of the pictures ends the run.
+After `step begin` and before `step end`, run `step end small-change failed` before you end
+the run on a failure. A failure after the `step end` of "Escalation" needs no second one.
+When `step begin` prints "Start no new step", end as "The build ledger" lists.

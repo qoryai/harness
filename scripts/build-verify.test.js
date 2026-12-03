@@ -1394,8 +1394,9 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
     '      outputs:',
     ...[['pull-request', true], ['questions', false], ['build-report', true],
       ['build-plan', false], ['acceptance-lock', false], ['build-ledger', false],
-      ['demo-script', false], ['feedback', false]].flatMap(([type, required]) =>
-      [`        - type: ${type}`, `          required: ${required}`]),
+      ['demo-script', false], ['screenshot', false], ['feedback', false]]
+      .flatMap(([type, required]) =>
+        [`        - type: ${type}`, `          required: ${required}`]),
     '      gate: {kind: none}',
     '',
   ].join('\n'));
@@ -1720,7 +1721,7 @@ test('Build on a qory stub: the gate is none, and the outputs are as declared', 
   assert.deepEqual(build.outputs.map(({ type, required }) => [type, required]), [
     ['pull-request', true], ['questions', false], ['build-report', true],
     ['build-plan', false], ['acceptance-lock', false], ['build-ledger', false],
-    ['demo-script', false], ['feedback', false]]);
+    ['demo-script', false], ['screenshot', false], ['feedback', false]]);
   // A clean build that asks no question is approved with no member.
   const clean = runStage(build, shaped(), buildStub());
   assert.deepEqual([clean.end, clean.automatic], ['approved', true]);

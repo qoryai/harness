@@ -1,15 +1,56 @@
 // The check of the standard type screenshot, one artifact per demo scenario: one picture
 // scenario-<N>-step-<S>.png per step of the newest demo script of a scenario whose evidence is
-// pictures.
+// pictures. The artifact pages of the fast track has the pictures that film pages takes:
+// pages-<N>-<width>.png for the Nth page, at each width of PAGE_WIDTHS of lib/capture.cjs, for
+// at most MOST_PAGES pages, so that the version fits the file limit of the type.
 'use strict';
+
+const { MOST_PAGES, PAGE_WIDTHS, SCREENSHOT_MOST_FILES } = require('../lib/capture.cjs');
 
 module.exports = (lib) => {
   const { newestNamed, parseJson, plural } = lib;
 
   const FILE = /^(scenario-[1-9][0-9]?)-step-([1-8])\.png$/;
+  const PAGE = /^pages-([1-9][0-9]?)-([1-9][0-9]{1,3})\.png$/;
+
+  // pages finds, in a version of the pictures of pages, a width that film pages does not take,
+  // a page past MOST_PAGES, and a page from 1 to the highest number that lacks a picture at a
+  // width.
+  function pages(run, names) {
+    run.did('pages');
+    const found = names.map((name) => PAGE.exec(name));
+    const odd = found.find((one) => !PAGE_WIDTHS.includes(Number(one[2])));
+    if (odd) {
+      run.find(`Remove ${odd[0]}: film pages takes pictures ${PAGE_WIDTHS.join(', ')} px wide.`);
+      return;
+    }
+    const count = Math.max(...found.map((one) => Number(one[1])));
+    if (count > MOST_PAGES) {
+      run.find(`Give the screenshot version the pictures of at most ${MOST_PAGES} pages.\nA ` +
+        `version has at most ${SCREENSHOT_MOST_FILES} files, and each page has ` +
+        `${PAGE_WIDTHS.length} pictures. The version has page ${count}.`);
+      return;
+    }
+    for (let page = 1; page <= count; page += 1) {
+      for (const width of PAGE_WIDTHS) {
+        if (!names.includes(`pages-${page}-${width}.png`)) {
+          run.find(`Add pages-${page}-${width}.png, the picture of page ${page} at ${width} px.`);
+        }
+      }
+    }
+  }
 
   function screenshot(run, files) {
     const names = [...files.keys()];
+    if (names.length && names.every((name) => PAGE.test(name))) {
+      pages(run, names);
+      return;
+    }
+    if (names.some((name) => PAGE.test(name))) {
+      run.find('Give the screenshot version the pictures of one scenario, or those of pages ' +
+        'alone.\nIt has pictures of pages and of a scenario.');
+      return;
+    }
     const ids = new Set(names.map((name) => FILE.exec(name)[1]));
     run.did('files');
     if (ids.size > 1) {
@@ -54,7 +95,7 @@ module.exports = (lib) => {
     words: 'screenshots',
     reviewer: null,
     mainOptional: true,
-    allowed: (name) => FILE.test(name),
+    allowed: (name) => FILE.test(name) || PAGE.test(name),
     binary: () => true,
     // The pictures of several scenarios at the top of the artifact folder are several
     // artifacts, so end takes none of them as a draft of this type.

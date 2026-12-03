@@ -315,12 +315,12 @@ module.exports = (lib) => {
     return { folder: qory.step_results, review };
   }
 
-  // homeQory returns the member qory of inputs.json of the harness home of io, {} when it is
-  // no map, whether QORY_RUN_ID is set or not, or null when io has no harness home or the home
-  // has no inputs.json, as in a session outside a run. An inputs.json that is a link, no
-  // regular file or too large throws Missing, as homeInputs does, for verb, and one that is no
-  // JSON as homeFault does.
-  function homeQory(io, verb) {
+  // homeData returns { qory, track } of inputs.json of the harness home of io, as parseQory
+  // of lib/repository-settings.cjs reads them, whether QORY_RUN_ID is set or not, or null when
+  // io has no harness home or the home has no inputs.json, as in a session outside a run. An
+  // inputs.json that is a link, no regular file or too large throws Missing, as homeInputs
+  // does, for verb, and one that is no JSON as homeFault does.
+  function homeData(io, verb) {
     const home = harnessHome(io);
     if (home === null) return null;
     try {
@@ -331,7 +331,21 @@ module.exports = (lib) => {
     const { file, bytes } = homeInputs(io, verb);
     const got = extensions.parseQory(bytes, file, io.env);
     if (got.problem) throw homeFault(got.problem);
-    return extensions.isMap(got.qory) ? got.qory : {};
+    return got;
+  }
+
+  // homeQory returns the member qory of inputs.json of the harness home of io, {} when it is
+  // no map, or null outside a run, as homeData reads the file for verb.
+  function homeQory(io, verb) {
+    const got = homeData(io, verb);
+    return got && (extensions.isMap(got.qory) ? got.qory : {});
+  }
+
+  // homeTrack returns the member track of inputs.json of the harness home of io when it is a
+  // text, as readStart reads it, else null, as homeData reads the file for verb.
+  function homeTrack(io, verb) {
+    const got = homeData(io, verb);
+    return got && typeof got.track === 'string' ? got.track : null;
   }
 
   // sessionOf returns { folder, review } of inputs.json of the harness home, as stepsOf returns
@@ -360,10 +374,13 @@ module.exports = (lib) => {
   // targeted or probe, in a review session whose inputs.json has member: the session reviews
   // the change and runs no code from it. given is set when the member is in the file of
   // --inputs, not in $QORY_HARNESS_HOME/inputs.json. workflow is the workflow that runs name.
-  const inReview = (name, member, given = false, workflow = 'Build') => new Missing(`Run ${name} ` +
-    `in ${workflow}: a review session runs no command from the checkout.`, [`${given
-    ? 'The file of --inputs' : '$QORY_HARNESS_HOME/inputs.json'} has qory.${member}, so the ` +
-    'session reviews the change and runs no code from it.']);
+  // line, when set, is the whole output, in place of "Run <name> in <workflow>: ..." and its
+  // cause: alone is set, so that no line on the input follows it.
+  const inReview = (name, member, given = false, workflow = 'Build', line = null) => (line
+    ? Object.assign(new Missing(line), { alone: true })
+    : new Missing(`Run ${name} in ${workflow}: a review session runs no command from the ` +
+      'checkout.', [`${given ? 'The file of --inputs' : '$QORY_HARNESS_HOME/inputs.json'} ` +
+      `has qory.${member}, so the session reviews the change and runs no code from it.`]));
 
   // homeStart returns { inputs, start, steps } for run locked in a run: inputs is the path of
   // inputs.json of the harness home, as homeInputs reads it, start its start, as readStart
@@ -399,8 +416,8 @@ module.exports = (lib) => {
     return { inputs: home.file, start, steps };
   }
 
-  return { readStart, startOnly, planIo, baseOf, homeInputs, homeQory, homeStart, sessionOf,
-    reviewOf, runId, inReview };
+  return { readStart, startOnly, planIo, baseOf, homeInputs, homeQory, homeTrack, homeStart,
+    sessionOf, reviewOf, runId, inReview };
 };
 
 module.exports.ARTIFACTS_USAGE = ARTIFACTS_USAGE;

@@ -124,6 +124,8 @@ process:
           required: false
         - type: demo-script
           required: false
+        - type: screenshot
+          required: false
         - type: feedback
           required: false
       gate: {kind: none}
