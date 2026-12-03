@@ -1,0 +1,1199 @@
+// Tests of the workflow review-changes, the review session of Build: its skill, its stack
+// entry and the agents it starts, and scripted sessions on a checkout with a planted defect, a
+// clean change and a reviewer that writes no report. scripts/check.sh runs them. A session is
+// a script of the calls that the skill lists, on a checkout with a qory stub: a push runs the
+// push check of its type and stores the version, and a verdict is a line in a log. The test
+// writes each reviewer's report as the reviewer agent would, to <reports>/<agent>.json.
+'use strict';
+
+const assert = require('node:assert/strict');
+const childProcess = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const test = require('node:test');
+
+const ROOT = path.join(__dirname, '..');
+const MODULES = path.join(ROOT, 'modules');
+const CORE = path.join(MODULES, 'core');
+const SOFTWARE = path.join(MODULES, 'software-factory');
+const SCRIPT = path.join(CORE, 'skills/running-a-workflow/checks.cjs');
+const { main } = require(SCRIPT);
+const { watch } = require('./first-line.js');
+const { shSpawn } = require('./sh-fakes.js');
+
+const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'review-changes-test-')));
+// viaSh starts each fake program in tmp through /bin/sh; see scripts/sh-fakes.js.
+const viaSh = shSpawn(tmp);
+test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+let folders = 0;
+const fresh = (name) => {
+  const dir = path.join(tmp, `${name}-${++folders}`);
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+};
+
+const read = (...parts) => fs.readFileSync(path.join(...parts), 'utf8');
+const skill = (name) => read(SOFTWARE, 'skills', name, 'SKILL.md');
+const agent = (name) => read(SOFTWARE, 'agents', `${name}.md`);
+const WORKFLOW = skill('workflow-review-changes');
+
+// section returns the text of the ## section of text with that title, up to the next ## heading.
+function section(text, title) {
+  const at = text.indexOf(`\n## ${title}\n`);
+  assert.notEqual(at, -1, `no section ${title}`);
+  const rest = text.slice(at + 1);
+  const next = rest.indexOf('\n## ', 1);
+  return next === -1 ? rest : rest.slice(0, next);
+}
+
+const oneLine = (text) => text.replace(/\s+/g, ' ').trim();
+const says = (text, phrase) => assert.ok(oneLine(text).includes(phrase), `no "${phrase}"`);
+
+// inOrder asserts that each phrase is in text, with its white space joined, in that order.
+function inOrder(text, ...phrases) {
+  const line = oneLine(text);
+  const at = phrases.map((phrase) => line.indexOf(phrase));
+  assert.ok(at.every((place) => place >= 0), `a phrase is missing: ${phrases[at.indexOf(-1)]}`);
+  assert.deepEqual([...at].sort((a, b) => a - b), at, `the order is ${at}`);
+}
+
+const REVIEWERS = ['code-reviewer', 'test-reviewer', 'acceptance-reviewer'];
+// The members of qory.review_session that each reviewer of a review session reads, in the
+// words of judging-findings. Change the names here, and the test shows each text to change.
+const SESSION_VALUES = 'Read each value from `qory.review_session`, which qory writes: ' +
+  '`commit`, `commit_folder`, `diff`, `suite_result` and, when qory writes them, ' +
+  '`previous_findings`, ' +
+  '`build_report` and `outputs`.';
+// The members of the group role reviewers with paths; REVIEWERS have none, so they start for
+// every change.
+const GROUP = ['security-reviewer', 'data-reviewer', 'failure-reviewer'];
+
+// ---- The skill, the agents and the stack ----------------------------------------------------
+
+test('the skill starts the members of the group reviewers that panel starts, in turn', () => {
+  assert.match(WORKFLOW, /\nThis workflow requires subagents\. The session is a review session/);
+  const reviewers = section(WORKFLOW, 'The reviewers');
+  assert.doesNotMatch(WORKFLOW, /`git /);
+  says(reviewers, '${qory:agents/code-reviewer}, ${qory:agents/test-reviewer} and ' +
+    '${qory:agents/acceptance-reviewer} start for every change');
+  inOrder(reviewers, 'Read the diff of the change, the file at `qory.review_session.diff`',
+    'not from its `diff --git` lines, where a path may contain ` b/`',
+    'Run `<skill folder>/checks.cjs panel --names "${qory:agents/reviewers}" --files <paths>`',
+    'Start each member of a `Start:` line in turn');
+  says(reviewers, 'Pass each reviewer the path of the input file, `<inputs>`, and nothing ' +
+    'else, except the lines of step 2, which `acceptance-reviewer` gets after that path.');
+  says(reviewers, 'reads every value of the review from `qory.review_session` of the input file');
+  says(reviewers, 'Read no report of a reviewer, start no reviewer again, and fix no report');
+});
+
+test('the skill starts no submission-writer and writes no build report or submission text', () => {
+  assert.doesNotMatch(WORKFLOW,
+    /submission-writer|QORY_SUBMISSION_HANDOFF|qory\.outbox|<outbox>|pull-request\.json/);
+  assert.doesNotMatch(WORKFLOW, /report-build|build-report|artifact push/);
+  says(section(WORKFLOW, 'What the session writes'), 'write no outbox file, no build report ' +
+    'and no submission text. Start no agent that is not a reviewer.');
+  says(WORKFLOW, 'The session pushes no artifact');
+});
+
+test('the skill prints the round once with the earlier findings, and qory sends its verdict',
+  () => {
+  const round = section(WORKFLOW, 'The round');
+  says(round, '`<skill folder>/checks.cjs findings round <reports> --reviewers <names> ' +
+    '--suite <suite>` once, with `<previous>` at the end.');
+  says(WORKFLOW, '`<previous>` is `--previous <qory.review_session.previous_findings>`, the ' +
+    'file of the earlier findings of the stage, when the input file has that member, and ' +
+    'nothing when it has none.');
+  says(section(WORKFLOW, 'The reviewers'), '`<skill folder>/checks.cjs panel --names ' +
+    '"${qory:agents/reviewers}" --files <paths>`, with `<previous>` at the end.');
+  says(round, 'With 0 or 1, run no verdict, and end with the last line of `findings round`.');
+  says(round, 'qory posts the reports to the findings of the work item, and sends the ' +
+    'verdict: `changes-requested` while a blocking finding of the stage is open, else ' +
+    '`passed`.');
+  // Only an earlier exit records a verdict, and never passed: the command of "Changes
+  // requested", and the verdict that built records in step 3.
+  assert.doesNotMatch(WORKFLOW, /changes-requested --points|run verdict passed|## The end/);
+  assert.equal(WORKFLOW.match(/run verdict/g).length, 2);
+  says(round, 'A reviewer that wrote no valid report is one blocking finding');
+  // The suite result and the plan come from the input file; the plan from the start only.
+  says(WORKFLOW, '`<suite>` is the result of the full suite, `qory.review_session.suite_result`');
+  says(section(WORKFLOW, 'The ledger check'), 'Read `<start>/index.json`');
+  assert.doesNotMatch(WORKFLOW, /or `<folder>` when the input file has no `qory\.start_artifacts`/);
+});
+
+test('the stack lists review-changes read only, with its review group and no plan', () => {
+  const stack = read(ROOT, 'stacks/software/qory-stack.yaml');
+  assert.match(stack,
+    /\n {2}review-changes: \{tier: thinking, access: read, review_group: reviewers\}\n/);
+  const manifest = read(SOFTWARE, 'qory-module.yaml');
+  assert.match(manifest, /\n {2}agents:\n {4}reviewers: many\n/);
+  assert.ok(manifest.includes('\n    reviewers: [code-reviewer, test-reviewer, ' +
+    'acceptance-reviewer, security-reviewer,\n      data-reviewer, failure-reviewer]\n'));
+  // A member with no paths key counts for every change; qory refuses paths: [].
+  for (const name of REVIEWERS) assert.doesNotMatch(agent(name), /\npaths:/, name);
+  for (const name of GROUP) assert.match(agent(name), /\npaths: \[\n/, name);
+});
+
+test('the session runs screens and passes its lines to the acceptance reviewer, which sorts ' +
+  'each as blocking', () => {
+  const reviewers = section(WORKFLOW, 'The reviewers');
+  // The script finds the screen files before panel starts the reviewers.
+  inOrder(reviewers, 'Write those paths, one per line, to `<folder>/.notes/changed-files.txt`',
+    '2. Run `<skill folder>/checks.cjs screens --inputs <inputs> --files <paths>`.',
+    'With 0 or 1, keep each line that starts with `needs a demo criterion for a screen ' +
+    'change: ` or `Check the review for screen changes: `, and pass those lines, unchanged, ' +
+    'to `acceptance-reviewer` after the path of the input file',
+    // screens exits 0 to 3, or 1 with no line when Node cannot load the checks script.
+    'With 1 and no such line, or with 2 or 3, end as "Failures" lists for the checks script.',
+    '3. Run `<skill folder>/checks.cjs panel --names "${qory:agents/reviewers}" --files <paths>`');
+  assert.equal(WORKFLOW.match(/checks\.cjs screens/g).length, 1);
+  const checking = skill('checking-acceptance');
+  const steps = section(checking, 'Review of the acceptance');
+  inOrder(steps, '8. Screen changes with no demo criterion.',
+    '- A line that starts with `needs a demo criterion for a screen change: `: the path after ' +
+    'the colon is a screen file of the change that no demo criterion covers. The script ' +
+    'found that file: write its finding, and do not judge it from the diff.',
+    '- A line that starts with `Check the review for screen changes: `',
+    '- With no line `Check the review for screen changes: `, judge no file from the diff for ' +
+    'a new finding of this step.',
+    '9. A change that meets every criterion and builds every deliverable, with no finding of ' +
+    'step 8, gets an empty `findings` list.');
+  const sorted = section(checking, 'Blocking in this area');
+  const [blocking, rest] = oneLine(sorted).split('- `non-blocking`: ');
+  says(blocking, '- `blocking`: a screen file of step 8, one finding per file, with its path ' +
+    'as `file`.');
+  assert.doesNotMatch(rest, /step 8/);
+  // The script found the file, so the finding is no judgement alone, and its proof has a
+  // form that a blocking finding may have.
+  says(blocking, 'For a line `needs a demo criterion for a screen change: `, the script found ' +
+    'the file, not your judgement, so the proof is a `failing check`: "failing check: ' +
+    '`checks.cjs screens` printed "needs a demo criterion for a screen change: <path>" for the ' +
+    'paths of the change."');
+  says(blocking, 'Its source is the line of your prompt, not `output_tail`.');
+  // Only a review session ran screens: a session of qory.review gets no line by design, and
+  // closes no earlier finding of the step.
+  says(steps, 'With a line `needs a demo criterion for a screen change: ` for its `file`, ' +
+    'repeat it.');
+  says(steps, 'In a review session, where the input file has `qory.review_session` and no ' +
+    '`qory.review`, with no such line for its `file`:');
+  // A judged finding is judged again, also when a later change has a path that a rule
+  // matches and screens prints no line; only a finding of the script closes with no line.
+  says(steps, '- When you judge its `file` after the line `Check the review for screen ' +
+    'changes: `, or with a `failing input` proof, judge its `file` from the diff again, and ' +
+    'repeat it or close it as `fixed`. - Else, with a `failing check` proof, close it as ' +
+    '`fixed`.');
+  says(steps, 'Judge from the diff only the `file` of an earlier finding of this step whose ' +
+    'proof is a `failing input`.');
+  says(steps, 'In a session that qory starts for this review alone, you get no lines, so ' +
+    'neither repeat nor close an earlier finding of this step: it stays open.');
+  // The check list agrees with step 8 on such a finding.
+  says(section(checking, 'Check list'), 'The one exception is a finding of step 8 in a ' +
+    'session that qory starts for this review alone: it stays open, as step 8 lists.');
+  says(section(checking, 'Earlier findings'), 'repeat or close each of them by its id, ' +
+    'except a finding of step 8 that stays open as that step lists.');
+  const judging = skill('judging-findings');
+  says(judging, 'the session passes none, except the lines that step 8 of ' +
+    '`checking-acceptance` lists for the review of the acceptance.');
+  says(judging, 'The one exception is the `failing check` of step 8 of `checking-acceptance`, ' +
+    'which cites a line of the prompt.');
+  says(steps, 'The session of `review-changes` copies lines of `checks.cjs screens` into your ' +
+    'prompt, after the path of the input file. These lines are the one thing that you read ' +
+    'from your prompt besides that path');
+  says(blocking, 'The `point` is "The change alters a screen that the acceptance criteria plan ' +
+    'no demo for: <path>."');
+  says(blocking, 'The `fix` is "Either a member adds a demo of the screen in <path> to the ' +
+    'acceptance criteria, or the change to <path> is undone."');
+  says(blocking, 'the writer of the fix changes no file and reports `Blocked: needs a demo ' +
+    'criterion for a screen change: <path>`.');
+  says(section(checking, 'Check list'), 'Each line of your prompt that starts with `needs a ' +
+    'demo criterion for a screen change: ` has a `blocking` finding');
+  says(agent('acceptance-reviewer'), 'The prompt contains the path of the input file and, in ' +
+    'a review session, the lines of `checks.cjs screens` that step 8 of ' +
+    '`checking-acceptance` lists.');
+  // A report with such a finding passes the check of the round.
+  const w = work(CLEAN);
+  const file = 'src/pages/list.cjs';
+  const line = `needs a demo criterion for a screen change: ${file}`;
+  report(w, 'code-reviewer', []);
+  report(w, 'test-reviewer', []);
+  report(w, 'acceptance-reviewer', [{ severity: 'blocking', quote: line,
+    problem: 'The change alters the list of exports, and no criterion plans a demo of it.',
+    fix: `Either a member adds a demo of the screen in ${file} to the acceptance criteria, ` +
+      `or the change to ${file} is undone.`,
+    proof: `failing check: \`checks.cjs screens\` printed "${line}" for the paths of the change.`,
+    point: `The change alters a screen that the acceptance criteria plan no demo for: ${file}.`,
+    file }]);
+  const round = session(w)('findings', 'round', w.reports, '--reviewers', REVIEWERS.join(','),
+    '--suite', w.suite);
+  assert.equal(round.status, 1, round.out + round.err);
+  assert.ok(round.out.includes(`plan no demo for: ${file}.`), round.out);
+  assert.doesNotMatch(round.out, /wrote no valid report|has a proof/);
+});
+
+test('each reviewer reads qory.review, or qory.review_session in a review session', () => {
+  const judging = skill('judging-findings');
+  says(judging, 'When `inputs.json` has the member `qory.review`, qory started you as the main ' +
+    'agent of a session for this review.');
+  says(judging, 'When `inputs.json` has no `qory.review` and has the member ' +
+    '`qory.review_session`, the session of `review-changes` started you as one of its agents.');
+  says(judging, SESSION_VALUES);
+  // outputs is no path: the outputs that passed their schema check, inline, by type.
+  says(judging, '`outputs`: no path. An object in the input file whose members are the ' +
+    'outputs that the stage declares, keyed by type, written inline');
+  says(judging, 'When `outputs` is missing, go on: it is no reason to stop.');
+  says(agent('acceptance-reviewer'), 'With no `outputs`, check no text of a pull request and ' +
+    'go on.');
+  says(judging, '`report` is `<reports>/<your agent name>.json`, where `<reports>` is ' +
+    '`qory.review_session.reports`');
+  for (const name of [...REVIEWERS, ...GROUP]) {
+    const text = agent(name);
+    says(text, 'You write one file: the report, at the path `report` that "The values of the ' +
+      'review" of `judging-findings` lists');
+    says(text, 'has neither `qory.review` nor `qory.review_session`');
+    says(text, 'In a review session, also `reports` is missing from `qory.review_session`.');
+    says(text, '`previous_findings` is given, and the file at its path cannot be read.');
+    says(text, 'With no `previous_findings`, the stage has no earlier finding of a reviewer: ' +
+      'go on.');
+    assert.doesNotMatch(text, /`qory\.review\.report`/, name);
+  }
+});
+
+// ---- A checkout, a store and a session -----------------------------------------------------
+
+const T = '2026-11-18T10:00:00Z';
+const START = "'use strict';\nmodule.exports = { first: (rows, limit) => rows };\n";
+const CLEAN = "'use strict';\nmodule.exports = { first: (rows, limit) => rows.slice(0, limit) };\n";
+const DEFECT = "'use strict';\nmodule.exports = { first: (rows, limit) => " +
+  'rows.slice(0, limit - 1) };\n';
+
+const PLAN = `## Summary
+
+The export keeps at most the limit of rows.
+
+## Deliverables
+
+| Id | Change | Criteria | Files | Check |
+|---|---|---|---|---|
+| d-1 | Keep the first rows up to the limit. | AC-1, "The export has at most the limit of rows" | \`src/jobs/export.cjs\` | n/a |
+
+## Commands
+
+| Kind | Command | Test files | Result file | Result format | Source |
+|---|---|---|---|---|---|
+| targeted | none | none | none | none | The repository has no runner. |
+| lint | none | none | none | none | The repository has no linter. |
+| types | none | none | none | none | The repository has no type check. |
+| build | none | none | none | none | The repository has no build. |
+| full | none | none | none | none | The repository has no runner. |
+`;
+
+function git(repo, env, ...argv) {
+  const ran = childProcess.spawnSync('git', ['-C', repo, ...argv], { env, encoding: 'utf8' });
+  assert.equal(ran.status, 0, ran.stderr);
+  return ran.stdout.trim();
+}
+
+// groupRows returns the rows of roles.json for the six members of the group role reviewers,
+// as qory writes them: the paths that an agent file sets, and no paths key for one with none.
+function groupRows() {
+  return [...REVIEWERS, ...GROUP].map((name) => {
+    const found = /\npaths: (\[[\s\S]*?\n\])\n/.exec(agent(name));
+    return { role: 'agents/reviewers', agent: name, from: 'software-factory', group: true,
+      ...(found ? { paths: JSON.parse(found[1]) } : {}) };
+  });
+}
+
+// The suite results in qory's form {tests, failed, skipped, output_tail}.
+const SUITES = {
+  passed: { tests: 8, failed: 0, skipped: 0, output_tail: '# pass 8' },
+  failed: { tests: 8, failed: 1, skipped: 0, output_tail: 'not ok 3 - first keeps the limit' },
+};
+
+// work returns a checkout whose change commits text to src/jobs/export.cjs, an artifact folder with
+// the build plan and a ledger whose one deliverable has the state done, unless given, a harness
+// home with roles.json and PLUGIN linked in it as the plugin folder of the calls, a report folder,
+// the suite result suite and a qory stub. In round 1 the input file has no previous_findings, as
+// qory writes it; in a later round it has the path of open-findings.json beside it, with one
+// finding.
+function work(text, suite = SUITES.passed, done = 'done', round = 1) {
+  const w = { repo: fresh('repo'), artifacts: fresh('artifacts'), store: fresh('store'),
+    bin: fresh('bin'), home: fresh('home'), reports: fresh('reports') };
+  w.env = {
+    ...process.env, HOME: fresh('user'), GIT_CONFIG_NOSYSTEM: '1',
+    GIT_AUTHOR_NAME: 'Sam Example', GIT_AUTHOR_EMAIL: 'sam@example.com',
+    GIT_COMMITTER_NAME: 'Sam Example', GIT_COMMITTER_EMAIL: 'sam@example.com',
+    QORY_RUN_REPOSITORIES: 'example-org/shop', QORY_HARNESS_HOME: w.home,
+  };
+  git(w.repo, w.env, 'init', '-q');
+  fs.mkdirSync(path.join(w.repo, 'src/jobs'), { recursive: true });
+  fs.writeFileSync(path.join(w.repo, 'README.md'), 'The shop.\n');
+  fs.writeFileSync(path.join(w.repo, 'src/jobs/export.cjs'), START);
+  git(w.repo, w.env, 'add', '-A');
+  git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Start');
+  w.start = git(w.repo, w.env, 'rev-parse', 'HEAD');
+  fs.writeFileSync(path.join(w.repo, 'src/jobs/export.cjs'), text);
+  git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-am', 'Keep the limit');
+  w.head = git(w.repo, w.env, 'rev-parse', 'HEAD');
+  // qory writes the diff of the change and passes its path in qory.review_session.diff.
+  w.diff = path.join(fresh('diff'), 'change.diff');
+  fs.writeFileSync(w.diff, `${git(w.repo, w.env, 'diff', `${w.start}..HEAD`)}\n`);
+  const index = { version: 1, artifacts: [{ type: 'build-plan', name: 'main',
+    approved_version: null, newest_version: 1, versions: [{ id: 'av_plan1', number: 1,
+      writer: { kind: 'run', run_id: 'run_0' }, at: T, files: [] }] }] };
+  for (const root of [w.artifacts, w.store]) {
+    fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
+    fs.mkdirSync(path.join(root, 'build-plan/main/v1'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'build-plan/main/v1/build-plan.md'), PLAN);
+  }
+  const ledger = { steps: [{ id: 'deliverable:d-1', pass: 1, kind: 'deliverable',
+    workflow: 'implement-changes', inputs: 'a'.repeat(64), state: done, base: w.start,
+    commit: w.head, attempts: [], replays: 0, started_at: T, ended_at: T }], escalations: [] };
+  fs.mkdirSync(path.join(w.artifacts, '.reports'), { recursive: true });
+  fs.writeFileSync(path.join(w.artifacts, '.reports/build-ledger.json'), JSON.stringify(ledger));
+  fs.writeFileSync(path.join(w.home, 'roles.json'), JSON.stringify({ roles: groupRows() }));
+  fs.mkdirSync(path.join(w.home, 'modules'));
+  fs.symlinkSync(path.join(MODULES, 'core'), path.join(w.home, 'modules', 'core'));
+  w.plugin = path.join(w.home, 'plugin');
+  fs.symlinkSync(PLUGIN, w.plugin);
+  w.suite = path.join(fresh('suite'), 'suite-result.json');
+  fs.writeFileSync(w.suite, JSON.stringify(suite));
+  w.inputs = path.join(fresh('in'), 'inputs.json');
+  const session = { commit: w.head, diff: w.diff, reports: w.reports, suite_result: w.suite };
+  if (round > 1) {
+    session.previous_findings = path.join(path.dirname(w.inputs), 'review-session',
+      'open-findings.json');
+    fs.mkdirSync(path.dirname(session.previous_findings));
+    const earlier = (id, name) => ({ id, stage: 'review', source: { kind: 'reviewer', name },
+      severity: 'blocking', state: 'open', quote: DEFECT_FINDING.quote,
+      point: DEFECT_FINDING.point, problem: DEFECT_FINDING.problem, fix: DEFECT_FINDING.fix,
+      proof: DEFECT_FINDING.proof, disputed: false, replies: [] });
+    fs.writeFileSync(session.previous_findings, JSON.stringify({ round: round - 1,
+      findings: [earlier('f1', 'code-reviewer'), earlier('f2', 'data-reviewer')] }));
+  }
+  fs.writeFileSync(w.inputs, JSON.stringify({ qory: {
+    start_commits: [{ path: w.repo, commit: w.start }], start_artifacts: w.artifacts,
+    review_session: session } }));
+  fs.copyFileSync(w.inputs, path.join(w.home, 'inputs.json'));
+  w.log = path.join(w.bin, 'log');
+  w.qory = path.join(w.bin, 'qory');
+  fs.writeFileSync(w.qory, `#!/bin/sh
+printf '%s\\n' "$*" >> '${w.log}'
+case "$1 $2" in
+'run verdict')
+  # qory takes --points only with escalate and changes-requested.
+  case " $* " in
+  *' --points '*) [ "$3" = escalate ] || [ "$3" = changes-requested ] ||
+    { echo "qory refuses --points with $3" >&2; exit 2; };;
+  esac
+  exit 0;;
+esac
+exit 9
+`, { mode: 0o755 });
+  return w;
+}
+
+// PLUGIN has the layout of the composed plugin that the checks read: the agents of both
+// modules and the skill that adds the types of software-factory.
+const PLUGIN = path.join(tmp, 'plugin');
+fs.mkdirSync(path.join(PLUGIN, 'agents'), { recursive: true });
+for (const module of ['core', 'software-factory']) {
+  fs.cpSync(path.join(MODULES, module, 'agents'), path.join(PLUGIN, 'agents'), { recursive: true });
+}
+fs.cpSync(path.join(SOFTWARE, 'skills/running-a-software-workflow'),
+  path.join(PLUGIN, 'skills/running-a-software-workflow'), { recursive: true });
+fs.copyFileSync(path.join(SOFTWARE, 'process.yaml'), path.join(PLUGIN, 'process.yaml'));
+
+// session returns a call of the checks script from the checkout, in a run of the stub.
+let runs = 0;
+function session(w) {
+  const env = { ...w.env, QORY_RUN_ID: `run-${++runs}`,
+    PATH: `${w.bin}${path.delimiter}${process.env.PATH}` };
+  const call = (...argv) => {
+    let out = '';
+    let err = '';
+    const first = watch();
+    const status = main(argv, {
+      cwd: w.repo, artifacts: [w.artifacts], env, plugin: w.plugin, qory: w.qory, spawn: viaSh,
+      out: { write: (text) => { out += text; } },
+      err: { write: (text) => { err += text; } },
+      firstLine: first.firstLine,
+    });
+    first.check(status, err);
+    return { status, out, err, lines: out.split('\n').filter(Boolean) };
+  };
+  call.env = env;
+  return call;
+}
+
+// qory runs a command of the stub, as the session runs `<qory> ...`, through /bin/sh.
+function qory(w, call, ...argv) {
+  const ran = childProcess.spawnSync('/bin/sh', [w.qory, ...argv], { cwd: w.repo,
+    encoding: 'utf8', env: call.env });
+  return { status: ran.status, out: ran.stdout, err: ran.stderr };
+}
+
+const logOf = (w) => (fs.existsSync(w.log) ? read(w.log).split('\n').filter(Boolean) : []);
+
+// report writes the report of the reviewer name with findings, as that agent would.
+const report = (w, name, findings) => fs.writeFileSync(path.join(w.reports, `${name}.json`),
+  JSON.stringify({ reviewer: name, findings }));
+
+const DEFECT_FINDING = {
+  severity: 'blocking', quote: 'rows.slice(0, limit - 1)',
+  problem: 'An export of as many rows as the limit or more returns one row fewer than the limit.',
+  fix: 'Return the first limit rows: rows.slice(0, limit).',
+  proof: 'failing input: first([1, 2, 3], 3) reaches line 2, where slice(0, 2) returns 2 rows; ' +
+    'the limit allows 3.',
+  point: 'An export of as many rows as the limit drops the last row that the limit allows.',
+  file: 'src/jobs/export.cjs', line: 2,
+};
+
+// diffPaths returns the paths of the diff text by the rule of step 1 of "The reviewers": the
+// +++ lines, the --- line for a deleted file, git's quotes, both paths of a rename or a copy,
+// and diff --git for any other file with no +++ line.
+function diffPaths(text) {
+  const unquote = (rest) => {
+    if (!rest.startsWith('"')) return rest;
+    const bytes = [];
+    const body = rest.slice(1, -1);
+    for (let at = 0; at < body.length; at += 1) {
+      if (body[at] !== '\\') {
+        bytes.push(...Buffer.from(body[at]));
+      } else if (/^[0-7]{3}$/.test(body.slice(at + 1, at + 4))) {
+        bytes.push(parseInt(body.slice(at + 1, at + 4), 8));
+        at += 3;
+      } else {
+        at += 1;
+        bytes.push(...Buffer.from({ t: '\t', n: '\n' }[body[at]] || body[at]));
+      }
+    }
+    return Buffer.from(bytes).toString('utf8');
+  };
+  const name = (rest) => unquote(rest.replace(/\t$/, '')).slice(2);
+  const paths = [];
+  let header = false;
+  let before = null;
+  for (const line of text.split('\n')) {
+    const moved = /^(?:rename|copy) (?:from|to) (.*)$/.exec(line);
+    if (line.startsWith('diff --git ')) {
+      if (header) paths.push(header);
+      const both = line.slice('diff --git '.length);
+      header = both.slice(2, (both.length - 1) / 2);
+    } else if (moved) {
+      paths.push(unquote(moved[1]));
+      header = false;
+    } else if (line.startsWith('--- ')) {
+      before = line.slice(4);
+    } else if (line.startsWith('+++ ')) {
+      const rest = line.slice(4);
+      paths.push(rest === '/dev/null' ? name(before) : name(rest));
+      header = false;
+    }
+  }
+  if (header) paths.push(header);
+  return [...new Set(paths)];
+}
+
+// reviewers does "The reviewers" of the skill up to the starts: the paths of the change, then
+// panel with the names of the six members. It returns the names that panel starts, in order.
+function reviewers(w, call, previous) {
+  const files = path.join(w.artifacts, '.notes/changed-files.txt');
+  fs.mkdirSync(path.dirname(files), { recursive: true });
+  fs.writeFileSync(files, `${diffPaths(read(w.diff)).join('\n')}\n`);
+  const panel = call('panel', '--names', [...REVIEWERS, ...GROUP].join(', '), '--files', files,
+    ...(previous ? ['--previous', previous] : []));
+  assert.equal(panel.status, 0, panel.out);
+  return panel.lines.map((line) => /^Start: ([a-z-]+),/.exec(line))
+    .filter(Boolean).map((match) => match[1]);
+}
+
+// countReads runs body and returns how often it opened or read the file.
+function countReads(file, body) {
+  const opened = { count: 0 };
+  const [open, readFile] = [fs.openSync, fs.readFileSync];
+  fs.openSync = (target, ...rest) => {
+    if (String(target) === file) opened.count += 1;
+    return open(target, ...rest);
+  };
+  fs.readFileSync = (target, ...rest) => {
+    if (String(target) === file) opened.count += 1;
+    return readFile(target, ...rest);
+  };
+  try {
+    return { result: body(), count: opened.count };
+  } finally {
+    [fs.openSync, fs.readFileSync] = [open, readFile];
+  }
+}
+
+const roundOf = (w, call, names, previous) => call('findings', 'round', w.reports, '--reviewers',
+  names.join(','), '--suite', w.suite, ...(previous ? ['--previous', previous] : []));
+
+test('a planted defect gives changes-requested with the finding and its proof', () => {
+  const w = work(DEFECT);
+  const call = session(w);
+  const names = reviewers(w, call);
+  // The three with no paths start for every change; of the others, the change in src/jobs/
+  // starts only failure-reviewer.
+  assert.deepEqual(names, [...REVIEWERS, 'failure-reviewer']);
+  report(w, 'code-reviewer', [DEFECT_FINDING]);
+  for (const name of names.slice(1)) report(w, name, []);
+  const round = roundOf(w, call, names);
+  assert.equal(round.status, 1, round.out);
+  assert.deepEqual(round.lines.slice(0, 2), [
+    `Blocking finding of code-reviewer, src/jobs/export.cjs:2: ${DEFECT_FINDING.point}`,
+    `  Proof: ${DEFECT_FINDING.proof}`]);
+  // findings round writes no file and records no verdict: qory posts the reports and sends
+  // the verdict after the session.
+  assert.deepEqual(written(w, names), { checkout: '', reports: [] });
+  assert.deepEqual(logOf(w), []);
+  // The session wrote nothing into the checkout.
+  assert.equal(git(w.repo, w.env, 'status', '--porcelain'), '');
+});
+
+// written returns the files of the session's folders that no reviewer writes: the checkout's
+// changes and each file of the report folder that is no report.
+function written(w, names) {
+  const reports = new Set(names.map((name) => `${name}.json`));
+  return { checkout: git(w.repo, w.env, 'status', '--porcelain'),
+    reports: fs.readdirSync(w.reports).filter((name) => !reports.has(name)) };
+}
+
+test('a clean change gives no blocking finding, reads the suite result once and writes no ' +
+  'build report', () => {
+  const w = work(CLEAN);
+  const call = session(w);
+  const names = reviewers(w, call);
+  for (const name of names) report(w, name, []);
+  const { result: round, count } = countReads(w.suite, () => roundOf(w, call, names));
+  assert.equal(round.status, 0, round.out);
+  assert.equal(count, 1);
+  assert.equal(round.lines.at(-1), `Checked ${names.length} reports and the suite result: 0 ` +
+    'blocking, 0 non-blocking open findings; 0 closed.');
+  assert.deepEqual(logOf(w), []);
+  // The session wrote no build report, no submission text and nothing into the checkout.
+  assert.deepEqual(written(w, names), { checkout: '', reports: [] });
+  const files = [w.repo, w.artifacts, w.reports].flatMap((dir) =>
+    fs.readdirSync(dir, { recursive: true }).map(String));
+  assert.deepEqual(files.filter((name) => /(?:^|\/)(?:pull-request\.json|build-report\.md)$/
+    .test(name)), []);
+  assert.equal(fs.existsSync(path.join(w.repo, '.qory')), false);
+});
+
+// shortcut: the session does the ledger check with its file tool, so no harness code computes
+// the line of the deliverables that are not built or the line of the open step, and the tests
+// of the ledger check assert the text of the skill only; replace them with a run of the verb
+// when a verb prints the lines.
+test('a planned deliverable that is not built gives changes-requested with no point', () => {
+  const ledger = section(WORKFLOW, 'The ledger check');
+  // The decisions, in their order: no build plan, a ledger that cannot be read, then a
+  // deliverable that is not built or an open step.
+  inOrder(ledger, 'Then decide, in this order, and go no further when a case ends the run:',
+    'the work item has no build plan. Start nothing and end as "Points" lists',
+    'When the ledger of item 2 exists and cannot be read, end as "Failures" lists',
+    'When one or more deliverables are not built, or the build has an open step, end as ' +
+      '"Changes requested" lists');
+  says(ledger, 'the line "<k> of <n> planned changes are not built: <list>."');
+  says(ledger, 'With one, write "1 of <n> planned changes is not built".');
+  says(ledger, 'While the line has more than 500 characters, cut each Change cell to its ' +
+    'first 8 words and "...", then leave out the last item and end with "and <m> more"');
+  says(section(WORKFLOW, 'Changes requested'), 'Run `<qory> run verdict changes-requested` ' +
+    'with no point');
+  // The session starts no reviewer and runs no findings round: it records the verdict.
+  const w = work(CLEAN, SUITES.passed, 'failed');
+  const call = session(w);
+  assert.equal(qory(w, call, 'run', 'verdict', 'changes-requested').status, 0);
+  assert.deepEqual(logOf(w), ['run verdict changes-requested']);
+  assert.deepEqual(written(w, []), { checkout: '', reports: [] });
+});
+
+test('the session runs no lock --verify: its copy of the commit has no git folder', () => {
+  // Catches: a step that runs the verb in the review copy, where it exits 3.
+  const order = section(WORKFLOW, 'The order of the run');
+  says(order, 'Run no `lock --verify` in this session: the verb reads the checkout of the ' +
+    'work with git, and the session has a copy of the commit with no git folder.');
+  assert.doesNotMatch(order, /checks\.cjs lock/);
+  assert.doesNotMatch(WORKFLOW, /locked files? differs?/);
+});
+
+test('the session counts a planned deliverable as built only when its newest row is done', () => {
+  says(section(WORKFLOW, 'The ledger check'), 'A deliverable `d-<N>` is built when the ledger ' +
+    'has a row in `steps` with the `id` `deliverable:d-<N>`, and the row of that id with the ' +
+    'highest `pass` has the `state` `done`. Each other deliverable of the plan is not built, ' +
+    'also one with no row.');
+});
+
+test('a newest row of implement-changes that failed gives the line of the open step', () => {
+  const ledger = section(WORKFLOW, 'The ledger check');
+  says(ledger, 'of the rows in `steps` whose `workflow` is `implement-changes`, take the one ' +
+    'with the latest `started_at`, and of two with the same `started_at`, the one that comes ' +
+    'later in `steps`.');
+  says(ledger, 'The build has an open step only when that row has the `state` `failed`, and ' +
+    'the open step is the `id` of that row, whatever the `kind` of the row.');
+  says(ledger, 'the line "The build stopped at the step <id>, which did not finish." ' +
+    '`<id>` is the `id` of the row as it is, such as `fix:f1`.');
+  // The line has one id, so it has no count, no list and no cut of its length: the cut is
+  // that of the planned changes and that of the points of feedback.
+  assert.doesNotMatch(oneLine(ledger), /steps of the build|did not finish: /);
+  assert.equal(oneLine(ledger).split('more than 500 characters').length, 3);
+  const description = WORKFLOW.match(/^description: .*$/m);
+  assert.ok(description, 'no description in the front matter');
+  says(description[0], 'end with changes requested while a planned deliverable or a point of ' +
+    'feedback is not built or the build stopped at a step that did not finish');
+});
+
+// implement-changes adds a row plan after a step that needs a change to the build plan. When
+// that change fails, the line names the step that needed it, which a person knows.
+test('a newest failed change to the build plan gives the line of the step before it', () => {
+  const ledger = section(WORKFLOW, 'The ledger check');
+  inOrder(ledger, 'take the one with the latest `started_at`',
+    'When that row is a failed change to the build plan, the row whose id is plan, take the ' +
+      'row before it by the same order: the step that needed the change, which the person ' +
+      'knows.',
+    'The build has an open step only when that row has the `state` `failed`');
+  // The rule, as the skill states it, on the rows of a done step, a blocked fix:f1 and a
+  // failed plan change: the open step is fix:f1, not plan.
+  const rows = [
+    { id: 'deliverable:d-1', workflow: 'implement-changes', state: 'done',
+      started_at: '2026-11-18T10:00:00Z' },
+    { id: 'fix:f1', workflow: 'implement-changes', state: 'failed',
+      started_at: '2026-11-18T10:05:00Z', severity: 'blocking' },
+    { id: 'plan', workflow: 'implement-changes', state: 'failed',
+      started_at: '2026-11-18T10:09:00Z' },
+  ];
+  const ordered = rows.filter((row) => row.workflow === 'implement-changes');
+  let at = ordered.length - 1;
+  if (ordered[at].id === 'plan' && ordered[at].state === 'failed') at -= 1;
+  assert.deepEqual([ordered[at].id, ordered[at].state], ['fix:f1', 'failed']);
+  assert.doesNotMatch(oneLine(ledger), /`plan`/);
+});
+
+test('an older failed row with a newer done row of another step gives no line', () => {
+  const ledger = section(WORKFLOW, 'The ledger check');
+  // Only the newest row is read, and only its state: a done row gives no open step.
+  inOrder(ledger, 'take the one with the latest `started_at`',
+    'The build has an open step only when that row has the `state` `failed`',
+    'An older `failed` row never counts: a session of `implement-changes` starts no step ' +
+      'after one that fails, so a later session either began that step again or did not ' +
+      'need it.');
+  says(ledger, 'After the `resume` of step 1 of "The order of the run", each row is `done` or ' +
+    '`failed`.');
+});
+
+test('a newer row of another workflow neither hides nor becomes the open step', () => {
+  const ledger = section(WORKFLOW, 'The ledger check');
+  inOrder(ledger, 'of the rows in `steps` whose `workflow` is `implement-changes`, take the ' +
+    'one with the latest `started_at`',
+  'A row of another workflow, such as a row of `plan-the-build`, is never that row, also ' +
+    'when it started later.',
+  'The build has an open step only when that row has the `state` `failed`');
+});
+
+test('a newest row that is a failed deliverable of the plan gives the first line only', () => {
+  const ledger = section(WORKFLOW, 'The ledger check');
+  inOrder(ledger, 'with the line of each of these two cases that applies, on separate ' +
+    'lines, the line of the deliverables first:',
+  'One or more deliverables are not built: the line "<k> of <n> planned changes are not ' +
+    'built: <list>."',
+  'The build has an open step, and it is not the step `deliverable:d-<N>` of a deliverable ' +
+    'of the plan: the line "The build stopped at the step <id>',
+  'When the open step is the step of a deliverable of the plan, that deliverable is not ' +
+    'built and the first line reports it, so write no second line.');
+  says(section(WORKFLOW, 'Changes requested'), 'end with each line that the case lists.');
+  says(section(WORKFLOW, 'Changes requested'), 'When the command fails, end with the same ' +
+    'lines, and the run ends with no verdict.');
+});
+
+// The points of feedback that no done row builds: feedback points prints them, with the
+// words of each, and the session lists them in the line of changes requested.
+test('a point of feedback that is not built ends the run with changes requested and its words', () => {
+  const ledger = section(WORKFLOW, 'The ledger check');
+  inOrder(ledger, '5. The points of feedback: run `<skill folder>/checks.cjs feedback points` ' +
+    'once, from the working folder.',
+  'Each line `Fix first: p<N>: <change>` is a point of feedback that a person gave on the ' +
+    'change and that no done row `fix:p<N>` builds, and the line `Words of p<N>: <words>` ' +
+    'after it has the person\'s words.',
+  'With 2 or 3, end as "Failures" lists for the checks script.',
+  'Then decide, in this order',
+  'When one or more deliverables are not built, or the build has an open step',
+  'When one or more points of feedback of item 5 are not built, end as "Changes requested" ' +
+    'lists, with the line "<k> of <n> points of feedback are not built: <list>."');
+  says(ledger, '`<list>` is each of them in the order of `feedback points`, as its id and its ' +
+    'words in quotes, joined by ", ", such as `p1, "Add a header row"`. With one, write "1 of ' +
+    '<n> points of feedback is not built".');
+  // The open step keeps its line as it was.
+  says(ledger, 'the line "The build stopped at the step <id>, which did not finish."');
+});
+
+test('the ledger check has no list of the kinds of steps', () => {
+  const ledger = section(WORKFLOW, 'The ledger check');
+  // The rule reads the workflow, the time and the state of a row, so of the ids of the
+  // ledger the text has only the two examples, and it gives no kind.
+  assert.deepEqual([...new Set(ledger.match(/\b[a-z-]+:[a-z]+-?(?:<N>|\d+)/g))].sort(),
+    ['deliverable:d-<N>', 'fix:f1', 'fix:f<N>', 'fix:p<N>']);
+  assert.doesNotMatch(ledger, /`(?:script|plan|checks|small-change)`/);
+  assert.doesNotMatch(ledger, /`kind` (?:is|of) `/);
+});
+
+test('a reviewer that writes no report gives one blocking finding', () => {
+  const w = work(CLEAN);
+  const call = session(w);
+  const names = reviewers(w, call);
+  for (const name of names.filter((one) => one !== 'test-reviewer')) report(w, name, []);
+  const round = roundOf(w, call, names);
+  assert.equal(round.status, 1, round.out);
+  assert.deepEqual(round.lines, ['Blocking finding of test-reviewer: Reviewer test-reviewer ' +
+    'wrote no report.', `Checked ${names.length} reports and the suite result: 1 blocking, ` +
+    '0 non-blocking open findings; 0 closed.']);
+  assert.deepEqual(written(w, names), { checkout: '', reports: [] });
+});
+
+test('a suite that failed is one blocking finding of full-suite', () => {
+  const w = work(CLEAN, SUITES.failed);
+  const call = session(w);
+  const names = reviewers(w, call);
+  for (const name of names) report(w, name, []);
+  const round = roundOf(w, call, names);
+  assert.equal(round.status, 1, round.out);
+  assert.equal(round.lines[0], 'Blocking finding of full-suite: The full suite failed.');
+});
+
+test('round 1 has no previous_findings, and a later round passes its path the same way', () => {
+  const w = work(CLEAN);
+  assert.equal(Object.hasOwn(JSON.parse(read(w.inputs)).qory.review_session,
+    'previous_findings'), false);
+  const call = session(w);
+  const names = reviewers(w, call);
+  for (const name of names) report(w, name, []);
+  assert.equal(roundOf(w, call, names).status, 0);
+});
+
+test('a later round starts each reviewer with an open finding, which stays open until its ' +
+  'report closes it', () => {
+  const w = work(CLEAN, SUITES.passed, 'done', 2);
+  const previous = JSON.parse(read(w.inputs)).qory.review_session.previous_findings;
+  const call = session(w);
+  // data-reviewer has no path of the change, and starts for its open finding f2.
+  const names = reviewers(w, call, previous);
+  assert.ok(names.includes('data-reviewer'), names.join(','));
+  assert.ok(!reviewers(w, call).includes('data-reviewer'));
+  for (const name of names) report(w, name, []);
+  const left = roundOf(w, call, names, previous);
+  assert.equal(left.status, 1, left.out);
+  assert.equal(left.lines[0], 'Blocking finding f1 of code-reviewer, open and not in its ' +
+    `report: ${DEFECT_FINDING.point}`);
+  // A report closes its finding by id; the finding of another reviewer stays with it.
+  const close = (name, id) => fs.writeFileSync(path.join(w.reports, `${name}.json`),
+    JSON.stringify({ reviewer: name, findings: [], closes: [{ id, state: 'fixed',
+      reason: 'The export returns the first limit rows.' }] }));
+  close('code-reviewer', 'f1');
+  close('data-reviewer', 'f2');
+  const closed = roundOf(w, call, names, previous);
+  assert.equal(closed.status, 0, closed.out);
+  assert.equal(closed.lines.at(-1), `Checked ${names.length} reports and the suite result: 0 ` +
+    'blocking, 0 non-blocking open findings; 2 closed.');
+  close('code-reviewer', 'f2');
+  const other = roundOf(w, call, names, previous);
+  assert.equal(other.status, 1, other.out);
+  // A report that closes the finding of another reviewer counts as no report, and the
+  // reviewer's open finding stays open.
+  assert.deepEqual(other.lines.slice(0, 2), ['Blocking finding of code-reviewer: Remove f2 ' +
+    "from the closed findings in code-reviewer's report: f2 is not a finding of that reviewer.",
+  `Blocking finding f1 of code-reviewer, open and not in its report: ${DEFECT_FINDING.point}`]);
+  assert.deepEqual(logOf(w), []);
+});
+
+// ---- The screen files of the change, in a review session ------------------------------------
+
+// screenWork returns work() made as a review session has it: a working folder with no file
+// and no .git, which is also the one path of start_commits, a git on PATH that only writes
+// w.gitLog, and the surface rules of a module in the home. The start artifacts are w.store,
+// whose build plan alone has the Files src/jobs/export.cjs and the folder src/pages/. The
+// artifact folder of the session alone has the acceptance criteria, version 1 with ac-1
+// checked by check, and paths as the paths of the change in .notes/changed-files.txt.
+function screenWork(check, paths) {
+  const w = work(CLEAN);
+  w.empty = fresh('empty');
+  w.gitLog = path.join(w.bin, 'git-log');
+  fs.writeFileSync(path.join(w.bin, 'git'), `#!/bin/sh\nprintf '%s\\n' "$*" >> '${w.gitLog}'\n` +
+    'exit 1\n', { mode: 0o755 });
+  fs.mkdirSync(path.join(w.home, 'modules', 'example-web'));
+  fs.writeFileSync(path.join(w.home, 'modules', 'example-web', 'surface-rules.json'),
+    JSON.stringify({ rules: [{ glob: 'src/pages/**', surface: 'browser-screens' },
+      { glob: 'src/jobs/**', surface: 'jobs' }], screens: ['browser-screens'] }));
+  const index = JSON.parse(read(w.artifacts, 'index.json'));
+  index.artifacts.push({ type: 'acceptance-criteria', name: 'main', stage_id: 'st_1',
+    approved_version: 'av_ac1', newest_version: 1, changed_after_approval: false,
+    versions: [{ id: 'av_ac1', number: 1, writer: { kind: 'run', run_id: 'run_0' }, at: T,
+      files: [], approvals: [] }] });
+  fs.writeFileSync(path.join(w.artifacts, 'index.json'), JSON.stringify(index));
+  fs.writeFileSync(path.join(w.store, 'build-plan/main/v1/build-plan.md'),
+    PLAN.replace('`src/jobs/export.cjs`', '`src/jobs/export.cjs`, `src/pages/`'));
+  const inputs = JSON.parse(read(w.inputs));
+  inputs.qory.start_commits = [{ path: w.empty, commit: w.head }];
+  inputs.qory.start_artifacts = w.store;
+  // The verb reads the run's ID from the home copy, which qory writes with qory.run_id and
+  // with the bytes of the input file.
+  inputs.qory.run_id = inputs.qory.run_id || 'run_1';
+  fs.writeFileSync(w.inputs, JSON.stringify(inputs));
+  fs.copyFileSync(w.inputs, path.join(w.home, 'inputs.json'));
+  fs.mkdirSync(path.join(w.artifacts, 'acceptance-criteria/main/v1'), { recursive: true });
+  fs.writeFileSync(path.join(w.artifacts, 'acceptance-criteria/main/v1',
+    'acceptance-criteria.json'), `${JSON.stringify({ summary: 'One criterion covers the export.',
+    criteria: [{ id: 'ac-1', text: 'The export has at most the limit of rows', check }] },
+  null, 2)}\n`);
+  w.paths = path.join(w.artifacts, '.notes', 'changed-files.txt');
+  fs.mkdirSync(path.dirname(w.paths), { recursive: true });
+  fs.writeFileSync(w.paths, paths.map((one) => `${one}\n`).join(''));
+  return w;
+}
+
+// screens runs `screens --inputs <inputs> --files <paths>` from the empty working folder of w.
+function screens(w) {
+  const call = session(w);
+  let out = '';
+  let err = '';
+  const first = watch();
+  const status = main(['screens', '--inputs', w.inputs, '--files', w.paths], {
+    cwd: w.empty, artifacts: [w.artifacts], env: call.env, plugin: w.plugin, qory: w.qory,
+    out: { write: (text) => { out += text; } },
+    err: { write: (text) => { err += text; } },
+    firstLine: first.firstLine,
+  });
+  first.check(status, err);
+  return { status, out, err, lines: out.split('\n').filter(Boolean) };
+}
+
+test('screens runs in a review session: an empty working folder, no .git and no call of git',
+  () => {
+  const changed = ['src/jobs/export.cjs', 'src/pages/list.cjs'];
+  // No Demo: criterion: the folder cell of the Files does not cover the screen file.
+  const bare = screenWork('Tests', changed);
+  const found = screens(bare);
+  assert.equal(found.status, 1, found.out + found.err);
+  assert.deepEqual(found.lines, ['needs a demo criterion for a screen change: ' +
+    'src/pages/list.cjs', 'Checked 1 screen file against build plan version 1: 1 with no ' +
+    'demo criterion.']);
+  // A live Demo: criterion covers it. The criteria are read in the artifact folder of the
+  // session, and the build plan in the start artifacts of the input file.
+  const shown = screenWork('Demo: A member sees the list of exports', changed);
+  const passed = screens(shown);
+  assert.equal(passed.status, 0, passed.out + passed.err);
+  assert.deepEqual(passed.lines,
+    ['Passed: 1 screen file of 2 changed files, each covered by build plan version 1.']);
+  for (const w of [bare, shown]) {
+    assert.deepEqual(fs.readdirSync(w.empty), [], 'screens wrote into the working folder');
+    assert.equal(fs.existsSync(w.gitLog), false, 'screens called git');
+    assert.deepEqual(logOf(w), [], 'screens called qory');
+  }
+});
+
+// passedLines returns the lines of screens that step 2 of the skill passes to acceptance-reviewer.
+const PASSED = ['needs a demo criterion for a screen change: ',
+  'Check the review for screen changes: '];
+const passedLines = (lines) => lines.filter((line) => PASSED.some((one) => line.startsWith(one)));
+
+test('with no rules that find screens, or a file that no rule matches, the session passes the ' +
+  'line of screens and the acceptance reviewer judges the change from the diff', () => {
+  // No module has surface rules: screens exits 0 with one line, which the session passes.
+  const none = screenWork('Tests', ['src/pages/list.cjs']);
+  fs.rmSync(path.join(none.home, 'modules', 'example-web', 'surface-rules.json'));
+  const noRules = screens(none);
+  assert.equal(noRules.status, 0, noRules.out + noRules.err);
+  assert.deepEqual(passedLines(noRules.lines),
+    ['Check the review for screen changes: no module has rules that find screens.']);
+  // A file that no rule matches, as the only file of the change: the same, with its count.
+  const unknown = screens(screenWork('Tests', ['docs/guide.md']));
+  assert.equal(unknown.status, 0, unknown.out + unknown.err);
+  assert.deepEqual(passedLines(unknown.lines),
+    ['Check the review for screen changes: no screen rule matches 1 changed file.']);
+  // A "Passed:" line is not passed.
+  const known = screens(screenWork('Tests', ['src/jobs/export.cjs']));
+  assert.equal(known.status, 0, known.out + known.err);
+  assert.deepEqual(passedLines(known.lines), []);
+  // A file that no rule matches, beside a file that a rule matches: the session passes the
+  // line that lists it, beside the line of a screen file.
+  const mixed = screens(screenWork('Tests', ['docs/guide.md', 'src/pages/list.cjs']));
+  assert.equal(mixed.status, 1, mixed.out + mixed.err);
+  assert.deepEqual(passedLines(mixed.lines), ['needs a demo criterion for a screen change: ' +
+    'src/pages/list.cjs', 'Check the review for screen changes: no screen rule matches 1 of 2 ' +
+    'changed files: docs/guide.md.']);
+
+  const reviewers = section(WORKFLOW, 'The reviewers');
+  says(reviewers, 'When no module has rules that find screens, or no rule matches any path of ' +
+    'the change, it prints one line that starts with `Check the review for screen changes: ` ' +
+    'instead: the script checked no file, so the reviewer judges the change from the diff.');
+  says(reviewers, 'When a rule matches some paths of the change and no rule matches others, it ' +
+    'also prints such a line, which lists those others: the reviewer judges them from the diff.');
+  assert.doesNotMatch(oneLine(reviewers), /changes nothing in the review/);
+  const checking = skill('checking-acceptance');
+  const steps = section(checking, 'Review of the acceptance');
+  says(steps, '- A line that starts with `Check the review for screen changes: `: the script ' +
+    'did not check some files of the change. Judge those files from the diff: - When the line ' +
+    'lists paths after "changed files: ", no rule matches those paths, though a rule matches ' +
+    'other files of the change: judge each path that it lists. When the line ends with ", and ' +
+    '<n> more.", it lists only the first 20: judge each file of the change that no line of your ' +
+    'prompt has. - Else no module has rules that find screens, or no rule matches any path of ' +
+    'the change, so the script checked no file: judge each file of the change. When no live ' +
+    'criterion has a `check` that starts with `Demo: `, find each file that you judge whose ' +
+    'lines change what a person sees on a screen of the product, such as a text, a field or a ' +
+    'button. Judge by the lines of the diff, not by the name or the kind of the file.');
+  says(steps, '- When you judge its `file` after the line `Check the review for screen ' +
+    'changes: `, or with a `failing input` proof, judge its `file` from the diff again');
+  // A judged finding is blocking with a failing input, never judgement alone.
+  const [blocking] = oneLine(section(checking, 'Blocking in this area'))
+    .split('- `non-blocking`: ');
+  says(blocking, '- For a file that you judge after the line `Check the review for screen ' +
+    'changes: `, the proof is a `failing input`: the path, the lines of the diff that change ' +
+    'what a person sees, and the version of the acceptance criteria, in which no live ' +
+    'criterion has a `check` that starts with `Demo: `.');
+  says(section(checking, 'Check list'), 'With the line `Check the review for screen changes: ` ' +
+    'and no live `Demo:` criterion, each file that you judge after that line, whose lines ' +
+    'change what a person sees on a screen, has a `blocking` finding.');
+  // A report with a judged finding passes the check of the round.
+  const w = work(CLEAN);
+  const file = 'src/pages/list.cjs';
+  report(w, 'code-reviewer', []);
+  report(w, 'test-reviewer', []);
+  report(w, 'acceptance-reviewer', [{ severity: 'blocking',
+    quote: "+  title: 'Exports of the month',",
+    problem: 'The change renames the title of the list of exports, and no criterion plans a ' +
+      'demo of it.',
+    fix: `Either a member adds a demo of the screen in ${file} to the acceptance criteria, ` +
+      `or the change to ${file} is undone.`,
+    proof: `failing input: the line "+  title: 'Exports of the month'," of ${file} changes ` +
+      'the title that a person sees; acceptance criteria version 1 has no live criterion ' +
+      'whose check starts with "Demo: ".',
+    point: `The change alters a screen that the acceptance criteria plan no demo for: ${file}.`,
+    file }]);
+  const round = session(w)('findings', 'round', w.reports, '--reviewers', REVIEWERS.join(','),
+    '--suite', w.suite);
+  assert.equal(round.status, 1, round.out + round.err);
+  assert.ok(round.out.includes(`plan no demo for: ${file}.`), round.out);
+  assert.doesNotMatch(round.out, /wrote no valid report|has a proof/);
+});
+
+test('the rule of step 1 reads each path of a git diff whole', () => {
+  const repo = fresh('paths');
+  const env = { ...process.env, HOME: fresh('user'), GIT_CONFIG_NOSYSTEM: '1',
+    GIT_AUTHOR_NAME: 'Sam Example', GIT_AUTHOR_EMAIL: 'sam@example.com',
+    GIT_COMMITTER_NAME: 'Sam Example', GIT_COMMITTER_EMAIL: 'sam@example.com' };
+  const put = (name, bytes) => {
+    fs.mkdirSync(path.dirname(path.join(repo, name)), { recursive: true });
+    fs.writeFileSync(path.join(repo, name), bytes);
+  };
+  git(repo, env, 'init', '-q');
+  put('src/old.js', 'gone\n');
+  put('img/logo.bin', Buffer.from([0, 1, 2]));
+  const kept = 'one\ntwo\nthree\nfour\nfive\n';
+  put('src/moved.js', kept);
+  put('src/edited.js', `${kept}six\n`);
+  git(repo, env, 'add', '-A');
+  git(repo, env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Start');
+  const start = git(repo, env, 'rev-parse', 'HEAD');
+  fs.rmSync(path.join(repo, 'src/old.js'));
+  // Two renames: one with the same text, so no +++ line, and one with a changed line.
+  fs.rmSync(path.join(repo, 'src/moved.js'));
+  put('lib/a b/moved.js', kept);
+  fs.rmSync(path.join(repo, 'src/edited.js'));
+  put('lib/edited.js', `${kept}seven\n`);
+  put('img/logo.bin', Buffer.from([0, 1, 3]));
+  for (const name of ['docs/a b/c.md', 'src/"q".js', 'src/café.js']) put(name, 'x\n');
+  git(repo, env, 'add', '-A');
+  git(repo, env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Change');
+  const text = git(repo, env, 'diff', '-M', start, 'HEAD');
+  assert.match(text, /\nrename from src\/moved\.js\nrename to lib\/a b\/moved\.js\n(?!---)/);
+  assert.match(text, /\nrename from src\/edited\.js\nrename to lib\/edited\.js\n/);
+  const want = git(repo, env, 'diff', '--name-only', '-z', '--no-renames', start, 'HEAD')
+    .split('\0').filter(Boolean);
+  assert.deepEqual(diffPaths(text).sort(), want.sort());
+});
+
+// ---- built: a last session of implement-changes that built nothing ----------------------------
+
+// builtWork returns a checkout of work and a call of a session with the number session, whose
+// ledger copy has rows, each a row of implement-changes of the run of the call, of session 1,
+// with the base of the review commit, unless the row sets them.
+function builtWork(rows, session = '2', feedback = null) {
+  const w = work(CLEAN);
+  const call = sessionWith(w, session);
+  // The run of the session is qory.run_id of the home copy, which built reads; the rows of
+  // the ledger have the same id.
+  const inputs = JSON.parse(read(w.inputs));
+  inputs.qory.run_id = call.env.QORY_RUN_ID;
+  fs.writeFileSync(w.inputs, JSON.stringify(inputs));
+  fs.copyFileSync(w.inputs, path.join(w.home, 'inputs.json'));
+  const ledger = { steps: rows.map((row) => ({ pass: 1, kind: String(row.id).split(':')[0],
+    workflow: 'implement-changes', run: call.env.QORY_RUN_ID, session: 1, inputs: 'a'.repeat(64),
+    base: w.head, attempts: [], replays: 0, started_at: T, ended_at: T, ...row })),
+  escalations: [] };
+  fs.writeFileSync(path.join(w.artifacts, '.reports/build-ledger.json'), JSON.stringify(ledger));
+  if (feedback) {
+    const index = JSON.parse(read(w.artifacts, 'index.json'));
+    index.artifacts.push({ type: 'feedback', name: 'main', approved_version: null,
+      newest_version: 1, versions: [{ id: 'av_fb1', number: 1,
+        writer: { kind: 'run', run_id: 'run_0' }, at: T, files: [] }] });
+    fs.writeFileSync(path.join(w.artifacts, 'index.json'), JSON.stringify(index));
+    fs.mkdirSync(path.join(w.artifacts, 'feedback/main/v1'), { recursive: true });
+    fs.writeFileSync(path.join(w.artifacts, 'feedback/main/v1/feedback.json'),
+      JSON.stringify(feedback));
+  }
+  return { w, call, built: () => call('built', '--inputs', w.inputs) };
+}
+
+// sessionWith returns a call of session, with QORY_SESSION set to number, or unset for null.
+function sessionWith(w, number) {
+  const call = session(w);
+  if (number === null) delete call.env.QORY_SESSION;
+  else call.env.QORY_SESSION = number;
+  return call;
+}
+
+const NOTHING = (w) => `run verdict changes-requested --points ${path.join(w.artifacts,
+  '.reports', 'nothing-built.json')}`;
+const RECORDED = 'Start no reviewer: the run recorded changes-requested with that point.';
+const STOP = 'Blocked: needs a change to the build plan: add src/jobs/header.cjs to d-1.';
+
+test('the session runs built before the ledger check, and starts no reviewer on exit 1', () => {
+  const order = section(WORKFLOW, 'The order of the run');
+  inOrder(order, '3. When `work-item show` printed a `run.id`, run ' +
+    '`<skill folder>/checks.cjs built --inputs <inputs>` from the working folder.',
+  'With 1, that session built nothing: `built` recorded `changes-requested` with one point, or ' +
+    'printed that `qory run verdict` failed. Start no reviewer, run no verdict, and end with ' +
+    'the first line that `built` printed, the point.',
+  '4. Do "The ledger check".', '5. Do "The reviewers", then "The round".');
+  // The session has a copy of the commit with no git folder, so no step runs lock --verify.
+  assert.doesNotMatch(order, /checks\.cjs lock/);
+});
+
+test('built records changes-requested with one point when the last session built nothing', () => {
+  const FEEDBACK = { sources: [], points: [{ id: 'p1', source: 'gd_1', sort: 'fix',
+    quote: 'The export has no header row.', change: 'Add a header row to the export.' }] };
+  // A step that needs a change to the build plan, with the plan row of the session done.
+  let { w, built } = builtWork([{ id: 'fix:p1', state: 'failed', report: `Change: none\n${STOP}` },
+    { id: 'plan', state: 'done', pass: 2 }], '2', FEEDBACK);
+  let result = built();
+  assert.equal(result.status, 1, result.out + result.err);
+  const N1 = 'Nothing was built: the fix of the feedback "The export has no header row" needs ' +
+    'a change to the build plan, which the run made for the next round.';
+  assert.deepEqual(result.lines, [N1, RECORDED]);
+  assert.deepEqual(logOf(w), [NOTHING(w)]);
+  assert.deepEqual(JSON.parse(read(w.artifacts, '.reports', 'nothing-built.json')),
+    [{ text: N1, action: 'run_again' }]);
+  // With the plan row failed, or with none, the run could not change the plan; a point with
+  // no stored feedback has no words.
+  ({ w, built } = builtWork([{ id: 'fix:p1', state: 'failed', report: STOP },
+    { id: 'plan', state: 'failed' }]));
+  assert.deepEqual(built().lines, ['Nothing was built: the fix of a point of feedback needs a ' +
+    'change to the build plan, which the run could not make.', RECORDED]);
+  // The point quotes the reason of another report, without a control character or a code mark.
+  ({ w, built } = builtWork([{ id: 'deliverable:d-1', state: 'failed',
+    report: 'Cause: src/jobs/export.cjs:2 drops the `limit`\u0007 row. More.' }]));
+  assert.deepEqual(built().lines, ['Nothing was built: the run could not build the planned ' +
+    'change d-1, "Keep the first rows up to the limit": src/jobs/export.cjs:2 drops the limit ' +
+    'row.', RECORDED]);
+  // The last failed row counts, and the point of a report with no reason has none.
+  ({ w, built } = builtWork([{ id: 'script:scenario-1', state: 'failed', report: STOP },
+    { id: 'fix:f2', state: 'failed', report: 'Change: none' }]));
+  assert.deepEqual(built().lines, ['Nothing was built: the run could not build the fix of a ' +
+    'finding.', RECORDED]);
+});
+
+test('built takes the rows of the highest session below the review, of this run only', () => {
+  const failed = { id: 'fix:f1', state: 'failed', report: 'Change: none' };
+  const done = { id: 'deliverable:d-1', state: 'done' };
+  const ran = (rows, session = '4') => builtWork(rows, session).built();
+  // Session 1 built a change and session 3 built nothing: the review of session 4 reads 3.
+  assert.equal(ran([done, { ...failed, session: 3 }]).status, 1);
+  // A row of this session or a later one is forged, and counts for none.
+  for (const at of [4, 5]) {
+    assert.deepEqual(ran([done, { ...failed, session: at }]).lines, ['Review the change: the ' +
+      'last implement-changes session of this run has 1 done and 0 failed steps.']);
+  }
+  // A row with no run or no session, of another run or another workflow counts for none.
+  for (const row of [{ run: undefined }, { session: undefined }, { run: 'run-other' },
+    { workflow: 'plan-the-build' }, { session: '1' }]) {
+    const result = ran([{ ...failed, ...row }]);
+    assert.deepEqual([result.status, result.lines], [0, ['Review the change: the last ' +
+      'implement-changes session of this run has 0 done and 0 failed steps.']], JSON.stringify(row));
+  }
+  // A number of the session that is no whole number from 1 to 999999 is 0, below every row.
+  assert.equal(ran([failed], 'x2').status, 0);
+  assert.equal(ran([failed], '1000000').status, 0);
+});
+
+test('built goes on when the last session built a change or did not start at the review', () => {
+  const failed = { id: 'fix:f1', state: 'failed', report: 'Change: none' };
+  let { w, built } = builtWork([{ id: 'deliverable:d-1', state: 'done' }, failed]);
+  assert.deepEqual([built().status, built().lines], [0, ['Review the change: the last ' +
+    'implement-changes session of this run has 1 done and 1 failed step.']]);
+  assert.deepEqual(logOf(w), []);
+  // A first row whose base is not the commit of the review: the session started elsewhere.
+  ({ w, built } = builtWork([{ ...failed, base: w.start }]));
+  assert.equal(built().status, 0);
+  // With no ledger copy, or a plan row alone, the session has no failed step.
+  ({ w, built } = builtWork([{ id: 'plan', state: 'failed' }]));
+  assert.equal(built().status, 0);
+  fs.rmSync(path.join(w.artifacts, '.reports/build-ledger.json'));
+  assert.equal(built().status, 0);
+  assert.equal(fs.existsSync(path.join(w.artifacts, '.reports/nothing-built.json')), false);
+});
+
+// A failed fix of a non-blocking finding that needs a change to the build plan changes no plan,
+// and implement-changes goes on, so built and the open step leave the row out.
+test('a failed non-blocking fix that needs a plan change counts as neither done nor failed',
+  () => {
+  const minor = { id: 'fix:f2', state: 'failed', severity: 'non-blocking', report: STOP };
+  let { w, built } = builtWork([minor]);
+  assert.deepEqual([built().status, built().lines], [0, ['Review the change: the last ' +
+    'implement-changes session of this run has 0 done and 0 failed steps.']]);
+  assert.deepEqual(logOf(w), []);
+  // A blocking fix, a row with no severity, and another reason of a non-blocking fix count.
+  for (const row of [{ severity: 'blocking' }, { severity: undefined },
+    { report: 'Cause: the export test stays red.' }]) {
+    ({ w, built } = builtWork([{ ...minor, ...row }]));
+    assert.equal(built().status, 1, JSON.stringify(row));
+  }
+  // Beside it, a failed blocking fix still makes a session that built nothing.
+  ({ w, built } = builtWork([minor, { id: 'fix:f1', state: 'failed', report: STOP }]));
+  assert.equal(built().status, 1);
+  says(section(WORKFLOW, 'The ledger check'), 'Leave out each `failed` row `fix:f<N>` whose ' +
+    '`severity` is `non-blocking` and whose `report` has a line that starts with `Blocked: ' +
+    'needs a change to the build plan:`');
+});
+
+test('built ends with no verdict when qory run verdict fails, and exits 2 and 3', () => {
+  const failed = { id: 'fix:f1', state: 'failed', report: 'Change: none' };
+  let { w, call, built } = builtWork([failed]);
+  fs.writeFileSync(w.qory, `#!/bin/sh\nprintf '%s\\n' "$*" >> '${w.log}'\nexit 1\n`);
+  assert.deepEqual([built().status, built().lines.at(-1)], [1, 'Start no reviewer: qory run ' +
+    'verdict failed, so the run ends with no verdict.']);
+  assert.equal(call('built').status, 2);
+  assert.match(call('built', '--inputs').err, /^Give built --inputs <path of inputs\.json>\./);
+  // With no number of the session, built cannot select the rows of this session.
+  ({ w, call, built } = builtWork([failed], null));
+  let result = built();
+  assert.equal(result.status, 3);
+  assert.match(result.out + result.err, /Run built in a session of qory\.\n {2}QORY_SESSION is not set, so built cannot select the rows of this session\./);
+  ({ w, call, built } = builtWork([failed]));
+  fs.writeFileSync(path.join(w.artifacts, '.reports/build-ledger.json'), '{');
+  result = built();
+  assert.equal(result.status, 3);
+  assert.match(result.out + result.err, /Run checks\.cjs resume, then built again\./);
+  ({ w, call, built } = builtWork([failed]));
+  fs.writeFileSync(w.inputs, JSON.stringify({ qory: {} }));
+  result = built();
+  assert.equal(result.status, 3);
+  assert.match(result.out + result.err, /Give built --inputs the inputs\.json that qory wrote for the run\.\n.*has no qory\.review_session\.commit\./);
+});
+
+test('built leaves out a reason with a key', () => {
+  const key = `ghp_${'a1B2'.repeat(10)}`;
+  const { w, built } = builtWork([{ id: 'fix:f1', state: 'failed',
+    report: `Cause: the token ${key} is wrong.` }]);
+  const result = built();
+  assert.deepEqual(result.lines, ['Nothing was built: the run could not build the fix of a ' +
+    'finding.', RECORDED]);
+  assert.ok(!read(w.artifacts, '.reports', 'nothing-built.json').includes(key));
+});

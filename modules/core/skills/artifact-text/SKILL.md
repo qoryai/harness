@@ -100,7 +100,7 @@ other rule of this section applies.
 Load ${qory:skills/simple-communication} before you write or review a text that members
 read. A writer follows that skill in each such text, and a reviewer checks its section
 "Sentence rules". Where this skill or the skill for an artifact sets a rule, such as the
-sections, a limit, a word or the form of a question, a criterion or a reply, that rule
+sections, a limit, a word or the form of a question, a reply or another item, that rule
 applies in place of the rule of `simple-communication`. These two rules of
 `simple-communication` apply this way:
 
@@ -118,6 +118,8 @@ For the writer before it reports, and for a reviewer:
 - Every count and length is within its bounds.
 - No text contains an assumption.
 - No text contains a refused character, and each link address follows the rule above.
+- No text contains a reply to its reviewer, by rule 21 "No reply to the reviewer" of
+  `simple-communication`.
 - No text that members read has a word of the system that runs you.
 - No text that the run wrote contains a secret, access key, token, password or credential.
 - Each block of code and each script is one that the skill for that artifact allows and the

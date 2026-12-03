@@ -109,7 +109,11 @@ on a name that no module ships. `docs/modules.md` in the harness repository, sec
 - `description`: one line on what the agent does and when to start it. The description costs
   context on every start, so every detail goes in the body.
 - `tools`: the fewest tools the role needs.
-- Set no `model` key: the person who composes the harness chooses the model.
+- `model`: the tier that the table in `docs/modules.md` of the harness repository, section
+  "Agents", lists for the agent's name. Write `model: ` and then a dollar sign followed by
+  `{qory:<tier>}`, with the tier `light`, `balanced` or `thinking`. Never write a model id:
+  the person who composes the harness chooses the model for each tier. If the table does not
+  list the agent, set no `model` key.
 
 `docs/modules.md` in the harness repository, section "Agents", states what each runtime does
 with the `tools` key.
@@ -117,18 +121,23 @@ with the `tools` key.
 ## Tools
 
 - List what this role needs, and nothing else. A reviewer reports and never edits, so its
-  `tools` key is `Read, Grep, Glob, Skill`.
+  `tools` key is `Read, Grep, Glob, Skill`. A reviewer that qory starts as the main agent of
+  a separate session, such as `code-reviewer`, also lists Write, for the path of its report.
 - When an agent cannot do its work, fix its prompt first. Widen `tools` only when a better
   prompt cannot do the work.
 - List no delegation tool: an agent starts no other agent, and never starts one in the
   background.
 - Give an agent that a read run starts an allow rule in the settings of that run, and keep
-  that list complete. Whether Claude Code denies an agent with no rule is untested.
+  that list complete all the same. In a test on Claude Code 2.1.332 under `dontAsk`, an
+  agent with no allow rule started, and an agent with a deny rule was denied.
 - For each of Bash, Edit, Write, WebFetch and WebSearch that you list, add a line to the
   body, outside a code fence, that states the exception and its reason:
   `Tool exception: Bash, because <reason>`.
 - List no Agent, NotebookEdit or MultiEdit. A `*-reviewer` agent, `code-explorer` or
-  `shape-planner` lists only Read, Grep, Glob and Skill.
+  `shape-planner` lists only Read, Grep, Glob and Skill. A `*-reviewer` agent also lists
+  Write when the body has the line `Tool exception: Write, because it writes the one report
+  file of a review round.`, exactly, and no other tool. An agent that lists Write has a
+  `name` in its front matter that equals its file name without `.md`.
 - On Claude Code's native build, a `tools` key that lists Bash removes Grep and Glob, so an
   exception for Bash also drops those two tools or states how the agent searches.
 

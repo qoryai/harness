@@ -1,6 +1,6 @@
 ---
 name: checking-shape
-description: Load before you read a Shape run's outputs together. Contains the steps of the read across outputs, the match of planned checks and demo scenarios, which wins when a criterion and a mockup page differ, where each finding goes, and the check list.
+description: Load before you read a Shape run's outputs together. Contains the steps of the read across outputs, the match of the criteria's checks and demo scenarios, which wins when a criterion and a mockup page differ, where each finding goes, and the check list.
 ---
 
 # Checking Shape
@@ -22,7 +22,9 @@ as the steps below ask for it.
    `{"run": N}`, can concern every output of the stage: list it for the output that it
    names, or else for each output where it fits. Flag each item that no output covers. An
    item in an open question of this run is covered. An output comment only on a type
-   that no workflow of this run writes, such as `proposal`, stays open and is no finding.
+   that no workflow of this run writes, such as `proposal`, stays open and is no finding. A
+   word on the spec whose last reply has outcome `declined`, `answered` or `asked` is
+   covered.
 2. Screen against mockup. Each screen that a part of the spec changes is in `screens.json`
    of the newest mockup, with its title, `ac-N` ids and links. A missing screen, or a
    screen that no part changes, is a finding for `make-mockups`. A page of the mockup has
@@ -31,10 +33,12 @@ as the steps below ask for it.
 3. Choice against record. Each choice of how to build that the spec leaves open has a
    decision. A line of "Checks:" on a "Rests on:" or "Question:" line is a finding for
    `write-technical-decisions`.
-4. Planned checks against demo scenarios. A line of "Checks:" on a planned demo or a
+4. Checks of the criteria against demo scenarios. A line of "Checks:" on a planned demo or a
    `Shows:` line, such as a missing scenario, or a scenario that is not removed and is extra
-   or lists other ids, is a finding for `write-demo-scenarios`. A planned check "Tests" for
-   a criterion that a person can see in the UI, or "Demo" for one that no one can see, is a
+   or lists other ids, is a finding for `write-demo-scenarios`. A check "Tests" for a
+   criterion that a person can see in the UI, or "Demo" for one that no one can see, is a
+   finding for `write-specs`. A ticket that changes what people see on a screen with no
+   check "Demo", or a ticket that changes nothing people see on a screen with one, is a
    finding for `write-specs`. Each screen that a step cites is in `screens.json`.
 5. Criterion against page. Compare the `ac-N` ids that each screen lists with what its
    page shows. Where they differ, the criterion applies, and the mockup states that in
@@ -47,7 +51,7 @@ as the steps below ask for it.
 7. Contradictions. A decision against the spec, a page or a step against a decision, and
    a step against what a page shows are findings. Where a
    person's word needs the spec or a criterion to change, the finding goes to
-   `write-specs`.
+   `write-specs`, unless the word is covered as step 1 lists.
 8. Reasons. A workflow under the planner's list "Not run" whose reason does not hold against
    the versions gets a finding.
 

@@ -1,0 +1,681 @@
+// The run of one check and its judgement, which run and probe use. A check is green only when
+// its result file and its exit status show a pass; whatever is unknown is red: a missing
+// tool, a format of the result file with no reader in lib/result-readers.cjs, a timeout, a
+// process of the command that still runs after the stop, no result file, a result file that
+// the run did not write, zero tests, a skipped test, or a mismatch in the file that the reader
+// of its format finds. A failed test of the targeted checks runs once more alone, by its file,
+// before it counts as failed, when the result file has its file, that file is one that the
+// caller allows, at most 10 files fail, and the limit of the call has time left: the first run
+// and the reruns share one limit. A file passes alone only when its run alone is green and
+// passes each test that failed, matched by the key of the test in the format of the result
+// file, such as classname and name in JUnit XML. The run alone has the command of the same
+// row, filled with that file, or with its folder for a row with {folder}. In Verify, readStep
+// judges a locked check from the result that qory wrote before the session.
+'use strict';
+
+const childProcess = require('node:child_process');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const { MOST } = require('./limits.cjs');
+const { setting } = require('./repository-settings.cjs');
+const secrets = require('./secrets.cjs');
+
+const SUPERVISOR = path.join(__dirname, 'supervise.cjs');
+// The cap of a Bash call of Claude Code, BASH_MAX_TIMEOUT_MS of the settings of
+// software-factory, and the reserve before it: every command of a call stops RESERVE_MS
+// before the cap, so the verb still writes its record and its red line. The wait for the
+// supervisor adds WAIT_MS to the limit of its command, so that the supervisor, which stops
+// the command with SIGTERM and 5 seconds later SIGKILL, stops it first; the wait ends within
+// the reserve, so the reserve covers both.
+const CAP_MS = 60 * 60 * 1000;
+const RESERVE_MS = 60 * 1000;
+const WAIT_MS = 10 * 1000;
+// The most files of failed tests that run once more alone, and the most bytes of a result
+// file that the check reads.
+const MAX_RERUNS = 10;
+const MAX_RESULT_BYTES = 16 * 1024 * 1024;
+// The most bytes of a result.json or source.json of the step results, and of a log that the
+// record copies: qory cuts a log at 1 MiB and adds a last line.
+const MAX_STEP_BYTES = 1024 * 1024;
+const MAX_LOG_BYTES = 2 * 1024 * 1024;
+
+// The exit codes of a shell for a command that it cannot find or cannot start.
+const NOT_FOUND = 127;
+const NOT_EXECUTABLE = 126;
+
+// KEYS returns the key of command_limits_minutes of a kind of the build plan.
+const KEYS = (kind) => (kind === 'targeted' ? 'targeted_checks' : 'fast_checks');
+
+// printable returns text with each control character escaped, as \n or \u001b, so that a
+// path in a line of output stays on that line.
+const printable = (text) => String(text).replace(/[\p{Cc}\u2028\u2029]/gu, (char) => ({
+  '\n': '\\n', '\r': '\\r', '\t': '\\t' }[char] ||
+  `\\u${char.codePointAt(0).toString(16).padStart(4, '0')}`));
+
+// regular returns the bytes of file when it is a regular file of at most most bytes, else
+// null. A link is never followed.
+function regular(file, most) {
+  try {
+    const stat = fs.lstatSync(file);
+    return stat.isFile() && stat.size <= most ? fs.readFileSync(file) : null;
+  } catch {
+    return null;
+  }
+}
+
+// readers is the table of lib/result-readers.cjs, which only a test replaces.
+module.exports = (lib, readers = require('./result-readers.cjs')) => {
+  const { quote } = lib;
+  const { FORMATS, readerOf } = readers;
+  // needFormat throws when format is no text or is empty: every caller passes the format of
+  // the result file, so a missing one is a fault of the code, not of the check.
+  const needFormat = (format) => {
+    if (typeof format !== 'string' || !format) {
+      throw new Error(`The format of a result file is ${JSON.stringify(format)}, not a text.`);
+    }
+  };
+
+  // execute runs command with paths in cwd for at most limitMs, with its output in log. proc
+  // replaces /proc, the process table that the supervisor reads, only in a test.
+  function execute({ cwd, command, paths, limitMs, log, env, proc }) {
+    const ran = childProcess.spawnSync(process.execPath, [SUPERVISOR], {
+      input: JSON.stringify({ command, paths, cwd, limitMs, log, proc }), env, encoding: 'utf8',
+      timeout: limitMs + WAIT_MS, killSignal: 'SIGTERM',
+    });
+    try {
+      return JSON.parse(ran.stdout.trim().split('\n').pop());
+    } catch {
+      return { exit: null, signal: ran.signal, timedOut: Boolean(ran.error), error: 'supervisor' };
+    }
+  }
+
+  // stamp returns the modification time in nanoseconds and the SHA-256 of file, which differ
+  // for a later state of it, or null when it is missing or no regular file.
+  function stamp(file) {
+    try {
+      const stat = fs.lstatSync(file, { bigint: true });
+      if (!stat.isFile() || stat.size > BigInt(MAX_RESULT_BYTES)) return null;
+      const bytes = fs.readFileSync(file);
+      return { time: String(stat.mtimeNs), sha256: crypto.createHash('sha256').update(bytes)
+        .digest('hex'), text: bytes.toString('utf8') };
+    } catch {
+      return null;
+    }
+  }
+
+  // The finding of each fault of a run, each a list of the entries of a record with its fix
+  // first: planWords for the command of a kind of the build plan, and lockedWords for the
+  // command of a locked check, which the session cannot change. An entry may have more lines:
+  // the fix on the first line, and the cause on the lines after it.
+  // A limit of MOST minutes cannot be raised, so the first line for it is another step.
+  const raise = (key) => setting('command_limits_minutes', `/${key}`);
+  // The reason when the command ran until the reserve before the cap of the Bash call.
+  const CAPPED = `The script stopped it ${RESERVE_MS / 1000} seconds before the cap of the ` +
+    `Bash call, ${CAP_MS / 60000} minutes.`;
+  // The reason when a process of the command still ran after the supervisor stopped it.
+  const escapedLine = (count) => `${count === 1 ? '1 process' : `${count} processes`} of the ` +
+    'command still ran after SIGKILL, so the check is red.';
+  const ranPast = (minutes) => `It ran past its limit of ${minutes} minutes and was stopped` +
+    `${minutes >= MOST ? ', the most that qory.yaml allows' : ''}.`;
+  const planWords = (name) => ({
+    timeout: (minutes) => [minutes < MOST
+      ? `Make the ${name} command faster, or raise ${raise(KEYS(name))}.`
+      : `${name === 'targeted' ? 'Give run targeted fewer paths, or make' : 'Split'} the ` +
+        `${name} command${name === 'targeted' ? ' faster' : ' into faster commands'}.`,
+    ranPast(minutes)],
+    capped: () => [name === 'targeted'
+      ? 'Give run targeted fewer paths, or make the targeted command faster.'
+      : `Split the ${name} command into faster commands.`, CAPPED],
+    error: (why) => ['Start the session again, and report a fault of the harness if it repeats.',
+      `The ${name} command could not start (${why}).`],
+    missing: (exit) => [`Install the tool that the ${name} command needs, or fix it in the ` +
+      'build plan.', `The shell exited ${exit}, so the program does not exist or cannot run.`],
+    signal: (signal) => [`Find what stopped the ${name} command, then run it again.\nIt ` +
+      `ended on the signal ${signal}.`],
+    noFile: (file) => [`Make the ${name} command write its results to its Result file, as the ` +
+      'build plan states.', `The Result file is ${file}. This run wrote no such file, so no ` +
+      'test counts.'],
+    noReader: (format) => [`Set the Result format of ${name} in build-plan.md to a format ` +
+      `that the harness reads: ${FORMATS.join(', ')}.`,
+      `The harness has no reader for ${quote(format)}.`],
+    noSuite: (file, reader) => [`Make the ${name} command write ${reader.name} to its Result ` +
+      'file.', `The Result file ${file} ${reader.empty}, so no test counts.`],
+    mismatch: (file, why, reader) => [`Fix the ${reader.name} that the ${name} command writes ` +
+      'to its Result file.', `The Result file is ${file}. The run is red: ${why}.`],
+    zero: () => [`Give run ${name} the path of a test file, or fix the command.`,
+      'It ran zero tests, and a run with zero tests is red.'],
+    // A probe of a check under a {folder} row judges the testcases of the check's file only.
+    unnamed: () => ['Make the test tool write the file of each test into the result file, ' +
+      'then probe again.', 'The result file has no file path for its tests, so the probe cannot ' +
+      'tell the tests of the check from the other tests of its folder.'],
+    skipped: (count) => [`Remove the skip from ${count === 1 ? 'the skipped test' :
+      `the ${count} skipped tests`}, or end the step as failed.\nA skipped test is red.`],
+    failed: (failed, tests) => [`Fix the code or the test of each failed test, then run ` +
+      `${name} again.\n${failed} of ${tests} tests failed.`],
+    exit: (exit) => [`Find why the ${name} command exited ${exit}, then run it again.\nThe ` +
+      'result file has no failed test.'],
+    escaped: (count) => [`Make the ${name} command end every process that it starts, then run ` +
+      `${name} again.`, escapedLine(count)],
+  });
+  const lockedWords = (criterion) => {
+    const check = `the locked check of ${criterion}`;
+    const Check = `The locked check of ${criterion}`;
+    return {
+      timeout: (minutes) => [minutes < MOST
+        ? `Make the code faster, or raise ${raise('targeted_checks')}.`
+        : `Make the code that ${check} runs faster, or report to a member.`,
+      `${Check} ran past its limit of ${minutes} minutes and was stopped.`],
+      capped: () => ['Give run locked fewer criteria, then run the others in another call.',
+        CAPPED],
+      error: (why) => ['Start the session again, and report a fault of the harness if it ' +
+        'repeats.', `${Check} could not start (${why}).`],
+      missing: (exit) => [`Install the tool that ${check} needs, then run locked again.`,
+        `The shell exited ${exit}, so the program does not exist or cannot run.`],
+      signal: (signal) => [`Find what stopped ${check}, then run locked again.\nIt ended on ` +
+        `the signal ${signal}.`],
+      noFile: (file) => [`Report to a member: ${check} wrote no results to the Result file.`,
+        `${file} is the Result file of targeted in the build plan, so no test counts.`],
+      noReader: (format) => [`Ask a workspace member to fix the check for ${criterion}: Qory ` +
+        `can't read its ${quote(format)} results.`],
+      noSuite: (file, reader) => [`Report to a member: ${check} wrote no ${reader.name} to the ` +
+        'Result file.', `The Result file ${file} ${reader.empty}, so no test counts.`],
+      mismatch: (file, why, reader) => [`Report to a member: ${check} wrote invalid ` +
+        `${reader.name}.`,
+        `The run is red: ${why}.`],
+      zero: () => [`Fix the code so that ${check} runs its tests, or report to a member.`,
+        'It ran zero tests, and a run with zero tests is red.'],
+      skipped: () => [`Report to a member: ${check} skips a test, and a skipped test is red.`],
+      failed: (failed, tests) => [`Fix the code until ${check} passes.\n${failed} of ` +
+        `${tests} tests failed.`],
+      exit: (exit) => [`Find why ${check} exited ${exit}, then run locked again.`,
+        'The result file has no failed test, and a check that exits other than 0 is red.'],
+      escaped: (count) => [`Fix the code so that ${check} ends every process that it starts.`,
+        escapedLine(count)],
+      oom: () => [`Make the code that ${check} runs use less memory, or report to a member.`,
+        `${Check} ran out of memory, and the step container stopped it.`],
+      noResult: (place, why) => [`Report to a member: the step results lack the result of ` +
+        `${check}.`, `${place} ${why}, so the check has no result.`],
+      otherStep: (place, id) => [`Report to a member: the result of ${check} is of another ` +
+        'step.', `${place} has another id than ${id}, so the check has no result.`],
+      otherPass: (place, pass) => [`Report to a member: the result of ${check} is of another ` +
+        'run of the step.', `${place} has another pass than ${pass}, so the check has no ` +
+        'result.'],
+      foreign: (cause) => [`Report to a member: ${check} runs in a repository with no locked ` +
+        'file.', `${cause}, so the check has no result.`],
+      unread: (call) => [`Report to a member: git failed on the commit under review for ${check}.`,
+        `${call}, so the check has no result.`],
+      committed: (brief, file) => [`Remove ${brief} from the commit: the locked checks write it.`,
+        `The commit under review has ${file}, the Result file of ${check}, so its bytes show ` +
+        'no run of the check.'],
+      noHash: (brief, file) => [`Report to a member: the step results lack a hash of ${brief}.`,
+        `The result of ${check} lists no SHA-256 of ${file} before and after the check.`],
+      changedBy: (file, what) => [`Fix the code so that ${check} changes no locked file.`,
+        `The bytes of ${file} differ from ${what} after the check ran.`],
+    };
+  };
+
+  // exitReason returns the finding of an exit that is no result of the check, by words, or
+  // null. capped is true when the reserve before the cap of the Bash call, not the limit,
+  // ended the time of the command.
+  function exitReason(words, result, minutes, capped = false) {
+    if (result.escaped) return words.escaped(result.escaped);
+    if (result.oomKilled) return words.oom();
+    if (result.timedOut) return capped ? words.capped() : words.timeout(minutes);
+    if (result.error) return words.error(String(result.error).slice(0, 40));
+    if (result.exit === NOT_FOUND || result.exit === NOT_EXECUTABLE) {
+      return words.missing(result.exit);
+    }
+    if (result.exit === null) return words.signal(result.signal);
+    return null;
+  }
+
+  // found returns { findings, reasons } of findings, each a list of entries: reasons has the
+  // entries of all findings in one list, as a record has them, and a verb prints each finding
+  // as one text.
+  const found = (findings) => ({ findings, reasons: findings.flat() });
+
+  // judge returns { state, findings, reasons, counts } for one run of a command with a result
+  // file of format: green or red, with the finding of words for each reason, each fix first.
+  // With only, a test of a file path, the run is judged by the testcases whose file only
+  // accepts, and its exit status counts for nothing, since the other tests of the run decide
+  // it too: a testcase with no file makes the run red with unnamed set, as no testcase can be
+  // told apart.
+  function judge({
+    result, before, after, resultFile, format, minutes, words = planWords('targeted'),
+    capped = false, only = null,
+  }) {
+    needFormat(format);
+    const reason = exitReason(words, result, minutes, capped);
+    if (reason) return { state: 'red', ...found([reason]), counts: null };
+    const reader = readerOf(format);
+    if (!reader) return { state: 'red', counts: null, ...found([words.noReader(format)]) };
+    const fresh = after &&
+      (!before || after.time !== before.time || after.sha256 !== before.sha256);
+    if (!fresh) return { state: 'red', counts: null, ...found([words.noFile(resultFile)]) };
+    const all = reader.counts(after.text);
+    if (!all) {
+      return { state: 'red', counts: null, ...found([words.noSuite(resultFile, reader)]) };
+    }
+    if (all.mismatch) {
+      return { state: 'red', counts: all,
+        ...found([words.mismatch(resultFile, all.mismatch, reader)]) };
+    }
+    if (only && all.cases.some((one) => !one.file)) {
+      return { state: 'red', counts: null, unnamed: true, ...found([words.unnamed()]) };
+    }
+    const counts = only ? narrowed(all, only) : all;
+    const findings = [];
+    if (counts.tests === 0) findings.push(words.zero());
+    if (counts.skipped > 0) findings.push(words.skipped(counts.skipped));
+    if (counts.failed > 0) findings.push(words.failed(counts.failed, counts.tests));
+    if (!findings.length && result.exit !== 0 && !only) findings.push(words.exit(result.exit));
+    return { state: findings.length ? 'red' : 'green', ...found(findings), counts };
+  }
+
+  // narrowed returns counts, as a reader returns them, with only the testcases whose file only
+  // accepts.
+  function narrowed(counts, only) {
+    const cases = counts.cases.filter((one) => only(one.file));
+    const state = (name) => cases.filter((one) => one.state === name).length;
+    return { tests: cases.length, failed: state('failed'), skipped: state('skipped'),
+      failures: counts.failures.filter((one) => one.file && only(one.file)), cases,
+      mismatch: null };
+  }
+
+  // relative returns file as a path below cwd, or null when it is none.
+  function relative(cwd, file) {
+    if (typeof file !== 'string' || !file) return null;
+    const shown = path.isAbsolute(file) ? path.relative(cwd, file) : path.normalize(file);
+    if (!shown || shown.startsWith('..') || path.isAbsolute(shown) ||
+      !/^[A-Za-z0-9._@+][A-Za-z0-9._/@+-]*$/.test(shown)) {
+      return null;
+    }
+    return shown;
+  }
+
+  // targeted runs command, the command of one targeted row, once, filled with values as fill
+  // of lib/plan.cjs fills it, and once more for each file of a failed test, filled with that
+  // file alone, all within one limit, which ends at deadline, and judges each run by the
+  // reader of format. allowed(file) reports whether a file may run alone. It returns { state,
+  // findings, reasons, counts, reruns, result, logs, timedOut }, with findings and reasons as
+  // found returns them: timedOut is true when a run ran past the deadline, or the deadline
+  // came before the reruns. With only, a test file below cwd, each run is judged by the
+  // testcases of that file alone, as judge does with only. minuteMs is the milliseconds of a
+  // minute, and proc the process table: only a test sets them.
+  function targeted({
+    cwd, command, resultFile, format, values: given, minutes, logOf, env, allowed,
+    minuteMs = 60000,
+    deadline: limitEnd = Date.now() + minutes * minuteMs, cap = Infinity, proc, only = null,
+  }) {
+    const inFile = only === null ? null : (one) => relative(cwd, one) === only;
+    const capped = cap < limitEnd;
+    const deadline = Math.min(limitEnd, cap);
+    const values = secrets.secretValues(env);
+    const shown = (file) => quote(secrets.shown(file, values));
+    const file = path.join(cwd, resultFile);
+    const once = (args, at) => {
+      const log = logOf(at);
+      const before = stamp(file);
+      const limitMs = Math.max(deadline - Date.now(), 1);
+      const result = execute({ cwd, command: lib.fill(command, args), paths: [], limitMs, log,
+        env, proc });
+      return { result, log, ...judge({ result, before, after: stamp(file), resultFile, format,
+        minutes, capped, only: inFile }) };
+    };
+    const first = once(given, 0);
+    const out = { ...first, reruns: [], logs: [first.log],
+      timedOut: Boolean(first.result.timedOut) };
+    const failures = first.counts ? first.counts.failures : [];
+    if (first.state === 'green' || !failures.length || first.counts.tests === 0 ||
+      first.counts.skipped > 0 || first.counts.mismatch) {
+      return out;
+    }
+    // finish returns out with findings, and their entries as reasons.
+    const finish = (findings) => Object.assign(out, found(findings));
+    const noRerun = (why) => finish([...first.findings,
+      ['Fix each failed test: none ran again alone.', why]]);
+    const files = [...new Set(failures.map((one) => relative(cwd, one.file)))];
+    if (files.includes(null)) {
+      return noRerun('The result file has no file below the checkout for a failed test.');
+    }
+    if (files.length > MAX_RERUNS) {
+      return noRerun(`Tests failed in ${files.length} files, and at most ${MAX_RERUNS} files ` +
+        'run again.');
+    }
+    if (!files.every((one) => allowed(one))) {
+      return noRerun('The result file has a failed test in a file that is not a path of the ' +
+        'run, or that git does not track.');
+    }
+    for (const [at, one] of files.entries()) {
+      if (Date.now() >= deadline) {
+        out.timedOut = true;
+        const fix = minutes < MOST && !capped
+          ? `Fix each failed test, or raise ${raise('targeted_checks')}.`
+          : 'Fix each failed test, or give run targeted fewer paths.';
+        const why = capped ? `The call ran out of time, ${RESERVE_MS / 1000} seconds before the ` +
+          'cap of the Bash call, before the failed tests ran again alone.' : `The limit of ` +
+          `${minutes} minutes ran out before the failed tests ran again alone.`;
+        return finish([...first.findings, [fix, why]]);
+      }
+      const again = once(lib.valuesOf(command, [one]), at + 1);
+      out.logs.push(again.log);
+      if (again.result.timedOut) out.timedOut = true;
+      const passed = new Set(again.counts ? again.counts.cases
+        .filter((test) => test.state === 'passed').map((test) => test.key) : []);
+      const same = failures.filter((test) => relative(cwd, test.file) === one)
+        .every((test) => passed.has(test.key));
+      out.reruns.push({ file: secrets.shown(one, values),
+        state: again.state === 'green' && same ? 'green' : 'red' });
+    }
+    if (out.reruns.every((one) => one.state === 'green')) {
+      out.state = 'green';
+      return finish([]);
+    }
+    const still = out.reruns.filter((one) => one.state !== 'green').map((one) => one.file);
+    return finish([[`Fix the failed tests of ${still.length === 1 ? 'one file'
+      : `${still.length} files`}, then run targeted again.`, 'The tests of ' +
+      `${still.slice(0, 3).map(shown).join(', ')}` +
+      `${still.length > 3 ? ` and ${still.length - 3} more files` : ''} failed again when run ` +
+      'alone.']]);
+  }
+
+  // fast runs the command of a fast check, lint, types or build, once: its exit status is the
+  // result. It returns { state, findings, reasons, result, logs }.
+  function fast({
+    cwd, kind, command, minutes, logOf, env, minuteMs = 60000, cap = Infinity, proc,
+  }) {
+    const log = logOf(0);
+    const limitMs = minutes * minuteMs;
+    const capped = cap < Date.now() + limitMs;
+    const result = execute({ cwd, command, paths: [],
+      limitMs: Math.max(Math.min(limitMs, cap - Date.now()), 1), log, env, proc });
+    const reason = exitReason(planWords(kind), result, minutes, capped) ||
+      (result.exit === 0 ? null
+      : [`Fix what the ${kind} command reports, then run ${kind} again.\nIt exited ` +
+        `${result.exit}.`]);
+    return { state: reason ? 'red' : 'green', ...found(reason ? [reason] : []), result,
+      logs: [log], reruns: [], counts: null };
+  }
+
+  // locked runs the command of a locked check once, with no path and no rerun, for at most
+  // minutes, and judges it by resultFile, the Result file of targeted in the build plan, read
+  // by the reader of format, as a targeted run: green only when the command exits 0 and wrote
+  // resultFile with 1 test or more, none skipped or failed. It returns { state, findings,
+  // reasons, counts, result, log }.
+  function locked({
+    cwd, criterion, command, resultFile, format, minutes, log, env, minuteMs = 60000,
+    cap = Infinity, proc,
+  }) {
+    needFormat(format);
+    const file = path.join(cwd, resultFile);
+    const before = stamp(file);
+    const limitMs = minutes * minuteMs;
+    const capped = cap < Date.now() + limitMs;
+    const result = execute({ cwd, command, paths: [],
+      limitMs: Math.max(Math.min(limitMs, cap - Date.now()), 1), log, env, proc });
+    return { result, log, ...judge({ result, before, after: stamp(file), resultFile, format,
+      minutes, words: lockedWords(criterion), capped }) };
+  }
+
+  const sha256Of = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
+
+  // A result.json of a step that ran, with the members that the judgement reads.
+  const ranStep = (data) => data.state === 'ran' &&
+    (data.exit === null || Number.isInteger(data.exit)) && typeof data.timed_out === 'boolean' &&
+    Array.isArray(data.read_only) && lib.isObject(data.result_file) &&
+    (data.exit !== null || data.signal !== null || data.timed_out || data.oom_killed === true);
+
+  // The members of an entry of install of a result.json, as qory writes it.
+  const INSTALL_KEYS = new Set(['repository', 'exit', 'signal', 'timed_out', 'ms']);
+
+  // installEntry reports whether entry, an entry of install of a result.json, has the form
+  // that qory writes: { repository?, exit, signal, timed_out, ms }, with an exit or a signal
+  // unless it timed out.
+  const installEntry = (entry) => lib.isObject(entry) &&
+    Object.keys(entry).every((key) => INSTALL_KEYS.has(key)) &&
+    ['undefined', 'string'].includes(typeof entry.repository) &&
+    (entry.exit === null || Number.isInteger(entry.exit)) &&
+    (entry.signal === null || Number.isInteger(entry.signal)) &&
+    typeof entry.timed_out === 'boolean' && Number.isFinite(entry.ms) &&
+    (entry.exit !== null || entry.signal !== null || entry.timed_out);
+
+  // installEnd returns how the installs of data, a result.json of a step that ran, ended, as
+  // installs, the install of the step manifest, lists them: null when each ran and none
+  // failed, { at, entry } of the one that failed, which is the last, or undefined for a list
+  // of another form. An install failed when it timed out, ended on a signal or exited other
+  // than 0. Another form is an entry of another form or repository than the manifest's at its
+  // place, more entries than the manifest, a failed entry before the last, fewer entries with
+  // none failed, or no install while the manifest has one.
+  function installEnd(data, installs) {
+    const list = data.install;
+    if (list === undefined) return installs.length ? undefined : null;
+    if (!Array.isArray(list) || list.length > installs.length) return undefined;
+    for (const [at, entry] of list.entries()) {
+      if (!installEntry(entry) || entry.repository !== installs[at].repository) return undefined;
+      if (entry.timed_out || entry.signal !== null || entry.exit !== 0) {
+        return at === list.length - 1 ? { at, entry } : undefined;
+      }
+    }
+    return list.length === installs.length ? null : undefined;
+  }
+
+  // installLines returns the finding of the failed install of the locked check of criterion:
+  // entry, as installEnd returns it, of the install of the step manifest that has command and
+  // minutes. The cause is the first of a timeout, a signal and an exit, as exitReason orders
+  // them. log is the name of the copy of install.log in .reports/runs/, or null for none.
+  function installLines(criterion, { command, minutes }, entry, log) {
+    const how = entry.timed_out ? `ran longer than ${minutes} minutes`
+      : entry.signal !== null ? `was stopped (signal ${entry.signal})`
+        : `exited with ${entry.exit}`;
+    return [`Read the install log of ${criterion}, fix why the dependencies did not install, ` +
+      'then verify again.', `${lib.cut(command, 100)} ${how}, so the check of ${criterion} did ` +
+      `not run.${log ? ` Its output is in .reports/runs/${log}.` : ''}`];
+  }
+
+  // qoryLine returns line, a first line that qory wrote, with each control character
+  // escaped and cut to at most 100 characters, so that it stays one line of the output.
+  function qoryLine(line) {
+    const chars = [...printable(line.trim())];
+    return chars.length <= 100 ? chars.join('') : `${chars.slice(0, 97).join('')}...`;
+  }
+
+  // readStep returns the judgement of a locked check of criterion from its result in dir,
+  // <step results>/<pass>/<id>/, which qory wrote when it ran the check in a step container
+  // before the session: { state, findings, reasons, counts, result, sha256, changed, stopped,
+  // noResult }. No process starts. place is dir as a line shows it. The Result file is the
+  // file result, fresh only when result_file.present is true and its SHA-256 is
+  // result_file.sha256. locked is each locked file, { repository, path, sha256, shown, brief,
+  // required }, with brief its path shortened for a first line: changed has the finding of
+  // each file whose hash in read_only of result.json differs from the lock before or after
+  // the check, and of each required file with no hash.
+  // A step that qory stopped, or whose Result file qory did not copy, is red with qory's line.
+  // A missing or unreadable result.json, or one of another id or of another pass than pass,
+  // first or second, is red with noResult true, as is a stopped step. sha256 is the SHA-256 of
+  // the result.json that it judged, else null. It copies the log of the step to log, and sets
+  // the log of the result to null when it cannot. resultFile is the Result file of the step,
+  // as the lock has it, and minutes its limit: fromLock is true when the step manifest of the
+  // lock gives it. No setting of the session changes that limit, so the line of a timeout
+  // names no setting. committed is the path of the Result file shortened for a first line when
+  // the commit under review has that file, else null: then its bytes in the step container can
+  // be the committed ones, and the check is red. unread is the failed call of git when the
+  // look-up of the Result file in that commit failed, and foreign the cause of a step whose
+  // repository has no locked file (foreignOf of run): either check is red with no result. A call
+  // again reads the same results, so no line asks for one. format is the format of the Result
+  // file, which judge reads with its reader. installs is the install of the step manifest,
+  // each { repository?, command, minutes }: a step whose install failed is red with no result
+  // and installFailed true, with the lines of installLines, and its install.log copied to
+  // installLog, which the result has, or null when it cannot. The hashes of the locked files
+  // count then too. Its install of another form is red as a result.json of another form.
+  function readStep({
+    dir, place, id, pass, criterion, resultFile, format, minutes, fromLock, locked, what, log,
+    committed = null, unread = null, foreign = null, installs = [], installLog = null,
+  }) {
+    const check = lockedWords(criterion);
+    const Check = `The locked check of ${criterion}`;
+    const words = { ...check, noFile: (file) => [check.noFile(file)[0],
+      `${file} is the Result file of the step, so no test counts.`],
+    timeout: (limit) => [`Make the code that the locked check of ${criterion} runs faster, ` +
+      'or report to a member.', `${Check} ran past ` +
+      `${fromLock ? `the ${limit} minutes that the lock gives its step`
+        : `its limit of ${limit} minutes`}, and qory stopped it.`],
+    missing: (exit) => [`Report to a member: the step container lacks a tool that the locked ` +
+      `check of ${criterion} needs.`, `The shell exited ${exit}, so the program does not ` +
+      'exist or cannot run.'],
+    signal: (signal) => [`Fix the code so that the locked check of ${criterion} ends with no ` +
+      `signal, or report to a member.\n${Check} ended on the signal ${signal}.`],
+    exit: (exit) => [`Fix the code so that the locked check of ${criterion} exits 0, or ` +
+      `report to a member.`, `${Check} exited ${exit}, the result file has no failed test, ` +
+      'and a check that exits other than 0 is red.'] };
+    const none = { exit: null, signal: null, timedOut: false, ms: 0 };
+    const red = (finding, more) => ({ state: 'red', counts: null, result: none, sha256: null,
+      changed: [], log: null, ...found([finding]), ...more });
+    const bytes = regular(path.join(dir, 'result.json'), MAX_STEP_BYTES);
+    if (!bytes) {
+      let found = true;
+      try {
+        fs.lstatSync(path.join(dir, 'result.json'));
+      } catch {
+        found = false;
+      }
+      return red(words.noResult(place, found ? 'has a result.json that is no regular file of ' +
+        `at most ${MAX_STEP_BYTES / 1024 / 1024} MiB` : 'has no result.json'), { noResult: true });
+    }
+    const sha256 = sha256Of(bytes);
+    let data = null;
+    try {
+      data = JSON.parse(bytes.toString('utf8'));
+    } catch {
+      // A result.json that is no JSON is red, below.
+    }
+    if (!lib.isObject(data)) {
+      return red(words.noResult(place, 'has a result.json that is no JSON object'),
+        { noResult: true, sha256 });
+    }
+    if (data.id !== id) return red(words.otherStep(place, id), { noResult: true, sha256 });
+    if (data.pass !== pass) return red(words.otherPass(place, pass), { noResult: true, sha256 });
+    if (data.state === 'stopped' && typeof data.stop === 'string' && data.stop.trim()) {
+      return red([qoryLine(data.stop)], { noResult: true, stopped: true, sha256 });
+    }
+    const other = () => red(words.noResult(place, 'has a result.json of another form'),
+      { noResult: true, sha256 });
+    // changedOf returns the finding of each locked file whose hash in read_only differs.
+    const changedOf = () => {
+      const changed = [];
+      for (const file of locked) {
+        const entry = data.read_only.find((one) => lib.isObject(one) && one.path === file.path &&
+          (one.repository === undefined ? null : one.repository) === file.repository);
+        if (!entry) {
+          if (file.required) changed.push(words.noHash(file.brief, file.shown));
+        } else if (entry.before !== file.sha256) {
+          changed.push([`Restore ${file.brief}.`,
+            `The bytes of ${file.shown} differ from ${what}.`]);
+        } else if (entry.after !== file.sha256) {
+          changed.push(words.changedBy(file.shown, what));
+        }
+      }
+      return changed;
+    };
+    const installed = data.state === 'ran' ? installEnd(data, installs) : null;
+    if (installed === undefined) return other();
+    if (installed) {
+      if (!Array.isArray(data.read_only)) return other();
+      const output = regular(path.join(dir, 'install.log'), MAX_LOG_BYTES);
+      let copy = null;
+      try {
+        if (output && installLog) {
+          fs.writeFileSync(installLog, output);
+          copy = installLog;
+        }
+      } catch {
+        // The record then has no install log.
+      }
+      return red(installLines(criterion, installs[installed.at], installed.entry,
+        copy && path.basename(copy)), { noResult: true, sha256, changed: changedOf(),
+        installFailed: true, installLog: copy });
+    }
+    if (!ranStep(data)) return other();
+    const copied = regular(path.join(dir, 'log'), MAX_LOG_BYTES);
+    try {
+      if (copied) fs.writeFileSync(log, copied);
+    } catch {
+      // The record then has no log.
+    }
+    const result = { exit: data.exit, signal: data.signal === undefined ? null : data.signal,
+      timedOut: data.timed_out, ms: Number.isFinite(data.ms) ? data.ms : 0,
+      oomKilled: data.oom_killed === true };
+    const kept = { result, sha256, log: copied ? log : null };
+    const changed = changedOf();
+    const { refused, present } = data.result_file;
+    if (typeof refused === 'string' && refused.trim()) {
+      return { ...red([qoryLine(refused)]), ...kept, changed };
+    }
+    if (foreign || unread) {
+      return { ...red(foreign ? words.foreign(foreign) : words.unread(unread),
+        { noResult: true, sha256, log: kept.log }), changed };
+    }
+    if (committed) return { ...red(words.committed(committed, resultFile)), ...kept, changed };
+    const text = present === true && typeof data.result_file.sha256 === 'string'
+      ? regular(path.join(dir, 'result'), MAX_RESULT_BYTES) : null;
+    const after = text && sha256Of(text) === data.result_file.sha256
+      ? { time: '', sha256: data.result_file.sha256, text: text.toString('utf8') } : null;
+    return { ...judge({ result, before: null, after, resultFile, format, minutes, words }),
+      ...kept, changed };
+  }
+
+  // capOf returns the time, in milliseconds since the epoch, at which every command of the
+  // call of io stops: RESERVE_MS before the cap of the Bash call, counted from the start of
+  // this process. io.callStart and io.capMs replace the start and the cap only in a test.
+  const capOf = (io) => (io.callStart === undefined ? performance.timeOrigin : io.callStart) +
+    (io.capMs === undefined ? CAP_MS : io.capMs) - RESERVE_MS;
+
+  // changeWords returns the findings of a fault of the run of command name of a module, which
+  // the verb command runs, as planWords does for a kind of the build plan. takes is true when
+  // the row takes arguments, so that fewer arguments can make a run shorter.
+  const changeWords = (name, takes) => {
+    const shorter = takes ? `Give command ${name} fewer arguments.`
+      : `Find what keeps command ${name} running, then run it again.`;
+    return {
+      timeout: (minutes) => [minutes < MOST
+        ? `Raise ${raise('fast_checks')}${takes ? ', or give fewer arguments' : ''}.\n` +
+          ranPast(minutes)
+        : `${shorter}\n${ranPast(minutes)}`],
+      capped: () => [shorter, CAPPED],
+      error: (why) => ['Start the session again, and report a fault of the harness if it ' +
+        'repeats.', `Command ${name} could not start (${why}).`],
+      missing: (exit) => [`Install the program of command ${name}, or fix its row.`,
+        `The shell exited ${exit}, so the program does not exist or cannot run. The row is ` +
+        'in change-commands.json of its module.'],
+      signal: (signal) => [`Find what stopped command ${name}, then run it again.`,
+        `It ended on the signal ${signal}.`],
+      escaped: (count) => [`Report to a member: command ${name} leaves processes running.`,
+        `${count === 1 ? '1 process' : `${count} processes`} of the command still ran after ` +
+        'SIGKILL.'],
+    };
+  };
+
+  // change runs command, the command of a row of change-commands.json, once in cwd, with args
+  // after it as plain arguments of the shell, never as shell text, for at most minutes and
+  // never past cap. takes is true when the row takes arguments. It returns
+  // { state, findings, result }: green only when it exits 0.
+  function change({
+    cwd, name, command, args, takes = false, minutes, log, env, minuteMs = 60000,
+    cap = Infinity, proc,
+  }) {
+    const limitMs = minutes * minuteMs;
+    const capped = cap < Date.now() + limitMs;
+    const result = execute({ cwd, command, paths: args,
+      limitMs: Math.max(Math.min(limitMs, cap - Date.now()), 1), log, env, proc });
+    const reason = exitReason(changeWords(name, takes), result, minutes, capped) ||
+      (result.exit === 0 ? null : [`Fix what command ${name} reports in its output, then run ` +
+        `it again.\nIt exited ${result.exit}.`]);
+    return { state: reason ? 'red' : 'green', ...found(reason ? [reason] : []), result };
+  }
+
+  return { targeted, fast, locked, readStep, change, judge, relative, capOf, RESERVE_MS };
+};
+
+module.exports.MAX_STEP_BYTES = MAX_STEP_BYTES;
+module.exports.regular = regular;
+module.exports.printable = printable;

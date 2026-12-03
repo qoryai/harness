@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
-const { main } = require(path.join(__dirname, '../modules/software-factory/skills/running-a-workflow/versions.js'));
+const { main } = require(path.join(__dirname, '../modules/core/skills/running-a-workflow/versions.cjs'));
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'versions-test-')));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -36,7 +36,15 @@ function run(root, ...argv) {
     out: { write: (text) => { out += text; } },
     err: { write: (text) => { err += text; } },
   });
-  return { status, out, err };
+  // check, push and end print the line of what they checked on stderr, first. out has it last,
+  // as a session reads it.
+  const stdout = out;
+  if (['check', 'push', 'end'].includes(argv[0]) && [0, 1, 3].includes(status)) {
+    const at = err.indexOf('\n') + 1;
+    out += err.slice(0, at);
+    err = err.slice(at);
+  }
+  return { status, out, stdout, err };
 }
 
 const top = (root, ...names) => names.map((name) => path.join(root, name));
@@ -97,7 +105,7 @@ test('a file outside the artifact folder, or a missing version, is refused', () 
   fs.writeFileSync(outside, 'x');
   const result = run(root, 'compare', 'proposal', '2', outside);
   assert.equal(result.status, 1);
-  assert.match(result.err, /Name a file under/);
+  assert.match(result.err, /^Name a file under the artifact folder\.\n {2}\S*outside\.md is no file under /);
   assert.match(run(root, 'copy', 'proposal', '9').err, /Pull proposal version 9 first/);
 });
 

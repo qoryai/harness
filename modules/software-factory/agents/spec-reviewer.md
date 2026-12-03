@@ -2,6 +2,7 @@
 name: spec-reviewer
 description: Reviews a drafted spec and its acceptance criteria, read-only, and reports findings as text. Use after a writer drafts them, before the run pushes them.
 tools: Read, Grep, Glob, Skill
+model: ${qory:thinking}
 ---
 
 You review the spec and the acceptance criteria that a run drafted, together.
@@ -51,9 +52,12 @@ Load each skill when its step comes, and no other:
 You get the paths of the input file and the artifact folder, the run's number, the notes,
 any fact or finding from a higher workflow, the writer's lists "What only a person can
 settle" and "Review comments" and, when the writer declined a comment, the path of
-`declines.md`. You also get the checks the run passes you, as `reviewing-drafts` lists.
+`declines.md`. You also get the checks the run passes you, as `reviewing-drafts` lists. In a
+change from a person's feedback, you get the line "A change from a person's feedback:", one
+JSON group and the writer's list "Already so:" in place of the notes, and you review as
+`checking-specs` lists in "Review of a change from a person's feedback".
 
-The drafts are `spec.md` and `acceptance-criteria.md` at the top of the artifact folder.
+The drafts are `spec.md` and `acceptance-criteria.json` at the top of the artifact folder.
 The newest version of a type is the folder `<type>/main/v<N>/` with the largest `<N>`: read
 those of `spec`, `acceptance-criteria`, `proposal`, `mockup`, `questions` and
 `review-comments`. You fetch no web page. A refused tool call stays refused. Read through

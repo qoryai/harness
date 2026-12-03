@@ -1,6 +1,6 @@
 ---
 name: checking-proposals
-description: Load before you write a proposal, and before you review one. Contains what a proposal version contains, sources.json, its limits, the three steps of a review, and the check list for writer and reviewer alike.
+description: Load before you write a proposal, and before you review one. Contains what a proposal version contains, sources.json, targets.json, its limits, the three steps of a review, the check of the track, and the check list for writer and reviewer alike.
 ---
 
 # Checking proposals
@@ -34,29 +34,48 @@ not read `sources.json`, so a `why` or `ref` may contain a file name.
     as `record` or `document`. This skill writes two kinds, `file` and `page`.
   - `ref`: one line of 1 to 2048 characters. For `file`, the path inside its repository:
     from the top of the working folder for a file of the target, or from the top of the
-    further repository's folder. For `page`, the page's `https://` address, under the
-    link rule of `artifact-text`.
-  - `container`: for a `file` of a further repository only, the folder's name, such as
-    `web`, one line of 1 to 200 characters. Leave it out for a file of the target.
+    folder of the further repository or of the destination. For `page`, the page's
+    `https://` address, under the link rule of `artifact-text`.
+  - `container`: for a `file` of a further repository, the folder's name, such as `web`, and
+    for a `file` of a destination, its id, such as `tg_8k2m4n6p8q0r2s4t`: one line of 1 to
+    200 characters. A `container` that starts with `tg_` is an id of `destinations` in the
+    input file. Leave it out for a file of the target in the working folder.
   - `locator`: the part of the source you used, such as `lines 40-48`, one line of 1 to
     500 characters. Leave it out when it does not help.
   - `why`: why the source matters for the proposal, plain text on one line, 1 to 500
     characters.
 
   Write no `system` member.
-- A `file` entry's `ref` never contains `.qory/repositories`, a `..` part or a path of the
-  machine the run is on.
+- A `file` entry's `ref` never contains `.qory/repositories`, `/tmp/qory-destinations`, a
+  `..` part or a path of the machine the run is on.
 - `## Sources` and `sources.json` list the same pages and files: every page and file
   under `## Sources` is an entry of `sources.json`, and every entry is under
   `## Sources`.
 - `## Sources` has only list items, with any line of an item indented to the item's text,
   and blank lines, or only the line "No public page and no file."
 
+## targets.json
+
+- It lists the destinations that the changes of the proposal go to, for the stages after
+  Explore, as the section "Targets" of `writing-proposals` lists. It is JSON in this shape:
+
+  ```json
+  {"targets":[{"id":"tg_8k2m4n6p8q0r2s4t","why":"Keeps the text of the saved reply."}]}
+  ```
+
+- A proposal of a run whose input file has `destinations` has it. `targets` has 1 to 20
+  entries, each with only `id` and `why`. Each `id` is an id of `destinations`, once.
+  `why` is plain text on one line of 1 to 500 characters.
+- Each part of `## Proposed solution` opens with the line `Destination: ` and an id of
+  `targets.json` in a code span, right under its heading, and has no second such line. A
+  solution with no `###` part opens with that line right under `## Proposed solution`.
+
 ## Limits
 
-A proposal version, `proposal.md`, `sources.json` and the wireframes together, has at most
-10 files and 5 MiB in total: exactly one Markdown file, `proposal.md`, at most one
-`sources.json`, and the wireframes, each ending in `.svg`. `sources.json` is at most 1 MiB.
+A proposal version, `proposal.md`, `sources.json`, `targets.json` and the wireframes
+together, has at most 10 files and 5 MiB in total: exactly one Markdown file,
+`proposal.md`, at most one `sources.json`, at most one `targets.json`, and the wireframes,
+each ending in `.svg`. `sources.json` is at most 1 MiB.
 Aim far below that size.
 
 ## Review of a proposal
@@ -70,20 +89,135 @@ A reviewer does these three steps before the check list:
    decided question cites the answer drops and widens nothing.
 2. Check each claim that the direction rests on against its source. A file of a further
    repository, such as `web: src/cart.ts` or a `sources.json` entry with `container` `web`,
-   is at `.qory/repositories/web/src/cart.ts` in the working folder. A claim that its source
+   is at `.qory/repositories/web/src/cart.ts` in the working folder. A file of a
+   destination, such as `tg_8k2m4n6p8q0r2s4t: src/cart.ts`, is at `src/cart.ts` in the
+   folder of that id, which a line under "Destinations:" lists. A claim that its source
    contradicts is a finding. A claim you could not check goes under "Unverified:".
 3. Check for contradictions inside the proposal, and with this run's questions:
    `questions.json` at the top of the artifact folder or, when it is not there, the newest
    version under `questions/main/`. A contradiction is a finding that quotes both clauses.
    Check each decision too, as the check list lists.
 
-When you get the path of `declines.md`, read that file at the top of the artifact folder.
-With no path, leave any such file unread: it can stay from an earlier local run. For each
-review comment that the file lists, open the source of the fact, in addition to the sources
-the draft cites, and check the fact against it. A fact that holds makes the draft's refusal
-of that comment `no break`. A fact that is false, or that you could not check, means that
-the decline does not stand: report a finding marked `writer` and `break`, and list nothing
-under "Unverified:" for it. The writer then applies the comment or lists a question.
+Then check the track, as the section "The track" lists.
+
+When you are told where `declines.md` is, read that file at the top of the artifact folder.
+When you are not told, leave any such file unread: it can stay from an earlier local run.
+For each review comment that the file lists, open the source of the fact, in addition to the
+sources the draft cites, and check the fact against it. A fact that holds makes the draft's
+refusal of that comment `no break`. A fact that is false, or that you could not check, means
+that the decline does not stand: report a finding marked `writer` and `break`, and list
+nothing under "Unverified:" for it. The writer then applies the comment or lists a question.
+
+## The track
+
+`## Track` is the line "Standard track." alone, or the fast track: the line "Fast track:
+<kind>. <exact change>", with one space after the colon, a full stop right after the kind,
+and one space before the exact change, then the line "Reason: " and its text. The exact
+change states which text changes, from what to what, and in which places, with each changed
+file in a code span, as `## Sources` lists it, and nothing else in a code span: each
+changed text or value, a look-only value included, is in double quotes, such as "#2563eb".
+The reason states why the change keeps what the product does. The checks script checks
+this form, that `sources.json` lists each changed file as a `file` entry, that no ref of a
+changed file ends with `/` or lacks an extension, such as `src` or `Dockerfile`, because it
+may be a folder, or has `..`, `*`, `?`, `{`, `}`, `[` or `]`, and that no changed file
+matches a file pattern of a sensitive area. The patterns are in `short-path.json` of
+`running-a-software-workflow`. Judge a changed file that no pattern matches by the names
+of the areas.
+
+On the fast track, check `## Commands` too: each command and each Source comes from the
+explorer's report or from a file that you read. Read the file and line of each `found:`
+Source: a command that the line does not state, or one that no source shows, is a finding. A
+kind with `none` has its reason in Source. A `full` row of `none` or empty is a finding.
+The line `App address:` under the table of a `serve` row comes from the same sources, or
+from the line after the `serve` module line.
+
+Check the fast track against the kinds and the sensitive areas, written exactly as these
+lists write them.
+
+The kinds:
+
+- `a document`: a file that the product does not load.
+- `a text that the product shows`, such as a translation.
+- `a comment`: a comment in code, so that the code without its comments stays the same.
+- `a text value in a code file`: a text that people read, in a place where the code shows it.
+- `a look-only change`: a change to how the product looks and nothing else.
+
+A look-only change changes only colour, typography, spacing, borders, corner radius and
+shadows, wherever they are written. They count in CSS files, CSS variables, SCSS
+variables, design-token files and CSS-in-JS. In Tailwind, a class swap counts when both
+classes set only one of those properties, such as `text-blue-600` to `text-blue-700`.
+Layout never counts: `display`, `position`, `grid`, `flex`, width and height. A change to
+a font file or to `@font-face` does not count. A text value in a code file is only the
+text: the code around it, and any value that code reads, such as a key, an id or a format,
+stay the same.
+A text value counts only where the code shows it: JSX text, a `title`, `alt`, `placeholder`
+or `label` attribute, a label-like prop, the message of a print, log or error call, or the
+default text of a translation call. A label kept in a constant or an object does not count.
+
+The sensitive areas:
+
+- `sign-in and permissions`
+- `migrations and data models`
+- `production configuration and feature flags`
+- `infrastructure and pipelines`
+- `dependencies`
+- `billing`
+- `secrets`
+- `public interfaces`
+
+A repository may change these lists under `harness.extensions.software-factory` in its
+`qory.yaml`. You read no file for them: the session gives you the line that starts with
+`Extensions:`, which `check proposal` prints. `Extensions: none` means that the lists of
+this skill apply. With no such line, the check could not read the extensions, and only the
+standard track holds: the fast track is a finding. Only the proposal writer's first start,
+before any `check proposal`, has no line by design: the session then tells it that no check
+has run, and the lists of this skill apply. Else read the JSON object after
+`Extensions: `: a kind of `remove_kinds` is no kind, an area of `remove_sensitive_areas`
+is no sensitive area, and each area of `add_sensitive_areas` is a sensitive area, by its
+name and its patterns.
+
+The places are the files that the code explorer's report lists under "Facts:", which the
+run gives you unchanged. Read each changed file from the working folder. Each of these is a
+finding on the track, marked `writer`, `direction` and `no break`, with the fix "Standard
+track.":
+
+- The change is of no kind of the list, or of more than one kind.
+- A changed file is in a sensitive area.
+- A changed file is outside the places of the code explorer's report, or you got no such
+  report.
+- The change does not state which text changes, from what to what, and in which places.
+- The change or the reason does not hold against a changed file, such as a text that code
+  reads, so the change can alter what the product does.
+
+The standard track is no finding: the writer proposes it for each work item about which it
+is unsure.
+
+A reviewer writes the record of the track once in each report that is not `blocked`, right
+before the last word: the line "Track read:", then a code block with the lines of `## Track`
+as the draft has them, then the line "Track review: changes-needed" when a finding of the
+report is on the track, else "Track review: clean". The two lines and the fences of the code
+block start at the start of their lines. For example:
+
+```text
+Track read:
+~~~text
+Fast track: a text that the product shows. The label "Go" becomes "OK" in `i18n/en.json`.
+Reason: only the shown words change, and no code reads them.
+~~~
+Track review: clean
+
+clean
+```
+
+`checks.cjs report` refuses a report of the proposal reviewer without this record, so the
+reviewer writes it again. `check proposal` refuses the fast track unless the newest report
+of the proposal reviewer passed `checks.cjs report` with its text as it is now, and its
+record has the lines of `## Track` as the draft has them now and the result "clean". So
+`check proposal` passes the fast track only when the newest review read exactly that track
+and found nothing wrong with it; the push reads no report of the reviewer. Otherwise the
+writer writes "Standard track.". Before the first review of a session, no report of the
+proposal reviewer and no result of its report check exist, and the check refuses nothing
+for the track, because the review then reads it.
 
 ## Check list
 
@@ -92,19 +226,22 @@ For the writer before it reports, and for a reviewer:
 The checks script checks the counts and tables of the section "Limits" of
 `writing-proposals`. In a run, a review starts only on a draft that passes the script, and
 you get its lines under "Checks:", as `reviewing-drafts` lists. In `proposal.md`, the
-script checks the four sections in order and these counts and tables:
-the sentences and words of the summary, the words of the background, the sentence and
-words of the recommendation, the rows and columns of the table of alternatives, the words
-of each part, the rows and cells of each table, and the 450 words with the reasons of the
-decided questions. It checks the phrases of the section "Refused phrases" of
-`writing-proposals`, at most 3 points per part, that each image is a wireframe of the
+script checks the five sections in order, or on the fast track six with `## Commands`, the
+form of `## Track`, the kinds and the Sources of `## Commands`, and these counts and
+tables: the sentences and words of the summary, the words of the background, the sentence
+and words of the recommendation, the rows and columns of the table of alternatives, the
+words of each part, the rows and cells of each table, and the 450 words with the reasons of
+the decided questions. It checks the reply phrases of rule 21 of `simple-communication`
+in each file, at most 3 points per part, that each image is a wireframe of the
 version, and each link. It checks that `## Sources` has only list items or only the line
 "No public page and no file.", that `## Sources` and `sources.json` list the same pages and
 files, and that no `file` ref has a `..` part. It checks the characters of each file,
-`.qory/repositories` and each path of the machine the run is on. Judge the rest of the
-check list and of the section "Limits", such as a summary written from the parts, one
-outcome per point, a "Why not" that states a cost or a fact, and a background that never
-repeats the summary.
+`.qory/repositories`, `/tmp/qory-destinations` and each path of the machine the run is on.
+In `targets.json`, it checks the form, the count, each id against `destinations` and each
+`why`, and that each part opens with the line of a destination of `targets.json`. Judge the
+rest of the check list and of the section "Limits", such as a summary written from the
+parts, one outcome per point, a "Why not" that states a cost or a fact, and a background
+that never repeats the summary.
 
 - The proposal follows from the person's words: the ticket, the instruction, the comments,
   the answers and the review comments. It drops, narrows and widens no item they ask, as the
@@ -184,7 +321,10 @@ repeats the summary.
 - The first paragraph of the background states why the work exists, as the section
   "Limits" of `writing-proposals` lists.
 - The proposal has no plan, acceptance criteria, deliverables, questions, or proposed label
-  or stage.
+  or stage. The track under `## Track` is no proposed stage, and the table under
+  `## Commands` is no plan.
+- The fast track is of one kind of the list, changes no file in a sensitive area, and its
+  change and its reason hold against each changed file, as the section "The track" lists.
 - A proposal that starts from a newest proposal keeps its background, its sources and each
   entry of its `sources.json`, unless an answer, a review comment or what the run read shows
   that a part of them is wrong, or a limit of `writing-proposals` needs a cut.
@@ -192,13 +332,17 @@ repeats the summary.
   that states where a secret is.
 - The sources list every public page and every file you used, except a file whose path has a
   refused character. A page is a Markdown link on words that describe the page. A file is
-  its path, or for a further repository the folder's name, a colon and the path, with no
-  link. The sources list no ticket, instruction, comment, answer, review comment or
+  its path, for a further repository the folder's name, a colon and the path, and for a
+  destination its id, a colon and the path, such as `tg_8k2m4n6p8q0r2s4t: src/cart.ts`, with
+  no link. The sources list no ticket, instruction, comment, answer, review comment or
   wireframe. With no page and no file, the section is only the line "No public page and no
   file."
 - The summary, the background and the proposed solution contain no source, except that
   sentence.
 - Each entry of `sources.json` has its `why`.
+- Each target of `targets.json` is a destination that a change of the proposal goes to, and
+  its `why` is true. Each part opens with the line of the destination that its change goes
+  to.
 - `sources.json` is next to `proposal.md` at the top of the artifact folder.
 - Each picture and code block is in the proposed solution, under the heading of its part.
 - No diagram is a system architecture, and each follows ${qory:skills/visuals}.

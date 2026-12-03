@@ -1,0 +1,2786 @@
+// Tests of the build ledger: the verbs step begin, step end and resume of the checks script,
+// whose frame is in core, with the rules that running-a-software-workflow adds. scripts/check.sh
+// runs them. Each test works in a new checkout with a qory stub, which the calls name, so
+// that no /qory/qory of the machine runs: a push runs the push check of build-ledger and stores
+// the version in a store folder, and a pull copies the store into the session's artifact
+// folder.
+'use strict';
+
+const assert = require('node:assert/strict');
+const childProcess = require('node:child_process');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const test = require('node:test');
+
+const MODULES = path.join(__dirname, '../modules');
+const SCRIPT = path.join(MODULES, 'core/skills/running-a-workflow/checks.cjs');
+const PUSH = path.join(MODULES,
+  'software-factory/skills/running-a-software-workflow/workflow-checks.cjs');
+const { main } = require(SCRIPT);
+const { watch, CHILD } = require('./first-line.js');
+const { shSpawn } = require('./sh-fakes.js');
+const composed = require('./composed-home.js');
+const { pluginHome } = require(path.join(MODULES,
+  'core/skills/running-a-workflow/lib/plugin.cjs'));
+
+const FULL = 'Start no new step: the ledger has 100 rows, its limit. End the session with escalate.';
+const LIMIT = 'The build is at its limit of 100 build steps, so another round stops at once, and';
+const SOME = 'Pick Accept as it is, or close this work item and make a new one for the ' +
+  'criteria that are not built.';
+const PLANNED = 'Pick Accept as it is, or close this work item and make a new one for the ' +
+  'planned changes that are not built.';
+const POINT = {
+  text: `${LIMIT} every criterion is built.`,
+  action: 'run_again',
+  fix: 'Pick Accept as it is, or close this work item.',
+};
+// The point of a full ledger with no build plan, no criteria and no deliverable row.
+const NONE = { text: `${LIMIT} no planned change is built.`, action: 'run_again', fix: PLANNED };
+const H = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+const T = '2026-11-15T10:00:00Z';
+// The longest id of a row: fix: and 40 characters.
+const LONG = `fix:${'a'.repeat(40)}`;
+
+const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-test-')));
+test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+// viaSh starts each fake qory in tmp through /bin/sh, for each call of the checks script.
+const viaSh = shSpawn(tmp);
+// PLUGIN is the plugin folder of a session that names none: <home>/modules/core of a harness
+// home that qory composes. DECOY is the QORY_HARNESS_HOME of each session, a home whose
+// inputs.json has another run_id: the checks read the home of the plugin folder only.
+const PLUGIN = composed.compose(path.join(tmp, 'session-home'));
+const DECOY = composed.decoy(path.join(tmp, 'decoy-home'));
+
+let folders = 0;
+const fresh = (name) => {
+  const dir = path.join(tmp, `${name}-${++folders}`);
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+};
+
+// listVersion adds version number of build-ledger, which the run run wrote, to the index.json
+// at file, as qory lists a version that it stores. The qory stub runs it on each push.
+function listVersion(file, number, run) {
+  const fs = require('node:fs');
+  const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+  let entry = index.artifacts.find((one) => one.type === 'build-ledger');
+  if (!entry) {
+    entry = { type: 'build-ledger', name: 'main', approved_version: null, versions: [] };
+    index.artifacts.push(entry);
+  }
+  entry.versions.push({ id: `av_bl${number}_${process.pid}`, number: Number(number),
+    writer: { kind: 'run', run_id: run || 'run-0' } });
+  entry.newest_version = Math.max(...entry.versions.map((one) => one.number));
+  const temporary = `${file}.${process.pid}`;
+  fs.writeFileSync(temporary, JSON.stringify(index));
+  fs.renameSync(temporary, file);
+}
+
+// work returns a new checkout with one commit, the files of a step's inputs, a store and a
+// qory stub.
+function work() {
+  const w = {
+    repo: fresh('repo'), store: fresh('store'), bin: fresh('bin'), inputs: [],
+  };
+  const home = fresh('home');
+  const inputs = fresh('inputs');
+  fs.writeFileSync(path.join(w.store, 'index.json'), JSON.stringify({ version: 1, artifacts: [] }));
+  for (const name of ['plan.md', 'skill.md', 'agent.md']) {
+    fs.writeFileSync(path.join(inputs, name), `The ${name} of the step.\n`);
+    w.inputs.push(path.join(inputs, name));
+  }
+  w.env = {
+    ...process.env, HOME: home, GIT_CONFIG_NOSYSTEM: '1',
+    GIT_AUTHOR_NAME: 'Sam Example', GIT_AUTHOR_EMAIL: 'sam@example.com',
+    GIT_COMMITTER_NAME: 'Sam Example', GIT_COMMITTER_EMAIL: 'sam@example.com',
+  };
+  delete w.env.CODEX_HOME;
+  w.args = path.join(w.bin, 'args');
+  fs.writeFileSync(path.join(w.bin, 'index.js'),
+    `${listVersion}\nlistVersion(...process.argv.slice(2));\n`);
+  w.qory = path.join(w.bin, 'qory');
+  // A push runs the push check in the store, then stores the next version; with the file
+  // fail-push it fails, and with stored-then-fail it stores the version and fails. Each push
+  // and each pull adds a line to the file locks with the locks under .reports at that time. A
+  // pull copies the versions and index.json into the artifact folder that ARTIFACTS names, and
+  // fails with the file fail-pull. With no version, it copies no version, as qory at the
+  // pinned commit does.
+  fs.writeFileSync(w.qory, `#!/bin/sh
+printf '%s\\n' "$*" >> '${w.args}'
+case "$1 $2 $3" in
+'artifact push build-ledger')
+  [ -e '${w.bin}/fail-push' ] && { echo 'The push failed: 503 unavailable.' >&2; exit 1; }
+  cd '${w.store}' || exit 1
+  '${process.execPath}' '${PUSH}' push build-ledger "$4" >&2 || exit 1
+  n=0
+  for dir in build-ledger/main/v*; do [ -d "$dir" ] && n=$((n + 1)); done
+  n=$((n + 1))
+  mkdir -p "build-ledger/main/v$n" && cp "$4" "build-ledger/main/v$n/build-ledger.json"
+  '${process.execPath}' '${w.bin}/index.js' '${w.store}/index.json' "$n" "$QORY_RUN_ID"
+  held=$(ls "$ARTIFACTS/.reports" 2>/dev/null | grep '\\.lock$' | tr '\\n' ' ')
+  echo "push:$held" >> '${w.bin}/locks'
+  [ -e '${w.bin}/stored-then-fail' ] && { echo 'No response.' >&2; exit 1; }
+  echo "Pushed build-ledger version $n."
+  exit 0;;
+'artifact pull build-ledger')
+  [ -e '${w.bin}/fail-pull' ] && { echo 'The pull failed.' >&2; exit 1; }
+  held=$(ls "$ARTIFACTS/.reports" 2>/dev/null | grep '\\.lock$' | tr '\\n' ' ')
+  echo "pull:$held" >> '${w.bin}/locks'
+  rm -rf "$ARTIFACTS/build-ledger"
+  [ -d '${w.store}/build-ledger' ] && cp -R '${w.store}/build-ledger' "$ARTIFACTS/"
+  cp '${w.store}/index.json' "$ARTIFACTS/index.json"
+  echo "$ARTIFACTS/"
+  exit 0;;
+'work-item show'*)
+  [ -e '${w.bin}/fail-show' ] && { echo 'Sign in to qory first.' >&2; exit 4; }
+  [ -e '${w.bin}/kill-show' ] && kill -9 $$
+  cat '${w.bin}/work-item.json'
+  exit 0;;
+esac
+exit 9
+`, { mode: 0o755 });
+  fs.writeFileSync(path.join(w.bin, 'work-item.json'), JSON.stringify({ notes: [] }));
+  git(w, 'init', '-q');
+  commit(w, 'README.md', 'The shop.\n');
+  return w;
+}
+
+function git(w, ...argv) {
+  const ran = childProcess.spawnSync('git', ['-C', w.repo, ...argv], { env: w.env, encoding: 'utf8' });
+  assert.equal(ran.status, 0, ran.stderr);
+  return ran.stdout.trim();
+}
+
+const headOf = (w) => git(w, 'rev-parse', 'HEAD');
+
+// commit writes text to file of the checkout and commits it, as an agent of a step does.
+function commit(w, file, text) {
+  fs.writeFileSync(path.join(w.repo, file), text);
+  git(w, 'add', file);
+  git(w, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', `Change ${file}`);
+  return headOf(w);
+}
+
+// enterRun writes the inputs.json of the run run into the harness home of plugin, when plugin
+// is in one, as qory writes it before a session: the checks take the run id from its
+// qory.run_id. Its start_artifacts is "", a run with no store, so step begin with this file
+// as --inputs reads the build plan of the artifact folder of the session. It returns the path
+// of the file, or null with no home.
+function enterRun(plugin, run) {
+  const home = pluginHome(plugin);
+  if (!home) return null;
+  const file = path.join(home, 'inputs.json');
+  fs.writeFileSync(file, JSON.stringify({ qory: { run_id: run, harness_extensions: {},
+    start_commits: [], start_artifacts: '' } }));
+  return file;
+}
+
+// withInputs returns argv of a call in a run whose inputs.json is file: a step begin with
+// files and no --inputs gets --inputs file before its files, as the skill gives it.
+function withInputs(argv, file) {
+  if (!file || argv[0] !== 'step' || argv[1] !== 'begin' || argv.length < 5 ||
+    argv.includes('--inputs')) return argv;
+  return [...argv.slice(0, 4), '--inputs', file, ...argv.slice(4)];
+}
+
+// session returns a call of the checks script from cwd, in a new run of qory, which has a new
+// run id, unless run names one, and in a new artifact folder unless artifacts names one. number
+// is the number of the session in its run, QORY_SESSION, which is unset by default. lockWait,
+// when given, is the most milliseconds that a call waits for a lock. Each call first writes the
+// run id to the harness home of plugin (enterRun). QORY_RUN_ID, which the qory stub reads, is
+// the same run id.
+let runs = 0;
+function session(w, { cwd = w.repo, plugin = PLUGIN,
+  artifacts = fresh('artifacts'), run = `run-${++runs}`, number, lockWait } = {}) {
+  const env = { ...w.env, ARTIFACTS: artifacts, QORY_RUN_ID: run,
+    QORY_RUN_REPOSITORIES: 'example-org/shop', QORY_HARNESS_HOME: DECOY };
+  delete env.QORY_SESSION;
+  if (number !== undefined) env.QORY_SESSION = number;
+  const call = (...argv) => {
+    let out = '';
+    let err = '';
+    const first = watch();
+    const status = main(withInputs(argv, enterRun(plugin, run)), {
+      cwd, artifacts: [artifacts], env, plugin, qory: w.qory, spawn: viaSh,
+      ...(lockWait === undefined ? {} : { lockWait }),
+      out: { write: (text) => { out += text; } },
+      err: { write: (text) => { err += text; } },
+      firstLine: first.firstLine,
+    });
+    first.check(status, err);
+    return { status, out, err, lines: out.split('\n').filter(Boolean) };
+  };
+  call.artifacts = artifacts;
+  call.run = run;
+  call.plugin = plugin;
+  return call;
+}
+
+// resumed returns a session that ran resume, which pulled the ledger through /bin/sh.
+function resumed(w, options) {
+  const call = session(w, options);
+  const before = viaSh.started.length;
+  const result = call('resume');
+  assert.equal(result.status, 0, result.out);
+  assert.ok(viaSh.started.slice(before).some(([file, ...args]) => file === w.qory &&
+    args.join(' ') === 'artifact pull build-ledger'), 'resume pulled the ledger without /bin/sh');
+  return call;
+}
+
+// reviewedFile writes text as the file of the step id that its reviewer reads, and the report
+// of the reviewer with findings for its SHA-256, of `{}` for the checks, a lock that lists no
+// file. It returns the paths of both.
+function reviewedFile(call, id, { text = '{}\n', findings = [] } = {}) {
+  const [reviewer, name] = id === 'plan' ? ['plan-reviewer', 'build-plan.md']
+    : ['check-reviewer', id === 'checks' ? 'acceptance-lock.json'
+      : `.demo/${id.slice('script:'.length).replace(/#.*/, '')}.json`];
+  const file = path.join(call.artifacts, name);
+  const reported = path.join(call.artifacts, '.step-reports', reviewer,
+    `${sha(id === 'checks' ? '{}' : text)}.json`);
+  for (const one of [file, reported]) fs.mkdirSync(path.dirname(one), { recursive: true });
+  fs.writeFileSync(file, text);
+  fs.writeFileSync(reported, JSON.stringify({ reviewer, findings }));
+  return { file, reported, reviewer };
+}
+
+// begin starts the step id, and writes the passing review of a step that has a reviewer.
+function begin(call, w, id, inputs = w.inputs) {
+  const result = call('step', 'begin', id, 'implement-changes', ...inputs);
+  if (/^(?:plan|checks|script:)/.test(id)) reviewedFile(call, id);
+  return result;
+}
+
+// report writes a report of an agent to .reports of the session.
+function report(call, name, text) {
+  const file = path.join(call.artifacts, '.reports', `${name}.md`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
+  return file;
+}
+
+const slug = (id) => id.replace(/[:#]/g, '-');
+
+// deliver runs one step of id: begin, an agent's commit, and end done.
+function deliver(call, w, id) {
+  const begun = begin(call, w, id);
+  assert.equal(begun.status, 0, begun.out);
+  assert.match(begun.lines.at(-1), new RegExp(`^Run ${id} as pass \\d+: start its agent`));
+  commit(w, `${slug(id)}.txt`, `The change of ${id}.\n`);
+  const file = report(call, `software-developer-${slug(id)}`, `Built ${id}.\n\ndone\n`);
+  const ended = call('step', 'end', id, 'done', '--report', file,
+    '--attempt', 'software-developer,developer,balanced');
+  assert.equal(ended.status, 0, ended.out);
+  return ended;
+}
+
+// stored returns the newest ledger version of the store, and its number.
+function stored(w) {
+  const dir = path.join(w.store, 'build-ledger', 'main');
+  const numbers = fs.existsSync(dir) ? fs.readdirSync(dir).map((n) => Number(n.slice(1))) : [];
+  if (!numbers.length) return { number: 0, ledger: null };
+  const number = Math.max(...numbers);
+  const text = fs.readFileSync(path.join(dir, `v${number}`, 'build-ledger.json'), 'utf8');
+  assert.equal(text, JSON.stringify(JSON.parse(text)), 'the ledger is one line of compact JSON');
+  return { number, ledger: JSON.parse(text) };
+}
+
+// store writes ledger as the next version of the store, as an earlier session pushed it.
+function store(w, ledger) {
+  const number = stored(w).number + 1;
+  const dir = path.join(w.store, 'build-ledger', 'main', `v${number}`);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'build-ledger.json'), JSON.stringify(ledger));
+  listVersion(path.join(w.store, 'index.json'), number);
+}
+
+const pushes = (w) => (fs.existsSync(w.args) ? fs.readFileSync(w.args, 'utf8') : '')
+  .split('\n').filter((line) => line.startsWith('artifact push')).length;
+
+// inputHash returns the hash of the inputs of w as step begin computes it: the SHA-256 of the
+// JSON list of the SHA-256 of each file.
+const sha = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
+const inputHash = (w) => sha(JSON.stringify(w.inputs.map((file) => sha(fs.readFileSync(file)))));
+
+// fullLedger returns 100 done rows on the head of w, with count escalations.
+function fullLedger(w, count = 0) {
+  const top = headOf(w);
+  const row = (n) => ({
+    id: `fix:f${n}`, pass: 1, kind: 'fix', workflow: 'implement-changes', inputs: inputHash(w),
+    state: 'done', base: top, commit: top, attempts: [], replays: 0, started_at: T, ended_at: T,
+  });
+  return {
+    steps: Array.from({ length: 100 }, (_, n) => row(n + 1)),
+    escalations: Array.from({ length: count },
+      () => ({ workflow: 'implement-changes', reason: 'other', at: T })),
+  };
+}
+
+// ---- The four tests of the task -----------------------------------------------------------
+
+test('ledger: a session that stops after two of three deliverables resumes at the third', () => {
+  const w = work();
+  const first = session(w);
+  assert.equal(first('resume').lines.at(-1), 'Read no ledger: 0 rows, 0 done, 0 escalations.');
+  deliver(first, w, 'deliverable:d-1');
+  deliver(first, w, 'deliverable:d-2');
+  const head = headOf(w);
+  // The session stops here. The next one pulls the ledger into a new artifact folder.
+  const next = session(w);
+  const again = next('resume');
+  assert.equal(again.lines.at(-1), 'Read version 4 of the ledger: 2 rows, 2 done, 0 escalations.');
+  for (const id of ['deliverable:d-1', 'deliverable:d-2']) {
+    const replay = begin(next, w, id);
+    assert.equal(replay.status, 0, replay.out);
+    assert.equal(replay.lines.at(-1), `Replay ${id} from pass 1: start no agent and push nothing ` +
+      'again; its report is above.');
+    assert.equal(replay.lines[0], `Built ${id}.`);
+  }
+  const third = begin(next, w, 'deliverable:d-3');
+  assert.equal(third.status, 0, third.out);
+  assert.equal(third.lines.at(-1), 'Run deliverable:d-3 as pass 1: start its agent, then run step end.');
+  const { ledger } = stored(w);
+  assert.deepEqual(ledger.steps.map((row) => [row.id, row.pass, row.state, row.replays]), [
+    ['deliverable:d-1', 1, 'done', 1],
+    ['deliverable:d-2', 1, 'done', 1],
+    ['deliverable:d-3', 1, 'running', 0],
+  ]);
+  assert.equal(ledger.steps[2].base, head);
+  assert.equal(ledger.steps[0].report, 'Built deliverable:d-1.\n\ndone\n');
+  assert.deepEqual(ledger.steps[0].attempts,
+    [{ agent: 'software-developer', role: 'developer', tier: 'balanced', model: 'unknown' }]);
+  // The draft at the top of the artifact folder has the bytes of the newest version.
+  assert.equal(fs.readFileSync(path.join(next.artifacts, 'build-ledger.json'), 'utf8'),
+    JSON.stringify(ledger));
+});
+
+// pluginWith returns a plugin folder in a new harness home, as qory composes one: the modules
+// core and software-factory, an agent file with its model: line for each of models, an agent
+// file with the text of each of files, and the settings.json beside the plugin folder when
+// settings is given.
+function pluginWith({ models = {}, files = {}, settings } = {}) {
+  const modules = path.join(fresh('home'), 'modules');
+  fs.mkdirSync(path.join(modules, 'zz-models', 'agents'), { recursive: true });
+  for (const name of ['core', 'software-factory']) {
+    fs.symlinkSync(path.join(MODULES, name), path.join(modules, name));
+  }
+  for (const [agent, model] of Object.entries(models)) {
+    fs.writeFileSync(path.join(modules, 'zz-models', 'agents', `${agent}.md`),
+      `---\nname: ${agent}\nmodel: ${model}\n---\nBody.\n`);
+  }
+  for (const [agent, text] of Object.entries(files)) {
+    fs.writeFileSync(path.join(modules, 'zz-models', 'agents', `${agent}.md`), text);
+  }
+  if (settings !== undefined) {
+    fs.writeFileSync(path.join(modules, 'settings.json'), JSON.stringify(settings));
+  }
+  return path.join(modules, 'core');
+}
+
+// twoRuntimes returns the folders of a home that qory 688b3fdd composes for claude and
+// codex with --model main-model-x --tier thinking=think-model-y. qory gives the developer
+// and the debugger the model of the thinking tier; the debugger here has an unmapped tier
+// on purpose, so that it takes the model of settings.json.
+// checkout has the .agents, .codex and .claude of a checkout.
+function twoRuntimes() {
+  const home = fresh('harness');
+  const put = (file, text) => {
+    fs.mkdirSync(path.dirname(path.join(home, file)), { recursive: true });
+    fs.writeFileSync(path.join(home, file), text);
+  };
+  const agent = (name, model) =>
+    `---\nname: ${name}\n${model ? `model: ${model}\n` : ''}---\nBody.\n`;
+  const skill = (folder) => {
+    fs.mkdirSync(path.join(home, folder), { recursive: true });
+    fs.symlinkSync(path.join(MODULES, 'software-factory/skills/running-a-software-workflow'),
+      path.join(home, folder, 'running-a-software-workflow'));
+  };
+  for (const name of ['core', 'software-factory']) {
+    fs.mkdirSync(path.join(home, 'modules'), { recursive: true });
+    fs.symlinkSync(path.join(MODULES, name), path.join(home, 'modules', name));
+  }
+  put('claude/settings.json', JSON.stringify({ model: 'main-model-x' }));
+  for (const folder of ['claude', 'claude/plugin', 'checkout/.claude']) {
+    put(`${folder}/agents/software-developer.md`, agent('software-developer', 'think-model-y'));
+    put(`${folder}/agents/software-debugger.md`, agent('software-debugger', null));
+    skill(`${folder}/skills`);
+  }
+  put('checkout/.claude/settings.json', JSON.stringify({ model: 'main-model-x' }));
+  for (const folder of ['codex', 'checkout/.codex']) {
+    put(`${folder}/config.toml`, 'model = "main-model-x"\n\n[features]\n');
+    put(`${folder}/agents/software-developer.toml`, 'name = "software-developer"\n');
+  }
+  skill('codex/skills');
+  skill('checkout/.agents/skills');
+  return {
+    plugin: path.join(home, 'claude/plugin'), claude: path.join(home, 'claude'),
+    dotClaude: path.join(home, 'checkout/.claude'), codex: path.join(home, 'codex'),
+    agents: path.join(home, 'checkout/.agents'),
+  };
+}
+
+test('ledger: step end adds the model of each start: agent file, settings.json, or unknown', () => {
+  // models ends a step with a start of the developer and of the debugger, with the variables
+  // of env, and returns the model of each attempt of the stored row.
+  const models = (plugin, env = {}) => {
+    const w = work();
+    Object.assign(w.env, env);
+    const call = resumed(w, { plugin });
+    assert.equal(begin(call, w, 'deliverable:d-1').status, 0);
+    commit(w, 'd.txt', 'The change.\n');
+    const ended = call('step', 'end', 'deliverable:d-1', 'done',
+      '--attempt', 'software-developer,developer,thinking',
+      '--attempt', 'software-debugger,debugger,balanced');
+    assert.equal(ended.status, 0, ended.out);
+    const { attempts } = stored(w).ledger.steps[0];
+    assert.deepEqual(attempts.map((one) => [one.agent, one.role, one.tier]), [
+      ['software-developer', 'developer', 'thinking'],
+      ['software-debugger', 'debugger', 'balanced']]);
+    return attempts.map((one) => one.model);
+  };
+  // The model: of the agent file comes before settings.json, and an agent file with no model,
+  // or with the tier name that qory did not resolve, takes the model of settings.json.
+  assert.deepEqual(models(pluginWith({ models: { 'software-developer': 'model-a' },
+    settings: { model: 'model-b' } })), ['model-a', 'model-b']);
+  assert.deepEqual(models(pluginWith({ settings: { model: 'model-b' } })), ['model-b', 'model-b']);
+  // With neither, the agent runs on the runtime's default.
+  assert.deepEqual(models(pluginWith()), ['unknown', 'unknown']);
+  assert.deepEqual(models(pluginWith({ settings: { model: 7 } })), ['unknown', 'unknown']);
+  // A value that the ledger cannot take, as the agent file or settings.json has it, is unknown.
+  assert.deepEqual(models(pluginWith({ models: { 'software-developer': 'm'.repeat(101) },
+    settings: { model: 'mödel' } })), ['unknown', 'unknown']);
+  // A quoted model, and an agent file with CRLF line ends.
+  assert.deepEqual(models(pluginWith({ models: { 'software-developer': '"model-q"' },
+    files: { 'software-debugger': '---\r\nname: software-debugger\r\nmodel: model-c\r\n---\r\n' },
+  })), ['model-q', 'model-c']);
+  // The layouts of a home for two runtimes. Claude Code in a run loads claude/plugin, and a
+  // session that reads the checkout loads claude/ through .claude; both read
+  // claude/settings.json. Codex reads codex/ as CODEX_HOME, or .agents of the checkout. Its
+  // agents have no model there, so each runs on the model of config.toml, and the model:
+  // lines of claude/ beside it do not apply.
+  const home = twoRuntimes();
+  for (const plugin of [home.plugin, home.claude, home.dotClaude]) {
+    assert.deepEqual(models(plugin), ['think-model-y', 'main-model-x'], plugin);
+  }
+  assert.deepEqual(models(home.codex), ['main-model-x', 'main-model-x']);
+  assert.deepEqual(models(home.agents, { CODEX_HOME: home.codex }),
+    ['main-model-x', 'main-model-x']);
+  // With no CODEX_HOME, a session from .agents is of another runtime, and .codex beside it
+  // does not count.
+  assert.deepEqual(models(home.agents), ['unknown', 'unknown']);
+});
+
+// codexOnly returns the codex/ folder of a harness home composed for Codex and opencode, with
+// config.toml of the text config, an agents/<name>.toml of the text of each of agents, and
+// codex/skills, which links the skill of this repository. Its .agents is the .agents of a
+// checkout, with the .codex and opencode.json beside it, as qory writes them, and a
+// settings.json of the target repository.
+function codexOnly({ config, agents = {} }) {
+  const home = fresh('harness');
+  const put = (file, text) => {
+    fs.mkdirSync(path.dirname(path.join(home, file)), { recursive: true });
+    fs.writeFileSync(path.join(home, file), text);
+  };
+  put('codex/config.toml', config);
+  for (const [name, text] of Object.entries(agents)) put(`codex/agents/${name}.toml`, text);
+  for (const folder of ['codex/skills', 'checkout/.agents/skills']) {
+    fs.mkdirSync(path.join(home, folder), { recursive: true });
+    fs.symlinkSync(path.join(MODULES, 'software-factory/skills/running-a-software-workflow'),
+      path.join(home, folder, 'running-a-software-workflow'));
+  }
+  fs.mkdirSync(path.join(home, 'checkout/.codex'));
+  for (const name of ['config.toml', 'agents']) {
+    fs.symlinkSync(path.join(home, 'codex', name), path.join(home, 'checkout/.codex', name));
+  }
+  put('checkout/opencode.json', '{}\n');
+  composed.compose(home);
+  put('checkout/settings.json', '{"model": "a-file-of-the-target"}\n');
+  return { codex: path.join(home, 'codex'), agents: path.join(home, 'checkout/.agents') };
+}
+
+test('ledger: on Codex, step end adds the model of agents/<agent>.toml, else config.toml', () => {
+  // models ends a step with a start of the developer and of the debugger in a home of
+  // codexOnly, from its codex/ or, with the variables of env, from its .agents.
+  const models = (home, env = null) => {
+    const w = work();
+    Object.assign(w.env, env || {});
+    const call = resumed(w, { plugin: env ? home.agents : home.codex });
+    assert.equal(begin(call, w, 'deliverable:d-1').status, 0);
+    commit(w, 'd.txt', 'The change.\n');
+    const ended = call('step', 'end', 'deliverable:d-1', 'done',
+      '--attempt', 'software-developer,developer,thinking',
+      '--attempt', 'software-debugger,debugger,thinking');
+    assert.equal(ended.status, 0, ended.out);
+    return stored(w).ledger.steps[0].attempts.map((one) => one.model);
+  };
+  const main = 'model = "main-model-x"\n\n[features]\nunified_exec_tty = false\n';
+  const developer = 'description = "d"\nmodel = "think-model-y"\nname = "x"\n';
+  // The model of the agent file comes first; the debugger has no file and takes config.toml.
+  const both = codexOnly({ config: main, agents: { 'software-developer': developer } });
+  assert.deepEqual(models(both), ['think-model-y', 'main-model-x']);
+  assert.deepEqual(models(codexOnly({ config: main })), ['main-model-x', 'main-model-x']);
+  // From .agents, the models of the Codex home of CODEX_HOME. With no CODEX_HOME, the session
+  // is of another runtime, such as opencode, and .codex beside .agents does not count. A
+  // CODEX_HOME with no config.toml is no Codex home.
+  assert.deepEqual(models(both, { CODEX_HOME: both.codex }), ['think-model-y', 'main-model-x']);
+  assert.deepEqual(models(both, {}), ['unknown', 'unknown']);
+  const noConfig = fresh('no-config');
+  fs.mkdirSync(path.join(noConfig, 'agents'), { recursive: true });
+  fs.writeFileSync(path.join(noConfig, 'agents/software-developer.toml'), 'model = "m"\n');
+  assert.deepEqual(models(both, { CODEX_HOME: noConfig }), ['unknown', 'unknown']);
+  // With neither, the agent runs on the runtime's default.
+  assert.deepEqual(models(codexOnly({ config: '[features]\nmodel = "in-a-table"\n' })),
+    ['unknown', 'unknown']);
+  // Single quotes, a comment and CRLF line ends; a model in a multi-line string or after the
+  // first table is no top-level model; an id that the ledger cannot take is unknown.
+  assert.deepEqual(models(codexOnly({
+    config: 'notes = """\nmodel = "in-a-string"\n"""\nmodel = "main-model-x"\n',
+    agents: { 'software-developer': "name = 'x'\r\nmodel = 'model-s' # thinking\r\n",
+      'software-debugger': 'name = "y"\n[features]\nmodel = "in-a-table"\n' } })),
+  ['model-s', 'main-model-x']);
+  assert.deepEqual(models(codexOnly({ config: 'model = "a b"\n' })), ['unknown', 'unknown']);
+  // A delimiter of a multi-line string inside a string of one line opens no multi-line string,
+  // and a multi-line string that ends on its first line ends there.
+  assert.deepEqual(models(codexOnly({
+    config: 'notes = """one line"""\nmodel = "main-model-x"\n',
+    agents: { 'software-developer': 'body = "Write \'\'\' here"\nmodel = "model-s"\n' } })),
+  ['model-s', 'main-model-x']);
+  // A top-level model in another form is unknown, not the model of config.toml.
+  for (const line of ['"model" = "x"', 'model = "a\\"b"', 'model = 5', "model = '''x'''"]) {
+    assert.deepEqual(models(codexOnly({ config: main,
+      agents: { 'software-developer': `name = "x"\n${line}\n` } })),
+    ['unknown', 'main-model-x'], line);
+  }
+});
+
+test('ledger: on Codex, a model file that is no regular file of at most 64 KiB is unknown', () => {
+  const models = (plugin) => {
+    const w = work();
+    const call = resumed(w, { plugin });
+    assert.equal(begin(call, w, 'deliverable:d-1').status, 0);
+    commit(w, 'd.txt', 'The change.\n');
+    const ended = call('step', 'end', 'deliverable:d-1', 'done',
+      '--attempt', 'software-developer,developer,thinking',
+      '--attempt', 'software-debugger,debugger,thinking');
+    assert.equal(ended.status, 0, ended.out);
+    return stored(w).ledger.steps[0].attempts.map((one) => one.model);
+  };
+  const main = 'model = "main-model-x"\n';
+  // A FIFO and a folder in place of an agent file.
+  const odd = codexOnly({ config: main });
+  fs.mkdirSync(path.join(odd.codex, 'agents'));
+  childProcess.execFileSync('mkfifo', [path.join(odd.codex, 'agents/software-developer.toml')]);
+  fs.mkdirSync(path.join(odd.codex, 'agents/software-debugger.toml'));
+  assert.deepEqual(models(odd.codex), ['unknown', 'unknown']);
+  // A link to a device that reads as empty.
+  const device = codexOnly({ config: main });
+  fs.mkdirSync(path.join(device.codex, 'agents'));
+  fs.symlinkSync('/dev/null', path.join(device.codex, 'agents/software-developer.toml'));
+  assert.deepEqual(models(device.codex), ['unknown', 'main-model-x']);
+  // A file of 64 KiB is read, and a file of one byte more is not.
+  const pad = (text, size) => text + '#'.repeat(size - text.length);
+  const limit = codexOnly({ config: pad(main, 64 * 1024),
+    agents: { 'software-developer': pad('model = "model-s"\n', 64 * 1024 + 1) } });
+  assert.deepEqual(models(limit.codex), ['unknown', 'main-model-x']);
+  assert.deepEqual(models(codexOnly({ config: pad(main, 64 * 1024 + 1) }).codex),
+    ['unknown', 'unknown']);
+});
+
+test('ledger: an edit outside a step fails step begin or step end', () => {
+  const w = work();
+  const call = resumed(w);
+  deliver(call, w, 'deliverable:d-1');
+  const c1 = headOf(w);
+  // A commit between two steps of the session: the next step begin refuses it before any row.
+  commit(w, 'notes.txt', 'An edit of the main session.\n');
+  const before = pushes(w);
+  const refused = begin(call, w, 'deliverable:d-2');
+  assert.equal(refused.status, 1, refused.out);
+  assert.equal(refused.lines[0], `Return the checkout to ${c1.slice(0, 12)}, where ` +
+    'deliverable:d-1 ended.');
+  assert.match(refused.lines[1], /^ {2}The head [0-9a-f]{12} has a change that no step of this session made\.$/);
+  assert.equal(refused.lines.at(-1), 'Started no row of deliverable:d-2: the ledger is unchanged.');
+  assert.equal(pushes(w), before, 'step begin pushes nothing');
+  // A file changed and not committed fails step end done.
+  git(w, 'reset', '-q', '--hard', c1);
+  assert.equal(begin(call, w, 'deliverable:d-2').status, 0);
+  fs.writeFileSync(path.join(w.repo, 'README.md'), 'An edit that no step committed.\n');
+  const dirty = call('step', 'end', 'deliverable:d-2', 'done');
+  assert.equal(dirty.status, 1, dirty.out);
+  assert.equal(dirty.lines[0], 'Commit each change in the step, or undo it.');
+  assert.match(dirty.lines[1], /^ {2}1 file of the checkout differs from [0-9a-f]{12}, such as "README\.md"\.$/);
+  assert.equal(dirty.lines.at(-1), 'Checked the step deliverable:d-2: the ledger is unchanged.');
+  assert.equal(stored(w).ledger.steps[1].state, 'running');
+  // step end failed records the failure with the edit, and no commit.
+  assert.equal(call('step', 'end', 'deliverable:d-2', 'failed').status, 0);
+  const failed = stored(w).ledger.steps[1];
+  assert.equal(failed.state, 'failed');
+  assert.equal(failed.commit, undefined);
+  // The next step begin refuses the failed step's edit, an untracked file included, and names
+  // the command that keeps it in a stash; a file under .qory stays where it is.
+  fs.writeFileSync(path.join(w.repo, 'draft.txt'), 'An untracked file of the failed step.\n');
+  fs.mkdirSync(path.join(w.repo, '.qory'), { recursive: true });
+  fs.writeFileSync(path.join(w.repo, '.qory', 'note.json'), '{}');
+  const before2 = pushes(w);
+  const left = begin(call, w, 'deliverable:d-2');
+  assert.equal(left.status, 1, left.out);
+  assert.deepEqual(left.lines.slice(0, 2), ["Run git stash push --include-untracked -- ':/' " +
+    "':!/.qory', then step begin again.", '  The failed step deliverable:d-2 left 2 files changed.']);
+  assert.equal(pushes(w), before2, 'step begin pushes nothing');
+  git(w, 'stash', 'push', '--include-untracked', '--', ':/', ':!/.qory');
+  assert.equal(fs.existsSync(path.join(w.repo, '.qory', 'note.json')), true);
+  assert.match(git(w, 'stash', 'show', '--include-untracked', '--name-only', 'stash@{0}'),
+    /^README\.md\ndraft\.txt$/);
+  const again = begin(call, w, 'deliverable:d-2');
+  assert.equal(again.lines.at(-1), 'Run deliverable:d-2 as pass 2: start its agent, then run ' +
+    'step end.');
+  assert.equal(stored(w).ledger.steps[2].base, c1);
+});
+
+test('ledger: a change made before step begin and outside a step is refused', () => {
+  const w = work();
+  const call = resumed(w);
+  // A file changed before the first step: no step of the session made it.
+  fs.writeFileSync(path.join(w.repo, 'README.md'), 'An edit before the first step.\n');
+  const refused = begin(call, w, 'deliverable:d-1');
+  assert.equal(refused.status, 1, refused.out);
+  assert.deepEqual(refused.lines, ['End the session, and keep the checkout as it is.',
+    '  1 file changed outside a step, such as "README.md".',
+    'Started no row of deliverable:d-1: the ledger is unchanged.']);
+  assert.equal(pushes(w), 0, 'step begin pushes nothing');
+  assert.equal(fs.readFileSync(path.join(w.repo, 'README.md'), 'utf8'),
+    'An edit before the first step.\n');
+  // A file changed after a done step: the row before it is no failed step.
+  git(w, 'checkout', '-q', '--', 'README.md');
+  deliver(call, w, 'deliverable:d-1');
+  fs.writeFileSync(path.join(w.repo, 'new.txt'), 'An edit between two steps.\n');
+  fs.writeFileSync(path.join(w.repo, 'other.txt'), 'A second one.\n');
+  const between = begin(call, w, 'deliverable:d-2');
+  assert.equal(between.status, 1, between.out);
+  assert.deepEqual(between.lines.slice(0, 2), ['End the session, and keep the checkout as it is.',
+    '  2 files changed outside a step, such as "new.txt".']);
+});
+
+test('ledger: a commit between resume and the first row is refused', () => {
+  const w = work();
+  const start = headOf(w);
+  const call = resumed(w);
+  const moved = commit(w, 'notes.txt', 'A commit after resume.\n');
+  const refused = begin(call, w, 'deliverable:d-1');
+  assert.equal(refused.status, 1, refused.out);
+  assert.deepEqual(refused.lines, [`Return the checkout to ${start.slice(0, 12)}, where the ` +
+    `session started.`, `  The head ${moved.slice(0, 12)} has a change that no step of this ` +
+    'session made.', 'Started no row of deliverable:d-1: the ledger is unchanged.']);
+  assert.equal(pushes(w), 0, 'step begin pushes nothing');
+  git(w, 'reset', '-q', '--keep', start);
+  assert.equal(begin(call, w, 'deliverable:d-1').status, 0);
+  assert.equal(stored(w).ledger.steps[0].base, start);
+});
+
+test('ledger: a crash restart takes the next pass', () => {
+  const w = work();
+  const call = resumed(w);
+  deliver(call, w, 'deliverable:d-1');
+  assert.equal(begin(call, w, 'deliverable:d-2').status, 0);
+  // The session stops while d-2 runs: its row stays running. The next session resumes.
+  const next = session(w);
+  const again = next('resume');
+  assert.equal(again.status, 0, again.out);
+  assert.deepEqual(again.lines.slice(0, -1), ['Run deliverable:d-2 again.', '  Its pass 1 of ' +
+    'deliverable:d-2 stopped while it ran, so step begin starts pass 2.']);
+  let { ledger } = stored(w);
+  assert.equal(ledger.steps[1].state, 'failed');
+  assert.equal(ledger.steps[1].commit, undefined);
+  assert.match(begin(next, w, 'deliverable:d-1').lines.at(-1), /^Replay deliverable:d-1 from pass 1/);
+  assert.equal(begin(next, w, 'deliverable:d-2').lines.at(-1),
+    'Run deliverable:d-2 as pass 2: start its agent, then run step end.');
+  commit(w, 'd-2.txt', 'The change of d-2.\n');
+  assert.equal(next('step', 'end', 'deliverable:d-2', 'done').status, 0);
+  ({ ledger } = stored(w));
+  assert.deepEqual(ledger.steps.map((row) => [row.id, row.pass, row.state]), [
+    ['deliverable:d-1', 1, 'done'],
+    ['deliverable:d-2', 1, 'failed'],
+    ['deliverable:d-2', 2, 'done'],
+  ]);
+});
+
+test('ledger: after a crash, the next session stashes the crashed step\'s changes', () => {
+  const w = work();
+  const first = resumed(w);
+  deliver(first, w, 'deliverable:d-1');
+  const c1 = headOf(w);
+  assert.equal(begin(first, w, 'deliverable:d-2').status, 0);
+  // The session stops while d-2 runs, with a changed file and an untracked one.
+  fs.writeFileSync(path.join(w.repo, 'README.md'), 'A change of the crashed step.\n');
+  fs.writeFileSync(path.join(w.repo, 'part.txt'), 'A file of the crashed step.\n');
+  // The next session of the same run, in the same artifact folder, gets the stash line.
+  const next = session(w, { artifacts: first.artifacts, run: first.run });
+  assert.equal(next('resume').status, 0);
+  const left = begin(next, w, 'deliverable:d-2');
+  assert.equal(left.status, 1, left.out);
+  assert.deepEqual(left.lines, ["Run git stash push --include-untracked -- ':/' ':!/.qory', " +
+    'then step begin again.', '  The failed step deliverable:d-2 left 2 files changed.',
+  'Started no row of deliverable:d-2: the ledger is unchanged.']);
+  git(w, 'stash', 'push', '--include-untracked', '--', ':/', ':!/.qory');
+  const again = begin(next, w, 'deliverable:d-2');
+  assert.equal(again.lines.at(-1), 'Run deliverable:d-2 as pass 2: start its agent, then run ' +
+    'step end.');
+  assert.equal(stored(w).ledger.steps.at(-1).base, c1);
+  // A new run finds no mark of its run, so no step of it made a change after the crash.
+  const v = work();
+  const crashed = resumed(v);
+  assert.equal(begin(crashed, v, 'plan').status, 0);
+  fs.writeFileSync(path.join(v.repo, 'README.md'), 'A change of the crashed step.\n');
+  const other = resumed(v);
+  assert.deepEqual(begin(other, v, 'plan').lines.slice(0, 2), ['End the session, and keep the ' +
+    'checkout as it is.', '  1 file changed outside a step, such as "README.md".']);
+});
+
+test('ledger: after a crash with a commit, the next session returns to the crashed base', () => {
+  const w = work();
+  const first = resumed(w);
+  deliver(first, w, 'deliverable:d-1');
+  const c1 = headOf(w);
+  assert.equal(begin(first, w, 'deliverable:d-2').status, 0);
+  // The session stops while d-2 runs, after a commit and with one more changed file.
+  const left = commit(w, 'd-2.txt', 'A commit of the crashed step.\n');
+  fs.writeFileSync(path.join(w.repo, 'README.md'), 'A change of the crashed step.\n');
+  // resume records the head with the crashed commit as the start head; the first step begin
+  // starts the session on the crashed step's base instead, after the stash.
+  const next = session(w, { artifacts: first.artifacts, run: first.run });
+  assert.equal(next('resume').status, 0);
+  const mark = JSON.parse(fs.readFileSync(path.join(next.artifacts, '.reports', 'ledger.json'),
+    'utf8'));
+  assert.equal(mark.origin, left);
+  assert.deepEqual(mark.crashed, ['deliverable:d-2\n1']);
+  assert.deepEqual(begin(next, w, 'deliverable:d-2').lines.slice(0, 2), ['Run git stash push ' +
+    "--include-untracked -- ':/' ':!/.qory', then step begin again.", '  The failed step ' +
+    'deliverable:d-2 left 1 file changed.']);
+  git(w, 'stash', 'push', '--include-untracked', '--', ':/', ':!/.qory');
+  // A second resume in the session, as after a failed push, keeps the crash.
+  assert.equal(next('resume').status, 0);
+  const reset = begin(next, w, 'deliverable:d-2');
+  assert.equal(reset.status, 1, reset.out);
+  assert.deepEqual(reset.lines.slice(0, 2), [`Run git reset --keep ${c1}`,
+    '  Then run step begin again: the failed step deliverable:d-2 left the commit ' +
+      `${left.slice(0, 12)}.`]);
+  git(w, 'reset', '-q', '--keep', c1.slice(0, 12));
+  const run = begin(next, w, 'deliverable:d-2');
+  assert.equal(run.lines.at(-1), 'Run deliverable:d-2 as pass 2: start its agent, then run ' +
+    'step end.');
+  assert.equal(stored(w).ledger.steps.at(-1).base, c1);
+  // The crashed commit counts once: the next row goes on from the row of this session.
+  commit(w, 'd-2.txt', 'The change of d-2.\n');
+  assert.equal(next('step', 'end', 'deliverable:d-2', 'done').status, 0);
+  const c2 = headOf(w);
+  assert.equal(begin(next, w, 'deliverable:d-3').status, 0);
+  assert.equal(stored(w).ledger.steps.at(-1).base, c2);
+});
+
+test('ledger: row 101 is refused with no agent start and no commit', () => {
+  const w = work();
+  const head = headOf(w);
+  store(w, fullLedger(w));
+  const call = session(w);
+  assert.match(call('resume').lines.at(-1), /: 100 rows, 100 done, 0 escalations\.$/);
+  const refused = begin(call, w, 'fix:f101');
+  assert.equal(refused.status, 1, refused.out);
+  assert.deepEqual(refused.lines, [FULL]);
+  const { ledger } = stored(w);
+  assert.equal(ledger.steps.length, 100);
+  assert.deepEqual(ledger.escalations.map((one) => [one.workflow, one.reason]),
+    [['implement-changes', 'ledger-full']]);
+  // points.json has the point of the 101st row, which passes the check of points. With no
+  // build plan, no criteria and no deliverable row, it counts no planned change.
+  const points = path.join(call.artifacts, 'points.json');
+  assert.deepEqual(JSON.parse(fs.readFileSync(points, 'utf8')), [NONE]);
+  assert.equal(call('check', 'points', points).status, 0);
+  // No agent started: no count of starts; no commit: the head is the same.
+  assert.equal(fs.existsSync(path.join(call.artifacts, '.reports', 'starts.json')), false);
+  assert.equal(headOf(w), head);
+  // In the same session, ledger-full counts once.
+  assert.deepEqual(begin(call, w, 'plan').lines, [FULL]);
+  assert.equal(stored(w).ledger.escalations.length, 1);
+  // The next session refuses again, and counts a second escalation.
+  const next = resumed(w);
+  assert.deepEqual(begin(next, w, 'plan').lines, [FULL]);
+  assert.equal(stored(w).ledger.escalations.length, 2);
+  // A step that replays adds no row, so it replays with a full ledger.
+  const replay = begin(next, w, 'fix:f1');
+  assert.equal(replay.status, 0, replay.out);
+  assert.match(replay.lines.at(-1), /^Replay fix:f1 from pass 1: start no agent/);
+});
+
+// ---- The chain of base ----------------------------------------------------------------------
+
+test('ledger: the first row takes the head as its base', () => {
+  const w = work();
+  const call = resumed(w);
+  const head = headOf(w);
+  assert.equal(begin(call, w, 'plan').status, 0);
+  assert.equal(stored(w).ledger.steps[0].base, head);
+});
+
+test('ledger: a new row has the run and the session that started it', () => {
+  const w = work();
+  // An unset QORY_SESSION counts as session 1, as the mark counts it.
+  const first = resumed(w);
+  assert.equal(begin(first, w, 'plan').status, 0);
+  assert.equal(first('step', 'end', 'plan', 'failed').status, 0);
+  // The next session of the same run, in the artifact folder of the first.
+  const second = resumed(w, { run: first.run, number: '2', artifacts: first.artifacts });
+  assert.equal(begin(second, w, 'checks').status, 0);
+  assert.deepEqual(stored(w).ledger.steps.map((row) => [row.id, row.run, row.session]),
+    [['plan', first.run, 1], ['checks', first.run, 2]]);
+});
+
+// A row of a fix of a finding has the severity of the finding, from open-findings.json beside
+// the inputs.json of --inputs, which qory writes: a finding that the file lacks, such as a
+// finding of Verify, and a fix with no --inputs count as blocking.
+test('ledger: a row of a fix of a finding has the severity that open-findings.json lists', () => {
+  const w = work();
+  const call = resumed(w);
+  const folder = fresh('in');
+  const inputs = path.join(folder, 'inputs.json');
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {}, start_commits: [],
+    start_artifacts: '' } }));
+  const finding = (id, severity) => ({ id, severity });
+  fs.writeFileSync(path.join(folder, 'open-findings.json'), JSON.stringify({ round: 1,
+    findings: [finding('f1', 'non-blocking'), finding('f2', 'blocking')] }));
+  for (const [id, more] of [['deliverable:d-1', ['--inputs', inputs]],
+    ['fix:f1', ['--inputs', inputs]], ['fix:f2', ['--inputs', inputs]],
+    ['fix:f3', ['--inputs', inputs]], ['fix:f4', []]]) {
+    const begun = begin(call, w, id, [...more, ...w.inputs]);
+    assert.equal(begun.status, 0, begun.out + begun.err);
+    assert.equal(call('step', 'end', id, 'failed').status, 0);
+  }
+  // An open-findings.json that cannot be read gives blocking.
+  fs.writeFileSync(path.join(folder, 'open-findings.json'), '{"round":');
+  assert.equal(begin(call, w, 'fix:f5', ['--inputs', inputs, ...w.inputs]).status, 0);
+  assert.deepEqual(stored(w).ledger.steps.map((row) => [row.id, row.severity]),
+    [['deliverable:d-1', undefined], ['fix:f1', 'non-blocking'], ['fix:f2', 'blocking'],
+      ['fix:f3', 'blocking'], ['fix:f4', 'blocking'], ['fix:f5', 'blocking']]);
+});
+
+test('ledger: after a failed row, the next row starts on the commit before it', () => {
+  const w = work();
+  const call = resumed(w);
+  deliver(call, w, 'deliverable:d-1');
+  const c1 = headOf(w);
+  assert.equal(begin(call, w, 'deliverable:d-2').status, 0);
+  commit(w, 'd-2.txt', 'A change that fails.\n');
+  assert.equal(call('step', 'end', 'deliverable:d-2', 'failed').status, 0);
+  const left = headOf(w);
+  // The failed step's commit is no commit of a step: step begin refuses it.
+  const refused = begin(call, w, 'deliverable:d-2');
+  assert.equal(refused.status, 1, refused.out);
+  assert.deepEqual(refused.lines.slice(0, 2), [`Run git reset --keep ${c1}`,
+    '  Then run step begin again: the failed step deliverable:d-2 left the commit ' +
+      `${left.slice(0, 12)}.`]);
+  git(w, 'reset', '-q', '--keep', c1.slice(0, 12));
+  assert.equal(begin(call, w, 'deliverable:d-2').lines.at(-1),
+    'Run deliverable:d-2 as pass 2: start its agent, then run step end.');
+  assert.equal(stored(w).ledger.steps[2].base, c1);
+});
+
+test('ledger: after a failed first row of a session, the next row starts on the start head', () => {
+  const w = work();
+  const call = resumed(w);
+  const head = headOf(w);
+  assert.equal(begin(call, w, 'plan').status, 0);
+  const left = commit(w, 'plan.txt', 'A plan that fails.\n');
+  assert.equal(call('step', 'end', 'plan', 'failed').status, 0);
+  const refused = begin(call, w, 'plan');
+  assert.equal(refused.status, 1, refused.out);
+  assert.deepEqual(refused.lines.slice(0, 2), [`Run git reset --keep ${head}`,
+    `  Then run step begin again: the failed step plan left the commit ${left.slice(0, 12)}.`]);
+  git(w, 'reset', '-q', '--keep', head.slice(0, 12));
+  assert.equal(begin(call, w, 'plan').status, 0);
+  assert.equal(stored(w).ledger.steps[1].base, head);
+  // resume records the head at which the session started, and the run id of the session.
+  const mark = JSON.parse(fs.readFileSync(path.join(call.artifacts, '.reports', 'ledger.json'),
+    'utf8'));
+  assert.equal(mark.origin, head);
+  assert.equal(mark.run, call.run);
+  assert.equal(mark.session, 1);
+});
+
+test('ledger: a mark of an earlier session is refused until resume runs', () => {
+  const w = work();
+  const earlier = resumed(w);
+  deliver(earlier, w, 'plan');
+  // An unset QORY_SESSION counts as session 1 of the run.
+  const same = session(w, { artifacts: earlier.artifacts, run: earlier.run, number: '1' });
+  assert.equal(begin(same, w, 'checks').status, 0);
+  assert.equal(same('step', 'end', 'checks', 'failed').status, 0);
+  // The second session of the same run finds the mark of the first in the same artifact folder.
+  const next = session(w, { artifacts: earlier.artifacts, run: earlier.run, number: '2' });
+  for (const result of [begin(next, w, 'checks'), next('step', 'end', 'plan', 'done')]) {
+    assert.equal(result.status, 3, result.out);
+    assert.deepEqual(result.lines.slice(0, 2), ['Run checks.cjs resume first, once at the start ' +
+      'of the session.', '  .reports/ledger.json is from an earlier session.']);
+  }
+  assert.equal(next('resume').status, 0);
+  assert.equal(begin(next, w, 'checks').status, 0);
+  // Session 2 of another run is another session too.
+  const other = session(w, { artifacts: earlier.artifacts, number: '2' });
+  assert.equal(other('step', 'end', 'checks', 'failed').status, 3);
+  // A number that is no number of a session exits 3.
+  const wrong = session(w, { number: '0' })('resume');
+  assert.equal(wrong.status, 3, wrong.out);
+  assert.deepEqual(wrong.lines.slice(0, 2), ['Run step and resume in a session of qory.',
+    '  QORY_SESSION is not a whole number from 1 to 999999: "0".']);
+  assert.equal(session(w, { number: '1000000' })('resume').status, 3);
+  // An empty QORY_SESSION counts as 1, as an unset one does.
+  const empty = session(w, { artifacts: earlier.artifacts, run: earlier.run, number: '' });
+  assert.equal(empty('resume').status, 0);
+  const unset = begin(session(w, { artifacts: earlier.artifacts, run: earlier.run }), w, 'plan');
+  assert.equal(unset.status, 0, unset.out);
+  assert.match(unset.lines.at(-1), /^Replay plan from pass 1: /);
+});
+
+test('ledger: step and resume take the run id from inputs.json of the harness home', () => {
+  const w = work();
+  // resume runs verb from plugin with QORY_RUN_ID set to run-decoy, which counts for nothing.
+  // step ends a step in the artifact folder of marked, which has the mark of resume.
+  let marked;
+  const resume = (plugin, verb = 'resume') => {
+    const artifacts = verb === 'resume' ? fresh('artifacts') : marked;
+    const env = { ...w.env, ARTIFACTS: artifacts, QORY_RUN_ID: 'run-decoy',
+      QORY_HARNESS_HOME: DECOY };
+    let out = '';
+    const first = watch();
+    const status = main(verb === 'resume' ? ['resume'] : ['step', 'end', 'plan', 'done'], {
+      cwd: w.repo, artifacts: [artifacts], env, plugin, qory: w.qory, spawn: viaSh,
+      out: { write: (text) => { out += text; } }, err: { write: () => {} },
+      firstLine: first.firstLine,
+    });
+    first.check(status);
+    return { status, out, artifacts, lines: out.split('\n').filter(Boolean) };
+  };
+  // In a run, the mark has qory.run_id of the home, not QORY_RUN_ID.
+  const run = resume(composed.runHome(fresh('home'), { run_id: 'run-home' }));
+  assert.equal(run.status, 0, run.out);
+  marked = run.artifacts;
+  const mark = JSON.parse(fs.readFileSync(path.join(marked, '.reports', 'ledger.json'), 'utf8'));
+  assert.equal(mark.run, 'run-home');
+  for (const verb of ['resume', 'step']) {
+    // A harness home with no inputs.json is a session outside a run: no session starts.
+    const outside = resume(composed.compose(fresh('home')), verb);
+    assert.equal(outside.status, 3, outside.out);
+    assert.deepEqual(outside.lines.slice(0, 2), ['Run step and resume in a run of qory.',
+      '  The session is in no run that qory started, so the ledger cannot tell one session ' +
+      'from the next.']);
+    // A plugin folder in no harness home is no session outside a run: it exits 3 with its fix.
+    const homeless = resume(path.join(MODULES, 'core'), verb);
+    assert.equal(homeless.status, 3, homeless.out);
+    assert.deepEqual(homeless.lines.slice(0, 1), ['Run step and resume in a session that qory ' +
+      'launched: this checks.cjs is in no harness home.']);
+    // An inputs.json without qory.run_id is no session outside a run either.
+    for (const qory of [{}, { run_id: '' }, { run_id: 7 }]) {
+      const plugin = composed.runHome(fresh('home'), { run_id: undefined, ...qory });
+      const unset = resume(plugin, verb);
+      assert.equal(unset.status, 3, unset.out);
+      assert.deepEqual(unset.lines.slice(0, 2), ['Restore $QORY_HARNESS_HOME/inputs.json as qory ' +
+        'wrote it, then step and resume again.', '  inputs.json has no member qory.run_id, which ' +
+        'qory writes, so the start of the run is unknown.']);
+    }
+  }
+});
+
+test('ledger: a commit between two sessions starts the next session on the head', () => {
+  const w = work();
+  const first = resumed(w);
+  deliver(first, w, 'deliverable:d-1');
+  const between = commit(w, 'change.txt', 'A commit between two sessions.\n');
+  const next = resumed(w);
+  assert.equal(begin(next, w, 'deliverable:d-2').status, 0);
+  assert.equal(stored(w).ledger.steps[1].base, between);
+});
+
+// runInputs writes the inputs.json of a run on the checkout of w, with branchBase as
+// qory.branch_base when set, and returns its path.
+function runInputs(w, branchBase) {
+  const file = path.join(fresh('in'), 'inputs.json');
+  fs.writeFileSync(file, JSON.stringify({ track: 'standard', qory: { harness_extensions: {},
+    start_commits: [{ path: w.repo, commit: headOf(w) }], start_artifacts: '',
+    ...(branchBase ? { branch_base: branchBase } : {}) } }));
+  return file;
+}
+
+// attempt runs the step small-change of a session of the fast track, as make-a-small-change
+// does: with the commit of file when file is set, and done, else failed with no commit. Each
+// call has other inputs, as an attempt on a new proposal has. It returns the head.
+let attempts = 0;
+function attempt(w, file) {
+  const call = resumed(w);
+  const proposal = path.join(fresh('proposal'), 'proposal.md');
+  fs.writeFileSync(proposal, `The proposal of attempt ${++attempts}.\n`);
+  const begun = call('step', 'begin', 'small-change', 'make-a-small-change', proposal);
+  assert.equal(begun.status, 0, begun.out);
+  assert.match(begun.lines.at(-1), /^Run small-change as pass \d+: start its agent/);
+  if (file) commit(w, file, `A file of attempt ${attempts}.\n`);
+  const ended = call('step', 'end', 'small-change', file ? 'done' : 'failed', '--report',
+    report(call, `software-developer-small-change-${attempts}`, 'Changed the text.\n\ndone\n'));
+  assert.equal(ended.status, 0, ended.out);
+  return headOf(w);
+}
+
+const DUE = 'Revert the attempt: the build ledger has a step small-change with no done step ' +
+  'revert after it.';
+const REVERTED = 'Nothing to revert: the step revert is done after the newest step small-change ' +
+  'of the build ledger.';
+
+// revert does "The revert of a Fast track attempt" of plan-the-build in the session call:
+// the question, and when a revert is due, the step revert with the ledger of the session as
+// its one file, and the call. It returns { due, begun, reverted }, the three results.
+function revert(call, inputs) {
+  const due = call('revert-attempt', '--inputs', inputs, '--due');
+  assert.equal(due.status, 0, due.out + due.err);
+  if (due.lines.at(-1) !== DUE) return { due };
+  const begun = call('step', 'begin', 'revert', 'plan-the-build', '--inputs', inputs,
+    path.join(call.artifacts, '.reports', 'build-ledger.json'));
+  assert.equal(begun.status, 0, begun.out);
+  return { due, begun, reverted: call('revert-attempt', '--inputs', inputs) };
+}
+
+test('ledger: the step revert takes each fast-track attempt back once, and a later run reverts nothing', () => {
+  const w = work();
+  const cut = headOf(w);
+  const tree = git(w, 'rev-parse', `${cut}^{tree}`);
+  // The target moves after the branch was cut, and the attempt changes two files.
+  const branch = git(w, 'symbolic-ref', '--short', 'HEAD');
+  git(w, 'checkout', '-q', '-b', 'target');
+  commit(w, 'newer.txt', 'A newer file of the target.\n');
+  git(w, 'checkout', '-q', branch);
+  commit(w, 'README.md', 'The shop, changed by the attempt.\n');
+  const tried = attempt(w, 'attempt.txt');
+  // The first run after the switch: the ledger has the step of the fast track and no revert.
+  const first = resumed(w);
+  const inputs = runInputs(w, { commit: cut, tree });
+  const one = revert(first, inputs);
+  assert.equal(one.begun.lines.at(-1), 'Run revert as pass 1: start its agent, then run step end.');
+  assert.equal(one.reverted.status, 0, one.reverted.out + one.reverted.err);
+  const made = headOf(w);
+  assert.equal(git(w, 'rev-parse', 'HEAD^'), tried);
+  assert.equal(git(w, 'rev-parse', 'HEAD^{tree}'), tree);
+  for (const file of ['newer.txt', 'attempt.txt']) {
+    assert.equal(fs.existsSync(path.join(w.repo, file)), false, file);
+  }
+  // The row needs no report and no review, and has the revert commit.
+  const ended = first('step', 'end', 'revert', 'done');
+  assert.equal(ended.status, 0, ended.out);
+  const row = stored(w).ledger.steps.at(-1);
+  assert.deepEqual([row.id, row.kind, row.state, row.base, row.commit],
+    ['revert', 'revert', 'done', tried, made]);
+  // The session goes on from the revert commit, and builds on it.
+  deliver(first, w, 'deliverable:d-1');
+  const built = headOf(w);
+  // A later run reverts nothing, with the question or without it: the built change stays, and
+  // the ledger gets no row.
+  const later = resumed(w);
+  const rows = stored(w).ledger.steps.length;
+  const again = runInputs(w, { commit: cut, tree });
+  assert.deepEqual(revert(later, again).due.lines, [REVERTED]);
+  assert.deepEqual(later('revert-attempt', '--inputs', again).lines, [REVERTED]);
+  assert.equal(headOf(w), built);
+  assert.equal(stored(w).ledger.steps.length, rows);
+  // A second attempt after a later switch: its step is newer than the done revert, so the
+  // next run reverts again, as pass 2 and with no replay of pass 1, whose commit the head
+  // still follows.
+  const second = attempt(w, 'second.txt');
+  const next = resumed(w);
+  const two = revert(next, runInputs(w, { commit: cut, tree }));
+  assert.equal(two.begun.lines.at(-1), 'Run revert as pass 2: start its agent, then run step end.');
+  assert.equal(two.reverted.status, 0, two.reverted.out + two.reverted.err);
+  assert.equal(git(w, 'rev-parse', 'HEAD^'), second);
+  assert.equal(git(w, 'rev-parse', 'HEAD^{tree}'), tree);
+  assert.equal(next('step', 'end', 'revert', 'done').status, 0);
+  assert.deepEqual(stored(w).ledger.steps.filter((one) => one.id === 'revert')
+    .map((one) => [one.pass, one.state, one.commit]), [[1, 'done', made], [2, 'done', headOf(w)]]);
+  assert.deepEqual(revert(resumed(w), runInputs(w, { commit: cut, tree })).due.lines, [REVERTED]);
+});
+
+test('ledger: a done revert whose commit qory did not push is due again', () => {
+  const w = work();
+  const cut = headOf(w);
+  const tree = git(w, 'rev-parse', `${cut}^{tree}`);
+  const tried = attempt(w, 'attempt.txt');
+  const first = resumed(w);
+  const one = revert(first, runInputs(w, { commit: cut, tree }));
+  assert.equal(one.reverted.status, 0, one.reverted.out + one.reverted.err);
+  assert.equal(first('step', 'end', 'revert', 'done').status, 0);
+  // qory did not push the revert commit, so the next session starts on the attempt again.
+  git(w, 'reset', '-q', '--hard', tried);
+  const next = resumed(w);
+  const two = revert(next, runInputs(w, { commit: cut, tree }));
+  assert.equal(two.due.lines.at(-1), DUE);
+  assert.equal(two.begun.lines.at(-1), 'Run revert as pass 2: start its agent, then run step end.');
+  assert.equal(two.reverted.status, 0, two.reverted.out + two.reverted.err);
+  assert.equal(git(w, 'rev-parse', 'HEAD^'), tried);
+  assert.equal(git(w, 'rev-parse', 'HEAD^{tree}'), tree);
+});
+
+// shallow moves the checkout of w to a new checkout of depth 1 on the branch work at the first
+// of commits, with each of commits fetched at depth 1, as qory fetches the work branch and the
+// commit where it was cut.
+function shallow(w, ...commits) {
+  const from = w.repo;
+  w.repo = fresh('shallow');
+  git(w, 'init', '-q');
+  for (const one of commits) git(w, 'fetch', '-q', '--depth', '1', `file://${from}`, one);
+  git(w, 'checkout', '-q', '-b', 'work', commits[0]);
+  assert.equal(git(w, 'rev-parse', '--is-shallow-repository'), 'true');
+}
+
+test('ledger: in a checkout of depth 1, built commits after a done revert keep it done', () => {
+  const w = work();
+  const cut = headOf(w);
+  const tree = git(w, 'rev-parse', `${cut}^{tree}`);
+  attempt(w, 'attempt.txt');
+  const first = resumed(w);
+  assert.equal(revert(first, runInputs(w, { commit: cut, tree })).reverted.status, 0);
+  assert.equal(first('step', 'end', 'revert', 'done').status, 0);
+  deliver(first, w, 'deliverable:d-1');
+  const built = headOf(w);
+  // A later round, such as after Verify returns the work item to Build, has no history below
+  // the head.
+  shallow(w, built, cut);
+  const later = resumed(w);
+  const inputs = runInputs(w, { commit: cut, tree });
+  assert.deepEqual(revert(later, inputs).due.lines, [REVERTED]);
+  assert.deepEqual(later('revert-attempt', '--inputs', inputs).lines, [REVERTED]);
+  assert.equal(headOf(w), built);
+});
+
+test('ledger: in a checkout of depth 1, a revert that qory did not push is due again', () => {
+  const w = work();
+  const cut = headOf(w);
+  const tree = git(w, 'rev-parse', `${cut}^{tree}`);
+  const tried = attempt(w, 'attempt.txt');
+  const first = resumed(w);
+  assert.equal(revert(first, runInputs(w, { commit: cut, tree })).reverted.status, 0);
+  assert.equal(first('step', 'end', 'revert', 'done').status, 0);
+  // The next run starts at the attempt again, the base of the revert row.
+  shallow(w, tried, cut);
+  const next = resumed(w);
+  const two = revert(next, runInputs(w, { commit: cut, tree }));
+  assert.equal(two.due.lines.at(-1), DUE);
+  assert.equal(two.begun.lines.at(-1), 'Run revert as pass 2: start its agent, then run step end.');
+  assert.equal(two.reverted.status, 0, two.reverted.out + two.reverted.err);
+  assert.equal(git(w, 'rev-parse', 'HEAD^'), tried);
+  assert.equal(git(w, 'rev-parse', 'HEAD^{tree}'), tree);
+  assert.equal(next('step', 'end', 'revert', 'done').status, 0);
+});
+
+test('ledger: a standard work item with no step of the fast track reverts nothing', () => {
+  const w = work();
+  const cut = headOf(w);
+  const inputs = () => runInputs(w, { commit: cut, tree: git(w, 'rev-parse', `${cut}^{tree}`) });
+  const NONE = 'Nothing to revert: the build ledger has no step small-change.';
+  // The first run of the work item, which has no ledger yet.
+  const first = resumed(w);
+  assert.deepEqual(revert(first, inputs()).due.lines, [NONE]);
+  // A member moved a standard build back: its steps are no step of the fast track.
+  deliver(first, w, 'deliverable:d-1');
+  const built = headOf(w);
+  const later = resumed(w);
+  const again = inputs();
+  assert.deepEqual(revert(later, again).due.lines, [NONE]);
+  const run = later('revert-attempt', '--inputs', again);
+  assert.equal(run.status, 0, run.out + run.err);
+  assert.deepEqual(run.lines, [NONE]);
+  assert.equal(headOf(w), built);
+  assert.deepEqual(stored(w).ledger.steps.map((one) => one.id), ['deliverable:d-1']);
+});
+
+test('ledger: a head with the tree of the branch cut, and no qory.branch_base, get no commit', () => {
+  const w = work();
+  const cut = headOf(w);
+  // The commits of the attempt never reached the branch: the step is done with no commit.
+  attempt(w, null);
+  const call = resumed(w);
+  const same = runInputs(w, { commit: cut, tree: git(w, 'rev-parse', `${cut}^{tree}`) });
+  const nothing = revert(call, same).reverted;
+  assert.equal(nothing.status, 0, nothing.out + nothing.err);
+  assert.match(nothing.lines.at(-1), /^Nothing to revert: HEAD has the tree of /);
+  assert.equal(call('step', 'end', 'revert', 'done').status, 0);
+  assert.equal(headOf(w), cut);
+  const done = stored(w).ledger.steps.at(-1);
+  assert.deepEqual([done.id, done.state, done.base, done.commit], ['revert', 'done', cut, cut]);
+  assert.deepEqual(revert(resumed(w), same).due.lines, [REVERTED]);
+  // Without qory.branch_base the script reverts nothing, and the step fails with one point.
+  const tried = attempt(w, 'attempt.txt');
+  const next = resumed(w);
+  const none = runInputs(w, null);
+  const refused = revert(next, none).reverted;
+  assert.equal(refused.status, 1, refused.out + refused.err);
+  assert.equal(refused.lines.at(-1), 'Reverted nothing.');
+  assert.equal(next('step', 'end', 'revert', 'failed').status, 0);
+  assert.equal(headOf(w), tried);
+  assert.equal(stored(w).ledger.steps.at(-1).state, 'failed');
+  // A failed revert counts for nothing: the next run asks again, and its step is a new pass.
+  const round = revert(resumed(w), runInputs(w, null));
+  assert.equal(round.begun.lines.at(-1), 'Run revert as pass 3: start its agent, then run step end.');
+  // The point of the skill for this case passes the check of a point.
+  const text = fs.readFileSync(path.join(MODULES,
+    'software-factory/skills/workflow-plan-the-build/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  const point = /text is "(The run could not take [^"]+)" and its `fix` is "([^"]+)"/.exec(text);
+  assert.ok(point, 'the skill has the point of a run with no commit of the branch cut');
+  const points = path.join(next.artifacts, 'points.json');
+  fs.writeFileSync(points, JSON.stringify([{ text: point[1], action: 'run_again', fix: point[2] }]));
+  const checked = next('check', 'points', points);
+  assert.equal(checked.status, 0, checked.out);
+});
+
+test('ledger: after a cancelled run, the next session redoes a step whose commit is lost', () => {
+  const w = work();
+  const start = headOf(w);
+  const cancelled = resumed(w);
+  deliver(cancelled, w, 'deliverable:d-1');
+  const lost = headOf(w);
+  // The run was cancelled after the step: its commit is on no branch of the next checkout.
+  const branch = git(w, 'symbolic-ref', '--short', 'HEAD');
+  git(w, 'checkout', '-q', '--detach', start);
+  git(w, 'branch', '-q', '-D', branch);
+  git(w, 'checkout', '-q', '-b', 'next');
+  const next = resumed(w);
+  const redo = begin(next, w, 'deliverable:d-1');
+  assert.equal(redo.status, 0, redo.out);
+  assert.equal(redo.lines.at(-1),
+    'Run deliverable:d-1 as pass 2: start its agent, then run step end.');
+  const row = stored(w).ledger.steps[1];
+  assert.equal(row.base, start);
+  assert.notEqual(row.base, lost);
+});
+
+test('ledger: an output file in an outbox folder under .qory is no edit of a step', () => {
+  const w = work();
+  const call = resumed(w);
+  assert.equal(begin(call, w, 'plan').status, 0);
+  const outbox = path.join(w.repo, '.qory', 'outbox', 'pull-request');
+  fs.mkdirSync(outbox, { recursive: true });
+  fs.writeFileSync(path.join(outbox, 'pull-request.json'), '{"steps":[]}');
+  assert.equal(call('step', 'end', 'plan', 'done', '--report', report(call, 'build-planner-1',
+    'done\n')).status, 0);
+  assert.equal(begin(call, w, 'checks').status, 0);
+});
+
+test('ledger: step end done needs a clean checkout and a head that follows the base', () => {
+  const w = work();
+  // An untracked file is an edit; a file under .qory is none, also from a subfolder.
+  const sub = path.join(w.repo, 'src');
+  fs.mkdirSync(sub);
+  const inSub = resumed(w, { cwd: sub });
+  assert.equal(begin(inSub, w, 'plan').status, 0);
+  fs.mkdirSync(path.join(w.repo, '.qory', 'artifacts'), { recursive: true });
+  fs.writeFileSync(path.join(w.repo, '.qory', 'artifacts', 'note.json'), '{}');
+  assert.equal(inSub('step', 'end', 'plan', 'done', '--report', report(inSub, 'build-planner-1',
+    'done\n')).status, 0);
+  assert.equal(begin(inSub, w, 'checks').status, 0);
+  fs.writeFileSync(path.join(sub, 'new.txt'), 'An untracked file.\n');
+  const untracked = inSub('step', 'end', 'checks', 'done');
+  assert.equal(untracked.status, 1, untracked.out);
+  assert.match(untracked.lines[1], /such as "src\/new\.txt"\.$/);
+  fs.rmSync(path.join(sub, 'new.txt'));
+  // A head that does not follow the base.
+  const start = headOf(w);
+  commit(w, 'other.txt', 'A commit of the step.\n');
+  git(w, 'reset', '-q', '--hard', 'HEAD~1');
+  git(w, 'checkout', '-q', '--orphan', 'elsewhere');
+  git(w, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Another root');
+  const away = inSub('step', 'end', 'checks', 'done');
+  assert.equal(away.status, 1, away.out);
+  assert.equal(away.lines[0], `Check out a commit that follows ${start.slice(0, 12)}, the base ` +
+    'of the step.');
+  assert.match(away.lines[1], new RegExp(`^ {2}checks started on ${start.slice(0, 12)}, and the ` +
+    'head [0-9a-f]{12} does not follow it\\.$'));
+});
+
+// The steps whose file a reviewer reviews, and the flags of a done step.
+const REVIEWED = [['plan', 'plan-reviewer', 'build-plan.md'],
+  ['checks', 'check-reviewer', 'acceptance-lock.json'],
+  ['script:scenario-1', 'check-reviewer', '.demo/scenario-1.json'],
+  ['script:scenario-1#2', 'check-reviewer', '.demo/scenario-1.json']];
+// flagsOf returns them; those of a script step have the SHA-256 of its file, when it has one.
+function flagsOf(call, id) {
+  if (!id.startsWith('script:')) {
+    return ['--report', report(call, 'build-planner-1', 'done\n')];
+  }
+  const file = path.join(call.artifacts, '.demo', 'scenario-1.json');
+  return ['--script-sha256', fs.existsSync(file) && fs.statSync(file).isFile()
+    ? sha(fs.readFileSync(file)) : H];
+}
+const MISSING = (id) => (id.startsWith('script:')
+  ? 'Give --script-sha256 to end a script step as done.'
+  : `Give --report with the writer's last report to end ${id} as done.`);
+const finding = (severity, proof) => ({ severity, quote: 'The plan.', problem: 'It breaks a rule.',
+  fix: 'It keeps the rule.', proof, point: 'The plan leaves out the export.' });
+
+test('ledger: step end done needs a passing report of the reviewer for the file', () => {
+  for (const [id, reviewer, name] of REVIEWED) {
+    const w = work();
+    const call = resumed(w);
+    assert.equal(call('step', 'begin', id, 'implement-changes', ...w.inputs).status, 0);
+    const before = JSON.stringify(stored(w).ledger);
+    const start = `Start ${reviewer} on ${name}, then run step end ${id} done again.`;
+    const stopped = (...lines) => {
+      const result = call('step', 'end', id, 'done', ...flagsOf(call, id));
+      assert.equal(result.status, 1, result.out);
+      assert.deepEqual(result.lines,
+        [...lines, `Checked the step ${id}: the ledger is unchanged.`]);
+      assert.equal(JSON.stringify(stored(w).ledger), before, id);
+    };
+    const gone = [`Write ${name} in the artifact folder, then end the step again.`,
+      `  ${path.join(call.artifacts, name)} is missing, is a link, or is not a ` +
+        'regular file of at most 262144 bytes.'];
+    stopped(...gone);
+    const { file, reported } = reviewedFile(call, id);
+    const at = `.step-reports/${reviewer}/${path.basename(reported)}`;
+    const missing = [start, `  Reviewer ${reviewer} wrote no report.`,
+      `  The report of this file is ${at}.`];
+    // A link at the file, as a draft that an agent replaced.
+    const text = fs.readFileSync(file, 'utf8');
+    fs.renameSync(file, `${file}.real`);
+    fs.symlinkSync(`${file}.real`, file);
+    stopped(...gone);
+    fs.rmSync(file);
+    // A file of more bytes, and a folder at the path.
+    fs.writeFileSync(file, 'x'.repeat(262145));
+    stopped(...gone);
+    fs.rmSync(file);
+    fs.mkdirSync(file);
+    stopped(...gone);
+    fs.rmdirSync(file);
+    // A link in a folder of the path, as a folder that an agent replaced.
+    if (path.dirname(name) !== '.') {
+      const dir = path.dirname(file);
+      fs.renameSync(dir, `${dir}.real`);
+      fs.writeFileSync(path.join(`${dir}.real`, path.basename(file)), text);
+      fs.symlinkSync(`${dir}.real`, dir);
+      stopped(...gone);
+      fs.rmSync(dir);
+      fs.renameSync(`${dir}.real`, dir);
+    }
+    // An edit after the review, such as one sentence of a plan: the report is of another SHA-256.
+    fs.writeFileSync(file, '{"a":1}');
+    stopped(start, `  Reviewer ${reviewer} wrote no report.`,
+      `  The report of this file is .step-reports/${reviewer}/${sha('{"a":1}')}.json.`);
+    fs.writeFileSync(file, text);
+    // No report, the report of another reviewer, and a report in another format.
+    const clean = fs.readFileSync(reported);
+    fs.rmSync(reported);
+    stopped(...missing);
+    fs.mkdirSync(path.join(call.artifacts, '.step-reports', 'spec-reviewer'));
+    fs.writeFileSync(path.join(call.artifacts, '.step-reports', 'spec-reviewer',
+      path.basename(reported)), clean);
+    stopped(...missing);
+    for (const [broken, problem] of [['clean', 'is not one JSON object: it is no JSON'],
+      [JSON.stringify({ reviewer: 'spec-reviewer', findings: [] }), null],
+      [JSON.stringify({ reviewer, findings: [], result: 'clean' }),
+        'does not match the report format: it has the member result'],
+      [JSON.stringify({ reviewer, findings: [finding('blocking', 'broken rule: rule 7.')] }),
+        'does not match the report format: finding 1 is blocking with a proof that is a ' +
+        'broken rule']]) {
+      fs.writeFileSync(reported, broken);
+      stopped(start, problem ? `  Reviewer ${reviewer} wrote a report that ${problem}.`
+        : `  Reviewer ${reviewer} wrote a report for the reviewer spec-reviewer.`, missing[2]);
+    }
+    // A step has no earlier finding, so a report that repeats or closes an id is invalid.
+    const later = { ...finding('non-blocking', 'broken rule: rule 7.'), id: 'f1' };
+    for (const [broken, what, id] of [[{ findings: [later] }, 'repeated', 'f1'],
+      [{ findings: [], closes: [{ id: 'f2', state: 'fixed', reason: 'Fixed.' }] }, 'closed',
+        'f2']]) {
+      fs.writeFileSync(reported, JSON.stringify({ reviewer, ...broken }));
+      stopped(start, `  Remove ${id} from the ${what} findings in ${reviewer}'s report: ${id} ` +
+        'is not a finding of that reviewer.', missing[2]);
+    }
+    // A blocking finding stops the step, and a report with other findings alone passes.
+    const low = finding('non-blocking', 'broken rule: rule 7.');
+    fs.writeFileSync(reported, JSON.stringify({ reviewer, findings: [low,
+      finding('blocking', 'failing input: "Export each order."')] }));
+    stopped(`Fix the blocking findings on ${name}, then start ${reviewer} again.`,
+      '  1 blocking finding in the report, such as: The plan leaves out the export.',
+      `  The report of this file is ${at}.`);
+    fs.writeFileSync(reported, JSON.stringify({ reviewer, findings: [low] }));
+    const ended = call('step', 'end', id, 'done', ...flagsOf(call, id));
+    assert.equal(ended.status, 0, ended.out);
+    assert.equal(stored(w).ledger.steps.at(-1).state, 'done');
+  }
+});
+
+test('ledger: the report of the checks is named by the lock and its files, not by commit', () => {
+  const w = work();
+  const call = resumed(w);
+  assert.equal(call('step', 'begin', 'checks', 'implement-changes', ...w.inputs).status, 0);
+  // The check and its support file, committed, as freeze does before the last step end.
+  const check = path.join(w.repo, 'tests', 'orders.check.cjs');
+  const support = path.join(w.repo, 'tests', 'orders.cjs');
+  fs.mkdirSync(path.dirname(check), { recursive: true });
+  const write = (name, text) => {
+    fs.writeFileSync(name, text);
+    git(w, 'add', '-A');
+    git(w, '-c', 'commit.gpgsign=false', 'commit', '-qm', 'Change the checks');
+  };
+  fs.writeFileSync(support, 'support\n');
+  write(check, 'check\n');
+  const lock = path.join(call.artifacts, 'acceptance-lock.json');
+  const draft = { criteria: { version: 1 }, commit: 'a'.repeat(40),
+    checks: [{ criterion: 'ac-1', path: 'tests/orders.check.cjs', command: 'npm test',
+      failed_with: 1 }], support: [{ path: 'tests/orders.cjs' }] };
+  const put = (data) => fs.writeFileSync(lock, typeof data === 'string' ? data
+    : JSON.stringify(data));
+  const end = () => call('step', 'end', 'checks', 'done', ...flagsOf(call, 'checks'));
+  // reportOf returns the report file that step end prints, with no report of the draft.
+  const reportOf = () => {
+    const result = end();
+    assert.equal(result.status, 1, result.out);
+    assert.equal(result.lines[0],
+      'Start check-reviewer on acceptance-lock.json, then run step end checks done again.');
+    return /^ {2}The report of this file is (\S+)\.$/.exec(result.lines[2])[1];
+  };
+  put(draft);
+  const first = reportOf();
+  assert.match(first, /^\.step-reports\/check-reviewer\/[0-9a-f]{64}\.json$/);
+  // What freeze and lock write, other white space and another order of members change nothing.
+  const locked = { support: [{ sha256: sha('support\n'), path: 'tests/orders.cjs' }],
+    commit: 'b'.repeat(40), criteria: draft.criteria,
+    checks: draft.checks.map((one) => ({ ...one, sha256: sha('check\n') })) };
+  put(JSON.stringify(locked, null, 2));
+  assert.equal(reportOf(), first);
+  // The members that lock fills from the criteria and the build plan change nothing either.
+  put({ ...locked, criteria: { ...draft.criteria, sha256: { 'ac-1': 'f'.repeat(64) } },
+    checks: locked.checks.map((one) => ({ ...one, criterion_sha256: 'e'.repeat(64),
+      command: 'npm test -- tests/orders.check.cjs' })) });
+  assert.equal(reportOf(), first);
+  put(JSON.stringify(locked, null, 2));
+  const report = path.join(call.artifacts, first);
+  fs.mkdirSync(path.dirname(report), { recursive: true });
+  fs.writeFileSync(report, JSON.stringify({ reviewer: 'check-reviewer', findings: [] }));
+  // An edit of the draft or of a listed file after the review is another file to review.
+  for (const edit of [{ ...locked, checks: [{ ...locked.checks[0], failed_with: 2 }] },
+    { ...locked, support: undefined }, { ...locked, criteria: { version: 2 } }, []]) {
+    put(edit);
+    assert.notEqual(reportOf(), first);
+  }
+  put(locked);
+  for (const [name, text] of [[check, 'check\n'], [support, 'support\n']]) {
+    write(name, 'edited\n');
+    assert.notEqual(reportOf(), first);
+    write(name, text);
+  }
+  // A listed file that is missing, a link or a folder, and a path outside, have no hash.
+  const stopped = (...lines) => {
+    const result = end();
+    assert.equal(result.status, 1, result.out);
+    assert.deepEqual(result.lines.slice(-1 - lines.length), [...lines,
+      'Checked the step checks: the ledger is unchanged.']);
+  };
+  fs.rmSync(support);
+  stopped('Write "tests/orders.cjs", then end the step again.',
+    '  The working folder has no file "tests/orders.cjs".');
+  fs.symlinkSync(check, support);
+  stopped('Replace the link in "tests/orders.cjs" with the file it points to.',
+    '  A locked path may contain no link, and "tests/orders.cjs" has one.');
+  fs.rmSync(support);
+  fs.writeFileSync(support, 'support\n');
+  put({ ...locked, support: [{ path: '../away.cjs' }] });
+  stopped('Give "../away.cjs" a path inside the working folder.',
+    '  The path "../away.cjs" ends outside that folder.');
+  // A draft that is no JSON.
+  put('{');
+  stopped('Write acceptance-lock.json as valid JSON.',
+    '  acceptance-lock.json does not parse.');
+  put(locked);
+  const ended = end();
+  assert.equal(ended.status, 0, ended.out);
+});
+
+test('ledger: step end with no flag prints the report file and records nothing', () => {
+  for (const [id, reviewer, name] of REVIEWED) {
+    const w = work();
+    const call = resumed(w);
+    assert.equal(call('step', 'begin', id, 'implement-changes', ...w.inputs).status, 0);
+    const before = JSON.stringify(stored(w).ledger);
+    const { reported } = reviewedFile(call, id);
+    const clean = fs.readFileSync(reported);
+    const printed = (...lines) => {
+      const result = call('step', 'end', id, 'done');
+      assert.equal(result.status, 1, result.out);
+      assert.deepEqual(result.lines, [...lines,
+        `  The report of this file is .step-reports/${reviewer}/${path.basename(reported)}.`,
+        `Checked the step ${id}: the ledger is unchanged.`]);
+      assert.equal(JSON.stringify(stored(w).ledger), before, id);
+    };
+    // No report, an invalid one, a blocking one, and a passing one of an unchanged file.
+    const start = `Start ${reviewer} on ${name}, then run step end ${id} done again.`;
+    fs.rmSync(reported);
+    printed(MISSING(id), start, `  Reviewer ${reviewer} wrote no report.`);
+    fs.writeFileSync(reported, 'clean');
+    printed(MISSING(id), start, `  Reviewer ${reviewer} wrote a report that is not one JSON ` +
+      'object: it is no JSON.');
+    reviewedFile(call, id, { findings: [finding('blocking', 'failing input: "Export."')] });
+    printed(MISSING(id), `Fix the blocking findings on ${name}, then start ${reviewer} again.`,
+      '  1 blocking finding in the report, such as: The plan leaves out the export.');
+    fs.writeFileSync(reported, clean);
+    printed(MISSING(id));
+    // A report that is too long is a report, so step end asks for a shorter one only.
+    if (!id.startsWith('script:')) {
+      const long = call('step', 'end', id, 'done', '--report',
+        report(call, 'build-planner-2', 'x'.repeat(8193)));
+      assert.equal(long.status, 1, long.out);
+      assert.deepEqual([long.lines[0], long.lines.at(-1), long.lines.length],
+        ['Cut the report "build-planner-2.md" to 8192 bytes as written in the ledger.',
+          `Checked the step ${id}: the ledger is unchanged.`, 3]);
+    }
+    assert.equal(call('step', 'end', id, 'done', ...flagsOf(call, id)).status, 0, id);
+  }
+});
+
+test('ledger: a passing report through a link is no report', () => {
+  for (const [id, reviewer, name] of REVIEWED) {
+    const w = work();
+    const call = resumed(w);
+    assert.equal(call('step', 'begin', id, 'implement-changes', ...w.inputs).status, 0);
+    const before = JSON.stringify(stored(w).ledger);
+    const { reported } = reviewedFile(call, id);
+    const folder = path.dirname(path.dirname(reported));
+    // A link as .step-reports, as the folder of the reviewer and as the report.
+    for (const part of [folder, path.dirname(reported), reported]) {
+      const away = path.join(w.repo, '..', `away-${path.basename(w.repo)}`);
+      fs.renameSync(part, away);
+      fs.symlinkSync(away, part);
+      const result = call('step', 'end', id, 'done', ...flagsOf(call, id));
+      assert.equal(result.status, 1, `${id}: ${part}`);
+      assert.deepEqual(result.lines, [
+        `Start ${reviewer} on ${name}, then run step end ${id} done again.`,
+        `  Reviewer ${reviewer} wrote no valid report: its path has a link, or is not a ` +
+          'regular file.',
+        `  The report of this file is .step-reports/${reviewer}/${path.basename(reported)}.`,
+        `Checked the step ${id}: the ledger is unchanged.`]);
+      assert.equal(JSON.stringify(stored(w).ledger), before);
+      fs.rmSync(part);
+      fs.renameSync(away, part);
+    }
+    assert.equal(call('step', 'end', id, 'done', ...flagsOf(call, id)).status, 0, id);
+  }
+});
+
+test('ledger: a script step ends done only with the SHA-256 of its file', () => {
+  for (const id of ['script:scenario-1', 'script:scenario-1#2']) {
+    const w = work();
+    const call = resumed(w);
+    assert.equal(begin(call, w, id).status, 0);
+    const before = JSON.stringify(stored(w).ledger);
+    const other = call('step', 'end', id, 'done', '--script-sha256', H);
+    assert.equal(other.status, 1, other.out);
+    assert.deepEqual(other.lines, ['Run demo run scenario-1 again, and give --script-sha256 the ' +
+      'SHA-256 it prints.', `  .demo/scenario-1.json has the SHA-256 ${sha('{}\n')}, not ${H}.`,
+    `Checked the step ${id}: the ledger is unchanged.`]);
+    assert.equal(JSON.stringify(stored(w).ledger), before);
+    assert.equal(call('step', 'end', id, 'done', '--script-sha256', sha('{}\n')).status, 0);
+    assert.equal(stored(w).ledger.steps.at(-1).script_sha256, sha('{}\n'));
+  }
+});
+
+// The counts of check-reviewer that scripting-demos runs before each review of a demo script.
+test('ledger: a first script with a finding ends done after a review of the fixed file', () => {
+  const w = work();
+  const call = resumed(w);
+  const id = 'script:scenario-1';
+  const count = (name, limit) => call('starts', call.run, name, String(limit));
+  assert.equal(call('step', 'begin', id, 'implement-changes', ...w.inputs).status, 0);
+  // The first review: the 1 start of the scenario and 1 of the 12 of the run.
+  assert.equal(count('implement-changes-check-reviewer-scenario-1', 1).status, 0);
+  assert.equal(count('implement-changes-first-scripts', 12).status, 0);
+  const first = '{"steps":1}\n';
+  reviewedFile(call, id, { text: first,
+    findings: [finding('blocking', 'failing input: "Export each order."')] });
+  const stopped = call('step', 'end', id, 'done', '--script-sha256', sha(first));
+  assert.equal(stopped.status, 1, stopped.out);
+  assert.equal(stopped.lines[0], 'Fix the blocking findings on .demo/scenario-1.json, then ' +
+    'start check-reviewer again.');
+  // The review of the fixed script has the 3 starts of the corrections, in the same step.
+  assert.equal(count('implement-changes-check-reviewer-scenario-1', 1).status, 1);
+  assert.equal(count('implement-changes-1-check-reviewer', 3).status, 0);
+  const fixed = '{"steps":2}\n';
+  reviewedFile(call, id, { text: fixed });
+  const old = call('step', 'end', id, 'done', '--script-sha256', sha(first));
+  assert.equal(old.status, 1, old.out);
+  assert.match(old.lines[0], /^Run demo run scenario-1 again/);
+  const ended = call('step', 'end', id, 'done', '--script-sha256', sha(fixed));
+  assert.equal(ended.status, 0, ended.out);
+  const row = stored(w).ledger.steps.at(-1);
+  assert.deepEqual([row.id, row.state, row.script_sha256], [id, 'done', sha(fixed)]);
+});
+
+// After the last of the 3 shared starts, a review with only non-blocking findings gets no fix:
+// the step ends done on the reviewed script, and its report keeps the findings.
+test('ledger: a third later review with only non-blocking findings ends the step done', () => {
+  const w = work();
+  const call = resumed(w);
+  const id = 'script:scenario-1';
+  const count = (name, limit) => call('starts', call.run, name, String(limit));
+  assert.equal(call('step', 'begin', id, 'implement-changes', ...w.inputs).status, 0);
+  assert.equal(count('implement-changes-check-reviewer-scenario-1', 1).status, 0);
+  assert.equal(count('implement-changes-first-scripts', 12).status, 0);
+  const lines = [];
+  for (let at = 1; at <= 3; at += 1) {
+    const started = count('implement-changes-1-check-reviewer', 3);
+    assert.equal(started.status, 0, started.out);
+    lines.push(started.lines[0]);
+  }
+  // The third start prints that it is the last, so the session needs no fourth to know.
+  assert.deepEqual(lines.map((line) => line.endsWith('This is the last start.')),
+    [false, false, true]);
+  const text = '{"steps":3}\n';
+  const low = finding('non-blocking', 'broken rule: rule 7.');
+  const { reported } = reviewedFile(call, id, { text, findings: [low] });
+  const checked = call('step', 'end', id, 'done');
+  assert.equal(checked.status, 1, checked.out);
+  assert.ok(!checked.lines.some((line) => /^(?:Start check-reviewer|Fix the blocking)/.test(line)),
+    checked.out);
+  const ended = call('step', 'end', id, 'done', '--script-sha256', sha(text));
+  assert.equal(ended.status, 0, ended.out);
+  const row = stored(w).ledger.steps.at(-1);
+  assert.deepEqual([row.id, row.state, row.script_sha256], [id, 'done', sha(text)]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(reported, 'utf8')).findings, [low]);
+  assert.equal(count('implement-changes-1-check-reviewer', 3).status, 1);
+});
+
+test('ledger: the first scripts of a run have 12 starts of check-reviewer together', () => {
+  const call = resumed(work());
+  for (let at = 1; at <= 12; at += 1) {
+    assert.equal(call('starts', call.run, `implement-changes-check-reviewer-scenario-${at}`, '1')
+      .status, 0);
+    assert.equal(call('starts', call.run, 'implement-changes-first-scripts', '12').status, 0);
+  }
+  assert.equal(call('starts', call.run, 'implement-changes-check-reviewer-scenario-13', '1')
+    .status, 0);
+  const capped = call('starts', call.run, 'implement-changes-first-scripts', '12');
+  assert.equal(capped.status, 1, capped.out);
+  assert.equal(capped.lines[0], 'Start no more implement-changes-first-scripts: it has had 12 ' +
+    'starts, and the limit is 12.');
+});
+
+test('ledger: a failed step and a step of another kind end with no review', () => {
+  const w = work();
+  const call = resumed(w);
+  for (const [id] of REVIEWED) {
+    assert.equal(call('step', 'begin', id, 'implement-changes', ...w.inputs).status, 0);
+    assert.equal(call('step', 'end', id, 'failed').status, 0, id);
+  }
+  // A fix of a finding ends done only with its reply.
+  const replied = ['--report', report(call, 'software-developer-fix-f1',
+    'Reply: fixed: The export returns the first limit rows.\n')];
+  for (const id of ['deliverable:d-1', 'fix:f1', 'small-change', 'revert']) {
+    assert.equal(begin(call, w, id).status, 0, id);
+    const ended = call('step', 'end', id, 'done', ...(id === 'fix:f1' ? replied : []));
+    assert.equal(ended.status, 0, ended.out);
+  }
+  assert.ok(!fs.existsSync(path.join(call.artifacts, '.step-reports')));
+});
+
+// An unreadable list `Left out:` in the report fails step end done, with the cause of each
+// list on its own line; a list that leftOut reads, and a report with no such line, pass.
+const LINE = 'a line that is not an item in the list `Left out:`';
+const HEADER = 'a header that is not `Left out:` or `**Left out:**` at column 0';
+
+test('ledger: step end done of a fix of a finding needs one line Reply:, and records it', () => {
+  const w = work();
+  const call = resumed(w);
+  const fix = 'Add one line Reply: fixed: <what changed> or Reply: disputed: <why> to the report ' +
+    'of fix:f3.';
+  assert.equal(begin(call, w, 'fix:f3').status, 0);
+  for (const [text, cause] of [['Change: the limit.\n', 'The report has no line Reply:.'],
+    ['Reply: fixed:   \n', 'The line Reply: has no reason.'],
+    ['Reply: fixed: a\nReply: disputed: b\n', 'The report has 2 lines Reply:.'],
+    ['Reply: agreed: the limit\n', 'The report has no line Reply:.']]) {
+    const refused = call('step', 'end', 'fix:f3', 'done', '--report',
+      report(call, 'software-developer-fix-f3', `${text}done\n`));
+    assert.equal(refused.status, 1, refused.out);
+    assert.deepEqual(refused.lines.slice(0, 2), [fix, `  ${cause}`], text);
+    assert.equal(refused.lines.at(-1), 'Checked the step fix:f3: the ledger is unchanged.');
+    assert.deepEqual(stored(w).ledger.steps.map((row) => row.state), ['running'], text);
+  }
+  // With no --report, or a report too long for the ledger, the cause is that report.
+  const none = call('step', 'end', 'fix:f3', 'done');
+  assert.equal(none.status, 1, none.out);
+  assert.deepEqual(none.lines.slice(0, 2), [fix, '  Give the call --report.']);
+  const big = call('step', 'end', 'fix:f3', 'done', '--report', report(call,
+    'software-developer-fix-f3', `Reply: fixed: the limit.\n${'x'.repeat(9000)}\n`));
+  assert.equal(big.status, 1, big.out);
+  assert.deepEqual(big.lines.slice(0, 2), [fix, '  Shorten the report to at most 8 KB: it is ' +
+    'too long for the ledger, so its line Reply: is not read.']);
+  assert.ok(big.lines.some((line) => line.startsWith('Cut the report ')), big.out);
+  assert.deepEqual(stored(w).ledger.steps.map((row) => row.state), ['running']);
+  const long = `Export the first limit rows. ${'x'.repeat(2100)}`;
+  const done = call('step', 'end', 'fix:f3', 'done', '--report',
+    report(call, 'software-developer-fix-f3', `Files:\n- none\n\n**Reply:** disputed: ${long}\n` +
+      'done\n'));
+  assert.equal(done.status, 0, done.out);
+  const row = stored(w).ledger.steps[0];
+  assert.equal(row.reply.kind, 'disputed');
+  assert.equal([...row.reply.reason].length, 2000);
+  assert.ok(row.reply.reason.startsWith('Export the first limit rows. x'));
+  // A fix of a step whose id is neither a finding nor a point needs no reply, and a failed fix
+  // records none, also with a line Reply: in its report.
+  assert.equal(begin(call, w, 'fix:other-1').status, 0);
+  const other = call('step', 'end', 'fix:other-1', 'done', '--report',
+    report(call, 'software-developer-fix-other-1', 'done\n'));
+  assert.equal(other.status, 0, other.out);
+  assert.equal(begin(call, w, 'fix:f4').status, 0);
+  const failed = call('step', 'end', 'fix:f4', 'failed', '--report',
+    report(call, 'software-developer-fix-f4', 'Reply: fixed: the limit.\nblocked\n'));
+  assert.equal(failed.status, 0, failed.out);
+  const rows = stored(w).ledger.steps;
+  assert.deepEqual(rows.map((one) => [one.id, one.reply === undefined]),
+    [['fix:f3', false], ['fix:other-1', true], ['fix:f4', true]]);
+  // The next push keeps the row with its reply: the check of the type allows the member.
+  assert.equal(begin(call, w, 'fix:f5').status, 0);
+  const fixed = report(call, 'software-developer-fix-f5',
+    'Reply: fixed: Export the first limit rows.\n');
+  assert.equal(call('step', 'end', 'fix:f5', 'done', '--report', fixed).status, 0);
+  assert.deepEqual(stored(w).ledger.steps.at(-1).reply,
+    { kind: 'fixed', reason: 'Export the first limit rows.' });
+});
+
+test('ledger: step end done of a fix of a point of feedback needs Reply: fixed:, not disputed',
+  () => {
+  const w = work();
+  const call = resumed(w);
+  assert.equal(begin(call, w, 'fix:p1').status, 0);
+  for (const [text, lines] of [
+    ['Change: the header row.\n', ['Add one line Reply: fixed: <what changed> to the report of ' +
+      'fix:p1.', '  The report has no line Reply:.']],
+    ['Reply: disputed: the export has a header row.\n', ['Write Reply: fixed: <reason> in the ' +
+      'report of fix:p1.', "  A person's point has no dispute."]]]) {
+    const refused = call('step', 'end', 'fix:p1', 'done', '--report',
+      report(call, 'software-developer-fix-p1', `${text}done\n`));
+    assert.equal(refused.status, 1, refused.out);
+    assert.deepEqual(refused.lines.slice(0, 2), lines, text);
+    assert.deepEqual(stored(w).ledger.steps.map((row) => row.state), ['running'], text);
+  }
+  const done = call('step', 'end', 'fix:p1', 'done', '--report', report(call,
+    'software-developer-fix-p1', 'Reply: fixed: The export starts with a header row.\ndone\n'));
+  assert.equal(done.status, 0, done.out);
+  assert.deepEqual(stored(w).ledger.steps[0].reply,
+    { kind: 'fixed', reason: 'The export starts with a header row.' });
+});
+
+test('ledger: step end done refuses a report with a list Left out: that cannot be read', () => {
+  const w = work();
+  const call = resumed(w);
+  assert.equal(begin(call, w, 'plan').status, 0);
+  const cases = [
+    ['an indented bullet', 'Built it.\n\nLeft out:\n  - the cache: slow\n',
+      'an indented list'],
+    ['an item continued on an indented line', 'Left out:\n- the cache: slow\n  and stale\n',
+      'an item that continues on an indented line'],
+    ['items after none', 'Left out: none\n- the cache: slow\n', 'items after `Left out: none`'],
+    ['text after the header', 'Left out: the cache\n', 'text after `Left out:` on its line ' +
+      'that is not none'],
+    ['a header with no item', 'Left out:\n\nBuilt it.\n', 'no item and no none after `Left out:`'],
+    ['a line after an item', 'Left out:\n- the cache: slow\nBuilt it.\n', LINE],
+    ['a paragraph after a blank line', 'Left out:\n- the cache: slow\n\nBuilt it.\n', LINE],
+    ['a paragraph after two items', 'Left out:\n- a: r\n\n- b: r\n\nBuilt it.\n', LINE],
+    ['bold with the colon outside', '**Left out**:\n- the cache: slow\n', HEADER],
+    ['lower case', 'left out:\n- the cache: slow\n', HEADER],
+    ['leading spaces', '  Left out:\n- the cache: slow\n', HEADER],
+    ['a heading', '## Left out\n- the cache: slow\n', HEADER],
+    ['a heading with a colon', '### Left out:\n- the cache: slow\n', HEADER],
+    ['bold with an item on its line', '**Left out**: the cache\n', HEADER],
+    ['lower case with an item on its line', 'left out: the cache\n', HEADER],
+    ['a heading with an item on its line', '## Left out: the cache\n', HEADER],
+  ];
+  for (const [name, text, problem] of cases) {
+    const refused = call('step', 'end', 'plan', 'done', '--report',
+      report(call, 'software-developer-plan', text));
+    assert.equal(refused.status, 1, `${name}: ${refused.out}`);
+    assert.deepEqual(refused.lines.slice(0, 2),
+      ['Fix the list Left out: of your report.', `  ${problem}`], name);
+    assert.equal(refused.lines.at(-1), 'Checked the step plan: the ledger is unchanged.');
+    assert.deepEqual(stored(w).ledger.steps.map((row) => row.state), ['running'], name);
+  }
+  // Each list that cannot be read adds a line.
+  const two = call('step', 'end', 'plan', 'done', '--report',
+    report(call, 'software-developer-plan', 'Left out:\n\nLeft out: a\n'));
+  assert.equal(two.status, 1, two.out);
+  assert.deepEqual(two.lines.slice(0, 3), ['Fix the list Left out: of your report.',
+    '  no item and no none after `Left out:`', '  text after `Left out:` on its line that is ' +
+    'not none']);
+});
+
+test('ledger: step end done accepts each list Left out: that can be read, or none', () => {
+  const w = work();
+  const call = resumed(w);
+  const texts = [
+    'Left out:\n- the cache: slow\n- the docs: stale\n',
+    'Left out:\n* the cache: slow\n',
+    'Left out:\n\n\n- the cache: slow\n',
+    'Left out:\n- the cache: slow\n\n- the docs: stale\n\n\n',
+    'Left out:\n- the cache: slow\n\n## Next\n\nBuilt it.\n',
+    'Nothing was left out: the plan is built.\n',
+    '**Left out:**\n- the cache: slow\n',
+    'Left out: none\n',
+    'Built it.\n',
+  ];
+  texts.forEach((text, at) => {
+    const id = `deliverable:d-${at + 1}`;
+    assert.equal(begin(call, w, id).status, 0);
+    const ended = call('step', 'end', id, 'done', '--report',
+      report(call, 'software-developer-plan', text));
+    assert.equal(ended.status, 0, `${text}: ${ended.out}`);
+    assert.equal(stored(w).ledger.steps[at].report, text);
+  });
+});
+
+test('ledger: step end failed records a report with a list Left out: that cannot be read', () => {
+  const w = work();
+  const call = resumed(w);
+  assert.equal(begin(call, w, 'plan').status, 0);
+  const text = 'Left out:\n  - the cache: slow\n';
+  const failed = call('step', 'end', 'plan', 'failed', '--report',
+    report(call, 'software-developer-plan', text));
+  assert.equal(failed.status, 0, failed.out);
+  const row = stored(w).ledger.steps[0];
+  assert.equal(row.state, 'failed');
+  assert.equal(row.report, text);
+});
+
+// ---- Replays, rows and reports --------------------------------------------------------------
+
+test('ledger: replays count once per later session', () => {
+  const w = work();
+  const first = resumed(w);
+  deliver(first, w, 'plan');
+  // The session that made the row counts no replay.
+  begin(first, w, 'plan');
+  assert.equal(stored(w).ledger.steps[0].replays, 0);
+  const second = resumed(w);
+  begin(second, w, 'plan');
+  begin(second, w, 'plan');
+  assert.equal(stored(w).ledger.steps[0].replays, 1);
+  begin(resumed(w), w, 'plan');
+  assert.equal(stored(w).ledger.steps[0].replays, 2);
+});
+
+test('ledger: a step with other inputs runs again at its next pass', () => {
+  const w = work();
+  const call = resumed(w);
+  deliver(call, w, 'deliverable:d-1');
+  fs.appendFileSync(w.inputs[0], 'A changed plan.\n');
+  assert.equal(begin(call, w, 'deliverable:d-1').lines.at(-1),
+    'Run deliverable:d-1 as pass 2: start its agent, then run step end.');
+});
+
+test('ledger: no step begins while a row runs, and step end needs a running row', () => {
+  const w = work();
+  const call = resumed(w);
+  assert.equal(begin(call, w, 'plan').status, 0);
+  const second = begin(call, w, 'checks');
+  assert.equal(second.status, 1);
+  // No finding: the one line has the fix.
+  assert.deepEqual(second.lines, ['End the step plan, row 1, with step end, or run checks.cjs ' +
+    'resume after a crash.']);
+  const none = call('step', 'end', 'checks', 'done');
+  assert.equal(none.status, 1);
+  assert.deepEqual(none.lines, ['Start checks with step begin first: the ledger has no running ' +
+    'row of it.']);
+});
+
+test('ledger: the line of a running row and of no running row keeps 100 characters', () => {
+  const w = work();
+  const call = resumed(w);
+  // The longest id that the build ledger takes: fix: and 40 characters.
+  const long = `fix:${'a'.repeat(40)}`;
+  assert.equal(begin(call, w, long).status, 0);
+  const second = begin(call, w, 'checks');
+  assert.equal(second.status, 1);
+  assert.equal(second.lines.length, 1, second.out);
+  assert.equal(second.lines[0], `End the step fix:aaaaaa...aaaaaaaaa, row 1, with step end, ` +
+    'or run checks.cjs resume after a crash.');
+  // Room for a row of 3 digits.
+  assert.ok([...second.lines[0]].length + 2 <= 100, second.lines[0]);
+  const other = `fix:${'b'.repeat(40)}`;
+  const none = call('step', 'end', other, 'done');
+  assert.equal(none.status, 1);
+  assert.equal(none.lines.length, 1, none.out);
+  assert.ok([...none.lines[0]].length <= 100, none.lines[0]);
+  assert.match(none.lines[0], /^Start fix:b+\.\.\.b+ with step begin first: the ledger has no /);
+});
+
+test('ledger: step begin and step end need resume first', () => {
+  const w = work();
+  const call = session(w);
+  for (const result of [begin(call, w, 'plan'), call('step', 'end', 'plan', 'done')]) {
+    assert.equal(result.status, 3, result.out);
+    assert.deepEqual(result.lines.slice(0, 2), ['Run checks.cjs resume first, once at the start ' +
+      'of the session.', '  The artifact folder has no .reports/ledger.json that resume writes.']);
+  }
+});
+
+test('ledger: a script step records its hash and its push, and no long report', () => {
+  const w = work();
+  const call = resumed(w);
+  assert.equal(begin(call, w, 'script:scenario-1').status, 0);
+  const long = report(call, 'browser-demo-author-1', `${'é'.repeat(4097)}\n`);
+  const script = ['script:scenario-1', 'done', '--script-sha256', sha('{}\n')];
+  const cut = call('step', 'end', ...script, '--report', long);
+  assert.equal(cut.status, 1, cut.out);
+  assert.equal(cut.lines[0], 'Cut the report "browser-demo-author-1.md" to 8192 bytes as written ' +
+    'in the ledger.');
+  assert.equal(cut.lines[1], '  "browser-demo-author-1.md" has 8196 bytes in 4098 characters.');
+  const ended = call('step', 'end', ...script, '--pushed', 'demo-script/scenario-1/2');
+  assert.equal(ended.status, 0, ended.out);
+  const row = stored(w).ledger.steps[0];
+  assert.equal(row.script_sha256, sha('{}\n'));
+  assert.deepEqual(row.pushed, [{ type: 'demo-script', name: 'scenario-1', version: 2 }]);
+  // A failed step is recorded with no report when its report is too long or cannot be read.
+  assert.equal(begin(call, w, 'plan').status, 0);
+  const failed = call('step', 'end', 'plan', 'failed', '--report', long);
+  assert.equal(failed.status, 0, failed.out);
+  assert.deepEqual(failed.lines, [
+    'Keep the next report to 8192 bytes as written in the ledger.',
+    '  The report "browser-demo-author-1.md" has 8196 bytes in 4098 characters, so the row has ' +
+      'none.',
+    'Recorded plan, pass 1, as failed, with no report, and pushed the ledger.',
+  ]);
+  const plan = stored(w).ledger.steps[1];
+  assert.equal(plan.state, 'failed');
+  assert.equal(plan.report, undefined);
+  assert.equal(begin(call, w, 'plan').status, 0);
+  const gone = call('step', 'end', 'plan', 'failed', '--report',
+    path.join(call.artifacts, '.reports', 'none.md'));
+  assert.equal(gone.status, 0, gone.out);
+  assert.equal(gone.lines[0], 'Write the report first.');
+  assert.match(gone.lines[1], /^ {2}".*" does not exist\.$/);
+  assert.equal(stored(w).ledger.steps[2].state, 'failed');
+});
+
+test('ledger: --report takes only a file under .reports, and no link', () => {
+  const w = work();
+  const call = resumed(w);
+  assert.equal(begin(call, w, 'plan').status, 0);
+  const outside = path.join(fresh('elsewhere'), 'report.md');
+  fs.writeFileSync(outside, 'done\n');
+  const link = path.join(call.artifacts, '.reports', 'link.md');
+  fs.symlinkSync(report(call, 'planner-1', 'done\n'), link);
+  const cases = [
+    [outside, 'Write the report under .reports of the artifact folder.', /^ {2}".*" is not there\./],
+    [link, 'Name the report file, not a link to it.', /^ {2}".*" is a link\./],
+    [path.join(call.artifacts, '.reports', 'none.md'), 'Write the report first.',
+      /^ {2}".*" does not exist\./],
+  ];
+  for (const [file, first, second] of cases) {
+    const result = call('step', 'end', 'plan', 'done', '--report', file);
+    assert.equal(result.status, 3, result.out);
+    assert.equal(result.lines[0], first);
+    assert.match(result.lines[1], second);
+  }
+});
+
+test('ledger: wrong arguments exit 2 with the usage, and show no undefined', () => {
+  const w = work();
+  const call = resumed(w);
+  const attempt = ['--attempt', 'a,b,balanced'];
+  const pushed = ['--pushed', 'spec/main/1'];
+  const cases = [
+    [['step'], /^Give step begin or step end\.\n  nothing is neither\./],
+    [['step', 'begin'], /^Give the id of a step, such as plan, checks, deliverable:d-1, fix:f1 or fix:p1\.\n  nothing is none\./],
+    [['step', 'begin', 'deliverable:d-0', 'implement-changes', 'x'], /^Give the id of a step.*\.\n  "deliverable:d-0" is none\./],
+    [['step', 'begin', 'plan'], /^Give the workflow of the session in lower case\.\n  nothing is none\./],
+    [['step', 'begin', 'plan', 'implement-changes'], /^Give step begin the files/],
+    [['step', 'end', 'plan'], /^Give step end the state done or failed\.\n  nothing is neither\./],
+    // Line 2 of a wrong --attempt has the cause: the parts, the name or the tier.
+    ...[['a,b,slow', 'The tier "slow" is not light, balanced or thinking\\.'],
+      ['a,b,fast', 'The tier "fast" is not light, balanced or thinking\\.'],
+      ['a,b', 'The value is "a,b", which has 2 parts\\.'],
+      ['a,b,balanced,m', 'The value is "a,b,balanced,m", which has 4 parts\\.'],
+      ['A,b,balanced', 'The agent "A" is not a lower-case name of at most 32 characters\\.'],
+      ['a,B,balanced', 'The role "B" is not a lower-case name of at most 32 characters\\.'],
+    ].map(([value, cause]) => [['step', 'end', 'plan', 'done', '--attempt', value],
+      new RegExp('^Give --attempt as <agent>,<role>,<tier>, with a tier of light, balanced, ' +
+        `thinking\\.\\n {2}${cause}\\n`)]),
+    [['step', 'end', 'plan', 'done', ...attempt, ...attempt, ...attempt, ...attempt], /^Give --attempt at most 3 times/],
+    [['step', 'end', 'plan', 'done', '--pushed', 'spec/main/0'], /^Give --pushed as/],
+    [['step', 'end', 'plan', 'done', ...pushed, ...pushed, ...pushed, ...pushed, ...pushed], /^Give --pushed at most 4 times/],
+    [['step', 'end', 'plan', 'done', '--report'], /^Give --report a value\./],
+    [['step', 'end', 'plan', 'done', '--report', 'a', '--report', 'b'], /^Give --report once\./],
+    [['step', 'end', 'plan', 'done', '--script-sha256', 'ABC'], /^Give --script-sha256 64 lower-case hex digits\.\n  "ABC" is not\./],
+    [['step', 'end', 'plan', 'done', '--ot\u0007her', 'x'], /^Give step end only the flags that its usage lists\.\n  The flags are --report, --attempt, --pushed, --script-sha256, --escalated, and "--ot her" is none of them\./],
+    [['resume', 'now'], /^Give resume no argument\./],
+    [['step', 'begin', 'plan', 'implement-changes', 'x', '--inputs'],
+      /^Give --inputs once, with the path of inputs\.json from the prompt\./],
+    [['step', 'begin', 'plan', 'implement-changes', '--inputs', 'a', '--inputs', 'b', 'x'],
+      /^Give --inputs once/],
+    [['step', 'begin', 'plan', 'implement-changes', '--artifacts', '--inputs', 'a', 'x'],
+      /^Give --artifacts once, with the path of the folder of the pulled build plans\./],
+    [['step', 'begin', 'plan', 'implement-changes', '--inputs', 'a'], /^Give step begin the files/],
+    [['step', 'begin', 'plan', 'implement-changes', '--notes', 'x', '--notes'], /^Give --notes once\./],
+    [['step', 'begin', 'plan', 'implement-changes', '--notes'], /^Give step begin the files/],
+  ];
+  for (const [argv, pattern] of cases) {
+    const result = call(...argv);
+    assert.equal(result.status, 2, argv.join(' '));
+    assert.match(result.err, pattern, argv.join(' '));
+    assert.doesNotMatch(result.err, /undefined/, argv.join(' '));
+    assert.match(result.err,
+      /\| step begin <id> <workflow> \[--inputs <path>\] \[--artifacts <folder>\] \[--notes\] <file>\.\.\./);
+  }
+});
+
+// ---- The notes of the work item in the key of a step -----------------------------------------
+
+// noteOf returns a note of the work item as qory prints it in `work-item show`.
+const noteOf = (id, kind = 'request_changes', note = 'Write "Okay" on the button.') =>
+  ({ id, kind, stage_id: 'st_build', by: { name: 'Sam Example' }, note,
+    artifact_version_id: null, at: T });
+
+// openNotes writes notes as the notes that the qory stub prints for `work-item show`.
+function openNotes(w, notes) {
+  fs.writeFileSync(path.join(w.bin, 'work-item.json'), JSON.stringify({ notes }));
+}
+
+// noted runs step begin of id with --notes, and inputs as the files of the step.
+const noted = (call, w, id = 'deliverable:d-1', inputs = w.inputs) =>
+  call('step', 'begin', id, 'implement-changes', '--notes', ...inputs);
+
+// ended commits a change, unless change is false, and ends the step id with state.
+function ended(call, w, state, id = 'deliverable:d-1', change = true) {
+  if (change) commit(w, `${slug(id)}-${state}.txt`, `The change of ${id}, ${Math.random()}.\n`);
+  const file = report(call, `software-developer-${slug(id)}`, `Built ${id}.\n\n${state === 'done' ? 'done' : 'blocked'}\n`);
+  const result = call('step', 'end', id, state, '--report', file,
+    '--attempt', 'software-developer,developer,balanced');
+  assert.equal(result.status, 0, result.out);
+}
+
+// keyOf returns the inputs of a row of w with the notes of ids, as step begin computes them.
+const keyOf = (w, ids) => sha(JSON.stringify([...w.inputs.map((file) => sha(fs.readFileSync(file))),
+  ...[...ids].sort().map((id) => `note ${id}`)]));
+
+const passOf = (result) => result.lines.at(-1).replace(/^(Replay|Run) deliverable:d-1 (from|as) pass (\d+):.*$/, '$1 $3');
+
+test('ledger: --notes keys a step on the ids of the open notes of a person, sorted', () => {
+  const w = work();
+  // A blank note and a kind that no person writes count for nothing: the key is that of the
+  // files alone, as without --notes.
+  openNotes(w, [noteOf('gd_blank', 'request_changes', '  \n'), noteOf('gd_ok', 'approve')]);
+  let call = resumed(w);
+  assert.equal(passOf(noted(call, w)), 'Run 1');
+  assert.equal(stored(w).ledger.steps[0].inputs, inputHash(w));
+  ended(call, w, 'done');
+  // An escalation and a request of changes each start a new pass, with their ids sorted.
+  openNotes(w, [noteOf('gd_b', 'escalation'), noteOf('gd_a')]);
+  call = resumed(w);
+  assert.equal(passOf(noted(call, w)), 'Run 2');
+  assert.equal(stored(w).ledger.steps[1].inputs, keyOf(w, ['gd_a', 'gd_b']));
+  ended(call, w, 'done');
+  // The same notes in another order, and with another name and text, replay the pass.
+  openNotes(w, [noteOf('gd_a', 'request_changes', 'Another text.'), noteOf('gd_b', 'escalation')]);
+  assert.equal(passOf(noted(resumed(w), w)), 'Replay 2');
+});
+
+test('ledger: with --notes, a closed note replays the done pass with the notes that stay open', () => {
+  const w = work();
+  let call = resumed(w);
+  assert.equal(passOf(noted(call, w)), 'Run 1');
+  ended(call, w, 'done');
+  openNotes(w, [noteOf('gd_a')]);
+  call = resumed(w);
+  assert.equal(passOf(noted(call, w)), 'Run 2');
+  ended(call, w, 'done');
+  openNotes(w, [noteOf('gd_a'), noteOf('es_b', 'escalation')]);
+  call = resumed(w);
+  assert.equal(passOf(noted(call, w)), 'Run 3');
+  ended(call, w, 'done');
+  // The note es_b closes and gd_a stays open: pass 2 replays, below pass 3.
+  openNotes(w, [noteOf('gd_a')]);
+  assert.equal(passOf(noted(resumed(w), w)), 'Replay 2');
+  // Both close: pass 1, with the files alone, replays.
+  openNotes(w, []);
+  assert.equal(passOf(noted(resumed(w), w)), 'Replay 1');
+  assert.deepEqual(stored(w).ledger.steps.map((row) => [row.pass, row.state, row.replays]),
+    [[1, 'done', 1], [2, 'done', 1], [3, 'done', 0]]);
+});
+
+test('ledger: with --notes, no pass replays after a failed pass that left its work on the head', () => {
+  // A failed pass for a note, then the note closes.
+  const w = work();
+  let call = resumed(w);
+  assert.equal(passOf(noted(call, w)), 'Run 1');
+  ended(call, w, 'done');
+  openNotes(w, [noteOf('gd_a')]);
+  call = resumed(w);
+  assert.equal(passOf(noted(call, w)), 'Run 2');
+  ended(call, w, 'failed');
+  openNotes(w, []);
+  assert.equal(passOf(noted(resumed(w), w)), 'Run 3');
+  // A failed pass for another input file, such as an open finding, then the file is gone.
+  const v = work();
+  call = resumed(v);
+  assert.equal(passOf(noted(call, v)), 'Run 1');
+  ended(call, v, 'done');
+  const finding = path.join(path.dirname(v.inputs[0]), 'open-findings.json');
+  fs.writeFileSync(finding, '{"findings":[]}\n');
+  call = resumed(v);
+  assert.equal(passOf(noted(call, v, 'deliverable:d-1', [...v.inputs, finding])), 'Run 2');
+  ended(call, v, 'failed');
+  assert.equal(passOf(noted(resumed(v), v)), 'Run 3');
+});
+
+test('ledger: shortcut: a pass made while a note was open is no pass of the files alone', () => {
+  // After every note closes, no row has the inputs of the files alone, so a new pass runs:
+  // a row keeps no hash of the files alone yet.
+  const w = work();
+  openNotes(w, [noteOf('gd_move', 'move', 'Take this now.')]);
+  const call = resumed(w);
+  assert.equal(passOf(noted(call, w)), 'Run 1');
+  ended(call, w, 'done');
+  openNotes(w, []);
+  assert.equal(passOf(noted(resumed(w), w)), 'Run 2');
+});
+
+test('ledger: --notes starts no row when work-item show fails, and states the cause', () => {
+  const w = work();
+  const call = resumed(w);
+  const head = 'Start no agent: step begin could not read the notes of the work item.';
+  fs.writeFileSync(path.join(w.bin, 'fail-show'), '');
+  let got = noted(call, w);
+  assert.equal(got.status, 3, got.out);
+  assert.deepEqual(got.lines.slice(0, 2).map((line) => line.trim()), [head, 'qory work-item show exited with 4: Sign in ' +
+    'to qory first.']);
+  fs.rmSync(path.join(w.bin, 'fail-show'));
+  fs.writeFileSync(path.join(w.bin, 'kill-show'), '');
+  got = noted(call, w);
+  assert.equal(got.status, 3, got.out);
+  assert.deepEqual(got.lines.slice(0, 2).map((line) => line.trim()), [head, 'qory work-item show stopped with SIGKILL.']);
+  fs.rmSync(path.join(w.bin, 'kill-show'));
+  for (const [text, line] of [['[]', 'qory work-item show printed no list notes.'],
+    [JSON.stringify({ notes: [{ kind: 'move', note: 'Take this now.' }] }),
+      'qory work-item show printed a note with no id.']]) {
+    fs.writeFileSync(path.join(w.bin, 'work-item.json'), text);
+    got = noted(call, w);
+    assert.equal(got.status, 3, got.out);
+    assert.deepEqual(got.lines.slice(0, 2).map((line) => line.trim()), [head, line]);
+  }
+  const qory = w.qory;
+  w.qory = path.join(w.bin, 'no-such-qory');
+  got = noted(call, w);
+  assert.equal(got.status, 3, got.out);
+  assert.equal(got.lines[0], head, got.out + got.err);
+  assert.match(got.lines[1], /^ {2}no-such-qory work-item show could not run: spawnSync /);
+  w.qory = qory;
+  // None of the calls started a row.
+  assert.equal(stored(w).number, 0);
+});
+
+// ---- Pushes, pulls and inputs that fail -----------------------------------------------------
+
+test('ledger: a failed push changes no draft, and its line asks for resume', () => {
+  const w = work();
+  const call = resumed(w);
+  deliver(call, w, 'deliverable:d-1');
+  const draft = fs.readFileSync(path.join(call.artifacts, 'build-ledger.json'), 'utf8');
+  fs.writeFileSync(path.join(w.bin, 'fail-push'), '');
+  const failed = begin(call, w, 'deliverable:d-2');
+  assert.equal(failed.status, 3, failed.out);
+  assert.equal(failed.lines[0], 'Run checks.cjs resume, then step begin again.');
+  assert.equal(failed.lines[1],
+    '  qory artifact push build-ledger exited with 1: The push failed: 503 unavailable.');
+  assert.equal(fs.readFileSync(path.join(call.artifacts, 'build-ledger.json'), 'utf8'), draft);
+});
+
+test('ledger: a push that stored the version and failed leaves the draft behind; resume reads the store', () => {
+  const w = work();
+  const call = resumed(w);
+  fs.writeFileSync(path.join(w.bin, 'stored-then-fail'), '');
+  assert.equal(begin(call, w, 'plan').status, 3);
+  fs.rmSync(path.join(w.bin, 'stored-then-fail'));
+  // The store has the running row, the draft does not: the next push fails the kept rule.
+  const next = begin(call, w, 'checks');
+  assert.equal(next.status, 3, next.out);
+  assert.equal(next.lines[0], 'Run checks.cjs resume, then step begin again.');
+  const again = call('resume');
+  assert.deepEqual(again.lines.slice(0, -1), ['Run plan again.', '  Its pass 1 of plan stopped ' +
+    'while it ran, so step begin starts pass 2.']);
+  assert.equal(begin(call, w, 'checks').status, 0);
+});
+
+test('ledger: the 20-escalation limit, and a failed escalation push', () => {
+  const w = work();
+  store(w, fullLedger(w, 20));
+  const call = resumed(w);
+  const before = pushes(w);
+  assert.deepEqual(begin(call, w, 'plan').lines, [FULL]);
+  assert.equal(pushes(w), before, 'with 20 escalations, step begin pushes none');
+  const other = work();
+  store(other, fullLedger(other));
+  const second = resumed(other);
+  fs.writeFileSync(path.join(other.bin, 'fail-push'), '');
+  const failed = begin(second, other, 'plan');
+  assert.equal(failed.status, 1, failed.out);
+  assert.equal(failed.lines[0], 'Run checks.cjs resume, then step begin again.');
+  assert.equal(failed.lines.at(-1), FULL);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(second.artifacts, 'points.json'), 'utf8')),
+    [NONE]);
+});
+
+test('ledger: at 20 points, the point of the full ledger replaces the last, with a line', () => {
+  const w = work();
+  store(w, fullLedger(w));
+  const call = resumed(w);
+  const others = Array.from({ length: 20 }, (_, n) => ({
+    text: `The review of part ${n + 1} found an open question.`, action: 'run_again',
+  }));
+  const points = path.join(call.artifacts, 'points.json');
+  fs.writeFileSync(points, JSON.stringify(others));
+  const refused = begin(call, w, 'plan');
+  assert.equal(refused.status, 1, refused.out);
+  assert.deepEqual(refused.lines, [
+    'Raise a point that step begin removed again in the next session.',
+    '  points.json had 20 points, its limit, so step begin removed the point for the point of ' +
+      'the full ledger.',
+    '  The point is "The review of part 20 found an open question.".',
+    FULL,
+  ]);
+  for (const line of refused.lines) assert.ok([...line].length <= 196, line);
+  assert.deepEqual(JSON.parse(fs.readFileSync(points, 'utf8')), [...others.slice(0, 19), NONE]);
+  assert.equal(call('check', 'points', points).status, 0);
+});
+
+// planText returns a build plan whose deliverable d-<N> lists the criteria of criteria[N - 1],
+// such as ['ac-1'].
+const planText = (criteria) => ['## Summary', '', 'The plan.', '', '## Deliverables', '',
+  '| Id | Change | Criteria | Files | Check |', '| --- | --- | --- | --- | --- |',
+  ...criteria.map((ids, n) =>
+    `| d-${n + 1} | A change. | ${ids.join(', ')} | src/a.js | tests/a.test.js |`),
+  '', '## Commands', '', '| Kind | Command | Test files | Result file | Result format | Source |', '| --- | --- | --- | --- | --- | --- |',
+  '| targeted | none | none | none | none | The shop has no tests. |', ''].join('\n');
+
+// criteriaFiles writes approved acceptance criteria with texts, and a build plan whose
+// deliverable d-<N> lists criterion ac-<N>, to the artifact folder of call.
+function criteriaFiles(call, texts) {
+  const root = call.artifacts;
+  const index = { version: 1, artifacts: [
+    { type: 'acceptance-criteria', name: 'main', approved_version: 'av_ac1', newest_version: 1,
+      versions: [{ id: 'av_ac1', number: 1, writer: { kind: 'person' } }] },
+    { type: 'build-plan', name: 'main', approved_version: null, newest_version: 1,
+      versions: [{ id: 'av_bp1', number: 1, writer: { kind: 'run', run_id: 'run-1' } }] },
+  ] };
+  fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
+  const criteria = path.join(root, 'acceptance-criteria', 'main', 'v1');
+  fs.mkdirSync(criteria, { recursive: true });
+  fs.writeFileSync(path.join(criteria, 'acceptance-criteria.json'), JSON.stringify({
+    summary: 'What the shop needs.',
+    criteria: texts.map((text, n) => ({ id: `ac-${n + 1}`, text, check: 'Tests' })),
+  }, null, 2));
+  const plan = path.join(root, 'build-plan', 'main', 'v1');
+  fs.mkdirSync(plan, { recursive: true });
+  fs.writeFileSync(path.join(plan, 'build-plan.md'),
+    planText(texts.map((_, n) => [`ac-${n + 1}`])));
+}
+
+// fullWith returns the point that step begin writes at the 101st row, with the criteria texts
+// and the deliverables of ids done in the ledger.
+function fullWith(texts, done) {
+  const w = work();
+  const ledger = fullLedger(w);
+  done.forEach((id, n) => Object.assign(ledger.steps[n], { id: `deliverable:${id}`,
+    kind: 'deliverable' }));
+  store(w, ledger);
+  const call = resumed(w);
+  criteriaFiles(call, texts);
+  const refused = begin(call, w, 'plan');
+  assert.deepEqual(refused.lines, [FULL]);
+  const points = path.join(call.artifacts, 'points.json');
+  const check = call('check', 'points', points);
+  assert.equal(check.status, 0, check.out);
+  return JSON.parse(fs.readFileSync(points, 'utf8'))[0];
+}
+
+test('ledger: the point of the full ledger names the criteria that are not built', () => {
+  const texts = ['The cart keeps its items after a reload. It shows a count.',
+    'The `checkout` page asks for an "address"', 'Orders export as CSV.'];
+  // Two of three: plural, each the first sentence with no full stop and no code mark.
+  assert.deepEqual(fullWith(texts, ['d-3']), { action: 'run_again', fix: SOME,
+    text: `${LIMIT} 2 of 3 criteria are not built: "The cart keeps its items after a reload", ` +
+      '"The checkout page asks for an \'address\'".' });
+  // One of three: singular.
+  assert.equal(fullWith(texts, ['d-1', 'd-3']).text,
+    `${LIMIT} 1 of 3 criteria is not built: "The checkout page asks for an 'address'".`);
+  // Every one built.
+  assert.deepEqual(fullWith(texts, ['d-1', 'd-2', 'd-3']), POINT);
+  // Texts that do not fit in 500 characters end the list with the count of the rest.
+  const long = Array.from({ length: 6 },
+    (_, n) => `Criterion ${n + 1} ${'needs a long text '.repeat(6).trim()}`);
+  const cut = fullWith(long, []).text;
+  assert.ok([...cut].length <= 500, cut);
+  assert.ok(cut.startsWith(`${LIMIT} 6 of 6 criteria are not built: "Criterion 1 `), cut);
+  assert.match(cut, /", and [1-5] more, listed in the acceptance criteria of this work item\.$/);
+  // With no criteria, the count of deliverables of the ledger that are not built.
+  const w = work();
+  const ledger = fullLedger(w);
+  Object.assign(ledger.steps[0], { id: 'deliverable:d-1', kind: 'deliverable', state: 'failed' });
+  delete ledger.steps[0].commit;
+  store(w, ledger);
+  const call = resumed(w);
+  assert.deepEqual(begin(call, w, 'plan').lines, [FULL]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(call.artifacts, 'points.json'), 'utf8')),
+    [{ text: `${LIMIT} 1 of 1 planned changes is not built.`, action: 'run_again', fix: PLANNED }]);
+  // With no criteria and every deliverable done, the point has the fix for all built.
+  const done = work();
+  const doneLedger = fullLedger(done);
+  Object.assign(doneLedger.steps[0], { id: 'deliverable:d-1', kind: 'deliverable' });
+  store(done, doneLedger);
+  const doneCall = resumed(done);
+  assert.deepEqual(begin(doneCall, done, 'plan').lines, [FULL]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(doneCall.artifacts, 'points.json'),
+    'utf8')), [{ text: `${LIMIT} every planned change is built.`, action: 'run_again',
+    fix: POINT.fix }]);
+});
+
+// The check of a point refuses a file name of a run in its text, so the point leaves out a
+// criterion whose first sentence contains one, also a script name that ends in .cjs.
+test('ledger: the point of the full ledger leaves out a criterion with a file name', () => {
+  for (const name of ['checks.js', 'checks.cjs']) {
+    const texts = ['The cart keeps its items after a reload.', `Run ${name} before each push.`];
+    assert.equal(fullWith(texts, []).text, `${LIMIT} 2 of 2 criteria are not built: ` +
+      '"The cart keeps its items after a reload", and 1 more, listed in the acceptance ' +
+      'criteria of this work item.', name);
+  }
+});
+
+// startFolder writes a folder of build plans, as qory pulls it at the start of a run, with the
+// plan of criteria, as planText takes them, as version 1, and returns its path.
+function startFolder(criteria) {
+  const folder = fresh('start');
+  fs.writeFileSync(path.join(folder, 'index.json'), JSON.stringify({ version: 1, artifacts: [
+    { type: 'build-plan', name: 'main', approved_version: null, newest_version: 1,
+      versions: [{ id: 'av_start1', number: 1, writer: { kind: 'run', run_id: 'run-1' } }] },
+  ] }));
+  const plan = path.join(folder, 'build-plan', 'main', 'v1');
+  fs.mkdirSync(plan, { recursive: true });
+  fs.writeFileSync(path.join(plan, 'build-plan.md'), planText(criteria));
+  return folder;
+}
+
+// inputsFile writes the inputs.json of a run with the members of qory, and returns its path.
+function inputsFile(qory) {
+  const file = path.join(fresh('in'), 'inputs.json');
+  fs.writeFileSync(file, JSON.stringify({ qory: { harness_extensions: {}, ...qory } }));
+  return file;
+}
+
+test('ledger: with --inputs, the point reads the build plan of the start of the run', () => {
+  const texts = ['The cart keeps its items after a reload.', 'The page asks for an address.',
+    'Orders export as CSV.'];
+  const w = work();
+  const ledger = fullLedger(w);
+  Object.assign(ledger.steps[0], { id: 'deliverable:d-3', kind: 'deliverable' });
+  store(w, ledger);
+  const call = resumed(w);
+  criteriaFiles(call, texts);
+  // The session pushes the plan again as version 2, whose d-3, done, lists every criterion.
+  const index = JSON.parse(fs.readFileSync(path.join(call.artifacts, 'index.json'), 'utf8'));
+  const entry = index.artifacts.find((one) => one.type === 'build-plan');
+  entry.versions.push({ id: 'av_bp2', number: 2, writer: { kind: 'run', run_id: call.run } });
+  entry.newest_version = 2;
+  fs.writeFileSync(path.join(call.artifacts, 'index.json'), JSON.stringify(index));
+  const again = path.join(call.artifacts, 'build-plan', 'main', 'v2');
+  fs.mkdirSync(again, { recursive: true });
+  fs.writeFileSync(path.join(again, 'build-plan.md'), planText([[], [], ['ac-1', 'ac-2', 'ac-3']]));
+  const points = path.join(call.artifacts, 'points.json');
+  const pointOf = (...flags) => {
+    fs.rmSync(points, { force: true });
+    const refused = call('step', 'begin', 'plan', 'implement-changes', ...flags, ...w.inputs);
+    assert.deepEqual(refused.lines, [FULL], refused.out);
+    return JSON.parse(fs.readFileSync(points, 'utf8'))[0].text;
+  };
+  // Without --inputs, the newest version that the session pushed counts.
+  assert.equal(pointOf(), `${LIMIT} every criterion is built.`);
+  // With --inputs, the plan of the start counts, so the push changes nothing.
+  const start = startFolder(texts.map((_, n) => [`ac-${n + 1}`]));
+  const inputs = inputsFile({ start_commits: [{ path: w.repo, commit: headOf(w) }],
+    start_artifacts: start });
+  const pinned = `${LIMIT} 2 of 3 criteria are not built: ` +
+    '"The cart keeps its items after a reload", "The page asks for an address".';
+  assert.equal(pointOf('--inputs', inputs), pinned);
+  // --artifacts reads the same folder, and the flags may follow the files.
+  fs.rmSync(points, { force: true });
+  const after = call('step', 'begin', 'plan', 'implement-changes', ...w.inputs,
+    '--artifacts', start);
+  assert.deepEqual(after.lines, [FULL], after.out);
+  assert.equal(JSON.parse(fs.readFileSync(points, 'utf8'))[0].text, pinned);
+});
+
+test('ledger: step begin with an inputs.json without a start member exits 3', () => {
+  const w = work();
+  const call = resumed(w);
+  const before = pushes(w);
+  const start = startFolder([['ac-1']]);
+  for (const [qory, member] of [
+    [{ start_commits: [{ path: w.repo, commit: headOf(w) }] }, 'start_artifacts'],
+    [{ start_artifacts: start }, 'start_commits'],
+  ]) {
+    const result = begin(call, w, 'plan', ['--inputs', inputsFile(qory), ...w.inputs]);
+    assert.equal(result.status, 3, result.out);
+    assert.deepEqual(result.lines.slice(0, 2), [
+      'Give --inputs the inputs.json that qory wrote for the run.',
+      `  inputs.json has no member qory.${member}, which qory writes, so the start of the run is ` +
+        'unknown.',
+    ]);
+  }
+  assert.equal(pushes(w), before);
+  assert.equal(stored(w).number, 0);
+});
+
+// ledgerIndex writes the index.json of the store with the versions of build-ledger, each
+// { number } with cancelled or withdrawn set to true when given.
+function ledgerIndex(w, versions) {
+  fs.writeFileSync(path.join(w.store, 'index.json'), JSON.stringify({ version: 1, artifacts: [{
+    type: 'build-ledger', name: 'main', approved_version: null,
+    newest_version: Math.max(...versions.map((one) => one.number)),
+    versions: versions.map((one) => ({ id: `av_bl${one.number}`, writer: { kind: 'run',
+      run_id: `run-${one.number}` }, ...one })),
+  }] }));
+}
+
+// rowsOf returns a ledger of the first count rows of fullLedger.
+const rowsOf = (w, count) => ({ steps: fullLedger(w).steps.slice(0, count), escalations: [] });
+
+test('ledger: resume skips a version of a cancelled run', () => {
+  const w = work();
+  store(w, rowsOf(w, 2));
+  store(w, rowsOf(w, 3));
+  ledgerIndex(w, [{ number: 1 }, { number: 2, cancelled: true }]);
+  const call = session(w);
+  assert.equal(call('resume').lines.at(-1),
+    'Read version 1 of the ledger: 2 rows, 2 done, 0 escalations.');
+  const copy = JSON.parse(fs.readFileSync(path.join(call.artifacts, '.reports',
+    'build-ledger.json'), 'utf8'));
+  assert.equal(copy.steps.length, 2);
+  // The next row follows version 1, as the push check compares it.
+  const begun = begin(call, w, 'deliverable:d-1');
+  assert.equal(begun.status, 0, begun.out);
+  assert.deepEqual(stored(w).ledger.steps.map((row) => row.id),
+    ['fix:f1', 'fix:f2', 'deliverable:d-1']);
+});
+
+test('ledger: resume of a withdrawn ledger takes the version before the withdrawal', () => {
+  const w = work();
+  store(w, rowsOf(w, 2));
+  store(w, rowsOf(w, 3));
+  // Version 2 is of a cancelled run, and version 3 is a withdrawal, with no files.
+  ledgerIndex(w, [{ number: 1 }, { number: 2, cancelled: true }, { number: 3, withdrawn: true }]);
+  const call = session(w);
+  assert.equal(call('resume').lines.at(-1),
+    'Read version 1 of the ledger: 2 rows, 2 done, 0 escalations.');
+  // Without the cancelled version, the version before the withdrawal is version 2.
+  const plain = work();
+  store(plain, rowsOf(plain, 2));
+  store(plain, rowsOf(plain, 3));
+  ledgerIndex(plain, [{ number: 1 }, { number: 2 }, { number: 3, withdrawn: true }]);
+  assert.equal(session(plain)('resume').lines.at(-1),
+    'Read version 2 of the ledger: 3 rows, 3 done, 0 escalations.');
+});
+
+test('ledger: a withdrawn ledger whose earlier version was not pulled names its pull', () => {
+  const w = work();
+  store(w, rowsOf(w, 2));
+  store(w, rowsOf(w, 3));
+  ledgerIndex(w, [{ number: 1 }, { number: 2 }, { number: 3, withdrawn: true }]);
+  // A plain pull skips version 2, the version before the withdrawal.
+  fs.rmSync(path.join(w.store, 'build-ledger', 'main', 'v2'), { recursive: true });
+  const result = session(w)('resume');
+  assert.equal(result.status, 3, result.out);
+  assert.deepEqual(result.lines.slice(0, 2), [
+    'Run `qory artifact pull build-ledger --version 2`, then check again.',
+    '  The store lacks build-ledger version 2, the version before the withdrawal.',
+  ]);
+});
+
+test('ledger: a stale v<N> folder does not decide where resume starts', () => {
+  const w = work();
+  store(w, rowsOf(w, 2));
+  store(w, rowsOf(w, 3));
+  // A folder v3 that index.json does not list, as an earlier pull can leave it.
+  const stale = path.join(w.store, 'build-ledger', 'main', 'v3');
+  fs.mkdirSync(stale, { recursive: true });
+  fs.writeFileSync(path.join(stale, 'build-ledger.json'), JSON.stringify(rowsOf(w, 4)));
+  const call = session(w);
+  assert.equal(call('resume').lines.at(-1),
+    'Read version 2 of the ledger: 3 rows, 3 done, 0 escalations.');
+  const copy = JSON.parse(fs.readFileSync(path.join(call.artifacts, '.reports',
+    'build-ledger.json'), 'utf8'));
+  assert.equal(copy.steps.length, 3);
+  // Without the copy, step begin reads the same version, with v3 left in the artifact folder,
+  // and its push passes the push check, which compares it with version 2, with v3 left in the
+  // store.
+  assert.ok(fs.existsSync(path.join(call.artifacts, 'build-ledger', 'main', 'v3')));
+  fs.rmSync(path.join(call.artifacts, '.reports', 'build-ledger.json'));
+  const begun = begin(call, w, 'fix:f1');
+  assert.equal(begun.status, 0, begun.out);
+  assert.match(begun.lines.at(-1), /^Replay fix:f1 from pass 1/);
+  assert.ok(fs.existsSync(path.join(stale, 'build-ledger.json')));
+  const pushed = stored(w);
+  assert.equal(pushed.number, 4);
+  assert.equal(pushed.ledger.steps.length, 3);
+});
+
+test('ledger: both locks exist during every push and pull of qory', () => {
+  const w = work();
+  const lines = () => fs.readFileSync(path.join(w.bin, 'locks'), 'utf8').split('\n')
+    .filter(Boolean);
+  const first = resumed(w);
+  // step begin and step end each push once.
+  deliver(first, w, 'deliverable:d-1');
+  assert.equal(begin(first, w, 'deliverable:d-2').status, 0);
+  // resume of the next session pulls, and pushes once, with the running row marked failed.
+  assert.equal(session(w)('resume').status, 0);
+  const both = 'build-ledger.json.lock ledger.json.lock ';
+  assert.deepEqual(lines(), ['pull', 'push', 'push', 'push', 'pull', 'push']
+    .map((action) => `${action}:${both}`));
+  const reports = path.join(first.artifacts, '.reports');
+  assert.deepEqual(fs.readdirSync(reports).filter((one) => one.includes('.lock')), []);
+});
+
+test('ledger: a call that waits for the lock too long exits 3 with nothing pushed', () => {
+  for (const [verb, name] of [['step begin', 'build-ledger.json'], ['step end', 'ledger.json'],
+    ['resume', 'build-ledger.json']]) {
+    const w = work();
+    const call = resumed(w);
+    const other = session(w, { artifacts: call.artifacts, run: call.run, lockWait: 50 });
+    const before = pushes(w);
+    if (verb === 'step end') assert.equal(begin(call, w, 'plan').status, 0);
+    const started = pushes(w);
+    // A lock that a running process holds, as another call does during its push.
+    const lock = path.join(call.artifacts, '.reports', `${name}.lock`);
+    fs.writeFileSync(lock, String(process.pid));
+    const argv = { 'step begin': ['step', 'begin', 'plan', 'implement-changes', ...w.inputs],
+      'step end': ['step', 'end', 'plan', 'failed'], resume: ['resume'] }[verb];
+    const result = other(...argv);
+    assert.equal(result.status, 3, result.out);
+    assert.deepEqual(result.lines, [
+      `Run ${verb} again after the other call finishes: another call held the ledger lock ` +
+        'for 0.05 s.',
+      `  .reports/${name}.lock still exists after 0.05 s of tries.`,
+    ]);
+    assert.ok([...result.lines[0]].length <= 100, result.lines[0]);
+    assert.equal(pushes(w), started, verb);
+    assert.ok(started >= before);
+    // The lock of the other call stays, and the next call passes once it is gone.
+    assert.equal(fs.readFileSync(lock, 'utf8'), String(process.pid));
+    fs.rmSync(lock);
+    assert.equal(other(...argv).status, 0, verb);
+  }
+});
+
+// parallel runs each argv of list as checks.cjs in a separate process, all at once, in the
+// session of call, and returns { argv, status, out } of each.
+async function parallel(w, call, list) {
+  const { spawn } = require('node:child_process');
+  const env = { ...w.env, ARTIFACTS: call.artifacts, QORY_RUN_ID: call.run,
+    QORY_HARNESS_HOME: DECOY };
+  delete env.QORY_SESSION;
+  const file = enterRun(call.plugin, call.run);
+  const start = Date.now() + 1000;
+  const code = (argv) => `const { main } = require(${JSON.stringify(SCRIPT)});
+let out = '';
+let err = '';
+const sink = { write: (text) => { out += text; } };
+while (Date.now() < ${start});
+const status = main(${JSON.stringify(withInputs(argv, file))}, {
+  cwd: ${JSON.stringify(w.repo)}, artifacts: [${JSON.stringify(call.artifacts)}],
+  env: ${JSON.stringify(env)}, plugin: ${JSON.stringify(call.plugin)},
+  qory: ${JSON.stringify(w.qory)}, out: sink,
+  spawn: require(${JSON.stringify(path.join(__dirname, 'sh-fakes.js'))})
+    .shSpawn(${JSON.stringify(tmp)}),
+  err: { write: (text) => { out += text; err += text; } }, firstLine: ${CHILD},
+});
+process.stdout.write(JSON.stringify({ status, out, err }));`;
+  const runs = await Promise.all(list.map((argv) => new Promise((resolve) => {
+    const proc = spawn(process.execPath, ['-e', code(argv)],
+      { stdio: ['ignore', 'pipe', 'pipe', 'pipe'] });
+    let out = '';
+    let lines = '';
+    proc.stdout.on('data', (data) => { out += data; });
+    proc.stderr.on('data', (data) => { out += data; });
+    proc.stdio[3].on('data', (data) => { lines += data; });
+    proc.on('close', () => resolve({ argv, lines, ...JSON.parse(out) }));
+  })));
+  return runs.map(({ argv, status, out, err, lines }) => {
+    const first = watch();
+    first.read(lines);
+    first.check(status, err);
+    return { argv, status, out };
+  });
+}
+
+test('ledger: each step call in parallel that passes is in the newest stored version', async () => {
+  const w = work();
+  const first = resumed(w);
+  const done = Array.from({ length: 4 }, (_, n) => `deliverable:d-${n + 1}`);
+  for (const id of done) deliver(first, w, id);
+  // In the next session, four calls each replay one done row, and one call adds a row. A
+  // replay after the new row exits 1, because that row runs.
+  const call = resumed(w);
+  const ids = [...done, 'deliverable:d-5'];
+  const runs = await parallel(w, call, ids.map((id) =>
+    ['step', 'begin', id, 'implement-changes', ...w.inputs]));
+  const passed = runs.filter((run) => run.status === 0);
+  assert.ok(passed.length >= 1, JSON.stringify(runs));
+  for (const run of runs.filter((one) => one.status !== 0)) {
+    assert.equal(run.status, 1, run.out);
+    assert.match(run.out, /^End the step deliverable:d-5, row \d+, with step end/, run.out);
+  }
+  const newest = stored(w).ledger;
+  const reports = path.join(call.artifacts, '.reports');
+  const copy = fs.readFileSync(path.join(reports, 'build-ledger.json'), 'utf8');
+  const mark = JSON.parse(fs.readFileSync(path.join(reports, 'ledger.json'), 'utf8'));
+  assert.equal(copy, JSON.stringify(newest));
+  for (const run of passed) {
+    const id = run.argv[2];
+    const row = newest.steps.find((one) => one.id === id);
+    if (id === 'deliverable:d-5') {
+      assert.equal(row.state, 'running', id);
+      assert.ok(mark.rows.includes(`${id}\n1`), id);
+    } else {
+      assert.equal(row.replays, 1, id);
+      assert.ok(mark.replayed.includes(`${id}\n1`), id);
+    }
+  }
+  // Each replay that exited 1 left its row unchanged.
+  for (const run of runs.filter((one) => one.status !== 0)) {
+    assert.equal(newest.steps.find((one) => one.id === run.argv[2]).replays, 0);
+  }
+  assert.deepEqual(fs.readdirSync(reports).filter((one) => one.includes('.lock')), []);
+});
+
+test('ledger: an input that cannot be read exits 3', () => {
+  const w = work();
+  const call = resumed(w);
+  const missing = begin(call, w, 'plan', [path.join(tmp, 'no-such-input')]);
+  assert.equal(missing.status, 3);
+  assert.equal(missing.lines[0], 'Name input files that exist and can be read.');
+  assert.match(missing.lines[1], /^ {2}".*" cannot be read\./);
+  // Not a checkout of git.
+  const bare = session({ ...w, repo: fresh('plain') }, { cwd: fresh('plain') });
+  const none = bare('resume');
+  assert.equal(none.status, 3, none.out);
+  assert.deepEqual(none.lines.slice(0, 2), ['Run step and resume in the checkout of the work.',
+    '  git rev-parse HEAD failed in the working folder.']);
+  // A failed pull.
+  fs.writeFileSync(path.join(w.bin, 'fail-pull'), '');
+  const pull = session(w)('resume');
+  assert.equal(pull.status, 3);
+  assert.deepEqual(pull.lines.slice(0, 2), ['Push nothing, and end the session with these lines.',
+    '  qory artifact pull build-ledger exited with 1: The pull failed.']);
+  fs.rmSync(path.join(w.bin, 'fail-pull'));
+  // A copy of the draft that breaks the schema.
+  fs.mkdirSync(path.join(call.artifacts, '.reports'), { recursive: true });
+  fs.writeFileSync(path.join(call.artifacts, '.reports', 'build-ledger.json'),
+    '{"steps":[],"escalations":[],"x":1}');
+  const broken = begin(call, w, 'plan');
+  assert.equal(broken.status, 3, broken.out);
+  assert.equal(broken.lines[0], 'Run checks.cjs resume, then the verb again.');
+  assert.match(broken.lines[1], /^ {2}\.reports\/build-ledger\.json of the artifact folder breaks its schema: Remove the member "x"/);
+});
+
+test('ledger: the verbs read the copy of the draft under .reports, not the draft', () => {
+  const w = work();
+  const call = resumed(w);
+  deliver(call, w, 'deliverable:d-1');
+  const copy = path.join(call.artifacts, '.reports', 'build-ledger.json');
+  const draft = path.join(call.artifacts, 'build-ledger.json');
+  assert.equal(fs.readFileSync(copy, 'utf8'), JSON.stringify(stored(w).ledger));
+  assert.equal(fs.readFileSync(draft, 'utf8'), fs.readFileSync(copy, 'utf8'));
+  // An agent marks a running row done in the draft at the top of the artifact folder: the
+  // verbs read the copy, so the row still runs, and step end needs it.
+  assert.equal(begin(call, w, 'deliverable:d-2').status, 0);
+  const edited = JSON.parse(fs.readFileSync(draft, 'utf8'));
+  Object.assign(edited.steps[1], { state: 'done', commit: headOf(w), ended_at: T });
+  fs.writeFileSync(draft, JSON.stringify(edited));
+  const blocked = begin(call, w, 'deliverable:d-3');
+  assert.equal(blocked.status, 1, blocked.out);
+  assert.deepEqual(blocked.lines, ['End the step deliverable:d-2, row 2, with step end, or ' +
+    'run checks.cjs resume after a crash.']);
+  commit(w, 'd-2.txt', 'The change of d-2.\n');
+  assert.equal(call('step', 'end', 'deliverable:d-2', 'done').status, 0);
+  assert.equal(fs.readFileSync(draft, 'utf8'), fs.readFileSync(copy, 'utf8'));
+  // resume with no version removes both.
+  const empty = resumed(work());
+  assert.equal(fs.existsSync(path.join(empty.artifacts, 'build-ledger.json')), false);
+  assert.equal(fs.existsSync(path.join(empty.artifacts, '.reports', 'build-ledger.json')), false);
+});
+
+test('ledger: without the rules of a skill, step and resume exit 3', () => {
+  const w = work();
+  const plugin = path.join(fresh('core'), 'plugin');
+  fs.mkdirSync(path.join(plugin, 'skills'), { recursive: true });
+  fs.symlinkSync(path.dirname(SCRIPT), path.join(plugin, 'skills', 'running-a-workflow'));
+  const result = session(w, { plugin })('resume');
+  assert.equal(result.status, 3, result.out);
+  assert.deepEqual(result.lines.slice(0, 2), ['Add the module of the workflow to the stack.',
+    '  No skill adds the rules of the ledger, so step and resume cannot run.']);
+});
+
+test('ledger: a crash of step or resume exits 4 with the fix first on stderr', () => {
+  const w = work();
+  const artifacts = fresh('artifacts');
+  let err = '';
+  const first = watch();
+  enterRun(PLUGIN, 'run-x');
+  const status = main(['resume'], {
+    cwd: w.repo, artifacts: [artifacts],
+    env: { ...w.env, ARTIFACTS: artifacts, QORY_RUN_ID: 'run-x', QORY_HARNESS_HOME: DECOY },
+    plugin: PLUGIN, qory: w.qory, spawn: viaSh,
+    out: { write: () => { throw new Error('boom'); } },
+    err: { write: (text) => { err += text; } },
+    firstLine: first.firstLine,
+  });
+  first.check(status, err);
+  assert.equal(status, 4);
+  assert.match(err, /^Send this error to the harness maintainers\.\n  checks\.cjs resume crashed, so the ledger may lack its last change\.\nError: boom\n/);
+});
+
+test('ledger: each finding line has at most 196 characters with ids of 44 characters', () => {
+  const w = work();
+  const call = resumed(w);
+  const other = `fix:${'b'.repeat(40)}`;
+  deliver(call, w, LONG);
+  commit(w, 'outside.txt', 'An edit outside a step.\n');
+  const lines = [...begin(call, w, other).lines];
+  git(w, 'reset', '-q', '--hard', 'HEAD~1');
+  assert.equal(begin(call, w, other).status, 0);
+  lines.push(...begin(call, w, LONG).lines);
+  fs.writeFileSync(path.join(w.repo, `${'c'.repeat(150)}.txt`), 'An untracked file.\n');
+  lines.push(...call('step', 'end', other, 'done').lines);
+  // A failed step with a long id that left a commit and a file with a long name.
+  commit(w, 'failed.txt', 'A commit of a failed step.\n');
+  assert.equal(call('step', 'end', other, 'failed').status, 0);
+  const stash = begin(call, w, other).lines;
+  assert.match(stash[0], /^Run git stash push --include-untracked /);
+  lines.push(...stash);
+  fs.rmSync(path.join(w.repo, `${'c'.repeat(150)}.txt`));
+  const reset = begin(call, w, other).lines;
+  assert.match(reset[0], /^Run git reset --keep [0-9a-f]{40}$/);
+  lines.push(...reset);
+  // A file with a long name changed after a done step.
+  git(w, 'reset', '-q', '--keep', 'HEAD~1');
+  assert.equal(begin(call, w, other).status, 0);
+  commit(w, 'other.txt', 'The change of the step.\n');
+  assert.equal(call('step', 'end', other, 'done').status, 0);
+  fs.writeFileSync(path.join(w.repo, `${'d'.repeat(150)}.txt`), 'An edit outside a step.\n');
+  const outside = begin(call, w, `fix:${'d'.repeat(40)}`).lines;
+  assert.equal(outside[0], 'End the session, and keep the checkout as it is.');
+  assert.match(outside[1], /^ {2}1 file changed /);
+  lines.push(...outside);
+  for (const line of lines) assert.ok([...line].length <= 196, `${[...line].length}: ${line}`);
+  // The first line of each finding, the fix, stays within 100 characters.
+  for (const line of lines.filter((one) => !one.startsWith('  '))) {
+    assert.ok([...line].length <= 100, `${[...line].length}: ${line}`);
+  }
+  assert.ok(lines.length >= 5, lines.join('\n'));
+});

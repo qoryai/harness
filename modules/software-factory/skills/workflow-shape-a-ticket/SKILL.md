@@ -1,6 +1,6 @@
 ---
 name: workflow-shape-a-ticket
-description: Orchestrate the Shape stage of one ticket: start the planner, follow the small workflows it lists, start the read across their outputs, and record the verdict. Use in a headless run of the workflow shape-a-ticket.
+description: "Orchestrate the Shape stage of one ticket: start the planner, follow the small workflows it lists, start the read across their outputs, and record the verdict. Use in a headless run of the workflow shape-a-ticket."
 ---
 
 # Shape a ticket
@@ -11,12 +11,14 @@ This workflow requires subagents.
 - ${qory:skills/running-a-workflow}: before step 1, once per run. There, `<workflow>` is
   `shape-a-ticket`, so this run is alone, and a small workflow you follow is under it. Its
   rules on agents, failures and points also apply to this skill's two agents.
+- ${qory:skills/running-a-software-workflow}: before step 1, once per run, after
+  `running-a-workflow`.
 - ${qory:skills/workflow-write-specs}, ${qory:skills/workflow-write-technical-decisions},
   ${qory:skills/workflow-make-mockups} or ${qory:skills/workflow-write-demo-scenarios}: once
   each, when step 3 first reaches it.
 
-After a lost session, load the first two again, and each small workflow's skill when step 3
-next reaches it. Without a way to load a skill, read each `SKILL.md` where your runtime
+After a lost session, load the first three again, and each small workflow's skill when step
+3 next reaches it. Without a way to load a skill, read each `SKILL.md` where your runtime
 lists it. When one cannot be loaded, push nothing more, and end the run with the line "The
 run could not load the rules it needs." When `running-a-workflow` is loaded, end as its
 section "Points" lists. Otherwise, write this text to `points.json` in `/tmp/qory-artifacts`
@@ -39,6 +41,10 @@ This run drafts every output that the work needs, in the recommended direction. 
 "Decide or ask", which each writer loads, decide every point that the rule allows, and ask
 only what a person must answer by it, such as a change of scope or a split of the work item.
 
+Give the line "Working folder: read" at each start of the planner and the questions writer,
+whatever its reason: the checkout is the target also of a run whose input file has no
+`target`.
+
 ## The order of the run
 
 1. Pull, then run `<qory> work-item show`, and also take `run.id` and `verdict`, the newest
@@ -46,11 +52,20 @@ only what a person must answer by it, such as a change of scope or a split of th
    step 1 then only pulls, and reuses the run's number and the notes, which you keep with
    the log. Run the command again only when you lost them. After "Nothing pulled", follow
    only `write-specs`, as a session alone, and end as its skill lists.
+   Also take each entry of `inputs` whose `type` is `build-report` and whose `from` is
+   `move`: the report of a build that a member moved the work item out of, such as a Fast
+   track attempt after Switch to Standard. With one, `<N>` is its `version.number`, the
+   largest with several: run `<qory> artifact pull build-report --version <N>`, and give
+   the line "Moved build report: <folder>/build-report/main/v<N>/build-report.md" at each
+   start of the planner and, with the notes, to `write-specs`, which gives it to the spec
+   writer. Give the line to no other small workflow. Give the path, and copy no text of the
+   report.
 2. Pull, except right after step 1, and start ${qory:agents/shape-planner} with the input
-   file's path, the artifact folder, `run.id`, the newest verdict, the notes, and the log:
-   each small workflow you followed, with its report, and each start of `shape-reviewer`.
-   When you lose the log, start it again with the entry `lost`, and add each later entry
-   after it. Do this step whenever you lose the list. For each version under "Pull:", run
+   file's path, the artifact folder, the line "Working folder: read", `run.id`, the newest
+   verdict, the notes, and the log: each small workflow you followed, with its report, and
+   each start of `shape-reviewer`. When you lose the log, start it again with the entry
+   `lost`, and add each later entry after it. Do this step whenever you lose the list. For
+   each version under "Pull:", run
    `<qory> artifact pull <type> --version <N>`, then start the planner again.
 3. Follow each workflow under "Run:" or with a pending item, once per pass, in the order
    spec, technical decision, mockups, demo scenarios. Each new list and each return from
@@ -61,8 +76,9 @@ only what a person must answer by it, such as a change of scope or a split of th
      with the line that ended the small workflow.
    - With any other line that ended it, except that no screen changes or that no criterion
      is shown in a demo, end the run as "Points" lists, with that line.
-   - After a push of the spec or the acceptance criteria, do step 2. Other pending items
-     stay pending.
+   - After a push of the spec or the acceptance criteria, or after a follow of
+     `write-specs` that pushed no spec while a later workflow of the same pass is still
+     listed or has a pending item, do step 2. Other pending items stay pending.
 4. Pull, then run `check` of `running-a-workflow`'s section "Checks" on the newest version
    of `decision-record` and of `demo-scenarios`, each that has one: the type, then the file
    `<folder>/<type>/main/v<N>/<type>.md` with the largest `<N>`. These checks read the
@@ -78,13 +94,20 @@ only what a person must answer by it, such as a change of scope or a split of th
    mockups." When the run pushed nothing, because no file changed, end with "No output
    changed, so the run pushed no new version."
 
+## Points to fix first
+
+The lines that start with "Fix first:", as "Points to fix first" of `running-a-workflow`
+lists, go where the notes go. The planner maps each line by its words, as it maps a note,
+each small workflow gives the lines to its writer and reviewer as that section lists, and
+`shape-reviewer` checks that each point about the pushed outputs is fixed.
+
 ## Limits
 
 Follow `write-specs` at most three times in a run and each other workflow twice, and start
 `shape-reviewer` at most three times. Before each follow and each start, run `starts` of
 `running-a-workflow`'s section "Checks" with `<run>`, the workflow's name or
 `shape-reviewer`, and the limit, such as
-`<skill folder>/checks.js starts <run> write-specs 3`. Run no `starts` before a start that
+`<skill folder>/checks.cjs starts <run> write-specs 3`. Run no `starts` before a start that
 fixes only a report, as "Check each report" of `running-a-workflow` lists. That start does
 not count toward the agent's start limit. `<run>` is `run.id`, or `local` with no `run.id`,
 as "Count the starts" of `running-a-workflow` lists. In a run, the script keeps the counts

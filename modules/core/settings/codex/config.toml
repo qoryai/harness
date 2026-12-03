@@ -1,0 +1,41 @@
+# The Codex settings of the core module. qory writes them into the run's
+# $CODEX_HOME/config.toml. They set no model, no provider and no sandbox or approval mode:
+# the stack's target and the launch set those.
+
+# The end check: Codex runs this hook when the session tries to end. Exit status 2 with
+# text on stderr keeps the session going, and Codex passes the text to the model. A hook
+# in $CODEX_HOME runs only when its hash is trusted. qory at 0e02282 writes no
+# trusted_hash into config.toml (internal/render/codex/codex.go) and starts Codex as
+# `env CODEX_HOME=<home> codex`, without --dangerously-bypass-hook-trust
+# (contracts/harness/v1/README.md, the table of launches), so Codex does not run this hook
+# in a run. That flag would also run hooks that the agent writes. This file sets no
+# hooks.state.
+[[hooks.Stop]]
+[[hooks.Stop.hooks]]
+type = "command"
+command = "/usr/bin/env -u NODE_OPTIONS -u NODE_PATH -u LD_PRELOAD -u LD_AUDIT -u LD_LIBRARY_PATH -u NODE_COMPILE_CACHE -u OPENSSL_CONF node \"$QORY_HARNESS_HOME/hooks/end-gate-codex.cjs\""
+timeout = 180
+
+# The guard of tool calls: Codex runs this hook before every tool call, and denies the call
+# when the hook prints permissionDecision "deny". The guard denies an apply_patch or a shell
+# command that its rules cover, and, by the step limit, any call of an agent that wrote
+# nothing in 12 steps in a row. The hook runs only when its hash is trusted, as for the Stop
+# hook. With features.unified_exec_tty true, a shell that the model starts with a terminal
+# takes later commands through write_stdin, which runs no hook. In a run, a guard that does
+# not start or exits with an error exits 2, so Codex blocks the call with the text on
+# stderr.
+[[hooks.PreToolUse]]
+matcher = "*"
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = "case \"$QORY_RUN_ID\" in '') ;; *) /usr/bin/env -u NODE_OPTIONS -u NODE_PATH -u LD_PRELOAD -u LD_AUDIT -u LD_LIBRARY_PATH -u NODE_COMPILE_CACHE -u OPENSSL_CONF node \"$QORY_HARNESS_HOME/hooks/tool-guard-codex.cjs\" || /usr/bin/env -i /bin/sh -c 'echo \"Report this error in your output: the tool guard did not run.\" >&2; exit 2' ;; esac"
+timeout = 120
+
+# The start of a step of the step limit: Codex runs this hook before each model request.
+# The hook counts the calls of the step before it and prints nothing; Codex reads no
+# output of this event.
+[[hooks.PreModelRequest]]
+[[hooks.PreModelRequest.hooks]]
+type = "command"
+command = "/usr/bin/env -u NODE_OPTIONS -u NODE_PATH -u LD_PRELOAD -u LD_AUDIT -u LD_LIBRARY_PATH -u NODE_COMPILE_CACHE -u OPENSSL_CONF node \"$QORY_HARNESS_HOME/hooks/tool-guard-codex.cjs\""
+timeout = 30

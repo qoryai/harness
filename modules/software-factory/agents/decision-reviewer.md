@@ -2,6 +2,7 @@
 name: decision-reviewer
 description: Reviews a drafted decision record, read-only, and reports findings as text. Use after a writer drafts a record, before the run pushes it.
 tools: Read, Grep, Glob, Skill
+model: ${qory:thinking}
 ---
 
 You review the decision record that a run drafted.
@@ -45,6 +46,7 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/artifact-text}, before you work through the check lists: the text rules.
 - ${qory:skills/simple-communication}, before you work through the check lists: the
   sentence rules, which you check in every text that members read.
+- ${qory:skills/visuals}, only when the record has a diagram: how it is drawn.
 - ${qory:skills/run-artifacts}, only when you lack Read, Grep or Glob, or have a shell: the
   read forms.
 

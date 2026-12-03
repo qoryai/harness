@@ -16,20 +16,21 @@ it sits. It is one version of one name per ticket.
 `<folder>/index.json` lists every version, but a pull writes one folder per type. For each
 type, try the newest `<N>` that it lists, then the approved one. Then:
 
-1. Read `spec/main/v<N>/spec.md` and `acceptance-criteria/main/v<N>/acceptance-criteria.md`.
+1. Read `spec/main/v<N>/spec.md` and
+   `acceptance-criteria/main/v<N>/acceptance-criteria.json`.
    With either missing, stop with `Blocked: needs spec`.
-2. When no part of the spec names a `Mockup screen:`, write no page, run no command of the
+2. When no part of the spec lists a `Mockup screen:`, write no page, run no command of the
    scripts, and report `- none: no part of the spec names a screen` under "Files:".
-3. Otherwise, run `render-mockups.js --check`.
+3. Otherwise, run `render-mockups.cjs --check`.
 4. Read `decision-record/main/v<N>/` when `index.json` lists one, and follow what it
    settles.
 5. When `index.json` lists a `mockup` and `mockup/main/v<N>/screens.json` exists, run
-   `pack-mockups.js --unpack` on the folder `mockup/main/v<N>`, and change only the pages
+   `pack-mockups.cjs --unpack` on the folder `mockup/main/v<N>`, and change only the pages
    that a word or a criterion's changed text concerns. When the unpack exits with 1
    because `mockup-pages/` has pages already, change those pages. Otherwise, or when the
    unpack exits with 1 for another reason, write each page anew.
-6. Draw each screen that the spec names as `Mockup screen:`, and note each `ac-N` that a
-   person sees there.
+6. Draw each screen that the spec lists as `Mockup screen:`, and each state of it that the
+   spec states, and no other screen. Note each `ac-N` that a person sees there.
 
 A start again that fixes a finding skips steps 3 and 5, and changes only pages in
 `mockup-pages/`: `--unpack` would overwrite them and undo a `<!-- dropped -->` mark.
@@ -132,16 +133,16 @@ that no committed sheet has, reuse an existing class, or write the rule in the p
 
 ## The pack and render scripts
 
-The scripts are `pack-mockups.js` and `render-mockups.js`, in the folder of this skill,
+The scripts are `pack-mockups.cjs` and `render-mockups.cjs`, in the folder of this skill,
 which your runtime states when it loads the skill. Run each from the working folder, with
 that folder's whole path for `<skill>`, no variable, no `node` before it and nothing after
 it. On Claude Code, the allow rules match only these forms:
 
 ```
-<skill>/render-mockups.js --check
-<skill>/pack-mockups.js --unpack=<folder>/mockup/main/v<N> --pages=<folder>/mockup-pages
-<skill>/pack-mockups.js --pages=<folder>/mockup-pages --out=<folder>/mockup-draft --start=<start>
-<skill>/render-mockups.js --pages=<folder>/mockup-draft --out=<folder>/mockup-render
+<skill>/render-mockups.cjs --check
+<skill>/pack-mockups.cjs --unpack=<folder>/mockup/main/v<N> --pages=<folder>/mockup-pages
+<skill>/pack-mockups.cjs --pages=<folder>/mockup-pages --out=<folder>/mockup-draft --start=<start>
+<skill>/render-mockups.cjs --pages=<folder>/mockup-draft --out=<folder>/mockup-render
 ```
 
 `<start>` is the id of the screen that a member sees first. Every screen must be reachable
@@ -160,7 +161,7 @@ After your last change of a page, pack, then render:
    review only: list no picture under "Files:". With exit status 1, each line states a
    failure: fix the page in `mockup-pages/`, then pack and render again.
 
-When `render-mockups.js` exits with 3, this run has no browser. Stop.
+When `render-mockups.cjs` exits with 3, this run has no browser. Stop.
 
 Never write or change a file in `mockup-draft/` or `mockup-render/`, and draw no stand-in.
 Without the line of case 2, the render script fails in two cases, and you fix the page,
@@ -183,7 +184,8 @@ direction of the option that a question recommends.
   a closed one out of your report.
 - Treat each `note`, oldest first, as a person's word on the work. Its
   `artifact_version_id` is `null` when the member picked no version. A note gets no reply.
-  A note whose words concern only another type is no word on the mockup.
+  A note whose words concern only another type, and that no fact or finding quotes, is no
+  word on the mockup.
 - The latest word wins. When a word cannot be applied, list a question.
 - A person's word on a screen that differs from a criterion stops you, as your stop
   conditions list.

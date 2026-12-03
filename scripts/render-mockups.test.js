@@ -9,7 +9,7 @@ const test = require('node:test');
 const { pathToFileURL } = require('node:url');
 
 const script = path.join(__dirname,
-  '../modules/software-factory/skills/designing-mockups/render-mockups.js');
+  '../modules/software-factory/skills/designing-mockups/render-mockups.cjs');
 const render = require(script);
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'render-test-')));
@@ -43,6 +43,11 @@ test('the flags turn off the network and never allow a page to read files', () =
   assert.ok(render.FLAGS.includes('--host-resolver-rules=MAP * ~NOTFOUND'));
   assert.ok(render.FLAGS.includes('--no-sandbox'));
   assert.ok(!render.FLAGS.includes('--allow-file-access-from-files'));
+});
+
+test('the browser opens no macOS keychain, so it shows no dialog', () => {
+  assert.ok(render.FLAGS.includes('--use-mock-keychain'));
+  assert.ok(render.FLAGS.includes('--password-store=basic'));
 });
 
 test('the browser lays out a tall page as wide as its picture, with no scrollbar', () => {
@@ -153,7 +158,7 @@ test('wrong arguments exit with 2, and no argument starts another program', asyn
   for (const argv of wrong) {
     const { status, err } = await run(argv);
     assert.equal(status, 2, argv.join(' '));
-    assert.match(err, /^Usage: render-mockups\.js /m, argv.join(' '));
+    assert.match(err, /^Usage: render-mockups\.cjs /m, argv.join(' '));
   }
 });
 
@@ -174,7 +179,7 @@ test('--pages and --out accept only mockup-draft and mockup-render under artifac
 
 test('a folder with no packed page or a wrong name fails before the browser starts', async () => {
   const browser = process.execPath;
-  assert.match((await run(args(), browser)).err, /Run pack-mockups\.js first/);
+  assert.match((await run(args(), browser)).err, /Run pack-mockups\.cjs first/);
   write(path.join(pagesDir, 'Bad Name.html'), 'x');
   assert.match((await run(args(), browser)).err, /at most 32/);
   fs.rmSync(path.join(pagesDir, 'Bad Name.html'));

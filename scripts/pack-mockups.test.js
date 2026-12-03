@@ -8,7 +8,7 @@ const path = require('node:path');
 const test = require('node:test');
 
 const script = path.join(__dirname,
-  '../modules/software-factory/skills/designing-mockups/pack-mockups.js');
+  '../modules/software-factory/skills/designing-mockups/pack-mockups.cjs');
 const pack = require(script);
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pack-test-')));
@@ -1738,4 +1738,13 @@ for (const [name, body] of Object.entries(LARGE)) {
 test('the skill and the script state the same mark', () => {
   const skill = fs.readFileSync(path.join(path.dirname(script), 'SKILL.md'), 'utf8');
   assert.ok(skill.includes(pack.DROPPED_MARK));
+});
+
+test('the pack script takes a criterion id in the one form of the software workflow', () => {
+  // The pack script is in another skill folder, so it has a copy of the pattern.
+  const { CRITERION_ID } = require(path.join(__dirname, '../modules/software-factory/skills/' +
+    'running-a-software-workflow/lib/criterion.cjs'));
+  const copy = /^const CRITERION = \/(.+)\/;$/m.exec(fs.readFileSync(script, 'utf8'));
+  assert.ok(copy, 'pack-mockups.cjs has no CRITERION');
+  assert.equal(copy[1], CRITERION_ID.source);
 });

@@ -1,6 +1,6 @@
 ---
 name: checking-specs
-description: Load before you write or review a spec and its acceptance criteria. Contains what a version contains, the steps of a review, and the check list.
+description: Load before you write or review a spec and its acceptance criteria. Contains what a version contains, the steps of a review, the review of a change from a person's feedback, and the check list.
 ---
 
 # Checking specs
@@ -12,7 +12,8 @@ its criteria cannot drift apart.
 ## What a version contains
 
 A `spec` version is one file, `spec.md`, and an `acceptance-criteria` version is one file,
-`acceptance-criteria.md`. Members read all of both. An `ac-N` is a term that members read,
+`acceptance-criteria.json`. Members read all of both: the summary, and each criterion's
+text, check and reason. An `ac-N` is a term that members read,
 not a word of the system that runs you. `declines.md` is no part of a version.
 
 ## Review of a spec
@@ -21,15 +22,20 @@ not a word of the system that runs you. `declines.md` is no part of a version.
    person's word that a fact or finding quotes, in the newest proposal and in the review
    comments whose words concern the spec or the criteria. A quote that differs from its
    source is a finding. Flag each item that the drafts drop, narrow or widen, unless the
-   writer's list "What only a person can settle" or a `Stays:` point covers it.
-2. Compare each `ac-N` with the row of the same id in the newest version under
+   writer's list "What only a person can settle" or a `Stays:` point covers it. A note whose
+   words concern only a type other than the spec and the criteria, and that no fact or
+   finding quotes, is no word on them, and needs no finding. A note that concerns them and
+   another type counts for its part on them.
+2. Compare each `ac-N` with the criterion of the same id in the newest version under
    `acceptance-criteria/main/`. A renumbered criterion, whose text moved to another id so
    that an id now states another criterion, is a finding.
 3. A rule with no criterion, a criterion that rests on no rule, and a criterion whose values
    differ from its rule are findings that quote both. A rule whose "After" waits for an
    answer needs no criterion.
 4. `Demo` on a criterion that no person can see in the UI, or `Tests` on one that a person
-   sees on a mockup screen that a part names, is a finding.
+   sees on a mockup screen that a part names, is a finding. A ticket that changes what
+   people see on a screen with no `Demo` criterion, or a ticket that changes nothing people
+   see on a screen with one, is a finding.
 5. With more than 7 criteria that are not removed, a missing split question or a criterion
    dropped or merged to stay at 7 is a finding, marked `writer` and `break`. The split
    question is a question in the writer's list that proposes a split into sub-items. The
@@ -56,11 +62,12 @@ When you review, the run gives you the lines of its checks script under "Checks:
 `reviewing-drafts` lists. In `spec.md`, the script checks the four sections in order, at
 least one part under `## Changes`, the table with the columns "Rule", "Today" and "After"
 that opens each part, the summary of 1 to 3 sentences, the limit of 450 words, and at most
-3 points per part. In `acceptance-criteria.md`, it checks the summary, then the table and
-nothing after it, each id as `ac-` and a number on one row, each criterion as one sentence
-of at most 25 words with the planned check `Demo: <title>` or `Tests`, each removed row, and
-that the ids keep the newest version's ids and numbers. In both, it checks the characters,
-each link and image, `.qory/repositories` and each path of the machine the run is on. Judge
+3 points per part. In `acceptance-criteria.json`, it checks the members against the schema
+of the type, each id as `ac-` and a number once, the summary of 1 to 3 sentences, each
+criterion that is not removed as one sentence of at most 25 words with the check
+`Demo: <title>` or `Tests`, and that the ids keep the newest version's ids and numbers. In
+both, it checks the characters, `.qory/repositories` and each path of the machine the run is
+on, and in `spec.md` each link and image. Judge
 the rest of the check list.
 
 - The background starts with one sentence that names the proposal version, linked to
@@ -78,3 +85,17 @@ the rest of the check list.
 - The drafts follow the latest word of a person. Nothing in them comes from no source.
 - "Sources" lists every page and file used, and no ticket, comment, answer or review
   comment.
+
+## Review of a change from a person's feedback
+
+When the run gives you the line "A change from a person's feedback:" and one JSON group, do
+these steps in place of "Review of a spec", then the check list for the criteria of the
+group's points only:
+
+1. Read each point's `quote`, and the group's `wording` when it has one. Compare each
+   changed or added criterion with them: a condition or a number that the criterion drops,
+   narrows or widens is a finding.
+2. Each point on the writer's list "Already so:" is met by the newest version as it is, in
+   the words that the list quotes. One that is not is a finding.
+3. Judge no other criterion, and leave `spec.md` and the `summary` out of the review. Ask
+   no split question: a missing split question is no finding.

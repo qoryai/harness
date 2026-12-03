@@ -1,6 +1,6 @@
 ---
 name: reviewing-drafts
-description: Load before you review a draft that a run wrote. Contains the order of a review, how to weigh the person's words, what a finding contains, what is no finding, what a report contains, how to check the sentence rules of simple-communication, and the check list of a Markdown document: its summary, background, parts, pictures, points, tables and word limit, and the checks the run passes you.
+description: "Load before you review a draft that a run wrote. Contains the order of a review, how to weigh the person's words, what a finding contains, what is no finding, what a report contains, how to check the sentence rules of simple-communication, and the check list of a Markdown document: its summary, background, parts, pictures, points, tables and word limit, and the checks the run passes you."
 ---
 
 # Reviewing drafts
@@ -106,15 +106,19 @@ Each finding contains:
 - Problem: the rule, or the person's words, that the draft breaks, and how.
 - Fix: what must hold, stated so that the run can check it. Propose no replacement text.
 - Point: one sentence that a member reads when the run ends with the finding left: what the
-  draft still lacks or gets wrong, or what only a person can settle, such as "The spec does
+  draft still lacks or gets wrong, or what only a person can settle, such as "The draft does
   not state which customers see the new price." The run copies it, unchanged, as the text of
   the finding's point. Write it by the section "Sentence rules" of `simple-communication`,
   on one line of at most 500 characters, as plain text that ends with a full stop. Name
-  each output and each step of the run in plain words, such as "the spec" or "the review of
-  the spec". Write no step for the member, no Markdown, no backticks, no label such as
-  `Quote:`, and no question id, file name or agent name: these stay in the reports. The
-  `Point:` line of a finding marked `sentence` is never the text of a point, and the report
-  check still requires it.
+  each output and each step of the run in plain words, such as "the questions" or "the
+  review of the questions". Write no step for the member, no Markdown, no backticks, no
+  label such as `Quote:`, no question id or agent name, and no name of a file that the run
+  writes, such as the file of a draft or a report: these stay in the reports. Write the
+  words of the item in their place: what a file of the run contains, or the words of an
+  answer or a part in quotes. Beside an id such as `step-2`, put the item's words in quotes,
+  such as `step-2, "Send the refund"`. The path of a file that the member must change in
+  the target, such as `config/hours.yaml`, may stay. The `Point:` line of a finding marked
+  `sentence` is never the text of a point, and the report check still requires it.
 - Marks, because the run decides from these alone and reads no draft:
   - `person` when only a person can settle the finding, and otherwise `writer`. Only a
     person can settle a finding whose fix:
@@ -140,7 +144,7 @@ report tables to a separate database. The finding is:
 1. Quote: "Move the report tables to a separate reporting database."
    Problem: The answer to q3 keeps the current PostgreSQL, and a new database breaks it.
    Fix: The report tables stay in the current PostgreSQL, or a question asks the person.
-   Point: The spec moves report tables, but an answer keeps them in the current PostgreSQL.
+   Point: The draft moves report tables, against the answer "Keep the current PostgreSQL".
    Marks: person, direction, break
 ```
 
@@ -186,3 +190,40 @@ The last line is one word:
 
 Leave out "Unverified:" when it has no item. It does not change the last line.
 Put any other line, such as a list of sources, before the last line.
+
+## The report file
+
+Only an agent whose file refers to this section writes a report file, besides its text
+report. The run gives you its path, which ends in a SHA-256 of what you review.
+Write it as your last step before the text report, also when you have no finding. When the
+file exists, read it, then write it. With the last word `blocked`, write no report file.
+
+The file is one JSON object: `reviewer` is your agent's name, and `findings` has one item
+for each finding of your text report, and is empty with none. Report at most 100 findings,
+the blocking ones first. An item has these members and no other:
+
+- `severity`: `blocking` for a finding marked `break` and for one that quotes a line of
+  "Checks:", because each keeps the draft from passing. Every other finding is
+  `non-blocking`.
+- `quote`, `problem`, `fix` and `point`: the texts of the finding. The first three have at
+  most 2,000 characters each.
+- `proof`: one text of at most 1,000 characters. For a `blocking` finding, it starts with
+  `failing check: ` and the line of "Checks:", or with `failing input: ` and the words that
+  the draft breaks. For a `non-blocking` finding, it starts with `broken rule: ` and the
+  rule.
+
+```json
+{
+  "reviewer": "plan-reviewer",
+  "findings": [
+    {
+      "severity": "blocking",
+      "quote": "Export the first 1,000 orders.",
+      "problem": "AC-2 asks for each order, and the plan exports the first 1,000.",
+      "fix": "The plan exports each order.",
+      "proof": "failing input: AC-2, \"The export has each order of the month\".",
+      "point": "The plan leaves out each order after the first 1,000."
+    }
+  ]
+}
+```
