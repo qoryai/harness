@@ -98,6 +98,9 @@ exits with status 3. Give the entry another name.
 [Extending a stack](https://github.com/qoryai/qory/blob/main/contracts/harness/v1/README.md#extending-a-stack)
 in qory's compose format specification defines these rules.
 
+If a tool of your module uses a credential, list its variable in the module, as the end of
+[Add a technology module](#add-a-technology-module) describes.
+
 ## Add a technology module
 
 This repository exports nine technology modules, one per tool: `typescript`, `react`,
@@ -124,6 +127,24 @@ mark its pages as screens, as "Mark the files that are screens" describes. `type
 `pnpm-lock.yaml`, `package-lock.json` or `yarn.lock`. A command of your repository wins
 over a module's command for its kind. "Technology modules" in [modules.md](modules.md)
 lists what each module ships.
+
+If the tool of a module uses a credential, such as a token of a package registry, list the
+variable in `credential-variables.json` at the top of the module folder, as
+`{"credential_variables": ["NPM_TOKEN", "NPM_AUTH_*"]}`. An entry is the exact name of a
+variable or a prefix that ends in `*`. An entry matches a name in any case, and a prefix
+matches every name that starts with it, so keep a prefix narrow. Do not list a setting that
+the app needs, such as a database password, or the app starts without it.
+
+- `preflight`, `demo run`, `film` and `film pages` start the serve command of the app with
+  no listed variable in its environment.
+- Each of the four exits 3 before the app starts when a demo script types a listed variable.
+  `preflight` with a `serve` command checks the setups of the scripts; the other three
+  check the setups and the steps.
+- In a run without a wall, the app can still read a listed variable from the environment
+  of its parent process, so only the wall keeps a credential from the app.
+
+The entry `preflight` in [The check runners](modules.md#the-check-runners) describes the
+full list of credential names.
 
 ## Add a test tool
 

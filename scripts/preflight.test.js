@@ -894,16 +894,24 @@ test('preflight: the serve command gets no variable that a step of a demo script
 });
 
 // servedNames runs the preflight with APP_SECRET set and the members of qory in inputs.json,
-// and returns the names of the environment of the serve command.
-async function servedNames(qory) {
+// and returns the names of the environment of the serve command. With rows, the home has the
+// module vendor, whose credential-variables.json lists rows.
+async function servedNames(qory, rows = null) {
   const here = checkout();
   const port = await freePort();
   const names = path.join(here.dir, 'names.json');
+  const home = harnessHome(qory);
+  const plugin = pluginIn(home);
+  if (rows) {
+    fs.mkdirSync(path.join(home, 'modules', 'vendor'));
+    fs.writeFileSync(path.join(home, 'modules', 'vendor', 'credential-variables.json'),
+      JSON.stringify({ credential_variables: rows }));
+  }
   const done = run(here, { serve: { command: `node -e 'require("fs").writeFileSync(` +
     `${JSON.stringify(names)}, JSON.stringify(Object.keys(process.env)))'; node app/server.cjs`,
   url: `http://127.0.0.1:${port}/`, cwd: here.dir },
   scripts: [script('scenario-1', [{ do: 'open', url: '/sign-in' }])] },
-  { browsers: [process.execPath], plugin: pluginIn(harnessHome(qory)),
+  { browsers: [process.execPath], plugin,
     env: { APP_PORT: String(port), APP_SECRET: 'fake-value-0011' } });
   assert.deepEqual(done.findings, []);
   assert.equal(await isFree(port), true);
@@ -917,6 +925,16 @@ test('preflight: serve gets a name of a secret with no list in inputs.json', asy
 test('preflight: a name of qory.credential_variables does not reach the app', async () => {
   assert.equal((await servedNames({ credential_variables: ['APP_SECRET'] }))
     .includes('APP_SECRET'), false);
+});
+
+test('preflight: a name that a module lists does not reach the app', async () => {
+  // The exact name: the prefix APP_* would also keep APP_PORT from the app. qory writes
+  // qory.credential_variables in every run: [] or the names of the runtime, which add to the
+  // module rows.
+  for (const list of [[], ['ANTHROPIC_API_KEY']]) {
+    const given = await servedNames({ credential_variables: list }, ['APP_SECRET']);
+    assert.equal(given.includes('APP_SECRET'), false, JSON.stringify(list));
+  }
 });
 
 test('preflight: qory.run_secret_names is not read, even with the entry *', async () => {

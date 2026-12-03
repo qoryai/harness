@@ -6664,10 +6664,14 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   app, since `OPENAI_*` is on the list; and a demo script that types `DEMO_PASSWORD` needs
   `AGENT_DEMO_PASSWORD` in the workspace. In a walled run, a
   secret of the run reaches `preflight` only as a placeholder of the gateway, so a
-  variable that passes is a variable of the workspace or a placeholder. In a walled run on
-  Linux, the command can still read the environment of the runner of the check in
-  `/proc/$PPID/environ`. Only the `serve` command runs without the credential list: a test
-  command of a check, such as one of `run` or `probe`, runs with the session's environment.
+  variable that passes is a variable of the workspace or a placeholder. The list keeps its
+  variables only from the environment of the command. The command can still read the
+  environment of its parent process, the runner of the check, and of other processes of the
+  same user, such as in `/proc/$PPID/environ` on Linux or with `ps eww` on macOS. In a
+  walled run, those processes have only placeholders. In a run without a wall, they have the
+  real values, so only the wall keeps a credential from the app. Only the `serve` command
+  runs without the credential list: a test command of a check, such as one of `run` or
+  `probe`, runs with the session's environment.
   A sign-in passes when each action passes and each field that a variable was typed into is
   gone within 10 seconds of the last action, or when its last action is a `wait` that
   passes. Each browser call has a time limit, and the browser
@@ -6740,15 +6744,16 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   copies each module.
   The third is `qory.credential_variables` of the `inputs.json` of the harness home of the
   plugin folder of the verb, for the names of the runtime and those that the deployment
-  adds; the harness uses its defaults, the first two lists, until qory writes these
-  members, and with no harness home. qory also names that home in `$QORY_HARNESS_HOME`, but
-  the variable on an agent's command changes neither the module rows nor the lists. An
-  entry is the exact name of a variable or a prefix that ends in `*`, as
-  `^[A-Za-z_][A-Za-z0-9_]*\*?$` matches it, so a bare `*` is no entry. One matcher reads the
-  three lists, and a name matches an entry in any case, as Forager matches it. A bad entry
-  exits 3 with "Fix qory.credential_variables in inputs.json." and the line "<entry> is no
-  variable name or prefix.", or with "Fix <module>/credential-variables.json." as the first
-  line for the file of a module.
+  adds. qory writes this member in every run, as `[]` when neither the runtime nor the
+  deployment names a variable. With no harness home, no `inputs.json` or no such member, as
+  in a session that qory did not start, the harness uses the first two lists alone. qory
+  also names that home in `$QORY_HARNESS_HOME`, but the variable on an agent's command
+  changes neither the module rows nor the lists. An entry is the exact name of a variable
+  or a prefix that ends in `*`, as `^[A-Za-z_][A-Za-z0-9_]*\*?$` matches it, so a bare `*`
+  is no entry. One matcher reads the three lists, and a name matches an entry in any case,
+  as Forager matches it. A bad entry exits 3 with "Fix qory.credential_variables in
+  inputs.json." and the line "<entry> is no variable name or prefix.", or, for the file of
+  a module, with "Fix <module>/credential-variables.json." as the first line.
 
   With no `serve` command, `preflight` checks no app and no sign-in; with no browser or no
   app, it checks no sign-in. It reads the build plan from the folder of `--artifacts` or

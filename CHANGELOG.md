@@ -2706,6 +2706,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   session except the run's credential list and the variables that a demo script types. The
   workspace sets a typed variable as AGENT_<NAME>. A test command of a check runs with the
   session's environment.
+  - "Add a technology module" in `docs/extend.md` shows how a module lists the credential
+    variables of its tool, so the app's serve command starts without them. It also warns
+    not to list a setting the app needs to start.
 - The check of the type `walkthrough` replaces the sections `## Summary` and one
   `## AC-<N>` section per criterion with the layout that the entry "The walkthrough has this
   layout" lists. The walkthrough states no state of a criterion: the Evidence cell links to

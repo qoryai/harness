@@ -1747,15 +1747,17 @@ const DEFAULT_SHAPES = JSON.parse(fs.readFileSync(keyShapes.DEFAULT_FILE, 'utf8'
 
 // harnessHome makes a new harness home with an inputs.json of qory and the JSON files of files,
 // and returns it. Each call makes a new folder, so that no read of an earlier file is reused.
-// qory writes qory.run_id, qory.harness_extensions, qory.start_commits and
-// qory.start_artifacts in every inputs.json, so the file has those of a run that a person
-// starts with no work branch, unless qory sets them.
+// qory writes qory.run_id, qory.harness_extensions, qory.start_commits,
+// qory.start_artifacts and qory.credential_variables in every inputs.json, so the file has
+// those of a run that a person starts with no work branch, on a runtime that names no
+// credential variable and with no name that the deployment adds, unless qory sets them.
 let homes = 0;
 function harnessHome(qory, files = {}) {
   const dir = path.join(tmp, `home-${++homes}`);
   fs.mkdirSync(dir);
   fs.writeFileSync(path.join(dir, 'inputs.json'), JSON.stringify({ qory: { run_id: 'run_1',
-    harness_extensions: {}, start_commits: [], start_artifacts: '', ...qory } }));
+    harness_extensions: {}, start_commits: [], start_artifacts: '', credential_variables: [],
+    ...qory } }));
   for (const [name, data] of Object.entries(files)) {
     fs.writeFileSync(path.join(dir, name), typeof data === 'string' ? data : JSON.stringify(data));
   }
