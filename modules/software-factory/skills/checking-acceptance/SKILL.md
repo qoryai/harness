@@ -102,21 +102,30 @@ report.
    - A line that starts with `needs a demo criterion for a screen change: `: the path after
      the colon is a screen file of the change that no demo criterion covers. The script
      found that file: write its finding, and do not judge it from the diff.
-   - A line that starts with `Check the review for screen changes: `: no module has rules
-     that find screens, or no rule matches any path of the change, so the script checked
-     no file. Judge each file of the change from the diff: when no live criterion has a
-     `check` that starts with `Demo: `, find each file whose lines change what a person sees
-     on a screen of the product, such as a text, a field or a button. Judge by the lines of
-     the diff, not by the name or the kind of the file.
-   - With neither line, write no new finding of this step. Judge from the diff only the
-     `file` of an earlier finding of this step whose proof is a `failing input`.
+   - A line that starts with `Check the review for screen changes: `: the script did not
+     check some files of the change. Judge those files from the diff:
+     - When the line lists paths after "changed files: ", no rule matches those paths,
+       though a rule matches other files of the change: judge each path that it lists.
+       When the line ends with ", and <n> more", it lists only the first 20: judge each
+       file of the change that no line of your prompt has.
+     - Else no module has rules that find screens, or no rule matches any path of the
+       change, so the script checked no file: judge each file of the change.
+
+     When no live criterion has a `check` that starts with `Demo: `, find each file that
+     you judge whose lines change what a person sees on a screen of the product, such as a
+     text, a field or a button. Judge by the lines of the diff, not by the name or the kind
+     of the file.
+   - With no line `Check the review for screen changes: `, judge no file from the diff for
+     a new finding of this step. Judge from the diff only the `file` of an earlier finding
+     of this step whose proof is a `failing input`.
 
    An earlier finding of this step follows the line that your prompt has now. With a line
    `needs a demo criterion for a screen change: ` for its `file`, repeat it. In a review
    session, where the input file has `qory.review_session` and no `qory.review`, with no
    such line for its `file`:
-   - With the line `Check the review for screen changes: `, or with a `failing input`
-     proof, judge its `file` from the diff again, and repeat it or close it as `fixed`.
+   - When you judge its `file` after the line `Check the review for screen changes: `, or
+     with a `failing input` proof, judge its `file` from the diff again, and repeat it or
+     close it as `fixed`.
    - Else, with a `failing check` proof, close it as `fixed`.
 
    In a session that qory starts for this review alone, you get no lines, so neither repeat
@@ -168,7 +177,8 @@ These lists sort the kinds of finding of this area under the definition of `bloc
 - Each line of your prompt that starts with `needs a demo criterion for a screen change: `
   has a `blocking` finding.
 - With the line `Check the review for screen changes: ` and no live `Demo:` criterion, each
-  file whose lines change what a person sees on a screen has a `blocking` finding.
+  file that you judge after that line, whose lines change what a person sees on a screen,
+  has a `blocking` finding.
 - No other finding is about a screen with no demo.
 - No finding is about the cause of a bug in the code, a test or the test setup.
 - No finding is made up: a change that meets every criterion has an empty `findings` list.

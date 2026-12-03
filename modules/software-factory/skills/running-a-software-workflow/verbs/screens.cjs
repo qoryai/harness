@@ -37,8 +37,11 @@
 // screen, or when no rule matches any path. Exit 1 prints a line "needs a demo criterion for
 // a screen change: <path>" for each screen file that is not covered, at most MOST, then one
 // line with the count of the rest. The path has no control, refused or hidden character, so it
-// can differ from the path of the file. Exit 3 when an input cannot be read, or when the
-// Deliverables table of the draft has no row. screens writes nothing.
+// can differ from the path of the file. When a rule matches some paths and no rule matches
+// others, a line before the last line counts those others and lists at most MOST of them, at
+// exit 0 or 1, so that the acceptance review judges them from the diff. Exit 3 when an input
+// cannot be read, or when the Deliverables table of the draft has no row. screens writes
+// nothing.
 'use strict';
 
 const fs = require('node:fs');
@@ -66,6 +69,9 @@ const DRAFT_LACK = { fix: `Fix ## Deliverables of ${FILE} as check build-plan li
 
 // The line of a screen file with no demo criterion. A Blocked: line of an agent repeats it.
 const uncoveredLine = (file) => `needs a demo criterion for a screen change: ${file}`;
+
+// The start of the lines of files that screens did not check, which the acceptance review judges.
+const REVIEW = 'Check the review for screen changes: ';
 
 // options returns { plan, inputs, files } of the arguments, or { problem }, the line of wrong
 // arguments.
@@ -221,7 +227,7 @@ module.exports = (lib) => {
       : changed(path.resolve(io.cwd, given.files));
     const rules = readRules(io.plugin);
     if (!rules.some((one) => one.screens.length)) {
-      io.print([], 'Check the review for screen changes: no module has rules that find screens.');
+      io.print([], `${REVIEW}no module has rules that find screens.`);
       return 0;
     }
     const found = screenFiles(rules, paths);
@@ -229,14 +235,20 @@ module.exports = (lib) => {
     const same = given.plan ? new Set() : unchanged(io, given.inputs, found.screens);
     const screens = found.screens.filter((one) => !same.has(one));
     if (paths.length && unknown.length === paths.length) {
-      io.print([], 'Check the review for screen changes: no screen rule matches ' +
-        `${plural(paths.length, 'changed file')}.`);
+      io.print([], `${REVIEW}no screen rule matches ${plural(paths.length, 'changed file')}.`);
       return 0;
     }
     const { missing, words } = given.plan
       ? { missing: screens.length && !hasDemo(io) ? screens : [], words: `the Files of ${FILE}` }
       : stepMissing(io, start, screens);
+    // The paths that no rule matches, beside paths that a rule matches: one line lists them,
+    // whole, as the lines of screen files do.
+    const listed = unknown.slice(0, MOST).map(plainText).join(', ') +
+      (unknown.length > MOST ? `, and ${unknown.length - MOST} more` : '');
+    const others = unknown.length ? [`${REVIEW}no screen rule matches ${unknown.length} of ` +
+      `${plural(paths.length, 'changed file')}: ${listed}.`] : [];
     if (!missing.length) {
+      io.out.write(others.map((line) => `${line}\n`).join(''));
       const each = given.plan ? 'with a demo criterion' : `each covered by ${words}`;
       io.print([], screens.length
         ? `Passed: ${plural(screens.length, 'screen file')} of ` +
@@ -250,7 +262,7 @@ module.exports = (lib) => {
     if (missing.length > MOST) {
       lines.push(`${plural(missing.length - MOST, 'more screen file')} with no demo criterion.`);
     }
-    io.out.write(`${lines.join('\n')}\n`);
+    io.out.write(`${[...lines, ...others].join('\n')}\n`);
     io.print([], `Checked ${plural(screens.length, 'screen file')} against ${words}: ` +
       `${missing.length} with no demo criterion.`);
     return 1;

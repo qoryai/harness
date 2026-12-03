@@ -508,9 +508,9 @@ run of those workflows:
   criteria and build plan, after `reviewing-changes` and `judging-findings`. The skill
   contains what the review reads, the area it covers, the steps, what is blocking in that
   area, and the check list. Each screen file that `checks.cjs screens` lists for the
-  change, with no demo criterion, is a `blocking` finding. When no module has rules that
-  find screens, or no rule matches any path of the change, the reviewer judges the change
-  from the diff.
+  change, with no demo criterion, is a `blocking` finding. The reviewer judges from the
+  diff each changed file that no rule matches, and the whole change when no module has
+  rules that find screens.
 - `writing-submissions`: load it before you write the title and the text of the
   draft pull request of a Build run. The skill contains the file, the title, the four
   parts, their limits, what `## Disclosed` contains and the check list.

@@ -159,8 +159,8 @@ your repository can ship the file too. For example, for an app whose pages are t
 - A surface is a screen when the file of any module lists it under `screens`, whichever
   module's row set the surface of a path.
 - A path that no row of any module matches is unknown, and never counts as a screen file.
-  When no row matches any path of a change, the acceptance reviewer judges the change from
-  the diff.
+  The acceptance reviewer judges each unknown path of a change from the diff, and every
+  path when no row matches any path of the change.
 - `schemas/surface-rules.schema.json` of `running-a-workflow` defines the form. A file that
   breaks it, is no valid JSON or has more than 64 KB stops the checks that read the rules
   with exit 3 and "Fix the surface rules of a module, then compose the harness with qory

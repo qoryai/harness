@@ -1877,16 +1877,22 @@ function screensSetup({ rules = SCREEN_RULES, check = 'Tests', plan = null, draf
 
 const needs = (file) => `needs a demo criterion for a screen change: ${file}`;
 
+// unknownLine is the line of screens for the paths that no rule matches, in a change where a rule
+// matches another path.
+const unknownLine = (count, total, list) => 'Check the review for screen changes: no screen ' +
+  `rule matches ${count} of ${total} changed files: ${list}.`;
+
 test('screens --plan: a screen file in the Files of the draft needs a live Demo: criterion', () => {
   const draft = screensPlan('`app/orders/page.tsx`, `app/orders/route.ts`, `tests/part-1.test.ts`');
   const tests = screensSetup({ draft })('--plan');
   assert.equal(tests.status, 1, tests.out);
-  assert.deepEqual(tests.lines, [needs('app/orders/page.tsx'), 'Checked 1 screen file against ' +
-    'the Files of build-plan.md: 1 with no demo criterion.']);
+  const unknown = unknownLine(1, 3, 'tests/part-1.test.ts');
+  assert.deepEqual(tests.lines, [needs('app/orders/page.tsx'), unknown, 'Checked 1 screen file ' +
+    'against the Files of build-plan.md: 1 with no demo criterion.']);
   const demo = screensSetup({ draft, check: DEMO })('--plan');
   assert.equal(demo.status, 0, demo.out);
   assert.deepEqual(demo.lines,
-    ['Passed: 1 screen file of 3 changed files, with a demo criterion.']);
+    [unknown, 'Passed: 1 screen file of 3 changed files, with a demo criterion.']);
   // A removed criterion is not live, so its Demo: covers nothing.
   const removed = screensSetup({ draft, check: DEMO, removed: true })('--plan');
   assert.equal(removed.status, 1, removed.out);
@@ -1897,11 +1903,11 @@ test('screens --plan: a screen file in the Files of the draft needs a live Demo:
   assert.match(twice, /\| d-2 /);
   const both = screensSetup({ draft: twice })('--plan');
   assert.equal(both.status, 1, both.out);
-  assert.deepEqual(both.lines, [needs('app/orders/page.tsx'), 'Checked 1 screen file against ' +
-    'the Files of build-plan.md: 1 with no demo criterion.']);
+  assert.deepEqual(both.lines, [needs('app/orders/page.tsx'), unknown, 'Checked 1 screen file ' +
+    'against the Files of build-plan.md: 1 with no demo criterion.']);
   const shown = screensSetup({ draft: twice, check: DEMO })('--plan');
   assert.deepEqual(shown.lines,
-    ['Passed: 1 screen file of 3 changed files, with a demo criterion.']);
+    [unknown, 'Passed: 1 screen file of 3 changed files, with a demo criterion.']);
   // The draft counts, not the pulled plan: a pulled plan with no screen file changes nothing.
   const pulled = screensSetup({ draft, plan: screensPlan('`tests/part-1.test.ts`') })('--plan');
   assert.equal(pulled.status, 1, pulled.out);
@@ -1971,12 +1977,45 @@ test('screens: with no rules that find screens, or only files that no rule match
   const one = screensSetup({ plan, files: ['lib/a.ts'] })('--files', 'files.txt');
   assert.deepEqual(one.lines,
     ['Check the review for screen changes: no screen rule matches 1 changed file.']);
-  // An unknown file beside a screen file is no finding: only the screen file counts.
-  const mixed = screensSetup({ plan, files: ['lib/a.ts', 'app/a/page.tsx'] })(
-    '--files', 'files.txt');
-  assert.equal(mixed.status, 1, mixed.out);
-  assert.deepEqual(mixed.lines, [needs('app/a/page.tsx'),
+});
+
+test('screens --files: a file that no rule matches, beside a matched file, gets a line in each ' +
+  'outcome, and the exit stays', () => {
+  // Catches: a mixed change that drops its unknown files, so that no one judges them.
+  const plan = screensPlan('`lib/a.ts`');
+  const files = ['lib/a.ts', 'app/a/page.tsx', 'docs/b‮.md'];
+  const uncovered = screensSetup({ plan, files })('--files', 'files.txt');
+  assert.equal(uncovered.status, 1, uncovered.out);
+  assert.deepEqual(uncovered.lines, [needs('app/a/page.tsx'),
+    unknownLine(2, 3, 'lib/a.ts, docs/b.md'),
     'Checked 1 screen file against build plan version 1: 1 with no demo criterion.']);
+  const covered = screensSetup({ plan: screensPlan('`app/a/page.tsx`'), files })(
+    '--files', 'files.txt');
+  assert.equal(covered.status, 0, covered.out);
+  assert.deepEqual(covered.lines, [unknownLine(2, 3, 'lib/a.ts, docs/b.md'),
+    'Passed: 1 screen file of 3 changed files, each covered by build plan version 1.']);
+  const none = screensSetup({ plan, files: ['lib/a.ts', 'app/a/route.ts'] })(
+    '--files', 'files.txt');
+  assert.equal(none.status, 0, none.out);
+  assert.deepEqual(none.lines, [unknownLine(1, 2, 'lib/a.ts'),
+    'Passed: no screen file among 2 changed files.']);
+});
+
+test('screens --plan: a file cell that no rule matches, beside a matched one, gets a line ' +
+  'with at most 20 paths', () => {
+  // Catches: a draft whose unknown files get no line, and a line with no limit.
+  const cells = Array.from({ length: 22 }, (one, at) => `lib/part-${at + 1}.ts`);
+  const draft = screensPlan(['app/orders/page.tsx', ...cells].map((one) => `\`${one}\``)
+    .join(', '));
+  const line = unknownLine(22, 23, `${cells.slice(0, 20).join(', ')}, and 2 more`);
+  const tests = screensSetup({ draft })('--plan');
+  assert.equal(tests.status, 1, tests.out);
+  assert.deepEqual(tests.lines, [needs('app/orders/page.tsx'), line,
+    'Checked 1 screen file against the Files of build-plan.md: 1 with no demo criterion.']);
+  const demo = screensSetup({ draft, check: DEMO })('--plan');
+  assert.equal(demo.status, 0, demo.out);
+  assert.deepEqual(demo.lines,
+    [line, 'Passed: 1 screen file of 23 changed files, with a demo criterion.']);
 });
 
 test('screens: a surface is a screen when any module lists it, not only the module of its row',

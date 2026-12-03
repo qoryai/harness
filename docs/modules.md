@@ -597,7 +597,8 @@ both:
   and the two other members from `qory.review_session`, and the prompt passes only the path
   of the input file, so the session cannot point a reviewer at another commit. The one
   exception is `acceptance-reviewer`, which also gets the lines of `checks.cjs screens` on
-  the screen files of the change, or its line "Check the review for screen changes: ...".
+  the screen files of the change, and its line "Check the review for screen changes: ..." on
+  the files that it did not check.
 - **A separate session per reviewer.** qory starts the reviewer as the main agent of a
   session, with the tools Read, Grep, Glob, Skill and Write, no shell and no network. The
   values are in the member `qory.review` of the `inputs.json` that qory writes: `commit`,
@@ -5235,12 +5236,16 @@ replacement is a check of the list against the group in `findings round`.
   that line too. The reviewer then judges each file from the diff: with no live `Demo:`
   criterion, a file whose lines change what a person sees on a screen is a `blocking`
   finding with a `failing input` proof, which quotes those lines of the diff and the
-  version of the criteria. Limit: a path that no rule matches, in a change with a path that
-  a rule matches, gets neither a line of `screens` nor a judgement, because `screens`
-  prints no line for it. In a later round, the reviewer repeats an earlier finding of a
+  version of the criteria. When a rule matches some paths of the change and no rule
+  matches others, `screens` also prints one line "Check the review for screen changes: no
+  screen rule matches 2 of 5 changed files: docs/guide.md, src/styles.css.", which lists
+  at most 20 of those paths, and the session passes it too. The reviewer judges each listed
+  path from the diff in the same way; past 20 paths, it judges each file of the change that
+  no line of its prompt has. In a later round, the reviewer repeats an earlier finding of a
   screen file while `screens` prints its line. With no such line, it judges the file from
-  the diff again when its prompt has the line "Check the review for screen changes: ..." or
-  the finding has a `failing input` proof, and else closes the finding as `fixed`. In a
+  the diff again when it judges that file after a line "Check the review for screen
+  changes: ..." or the finding has a `failing input` proof, and else closes the finding as
+  `fixed`. In a
   session that qory starts for `acceptance-reviewer` alone, the reviewer gets no lines, so
   such a finding stays open. The reviewer reads the acceptance criteria, the spec and the
   build plan from the folder of `qory.start_artifacts`, each at the `newest_version` of its
@@ -6975,8 +6980,12 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   of build-plan.md" with `--plan`. With no file of surface rules, or no module that lists
   `screens`, it exits 0 with "Check the review for screen changes: no module has rules that
   find screens." When at least one path is given and no rule matches any of them, it exits 0
-  with "Check the review for screen changes: no screen rule matches 4 changed files." A
-  path that no rule matches never makes it exit 1. It exits 3 when `--inputs`, `--files`,
+  with "Check the review for screen changes: no screen rule matches 4 changed files." When
+  a rule matches some paths and no rule matches others, at exit 0 or 1, the line before the
+  last line is "Check the review for screen changes: no screen rule matches 2 of 5 changed
+  files: <path>, <path>.", which lists at most 20 of those paths, each as the lines of
+  screen files show it, and ends with ", and <n> more." past 20. A path that no rule
+  matches never makes it exit 1. It exits 3 when `--inputs`, `--files`,
   the draft, the build plan or the criteria that it needs cannot be read, when a file of
   surface rules breaks its form, when a Files cell is not a list of paths, when the table
   of `## Deliverables` of the draft has no row, and when the session has no harness home,
