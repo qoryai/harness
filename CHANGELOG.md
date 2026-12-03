@@ -342,8 +342,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   point goes on it, and the run writes no new question. See "Small workflows" in
   `docs/modules.md`.
 - `implement-changes` checks the paths that each attempt of a step changed with
-  `checks.cjs screens --files`. A screen file below a Files cell that ends in `/`, of the
-  step's deliverable or, for a fix, of any deliverable, is inside the Files: the step and
+  `checks.cjs screens --files`. A screen file below a Files cell that ends in `/`, of any
+  deliverable of the build plan, is inside the Files: the step and
   the later steps go on, and after "The submission" the run ends with the question about a
   screen change in place of "The change is ready for review". A run that ends as "A step
   that fails", or with a change to the build plan that it pushed or could not make, does

@@ -1904,9 +1904,9 @@ test('a screen file outside the Files: the paths are restored, and the step ends
 
 test('a screen file inside the Files: the step goes on, and the end is the question', () => {
   const screen = section(WORKFLOW, 'A screen file with no demo');
-  contains(screen, '**Inside the Files:** a path below a Files cell that ends in `/`, of the ' +
-    'deliverable of the step, or of any deliverable for a fix. Keep the path for "The end", ' +
-    'and go on with the step: it can end done, and the later steps run.');
+  contains(screen, '**Inside the Files:** a path below a Files cell that ends in `/`, of any ' +
+    'deliverable of the build plan, as `screens` reads the Files. Keep the path for "The ' +
+    'end", and go on with the step: it can end done, and the later steps run.');
   contains(section(WORKFLOW, 'The end'), 'When a step kept a screen file inside the Files, as ' +
     '"A screen file with no demo" lists, do "The submission". When no case of it ends the run, ' +
     'ask as "A screen change with no demo" of `running-a-software-workflow` lists, with each ' +

@@ -199,10 +199,10 @@ module.exports = (lib) => {
     return same;
   }
 
-  // stepMissing returns { missing, words }: the screen files of a step that the Files of the
-  // build plan do not cover, and the words of that plan. start is what readStart returns.
-  // missing has first each path that no folder cell contains, which the session restores, so
-  // that the lines of at most MOST show it before the paths that it keeps.
+  // stepMissing returns { missing, words }: the screen files of a step that the Files of every
+  // deliverable of the build plan do not cover, and the words of that plan. start is what
+  // readStart returns. missing has first the paths outside the Files, below no folder cell:
+  // the session restores those and no other path. So the lines of at most MOST show them first.
   function stepMissing(io, start, screens) {
     const plan = readPlan(starts.planIo(io, undefined, start), { none: true });
     const cells = writeScope(plan, null, false, 'screens').paths;

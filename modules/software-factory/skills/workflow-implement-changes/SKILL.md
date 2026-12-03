@@ -377,9 +377,9 @@ run asks as "A screen change with no demo" of `running-a-software-workflow` list
 case has its paths: those of the lines of `screens`, or the path of the writer's
 "Blocked:" line.
 
-- **Inside the Files:** a path below a Files cell that ends in `/`, of the deliverable of
-  the step, or of any deliverable for a fix. Keep the path for "The end", and go on with the
-  step: it can end done, and the later steps run.
+- **Inside the Files:** a path below a Files cell that ends in `/`, of any deliverable of
+  the build plan, as `screens` reads the Files. Keep the path for "The end", and go on with
+  the step: it can end done, and the later steps run.
 - **Outside the Files:** any other path of a line of `screens`. The step changed a screen
   that the build plan does not list for it.
   1. Restore each such path as `scope` states it, at the top of the checkout, with

@@ -4987,8 +4987,8 @@ highest id in `open-findings.json`, so that `scope` and `freeze` take its id.
   `git ls-files --others --exclude-standard -- ':!/[.]qory' ':!/[.]qory/*'`, to
   `.notes/step-files.txt`, and runs `screens --inputs <input file> --files` with that file.
   Each line "needs a demo criterion for a screen change: <path>" is a screen file that no
-  demo criterion covers. A path below a Files cell that ends in `/`, of the step's
-  deliverable or, for a fix, of any deliverable, is inside the Files: the step goes on, and
+  demo criterion covers. A path below a Files cell that ends in `/`, of any deliverable of
+  the build plan, is inside the Files: the step goes on, and
   after the last step and "The submission" the session asks about it in place of the line
   "The change is ready for review". A stop for a screen file outside the Files, for a
   changed build plan whose Files have a screen file with no demo, or for a blocked
