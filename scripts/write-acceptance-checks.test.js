@@ -675,6 +675,40 @@ test('lock writes the command of the plan after the review, and the review still
   assert.equal(newest(w, 'acceptance-lock', 'acceptance-lock.json').checks[0].command, planned);
 });
 
+test('a check path of no targeted row is a lock finding with exit 1, and the writer locks again',
+  () => {
+    // Catches: a path that no row of the build plan matches as a stop of the run (exit 3),
+    // which the writer never sees, and a step manifest written for a check with no command.
+    const w = work();
+    const call = session(w);
+    begin(w, call);
+    writeChecks(w, call);
+    // The plan of the start artifacts gets a targeted row of src/ only, after the checks are
+    // frozen.
+    const planFile = path.join(w.artifacts, 'build-plan', 'main', 'v1', 'build-plan.md');
+    const narrow = PLAN.replace(/(\| targeted \| `node check-runner\.cjs` \| )`\*\*`/,
+      '$1`src/**`');
+    assert.notEqual(narrow, PLAN);
+    const { locked } = lockChecks(w, (...args) => {
+      if (args[0] === 'lock') fs.writeFileSync(planFile, narrow);
+      return call(...args);
+    });
+    assert.equal(locked.status, 1, locked.out);
+    const rowFor = (file, criterion) => [`Add a targeted row whose Test files match the check ` +
+      `of ${criterion} to the build plan, then lock again.`, '  No targeted row of build-plan ' +
+      `version 1 matches ${file}.`];
+    assert.deepEqual(locked.lines, [...rowFor('tests/lines.check.cjs', 'ac-1'),
+      ...rowFor('tests/header.check.cjs', 'ac-2'), 'Locked nothing: 2 findings on the draft.']);
+    const draft = path.join(w.artifacts, 'acceptance-lock.json');
+    assert.equal(JSON.parse(fs.readFileSync(draft, 'utf8')).step_manifest, undefined);
+    assert.ok(!fs.existsSync(path.join(w.store, 'acceptance-lock')));
+    // The writer gets the lines; with the row fixed, the same draft locks.
+    fs.writeFileSync(planFile, PLAN);
+    const again = call('lock', draft, '--inputs', w.inputs);
+    assert.equal(again.status, 0, again.out);
+    assert.deepEqual(fs.readdirSync(path.join(w.store, 'acceptance-lock', 'main')), ['v1']);
+  });
+
 test('a session on a test work item stores the checks and acceptance-lock and ends passed', () => {
   // A later session whose `step begin` replays the step writes and locks nothing.
   says(section(WORKFLOW, 'The order of the run'), 'With "Replay checks", start no agent and ' +
@@ -892,8 +926,9 @@ function startOf(w) {
 // QUIET; next is a later session of write-acceptance-checks, with an artifact folder and start
 // artifacts that qory pulled after that push, and call runs its checks script.
 // With criteria2 set, a member then approves criteria version 2, which changes no criterion,
-// so that it is the target while the lock locks version 1.
-function relocked({ criteria2 = false } = {}) {
+// so that it is the target while the lock locks version 1. With text, version 2 of the plan
+// is text in place of the one with QUIET.
+function relocked({ criteria2 = false, text = null } = {}) {
   const w = work();
   const first = session(w);
   begin(w, first);
@@ -910,7 +945,7 @@ function relocked({ criteria2 = false } = {}) {
     fs.writeFileSync(file, JSON.stringify(index));
   }
   const before = startOf(w);
-  const plan = PLAN.replace('| targeted | `node check-runner.cjs` |',
+  const plan = text || PLAN.replace('| targeted | `node check-runner.cjs` |',
     `| targeted | \`${QUIET}\` |`);
   assert.notEqual(plan, PLAN);
   // A session of plan-the-build pushes the plan, with its workflow in the copy of inputs.json.
@@ -946,10 +981,11 @@ test('changes and lock read the same build plan in a later session of the run', 
   copy();
   const stale = session(next, { firstLine: () => {} })('lock', draft, '--inputs', first);
   assert.equal(stale.status, 1, stale.out);
-  assert.equal(stale.lines[0], 'Set the command of check 1 of acceptance-lock.json to the ' +
-    'targeted command and its path.');
-  assert.equal(stale.lines[1], `  With build plan version 2, the command is "${QUIET} ` +
-    'tests/lines.check.cjs", and the check has "node check-runner.cjs tests/lines.check.cjs".');
+  assert.equal(stale.lines[0], 'Set the command of the check of ac-1 to the command on the ' +
+    'next line, then lock again.');
+  assert.equal(stale.lines[1], '  The command for "tests/lines.check.cjs" is "' +
+    `${QUIET} tests/lines.check.cjs", and acceptance-lock.json has "node check-runner.cjs ` +
+    'tests/lines.check.cjs".');
   assert.equal(locks(w), 1);
   // With the start artifacts of the later session, lock writes the commands that changes
   // compared with, and the push passes.
@@ -1055,10 +1091,10 @@ test('lock and the end check read the plan of the start artifacts, and the push 
     planIn(startOf2(next));
     const locked = relock(next, call);
     assert.equal(locked.status, 1, locked.out);
-    assert.deepEqual(locked.lines.slice(0, 2), ['Set the command of check 1 of ' +
-      'acceptance-lock.json to the targeted command and its path.', `  With build plan ` +
-      `version 2, the command is "${QUIET} tests/lines.check.cjs", and the check has ` +
-      `"${VERBOSE} tests/lines.check.cjs".`]);
+    assert.deepEqual(locked.lines.slice(0, 2), ['Set the command of the check of ac-1 to the ' +
+      'command on the next line, then lock again.', '  The command for ' +
+      `"tests/lines.check.cjs" is "${QUIET} tests/lines.check.cjs", and acceptance-lock.json ` +
+      `has "${VERBOSE} tests/lines.check.cjs".`]);
     assert.equal(locks(w), 1);
   }
 });
@@ -1142,6 +1178,66 @@ test('a relock with a newer plan passes the tool guard and the end check', () =>
   assert.equal(ended.err, 'Checked the drafts and reports at the end: 0 findings.\n');
   says(oneLine(section(WORKFLOW, 'Commands to lock again')), 'end with "No criterion ' +
     'changed. The plan\'s test command changed, so the run locked the checks again with it."');
+});
+
+test('a relock with one changed command ends with a lock after one run of that check', () => {
+  // Catches: a kept check locked with a new command and the failed_with of the old one, a
+  // relock stopped for want of that run, and a run of a check whose command stays.
+  const row = (command, files) => `| targeted | \`${command}\` | \`${files}\` | ` +
+    '`reports/junit.xml` | junit | repository: `check-runner.cjs` |';
+  const planned = PLAN.replace(row('node check-runner.cjs', '**'),
+    `${row(QUIET, 'tests/lines.check.cjs')}\n${row('node check-runner.cjs', 'tests/header.*')}`);
+  const { w, next, call } = relocked({ text: planned });
+  assert.deepEqual(call('changes').lines[0], 'Commands to lock again: ac-1.');
+  const draft = path.join(next.artifacts, 'acceptance-lock.json');
+  fs.copyFileSync(path.join(next.artifacts, 'acceptance-lock', 'main', 'v1',
+    'acceptance-lock.json'), draft);
+  const folder = path.join(next.artifacts, '.reports', 'runs');
+  const runs = () => (fs.existsSync(folder) ? fs.readdirSync(folder)
+    .filter((name) => name.endsWith('.json'))
+    .map((name) => JSON.parse(fs.readFileSync(path.join(folder, name), 'utf8'))) : []);
+  assert.deepEqual(runs(), []);
+  // lock runs the check of ac-1, whose command changed, once, as run targeted does, and
+  // stores the lock with the exit of that run.
+  const locked = call('lock', draft, '--inputs', next.inputs);
+  assert.equal(locked.status, 0, locked.out);
+  assert.deepEqual(runs().map((one) => [one.kind, one.paths, one.command, one.state, one.exit]),
+    [['targeted', ['tests/lines.check.cjs'], `${QUIET} tests/lines.check.cjs`, 'red', 1]]);
+  assert.equal(locks(w), 2);
+  assert.deepEqual(newest(w, 'acceptance-lock', 'acceptance-lock.json').checks
+    .map((check) => [check.command, check.failed_with]), [
+    [`${QUIET} tests/lines.check.cjs`, 1], ['node check-runner.cjs tests/header.check.cjs', 1]]);
+  // Off the base, as run targeted runs no check there, lock runs none and locks that check
+  // with "not_run": "branch-commits"; Verify runs it first.
+  const off = relocked({ text: planned });
+  offBase(off.next);
+  const offDraft = path.join(off.next.artifacts, 'acceptance-lock.json');
+  fs.copyFileSync(path.join(off.next.artifacts, 'acceptance-lock', 'main', 'v1',
+    'acceptance-lock.json'), offDraft);
+  const offLocked = off.call('lock', offDraft, '--inputs', off.next.inputs);
+  assert.equal(offLocked.status, 0, offLocked.out);
+  assert.ok(!fs.existsSync(path.join(off.next.artifacts, '.reports', 'runs')), 'a check ran');
+  assert.deepEqual(newest(off.w, 'acceptance-lock', 'acceptance-lock.json').checks
+    .map((check) => [check.command, check.failed_with, check.not_run]), [
+    [`${QUIET} tests/lines.check.cjs`, undefined, 'branch-commits'],
+    ['node check-runner.cjs tests/header.check.cjs', 1, undefined]]);
+});
+
+test('a relock whose check passes with its new command goes to a member', () => {
+  // Catches: a kept check locked on a green run, which proves nothing, and the line sent to a
+  // writer, who cannot change a kept check.
+  const { w, next, call } = relocked({ text: PLAN.replace('| targeted | `node check-runner.cjs` |',
+    '| targeted | `node ./check-runner.cjs` |') });
+  writeFile(next, 'src/orders.cjs', "'use strict';\nmodule.exports = { exportOrders: (list) " +
+    "=> ['id', ...list.map((one) => String(one.id))].join('\\n') };\n");
+  const { locked } = relockSession(next, call);
+  assert.equal(locked.status, 1, locked.out);
+  assert.deepEqual(locked.lines.slice(0, 2), ['Ask a member to write the change in a request ' +
+    'for changes.', '  In that request, change ac-1, so that its check is written again: ' +
+    '"tests/lines.check.cjs" passed with the command of its targeted row, so it proves ' +
+    'nothing.']);
+  assert.equal(locks(w), 1);
+  assert.ok(!logOf(w).includes('run verdict passed'), logOf(w));
 });
 
 test('a session that locks again with a changed check or a dropped check is stopped', () => {
@@ -1375,10 +1471,15 @@ test('a helper outside support changes unseen; under support, lock --verify find
 });
 
 test('the writer gives each check a path that matches the Test files of a targeted row', () => {
-  // run targeted and probe exit 3 for a check path that no targeted row matches.
-  says(section(skill('writing-acceptance-checks'), 'The command'), 'Give each check a path ' +
-    'that matches the Test files of a targeted row of the build plan. `run targeted` and ' +
-    '`probe` exit 3 for a path that no row matches.');
+  // run targeted, probe and lock stop on a check path that no targeted row matches, that two
+  // rows match, or with another character; checks of two criteria share no folder of a
+  // {folder} row.
+  const command = section(skill('writing-acceptance-checks'), 'The command');
+  says(command, 'Give each check a path that matches the Test files of exactly one targeted ' +
+    'row of the build plan, of letters, digits and `. _ / @ + -`: `run targeted`, `probe` and ' +
+    '`lock` stop on another path.');
+  says(command, 'Put checks of two criteria that share a folder under a `{folder}` row in one ' +
+    'test file, or in separate folders.');
 });
 
 test('check-reviewer reports a skip, xfail or only mark, and a skipped test is red', () => {
@@ -1635,8 +1736,8 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
   says(reviewer, 'Write it as the section "The report file" of `reviewing-drafts` lists');
   says(order, '`<skill folder>/checks.cjs step end checks done` for the path of the report file');
   says(order, 'lists, also when no file changed. The SHA-256 in the path covers the draft, but ' +
-    'for `commit`, each `sha256` and each `command`, which `lock` writes, and the files that ' +
-    'it lists, so any other edit of them needs a new review.');
+    'for `commit`, each `sha256`, each `command` and each `format`, which `lock` writes, and ' +
+    'the files that it lists, so any other edit of them needs a new review.');
   says(order, 'a line on the draft or on a listed file, such as "Write acceptance-lock.json as ' +
     'valid JSON." or `Write "tests/orders.check.cjs", then end the step again.`');
   says(order, 'After each review, run the same call again for the report that the reviewer ' +

@@ -478,19 +478,24 @@ test('the guard denies pnpm add, install, update and drizzle-kit generate, and n
   }
   const checkRows = ['typescript', 'nextjs', 'vitest', 'playwright'].flatMap((name) =>
     readJson(path.join(MODULES, name, 'check-commands.json'))).map((row) => row.command);
-  // The guard reads the words right after pnpm and its options, so a word of a row later in
-  // the command is no run. The hook passes the words of the program without the NAME=value
-  // words before it, as commandWords of tool-guard.cjs does, so the test strips them too.
+  // The guard reads the words right after pnpm, its options and the values that may follow
+  // them, so a word of a row later in the command is no run. The hook passes the words of the
+  // program without the NAME=value words before it, as commandWords of tool-guard.cjs does,
+  // so the test strips them too.
   const program = (words) => words.slice(words.findIndex((word) =>
     !/^[A-Za-z_][A-Za-z0-9_]*=/.test(word)));
   for (const command of [...checkRows, 'pnpm exec drizzle-kit migrate', 'pnpm list',
-    'pnpm exec playwright install', 'git add package.json']) {
+    'pnpm exec playwright install', 'pnpm --filter web exec playwright install',
+    'git add package.json']) {
     assert.equal(ask(program(command.split(' '))), null, command);
   }
   assert.equal(program(['A=1', 'B=2', 'pnpm', 'list'])[0], 'pnpm');
-  // The gap that docs/modules.md names: the guard skips an option but not its value, so a
-  // row run with an option that takes a value passes.
-  assert.equal(ask(['pnpm', '--filter', 'web', 'add', 'x']), null);
+  // An option with its value in the next word comes before the words of a row.
+  for (const [words, name] of [[['pnpm', '--filter', 'web', 'add', 'x'], 'add'],
+    [['pnpm', '-C', 'dir', 'install'], 'add'], [['pnpm', '--filter', 'web', 'up'], 'update']]) {
+    assert.match(ask(words) || '', new RegExp(`^Run checks\\.cjs command ${name} in place of `),
+      words.join(' '));
+  }
 });
 
 // A stand-in for pnpm that writes its arguments to FAKE_PNPM_LOG, and the files of add, update

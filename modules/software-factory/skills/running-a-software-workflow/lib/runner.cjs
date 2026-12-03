@@ -146,6 +146,10 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
       'to its Result file.', `The Result file is ${file}. The run is red: ${why}.`],
     zero: () => [`Give run ${name} the path of a test file, or fix the command.`,
       'It ran zero tests, and a run with zero tests is red.'],
+    // A probe of a check under a {folder} row judges the testcases of the check's file only.
+    unnamed: () => ['Make the test tool write the file of each test into the result file, ' +
+      'then probe again.', 'The result file has no file path for its tests, so the probe cannot ' +
+      'tell the tests of the check from the other tests of its folder.'],
     skipped: (count) => [`Remove the skip from ${count === 1 ? 'the skipped test' :
       `the ${count} skipped tests`}, or end the step as failed.\nA skipped test is red.`],
     failed: (failed, tests) => [`Fix the code or the test of each failed test, then run ` +
@@ -234,9 +238,13 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
 
   // judge returns { state, findings, reasons, counts } for one run of a command with a result
   // file of format: green or red, with the finding of words for each reason, each fix first.
+  // With only, a test of a file path, the run is judged by the testcases whose file only
+  // accepts, and its exit status counts for nothing, since the other tests of the run decide
+  // it too: a testcase with no file makes the run red with unnamed set, as no testcase can be
+  // told apart.
   function judge({
     result, before, after, resultFile, format, minutes, words = planWords('targeted'),
-    capped = false,
+    capped = false, only = null,
   }) {
     needFormat(format);
     const reason = exitReason(words, result, minutes, capped);
@@ -246,20 +254,34 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
     const fresh = after &&
       (!before || after.time !== before.time || after.sha256 !== before.sha256);
     if (!fresh) return { state: 'red', counts: null, ...found([words.noFile(resultFile)]) };
-    const counts = reader.counts(after.text);
-    if (!counts) {
+    const all = reader.counts(after.text);
+    if (!all) {
       return { state: 'red', counts: null, ...found([words.noSuite(resultFile, reader)]) };
     }
-    if (counts.mismatch) {
-      return { state: 'red', counts,
-        ...found([words.mismatch(resultFile, counts.mismatch, reader)]) };
+    if (all.mismatch) {
+      return { state: 'red', counts: all,
+        ...found([words.mismatch(resultFile, all.mismatch, reader)]) };
     }
+    if (only && all.cases.some((one) => !one.file)) {
+      return { state: 'red', counts: null, unnamed: true, ...found([words.unnamed()]) };
+    }
+    const counts = only ? narrowed(all, only) : all;
     const findings = [];
     if (counts.tests === 0) findings.push(words.zero());
     if (counts.skipped > 0) findings.push(words.skipped(counts.skipped));
     if (counts.failed > 0) findings.push(words.failed(counts.failed, counts.tests));
-    if (!findings.length && result.exit !== 0) findings.push(words.exit(result.exit));
+    if (!findings.length && result.exit !== 0 && !only) findings.push(words.exit(result.exit));
     return { state: findings.length ? 'red' : 'green', ...found(findings), counts };
+  }
+
+  // narrowed returns counts, as a reader returns them, with only the testcases whose file only
+  // accepts.
+  function narrowed(counts, only) {
+    const cases = counts.cases.filter((one) => only(one.file));
+    const state = (name) => cases.filter((one) => one.state === name).length;
+    return { tests: cases.length, failed: state('failed'), skipped: state('skipped'),
+      failures: counts.failures.filter((one) => one.file && only(one.file)), cases,
+      mismatch: null };
   }
 
   // relative returns file as a path below cwd, or null when it is none.
@@ -279,13 +301,15 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
   // reader of format. allowed(file) reports whether a file may run alone. It returns { state,
   // findings, reasons, counts, reruns, result, logs, timedOut }, with findings and reasons as
   // found returns them: timedOut is true when a run ran past the deadline, or the deadline
-  // came before the reruns. minuteMs is the milliseconds of a minute, and proc the process
-  // table: only a test sets them.
+  // came before the reruns. With only, a test file below cwd, each run is judged by the
+  // testcases of that file alone, as judge does with only. minuteMs is the milliseconds of a
+  // minute, and proc the process table: only a test sets them.
   function targeted({
     cwd, command, resultFile, format, values: given, minutes, logOf, env, allowed,
     minuteMs = 60000,
-    deadline: limitEnd = Date.now() + minutes * minuteMs, cap = Infinity, proc,
+    deadline: limitEnd = Date.now() + minutes * minuteMs, cap = Infinity, proc, only = null,
   }) {
+    const inFile = only === null ? null : (one) => relative(cwd, one) === only;
     const capped = cap < limitEnd;
     const deadline = Math.min(limitEnd, cap);
     const values = secrets.secretValues(env);
@@ -298,7 +322,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
       const result = execute({ cwd, command: lib.fill(command, args), paths: [], limitMs, log,
         env, proc });
       return { result, log, ...judge({ result, before, after: stamp(file), resultFile, format,
-        minutes, capped }) };
+        minutes, capped, only: inFile }) };
     };
     const first = once(given, 0);
     const out = { ...first, reruns: [], logs: [first.log],

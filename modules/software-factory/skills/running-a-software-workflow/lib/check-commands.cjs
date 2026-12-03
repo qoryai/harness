@@ -193,27 +193,6 @@ module.exports = (lib) => {
   const kindWords = (list, verb) => `${names(list, 'and')} ` +
     (list.length > 1 ? verb : { have: 'has' }[verb] || `${verb}s`);
 
-  // oneRowStop returns the finding on rows, the rows of kind in ## Commands of where, each
-  // { row, command }, when two of them or more have a command, or the command of the one that
-  // has one has a placeholder. Else it returns null.
-  // shortcut: the lock, lock --verify, run locked and changes read one targeted row and add
-  // the path at the end of its command. Take this rule out, with its two callers,
-  // commandsTable of lib/build.cjs and oneRow of lib/plan.cjs, when those verbs pick the row
-  // of a path and fill its command, as run targeted and probe do.
-  function oneRowStop(kind, rows, where) {
-    const run = rows.filter((row) => row.command);
-    const held = run.length ? placeholders(run[0].command) : [];
-    if (run.length < 2 && !held.length) return null;
-    return `Write one ${kind} row with no {path} or {folder} in ## Commands of ${where}.\n` +
-      (kind === 'targeted' ? 'The acceptance lock still takes one targeted row and adds each ' +
-        'check\'s path at the end of its command. '
-        : kind === 'serve' ? 'The app is started from one serve row, with its command as ' +
-          'written. '
-        : `run ${kind} runs one ${kind} row, with its command as written. `) +
-      (run.length > 1 ? `Rows ${names(run.map((row) => String(row.row)), 'and')} have a command.`
-        : `The command of row ${run[0].row} has ${held[0]}.`);
-  }
-
   // picks returns the object check_commands of settings, the object software-factory, or {}.
   // A value in another form exits 3 with the findings of the schema, as limits of
   // lib/limits.cjs does for its key.
@@ -353,7 +332,7 @@ module.exports = (lib) => {
 
   return {
     offeredCommands, lineText, moduleSource, checkoutFiles, sharedFile, placeholders, testsRule,
-    testFiles, COMMAND_COLUMNS, oneRowStop, PLACEHOLDER, moduleRows, applies, listed,
+    testFiles, COMMAND_COLUMNS, PLACEHOLDER, moduleRows, applies, listed,
     CHANGE_FILE,
     // The kinds whose row may have Test files, and the kinds whose command may have a
     // placeholder, each in words with a verb, as kindWords returns them.

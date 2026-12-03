@@ -3776,6 +3776,7 @@
        "path": "tests/export.test.ts",
        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "command": "npm test -- tests/export.test.ts",
+       "format": "junit",
        "failed_with": 1
       }
      ],
@@ -3904,6 +3905,7 @@
        "path": "tests/../x.ts",
        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "command": "npm test -- tests/export.test.ts",
+       "format": "junit",
        "failed_with": 1
       }
      ],
@@ -3971,6 +3973,7 @@
        "path": "/tmp/x.ts",
        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "command": "npm test -- tests/export.test.ts",
+       "format": "junit",
        "failed_with": 1
       }
      ],
@@ -4038,6 +4041,7 @@
        "path": "tests/export.test.ts",
        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "command": "npm test -- tests/export.test.ts",
+       "format": "junit",
        "failed_with": 0
       }
      ],
@@ -4105,6 +4109,7 @@
        "path": "tests/export.test.ts",
        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "command": "npm test -- tests/export.test.ts",
+       "format": "junit",
        "failed_with": 1
       }
      ],
