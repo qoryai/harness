@@ -8,7 +8,8 @@ two skills, each with a template, and an agent that reviews a change to agents a
 Use it in a checkout where you write a harness: write `stack: authoring` in the `extends`
 block of your `qory.yaml`, as [Extend the core stack](../../docs/extend.md) shows. Only the
 `authoring` stack has this module, with the skill `simple-communication` of `core`. No run
-composes the `authoring` stack.
+composes the `authoring` stack. To compose it in the harness repository, run
+`qory harness compose --runtime <runtime> -f stacks/authoring/qory-stack.yaml`.
 
 ## Parts
 
@@ -17,6 +18,9 @@ composes the `authoring` stack.
 | [`writing-agents`][] | skill | The agent template: front matter, tools, guardrails. |
 | [`writing-skills`][] | skill | The skill template, also for a workflow's skill. |
 | [`harness-reviewer`][] | agent | Reviews a change to agents and skills. |
+
+For what each runtime lets an agent and a subagent do, read
+[Runtime facts for agents and skills](docs/runtimes.md).
 
 [`writing-agents`]: skills/writing-agents/SKILL.md
 [`writing-skills`]: skills/writing-skills/SKILL.md

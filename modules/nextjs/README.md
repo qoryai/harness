@@ -30,6 +30,8 @@ reviewers. `nextjs-reviewer` starts when the change has a file in its paths, suc
 has a row for pnpm, npm and yarn, by the lockfile that your checkout tracks. For the
 screens, read
 [Mark the files that are screens](../../docs/extend.md#mark-the-files-that-are-screens).
+For the files that the surface rules match and leave unknown, read
+[Next.js surface rules](docs/surface-rules.md).
 
 [`nextjs-code`]: skills/nextjs-code/SKILL.md
 [`nextjs-build-plan`]: skills/nextjs-build-plan/SKILL.md

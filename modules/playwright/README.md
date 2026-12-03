@@ -20,7 +20,8 @@ under `harness.modules` in your `qory.yaml`, as
 The role note is for the developer, the debugger, the acceptance check writer and the
 reviewers, on `*.spec.ts`, `e2e/` folders and `playwright.config.*`. The command runs
 `*.spec.ts`, `*.spec.js` and `*.spec.mjs` files. It has a row for pnpm, npm and yarn, by the
-lockfile that your checkout tracks, and writes its result as JUnit XML.
+lockfile that your checkout tracks, and writes its result as JUnit XML. For the result file
+and the limits of the rows, read [Playwright check commands](docs/check-commands.md).
 
 [`playwright-tests`]: skills/playwright-tests/SKILL.md
 [`check-commands.json`]: check-commands.json
