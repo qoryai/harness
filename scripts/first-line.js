@@ -22,12 +22,9 @@ const VERBS = new Set(['Add', 'Ask', 'Build', 'Check', 'Choose', 'Cite', 'Change
 // scan for keys of scope and the place of the record of run and probe are lines of
 // information among the findings, with no fix. The first line of the push check of
 // build-plan over its limit, "Plan at most <m> separate changes, ...", has an approved
-// text of more than 100 characters. The first line of film pages in a review session of the
-// fast track, "Run film pages in the session that builds the change and writes the fast build
-// report, not in a review session.", is a given text of 111 characters.
+// text of more than 100 characters.
 const PASSED = ['Fix first: ', '\u{1F41D} ', '\u2717 ', 'Scanned ',
-  'The output and the record are in ', 'Plan at most ',
-  'Run film pages in the session that builds '];
+  'The output and the record are in ', 'Plan at most '];
 
 // MAX is the most characters of a first line.
 const MAX = 100;

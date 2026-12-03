@@ -374,11 +374,13 @@ module.exports = (lib) => {
   // targeted or probe, in a review session whose inputs.json has member: the session reviews
   // the change and runs no code from it. given is set when the member is in the file of
   // --inputs, not in $QORY_HARNESS_HOME/inputs.json. workflow is the workflow that runs name.
-  // line, when set, is the first line in place of "Run <name> in <workflow>: ...".
-  const inReview = (name, member, given = false, workflow = 'Build', line = null) => new Missing(
-    line || `Run ${name} in ${workflow}: a review session runs no command from the checkout.`,
-    [`${given ? 'The file of --inputs' : '$QORY_HARNESS_HOME/inputs.json'} has ` +
-      `qory.${member}, so the session reviews the change and runs no code from it.`]);
+  // line, when set, is the whole output, in place of "Run <name> in <workflow>: ..." and its
+  // cause: alone is set, so that no line on the input follows it.
+  const inReview = (name, member, given = false, workflow = 'Build', line = null) => (line
+    ? Object.assign(new Missing(line), { alone: true })
+    : new Missing(`Run ${name} in ${workflow}: a review session runs no command from the ` +
+      'checkout.', [`${given ? 'The file of --inputs' : '$QORY_HARNESS_HOME/inputs.json'} ` +
+      `has qory.${member}, so the session reviews the change and runs no code from it.`]));
 
   // homeStart returns { inputs, start, steps } for run locked in a run: inputs is the path of
   // inputs.json of the harness home, as homeInputs reads it, start its start, as readStart

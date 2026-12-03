@@ -2132,9 +2132,9 @@ test('a review round runs with one reviewer on a work item with no build plan, a
   assert.equal(git(w.repo, w.env, 'status', '--porcelain'), '');
 });
 
-// reviewStops returns the first two lines of film pages in a review session of the track: first
-// with the mark in the inputs.json of the harness home, which session copies there, then with
-// the mark only in the file of --inputs.
+// reviewStops returns the output of film pages in a review session of the track: first with
+// the mark in the inputs.json of the harness home, which session copies there, then with the
+// mark only in the file of --inputs.
 function reviewStops(track) {
   const w = reviewWork({ track });
   const call = session(w);
@@ -2148,7 +2148,7 @@ function reviewStops(track) {
     }
     const film = call('film', 'pages', '/orders', ...I(w));
     assert.equal(film.status, 3, film.out + film.err);
-    stops.push(`${film.out}${film.err}`.split('\n').slice(0, 2));
+    stops.push(`${film.out}${film.err}`);
   }
   return stops;
 }
@@ -2158,14 +2158,15 @@ const GIVEN_REVIEW = '  The file of --inputs has qory.review_session, so the ses
 const HOME_REVIEW = '  $QORY_HARNESS_HOME/inputs.json has qory.review_session, so the session ' +
   'reviews the change and runs no code from it.';
 
-test('film pages on the fast track stops in a review session before it reads the proposal', () => {
-  const line = 'Run film pages in the session that builds the change and writes the fast build ' +
-    'report, not in a review session.';
-  assert.deepEqual(reviewStops('fast-track'), [[line, HOME_REVIEW], [line, GIVEN_REVIEW]]);
+test('film pages on the fast track stops in a review session with one line, before it reads the proposal', () => {
+  const line = 'Run film pages in the session that builds the change, not in a review session.\n';
+  assert.deepEqual(reviewStops('fast-track'), [line, line]);
 });
 
 test('film pages on the standard track stops in a review session with the line of capture-demos', () => {
   const line = 'Run film pages in capture-demos: a review session runs no command from the ' +
     'checkout.';
-  assert.deepEqual(reviewStops('standard'), [[line, HOME_REVIEW], [line, GIVEN_REVIEW]]);
+  const after = 'Checked nothing: the film could not read its input.\n';
+  assert.deepEqual(reviewStops('standard'), [`${line}\n${HOME_REVIEW}\n${after}`,
+    `${line}\n${GIVEN_REVIEW}\n${after}`]);
 });

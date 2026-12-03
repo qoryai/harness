@@ -224,12 +224,12 @@ stops probe.". `preflight`, `demo run`, `film` and `film pages` start the `serve
 the build plan, so they stop in the same order, with the verb of the call: in a review
 session with "Run preflight in Build: a review session runs no command from the checkout.",
 for `film` and `film pages` "Run film in capture-demos: a review session runs no command
-from the checkout.", and for `film pages` on the fast track "Run film pages in the session
-that builds the change and writes the fast build report, not in a review session.", and
-then with "Run no preflight on this checkout: Verify runs the locked checks first.".
-`capture-demos` is not on the list, and its `preflight` and `film`
-run off the base. A `qory.workflow` with no `name` puts every workflow under the rule, and
-in Verify, off the base, each of these verbs then exits 3 with its name in the line, such as
+from the checkout.", and for `film pages` on the fast track only the line "Run film pages
+in the session that builds the change, not in a review session.", and then with "Run no
+preflight on this checkout: Verify runs the locked checks first.". `capture-demos` is not
+on the list, and its `preflight` and `film` run off the base. A `qory.workflow` with no
+`name` puts every workflow under the rule, and in Verify, off the base, each of these verbs
+then exits 3 with its name in the line, such as
 "Run Verify on a qory that sets qory.workflow.name: the rule for Build's commits stops run
 locked." A review session with no
 `qory.step_results` ends `run locked` on "Run Verify on a qory that runs the locked checks
