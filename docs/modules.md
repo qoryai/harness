@@ -6988,9 +6988,12 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   matches never makes it exit 1. It exits 3 when `--inputs`, `--files`,
   the draft, the build plan or the criteria that it needs cannot be read, when a file of
   surface rules breaks its form, when a Files cell is not a list of paths, when the table
-  of `## Deliverables` of the draft has no row, and when the session has no harness home,
-  and 2 on wrong arguments. It writes no file. `review-changes`, `implement-changes`,
-  `plan-the-build` and `make-a-small-change` run it, as their workflows list.
+  of `## Deliverables` of the draft has no row, and when the session has no harness home.
+  With no harness home, it prints the line of `surfaces`, "Run surfaces in a session that
+  qory launched: this checks.cjs is in no harness home.", because both verbs read the
+  surface rules with the same code. It exits 2 on wrong arguments. It writes no file.
+  `review-changes`, `implement-changes`, `plan-the-build` and `make-a-small-change` run it,
+  as their workflows list.
 - `matrix --version <N>`: writes the draft `verification.json` of Verify, and
   `.reports/matrix-record.json`, to the artifact folder, so that no agent types a state. It
   exits 3 with no `qory.run_id` in `inputs.json` of the harness home, because nothing can be
