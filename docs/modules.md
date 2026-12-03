@@ -1969,16 +1969,18 @@ script of a skill with `workflow-checks.cjs` needs the new hash in the list:
   further base is no ancestor of the HEAD of that repository, also ahead of the install
   when `git ls-tree` cannot list the files of that base. The check of a lock that only changes its
   commands computes `install` too, and gives the fix when it cannot, such as "Write install_command
-  in qory.yaml on one line."; the push check and `end --offline` list no files of a commit, so there
-  `install` must be the one of the newest lock. A plan version that `index.json` lists with another
-  SHA-256 than the lock records gives "Lock the checks again: index.json lists another SHA-256 of
-  build-plan version 1.", and a plan file with other bytes than the lock records "Report to a
-  member: the bytes of build-plan version 1 differ from the lock.". Without the plan, as in Verify,
-  whose `index.json` may list no build plan and where a version that it does not list is no finding,
-  the manifest counts as written when every step has one Result file, with "Lock the checks again:
-  the steps of the step manifest have 2 Result files." otherwise, and each file of `keep` is no
-  locked file and lies in a folder of `put_back.folders`, with "Lock the checks again: put_back.keep
-  of the step manifest has a locked file." or "... has a file of no check folder." otherwise.
+  in qory.yaml on one line.". A relock passes the push check and `end --offline`, which list no
+  files of a commit, only when each `install` entry has an install row of a composed module or the
+  `install_command` setting as its command, and at most the `full_suite` limit as its minutes. A
+  plan version that `index.json` lists with another SHA-256 than the lock records gives "Lock the
+  checks again: index.json lists another SHA-256 of build-plan version 1.", and a plan file with
+  other bytes than the lock records "Report to a member: the bytes of build-plan version 1 differ
+  from the lock.". Without the plan, as in Verify, whose `index.json` may list no build plan and
+  where a version that it does not list is no finding, the manifest counts as written when every
+  step has one Result file, with "Lock the checks again: the steps of the step manifest have 2
+  Result files." otherwise, and each file of `keep` is no locked file and lies in a folder of
+  `put_back.folders`, with "Lock the checks again: put_back.keep of the step manifest has a locked
+  file." or "... has a file of no check folder." otherwise.
   In a walled run, qory runs the push check of the type
   before Qory Apiary stores the lock, and a lock that fails the check is not stored. A file
   that is missing or cannot be read, a path that leads outside the working folder, passes a

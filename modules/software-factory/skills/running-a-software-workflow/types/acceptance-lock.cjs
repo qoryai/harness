@@ -11,7 +11,7 @@ const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
 
 const git = require('../lib/git.cjs');
-const { MOST, limits } = require('../lib/limits.cjs');
+const { DEFAULTS, KEY: LIMITS, MOST, limits } = require('../lib/limits.cjs');
 const repositorySettings = require('../lib/repository-settings.cjs');
 const secrets = require('../lib/secrets.cjs');
 const { FULL } = require('../lib/start.cjs');
@@ -369,13 +369,12 @@ module.exports = (lib) => {
   // verifyManifest reads them. With no manifest in data and none in doc, the newest lock, it
   // is true; with one of them only, a plan without a Result file of targeted, or a manifest
   // without a step, it is false. install is the one of installsOf, with the modules of the
-  // plugin of context, the settings of context and the minutes of the install of data; for
+  // plugin of context, the settings of context and their full-suite limit (relockSettings); for
   // an install that installsOf cannot compute, such as one of files that git cannot list, two
   // modules whose rows apply or an install_command of another form, it returns that Missing,
   // whose fix the check gives. env is the environment of the call, and top the working folder.
-  // shortcut: a push check and end --offline list no files of a commit, so there install is
-  // the one of doc, which a relock keeps; compute it there when qory gives the push check the
-  // list of files.
+  // A push check and end --offline list no files of a commit, so there install is the one of
+  // data when acceptedInstall accepts it.
   function sameManifest(data, doc, plan, context) {
     const { env } = context;
     const top = context.workingFolder || process.cwd();
@@ -399,21 +398,71 @@ module.exports = (lib) => {
     const wanted = manifestOf(data, { ...inputs, minutes: has.steps[0].minutes, homes, bases,
       names });
     if (context.mode !== 'check' || context.offline) {
-      const kept = isObject(doc.step_manifest) ? doc.step_manifest.install : undefined;
-      if (kept !== undefined) wanted.install = kept;
+      const accepted = acceptedInstall(has.install, wanted.put_back.base, context,
+        isObject(doc.step_manifest) ? doc.step_manifest.install : undefined);
+      if (accepted !== true) return accepted;
+      if (has.install !== undefined) wanted.install = has.install;
       return isDeepStrictEqual(has, wanted);
     }
     try {
-      const settings = context.extensions()['software-factory'];
+      const { settings, minutes } = relockSettings(context);
       const install = installsOf(wanted.put_back.base, { plugin: context.plugin,
-        top: fs.realpathSync(top), homes, minutes: installMinutes(has, has.steps[0].minutes),
-        settings: settings === undefined ? {} : settings, env });
+        top: fs.realpathSync(top), homes, minutes, settings, env });
       if (install.length) wanted.install = install;
     } catch (error) {
       if (error instanceof Missing) return error;
       throw error;
     }
     return isDeepStrictEqual(has, wanted);
+  }
+
+  // relockSettings returns { settings, minutes }: the object software-factory of the
+  // extensions of context, {} for none, and the full-suite limit of those settings, the
+  // minutes of each install. Limits of another form exit 3 with the fix.
+  function relockSettings(context) {
+    const got = context.extensions()['software-factory'];
+    const settings = got === undefined ? {} : got;
+    const findings = repositorySettings.check(settings, [LIMITS]);
+    if (findings.length) throw new Missing(findings[0], findings.slice(1), true);
+    return { settings, minutes: { ...DEFAULTS,
+      ...(isObject(settings[LIMITS]) ? settings[LIMITS] : {}) }.full_suite };
+  }
+
+  // acceptedInstall reports whether install, the member install of the step manifest of a
+  // relock, holds only commands that the composed harness gives without the files of a
+  // commit: at most one entry for each repository of base, each with the command of an
+  // install row of a module of the plugin of context, or, for the run's repository, the
+  // setting install_command, and minutes from 1 to the full-suite limit of the settings of
+  // context. No install is accepted only when kept, the install of the newest lock, is none
+  // too. Settings or rows that cannot be read return their Missing, whose fix the check gives.
+  function acceptedInstall(install, base, context, kept) {
+    if (install === undefined) return kept === undefined;
+    if (!Array.isArray(install)) return false;
+    let setting;
+    let rows;
+    let most;
+    try {
+      const { settings, minutes } = relockSettings(context);
+      setting = checkCommands.installSetting(settings);
+      most = minutes;
+      rows = new Set(checkCommands.moduleRows(context.plugin).flatMap((one) => one.rows
+        .filter((row) => row.kind === checkCommands.INSTALL).map((row) => row.command)));
+    } catch (error) {
+      if (error instanceof Missing) return error;
+      throw error;
+    }
+    const repositories = base.map((one) => one.repository);
+    const seen = new Set();
+    return install.every((entry) => {
+      if (!isObject(entry) || !Object.keys(entry).every((key) =>
+        ['repository', 'command', 'minutes'].includes(key))) return false;
+      const { repository, command, minutes } = entry;
+      if (!repositories.includes(repository) || seen.has(repository)) return false;
+      seen.add(repository);
+      return typeof command === 'string' && (rows.has(command) ||
+        (repository === undefined && command === setting)) &&
+        Number.isInteger(minutes) && minutes >= 1 && minutes <= most;
+    });
   }
 
   // relocks reports whether data passes as the newest lock again with only other commands in
@@ -1033,14 +1082,6 @@ module.exports = (lib) => {
     return out;
   }
 
-  // installMinutes returns the minutes of the install of manifest, a stored step manifest, as
-  // its first entry has them, at most MOST, so that more minutes differ from the lock; else
-  // fallback.
-  function installMinutes(manifest, fallback) {
-    const first = Array.isArray(manifest.install) ? manifest.install[0] : undefined;
-    return isObject(first) && Number.isInteger(first.minutes) ? Math.min(first.minutes, MOST)
-      : fallback;
-  }
 
   // realOf returns the path of rel below top as the file system names it: the real path of
   // the deepest entry of rel that exists, with the rest of rel after it, so that a link on the

@@ -4636,6 +4636,54 @@ test('lock --verify finds an edited install command or minutes, and a removed or
       fakeQory(), true), 0);
   });
 
+test('a relock takes a new install at the push only of a composed row or the setting', () => {
+  // Catches: a push that keeps the install of the newest lock only, so that no relock adds an
+  // install, and one that takes any command or minutes, which qory then runs in Verify.
+  const { work, commit } = installWork();
+  const old = atCommit(twoLock(1), commit);
+  for (const check of old.checks) check.command = `node old-runner.js ${check.path}`;
+  old.step_manifest = manifestFor(old);
+  const relock = atCommit(twoLock(1), commit);
+  relock.step_manifest = { ...manifestFor(relock), install: [PNPM_ENTRY] };
+  const check = (doc) => {
+    const root = relockRoot(old);
+    const file = path.join(root, 'acceptance-lock.json');
+    writeJson(file, doc);
+    return call({ cwd: work, artifacts: [root], install: true },
+      ['check', 'acceptance-lock', file]);
+  };
+  // push runs in its store, whose harness report has settings.
+  const push = (doc, settings) => {
+    const store = pushStore(relockRoot(old));
+    if (settings) settingsIn(store, settings);
+    const files = next('files');
+    writeJson(path.join(files, 'acceptance-lock.json'), doc);
+    return call({ cwd: store, artifacts: [], install: true },
+      ['push', 'acceptance-lock', path.join(files, 'acceptance-lock.json')]);
+  };
+  const passes = (result) => assert.equal(result.status, 0, result.out);
+  const asks = (result) => {
+    assert.equal(result.status, 1, result.out);
+    assert.equal(result.lines[0], ASK, result.out);
+  };
+  // The newest lock has no install, and the relock has the pnpm row that the check computes.
+  passes(check(relock));
+  passes(push(relock));
+  // A command of no row and no setting is not taken; the setting makes it one.
+  const npm = clone(relock);
+  npm.step_manifest.install[0].command = 'npm ci';
+  asks(push(npm));
+  passes(push(npm, { install_command: 'npm ci' }));
+  // Minutes over the full-suite limit are not taken.
+  const long = clone(relock);
+  long.step_manifest.install[0].minutes = 61;
+  asks(push(long));
+  asks(push(relock, { command_limits_minutes: { full_suite: 30 } }));
+  const thirty = clone(relock);
+  thirty.step_manifest.install[0].minutes = 30;
+  passes(push(thirty, { command_limits_minutes: { full_suite: 30 } }));
+});
+
 test('lock --verify gives a further base that git cannot list the line on its history', () => {
   // Catches: the line for a member ahead of the fix that the session can take.
   const { work, commit } = installWork(false);
