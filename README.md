@@ -444,11 +444,11 @@ run of those workflows:
   proposal and runs one step of the build ledger, `small-change`: `software-developer` makes
   the exact change of `## Track`, meets each note of a member, such as the note of Request
   changes, and fixes the open findings. A new note runs the step again in place of a
-  replay. The session commits the change, proves the commits against the kind with `prove`
-  and `freeze`, and runs lint and build with the commands of the proposal. When `screens`
-  finds a screen file among the changed paths, the session takes pictures of at most 3
-  pages that the developer lists with `film pages`, which puts back what the app changed in
-  the checkout, and pushes them as `screenshot` `pages`. Then
+  replay. When `screens` finds a screen file among the changed paths, the session first
+  takes pictures of at most 3 pages that the developer lists with `film pages`, which puts
+  back what the app changed in the checkout, and pushes them as `screenshot` `pages`. The
+  session then commits the change, and runs `prove`, lint and build with the commands of
+  the proposal, and `freeze`: `prove` and `freeze` prove the commits against the kind. Then
   `submission-writer` writes the text of the change, and `report-build --fast` writes the
   short build report, with a line for each page with pictures, which the session checks and
   pushes. A picture that cannot be taken ends nothing. A red check ends the run with a
