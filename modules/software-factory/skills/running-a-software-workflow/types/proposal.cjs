@@ -7,13 +7,13 @@ const path = require('node:path');
 
 module.exports = (lib) => {
   const {
-    address, areaOf, BadQuestions, blank, brief, characters, codeSpans, commandsTable,
+    address, appAddress, areaOf, BadQuestions, blank, brief, characters, codeSpans, commandsTable,
     DESTINATION_ID,
     factoryExtensions,
     firstFilled, folderRef, headingLevel, headings, INLINE, isObject, isRow, jsonKind,
     lines, markdownText, Missing, parseJson, paths, personRun, plural, points, quote, readFile,
-    REPORT_FILE, results, same, sections, sentences, sha256, table, topSections, TRACK_LISTS,
-    trackHead, trackLine, trackLists, trackName, trackRecordOf, words,
+    REPORT_FILE, results, same, sections, sentences, sha256, short, table, topSections,
+    TRACK_LISTS, trackHead, trackLine, trackLists, trackName, trackRecordOf, words,
   } = lib;
 
   // The words of a proposal whose last full stop ends no sentence, and those whose full stop
@@ -34,8 +34,10 @@ module.exports = (lib) => {
   const FAST_SECTIONS = ['Summary', 'Background', 'Proposed solution', 'Track', 'Commands',
     'Sources'];
 
-  // The kinds of ## Commands, which each have a row.
-  const COMMAND_KINDS = ['lint', 'build', 'full'];
+  // The kinds of ## Commands: each of REQUIRED_KINDS has a row, and serve, the command that
+  // starts the app for the pictures of the changed pages, may have one.
+  const REQUIRED_KINDS = ['lint', 'build', 'full'];
+  const COMMAND_KINDS = [...REQUIRED_KINDS, 'serve'];
 
   const WIREFRAME = /^[a-z0-9-]+\.svg$/;
 
@@ -46,6 +48,26 @@ module.exports = (lib) => {
 
   // The line that opens each part of ## Proposed solution when the proposal has targets.json.
   const DESTINATION_LINE = /^Destination: `([^`]*)`$/;
+
+  // serveAddress finds, in ## Commands with a serve command, no line "App address: <url>",
+  // one whose value is no http or https URL, or one whose host breaks the host rule of
+  // lib/plan.cjs: film pages opens the changed pages under that address.
+  function serveAddress(run, part) {
+    run.did('app address');
+    const { value, url, badHost } = appAddress(part.lines);
+    if (value === null) {
+      run.find('Add the line "App address: <url>" under the table of ## Commands of ' +
+        'proposal.md.\nThe pictures of the changed pages open the app there. Write an http ' +
+        'address in backticks: `http://localhost:3000/`.');
+    } else if (badHost) {
+      run.find('Set the App address host in ## Commands of proposal.md to letters, digits, . ' +
+        'and -.\nThe host starts and ends with a letter or digit and has no .., or is an IPv6 ' +
+        `address in brackets. The value is ${short(value, 80)}.`);
+    } else if (!url) {
+      run.find('Set the App address in ## Commands of proposal.md to an http or https URL.' +
+        `\nThe value is ${short(value, 80)}.`);
+    }
+  }
 
   // trackForm checks the form of ## Track that
   // checking-proposals (SKILL.md:114: "a full stop right after the kind") lists, and returns
@@ -263,7 +285,7 @@ module.exports = (lib) => {
 
   // sourceForm checks that each ## Sources section of a proposal has only blank lines and list
   // items, or only the line NO_SOURCE, as sourceLines reads them:
-  // writing-proposals (SKILL.md:380-383: "write only this line under the heading") states it.
+  // writing-proposals (SKILL.md:394-397: "write only this line under the heading") states it.
   function sourceForm(run, list) {
     for (const part of sourceLines(list)) {
       const wrong = part.find((line) => line.kind === 'wrong');
@@ -543,14 +565,15 @@ module.exports = (lib) => {
     }
     const commands = wanted === FAST_SECTIONS && parts.find((part) => part.title === 'Commands');
     if (commands) {
-      commandsTable(run, commands, { file: 'proposal.md', kinds: COMMAND_KINDS,
-        required: COMMAND_KINDS, noSuite: 'Choose the Standard track: the repository has no ' +
+      const found = commandsTable(run, commands, { file: 'proposal.md', kinds: COMMAND_KINDS,
+        required: REQUIRED_KINDS, noSuite: 'Choose the Standard track: the repository has no ' +
           'full test suite, and its build plan adds one.' });
+      if (found && found.given.has('serve')) serveAddress(run, commands);
     }
     const fast = trackForm(run, list);
     proposalLimits(run, list);
     points(run, 'proposal.md', list, 'Proposed solution');
-    // writing-proposals (SKILL.md:465-467: "Link it from the proposed solution by its file name"):
+    // writing-proposals (SKILL.md:478-480: "Link it from the proposed solution by its file name"):
     // an image links a wireframe of the same version by its file name.
     // artifact-text (SKILL.md:36-37: "The one exception is a file of the same artifact version")
     // allows that one exception.
@@ -559,7 +582,7 @@ module.exports = (lib) => {
     for (const [name, text] of files) {
       if (name.endsWith('.svg')) characters(run, name, null, text);
     }
-    // writing-proposals (SKILL.md:365-370: "List every public page and every file"):
+    // writing-proposals (SKILL.md:379-384: "List every public page and every file"):
     // sources.json and ## Sources list each page and file. That both list the same, and that no
     // file ref has .qory/repositories, a .. part or a machine path, only
     // checking-proposals (SKILL.md:47-51: "never contains `.qory/repositories`") states.
@@ -719,7 +742,7 @@ module.exports = (lib) => {
   // file has a character of a glob, that no changed file is or may be a folder, as folderRef
   // reads its ref, that no changed file matches a pattern of a sensitive area, and that the
   // newest review read exactly this ## Track and found nothing wrong with it, as
-  // checking-proposals (SKILL.md:211: "refuses the fast track unless") lists. fileEntries
+  // checking-proposals (SKILL.md:213: "refuses the fast track unless") lists. fileEntries
   // maps each file of sources.json, as ## Sources lists it, to its ref, the path from the root
   // of its repository, which the patterns match.
   function fastTrack(run, fast, fileEntries) {

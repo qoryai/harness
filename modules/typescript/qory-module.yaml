@@ -1,0 +1,6 @@
+apiVersion: qory.dev/v1alpha1
+name: typescript
+description: >-
+  The technology module of TypeScript: the role note typescript-code, and check commands
+  for types and lint.
+egress: []

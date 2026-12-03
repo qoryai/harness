@@ -314,15 +314,18 @@ the standard track, write no `## Commands`.
 
 On the fast track, write `## Commands` after `## Track` and before `## Sources`. The fast
 track has no build plan, so the run reads the commands of the lint, the build and the full
-suite from the approved proposal. The standard track has no such section.
+suite from the approved proposal, and the command that starts the app for the pictures of
+the changed pages. The standard track has no such section.
 
 Write one table with the columns `Kind`, `Command`, `Test files`, `Result file`,
 `Result format` and `Source`, with one row for each of the kinds `lint`, `build` and `full`.
+Add a row `serve` when a report, a file or a module line shows the command that starts the
+app.
 
-- **Test files:** `none` for `lint` and `build`. For `full`, the globs of its module line,
-  each in backticks, or `none`.
-- **Result file:** for `full`, the JUnit XML file that it writes, or `none`. For `lint` and
-  `build`, `none`.
+- **Test files:** `none` for `lint`, `build` and `serve`. For `full`, the globs of its
+  module line, each in backticks, or `none`.
+- **Result file:** for `full`, the JUnit XML file that it writes, or `none`. For `lint`,
+  `build` and `serve`, `none`.
 - **Result format:** `junit` in a row with a Result file, else `none`.
 - **Command:** a command that the code explorer's report, a file or a module line shows.
   For `lint` and `build` with no such command, write `none` in Command and in the three
@@ -351,6 +354,11 @@ For that kind, the rules above apply as with no module line.
 
 With no full test suite, write the track Standard.
 
+When the `serve` row has a command, write one line under the table that starts with
+`App address: ` and ends with the address of the app after `serve` runs, as an `http` or
+`https` address in backticks. Take the address from the code explorer's report, a file
+that it lists, or the line `App address: <url>` after the `serve` module line.
+
 For example:
 
 ```markdown
@@ -361,6 +369,9 @@ For example:
 | lint | `npm run lint` | none | none | none | found: `package.json:12` |
 | build | none | none | none | none | `package.json` has no build script. |
 | full | `npm test` | none | none | none | found: `package.json:14` |
+| serve | `npm run dev` | none | none | none | found: `package.json:6` |
+
+App address: `http://localhost:3000/`
 ```
 
 ## The sources

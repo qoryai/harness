@@ -1,7 +1,7 @@
 // The lists of a run that qory writes as members of qory in the inputs.json of the harness
 // home: qory.credential_variables and qory.key_shapes. The home is the one that bindHome
 // binds to the env object of a verb: workflow-checks.cjs binds the home that pluginHome of core
-// finds above the plugin folder of the verb, or none, before the verb runs. qory names the
+// finds from the plugin folder of the verb, or none, before the verb runs. qory names the
 // same folder in $QORY_HARNESS_HOME, but the read never takes that variable, which an agent
 // can set for a command. A read with an env object that no call bound is a fault of the
 // harness and throws an Error. The read follows the rules of qoryInputs of
@@ -21,7 +21,7 @@
 // of secrets.cjs matches. The folders of the modules are the module of the skill, those of
 // the source tree that the caller passes, and in a composed run each folder in <home>/modules,
 // where qory links or copies each module of the harness, with home the harness home that
-// pluginHome of core finds above the plugin folder or the skill. $QORY_HARNESS_HOME, which an
+// pluginHome of core finds from the plugin folder or the skill. $QORY_HARNESS_HOME, which an
 // agent can set for a command, gives no module.
 //
 // denied-variables.json is a copy, byte for byte, of Forager's
@@ -162,12 +162,13 @@ const MODULE_FILE = 'credential-variables.json';
 const FLOOR_FILE = path.join(__dirname, '..', 'denied-variables.json');
 // The folder of the module that ships this skill, software-factory, whose MODULE_FILE
 // credentialNames always reads. It is the module when require resolved a linked skill to it;
-// where qory copies the skill into the plugin folder of a home, it is that plugin folder, which
-// has no file of the module, and the copy of the module in <home>/modules has the rows, with
-// home the one that pluginHome finds from this plugin folder, never from a variable that the
-// agent can set.
+// where qory copies the skill into a plugin folder, in a home or, as for the Codex home of a
+// walled run, outside it, it is that plugin folder, which has no file of the module, and the
+// copy of the module in <home>/modules has the rows, with home the one that pluginHome finds
+// from this plugin folder: above it, or in the file qory-harness-home beside its skills/,
+// never from a variable that the agent can set.
 const SKILL_MODULE = path.join(__dirname, '..', '..', '..');
-// The stop of a copied skill above which pluginHome finds no harness home.
+// The stop of a copied skill for which pluginHome finds no harness home.
 const NO_HOME = 'Run preflight in a session that qory launched: this checks.cjs is in no ' +
   'harness home.';
 const MODULE = 'software-factory';
@@ -245,7 +246,7 @@ function realOf(folder) {
 // list of names and prefixes, or NO_HOME. pluginHome is pluginHome of lib/plugin.cjs of core,
 // which finds the harness home of a plugin folder and reads no variable, and plugin the plugin
 // folder of the verb. The module of the skill is SKILL_MODULE when it has MANIFEST; else the
-// skill is a copy in a home, and it is <home>/modules/software-factory of the home of
+// skill is a copy in a plugin folder, and it is <home>/modules/software-factory of the home of
 // SKILL_MODULE, which must be found. Its file must be there; a folder without the file adds
 // nothing. The modules are those of the union of the home of SKILL_MODULE and the home of
 // plugin. $QORY_HARNESS_HOME gives no module.

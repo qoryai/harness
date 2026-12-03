@@ -8,6 +8,8 @@
 // write, and the track of the run from the member track of the inputs file. It proves the
 // commits of the run against that kind first (lib/proof.cjs), and with a finding, or with a
 // run that is not on the fast track, it writes no file and removes an earlier output file.
+// When film pages took pictures in .film/pages/ of the artifact folder, the first section of
+// the report of the fast track has a line for each pictured page (lib/report-build.cjs).
 // report-build --fast --escalate writes the report of a session of the fast track that goes to
 // a member, with ## Escalation at its end, and points.json with the one point of the
 // escalation, both in the artifact folder. It finds the cause itself (lib/report-build.cjs,
@@ -280,7 +282,7 @@ module.exports = (lib) => {
     if (dropOutput(io, inputs) === 'failed') return 3;
     const point = { text: found.text, action: 'run_again', fix: found.fix };
     writeAll([{ target: path.join(root, lib.BUILD_REPORT_FILE),
-      body: lib.renderFast(data, proof.kind, found) },
+      body: lib.renderFast(data, proof.kind, found, lib.picturedPages(root)) },
     { target: path.join(root, POINTS), body: `${JSON.stringify([point], null, 2)}\n` }]);
     // The last line is cut at its length, so it names the case and not the text of the point.
     io.print([], `Wrote ${lib.BUILD_REPORT_FILE} and ${POINTS} for the case ${found.cause}.`);
@@ -320,7 +322,8 @@ module.exports = (lib) => {
     }
     const target = makeFolder(outbox);
     const report = { target: written,
-      body: fast ? lib.renderFast(data, kind) : lib.renderReport(data) };
+      body: fast ? lib.renderFast(data, kind, null, lib.picturedPages(root))
+        : lib.renderReport(data) };
     writeAll([{ target, body }, report]);
     io.print([], `Wrote ${lib.BUILD_REPORT_FILE} and ${SHOWN}.`);
     return 0;

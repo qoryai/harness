@@ -1881,6 +1881,12 @@ test('credential names: the file of software-factory must be there, and is read 
     }
     assert.deepEqual(homeless.lists.credentialNames(env), stop);
   }
+  // The file qory-harness-home beside skills/ of the plugin folder, as qory writes it for the
+  // copied skills of a walled Codex run, gives the home whose copy of the module has the rows.
+  fs.writeFileSync(path.join(homeless.plugin, 'qory-harness-home'), `${copiedHome}\n`);
+  const pointed = homeless.lists.credentialNames(bound({}, null, homeless.lists), [],
+    pluginHome, homeless.plugin);
+  assert.equal(secrets.runKey('GEMINI_X', pointed.names), true);
 });
 
 // composedHome composes a harness with qory, the binary that QORY names, as scripts/check.sh

@@ -8,6 +8,40 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- In a walled Codex run, `checks.cjs` finds the harness home in the file
+  `qory-harness-home`, which qory writes beside `skills/` in the Codex home with the path of
+  the home. Before, the copied skills had no home above them, so `surfaces`, `panel`,
+  `notes`, `preflight`, `end` and each other verb that needs the home stopped, and no
+  workflow could finish there.
+  - The checks read the file when they start from a plugin folder that is no link and has
+    the entry `qory-harness-home`. The entry must be a regular file, not a link, with one
+    line, an absolute path that ends in one line break, of a harness home that is no link.
+  - Any other entry gives no home, and so does another home above the plugin folder. The
+    walk does not try the plugin folder, so a `modules/core/qory-module.yaml` that a
+    session writes at the root of the Codex home no longer makes that folder the home.
+  - The checks read no such file in `.agents`, `.claude` or `.gemini` of a checkout, whose
+    skills link into the home, nor in a linked module. A module that ships
+    `files/<runtime>/qory-harness-home` for Claude Code, Gemini CLI or OpenCode stops the
+    checks that start from `<home>/<runtime>`, where the file is a link beside `skills/`.
+- Nine technology modules, one per tool: `typescript`, `react`, `nextjs`, `pnpm`, `vitest`,
+  `playwright`, `drizzle`, `postgresql` and `redis`. `qory.yaml` exports them, and the
+  `software` stack lists none of them: a repository lists the modules of its tools in its
+  `qory.yaml`. Each module ships role notes for its tool. `nextjs` also ships the reviewer
+  `nextjs-reviewer`, a member of `agents/reviewers`, with the skill `checking-nextjs`, and
+  `surface-rules.json`, which maps route handlers to `program-interface` and pages to
+  `browser-screens`. `typescript`, `nextjs` and `vitest` ship `check-commands.json` with
+  pnpm, npm and Yarn commands for `types`, `lint`, `build`, `serve`, `targeted` and `full`.
+  The pnpm rows run `pnpm --config.verify-deps-before-run=false exec <tool>`, so that
+  `pnpm exec` installs no package first. `pnpm` ships the change command `add`, which runs
+  `pnpm add` with 1 to 5 package names of the registry, and `update`, which runs
+  `pnpm update` with 0 to 5 of them. Its `env` keeps the pnpm store in `/tmp/pnpm-store`
+  for the set-up and the session, for pnpm 10 and 11. `drizzle` ships the change command
+  `generate`, which runs `drizzle-kit generate` and may write only `drizzle/**`. The notes
+  `pnpm-packages` and `drizzle-migrations` tell the developer and the debugger to run them
+  with `checks.cjs command`. See "Technology modules" in
+  `docs/modules.md` and "Add a technology module" in `docs/extend.md`.
+- `scripts/check.sh` checks each `check-commands.json` of a module against its schema, and
+  runs `scripts/technology-modules.test.js`.
 - The workflow `review-verification` of `software-factory`, the review session of Verify.
   Before, the session of `verify-a-ticket`, at `write-no-push`, started `tamper-reviewer`
   and `verification-reviewer`, ran the round and recorded `passed` or `changes-requested`.
@@ -95,7 +129,6 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `harness.extensions.software-factory.change_commands.<name>` in `qory.yaml` picks the
   module whose row runs; without a pick, the verb stops. See "Change commands" in
   `docs/modules.md`.
-
 - With `checks.cjs built --inputs <inputs>`, a verb of `running-a-software-workflow`, the
   review session of Build checks whether the last session of `implement-changes` in the run
   built nothing. `built` reads the rows of `.reports/build-ledger.json` whose `run` is this
@@ -304,9 +337,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   writer's line `Blocked: needs a demo criterion for a screen change: <path>` ends the same
   way, with no path to restore. `screens --files` counts no screen file that the change
   leaves as it is at `qory.branch_base.commit`, so the step that undoes a screen change ends
-  the round. A step lists no file under `.qory`, which no commit has. A stop on the build
-  plan, and a criterion that a writer cannot meet, also ask the question about a screen
-  file that an earlier step kept inside the Files.
+  the round. A step lists no file under `.qory`, which no commit has. A criterion that a
+  writer cannot meet also asks the question about a screen file that an earlier step kept
+  inside the Files.
 - `software-developer` and `software-debugger` report a criterion that the step cannot meet
   as approved with `Blocked: needs a change to criterion <ac-N>: <the change>`. The session
   of `implement-changes` ends that step `failed`, skips "The submission", and ends as "A
@@ -351,11 +384,40 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   with the notes that stay open replays; after a failed pass, none does. The ids come from
   qory, so a member who changes the name they show changes no key. When `work-item show`
   fails, `step begin` starts no row and exits 3.
-- A change on the fast track that shows on a screen does not stop the run. The developer
-  lists the pages that show the change in the line "Pages:" of its report, and the session
-  runs `film pages` for them. A picture that cannot be taken ends nothing. `film pages`
-  exits 3 on the fast track, because a proposal has no `serve` row and no App address, so
-  the run takes no picture yet.
+- A change on the fast track that shows on a screen does not stop the run, and its build
+  report has pictures of the changed pages as proof. The session runs `screens` on the
+  paths that the step changed. With a screen file, the developer lists the pages that show
+  the change in the line "Pages:" of its report, and the session runs `film pages` for them
+  and pushes the pictures with `screenshot --name pages`. `report-build --fast` then adds
+  one line per page to `## Checks that the change is <kind>`, such as "Check the pictures
+  of the changed page /orders at 360, 768 and 1280 pixels wide, in screenshot pages under
+  Outputs of Build." The pictures are an optional output `screenshot` of Build, so the stage
+  tab of Build lists them under Outputs. A change with no screen
+  file takes no picture. A picture that cannot be taken ends nothing: the report has no
+  line for it, and the output of the session says why. The developer lists at most 3
+  pages, and the session takes pictures of the first 3, because a `screenshot` version has
+  at most 10 files in Qory Apiary. The session first removes `.film/pages/`, so that the
+  report lists only the pictures of that session, and a line that the check of the report
+  refuses, such as one with a path of the machine or a link, is left out.
+- On the fast track, `film pages` puts back each path of the top checkout that the app
+  changed while it ran, its content and permission bits, and prints "Restored <n> paths
+  that the app changed: <paths>." after the fix of a failure, so that a file that the app
+  writes, such as a log, goes into no commit of the run. A path that cannot be restored
+  keeps the content of the app and is listed as "Could not restore: <paths>.". A further
+  repository in the checkout is not put back.
+- The fast-track proposal may have a `serve` row in `## Commands`, with the line
+  `App address: <url>` under the table. `check proposal` finds a `serve` command with no
+  App address, with an address that is no http or https URL, or with a host other than
+  letters, digits, `.` and `-`. On the fast track, `film pages` reads the `serve` row and
+  the App address from the approved proposal, and writes `.film/pages/pages.json`, the
+  list of its paths, for `report-build --fast`. In a review session of the fast track,
+  `film pages` stops with the one line "Run film pages in the session that builds the
+  change, not in a review session.".
+- The type `screenshot` accepts a version of pictures of pages, `pages-<N>-<width>.png`, at
+  each width that `film pages` takes, for each page from 1 to the highest, and at most 3
+  pages. A version with
+  pictures of pages and of a scenario is a finding, and the pictures of a scenario are
+  checked as before.
 - The workflow `review-a-small-change` of `software-factory`, the review session of the
   fast track. The stack lists it with `tier: thinking`, `access: read` and `review_group:
   small-change-reviewers`, the group role whose one member is `code-reviewer`. Its skill
@@ -674,11 +736,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   nothing when no criterion changed since the newest acceptance lock. Build needs a
   `proposal`, a `spec` and `acceptance-criteria`, and reads `demo-scenarios` when they
   exist. Its outputs are `pull-request` and `build-report`, both required, and `questions`,
-  `build-plan`, `acceptance-lock`, `build-ledger` and `demo-script`, which are optional. Its
-  gate has the kind `none`, so Qory Apiary records the stage's approval with no member after
-  a clean review, or with the member who accepts an escalation, and the draft pull request
-  opens after that approval. `artifact_types` lists `questions` by its name. The
-  descriptions of the template, of Build and of Release say so.
+  `build-plan`, `acceptance-lock`, `build-ledger`, `demo-script` and `screenshot`, which are
+  optional. Its gate has the kind `none`, so Qory Apiary records the stage's approval with
+  no member after a clean review, or with the member who accepts an escalation, and the
+  draft pull request opens after that approval. `artifact_types` lists `questions` by its
+  name. The descriptions of the template, of Build and of Release say so.
 - Reviewers, the builder and Verify work on one list of findings of the work item, which
   Qory Apiary keeps. Each finding has an id `f<n>`. Run **Update from harness** in each
   workspace: Qory Apiary checks a pushed build ledger against the schema that it stored, and
@@ -2278,10 +2340,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   holds `modules`, no link, with `modules/core/qory-module.yaml`, and has no `qory.yaml` or
   `harness.yaml` is the home, and a real folder with `.git` ends the walk, so the harness
   repository or a fork as your checkout is never the home. In a walled Codex run, the copied
-  skills have no home above them, so each check that needs the home stops there.
-  `checks.cjs` reads none from `QORY_HARNESS_HOME`. A session can still change a skill link
-  of the checkout or the root of the Codex home, and the walk then reads the folder it
-  chose.
+  skills have no home above them, and the checks read the home in `qory-harness-home`
+  beside `skills/`. `checks.cjs` reads none from `QORY_HARNESS_HOME`. A session can still
+  change a skill link of the checkout, or the root of a plugin folder of copied skills with
+  no `qory-harness-home`, such as `<home>/codex` outside a wall, and the walk then reads the
+  folder it chose.
 - The skill `simple-communication` has a rule for UI text, CLI output and error messages:
   write for the person who reads them, never for agents or for the team that built the
   product, with only words that person knows. Internal parts and edge-case rules go to
@@ -2291,6 +2354,40 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `implement-changes` changes the build plan when a step needs it. Before, a writer's line
+  `Blocked: needs a change to the build plan: <the change>` ended the session with a
+  question to a member. Now the session runs `step begin plan implement-changes`, starts
+  `build-planner` with that line and the writer's report, checks the plan with `check
+  build-plan --inputs` and `screens --plan`, starts `plan-reviewer` at most 3 times, pushes
+  `build-plan` and ends with "The run added to the build plan what <the step> needs, so the
+  next round can build it." `review-changes` runs next, and the next round builds the step
+  from the changed plan; this session keeps the scope of the plan of its start. When the
+  changed plan adds a screen file that no demo criterion covers, the session pushes no plan
+  and asks a member the question about a screen change, as for a screen file outside the
+  Files. With no push for another reason, or after 3 changes to the plan in a run, it ends
+  with "The run could not change the build plan for <the step>, so <the step> is not
+  built." A fix of a `non-blocking` finding
+  changes no plan: the finding stays open, the session goes on with the next step, and the
+  end line adds "<f> non-blocking findings stay open, because their fix needs a change to
+  the build plan."
+- The push check of `build-plan` lets a session of `implement-changes` push a plan, and
+  compares it with the version before it: the plan may add a path to the Files of a row
+  that the build ledger does not list as built, and add rows after the last. A changed
+  `## Commands` or `App address:` line, a changed row that the ledger lists as built, and a
+  missing, moved or changed row, or a path taken out of its Files, are stopped. So is a
+  first plan of `implement-changes`. `check build-plan --inputs` makes the same compare. The
+  push check reads `build-ledger` for the built rows.
+- A row of a step `fix:f<N>` in the build ledger has `severity`, `blocking` or
+  `non-blocking`, from the `open-findings.json` beside the input file. `built` and the
+  ledger check of `review-changes` leave out a failed non-blocking fix whose report needs a
+  change to the build plan.
+- The sections "More than 7 deliverables" and "More than a member allowed" move from
+  `workflow-plan-the-build` to `running-a-software-workflow`, which `implement-changes`
+  loads too. The text stays the same, except that each start of `questions-writer` is
+  written with no `${qory:...}`: with one, a compose writes the skill as a folder of links,
+  and the run refuses the checks of such a folder. `planning-builds` has the section "A
+  change to the build plan", and `checking-build-plans` reads a plan change against the
+  writer's report.
 - `write-acceptance-checks` runs no check while the checkout can have Build's commits. In a
   later round, the checkout of the workflow can start on Build's commits, so a check that
   ran there ran code of the change before the lock existed. The rule reads only
@@ -2402,9 +2499,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   it, as "The harness home of the checks" in `docs/modules.md` describes, and none from
   `QORY_HARNESS_HOME`. Before, a call that set the variable could choose the role notes of
   an agent or the members of a panel; a session can still choose them through a skill link
-  of the checkout or the root of the Codex home, as the entry of surface rules lists. With
-  no home, `panel` stops with "Run panel in a session that qory launched: this checks.cjs is
-  in no harness home.", and `notes` with the same line for notes.
+  of the checkout, as the entry of surface rules lists. With no home, `panel` stops with
+  "Run panel in a session that qory launched: this checks.cjs is in no harness home.", and
+  `notes` with the same line for notes.
 - `run locked` runs each locked check with the `targeted` command of the build plan, a
   space, and the path of the check, as `run targeted` composes it. A check whose `command`
   in the lock is other text, such as the same command with more shell text after it, is
@@ -2485,6 +2582,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   nothing: no --inputs, so the run is on the standard track."), and `check pull-request`
   with no `--inputs` runs no proof, where it had the finding "Give --inputs the inputs.json
   that qory wrote for the run".
+- `.github/workflows/check.yml` builds qory at `4f46875f`, in place of `4ffb0529`. It
+  lets a variable of a module's `env` name an absolute path, such as `/tmp/pnpm-store` of
+  the `pnpm` module, which `4ffb0529` refuses.
 - `.github/workflows/check.yml` builds qory at `4ffb0529`, in place of `688b3fdd`. It
   writes inputs.json with `qory.run_id` in the harness home of every run, a run that a
   person starts too, runs the steps of a workflow before its session, and its questions

@@ -8,8 +8,9 @@
 //   verb, and the main session runs it in no session;
 // - no call runs the command of a row directly, in any session: the guard compares the
 //   command word of each simple command of a shell call, as it reads them, with the program
-//   of each row, and the words after its options with the other words of the row or of one
-//   of its spellings. This steers the agent to the verb; the wall and its proxy are the limit.
+//   of each row, and the words after its options, and the values that may follow them, with
+//   the other words of the row or of one of its spellings. This steers the agent to the
+//   verb; the wall and its proxy are the limit.
 // No code here names a tool: a new tool is a row of a module.
 'use strict';
 
@@ -238,16 +239,24 @@ module.exports = (lib) => {
 
   // runsRow returns true when words, the words of one simple command as the guard reads them,
   // after the env, variables and shells that it strips, run row: the command word has the
-  // base name of the program of the row, and after the options that follow it, which start
-  // with -, come the other words of the row, or the words of one of its spellings, in a row.
-  // A word of a row as an argument of another program, or in a quoted argument, is no run.
+  // base name of the program of the row, and the other words of the row, or the words of one
+  // of its spellings, come in a row from one of its first words: an option, which starts
+  // with -, a word right after an option, which may be its value, as in --dir web, or the
+  // first other word, where the reading stops. A word of a row later, as in <program> exec
+  // <tool> add, or as an argument of another program, is no run.
   function runsRow(words, row) {
     const [program, ...rest] = wordsOf(row.command);
     if (!words.length || path.basename(words[0]) !== path.basename(program)) return false;
-    let at = 1;
-    while (at < words.length && words[at].startsWith('-')) at += 1;
-    return [rest, ...(row.spellings || []).map(wordsOf)].some((list) =>
-      list.every((word, index) => words[at + index] === word));
+    const after = words.slice(1);
+    const option = (at) => at >= 0 && after[at].startsWith('-');
+    let last = 0;
+    while (last < after.length && (option(last) || option(last - 1))) last += 1;
+    return [rest, ...(row.spellings || []).map(wordsOf)].some((list) => {
+      for (let at = 0; at <= last && at + list.length <= after.length; at += 1) {
+        if (list.every((word, index) => after[at + index] === word)) return true;
+      }
+      return false;
+    });
   }
 
   // checksOnly returns true when each command of calls, the words of the commands of a shell

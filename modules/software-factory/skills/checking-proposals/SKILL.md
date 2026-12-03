@@ -128,6 +128,8 @@ On the fast track, check `## Commands` too: each command and each Source comes f
 explorer's report or from a file that you read. Read the file and line of each `found:`
 Source: a command that the line does not state, or one that no source shows, is a finding. A
 kind with `none` has its reason in Source. A `full` row of `none` or empty is a finding.
+The line `App address:` under the table of a `serve` row comes from the same sources, or
+from the line after the `serve` module line.
 
 Check the fast track against the kinds and the sensitive areas, written exactly as these
 lists write them.

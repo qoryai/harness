@@ -196,20 +196,10 @@ module.exports = (lib) => {
   // inputs.json in the harness home has qory.run_id, it comes from --inputs only, as startOnly
   // of lib/start.cjs reads it: the verbs that type a secret or start the app never read a build
   // plan that a member of the run wrote. A serve row with a host that the browser cannot take,
-  // or with no address, throws Missing with the cause. serve runs a command of the checkout,
-  // so verb, the verb of the call as its lines name it, such as demo run, exits 3 first in a
-  // review session, whose
-  // inputs.json in the harness home or file of --inputs has the object qory.review_session,
-  // and then off the base under the rule of lib/branch-commits.cjs. workflow
-  // is the workflow that runs verb.
+  // or with no address, throws Missing with the cause. The stops of serveStart come first.
   function serveOf(io, given, verb, workflow = 'Build') {
     const starts = startOf(lib);
-    const member = starts.reviewOf(io, verb);
-    if (member) throw starts.inReview(verb, member, false, workflow);
-    const start = starts.readStart(io.cwd, given.inputs, io.env);
-    if (start.review) throw starts.inReview(verb, start.review, true, workflow);
-    branches.stopOff(io, verb);
-    starts.startOnly(io, given.inputs, verb);
+    const start = serveStart(io, given, verb, workflow);
     const pinned = starts.planIo(io, given.artifacts, start);
     const plan = withCause('the build plan is missing', () => lib.readPlan(pinned));
     const row = lib.oneRow(plan.commands, 'serve');
@@ -228,6 +218,28 @@ module.exports = (lib) => {
         'https address of the app.', 'Cause: the build plan has no App address.']);
     }
     return { command: row.command, url: plan.address, cwd: git.top(Missing, io.cwd, io.env) };
+  }
+
+  // serveStart returns the start of given.inputs, as readStart of lib/start.cjs reads it, for
+  // a verb that starts the serve command. serve runs a command of the checkout, so verb, the
+  // verb of the call as its lines name it, such as demo run, exits 3 first in a review session,
+  // whose inputs.json in the harness home or file of --inputs has the object
+  // qory.review_session, and then off the base under the rule of lib/branch-commits.cjs.
+  // workflow is the workflow that runs verb. fast, when set, is the whole message of that stop,
+  // with no cause line, when the member track of the same file is the fast track
+  // (TRACK_LISTS.track).
+  function serveStart(io, given, verb, workflow = 'Build', fast = null) {
+    const starts = startOf(lib);
+    const line = (track) => (track === lib.TRACK_LISTS.track ? fast : null);
+    const member = starts.reviewOf(io, verb);
+    if (member) {
+      throw starts.inReview(verb, member, false, workflow, line(starts.homeTrack(io, verb)));
+    }
+    const start = starts.readStart(io.cwd, given.inputs, io.env);
+    if (start.review) throw starts.inReview(verb, start.review, true, workflow, line(start.track));
+    branches.stopOff(io, verb);
+    starts.startOnly(io, given.inputs, verb);
+    return start;
   }
 
   // demoScripts returns the demo script of each scenario of the artifact folder root, in the
@@ -412,7 +424,7 @@ module.exports = (lib) => {
 
   // credentials returns the names of the variables of the run's credentials, as
   // credentialNames of lib/run-lists.cjs returns them for io, with the harness home that
-  // pluginHome finds above the plugin folder, or throws the Missing of a list that is no list
+  // pluginHome finds from the plugin folder, or throws the Missing of a list that is no list
   // of names and prefixes.
   const credentials = (io) => listOf(credentialNames(io.env,
     io.plugin ? moduleFolders(io) : [], lib.pluginHome, io.plugin || null));
@@ -575,6 +587,6 @@ module.exports = (lib) => {
     return { browser, app: result.app, run: run || null, log };
   }
 
-  return { preflight, runScript, typedKey, scriptLimitMs, serveOf, demoScripts, pointOf, joined,
-    signInMs, withCause, moduleFolders, MAX_MS, RUN_BUDGET_MS, STOP_MS };
+  return { preflight, runScript, typedKey, scriptLimitMs, serveOf, serveStart, demoScripts,
+    pointOf, joined, signInMs, withCause, moduleFolders, MAX_MS, RUN_BUDGET_MS, STOP_MS };
 };

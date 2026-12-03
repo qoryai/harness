@@ -98,6 +98,32 @@ exits with status 3. Give the entry another name.
 [Extending a stack](https://github.com/qoryai/qory/blob/main/contracts/harness/v1/README.md#extending-a-stack)
 in qory's compose format specification defines these rules.
 
+## Add a technology module
+
+This repository exports nine technology modules, one per tool: `typescript`, `react`,
+`nextjs`, `pnpm`, `vitest`, `playwright`, `drizzle`, `postgresql` and `redis`. The
+`software` stack lists none of them. A repository that extends the `software` stack lists
+the modules of its tools under `modules`:
+
+```yaml
+apiVersion: qory.dev/v1alpha1
+harness:
+  extends: {git: https://github.com/qoryai/harness, ref: <commit>, stack: software}
+  modules:
+    - source: {git: https://github.com/qoryai/harness, ref: <commit>, module: nextjs}
+    - source: {git: https://github.com/qoryai/harness, ref: <commit>, module: react}
+    - source: {git: https://github.com/qoryai/harness, ref: <commit>, module: typescript}
+```
+
+Use the same `<commit>` in each line. List the most specific module first, such as `nextjs`
+before `react` and `typescript`: an agent gets at most 3 role notes at a start, in the
+order of the modules in `qory.yaml`. A module adds role notes that the agents get for the
+files of their work, and `nextjs` adds the reviewer `nextjs-reviewer`. `typescript`,
+`nextjs` and `vitest` offer check commands for a checkout that tracks `pnpm-lock.yaml`,
+`package-lock.json` or `yarn.lock`. A command of your repository wins over a module's
+command for its kind. "Technology modules" in [modules.md](modules.md) lists what each
+module ships.
+
 ## Add a test tool
 
 A module offers the commands of a test tool in `check-commands.json`, as "Default check

@@ -124,6 +124,8 @@ process:
           required: false
         - type: demo-script
           required: false
+        - type: screenshot
+          required: false
         - type: feedback
           required: false
       gate: {kind: none}
@@ -479,6 +481,12 @@ artifact_types:
               },
               "script_sha256": {
                 "$ref": "#/$defs/sha256"
+              },
+              "severity": {
+                "enum": [
+                  "blocking",
+                  "non-blocking"
+                ]
               },
               "notes": {
                 "type": "array",
