@@ -881,7 +881,10 @@ never the role `demo-author`, and loads no `scripting-demos`, so a stack without
    has the class `setup`, so a rerun films only the scenarios that lack a verdict and those
    that a setup fault stopped. For each artifact of a removed scenario, it runs
    `qory artifact push <type> --name <id> --withdraw` for `demo-evidence`, `demo-video` and
-   `screenshot`.
+   `screenshot`. When `film todo` exits 3 with the first line "End the run, and film
+   nothing: no version of the demo scenarios is accepted yet.", the session films and
+   withdraws nothing and ends with the verdict `passed`, as with nothing to film. Any other
+   exit 3 of `film todo` ends the run as a failure.
 2. It runs `preflight`, then, for each scenario: `film <id>`, `film recode <id>` when the
    first call exits 4, `film frames <id>` for a film, and starts `demo-reviewer` on the
    frames. A run that fails in a step after it recorded something exits 5 and keeps the film

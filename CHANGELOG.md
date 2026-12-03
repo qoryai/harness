@@ -2473,7 +2473,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   store lacks the version, or a lock, the questions or the criteria version that the
   question rule reads for the link, the read exits 3 with the pull. In a run, the three
   verbs pull what they read. The push check of `demo-script` still reads the newest version
-  when its store lacks the approved one. See "Small workflows" in `docs/modules.md`.
+  when its store lacks the approved one. When no version is accepted yet, `film todo`
+  prints "End the run, and film nothing: ...", and `capture-demos` films nothing and ends
+  passed, as with nothing to film. See "Small workflows" in `docs/modules.md`.
 - `demo write` records in a demo script, as the optional `source.sha256`, the SHA-256 of the
   scenarios file that it read. The push check of `demo-script` passes a script whose
   `source.sha256` is the `sha256` that `index.json` lists for the approved version of the

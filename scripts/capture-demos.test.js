@@ -1718,6 +1718,17 @@ test('the skill: a setup fault ends changes-requested with points, and no other 
   assert.doesNotMatch(section('Failures'), /changes-requested/);
 });
 
+test('the skill: film todo with no accepted version ends the run with nothing filmed, as no ' +
+  'failure', () => {
+  // Catches: every exit 3 of film todo sent to Failures, though its first line ends the run.
+  assert.ok(section('The order of the run').includes('With 3 and a first line that starts ' +
+    'with "End the run, and film nothing: ", no version of the demo scenarios is accepted ' +
+    'yet: film nothing, withdraw nothing, and go to "The end". With any other exit of 1, 2 ' +
+    'or 3, end as "Failures" lists for the checks script.'));
+  assert.ok(section('The end').includes('"No demo scenario was filmed, because no version of ' +
+    'the demo scenarios is accepted yet."'));
+});
+
 // TITLE is the one rule of the skill for <title>: the title of the newest demo script.
 const TITLE = '`<title>` is the `title` of the newest demo script of `<id>`, ' +
   '`<folder>/demo-script/<id>/v<V>/<id>.json`, with `<V>` as step 2 of "The review" lists.';

@@ -51,8 +51,10 @@ types. Start no agent that is not `demo-reviewer`.
    approved demo scenarios have it, it has a demo script that counts, and it has no demo
    evidence for the commit of the checkout and for that version of the script, or its
    evidence for this commit has the class `setup`. A scenario with evidence of the class
-   `product` or `script` for this commit stays as it is. With 1, 2 or 3, end as "Failures"
-   lists for the checks script.
+   `product` or `script` for this commit stays as it is. With 3 and a first line that
+   starts with "End the run, and film nothing: ", no version of the demo scenarios is
+   accepted yet: film nothing, withdraw nothing, and go to "The end". With any other exit
+   of 1, 2 or 3, end as "Failures" lists for the checks script.
 3. For each `<type> <id>` of "To withdraw", run
    `<qory> artifact push <type> --name <id> --withdraw`. When the push exits with 4, qory
    kept it: go on with the next. When it exits with any other status, end as
@@ -245,7 +247,9 @@ ends with no verdict.
 
 End with one line, in this form: "Filmed <k> demo scenarios: <m> passed, <n> failed.
 Failed: <ids>." With nothing to film, "No demo scenario needs a film, because each has
-evidence for this commit." Leave out "Failed:" when none failed. With one scenario, write
+evidence for this commit." When `film todo` printed "End the run, and film nothing: ", "No
+demo scenario was filmed, because no version of the demo scenarios is accepted yet." Leave
+out "Failed:" when none failed. With one scenario, write
 "1 demo scenario". When the run withdrew evidence, add "Withdrew the evidence of <ids>."
 
 ## Failures
