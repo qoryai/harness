@@ -20,9 +20,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     walk does not try the plugin folder, so a `modules/core/qory-module.yaml` that a
     session writes at the root of the Codex home no longer makes that folder the home.
   - The checks read no such file in `.agents`, `.claude` or `.gemini` of a checkout, whose
-    skills link into the home, nor in a linked module. A module that ships
-    `files/<runtime>/qory-harness-home` for Claude Code, Gemini CLI or OpenCode stops the
-    checks that start from `<home>/<runtime>`, where the file is a link beside `skills/`.
+    skills link into the home, nor in a linked module. qory stops the compose of a module
+    that ships `files/<runtime>/qory-harness-home`. Where qory before commit `268fd471`
+    links the file beside `skills/` in `<home>/<runtime>`, for Claude Code, Gemini CLI or
+    OpenCode, the checks that start from `<home>/<runtime>` stop.
 - Nine technology modules, one per tool: `typescript`, `react`, `nextjs`, `pnpm`, `vitest`,
   `playwright`, `drizzle`, `postgresql` and `redis`. `qory.yaml` exports them, and the
   `software` stack lists none of them: a repository lists the modules of its tools in its
@@ -2589,6 +2590,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   nothing: no --inputs, so the run is on the standard track."), and `check pull-request`
   with no `--inputs` runs no proof, where it had the finding "Give --inputs the inputs.json
   that qory wrote for the run".
+- `.github/workflows/check.yml` builds qory at `268fd471`, in place of `4f46875f`. Its
+  compose stops with exit status 2 on a module that ships `qory-harness-home` under
+  `files/<runtime>/`, for every runtime, so no such file gets into the harness home.
 - `.github/workflows/check.yml` builds qory at `4f46875f`, in place of `4ffb0529`. It
   lets a variable of a module's `env` name an absolute path, such as `/tmp/pnpm-store` of
   the `pnpm` module, which `4ffb0529` refuses.
