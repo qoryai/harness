@@ -501,8 +501,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   A failed pull of the lock names the verb that was run, in Build too, as "Run `qory
   artifact pull acceptance-lock`, then run locked again.". In such a session the
   index.json of Verify may list no build plan, and `lock --verify` then checks the manifest
-  as written: one Result file for every step, and each kept file in a put-back folder and
-  no locked file.
+  as written: each kept file in a put-back folder and no locked file. Each step keeps the
+  Result file of its targeted row.
   A `result.json` whose `pass` is not its folder is red with "Report to a member: the
   result of the locked check of ac-1 is of another run of the step.", and a Result file
   that the commit under review has with `Remove "out/junit.xml" from the commit: the locked
@@ -599,11 +599,39 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   file, and `none` in a row with none. A row with the command `none` has `none` in the
   three cells. A plan and a proposal whose table has the earlier four columns get the
   finding "Put a table with these 6 columns in ## Commands of build-plan.md.": add the two
-  columns. The lock, `lock --verify`, `run locked` and `changes` read one `targeted` row
-  and add the path at the end of its command. So the check of a build plan finds two
-  `targeted` rows with a command, and `{path}` or `{folder}` in the `targeted` command,
-  with the fix "Write one targeted row with no {path} or {folder} in ## Commands of
-  build-plan.md.", and those verbs exit 3 with that fix for a plan that no check read.
+  columns. A plan may have a `targeted` row per test tool, each with `{path}`, `{folder}`
+  or neither.
+- `checks.cjs lock` fills the `command` and the new required `format` of each check from
+  the `targeted` row whose Test files match its path, kept checks too: the command filled
+  with the path relative to the check's repository, and the Result format of the row. Each
+  step of the step manifest gets the Result file of that row, relative to the folder of
+  its repository, where qory runs the step. A path that no row matches, that two rows
+  match, or with a character other than letters, digits and `. _ / @ + -` or a first `-`,
+  stops the lock with exit 3: "Add a targeted row whose Test files match the check of ac-3
+  to the build plan, then lock again.", "Change the Test files of the targeted rows so that
+  one row matches the check of ac-3." and "Rename the check of ac-3 to a path of letters,
+  digits and . _ / @ + -, then lock again.". So do checks of two criteria at two paths of
+  one folder under a `{folder}` row: "Put both checks in one test file, or in separate
+  folders.". The push check of `acceptance-lock` finds the same, a command other than the
+  filled one ("Set the command of the check of ac-3 to the command on the next line, then
+  lock again."), and a `format` other than the row's. A lock with no `format` breaks the
+  schema: lock again.
+- `run locked` runs each check with the command of its row, in the top folder of its
+  repository, and reads the Result file of that row in the check's `format`; in Verify, the
+  Result file of its step. A check whose command is not that of its row is red with "Lock
+  the check of ac-1 with the command of its targeted row in the build plan.". The untracked
+  Result file of each row, in each repository, is no change of the checkout. `lock
+  --verify` without the plan takes a Result file per step. `changes` lists a check whose
+  command or format differs from its row under "Commands to lock again". The rule of one
+  `targeted` row, with its fix "Write one targeted row with no {path} or {folder} in ##
+  Commands of build-plan.md.", is gone from the check of a build plan and from every verb.
+- `checks.cjs probe` of a check under a `{folder}` row judges each run by the testcases of
+  the check's file alone, so another test of the folder, or the exit status alone, decides
+  nothing: the fault is caught only when a testcase of the check's file fails. A result
+  file with a testcase that names no file ends with 4 and "Make the test tool write the
+  file of each test into the result file, then probe again.", and one with no testcase of
+  the check's file with "Make the run of the folder of <check> run its tests, then probe
+  again.". The reader of JUnit keeps the `file` of each testcase.
 - `checks.cjs run targeted` and `checks.cjs probe` run a path with the `targeted` row of the
   build plan whose Test files match it. `run targeted` with the paths of two rows or more
   runs each row once, in the order of the table, within the one time limit of the call, and
