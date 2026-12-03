@@ -48,6 +48,7 @@ modules/core/
     reports-guard-<runtime>.cjs
     tool-guard.cjs
     tool-guard-<runtime>.cjs
+    step-limit.cjs
   settings/
     claude/settings.json
     codex/config.toml
@@ -69,18 +70,18 @@ by the name `core`.
 
 ## What each module contains
 
-`qory.yaml` lists three stacks and thirteen modules under `exports`, so another repository
-selects each by name. This repository composes its harness from the `core` stack too, with
+`qory.yaml` lists 3 stacks and 13 modules under `exports`, so another repository selects
+each by name. This repository composes its harness from the `core` stack too, with
 `extends: {path: ., stack: core}`. The files of the repository:
 
 ```
-qory.yaml                         the qory version range, the exports, this repository's harness
+qory.yaml                         the qory range, the exports, this repository's harness
 stacks/core/qory-stack.yaml       the core stack, and what an extending repository may add
-stacks/software/qory-stack.yaml   the software stack, its workflows, what a repository may add
+stacks/software/qory-stack.yaml   the software stack, its workflows, what a checkout may add
 stacks/authoring/qory-stack.yaml  the authoring stack, which no run composes
 modules/core/                     the core module, as the tree at the top of this page shows
-modules/software-factory/         the software-factory module, with process.yaml and testdata/
-modules/browser-screens/          the agent browser-demo-author and the skill scripting-demos
+modules/software-factory/         the software-factory module, with process.yaml, testdata/
+modules/browser-screens/          the agent browser-demo-author, the skill scripting-demos
 modules/harness-authoring/        the skills writing-agents and writing-skills, the agent
                                   harness-reviewer
 modules/<tool>/                   a technology module: typescript, react, nextjs, pnpm,
@@ -98,9 +99,11 @@ defines every file and key.
 
 - `core` contains 11 skills, 3 agents, the hooks (the end check, the tool guard, the step
   limit and the guard of `.reports/`), the settings of each runtime that run the hooks, and
-  `scripts/push-check.cjs`. The stacks `core` and `software` compose it.
+  `scripts/push-check.cjs`. The stacks `core` and `software` compose it whole, and
+  `authoring` composes its skill `simple-communication`.
 - `software-factory` contains `process.yaml`, the skills of 16 workflows, 36 other skills,
-  32 agents, and the settings of Claude Code for a run of those workflows.
+  32 agents, `credential-variables.json`, and the settings of Claude Code for a run of
+  those workflows.
   [The process template, process.yaml](#the-process-template-processyaml) describes the
   process, and [Small workflows](#small-workflows) describes each workflow.
 - `browser-screens`: read [The module browser-screens](#the-module-browser-screens).
@@ -111,6 +114,9 @@ What a run of the `software` stack may read on Claude Code and on Codex:
 
 - In a read run, qory sets Claude Code's `dontAsk` mode. That mode denies, with no prompt,
   each tool call that needs a permission and that no rule of the run's settings allows.
+- The settings of `software-factory` set `blockReadsOutsideWorkingDirectories`, so Claude
+  Code denies a Read call outside the working directories. In a read run, qory adds the
+  artifact folder of the run to the working directories, and allows reads and edits there.
 - In the shell, a rule of Claude Code stops a command that contains a path outside the
   working directories, or a link that leads outside them. Two reads still pass through a
   link: a glob, and a recursive read that follows links. The shell search forms of
@@ -943,9 +949,10 @@ and the verdict stays as it is.
 `workflow-capture-demos` films the demo scripts of the version of the demo scenarios that a
 person accepted, as "Small workflows" lists for `film todo`, on the
 checkout of the work, with the access `write-no-push` and no `plan`: the stack entry is
-`capture-demos: {tier: light, access: write-no-push}`. qory rejects a stack entry with a
-`plan` and an access other than `write`, so `film`, `preflight` and `demo run` read the build
-plan from the folder of `qory.start_artifacts` of the input file, whose `build-plan` is the
+`capture-demos: {tier: light, access: write-no-push, before_session: {...}}`, with the
+`before_session` of `verify-a-ticket` that "The reviewers of Verify" lists. qory rejects a
+stack entry with a `plan` and an access other than `write`, so `film`, `preflight` and
+`demo run` read the build plan from the folder of `qory.start_artifacts` of the input file, whose `build-plan` is the
 approved version; with no `build-plan` there, `preflight` exits 3 with the cause "the build
 plan is missing". In a run, with `qory.run_id` in `inputs.json` of the harness home, these
 verbs exit 3 without `--inputs`, and when `--artifacts` is another folder than
