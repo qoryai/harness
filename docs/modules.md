@@ -7776,16 +7776,19 @@ checkout that tracks `pnpm-lock.yaml`:
   `npm_config_store_dir`, which pnpm 10 reads, and `pnpm_config_store_dir`, which pnpm 11
   reads. So the store never lands in the checkout. Without the variables, when the
   checkout is on another disk than the home folder, such as a mount, pnpm puts the store
-  in `.pnpm-store` at the top of that disk, beside the checkout.
-- The set-up and the session run in separate containers, so the `/tmp/pnpm-store` of the
-  session starts empty, and the first `add` or `update` of a session downloads its
+  in `.pnpm-store` at the top of the checkout.
+- With `wall.setup` outside, the default, the set-up and the session run in separate
+  containers, so the `/tmp/pnpm-store` of the session starts empty, and the first `add` or `update` of a session downloads its
   packages again through the proxy. That is intended: do not share the folder between the
   two containers.
+- A step container gets no variable of a module, so pnpm keeps its default store in the
+  clone of the step, which qory removes after the step. That is harmless: the step's store
+  never meets the store of the session.
 - npm and npx read `npm_config_store_dir` too, and warn about an unknown setting
   `store-dir`. The warning is harmless.
 - An argument of `add` or `update` is the name of a package of the registry, with an
-  optional `@` and a version, range or tag: `react`, `next@16.5.0`, `@types/node@^22`,
-  `zod@latest`. `update` with no argument updates every package within the ranges of
+  optional `@` and a version or a range with no space, such as `^1.2` or `>=1.2`, or a
+  tag: `react`, `next@16.5.0`, `@types/node@^22`, `zod@latest`. `update` with no argument updates every package within the ranges of
   `package.json`. The pattern refuses a
   URL, a git address such as `user/repo`, a path, a tarball such as `pkg.tgz`, and each
   `:`, so `file:`, `link:`, `workspace:` and an alias with `npm:` too. A name has
@@ -7794,9 +7797,22 @@ checkout that tracks `pnpm-lock.yaml`:
 - The guard denies `pnpm add`, `pnpm install` and `pnpm i` run directly, by the spellings
   `add`, `install` and `i`, `pnpm update`, `pnpm up` and `pnpm upgrade`, by the spellings
   `update`, `up` and `upgrade`, and `drizzle-kit generate` run through pnpm, by the spellings
-  `exec drizzle-kit generate` and `drizzle-kit generate`. The guard reads the words right
-  after `pnpm` and its options, so it also denies a plain `pnpm install`, but not
-  `pnpm exec playwright install`.
+  `exec drizzle-kit generate` and `drizzle-kit generate`. The guard skips the words
+  right after `pnpm` that start with `-` and reads the words after them, so it also denies
+  a plain `pnpm install`, but not `pnpm exec playwright install`.
+- The guard has a gap: it skips an option but not the value of that option, so a row run
+  with an option that takes a value passes the guard, such as `pnpm --filter web add x`,
+  `pnpm -C dir add x` or `pnpm --dir . add x`. Such a call adds packages without the
+  verb, its pattern and its check of `writes`.
+- `add` and `update` run at the top of the checkout. In a workspace whose
+  `pnpm-workspace.yaml` lists two or more package globs, `command add` stops with
+  `ERR_PNPM_ADDING_TO_ROOT`, so a dependency of one package of the workspace cannot be
+  added through the command. The note `pnpm-packages` tells the developer and the
+  debugger to report such a step as blocked, and to run no `pnpm --filter`.
+- The egress of `pnpm` opens the registry to every program of the session, so
+  `npx <package>`, `pnpm dlx <package>`, `npm install <package>` and `yarn add <package>`
+  download packages of the registry inside the wall too, and the guard does not stop
+  them. The wall and its proxy are the limit.
 - The rows run only with pnpm: npm and Yarn have no change command.
 
 `surface-rules.json` of `nextjs` maps `**/app/**/route.<ext>`, `pages/api/**` and
@@ -7817,7 +7833,8 @@ with the `software` stack: 7 members of `agents/reviewers`, 11 rows of `role-not
 the two store variables of `pnpm` as defaults of the Claude Code launch, the role notes
 that sample files get, the lines of the verbs `commands`, `surfaces` and
 `command`, with a stand-in for `pnpm`, the arguments that the pattern of `add` and `update`
-takes and refuses, and the commands that the guard denies.
+takes and refuses, the commands that the guard denies, and `pnpm --filter web add x`,
+which it lets through.
 
 ## The harness-authoring module
 

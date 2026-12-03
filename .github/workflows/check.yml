@@ -51,14 +51,14 @@ jobs:
       # lets a variable of a module's env name an absolute path, such as /tmp/pnpm-store in
       # modules/pnpm/qory-module.yaml, which older commits refuse.
       # Move to a release when one has them.
-      QORY_COMMIT: f671cb61460d843d798e708bce433ad75db9c970
+      QORY_COMMIT: 4f46875f8a689f7760fde5fcba1c2c8529bcf47d
       # qory's commit that the tests read the contract files from, such as
       # contracts/harness/v1/review-report.schema.json, and scripts/check.sh compares the
       # primitives, verification and acceptance-criteria files with. It is the commit of
       # QORY_COMMIT. The step "Fetch qory's contracts" sets QORY_SOURCE to the folder of that
       # commit.
       # scripts/findings.test.js reads this pin to name the commit in its error.
-      QORY_CONTRACTS_COMMIT: f671cb61460d843d798e708bce433ad75db9c970
+      QORY_CONTRACTS_COMMIT: 4f46875f8a689f7760fde5fcba1c2c8529bcf47d
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

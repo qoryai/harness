@@ -15,7 +15,10 @@ paths: ["**/package.json", "**/pnpm-lock.yaml", "**/pnpm-workspace.yaml"]
 - pnpm keeps its store in `/tmp/pnpm-store`, which the `pnpm` module sets for the session, so
   the packages that it downloads stay out of the checkout. The first `add` or `update` of a
   session downloads its packages again, because the store of the session starts empty.
-- An install for a check is `pnpm install --frozen-lockfile`, which stops when
-  `pnpm-lock.yaml` does not match `package.json`.
-- In a workspace, which `pnpm-workspace.yaml` lists, the command for one package is
-  `pnpm --filter <package> <command>`.
+- `add` and `update` run at the top of the checkout. In a workspace, which
+  `pnpm-workspace.yaml` lists, they cannot add a dependency to one package of the
+  workspace. Run no `pnpm --filter` for it: report the step as blocked, with the package
+  and the dependency that it needs.
+- The session runs no `pnpm install`. A step of the run installs the packages with
+  `pnpm install --frozen-lockfile`, which stops when `pnpm-lock.yaml` does not match
+  `package.json`.

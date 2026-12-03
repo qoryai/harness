@@ -437,6 +437,9 @@ test('the guard denies pnpm add, install, update and drizzle-kit generate, and n
     'pnpm exec playwright install', 'git add package.json']) {
     assert.equal(ask(command.split(' ')), null, command);
   }
+  // The gap that docs/modules.md names: the guard skips an option but not its value, so a
+  // row run with an option that takes a value passes.
+  assert.equal(ask(['pnpm', '--filter', 'web', 'add', 'x']), null);
 });
 
 // A stand-in for pnpm that writes its arguments to FAKE_PNPM_LOG, and the files of add, update
@@ -503,6 +506,13 @@ test('the verb command runs add, update and generate of the rows, with their wor
   assert.ok(`${other.out}${other.err}`.includes(
     'Give command a name that a module offers: add, generate, update.'),
   other.out + other.err);
+  // With pnpm-lock.yaml alone, pnpm offers add and update, and drizzle offers no generate,
+  // as its when needs drizzle.config.* too.
+  const plain = call(['command', 'migrate', '--inputs', inputs],
+    { cwd: checkoutWith('pnpm-lock.yaml', 'package.json'), walled: true });
+  assert.equal(plain.status, 3, plain.out + plain.err);
+  assert.ok(`${plain.out}${plain.err}`.includes(
+    'Give command a name that a module offers: add, update.'), plain.out + plain.err);
   // With npm, no module offers a change command.
   const npm = call(['command', 'add', 'react', '--inputs', inputs],
     { cwd: checkoutWith('package-lock.json', 'package.json'), walled: true });
