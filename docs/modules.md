@@ -548,7 +548,7 @@ does not change the home. qory stops a compose with exit status 2 when a module 
 guard:
 
 - For Claude Code, Gemini CLI and OpenCode, whose folder in the home has `skills/`, qory
-  before commit `268fd471` composes such a module and links the file of
+  before commit `b49421da` composes such a module and links the file of
   `files/<runtime>/qory-harness-home` in `<home>/<runtime>`. A check that starts from
   `<home>/<runtime>` then finds no home and stops. The walk from `.claude` or `.gemini` of
   the checkout starts from the real path of the skills, reads no such file and finds the

@@ -8676,7 +8676,7 @@ test('plugin: a module file or qory-harness-home off the walked path changes not
 // The compose of qory stops with exit status 2 on a module that ships
 // files/<runtime>/qory-harness-home, and the home keeps no such file. The checks are a second
 // guard: the test then puts a link to the module's file in <home>/<runtime>, beside skills/,
-// where a qory before 268fd471 linked it for Claude Code, Gemini CLI and OpenCode, and a check
+// where a qory before b49421da linked it for Claude Code, Gemini CLI and OpenCode, and a check
 // that starts there finds no home. The walk from .claude or .gemini of the checkout starts from
 // the real path of the skills and reads no such file, and <home>/claude/plugin has none.
 test('plugin: a qory-harness-home that a module ships stops the compose and the checks', () => {
