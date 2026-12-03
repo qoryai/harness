@@ -339,10 +339,10 @@ The session may give you module lines: the commands that the technology modules 
 harness offer for the repository, one line per kind of check, and one per module for
 `targeted`: `<kind> | <command> | <test files> | <result file> | <format> | module: <name>`.
 A command of the repository wins for its kind when it meets the rules of that kind above.
-Else copy the module line of `lint`, `build` or `full` into the row: its command, its test
-files, its result file, its format, and `module: <name>` as Source. With no module line for
-a kind, the rules above apply as they are. `check proposal` finds a `module: <name>` Source
-whose module offers no such command.
+Else copy the module line of `lint`, `build`, `full` or `serve` into the row: its command,
+its test files, its result file, its format, and `module: <name>` as Source. With no module
+line for a kind, the rules above apply as they are. `check proposal` finds a `module: <name>`
+Source whose module offers no such command.
 
 The session may also give you module points: the pick of a module for a kind of check in
 `qory.yaml` is missing or wrong. Each point has its fix first, such as "Set
