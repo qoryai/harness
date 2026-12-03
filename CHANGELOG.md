@@ -2461,6 +2461,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   nothing: no --inputs, so the run is on the standard track."), and `check pull-request`
   with no `--inputs` runs no proof, where it had the finding "Give --inputs the inputs.json
   that qory wrote for the run".
+- `.github/workflows/check.yml` builds qory at `f671cb61`, in place of `4ffb0529`. It
+  lets a variable of a module's `env` name an absolute path, such as `/tmp/pnpm-store` of
+  the `pnpm` module, which `4ffb0529` refuses.
 - `.github/workflows/check.yml` builds qory at `4ffb0529`, in place of `688b3fdd`. It
   writes inputs.json with `qory.run_id` in the harness home of every run, a run that a
   person starts too, runs the steps of a workflow before its session, and its questions
