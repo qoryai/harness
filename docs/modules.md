@@ -518,7 +518,8 @@ does not change the home. qory stops a compose with a module that ships
 - A module that ships `qory-harness-home` at the top of its folder changes nothing while
   qory links the module. In a copy of the module, the file stops the checks that start
   there, unless it has the path of the home. In a copy of core, the tool guard then finds
-  no home and reads the lock as outside a run, so it skips the check of the locked files.
+  no home and reads the lock from the working folder, which the session can change, in
+  place of the run's lock.
 
 `checks.cjs` reads no `QORY_HARNESS_HOME` for this. A session can still change what the walk
 reads in two ways, and the walk then takes the folder that the session chose. It can replace
