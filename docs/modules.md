@@ -93,9 +93,10 @@ work for which they get it. The technology modules ship role notes, such as
 
 ## Commands and surfaces of a module
 
-A module may ship three JSON files at its top folder. Each is a list of rows, so a new
-tool is a row of data and needs no change to the harness. A schema defines the form of
-each file.
+A module may ship three JSON files at its top folder. `check-commands.json` and
+`change-commands.json` are lists of rows, and `surface-rules.json` is an object with
+`rules` and `screens`. A new tool is data in these files and needs no change to the
+harness. A schema defines the form of each file.
 
 - `check-commands.json`: commands for the kinds of checks of a build plan, such as the
   command that runs the targeted tests. Its schema is
@@ -135,9 +136,9 @@ An agent sets the tier that this table lists for its name:
 
 An agent that the table does not list sets no `model` key.
 
-An agent that writes into the artifact folder of a run lists its files under a `writes`
-key, such as `writes: walkthrough.md` of `walkthrough-writer`. The tool guard then lets
-the agent write only those files.
+An agent whose front matter has a `writes` key, such as `writes: walkthrough.md` of
+`walkthrough-writer`, writes only the files that the key lists, each a path below the
+artifact folder of the run. The tool guard denies the agent a write of any other file.
 
 ## Factories
 
