@@ -443,11 +443,13 @@ for the verb `changes`:
 - No call of any session runs the `command` of a row directly. The guard splits each command
   of a shell call into its words, as it reads them for its other rules: through `env`, a
   variable before the command, `cd ... &&` and `sh -c`. A simple command whose command word
-  has the base name of the program of the row, such as `/opt/bin/<program>`, and whose next
-  words after its options, which start with `-`, are the other words of the row or of one of
-  its `spellings`, gets `Run checks.cjs command <name> in place of <command>.`. The program
-  as an argument of another program, such as `echo` or `git commit -m`, and a quoted text
-  are no run. It reads the rows of every composed module, whatever their `when`.
+  has the base name of the program of the row, such as `/opt/bin/<program>`, and whose later
+  words contain the other words of the row, or of one of its `spellings`, in a row, gets
+  `Run checks.cjs command <name> in place of <command>.`. Options can come first, with
+  their values in the same word or the next, such as `<program> --dir web add x`. The
+  program and the words of a row as arguments of another program, quoted or not, such as
+  after `echo` or `git commit -m`, are no run. It reads the rows of every composed module,
+  whatever their `when`.
 - A `change-commands.json` that cannot be read denies every shell call with the fix of that
   file, and any other failed read of the rows denies it with
   `Report to a member: the change commands of the modules cannot be read.`. A call whose
@@ -458,10 +460,11 @@ for the verb `changes`:
 This rule steers the agent to the verb; it is no boundary. The wall and its proxy are the
 limit: they hold the network for every command, the verb's or not. The guard does not see a
 program under another name, such as a copy or a link of it, a word that the shell builds,
-such as `$p add`, a program that starts another, such as `<launcher> <program> add`, an
-option with its value in a separate word, such as `--dir web add`, a spelling that no row
-lists, a script, such as `<tool> run <script>`, that runs the command, or a script file
-that runs it. A session runs every other tool as before: the guard denies only the commands
+such as `$p add`, a program that starts another, such as `<launcher> <program> add`, a
+spelling that no row lists, a script, such as `<tool> run <script>`, that runs the command,
+or a script file that runs it. A word of a row anywhere after the program counts, quoted or
+not, so the guard also steers a call such as `<program> run add` or `<program> test -- add`
+to the verb. A session runs every other tool as before: the guard denies only the commands
 of the rows.
 
 ### The harness home of the checks
