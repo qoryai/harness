@@ -2408,8 +2408,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - The tool guard and the step limit read each runtime's events and tools from its runtime
   adapter, `modules/core/hooks/runtime-<runtime>.cjs`, in place of code for Claude Code and
   Codex in the shared hooks. Claude Code and Codex decide each call as before; the hooks of
-  Gemini CLI, Cursor and Copilot CLI are unchanged. `scripts/hook-commands.js` reports a file
-  in a module's settings fragments folder that is not a fragment.
+  Gemini CLI, Cursor and Copilot CLI are unchanged. `scripts/hook-commands.js` reports a
+  file in a module's settings fragments folder that is not a fragment.
 - `implement-changes` changes the build plan when a step needs it. Before, a writer's line
   `Blocked: needs a change to the build plan: <the change>` ended the session with a
   question to a member. Now the session runs `step begin plan implement-changes`, starts
