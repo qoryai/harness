@@ -494,16 +494,44 @@ neither in a home. The module links that qory makes in the home count, and so do
 of the modules that qory writes for a walled run. When the walk finds no home, there is
 none.
 
-A walled Codex run copies the skills into its Codex home, outside the harness home. No home
-lies above the copies, so a walk from there finds none, and each check that needs the home
-stops, as "Not built yet" lists.
+A walled Codex run copies the skills into its Codex home, outside the harness home, so no
+home lies above the copies. qory writes the file `qory-harness-home` beside `skills/` there:
+one line with the absolute path of the home. qory binds the file read-only, so the session
+can neither change nor replace it. When the walk starts from the plugin folder as it was
+started, that folder is no link, and it has an entry `qory-harness-home`, the home is the
+folder in that file:
+
+- The entry must be a regular file, not a link, with one line that ends in one line break.
+  The line must be an absolute path of a folder that is no link and that passes the test of
+  the walk for a home.
+- The walk does not try the plugin folder. It starts from the folder above it, and a home
+  that it finds there must be the folder in the file.
+- Any other entry, or another home above the plugin folder, gives no home, and each check
+  that needs the home stops. The walk does not run in its place.
+
+So a `modules/core/qory-module.yaml` that a session writes at the root of the Codex home
+does not change the home. qory stops a compose with a module that ships
+`files/codex/qory-harness-home`, but not one that ships the file for another runtime:
+
+- For Claude Code, Gemini CLI and OpenCode, whose folder in the home has `skills/`, the
+  file of `files/<runtime>/qory-harness-home` is a link in `<home>/<runtime>`. A check that
+  starts from `<home>/<runtime>` finds no home and stops. The walk from `.claude` or
+  `.gemini` of the checkout starts from the real path of the skills, reads no such file
+  and finds the home, and `<home>/claude/plugin` has no such file.
+- A module that ships `qory-harness-home` at the top of its folder changes nothing while
+  qory links the module. In a copy of the module, the file stops the checks that start
+  there, unless it has the path of the home. In a copy of core, the tool guard then finds
+  no home and reads the lock from the working folder, which the session can change, in
+  place of the run's lock.
 
 `checks.cjs` reads no `QORY_HARNESS_HOME` for this. A session can still change what the walk
-reads: it can replace a skill link of the checkout with a folder or with a link into another
-home, or write `modules/core/qory-module.yaml` at the root of the Codex home, and the walk
-then takes that folder. The checks that a session starts are no boundary against that
-session. `surfaces`, `commands`, the check of `## Commands`, the checks that read
-`roles.json` and `end --offline` use this home, and so does the tool guard.
+reads in two ways, and the walk then takes the folder that the session chose. It can replace
+a skill link of the checkout with a folder or with a link into another home. It can write
+`modules/core/qory-module.yaml` at the root of a plugin folder of copied skills that has no
+`qory-harness-home`, such as `<home>/codex` outside a wall. The checks that a session starts
+are no boundary against that session. `surfaces`, `commands`, the check of `## Commands`,
+the checks that read `roles.json` and `end --offline` use this home, and so does the tool
+guard.
 
 ### Surface rules
 
@@ -5218,14 +5246,10 @@ replacement is a check of the list against the group in `findings round`.
   the repeat opens again, and closes each other one as `fixed` or `dismissed`, with the
   reason. A reply of the builder is a claim that the reviewer checks against the change. A
   report that repeats or closes a finding of another role counts as no report.
-- **Not built yet.** These parts are not built yet:
-  - `qory.review_session.outputs` in the `inputs.json` of the session: the outputs that
-    passed the check of their schema, inline, keyed by type, with the title and the text of
-    the draft pull request in the member `pull-request`. Until qory writes it,
-    `acceptance-reviewer` checks no text of a pull request;
-  - the harness home in a walled Codex run: the copied skills have no home above them, so
-    the verbs that need the home stop. qory will write a file that names the home, and the
-    walk will read it, in one change with the qory pin.
+- **Not built yet.** `qory.review_session.outputs` in the `inputs.json` of the session: the
+  outputs that passed the check of their schema, inline, keyed by type, with the title and
+  the text of the draft pull request in the member `pull-request`. Until qory writes it,
+  `acceptance-reviewer` checks no text of a pull request.
 
 ### The workflows of the fast track
 
@@ -5888,9 +5912,11 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   the first folder at or above it, up to six folders up, that holds `modules` as a folder,
   with `modules/core/qory-module.yaml` (`pluginHome` of `lib/plugin.cjs`). So
   `<home>/modules/<module>`, `<home>/claude/plugin`, `<home>/codex` and the plugin folder
-  below `<home>/copilot` all find the home that qory composed. They read `inputs.json`
-  there, the home copy, and never `QORY_HARNESS_HOME`: an agent can set that variable on its
-  command, and with it name another `inputs.json`.
+  below `<home>/copilot` all find the home that qory composed. The copied skills of a walled
+  Codex run find it in the file `qory-harness-home` beside `skills/`, as "The harness home
+  of the checks" lists. They read `inputs.json` there, the home copy, and never
+  `QORY_HARNESS_HOME`: an agent can set that variable on its command, and with it name
+  another `inputs.json`.
   The run's ID comes from `qory.run_id` of the home copy too, never from `QORY_RUN_ID`, for
   the same reason. `runId` of `lib/run-id.cjs` in core reads it, for these verbs and for
   `end`, `lock`, `lock --verify`, `notes`, `report`, `step` and `resume` of `checks.cjs`.
@@ -6290,7 +6316,7 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   with its schema in `key-shapes.schema.json`, and the shapes that the deployment adds. qory
   is to write those in `key-shapes.json` of the harness home and set `qory.key_shapes` of
   the `inputs.json` of the home to the file name. The checks read the lists from the
-  `inputs.json` of the harness home that the walk of `preflight` below finds above the
+  `inputs.json` of the harness home that the walk of `preflight` below finds from the
   plugin folder of the verb; `--inputs` still gives the start commits and the limits. qory
   also names that folder in `$QORY_HARNESS_HOME`, but the variable on an agent's
   command changes neither the module rows nor the lists. The harness uses its defaults, the
@@ -7755,20 +7781,24 @@ module and no `fixture-demos`, no module and `fixture-demos`, and the module wit
 ## Technology modules
 
 A technology module covers one tool: its role notes, and for some tools a reviewer, check
-commands and surface rules. This repository exports nine. The `software` stack lists none
-of them, so a repository lists the modules of its tools in its `qory.yaml`, as "Add a
-technology module" in [extend.md](extend.md) shows. Each manifest has `apiVersion`, `name`,
-`description` and `egress: []`: no module reaches a host.
+commands, change commands and surface rules. This repository exports nine. The `software`
+stack lists none of them, so a repository lists the modules of its tools in its `qory.yaml`,
+as "Add a technology module" in [extend.md](extend.md) shows. Each manifest has
+`apiVersion`, `name`, `description` and `egress`. Only `pnpm` reaches a host: its `egress`
+lists `registry.npmjs.org`, the npm registry that its change commands `add` and `update`
+download packages from. The other modules have `egress: []`. Only `pnpm` has `env` too,
+which sets the folder of the pnpm store, as the list after the table of change commands
+says.
 
 | Module | Role notes | Other files |
 |---|---|---|
 | `typescript` | `typescript-code` | `check-commands.json`: `types`, `lint` |
 | `react` | `react-components` | none |
 | `nextjs` | `nextjs-code`, `nextjs-build-plan`, `nextjs-exploring` | the reviewer `nextjs-reviewer` and its skill `checking-nextjs`; `check-commands.json`: `build`, `serve`; `surface-rules.json` |
-| `pnpm` | `pnpm-packages` | none |
+| `pnpm` | `pnpm-packages` | `change-commands.json`: `add`, `update` |
 | `vitest` | `vitest-tests` | `check-commands.json`: `targeted`, `full` |
 | `playwright` | `playwright-tests` | none |
-| `drizzle` | `drizzle-migrations` | none |
+| `drizzle` | `drizzle-migrations` | `change-commands.json`: `generate` |
 | `postgresql` | `postgresql-changes` | none |
 | `redis` | `redis-client` | none |
 
@@ -7801,10 +7831,12 @@ modules, then by the name of the note. So list the most specific module first: w
 `app/orders/page.test.tsx` gets `nextjs-code`, `react-components` and `typescript-code`, and
 lists `vitest-tests` as left out.
 
-The agents that get these notes run only the commands that their files allow: a developer
-runs the checks of the checks script, and no `pnpm add` or `drizzle-kit generate`. So a note
-lists which files change together and the command that writes them, such as `package.json`
-with `pnpm-lock.yaml`, and has no order to run that command.
+The agents that get these notes run only the commands that their files allow: the checks of
+the checks script, and for the developer and the debugger the change commands of the
+modules. So `pnpm-packages` says that they add a dependency with
+`checks.cjs command add <package>`, and `drizzle-migrations` that they write a migration
+with `checks.cjs command generate`. A note also lists which files change together, such as
+`package.json` with `pnpm-lock.yaml`.
 
 `nextjs-reviewer` has the form of `data-reviewer`: the tools Read, Grep, Glob, Skill and
 Write with the exception line of a reviewer, the tier `thinking`, the sections Guardrails,
@@ -7819,17 +7851,21 @@ members of `agents/reviewers`. The `settings/claude/settings.json` of `nextjs` a
 `Skill(harness:checking-nextjs)` and `Agent(harness:nextjs-reviewer)`.
 
 The check commands of the three modules have one set of rows per package manager: pnpm,
-with `when: ["pnpm-lock.yaml"]` and the prefix `pnpm exec`; npm, with
-`when: ["package-lock.json"]` and `npx`; and Yarn, with `when: ["yarn.lock"]` and `yarn`.
-The table shows the pnpm rows:
+with `when: ["pnpm-lock.yaml"]` and the prefix
+`pnpm --config.verify-deps-before-run=false exec`; npm, with `when: ["package-lock.json"]`
+and `npx`; and Yarn, with `when: ["yarn.lock"]` and `yarn`. The option keeps `pnpm exec`
+from installing packages before the tool runs: pnpm 11 does that by default when
+`node_modules` does not match `pnpm-lock.yaml`, and pnpm 10 when the repository sets
+`verifyDepsBeforeRun`. It stands before `exec`, because pnpm passes each word after `exec`
+to the tool. The table shows the pnpm rows, with `<pnpm>` for that prefix:
 
 | Module | Kind | Command |
 |---|---|---|
-| `typescript` | `types` | `pnpm exec tsc --noEmit` |
-| `typescript` | `lint` | `pnpm exec eslint .`, only when `eslint.config.*` or `.eslintrc.*` is at the top of the checkout too |
-| `nextjs` | `build` | `pnpm exec next build` |
-| `nextjs` | `serve` | `pnpm exec next dev`, with the address `http://localhost:3000` |
-| `vitest` | `targeted`, `full` | `pnpm exec vitest run --reporter=default --reporter=junit --outputFile.junit=node_modules/.cache/qory/junit.xml` |
+| `typescript` | `types` | `<pnpm> tsc --noEmit` |
+| `typescript` | `lint` | `<pnpm> eslint .`, only when `eslint.config.*` or `.eslintrc.*` is at the top of the checkout too |
+| `nextjs` | `build` | `<pnpm> next build` |
+| `nextjs` | `serve` | `<pnpm> next dev`, with the address `http://localhost:3000` |
+| `vitest` | `targeted`, `full` | `<pnpm> vitest run --reporter=default --reporter=junit --outputFile.junit=node_modules/.cache/qory/junit.xml` |
 
 In each file, the rows of one kind come in the order pnpm, npm, Yarn, and only the first row
 whose `when` applies counts. So a checkout that tracks two lockfiles, such as
@@ -7841,8 +7877,60 @@ The rows of `vitest` have the result file `node_modules/.cache/qory/junit.xml` i
 `junit`, because `vitest run` writes no JUnit file unless the command asks for one. A
 `targeted` row has no placeholder, so the runs add the paths of the test files at the end of
 the command. Its `tests` are `**/*.test.ts` and `**/*.test.tsx`: a `*.spec.ts` file, which
-the `playwright-tests` note covers, matches no `targeted` row of `vitest`. The `pnpm` module
-offers no command: the rows of the other modules run with pnpm.
+the `playwright-tests` note covers, matches no `targeted` row of `vitest`.
+
+`pnpm` offers two change commands and `drizzle` one, as "Change commands" describes, for a
+checkout that tracks `pnpm-lock.yaml`:
+
+| Module | Name | `when` | Command | Arguments | `writes` |
+|---|---|---|---|---|---|
+| `pnpm` | `add` | `pnpm-lock.yaml` | `pnpm add` | 1 to 5 packages | `package.json`, `**/package.json`, `pnpm-lock.yaml` |
+| `pnpm` | `update` | `pnpm-lock.yaml` | `pnpm update` | 0 to 5 packages | `package.json`, `**/package.json`, `pnpm-lock.yaml` |
+| `drizzle` | `generate` | `pnpm-lock.yaml`, `drizzle.config.*` | `pnpm --config.verify-deps-before-run=false exec drizzle-kit generate` | none | `drizzle/**` |
+
+- pnpm keeps its store in `/tmp/pnpm-store`. The `env` of the `pnpm` module sets that
+  folder for the set-up container of a run and for the session, under two names:
+  `npm_config_store_dir`, which pnpm 10 reads, and `pnpm_config_store_dir`, which pnpm 11
+  reads. So the store never lands in the checkout. Without the variables, when the
+  checkout is on another disk than the home folder, such as a mount, pnpm puts the store
+  in `.pnpm-store` at the top of the checkout.
+- With `wall.setup` outside, the default, the set-up and the session run in separate
+  containers, so the `/tmp/pnpm-store` of the session starts empty, and the first `add` or `update` of a session downloads its
+  packages again through the proxy. That is intended: do not share the folder between the
+  two containers.
+- A step container gets no variable of a module, so pnpm keeps its default store in the
+  clone of the step, which qory removes after the step. That is harmless: the step's store
+  never meets the store of the session.
+- npm and npx read `npm_config_store_dir` too, and warn about an unknown setting
+  `store-dir`. The warning is harmless.
+- An argument of `add` or `update` is the name of a package of the registry, with an
+  optional `@` and a version or a range with no space, such as `^1.2` or `>=1.2`, or a
+  tag: `react`, `next@16.5.0`, `@types/node@^22`, `zod@latest`. `update` with no argument updates every package within the ranges of
+  `package.json`. The pattern refuses a
+  URL, a git address such as `user/repo`, a path, a tarball such as `pkg.tgz`, and each
+  `:`, so `file:`, `link:`, `workspace:` and an alias with `npm:` too. A name has
+  lower-case letters, digits, `.`, `_` and `-`, and an argument has at most 250
+  characters.
+- The guard denies `pnpm add`, `pnpm install` and `pnpm i` run directly, by the spellings
+  `add`, `install` and `i`, `pnpm update`, `pnpm up` and `pnpm upgrade`, by the spellings
+  `update`, `up` and `upgrade`, and `drizzle-kit generate` run through pnpm, by the spellings
+  `exec drizzle-kit generate` and `drizzle-kit generate`. The guard skips the words
+  right after `pnpm` that start with `-` and reads the words after them, so it also denies
+  a plain `pnpm install`, but not `pnpm exec playwright install`.
+- The guard has a gap: it skips an option but not the value of that option, so a row run
+  with an option that takes a value passes the guard, such as `pnpm --filter web add x`,
+  `pnpm -C dir add x` or `pnpm --dir . add x`. Such a call adds packages without the
+  verb, its pattern and its check of `writes`.
+- `add` and `update` run at the top of the checkout. In a workspace whose
+  `pnpm-workspace.yaml` lists two or more package globs, `command add` stops with
+  `ERR_PNPM_ADDING_TO_ROOT`, so a dependency of one package of the workspace cannot be
+  added through the command. The note `pnpm-packages` tells the developer and the
+  debugger to report such a step as blocked, and to run no `pnpm --filter`.
+- The egress of `pnpm` opens the registry to every program of the session, so
+  `npx <package>`, `pnpm dlx <package>`, `npm install <package>` and `yarn add <package>`
+  download packages of the registry inside the wall too, and the guard does not stop
+  them. The wall and its proxy are the limit.
+- The rows run only with pnpm: npm and Yarn have no change command.
 
 `surface-rules.json` of `nextjs` maps `**/app/**/route.<ext>`, `pages/api/**` and
 `src/pages/api/**` to `program-interface`, then `**/app/**/<name>.<ext>` to
@@ -7856,10 +7944,14 @@ to `components/AddressField.tsx` alone is unknown.
 
 `scripts/check.sh` checks each `check-commands.json` of a module against its schema, and
 runs `scripts/technology-modules.test.js`. The test checks the manifests and the exports,
-the data files against their schemas, the example report of `nextjs-reviewer` against
-qory's review report schema, and a compose of the nine modules with the `software` stack:
-7 members of `agents/reviewers`, 11 rows of `role-notes.json`, the role notes that sample
-files get, and the lines of the verbs `commands` and `surfaces`.
+the data files against their schemas, `change-commands.json` included, the example report of
+`nextjs-reviewer` against qory's review report schema, and a compose of the nine modules
+with the `software` stack: 7 members of `agents/reviewers`, 11 rows of `role-notes.json`,
+the two store variables of `pnpm` as defaults of the Claude Code launch, the role notes
+that sample files get, the lines of the verbs `commands`, `surfaces` and
+`command`, with a stand-in for `pnpm`, the arguments that the pattern of `add` and `update`
+takes and refuses, the commands that the guard denies, and `pnpm --filter web add x`,
+which it lets through.
 
 ## The harness-authoring module
 

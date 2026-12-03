@@ -1,0 +1,4 @@
+[
+  {"name": "add", "when": ["pnpm-lock.yaml"], "command": "pnpm add", "spellings": ["add", "install", "i"], "arguments": {"pattern": "(?!.{251})(?!.*\\.(?:[tT][gG][zZ]|[tT][aA][rR]|[gG][zZ])$)(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*(?:@[0-9A-Za-z^~<>=*][0-9A-Za-z^~<>=*._+|-]*)?", "max": 5}, "writes": ["package.json", "**/package.json", "pnpm-lock.yaml"]},
+  {"name": "update", "when": ["pnpm-lock.yaml"], "command": "pnpm update", "spellings": ["update", "up", "upgrade"], "arguments": {"pattern": "(?!.{251})(?!.*\\.(?:[tT][gG][zZ]|[tT][aA][rR]|[gG][zZ])$)(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*(?:@[0-9A-Za-z^~<>=*][0-9A-Za-z^~<>=*._+|-]*)?", "max": 5}, "writes": ["package.json", "**/package.json", "pnpm-lock.yaml"]}
+]

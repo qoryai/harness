@@ -47,16 +47,18 @@ jobs:
       # review-verification. Before that session it writes second/put-back.json into the step
       # results, the list of changed check files that tamper-reviewer reads. Before Verify's
       # steps it fetches, into each checkout, the history from each put_back.base commit and
-      # from the lock's commit to the head, which lock --verify and the second run need.
+      # from the lock's commit to the head, which lock --verify and the second run need. It
+      # lets a variable of a module's env name an absolute path, such as /tmp/pnpm-store in
+      # modules/pnpm/qory-module.yaml, which older commits refuse.
       # Move to a release when one has them.
-      QORY_COMMIT: 4ffb05294a5484902ed51c03d8b9b199db81943d
+      QORY_COMMIT: 4f46875f8a689f7760fde5fcba1c2c8529bcf47d
       # qory's commit that the tests read the contract files from, such as
       # contracts/harness/v1/review-report.schema.json, and scripts/check.sh compares the
       # primitives, verification and acceptance-criteria files with. It is the commit of
       # QORY_COMMIT. The step "Fetch qory's contracts" sets QORY_SOURCE to the folder of that
       # commit.
       # scripts/findings.test.js reads this pin to name the commit in its error.
-      QORY_CONTRACTS_COMMIT: 4ffb05294a5484902ed51c03d8b9b199db81943d
+      QORY_CONTRACTS_COMMIT: 4f46875f8a689f7760fde5fcba1c2c8529bcf47d
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -126,7 +126,7 @@ function workflowChecks(core) {
   const feedback = require('./types/feedback.cjs')(lib);
   const preflight = require('./lib/preflight.cjs')(lib);
   // bind binds to env, the env object of a verb, the harness home that pluginHome of core finds
-  // above plugin, the plugin folder of the verb, or none, as lib/run-lists.cjs reads the lists
+  // from plugin, the plugin folder of the verb, or none, as lib/run-lists.cjs reads the lists
   // of the run from that home. It binds nothing without both, and a read of the lists then
   // throws. withIo binds io.env for fn, a function that takes io first: each entry point that
   // can read the lists, the verbs, the end check, the reader of inputs.json, the ledger and the

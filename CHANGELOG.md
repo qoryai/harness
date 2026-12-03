@@ -8,6 +8,21 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- In a walled Codex run, `checks.cjs` finds the harness home in the file
+  `qory-harness-home`, which qory writes beside `skills/` in the Codex home with the path of
+  the home. Before, the copied skills had no home above them, so `surfaces`, `panel`,
+  `notes`, `preflight`, `end` and each other verb that needs the home stopped, and no
+  workflow could finish there.
+  - The checks read the file when they start from a plugin folder that is no link and has
+    the entry `qory-harness-home`. The entry must be a regular file, not a link, with one
+    line, an absolute path that ends in one line break, of a harness home that is no link.
+  - Any other entry gives no home, and so does another home above the plugin folder. The
+    walk does not try the plugin folder, so a `modules/core/qory-module.yaml` that a
+    session writes at the root of the Codex home no longer makes that folder the home.
+  - The checks read no such file in `.agents`, `.claude` or `.gemini` of a checkout, whose
+    skills link into the home, nor in a linked module. A module that ships
+    `files/<runtime>/qory-harness-home` for Claude Code, Gemini CLI or OpenCode stops the
+    checks that start from `<home>/<runtime>`, where the file is a link beside `skills/`.
 - Nine technology modules, one per tool: `typescript`, `react`, `nextjs`, `pnpm`, `vitest`,
   `playwright`, `drizzle`, `postgresql` and `redis`. `qory.yaml` exports them, and the
   `software` stack lists none of them: a repository lists the modules of its tools in its
@@ -16,9 +31,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `surface-rules.json`, which maps route handlers to `program-interface` and pages to
   `browser-screens`. `typescript`, `nextjs` and `vitest` ship `check-commands.json` with
   pnpm, npm and Yarn commands for `types`, `lint`, `build`, `serve`, `targeted` and `full`.
-  See
-  "Technology modules" in `docs/modules.md` and "Add a technology module" in
-  `docs/extend.md`.
+  The pnpm rows run `pnpm --config.verify-deps-before-run=false exec <tool>`, so that
+  `pnpm exec` installs no package first. `pnpm` ships the change command `add`, which runs
+  `pnpm add` with 1 to 5 package names of the registry, and `update`, which runs
+  `pnpm update` with 0 to 5 of them. Its `env` keeps the pnpm store in `/tmp/pnpm-store`
+  for the set-up and the session, for pnpm 10 and 11. `drizzle` ships the change command
+  `generate`, which runs `drizzle-kit generate` and may write only `drizzle/**`. The notes
+  `pnpm-packages` and `drizzle-migrations` tell the developer and the debugger to run them
+  with `checks.cjs command`. See "Technology modules" in
+  `docs/modules.md` and "Add a technology module" in `docs/extend.md`.
 - `scripts/check.sh` checks each `check-commands.json` of a module against its schema, and
   runs `scripts/technology-modules.test.js`.
 - The workflow `review-verification` of `software-factory`, the review session of Verify.
@@ -108,7 +129,6 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `harness.extensions.software-factory.change_commands.<name>` in `qory.yaml` picks the
   module whose row runs; without a pick, the verb stops. See "Change commands" in
   `docs/modules.md`.
-
 - With `checks.cjs built --inputs <inputs>`, a verb of `running-a-software-workflow`, the
   review session of Build checks whether the last session of `implement-changes` in the run
   built nothing. `built` reads the rows of `.reports/build-ledger.json` whose `run` is this
@@ -2278,10 +2298,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   holds `modules`, no link, with `modules/core/qory-module.yaml`, and has no `qory.yaml` or
   `harness.yaml` is the home, and a real folder with `.git` ends the walk, so the harness
   repository or a fork as your checkout is never the home. In a walled Codex run, the copied
-  skills have no home above them, so each check that needs the home stops there.
-  `checks.cjs` reads none from `QORY_HARNESS_HOME`. A session can still change a skill link
-  of the checkout or the root of the Codex home, and the walk then reads the folder it
-  chose.
+  skills have no home above them, and the checks read the home in `qory-harness-home`
+  beside `skills/`. `checks.cjs` reads none from `QORY_HARNESS_HOME`. A session can still
+  change a skill link of the checkout, or the root of a plugin folder of copied skills with
+  no `qory-harness-home`, such as `<home>/codex` outside a wall, and the walk then reads the
+  folder it chose.
 - The skill `simple-communication` has a rule for UI text, CLI output and error messages:
   write for the person who reads them, never for agents or for the team that built the
   product, with only words that person knows. Internal parts and edge-case rules go to
@@ -2436,9 +2457,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   it, as "The harness home of the checks" in `docs/modules.md` describes, and none from
   `QORY_HARNESS_HOME`. Before, a call that set the variable could choose the role notes of
   an agent or the members of a panel; a session can still choose them through a skill link
-  of the checkout or the root of the Codex home, as the entry of surface rules lists. With
-  no home, `panel` stops with "Run panel in a session that qory launched: this checks.cjs is
-  in no harness home.", and `notes` with the same line for notes.
+  of the checkout, as the entry of surface rules lists. With no home, `panel` stops with
+  "Run panel in a session that qory launched: this checks.cjs is in no harness home.", and
+  `notes` with the same line for notes.
 - `run locked` runs each locked check with the `targeted` command of the build plan, a
   space, and the path of the check, as `run targeted` composes it. A check whose `command`
   in the lock is other text, such as the same command with more shell text after it, is
@@ -2519,6 +2540,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   nothing: no --inputs, so the run is on the standard track."), and `check pull-request`
   with no `--inputs` runs no proof, where it had the finding "Give --inputs the inputs.json
   that qory wrote for the run".
+- `.github/workflows/check.yml` builds qory at `4f46875f`, in place of `4ffb0529`. It
+  lets a variable of a module's `env` name an absolute path, such as `/tmp/pnpm-store` of
+  the `pnpm` module, which `4ffb0529` refuses.
 - `.github/workflows/check.yml` builds qory at `4ffb0529`, in place of `688b3fdd`. It
   writes inputs.json with `qory.run_id` in the harness home of every run, a run that a
   person starts too, runs the steps of a workflow before its session, and its questions

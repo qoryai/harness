@@ -424,7 +424,7 @@ module.exports = (lib) => {
 
   // credentials returns the names of the variables of the run's credentials, as
   // credentialNames of lib/run-lists.cjs returns them for io, with the harness home that
-  // pluginHome finds above the plugin folder, or throws the Missing of a list that is no list
+  // pluginHome finds from the plugin folder, or throws the Missing of a list that is no list
   // of names and prefixes.
   const credentials = (io) => listOf(credentialNames(io.env,
     io.plugin ? moduleFolders(io) : [], lib.pluginHome, io.plugin || null));
