@@ -1109,7 +1109,8 @@ function guarded(next, call, tool, args) {
       plugin: PLUGIN }),
     input: { session_id: 's-1', transcript_path: '/t.jsonl', cwd: next.repo,
       permission_mode: 'dontAsk', hook_event_name: 'PreToolUse', tool_name: tool,
-      tool_input: args, tool_use_id: 'toolu_1' } });
+      tool_input: args, tool_use_id: 'toolu_1' },
+    adapter: require(path.join(CORE, 'hooks', 'runtime-claude.cjs')) });
 }
 
 // relockSession runs the session of "Commands to lock again" through the tool guard, with

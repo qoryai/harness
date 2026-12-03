@@ -1,9 +1,7 @@
 // The guard of a run's tool calls for Claude Code, run by the PreToolUse hook of
 // settings/claude/settings.json, and by its PostToolBatch hook, which ends a step of the step
-// limit; see tool-guard.cjs and step-limit.cjs. Claude Code reads the deny as JSON on
-// stdout, permissionDecision "deny", and sends permissionDecisionReason to the model as the
-// tool's error. With no output, the call runs. Claude Code runs the hook in every agent of
-// the session too, with agent_id and agent_type in the input.
+// limit; see tool-guard.cjs and step-limit.cjs. runtime-claude.cjs has the facts of Claude
+// Code that they read.
 'use strict';
 
-require('./tool-guard.cjs').run({ runtime: 'claude' });
+require('./tool-guard.cjs').run(require('./runtime-claude.cjs'));

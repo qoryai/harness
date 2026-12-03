@@ -1,31 +1,30 @@
-// The guard of a run's tool calls that the adapters for Claude Code and Codex share. Each
-// runtime runs tool-guard-<runtime>.cjs before each tool call, and at each step of an agent
-// for the step limit of step-limit.cjs. Only in a run, when QORY_RUN_ID is set, decide denies:
-// - an agent started in the background, on Claude Code: an Agent or Task call with
-//   run_in_background true. Codex starts every agent with spawn_agent, which returns at
-//   once and has no such key, so decide lets spawn_agent run;
+// The guard of a run's tool calls that the entry files tool-guard-<runtime>.cjs share. Each
+// runtime with an adapter runtime-<runtime>.cjs runs its entry file before each tool call,
+// and at each step of an agent for the step limit of step-limit.cjs; run lists the members of
+// an adapter. Only in a run, when QORY_RUN_ID is set, decide denies:
+// - an agent started in the background: a call of kind agent with background, as call of the
+//   adapter reads it;
 // - a write to a path under .qory/build/, where step-limit.cjs keeps the step counts, and a
 //   chmod, chown, chgrp or chflags of .qory/ or a folder above it;
 // - a write to a path that the lock lists, as checks.cjs lock --verify reads the lock;
 // - a write below $QORY_HARNESS_HOME when it lies below the working folder, where the step
 //   limit reads the tools of each agent;
 // - a write of .reports/*.json and a shell command that reaches .reports/ other than checks.cjs
-//   alone, by the rules of reports-guard.cjs, which Claude Code's settings and Codex lack;
-// - a write from the main session, a call whose input has no agent_id, outside the
-//   artifact folder. Both runtimes set agent_id only in a call of an agent that the session
-//   started. A reviewer of a change, which qory starts as the main agent of its session, is
-//   the other way round: when $QORY_HARNESS_HOME/inputs.json has the member qory.review, the
-//   main session writes one path, qory.review.report, with a Write or an apply_patch that adds
-//   it, and no other file, the artifact folder included. It denies by default, for the main
-//   session and each agent: REVIEW_TOOLS, the report write and the commands of reviewShell
-//   are all it allows, and it starts no agent. The guard denies the write tools (Write, Edit,
-//   MultiEdit, NotebookEdit and apply_patch) to each agent of that session, whatever its type,
-//   and to each agent whose type ends in -reviewer in any session but a review session, the
+//   alone, by the rules of reports-guard.cjs;
+// - a write from the main session, a call for which agent of the adapter returns null, outside
+//   the artifact folder. A reviewer of a change, which qory starts as the main agent of its
+//   session, is the other way round: when $QORY_HARNESS_HOME/inputs.json has the member
+//   qory.review, the main session writes one path, qory.review.report, with a write of form
+//   file or a patch that adds it, and no other file, the artifact folder included. It denies
+//   by default, for the main session and each agent: reviewTools of the adapter, the report
+//   write and the commands of reviewShell are all it allows, and it starts no agent. The guard
+//   denies each write to each agent of that session, whatever its type, and to each agent
+//   whose type ends in -reviewer in any session but a review session, the
 //   report path included, but for the one report file that the next entry allows. Outside a
 //   reviewer session it does not run reviewShell for such an agent; the other rules of the
 //   guard limit its shell;
 // - a write by an agent of STEP_REVIEWERS, which reviews the file of a step inside a session,
-//   but one: a Write or an apply_patch of reportPatch's form to
+//   but one: a write of form file or a patch of reportPatch's form to
 //   <artifacts>/.step-reports/<name>/<sha256>.json, with the agent's name as reportName reads
 //   it, as stepReport reads the call. The sessions of qory.review, qory.review_session and
 //   qory.hook_session allow no such write;
@@ -41,10 +40,10 @@
 //   reviewShell, so no qory command and no checks script;
 // - in a review session, when inputs.json has the member qory.review_session as an object and
 //   no qory.review object, as reviewSession reads it: each write of an agent whose type ends
-//   in -reviewer but one, a Write or an apply_patch of reportPatch's form that writes
+//   in -reviewer but one, a write of form file or a patch of reportPatch's form that writes
 //   <reports>/<name>.json, where reports is qory.review_session.reports, outside the working
-//   folder, and name the agent's name, as sessionReport and reportName read them: on Claude
-//   Code from harness:<name>, on Codex a role of <home>/codex/agents/. Such an agent runs
+//   folder, and name the agent's name, as sessionReport and reportName read them, with
+//   agentName of the adapter. Such an agent runs
 //   only a shell command that readsOnlyCall passes. No other call, of the main session or an
 //   agent of any type or none, writes in <reports>, by any tool, a shell command included,
 //   and a command whose writes the guard does not read contains no path in it, except the
@@ -96,8 +95,8 @@
 //   - shortcut: with the working folder inside the home, a shell write of a new name directly
 //     in a folder of the home passes, as homeParts states; Write and Edit are denied. The
 //     mount covers it; list the names when a review session runs without that mount.
-// A write is a call of Write, Edit, MultiEdit or NotebookEdit, or a Codex apply_patch, with
-// the paths of its file_path, notebook_path or patch; or a shell command whose text
+// A write is a call of kind write, with the paths that call of the adapter reads from its input
+// or its patch; or a shell command whose text
 // contains the path and writes, as WRITERS reads it. The guard gives a clear message for
 // each form in which a locked path or .qory/build/ appears literally in the call, also
 // after the shell removes quotes, expands braces and expands a ~ or ~/ at the start of a
@@ -122,11 +121,6 @@ const reportsGuard = require('./reports-guard.cjs');
 
 const { foldCase } = reportsGuard;
 
-// The tools that write files, with the keys of their input that contain a path.
-const WRITE_TOOLS = { Write: ['file_path'], Edit: ['file_path'], MultiEdit: ['file_path'],
-  NotebookEdit: ['notebook_path'] };
-// The tools that start an agent on Claude Code.
-const AGENT_TOOLS = new Set(['Agent', 'Task', 'spawn_agent']);
 // The white space that Codex's patch parser trims from a line, as Rust's trim does: the
 // characters of Unicode's White_Space. JavaScript's \s lacks U+0085 and adds U+FEFF.
 const PATCH_SPACE = '\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f' +
@@ -478,24 +472,21 @@ function patchPath(line) {
   return from < end ? line.slice(from, end) : '';
 }
 
-// kindOf returns { kind, paths } of a call: kind is 'write', 'shell', 'agent' or null.
-function kindOf(name, input) {
-  const args = input !== null && typeof input === 'object' ? input : {};
-  if (Object.hasOwn(WRITE_TOOLS, name)) {
-    return { kind: 'write', paths: WRITE_TOOLS[name].map((key) => args[key])
-      .filter((one) => typeof one === 'string' && one !== '') };
+// callOf returns the call of input, a tool call of the hook's input, as call of adapter reads
+// it, with paths: the paths that a write writes, those of its patch for form patch, and the
+// paths of a patch in a shell command, which apply_patch also takes through the shell. kind is
+// write, shell, agent or other; an agent has reason, the deny of an agent in the background.
+function callOf(adapter, input) {
+  const call = adapter.call(input);
+  if (call.kind === 'write' && call.form === 'patch') {
+    return { ...call, paths: patchPaths(call.patch) };
   }
-  if (name === 'apply_patch') return { kind: 'write', paths: patchPaths(args.command || '') };
-  if (name === 'Bash') {
-    // Codex runs `apply_patch <<'EOF' ...` through its shell tool, as Bash in the input.
-    const command = String(args.command || '');
-    return { kind: 'shell', command, paths: command.includes(PATCH) ? patchPaths(command) : [] };
+  if (call.kind === 'shell') {
+    const command = String(call.command || '');
+    return { ...call, command, paths: command.includes(PATCH) ? patchPaths(command) : [] };
   }
-  if (AGENT_TOOLS.has(name)) {
-    const background = args.run_in_background === true || args.run_in_background === 'true';
-    return { kind: 'agent', reason: background ? BACKGROUND : null };
-  }
-  return { kind: null };
+  if (call.kind === 'agent') return { ...call, reason: call.background ? BACKGROUND : null };
+  return call;
 }
 
 // The longest path that the system opens: a longer one fails with ENAMETOOLONG.
@@ -2367,13 +2358,13 @@ function multiRedirect(command, cwd) {
 // for its command, after a cd, pushd, popd, -C or env -C, and counts as no write when that
 // folder is unknown. A path with a wildcard counts as its folder before the first part with
 // a wildcard. A call that needs more work than a budget allows, to deadline, a time in ms,
-// counts as no write.
-function countsAsWrite(name, input, place, deadline) {
+// counts as no write. call is a call as callOf returns it.
+function countsAsWrite(call, place, deadline) {
   const spend = budget(deadline);
   setHome(process.env.HOME);
   linkedPatterns = new Map();
   try {
-    return metered(spend, () => countWrite(name, input, place, spend));
+    return metered(spend, () => countWrite(call, place, spend));
   } catch (error) {
     if (error instanceof Spent) return false;
     throw error;
@@ -2381,8 +2372,7 @@ function countsAsWrite(name, input, place, deadline) {
 }
 
 // countWrite returns the answer of countsAsWrite, and spends a unit of spend for each path.
-function countWrite(name, input, { cwd, root, artifacts }, spend) {
-  const args = input !== null && typeof input === 'object' ? input : {};
+function countWrite(call, { cwd, root, artifacts }, spend) {
   const nocase = caseless(root);
   const fold = (full) => (nocase ? foldCase(full) : full);
   const qory = fold(path.join(root, '.qory'));
@@ -2396,15 +2386,11 @@ function countWrite(name, input, { cwd, root, artifacts }, spend) {
   };
   const work = (word, from = cwd) => (path.isAbsolute(word) ? place(word)
     : from !== null && place(joined(from, word)));
-  if (Object.hasOwn(WRITE_TOOLS, name)) {
-    return WRITE_TOOLS[name].some((key) => typeof args[key] === 'string' && args[key] !== '' &&
-      work(args[key]));
-  }
-  if (name === 'apply_patch') return patchPaths(args.command || '').some((one) => work(one));
-  if (name !== 'Bash') return false;
-  const command = String(args.command || '');
+  if (call.kind === 'write') return call.paths.some((one) => work(one));
+  if (call.kind !== 'shell') return false;
+  const { command } = call;
   spend(command.length >> 10);
-  if (command.includes(PATCH) && patchPaths(command).some((one) => work(one))) return true;
+  if (call.paths.some((one) => work(one))) return true;
   const all = segments(command, cwd, (one) => segmentWrites(one) || opaque(one));
   // A path through an entry that an earlier command makes or moves is unknown: no write.
   const made = madeBefore(all);
@@ -2449,9 +2435,9 @@ function names(full, cwds, root) {
   return [...out];
 }
 
-// decide returns the reason to deny a call, or null to let it run. input is the hook's input:
-// tool_name, tool_input, cwd and, in an agent's call, agent_id; cwd only resolves the paths
-// of the call. root is the working folder of the run, as rootOf of step-limit.cjs finds it;
+// decide returns the reason to deny a call, or null to let it run. input is the hook's input,
+// read with adapter, the runtime adapter: the call, the agent and cwd, which only resolves the
+// paths of the call. root is the working folder of the run, as rootOf of step-limit.cjs finds it;
 // with no root, decide denies each write and shell command. locked returns the files of the
 // lock, as lockedFiles does; it runs only for a write below root. lockKind returns the type of
 // the lock, as lockTypeOf does. runFolder is the artifact
@@ -2477,9 +2463,10 @@ function decide(args) {
 
 // decideCall returns the answer of decide, and spends from spend.
 function decideCall({ input, env = process.env, script = process.argv[1], locked, lockKind,
-  root: start, spend, until, now, spawn, runFolder, runtime }) {
+  root: start, spend, until, now, spawn, runFolder, adapter }) {
   if (!env.QORY_RUN_ID) return null;
-  const call = kindOf(input.tool_name, input.tool_input);
+  const call = callOf(adapter, input);
+  const who = adapter.agent(input);
   const session = reviewSession(env);
   if (call.kind === 'agent') {
     // A reviewer session starts no agent, as reviewReport reads it, and neither does an agent
@@ -2489,24 +2476,23 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
     if (call.reason || reviewer) {
       return call.reason || (reviewer.hook ? HOOK_NO_AGENT : REVIEW_NO_AGENT);
     }
-    return confined(input, runtime, env, start) ? `${CONFINED_NO_AGENT}The agent type is ` +
-      `${reviewShown(input.agent_type)}.` : null;
+    return confined(who, adapter, env, start) ? `${CONFINED_NO_AGENT}The agent type is ` +
+      `${reviewShown(who.type)}.` : null;
   }
-  // A reviewer session allows the tools of REVIEW_TOOLS and no other that is no write or shell:
-  // a tool that the guard does not know is denied there, and allowed in any other session.
-  // On Codex it allows the three tools of REVIEW_MCP too, for the main session and each agent.
+  // A reviewer session allows the tools of reviewTools of the adapter and no other that is no
+  // write or shell, for the main session and each agent: a tool that the guard does not know
+  // is denied there, and allowed in any other session.
   const reviewing = reviewReport(env);
-  if (call.kind === null && reviewing && !REVIEW_TOOLS.has(input.tool_name) &&
-    !(runtime === 'codex' && REVIEW_MCP.has(input.tool_name))) {
-    return reviewToolDeny(input.tool_name, runtime, reviewing.hook);
+  if (call.kind === 'other' && reviewing && !adapter.reviewTools.includes(call.name)) {
+    return reviewToolDeny(call.name, adapter.reviewNote, reviewing.hook);
   }
   if (call.kind !== 'write' && call.kind !== 'shell') return null;
   // reports-guard.cjs denies a write of .reports/*.json and a shell command that reaches
   // .reports/ other than checks.cjs alone, with the same reasons on each runtime. It reads a
   // shell command without the bodies that dropBodies finds to be text, which no command runs.
-  const args = input.tool_name === 'apply_patch' ? { paths: call.paths }
-    : call.kind === 'shell' ? { command: dropBodies(call.command) } : input.tool_input;
-  // The files of a patch that the shell call runs are checked as those of apply_patch, as
+  const args = call.form === 'patch' ? { paths: call.paths }
+    : call.kind === 'shell' ? { command: dropBodies(call.command) } : call.input;
+  // The files of a patch that the shell call runs are checked as those of a patch write, as
   // dropBodies drops the patch, a body that apply_patch reads.
   // A shell command of read-only commands only reads .reports/, as a reader of a locked file.
   const reads = call.kind === 'shell' && readsOnlyCall(call.command,
@@ -2531,7 +2517,7 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   const nocase = caseless(root);
   const fold = (full) => (nocase ? foldCase(full) : full);
   const inside = (full, dir) => under(fold(full), fold(dir));
-  const agent = typeof input.agent_id === 'string' && input.agent_id !== '';
+  const agent = who !== null;
   let typed;
   const typeOf = () => {
     if (typed === undefined) typed = (lockKind || lockTypeOf)({ root, env, script });
@@ -2546,7 +2532,7 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
         lock = (locked || ((args) => lockedFiles(args)))({ root, env, script, until, now, spawn });
         lock = liftedLock(lock, { io: () => lockSetup({ root, env, script, until, now, spawn }).io,
           fold, type: agent ? typeOf() : null,
-          name: agent ? reportName(input.agent_type, runtime, env.QORY_HARNESS_HOME) : null });
+          name: agent ? reportName(who.type, adapter, env.QORY_HARNESS_HOME) : null });
       };
       if (spend && spend.waiting) spend.waiting(read);
       else read();
@@ -2556,11 +2542,11 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   const walked = call.paths.map((one) => walkPath(joined(cwd, one)));
   const paths = walked.map((one) => one.real);
   const home = steps.homeBelow(env.QORY_HARNESS_HOME, root);
-  const reviewer = agent && /-reviewer$/.test(String(input.agent_type));
+  const reviewer = agent && /-reviewer$/.test(String(who.type));
   const artifacts = artifactFolder(root, env, runFolder);
   const kept = keptFiles(env, session, nocase, root, artifacts);
   // An agent whose file has a writes key writes those files of the artifact folder only.
-  const scope = agent ? scopeOf(input, runtime, env, root) : null;
+  const scope = scopeOf(who, adapter, env, root);
   if (scope !== null) {
     const refused = scopedDeny({ call, scope, artifacts, walked, reads, fold });
     if (refused !== null) return refused;
@@ -2568,7 +2554,7 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   // The type of the lock judges each shell command, of the main session too.
   const refusedStart = call.kind === 'shell' ? refusedShell(typeOf(), {
     command: call.command, main: !agent,
-    agent: agent ? reportName(input.agent_type, runtime, env.QORY_HARNESS_HOME) : null,
+    agent: agent ? reportName(who.type, adapter, env.QORY_HARNESS_HOME) : null,
     io: () => lockSetup({ root, env, script, until, now, spawn }).io,
     words: () => segments(call.command, cwd).map((one) => plainWords(one.words)),
   }) : null;
@@ -2589,7 +2575,7 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
       STEP_FOLDER);
     if (hidden) return hidden;
   }
-  // A reviewer agent of a review session writes its report with Write or apply_patch only.
+  // A reviewer agent of a review session writes its report with a file write or a patch only.
   if (call.kind === 'shell' && session && reviewer && !reads) {
     return `${SESSION_SHELL}The command is ${reviewShown(call.command)}.`;
   }
@@ -2653,11 +2639,11 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   // no other call writes in the report folder.
   if (session && reviewer) {
     return shielded && shielded.inputs ? shielded.reason
-      : sessionDeny({ call, input, paths, root, cwd, nocase, session, runtime, env });
+      : sessionDeny({ call, who, paths, root, cwd, nocase, session, adapter, env });
   }
   if (agent && !session && !reviewing &&
-    steps.STEP_REVIEWERS.has(reportName(input.agent_type, runtime, env.QORY_HARNESS_HOME))) {
-    return stepReport({ call, input, env, runtime, start, runFolder }) ? null
+    steps.STEP_REVIEWERS.has(reportName(who.type, adapter, env.QORY_HARNESS_HOME))) {
+    return stepReport({ call, input, who, env, adapter, start, runFolder }) ? null
       : `${STEP_ONLY}The call writes ${paths.join(', ')}.`;
   }
   const stepped = paths.find((full) => STEP_FOLDER.test(full));
@@ -2670,10 +2656,10 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
     // The write tools are denied to an agent whose type ends in -reviewer, such as a reviewer
     // of a draft, and to each agent of a reviewer session, whatever its type. Any other agent
     // writes. The first kind has no reviewShell here, only the other rules for a shell.
-    return /-reviewer$/.test(String(input.agent_type)) || reviewing ? reviewDeny({
-      call, input, paths, env, root, nocase, agent: true }) : null;
+    return /-reviewer$/.test(String(who.type)) || reviewing ? reviewDeny({
+      call, paths, env, root, nocase, agent: true }) : null;
   }
-  if (reviewing) return reviewDeny({ call, input, paths, env, root, nocase });
+  if (reviewing) return reviewDeny({ call, paths, env, root, nocase });
   const outside = paths.find((full) => !artifacts || !inside(full, artifacts));
   if (!outside) return null;
   if (!artifacts) {
@@ -3287,20 +3273,22 @@ const REVIEW_NO_AGENT = 'Start no agent: a reviewer reads the change and writes 
 const CONFINED_NO_AGENT = 'Start no agent: report in your text what an agent would do.\n' +
   'The guard limits the files that this agent writes, and an agent that it starts would ' +
   'have no such limit. ';
-// confined reports whether input is a call of an agent whose writes the guard limits in every
-// session: an agent whose type ends in -reviewer, which writes no file but a report.
-const confined = (input, runtime, env, root) => typeof input.agent_id === 'string' &&
-  input.agent_id !== '' && (/-reviewer$/.test(String(input.agent_type)) ||
-    scopeOf(input, runtime, env, typeof root === 'string' && root !== '' ? real(root) : '') !==
+// confined reports whether who, the agent of a call as agent of adapter returns it, is an agent
+// whose writes the guard limits in every session: an agent whose type ends in -reviewer, which
+// writes no file but a report. The main session, with who null, is none.
+const confined = (who, adapter, env, root) => who !== null &&
+  (/-reviewer$/.test(String(who.type)) ||
+    scopeOf(who, adapter, env, typeof root === 'string' && root !== '' ? real(root) : '') !==
       null);
 
-// scopeOf returns the files that the agent of input writes, as the writes key of its agent
-// file lists them, each a path below the artifact folder, or null for an agent with no such
-// key. The agent file is the one that reportName finds by the agent type, read as
-// steps.writesOf reads it, so an agent of the project with the same name has no scope.
-function scopeOf(input, runtime, env, root) {
-  if (typeof input.agent_id !== 'string' || input.agent_id === '') return null;
-  const name = reportName(input.agent_type, runtime, env.QORY_HARNESS_HOME);
+// scopeOf returns the files that who, the agent of a call, writes, as the writes key of its
+// agent file lists them, each a path below the artifact folder, or null for an agent with no
+// such key and for the main session. The agent file is the one that reportName finds by the
+// agent type, read as steps.writesOf reads it, so an agent of the project with the same name
+// has no scope.
+function scopeOf(who, adapter, env, root) {
+  if (who === null) return null;
+  const name = reportName(who.type, adapter, env.QORY_HARNESS_HOME);
   if (name === null) return null;
   return steps.writesOf(env.QORY_HARNESS_HOME, name, root);
 }
@@ -3354,20 +3342,13 @@ const HOOK_AGENT = 'Report in your text: the write tools are denied to an agent 
   `session.\nOnly the main session of a hook session writes ${HOOK}.report. `;
 const HOOK_NO_AGENT = 'Start no agent: the agent of a hook reads the work and writes its ' +
   `report itself.\nThe session has ${HOOK} in inputs.json of the harness home.`;
-// The tools of a reviewer session besides the report write and the shell: the read tools and
-// two tools that only plan.
-const REVIEW_TOOLS = new Set(['Read', 'Grep', 'Glob', 'Skill', 'TodoWrite', 'update_plan']);
-// The read tools of the qory review server, allowed on Codex by exact name. Codex sends
-// mcp__, the server id, __ and the tool name as tool_name (source of rust-v0.169.0).
-const REVIEW_MCP_PREFIX = 'mcp__qory_review__';
-const REVIEW_MCP_TOOLS = ['read_file', 'list_directory', 'search_in_files'];
-const REVIEW_MCP = new Set(REVIEW_MCP_TOOLS.map((one) => `${REVIEW_MCP_PREFIX}${one}`));
 // reviewShown returns text for a deny line: printable ASCII only, at most size characters.
 const reviewShown = (text, size = 60) => String(text).replace(/[^\x20-\x7e]/g, '?').slice(0, size);
-const reviewToolDeny = (name, runtime, hook) => 'Use Read, Grep, Glob, a read shell or the ' +
+// reviewToolDeny returns the deny of the tool name in a reviewer session, with note, the
+// reviewNote of the adapter, at its end.
+const reviewToolDeny = (name, note, hook) => 'Use Read, Grep, Glob, a read shell or the ' +
   `report Write, not ${reviewShown(name, 28)}.\n` +
-  `A ${hook ? 'hook' : 'reviewer'} session denies the tool ${reviewShown(name)}.` +
-  (runtime === 'codex' ? ` On Codex it allows ${[...REVIEW_MCP].join(', ')}.` : '');
+  `A ${hook ? 'hook' : 'reviewer'} session denies the tool ${reviewShown(name)}.${note}`;
 // The options of each command of a reviewer's shell. flags are short options with no value,
 // valued short options with a value, long and longValued long options without and with a
 // value (after = or as the next word). noPlus refuses a word that starts with +.
@@ -3684,26 +3665,26 @@ const reviewShellDeny = (git, refused, hook) => 'Run only read commands: cat, he
   'show and log' : ''}. For unique lines use sort -u.`;
 
 // reviewDeny returns the deny of a write from a reviewer, or null for the one write that the
-// main session of a reviewer may make: a Write, with one path, or an apply_patch of the form
-// of reportPatch, to qory.review.report of reviewReport. An agent never may. The path
-// is read through the links of the folders above it; a link, a folder or a file with more than
-// one link at the path, a path below .git or .claude of the working folder, and a path that the
-// guard cannot read through are no report path. On a disk that ignores case, the compare
+// main session of a reviewer may make: a write of form file, with one path, or a write of form
+// patch of the form of reportPatch, to qory.review.report of reviewReport. An agent never may.
+// The path is read through the links of the folders above it; a link, a folder or a file with more
+// than one link at the path, a path below .git or .claude of the working folder, and a path that
+// the guard cannot read through are no report path. On a disk that ignores case, the compare
 // ignores it too: the folder of the report decides, as caseless reads it, and so does the working
-// folder. The deny reasons that come first, the harness home, .qory/build/ and a locked file,
-// were returned before this.
-function reviewDeny({ call, input, paths, env, root, nocase, agent = false }) {
+// folder. The deny reasons that come first, the harness home, .qory/build/ and a locked file, were
+// returned before this.
+function reviewDeny({ call, paths, env, root, nocase, agent = false }) {
   const review = reviewReport(env);
   const report = review ? review.report : null;
   // The real path that the call writes, for the one form of call that may write the report: a
-  // Write with one path, or an apply_patch of exactly the form that reportPatch reads, of the
+  // file write with one path, or a patch of exactly the form that reportPatch reads, of the
   // main session. The path of a patch is the one that reportPatch returns.
   let asked = null;
   if (!agent && call.kind === 'write') {
-    if (input.tool_name === 'Write' && paths.length === 1) {
+    if (call.form === 'file' && paths.length === 1) {
       asked = paths[0];
-    } else if (input.tool_name === 'apply_patch') {
-      const file = reportPatch((input.tool_input || {}).command);
+    } else if (call.form === 'patch') {
+      const file = reportPatch(call.patch);
       const walked = file === null ? null : walkPath(file);
       if (walked && !walked.unsure) asked = walked.real;
     }
@@ -3751,29 +3732,15 @@ const RESERVED = new Set(['full-suite', 'verification']);
 
 // The form of the name of a report file of a review session.
 const REPORT_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
-// The prefix of an agent of the harness's Claude Code plugin in agent_type, as step-limit.cjs
-// reads it.
-const PLUGIN = 'harness:';
-
 // reportName returns the name of the report file of the agent of agentType in a review
-// session, on runtime, with home the harness home. On Claude Code the type is harness: and
-// the name, as Claude Code sends an agent of the harness's plugin; a bare name can be an agent
-// of the working folder. On Codex it is the name of a role that the composed home defines, as
-// a regular file <home>/codex/agents/<name>.toml, where qory writes each role. It returns null
-// for any other type or runtime, for a name that does not match REPORT_NAME, and for a name
-// of RESERVED.
-function reportName(agentType, runtime, home) {
+// session, as agentName of adapter reads it with home, the harness home, and the stat of disk.
+// It returns null for a type with no name, for a name that does not match REPORT_NAME, and for
+// a name of RESERVED.
+function reportName(agentType, adapter, home) {
   if (typeof agentType !== 'string') return null;
-  let name = null;
-  if (runtime === 'claude' && agentType.startsWith(PLUGIN)) {
-    name = agentType.slice(PLUGIN.length);
-  } else if (runtime === 'codex' && typeof home === 'string' && path.isAbsolute(home)) {
-    name = agentType;
-  }
+  const name = adapter.agentName(agentType, home, disk.stat);
   if (name === null || !REPORT_NAME.test(name) || RESERVED.has(name)) return null;
-  if (runtime === 'claude') return name;
-  const role = disk.stat(path.join(home, 'codex', 'agents', `${name}.toml`));
-  return role && role.isFile() ? name : null;
+  return name;
 }
 
 // keptFiles returns the entries that no call writes, except as decideCall allows: in a session
@@ -4061,29 +4028,29 @@ const SESSION_ONLY = 'Write only <report folder>/<agent name>.json, with Write o
 // sessionDeny returns the deny of a write of an agent whose type ends in -reviewer in a review
 // session, or null for its report, as sessionReport reads it. paths are the real paths of the
 // call, and the deny reasons that come first were returned before this.
-function sessionDeny({ call, input, paths, root, cwd, nocase, session, runtime, env }) {
+function sessionDeny({ call, who, paths, root, cwd, nocase, session, adapter, env }) {
   const writes = `The call writes ${paths.join(', ')}.`;
   if (session.reports === null) return `${SESSION_NONE}${writes}`;
-  const name = reportName(input.agent_type, runtime, env.QORY_HARNESS_HOME);
+  const name = reportName(who.type, adapter, env.QORY_HARNESS_HOME);
   if (name === null) {
-    return `${SESSION_NAME}This agent is ${reviewShown(input.agent_type)}. ${writes}`;
+    return `${SESSION_NAME}This agent is ${reviewShown(who.type)}. ${writes}`;
   }
   const report = path.join(session.reports, `${name}.json`);
-  if (sessionReport({ call, input, cwd, reports: session.reports, name, root, nocase })) {
+  if (sessionReport({ call, cwd, reports: session.reports, name, root, nocase })) {
     return null;
   }
   return `${SESSION_ONLY}The report of this agent is ${report}. ${writes}`;
 }
 
-// reportPath returns the path that call writes, in the two forms that write a report: a Write
-// with one path, or an apply_patch of the form of reportPatch. It returns null for any other
-// call and for a path with a .. part.
-function reportPath(call, input, cwd) {
+// reportPath returns the path that call writes, in the two forms that write a report: a write
+// of form file with one path, or a write of form patch of the form of reportPatch. It returns
+// null for any other call and for a path with a .. part.
+function reportPath(call, cwd) {
   let given = null;
-  if (call.kind === 'write' && input.tool_name === 'Write' && call.paths.length === 1) {
+  if (call.kind === 'write' && call.form === 'file' && call.paths.length === 1) {
     given = joined(cwd, call.paths[0]);
-  } else if (call.kind === 'write' && input.tool_name === 'apply_patch') {
-    given = reportPatch((input.tool_input || {}).command);
+  } else if (call.kind === 'write' && call.form === 'patch') {
+    given = reportPatch(call.patch);
   }
   return given === null || given.split(path.sep).includes('..') ? null : given;
 }
@@ -4111,12 +4078,12 @@ const STEP_ONLY = 'Write only .step-reports/<agent name>/<sha256>.json in the ar
 // stepReport reports whether call is the write of a report by an agent of STEP_REVIEWERS: to
 // <artifacts>/.step-reports/<name>/<sha256>.json, through no link, where the file, when it exists,
 // is a regular file with one link.
-function stepReport({ call, input, env, runtime, start, runFolder }) {
-  if (typeof input.agent_id !== 'string' || input.agent_id === '') return false;
-  const name = reportName(input.agent_type, runtime, env.QORY_HARNESS_HOME);
+function stepReport({ call, input, who, env, adapter, start, runFolder }) {
+  if (who === null) return false;
+  const name = reportName(who.type, adapter, env.QORY_HARNESS_HOME);
   if (!steps.STEP_REVIEWERS.has(name) || typeof start !== 'string' || start === '') return false;
   const cwd = real(typeof input.cwd === 'string' && input.cwd ? input.cwd : process.cwd());
-  const given = reportPath(call, input, cwd);
+  const given = reportPath(call, cwd);
   const artifacts = artifactFolder(real(start), env, runFolder);
   if (given === null || !artifacts || !STEP_REPORT.test(path.basename(given))) return false;
   const above = walkPath(path.dirname(given));
@@ -4125,14 +4092,14 @@ function stepReport({ call, input, env, runtime, start, runFolder }) {
   return !stat || (stat.isFile() && stat.nlink === 1);
 }
 
-// sessionReport reports whether call writes exactly <reports>/<name>.json: a Write with one
-// path, or an apply_patch of the form of reportPatch. The path in the call has no ..
-// part; the folders above its last part are read through their links, as walkPath reads
-// them, and must lead to the real report folder. The report folder is no link and, when it
-// exists, a folder outside root, the working folder, and the file, when it exists, is a regular
-// file with one link. On a disk that ignores case, the compare ignores it too, as in reviewDeny.
-function sessionReport({ call, input, cwd, reports, name, root, nocase }) {
-  const given = reportPath(call, input, cwd);
+// sessionReport reports whether call writes exactly <reports>/<name>.json: a write of form file
+// with one path, or a write of form patch of the form of reportPatch. The path in the call has
+// no .. part; the folders above its last part are read through their links, as walkPath reads
+// them, and must lead to the real report folder. The report folder is no link and, when it exists,
+// a folder outside root, the working folder, and the file, when it exists, is a regular file with
+// one link. On a disk that ignores case, the compare ignores it too, as in reviewDeny.
+function sessionReport({ call, cwd, reports, name, root, nocase }) {
+  const given = reportPath(call, cwd);
   if (given === null) return false;
   const top = disk.lstat(reports);
   if (top && !top.isDirectory()) return false;
@@ -4173,47 +4140,70 @@ function readHookInput(text) {
   }
 }
 
-// deny returns the JSON that Claude Code and Codex read from a PreToolUse hook on stdout to
-// deny a call: the reason goes to the model as the tool's error.
-const deny = (reason) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse',
-  permissionDecision: 'deny', permissionDecisionReason: reason } });
-
-// run reads the hook's input and acts on its event. On PreToolUse it decides and prints the
-// deny, or nothing to let the call run: first the step limit of step-limit.cjs, then before,
-// a check that the caller may pass, then decide. On Codex, it also appends the call to the
-// calls of the step. On PostToolBatch, the end of a Claude Code step, and PreModelRequest,
-// the start of a Codex step, it sets the count of the agent and prints nothing. A guard
-// that throws on PreToolUse denies the call with the error, so a fault never opens the
-// lock. In a run, input that is not JSON denies the call too.
-function run({ runtime, before } = {}) {
+// run reads the hook's input with adapter, the runtime adapter of the entry file, and acts on
+// its event. On a call it decides and prints the deny, or what lets the call run: first the
+// step limit of step-limit.cjs, then before, a check that the caller may pass, then decide.
+// It then records the call for the end of the step: with stepModel request, the call's line,
+// and with stepModel batch, the id of a call that it denied. At the end or the start of a
+// step it sets the count of the agent and prints what lets the runtime go on. A guard that
+// throws on a call denies the call with the error, so a fault never opens the lock. In a run,
+// input that is not JSON denies the call too.
+//
+// A runtime adapter, hooks/runtime-<name>.cjs, exports the facts of one runtime, so this file
+// and step-limit.cjs have no code for one runtime and no table of tools. They read the fields
+// cwd and session_id of the hook's input, which Claude Code and Codex both send, and NO_ROOT
+// and SESSION_NAME name those two runtimes. The members:
+// - event(input): call, stepEnd or stepStart, the event of the hook's input;
+// - call(input): { name, input, id, kind, form, paths, patch, command, background } of a tool
+//   call: the tool's name, its input and the call's id as the hook got them, and kind write,
+//   shell, agent or other; a write has form file, edit or patch, with paths or patch, a shell
+//   call command, and an agent background;
+// - stepModel: batch, when stepEnd has every call of the step, which stepCalls(input)
+//   returns, or request, when stepStart starts a step whose calls run after it;
+// - agent(input): { id, type } of the agent of the call, or null for the main session;
+//   agentName(type, home, stat): the agent's name in the harness, or null; identity: named,
+//   when the input says which agent calls;
+// - root(env, start): the working folder, from the environment or start, the folder of the
+//   hook process; rootSource: { env } or { cwd: true }, where root reads it;
+// - deny(reason) and pass(): { stdout, exitCode } that deny the call or let it run;
+// - reviewTools, the tools of a reviewer session beside writes and the shell, and reviewNote,
+//   the end of the deny of another tool there;
+// - writingTools, the tools of an agent's `tools` key that may write, or null when every agent
+//   may write, and reportTool, the one that writes the report of a step;
+// - hookShell: sh or bash, the shell that starts the hook commands of the runtime;
+// - limitUnit: the unit of the step count in the deny at the limit;
+// - fixtures: the inputs of the runtime for the conformance suite of the harness source.
+function run(adapter, { before } = {}) {
   const env = process.env;
+  const print = (reason) => {
+    const out = reason ? adapter.deny(reason) : adapter.pass();
+    if (out.stdout) process.stdout.write(out.stdout);
+    process.exitCode = out.exitCode;
+  };
   const stdin = reportsGuard.readStdin(env);
   if (stdin.reason) {
-    process.stdout.write(`${JSON.stringify(deny(stdin.reason))}\n`);
-    process.exitCode = 0;
+    print(stdin.reason);
     return;
   }
   const input = readHookInput(stdin.text);
   if (input === null) {
-    if (env.QORY_RUN_ID) process.stdout.write(`${JSON.stringify(deny(NOT_JSON))}\n`);
-    process.exitCode = 0;
+    print(env.QORY_RUN_ID ? NOT_JSON : null);
     return;
   }
   const script = process.argv[1];
-  const args = { input, env, runtime, root: steps.rootOf(runtime, env) };
-  const stepEnd = input.hook_event_name === 'PostToolBatch' ||
-    input.hook_event_name === 'PreModelRequest';
+  const args = { input, env, adapter, root: steps.rootOf(adapter, env) };
+  const event = adapter.event(input);
+  const stepEnd = event === 'stepEnd' || event === 'stepStart';
   if (!args.root) {
     // With no working folder, a run denies each call, and a step end counts nothing.
-    if (env.QORY_RUN_ID && !stepEnd) process.stdout.write(`${JSON.stringify(deny(NO_ROOT))}\n`);
-    process.exitCode = 0;
+    print(env.QORY_RUN_ID && !stepEnd ? NO_ROOT : null);
     return;
   }
   if (stepEnd) {
     const fault = (error) => process.stderr.write(`${CRASHED}${error && error.stack ? error.stack
       : String(error)}\n`);
     // An error while the step's calls are read still counts the step, as one that wrote
-    // nothing. PostToolBatch saves that count before it reads the calls, and sets it to 0
+    // nothing. A batch end saves that count before it reads the calls, and sets it to 0
     // after a write: a hook process that ends while it reads them, as when it runs out of
     // memory, which no catch reads, leaves the step counted.
     let wrote = false;
@@ -4225,49 +4215,50 @@ function run({ runtime, before } = {}) {
         fault(error);
       }
     };
-    if (input.hook_event_name === 'PostToolBatch') {
+    if (adapter.stepModel === 'batch') {
       end(() => steps.endStep(args, false));
       end(() => {
         const place = placeOf(input, args.root, env);
-        const batch = Array.isArray(input.tool_calls) ? input.tool_calls : [];
         const denied = steps.takeDenied(args);
-        wrote = batch.some((one) => one !== null && typeof one === 'object' &&
-          !denied.has(one.tool_use_id) && countsAsWrite(one.tool_name, one.tool_input, place));
+        wrote = adapter.stepCalls(input).some((one) => {
+          if (one === null || typeof one !== 'object') return false;
+          const call = callOf(adapter, one);
+          return !denied.has(call.id) && countsAsWrite(call, place);
+        });
       });
       if (wrote) end(() => steps.endStep(args, true));
     } else {
-      // On Codex, a PreToolUse that ends before it appends its line leaves the step with no
-      // line, which stepWithoutCalls counts as a step that wrote nothing.
+      // A call that ends before it appends its line leaves the step with no line, which
+      // stepWithoutCalls counts as a step that wrote nothing.
       end(() => {
         calls = steps.takeCalls(args);
         wrote = Boolean(calls) && calls.some((one) => one && one.write === true);
       });
       end(() => (calls === null ? steps.stepWithoutCalls(args) : steps.endStep(args, wrote)));
     }
-    process.exitCode = 0;
+    print(null);
     return;
   }
   let reason;
   try {
     const deadline = Date.now() + TIME_LIMIT;
-    const write = countsAsWrite(input.tool_name, input.tool_input,
-      placeOf(input, args.root, env), deadline);
+    const call = callOf(adapter, input);
+    const write = countsAsWrite(call, placeOf(input, args.root, env), deadline);
     reason = steps.limited(args, write) || (before && before(input)) ||
-      decide({ input, env, script, root: args.root, deadline, runtime });
-    // A denied call wrote nothing: on Codex its line has write false, and on Claude Code
-    // PostToolBatch counts no write of a call whose id is in the denied file. A count
-    // folder that cannot be written keeps the reason: limited reads that folder.
+      decide({ input, env, script, root: args.root, deadline, adapter });
+    // A denied call wrote nothing: in a request step its line has write false, and in a batch
+    // step the end counts no write of a call whose id is in the denied file. A count folder
+    // that cannot be written keeps the reason: limited reads that folder.
     try {
-      if (runtime === 'codex') steps.appendCall(args, write && !reason);
-      if (runtime === 'claude' && reason) steps.appendDenied(args, input.tool_use_id);
+      if (adapter.stepModel === 'request') steps.appendCall(args, write && !reason);
+      if (adapter.stepModel === 'batch' && reason) steps.appendDenied(args, call.id);
     } catch (error) {
       if (!steps.limited(args, false)) throw error;
     }
   } catch (error) {
     reason = `${CRASHED}${error && error.stack ? error.stack : String(error)}`;
   }
-  if (reason) process.stdout.write(`${JSON.stringify(deny(reason))}\n`);
-  process.exitCode = 0;
+  print(reason);
 }
 
 // The fixed texts that start a deny, for the check of their first lines.
@@ -4276,5 +4267,5 @@ const REASONS = { BACKGROUND, BUILT, MAIN, CRASHED, HOMED, MODED, LINKED, MULTI,
   SESSION_ONLY, REPORTS_KEPT, INPUTS_KEPT, HOME_KEPT, STEP_KEPT, STEP_ONLY, CONFINED_NO_AGENT,
   SCOPED: SCOPED('walkthrough.md'), SCOPED_SHELL: SCOPED_SHELL('walkthrough.md') };
 
-module.exports = { decide, budget, lockedFiles, patchPaths, countsAsWrite, deny, run, reportName,
-  linkedAll, LINKED_MOST, throughHome, REASONS };
+module.exports = { decide, budget, lockedFiles, patchPaths, callOf, countsAsWrite, run,
+  reportName, linkedAll, LINKED_MOST, throughHome, REASONS };

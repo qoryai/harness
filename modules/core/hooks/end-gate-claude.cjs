@@ -12,7 +12,7 @@ const steps = require('./step-limit.cjs');
 
 const input = readInput();
 const result = check({ cwd: typeof input.cwd === 'string' ? input.cwd : undefined });
-const root = steps.rootOf('claude', process.env);
+const root = steps.rootOf(require('./runtime-claude.cjs'), process.env);
 if (result.status !== 1 && root) steps.clear(root, input.session_id);
 if (result.status === 0) {
   // Only an end with findings prints more than its last line.

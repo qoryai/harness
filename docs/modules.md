@@ -46,6 +46,8 @@ modules/core/
     end-gate-<runtime>.cjs
     reports-guard.cjs
     reports-guard-<runtime>.cjs
+    runtime-<runtime>.cjs
+    step-limit.cjs
     tool-guard.cjs
     tool-guard-<runtime>.cjs
   settings/
@@ -2771,6 +2773,26 @@ The test of the real Gemini CLI runs when `gemini` is on `PATH`, and fails when 
 is not 0.68.0, because the field `env` is read from the source of that version. CI has no
 `gemini`, so it skips that test.
 
+Each fact of a runtime that the guard and the step limit read is in the runtime adapter
+`modules/core/hooks/runtime-<runtime>.cjs`: the hook events, the tool names and their input
+keys, the agent fields, the working folder, the deny that the runtime reads, the tools of a
+reviewer session and the shell of the hook commands. `tool-guard-<runtime>.cjs` and
+`end-gate-<runtime>.cjs` pass the adapter to `tool-guard.cjs` and `step-limit.cjs`, which
+have no branch on a runtime and no table of tools. `tool-guard.cjs` lists the members of an
+adapter above its function `run`. To add a runtime to the guard, add its adapter, its entry
+files and its settings `settings/<runtime>/<file>`. Two limits remain. The shared code reads
+the fields `cwd` and `session_id` of the hook's input, which Claude Code and Codex both
+send, and it knows the step models `batch` and `request`: a runtime with other fields or
+another step model needs a change of the shared code. The deny for a run with no working
+folder and the deny for a reviewer with no report name name Claude Code and Codex.
+`scripts/runtime-adapters.test.js` runs each rule of the guard and the step limit on each
+adapter with an entry file `tool-guard-<runtime>.cjs`, through that entry file and the
+inputs in `fixtures` of the adapter, so a new adapter needs no new case there. The adapters
+of Claude Code and Codex list the tool names of both runtimes, so the guard decides a call
+with a tool name of the other runtime as it did before the adapters. `runtime-gemini.cjs`
+has only `hookShell`: on Gemini CLI, Cursor and Copilot CLI the hooks run
+`reports-guard-<runtime>.cjs` and `end-gate-<runtime>.cjs`, with no adapter.
+
 In a run, a guard runs before each tool call: `tool-guard-claude.cjs` on Claude Code and
 `tool-guard-codex.cjs` on Codex, through `tool-guard.cjs`. The `PreToolUse` hooks of
 `settings/claude/settings.json` and `settings/codex/config.toml` match every tool (`*`),
@@ -2899,8 +2921,8 @@ tool's error. The first line of each reason starts with what to do. The guard de
   `WebSearch`, `LS`, `NotebookRead`, `ExitPlanMode`, each other `mcp__*` name, each `mcp__*`
   name on Claude Code, `exec_command`, `shell` and a tool name that it does not know. In a
   session that is no reviewer's, the guard allows an unknown tool name and each `mcp__*`
-  name. The three names are the constants `REVIEW_MCP_PREFIX` and `REVIEW_MCP_TOOLS` in
-  `tool-guard.cjs`. They follow the source of Codex rust-v0.169.0, where `tool_name` is
+  name. The three names are the constant `REVIEW_MCP` in `runtime-codex.cjs`. They follow
+  the source of Codex rust-v0.169.0, where `tool_name` is
   `mcp__`, the server id and the tool name joined by `__`, with each character outside
   `A-Za-z0-9_` replaced by `_`. They were not run against Codex 0.169.0. A deny is two or
   more lines: the first is the fix, and for a shell command the second is `Refused: ` and
@@ -8375,17 +8397,21 @@ name from `review_group` of the stack entry `review-verification`.
 
 The script also runs `scripts/pack-mockups.test.js`, `scripts/render-mockups.test.js`,
 `scripts/versions.test.js`, `scripts/checks.test.js`, `scripts/tool-guard.test.js`,
-`scripts/preflight.test.js` and rule 9 with `node`, and exits 1 at its start with an
-instruction to install `node` when `node` is missing. Only the tests of
-`scripts/preflight.test.js` that open a page start a browser, and they skip when the machine
-has none. The tests of a film also need `ffmpeg` and `ffprobe`, and skip without them.
+`scripts/runtime-adapters.test.js`, `scripts/preflight.test.js` and rule 9 with `node`, and
+exits 1 at its start with an instruction to install `node` when `node` is missing. Only the
+tests of `scripts/preflight.test.js` that open a page start a browser, and they skip when
+the machine has none. The tests of a film also need `ffmpeg` and `ffprobe`, and skip without
+them.
 
 Before its first `qory` call, the script runs `node scripts/hook-commands.js`. It reads the
-13 hook commands of the settings fragments of `core`: 3 for Claude Code, 3 for Codex, 2 for
-Copilot CLI, 3 for Cursor and 2 for Gemini CLI. Each command must pass `sh -n`, `bash -n`
-and `shellcheck -s sh`. A Gemini CLI command, which Gemini starts through `bash -c`, must
-also pass `shellcheck -s bash`. Each file of `modules/core/hooks/` must pass `node --check`,
-and each file that a command runs must exist there. Without `shellcheck` on the `PATH`, the
+hook commands of each settings fragment `settings/<runtime>/<file>` of every module: a file
+whose name ends in `.toml` as TOML, any other file as JSON. On 2026-11-26 the fragments of
+`core` have all 13: 3 for Claude Code, 3 for Codex, 2 for Copilot CLI, 3 for Cursor and 2 for
+Gemini CLI. Each command must pass `sh -n`, `bash -n` and `shellcheck -s sh`. A command of a
+runtime whose adapter `hooks/runtime-<runtime>.cjs` has `hookShell` set to `bash` must also
+pass `shellcheck -s bash`: Gemini CLI starts a hook through `bash -c`. Each file of the
+`hooks/` folder of each module must pass `node --check`, and each file that a command runs
+must exist in one of those folders. Without `shellcheck` on the `PATH`, the
 step prints a line that starts with `SKIP` and runs the other checks. When the variable `CI`
 is set, as on GitHub Actions, a missing `shellcheck` fails the step.
 `scripts/hook-commands.test.js` runs the step on a command with an unquoted variable and on
