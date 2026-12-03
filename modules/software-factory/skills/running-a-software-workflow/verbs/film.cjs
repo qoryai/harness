@@ -248,9 +248,13 @@ module.exports = (lib) => {
   // of ## Commands of the approved proposal on the fast track, which has no build plan, or
   // undefined on the standard track. It reads only a pinned folder, as readPlan finds the fast
   // track there, and throws Missing for a proposal with no serve command or no valid address.
-  // verb stops first in a review session and off the base, as checks.serveStart stops it.
+  // verb stops first in a review session and off the base, as checks.serveStart stops it. On
+  // the fast track, film pages runs in the session that builds the change, and the first line
+  // of its stop in a review session is the line that this call gives serveStart as fast.
   function fastServe(io, given, verb) {
-    const start = checks.serveStart(io, given, verb, 'capture-demos');
+    const start = checks.serveStart(io, given, verb, 'capture-demos', verb === 'film pages'
+      ? 'Run film pages in the session that builds the change and writes the fast build ' +
+        'report, not in a review session.' : null);
     const pinned = startOf(lib).planIo(io, given.artifacts, start);
     if (!pinned.pinned || pinned.track !== lib.TRACK_LISTS.track) return undefined;
     const proposal = lib.approvedTrack(new Context(artifactFolder(pinned), 'check', io.home),

@@ -377,7 +377,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   App address, with an address that is no http or https URL, or with a host other than
   letters, digits, `.` and `-`. On the fast track, `film pages` reads the `serve` row and
   the App address from the approved proposal, and writes `.film/pages/pages.json`, the
-  list of its paths, for `report-build --fast`.
+  list of its paths, for `report-build --fast`. In a review session of the fast track,
+  `film pages` stops with "Run film pages in the session that builds the change and writes
+  the fast build report, not in a review session.".
 - The type `screenshot` accepts a version of pictures of pages, `pages-<N>-<width>.png`, at
   each width that `film pages` takes, for each page from 1 to the highest, and at most 3
   pages. A version with

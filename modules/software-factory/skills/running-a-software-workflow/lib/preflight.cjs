@@ -225,13 +225,17 @@ module.exports = (lib) => {
   // verb of the call as its lines name it, such as demo run, exits 3 first in a review session,
   // whose inputs.json in the harness home or file of --inputs has the object
   // qory.review_session, and then off the base under the rule of lib/branch-commits.cjs.
-  // workflow is the workflow that runs verb.
-  function serveStart(io, given, verb, workflow = 'Build') {
+  // workflow is the workflow that runs verb. fast, when set, is the first line of that stop
+  // when the member track of the same file is the fast track (TRACK_LISTS.track).
+  function serveStart(io, given, verb, workflow = 'Build', fast = null) {
     const starts = startOf(lib);
+    const line = (track) => (track === lib.TRACK_LISTS.track ? fast : null);
     const member = starts.reviewOf(io, verb);
-    if (member) throw starts.inReview(verb, member, false, workflow);
+    if (member) {
+      throw starts.inReview(verb, member, false, workflow, line(starts.homeTrack(io, verb)));
+    }
     const start = starts.readStart(io.cwd, given.inputs, io.env);
-    if (start.review) throw starts.inReview(verb, start.review, true, workflow);
+    if (start.review) throw starts.inReview(verb, start.review, true, workflow, line(start.track));
     branches.stopOff(io, verb);
     starts.startOnly(io, given.inputs, verb);
     return start;

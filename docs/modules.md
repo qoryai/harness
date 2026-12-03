@@ -5911,8 +5911,10 @@ replace ref, a graft or a commit graph file changes nothing that they read.
   the same order, with the verb of the call: in a review session with "Run preflight in
   Build: a review session runs no command from the checkout.", for `film` and `film pages`
   with "Run film in capture-demos: a review session runs no command from the checkout.",
-  whose cause names the file with the member, and then under the rule and off the base with
-  "Run no preflight on this checkout: Verify runs the locked checks first." and the same
+  and for `film pages` on the fast track with "Run film pages in the session that builds
+  the change and writes the fast build report, not in a review session.", whose cause
+  names the file with the member, and then under the rule and off the base with "Run no
+  preflight on this checkout: Verify runs the locked checks first." and the same
   cause. `capture-demos` is not under the rule: its `preflight` and `film` run off the base
   as before. Step results mark no review session: qory writes `qory.step_results` for each
   session of a run whose steps ran, so `capture-demos`, the first session of a Verify run
