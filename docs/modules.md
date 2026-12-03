@@ -473,11 +473,17 @@ for the verb `changes`:
 - No call of any session runs the `command` of a row directly. The guard splits each command
   of a shell call into its words, as it reads them for its other rules: through `env`, a
   variable before the command, `cd ... &&` and `sh -c`. A simple command whose command word
-  has the base name of the program of the row, such as `/opt/bin/<program>`, and whose next
-  words after its options, which start with `-`, are the other words of the row or of one of
-  its `spellings`, gets `Run checks.cjs command <name> in place of <command>.`. The program
-  as an argument of another program, such as `echo` or `git commit -m`, and a quoted text
-  are no run. It reads the rows of every composed module, whatever their `when`.
+  has the base name of the program of the row, such as `/opt/bin/<program>`, gets
+  `Run checks.cjs command <name> in place of <command>.` when the other words of the row, or
+  of one of its `spellings`, come in a row from one of its first words. The guard reads the
+  words after the program from the left: a word that starts with `-` is an option, and the
+  word after an option may be its value or the command word. The words of the row may start
+  at an option, at a word right after an option, or at the first other word, where the
+  guard stops. So `<program> --silent add x` and `<program> --dir web add x` are runs, and
+  `<program> exec <tool> add` and `<program> test -- add` are not. The program and the words
+  of a row as arguments of another program, quoted or not, such as after `echo` or
+  `git commit -m`, are no run. It reads the rows of every composed module, whatever their
+  `when`.
 - A `change-commands.json` that cannot be read denies every shell call with the fix of that
   file, and any other failed read of the rows denies it with
   `Report to a member: the change commands of the modules cannot be read.`. A call whose
@@ -488,11 +494,11 @@ for the verb `changes`:
 This rule steers the agent to the verb; it is no boundary. The wall and its proxy are the
 limit: they hold the network for every command, the verb's or not. The guard does not see a
 program under another name, such as a copy or a link of it, a word that the shell builds,
-such as `$p add`, a program that starts another, such as `<launcher> <program> add`, an
-option with its value in a separate word, such as `--dir web add`, a spelling that no row
-lists, a script, such as `<tool> run <script>`, that runs the command, or a script file
-that runs it. A session runs every other tool as before: the guard denies only the commands
-of the rows.
+such as `$p add`, a program that starts another, such as `<launcher> <program> add`, a
+spelling that no row lists, a script, such as `<tool> run <script>`, that runs the command,
+or a script file that runs it. A value of an option that is a word of a row, such as
+`<program> --dir add list`, counts as a run, and the guard steers that call to the verb. A
+session runs every other tool as before: the guard denies only the commands of the rows.
 
 ### The harness home of the checks
 
@@ -7970,13 +7976,10 @@ checkout that tracks `pnpm-lock.yaml`:
 - The guard denies `pnpm add`, `pnpm install` and `pnpm i` run directly, by the spellings
   `add`, `install` and `i`, `pnpm update`, `pnpm up` and `pnpm upgrade`, by the spellings
   `update`, `up` and `upgrade`, and `drizzle-kit generate` run through pnpm, by the spellings
-  `exec drizzle-kit generate` and `drizzle-kit generate`. The guard skips the words
-  right after `pnpm` that start with `-` and reads the words after them, so it also denies
-  a plain `pnpm install`, but not `pnpm exec playwright install`.
-- The guard has a gap: it skips an option but not the value of that option, so a row run
-  with an option that takes a value passes the guard, such as `pnpm --filter web add x`,
-  `pnpm -C dir add x` or `pnpm --dir . add x`. Such a call adds packages without the
-  verb, its pattern and its check of `writes`.
+  `exec drizzle-kit generate` and `drizzle-kit generate`. The guard reads the words right
+  after `pnpm`, its options and the values that may follow them, so it also denies a plain
+  `pnpm install` and `pnpm --filter web add x`, `pnpm -C dir add x` or
+  `pnpm --dir . add x`, but not `pnpm exec playwright install`.
 - `add` and `update` run at the top of the checkout. In a workspace whose
   `pnpm-workspace.yaml` lists two or more package globs, `command add` stops with
   `ERR_PNPM_ADDING_TO_ROOT`, so a dependency of one package of the workspace cannot be
@@ -8006,8 +8009,8 @@ with the `software` stack: 7 members of `agents/reviewers`, 11 rows of `role-not
 the two store variables of `pnpm` as defaults of the Claude Code launch, the role notes
 that sample files get, the lines of the verbs `commands`, `surfaces` and
 `command`, with a stand-in for `pnpm`, the arguments that the pattern of `add` and `update`
-takes and refuses, the commands that the guard denies, and `pnpm --filter web add x`,
-which it lets through.
+takes and the ones it does not, and the commands that the guard denies, such as
+`pnpm --filter web add x`, and those it lets through.
 
 ## The harness-authoring module
 
