@@ -6870,6 +6870,18 @@ test('commands: a Source "module: <name>" holds only when that module offers the
     /^Set the Source of full in proposal\.md .* and harness\.extensions\.software-factory\.check_commands\.full in qory\.yaml picks vitest\./);
 });
 
+test('commands: a serve row of a proposal copies the serve module line as its Source', () => {
+  // writing-proposals lets the writer copy the module line of serve, as of lint, build and full.
+  const deps = { plugin: commandModules({ nextjs: COMMAND_ROWS.nextjs }) };
+  const serve = (command) => withCommands(LINT, BUILD, FULL,
+    `| serve | \`${command}\` | none | none | none | module: nextjs |`, '',
+    'App address: `http://localhost:3000/`');
+  passes(push(serve('npm run dev'), 'proposal', undefined, deps));
+  fails(push(serve('npm start'), 'proposal', undefined, deps), new RegExp('^Set the Source of ' +
+    'serve in proposal\\.md to a module that offers its command\\. The Source is "module: ' +
+    'nextjs", and module nextjs offers another serve command\\.'));
+});
+
 test('commands: the check of a session reads the rows whose when applies to its checkout', () => {
   const plugin = commandModules({ nextjs: COMMAND_ROWS.nextjs });
   const checkout = commandCheckout(['pnpm-lock.yaml']);

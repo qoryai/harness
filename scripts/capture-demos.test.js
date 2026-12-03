@@ -1725,8 +1725,10 @@ test('the skill: film todo with no accepted version ends the run with nothing fi
     'with "End the run, and film nothing: ", no version of the demo scenarios is accepted ' +
     'yet: film nothing, withdraw nothing, and go to "The end". With any other exit of 1, 2 ' +
     'or 3, end as "Failures" lists for the checks script.'));
-  assert.ok(section('The end').includes('"No demo scenario was filmed, because no version of ' +
-    'the demo scenarios is accepted yet."'));
+  // The line starts with the step that a person takes.
+  assert.ok(section('The end').includes('"Accept the demo scenarios at their gate, or answer ' +
+    'the open question about them, then run another round. No demo scenario was filmed, ' +
+    'because no version of them is accepted yet."'));
 });
 
 // TITLE is the one rule of the skill for <title>: the title of the newest demo script.

@@ -2013,7 +2013,8 @@ test('screens --files: a file that no rule matches, beside a matched file, gets 
   'outcome, and the exit stays', () => {
   // Catches: a mixed change that drops its unknown files, so that no one judges them.
   const plan = screensPlan('`lib/a.ts`');
-  const files = ['lib/a.ts', 'app/a/page.tsx', 'docs/b‮.md'];
+  // The name has the right-to-left override U+202E, which screens leaves out of the line.
+  const files = ['lib/a.ts', 'app/a/page.tsx', `docs/b${String.fromCodePoint(0x202e)}.md`];
   const uncovered = screensSetup({ plan, files })('--files', 'files.txt');
   assert.equal(uncovered.status, 1, uncovered.out);
   assert.deepEqual(uncovered.lines, [needs('app/a/page.tsx'),

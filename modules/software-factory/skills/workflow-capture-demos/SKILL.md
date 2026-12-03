@@ -247,9 +247,10 @@ ends with no verdict.
 
 End with one line, in this form: "Filmed <k> demo scenarios: <m> passed, <n> failed.
 Failed: <ids>." With nothing to film, "No demo scenario needs a film, because each has
-evidence for this commit." When `film todo` printed "End the run, and film nothing: ", "No
-demo scenario was filmed, because no version of the demo scenarios is accepted yet." Leave
-out "Failed:" when none failed. With one scenario, write
+evidence for this commit." When `film todo` printed "End the run, and film nothing: ",
+"Accept the demo scenarios at their gate, or answer the open question about them, then run
+another round. No demo scenario was filmed, because no version of them is accepted yet."
+Leave out "Failed:" when none failed. With one scenario, write
 "1 demo scenario". When the run withdrew evidence, add "Withdrew the evidence of <ids>."
 
 ## Failures

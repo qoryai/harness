@@ -5239,11 +5239,11 @@ replacement is a check of the list against the group in `findings round`.
   criterion, a file whose lines change what a person sees on a screen is a `blocking`
   finding with a `failing input` proof, which quotes those lines of the diff and the
   version of the criteria. When a rule matches some paths of the change and no rule
-  matches others, `screens` also prints one line "Check the review for screen changes: no
-  screen rule matches 2 of 5 changed files: docs/guide.md, src/styles.css.", which lists
-  at most 20 of those paths, and the session passes it too. The reviewer judges each listed
-  path from the diff in the same way; past 20 paths, it judges each file of the change that
-  no line of its prompt has. In a later round, the reviewer repeats an earlier finding of a
+  matches others, `screens` also prints a line "Check the review for screen changes: ..."
+  that lists those others, as the entry of `screens` in "The check runners" shows, and the
+  session passes it too. The reviewer judges each listed path from the diff in the same
+  way; past 20 paths, it judges each file of the change that no line of its prompt has. In
+  a later round, the reviewer repeats an earlier finding of a
   screen file while `screens` prints its line. With no such line, it judges the file from
   the diff again when it judges that file after a line "Check the review for screen
   changes: ..." or the finding has a `failing input` proof, and else closes the finding as
@@ -5354,7 +5354,7 @@ verdict, because the review session judges the round. In this order:
    and runs `screens --files` on them. The fast track has no build plan, so `screens`
    exits 1 with a line for each screen file that differs from the base, at most 20. With
    exit 0, the change has no such screen file, no module has rules that find screens, or
-   no rule matches a changed path, and the session takes no picture. Of the modules of
+   no rule matches any changed path, and the session takes no picture. Of the modules of
    this repository, only `nextjs` has rules that find screens, so a repository whose
    modules include neither `nextjs` nor another module with such rules gets no picture. A
    changed file that no rule matches, such as a style sheet under the rules of `nextjs`,
@@ -6730,7 +6730,7 @@ replace ref, a graft or a commit graph file changes nothing that they read.
     /orders at 360, 768 and 1280 pixels wide, in screenshot pages under Outputs of Build.",
     where the stage tab of Build lists the version, as "screenshot pages v<N>". With no such
     file, or a page with a picture missing, there is no line for it, and neither is there
-    for a path of more than 200 characters or with a space or another character that a
+    for a path of more than 201 characters or with a space or another character that a
     URL path does not have, nor for a line that the check of the report does not pass,
     such as one with a path of the machine or a link. The lines show the pictures of this
     session, and no step withdraws `screenshot pages` of an earlier round. The report of

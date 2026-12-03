@@ -933,7 +933,7 @@ test('with no rules that find screens, or a file that no rule matches, the sessi
     'did not check some files of the change. Judge those files from the diff: - When the line ' +
     'lists paths after "changed files: ", no rule matches those paths, though a rule matches ' +
     'other files of the change: judge each path that it lists. When the line ends with ", and ' +
-    '<n> more", it lists only the first 20: judge each file of the change that no line of your ' +
+    '<n> more.", it lists only the first 20: judge each file of the change that no line of your ' +
     'prompt has. - Else no module has rules that find screens, or no rule matches any path of ' +
     'the change, so the script checked no file: judge each file of the change. When no live ' +
     'criterion has a `check` that starts with `Demo: `, find each file that you judge whose ' +
