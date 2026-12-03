@@ -4159,11 +4159,13 @@ function readHookInput(text) {
 // shortcut: these texts and checks of this file name Claude Code and Codex or their tools, on
 // every runtime: NO_ROOT, SESSION_NAME, BACKGROUND (run_in_background), the denies that name
 // Write and apply_patch or Read, Grep and Glob (REVIEW_ONLY, SCOPED, SCOPED_SHELL, HOOK_ONLY,
-// reviewToolDeny, SESSION_ONLY, STEP_ONLY), the .claude folder that reviewDeny keeps from a
-// report path, and the reader of an apply_patch patch in any shell command (PATCH, patchPaths,
-// READERS). reports-guard.cjs gets the input of a call and skips the input keys of TEXT_KEYS,
-// and end-gate.cjs reads CLAUDE_PROJECT_DIR. Replace them in the part that adds the next
-// runtime: changing them changes the denies. The members:
+// reviewToolDeny, SESSION_ONLY, SESSION_SHELL, STEP_ONLY, STEP_KEPT), the .claude folder that
+// reviewDeny keeps from a report path, the reader of an apply_patch patch in any shell command
+// (PATCH, patchPaths, READERS) and the Codex Add File rule of reportPatch. reports-guard.cjs
+// gets the input of a call and skips the input keys of TEXT_KEYS, and its .env denies name
+// Gemini CLI (ENV_REASON, ENV_SHELL_REASON). end-gate.cjs reads CLAUDE_PROJECT_DIR, which its
+// comment ties to Claude Code and Gemini CLI. Changing them changes the denies, so they stay
+// as they are. The members:
 // - event(input): call, stepEnd or stepStart, the event of the hook's input; stepEnd reads the
 //   calls of the step, which stepCalls(input) returns, and stepStart the lines of its calls;
 // - call(input): { name, input, id, kind, form, paths, patch, command, background } of a tool

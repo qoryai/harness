@@ -2801,10 +2801,9 @@ their tools, on every runtime, and `tool-guard.cjs` lists them as a shortcut abo
 - `reports-guard.cjs`, which gets the input of a call and skips the input keys of named
   tools, and `end-gate.cjs`, which reads `CLAUDE_PROJECT_DIR`.
 
-Changing them changes the denies, so they wait for the part that adds the next runtime. The
-runtime adapters of Claude Code and Codex list the tool names and the step events of both
-runtimes, so the guard decides a call or a step event of the other runtime as it did before
-the runtime adapters.
+Changing them changes the denies, so they stay as they are. The runtime adapters of Claude
+Code and Codex list the tool names and the step events of both runtimes, so the guard
+decides a call or a step event of the other runtime as it did before the runtime adapters.
 
 `scripts/runtime-adapters.test.js` runs 12 rules on each runtime adapter with an entry file
 `tool-guard-<runtime>.cjs`, through that entry file and the inputs in `fixtures` of the
@@ -2843,7 +2842,7 @@ process, on a runtime adapter that reads it from there. The suite also checks th
 runtime adapter exports every member that the shared code reads and no other. A new runtime
 adapter needs a new case only for a fact that no rule reads. `runtime-gemini.cjs` has only
 `hookShell`: on Gemini CLI, Cursor and Copilot CLI the hooks run
-`reports-guard-<runtime>.cjs` and `end-gate-<runtime>.cjs`, with no runtime adapter.
+`reports-guard-<runtime>.cjs` and `end-gate-<runtime>.cjs`, which read no runtime adapter.
 
 In a run, a guard runs before each tool call: `tool-guard-claude.cjs` on Claude Code and
 `tool-guard-codex.cjs` on Codex, through `tool-guard.cjs`. The `PreToolUse` hooks of
