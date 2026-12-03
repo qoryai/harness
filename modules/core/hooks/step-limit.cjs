@@ -14,13 +14,14 @@
 // adapter. An adapter with no writingTools has no read-only agent.
 //
 // The count of an agent is in <root>/.qory/build/steps/<session_id>--<agent_id>.json, where
-// root is the working folder of the run. The guard denies an agent's write to .qory/build/,
-// so only this file's code changes the count. A count file that exists but cannot be read,
-// or that writable reports cannot be written, counts as LIMIT, and so does a missing count
-// file of an agent with the marker file <session_id>--<agent_id>.seen, which save writes
-// beside the count. A new agent, with
-// neither file, starts at 0. Only the event at the end of a step changes the count, and
-// a call only reads it. stepModel of the adapter sets how a step ends:
+// root is the working folder of the run, session_id is what session of the adapter returns
+// and agent_id the id that agent of the adapter returns. The guard denies an agent's write to
+// .qory/build/, so only this file's code changes the count. A count file that exists but
+// cannot be read, or that writable reports cannot be written, counts as LIMIT, and so does a
+// missing count file of an agent with the marker file <session_id>--<agent_id>.seen, which
+// save writes beside the count. A new agent, with neither file, starts at 0. Only the event
+// at the end of a step changes the count, and a call only reads it. stepModel of the adapter
+// sets how a step ends:
 // - batch: the runtime fires one event at the end of each step, with every call of the step,
 //   a call that the guard denied included. The guard appends the id of each call it denies
 //   to <session_id>--<agent_id>.denied, and the end of the step counts no write of those
@@ -80,7 +81,7 @@ const folderOf = (root) => path.join(root, STEPS);
 function filesOf(root, input, adapter) {
   const agent = adapter.agent(input);
   if (agent === null) return null;
-  const base = path.join(folderOf(root), `${safe(input.session_id || 'session')}--` +
+  const base = path.join(folderOf(root), `${safe(adapter.session(input) || 'session')}--` +
     `${safe(agent.id)}`);
   return { count: `${base}.json`, calls: `${base}.calls`, denied: `${base}.denied`,
     seen: `${base}.seen` };

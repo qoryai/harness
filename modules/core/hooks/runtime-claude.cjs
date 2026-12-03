@@ -71,9 +71,12 @@ const deny = (reason) => ({ exitCode: 0, stdout: `${JSON.stringify({ hookSpecifi
 // The inputs of Claude Code for the conformance suite of the harness source, which runs each
 // rule of the guard and the step limit through tool-guard-claude.cjs.
 const fixtures = {
-  // who returns the fields of the input of an agent of type type, or of the main session.
-  who: (type) => (type ? { session_id: 's-1', agent_id: 'a380cc41002eba5f8', agent_type: type }
-    : { session_id: 's-1' }),
+  // who returns the fields of the input of an agent of type type, or of the main session with
+  // no type, in the working folder cwd. index tells agents of one session apart.
+  who: (type, { index = 0, cwd } = {}) => ({ session_id: 's-1', cwd,
+    ...(type ? { agent_id: `a380cc41002eba5f${8 + index}`, agent_type: type } : {}) }),
+  // named returns who of the agent name of the harness, an agent of its Claude Code plugin.
+  named: (name, home, options) => fixtures.who(`harness:${name}`, options),
   read: (file) => ({ tool_name: 'Read', tool_input: { file_path: file }, tool_use_id: 'toolu_r' }),
   write: (file) => ({ tool_name: 'Write', tool_input: { file_path: file, content: 'x' },
     tool_use_id: 'toolu_w' }),
@@ -106,6 +109,9 @@ module.exports = {
   call,
   stepModel: 'batch',
   stepCalls: (input) => (Array.isArray(input.tool_calls) ? input.tool_calls : []),
+  // The folder from which the relative paths of a call resolve, and the id of the session.
+  cwd: (input) => input.cwd,
+  session: (input) => input.session_id,
   agent: (input) => (typeof input.agent_id === 'string' && input.agent_id !== ''
     ? { id: input.agent_id, type: input.agent_type } : null),
   agentName: (type) => (type.startsWith(PLUGIN) ? type.slice(PLUGIN.length) : null),

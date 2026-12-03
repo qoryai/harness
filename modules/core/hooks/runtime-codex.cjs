@@ -23,6 +23,7 @@
 // - It starts a hook through the shell of the system.
 'use strict';
 
+const fs = require('node:fs');
 const path = require('node:path');
 
 // The tools that write a file, each with the form of its write and the keys of its input that
@@ -89,10 +90,19 @@ const deny = (reason) => ({ exitCode: 0, stdout: `${JSON.stringify({ hookSpecifi
 // The inputs of Codex for the conformance suite of the harness source, which runs each rule of
 // the guard and the step limit through tool-guard-codex.cjs.
 const fixtures = {
-  // who returns the fields of the input of an agent of type type, or of the main session.
-  who: (type) => (type ? { session_id: '01a1df95-ebfe', turn_id: 'turn-1',
-    agent_id: '01a1df95-0000', agent_type: type, model: 'gpt-5.5' }
-    : { session_id: '01a1df95-ebfe', turn_id: 'turn-1', model: 'gpt-5.5' }),
+  // who returns the fields of the input of an agent of type type, or of the main session with
+  // no type, in the working folder cwd. index tells agents of one session apart.
+  who: (type, { index = 0, cwd } = {}) => ({ session_id: '01a1df95-ebfe', turn_id: 'turn-1',
+    cwd, model: 'gpt-5.5',
+    ...(type ? { agent_id: `01a1df95-000${index}`, agent_type: type } : {}) }),
+  // named returns who of the agent name of the harness: a role whose file qory writes in the
+  // composed home, which named writes here.
+  named(name, home, options) {
+    const role = path.join(home, 'codex', 'agents', `${name}.toml`);
+    fs.mkdirSync(path.dirname(role), { recursive: true });
+    fs.writeFileSync(role, `name = "${name}"\n`);
+    return fixtures.who(name, options);
+  },
   read: (file) => ({ tool_name: 'Bash', tool_input: { command: `cat ${file}` },
     tool_use_id: 'call_r' }),
   write: (file) => ({ tool_name: 'apply_patch', tool_use_id: 'call_w',
@@ -124,6 +134,9 @@ module.exports = {
   event: (input) => (input.hook_event_name === 'PreModelRequest' ? 'stepStart' : 'call'),
   call,
   stepModel: 'request',
+  // The folder from which the relative paths of a call resolve, and the id of the session.
+  cwd: (input) => input.cwd,
+  session: (input) => input.session_id,
   agent: (input) => (typeof input.agent_id === 'string' && input.agent_id !== ''
     ? { id: input.agent_id, type: input.agent_type } : null),
   agentName,

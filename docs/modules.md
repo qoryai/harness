@@ -2775,23 +2775,46 @@ is not 0.68.0, because the field `env` is read from the source of that version. 
 
 Each fact of a runtime that the guard and the step limit read is in the runtime adapter
 `modules/core/hooks/runtime-<runtime>.cjs`: the hook events, the tool names and their input
-keys, the agent fields, the working folder, the deny that the runtime reads, the tools of a
-reviewer session and the shell of the hook commands. `tool-guard-<runtime>.cjs` and
-`end-gate-<runtime>.cjs` pass the adapter to `tool-guard.cjs` and `step-limit.cjs`, which
-have no branch on a runtime and no table of tools. `tool-guard.cjs` lists the members of an
+keys, the folder and the session of a call, the agent fields, the working folder, the deny
+that the runtime reads, the tools of a reviewer session and the shell of the hook commands.
+`tool-guard-<runtime>.cjs` and `end-gate-<runtime>.cjs` pass the adapter to
+`tool-guard.cjs` and `step-limit.cjs`, which have no branch on a runtime, read no field of
+the hook's input and have no table of tools. `tool-guard.cjs` lists the members of an
 adapter above its function `run`. To add a runtime to the guard, add its adapter, its entry
-files and its settings `settings/<runtime>/<file>`. Two limits remain. The shared code reads
-the fields `cwd` and `session_id` of the hook's input, which Claude Code and Codex both
-send, and it knows the step models `batch` and `request`: a runtime with other fields or
-another step model needs a change of the shared code. The deny for a run with no working
-folder and the deny for a reviewer with no report name name Claude Code and Codex.
-`scripts/runtime-adapters.test.js` runs each rule of the guard and the step limit on each
-adapter with an entry file `tool-guard-<runtime>.cjs`, through that entry file and the
-inputs in `fixtures` of the adapter, so a new adapter needs no new case there. The adapters
-of Claude Code and Codex list the tool names of both runtimes, so the guard decides a call
-with a tool name of the other runtime as it did before the adapters. `runtime-gemini.cjs`
-has only `hookShell`: on Gemini CLI, Cursor and Copilot CLI the hooks run
-`reports-guard-<runtime>.cjs` and `end-gate-<runtime>.cjs`, with no adapter.
+files and its settings `settings/<runtime>/<file>`. Two limits remain. The shared code knows
+the step models `batch` and `request`, so a runtime with another step model needs a change
+of the shared code. The deny for a run with no working folder and the deny for a reviewer
+with no report name name Claude Code and Codex.
+
+`scripts/runtime-adapters.test.js` runs 12 rules on each adapter with an entry file
+`tool-guard-<runtime>.cjs`, through that entry file and the inputs in `fixtures` of the
+adapter, so a new adapter needs no new case there:
+
+1. After 12 steps that write nothing, every call of an agent but a write is denied, and the
+   main session is exempt.
+2. A step that writes sets the count back to 0, and a write that the guard denies does not.
+3. Each agent has its count.
+4. The step event counts a write that no call event saw, by the step model.
+5. A write and a shell command of a locked file are denied, also by a relative path.
+6. A write and a shell command of `.qory/build/` are denied.
+7. A write below a harness home that lies in the working folder is denied.
+8. A write of `.reports/*.json` is denied.
+9. The main session writes in the artifact folder only.
+10. An agent whose type ends in `-reviewer` writes no file.
+11. A reviewer of a step writes only its report in `.step-reports/`.
+12. A guard that throws denies the call with the error.
+
+Each rule has a call that it lets run and a call that it denies, and each run checks that
+the entry file prints what `deny` or `pass` of the adapter returns. For each rule, the suite
+writes a variant of the adapter into the harness home of the run that breaks the fact the
+rule reads, such as `agent` returning null for every call, and checks that the rule fails.
+The variant of rule 2 whose call ids change between a call and the end of its step applies
+to the step model `batch` only: with `request`, the guard writes the line of a denied call
+with no write, and reads no id. The adapters of Claude Code and Codex list the tool names
+of both runtimes, so the guard decides a call with a tool name of the other runtime as it
+did before the adapters. `runtime-gemini.cjs` has only `hookShell`: on Gemini CLI, Cursor
+and Copilot CLI the hooks run `reports-guard-<runtime>.cjs` and `end-gate-<runtime>.cjs`,
+with no adapter.
 
 In a run, a guard runs before each tool call: `tool-guard-claude.cjs` on Claude Code and
 `tool-guard-codex.cjs` on Codex, through `tool-guard.cjs`. The `PreToolUse` hooks of

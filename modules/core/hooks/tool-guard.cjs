@@ -472,6 +472,10 @@ function patchPath(line) {
   return from < end ? line.slice(from, end) : '';
 }
 
+// callFolder returns dir, the folder of a call as cwd of the adapter returns it, or the folder
+// of the hook process when dir is no string or is empty.
+const callFolder = (dir) => (typeof dir === 'string' && dir ? dir : process.cwd());
+
 // callOf returns the call of input, a tool call of the hook's input, as call of adapter reads
 // it, with paths: the paths that a write writes, those of its patch for form patch, and the
 // paths of a patch in a shell command, which apply_patch also takes through the shell. kind is
@@ -2495,23 +2499,23 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   // The files of a patch that the shell call runs are checked as those of a patch write, as
   // dropBodies drops the patch, a body that apply_patch reads.
   // A shell command of read-only commands only reads .reports/, as a reader of a locked file.
-  const reads = call.kind === 'shell' && readsOnlyCall(call.command,
-    typeof input.cwd === 'string' && input.cwd ? input.cwd : process.cwd());
+  const given = adapter.cwd(input);
+  const reads = call.kind === 'shell' && readsOnlyCall(call.command, callFolder(given));
   const reports = (reads ? null : reportsGuard.decide({ kind: call.kind, env, script,
-    cwd: input.cwd, args, globs: false })) || (call.kind === 'shell' && call.paths.length
-    ? reportsGuard.decide({ kind: 'write', env, script, cwd: input.cwd,
+    cwd: given, args, globs: false })) || (call.kind === 'shell' && call.paths.length
+    ? reportsGuard.decide({ kind: 'write', env, script, cwd: given,
       args: { paths: call.paths } }) : null);
   if (reports) return reports;
   // The guard reads the files that a shell command writes only from the paths in its text, so
   // the main session and each agent of a reviewer session run the commands of reviewShell only.
   if (call.kind === 'shell' && reviewing) {
-    const folder = typeof input.cwd === 'string' && input.cwd ? input.cwd : process.cwd();
+    const folder = callFolder(given);
     const git = reviewHasGit(folder);
     const refused = reviewShell(call.command, git, folder);
     if (refused !== null) return reviewShellDeny(git, refused, reviewing.hook);
   }
   if (typeof start !== 'string' || start === '') return NO_ROOT;
-  const cwd = real(typeof input.cwd === 'string' && input.cwd ? input.cwd : process.cwd());
+  const cwd = real(callFolder(given));
   const root = real(start);
   const build = path.join(root, BUILD);
   const nocase = caseless(root);
@@ -3192,8 +3196,8 @@ function lockedReason(file, root, what, retry) {
 
 // placeOf returns { cwd, root, artifacts } of a call: the folder of the hook's input, root
 // and the artifact folder, as artifactFolder finds it, read through their links.
-function placeOf(input, root, env) {
-  const cwd = real(typeof input.cwd === 'string' && input.cwd ? input.cwd : process.cwd());
+function placeOf(adapter, input, root, env) {
+  const cwd = real(callFolder(adapter.cwd(input)));
   return { cwd, root: real(root), artifacts: artifactFolder(root, env) };
 }
 
@@ -4082,7 +4086,7 @@ function stepReport({ call, input, who, env, adapter, start, runFolder }) {
   if (who === null) return false;
   const name = reportName(who.type, adapter, env.QORY_HARNESS_HOME);
   if (!steps.STEP_REVIEWERS.has(name) || typeof start !== 'string' || start === '') return false;
-  const cwd = real(typeof input.cwd === 'string' && input.cwd ? input.cwd : process.cwd());
+  const cwd = real(callFolder(adapter.cwd(input)));
   const given = reportPath(call, cwd);
   const artifacts = artifactFolder(real(start), env, runFolder);
   if (given === null || !artifacts || !STEP_REPORT.test(path.basename(given))) return false;
@@ -4150,9 +4154,9 @@ function readHookInput(text) {
 // input that is not JSON denies the call too.
 //
 // A runtime adapter, hooks/runtime-<name>.cjs, exports the facts of one runtime, so this file
-// and step-limit.cjs have no code for one runtime and no table of tools. They read the fields
-// cwd and session_id of the hook's input, which Claude Code and Codex both send, and NO_ROOT
-// and SESSION_NAME name those two runtimes. The members:
+// and step-limit.cjs read no field of the hook's input and have no table of tools. They know
+// the two step models batch and request, and NO_ROOT and SESSION_NAME name Claude Code and
+// Codex. The members:
 // - event(input): call, stepEnd or stepStart, the event of the hook's input;
 // - call(input): { name, input, id, kind, form, paths, patch, command, background } of a tool
 //   call: the tool's name, its input and the call's id as the hook got them, and kind write,
@@ -4160,6 +4164,8 @@ function readHookInput(text) {
 //   call command, and an agent background;
 // - stepModel: batch, when stepEnd has every call of the step, which stepCalls(input)
 //   returns, or request, when stepStart starts a step whose calls run after it;
+// - cwd(input): the folder from which the relative paths of the call resolve, or no string
+//   for the folder of the hook process; session(input): the id of the session;
 // - agent(input): { id, type } of the agent of the call, or null for the main session;
 //   agentName(type, home, stat): the agent's name in the harness, or null; identity: named,
 //   when the input says which agent calls;
@@ -4218,7 +4224,7 @@ function run(adapter, { before } = {}) {
     if (adapter.stepModel === 'batch') {
       end(() => steps.endStep(args, false));
       end(() => {
-        const place = placeOf(input, args.root, env);
+        const place = placeOf(adapter, input, args.root, env);
         const denied = steps.takeDenied(args);
         wrote = adapter.stepCalls(input).some((one) => {
           if (one === null || typeof one !== 'object') return false;
@@ -4243,7 +4249,7 @@ function run(adapter, { before } = {}) {
   try {
     const deadline = Date.now() + TIME_LIMIT;
     const call = callOf(adapter, input);
-    const write = countsAsWrite(call, placeOf(input, args.root, env), deadline);
+    const write = countsAsWrite(call, placeOf(adapter, input, args.root, env), deadline);
     reason = steps.limited(args, write) || (before && before(input)) ||
       decide({ input, env, script, root: args.root, deadline, adapter });
     // A denied call wrote nothing: in a request step its line has write false, and in a batch
