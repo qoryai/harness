@@ -8,6 +8,21 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- In a walled Codex run, `checks.cjs` finds the harness home in the file
+  `qory-harness-home`, which qory writes beside `skills/` in the Codex home with the path of
+  the home. Before, the copied skills had no home above them, so `surfaces`, `panel`,
+  `notes`, `preflight`, `end` and each other verb that needs the home stopped, and no
+  workflow could finish there.
+  - The checks read the file when they start from a plugin folder that is no link and has
+    the entry `qory-harness-home`. The entry must be a regular file, not a link, with one
+    line, an absolute path that ends in one line break, of a harness home that is no link.
+  - Any other entry gives no home, and so does another home above the plugin folder. The
+    walk does not try the plugin folder, so a `modules/core/qory-module.yaml` that a
+    session writes at the root of the Codex home no longer makes that folder the home.
+  - The checks read no such file in `.agents`, `.claude` or `.gemini` of a checkout, whose
+    skills link into the home, nor in a linked module. A module that ships
+    `files/<runtime>/qory-harness-home` for Claude Code, Gemini CLI or OpenCode stops the
+    checks that start from `<home>/<runtime>`, where the file is a link beside `skills/`.
 - Nine technology modules, one per tool: `typescript`, `react`, `nextjs`, `pnpm`, `vitest`,
   `playwright`, `drizzle`, `postgresql` and `redis`. `qory.yaml` exports them, and the
   `software` stack lists none of them: a repository lists the modules of its tools in its
@@ -2283,10 +2298,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   holds `modules`, no link, with `modules/core/qory-module.yaml`, and has no `qory.yaml` or
   `harness.yaml` is the home, and a real folder with `.git` ends the walk, so the harness
   repository or a fork as your checkout is never the home. In a walled Codex run, the copied
-  skills have no home above them, so each check that needs the home stops there.
-  `checks.cjs` reads none from `QORY_HARNESS_HOME`. A session can still change a skill link
-  of the checkout or the root of the Codex home, and the walk then reads the folder it
-  chose.
+  skills have no home above them, and the checks read the home in `qory-harness-home`
+  beside `skills/`. `checks.cjs` reads none from `QORY_HARNESS_HOME`. A session can still
+  change a skill link of the checkout, or the root of a plugin folder of copied skills with
+  no `qory-harness-home`, such as `<home>/codex` outside a wall, and the walk then reads the
+  folder it chose.
 - The skill `simple-communication` has a rule for UI text, CLI output and error messages:
   write for the person who reads them, never for agents or for the team that built the
   product, with only words that person knows. Internal parts and edge-case rules go to
@@ -2441,9 +2457,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   it, as "The harness home of the checks" in `docs/modules.md` describes, and none from
   `QORY_HARNESS_HOME`. Before, a call that set the variable could choose the role notes of
   an agent or the members of a panel; a session can still choose them through a skill link
-  of the checkout or the root of the Codex home, as the entry of surface rules lists. With
-  no home, `panel` stops with "Run panel in a session that qory launched: this checks.cjs is
-  in no harness home.", and `notes` with the same line for notes.
+  of the checkout, as the entry of surface rules lists. With no home, `panel` stops with
+  "Run panel in a session that qory launched: this checks.cjs is in no harness home.", and
+  `notes` with the same line for notes.
 - `run locked` runs each locked check with the `targeted` command of the build plan, a
   space, and the path of the check, as `run targeted` composes it. A check whose `command`
   in the lock is other text, such as the same command with more shell text after it, is
