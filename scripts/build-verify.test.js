@@ -28,6 +28,7 @@ const core = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/sche
 const schema = { ...core, load: (type) => core.load(path.join(SKILL, 'schemas'), type) };
 const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');
+const { folderOf } = require('./composed-home.js');
 
 const JSON_TYPES = ['pull-request', 'build-ledger', 'acceptance-lock', 'demo-script',
   'demo-evidence', 'feedback', 'verification'];
@@ -2568,7 +2569,7 @@ test('build-plan: the targeted lines of the vitest and playwright modules pass t
   const home = path.join(tmp, `module-home-${++folders}`);
   fs.mkdirSync(path.join(home, 'modules'), { recursive: true });
   for (const name of ['core', 'software-factory', 'vitest', 'playwright']) {
-    fs.symlinkSync(path.join(MODULES, name), path.join(home, 'modules', name));
+    fs.symlinkSync(folderOf(name), path.join(home, 'modules', name));
   }
   const plugin = path.join(home, 'modules', 'core');
   const asRow = (line) => {

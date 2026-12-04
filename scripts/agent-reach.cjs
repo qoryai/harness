@@ -1,12 +1,13 @@
 // Rule 14 of scripts/check.sh: prints a fix line for each agent of a module that reaches a
 // skill running-a-* or workflow-*, by its references ${qory:skills/<name>} and those of each
 // skill it reaches. qory reads the references of an agent in its file and of a skill in each
-// Markdown file of its folder. It reads the folder in its first argument and prints nothing
-// when no agent reaches such a skill.
+// Markdown file of its folder. It reads the modules of the folder in its first argument, as
+// module-dirs.cjs finds them, and prints nothing when no agent reaches such a skill.
 'use strict';
 
 const fs = require('fs');
 const path = require('path');
+const { moduleDirs } = require('./module-dirs.cjs');
 const root = process.argv[2];
 const dirs = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []);
 const REFERENCE = /\$\{qory:skills\/([^}]*)\}/g;
@@ -40,8 +41,7 @@ function references(files) {
 
 const skills = new Map();
 const agents = [];
-for (const one of dirs(path.join(root, 'modules'))) {
-  const top = path.join(root, 'modules', one);
+for (const { folder: top } of moduleDirs(path.join(root, 'modules'))) {
   for (const dir of skillDirs(path.join(top, 'skills'))) {
     skills.set(path.basename(dir), references(markdown(dir)));
   }

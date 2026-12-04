@@ -8,7 +8,7 @@ file of its work matches the paths of the note.
 
 Use it when your code uses React. No stack has this module: list it under
 `harness.modules` in your `qory.yaml`, as
-[Add a technology module](../../docs/extend.md#add-a-technology-module) shows.
+[Add a technology module](../../../../docs/extend.md#add-a-technology-module) shows.
 
 ## Parts
 

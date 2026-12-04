@@ -80,15 +80,15 @@ A note is a text on one tool that an agent gets when its work has files of that 
 [`software-factory`]: modules/software-factory/README.md
 [`browser-screens`]: modules/browser-screens/README.md
 [`harness-authoring`]: modules/harness-authoring/README.md
-[`typescript`]: modules/typescript/README.md
-[`react`]: modules/react/README.md
-[`nextjs`]: modules/nextjs/README.md
-[`pnpm`]: modules/pnpm/README.md
-[`vitest`]: modules/vitest/README.md
-[`playwright`]: modules/playwright/README.md
-[`drizzle`]: modules/drizzle/README.md
-[`postgresql`]: modules/postgresql/README.md
-[`redis`]: modules/redis/README.md
+[`typescript`]: modules/software-factory/technologies/typescript/README.md
+[`react`]: modules/software-factory/technologies/react/README.md
+[`nextjs`]: modules/software-factory/technologies/nextjs/README.md
+[`pnpm`]: modules/software-factory/technologies/pnpm/README.md
+[`vitest`]: modules/software-factory/technologies/vitest/README.md
+[`playwright`]: modules/software-factory/technologies/playwright/README.md
+[`drizzle`]: modules/software-factory/technologies/drizzle/README.md
+[`postgresql`]: modules/software-factory/technologies/postgresql/README.md
+[`redis`]: modules/software-factory/technologies/redis/README.md
 
 Each module's README says what it contains. [docs/modules.md](docs/modules.md) shows how a
 module is laid out.

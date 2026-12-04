@@ -102,9 +102,11 @@ in qory's compose format specification defines these rules.
 ## Add a technology module
 
 This repository exports nine technology modules, one per tool: `typescript`, `react`,
-`nextjs`, `pnpm`, `vitest`, `playwright`, `drizzle`, `postgresql` and `redis`. The
-`software` stack lists none of them. A repository that extends the `software` stack lists
-the modules of its tools under `modules`:
+`nextjs`, `pnpm`, `vitest`, `playwright`, `drizzle`, `postgresql` and `redis`. They are
+tools of software work, so they sit below the factory, in
+`modules/software-factory/technologies/`. The `software` stack lists none of them. A
+repository that extends the `software` stack lists the modules of its tools under
+`modules`, by name:
 
 ```yaml
 apiVersion: qory.dev/v1alpha1
