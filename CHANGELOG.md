@@ -2406,6 +2406,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The nine technology modules sit below the factory whose tools they are, in
+  `modules/software-factory/technologies/<name>/`. `qory.yaml` exports each by its name and
+  folder, such as `{name: nextjs, path: software-factory/technologies/nextjs}`, so a project
+  still selects it with `module: nextjs`, and a run finds it at `modules/<name>/` of the
+  harness home as before. This needs a qory that reads an export with a path. A finding on a
+  module's `check-commands.json` or `change-commands.json` names the file as
+  `<name>/check-commands.json`, such as `vitest/check-commands.json`, without `modules/`.
+  The rules of `scripts/check.sh` read every module, also one inside another, by
+  `scripts/module-dirs.cjs`.
 - `README.md` is one short page: what the harness gives you, how to use it, and a table of
   the stacks and modules. Each module has a `README.md` that says what it contains, and
   notes for its maintainers under `docs/` of the module. `docs/modules.md` is a short guide

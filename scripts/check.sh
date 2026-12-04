@@ -44,6 +44,10 @@
 # 14. No agent reaches a skill running-a-* or workflow-*: rule_agent_reach.
 # 15. The front matter of each text file is strict YAML: rule_front_matter, with PLAIN_AWK,
 #     whose comment lists the first characters, the block headers and the lines it reads.
+# A module is each folder that module_dirs prints: each folder right under modules/, and each
+# deeper folder with a qory-module.yaml, such as the technology modules under
+# modules/software-factory/technologies/. Rules 1 to 4, 6, 8, 10, 13 and 14 and the check of
+# each check-commands.json read every module, also one inside another.
 # Rules 4, 6, 7 and 8 read each SKILL.md that skill_files prints. Rules 1 to 4, 8 and 15 read
 # a file that starts with a byte order mark as they read it without the mark. Without node,
 # the script exits 1 at its start. Before the first qory call, scripts/hook-commands.js
@@ -280,18 +284,44 @@ on { print clean($0) }
 # Each rule below takes a directory that contains modules/. It sets OUT to what breaks
 # the rule, and returns 0 when nothing does.
 
+# module_dirs DIR: prints the folder of each module of DIR/modules, as a path from that
+# folder, one per line, as scripts/module-dirs.cjs finds them: each folder right under
+# modules/, and each deeper folder with a qory-module.yaml, such as
+# software-factory/technologies/nextjs. qory composes a module by its name, wherever it is.
+module_dirs() {
+	node -e '
+const path = require("path");
+const modules = process.argv[2];
+for (const { folder } of require(process.argv[1]).moduleDirs(modules)) {
+  console.log(path.relative(modules, folder));
+}' "$ROOT/scripts/module-dirs.cjs" "$1/modules"
+}
+
+# module_paths DIR PATTERN: prints each path DIR/modules/<module>/PATTERN that exists, for each
+# module that module_dirs prints, one per line. PATTERN is a glob with no space, such as
+# agents/*.md.
+module_paths() {
+	module_dirs "$1" | while IFS= read -r module; do
+		for file in "$1/modules/$module"/$2; do
+			[ -e "$file" ] && printf '%s\n' "$file"
+		done
+	done
+}
+
 # rule_sections DIR: rule 1, each agent has the three required sections, outside its code
 # fences and front matter.
 rule_sections() {
 	OUT=
-	for file in "$1"/modules/*/agents/*.md; do
+	while IFS= read -r file; do
 		[ -f "$file" ] || continue
 		agent_text=$(prose "$file")
 		for section in 'Guardrails' 'Stop conditions' 'Expected output'; do
 			printf '%s\n' "$agent_text" | grep -Eq "^## $section[[:space:]]*\$" ||
 				add "Add the section ## $section to $file."
 		done
-	done
+	done <<EOF
+$(module_paths "$1" 'agents/*.md')
+EOF
 	[ -z "$OUT" ]
 }
 
@@ -310,7 +340,7 @@ REVIEWER_EXCEPTION='Tool exception: Write, because it writes the one report file
 # whose type ends in -reviewer.
 rule_tools() {
 	OUT=
-	for file in "$1"/modules/*/agents/*.md; do
+	while IFS= read -r file; do
 		[ -f "$file" ] || continue
 		tools=$(front_matter "$file" | awk "$TOOLS_AWK")
 		if ! printf '%s\n' "$tools" | grep -q '[[:alnum:]]'; then
@@ -352,7 +382,9 @@ rule_tools() {
 				add "Remove $extra from the tools key of $file: it lists only Read, Grep, Glob and Skill, and a reviewer also Write with the line '$REVIEWER_EXCEPTION' in its body."
 			;;
 		esac
-	done
+	done <<EOF
+$(module_paths "$1" 'agents/*.md')
+EOF
 	[ -z "$OUT" ]
 }
 
@@ -640,7 +672,7 @@ rule_model() {
 	OUT=
 	table="docs/modules.md, section \"Agents\""
 	rows=$(tier_rows "$1")
-	for file in "$1"/modules/*/agents/*.md; do
+	while IFS= read -r file; do
 		[ -f "$file" ] || continue
 		name=$(basename "$file" .md)
 		path=${file#"$1"/}
@@ -672,7 +704,9 @@ rule_model() {
 			add "Remove the model key from $path."
 			add "  The model key is set to \${qory:$have}, and $table, lists no tier for $name. An agent with no tier runs on the main model."
 		fi
-	done
+	done <<EOF
+$(module_paths "$1" 'agents/*.md')
+EOF
 	[ -z "$OUT" ]
 }
 
@@ -751,10 +785,12 @@ moments_of() {
 # its moment.
 rule_moments() {
 	OUT=
-	for file in "$1"/modules/*/agents/*.md; do
+	while IFS= read -r file; do
 		[ -f "$file" ] || continue
 		moments_of "$file"
-	done
+	done <<EOF
+$(module_paths "$1" 'agents/*.md')
+EOF
 	while IFS= read -r skill; do
 		[ -n "$skill" ] && moments_of "$1/modules/${skill#./}"
 	done <<EOF
@@ -872,7 +908,9 @@ rule_allow() {
 		return 1
 	fi
 	known_skills=$(skill_names "$1")
-	known_agents=$(for file in "$1"/modules/*/agents/*.md; do basename "$file" .md; done)
+	known_agents=$(module_paths "$1" 'agents/*.md' | while IFS= read -r file; do
+		basename "$file" .md
+	done)
 	while IFS= read -r rule; do
 		[ -n "$rule" ] || continue
 		printf '%s\n' "$denied" | grep -Fxq -- "$rule" &&
@@ -895,8 +933,10 @@ rule_allow() {
 $allowed
 EOF
 	while IFS= read -r skill; do
+		# A skill of a module inside software-factory, such as technologies/nextjs, is no skill of
+		# software-factory.
 		case $skill in
-		./core/* | ./software-factory/* | ./browser-screens/*) ;;
+		./core/skills/* | ./software-factory/skills/* | ./browser-screens/skills/*) ;;
 		*) continue ;;
 		esac
 		name=$(basename "$(dirname "$skill")")
@@ -1139,7 +1179,7 @@ rule_orchestrators() {
 	done <<EOF
 $(skill_files "$1")
 EOF
-	for shared in "$1"/modules/*/skills/running-a-*/SKILL.md; do
+	while IFS= read -r shared; do
 		[ -f "$shared" ] || continue
 		main=$(basename "$(dirname "$shared")")
 		others=$(grep -Eo '[$][{]qory:skills/[^}]*[}]' "$shared" |
@@ -1159,13 +1199,17 @@ EOF
 				grep -Eiq "(^|[^[:alnum:]_-])$other([^[:alnum:]_-]|\$)" &&
 				add "Remove the skill name $other from $main, because an agent uses that skill."
 		done
-	done
-	for file in "$1"/modules/*/agents/*.md; do
+	done <<EOF
+$(module_paths "$1" 'skills/running-a-*/SKILL.md')
+EOF
+	while IFS= read -r file; do
 		[ -f "$file" ] || continue
 		main=$(grep -Eo '[$][{]qory:skills/running-a-[^}]*[}]' "$file" | head -n 1)
 		[ -z "$main" ] ||
 			add "Remove the reference $main from $file, because only a main session loads it."
-	done
+	done <<EOF
+$(module_paths "$1" 'agents/*.md')
+EOF
 	[ -z "$OUT" ]
 }
 
@@ -1338,8 +1382,11 @@ EOF
 # not match, such as a citation across two lines.
 rule_citations() {
 	OUT=
-	find "$1"/modules/*/skills -path '*/skills/running-a-*workflow/*' -name '*.cjs' -type f \
-		2>/dev/null | sort >"$TMP/scripts"
+	module_paths "$1" skills | while IFS= read -r skills; do
+		find "$skills" -path '*/skills/running-a-*workflow/*' -name '*.cjs' -type f
+	done 2>/dev/null | sort >"$TMP/scripts"
+	# The SKILL.md of each skill of each module, which citations reads.
+	CITED_SKILLS=$(module_paths "$1" 'skills/*/SKILL.md')
 	[ -s "$TMP/scripts" ] || {
 		add "Add the checks script under $1/modules/*/skills/running-a-workflow: the rule reads its citations."
 		return 1
@@ -1351,7 +1398,7 @@ rule_citations() {
 }
 
 # citations DIR FILE SHOWN: the checks of rule 10 on one script FILE, which the findings call
-# SHOWN.
+# SHOWN. It finds the SKILL.md of a cited skill in CITED_SKILLS, which rule_citations sets.
 citations() {
 	script=$2
 	shown=$3
@@ -1375,11 +1422,8 @@ citations() {
 		quote=${ranges#*: \"}
 		quote=${quote%\")}
 		ranges=${ranges%%:*}
-		file=
-		for candidate in "$1"/modules/*/skills/"$name"/SKILL.md; do
-			[ -f "$candidate" ] && file=$candidate
-		done
-		if [ -z "$file" ]; then
+		file=$(printf '%s\n' "$CITED_SKILLS" | grep -E -- "/skills/$name/SKILL\.md\$" | tail -n 1)
+		if [ ! -f "$file" ]; then
 			add "Cite a skill of modules in $shown: $citation names no skill with a SKILL.md."
 			continue
 		fi
@@ -3078,20 +3122,23 @@ expect "the outbox tests pass" 0 "$ROOT" node --test scripts/outbox.test.js
 # The tests of the notes in an agent's start: the notes verb, and the report check of the list
 # "Notes read:".
 expect "the notes tests pass" 0 "$ROOT" node --test scripts/notes.test.js
-# rule_check_commands DIR: each modules/*/check-commands.json under DIR passes
-# schemas/check-commands.schema.json of running-a-software-workflow, the schema that the verb
-# commands reads it with. Each finding starts with its fix. The rule runs on a bad file too.
+# rule_check_commands DIR: the check-commands.json of each module of DIR/modules, as
+# scripts/module-dirs.cjs finds them, passes schemas/check-commands.schema.json of
+# running-a-software-workflow, the schema that the verb commands reads it with. Each finding
+# starts with its fix. The rule runs on a bad file too, of a module at the top and of a module
+# inside another.
 rule_check_commands() {
 	run "$1" node -e '
 const fs = require("fs");
 const path = require("path");
 const schema = require(path.join(process.argv[1],
   "modules/core/skills/running-a-workflow/lib/schema.cjs"));
+const { moduleDirs } = require(path.join(process.argv[1], "scripts/module-dirs.cjs"));
 const loaded = schema.load(path.join(process.argv[1], "modules/software-factory/skills",
   "running-a-software-workflow/schemas"), "check-commands");
 let found = 0;
-for (const name of fs.readdirSync(path.join(process.argv[2], "modules")).sort()) {
-  const file = path.join("modules", name, "check-commands.json");
+for (const { folder } of moduleDirs(path.join(process.argv[2], "modules"))) {
+  const file = path.join(path.relative(process.argv[2], folder), "check-commands.json");
   if (!fs.existsSync(path.join(process.argv[2], file))) continue;
   let data;
   try {
@@ -3112,15 +3159,21 @@ process.exit(found ? 1 : 0);
 rule_check_commands "$ROOT"
 [ "$RC" -eq 0 ] || fail "each check-commands.json of a module passes its schema"
 pass "each check-commands.json of a module passes its schema"
-mkdir -p "$TMP/bad-commands/modules/sample" || exit 1
+INNER=$TMP/bad-commands/modules/sample/technologies/tool
+mkdir -p "$INNER" || exit 1
 printf '[{"kind": "targeted", "when": ["pnpm-lock.yaml"], "command": "vitest run"}]\n' \
 	>"$TMP/bad-commands/modules/sample/check-commands.json" || exit 1
+printf 'name: tool\n' >"$INNER/qory-module.yaml" &&
+	cp "$TMP/bad-commands/modules/sample/check-commands.json" "$INNER/" || exit 1
 rule_check_commands "$TMP/bad-commands"
-if [ "$RC" -ne 1 ] ||
-	! printf '%s\n' "$OUT" | grep -Fq 'Add the member tests to /0 of modules/sample/check-commands.json'; then
-	fail "the check of check-commands.json fails on a targeted row with no tests (exit status $RC)"
-fi
-pass "the check of check-commands.json fails on a targeted row with no tests"
+for folder in modules/sample modules/sample/technologies/tool; do
+	text="the check of check-commands.json fails on a targeted row with no tests in $folder"
+	if [ "$RC" -ne 1 ] || ! printf '%s\n' "$OUT" |
+		grep -Fq "Add the member tests to /0 of $folder/check-commands.json"; then
+		fail "$text (exit status $RC)"
+	fi
+	pass "$text"
+done
 # The tests of the technology modules: their manifests, data files and example report, and a
 # compose of all nine with the software stack.
 expect "the technology module tests pass" 0 "$ROOT" node --test scripts/technology-modules.test.js

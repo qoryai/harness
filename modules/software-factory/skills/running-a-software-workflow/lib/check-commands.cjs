@@ -20,6 +20,10 @@ const FILE = 'check-commands.json';
 // The file of the change commands of a module, in the form of
 // schemas/change-commands.schema.json, which lib/change-commands.cjs reads with moduleRows.
 const CHANGE_FILE = 'change-commands.json';
+// fileLabel returns the words of a finding for the file base of the module name: the module's
+// name and the file, such as vitest/check-commands.json. The name finds the module where its
+// repository keeps it and in the harness home, where qory composes it at modules/<name>/.
+const fileLabel = (name, base = FILE) => `${name}/${base}`;
 const KEY = 'check_commands';
 // The kind of the rows that install what the checks need, and the setting of the run's
 // repository that counts in their place: a command, not a module name.
@@ -57,14 +61,14 @@ module.exports = (lib) => {
   const kinds = () => rowSchema().schema.items.properties.kind.enum
     .filter((kind) => kind !== INSTALL);
 
-  // fitted returns make(label), where label is the path of the file base of the module name,
-  // with name cut so that the first line of the text keeps at most LINE characters. A line
-  // that is longer for another reason keeps a name of 4 characters at least.
+  // fitted returns make(label), where label is the fileLabel of the file base of the module
+  // name, with name cut so that the first line of the text keeps at most LINE characters. A
+  // line that is longer for another reason keeps a name of 4 characters at least.
   function fitted(name, make, base = FILE) {
-    const label = (shown) => `modules/${shown}/${base}`;
-    const whole = make(label(name));
+    const whole = make(fileLabel(name, base));
     const over = [...whole.split('\n')[0]].length - LINE;
-    return over > 0 ? make(label(cut(name, Math.max(4, [...name].length - over)))) : whole;
+    return over > 0 ? make(fileLabel(cut(name, Math.max(4, [...name].length - over)), base))
+      : whole;
   }
 
   // moduleRows returns { name, rows } of each module with a file base, check-commands.json
@@ -75,7 +79,7 @@ module.exports = (lib) => {
     const found = [];
     for (const { name, folder } of moduleFolders(plugin)) {
       const file = path.join(folder, base);
-      const label = `modules/${name}/${base}`;
+      const label = fileLabel(name, base);
       const fail = (make, more) => new Missing(fitted(name, make, base), more);
       let stat;
       try {
@@ -374,7 +378,7 @@ module.exports = (lib) => {
   return {
     offeredCommands, lineText, moduleSource, checkoutFiles, sharedFile, placeholders, testsRule,
     testFiles, COMMAND_COLUMNS, PLACEHOLDER, moduleRows, applies, listed,
-    CHANGE_FILE, INSTALL, installSetting, installOf,
+    CHANGE_FILE, fileLabel, INSTALL, installSetting, installOf,
     // The kinds whose row may have Test files, and the kinds whose command may have a
     // placeholder, each in words with a verb, as kindWords returns them.
     testKinds: (verb) => kindWords([...BY_TESTS, ...MAY_TEST], verb),

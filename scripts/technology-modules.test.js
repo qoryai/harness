@@ -20,12 +20,15 @@ delete process.env.QORY_RUN_ID;
 
 const ROOT = path.join(__dirname, '..');
 const MODULES = path.join(ROOT, 'modules');
+// The folder of the nine modules, below the factory whose tools they are.
+const TECHNOLOGIES = path.join(MODULES, 'software-factory/technologies');
 const WORKFLOW = path.join(MODULES, 'core/skills/running-a-workflow');
 const { main } = require(path.join(WORKFLOW, 'checks.cjs'));
 const schema = require(path.join(WORKFLOW, 'lib/schema.cjs'));
 const SOFTWARE = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
 const SOFTWARE_SCHEMAS = path.join(SOFTWARE, 'schemas');
 const { watch } = require('./first-line.js');
+const { moduleDirs } = require('./module-dirs.cjs');
 
 // The nine modules, in the order that the compose of the tests lists them in qory.yaml.
 const TECHNOLOGY = ['drizzle', 'postgresql', 'redis', 'playwright', 'vitest', 'pnpm', 'nextjs',
@@ -38,27 +41,29 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 
 test('each technology module has a manifest with its name and its egress, and is exported',
   () => {
-  const exported = /^ {2}modules: \[([^\]]*)\]/m.exec(fs.readFileSync(path.join(ROOT, 'qory.yaml'),
-    'utf8'))[1].split(',').map((one) => one.trim());
+  // The path of each entry {name: <name>, path: <path>} of exports.modules in qory.yaml.
+  const exported = new Map([...fs.readFileSync(path.join(ROOT, 'qory.yaml'), 'utf8')
+    .matchAll(/^ {4}- \{name: ([a-z0-9-]+), path: ([^}]+)\}$/gm)].map((match) => match.slice(1)));
   for (const name of TECHNOLOGY) {
-    const manifest = fs.readFileSync(path.join(MODULES, name, 'qory-module.yaml'), 'utf8');
+    const manifest = fs.readFileSync(path.join(TECHNOLOGIES, name, 'qory-module.yaml'), 'utf8');
     assert.match(manifest, new RegExp(`^name: ${name}$`, 'm'), name);
     // Only pnpm reaches a host: the npm registry, for its change commands add and update and
     // its install command.
     assert.match(manifest, name === 'pnpm' ? /^egress: \[registry\.npmjs\.org\]$/m
       : /^egress: \[\]$/m, name);
-    assert.ok(exported.includes(name), `qory.yaml exports no module ${name}`);
+    assert.equal(exported.get(name), `software-factory/technologies/${name}`,
+      `qory.yaml exports no module ${name} at its folder`);
     // Only pnpm sets variables: the store folder, by the name of pnpm 10 and of pnpm 11.
     assert.equal(/^env:/m.test(manifest), name === 'pnpm', name);
   }
-  assert.match(fs.readFileSync(path.join(MODULES, 'pnpm/qory-module.yaml'), 'utf8'),
+  assert.match(fs.readFileSync(path.join(TECHNOLOGIES, 'pnpm/qory-module.yaml'), 'utf8'),
     /^env:\n {2}npm_config_store_dir: \/tmp\/pnpm-store\n {2}pnpm_config_store_dir: \/tmp\/pnpm-store\n$/m);
   // Only nextjs provides an agent: one member of the group reviewers.
   for (const name of TECHNOLOGY) {
-    const manifest = fs.readFileSync(path.join(MODULES, name, 'qory-module.yaml'), 'utf8');
+    const manifest = fs.readFileSync(path.join(TECHNOLOGIES, name, 'qory-module.yaml'), 'utf8');
     assert.equal(/^provides:/m.test(manifest), name === 'nextjs', name);
   }
-  assert.match(fs.readFileSync(path.join(MODULES, 'nextjs/qory-module.yaml'), 'utf8'),
+  assert.match(fs.readFileSync(path.join(TECHNOLOGIES, 'nextjs/qory-module.yaml'), 'utf8'),
     /^provides:\n {2}agents:\n {4}reviewers: \[nextjs-reviewer\]$/m);
 });
 
@@ -68,10 +73,10 @@ test('each check-commands.json, change-commands.json and surface-rules.json pass
   const changes = schema.load(SOFTWARE_SCHEMAS, 'change-commands');
   const rules = schema.load(path.join(WORKFLOW, 'schemas'), 'surface-rules');
   const found = { commands: [], changes: [], rules: [] };
-  for (const name of fs.readdirSync(MODULES)) {
+  for (const { name, folder } of moduleDirs(MODULES)) {
     for (const [kind, file, loaded] of [['commands', 'check-commands.json', commands],
       ['changes', 'change-commands.json', changes], ['rules', 'surface-rules.json', rules]]) {
-      const full = path.join(MODULES, name, file);
+      const full = path.join(folder, file);
       if (!fs.existsSync(full)) continue;
       found[kind].push(name);
       assert.deepEqual(schema.errors(loaded, readJson(full), `${name}/${file}`), [], full);
@@ -81,7 +86,7 @@ test('each check-commands.json, change-commands.json and surface-rules.json pass
     'vitest']);
   assert.deepEqual(found.changes.sort(), ['drizzle', 'pnpm']);
   assert.deepEqual(found.rules, ['nextjs']);
-  assert.deepEqual(readJson(path.join(MODULES, 'nextjs/surface-rules.json')).screens,
+  assert.deepEqual(readJson(path.join(TECHNOLOGIES, 'nextjs/surface-rules.json')).screens,
     ['browser-screens']);
 });
 
@@ -99,7 +104,7 @@ const SPEC_GLOBS = ['**/*.spec.ts', '**/*.spec.js', '**/*.spec.mjs'];
 const MANAGERS = [['pnpm-lock.yaml', PNPM], ['package-lock.json', 'npx'], ['yarn.lock', 'yarn']];
 
 test('each module has one row set per package manager, pnpm first', () => {
-  const rows = (name) => readJson(path.join(MODULES, name, 'check-commands.json'))
+  const rows = (name) => readJson(path.join(TECHNOLOGIES, name, 'check-commands.json'))
     .map((row) => `${row.kind} ${row.when.join(',')} ${row.command}`);
   assert.deepEqual(rows('typescript'), [
     ...MANAGERS.map(([lock, run]) => `types ${lock} ${run} tsc --noEmit`),
@@ -113,7 +118,7 @@ test('each module has one row set per package manager, pnpm first', () => {
   assert.deepEqual(rows('vitest'), ['targeted', 'full'].flatMap((kind) =>
     MANAGERS.map(([lock, run]) => `${kind} ${lock} ${vitest(run)}`)));
   // The targeted rows run the unit tests only, so a Playwright spec matches no row.
-  for (const row of readJson(path.join(MODULES, 'vitest/check-commands.json'))) {
+  for (const row of readJson(path.join(TECHNOLOGIES, 'vitest/check-commands.json'))) {
     assert.deepEqual(row.tests, row.kind === 'targeted' ? ['**/*.test.ts', '**/*.test.tsx']
       : undefined);
   }
@@ -121,7 +126,7 @@ test('each module has one row set per package manager, pnpm first', () => {
   // needs no reporter in its config, and --output keeps test-results/ out of the checkout.
   assert.deepEqual(rows('playwright'), MANAGERS.map(([lock, run]) =>
     `targeted ${lock} ${playwrightLine(run)}`));
-  for (const row of readJson(path.join(MODULES, 'playwright/check-commands.json'))) {
+  for (const row of readJson(path.join(TECHNOLOGIES, 'playwright/check-commands.json'))) {
     assert.deepEqual([row.tests, row.result], [SPEC_GLOBS,
       { file: PLAYWRIGHT_JUNIT, format: 'junit' }]);
   }
@@ -130,17 +135,17 @@ test('each module has one row set per package manager, pnpm first', () => {
 test('pnpm offers one install row, with the store folder of its variables', () => {
   // Catches: a row with no --store-dir, whose pnpm uses another store than the session and
   // stops pnpm add (ERR_PNPM_UNEXPECTED_STORE), as the step gets no variable of the module.
-  assert.deepEqual(readJson(path.join(MODULES, 'pnpm/check-commands.json')), [{ kind: 'install',
-    when: ['pnpm-lock.yaml'],
+  assert.deepEqual(readJson(path.join(TECHNOLOGIES, 'pnpm/check-commands.json')), [{
+    kind: 'install', when: ['pnpm-lock.yaml'],
     command: 'pnpm install --frozen-lockfile --store-dir /tmp/pnpm-store' }]);
-  const store = /^ {2}pnpm_config_store_dir: (.+)$/m.exec(fs.readFileSync(path.join(MODULES,
+  const store = /^ {2}pnpm_config_store_dir: (.+)$/m.exec(fs.readFileSync(path.join(TECHNOLOGIES,
     'pnpm/qory-module.yaml'), 'utf8'))[1];
-  assert.ok(readJson(path.join(MODULES, 'pnpm/check-commands.json'))[0].command
+  assert.ok(readJson(path.join(TECHNOLOGIES, 'pnpm/check-commands.json'))[0].command
     .endsWith(` --store-dir ${store}`));
 });
 
 test('the settings of nextjs allow its skill and its agent, and nothing else', () => {
-  const settings = readJson(path.join(MODULES, 'nextjs/settings/claude/settings.json'));
+  const settings = readJson(path.join(TECHNOLOGIES, 'nextjs/settings/claude/settings.json'));
   assert.deepEqual(settings, { permissions: { allow: ['Skill(harness:checking-nextjs)',
     'Agent(harness:nextjs-reviewer)'] } });
 });
@@ -154,7 +159,7 @@ test('the example report of nextjs-reviewer passes the review report schema', ()
     'Set QORY_SOURCE to a folder with qory\'s contracts, as scripts/check.sh does.');
   const loaded = { file, schema: readJson(file) };
   loaded.patterns = schema.compile(loaded.schema, file);
-  const text = fs.readFileSync(path.join(MODULES, 'nextjs/agents/nextjs-reviewer.md'), 'utf8');
+  const text = fs.readFileSync(path.join(TECHNOLOGIES, 'nextjs/agents/nextjs-reviewer.md'), 'utf8');
   const block = /^## Expected output\n[\s\S]*?^```json\n([\s\S]*?)\n```$/m.exec(text);
   assert.ok(block, 'nextjs-reviewer: no json block in ## Expected output');
   const example = JSON.parse(block[1]);
@@ -359,7 +364,7 @@ const LAYOUTS = ['e2e/orders.spec.ts', 'e2e/orders/list.spec.ts', 'tests/home.sp
 test('no test file of a usual layout matches the tests of vitest and of playwright', () => {
   const { LIBRARY } = require(path.join(WORKFLOW, 'lib/registry.cjs'));
   const { sharedFile } = require(path.join(SOFTWARE, 'lib/check-commands.cjs'))(LIBRARY);
-  const tests = (name) => readJson(path.join(MODULES, name, 'check-commands.json'))
+  const tests = (name) => readJson(path.join(TECHNOLOGIES, name, 'check-commands.json'))
     .find((row) => row.kind === 'targeted').tests;
   const lists = [tests('vitest'), tests('playwright')];
   assert.equal(sharedFile(lists, LAYOUTS), null);
@@ -396,7 +401,7 @@ test('the surface rules of nextjs map routes, pages and screens', () => {
 });
 
 test('pnpm offers add and update, and drizzle offers generate, with pnpm only', () => {
-  const [add, update, ...more] = readJson(path.join(MODULES, 'pnpm/change-commands.json'));
+  const [add, update, ...more] = readJson(path.join(TECHNOLOGIES, 'pnpm/change-commands.json'));
   const row = (name, spellings) => ({ name, when: ['pnpm-lock.yaml'],
     command: `pnpm ${name}`, spellings,
     arguments: { pattern: undefined, max: 5 },
@@ -406,7 +411,7 @@ test('pnpm offers add and update, and drizzle offers generate, with pnpm only', 
   assert.deepEqual(shown(update), row('update', ['update', 'up', 'upgrade']));
   assert.equal(update.arguments.pattern, add.arguments.pattern);
   assert.deepEqual(more, []);
-  assert.deepEqual(readJson(path.join(MODULES, 'drizzle/change-commands.json')), [{
+  assert.deepEqual(readJson(path.join(TECHNOLOGIES, 'drizzle/change-commands.json')), [{
     name: 'generate', when: ['pnpm-lock.yaml', 'drizzle.config.*'],
     command: `${PNPM} drizzle-kit generate`,
     spellings: ['exec drizzle-kit generate', 'drizzle-kit generate'],
@@ -419,9 +424,10 @@ function changes() {
   const { LIBRARY } = require(path.join(WORKFLOW, 'lib/registry.cjs'));
   const lib = require(path.join(SOFTWARE, 'lib/check-commands.cjs'))(LIBRARY);
   const modules = ['pnpm', 'drizzle'].map((name) => ({ name,
-    rows: readJson(path.join(MODULES, name, 'change-commands.json')) }));
+    rows: readJson(path.join(TECHNOLOGIES, name, 'change-commands.json')) }));
   return require(path.join(SOFTWARE, 'lib/change-commands.cjs'))({ ...LIBRARY,
-    applies: lib.applies, CHANGE_FILE: 'change-commands.json', moduleRows: () => modules });
+    applies: lib.applies, fileLabel: lib.fileLabel, CHANGE_FILE: 'change-commands.json',
+    moduleRows: () => modules });
 }
 
 // A package of the registry with a version, range or tag passes. A URL, a git address, a
@@ -429,7 +435,7 @@ function changes() {
 // reads each of them as another source.
 test('the pattern of add takes a registry name with a version and refuses other sources', () => {
   const { argumentProblem } = changes();
-  const [addRow, updateRow] = readJson(path.join(MODULES, 'pnpm/change-commands.json'));
+  const [addRow, updateRow] = readJson(path.join(TECHNOLOGIES, 'pnpm/change-commands.json'));
   const add = { module: 'pnpm', row: addRow };
   const update = { module: 'pnpm', row: updateRow };
   for (const one of ['zod', 'zod@3.23.8', 'next@16.5.0', '@scope/pkg@^1.2.0', 'react@latest',
@@ -491,7 +497,7 @@ test('the guard denies pnpm add, install, update and drizzle-kit generate, and n
       words.join(' '));
   }
   const checkRows = ['typescript', 'nextjs', 'vitest', 'playwright'].flatMap((name) =>
-    readJson(path.join(MODULES, name, 'check-commands.json'))).map((row) => row.command);
+    readJson(path.join(TECHNOLOGIES, name, 'check-commands.json'))).map((row) => row.command);
   // The guard reads the words right after pnpm, its options and the values that may follow
   // them, so a word of a row later in the command is no run. The hook passes the words of the
   // program without the NAME=value words before it, as commandWords of tool-guard.cjs does,

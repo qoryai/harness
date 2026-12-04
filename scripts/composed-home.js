@@ -7,18 +7,28 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { moduleDirs } = require('./module-dirs.cjs');
 
 const MODULES = path.join(__dirname, '../modules');
+// The folder of each module of this checkout by its name, such as nextjs at
+// modules/software-factory/technologies/nextjs.
+const FOLDERS = new Map(moduleDirs(MODULES).map(({ name, folder }) => [name, folder]));
+
+// folderOf returns the folder of the module name in this checkout.
+function folderOf(name) {
+  if (!FOLDERS.has(name)) throw new Error(`Name a module of ${MODULES}: ${name} is none.`);
+  return FOLDERS.get(name);
+}
 
 // compose makes home a home that qory composes: a real folder modules with a link to each
-// module of this checkout, as qory links each module to its source. It returns the plugin
-// folder <home>/modules/core. A link that exists stays.
+// module of this checkout by its name, as qory links each module to its source. It returns the
+// plugin folder <home>/modules/core. A link that exists stays.
 function compose(home) {
   const modules = path.join(home, 'modules');
   fs.mkdirSync(modules, { recursive: true });
-  for (const name of fs.readdirSync(MODULES)) {
+  for (const [name, folder] of FOLDERS) {
     const link = path.join(modules, name);
-    if (!fs.existsSync(link)) fs.symlinkSync(path.join(MODULES, name), link);
+    if (!fs.existsSync(link)) fs.symlinkSync(folder, link);
   }
   return path.join(modules, 'core');
 }
@@ -94,4 +104,4 @@ function decoy(folder, decoyQory = {}) {
   return folder;
 }
 
-module.exports = { compose, linkPlugin, pluginAt, pluginOf, runHome, decoy, MODULES };
+module.exports = { compose, linkPlugin, pluginAt, pluginOf, runHome, decoy, folderOf, MODULES };
