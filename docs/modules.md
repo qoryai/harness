@@ -29,10 +29,11 @@ nine technology modules: `typescript`, `react`, `nextjs`, `pnpm`, `vitest`, `pla
 nine are in `modules/software-factory/technologies/`. `exports.modules` in `qory.yaml` lists
 each of them with its name and its folder, such as
 `{name: nextjs, path: software-factory/technologies/nextjs}`, so a project selects it by
-name: `module: nextjs`. In a run, the harness home has every module at `modules/<name>/`,
-wherever this repository keeps it. [Stacks and modules](../README.md#stacks-and-modules)
-links the `README.md` of each. `scripts/check.sh` runs the rules of this repository on the
-files of `modules/`, and runs each rule on a bad file to prove that the rule fails there.
+name: `module: nextjs`. In a run, the harness home has each module that it composes at
+`modules/<name>/`, wherever this repository keeps it.
+[Stacks and modules](../README.md#stacks-and-modules) links the `README.md` of each.
+`scripts/check.sh` runs the rules of this repository on the files of `modules/`, and runs
+each rule on a bad file to prove that the rule fails there.
 The index of rules at the top of the script states each rule and where its code is.
 
 ## The files of a module

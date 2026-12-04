@@ -46,8 +46,10 @@
 #     whose comment lists the first characters, the block headers and the lines it reads.
 # A module is each folder that module_dirs prints: each folder right under modules/, and each
 # deeper folder with a qory-module.yaml, such as the technology modules under
-# modules/software-factory/technologies/. Rules 1 to 4, 6, 8, 10, 13 and 14 and the check of
-# each check-commands.json read every module, also one inside another.
+# modules/software-factory/technologies/. Every rule reads the files of a module inside another
+# too: rules 1 to 4, 6, 8, 10, 13 and 14 and the check of each check-commands.json find the
+# modules with module_dirs, and rules 5, 7, 12 and 15 find their files at any depth. Two
+# modules with one name stop the script before the rules run on this repository.
 # Rules 4, 6, 7 and 8 read each SKILL.md that skill_files prints. Rules 1 to 4, 8 and 15 read
 # a file that starts with a byte order mark as they read it without the mark. Without node,
 # the script exits 1 at its start. Before the first qory call, scripts/hook-commands.js
@@ -287,14 +289,21 @@ on { print clean($0) }
 # module_dirs DIR: prints the folder of each module of DIR/modules, as a path from that
 # folder, one per line, as scripts/module-dirs.cjs finds them: each folder right under
 # modules/, and each deeper folder with a qory-module.yaml, such as
-# software-factory/technologies/nextjs. qory composes a module by its name, wherever it is.
+# software-factory/technologies/nextjs. qory composes a module by its name, wherever it is. On
+# two modules with one name it prints the fix to stderr, and no folder, and returns 1.
 module_dirs() {
 	node -e '
 const path = require("path");
 const modules = process.argv[2];
-for (const { folder } of require(process.argv[1]).moduleDirs(modules)) {
-  console.log(path.relative(modules, folder));
-}' "$ROOT/scripts/module-dirs.cjs" "$1/modules"
+let found;
+try {
+  found = require(process.argv[1]).moduleDirs(modules);
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
+for (const { folder } of found) console.log(path.relative(modules, folder));
+' "$ROOT/scripts/module-dirs.cjs" "$1/modules"
 }
 
 # module_paths DIR PATTERN: prints each path DIR/modules/<module>/PATTERN that exists, for each
@@ -1897,6 +1906,14 @@ for bad_section in 'Guardrails' 'Stop conditions' 'Expected output'; do
 		awk -v heading="## $bad_section" 'NR == 2 { print heading } { print }' >"$AGENT"
 	expect_broken "rule 1 fails on ## $bad_section only inside the front matter" "## $bad_section" rule_sections "$FIX"
 done
+# Rule 1 reads an agent of a module inside another module, as rules 2 to 4 and 8 do.
+fixture
+NESTED=$FIX/modules/core/technologies/tool
+mkdir -p "$NESTED/agents" || exit 1
+printf 'name: tool\n' >"$NESTED/qory-module.yaml" || exit 1
+good_agent | grep -Fvx '## Stop conditions' >"$NESTED/agents/tool-agent.md" || exit 1
+expect_broken "rule 1 fails on an agent of a module inside another module" \
+	"## Stop conditions to $NESTED/agents/tool-agent.md" rule_sections "$FIX"
 fixture
 good_agent | sed 's/^## Guardrails$/## Guardrails  /' >"$AGENT"
 expect_passes "rule 1 passes on a section heading with trailing whitespace" rule_sections "$FIX"
@@ -2961,6 +2978,20 @@ mv "$FIX/docs/page.md" "$FIX/docs/other/page.md" || exit 1
 expect_passes "rule 15 skips a folder with a .git entry, another checkout" \
 	rule_front_matter "$FIX"
 
+# module_dirs stops on two modules with one name, and the rules then read no module, so the
+# script stops before them.
+TWO=$TMP/two-names
+mkdir -p "$TWO/modules/tool" "$TWO/modules/sample/technologies/tool" || exit 1
+printf 'name: tool\n' >"$TWO/modules/sample/technologies/tool/qory-module.yaml" || exit 1
+text="module_dirs stops on two modules with one name"
+if OUT=$(module_dirs "$TWO" 2>&1 >/dev/null) ||
+	! printf '%s\n' "$OUT" | grep -Fxq 'Rename one of the two modules named tool.'; then
+	fail "$text"
+fi
+pass "$text"
+OUT=$(module_dirs "$ROOT" 2>&1 >/dev/null) || fail "no two modules of this repository have one name"
+pass "no two modules of this repository have one name"
+
 # The rules, on the files of this repository.
 rule_sections "$ROOT" || fail "rule 1: each agent has the three required sections"
 pass "rule 1: each agent has the three required sections"
@@ -3071,7 +3102,13 @@ expect_broken "rule 14 fails on an agent that reaches a workflow skill through a
 	'agent a reaches it through a > s1 > workflow-flow' rule_agent_reach "$R14"
 expect_broken "rule 14 fails on an agent that refers to a running-a-* skill itself" \
 	'agent b reaches it through b > running-a-flow' rule_agent_reach "$R14"
-rm "$R14/modules/m/agents/b.md" || exit 1
+# An agent of a module inside another module.
+mkdir -p "$R14/modules/m/technologies/t/agents" || exit 1
+printf 'name: t\n' >"$R14/modules/m/technologies/t/qory-module.yaml"
+printf 'Load ${qory:skills/workflow-flow}.\n' >"$R14/modules/m/technologies/t/agents/c.md"
+expect_broken "rule 14 fails on an agent of a module inside another module" \
+	'agent c reaches it through c > workflow-flow' rule_agent_reach "$R14"
+rm "$R14/modules/m/agents/b.md" "$R14/modules/m/technologies/t/agents/c.md" || exit 1
 printf 'Load ${qory:skills/s2}.\n' >"$R14/modules/m/skills/s1/references/more.md"
 expect_passes "rule 14 passes when the skills of the agent reach no workflow skill" \
 	rule_agent_reach "$R14"

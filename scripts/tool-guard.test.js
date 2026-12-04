@@ -1312,10 +1312,10 @@ test('the guard denies the command of a change row run directly, in every sessio
   const bad = changeHome([], '[');
   const badRun = (command) => call(claude('Bash', { command }), 'claude', {},
     { script: bad.script });
-  firstLine(badRun('ls'), 'Write change-commands.json as valid JSON.');
+  firstLine(badRun('ls'), 'Write change-commands.json of the module fake as valid JSON.');
   assert.equal(badRun(`node ${checks} report --inputs in.json`), null);
   firstLine(badRun(`node ${checks} report --inputs in.json && ls`),
-    'Write change-commands.json as valid JSON.');
+    'Write change-commands.json of the module fake as valid JSON.');
 });
 
 test('the guard names the row that qory.yaml picks for a name that two modules offer', () => {

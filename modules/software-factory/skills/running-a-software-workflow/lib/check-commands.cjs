@@ -20,10 +20,11 @@ const FILE = 'check-commands.json';
 // The file of the change commands of a module, in the form of
 // schemas/change-commands.schema.json, which lib/change-commands.cjs reads with moduleRows.
 const CHANGE_FILE = 'change-commands.json';
-// fileLabel returns the words of a finding for the file base of the module name: the module's
-// name and the file, such as vitest/check-commands.json. The name finds the module where its
+// fileLabel returns the words of a finding for the file base of the module name, such as
+// "check-commands.json of the module vitest". The words name no path, so a person does not
+// look for the file in the checkout of the run; the name finds the module where its
 // repository keeps it and in the harness home, where qory composes it at modules/<name>/.
-const fileLabel = (name, base = FILE) => `${name}/${base}`;
+const fileLabel = (name, base = FILE) => `${base} of the module ${name}`;
 const KEY = 'check_commands';
 // The kind of the rows that install what the checks need, and the setting of the run's
 // repository that counts in their place: a command, not a module name.

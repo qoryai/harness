@@ -9,7 +9,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 // nameOf returns the name key of the qory-module.yaml in folder, or null when the folder has
-// no manifest or the manifest has no name.
+// no manifest or the manifest has no name. owner in lib/registry.cjs of running-a-workflow
+// reads the name with the same pattern; it runs in a harness home, which has no scripts/.
 function nameOf(folder) {
   let text;
   try {
@@ -22,20 +23,13 @@ function nameOf(folder) {
 }
 
 // moduleDirs returns { name, folder } of each module under modules, the modules folder of a
-// checkout: each folder right under it, named by its manifest or else by the folder, and each
-// deeper folder whose manifest has a name. A folder comes before the folders inside it, and
-// the folders of one level are in the order of their names. A name that starts with a dot and
-// an entry that is no folder count as no module. A link to a folder right under modules counts
-// as a folder, as a composed home links each module; a deeper link is not followed.
+// checkout: each folder right under it, and each deeper folder with a qory-module.yaml. A
+// module has the name in its manifest, or else the name of its folder. A folder comes before
+// the folders inside it, and the folders of one level are in the order of their names. A name
+// that starts with a dot, a link and an entry that is no folder count as no module. It throws
+// when two modules have one name, because qory composes each name once.
 function moduleDirs(modules) {
   const found = [];
-  const isFolder = (full) => {
-    try {
-      return fs.statSync(full).isDirectory();
-    } catch {
-      return false;
-    }
-  };
   const walk = (dir, top) => {
     let entries;
     try {
@@ -43,17 +37,26 @@ function moduleDirs(modules) {
     } catch {
       return;
     }
-    const names = entries.filter((one) => !one.name.startsWith('.') && (one.isDirectory() ||
-      (top && one.isSymbolicLink() && isFolder(path.join(dir, one.name)))))
+    const names = entries.filter((one) => !one.name.startsWith('.') && one.isDirectory())
       .map((one) => one.name).sort();
     for (const entry of names) {
       const folder = path.join(dir, entry);
-      const name = nameOf(folder);
-      if (top || name) found.push({ name: name || entry, folder });
+      if (top || fs.existsSync(path.join(folder, 'qory-module.yaml'))) {
+        found.push({ name: nameOf(folder) || entry, folder });
+      }
       walk(folder, false);
     }
   };
   walk(modules, true);
+  const seen = new Map();
+  const shown = (folder) => path.relative(path.dirname(modules), folder);
+  for (const { name, folder } of found) {
+    if (seen.has(name)) {
+      throw new Error(`Rename one of the two modules named ${name}.\n` +
+        `They are ${shown(seen.get(name))} and ${shown(folder)}.`);
+    }
+    seen.set(name, folder);
+  }
   return found;
 }
 

@@ -2411,10 +2411,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   folder, such as `{name: nextjs, path: software-factory/technologies/nextjs}`, so a project
   still selects it with `module: nextjs`, and a run finds it at `modules/<name>/` of the
   harness home as before. This needs a qory that reads an export with a path. A finding on a
-  module's `check-commands.json` or `change-commands.json` names the file as
-  `<name>/check-commands.json`, such as `vitest/check-commands.json`, without `modules/`.
-  The rules of `scripts/check.sh` read every module, also one inside another, by
-  `scripts/module-dirs.cjs`.
+  module's `check-commands.json` or `change-commands.json` names the file and the module in
+  words, such as "check-commands.json of the module vitest", in place of
+  `modules/vitest/check-commands.json`. The rules of `scripts/check.sh` read every module,
+  also one inside another, by `scripts/module-dirs.cjs`. A deeper folder with a
+  `qory-module.yaml` is a module, and two modules with one name stop the checks.
 - `README.md` is one short page: what the harness gives you, how to use it, and a table of
   the stacks and modules. Each module has a `README.md` that says what it contains, and
   notes for its maintainers under `docs/` of the module. `docs/modules.md` is a short guide
