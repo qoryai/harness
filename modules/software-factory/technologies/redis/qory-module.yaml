@@ -1,5 +1,0 @@
-apiVersion: qory.dev/v1alpha1
-name: redis
-description: >-
-  The technology module of Redis: the role note redis-client.
-egress: []

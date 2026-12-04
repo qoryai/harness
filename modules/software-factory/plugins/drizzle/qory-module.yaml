@@ -1,0 +1,5 @@
+apiVersion: qory.dev/v1alpha1
+name: drizzle
+description: >-
+  The plugin of the software factory for Drizzle: the role note drizzle-migrations.
+egress: []

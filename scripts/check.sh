@@ -45,8 +45,8 @@
 # 15. The front matter of each text file is strict YAML: rule_front_matter, with PLAIN_AWK,
 #     whose comment lists the first characters, the block headers and the lines it reads.
 # A module is each folder that module_dirs prints: each folder right under modules/, and each
-# deeper folder with a qory-module.yaml, such as the technology modules under
-# modules/software-factory/technologies/. Every rule reads the files of a module inside another
+# deeper folder with a qory-module.yaml, such as the plugins of the software factory under
+# modules/software-factory/plugins/. Every rule reads the files of a module inside another
 # too: rules 1 to 4, 6, 8, 10, 13 and 14 and the check of each check-commands.json find the
 # modules with module_dirs, and rules 5, 7, 12 and 15 find their files at any depth. Two
 # modules with one name stop the script before the rules run on this repository.
@@ -289,7 +289,7 @@ on { print clean($0) }
 # module_dirs DIR: prints the folder of each module of DIR/modules, as a path from that
 # folder, one per line, as scripts/module-dirs.cjs finds them: each folder right under
 # modules/, and each deeper folder with a qory-module.yaml, such as
-# software-factory/technologies/nextjs. qory composes a module by its name, wherever it is. On
+# software-factory/plugins/nextjs. qory composes a module by its name, wherever it is. On
 # two modules with one name it prints the fix to stderr, and no folder, and returns 1.
 module_dirs() {
 	node -e '
@@ -942,7 +942,7 @@ rule_allow() {
 $allowed
 EOF
 	while IFS= read -r skill; do
-		# A skill of a module inside software-factory, such as technologies/nextjs, is no skill of
+		# A skill of a module inside software-factory, such as plugins/nextjs, is no skill of
 		# software-factory.
 		case $skill in
 		./core/skills/* | ./software-factory/skills/* | ./browser-screens/skills/*) ;;
@@ -1908,7 +1908,7 @@ for bad_section in 'Guardrails' 'Stop conditions' 'Expected output'; do
 done
 # Rule 1 reads an agent of a module inside another module, as rules 2 to 4 and 8 do.
 fixture
-NESTED=$FIX/modules/core/technologies/tool
+NESTED=$FIX/modules/core/plugins/tool
 mkdir -p "$NESTED/agents" || exit 1
 printf 'name: tool\n' >"$NESTED/qory-module.yaml" || exit 1
 good_agent | grep -Fvx '## Stop conditions' >"$NESTED/agents/tool-agent.md" || exit 1
@@ -2981,8 +2981,8 @@ expect_passes "rule 15 skips a folder with a .git entry, another checkout" \
 # module_dirs stops on two modules with one name, and the rules then read no module, so the
 # script stops before them.
 TWO=$TMP/two-names
-mkdir -p "$TWO/modules/tool" "$TWO/modules/sample/technologies/tool" || exit 1
-printf 'name: tool\n' >"$TWO/modules/sample/technologies/tool/qory-module.yaml" || exit 1
+mkdir -p "$TWO/modules/tool" "$TWO/modules/sample/plugins/tool" || exit 1
+printf 'name: tool\n' >"$TWO/modules/sample/plugins/tool/qory-module.yaml" || exit 1
 text="module_dirs stops on two modules with one name"
 if OUT=$(module_dirs "$TWO" 2>&1 >/dev/null) ||
 	! printf '%s\n' "$OUT" | grep -Fxq 'Rename one of the two modules named tool.'; then
@@ -3103,12 +3103,12 @@ expect_broken "rule 14 fails on an agent that reaches a workflow skill through a
 expect_broken "rule 14 fails on an agent that refers to a running-a-* skill itself" \
 	'agent b reaches it through b > running-a-flow' rule_agent_reach "$R14"
 # An agent of a module inside another module.
-mkdir -p "$R14/modules/m/technologies/t/agents" || exit 1
-printf 'name: t\n' >"$R14/modules/m/technologies/t/qory-module.yaml"
-printf 'Load ${qory:skills/workflow-flow}.\n' >"$R14/modules/m/technologies/t/agents/c.md"
+mkdir -p "$R14/modules/m/plugins/t/agents" || exit 1
+printf 'name: t\n' >"$R14/modules/m/plugins/t/qory-module.yaml"
+printf 'Load ${qory:skills/workflow-flow}.\n' >"$R14/modules/m/plugins/t/agents/c.md"
 expect_broken "rule 14 fails on an agent of a module inside another module" \
 	'agent c reaches it through c > workflow-flow' rule_agent_reach "$R14"
-rm "$R14/modules/m/agents/b.md" "$R14/modules/m/technologies/t/agents/c.md" || exit 1
+rm "$R14/modules/m/agents/b.md" "$R14/modules/m/plugins/t/agents/c.md" || exit 1
 printf 'Load ${qory:skills/s2}.\n' >"$R14/modules/m/skills/s1/references/more.md"
 expect_passes "rule 14 passes when the skills of the agent reach no workflow skill" \
 	rule_agent_reach "$R14"
@@ -3196,14 +3196,14 @@ process.exit(found ? 1 : 0);
 rule_check_commands "$ROOT"
 [ "$RC" -eq 0 ] || fail "each check-commands.json of a module passes its schema"
 pass "each check-commands.json of a module passes its schema"
-INNER=$TMP/bad-commands/modules/sample/technologies/tool
+INNER=$TMP/bad-commands/modules/sample/plugins/tool
 mkdir -p "$INNER" || exit 1
 printf '[{"kind": "targeted", "when": ["pnpm-lock.yaml"], "command": "vitest run"}]\n' \
 	>"$TMP/bad-commands/modules/sample/check-commands.json" || exit 1
 printf 'name: tool\n' >"$INNER/qory-module.yaml" &&
 	cp "$TMP/bad-commands/modules/sample/check-commands.json" "$INNER/" || exit 1
 rule_check_commands "$TMP/bad-commands"
-for folder in modules/sample modules/sample/technologies/tool; do
+for folder in modules/sample modules/sample/plugins/tool; do
 	text="the check of check-commands.json fails on a targeted row with no tests in $folder"
 	if [ "$RC" -ne 1 ] || ! printf '%s\n' "$OUT" |
 		grep -Fq "Add the member tests to /0 of $folder/check-commands.json"; then
@@ -3211,9 +3211,10 @@ for folder in modules/sample modules/sample/technologies/tool; do
 	fi
 	pass "$text"
 done
-# The tests of the technology modules: their manifests, data files and example report, and a
-# compose of all nine with the software stack.
-expect "the technology module tests pass" 0 "$ROOT" node --test scripts/technology-modules.test.js
+# The tests of the plugins of the software factory: their manifests, data files and example
+# report, and a compose of all nine with the software stack.
+expect "the tests of the plugins of the software factory pass" \
+	0 "$ROOT" node --test scripts/plugins.test.js
 # The tests of plan-the-build: a scripted session on a qory stub, the plan of 7 and of 8
 # deliverables, the question of a plan over 7, and the example plan of planning-builds.
 expect "the plan-the-build tests pass" 0 "$ROOT" node --test scripts/plan-the-build.test.js

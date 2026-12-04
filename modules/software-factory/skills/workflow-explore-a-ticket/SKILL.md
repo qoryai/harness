@@ -183,10 +183,10 @@ Run the checks script once, after the copy of the destinations:
 <script folder>/checks.cjs commands --inputs <input file> --only-with-target
 ```
 
-With 0, its lines are the module lines: the commands that the technology modules offer for
-the run's target, which the proposal writer copies into `## Commands` on the fast track.
-When the run has no target, `--only-with-target` makes it read no checkout, and its one line
-says so.
+With 0, its lines are the module lines: the commands that the modules of the harness offer
+for the run's target, which the proposal writer copies into `## Commands` on the fast
+track. When the run has no target, `--only-with-target` makes it read no checkout, and its
+one line says so.
 
 With 1, `qory.yaml` leaves the module of a kind open: two modules offer commands for it and
 `qory.yaml` picks neither, it picks a module that offers none, or it picks one for a kind

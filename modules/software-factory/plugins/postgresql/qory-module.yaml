@@ -1,0 +1,5 @@
+apiVersion: qory.dev/v1alpha1
+name: postgresql
+description: >-
+  The plugin of the software factory for PostgreSQL: the role note postgresql-changes.
+egress: []

@@ -1,0 +1,5 @@
+apiVersion: qory.dev/v1alpha1
+name: react
+description: >-
+  The plugin of the software factory for React: the role note react-components.
+egress: []

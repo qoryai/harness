@@ -33,12 +33,12 @@ stack has this module, with `core` and `browser-screens`: write `stack: software
 | [Checks][checks] | Checks of 17 kinds of documents, and of the paths of a change. |
 | [`settings.json`][] | Claude Code permissions; no `.env` reads, no background tasks. |
 | [`credential-variables.json`][] | Secret names, such as `ANTHROPIC_*`, for the checks. |
-| [Technology modules][technologies] | 9 modules, one per tool, each selected by its name. |
+| [Plugins][plugins] | 9 modules, one per tool, each selected by its name. |
 
-The technology modules are [`typescript`][], [`react`][], [`nextjs`][], [`pnpm`][],
-[`vitest`][], [`playwright`][], [`drizzle`][], [`postgresql`][] and [`redis`][]. Each is a
-separate module that no stack lists: select it under `harness.modules` in your `qory.yaml`,
-as [Add a technology module](../../docs/extend.md#add-a-technology-module) shows.
+The plugins of the software factory are [`typescript`][], [`react`][], [`nextjs`][],
+[`pnpm`][], [`vitest`][], [`playwright`][], [`drizzle`][], [`postgresql`][] and
+[`redis`][]. Each is a separate module that no stack lists: select it under
+`harness.modules` in your `qory.yaml`, as [Use a plugin of the software factory][use] shows.
 
 ## Notes for maintainers, in docs/
 
@@ -76,16 +76,17 @@ as [Add a technology module](../../docs/extend.md#add-a-technology-module) shows
 [checks]: skills/running-a-software-workflow/workflow-checks.cjs
 [`credential-variables.json`]: credential-variables.json
 [`settings.json`]: settings/claude/settings.json
-[technologies]: technologies/
-[`typescript`]: technologies/typescript/README.md
-[`react`]: technologies/react/README.md
-[`nextjs`]: technologies/nextjs/README.md
-[`pnpm`]: technologies/pnpm/README.md
-[`vitest`]: technologies/vitest/README.md
-[`playwright`]: technologies/playwright/README.md
-[`drizzle`]: technologies/drizzle/README.md
-[`postgresql`]: technologies/postgresql/README.md
-[`redis`]: technologies/redis/README.md
+[plugins]: plugins/
+[use]: ../../docs/extend.md#use-a-plugin-of-the-software-factory
+[`typescript`]: plugins/typescript/README.md
+[`react`]: plugins/react/README.md
+[`nextjs`]: plugins/nextjs/README.md
+[`pnpm`]: plugins/pnpm/README.md
+[`vitest`]: plugins/vitest/README.md
+[`playwright`]: plugins/playwright/README.md
+[`drizzle`]: plugins/drizzle/README.md
+[`postgresql`]: plugins/postgresql/README.md
+[`redis`]: plugins/redis/README.md
 [`process.md`]: docs/process.md
 [`check-runners.md`]: docs/check-runners.md
 [`run-locked.md`]: docs/run-locked.md

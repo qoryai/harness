@@ -99,12 +99,12 @@ exits with status 3. Give the entry another name.
 [Extending a stack](https://github.com/qoryai/qory/blob/main/contracts/harness/v1/README.md#extending-a-stack)
 in qory's compose format specification defines these rules.
 
-## Add a technology module
+## Use a plugin of the software factory
 
-This repository exports nine technology modules, one per tool: `typescript`, `react`,
-`nextjs`, `pnpm`, `vitest`, `playwright`, `drizzle`, `postgresql` and `redis`. They are
-tools of software work, so they sit below the factory, in
-`modules/software-factory/technologies/`. The `software` stack lists none of them. A
+This repository exports nine plugins of the software factory, one per tool: `typescript`,
+`react`, `nextjs`, `pnpm`, `vitest`, `playwright`, `drizzle`, `postgresql` and `redis`. Each
+plugin is a module for a tool of software work, so the nine sit below the factory, in
+`modules/software-factory/plugins/`. The `software` stack lists none of them. A
 repository that extends the `software` stack lists the modules of its tools under
 `modules`, by name:
 
@@ -218,9 +218,10 @@ every key of `software-factory` and its shape:
   line, with no tab, no other control character (U+0000 to U+001F and U+007F to U+009F), no
   line or paragraph separator (U+2028, U+2029) and no bidirectional control or mark
   (U+202A to U+202E, U+2066 to U+2069, U+200E, U+200F, U+061C).
-- `check_commands`: for a kind of check that two technology modules offer commands for,
-  the module whose command counts, with the optional keys `targeted`, `lint`, `types`,
-  `build`, `full` and `serve`, each the name of a module, and no other key.
+- `check_commands`: for a kind of check that two modules offer commands for, such as a
+  plugin of the software factory and the module of your repository, the module whose
+  command counts, with the optional keys `targeted`, `lint`, `types`, `build`, `full` and
+  `serve`, each the name of a module, and no other key.
 - `install_command`: the command that installs what the checks need in the run's
   repository, such as `npm ci`, one line of 1 to 1000 characters. It counts in place of the
   install row of a module, and the acceptance lock writes it into the step manifest.

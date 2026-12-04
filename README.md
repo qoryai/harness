@@ -80,15 +80,15 @@ A note is a text on one tool that an agent gets when its work has files of that 
 [`software-factory`]: modules/software-factory/README.md
 [`browser-screens`]: modules/browser-screens/README.md
 [`harness-authoring`]: modules/harness-authoring/README.md
-[`typescript`]: modules/software-factory/technologies/typescript/README.md
-[`react`]: modules/software-factory/technologies/react/README.md
-[`nextjs`]: modules/software-factory/technologies/nextjs/README.md
-[`pnpm`]: modules/software-factory/technologies/pnpm/README.md
-[`vitest`]: modules/software-factory/technologies/vitest/README.md
-[`playwright`]: modules/software-factory/technologies/playwright/README.md
-[`drizzle`]: modules/software-factory/technologies/drizzle/README.md
-[`postgresql`]: modules/software-factory/technologies/postgresql/README.md
-[`redis`]: modules/software-factory/technologies/redis/README.md
+[`typescript`]: modules/software-factory/plugins/typescript/README.md
+[`react`]: modules/software-factory/plugins/react/README.md
+[`nextjs`]: modules/software-factory/plugins/nextjs/README.md
+[`pnpm`]: modules/software-factory/plugins/pnpm/README.md
+[`vitest`]: modules/software-factory/plugins/vitest/README.md
+[`playwright`]: modules/software-factory/plugins/playwright/README.md
+[`drizzle`]: modules/software-factory/plugins/drizzle/README.md
+[`postgresql`]: modules/software-factory/plugins/postgresql/README.md
+[`redis`]: modules/software-factory/plugins/redis/README.md
 
 Each module's README says what it contains. [docs/modules.md](docs/modules.md) shows how a
 module is laid out.
