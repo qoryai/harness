@@ -55,14 +55,14 @@ jobs:
       # reads an export of qory.yaml with a name and a path, such as the technology modules
       # under modules/software-factory/technologies/, and leaves such a module out of the
       # copy of the module above it. Move to a release when one has them.
-      QORY_COMMIT: 46a3c009fce4272b341bbd342b3de597c9e59776
+      QORY_COMMIT: 72753df8fd1bc956343c7d426dc3782ca1938d8b
       # qory's commit that the tests read the contract files from, such as
       # contracts/harness/v1/review-report.schema.json, and scripts/check.sh compares the
       # primitives, verification and acceptance-criteria files with. It is the commit of
       # QORY_COMMIT. The step "Fetch qory's contracts" sets QORY_SOURCE to the folder of
       # that commit.
       # scripts/findings.test.js reads this pin to name the commit in its error.
-      QORY_CONTRACTS_COMMIT: 46a3c009fce4272b341bbd342b3de597c9e59776
+      QORY_CONTRACTS_COMMIT: 72753df8fd1bc956343c7d426dc3782ca1938d8b
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
