@@ -1,9 +1,9 @@
 # Settings of Claude Code for a software run
 
-This file explains the keys of `settings/claude/settings.json`, which has no comments, and
-the tests that check them. Paths of this module are relative to
-`modules/software-factory/`; paths under `scripts/` and of other modules are from the
-repository root.
+This file explains why `settings/claude/settings.json`, which has no comments, denies and
+allows what it does, and names the tests that check it. Paths of this module are relative
+to `modules/software-factory/`; paths under `scripts/` and of other modules are from the
+repository root. `qory <path>` is a file of qory at commit `b49421da`.
 
 ## Agents in the foreground
 
@@ -22,9 +22,9 @@ for its report (`modules/core/skills/running-a-workflow/SKILL.md:34`).
   (`modules/core/hooks/tool-guard.cjs:4-6`).
 - Other runtimes have no such setting, so the rule in the skill stays.
 - Tests: rule 6 of `scripts/check.sh` checks the key in the settings file
-  (`rule_background`, `scripts/check.sh:913-922`) and in the compose report
-  (`rule_launch_env`, `scripts/check.sh:924-937`). The cases are at
-  `scripts/check.sh:2435-2457`.
+  (`rule_background`, `scripts/check.sh:961-970`) and in the compose report
+  (`rule_launch_env`, `scripts/check.sh:972-985`). The cases are at
+  `scripts/check.sh:2483-2505`.
 
 ## Files with secrets
 
@@ -64,7 +64,7 @@ states that an Edit rule covers Write and that a deny wins over an allow
   under `mockup-pages/`, and the script still ran.
 - The deny under `mockup-render/` has the same form, and that test did not run it.
 
-Tests: rule 2 of `scripts/check.sh` (`rule_designer`, `scripts/check.sh:325-358`) checks the
+Tests: rule 2 of `scripts/check.sh` (`rule_designer`, `scripts/check.sh:372-405`) checks the
 Bash exception of `designer`, the two allow rules, that no other Bash rule is in either
 settings file except the versions and checks scripts of `core`, and the two deny rules. The
-cases are at `scripts/check.sh:1936-1990`.
+cases are at `scripts/check.sh:1984-2038`.

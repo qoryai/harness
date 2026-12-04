@@ -33,7 +33,7 @@ stack, read [Extend the core stack](../../docs/extend.md).
 | [End check][hooks] | hooks | Checks the texts of a run before a session ends. |
 | [Tool guard][hooks] | hooks | Claude Code, Codex: blocks writes to protected files. |
 | [Step limit][hooks] | hooks | Blocks a writing agent after 12 steps with no write. |
-| [Reports guard][hooks] | hooks | Gemini CLI, Cursor, Copilot CLI: guards report files. |
+| [Reports guard][hooks] | hooks | Gemini CLI, Cursor, Copilot CLI: blocks report writes. |
 | [`settings/`][settings] | settings | The hooks and permissions of the five runtimes. |
 | [`push-check.cjs`][] | script | Checks questions and replies before qory pushes them. |
 
@@ -66,7 +66,7 @@ These files explain why the parts work as they do. Agents do not load them.
 | [`end-check.md`][] | What the end check does on each runtime. |
 | [`hook-environment.md`][] | The variables that a hook gets. |
 | [`tool-guard.md`][] | Limits and measurements of the tool guard and the step limit. |
-| [`reports-guard.md`][] | Reasons and measurements behind the guard of `.reports`. |
+| [`reports-guard.md`][] | Reasons and measurements behind the reports guard. |
 | [`workflows.md`][] | How deep one workflow follows another. |
 | [`simple-communication/README.md`][sc-readme] | Why its rules are all in `SKILL.md`. |
 

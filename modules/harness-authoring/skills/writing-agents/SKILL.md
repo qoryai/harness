@@ -116,7 +116,7 @@ on a name that no module ships. `docs/modules.md` in the harness repository, sec
   list the agent, set no `model` key.
 
 `modules/harness-authoring/docs/runtimes.md` in the harness repository states what Codex
-does with the `tools` key.
+and Copilot CLI do with the `tools` key.
 
 ## Tools
 
@@ -171,7 +171,7 @@ shape, change both together.
 
 ## What the script checks
 
-`scripts/check.sh` exists only in the harness repository, and the comment above each rule
-function there states what that rule checks. In that repository, run the script,
-and do not check those rules by eye. In a repository with no such script, check those rules
+`scripts/check.sh` exists only in the harness repository, and the index at the top of the
+script lists its rules and where each is stated. In that repository, run the script, and
+do not check those rules by eye. In a repository with no such script, check those rules
 by hand, and `harness-reviewer` judges them too.

@@ -27,12 +27,12 @@ folder of its workflow skill, with `running-a-workflow` in place of the last nam
 ## Role notes
 
 `notes` writes the text of the role notes of an agent's start to `.notes/<agent>-<k>.md` of
-the artifact folder (`lib/notes.cjs:18`). The file is outside `.reports`, because the guard
-of `.reports` denies a shell command that reads a file there on some runtimes.
+the artifact folder (`verbs/notes.cjs:236-240`). The file is outside `.reports`, because
+the guard of `.reports` denies a shell command that reads a file there on some runtimes.
 
 The record `.reports/note-starts.json` keeps the SHA-256 of each notes file
-(`lib/notes.cjs:56-60`). The guard of `.reports` keeps agents from writing the record, but
-`.notes/` has no guard, so the SHA-256 shows when an agent changed a notes file.
+(`verbs/notes.cjs:239-243`). The guard of `.reports` keeps agents from writing the record,
+but `.notes/` has no guard, so the SHA-256 shows when an agent changed a notes file.
 
 ## Versions of an artifact
 

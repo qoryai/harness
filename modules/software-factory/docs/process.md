@@ -204,30 +204,5 @@ A machine type sets the size of the machine and no image. The render of a mockup
 This template sets `machine: default` under `process` and on no entry (`process.yaml:12`).
 `default` is a reserved word and no key: it means the instance's default machine type, so
 it works on every instance. `qory config` does not check `machine:`
-(`qory contracts/harness/v1/README.md:667`).
-
-### A key that no type has
-
-A run for a key that no machine type has runs on the instance's default type. The stage
-form shows a notice next to the workflow's machine type picker: "Until you pick one, runs
-of <workflow> start on the default type, <name>." The place of the notice on the form is
-not checked here.
-
-### A key that an instance admin changes
-
-A key change rewrites, in one transaction:
-
-- each workspace's current and trial process that uses the key, as a new version;
-- the newest process of each workspace type that an instance admin saved;
-- each run that waits in the queue on the key.
-
-A workspace type whose newest process is a copy of the Qory harness's file keeps the old
-key, and its runs start on the default type until the harness changes the key. With the
-feature `workflow_model` off, no process gets a new version.
-
-Before the save, the change lists the Qory harness's `process.yaml` files that use the key,
-by repository, module and commit. For each organisation, it shows only the number of files
-in that organisation's harness repositories. The screen of that list is not checked here.
-A file that stays unfixed makes each new workspace from it use the default type for that
-key, with the notice of "A key that no type has". This last fact is not checked against
-the code of Qory Apiary.
+(`qory contracts/harness/v1/README.md:670`). A run for a key that no machine type has runs
+on the instance's default type.

@@ -79,10 +79,11 @@ ship:
   `settings.json`, so they apply to Claude Code; put them in
   `settings/claude/settings.json`.
 
-If your repository binds a role to an agent of your module with `bind`, or your module
-fills a role with such an agent through `provides`, add `Agent(harness:<name>)` to
-`permissions.allow` in `settings/claude/settings.json` of that module, with the agent's
-name for `<name>`. A workflow starts the agent of a role on Claude Code under `dontAsk`.
+If your repository [binds a role](modules.md#agents) to an agent of your module with
+`bind`, or your module [fills a role](modules.md#agents) with such an agent through
+`provides`, add `Agent(harness:<name>)` to `permissions.allow` in
+`settings/claude/settings.json` of that module, with the agent's name for `<name>`. A
+workflow starts the agent of a role on Claude Code under `dontAsk`.
 In a test on Claude Code 2.1.332 with a scripted API, an agent with no allow rule started
 there too, and an agent with a deny rule was denied. The allow rule keeps the list of
 agents complete.
@@ -117,10 +118,18 @@ harness:
 
 Use the same `<commit>` in each line. List the most specific module first, such as `nextjs`
 before `react` and `typescript`: an agent gets at most 3 role notes at a start, in the
-order of the modules in `qory.yaml`. A module adds role notes that the agents get for the
-files of their work. `nextjs` adds the reviewer `nextjs-reviewer`, and surface rules that
-mark its pages as screens, as "Mark the files that are screens" describes. `typescript`,
-`nextjs`, `vitest` and `playwright` offer check commands for a checkout that tracks
+order of the modules in `qory.yaml`. qory orders the notes in `role-notes.json` of the
+harness home: the modules of your repository before those of the base stack, then in the
+order that your `qory.yaml` lists them, then by the name of the note. For example, with
+`nextjs`, `react`, `typescript` and `vitest` in that order, a developer start for
+`app/orders/page.test.tsx` gets `nextjs-code`, `react-components` and `typescript-code`,
+and lists `vitest-tests` as left out. The role `reviewers` is a group, so its notes reach
+each reviewer that a change starts.
+
+A module adds role notes that the agents get for the files of their work. `nextjs` adds
+the reviewer `nextjs-reviewer`, and surface rules that mark its pages as screens, as "Mark
+the files that are screens" describes. `typescript`, `nextjs`, `vitest` and `playwright`
+offer check commands for a checkout that tracks
 `pnpm-lock.yaml`, `package-lock.json` or `yarn.lock`. A command of your repository wins
 over a module's command for its kind. The `README.md` of each module, linked from
 [Stacks and modules](../README.md#stacks-and-modules), lists what the module ships.

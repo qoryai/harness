@@ -2409,14 +2409,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `README.md` is one short page: what the harness gives you, how to use it, and a table of
   the stacks and modules. Each module has a `README.md` that says what it contains, and
   notes for its maintainers under `docs/` of the module. `docs/modules.md` is a short guide
-  to how a module is laid out.
+  to how a module is laid out. `scripts/check.sh` starts with an index of its rules, which
+  names the code of each rule and the comment that states it.
 - An agent that reads the questions of its stage learns why the id of the stage counts:
   without it, an answer in an earlier stage would put each run of this stage in a later
   round (`reading-the-work`).
 - An agent never withdraws an open question only to ask it again as a new question
   (`reading-the-work`).
-- An agent counts a decided question as not open, so it blocks no approval of the work
-  (`writing-questions`).
+- An agent counts a decided question as not open, so the work item does not wait for its
+  answer (`writing-questions`).
 - The writer of a proposal does not count a message that code compares or parses, such as
   one that a `catch` checks, as a text change of the fast track (`writing-proposals`).
 - An agent writes no `test.skip` or `test.fixme` in a Playwright test, because the checks
@@ -3222,10 +3223,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   does not except, on two patterns of different tiers that match a common name, on a name
   listed under two tiers, and on a name that a row of its tier also excepts.
   `writing-agents` and `harness-reviewer` follow the same rule.
-- `docs/modules.md`, `README.md` and `scripts/check.sh` state what qory at `0e02282`,
-  Forager at `123b34ab` and apiary-core at `962c97fa` do, in place of text about work that
-  is not built. In a test, a read run on Claude Code 2.1.323 cannot open the `references/`
-  files of `simple-communication`.
+- The notes for maintainers under `modules/*/docs/`, the `README.md` of
+  `simple-communication` and `scripts/check.sh` state what qory at `0e02282` does, in place
+  of text about work that is not built. In a test, a read run on Claude Code 2.1.323
+  cannot open the `references/` files of `simple-communication`.
 - Each finding of a reviewer has a `Point:` line: one sentence that a member reads when the
   run ends with the finding left, by the sentence rules of `simple-communication` and in the
   form of the text of a point. The session copies that line, unchanged, as the text of the
@@ -3287,9 +3288,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Shape in `modules/software-factory/process.yaml` runs `shape-a-ticket` on the machine
   type `browser` (`machine: browser`), in place of `image: browser`. The process keeps
   `machine: default`, the instance's default type.
-  `modules/software-factory/docs/process.md` documents `machine:`,
-  the default type for a key the instance does not have, and what Qory Apiary updates and
-  lists when an instance admin changes a key. The `no browser` text of
+  `modules/software-factory/docs/process.md` documents `machine:` and the default type for
+  a key the instance does not have. The `no browser` text of
   `workflow-make-mockups` is about the image of the stage's machine type, in place of the
   Browser image box.
 

@@ -83,7 +83,7 @@ two things:
    - With bash 5.3.15 on macOS, on 2026-11-25, `bash -c true` with `SHELLOPTS=xtrace` and a
      `$(echo ran >> FILE)` in `PS4` wrote to `FILE`, and with both set to `""` it did not
      write `FILE`. On the same day, `/opt/homebrew/bin/bash` 5.3.15 ran a command with the
-     21 names of this list other than `GCONV_PATH` set to `""`.
+     21 names of this list other than `GCONV_PATH` and the three `LD_` names set to `""`.
    - The empty `LD_` names and `GCONV_PATH` were not checked on Linux.
    - The hooks reference of Gemini CLI does not list the field `env`. It is read from the
      source of Gemini CLI 0.68.0.
@@ -92,3 +92,7 @@ two things:
    Gemini CLI applies the list to a project `.env` only, not to `.gemini/.env`. With the
    list set and no `env` field, a `BASH_ENV` line in `.gemini/.env` still ran its script
    before the hook.
+
+A check of the harness runs these hooks on a real Gemini CLI when `gemini` is on `PATH`, and
+fails on any version but 0.68.0. CI installs no `gemini`, so that check skips there. After
+a change to `settings/gemini/settings.json`, run it on a machine with Gemini CLI 0.68.0.

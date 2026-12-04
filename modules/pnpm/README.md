@@ -18,7 +18,7 @@ pnpm.
 | Part | Kind | What it is for |
 |---|---|---|
 | [`pnpm-packages`][] | role note | Dependencies, the lockfile, frozen installs, filters. |
-| [`check-commands.json`][] | checks | `install` runs before each locked check. |
+| [`check-commands.json`][] | checks | `install` runs before each check of a build step. |
 | [`change-commands.json`][] | changes | `add` and `update` change the packages. |
 
 The role note is for the developer, the debugger, the planner and the reviewers, on

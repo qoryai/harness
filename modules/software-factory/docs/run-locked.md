@@ -2,7 +2,7 @@
 
 This file lists what the locked checks and their reviews do not find, and what the second
 run of the locked checks costs. Paths are relative to `modules/software-factory/`. A path
-that starts with `qory` is in the qory repository.
+that starts with `qory` is in the qory repository at commit `b49421da`.
 
 ## A change that a check makes and restores
 

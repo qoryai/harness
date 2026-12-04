@@ -26,7 +26,7 @@ The `software` stack has this module, with `core` and `browser-screens`. Write
 | [`plan-the-build`][] | Build | Writes the build plan. |
 | [`write-acceptance-checks`][] | Build | Writes the acceptance checks and locks them. |
 | [`implement-changes`][] | Build | Builds the planned changes; fixes open findings. |
-| [`review-changes`][] | Build | Starts the reviewers, once per round, up to 3. |
+| [`review-changes`][] | Build | Starts the reviewers once per round, at most 3 rounds. |
 | [`make-a-small-change`][] | Build | Fast track: makes the change of the proposal. |
 | [`review-a-small-change`][] | Build | Fast track: starts `code-reviewer` on it. |
 | [`capture-demos`][] | Verify | Films each approved demo scenario. |
@@ -34,7 +34,7 @@ The `software` stack has this module, with `core` and `browser-screens`. Write
 | [`review-verification`][] | Verify | Starts the two reviewers of the verification. |
 
 On the fast track, the work item skips Shape, and Build runs only its two workflows. Release
-has no workflow: a member reviews each draft at your destination and merges it.
+has no workflow: a person on your team reviews each draft pull request and merges it.
 
 ## Other parts
 
@@ -44,7 +44,7 @@ has no workflow: a member reviews each draft at your destination and merges it.
 | [Other skills][skills] | 36 skills to explore, plan, write, check and change code. |
 | [Agents][agents] | 32 agents: 11 write or plan, 18 review, 3 read or change code. |
 | [Checks][checks] | Checks of 17 kinds of documents, and of the paths of a change. |
-| [`credential-variables.json`][] | Keys, such as `ANTHROPIC_*`, kept out of the app. |
+| [`credential-variables.json`][] | Secret names, such as `ANTHROPIC_*`, for the checks. |
 | [`settings.json`][] | Claude Code permissions; no `.env` reads, no background tasks. |
 
 ## Details for maintainers

@@ -1,7 +1,54 @@
 #!/bin/sh
 # Checks that qory reads this repository and composes the core, software and authoring
-# stacks, and that the agents and skills follow the rules of this repository. The comment
-# above each rule_* function states its rule.
+# stacks, and that the agents and skills follow the rules of this repository. The index of
+# rules below names the function or block of each rule; the comment above it states the rule.
+#
+# The rules, each also run on a bad file in $TMP, where it must fail:
+#  1. An agent has ## Guardrails, ## Stop conditions and ## Expected output: rule_sections.
+#  2. The tools key of an agent and the exceptions for Bash, Edit, Write, WebFetch and
+#     WebSearch: rule_tools. designer's exception and the Bash allow rules: rule_designer.
+#  3. The model key of an agent is the tier that the tier table of docs/modules.md, section
+#     "Agents", gives its name: rule_tier_table reads the table and rule_model checks each
+#     agent. A model id fails, another tier fails, and a listed agent with no model key fails.
+#     The first line of a finding is the fix: "Write model: ${qory:<tier>} in <path>.",
+#     "Add model: ${qory:<tier>} to <path>." or "Remove the model key from <path>."
+#  4. A list item that starts with a reference to a skill states its moment: rule_moments,
+#     with MOMENT_AWK. The marker of the item is -, *, + or a number with . or ). The moment,
+#     in any case, is first, next or last with a comma or a colon after it, or before, after,
+#     when, while, once, only when, at the start or in step with further words after it.
+#  5. No agent and no text file of a skill has a banned word: rule_words. The words are
+#     BANNED_CASED and BANNED_ANY_CASE, listed in the comment above them. word_lines skips
+#     modules/core/skills/simple-communication/references/, whose word list has them.
+#  6. Each skill and agent of core, software-factory and browser-screens has its allow rule
+#     in the Claude settings: rule_allow. The background tasks variable: rule_background and
+#     rule_launch_env. The compose checks after the rules check the hooks, the deny rules of
+#     .reports/ and the line web_search = "disabled" of config.toml, which qory at a5ad28c
+#     writes.
+#  7. Each workflow of a stack has a skill workflow-<name>: rule_workflows.
+#  8. A workflow-* skill orchestrates and has the sentence "This workflow requires
+#     subagents." on one line: rule_orchestrators.
+#  9. The testdata of software-factory passes the push programs: the block "Rule 9" near the
+#     end of the script, with no rule_* function. scripts/push-check.cjs of core checks
+#     questions and review-comments, and workflow-checks.cjs of software-factory the other
+#     types. scripts/checks.test.js checks that each note of notes.json has null or a version
+#     id of index.json.
+# 10. Each citation of a skill in a checks script quotes its SKILL.md: rule_citations.
+# 11. No file of modules/core has a word of software work: rule_core_words. The words are
+#     CORE_WORDS and PR_WORDS, with the reason for each word in the comment above them.
+# 12. No file under modules/ ends in .js: rule_cjs.
+# 13. Each reviewer that a workflow with a review_group starts is a member of the group:
+#     rule_review_groups. The head comment of scripts/review-groups.cjs lists its other
+#     checks: a group that no stack entry names, a review_group that no module provides, and
+#     the members against the agents whose description has "as an agent of the <workflow>
+#     session".
+# 14. No agent reaches a skill running-a-* or workflow-*: rule_agent_reach.
+# 15. The front matter of each text file is strict YAML: rule_front_matter, with PLAIN_AWK,
+#     whose comment lists the first characters, the block headers and the lines it reads.
+# Rules 4, 6, 7 and 8 read each SKILL.md that skill_files prints. Rules 1 to 4, 8 and 15 read
+# a file that starts with a byte order mark as they read it without the mark. Without node,
+# the script exits 1 at its start. Before the first qory call, scripts/hook-commands.js
+# checks the 13 hook commands of the settings of core: 3 for Claude Code, 3 for Codex, 2 for
+# Copilot CLI, 3 for Cursor and 2 for Gemini CLI.
 #
 # Usage: scripts/check.sh
 # Set `QORY` to the qory binary to run; the default is `qory`.
@@ -629,12 +676,13 @@ rule_model() {
 	[ -z "$OUT" ]
 }
 
-# Rule 4 reads a list item outside a code fence, with its indented lines, and leaves out a
-# byte order mark at the start of the file. It removes the reference, also in a code span
-# or bold, and any further references joined by ", with", " or", " and", ", or", ", and" or
-# ",". The words that follow, after a comma or a colon, must be a moment, in any case:
-# first, next or last with a comma or a colon after it, or another moment word with
-# further words after it.
+# Rule 4 reads a list item outside a code fence, with its marker -, *, + or a number with .
+# or ), with its indented lines, and leaves out a byte order mark at the start of the file.
+# It removes the reference, also in a code span or bold, and any further references joined
+# by ", with", " or", " and", ", or", ", and" or ",". The words that follow, after a comma or
+# a colon, must be a moment, in any case: first, next or last with a comma or a colon after
+# it, or before, after, when, while, once, only when, at the start or in step with further
+# words after it.
 MOMENT_AWK=$FENCE_AWK'
 function check(rest) {
 	if (item == "") return
@@ -791,8 +839,8 @@ skill_names() {
 # list and gets every composed skill (internal/render/codex/codex.go and
 # internal/render/address.go). For Codex, the check is that
 # harness compose --dry-run --runtime codex for the software stack lists every skill and
-# agent of core and software-factory (ENTRY, VISUALS_ENTRY, SOFTWARE_ENTRY, CORE_ENTRIES
-# and SOFTWARE_ENTRIES), and no entry of AUTHORING_ENTRIES.
+# agent of core, software-factory and browser-screens (ENTRY, VISUALS_ENTRY, SOFTWARE_ENTRY,
+# CORE_ENTRIES and SOFTWARE_ENTRIES), and no entry of AUTHORING_ENTRIES.
 rule_allow() {
 	OUT=
 	dir=$1

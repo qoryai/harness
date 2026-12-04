@@ -73,6 +73,12 @@ range with no space, or a tag: `react`, `next@16.5.0`, `@types/node@^22`, `zod@>
   of the verb `command` stops it first. Code, lines 134-135:
   `modules/software-factory/skills/running-a-software-workflow/lib/change-commands.cjs`.
 
+`add` and `update` run at the top of the checkout. In a workspace whose
+`pnpm-workspace.yaml` lists two or more package globs, `command add` stops with
+`ERR_PNPM_ADDING_TO_ROOT`, so a dependency of one package of the workspace cannot be added
+through the command. `skills/pnpm-packages/SKILL.md` tells the developer and the debugger to
+report such a step as blocked.
+
 ## The registry
 
 The egress of the module, `egress: [registry.npmjs.org]` in `qory-module.yaml:8`, opens the

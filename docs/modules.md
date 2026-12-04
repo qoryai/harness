@@ -12,7 +12,7 @@ each by name. This repository composes its harness from the `core` stack too, wi
 `extends: {path: ., stack: core}`.
 
 ```
-qory.yaml                         the qory range, the exports, this repository's harness
+qory.yaml                         the qory versions it supports, the exports, its harness
 stacks/core/qory-stack.yaml       the core stack, and what an extending repository may add
 stacks/software/qory-stack.yaml   the software stack, its workflows, what a checkout may add
 stacks/authoring/qory-stack.yaml  the authoring stack, which no run composes
@@ -88,8 +88,9 @@ paths: ["**/*.py", "pyproject.toml"]
 ```
 
 `notes_for` lists the roles whose agents get the note, and `paths` lists the files of the
-work for which they get it. The technology modules ship role notes, such as
-`vitest-tests` of `vitest`.
+work for which they get it. A note matches on paths alone: `redis-client` of `redis`
+reaches a file named after Redis, such as `lib/redis.ts`, and not every file that imports a
+Redis client. The technology modules ship role notes, such as `vitest-tests` of `vitest`.
 
 ## Commands and surfaces of a module
 
@@ -123,6 +124,12 @@ An agent is a file `agents/<name>.md`. Its front matter sets `name`, `descriptio
 id. Its body is the role, with the sections `## Guardrails`, `## Stop conditions` and
 `## Expected output`. It loads each skill with a reference (section "References to other
 entries"), never with a `skills:` key.
+
+A role is a name that a document uses in place of an agent, such as
+`${qory:agents/developer}`. A module declares the roles of its documents under `roles` of
+its manifest. An agent fills a role through the `bind` of a stack, the `provides` of a
+module, or the `bind` of a repository's `qory.yaml`, each layer in that order replacing the
+one before. The software stack binds `explorer`, `developer` and `debugger`.
 
 A tier is `light`, `balanced` or `thinking`, written as `model: ${qory:<tier>}`. The
 compose replaces the value with the model id that the tier maps to, so the person who
@@ -168,7 +175,7 @@ defines the rules.
 ## The checks of this repository
 
 `scripts/check.sh` runs the rules of this repository on the files of `modules/`, and runs
-each rule on a bad file to prove that the rule fails there. The comment above each
-`rule_*` function of the script states its rule.
+each rule on a bad file to prove that the rule fails there. The index of rules at the top
+of the script states each rule and where its code is.
 
 [spec]: https://github.com/qoryai/qory/blob/main/contracts/harness/v1/README.md

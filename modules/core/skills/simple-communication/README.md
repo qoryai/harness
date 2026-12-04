@@ -16,6 +16,11 @@ paths. A read run on Claude Code cannot open those two files:
   working folder of a read run: `readRules` in `cmd/settings_inline.go` of qory at
   `0e02282` adds only the artifact folder to `permissions.additionalDirectories`.
 
+`SKILL.md` also links `references/reply-phrases.json`, the list that the checks script reads
+for the rule "No reply to the reviewer". The same settings keep a read run from that file;
+the test did not try to open it.
+
 So add a rule that a run must follow to `SKILL.md`, never to a file in `references/`. Every
 other skill that a read run loads has all its text in its `SKILL.md`. The scripts beside
-the `SKILL.md` of `designing-mockups` and `running-a-workflow` run through Bash.
+the `SKILL.md` of `designing-mockups`, `running-a-workflow` and
+`running-a-software-workflow` run through Bash.

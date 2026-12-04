@@ -5,14 +5,15 @@ that no skill or code comment states in full, for a person who maintains them.
 
 Paths are relative to `modules/software-factory/`. A path that starts with `modules/` or
 `scripts/` starts at the repository root, and `qory <path>` is a file of the qory
-repository.
+repository at commit `b49421da`.
 
 ## The verb command and the guard of change commands
 
 An add command can run the install scripts of the package that it adds, and a generate
-command loads the config of the project. Both run code inside the wall, as the tests of
-the project do, so that code gets no access that the agent lacks: the wall and its proxy
-limit the network, and the `writes` globs of the row and the verb `scope` limit the files.
+command loads the config of the project. Both run code inside the wall, the sandbox of the
+run, as the tests of the project do, so that code gets no access that the agent lacks: the
+wall and its proxy limit the network, and the `writes` globs of the row and the verb
+`scope` limit the files.
 The verb adds no flag that turns such scripts off: it runs the `command` of the row with
 the arguments after it (`skills/running-a-software-workflow/verbs/command.cjs:108-110`). A
 module that wants such a flag writes it into the `command` of its row in
@@ -218,6 +219,10 @@ home, it exits 3 with the line of `surfaces`: "Run surfaces in a session that qo
 launched: this checks.cjs is in no harness home." It exits 2 on wrong arguments, and
 writes no file.
 
+Every screen file of the change counts when `qory.branch_base.commit` of `inputs.json` is
+no full commit id, or when a git call that compares the files with that commit fails
+(`skills/running-a-software-workflow/verbs/screens.cjs:165-204`).
+
 ## The build report
 
 `report-build` writes these sections of `build-report.md` of the standard track from
@@ -229,6 +234,14 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:342-389`):
   `Review rounds`, as in the summary; and `Returns`, the rounds with a blocking finding.
 - `## Not run`: a line `- <step>, pass <N>: <state>` for each ledger row that is not
   `done`, or `None.`.
+- `## Review rounds`: the rounds of the previous report whose number is below the current
+  round, then the current round. With no `open-findings.json`, every round of the previous
+  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:345-351`).
+
+A list `Left out:` in the report of a ledger row ends at the next line that starts with `#`.
+A line after its items that is no item makes the list unreadable, and `## Left out` then
+shows a placeholder line for that row and none of the items of that list
+(`skills/running-a-software-workflow/lib/report-build.cjs:200-216`, `:327-339`).
 
 The verb exits 3 and writes no outbox file when the outbox folder, its parent or the
 folder of the type is a link. A link above those three folders is followed

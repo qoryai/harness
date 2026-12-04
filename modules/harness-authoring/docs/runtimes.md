@@ -2,7 +2,7 @@
 
 This file lists facts about the runtimes that matter when you write the agents and skills of
 a harness. Paths are relative to the repository root, because the facts concern other
-modules too. A path that starts with `qory` is in the qory repository.
+modules too. A path that starts with `qory` is in the qory repository at commit `b49421da`.
 
 ## Claude Code: dontAsk reaches subagents
 
@@ -37,6 +37,13 @@ modules too. A path that starts with `qory` is in the qory repository.
   `qory artifact push` could not write the artifact store or reach the network.
 - An Explore run on Codex is untested end to end.
 
+## Copilot CLI: the tools key
+
+qory writes an agent's `tools` key unchanged into its Copilot agent file, with Claude Code's
+tool names, such as `Read` and `Bash` (`qory internal/render/copilot/copilot.go:114-125`,
+`qory internal/render/render.go:2741-2759`). No test checks whether Copilot CLI then limits
+the agent to those tools.
+
 ## Which runtimes let a subagent start another
 
 A workflow's session starts each agent itself, and no agent starts another
@@ -48,4 +55,4 @@ may be unable to start another. From the documentation of each runtime, untested
 - OpenCode: a subagent starts another only with a `task` permission.
 - Claude Code: a subagent starts another only when its `tools` key lists `Agent`. No agent
   of this harness does: rule 2 of `scripts/check.sh` fails on an agent that lists `Agent`
-  (`scripts/check.sh:255-290`).
+  (`scripts/check.sh:302-337`).
