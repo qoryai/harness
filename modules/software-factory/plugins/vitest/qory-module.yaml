@@ -1,6 +1,6 @@
 apiVersion: qory.dev/v1alpha1
 name: vitest
 description: >-
-  The technology module of Vitest: the role note vitest-tests, and check commands for
-  targeted and full.
+  The plugin of the software factory for Vitest: the role note vitest-tests, and check
+  commands for targeted and full.
 egress: []

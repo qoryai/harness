@@ -1,6 +1,6 @@
 apiVersion: qory.dev/v1alpha1
 name: playwright
 description: >-
-  The technology module of Playwright: the role note playwright-tests, and check commands for
-  targeted.
+  The plugin of the software factory for Playwright: the role note playwright-tests, and
+  check commands for targeted.
 egress: []

@@ -2,7 +2,7 @@
 
 This file covers the result file and the test files of the rows of `check-commands.json`.
 
-Paths are relative to `modules/software-factory/technologies/vitest/`. Paths of other
+Paths are relative to `modules/software-factory/plugins/vitest/`. Paths of other
 modules start at the repository root.
 
 ## Where the rows run

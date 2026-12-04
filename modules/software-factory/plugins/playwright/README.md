@@ -7,8 +7,8 @@ matches the paths of the note. It also offers the command that runs the tests.
 ## When to use it
 
 Use it when your browser tests run with Playwright. No stack has this module: list it
-under `harness.modules` in your `qory.yaml`, as
-[Add a technology module](../../../../docs/extend.md#add-a-technology-module) shows.
+under `harness.modules` in your `qory.yaml`, as [Add a plugin of the software
+factory](../../../../docs/extend.md#add-a-plugin-of-the-software-factory) shows.
 
 ## Parts
 

@@ -49,12 +49,12 @@ jobs:
       # steps it fetches, into each checkout, the history from each put_back.base commit and
       # from the lock's commit to the head, which lock --verify and the second run need. It
       # lets a variable of a module's env name an absolute path, such as /tmp/pnpm-store in
-      # modules/software-factory/technologies/pnpm/qory-module.yaml, which older commits
+      # modules/software-factory/plugins/pnpm/qory-module.yaml, which older commits
       # refuse. Its compose stops with exit status 2 on a module that ships qory-harness-home
       # under files/<runtime>/, for every runtime, which scripts/checks.test.js expects. It
-      # reads an export of qory.yaml with a name and a path, such as the technology modules
-      # under modules/software-factory/technologies/, and leaves such a module out of the
-      # copy of the module above it. Move to a release when one has them.
+      # reads an export of qory.yaml with a name and a path, such as the plugins of the
+      # software factory under modules/software-factory/plugins/, and leaves such a module out
+      # of the copy of the module above it. Move to a release when one has them.
       QORY_COMMIT: 69bbfb6b805d7dbf96324c60635064cffe3cf9d9
       # qory's commit that the tests read the contract files from, such as
       # contracts/harness/v1/review-report.schema.json, and scripts/check.sh compares the

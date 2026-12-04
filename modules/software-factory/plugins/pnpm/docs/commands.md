@@ -3,7 +3,7 @@
 This file covers the pnpm option in the rows of the modules, the store folder, the
 arguments of `add` and `update`, and what the egress of `pnpm` lets through.
 
-Paths are relative to `modules/software-factory/technologies/pnpm/`. Paths of other modules
+Paths are relative to `modules/software-factory/plugins/pnpm/`. Paths of other modules
 start at the repository root. `qory <path>` is a file of qory at commit `b49421da`.
 
 ## The option before exec
@@ -11,11 +11,11 @@ start at the repository root. `qory <path>` is a file of qory at commit `b49421d
 The rows that run a tool with pnpm start with
 `pnpm --config.verify-deps-before-run=false exec <tool>`:
 
-- `modules/software-factory/technologies/typescript/check-commands.json:2`, `:5` and `:6`
-- `modules/software-factory/technologies/nextjs/check-commands.json:2` and `:5`
-- `modules/software-factory/technologies/vitest/check-commands.json:2` and `:5`
-- `modules/software-factory/technologies/playwright/check-commands.json:2`
-- `modules/software-factory/technologies/drizzle/change-commands.json:2`
+- `modules/software-factory/plugins/typescript/check-commands.json:2`, `:5` and `:6`
+- `modules/software-factory/plugins/nextjs/check-commands.json:2` and `:5`
+- `modules/software-factory/plugins/vitest/check-commands.json:2` and `:5`
+- `modules/software-factory/plugins/playwright/check-commands.json:2`
+- `modules/software-factory/plugins/drizzle/change-commands.json:2`
 
 The option keeps `pnpm exec` from installing packages before the tool runs. pnpm 11 installs
 them by default when `node_modules` does not match `pnpm-lock.yaml`, and pnpm 10 does when

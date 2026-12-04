@@ -17,19 +17,20 @@ stacks/core/qory-stack.yaml       the core stack, and what an extending reposito
 stacks/software/qory-stack.yaml   the software stack, its workflows, what a checkout may add
 stacks/authoring/qory-stack.yaml  the authoring stack, which no run composes
 modules/<module>/                 a module, with a README.md that lists its parts
-modules/software-factory/technologies/<module>/
-                                  a technology module, one per tool of software work
+modules/software-factory/plugins/<module>/
+                                  a plugin of the software factory, one per tool
 scripts/check.sh                  the checks of this repository
 docs/                             extend.md and this page
 ```
 
 The modules are `core`, `software-factory`, `browser-screens`, `harness-authoring`, and
-nine technology modules: `typescript`, `react`, `nextjs`, `pnpm`, `vitest`, `playwright`,
-`drizzle`, `postgresql` and `redis`. A factory's tool modules sit below the factory, so the
-nine are in `modules/software-factory/technologies/`. `exports.modules` in `qory.yaml` lists
-each of them with its name and its folder, such as
-`{name: nextjs, path: software-factory/technologies/nextjs}`, so a project selects it by
-name: `module: nextjs`. In a run, the harness home has each module that it composes at
+the nine plugins of the software factory: `typescript`, `react`, `nextjs`, `pnpm`, `vitest`,
+`playwright`, `drizzle`, `postgresql` and `redis`. The plugins of a factory are modules for
+its tools, and sit below the factory, so the nine are in
+`modules/software-factory/plugins/`. `exports.modules` in `qory.yaml` lists each of them
+with its name and its folder, such as
+`{name: nextjs, path: software-factory/plugins/nextjs}`, so a project selects it by name:
+`module: nextjs`. In a run, the harness home has each module that it composes at
 `modules/<name>/`, wherever this repository keeps it.
 [Stacks and modules](../README.md#stacks-and-modules) links the `README.md` of each.
 `scripts/check.sh` runs the rules of this repository on the files of `modules/`, and runs
@@ -93,8 +94,8 @@ matter has two more keys: `notes_for`, the role or the list of roles whose agent
 note, such as `developer`, and `paths`, the globs of the files of the work for which they
 get it, such as `["**/*.py", "pyproject.toml"]`. A note matches on paths alone:
 `redis-client` of `redis` reaches a file named after Redis, such as `lib/redis.ts`, and not
-every file that imports a Redis client. The technology modules ship role notes, such as
-`vitest-tests` of `vitest`.
+every file that imports a Redis client. The plugins of the software factory ship role notes,
+such as `vitest-tests` of `vitest`.
 
 ## Commands and surfaces of a module
 
@@ -114,11 +115,12 @@ The schemas are `check-commands.schema.json` and `change-commands.schema.json` i
 `schemas/` of `running-a-software-workflow`, and `surface-rules.schema.json` in `schemas/`
 of `running-a-workflow`.
 
-A technology module lists generic rows, such as the add of its package manager. The module
-of a repository adds rows, or replaces a row, such as with an add with the filter option of
-a folder of a monorepo. When two modules offer a command for one kind or one name, the
-repository picks the module under `harness.extensions.software-factory` of its `qory.yaml`:
-`check_commands` for a kind of check, `change_commands` for a change command.
+A plugin of the software factory lists generic rows, such as the add of its package
+manager. The module of a repository adds rows, or replaces a row, such as with an add with
+the filter option of a folder of a monorepo. When two modules offer a command for one kind
+or one name, the repository picks the module under `harness.extensions.software-factory` of
+its `qory.yaml`: `check_commands` for a kind of check, `change_commands` for a change
+command.
 
 ## Agents
 
@@ -154,8 +156,9 @@ artifact folder of the run. The tool guard denies the agent a write of any other
 When a document starts or loads another composed entry, write a reference:
 `${qory:skills/<name>}` for a skill, `${qory:agents/<name>}` for an agent, or
 `${qory:commands/<name>}` for a command. The compose replaces it with the name under which
-the runtime registers the entry, with the prefix of a plugin where there is one, and stops
-on a name that no module of the stack ships and the stack does not bind. The section
-"References" of [qory's specification][spec] defines the rules.
+the runtime registers the entry, with the prefix of the runtime's plugin where there is one,
+such as `harness:` on Claude Code, and stops on a name that no module of the stack ships and
+the stack does not bind. The section "References" of [qory's specification][spec] defines
+the rules.
 
 [spec]: https://github.com/qoryai/qory/blob/main/contracts/harness/v1/README.md

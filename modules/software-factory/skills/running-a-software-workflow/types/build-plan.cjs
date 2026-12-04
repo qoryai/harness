@@ -9,8 +9,8 @@ const { readQory, isMap, kindOf } = require('../lib/repository-settings.cjs');
 
 // PLAN_WRITER is the workflow of this module that writes the build plan. PLAN_CHANGER is the
 // workflow that adds to it, when a step needs a path or a row that the plan lacks: its plan
-// keeps the version before it. No other session may push one. A technology module that
-// replaces the plan writer replaces it here.
+// keeps the version before it. No other session may push one. A plugin of the software
+// factory that replaces the plan writer replaces it here.
 const PLAN_WRITER = 'plan-the-build';
 const PLAN_CHANGER = 'implement-changes';
 // The fix line of the other checks of --inputs, for inputs that the check cannot read.

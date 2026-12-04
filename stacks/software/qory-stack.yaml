@@ -5,8 +5,9 @@ modules:
   - name: core
   - name: software-factory
   - name: browser-screens
-# The agent of each role that a technology module may replace. The software-factory module
-# provides none of these roles, so a technology module's provides replaces the agent here.
+# The agent of each role that a plugin of the software factory may replace. The
+# software-factory module provides none of these roles, so the provides of such a plugin
+# replaces the agent here.
 bind:
   agents:
     explorer: code-explorer

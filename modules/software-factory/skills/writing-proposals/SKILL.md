@@ -335,7 +335,7 @@ app.
   when a file of the repository declares it; `module: <name>`, when a module line offers
   it; or `found: <file>:<line>`, the file and line that state it.
 
-The session may give you module lines: the commands that the technology modules of the
+The session may give you module lines: the commands that the modules of the
 harness offer for the repository, one line per kind of check, and one per module for
 `targeted`: `<kind> | <command> | <test files> | <result file> | <format> | module: <name>`.
 A command of the repository wins for its kind when it meets the rules of that kind above.

@@ -7,14 +7,14 @@ exports:
     - software-factory
     - browser-screens
     - harness-authoring
-    - {name: typescript, path: software-factory/technologies/typescript}
-    - {name: react, path: software-factory/technologies/react}
-    - {name: nextjs, path: software-factory/technologies/nextjs}
-    - {name: pnpm, path: software-factory/technologies/pnpm}
-    - {name: vitest, path: software-factory/technologies/vitest}
-    - {name: playwright, path: software-factory/technologies/playwright}
-    - {name: drizzle, path: software-factory/technologies/drizzle}
-    - {name: postgresql, path: software-factory/technologies/postgresql}
-    - {name: redis, path: software-factory/technologies/redis}
+    - {name: typescript, path: software-factory/plugins/typescript}
+    - {name: react, path: software-factory/plugins/react}
+    - {name: nextjs, path: software-factory/plugins/nextjs}
+    - {name: pnpm, path: software-factory/plugins/pnpm}
+    - {name: vitest, path: software-factory/plugins/vitest}
+    - {name: playwright, path: software-factory/plugins/playwright}
+    - {name: drizzle, path: software-factory/plugins/drizzle}
+    - {name: postgresql, path: software-factory/plugins/postgresql}
+    - {name: redis, path: software-factory/plugins/redis}
 harness:
   extends: {path: ., stack: core}

@@ -3,7 +3,7 @@
 This file covers which files the rows of `surface-rules.json` match, and which files they
 leave unknown.
 
-Paths are relative to `modules/software-factory/technologies/nextjs/`. Paths of other
+Paths are relative to `modules/software-factory/plugins/nextjs/`. Paths of other
 modules start at the repository root.
 
 ## The rows

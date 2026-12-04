@@ -3,7 +3,7 @@
 This file covers how the `targeted` rows of `check-commands.json` run Playwright, and their
 limits.
 
-Paths are relative to `modules/software-factory/technologies/playwright/`. Paths of other
+Paths are relative to `modules/software-factory/plugins/playwright/`. Paths of other
 modules start at the repository root.
 
 ## Where the rows run

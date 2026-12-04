@@ -7195,8 +7195,8 @@ test('command: a change outside the writes of the row is red, with the path in t
 });
 
 test('command: change_commands in qory.yaml picks the row of a name that two modules offer', () => {
-  // A technology module lists a generic add; the module of the repository adds another, with
-  // an option of the project and other writes.
+  // A plugin of the software factory lists a generic add; the module of the repository adds
+  // another, with an option of the project and other writes.
   const repoAdd = fakeRow('add', { command: `${process.execPath} ${FAKE_TOOL} echo --filter`,
     arguments: { pattern: '.+', max: 1 }, writes: ['manifest.json'] });
   const plugin = changeModules({ fake: FAKE_ROWS, 'example-repo': [repoAdd] });
@@ -12739,28 +12739,28 @@ test('moduleDirs finds a module inside another by its manifest, by the name in i
   };
   make('plain');
   make('factory', 'name: factory\n');
-  make('factory/technologies/tool', 'name: tool\n');
-  make('factory/technologies/unnamed', 'description: A tool with no name.\n');
-  make('factory/technologies/odd', 'name: Odd\n');
+  make('factory/plugins/tool', 'name: tool\n');
+  make('factory/plugins/unnamed', 'description: A tool with no name.\n');
+  make('factory/plugins/odd', 'name: Odd\n');
   make('factory/skills/notes');
   make('.hidden', 'name: hidden\n');
   fs.symlinkSync(path.join(modules, 'plain'), path.join(modules, 'linked'));
   fs.symlinkSync(path.join(modules, 'plain'), path.join(modules, 'factory', 'skills', 'link'));
   assert.deepEqual(moduleDirs(modules).map(({ name, folder }) =>
     `${name} ${path.relative(modules, folder)}`), ['factory factory',
-    'odd factory/technologies/odd', 'tool factory/technologies/tool',
-    'unnamed factory/technologies/unnamed', 'plain plain']);
+    'odd factory/plugins/odd', 'tool factory/plugins/tool',
+    'unnamed factory/plugins/unnamed', 'plain plain']);
 });
 
 test('moduleDirs stops on two modules with one name, and names both folders', () => {
   const modules = path.join(tmp, `module-dirs-${++folders}`, 'modules');
-  const tool = path.join(modules, 'factory', 'technologies', 'tool');
+  const tool = path.join(modules, 'factory', 'plugins', 'tool');
   fs.mkdirSync(path.join(modules, 'tool'), { recursive: true });
   fs.mkdirSync(tool, { recursive: true });
   fs.writeFileSync(path.join(tool, 'qory-module.yaml'), 'name: tool\n');
   assert.throws(() => moduleDirs(modules), {
     message: 'Rename one of the two modules named tool.\n' +
-      'They are modules/factory/technologies/tool and modules/tool.',
+      'They are modules/factory/plugins/tool and modules/tool.',
   });
 });
 

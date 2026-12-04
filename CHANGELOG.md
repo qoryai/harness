@@ -42,10 +42,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     that ships `files/<runtime>/qory-harness-home`. Where qory before commit `b49421da`
     links the file beside `skills/` in `<home>/<runtime>`, for Claude Code, Gemini CLI or
     OpenCode, the checks that start from `<home>/<runtime>` stop.
-- Nine technology modules, one per tool: `typescript`, `react`, `nextjs`, `pnpm`, `vitest`,
-  `playwright`, `drizzle`, `postgresql` and `redis`. `qory.yaml` exports them, and the
-  `software` stack lists none of them: a repository lists the modules of its tools in its
-  `qory.yaml`. Each module ships role notes for its tool. `nextjs` also ships the reviewer
+- Nine plugins of the software factory, one per tool: `typescript`, `react`, `nextjs`,
+  `pnpm`, `vitest`, `playwright`, `drizzle`, `postgresql` and `redis`. Each plugin is a
+  module. `qory.yaml` exports them, and the `software` stack lists none of them: a
+  repository lists the modules of its tools in its `qory.yaml`. Each module ships role notes
+  for its tool. `nextjs` also ships the reviewer
   `nextjs-reviewer`, a member of `agents/reviewers`, with the skill `checking-nextjs`, and
   `surface-rules.json`, which maps route handlers to `program-interface` and pages to
   `browser-screens`, and lists `browser-screens` under `screens`. `typescript`, `nextjs`,
@@ -65,10 +66,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   for the set-up and the session, for pnpm 10 and 11. `drizzle` ships the change command
   `generate`, which runs `drizzle-kit generate` and may write only `drizzle/**`. The notes
   `pnpm-packages` and `drizzle-migrations` tell the developer and the debugger to run them
-  with `checks.cjs command`. See the `README.md` of each module and "Add a technology
-  module" in `docs/extend.md`.
+  with `checks.cjs command`. See the `README.md` of each module and "Add a plugin of the
+  software factory" in `docs/extend.md`.
 - `scripts/check.sh` checks each `check-commands.json` of a module against its schema, and
-  runs `scripts/technology-modules.test.js`.
+  runs `scripts/plugins.test.js`.
 - The workflow `review-verification` of `software-factory`, the review session of Verify.
   Before, the session of `verify-a-ticket`, at `write-no-push`, started `tamper-reviewer`
   and `verification-reviewer`, ran the round and recorded `passed` or `changes-requested`.
@@ -141,11 +142,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   The tool guard no longer lists `lock --verify` or `run locked` among the verbs of a
   review session, so such a call with a path of the harness home is denied there. Verify
   runs both in the session of `verify-a-ticket`, which is no review session.
-- A technology module can offer change commands in `change-commands.json`, such as the
-  command that adds a package or the one that generates a migration: each row has a `name`,
-  `when` globs, the `command`, optional `arguments` with a `pattern` and a `max`, optional
-  `spellings`, and the `writes` globs of the paths it may change. The developer and the
-  debugger add a package or generate a file with
+- A plugin of the software factory can offer change commands in `change-commands.json`,
+  such as the command that adds a package or the one that generates a migration: each row
+  has a `name`, `when` globs, the `command`, optional `arguments` with a `pattern` and a
+  `max`, optional `spellings`, and the `writes` globs of the paths it may change. The
+  developer and the debugger add a package or generate a file with
   `checks.cjs command <name> [<argument>...] --inputs <path>`, whatever the tool of the
   project. The verb runs only in a walled run, with the proxy of the session, and passes
   each argument as a plain argument. It fails when the command changes a tracked file, or an
@@ -682,11 +683,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   folder.` A lister is `tree(cwd, env, plugin)`, with `plugin` the plugin folder of the
   verb, from which it finds the harness home of the run's lists, so a failed `git ls-files`
   stops `notes` with its fix.
-- A technology module can offer default check commands in `check-commands.json`, one row
-  per kind of check and tool, such as a package manager. The build planner uses a module's
-  command for a kind, such as `targeted`, only where the repository has no command that fits
-  that kind. When two modules offer commands for one kind, set
-  `harness.extensions.software-factory.check_commands` in `qory.yaml`, such as
+- A plugin of the software factory can offer default check commands in
+  `check-commands.json`, one row per kind of check and tool, such as a package manager.
+  The build planner uses a module's command for a kind, such as `targeted`, only where the
+  repository has no command that fits that kind. When two modules offer commands for one
+  kind, set `harness.extensions.software-factory.check_commands` in `qory.yaml`, such as
   `{targeted: vitest}`; without it, the run of `plan-the-build` stops with that fix. The
   rows come from the modules of the harness home that the checks run from, and none from
   `QORY_HARNESS_HOME`. See `verbs/commands.cjs` of `running-a-software-workflow`.
@@ -2406,9 +2407,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- The nine technology modules sit below the factory whose tools they are, in
-  `modules/software-factory/technologies/<name>/`. `qory.yaml` exports each by its name and
-  folder, such as `{name: nextjs, path: software-factory/technologies/nextjs}`, so a project
+- The nine modules of tools are the plugins of the software factory, and sit below it, in
+  `modules/software-factory/plugins/<name>/`. `qory.yaml` exports each by its name and
+  folder, such as `{name: nextjs, path: software-factory/plugins/nextjs}`, so a project
   still selects it with `module: nextjs`, and a run finds it at `modules/<name>/` of the
   harness home as before. This needs a qory that reads an export with a path. A finding on a
   module's `check-commands.json` or `change-commands.json` names the file and the module in
@@ -2651,11 +2652,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   and `spec-writer` loads `exploring-code` with that line too. A test derives the agents of
   each workflow from its starts and the skills that each agent loads.
 - The `software` stack sets the agents of the roles `explorer`, `developer` and `debugger`
-  under `bind`, and `software-factory` no longer provides them. A technology module that
-  provides one of these roles replaces the stack's agent for it, where the compose stopped
-  before with two providers of the role. On Claude Code, such a module adds the allow rule
-  of its agent, such as `Agent(harness:typed-developer)`, under `permissions.allow` in its
-  `settings/claude/settings.json`.
+  under `bind`, and `software-factory` no longer provides them. A plugin of the software
+  factory that provides one of these roles replaces the stack's agent for it, where the
+  compose stopped before with two providers of the role. On Claude Code, such a module adds
+  the allow rule of its agent, such as `Agent(harness:typed-developer)`, under
+  `permissions.allow` in its `settings/claude/settings.json`.
 - The fast track counts only when `track` in the run's `inputs.json` is `fast-track` and
   `## Track` of the approved proposal has a kind. Qory Apiary sets `track` for a Build
   run, and an agent cannot write `inputs.json`. Before, `## Track` of the newest proposal
