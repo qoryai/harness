@@ -7,8 +7,8 @@ matches the paths of the note. It also offers the commands that check types and 
 ## When to use it
 
 Use it when your code is TypeScript. No stack has this module: list it under
-`harness.modules` in your `qory.yaml`, as [Add a plugin of the software
-factory](../../../../docs/extend.md#add-a-plugin-of-the-software-factory) shows.
+`harness.modules` in your `qory.yaml`, as [Use a plugin of the software
+factory](../../../../docs/extend.md#use-a-plugin-of-the-software-factory) shows.
 
 ## Parts
 

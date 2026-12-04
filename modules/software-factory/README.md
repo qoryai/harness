@@ -38,7 +38,7 @@ stack has this module, with `core` and `browser-screens`: write `stack: software
 The plugins of the software factory are [`typescript`][], [`react`][], [`nextjs`][],
 [`pnpm`][], [`vitest`][], [`playwright`][], [`drizzle`][], [`postgresql`][] and
 [`redis`][]. Each is a separate module that no stack lists: select it under
-`harness.modules` in your `qory.yaml`, as [Add a plugin of the software factory][add] shows.
+`harness.modules` in your `qory.yaml`, as [Use a plugin of the software factory][use] shows.
 
 ## Notes for maintainers, in docs/
 
@@ -77,7 +77,7 @@ The plugins of the software factory are [`typescript`][], [`react`][], [`nextjs`
 [`credential-variables.json`]: credential-variables.json
 [`settings.json`]: settings/claude/settings.json
 [plugins]: plugins/
-[add]: ../../docs/extend.md#add-a-plugin-of-the-software-factory
+[use]: ../../docs/extend.md#use-a-plugin-of-the-software-factory
 [`typescript`]: plugins/typescript/README.md
 [`react`]: plugins/react/README.md
 [`nextjs`]: plugins/nextjs/README.md

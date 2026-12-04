@@ -389,9 +389,9 @@ test('the stack declares implement-changes, and binds developer and debugger', (
     'Agent(harness:software-debugger)']) {
     assert.ok(settings.permissions.allow.includes(rule), rule);
   }
-  // The stack binds the roles that a plugin of the software factory may replace, and the module
-  // software-factory provides none of them, so the provides of such a plugin replaces the
-  // stack's agent.
+  // The stack binds the roles that a module, such as a plugin of the software factory, may
+  // replace, and the module software-factory provides none of them, so the provides of such a
+  // module replaces the stack's agent.
   assert.ok(stack.includes('\nbind:\n  agents:\n    explorer: code-explorer\n' +
     '    developer: software-developer\n    debugger: software-debugger\nworkflows:\n'));
   const manifest = read(SOFTWARE, 'qory-module.yaml');

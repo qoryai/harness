@@ -8,8 +8,8 @@ add and update packages.
 ## When to use it
 
 Use it when your checkout tracks `pnpm-lock.yaml`. No stack has this module: list it under
-`harness.modules` in your `qory.yaml`, as [Add a plugin of the software
-factory](../../../../docs/extend.md#add-a-plugin-of-the-software-factory) shows.
+`harness.modules` in your `qory.yaml`, as [Use a plugin of the software
+factory](../../../../docs/extend.md#use-a-plugin-of-the-software-factory) shows.
 The modules `typescript`, `nextjs`, `vitest` and `playwright` offer the check commands that
 run with pnpm.
 

@@ -9,8 +9,8 @@ and serve the app, and rules that mark which files are screens.
 
 Use it when your app uses Next.js. No stack has this module: list it under
 `harness.modules` in your `qory.yaml`, before `react` and `typescript`, as
-[Add a plugin of the software
-factory](../../../../docs/extend.md#add-a-plugin-of-the-software-factory) shows.
+[Use a plugin of the software
+factory](../../../../docs/extend.md#use-a-plugin-of-the-software-factory) shows.
 
 ## Parts
 

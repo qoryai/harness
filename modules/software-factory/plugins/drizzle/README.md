@@ -8,8 +8,8 @@ a migration.
 ## When to use it
 
 Use it when your checkout has a `drizzle.config.*` file. No stack has this module: list it
-under `harness.modules` in your `qory.yaml`, as [Add a plugin of the software
-factory](../../../../docs/extend.md#add-a-plugin-of-the-software-factory) shows.
+under `harness.modules` in your `qory.yaml`, as [Use a plugin of the software
+factory](../../../../docs/extend.md#use-a-plugin-of-the-software-factory) shows.
 
 ## Parts
 

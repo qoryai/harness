@@ -40,7 +40,8 @@ test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 
-test('each plugin of the factory has a manifest with its name and its egress, and is exported',
+test(
+  'each plugin of the software factory has a manifest with its name and egress, and is exported',
   () => {
   // The path of each entry {name: <name>, path: <path>} of exports.modules in qory.yaml.
   const exported = new Map([...fs.readFileSync(path.join(ROOT, 'qory.yaml'), 'utf8')
@@ -238,8 +239,9 @@ test('a compose with pnpm sets the pnpm store to /tmp/pnpm-store for the launch'
       fixed: false })));
 });
 
-// call runs the checks script in this process, with the plugin folder of the compose, so that
-// it reads the home of the compose, and returns the exit status and the lines of stdout.
+// call runs the checks script in this process, with <home>/claude/plugin, the runtime plugin
+// folder that the compose writes for Claude Code, so that it reads the home of the compose,
+// and returns the exit status and the lines of stdout.
 let runs = 0;
 // walled stands for the wall of a run, which the verb command needs, and more is added to the
 // environment.

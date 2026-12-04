@@ -417,7 +417,7 @@ function composed(withModule, { name = 'software', developers = false } = {}) {
     const module = path.join(checkout, 'developers');
     fs.mkdirSync(path.join(module, 'agents'), { recursive: true });
     fs.writeFileSync(path.join(module, 'qory-module.yaml'), 'apiVersion: qory.dev/v1alpha1\n' +
-      'name: developers\ndescription: A plugin of the software factory.\n' +
+      'name: developers\ndescription: A module of the repository that provides the developer.\n' +
       'provides:\n  agents:\n    developer: typed-developer\n');
     fs.writeFileSync(path.join(module, 'agents/typed-developer.md'), '---\n' +
       'name: typed-developer\ndescription: Changes the code of one step.\n---\n\nChange it.\n');
@@ -485,9 +485,9 @@ test('a composed harness allows each agent that roles.json names, in each stack'
   assert.ok(all.some((row) => row.group) && all.some((row) => !row.group));
 });
 
-// The stack binds the roles that a plugin of the software factory may replace, so a module
-// that provides one of them replaces the stack's agent, and the compose does not stop on two
-// providers.
+// The stack binds the roles that a module, such as a plugin of the software factory, may
+// replace, so a module that provides one of them replaces the stack's agent, and the compose
+// does not stop on two providers.
 test('a composed harness takes the stack\'s agents, or the one that a module provides', () => {
   const roles = (checkout) => Object.fromEntries(JSON.parse(fs.readFileSync(
     path.join(checkout, '.qory/harness/roles.json'), 'utf8')).roles

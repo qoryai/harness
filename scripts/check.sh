@@ -3213,7 +3213,8 @@ for folder in modules/sample modules/sample/plugins/tool; do
 done
 # The tests of the plugins of the software factory: their manifests, data files and example
 # report, and a compose of all nine with the software stack.
-expect "the tests of the plugins of the factory pass" 0 "$ROOT" node --test scripts/plugins.test.js
+expect "the tests of the plugins of the software factory pass" \
+	0 "$ROOT" node --test scripts/plugins.test.js
 # The tests of plan-the-build: a scripted session on a qory stub, the plan of 7 and of 8
 # deliverables, the question of a plan over 7, and the example plan of planning-builds.
 expect "the plan-the-build tests pass" 0 "$ROOT" node --test scripts/plan-the-build.test.js

@@ -66,7 +66,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   for the set-up and the session, for pnpm 10 and 11. `drizzle` ships the change command
   `generate`, which runs `drizzle-kit generate` and may write only `drizzle/**`. The notes
   `pnpm-packages` and `drizzle-migrations` tell the developer and the debugger to run them
-  with `checks.cjs command`. See the `README.md` of each module and "Add a plugin of the
+  with `checks.cjs command`. See the `README.md` of each module and "Use a plugin of the
   software factory" in `docs/extend.md`.
 - `scripts/check.sh` checks each `check-commands.json` of a module against its schema, and
   runs `scripts/plugins.test.js`.
@@ -142,12 +142,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   The tool guard no longer lists `lock --verify` or `run locked` among the verbs of a
   review session, so such a call with a path of the harness home is denied there. Verify
   runs both in the session of `verify-a-ticket`, which is no review session.
-- A plugin of the software factory can offer change commands in `change-commands.json`,
-  such as the command that adds a package or the one that generates a migration: each row
-  has a `name`, `when` globs, the `command`, optional `arguments` with a `pattern` and a
-  `max`, optional `spellings`, and the `writes` globs of the paths it may change. The
-  developer and the debugger add a package or generate a file with
-  `checks.cjs command <name> [<argument>...] --inputs <path>`, whatever the tool of the
+- A module, such as a plugin of the software factory, can offer change commands in
+  `change-commands.json`, such as the command that adds a package or the one that
+  generates a migration: each row has a `name`, `when` globs, the `command`, optional
+  `arguments` with a `pattern` and a `max`, optional `spellings`, and the `writes` globs of
+  the paths it may change. The developer and the debugger add a package or generate a file
+  with `checks.cjs command <name> [<argument>...] --inputs <path>`, whatever the tool of the
   project. The verb runs only in a walled run, with the proxy of the session, and passes
   each argument as a plain argument. It fails when the command changes a tracked file, or an
   untracked file that git does not ignore, outside `writes`. The tool guard lets only those
@@ -683,7 +683,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   folder.` A lister is `tree(cwd, env, plugin)`, with `plugin` the plugin folder of the
   verb, from which it finds the harness home of the run's lists, so a failed `git ls-files`
   stops `notes` with its fix.
-- A plugin of the software factory can offer default check commands in
+- A module, such as a plugin of the software factory, can offer default check commands in
   `check-commands.json`, one row per kind of check and tool, such as a package manager.
   The build planner uses a module's command for a kind, such as `targeted`, only where the
   repository has no command that fits that kind. When two modules offer commands for one
@@ -2652,11 +2652,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   and `spec-writer` loads `exploring-code` with that line too. A test derives the agents of
   each workflow from its starts and the skills that each agent loads.
 - The `software` stack sets the agents of the roles `explorer`, `developer` and `debugger`
-  under `bind`, and `software-factory` no longer provides them. A plugin of the software
-  factory that provides one of these roles replaces the stack's agent for it, where the
-  compose stopped before with two providers of the role. On Claude Code, such a module adds
-  the allow rule of its agent, such as `Agent(harness:typed-developer)`, under
-  `permissions.allow` in its `settings/claude/settings.json`.
+  under `bind`, and `software-factory` no longer provides them. A module, such as a
+  plugin of the software factory, that provides one of these roles replaces the stack's
+  agent for it, where the compose stopped before with two providers of the role. On Claude
+  Code, such a module adds the allow rule of its agent, such as
+  `Agent(harness:typed-developer)`, under `permissions.allow` in its
+  `settings/claude/settings.json`.
 - The fast track counts only when `track` in the run's `inputs.json` is `fast-track` and
   `## Track` of the approved proposal has a kind. Qory Apiary sets `track` for a Build
   run, and an agent cannot write `inputs.json`. Before, `## Track` of the newest proposal

@@ -7195,8 +7195,9 @@ test('command: a change outside the writes of the row is red, with the path in t
 });
 
 test('command: change_commands in qory.yaml picks the row of a name that two modules offer', () => {
-  // A plugin of the software factory lists a generic add; the module of the repository adds
-  // another, with an option of the project and other writes.
+  // The module fake stands for a plugin of the software factory with a generic add;
+  // example-repo, the module of the repository, adds another, with an option of the project
+  // and other writes. plugin is the runtime plugin folder of the composed harness.
   const repoAdd = fakeRow('add', { command: `${process.execPath} ${FAKE_TOOL} echo --filter`,
     arguments: { pattern: '.+', max: 1 }, writes: ['manifest.json'] });
   const plugin = changeModules({ fake: FAKE_ROWS, 'example-repo': [repoAdd] });
