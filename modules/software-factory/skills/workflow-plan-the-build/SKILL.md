@@ -132,7 +132,7 @@ agent starts, so that the plan starts from the files as they were when the branc
 
 ## Module commands
 
-`checks.cjs commands` prints the commands that the technology modules of the harness offer
+`checks.cjs commands` prints the commands that the modules of the harness offer
 for this repository, one line per kind of check, and one per module for `targeted`:
 `<kind> | <command> | <test files> | <result file> | <format> | module: <name>`, and
 `App address: <url>` after a `serve` line. These lines, or the one line "No module offers

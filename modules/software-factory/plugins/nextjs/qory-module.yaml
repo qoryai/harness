@@ -1,0 +1,11 @@
+apiVersion: qory.dev/v1alpha1
+name: nextjs
+description: >-
+  The plugin of the software factory for Next.js: the role notes nextjs-code,
+  nextjs-build-plan and nextjs-exploring; the agent nextjs-reviewer, a member of the group
+  role reviewers, with the skill checking-nextjs; check commands for build and serve; and
+  surface rules that map route handlers to program-interface and pages to browser-screens.
+egress: []
+provides:
+  agents:
+    reviewers: [nextjs-reviewer]

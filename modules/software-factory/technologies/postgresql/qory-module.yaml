@@ -1,5 +1,0 @@
-apiVersion: qory.dev/v1alpha1
-name: postgresql
-description: >-
-  The technology module of PostgreSQL: the role note postgresql-changes.
-egress: []

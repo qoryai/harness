@@ -11,7 +11,7 @@ const { moduleDirs } = require('./module-dirs.cjs');
 
 const MODULES = path.join(__dirname, '../modules');
 // The folder of each module of this checkout by its name, such as nextjs at
-// modules/software-factory/technologies/nextjs.
+// modules/software-factory/plugins/nextjs.
 const FOLDERS = new Map(moduleDirs(MODULES).map(({ name, folder }) => [name, folder]));
 
 // folderOf returns the folder of the module name in this checkout.

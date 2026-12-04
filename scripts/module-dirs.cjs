@@ -1,6 +1,6 @@
 // The module folders of a checkout of this repository. A module is a folder right under
-// modules/, or a deeper folder with a qory-module.yaml, such as a technology module of a
-// factory at modules/software-factory/technologies/<name>. qory composes each module at
+// modules/, or a deeper folder with a qory-module.yaml, such as a plugin of the software
+// factory at modules/software-factory/plugins/<name>. qory composes each module at
 // <home>/modules/<name>, by the name in its manifest, wherever this repository keeps it. The
 // rules of scripts/check.sh, the scripts that they run and the tests read the modules here.
 'use strict';

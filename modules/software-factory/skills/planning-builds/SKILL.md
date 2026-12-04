@@ -136,7 +136,7 @@ and `Source`, with one row for each of the kinds `lint`, `types`, `build` and `f
 
 ## Module commands
 
-The session gives you the module lines: the commands that the technology modules of the
+The session gives you the module lines: the commands that the modules of the
 harness offer for this repository, one line per kind of check, and one per module for
 `targeted`: `<kind> | <command> | <test files> | <result file> | <format> | module: <name>`,
 or "No module offers check commands.". A command of the repository wins for its kind when it
