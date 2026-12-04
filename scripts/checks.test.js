@@ -19,6 +19,7 @@ const { main } = require(SCRIPT);
 const { watch, CHILD } = require('./first-line.js');
 const { shSpawn } = require('./sh-fakes.js');
 const composed = require('./composed-home.js');
+const { moduleDirs } = require('./module-dirs.cjs');
 const { pluginHome } = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/plugin.cjs'));
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'checks-test-')));
@@ -1073,8 +1074,7 @@ test('each workflow outside Explore has its agents read the checkout with no tar
   const core = new Set();
   const agents = {};
   const provided = {};
-  for (const module of fs.readdirSync(MODULES)) {
-    const dir = path.join(MODULES, module);
+  for (const { name: module, folder: dir } of moduleDirs(MODULES)) {
     const list = (kind) => fs.existsSync(path.join(dir, kind))
       ? fs.readdirSync(path.join(dir, kind)) : [];
     for (const name of list('skills')) {
@@ -6320,15 +6320,17 @@ test('commands: bad data in check-commands.json exits 3 with the fix', () => {
   const bad = (rows) => commands(commandModules({ vitest: rows }), checkout);
   // starts returns a pattern for a finding that starts with text, in which FILE is the file.
   const starts = (text) => new RegExp(`^${text.replace('FILE',
-    'modules/vitest/check-commands.json').replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}`);
+    'check-commands.json of the module vitest').replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}`);
   const targeted = (tests) => [{ kind: 'targeted', when: ['x'], command: 'x', tests,
     result: RESULT }];
   // A glob of 200 characters with a space inside it fits.
   assert.equal(bad(targeted([`a b${'c'.repeat(197)}`])).status, 0);
   const cases = [
-    ['{"kind": ', /^Write check-commands\.json as valid JSON\. +modules\/vitest\/check-commands\.json does not parse\.$/],
-    [{ kind: 'targeted' }, /^Write modules\/vitest\/check-commands\.json as a list\./],
-    [[{ kind: 'unit', when: ['x'], command: 'x' }], /^Set \/0\/kind of modules\/vitest\/check-commands\.json to a value that the schema lists\./],
+    ['{"kind": ', new RegExp('^Write check-commands\\.json of the module vitest as valid ' +
+      'JSON\\. +check-commands\\.json of the module vitest does not parse\\.$')],
+    [{ kind: 'targeted' }, starts('Write FILE as a list.')],
+    [[{ kind: 'unit', when: ['x'], command: 'x' }],
+      starts('Set /0/kind of FILE to a value that the schema lists.')],
     [[{ kind: 'targeted', when: ['x'], command: 'x', result: RESULT }],
       starts('Add the member tests to /0 of FILE.')],
     [[{ kind: 'targeted', when: ['x'], command: 'x', tests: ['x'] }],
@@ -6347,15 +6349,18 @@ test('commands: bad data in check-commands.json exits 3 with the fix', () => {
     [[{ kind: 'serve', when: ['x'], command: 'x', tests: ['x'],
       address: 'http://localhost:3000/' }], starts('Write /0/tests of FILE in another form.')],
     [[{ kind: 'serve', when: ['x'], command: 'x' }], /^Add the member address to \/0 of /],
-    [[{ kind: 'lint', when: ['x'], command: 'x', result: RESULT }], /^Write \/0\/result of modules\/vitest\/check-commands\.json in another form\./],
-    [[{ kind: 'lint', when: [], command: 'x' }], /^Give \/0\/when of modules\/vitest\/check-commands\.json at least 1 entry\./],
-    [[{ kind: 'lint', when: ['x'], command: 'a | b' }], /^Remove U\+007C from \/0\/command of modules\/vitest\/check-commands\.json\. One line with no \| and no backtick/],
+    [[{ kind: 'lint', when: ['x'], command: 'x', result: RESULT }],
+      starts('Write /0/result of FILE in another form.')],
+    [[{ kind: 'lint', when: [], command: 'x' }], starts('Give /0/when of FILE at least 1 entry.')],
+    [[{ kind: 'lint', when: ['x'], command: 'a | b' }],
+      starts('Remove U+007C from /0/command of FILE. One line with no | and no backtick')],
     [[{ kind: 'full', when: ['x'], command: 'x',
-      result: { file: 'reports/../junit.xml', format: 'junit' } }], /^Write \/0\/result\/file of modules\/vitest\/check-commands\.json so that it matches its pattern\./],
+      result: { file: 'reports/../junit.xml', format: 'junit' } }],
+      starts('Write /0/result/file of FILE so that it matches its pattern.')],
     [[{ kind: 'full', when: ['x'], command: 'x', result: { file: 'a.xml', format: 'tap' } }],
-      /^Set \/0\/result\/format of modules\/vitest\/check-commands\.json to a value that the schema lists\./],
+      starts('Set /0/result/format of FILE to a value that the schema lists.')],
     [[{ kind: 'full', when: ['x'], command: 'x', result: { file: 'a.xml' } }],
-      /^Add the member format to \/0\/result of modules\/vitest\/check-commands\.json\.$/],
+      /^Add the member format to \/0\/result of check-commands\.json of the module vitest\.$/],
   ];
   for (const [rows, pattern] of cases) {
     const got = bad(rows);
@@ -6367,10 +6372,11 @@ test('commands: bad data in check-commands.json exits 3 with the fix', () => {
   fs.mkdirSync(path.join(path.dirname(folder), 'vitest', 'check-commands.json'));
   const notFile = commands(folder, checkout);
   assert.equal(notFile.status, 3, notFile.out);
-  assert.match(notFile.findings[0], /^Fix modules\/vitest\/check-commands\.json: make it a regular file\./);
+  assert.match(notFile.findings[0], starts('Fix FILE: make it a regular file.'));
   const large = bad(`[${' '.repeat(256 * 1024)}]`);
   assert.equal(large.status, 3, large.out);
-  assert.match(large.findings[0], /^Cut modules\/vitest\/check-commands\.json to at most 256 KB\. It has 262146 bytes\.$/);
+  assert.match(large.findings[0],
+    /^Cut check-commands\.json of the module vitest to at most 256 KB\. It has 262146 bytes\.$/);
 });
 
 test('commands: two modules for one kind need a pick in qory.yaml, and the pick wins', () => {
@@ -6473,27 +6479,31 @@ test('commands: each first line that names a module file keeps at most 100 chara
     assert.equal(got.status, 3, got.out);
     const [line] = got.lines;
     assert.ok([...line].length <= 100, `${[...line].length}: ${line}`);
-    assert.match(line, /modules\/m{4,}\.\.\.\/check-commands\.json/, line);
+    assert.match(line, /check-commands\.json of the module m{4,}\.\.\./, line);
     return line;
   };
   const folder = commandModules({ [name]: null });
   fs.mkdirSync(path.join(path.dirname(folder), name, 'check-commands.json'));
-  assert.match(firstLine(folder), /^Fix modules\/m+\.\.\.\/check-commands\.json: make it a regular file\.$/);
+  assert.match(firstLine(folder),
+    /^Fix check-commands\.json of the module m+\.\.\.: make it a regular file\.$/);
+  assert.match(firstLine(commandModules({ [name]: '[' })),
+    /^Write check-commands\.json of the module m+\.\.\. as valid JSON\.$/);
   assert.match(firstLine(commandModules({ [name]: `[${' '.repeat(256 * 1024)}]` })),
-    /^Cut modules\/m+\.\.\.\/check-commands\.json to at most 256 KB\.$/);
+    /^Cut check-commands\.json of the module m+\.\.\. to at most 256 KB\.$/);
   // A folder of the module that cannot be read: its file cannot be read.
   const closed = commandModules({ [name]: '[]' });
   const module = path.join(path.dirname(closed), name);
   fs.chmodSync(module, 0o000);
   try {
-    assert.match(firstLine(closed), /^Fix modules\/m+\.\.\.\/check-commands\.json: it cannot be read\.$/);
+    assert.match(firstLine(closed),
+      /^Fix check-commands\.json of the module m+\.\.\.: it cannot be read\.$/);
   } finally {
     fs.chmodSync(module, 0o755);
   }
   // Each kind of finding of the schema.
   const full = (fields) => [{ kind: 'full', when: ['x'], command: 'x', ...fields }];
   for (const [rows, pattern] of [
-    [{}, /^Write modules\/m+\.\.\.\/check-commands\.json as a list\.$/],
+    [{}, /^Write check-commands\.json of the module m+\.\.\. as a list\.$/],
     [[{ kind: 'unit', when: ['x'], command: 'x' }], /^Set \/0\/kind of .* to a value that the schema lists\.$/],
     [full({}), /^Add the member result to \/0 of /],
     [full({ result: { file: 'a.xml' } }), /^Add the member format to \/0\/result of /],
@@ -6508,12 +6518,12 @@ test('commands: each first line that names a module file keeps at most 100 chara
     assert.match(firstLine(plugin), pattern);
     // The line after it names the file whole.
     assert.equal(commands(plugin, checkout).lines[1],
-      `  The file is modules/${name}/check-commands.json.`);
+      `  The file is check-commands.json of the module ${name}.`);
   }
   // A short name stays whole, with no such line.
   const whole = commands(commandModules({ vitest: full({}) }), checkout);
   assert.deepEqual(whole.lines.slice(0, 1),
-    ['Add the member result to /0 of modules/vitest/check-commands.json.']);
+    ['Add the member result to /0 of check-commands.json of the module vitest.']);
   assert.ok(!whole.out.includes('The file is'), whole.out);
 });
 
@@ -6800,7 +6810,7 @@ test('commands: a targeted command takes {path} or {folder} once, and ${path} is
     'tool ${path}{folder} {path}']) {
     const got = status('targeted', command);
     assert.equal(got.status, 3, got.out);
-    assert.equal(got.findings[0], 'Write /0/command of modules/tool/check-commands.json so ' +
+    assert.equal(got.findings[0], 'Write /0/command of check-commands.json of the module tool so ' +
       'that it matches its pattern. A command has {path} or {folder} at most once. ' +
       `It is "${command}".`);
   }
@@ -6810,7 +6820,7 @@ test('commands: a targeted command takes {path} or {folder} once, and ${path} is
     for (const command of ['tool {path}', 'tool {folder}']) {
       const got = status(kind, command);
       assert.equal(got.status, 3, got.out);
-      assert.equal(got.findings[0], 'Write /0/command of modules/tool/check-commands.json ' +
+      assert.equal(got.findings[0], 'Write /0/command of check-commands.json of the module tool ' +
         'so that it matches its pattern. Only a targeted command has {path} or {folder}. ' +
         `It is "${command}".`);
     }
@@ -7002,7 +7012,8 @@ test('commands: the check of a session reads the rows whose when applies to its 
   // A module file that breaks its schema exits 3 in the check too.
   const broken = checked(npm, { plugin: commandModules({ nextjs: '{"kind": ' }) });
   assert.equal(broken.status, 3, broken.out);
-  assert.match(broken.findings[0], /^Write check-commands\.json as valid JSON\./, broken.out);
+  assert.match(broken.findings[0],
+    /^Write check-commands\.json of the module nextjs as valid JSON\./, broken.out);
 });
 
 test('commands: a check in a checkout takes the rows whose when applies, end --offline none', () => {
@@ -7395,7 +7406,7 @@ test('command: arguments, names and rows that the verb does not take', () => {
   }
   assert.deepEqual(first(['add', 'a', 'b', 'c']), [2, 'Give command add at most 2 arguments. ' +
     'The call has 3.']);
-  const where = 'The row is in modules/fake/change-commands.json.';
+  const where = 'The row is in change-commands.json of the module fake.';
   assert.deepEqual(first(['add', 'Left_Pad']), [2, 'Give command add arguments that match the ' +
     `pattern of its row. "Left_Pad" does not match "[a-z][a-z0-9-]*". ${where}`]);
   assert.deepEqual(first(['stray', 'x']), [2,
@@ -7414,18 +7425,18 @@ test('command: arguments, names and rows that the verb does not take', () => {
   assert.doesNotMatch(both.out, /Checked nothing/);
   // A file in another form exits 3 with the fix of the schema.
   for (const [rows, line] of [
-    ['[', /^Write change-commands\.json as valid JSON\./],
+    ['[', /^Write change-commands\.json of the module bad as valid JSON\./],
     [[{ name: 'add', when: ['x'], command: 'x' }],
-      /^Add the member writes to \/0 of modules\/bad\/change-commands\.json\.$/],
+      /^Add the member writes to \/0 of change-commands\.json of the module bad\.$/],
     [[{ name: 'Add', when: ['x'], command: 'x', writes: ['x'] }],
-      /^Write \/0\/name of modules\/bad\/change-commands\.json so that it matches its pattern\./],
+      /^Write \/0\/name of change-commands\.json of the module bad so that it matches its/],
     [[fakeRow('add', { arguments: { pattern: 'x', max: 0 } })],
-      /^Set \/0\/arguments\/max of modules\/bad\/change-commands\.json/],
+      /^Set \/0\/arguments\/max of change-commands\.json of the module bad/],
     // A command starts with its program, never with a variable.
     [[fakeRow('add', { command: 'CI=1 fake-pm add' })],
-      /^Write \/0\/command of modules\/bad\/change-commands\.json so that it matches its/],
+      /^Write \/0\/command of change-commands\.json of the module bad so that it matches its/],
     [[fakeRow('add', { spellings: [] })],
-      /\/0\/spellings of modules\/bad\/change-commands\.json/],
+      /\/0\/spellings of change-commands\.json of the module bad/],
   ]) {
     const got = changeCall(changeModules({ bad: rows }), checkout, ['add']);
     assert.equal(got.status, 3, got.out);
@@ -12702,8 +12713,8 @@ test('registry: the folders beside the plugin folder count only in the modules o
 });
 
 test('registry: the list that core ships has the hash of each skill with workflow-checks.cjs', () => {
-  const folders = fs.readdirSync(MODULES).flatMap((module) => {
-    const skills = path.join(MODULES, module, 'skills');
+  const folders = moduleDirs(MODULES).flatMap(({ folder: module }) => {
+    const skills = path.join(module, 'skills');
     if (!fs.existsSync(skills)) return [];
     return fs.readdirSync(skills).map((skill) => path.join(skills, skill))
       .filter((folder) => fs.existsSync(path.join(folder, 'workflow-checks.cjs')));
@@ -12713,6 +12724,44 @@ test('registry: the list that core ships has the hash of each skill with workflo
   assert.deepEqual([...readTrusted()].sort(), wanted,
     `Set sha256 in modules/core/skills/running-a-workflow/trusted-checks.json to ${JSON.stringify(wanted)}, ` +
     `the hashes of ${folders.join(', ')}.`);
+});
+
+// moduleDirs of scripts/module-dirs.cjs, which the rules and tests read the modules with: each
+// folder right under modules, and a deeper folder only with a manifest, named by the manifest
+// or else by the folder. A link is no module.
+test('moduleDirs finds a module inside another by its manifest, by the name in it', () => {
+  const modules = path.join(tmp, `module-dirs-${++folders}`);
+  const make = (folder, text) => {
+    fs.mkdirSync(path.join(modules, folder), { recursive: true });
+    if (text !== undefined) {
+      fs.writeFileSync(path.join(modules, folder, 'qory-module.yaml'), text);
+    }
+  };
+  make('plain');
+  make('factory', 'name: factory\n');
+  make('factory/technologies/tool', 'name: tool\n');
+  make('factory/technologies/unnamed', 'description: A tool with no name.\n');
+  make('factory/technologies/odd', 'name: Odd\n');
+  make('factory/skills/notes');
+  make('.hidden', 'name: hidden\n');
+  fs.symlinkSync(path.join(modules, 'plain'), path.join(modules, 'linked'));
+  fs.symlinkSync(path.join(modules, 'plain'), path.join(modules, 'factory', 'skills', 'link'));
+  assert.deepEqual(moduleDirs(modules).map(({ name, folder }) =>
+    `${name} ${path.relative(modules, folder)}`), ['factory factory',
+    'odd factory/technologies/odd', 'tool factory/technologies/tool',
+    'unnamed factory/technologies/unnamed', 'plain plain']);
+});
+
+test('moduleDirs stops on two modules with one name, and names both folders', () => {
+  const modules = path.join(tmp, `module-dirs-${++folders}`, 'modules');
+  const tool = path.join(modules, 'factory', 'technologies', 'tool');
+  fs.mkdirSync(path.join(modules, 'tool'), { recursive: true });
+  fs.mkdirSync(tool, { recursive: true });
+  fs.writeFileSync(path.join(tool, 'qory-module.yaml'), 'name: tool\n');
+  assert.throws(() => moduleDirs(modules), {
+    message: 'Rename one of the two modules named tool.\n' +
+      'They are modules/factory/technologies/tool and modules/tool.',
+  });
 });
 
 // markedSkill writes skills/<skill>/workflow-checks.cjs under folder, whose code at the top

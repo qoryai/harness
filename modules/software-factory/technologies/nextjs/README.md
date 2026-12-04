@@ -9,7 +9,7 @@ and serve the app, and rules that mark which files are screens.
 
 Use it when your app uses Next.js. No stack has this module: list it under
 `harness.modules` in your `qory.yaml`, before `react` and `typescript`, as
-[Add a technology module](../../docs/extend.md#add-a-technology-module) shows.
+[Add a technology module](../../../../docs/extend.md#add-a-technology-module) shows.
 
 ## Parts
 
@@ -28,8 +28,8 @@ Use it when your app uses Next.js. No stack has this module: list it under
 reviewers. `nextjs-reviewer` starts when the change has a file in its paths, such as
 `app/` or `next.config.*`. `serve` starts the app at `http://localhost:3000`. Each command
 has a row for pnpm, npm and yarn, by the lockfile that your checkout tracks. For the
-screens, read
-[Mark the files that are screens](../../docs/extend.md#mark-the-files-that-are-screens).
+screens, read [Mark the files that are
+screens](../../../../docs/extend.md#mark-the-files-that-are-screens).
 For the files that the surface rules match and leave unknown, read
 [Next.js surface rules](docs/surface-rules.md).
 

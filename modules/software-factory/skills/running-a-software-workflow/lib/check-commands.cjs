@@ -20,6 +20,11 @@ const FILE = 'check-commands.json';
 // The file of the change commands of a module, in the form of
 // schemas/change-commands.schema.json, which lib/change-commands.cjs reads with moduleRows.
 const CHANGE_FILE = 'change-commands.json';
+// fileLabel returns the words of a finding for the file base of the module name, such as
+// "check-commands.json of the module vitest". The words name no path, so a person does not
+// look for the file in the checkout of the run; the name finds the module where its
+// repository keeps it and in the harness home, where qory composes it at modules/<name>/.
+const fileLabel = (name, base = FILE) => `${base} of the module ${name}`;
 const KEY = 'check_commands';
 // The kind of the rows that install what the checks need, and the setting of the run's
 // repository that counts in their place: a command, not a module name.
@@ -42,8 +47,7 @@ const COMMAND_COLUMNS = ['Kind', 'Command', 'Test files', 'Result file', 'Result
   'Source'];
 
 module.exports = (lib) => {
-  const { Missing, cut, globs, moduleFolders, parseJson, plainLine, readFile, schema,
-    short } = lib;
+  const { Missing, cut, globs, moduleFolders, plainLine, readFile, schema, short } = lib;
 
   const loaded = new Map();
   // rowSchema returns the schema of the file base, check-commands.json or
@@ -57,14 +61,14 @@ module.exports = (lib) => {
   const kinds = () => rowSchema().schema.items.properties.kind.enum
     .filter((kind) => kind !== INSTALL);
 
-  // fitted returns make(label), where label is the path of the file base of the module name,
-  // with name cut so that the first line of the text keeps at most LINE characters. A line
-  // that is longer for another reason keeps a name of 4 characters at least.
+  // fitted returns make(label), where label is the fileLabel of the file base of the module
+  // name, with name cut so that the first line of the text keeps at most LINE characters. A
+  // line that is longer for another reason keeps a name of 4 characters at least.
   function fitted(name, make, base = FILE) {
-    const label = (shown) => `modules/${shown}/${base}`;
-    const whole = make(label(name));
+    const whole = make(fileLabel(name, base));
     const over = [...whole.split('\n')[0]].length - LINE;
-    return over > 0 ? make(label(cut(name, Math.max(4, [...name].length - over)))) : whole;
+    return over > 0 ? make(fileLabel(cut(name, Math.max(4, [...name].length - over)), base))
+      : whole;
   }
 
   // moduleRows returns { name, rows } of each module with a file base, check-commands.json
@@ -75,7 +79,7 @@ module.exports = (lib) => {
     const found = [];
     for (const { name, folder } of moduleFolders(plugin)) {
       const file = path.join(folder, base);
-      const label = `modules/${name}/${base}`;
+      const label = fileLabel(name, base);
       const fail = (make, more) => new Missing(fitted(name, make, base), more);
       let stat;
       try {
@@ -91,7 +95,14 @@ module.exports = (lib) => {
         throw fail((shown) => `Cut ${shown} to at most ${MAX_BYTES / 1024} KB.`,
           [`It has ${stat.size} bytes.`]);
       }
-      const data = parseJson(readFile(file, label), label);
+      // A file that does not parse gets its fix with the label cut to fit, as above.
+      let data;
+      try {
+        data = JSON.parse(readFile(file, label));
+      } catch (error) {
+        if (error instanceof Missing) throw error;
+        throw fail((shown) => `Write ${shown} as valid JSON.`, [`${label} does not parse.`]);
+      }
       // Each finding of the schema has a first line, so each gets a cut that fits it, and a
       // finding with a cut name gets the whole path on its second line. byLabel keeps the
       // findings of each label, so that the schema checks data once per label.
@@ -374,7 +385,7 @@ module.exports = (lib) => {
   return {
     offeredCommands, lineText, moduleSource, checkoutFiles, sharedFile, placeholders, testsRule,
     testFiles, COMMAND_COLUMNS, PLACEHOLDER, moduleRows, applies, listed,
-    CHANGE_FILE, INSTALL, installSetting, installOf,
+    CHANGE_FILE, fileLabel, INSTALL, installSetting, installOf,
     // The kinds whose row may have Test files, and the kinds whose command may have a
     // placeholder, each in words with a verb, as kindWords returns them.
     testKinds: (verb) => kindWords([...BY_TESTS, ...MAY_TEST], verb),

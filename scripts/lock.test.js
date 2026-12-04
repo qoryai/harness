@@ -279,7 +279,7 @@ function call(deps, argv) {
   const pnpm = path.join(path.dirname(plugin), 'pnpm');
   const linked = fs.lstatSync(pnpm, { throwIfNoEntry: false });
   if (!deps.install && linked && linked.isSymbolicLink()) fs.unlinkSync(pnpm);
-  if (deps.install && !linked) fs.symlinkSync(path.join(MODULES, 'pnpm'), pnpm);
+  if (deps.install && !linked) fs.symlinkSync(composed.folderOf('pnpm'), pnpm);
   const more = Array.isArray(deps.install) ? deps.install : [];
   for (const [name, folder] of more) fs.symlinkSync(folder, path.join(path.dirname(plugin), name));
   let status;

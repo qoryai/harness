@@ -17,15 +17,23 @@ stacks/core/qory-stack.yaml       the core stack, and what an extending reposito
 stacks/software/qory-stack.yaml   the software stack, its workflows, what a checkout may add
 stacks/authoring/qory-stack.yaml  the authoring stack, which no run composes
 modules/<module>/                 a module, with a README.md that lists its parts
+modules/software-factory/technologies/<module>/
+                                  a technology module, one per tool of software work
 scripts/check.sh                  the checks of this repository
 docs/                             extend.md and this page
 ```
 
 The modules are `core`, `software-factory`, `browser-screens`, `harness-authoring`, and
 nine technology modules: `typescript`, `react`, `nextjs`, `pnpm`, `vitest`, `playwright`,
-`drizzle`, `postgresql` and `redis`. [Stacks and modules](../README.md#stacks-and-modules)
-links the `README.md` of each. `scripts/check.sh` runs the rules of this repository on the
-files of `modules/`, and runs each rule on a bad file to prove that the rule fails there.
+`drizzle`, `postgresql` and `redis`. A factory's tool modules sit below the factory, so the
+nine are in `modules/software-factory/technologies/`. `exports.modules` in `qory.yaml` lists
+each of them with its name and its folder, such as
+`{name: nextjs, path: software-factory/technologies/nextjs}`, so a project selects it by
+name: `module: nextjs`. In a run, the harness home has each module that it composes at
+`modules/<name>/`, wherever this repository keeps it.
+[Stacks and modules](../README.md#stacks-and-modules) links the `README.md` of each.
+`scripts/check.sh` runs the rules of this repository on the files of `modules/`, and runs
+each rule on a bad file to prove that the rule fails there.
 The index of rules at the top of the script states each rule and where its code is.
 
 ## The files of a module

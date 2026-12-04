@@ -458,7 +458,7 @@ function hasRoles(name) {
   const stack = fs.readFileSync(path.join(STACKS, name, 'qory-stack.yaml'), 'utf8');
   const modules = [...stack.matchAll(/^ {2}- name: ([a-z0-9-]+)$/gm)].map((match) => match[1]);
   return /^bind:/m.test(stack) || modules.some((module) => /^provides:/m.test(
-    fs.readFileSync(path.join(MODULES, module, 'qory-module.yaml'), 'utf8')));
+    fs.readFileSync(path.join(homes.folderOf(module), 'qory-module.yaml'), 'utf8')));
 }
 const stacksWithRoles = () => fs.readdirSync(STACKS, { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && hasRoles(entry.name)).map((entry) => entry.name);

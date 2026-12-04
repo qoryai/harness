@@ -46,7 +46,8 @@ const LINE = 100;
 const FIX = 'Run the verb in the checkout of the work';
 
 module.exports = (lib) => {
-  const { Missing, CHANGE_FILE, applies, cut, globs, moduleRows, plural, quote } = lib;
+  const { Missing, CHANGE_FILE, applies, cut, fileLabel, globs, moduleRows, plural,
+    quote } = lib;
   const { agentOf, homeOf } = require('./roles.cjs')(lib);
 
   // changeRows returns { name, rows } of each module with a change-commands.json.
@@ -135,7 +136,7 @@ module.exports = (lib) => {
   // reaches here, as the check of the arguments of the verb stops it first. A pattern that is
   // no regular expression is a fault of the module.
   function argumentProblem({ module, row }, args, values) {
-    const where = `The row is in modules/${module}/${CHANGE_FILE}.`;
+    const where = `The row is in ${fileLabel(module, CHANGE_FILE)}.`;
     if (!row.arguments) {
       return args.length ? `Give command ${row.name} no argument: its row takes none.\n${where}`
         : null;

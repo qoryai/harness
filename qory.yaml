@@ -2,7 +2,19 @@ apiVersion: qory.dev/v1alpha1
 qory: ">=0.13.0"
 exports:
   stacks: [core, software, authoring]
-  modules: [core, software-factory, browser-screens, harness-authoring, typescript, react,
-    nextjs, pnpm, vitest, playwright, drizzle, postgresql, redis]
+  modules:
+    - core
+    - software-factory
+    - browser-screens
+    - harness-authoring
+    - {name: typescript, path: software-factory/technologies/typescript}
+    - {name: react, path: software-factory/technologies/react}
+    - {name: nextjs, path: software-factory/technologies/nextjs}
+    - {name: pnpm, path: software-factory/technologies/pnpm}
+    - {name: vitest, path: software-factory/technologies/vitest}
+    - {name: playwright, path: software-factory/technologies/playwright}
+    - {name: drizzle, path: software-factory/technologies/drizzle}
+    - {name: postgresql, path: software-factory/technologies/postgresql}
+    - {name: redis, path: software-factory/technologies/redis}
 harness:
   extends: {path: ., stack: core}
