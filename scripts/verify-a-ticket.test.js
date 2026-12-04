@@ -1494,7 +1494,7 @@ test('the skill starts no reviewer and records no verdict: the review session ru
     'verification runs next.", such as "Wrote verification.json for 4e1c9b0a21ff: 3 met, 1 ' +
     'not met, 0 not verified. The review of the verification runs next."'));
   assert.doesNotMatch(oneLine(WORKFLOW), /qory writes the findings/);
-  // The limit of the verdict is in docs/modules.md: a skill that an agent loads has none.
+  // The limit of the verdict is in modules/core/hooks/tool-guard.cjs: a skill has none.
   assert.doesNotMatch(WORKFLOW, /shortcut:/);
   assert.doesNotMatch(read('skills', 'workflow-review-changes', 'SKILL.md'), /shortcut:/);
   assert.doesNotMatch(WORKFLOW, /changes-requested --points/);
@@ -1634,9 +1634,6 @@ test('the skill pushes the verification in every round, with no compare', () => 
     '`running-a-workflow`: run no `compare` for it, and push also a draft that equals the ' +
     'newest version.'));
   assert.ok(!WORKFLOW.includes('versions.cjs compare verification'));
-  assert.ok(oneLine(fs.readFileSync(path.join(__dirname, '../docs/modules.md'), 'utf8'))
-    .includes('The one exception is the `verification` of `verify-a-ticket`, which the ' +
-      'session pushes in every round with no `compare`'));
 });
 
 test('no agent of a session with no review session reads qory.review_session', () => {

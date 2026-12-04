@@ -1084,7 +1084,7 @@ module.exports = (lib) => {
   // A `.git` that an agent of the session makes in a folder gives that folder another top
   // folder, and a run from there passes this test in the session; Verify's `lock --verify
   // --version <N>`, on a new working folder before any agent starts, finds the change
-  // (docs/modules.md, `checks.cjs lock`).
+  // (verbs/lock.cjs of running-a-workflow, `lock --verify`).
   // The variables GIT_* of env, which move the repository, are left out of the call, and git
   // reads no global or system config, as in lib/git.cjs, and runs with LC_ALL=C, so that its
   // lines are in English in any locale. verb is `lock`, `lock --verify`, `step end` or `run

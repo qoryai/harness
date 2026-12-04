@@ -5388,7 +5388,7 @@ test('build-plan, verification, walkthrough: a check names the lock before the v
       `Run \`qory artifact pull acceptance-lock --version 1\`, then check again.\n` +
       `Then push ${what} again: ${why}`);
     // A push store has the newest lock only, so the rule cannot compare the answer with lock
-    // 1: the push fails closed, as the docs say, and the target is version 1.
+    // 1: the push fails closed, as lib/build.cjs states, and the target is version 1.
     exactly(push(make(), type, file), `Ask a member to write the change in a request for ` +
       `changes.\nThen push ${what} again: ${why}`);
     // With the lock pulled, the question rule passes and the target is version 2.
@@ -6206,8 +6206,8 @@ test('process.yaml describes Build and its approval as approved', () => {
       'member reviews each draft there and merges it. The stage ends when the destination has ' +
       'the change for each repository.',
   ]);
-  // The README, the docs and the CHANGELOG say the same of Build's approval.
-  for (const file of ['README.md', 'docs/modules.md', 'CHANGELOG.md']) {
+  // The maintainers' doc of the process and the CHANGELOG say the same of Build's approval.
+  for (const file of ['modules/software-factory/docs/process.md', 'CHANGELOG.md']) {
     const text = fs.readFileSync(path.join(__dirname, '..', file), 'utf8').replace(/\s+/g, ' ');
     assert.ok(text.includes(`records the stage's approval ${approval}`), file);
   }

@@ -239,16 +239,16 @@ The kinds:
 - `a look-only change`: a change to how the product looks and nothing else.
 
 A look-only change changes only colour, typography, spacing, borders, corner radius and
-shadows, wherever they are written. They count in CSS files, CSS variables, SCSS
-variables, design-token files and CSS-in-JS. In Tailwind, a class swap counts when both
-classes set only one of those properties, such as `text-blue-600` to `text-blue-700`.
-Layout never counts: `display`, `position`, `grid`, `flex`, width and height. A change to
-a font file or to `@font-face` does not count. A text value in a code file is only the
-text: the code around it, and any value that code reads, such as a key, an id or a format,
-stay the same.
-A text value counts only where the code shows it: JSX text, a `title`, `alt`, `placeholder`
-or `label` attribute, a label-like prop, the message of a print, log or error call, or the
+shadows, wherever they are written. They count in CSS files, CSS variables, SCSS variables,
+design-token files and CSS-in-JS. In Tailwind, a class swap counts when both classes set
+only one of those properties, such as `text-blue-600` to `text-blue-700`. Layout never
+counts: `display`, `position`, `grid`, `flex`, width and height. A change to a font file or
+to `@font-face` does not count. A text value in a code file is only the text: the code
+around it, and any value that code reads, such as a key, an id or a format, stay the same. A
+text value counts only where the code shows it: JSX text, a `title`, `alt`, `placeholder` or
+`label` attribute, a label-like prop, the message of a print, log or error call, or the
 default text of a translation call. A label kept in a constant or an object does not count.
+A message that code compares or parses, such as one a `catch` checks, does not count.
 
 The sensitive areas:
 

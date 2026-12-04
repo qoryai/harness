@@ -4,12 +4,12 @@
 
 # The end check: Codex runs this hook when the session tries to end. Exit status 2 with
 # text on stderr keeps the session going, and Codex passes the text to the model. A hook
-# in $CODEX_HOME runs only when its hash is trusted. qory at 0e02282 writes no
-# trusted_hash into config.toml (internal/render/codex/codex.go) and starts Codex as
-# `env CODEX_HOME=<home> codex`, without --dangerously-bypass-hook-trust
-# (contracts/harness/v1/README.md, the table of launches), so Codex does not run this hook
-# in a run. That flag would also run hooks that the agent writes. This file sets no
-# hooks.state.
+# in $CODEX_HOME runs only when its hash is trusted. qory at b49421da writes a trusted_hash
+# for each command hook into config.toml in a run without a wall
+# (internal/render/codex/hooktrust.go), and binds the hooks in /etc/codex/hooks.json in a
+# walled run, where Codex runs them with no hash (docs/harness.md, "Hooks on Codex"). qory
+# starts Codex without --dangerously-bypass-hook-trust, which would also run hooks that
+# the agent writes. This file sets no hooks.state.
 [[hooks.Stop]]
 [[hooks.Stop.hooks]]
 type = "command"

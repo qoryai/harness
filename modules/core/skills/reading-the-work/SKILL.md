@@ -128,7 +128,8 @@ Read the round comments before the output comments, as `replying-to-comments` li
   run is in the first round while no question of the newest questions has an `answer` or a
   `history` entry. When the run gives you the id of its stage, a run is instead in the first
   round while `index.json` in the artifact folder has no `questions` version with that
-  `stage_id` that a person wrote: a version whose `writer.kind` is not `run`.
+  `stage_id` that a person wrote: a version whose `writer.kind` is not `run`. Without the
+  id, an answer in an earlier stage would put every run of this stage in a later round.
 - In the first round, ask every question that the work needs, so that members answer them
   all at once. Ask none that it does not need.
 - In a later round, a new question that follows from an answer, because the answer raises
@@ -139,6 +140,7 @@ Read the round comments before the output comments, as `replying-to-comments` li
   A point that the rule lets the run decide becomes a decided question. A point that the
   rule says to ask becomes an open question with no `follows` and no option marked
   `recommended: true`, because a run that can recommend an option decides the point.
+- Never withdraw an open question only to ask it again as a new question.
 - An answer settles what it states: never ask it again, and build on it, unless what you
   read contradicts it. An answer that states limits and gives the choice back, such as "Keep
   the current PostgreSQL. What do you recommend for the report tables?", settles only those
