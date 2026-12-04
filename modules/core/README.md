@@ -4,13 +4,9 @@ The `core` module has the rules that every agent follows for the texts that a pe
 reads: plain words, a question only where a person must decide, replies to review
 comments, and a review of each text before you see it. Its hooks check those texts before
 a session ends. In a run, they block tool calls that break a rule of the run, such as a
-write to a report file of the checks.
-
-## When to use it
-
-Every stack of this harness has this module, so you get it when you extend one. The
-`authoring` stack takes only the skill `simple-communication` of this module. To extend a
-stack, read [Extend the core stack](../../docs/extend.md).
+write to a report file of the checks. Every stack of this harness has this module, and the
+`authoring` stack takes only its skill `simple-communication`. To extend a stack, read
+[Extend the core stack](../../docs/extend.md).
 
 ## Parts
 
@@ -27,8 +23,7 @@ stack, read [Extend the core stack](../../docs/extend.md).
 | [`run-artifacts`][] | skill | What a run is; how an agent reads and pushes files. |
 | [`running-a-workflow`][] | skill | The main session of a workflow; the checks script. |
 | [`visuals`][] | skill | Diagrams and wireframes that Qory Apiary shows. |
-| [`questions-writer`][] | agent | Writes the questions of a run. |
-| [`questions-reviewer`][] | agent | Reviews the questions before the run pushes them. |
+| [`questions-writer`][], [`questions-reviewer`][] | agent | Write and check questions. |
 | [`reply-writer`][] | agent | Writes the replies to open review comments. |
 | [End check][hooks] | hooks | Checks the texts of a run before a session ends. |
 | [Tool guard][hooks] | hooks | Claude Code, Codex: blocks writes to protected files. |
@@ -55,9 +50,7 @@ stack, read [Extend the core stack](../../docs/extend.md).
 [settings]: settings/
 [`push-check.cjs`]: scripts/push-check.cjs
 
-## Notes for maintainers
-
-These files explain why the parts work as they do. Agents do not load them.
+## Notes for maintainers, which agents do not load
 
 | File | What it explains |
 |---|---|
