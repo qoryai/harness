@@ -12,3 +12,4 @@ paths: ["**/*.spec.ts", "**/e2e/**", "**/playwright.config.*"]
   `playwright.config.*`.
 - Write no fixed wait, such as `page.waitForTimeout(2000)`. Wait for a state with an
   assertion, such as `await expect(locator).toBeVisible()`.
+- The checks count a skipped test as red: write no `test.skip` or `test.fixme`.

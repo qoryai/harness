@@ -65,8 +65,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   for the set-up and the session, for pnpm 10 and 11. `drizzle` ships the change command
   `generate`, which runs `drizzle-kit generate` and may write only `drizzle/**`. The notes
   `pnpm-packages` and `drizzle-migrations` tell the developer and the debugger to run them
-  with `checks.cjs command`. See "Technology modules" in
-  `docs/modules.md` and "Add a technology module" in `docs/extend.md`.
+  with `checks.cjs command`. See the `README.md` of each module and "Add a technology
+  module" in `docs/extend.md`.
 - `scripts/check.sh` checks each `check-commands.json` of a module against its schema, and
   runs `scripts/technology-modules.test.js`.
 - The workflow `review-verification` of `software-factory`, the review session of Verify.
@@ -154,8 +154,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   directly in every session. Other tools run as before. When two modules offer one name,
   such as a generic add and the add of the module of a repository,
   `harness.extensions.software-factory.change_commands.<name>` in `qory.yaml` picks the
-  module whose row runs; without a pick, the verb stops. See "Change commands" in
-  `docs/modules.md`.
+  module whose row runs; without a pick, the verb stops. See "Commands and surfaces of a
+  module" in `docs/modules.md`.
 - With `checks.cjs built --inputs <inputs>`, a verb of `running-a-software-workflow`, the
   review session of Build checks whether the last session of `implement-changes` in the run
   built nothing. `built` reads the rows of `.reports/build-ledger.json` whose `run` is this
@@ -300,8 +300,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `surface-rules.json` of a module can list under `screens` the surfaces that are screens,
   the parts of the product that people see, such as `browser-screens`. A surface is a
   screen when the file of any module lists it. A tool or a framework then fits by this data,
-  with no change to the code of the harness. See "Surface rules" in `docs/modules.md` and
-  "Mark the files that are screens" in `docs/extend.md`.
+  with no change to the code of the harness. See "Commands and surfaces of a module" in
+  `docs/modules.md` and "Mark the files that are screens" in `docs/extend.md`.
 - `checks.cjs screens` lists the screen files of a change, or of a draft build plan, that
   the build plan does not cover, each as `needs a demo criterion for a screen change:
   <path>`. In the draft, each screen file needs a live `Demo:` criterion. For a step,
@@ -312,7 +312,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   reads the build plan the run started with, as `scope` does. A path that no rule matches
   never counts as a screen file: one line "Check the review for screen changes: ..." counts
   such paths and, beside paths that a rule matches, lists at most 20 of them. See "The
-  check runners" in `docs/modules.md`.
+  verb screens" in `modules/software-factory/docs/check-runners.md`.
 - The acceptance review reports a screen change with no demo as `blocking`. The session of
   `review-changes` runs `checks.cjs screens --inputs <inputs> --files <paths>`, which the tool
   guard lets a review session run, and passes each line "needs a demo criterion for a screen
@@ -330,7 +330,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `Blocked: needs a demo criterion for a screen change: <path>`, which `checks.cjs report`
   accepts: only a member adds the criterion or decides that the change to the screen is
   undone. In a later round, the reviewer repeats such a finding while `screens` prints its
-  line. See "Small workflows" in `docs/modules.md`.
+  line. See the skill `checking-acceptance`.
 - The questions check reads the question about a screen change that no demo criterion
   covers. It has 2 options: `Add AC-N: "Demo: <what the demo shows>"` with the text of the
   new criterion and the steps of its demo in `proposal`, two parts with a blank line between
@@ -352,8 +352,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `feedback amended` fails a draft whose first new criterion has another id. The triager
   writes no point that adds a scenario: the criteria version with the new `Demo:` criterion
   adds a ripple point to the group of `demo-scenarios`, and `scenario-writer` writes the
-  scenario from the criterion. No step reads the demo steps of the `proposal`. See "Small
-  workflows" in `docs/modules.md`.
+  scenario from the criterion. No step reads the demo steps of the `proposal`. See the
+  skills `sorting-feedback` and `workflow-triage-review`.
 - `plan-the-build` runs `checks.cjs screens --inputs <input file> --plan` at its step 5,
   when `check build-plan` passes and before the plan review. A screen file in the Files of
   the draft with no live `Demo:` criterion ends the run with the question about a screen
@@ -367,8 +367,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   after a change to the build plan in `implement-changes`, else "Build changed <paths>",
   and the option `Undo the screen change` explains "Build undoes the change to <paths> in
   its next round, and adds no demo." When an open question already has that option, the
-  point goes on it, and the run writes no new question. See "Small workflows" in
-  `docs/modules.md`.
+  point goes on it, and the run writes no new question. See "A screen change with no
+  demo" in the skill `running-a-software-workflow`.
 - `implement-changes` checks the paths that each attempt of a step changed with
   `checks.cjs screens <id> --files`, which reads the Files by which `scope <id>` judges the
   step. A screen file below a Files cell that ends in `/`, of the step's deliverable or, for
@@ -689,7 +689,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `harness.extensions.software-factory.check_commands` in `qory.yaml`, such as
   `{targeted: vitest}`; without it, the run of `plan-the-build` stops with that fix. The
   rows come from the modules of the harness home that the checks run from, and none from
-  `QORY_HARNESS_HOME`. See "Default check commands" in `docs/modules.md`.
+  `QORY_HARNESS_HOME`. See `verbs/commands.cjs` of `running-a-software-workflow`.
 - A repository can use the `targeted` commands of two modules or more, one per test tool. A
   `targeted` row of `check-commands.json` has `tests`, the globs of the test files that its
   command runs, and its command may have `{path}` or `{folder}` where the paths of the
@@ -1928,7 +1928,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   other line and the shell form `apply_patch <<'EOF'` are denied. The guard runs only on
   Claude Code and Codex: on Cursor, Copilot CLI and Gemini CLI the rule on the report path
   does not run.
-- The shell of a reviewer session allows only the options that `docs/modules.md` lists for
+- The shell of a reviewer session allows only the options that `tool-guard.cjs` lists for
   each command. The guard denies any other word that starts with `-`, also after `--`, in a
   cluster and as the value of an option, and a `diff` operand that is `/`, a path under
   `/dev`, `/proc` or `/sys` (in any case, also through a link), or a file that is neither a
@@ -1940,9 +1940,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the `=`. `git` is allowed only when the working folder or a folder above it has a `.git`
   folder or file; otherwise the fixed text of the deny does not contain `git`. A deny of a
   shell command has the fix on the first line and `Refused: <word>` on the second.
-- `docs/modules.md` lists the limits of the guard in a reviewer session: programs that the
-  git configuration of the reviewed folder starts, an unreadable `inputs.json` (the guard
-  then treats the session as an ordinary session), the `Skill` tool, the MCP tool names
+- `modules/software-factory/docs/tool-guard.md` lists the limits of the guard in a reviewer
+  session: programs that the git configuration of the reviewed folder starts, an
+  unreadable `inputs.json` (the guard then treats the session as an ordinary session), the
+  `Skill` tool, the MCP tool names
   (from the source of Codex rust-v0.169.0, not run against it), hook trust, and commands
   that run for a long time, and commands that read a named pipe, which waits for a writer.
 - Each line that `checks.cjs`, `findings open`, `fixes.cjs` and the skill registry print
@@ -2226,9 +2227,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `software-factory`, and none for an entry that does not exist, in the settings of
   `software-factory` and in the settings composed for the `software` stack on `claude`; a
   skill `workflow-<name>` for each workflow of a stack; and a `workflow-*` skill
-  that orchestrates. `docs/modules.md` lists the rules. The script also checks that the
-  `authoring` stack composes with `--runtime claude` and `--runtime codex`, and that the
-  `core` and `software` stacks do not list its entries.
+  that orchestrates. A comment in the script states each rule. The script also checks
+  that the `authoring` stack composes with `--runtime claude` and `--runtime codex`, and
+  that the `core` and `software` stacks do not list its entries.
 - `workflow-explore-a-ticket` runs `qory run verdict passed` as its last step, after the
   last push, with questions open or not, and a run that stops earlier runs no `passed`
   verdict.
@@ -2297,7 +2298,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `test-features`, which "Changed" replaces with `demo-scenarios`, `index.json` and
   `notes.json`.
 - `scripts/check.sh` checks the testdata of the `software-factory` module with the push
-  form of `checks.cjs`, as rule 9 in `docs/modules.md` lists. Before, no script read the
+  form of `checks.cjs`, as rule 9 in the script states. Before, no script read the
   testdata, so a format change could leave it behind unnoticed.
   `modules/software-factory/testdata/index.json` lists the proposal versions 1 and 2,
   which the review comments are on.
@@ -2405,6 +2406,23 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `README.md` is one short page: what the harness gives you, how to use it, and a table of
+  the stacks and modules. Each module has a `README.md` that says what it contains, and
+  notes for its maintainers under `docs/` of the module. `docs/modules.md` is a short guide
+  to how a module is laid out. `scripts/check.sh` starts with an index of its rules, which
+  names the code of each rule and the comment that states it.
+- An agent that reads the questions of its stage learns why the id of the stage counts:
+  without it, an answer in an earlier stage would put each run of this stage in a later
+  round (`reading-the-work`).
+- An agent never withdraws an open question only to ask it again as a new question
+  (`reading-the-work`).
+- An agent counts a decided question as not open, so the work item does not wait for its
+  answer (`writing-questions`).
+- The writer of a proposal does not count a message that code compares or parses, such as
+  one that a `catch` checks, as a text change of the fast track (`writing-proposals`).
+- An agent writes no `test.skip` or `test.fixme` in a Playwright test, because the checks
+  count a skipped test as red (`playwright-tests`).
+
 - `implement-changes` changes the build plan when a step needs it. Before, a writer's line
   `Blocked: needs a change to the build plan: <the change>` ended the session with a
   question to a member. Now the session runs `step begin plan implement-changes`, starts
@@ -2504,7 +2522,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   verbs pull what they read. The push check of `demo-script` still reads the newest version
   when its store lacks the approved one. When no version is accepted yet, `film todo`
   prints "End the run, and film nothing: ...", and `capture-demos` films nothing and ends
-  passed, as with nothing to film. See "Small workflows" in `docs/modules.md`.
+  passed, as with nothing to film. See the skill `workflow-capture-demos`.
 - `demo write` records in a demo script, as the optional `source.sha256`, the SHA-256 of the
   scenarios file that it read. The push check of `demo-script` passes a script whose
   `source.sha256` is the `sha256` that `index.json` lists for the approved version of the
@@ -2512,7 +2530,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   check compares no title, Evidence line or step, and does not see whether the scenario
   exists or is removed, because its store has only the files of the newest version. A script
   with no hash, or with another hash, is compared with the newest version as before. See
-  "Small workflows" in `docs/modules.md`.
+  `modules/software-factory/docs/artifact-checks.md`.
 - A setup fault in `capture-demos` returns the work item to Build with the points to fix.
   Verify's entry `capture-demos` in the `process.yaml` of `software-factory` has the
   return key `{stage: st_6ns22c4pav, limit: 2}`, the key of `review-verification`, and the
@@ -2550,7 +2568,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   a new reader in that table, a change to the harness; a module adds none.
 - `checks.cjs panel` reads `roles.json`, and `checks.cjs notes` reads `roles.json` and
   `role-notes.json`, of the harness home that `checks.cjs` finds from the path that started
-  it, as "The harness home of the checks" in `docs/modules.md` describes, and none from
+  it, as `lib/plugin.cjs` of `running-a-workflow` describes, and none from
   `QORY_HARNESS_HOME`. Before, a call that set the variable could choose the role notes of
   an agent or the members of a panel; a session can still choose them through a skill link
   of the checkout, as the entry of surface rules lists. With no home, `panel` stops with
@@ -3205,10 +3223,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   does not except, on two patterns of different tiers that match a common name, on a name
   listed under two tiers, and on a name that a row of its tier also excepts.
   `writing-agents` and `harness-reviewer` follow the same rule.
-- `docs/modules.md`, `README.md` and `scripts/check.sh` state what qory at `0e02282`,
-  Forager at `123b34ab` and apiary-core at `962c97fa` do, in place of text about work that
-  is not built. In a test, a read run on Claude Code 2.1.323 cannot open the `references/`
-  files of `simple-communication`.
+- The notes for maintainers under `modules/*/docs/`, the `README.md` of
+  `simple-communication` and `scripts/check.sh` state what qory at `0e02282` does, in place
+  of text about work that is not built. In a test, a read run on Claude Code 2.1.323
+  cannot open the `references/` files of `simple-communication`.
 - Each finding of a reviewer has a `Point:` line: one sentence that a member reads when the
   run ends with the finding left, by the sentence rules of `simple-communication` and in the
   form of the text of a point. The session copies that line, unchanged, as the text of the
@@ -3269,9 +3287,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Shape in `modules/software-factory/process.yaml` runs `shape-a-ticket` on the machine
   type `browser` (`machine: browser`), in place of `image: browser`. The process keeps
-  `machine: default`, the instance's default type. `docs/modules.md` documents `machine:`,
-  the default type for a key the instance does not have, and what Qory Apiary updates and
-  lists when an instance admin changes a key. The `no browser` text of
+  `machine: default`, the instance's default type.
+  `modules/software-factory/docs/process.md` documents `machine:` and the default type for
+  a key the instance does not have. The `no browser` text of
   `workflow-make-mockups` is about the image of the stage's machine type, in place of the
   Browser image box.
 
@@ -3331,7 +3349,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   follow the newer comment by `at` when an output comment conflicts with it. When they
   cannot tell which one applies, they add one question and reply `asked` to both comments.
   `reading-the-work`, `replying-to-comments`, `reply-writer`, `planning-shape`,
-  `checking-shape` and `docs/modules.md` describe both forms.
+  and `checking-shape` describe both forms.
 
 - The 450 words of a proposal leave out the first line of each item under `## Sources`
   and the line "No public page and no file.", so a long list of sources no longer pushes a
@@ -3343,7 +3361,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the section is only the line "No public page and no file.". A paragraph between the items
   no longer escapes the 450-word limit.
 - A proposal states the outcome and the decisions that a person approves, in short plain
-  points. `proposal-writer`, `writing-proposals` and `docs/modules.md` state that each
+  points. `proposal-writer` and `writing-proposals` state that each
   screen state, each field and each edge case belongs in the spec of the Shape stage, and
   `proposal-reviewer` and `checking-proposals` flag such detail as a finding marked
   `writer`, `no direction` and `no break`. An edge case or a field that the ticket or an
@@ -3690,7 +3708,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   and the line "The build stopped at the step fix:f1, which did not finish.", with the id of
   the step, after the line of the planned changes that are not built, when both apply. When
   the step is that of a planned change, the session ends with the line of the planned
-  changes only. See "Small workflows" in `docs/modules.md`.
+  changes only. See "The ledger check" in the skill `workflow-review-changes`.
 - `film` and `film pages` stop on a demo script that types a secret of the run before they
   look for ffmpeg or a browser, so the key stops on every machine. Before, a machine with
   no ffmpeg stopped on the missing ffmpeg first.
@@ -4018,7 +4036,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   and [`codex-rs/core/src/hook_runtime.rs:239-247`](https://github.com/openai/codex/blob/d32063f96c2dff1dc96af839b3952abb6acfeda4/codex-rs/core/src/hook_runtime.rs#L239-L247),
   all at tag `rust-v0.169.0`, commit `d32063f96c2d`). Claude Code before 2.1.295 runs the call
   too (the entry about `onFailure: "block"` in this file), as do Cursor and Copilot CLI
-  (`docs/modules.md`, in the paragraph about the 10-second hook timeout). The Codex hook
+  (`modules/core/docs/reports-guard.md`, "Globs: the cost of fs.globSync"). The Codex hook
   timeout is 120 s in `modules/core/settings/codex/config.toml`. By extrapolation, the old
   expression for the patch header passes 120 s at about 500,000 characters of spaces, the one
   for `2>&1` at about 475,000, and the one for `.reports/` at about

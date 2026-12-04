@@ -83,9 +83,10 @@ If your repository [binds a role](modules.md#agents) to an agent of your module 
 `bind`, or your module [fills a role](modules.md#agents) with such an agent through
 `provides`, add `Agent(harness:<name>)` to `permissions.allow` in
 `settings/claude/settings.json` of that module, with the agent's name for `<name>`. A
-workflow starts the agent of a role on Claude Code under `dontAsk`. In a test on Claude
-Code 2.1.332 with a scripted API, an agent with no allow rule started there too, and an
-agent with a deny rule was denied. The allow rule keeps the list of agents complete.
+workflow starts the agent of a role on Claude Code under `dontAsk`.
+In a test on Claude Code 2.1.332 with a scripted API, an agent with no allow rule started
+there too, and an agent with a deny rule was denied. The allow rule keeps the list of
+agents complete.
 
 A module of your repository cannot ship files under `files/`, hooks or MCP servers. If
 a module ships another kind of entry, or a settings fragment sets another key, the
@@ -117,24 +118,32 @@ harness:
 
 Use the same `<commit>` in each line. List the most specific module first, such as `nextjs`
 before `react` and `typescript`: an agent gets at most 3 role notes at a start, in the
-order of the modules in `qory.yaml`. A module adds role notes that the agents get for the
-files of their work. `nextjs` adds the reviewer `nextjs-reviewer`, and surface rules that
-mark its pages as screens, as "Mark the files that are screens" describes. `typescript`,
-`nextjs`, `vitest` and `playwright` offer check commands for a checkout that tracks
+order of the modules in `qory.yaml`. qory orders the notes in `role-notes.json` of the
+harness home: the modules of your repository before those of the base stack, then in the
+order that your `qory.yaml` lists them, then by the name of the note. For example, with
+`nextjs`, `react`, `typescript` and `vitest` in that order, a developer start for
+`app/orders/page.test.tsx` gets `nextjs-code`, `react-components` and `typescript-code`,
+and lists `vitest-tests` as left out. The role `reviewers` is a group, so its notes reach
+each reviewer that a change starts.
+
+A module adds role notes that the agents get for the files of their work. `nextjs` adds
+the reviewer `nextjs-reviewer`, and surface rules that mark its pages as screens, as "Mark
+the files that are screens" describes. `typescript`, `nextjs`, `vitest` and `playwright`
+offer check commands for a checkout that tracks
 `pnpm-lock.yaml`, `package-lock.json` or `yarn.lock`. A command of your repository wins
-over a module's command for its kind. "Technology modules" in [modules.md](modules.md)
-lists what each module ships.
+over a module's command for its kind. The `README.md` of each module, linked from
+[Stacks and modules](../README.md#stacks-and-modules), lists what the module ships.
 
 ## Add a test tool
 
-A module offers the commands of a test tool in `check-commands.json`, as "Default check
-commands" in [modules.md](modules.md) describes. A test tool is one `targeted` row of data:
-its command, the globs of its test files in `tests`, and its Result file. A repository may
-use the rows of two modules or more, while no tracked file matches the `tests` of two. The
-checks read the Result file of a `targeted` command by its `format`, and they read one
-format: `junit`, for JUnit XML. A tool that writes another format needs a reader in
-`lib/result-readers.cjs` of `running-a-software-workflow`, which is a change to the harness:
-a module adds no reader.
+A module offers the commands of a test tool in `check-commands.json`, as [Commands and
+surfaces of a module](modules.md#commands-and-surfaces-of-a-module) describes. A test tool
+is one `targeted` row of data: its command, the globs of its test files in `tests`, and its
+Result file. A repository may use the rows of two modules or more, while no tracked file
+matches the `tests` of two. The checks read the Result file of a `targeted` command by its
+`format`, and they read one format: `junit`, for JUnit XML. A tool that writes another
+format needs a reader in `lib/result-readers.cjs` of `running-a-software-workflow`, which
+is a change to the harness: a module adds no reader.
 
 ## Mark the files that are screens
 
@@ -178,7 +187,9 @@ A changed file that the rules map to a screen counts at four places:
 
 At the first two places, a screen file with no demo ends the run with a question to a
 member: add a `Demo:` criterion and its demo scenario, or undo the change to the screen.
-"Surface rules" and the verb `screens` in [modules.md](modules.md) give the details.
+[Commands and surfaces of a module](modules.md#commands-and-surfaces-of-a-module) and
+[The verb screens](../modules/software-factory/docs/check-runners.md#the-verb-screens) give
+the details.
 
 The rules find screens of any kind. To record the demo of a screen, the stack also needs a
 module that writes demo scripts for that kind of screen, such as `browser-screens` for
@@ -207,12 +218,10 @@ every key of `software-factory` and its shape:
   (U+202A to U+202E, U+2066 to U+2069, U+200E, U+200F, U+061C).
 - `check_commands`: for a kind of check that two technology modules offer commands for,
   the module whose command counts, with the optional keys `targeted`, `lint`, `types`,
-  `build`, `full` and `serve`, each the name of a module, and no other key. See "Default
-  check commands" in `docs/modules.md`.
+  `build`, `full` and `serve`, each the name of a module, and no other key.
 - `install_command`: the command that installs what the checks need in the run's
   repository, such as `npm ci`, one line of 1 to 1000 characters. It counts in place of the
-  install row of a module, and the acceptance lock writes it into the step manifest. See
-  "Default check commands" in `docs/modules.md`.
+  install row of a module, and the acceptance lock writes it into the step manifest.
 - `command_limits_minutes`: time limits for the checks' commands, in whole minutes, with
   the optional keys `full_suite`, `fast_checks` and `targeted_checks`, each a whole number
   from 1 to 60, and no other key.

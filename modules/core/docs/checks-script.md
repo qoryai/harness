@@ -1,0 +1,95 @@
+# The checks script and versions.cjs
+
+This file explains choices in the skill folder `skills/running-a-workflow/` that its code
+comments do not explain. Paths are relative to `modules/core/skills/running-a-workflow/`,
+unless they start with `modules/core/`.
+
+## Folders of the checks script
+
+`checks.cjs` has the verbs of every kind of work. Each verb is a file under `verbs/`, the
+shared code is under `lib/`, and the types `questions`, `review-comments` and `points` are
+under `types/`.
+
+## The settings that allow the scripts
+
+The Claude Code settings of `core` allow each script with one rule
+(`modules/core/settings/claude/settings.json:56-57`):
+
+- `Bash($QORY_HARNESS_HOME/claude/plugin/skills/running-a-workflow/versions.cjs *)`
+- `Bash($QORY_HARNESS_HOME/claude/plugin/skills/running-a-workflow/checks.cjs *)`
+
+A session under `dontAsk` is denied each command that no rule allows. No run is known to
+have matched either rule. When `versions.cjs compare` fails, the session pushes, and when
+`versions.cjs copy` fails, the writer copies the files, so a failure of the rule costs
+tokens, not a result. The Explore session finds the folder of `versions.cjs` from the
+folder of its workflow skill, with `running-a-workflow` in place of the last name.
+
+## Role notes
+
+`notes` writes the text of the role notes of an agent's start to `.notes/<agent>-<k>.md` of
+the artifact folder (`verbs/notes.cjs:236-240`). The file is outside `.reports`, because
+the guard of `.reports` denies a shell command that reads a file there on some runtimes.
+
+The record `.reports/note-starts.json` keeps the SHA-256 of each notes file
+(`verbs/notes.cjs:239-243`). The guard of `.reports` keeps agents from writing the record,
+but `.notes/` has no guard, so the SHA-256 shows when an agent changed a notes file.
+
+## Versions of an artifact
+
+`versions.cjs` works only in `/tmp/qory-artifacts`, the artifact folder of a read run
+(`preparation.TempStore` in qory).
+
+When `versions.cjs copy` fails, the writer copies the files with Read and Write
+(`modules/core/skills/reading-the-work/SKILL.md:82-84`). Such a copy can differ from the
+version in a byte, such as a line end, so the run may then push a version with no change
+that a member sees.
+
+A run cannot remove a whole artifact. The run API of Qory Apiary has calls that read and
+push artifacts, and no call that removes one.
+
+## Why trusted-checks.json marks the modules of the stack
+
+The registry loads `workflow-checks.cjs` only from a skill folder whose hash is in
+`trusted-checks.json` (`lib/registry.cjs:111-117`). That list, and no file that qory
+writes, decides which modules belong to the stack. These facts, read from qory at
+`0e02282`, are the reasons:
+
+- The report `<home>-report.json` marks the modules of the base stack with `base`, but it
+  lies beside the harness home, where no check can rely on reading it.
+  - A push check's container gets only the home, the working folder, the pushed files and a
+    copy of the run's `inputs.json` when one exists. Each is mounted read-only, with
+    `--network none` and `--cap-drop ALL` (`run` and `bindMount` in
+    `internal/pushcheck/pushcheck.go`).
+  - A walled run from a run code stops when a mount that the run adds is the report or
+    contains it (`reportExposed` in `cmd/rundocs.go`).
+  - A read-only run also stops when the folder that it reads, or its working folder, is the
+    report or contains it (`readExposed` in the same file). A write run works in a copy and
+    mounts neither.
+  - `cmd/run.go` calls both checks, so the agent's container has no report.
+- A module that a stack appends may ship files outside its entries and may declare
+  `push_checks`. So neither a place in the home nor `push-checks.json` marks a module of the
+  stack.
+- The modules that a stack appends cannot replace the module `core`: the compose stops with
+  "List module core with its name and exclude only." and the reason that `core` belongs to
+  the base stack.
+
+## A copy of core with a qory-harness-home file
+
+In a copy of a module, a file `qory-harness-home` at the top of its folder stops the checks
+that start there, unless the file contains the path of the home (`lib/plugin.cjs:49-54`).
+In a copy of `core`, the tool guard then finds no home and reads the lock as outside a run
+(`modules/core/hooks/tool-guard.cjs:745-746`): from the working folder, which the session
+can change, in place of the run's lock.
+
+## What no check covers
+
+- No check compares the names under `screens` of the surface rules with the surfaces that
+  the rows set (`schemas/surface-rules.schema.json`). A name that no row sets matches no
+  file, and `surfaces` prints the same lines with or without `screens`.
+- No skill of the harness has a step that runs `checks.cjs surfaces`.
+- The `Start:` and `Wait:` lines of `panel` keep the whole name of the member
+  (`verbs/panel.cjs:257, 268`). With a module prefix such as `harness:`, such a line can be
+  longer than the limit of 100 characters for the first line of a finding.
+- Known limit: no check compares the `--reviewers` list of `findings round` with the group
+  `reviewers` (`verbs/findings.cjs:5-7`). Replace it with a check of the list against the
+  group in `findings round`.
