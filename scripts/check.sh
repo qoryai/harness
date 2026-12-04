@@ -1240,10 +1240,13 @@ $reason sets \"type\": \"module\"."
 
 # Reads front matter, and prints the key of each value that strict YAML reads as syntax: a
 # plain value, of a key or a list item, with ": ", ":<tab>" or " #" in it, a ":" at its end,
-# or a first character that starts other YAML; text after the closing quote of a quoted
-# value, also one that spans lines; and a block scalar header with more than its indicators.
-# An anchor or a tag before the value is read first. The lines of a block scalar, which are
-# indented more than its key or its bare "- ", are skipped.
+# or a first character that starts other YAML: ], ",", }, *, %, @ or a backtick, or -, ? or :
+# before a space, a tab or the end; text after the closing quote of a quoted value, also one
+# that spans lines, where \ escapes the next character in double quotes and '' is a quote in
+# single quotes; and a block scalar header with more than | or >, a digit 1 to 9 and - or +,
+# and a comment. An anchor or a tag before the value is read first. A blank line, a comment
+# line, a value that starts with # and the lines of a block scalar, which are indented more
+# than its key or its bare "- ", are skipped.
 # shortcut: a flow value, such as [a] b or {a: 1}, a continuation line of a plain value and a
 # key with a ":" inside it pass unread; replace the rule with a YAML parser when one of them
 # appears in front matter.
