@@ -2416,6 +2416,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `modules/vitest/check-commands.json`. The rules of `scripts/check.sh` read every module,
   also one inside another, by `scripts/module-dirs.cjs`. A deeper folder with a
   `qory-module.yaml` is a module, and two modules with one name stop the checks.
+- `.github/workflows/check.yml` builds qory, and reads its contracts, at `72753df8`, in
+  place of `b49421da`. It reads an export of `qory.yaml` with a name and a path, and leaves
+  a module inside another out of the copy of the module above it.
 - `README.md` is one short page: what the harness gives you, how to use it, and a table of
   the stacks and modules. Each module has a `README.md` that says what it contains, and
   notes for its maintainers under `docs/` of the module. `docs/modules.md` is a short guide

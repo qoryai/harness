@@ -6486,6 +6486,8 @@ test('commands: each first line that names a module file keeps at most 100 chara
   fs.mkdirSync(path.join(path.dirname(folder), name, 'check-commands.json'));
   assert.match(firstLine(folder),
     /^Fix check-commands\.json of the module m+\.\.\.: make it a regular file\.$/);
+  assert.match(firstLine(commandModules({ [name]: '[' })),
+    /^Write check-commands\.json of the module m+\.\.\. as valid JSON\.$/);
   assert.match(firstLine(commandModules({ [name]: `[${' '.repeat(256 * 1024)}]` })),
     /^Cut check-commands\.json of the module m+\.\.\. to at most 256 KB\.$/);
   // A folder of the module that cannot be read: its file cannot be read.

@@ -47,8 +47,7 @@ const COMMAND_COLUMNS = ['Kind', 'Command', 'Test files', 'Result file', 'Result
   'Source'];
 
 module.exports = (lib) => {
-  const { Missing, cut, globs, moduleFolders, parseJson, plainLine, readFile, schema,
-    short } = lib;
+  const { Missing, cut, globs, moduleFolders, plainLine, readFile, schema, short } = lib;
 
   const loaded = new Map();
   // rowSchema returns the schema of the file base, check-commands.json or
@@ -96,7 +95,14 @@ module.exports = (lib) => {
         throw fail((shown) => `Cut ${shown} to at most ${MAX_BYTES / 1024} KB.`,
           [`It has ${stat.size} bytes.`]);
       }
-      const data = parseJson(readFile(file, label), label);
+      // A file that does not parse gets its fix with the label cut to fit, as above.
+      let data;
+      try {
+        data = JSON.parse(readFile(file, label));
+      } catch (error) {
+        if (error instanceof Missing) throw error;
+        throw fail((shown) => `Write ${shown} as valid JSON.`, [`${label} does not parse.`]);
+      }
       // Each finding of the schema has a first line, so each gets a cut that fits it, and a
       // finding with a cut name gets the whole path on its second line. byLabel keeps the
       // findings of each label, so that the schema checks data once per label.
