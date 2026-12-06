@@ -3660,12 +3660,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `harness:questions-writer` or `<workflow>-1-harness:questions-reviewer`, and use the name
   without the prefix, as `notes` and `panel` do. The skills `running-a-workflow` and
   `make-a-small-change` now state that `<agent>` in a report file is the name without that
-  prefix. Before, a
-  session that passed the name it starts on Claude Code got exit status 2, and the run
-  ended.
+  prefix. Before, a session that passed the name it starts on Claude Code got exit status 2,
+  and the run ended.
 - `checks.cjs starts` counts a name of up to 128 lower-case letters, digits, hyphens and
   underscores, so that the name `triage-review-<n>-<reviewer>-<decision>` of Triage review
-  keeps the id of its source, such as `rc_8k2m4n6p8q0r2s4t`, and each decision keeps its own
+  keeps the id of its source, such as `rc_8k2m4n6p8q0r2s4t`, and each decision has a separate
   count. Before, `starts` refused the underscore and a name over 64 characters with exit
   status 2, and the run ended.
 - `check proposal` refuses a reason of the fast track, the text after "Reason: " under
