@@ -94,7 +94,8 @@
 // each draft at the top of the folder as check does, except a copy that has the same files and
 // bytes as the newest version of its type, and that the newest report `<agent>-<n>.md` of each
 // agent passed report, as that agent, with the text it has now, and that each agent that
-// starts.json counts has a report. It counts its failed checks in `.reports/end.json`, and an
+// starts.json counts has a report, except in a review session, when the file of --inputs has
+// qory.review_session. It counts its failed checks in `.reports/end.json`, and an
 // end.json that cannot be read, or whose count is not a whole number of 0 or more, counts as
 // the last check. At the third, it writes `points.json` with
 // one point run_again for each kind of problem that it found, after each point of a

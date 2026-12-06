@@ -3645,6 +3645,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   writes only when the input file has `destinations`. Before, a run with no destinations
   named a file that did not exist, so `check proposal` exited with 3 and the run ended with
   no proposal.
+- In a review session, when the file of `--inputs` has `qory.review_session`, `end` asks
+  for no report under `.reports/` for each agent that `starts.json` counts: each reviewer
+  writes its report to `qory.review_session.reports`, and `findings round` counts a missing
+  one as a blocking finding. Before, every session of `review-changes`,
+  `review-a-small-change` and `review-verification` failed the end check three times and
+  ended with the verdict escalate.
 - The verbs of `running-a-software-workflow` that read the run's `inputs.json` in the
   harness home find that home from the plugin folder that `checks.cjs` starts from: the
   first folder at or above it, up to six folders up, that holds `modules` with

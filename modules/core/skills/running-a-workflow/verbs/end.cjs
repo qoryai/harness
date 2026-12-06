@@ -15,7 +15,7 @@ const {
   REPORT_NONE, REPORT_UNCHECKED, endDrafts, endList, leftLine, verdictDrafts,
 } = require('../lib/end.cjs');
 const { offline, offlineArgs } = require('../lib/offline.cjs');
-const { outboxDrafts } = require('../lib/outbox.cjs');
+const { outboxDrafts, readInputs } = require('../lib/outbox.cjs');
 const { agentNames } = require('../lib/plugin.cjs');
 const { results } = require('../lib/reports.cjs');
 const { runId } = require('../lib/run-id.cjs');
@@ -38,9 +38,10 @@ function agentOf(name, agents) {
 }
 
 // endReports checks that the newest report of each agent under root/.reports passed report,
-// as that agent, with its text as it is now, and that each agent that starts.json counts has
-// one. Each result is { line, point, item }, as endList reads it, with the agent as item.
-function endReports(root, plugin) {
+// as that agent, with its text as it is now, and, unless review is set, that each agent that
+// starts.json counts has one. Each result is { line, point, item }, as endList reads it, with
+// the agent as item.
+function endReports(root, plugin, review) {
   const dir = path.join(root, '.reports');
   const newest = new Map();
   for (const name of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
@@ -79,6 +80,9 @@ function endReports(root, plugin) {
       });
     }
   }
+  // A review session starts only reviewers, and each writes its report to
+  // qory.review_session.reports, never here. findings round counts a missing one.
+  if (review) return found;
   const file = path.join(dir, 'starts.json');
   const data = fs.existsSync(file) ? parseJson(readFile(file, file), file, null) : null;
   const agents = agentNames(plugin);
@@ -101,6 +105,14 @@ function endReports(root, plugin) {
     }
   }
   return found;
+}
+
+// reviewSession reports whether the inputs.json at inputs, the file of --inputs, has
+// qory.review_session as an object: the mark of a review session. A missing or broken file,
+// and no inputs, mark none.
+function reviewSession(inputs) {
+  const { data } = inputs ? readInputs(inputs) : {};
+  return isObject(data) && isObject(data.qory) && isObject(data.qory.review_session);
 }
 
 // failures reads how many checks of end failed so far, from .reports/end.json. A file that
@@ -329,7 +341,7 @@ function end(io, folder) {
     }
     let reportResults;
     try {
-      reportResults = endReports(root, io.plugin);
+      reportResults = endReports(root, io.plugin, reviewSession(io.inputs));
     } catch (error) {
       if (!(error instanceof Missing)) throw error;
       // The lines of more are the cause of the message, on the lines after it.
