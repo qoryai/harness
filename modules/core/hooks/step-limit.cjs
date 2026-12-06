@@ -13,8 +13,10 @@
 // apply_patch writes in every role.
 //
 // The count of an agent is in <root>/.qory/build/steps/<session_id>--<agent_id>.json, where
-// root is the working folder of the run. The guard denies an agent's write to .qory/build/,
-// so only this file's code changes the count. A count file that exists but cannot be read,
+// root is the working folder of the run. When root cannot be written, as in a run that only
+// reads it, the count is in the folder of spareOf, outside root. The guard denies an agent's
+// write to .qory/build/ and to that folder, so only this file's code changes the count. A
+// count file that exists but cannot be read,
 // or that writable reports cannot be written, counts as LIMIT, and so does a missing count
 // file of an agent with the marker file <session_id>--<agent_id>.seen, which save writes
 // beside the count. A new agent, with
@@ -38,7 +40,9 @@
 // end-gate-claude.cjs and end-gate-codex.cjs remove the files of the session when it ends.
 'use strict';
 
+const crypto = require('node:crypto');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
 // The steps in a row that write nothing, after which the guard denies all but a write.
@@ -62,8 +66,33 @@ const STEPS = path.join('.qory', 'build', 'steps');
 // safe returns text as a part of a file name.
 const safe = (text) => String(text).replace(/[^A-Za-z0-9_.-]/g, '_');
 
-// folderOf returns the folder of the counts of a session in the working folder root.
-const folderOf = (root) => path.join(root, STEPS);
+// spareOf returns the folder of the counts for the working folder root when root cannot be
+// written: qory-steps-<the first 16 characters of the SHA-256 of root>, right under the real
+// temporary folder of os.tmpdir(), so that an agent has no folder of its own above it to
+// remove. In a run that only reads root, qory mounts root read-only and keeps the run's
+// other folders under /tmp, which the user of the run can write.
+function spareOf(root) {
+  const hash = crypto.createHash('sha256').update(String(root)).digest('hex').slice(0, 16);
+  let tmp = os.tmpdir();
+  try {
+    tmp = fs.realpathSync.native(tmp);
+  } catch {
+    // A temporary folder that does not exist: writable then reports that it cannot be written.
+  }
+  return path.join(tmp, `qory-steps-${hash}`);
+}
+
+// folderOf returns the folder of the counts of a session in the working folder root:
+// <root>/.qory/build/steps, or spareOf(root) when root cannot be written. Each hook decides
+// the same way, and an agent cannot change the mode of root, which the guard denies.
+function folderOf(root) {
+  try {
+    fs.accessSync(root, fs.constants.W_OK);
+    return path.join(root, STEPS);
+  } catch {
+    return spareOf(root);
+  }
+}
 
 // filesOf returns { count, calls }, the files of the agent of input below root, or null for
 // the main session.
@@ -390,5 +419,5 @@ function clear(root, session) {
 }
 
 module.exports = { LIMIT, REASON, UNWRITABLE, STEP_REVIEWERS, readOnly, writesOf, limited, endStep,
-  stepWithoutCalls, appendCall, takeCalls, appendDenied, takeDenied, clear, folderOf, rootOf,
-  homeBelow };
+  stepWithoutCalls, appendCall, takeCalls, appendDenied, takeDenied, clear, folderOf, spareOf,
+  rootOf, homeBelow };

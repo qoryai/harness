@@ -3651,6 +3651,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   one as a blocking finding. Before, every session of `review-changes`,
   `review-a-small-change` and `review-verification` failed the end check three times and
   ended with the verdict escalate.
+- When the working folder cannot be written, as in a run that only reads it, the step limit
+  keeps the step counts in `qory-steps-<hash>` under the temporary folder, which the tool
+  guard keeps agents from writing and the end of the session cleans. Before, the counts
+  could not be written there, so the guard denied each call of a writing agent, such as the
+  proposal writer of Explore, from its first call.
 - The verbs of `running-a-software-workflow` that read the run's `inputs.json` in the
   harness home find that home from the plugin folder that `checks.cjs` starts from: the
   first folder at or above it, up to six folders up, that holds `modules` with

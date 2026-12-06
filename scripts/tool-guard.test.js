@@ -3002,6 +3002,63 @@ test('a count that the step limit cannot write, or a failed save, limits the age
   assert.equal(steps.limited(args, false).split('\n')[0], LIMITED);
 });
 
+test('in a working folder that cannot be written, the counts go to a folder outside it', () => {
+  // A run that only reads the working folder, which qory mounts read-only.
+  const { root, env, hook } = stepRun();
+  const temp = next('temp');
+  fs.mkdirSync(temp);
+  const before = process.env.TMPDIR;
+  process.env.TMPDIR = temp;
+  env.TMPDIR = temp;
+  const who = claudeAgent('implementer');
+  const pre = (call) => hook('claude', { ...who, hook_event_name: 'PreToolUse', ...call });
+  const shell = (command) => pre({ tool_name: 'Bash', tool_input: { command } });
+  fs.chmodSync(root, 0o555);
+  let spare = null;
+  try {
+    // The writer runs its calls, and the limit counts them in a folder outside root.
+    assert.equal(pre(READ), null);
+    assert.equal(claudeStep(hook, who, [READ]), null);
+    spare = steps.folderOf(root);
+    assert.equal(spare, steps.spareOf(root));
+    assert.equal(path.dirname(spare), fs.realpathSync(temp));
+    assert.ok(fs.existsSync(path.join(spare, 's-1--a380cc41002eba5f8.json')));
+    assert.equal(fs.existsSync(path.join(root, '.qory')), false);
+    // No agent writes there.
+    const kept = 'Leave the folder of the step counts as it is: the step limit keeps them ' +
+      'there.';
+    firstLine(pre({ tool_name: 'Write', tool_input: { file_path:
+      path.join(spare, 's-1--a380cc41002eba5f8.json'), content: '{"steps":0}' } }), kept);
+    firstLine(pre({ tool_name: 'Edit', tool_input: { file_path:
+      path.join(spare, 's-1--a380cc41002eba5f8.json'), old_string: '12', new_string: '0' } }),
+    kept);
+    for (const command of [`rm -rf ${spare}`, `mv ${spare} ${temp}/old`,
+      `rm ${path.dirname(spare)}/qory-steps-*/*`, `echo '{"steps":0}' > ${spare}/x.json`]) {
+      firstLine(shell(command), kept);
+    }
+    for (let step = 1; step < steps.LIMIT; step += 1) {
+      assert.equal(claudeStep(hook, who, [READ]), null);
+    }
+    firstLine(pre(READ), LIMITED);
+    // On Codex, the working folder is the folder of the hook, and the counts go to the same
+    // folder; the end of the session removes them.
+    const codex = { input: { ...codexAgent('implementer'), cwd: root }, env, runtime: 'codex',
+      root: steps.rootOf('codex', env, root) };
+    assert.equal(steps.stepWithoutCalls(codex), 0);
+    assert.ok(fs.readdirSync(spare).some((name) => name.startsWith('01a1df95-ebfe--')));
+    steps.clear(root, '01a1df95-ebfe');
+    assert.ok(!fs.readdirSync(spare).some((name) => name.startsWith('01a1df95-ebfe--')));
+    // With no folder that can be written, each call that writes nothing is still denied.
+    fs.chmodSync(spare, 0o555);
+    firstLine(pre(READ), 'Report to a member: the step limit cannot write the step count');
+  } finally {
+    if (spare && fs.existsSync(spare)) fs.chmodSync(spare, 0o755);
+    fs.chmodSync(root, 0o755);
+    if (before === undefined) delete process.env.TMPDIR;
+    else process.env.TMPDIR = before;
+  }
+});
+
 test('a copy into a folder above a locked file, find -delete and sed --in-place are denied',
   () => {
     const start = 'Leave the locked file as it is: acceptance-lock version 1 locks it.';
