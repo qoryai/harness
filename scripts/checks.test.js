@@ -4898,6 +4898,25 @@ test('starts and report take an agent with the prefix of the runtime, and keep t
     '`<agent>` is the name of the agent that you start, without the prefix of the runtime'));
 });
 
+test('starts: a name may end with the id of a source of feedback, as triage-review builds it', () => {
+  const skill = fs.readFileSync(path.join(MODULES,
+    'software-factory/skills/workflow-triage-review/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(skill.includes('with `triage-review-<n>-<reviewer>-<decision>` as `<name>`'));
+  const root = path.join(tmp, `starts-${++folders}`);
+  fs.mkdirSync(root);
+  const start = (name) => call({ cwd: tmp, artifacts: [root] }, ['starts', 'run-1', name, '3']);
+  // The longest id of a source, and a comment with no id; each decision has its own count.
+  const long = `triage-review-1-scenario-reviewer-rc_${'k'.repeat(32)}`;
+  const comment = 'triage-review-1-scenario-reviewer-cm_0123456789abcdef';
+  assert.equal(start(long).out, `${long}: start 1 of 3.\n`);
+  assert.equal(start(comment).out, `${comment}: start 1 of 3.\n`);
+  assert.equal(start('triage-review-1-harness:scenario-reviewer-cm_0123456789abcdef').out,
+    `${comment}: start 2 of 3.\n`);
+  const counts = JSON.parse(fs.readFileSync(path.join(root, '.reports', 'starts.json'), 'utf8'));
+  assert.deepEqual(counts.counts['run-1'], { [long]: 1, [comment]: 2 });
+  assert.equal(start(`triage-review-1-scenario-reviewer-rc_${'k'.repeat(100)}`).status, 2);
+});
+
 test('starts: a count that is not a whole number of 0 or more exits 3', () => {
   const root = path.join(tmp, `starts-${++folders}`);
   fs.mkdirSync(path.join(root, '.reports'), { recursive: true });
@@ -5081,7 +5100,7 @@ test('starts: --subject is no form of starts, and a wrong name or count exits 2'
   const start = (...argv) => call({ cwd: tmp, artifacts: [root] }, ['starts', 'r1', ...argv]);
   for (const [argv, why] of [
     [['code-reviewer', '--subject', 'change'], /^Give starts a run, a name and a limit of 1 to 99\.\n/],
-    [['Bad Name', '3'], /^Give a name of lower-case letters, digits and hyphens\.\n  The argument is Bad Name\.\n/],
+    [['Bad Name', '3'], /^Give a name of at most 128 lower-case letters, digits, hyphens and underscores\.\n  The argument is Bad Name\.\n/],
     [['code-reviewer'], /^Give starts a run, a name and a limit of 1 to 99\.\n/],
     [['code-reviewer', '0'], /^Give starts a run, a name and a limit of 1 to 99\.\n/],
   ]) {

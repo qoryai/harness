@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const {
-  LIMIT, LOCAL, Missing, NAME, RUN, artifactFolder, isObject, given, jsonKind, parseJson,
+  LIMIT, LOCAL, Missing, RUN, artifactFolder, isObject, given, jsonKind, parseJson,
   plural, quote, readFile, short, withLock,
 } = require('../lib/base.cjs');
 
@@ -14,7 +14,12 @@ const {
 // <prefix>:<agent>, or <workflow>-<n>-<prefix>:<agent>, such as harness:questions-writer.
 // starts counts it under the name without <prefix>:, the first group and the agent, so that
 // it counts with the same start without the prefix, and the end check finds the agent.
-const PREFIXED = /^([a-z0-9][a-z0-9-]*-[0-9]+-)?[A-Za-z0-9][A-Za-z0-9._-]*:([a-z0-9][a-z0-9-]*)$/;
+const PREFIXED = /^([a-z0-9][a-z0-9-]*-[0-9]+-)?[A-Za-z0-9][A-Za-z0-9._-]*:([a-z0-9][a-z0-9_-]*)$/;
+
+// The name that starts counts: lower-case letters, digits, hyphens and underscores, at most
+// 128 characters, so that it can end with the id of a source of feedback as it is, such as
+// triage-review-1-scenario-reviewer-rc_<32 characters>. Two ids give two names.
+const COUNTED = /^[a-z0-9][a-z0-9_-]{0,127}$/;
 
 // bare returns name without the prefix of the runtime, or name.
 function bare(name) {
@@ -124,9 +129,9 @@ module.exports = {
           return 'Give a run of at most 64 letters, digits, hyphens and underscores.\nThe ' +
             `argument is ${given(what)}.`;
         }
-        if (!NAME.test(bare(rest[0] || ''))) {
-          return 'Give a name of lower-case letters, digits and hyphens.\nThe argument is ' +
-            `${given(rest[0])}.`;
+        if (!COUNTED.test(bare(rest[0] || ''))) {
+          return 'Give a name of at most 128 lower-case letters, digits, hyphens and ' +
+            `underscores.\nThe argument is ${given(rest[0])}.`;
         }
         if (rest.length !== 2 || !LIMIT.test(rest[1])) {
           return 'Give starts a run, a name and a limit of 1 to 99.';
