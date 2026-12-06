@@ -27,7 +27,8 @@ artifact folder that the pull prints, and `<start>` is the folder in
 3600000 ms, and run no other command in the same call.
 
 The developer is ${qory:agents/developer}. In a report path, a `notes` call and `--attempt`,
-`<agent>` is the name of the agent that you start.
+`<agent>` is the name of the agent that you start, without the prefix of the runtime, such
+as `software-developer` for `harness:software-developer`.
 
 Give the line "Working folder: read" at each start of the developer, whatever its reason: the
 checkout is the target also of a run whose input file has no `target`.

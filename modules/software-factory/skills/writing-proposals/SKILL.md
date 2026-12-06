@@ -290,7 +290,7 @@ Write `## Track` in one of two forms:
   quotes, as the label "Go" in the example, also a look-only value, such as the colour
   "#2563eb" becomes "#1d4ed8" or the class "text-blue-600" becomes "text-blue-700". Then
   "Reason: " and why the change keeps what the product does, judged against each changed
-  file. For example:
+  file, in at most 300 characters after "Reason: ". For example:
 
   ```text
   Fast track: a text that the product shows. The label "Go" becomes "OK" in `i18n/en.json`.

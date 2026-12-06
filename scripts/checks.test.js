@@ -270,6 +270,29 @@ test('proposal: the fast track has ## Commands between ## Track and ## Sources',
   passes(push(fast(FAST_LINE, FAST_REASON), 'proposal'));
 });
 
+test('proposal: the reason of the fast track has at most 300 characters, as qory takes it', () => {
+  // qory run verdict counts the characters of --track-reason, not the bytes: "é" counts once.
+  const why = `${'café '.repeat(60).trim()}.`;
+  assert.equal([...why].length, 300);
+  passes(push(fast(FAST_LINE, `Reason: ${why}`), 'proposal'));
+  const longer = `${why.slice(0, -1)}s.`;
+  exactly(push(fast(FAST_LINE, `  Reason: ${longer}  `), 'proposal'),
+    'Shorten the reason under ## Track of proposal.md to at most 300 characters.\n' +
+    '  The run sends it as --track-reason, which qory run verdict takes with at most 300 ' +
+    'characters. The reason has 301.');
+  assert.ok(fs.readFileSync(path.join(MODULES, 'software-factory/skills/writing-proposals/' +
+    'SKILL.md'), 'utf8').includes('in at most 300 characters after "Reason: "'));
+});
+
+test('Explore states the limit of 300 characters for the reason of the standard track', () => {
+  // The session writes this reason only on the command line of qory run verdict, which no
+  // check reads first, so the text states the limit.
+  const text = fs.readFileSync(path.join(MODULES, 'software-factory/skills/' +
+    'workflow-explore-a-ticket/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(text.includes('On the standard track, it is one sentence of at most 300 ' +
+    'characters on why the change is not a small change'));
+});
+
 // withCommands returns a fast-track proposal fixture whose ## Commands has rows.
 const withCommands = (...rows) => fastSource(fixture(['proposal.md', '## Track\n\nStandard track.\n',
   `## Track\n\n${FAST_LINE}\n${FAST_REASON}\n\n## Commands\n\n` +
@@ -1401,6 +1424,24 @@ test('proposal: each part opens with its destination, and targets.json lists the
   fails(checkTargets(fixture(), inputs, FILES.proposal),
     /^Add targets\.json to the proposal: the run has destinations\. /);
   passes(checkTargets(fixture(), null, FILES.proposal));
+});
+
+test('Explore names targets.json in its commands only when the writer wrote it', () => {
+  const module = path.join(MODULES, 'software-factory');
+  const read = (file) => fs.readFileSync(path.join(module, file), 'utf8').replace(/\s+/g, ' ');
+  const workflow = read('skills/workflow-explore-a-ticket/SKILL.md');
+  // A run with no destinations has no targets.json, and a path that does not exist exits 3.
+  assert.equal(checkTargets(fixture(), null).status, 3);
+  const commands = workflow.split('<folder>/targets.json <folder>/<wireframe>').length - 1;
+  const leaveOut = workflow.split('Leave out `<folder>/targets.json` when the proposal ' +
+    "writer's newest report does not list it").length - 1;
+  assert.equal(commands, 2);
+  assert.equal(leaveOut, commands);
+  assert.ok(workflow.includes('any wireframe and, when the input file has `destinations`, ' +
+    '`targets.json`'));
+  assert.ok(read('agents/proposal-writer.md').includes('When the input file has ' +
+    '`destinations`, write `targets.json`'));
+  assert.ok(read('agents/proposal-reviewer.md').includes('`sources.json`, any `targets.json`'));
 });
 
 test('proposal: targets.json refuses an unlisted id, 21 targets, a repeat and a bad why', () => {
@@ -4853,6 +4894,56 @@ test('starts: a count never carries over to another run', () => {
   assert.deepEqual(counts, { counts: { run_9f4n2: { [name]: 1 }, 'local-20261107093000': { [name]: 1 } } });
 });
 
+test('starts and report take an agent with the prefix of the runtime, and keep the bare name', () => {
+  const root = path.join(tmp, `starts-${++folders}`);
+  fs.mkdirSync(root);
+  const start = (name) => call({ cwd: tmp, artifacts: [root] }, ['starts', 'run-1', name, '3']);
+  assert.equal(start('harness:software-developer').out, 'software-developer: start 1 of 3.\n');
+  assert.equal(start('write-specs-1-harness:spec-reviewer').out,
+    'write-specs-1-spec-reviewer: start 1 of 3.\n');
+  assert.equal(start('write-specs-1-spec-reviewer').out,
+    'write-specs-1-spec-reviewer: start 2 of 3.\n');
+  const counts = JSON.parse(fs.readFileSync(path.join(root, '.reports', 'starts.json'), 'utf8'));
+  assert.deepEqual(counts.counts['run-1'],
+    { 'software-developer': 1, 'write-specs-1-spec-reviewer': 2 });
+  // end asks for the report of the bare agent, and report records it under that name.
+  fails(end(root), /^Write the report of spec-reviewer, and run checks\.cjs report on it\. /);
+  passes(reportIn(root, 'harness:spec-reviewer', 'spec-reviewer-1.md', CLEAN));
+  assert.doesNotMatch(end(root).out, /spec-reviewer/);
+  // The skills name the agent without the prefix, in the file name of a report too.
+  const text = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
+  const workflow = text('core/skills/running-a-workflow/SKILL.md');
+  assert.ok(workflow.includes('where `<agent>` is the agent\'s name without the prefix of ' +
+    'the runtime, such as `questions-writer` for `harness:questions-writer`'));
+  assert.ok(workflow.includes('`<reviewer>` is the reviewer\'s name without the prefix of ' +
+    'the runtime'));
+  assert.ok(text('software-factory/skills/workflow-make-a-small-change/SKILL.md').includes(
+    '`<agent>` is the name of the agent that you start, without the prefix of the runtime'));
+});
+
+test('starts: a name may end with the id of a source of feedback, as triage-review builds it', () => {
+  const skill = fs.readFileSync(path.join(MODULES,
+    'software-factory/skills/workflow-triage-review/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(skill.includes('with `triage-review-<n>-<reviewer>-<decision>` as `<name>`'));
+  const root = path.join(tmp, `starts-${++folders}`);
+  fs.mkdirSync(root);
+  const start = (name) => call({ cwd: tmp, artifacts: [root] }, ['starts', 'run-1', name, '3']);
+  // The longest id of a source, and a comment with no id; each decision has its own count.
+  const long = `triage-review-1-scenario-reviewer-rc_${'k'.repeat(32)}`;
+  const comment = 'triage-review-1-scenario-reviewer-cm_0123456789abcdef';
+  assert.equal(start(long).out, `${long}: start 1 of 3.\n`);
+  assert.equal(start(comment).out, `${comment}: start 1 of 3.\n`);
+  assert.equal(start('triage-review-1-harness:scenario-reviewer-cm_0123456789abcdef').out,
+    `${comment}: start 2 of 3.\n`);
+  const counts = JSON.parse(fs.readFileSync(path.join(root, '.reports', 'starts.json'), 'utf8'));
+  assert.deepEqual(counts.counts['run-1'], { [long]: 1, [comment]: 2 });
+  assert.equal(start(`triage-review-1-scenario-reviewer-rc_${'k'.repeat(100)}`).status, 2);
+  // A long name that the prefix pattern could take apart in many ways is refused at once.
+  const began = Date.now();
+  assert.equal(start('a-1-'.repeat(50000)).status, 2);
+  assert.ok(Date.now() - began < 1000, `${Date.now() - began} ms`);
+});
+
 test('starts: a count that is not a whole number of 0 or more exits 3', () => {
   const root = path.join(tmp, `starts-${++folders}`);
   fs.mkdirSync(path.join(root, '.reports'), { recursive: true });
@@ -5036,7 +5127,7 @@ test('starts: --subject is no form of starts, and a wrong name or count exits 2'
   const start = (...argv) => call({ cwd: tmp, artifacts: [root] }, ['starts', 'r1', ...argv]);
   for (const [argv, why] of [
     [['code-reviewer', '--subject', 'change'], /^Give starts a run, a name and a limit of 1 to 99\.\n/],
-    [['Bad Name', '3'], /^Give a name of lower-case letters, digits and hyphens\.\n  The argument is Bad Name\.\n/],
+    [['Bad Name', '3'], /^Give a name of at most 128 lower-case letters, digits, hyphens and underscores\.\n  The argument is Bad Name\.\n/],
     [['code-reviewer'], /^Give starts a run, a name and a limit of 1 to 99\.\n/],
     [['code-reviewer', '0'], /^Give starts a run, a name and a limit of 1 to 99\.\n/],
   ]) {
@@ -10962,6 +11053,23 @@ function workflowInputs(workflow) {
   fs.writeFileSync(file, JSON.stringify({ qory: { workflow, harness_extensions: {} } }));
   return file;
 }
+
+test('end: a review session needs no report in .reports of the reviewers it starts', () => {
+  // The reviewers of a review session write to qory.review_session.reports, never to .reports.
+  const root = path.join(tmp, `review-${++folders}`);
+  started(root, { 'review-changes-1-code-reviewer': 1, 'review-changes-1-test-reviewer': 1 });
+  const review = path.join(tmp, `inputs-${++folders}.json`);
+  fs.writeFileSync(review, JSON.stringify({ qory: { run_id: 'run-1', harness_extensions: {},
+    review_session: { reports: path.join(tmp, 'review-reports') } } }));
+  const { args, env } = stub();
+  const run = (inputs) => call({ cwd: tmp, plugin: RUN_PLUGIN, env },
+    ['end', root, '--inputs', inputs]);
+  passes(run(review));
+  // Outside a review session, the same starts need their reports.
+  fails(run(workflowInputs({})),
+    /^Write the report of code-reviewer, and run checks\.cjs report on it\. /);
+  assert.deepEqual(verdicts(args), []);
+});
 
 // endThrice runs end on a folder whose spec draft breaks a rule, three times, with the
 // inputs.json at inputs (none when null), and returns the third result, the stub's calls of

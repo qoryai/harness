@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const {
-  MAX_BYTES, Missing, NAME, folderOf, given, inside, plural, readFile, sha256,
+  MAX_BYTES, Missing, STARTED, folderOf, given, inside, plural, readFile, sha256,
 } = require('../lib/base.cjs');
 const { markPassed, runKey, startNotes } = require('../lib/notes.cjs');
 const { agentNames } = require('../lib/plugin.cjs');
@@ -60,13 +60,14 @@ module.exports = {
     report: {
       usage: ['report <agent> <file>'],
       args(io, what, rest) {
-        if (!NAME.test(what || '')) {
-          return 'Give an agent name of lower-case letters, digits and hyphens.\nThe argument ' +
-            `is ${given(what)}.`;
+        if (!STARTED.test(what || '')) {
+          return 'Give an agent as <agent> or <prefix>:<agent>.\nThe argument is ' +
+            `${given(what)}.`;
         }
         return rest.length === 1 ? null : 'Give report one agent and one file.';
       },
-      run: (io, what, rest) => report(io, what, rest[0]),
+      // The check and its record use the agent without the prefix of the runtime.
+      run: (io, what, rest) => report(io, STARTED.exec(what)[1], rest[0]),
     },
   },
 };

@@ -107,10 +107,10 @@ Never decide on a failure or end the run while an agent runs.
    run's number, the code explorer's report, the module lines, any module points and, after
    the first `check proposal` of the run, its `Extensions:` line, as the section "Checks"
    lists. At its first start, before any `check proposal`, tell it that no check has run.
-   It drafts `proposal.md`, `sources.json`, `targets.json` and any wireframe in the
-   artifact folder. It decides each point that the rule "Decide or ask" allows. Its report
-   lists what only a person can settle, what it decided, and its decision on each open
-   review comment.
+   It drafts `proposal.md`, `sources.json`, any wireframe and, when the input file has
+   `destinations`, `targets.json` in the artifact folder. It decides each point that the
+   rule "Decide or ask" allows. Its report lists what only a person can settle, what it
+   decided, and its decision on each open review comment.
 4. Do this step after each start of the proposal writer, with its newest report. When its
    lists "What only a person can settle" and "Decided" differ from the lists that the
    questions writer last got, start ${qory:agents/questions-writer} with the input file's
@@ -138,7 +138,8 @@ Never decide on a failure or end the run while an agent runs.
      <folder>/targets.json <folder>/<wireframe>
    ```
 
-   In a run, the push prints the version it stored, such as
+   Leave out `<folder>/targets.json` when the proposal writer's newest report does not list
+   it under `Files:`. In a run, the push prints the version it stored, such as
    `Pushed proposal/main version 3.` Take the time, as the section "Times" lists. When the
    questions changed, start ${qory:agents/questions-writer} with the artifact folder, the
    time and the lists of its newest report, then push them:
@@ -168,12 +169,12 @@ Never decide on a failure or end the run while an agent runs.
 
    `<id>` is the track of `## Track` in `proposal.md`: `fast-track` for "Fast track: …", and
    `standard` for "Standard track.". On the fast track, `<reason>` is the text after
-   "Reason: " in `## Track`, unchanged. On the standard track, it is one sentence on why
-   the change is not a small change. Quote `<reason>` so that the shell passes it
-   unchanged: in double quotes, write a `\` before each of these characters in it: the
-   double quote, the dollar sign, the backtick and the backslash. `checks.cjs end` compares
-   the track of the verdict with `## Track`, and a difference is a finding of the proposal
-   draft.
+   "Reason: " in `## Track`, unchanged. On the standard track, it is one sentence of at most
+   300 characters on why the change is not a small change: `qory run verdict` refuses a
+   longer reason. Quote `<reason>` so that the shell passes it unchanged: in double quotes,
+   write a `\` before each of these characters in it: the double quote, the dollar sign, the
+   backtick and the backslash. `checks.cjs end` compares the track of the verdict with
+   `## Track`, and a difference is a finding of the proposal draft.
 
 ## Module commands
 
@@ -462,6 +463,9 @@ or a script that cannot run, the section "Failures" lists the end.
   <script folder>/checks.cjs check proposal --inputs <input file> \
     <folder>/proposal.md <folder>/sources.json <folder>/targets.json <folder>/<wireframe>
   ```
+
+  Leave out `<folder>/targets.json` when the proposal writer's newest report does not list
+  it under `Files:`.
 
   Give `--inputs` the input file's path from the prompt: `check` reads the extensions of
   the harness from that file. When the prompt gives no input file, leave out

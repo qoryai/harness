@@ -65,8 +65,11 @@
 // `<artifact folder>/.reports/starts.json`: <run> is the run id, and `local` when the session
 // has none, outside a run or in a run whose `qory work-item show` failed. begin makes a new
 // key for `local` and writes it to `<artifact folder>/.reports/local.json`; starts local
-// counts under that key. The form with --subject counts at most 3 starts of a reviewer on
-// one subject, such as change, under <subject>/<agent>: <reviewer> may have the prefix of
+// counts under that key. report and starts take <agent> with the prefix of the runtime, as
+// <prefix>:<agent>, and starts <workflow>-<n>-<prefix>:<agent> too, such as
+// harness:questions-writer; the record and the count leave the prefix out. The form with
+// --subject counts at most 3 starts of a reviewer on one subject, such as change, under
+// <subject>/<agent>: <reviewer> may have the prefix of
 // the runtime's path, such as harness:code-reviewer, and the count leaves it out. starts
 // reads and writes starts.json under the lock .reports/starts.json.lock, as findings does
 // with its lock, so that starts at once count each start once. begin and starts use the
@@ -94,7 +97,8 @@
 // each draft at the top of the folder as check does, except a copy that has the same files and
 // bytes as the newest version of its type, and that the newest report `<agent>-<n>.md` of each
 // agent passed report, as that agent, with the text it has now, and that each agent that
-// starts.json counts has a report. It counts its failed checks in `.reports/end.json`, and an
+// starts.json counts has a report, except in a review session, when the file of --inputs has
+// qory.review_session. It counts its failed checks in `.reports/end.json`, and an
 // end.json that cannot be read, or whose count is not a whole number of 0 or more, counts as
 // the last check. At the third, it writes `points.json` with
 // one point run_again for each kind of problem that it found, after each point of a

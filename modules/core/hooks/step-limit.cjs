@@ -13,8 +13,12 @@
 // apply_patch writes in every role.
 //
 // The count of an agent is in <root>/.qory/build/steps/<session_id>--<agent_id>.json, where
-// root is the working folder of the run. The guard denies an agent's write to .qory/build/,
-// so only this file's code changes the count. A count file that exists but cannot be read,
+// root is the working folder of the run. When root cannot be written at the first count of
+// the session, as in a run that only reads it, the counts of the session are in the folder of
+// spareOf, outside root, and stay there; see folderOf. The guard denies an agent's write to
+// .qory/build/ and, when it holds the counts, to that folder, so only this file's code
+// changes the count. A
+// count file that exists but cannot be read,
 // or that writable reports cannot be written, counts as LIMIT, and so does a missing count
 // file of an agent with the marker file <session_id>--<agent_id>.seen, which save writes
 // beside the count. A new agent, with
@@ -38,7 +42,9 @@
 // end-gate-claude.cjs and end-gate-codex.cjs remove the files of the session when it ends.
 'use strict';
 
+const crypto = require('node:crypto');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
 // The steps in a row that write nothing, after which the guard denies all but a write.
@@ -62,15 +68,57 @@ const STEPS = path.join('.qory', 'build', 'steps');
 // safe returns text as a part of a file name.
 const safe = (text) => String(text).replace(/[^A-Za-z0-9_.-]/g, '_');
 
-// folderOf returns the folder of the counts of a session in the working folder root.
-const folderOf = (root) => path.join(root, STEPS);
+// spareOf returns the folder of the counts for the working folder root when root cannot be
+// written: qory-steps-<the first 16 characters of the SHA-256 of root>, right under the real
+// temporary folder of os.tmpdir(), so that no folder above it belongs to an agent, which could
+// remove it. In a run that only reads root, qory mounts root read-only and keeps the run's
+// other folders under /tmp, which the user of the run can write.
+function spareOf(root) {
+  const hash = crypto.createHash('sha256').update(String(root)).digest('hex').slice(0, 16);
+  let tmp = os.tmpdir();
+  try {
+    tmp = fs.realpathSync.native(tmp);
+  } catch {
+    // A temporary folder that does not exist: writable then reports that it cannot be written.
+  }
+  return path.join(tmp, `qory-steps-${hash}`);
+}
+
+// folderOf returns the folder of the counts of session in the working folder root: the
+// folder that has a file of the session, <root>/.qory/build/steps first; else
+// <root>/.qory/build/steps when root can be written, or spareOf(root). So the counts of a
+// session stay in one folder: an agent that takes the write access to root away, or gives it
+// back, starts no count again. The folder below root comes first because no agent can write
+// it; an agent can write the folder outside while it holds no count of the session.
+function folderOf(root, session) {
+  const inside = path.join(root, STEPS);
+  const spare = spareOf(root);
+  const prefix = `${safe(session || 'session')}--`;
+  // A folder below root that exists but cannot be read, as after `chmod 000 "$PWD"`, may
+  // hold a count, so it stays the folder of the counts, which then cannot be written.
+  const holds = (dir, unread) => {
+    try {
+      return fs.readdirSync(dir).some((entry) => entry.startsWith(prefix));
+    } catch (error) {
+      return unread && !(error && error.code === 'ENOENT');
+    }
+  };
+  if (holds(inside, true)) return inside;
+  if (holds(spare, false)) return spare;
+  try {
+    fs.accessSync(root, fs.constants.W_OK);
+    return inside;
+  } catch {
+    return spare;
+  }
+}
 
 // filesOf returns { count, calls }, the files of the agent of input below root, or null for
 // the main session.
 function filesOf(root, input) {
   if (typeof input.agent_id !== 'string' || input.agent_id === '') return null;
-  const base = path.join(folderOf(root), `${safe(input.session_id || 'session')}--` +
-    `${safe(input.agent_id)}`);
+  const base = path.join(folderOf(root, input.session_id),
+    `${safe(input.session_id || 'session')}--${safe(input.agent_id)}`);
   return { count: `${base}.json`, calls: `${base}.calls`, denied: `${base}.denied`,
     seen: `${base}.seen` };
 }
@@ -376,7 +424,7 @@ function rootOf(runtime, env, start = process.cwd()) {
 
 // clear removes the counts of session_id in the working folder root.
 function clear(root, session) {
-  const dir = folderOf(root);
+  const dir = folderOf(root, session);
   const prefix = `${safe(session || 'session')}--`;
   let entries;
   try {
@@ -390,5 +438,5 @@ function clear(root, session) {
 }
 
 module.exports = { LIMIT, REASON, UNWRITABLE, STEP_REVIEWERS, readOnly, writesOf, limited, endStep,
-  stepWithoutCalls, appendCall, takeCalls, appendDenied, takeDenied, clear, folderOf, rootOf,
-  homeBelow };
+  stepWithoutCalls, appendCall, takeCalls, appendDenied, takeDenied, clear, folderOf, spareOf,
+  rootOf, homeBelow };

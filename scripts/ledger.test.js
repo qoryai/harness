@@ -471,6 +471,33 @@ test('ledger: step end adds the model of each start: agent file, settings.json, 
   assert.deepEqual(models(home.agents), ['unknown', 'unknown']);
 });
 
+test('ledger: --attempt takes an agent with the prefix of the runtime, and keeps the bare name', () => {
+  const w = work();
+  const call = resumed(w);
+  assert.equal(begin(call, w, 'deliverable:d-1').status, 0);
+  commit(w, 'd.txt', 'The change.\n');
+  // A wrong name after the prefix, and a second prefix, are refused as before.
+  for (const agent of ['harness:Software-developer', 'harness:harness:software-developer']) {
+    const wrong = call('step', 'end', 'deliverable:d-1', 'done', '--attempt',
+      `${agent},developer,thinking`);
+    assert.equal(wrong.status, 2, agent);
+    assert.match(wrong.err, /^Give --attempt as <agent>,<role>,<tier>/, agent);
+  }
+  const ended = call('step', 'end', 'deliverable:d-1', 'done',
+    '--attempt', 'harness:software-developer,developer,thinking',
+    '--attempt', 'software-debugger,debugger,balanced');
+  assert.equal(ended.status, 0, ended.out);
+  assert.deepEqual(stored(w).ledger.steps[0].attempts.map((one) => [one.agent, one.role]), [
+    ['software-developer', 'developer'], ['software-debugger', 'debugger']]);
+  // Each skill that defines <agent> of --attempt asks for the name without the prefix.
+  for (const skill of ['workflow-implement-changes', 'running-a-software-workflow',
+    'workflow-write-acceptance-checks', 'workflow-make-a-small-change']) {
+    const text = fs.readFileSync(path.join(MODULES, 'software-factory/skills', skill, 'SKILL.md'),
+      'utf8').replace(/\s+/g, ' ');
+    assert.match(text, /--attempt[^.]*without the prefix of the runtime/, skill);
+  }
+});
+
 // codexOnly returns the codex/ folder of a harness home composed for Codex and opencode, with
 // config.toml of the text config, an agents/<name>.toml of the text of each of agents, and
 // codex/skills, which links the skill of this repository. Its .agents is the .agents of a

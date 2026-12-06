@@ -235,7 +235,9 @@ with 2, 3 or 4 otherwise, end as "Failures" lists for the checks script.
      its writer and a new review, as your workflow lists for a finding marked `break`.
 4. After the step, run `checks.cjs step end <id> done`, or `failed` when the step failed.
    Add `--report <file>` with the agent's last report under `.reports`, one
-   `--attempt <agent>,<role>,<tier>` per agent start, one
+   `--attempt <agent>,<role>,<tier>` per agent start, where `<agent>` is the agent's name
+   without the prefix of the runtime, such as `software-developer` for
+   `harness:software-developer`, one
    `--pushed <type>/<name>/<version>` per version the step stored, and, for a step
    `script:`, `--script-sha256 <sha256>`. `step end` adds the model of each start: the
    `model:` of the agent file, else the `model` of the session's `settings.json`; on Codex,

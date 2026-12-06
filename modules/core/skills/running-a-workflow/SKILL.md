@@ -388,8 +388,10 @@ finding names as missing. Then run `check` again, and push only when it exits wi
 ## Check each report
 
 After each agent returns, write its report, unchanged, to
-`<folder>/.reports/<agent>-<n>.md`, where `<agent>` is the agent's name and `<n>` counts
-that agent's reports in this run from 1. Then run `checks.cjs report <agent> <that file>`.
+`<folder>/.reports/<agent>-<n>.md`, where `<agent>` is the agent's name without the prefix
+of the runtime, such as `questions-writer` for `harness:questions-writer`, and `<n>`
+counts that agent's reports in this run from 1. Then run
+`checks.cjs report <agent> <that file>`.
 It checks the size, the last word, each list that the agent's "Expected output" requires,
 that a "Blocked:" line that starts with `needs` is one that "Failures" or another skill of
 your workflow lists, and each finding's `Point:` line of a reviewer. The size is at most
@@ -477,7 +479,8 @@ Before each start of a reviewer, except a start that fixes only its report, run
   runs `begin` again, so its counts start from 0 again.
 - `<name>` is `<workflow>-<n>-<reviewer>`, such as `<workflow>-1-questions-reviewer` for
   the questions reviewer in the first follow.
-  `<reviewer>` is the reviewer's name, and `<n>` is the number of this follow of
+  `<reviewer>` is the reviewer's name without the prefix of the runtime, and `<n>` is the
+  number of this follow of
   `<workflow>`: 1 when the run is alone, and under a higher workflow the number that its
   `starts` printed for this follow. So no two reviewers, follows or small workflows share
   a limit.

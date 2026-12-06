@@ -3640,6 +3640,52 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The Explore session names `<folder>/targets.json` in `check proposal` and in the push of
+  the proposal only when the proposal writer's report lists that file, which the writer
+  writes only when the input file has `destinations`. Before, a run with no destinations
+  named a file that did not exist, so `check proposal` exited with 3 and the run ended with
+  no proposal.
+- In a review session, when the file of `--inputs` has `qory.review_session`, `end` asks
+  for no report under `.reports/` for each agent that `starts.json` counts: each reviewer
+  writes its report to `qory.review_session.reports`, and `findings round` counts a missing
+  one as a blocking finding. Before, every session of `review-changes`,
+  `review-a-small-change` and `review-verification` failed the end check three times and
+  ended with the verdict escalate.
+- When the working folder cannot be written, as in a run that only reads it, the step limit
+  keeps the step counts in `qory-steps-<hash>` under the temporary folder, which the tool
+  guard keeps agents from writing and the end of the session cleans. The counts of a session
+  stay in the folder where they began, so a change of the mode of the working folder during
+  the session starts no count again. Before, the counts could not be written in the working
+  folder, so the guard denied each call of a writing agent, such as the proposal writer of
+  Explore, from its first call.
+- `checks.cjs report` and `starts` take an agent with the prefix of the runtime, such as
+  `harness:questions-writer` or `<workflow>-1-harness:questions-reviewer`, and use the name
+  without the prefix, as `notes` and `panel` do. The skills `running-a-workflow` and
+  `make-a-small-change` now state that `<agent>` in a report file is the name without that
+  prefix. Before, a session that passed the name it starts on Claude Code got exit status 2,
+  and the run ended.
+- `checks.cjs starts` counts a name of up to 128 lower-case letters, digits, hyphens and
+  underscores, so that the name `triage-review-<n>-<reviewer>-<decision>` of Triage review
+  keeps the id of its source, such as `rc_8k2m4n6p8q0r2s4t`, and each decision has a separate
+  count. Before, `starts` refused the underscore and a name over 64 characters with exit
+  status 2, and the run ended.
+- `check proposal` refuses a reason of the fast track, the text after "Reason: " under
+  `## Track`, of more than 300 characters, which `qory run verdict --track-reason` refuses,
+  and `writing-proposals` states the limit. Before, the run pushed the proposal, and then
+  the verdict failed with exit status 2.
+- `checks.cjs step end --attempt` takes an agent with the prefix of the runtime, such as
+  `harness:software-developer`, and records the name without the prefix. The skills
+  `implement-changes`, `write-acceptance-checks` and `running-a-software-workflow` now
+  state that `<agent>` of `--attempt` is the name without the prefix. Before, a session
+  that passed the name it started got exit status 2 at the end of a step, and the run ended.
+- `checks.cjs findings round --reviewers` takes the names as the `Start:` lines of `panel`
+  show them, with the prefix of the runtime, such as `harness:code-reviewer`, and reads the
+  report of the name without the prefix. Before, a review session that copied the names of
+  the `Start:` lines, as `review-changes` asks, got exit status 2, and the run ended.
+- The Explore session writes the reason of the standard track, which it sends as
+  `--track-reason`, in at most 300 characters, the limit of `qory run verdict`. Before, the
+  skill set no limit, and a longer reason made the verdict fail with exit status 2, so the
+  run ended with no verdict.
 - The verbs of `running-a-software-workflow` that read the run's `inputs.json` in the
   harness home find that home from the plugin folder that `checks.cjs` starts from: the
   first folder at or above it, up to six folders up, that holds `modules` with

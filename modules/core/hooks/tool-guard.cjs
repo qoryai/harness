@@ -4,7 +4,8 @@
 // - an agent started in the background, on Claude Code: an Agent or Task call with
 //   run_in_background true. Codex starts every agent with spawn_agent, which returns at
 //   once and has no such key, so decide lets spawn_agent run;
-// - a write to a path under .qory/build/, where step-limit.cjs keeps the step counts, and a
+// - a write to a path under .qory/build/, where step-limit.cjs keeps the step counts, or,
+//   when the session keeps them there, under the folder of spareOf of step-limit.cjs, and a
 //   chmod, chown, chgrp or chflags of .qory/ or a folder above it;
 // - a write to a path that the lock lists, as checks.cjs lock --verify reads the lock;
 // - a write below $QORY_HARNESS_HOME when it lies below the working folder, where the step
@@ -149,6 +150,8 @@ const BACKGROUND = 'Start the agent with run_in_background false, or leave the k
   'denies it.';
 const BUILT = 'Leave .qory/build/ as it is: the step limit keeps the step count of each ' +
   'agent there.\n';
+const SPARED = 'Leave the folder of the step counts as it is: the step limit keeps them ' +
+  'there.\n';
 const MAIN = 'Start an agent to change this file: the main session of a run changes no ' +
   'file here.\nThe main session writes only in the artifact folder, ';
 // unread returns the deny of a write when the lock of type cannot be read, for problem: fix
@@ -2528,6 +2531,7 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   const cwd = real(typeof input.cwd === 'string' && input.cwd ? input.cwd : process.cwd());
   const root = real(start);
   const build = path.join(root, BUILD);
+  const spare = spareFolder(root, input.session_id);
   const nocase = caseless(root);
   const fold = (full) => (nocase ? foldCase(full) : full);
   const inside = (full, dir) => under(fold(full), fold(dir));
@@ -2616,7 +2620,7 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
     }
   }
   if (call.kind === 'shell') {
-    const reason = readShell(call.command, { cwd, root, lockOf, nocase, home, spend, kept,
+    const reason = readShell(call.command, { cwd, root, lockOf, nocase, home, spend, kept, spare,
       exempt: sessionExempt(call.command, env, script),
       alone: reportsGuard.runsChecks(call.command, env, script),
       checks: reviewChecks(call.command, env, script),
@@ -2637,6 +2641,8 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   const built = paths.find((full) => inside(full, build) ||
     fold(full).includes(fold(`${path.sep}${BUILD}${path.sep}`)));
   if (built) return `${BUILT}The call writes ${built}.`;
+  const spared = spare && paths.find((full) => inside(full, spare));
+  if (spared) return `${SPARED}The call writes ${spared}.`;
   // The lock check reads each path inside the root, and each path outside it that is a file with
   // more than one link, which can be a hard link to a locked file, as sameFile finds it.
   if (paths.some((full) => inside(full, root) || linkedFile(full))) {
@@ -2779,13 +2785,21 @@ function readsOnly(name, words) {
 // it, a wildcard that can match it, or the name of a file of files, as in 'a.ts' for
 // checks/a.ts. root itself and the folders above it are no folder that reaches: a command
 // with no path runs over all of root already. folder, a folder, is reached by a word in it or
-// above it below root, but not by its name. It returns { word, file }, or null. A word of a
-// command whose folder is lost, after eval, source, . or a cd to a vague folder, is read from
-// cwd, the working folder of the call, as well as by its name, and an absolute word from
-// any folder. The folder of a cd, which walk follows, is no word that reaches.
-function reaches(parts, files, folder, root, { realOf, fold, spend, cwd }, skip = null) {
+// above it below root, but not by its name. The folder of the step counts outside root, when
+// spare is set, is reached by a wildcard below the folder above it. It returns { word, file },
+// or null. A word of a command whose folder is lost, after eval, source, . or a cd to a vague
+// folder, is read from cwd, the working folder of the call, as well as by its name, and an
+// absolute word from any folder. The folder of a cd, which walk follows, is no word that
+// reaches.
+function reaches(parts, files, folder, root, { realOf, fold, spend, cwd, spare = false },
+  skip = null) {
   const top = fold(root);
-  const depth = top.split(path.sep).filter(Boolean).length;
+  const sizeOf = (full) => full.split(path.sep).filter(Boolean).length;
+  const depth = sizeOf(top);
+  // A wildcard as deep as root or less matches root or a folder above it; for the folder of
+  // the step counts, one as deep as the folder above it or less.
+  const deepest = (file) => (spare && file === folder ? sizeOf(fold(path.dirname(folder)))
+    : depth);
   // The paths that a word reaches, each file and each folder above it below root, with the
   // file they reach, and the names of files of word characters.
   const reached = new Map();
@@ -2843,9 +2857,9 @@ function reaches(parts, files, folder, root, { realOf, fold, spend, cwd }, skip 
         }
         const pattern = path.resolve(from, plain ? token : patternOf(token));
         // A wildcard reaches a file that it matches, or a folder above one below root.
-        if (pattern.split(path.sep).filter(Boolean).length <= depth) continue;
-        const file = targets.find((each) => ['equal', 'above'].includes(
-          globReach(pattern, each, fold, true)));
+        const size = sizeOf(pattern);
+        const file = targets.find((each) => size > deepest(each) && ['equal', 'above']
+          .includes(globReach(pattern, each, fold, true)));
         if (file) return { word: token, file };
       }
     }
@@ -2863,12 +2877,22 @@ function reaches(parts, files, folder, root, { realOf, fold, spend, cwd }, skip 
   return null;
 }
 
+// spareFolder returns the folder of the step counts outside root, the working folder, when
+// the step limit keeps the counts of session there, else null: only then can a write there
+// change a count, so in a session that keeps them below root, agents keep the temporary
+// folder.
+function spareFolder(root, session) {
+  const folder = steps.folderOf(root, session);
+  return folder === steps.spareOf(root) ? folder : null;
+}
+
 // readShell returns the reason to deny a shell command: it writes .qory/build/, home, the
 // harness home below the working folder, or a file of the lock, as its text shows, or an
-// opaque command of it reaches one of them. lockOf returns the files of the lock; with
-// nocase, a name matches in any case. It spends a unit of spend for each comparison.
-function readShell(command, { cwd, root, lockOf, nocase, home, spend, kept = [], exempt,
-  alone, checks, checked }) {
+// opaque command of it reaches one of them, or spare, the folder of spareFolder or null. lockOf
+// returns the files of the lock; with nocase, a name matches in any case. It spends a unit of
+// spend for each comparison.
+function readShell(command, { cwd, root, lockOf, nocase, home, spend, kept = [], spare,
+  exempt, alone, checks, checked }) {
   spend(command.length >> 10);
   const all = segments(command, cwd);
   const parts = all.filter(segmentWrites);
@@ -2905,6 +2929,7 @@ function readShell(command, { cwd, root, lockOf, nocase, home, spend, kept = [],
   if (hit(path.join(root, BUILD), true) || parts.some((one) => writes(one, BUILD, nocase))) {
     return `${BUILT}The command writes .qory/build/.`;
   }
+  if (spare && hit(spare, true)) return `${SPARED}The command writes ${spare}.`;
   if (home && hit(home, true)) return `${HOMED}${home}; the command writes in it.`;
   for (const one of kept.filter((each) => !each.deep)) {
     const target = (one.shell || [one.full]).find((full) => hit(full, one.folder, one.step));
@@ -2916,12 +2941,15 @@ function readShell(command, { cwd, root, lockOf, nocase, home, spend, kept = [],
   if (file) return lockedReason(file, root, what, retry);
   // A command whose writes the guard does not read: a locked file or .qory/build/ in the text
   // of the call denies it.
-  const reached = dark && reaches(all, files, path.join(root, BUILD), root, how);
+  const reached = dark && (reaches(all, files, path.join(root, BUILD), root, how) ||
+    (spare && reaches(all, [], spare, root, { ...how, spare: true })));
   if (reached) {
     const shown = under(reached.file, root) ? path.relative(root, reached.file) : reached.file;
     const fed = FED.exec(dark.text);
     const name = `${fed ? `${fed[2]} ` : ''}${path.basename(dark.words[0])}`;
-    return `${reached.file === path.join(root, BUILD) ? BUILT : OPAQUE}The guard cannot tell ` +
+    const head = reached.file === path.join(root, BUILD) ? BUILT
+      : reached.file === spare ? SPARED : OPAQUE;
+    return `${head}The guard cannot tell ` +
       `what ${name} writes, and the call contains ${reached.word}, which reaches ${shown}.`;
   }
   // A command whose writes the guard does not read, other than one of sessionExempt, writes
@@ -4271,7 +4299,7 @@ function run({ runtime, before } = {}) {
 }
 
 // The fixed texts that start a deny, for the check of their first lines.
-const REASONS = { BACKGROUND, BUILT, MAIN, CRASHED, HOMED, MODED, LINKED, MULTI, NO_ROOT,
+const REASONS = { BACKGROUND, BUILT, SPARED, MAIN, CRASHED, HOMED, MODED, LINKED, MULTI, NO_ROOT,
   TOO_MUCH, OPAQUE, LOST, LINK_MADE, UNSURE, NOT_JSON, SESSION_NONE, SESSION_NAME, SESSION_SHELL,
   SESSION_ONLY, REPORTS_KEPT, INPUTS_KEPT, HOME_KEPT, STEP_KEPT, STEP_ONLY, CONFINED_NO_AGENT,
   SCOPED: SCOPED('walkthrough.md'), SCOPED_SHELL: SCOPED_SHELL('walkthrough.md') };

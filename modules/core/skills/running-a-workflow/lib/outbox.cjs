@@ -304,4 +304,6 @@ function checkOutput({ io, types, type, schema, full, file, dir, clock }) {
   return lines;
 }
 
-module.exports = { FILL, OUTBOX_FIX, limit, linked, outboxDrafts, outboxFolder, readOutputs };
+module.exports = {
+  FILL, OUTBOX_FIX, limit, linked, outboxDrafts, outboxFolder, readInputs, readOutputs,
+};
