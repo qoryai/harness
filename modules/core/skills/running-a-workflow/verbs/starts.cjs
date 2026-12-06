@@ -21,9 +21,13 @@ const PREFIXED = /^([a-z0-9][a-z0-9-]*-[0-9]+-)?[A-Za-z0-9][A-Za-z0-9._-]*:([a-z
 // triage-review-1-scenario-reviewer-rc_<32 characters>. Two ids give two names.
 const COUNTED = /^[a-z0-9][a-z0-9_-]{0,127}$/;
 
+// The most characters of a name that bare takes apart: PREFIXED can split a long name in many
+// ways, and a longer name gives no name of COUNTED.
+const PREFIXED_MOST = 512;
+
 // bare returns name without the prefix of the runtime, or name.
 function bare(name) {
-  const match = PREFIXED.exec(name);
+  const match = name.length <= PREFIXED_MOST && PREFIXED.exec(name);
   return match ? `${match[1] || ''}${match[2]}` : name;
 }
 

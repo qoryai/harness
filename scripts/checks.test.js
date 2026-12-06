@@ -4929,6 +4929,10 @@ test('starts: a name may end with the id of a source of feedback, as triage-revi
   const counts = JSON.parse(fs.readFileSync(path.join(root, '.reports', 'starts.json'), 'utf8'));
   assert.deepEqual(counts.counts['run-1'], { [long]: 1, [comment]: 2 });
   assert.equal(start(`triage-review-1-scenario-reviewer-rc_${'k'.repeat(100)}`).status, 2);
+  // A long name that the prefix pattern could take apart in many ways is refused at once.
+  const began = Date.now();
+  assert.equal(start('a-1-'.repeat(50000)).status, 2);
+  assert.ok(Date.now() - began < 1000, `${Date.now() - began} ms`);
 });
 
 test('starts: a count that is not a whole number of 0 or more exits 3', () => {
