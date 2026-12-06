@@ -877,6 +877,28 @@ test('findings round: with no --suite the round has no suite finding', () => {
     'wrote no report.');
 });
 
+test('findings round: --reviewers takes the names of the Start: lines, with the prefix of the runtime',
+  () => {
+    const { dir } = sessionFolder({
+      'code-reviewer': { reviewer: 'code-reviewer', findings: [LATER] } }, null);
+    const got = call(['findings', 'round', dir, '--reviewers',
+      'harness:code-reviewer,harness:test-reviewer']);
+    assert.equal(got.status, 1, got.out);
+    assert.deepEqual(got.lines, [
+      'Blocking finding of test-reviewer: Reviewer test-reviewer wrote no report.',
+      'Non-blocking finding of code-reviewer, src/export.js:42: The name of the helper is ' +
+        'unclear.',
+      '  Proof: broken rule: the name is unclear.',
+      'Checked 2 reports: 1 blocking, 1 non-blocking open findings; 0 closed.']);
+    // The name after the prefix follows the rules of a bare name, and names each agent once.
+    for (const names of ['harness:Code', 'harness:full-suite', 'harness:a,a', 'a:b:c',
+      'harness:']) {
+      const wrong = call(['findings', 'round', dir, '--reviewers', names]);
+      assert.equal(wrong.status, 2, names);
+      assert.match(wrong.err, /^Give --reviewers each agent name once/, names);
+    }
+  });
+
 test('findings round: a --suite file that is missing is still a blocking finding', () => {
   const { dir, suite } = sessionFolder({
     'code-reviewer': { reviewer: 'code-reviewer', findings: [] } }, null);

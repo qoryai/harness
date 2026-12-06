@@ -21,7 +21,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const {
-  MAX_BYTES, MAX_FINDING_LINES, Missing, NAME, fullQuote, isObject, parseJson, plain,
+  MAX_BYTES, MAX_FINDING_LINES, Missing, STARTED, fullQuote, isObject, parseJson, plain,
   plainLine, plural, short,
 } = require('../lib/base.cjs');
 const {
@@ -132,11 +132,14 @@ function roundArgs(rest) {
     got[flag] = value;
   }
   if (!reports || reports.startsWith('--') || !got['--reviewers']) return ROUND_FIX;
-  const names = got['--reviewers'].split(',');
-  if (names.some((name) => !NAME.test(name) || name === SUITE) ||
+  // A name may have the prefix of the runtime, as the Start: lines of panel show it; the
+  // round uses the name after the prefix, which also names the report file.
+  const names = got['--reviewers'].split(',').map((name) => STARTED.exec(name)?.[1] ?? null);
+  if (names.some((name) => name === null || name === SUITE) ||
     new Set(names).size !== names.length) {
     return 'Give --reviewers each agent name once, joined by commas, and not full-suite.\n' +
-      'A name has lower-case letters, digits and hyphens, from a letter or a digit.';
+      'A name has lower-case letters, digits and hyphens, from a letter or a digit, and may ' +
+      'start\nwith the prefix of the runtime, such as harness:.';
   }
   return { reports, names, suite: got['--suite'] ?? null, previous: got['--previous'] ?? null };
 }

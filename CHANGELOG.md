@@ -3677,6 +3677,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `implement-changes`, `write-acceptance-checks` and `running-a-software-workflow` now
   state that `<agent>` of `--attempt` is the name without the prefix. Before, a session
   that passed the name it started got exit status 2 at the end of a step, and the run ended.
+- `checks.cjs findings round --reviewers` takes the names as the `Start:` lines of `panel`
+  show them, with the prefix of the runtime, such as `harness:code-reviewer`, and reads the
+  report of the name without the prefix. Before, a review session that copied the names of
+  the `Start:` lines, as `review-changes` asks, got exit status 2, and the run ended.
 - The verbs of `running-a-software-workflow` that read the run's `inputs.json` in the
   harness home find that home from the plugin folder that `checks.cjs` starts from: the
   first folder at or above it, up to six folders up, that holds `modules` with
