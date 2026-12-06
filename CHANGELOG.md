@@ -3653,9 +3653,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   ended with the verdict escalate.
 - When the working folder cannot be written, as in a run that only reads it, the step limit
   keeps the step counts in `qory-steps-<hash>` under the temporary folder, which the tool
-  guard keeps agents from writing and the end of the session cleans. Before, the counts
-  could not be written there, so the guard denied each call of a writing agent, such as the
-  proposal writer of Explore, from its first call.
+  guard keeps agents from writing and the end of the session cleans. The counts of a session
+  stay in the folder where they began, so a change of the mode of the working folder during
+  the session starts no count again. Before, the counts could not be written in the working
+  folder, so the guard denied each call of a writing agent, such as the proposal writer of
+  Explore, from its first call.
 - `checks.cjs report` and `starts` take an agent with the prefix of the runtime, such as
   `harness:questions-writer` or `<workflow>-1-harness:questions-reviewer`, and use the name
   without the prefix, as `notes` and `panel` do. The skills `running-a-workflow` and
@@ -3684,11 +3686,6 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `--track-reason`, in at most 300 characters, the limit of `qory run verdict`. Before, the
   skill set no limit, and a longer reason made the verdict fail with exit status 2, so the
   run ended with no verdict.
-- The step limit keeps the counts of a session in one folder: the folder that has a count of
-  the session, else the folder below the working folder when it can be written, else the
-  folder outside it. Before, an agent at its limit in a run that writes the working folder
-  could take the write access to the folder away, with `chmod 555 "$PWD"`, `setfacl` or a
-  script, and its count started again from 0 in the folder outside.
 - The verbs of `running-a-software-workflow` that read the run's `inputs.json` in the
   harness home find that home from the plugin folder that `checks.cjs` starts from: the
   first folder at or above it, up to six folders up, that holds `modules` with

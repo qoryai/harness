@@ -3130,6 +3130,14 @@ test('a change of the mode of the working folder in a session moves no step coun
       fs.chmodSync(root, 0o755);
       firstLine(pre(READ), LIMITED);
     }
+    // A mode that also takes the search access away keeps the counts below the folder, where
+    // they cannot be read or written, so the agent stays at its limit.
+    for (const mode of [0o000, 0o444]) {
+      fs.chmodSync(root, mode);
+      assert.equal(steps.folderOf(root, 's-1'), inside, mode.toString(8));
+      fs.chmodSync(root, 0o755);
+      firstLine(pre(READ), LIMITED);
+    }
     // A file in the folder outside, which the guard leaves to agents in this session, moves
     // no count either.
     fs.mkdirSync(steps.spareOf(root));

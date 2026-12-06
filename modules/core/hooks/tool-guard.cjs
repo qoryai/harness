@@ -2785,20 +2785,20 @@ function readsOnly(name, words) {
 // it, a wildcard that can match it, or the name of a file of files, as in 'a.ts' for
 // checks/a.ts. root itself and the folders above it are no folder that reaches: a command
 // with no path runs over all of root already. folder, a folder, is reached by a word in it or
-// above it below root, but not by its name; a folder outside root, as the folder of the step
-// counts, is reached by a wildcard below the folder above it. It returns { word, file }, or
-// null. A word of a command whose folder is lost, after eval, source, . or a cd to a vague
+// above it below root, but not by its name. The folder of the step counts outside root, when
+// spare is set, is reached by a wildcard below the folder above it. It returns { word, file },
+// or null. A word of a command whose folder is lost, after eval, source, . or a cd to a vague
 // folder, is read from cwd, the working folder of the call, as well as by its name, and an
 // absolute word from any folder. The folder of a cd, which walk follows, is no word that
 // reaches.
-function reaches(parts, files, folder, root, { realOf, fold, spend, cwd }, skip = null) {
+function reaches(parts, files, folder, root, { realOf, fold, spend, cwd, spare = false },
+  skip = null) {
   const top = fold(root);
   const sizeOf = (full) => full.split(path.sep).filter(Boolean).length;
   const depth = sizeOf(top);
-  // A wildcard as deep as root or less matches root or a folder above it; for a folder
-  // outside root, one as deep as the folder above it or less.
-  const outside = !under(fold(folder), top);
-  const deepest = (file) => (outside && file === folder ? sizeOf(fold(path.dirname(folder)))
+  // A wildcard as deep as root or less matches root or a folder above it; for the folder of
+  // the step counts, one as deep as the folder above it or less.
+  const deepest = (file) => (spare && file === folder ? sizeOf(fold(path.dirname(folder)))
     : depth);
   // The paths that a word reaches, each file and each folder above it below root, with the
   // file they reach, and the names of files of word characters.
@@ -2942,7 +2942,7 @@ function readShell(command, { cwd, root, lockOf, nocase, home, spend, kept = [],
   // A command whose writes the guard does not read: a locked file or .qory/build/ in the text
   // of the call denies it.
   const reached = dark && (reaches(all, files, path.join(root, BUILD), root, how) ||
-    (spare && reaches(all, [], spare, root, how)));
+    (spare && reaches(all, [], spare, root, { ...how, spare: true })));
   if (reached) {
     const shown = under(reached.file, root) ? path.relative(root, reached.file) : reached.file;
     const fed = FED.exec(dark.text);

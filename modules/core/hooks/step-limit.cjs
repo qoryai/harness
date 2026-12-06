@@ -94,15 +94,17 @@ function folderOf(root, session) {
   const inside = path.join(root, STEPS);
   const spare = spareOf(root);
   const prefix = `${safe(session || 'session')}--`;
-  const holds = (dir) => {
+  // A folder below root that exists but cannot be read, as after `chmod 000 "$PWD"`, may
+  // hold a count, so it stays the folder of the counts, which then cannot be written.
+  const holds = (dir, unread) => {
     try {
       return fs.readdirSync(dir).some((entry) => entry.startsWith(prefix));
-    } catch {
-      return false;
+    } catch (error) {
+      return unread && !(error && error.code === 'ENOENT');
     }
   };
-  if (holds(inside)) return inside;
-  if (holds(spare)) return spare;
+  if (holds(inside, true)) return inside;
+  if (holds(spare, false)) return spare;
   try {
     fs.accessSync(root, fs.constants.W_OK);
     return inside;
