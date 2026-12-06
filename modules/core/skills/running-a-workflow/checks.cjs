@@ -65,8 +65,11 @@
 // `<artifact folder>/.reports/starts.json`: <run> is the run id, and `local` when the session
 // has none, outside a run or in a run whose `qory work-item show` failed. begin makes a new
 // key for `local` and writes it to `<artifact folder>/.reports/local.json`; starts local
-// counts under that key. The form with --subject counts at most 3 starts of a reviewer on
-// one subject, such as change, under <subject>/<agent>: <reviewer> may have the prefix of
+// counts under that key. report and starts take <agent> with the prefix of the runtime, as
+// <prefix>:<agent>, and starts <workflow>-<n>-<prefix>:<agent> too, such as
+// harness:questions-writer; the record and the count leave the prefix out. The form with
+// --subject counts at most 3 starts of a reviewer on one subject, such as change, under
+// <subject>/<agent>: <reviewer> may have the prefix of
 // the runtime's path, such as harness:code-reviewer, and the count leaves it out. starts
 // reads and writes starts.json under the lock .reports/starts.json.lock, as findings does
 // with its lock, so that starts at once count each start once. begin and starts use the

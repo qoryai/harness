@@ -10,6 +10,18 @@ const {
   plural, quote, readFile, short, withLock,
 } = require('../lib/base.cjs');
 
+// A name of starts with the prefix of the runtime before the agent, as a session starts it:
+// <prefix>:<agent>, or <workflow>-<n>-<prefix>:<agent>, such as harness:questions-writer.
+// starts counts it under the name without <prefix>:, the first group and the agent, so that
+// it counts with the same start without the prefix, and the end check finds the agent.
+const PREFIXED = /^([a-z0-9][a-z0-9-]*-[0-9]+-)?[A-Za-z0-9][A-Za-z0-9._-]*:([a-z0-9][a-z0-9-]*)$/;
+
+// bare returns name without the prefix of the runtime, or name.
+function bare(name) {
+  const match = PREFIXED.exec(name);
+  return match ? `${match[1] || ''}${match[2]}` : name;
+}
+
 // starts counts one start of name in run, in counts[run][name] of starts.json, so that a
 // count never carries over from one run to the next. shown is the words for the start in
 // the printed line, which is the name by default. The read, the check of the
@@ -112,7 +124,7 @@ module.exports = {
           return 'Give a run of at most 64 letters, digits, hyphens and underscores.\nThe ' +
             `argument is ${given(what)}.`;
         }
-        if (!NAME.test(rest[0] || '')) {
+        if (!NAME.test(bare(rest[0] || ''))) {
           return 'Give a name of lower-case letters, digits and hyphens.\nThe argument is ' +
             `${given(rest[0])}.`;
         }
@@ -125,7 +137,7 @@ module.exports = {
         // With no run id, the counts go under the key that begin wrote in the same folder.
         const root = artifactFolder(io);
         const run = what === LOCAL ? localKey(root) : what;
-        const result = starts(io, root, run, rest[0], Number(rest[1]));
+        const result = starts(io, root, run, bare(rest[0]), Number(rest[1]));
         // The refusal prints as a finding, so that its whole name prints indented below it.
         if (result.status) io.print([result.line], null);
         else io.print([], result.line);

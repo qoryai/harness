@@ -4871,6 +4871,33 @@ test('starts: a count never carries over to another run', () => {
   assert.deepEqual(counts, { counts: { run_9f4n2: { [name]: 1 }, 'local-20261107093000': { [name]: 1 } } });
 });
 
+test('starts and report take an agent with the prefix of the runtime, and keep the bare name', () => {
+  const root = path.join(tmp, `starts-${++folders}`);
+  fs.mkdirSync(root);
+  const start = (name) => call({ cwd: tmp, artifacts: [root] }, ['starts', 'run-1', name, '3']);
+  assert.equal(start('harness:software-developer').out, 'software-developer: start 1 of 3.\n');
+  assert.equal(start('write-specs-1-harness:spec-reviewer').out,
+    'write-specs-1-spec-reviewer: start 1 of 3.\n');
+  assert.equal(start('write-specs-1-spec-reviewer').out,
+    'write-specs-1-spec-reviewer: start 2 of 3.\n');
+  const counts = JSON.parse(fs.readFileSync(path.join(root, '.reports', 'starts.json'), 'utf8'));
+  assert.deepEqual(counts.counts['run-1'],
+    { 'software-developer': 1, 'write-specs-1-spec-reviewer': 2 });
+  // end asks for the report of the bare agent, and report records it under that name.
+  fails(end(root), /^Write the report of spec-reviewer, and run checks\.cjs report on it\. /);
+  passes(reportIn(root, 'harness:spec-reviewer', 'spec-reviewer-1.md', CLEAN));
+  assert.doesNotMatch(end(root).out, /spec-reviewer/);
+  // The skills name the agent without the prefix, in the file name of a report too.
+  const text = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
+  const workflow = text('core/skills/running-a-workflow/SKILL.md');
+  assert.ok(workflow.includes('where `<agent>` is the agent\'s name without the prefix of ' +
+    'the runtime, such as `questions-writer` for `harness:questions-writer`'));
+  assert.ok(workflow.includes('`<reviewer>` is the reviewer\'s name without the prefix of ' +
+    'the runtime'));
+  assert.ok(text('software-factory/skills/workflow-make-a-small-change/SKILL.md').includes(
+    '`<agent>` is the name of the agent that you start, without the prefix of the runtime'));
+});
+
 test('starts: a count that is not a whole number of 0 or more exits 3', () => {
   const root = path.join(tmp, `starts-${++folders}`);
   fs.mkdirSync(path.join(root, '.reports'), { recursive: true });

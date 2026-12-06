@@ -3656,6 +3656,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   guard keeps agents from writing and the end of the session cleans. Before, the counts
   could not be written there, so the guard denied each call of a writing agent, such as the
   proposal writer of Explore, from its first call.
+- `checks.cjs report` and `starts` take an agent with the prefix of the runtime, such as
+  `harness:questions-writer` or `<workflow>-1-harness:questions-reviewer`, and use the name
+  without the prefix, as `notes` and `panel` do. The skills say that `<agent>` in a report
+  file, `report`, `starts` and `--attempt` is the name without that prefix. Before, a
+  session that passed the name it starts on Claude Code got exit status 2, and the run
+  ended.
 - The verbs of `running-a-software-workflow` that read the run's `inputs.json` in the
   harness home find that home from the plugin folder that `checks.cjs` starts from: the
   first folder at or above it, up to six folders up, that holds `modules` with
