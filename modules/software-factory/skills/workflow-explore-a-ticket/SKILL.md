@@ -169,12 +169,12 @@ Never decide on a failure or end the run while an agent runs.
 
    `<id>` is the track of `## Track` in `proposal.md`: `fast-track` for "Fast track: …", and
    `standard` for "Standard track.". On the fast track, `<reason>` is the text after
-   "Reason: " in `## Track`, unchanged. On the standard track, it is one sentence on why
-   the change is not a small change. Quote `<reason>` so that the shell passes it
-   unchanged: in double quotes, write a `\` before each of these characters in it: the
-   double quote, the dollar sign, the backtick and the backslash. `checks.cjs end` compares
-   the track of the verdict with `## Track`, and a difference is a finding of the proposal
-   draft.
+   "Reason: " in `## Track`, unchanged. On the standard track, it is one sentence of at most
+   300 characters on why the change is not a small change: `qory run verdict` refuses a
+   longer reason. Quote `<reason>` so that the shell passes it unchanged: in double quotes,
+   write a `\` before each of these characters in it: the double quote, the dollar sign, the
+   backtick and the backslash. `checks.cjs end` compares the track of the verdict with
+   `## Track`, and a difference is a finding of the proposal draft.
 
 ## Module commands
 

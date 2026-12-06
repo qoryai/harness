@@ -3681,6 +3681,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   show them, with the prefix of the runtime, such as `harness:code-reviewer`, and reads the
   report of the name without the prefix. Before, a review session that copied the names of
   the `Start:` lines, as `review-changes` asks, got exit status 2, and the run ended.
+- The Explore session writes the reason of the standard track, which it sends as
+  `--track-reason`, in at most 300 characters, the limit of `qory run verdict`. Before, the
+  skill set no limit, and a longer reason made the verdict fail with exit status 2, so the
+  run ended with no verdict.
 - The verbs of `running-a-software-workflow` that read the run's `inputs.json` in the
   harness home find that home from the plugin folder that `checks.cjs` starts from: the
   first folder at or above it, up to six folders up, that holds `modules` with

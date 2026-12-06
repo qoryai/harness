@@ -284,6 +284,15 @@ test('proposal: the reason of the fast track has at most 300 characters, as qory
     'SKILL.md'), 'utf8').includes('in at most 300 characters after "Reason: "'));
 });
 
+test('Explore states the limit of 300 characters for the reason of the standard track', () => {
+  // The session writes this reason only on the command line of qory run verdict, which no
+  // check reads first, so the text states the limit.
+  const text = fs.readFileSync(path.join(MODULES, 'software-factory/skills/' +
+    'workflow-explore-a-ticket/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(text.includes('On the standard track, it is one sentence of at most 300 ' +
+    'characters on why the change is not a small change'));
+});
+
 // withCommands returns a fast-track proposal fixture whose ## Commands has rows.
 const withCommands = (...rows) => fastSource(fixture(['proposal.md', '## Track\n\nStandard track.\n',
   `## Track\n\n${FAST_LINE}\n${FAST_REASON}\n\n## Commands\n\n` +
