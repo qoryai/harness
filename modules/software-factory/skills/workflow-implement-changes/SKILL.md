@@ -30,8 +30,8 @@ pulled no build plans at the start, and `<start>` is `<folder>`. Give each Bash 
 
 The developer is ${qory:agents/developer}, the debugger is ${qory:agents/debugger}, and
 `<agent>` is the one of the two that you start; in a report path, a `notes` call and
-`--attempt`, `<agent>` stands for its name. "A change to the build plan" also starts the
-planner, ${qory:agents/planner}, and ${qory:agents/plan-reviewer}.
+`--attempt`, `<agent>` stands for its name without the prefix of the runtime. "A change to
+the build plan" also starts the planner, ${qory:agents/planner}, and ${qory:agents/plan-reviewer}.
 
 Give the line "Working folder: read" at each start of the developer, the debugger, the
 planner, the plan reviewer and the questions writer, whatever its reason: the checkout is

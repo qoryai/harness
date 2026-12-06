@@ -71,6 +71,10 @@ const REPORT_BYTES = 8192;
 const WORKFLOW = /^[a-z][a-z0-9-]{0,54}$/;
 const NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const NAME_LENGTH = 32;
+// The prefix of the runtime before the name of an agent, such as harness: in
+// harness:questions-writer: --attempt takes the name that the session started, and keeps the
+// name after the prefix.
+const PREFIX = /^[A-Za-z0-9][A-Za-z0-9._-]*:/;
 const TIERS = ['light', 'balanced', 'thinking'];
 
 // The longest finding line, so that each line keeps a quote of a value whole.
@@ -651,7 +655,7 @@ function endOptions(ledger, rest) {
       // shortcut: the session types the tier, and no check compares it with the tier of the
       // agent file; check it once the run has a record of the tier of each agent.
       const parts = value.split(',');
-      const [agent, role, tier] = parts;
+      const [agent, role, tier] = [(parts[0] || '').replace(PREFIX, ''), parts[1], parts[2]];
       let cause = null;
       if (parts.length !== 3) {
         cause = `The value is ${shown(value)}, which has ${plural(parts.length, 'part')}.`;

@@ -3658,8 +3658,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   proposal writer of Explore, from its first call.
 - `checks.cjs report` and `starts` take an agent with the prefix of the runtime, such as
   `harness:questions-writer` or `<workflow>-1-harness:questions-reviewer`, and use the name
-  without the prefix, as `notes` and `panel` do. The skills say that `<agent>` in a report
-  file, `report`, `starts` and `--attempt` is the name without that prefix. Before, a
+  without the prefix, as `notes` and `panel` do. The skills `running-a-workflow` and
+  `make-a-small-change` now state that `<agent>` in a report file is the name without that
+  prefix. Before, a
   session that passed the name it starts on Claude Code got exit status 2, and the run
   ended.
 - `checks.cjs starts` counts a name of up to 128 lower-case letters, digits, hyphens and
@@ -3671,6 +3672,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `## Track`, of more than 300 characters, which `qory run verdict --track-reason` refuses,
   and `writing-proposals` states the limit. Before, the run pushed the proposal, and then
   the verdict failed with exit status 2.
+- `checks.cjs step end --attempt` takes an agent with the prefix of the runtime, such as
+  `harness:software-developer`, and records the name without the prefix. The skills
+  `implement-changes`, `write-acceptance-checks` and `running-a-software-workflow` now
+  state that `<agent>` of `--attempt` is the name without the prefix. Before, a session
+  that passed the name it started got exit status 2 at the end of a step, and the run ended.
 - The verbs of `running-a-software-workflow` that read the run's `inputs.json` in the
   harness home find that home from the plugin folder that `checks.cjs` starts from: the
   first folder at or above it, up to six folders up, that holds `modules` with

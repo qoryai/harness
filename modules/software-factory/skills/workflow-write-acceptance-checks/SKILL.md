@@ -158,10 +158,10 @@ run whose input file has no `target`.
    of ac-3 to the build plan, then lock again." is about the path of that check: the writer
    moves the check to a path that one targeted row matches.
 9. Run `step end checks done`, as "The build ledger" lists, with the writer's last report,
-   one `--attempt` per agent start, and `--pushed acceptance-lock/main/<N>`, with the
-   version `<N>` that `lock` stored. The checks are committed and locked, so the step is
-   done before the checks run on the start commit. A check with `not_run` is locked with no
-   run, and its first run is in Verify.
+   one `--attempt` per agent start, with the agent's name without the prefix of the runtime,
+   and `--pushed acceptance-lock/main/<N>`, with the version `<N>` that `lock` stored. The
+   checks are committed and locked, so the step is done before the checks run on the start
+   commit. A check with `not_run` is locked with no run, and its first run is in Verify.
 10. Do "The run on the start commit", then "The end".
 
 ## The run on the start commit
