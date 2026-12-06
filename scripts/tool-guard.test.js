@@ -2159,9 +2159,8 @@ const steps = require(path.join(HOOKS, 'step-limit.cjs'));
 // stepRun returns a folder that stands for the working folder of a run, a harness home, and
 // hook(runtime, input), which runs the adapter of runtime on input and returns its deny
 // reason, or null.
-function stepRun() {
-  const root = next('steps');
-  fs.mkdirSync(root);
+function stepRun(root = next('steps')) {
+  fs.mkdirSync(root, { recursive: true });
   const home = harnessHome();
   // A write below the working folder pulls the lock: the fake qory has one that locks no file
   // of the folder.
@@ -3059,6 +3058,41 @@ test('in a working folder that cannot be written, the counts go to a folder outs
     firstLine(pre(READ), 'Report to a member: the step limit cannot write the step count');
   } finally {
     if (spare && fs.existsSync(spare)) fs.chmodSync(spare, 0o755);
+    fs.chmodSync(root, 0o755);
+    if (before === undefined) delete process.env.TMPDIR;
+    else process.env.TMPDIR = before;
+  }
+});
+
+test('a command that names the folder of the counts outside with a wildcard is denied', () => {
+  // The working folder lies deeper than the temporary folder, as a checkout does beside /tmp.
+  const { root, env, hook } = stepRun(path.join(next('deep'), 'a', 'b', 'c', 'd'));
+  const temp = next('temp');
+  fs.mkdirSync(temp);
+  const before = process.env.TMPDIR;
+  process.env.TMPDIR = temp;
+  env.TMPDIR = temp;
+  const who = claudeAgent('implementer');
+  const shell = (command) => hook('claude', { ...who, hook_event_name: 'PreToolUse',
+    tool_name: 'Bash', tool_input: { command } });
+  const T = fs.realpathSync(temp);
+  fs.chmodSync(root, 0o555);
+  try {
+    assert.equal(claudeStep(hook, who, [READ]), null);
+    assert.equal(steps.folderOf(root, 's-1'), steps.spareOf(root));
+    for (const command of [
+      `python3 -c 'import shutil, sys; [shutil.rmtree(p) for p in sys.argv[1:]]' ${T}/qory-steps-*`,
+      `node -e 'process.argv.slice(1).forEach((p) => fs.rmSync(p, { recursive: true }))' ` +
+        `${T}/qory-steps-*`,
+      `ls -d ${T}/qory-steps-* | xargs rm -rf`,
+      `python3 clean.py ${T}/qory-*`]) {
+      firstLine(shell(command), 'Leave the folder of the step counts as it is', command);
+    }
+    // A wildcard at the temporary folder or above it names no folder of the counts.
+    for (const command of [`python3 clean.py ${path.dirname(T)}/*`, 'python3 clean.py /*']) {
+      assert.equal(shell(command), null, command);
+    }
+  } finally {
     fs.chmodSync(root, 0o755);
     if (before === undefined) delete process.env.TMPDIR;
     else process.env.TMPDIR = before;
