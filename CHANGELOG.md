@@ -3640,6 +3640,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The Explore session names `<folder>/targets.json` in `check proposal` and in the push of
+  the proposal only when the proposal writer's report lists that file, which the writer
+  writes only when the input file has `destinations`. Before, a run with no destinations
+  named a file that did not exist, so `check proposal` exited with 3 and the run ended with
+  no proposal.
 - The verbs of `running-a-software-workflow` that read the run's `inputs.json` in the
   harness home find that home from the plugin folder that `checks.cjs` starts from: the
   first folder at or above it, up to six folders up, that holds `modules` with

@@ -68,7 +68,7 @@ explorer's report, whose places you check the fast track against, the lines unde
 `checking-proposals` lists. The checks script refuses a changed file of the fast track that
 matches a file pattern of a sensitive area; judge a changed file that no pattern matches by
 the names of the areas, as `checking-proposals` lists. The draft is `proposal.md`,
-`sources.json`, `targets.json` and any wireframe at the top of the artifact folder, and
+`sources.json`, any `targets.json` and any wireframe at the top of the artifact folder, and
 earlier versions are under `proposal/main/`. When you get the path of `declines.md`, read
 that file at the top of the artifact folder, as `checking-proposals` lists. Read the answers
 under `questions/main/` and the review comments under `review-comments/main/`. Read each

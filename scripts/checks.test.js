@@ -1403,6 +1403,24 @@ test('proposal: each part opens with its destination, and targets.json lists the
   passes(checkTargets(fixture(), null, FILES.proposal));
 });
 
+test('Explore names targets.json in its commands only when the writer wrote it', () => {
+  const module = path.join(MODULES, 'software-factory');
+  const read = (file) => fs.readFileSync(path.join(module, file), 'utf8').replace(/\s+/g, ' ');
+  const workflow = read('skills/workflow-explore-a-ticket/SKILL.md');
+  // A run with no destinations has no targets.json, and a path that does not exist exits 3.
+  assert.equal(checkTargets(fixture(), null).status, 3);
+  const commands = workflow.split('<folder>/targets.json <folder>/<wireframe>').length - 1;
+  const leaveOut = workflow.split('Leave out `<folder>/targets.json` when the proposal ' +
+    "writer's newest report does not list it").length - 1;
+  assert.equal(commands, 2);
+  assert.equal(leaveOut, commands);
+  assert.ok(workflow.includes('any wireframe and, when the input file has `destinations`, ' +
+    '`targets.json`'));
+  assert.ok(read('agents/proposal-writer.md').includes('When the input file has ' +
+    '`destinations`, write `targets.json`'));
+  assert.ok(read('agents/proposal-reviewer.md').includes('`sources.json`, any `targets.json`'));
+});
+
 test('proposal: targets.json refuses an unlisted id, 21 targets, a repeat and a bad why', () => {
   const inputs = destinationsInputs(21);
   const why = 'The place keeps the reply.';
