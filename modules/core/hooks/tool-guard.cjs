@@ -5,9 +5,8 @@
 //   run_in_background true. Codex starts every agent with spawn_agent, which returns at
 //   once and has no such key, so decide lets spawn_agent run;
 // - a write to a path under .qory/build/, where step-limit.cjs keeps the step counts, or,
-//   when the working folder cannot be written, under the folder of spareOf of step-limit.cjs,
-//   where it keeps them then, and a chmod, chown, chgrp or chflags of .qory/ or a folder above
-//   it;
+//   when the session keeps them there, under the folder of spareOf of step-limit.cjs, and a
+//   chmod, chown, chgrp or chflags of .qory/ or a folder above it;
 // - a write to a path that the lock lists, as checks.cjs lock --verify reads the lock;
 // - a write below $QORY_HARNESS_HOME when it lies below the working folder, where the step
 //   limit reads the tools of each agent;
@@ -2532,7 +2531,7 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   const cwd = real(typeof input.cwd === 'string' && input.cwd ? input.cwd : process.cwd());
   const root = real(start);
   const build = path.join(root, BUILD);
-  const spare = spareFolder(root);
+  const spare = spareFolder(root, input.session_id);
   const nocase = caseless(root);
   const fold = (full) => (nocase ? foldCase(full) : full);
   const inside = (full, dir) => under(fold(full), fold(dir));
@@ -2621,7 +2620,7 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
     }
   }
   if (call.kind === 'shell') {
-    const reason = readShell(call.command, { cwd, root, lockOf, nocase, home, spend, kept,
+    const reason = readShell(call.command, { cwd, root, lockOf, nocase, home, spend, kept, spare,
       exempt: sessionExempt(call.command, env, script),
       alone: reportsGuard.runsChecks(call.command, env, script),
       checks: reviewChecks(call.command, env, script),
@@ -2871,19 +2870,21 @@ function reaches(parts, files, folder, root, { realOf, fold, spend, cwd }, skip 
 }
 
 // spareFolder returns the folder of the step counts outside root, the working folder, when
-// the step limit keeps them there because root cannot be written, else null: only then can a
-// write there change a count, so in a run that writes root, agents keep the temporary folder.
-function spareFolder(root) {
-  const folder = steps.folderOf(root);
+// the step limit keeps the counts of session there, else null: only then can a write there
+// change a count, so in a session that keeps them below root, agents keep the temporary
+// folder.
+function spareFolder(root, session) {
+  const folder = steps.folderOf(root, session);
   return folder === steps.spareOf(root) ? folder : null;
 }
 
 // readShell returns the reason to deny a shell command: it writes .qory/build/, home, the
 // harness home below the working folder, or a file of the lock, as its text shows, or an
-// opaque command of it reaches one of them. lockOf returns the files of the lock; with
-// nocase, a name matches in any case. It spends a unit of spend for each comparison.
-function readShell(command, { cwd, root, lockOf, nocase, home, spend, kept = [], exempt,
-  alone, checks, checked }) {
+// opaque command of it reaches one of them, or spare, the folder of spareFolder or null. lockOf
+// returns the files of the lock; with nocase, a name matches in any case. It spends a unit of
+// spend for each comparison.
+function readShell(command, { cwd, root, lockOf, nocase, home, spend, kept = [], spare,
+  exempt, alone, checks, checked }) {
   spend(command.length >> 10);
   const all = segments(command, cwd);
   const parts = all.filter(segmentWrites);
@@ -2920,7 +2921,6 @@ function readShell(command, { cwd, root, lockOf, nocase, home, spend, kept = [],
   if (hit(path.join(root, BUILD), true) || parts.some((one) => writes(one, BUILD, nocase))) {
     return `${BUILT}The command writes .qory/build/.`;
   }
-  const spare = spareFolder(root);
   if (spare && hit(spare, true)) return `${SPARED}The command writes ${spare}.`;
   if (home && hit(home, true)) return `${HOMED}${home}; the command writes in it.`;
   for (const one of kept.filter((each) => !each.deep)) {

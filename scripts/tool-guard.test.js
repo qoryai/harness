@@ -3024,7 +3024,7 @@ test('in a working folder that cannot be written, the counts go to a folder outs
     // The writer runs its calls, and the limit counts them in a folder outside root.
     assert.equal(pre(READ), null);
     assert.equal(claudeStep(hook, who, [READ]), null);
-    spare = steps.folderOf(root);
+    spare = steps.folderOf(root, 's-1');
     assert.equal(spare, steps.spareOf(root));
     assert.equal(path.dirname(spare), fs.realpathSync(temp));
     assert.ok(fs.existsSync(path.join(spare, 's-1--a380cc41002eba5f8.json')));
@@ -3060,6 +3060,72 @@ test('in a working folder that cannot be written, the counts go to a folder outs
   } finally {
     if (spare && fs.existsSync(spare)) fs.chmodSync(spare, 0o755);
     fs.chmodSync(root, 0o755);
+    if (before === undefined) delete process.env.TMPDIR;
+    else process.env.TMPDIR = before;
+  }
+});
+
+test('a change of the mode of the working folder in a session moves no step count', () => {
+  const { root, env, hook } = stepRun();
+  const temp = next('temp');
+  fs.mkdirSync(temp);
+  const before = process.env.TMPDIR;
+  process.env.TMPDIR = temp;
+  env.TMPDIR = temp;
+  const who = claudeAgent('implementer');
+  const pre = (call) => hook('claude', { ...who, hook_event_name: 'PreToolUse', ...call });
+  const inside = path.join(root, '.qory', 'build', 'steps');
+  // Each command takes the write access to the working folder away, and the guard lets it run.
+  const commands = ['chmod 555 "$PWD"', 'setfacl -m u::r-x .',
+    'python3 -c "import os; os.chmod(\'.\', 0o555)"'];
+  for (const command of commands) {
+    assert.equal(pre({ tool_name: 'Bash', tool_input: { command } }), null, command);
+  }
+  try {
+    // A session that began in a folder that can be written keeps its counts there.
+    for (let step = 0; step < steps.LIMIT; step += 1) {
+      assert.equal(claudeStep(hook, who, [READ]), null);
+    }
+    firstLine(pre(READ), LIMITED);
+    // After each command, the agent stays at its limit, also once the folder can be written
+    // again.
+    for (const command of commands) {
+      fs.chmodSync(root, 0o555);
+      assert.equal(steps.folderOf(root, 's-1'), inside, command);
+      firstLine(pre(READ), LIMITED);
+      fs.chmodSync(root, 0o755);
+      firstLine(pre(READ), LIMITED);
+    }
+    // A file in the folder outside, which the guard leaves to agents in this session, moves
+    // no count either.
+    fs.mkdirSync(steps.spareOf(root));
+    fs.writeFileSync(path.join(steps.spareOf(root), 's-1--a380cc41002eba5f8.json'),
+      '{"steps":0}');
+    firstLine(pre(READ), LIMITED);
+    steps.clear(root, 's-1');
+    assert.deepEqual(fs.readdirSync(inside), []);
+    fs.rmSync(steps.spareOf(root), { recursive: true });
+    // A session that began in a folder that cannot be written keeps its counts outside, also
+    // once the folder can be written; the counts of an earlier session below the folder do
+    // not count for it.
+    fs.writeFileSync(path.join(inside, 's-0--a1.json'), '{"steps":12}');
+    fs.chmodSync(root, 0o555);
+    fs.chmodSync(inside, 0o555);
+    for (let step = 0; step < steps.LIMIT; step += 1) {
+      assert.equal(claudeStep(hook, who, [READ]), null);
+    }
+    firstLine(pre(READ), LIMITED);
+    fs.chmodSync(inside, 0o755);
+    fs.chmodSync(root, 0o755);
+    assert.equal(steps.folderOf(root, 's-1'), steps.spareOf(root));
+    firstLine(pre(READ), LIMITED);
+    // Another agent of the session, with no count yet, writes no count there.
+    firstLine(hook('claude', { ...who, agent_id: 'b2', hook_event_name: 'PreToolUse',
+      tool_name: 'Bash', tool_input: { command: `rm -rf ${steps.spareOf(root)}` } }),
+    'Leave the folder of the step counts as it is');
+  } finally {
+    fs.chmodSync(root, 0o755);
+    if (fs.existsSync(inside)) fs.chmodSync(inside, 0o755);
     if (before === undefined) delete process.env.TMPDIR;
     else process.env.TMPDIR = before;
   }

@@ -3685,6 +3685,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `--track-reason`, in at most 300 characters, the limit of `qory run verdict`. Before, the
   skill set no limit, and a longer reason made the verdict fail with exit status 2, so the
   run ended with no verdict.
+- The step limit keeps the counts of a session in one folder: the folder that has a count of
+  the session, else the folder below the working folder when it can be written, else the
+  folder outside it. Before, an agent at its limit in a run that writes the working folder
+  could take the write access to the folder away, with `chmod 555 "$PWD"`, `setfacl` or a
+  script, and its count started again from 0 in the folder outside.
 - The verbs of `running-a-software-workflow` that read the run's `inputs.json` in the
   harness home find that home from the plugin folder that `checks.cjs` starts from: the
   first folder at or above it, up to six folders up, that holds `modules` with
