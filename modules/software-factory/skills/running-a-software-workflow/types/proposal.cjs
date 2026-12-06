@@ -46,6 +46,11 @@ module.exports = (lib) => {
 
   const WHY = 500;
 
+  // The most characters of the reason of the fast track, which the run sends as
+  // --track-reason: qory run verdict counts its Unicode characters and refuses more than 300
+  // (qory 19e738e7, cmd/artifact.go:982 and :996-1004, verdictformat.MaxReason).
+  const TRACK_REASON = 300;
+
   // The line that opens each part of ## Proposed solution when the proposal has targets.json.
   const DESTINATION_LINE = /^Destination: `([^`]*)`$/;
 
@@ -119,6 +124,14 @@ module.exports = (lib) => {
       const has = reason.length > 1 ? `${reason.length} lines after the first`
         : reason.length ? 'no "Reason: " on line 2' : 'no line 2';
       run.find(`End ## Track of proposal.md with one line "Reason: <why>": it has ${has}.`);
+    } else {
+      // The text after "Reason: ", as the run passes it.
+      const size = [...reason[0].text.trim().slice('Reason: '.length)].length;
+      if (size > TRACK_REASON) {
+        run.find(`Shorten the reason under ## Track of proposal.md to at most ${TRACK_REASON} ` +
+          'characters.\nThe run sends it as --track-reason, which qory run verdict takes with ' +
+          `at most ${TRACK_REASON} characters. The reason has ${size}.`);
+      }
     }
     const lists = trackLists(run.context);
     const kinds = lists.kinds.map((kind) => `"${kind}"`).join(', ') || 'none';

@@ -270,6 +270,20 @@ test('proposal: the fast track has ## Commands between ## Track and ## Sources',
   passes(push(fast(FAST_LINE, FAST_REASON), 'proposal'));
 });
 
+test('proposal: the reason of the fast track has at most 300 characters, as qory takes it', () => {
+  // qory run verdict counts the characters of --track-reason, not the bytes: "é" counts once.
+  const why = `${'café '.repeat(60).trim()}.`;
+  assert.equal([...why].length, 300);
+  passes(push(fast(FAST_LINE, `Reason: ${why}`), 'proposal'));
+  const longer = `${why.slice(0, -1)}s.`;
+  exactly(push(fast(FAST_LINE, `  Reason: ${longer}  `), 'proposal'),
+    'Shorten the reason under ## Track of proposal.md to at most 300 characters.\n' +
+    '  The run sends it as --track-reason, which qory run verdict takes with at most 300 ' +
+    'characters. The reason has 301.');
+  assert.ok(fs.readFileSync(path.join(MODULES, 'software-factory/skills/writing-proposals/' +
+    'SKILL.md'), 'utf8').includes('in at most 300 characters after "Reason: "'));
+});
+
 // withCommands returns a fast-track proposal fixture whose ## Commands has rows.
 const withCommands = (...rows) => fastSource(fixture(['proposal.md', '## Track\n\nStandard track.\n',
   `## Track\n\n${FAST_LINE}\n${FAST_REASON}\n\n## Commands\n\n` +

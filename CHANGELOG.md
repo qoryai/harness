@@ -3667,6 +3667,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   keeps the id of its source, such as `rc_8k2m4n6p8q0r2s4t`, and each decision keeps its own
   count. Before, `starts` refused the underscore and a name over 64 characters with exit
   status 2, and the run ended.
+- `check proposal` refuses a reason of the fast track, the text after "Reason: " under
+  `## Track`, of more than 300 characters, which `qory run verdict --track-reason` refuses,
+  and `writing-proposals` states the limit. Before, the run pushed the proposal, and then
+  the verdict failed with exit status 2.
 - The verbs of `running-a-software-workflow` that read the run's `inputs.json` in the
   harness home find that home from the plugin folder that `checks.cjs` starts from: the
   first folder at or above it, up to six folders up, that holds `modules` with
