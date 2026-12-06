@@ -3013,6 +3013,11 @@ test('in a working folder that cannot be written, the counts go to a folder outs
   const who = claudeAgent('implementer');
   const pre = (call) => hook('claude', { ...who, hook_event_name: 'PreToolUse', ...call });
   const shell = (command) => pre({ tool_name: 'Bash', tool_input: { command } });
+  // While the working folder can be written, the guard leaves the temporary folder alone.
+  for (const command of [`cp "$f" ${temp}/`, `mv a ${temp}/`, `rm -rf ${temp}/*`,
+    `rm -rf ${temp}`]) {
+    assert.equal(shell(command), null, command);
+  }
   fs.chmodSync(root, 0o555);
   let spare = null;
   try {
@@ -3033,7 +3038,8 @@ test('in a working folder that cannot be written, the counts go to a folder outs
       path.join(spare, 's-1--a380cc41002eba5f8.json'), old_string: '12', new_string: '0' } }),
     kept);
     for (const command of [`rm -rf ${spare}`, `mv ${spare} ${temp}/old`,
-      `rm ${path.dirname(spare)}/qory-steps-*/*`, `echo '{"steps":0}' > ${spare}/x.json`]) {
+      `rm ${path.dirname(spare)}/qory-steps-*/*`, `echo '{"steps":0}' > ${spare}/x.json`,
+      `node reset.js ${spare}`]) {
       firstLine(shell(command), kept);
     }
     for (let step = 1; step < steps.LIMIT; step += 1) {
