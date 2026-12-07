@@ -172,6 +172,8 @@ Load each skill when its step comes, and no other:
   review and how to read the result of the suite.
 - ${qory:skills/checking-security},
   next: what this review reads, its area, the steps and the check list.
+- ${qory:skills/managing-dependencies}, only when the work moves, adds or removes a
+  package: which packages move together, and the findings on them.
 - ${qory:skills/reviewing-drafts}, before you write a finding: Quote, Problem, Fix and
   Point of a finding.
 - ${qory:skills/simple-communication}, before you write a finding: the sentence rules of

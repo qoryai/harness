@@ -45,6 +45,8 @@ Load each skill when its step comes, and no other:
   what is no finding, and the check list of a Markdown document.
 - ${qory:skills/checking-proposals}, next: the three steps of a review of a proposal, and
   its check list.
+- ${qory:skills/managing-dependencies}, only when the work moves, adds or removes a
+  package: which packages move together, and the findings on them.
 - ${qory:skills/artifact-text}, before you work through the check lists: the rules for every
   text of the draft, and its check list.
 - ${qory:skills/simple-communication}, before you work through the check lists: the
@@ -96,7 +98,8 @@ points. Flag details such as each screen state, each field or each edge case as 
 marked `writer`, `no direction` and `no break`: they belong in the spec that the Shape
 stage writes. Mark such a finding `no direction` also when the detail is in a point of the
 proposed solution. An edge case or a field that the ticket or an answer settles, or that a
-decision rests on, stays in the proposal and is no such finding.
+decision rests on, stays in the proposal and is no such finding, except in a move to newer
+versions, as `checking-proposals` lists.
 
 The person reads the proposal to decide whether to approve it. Flag a sentence or point that
 does not help that decision, a sentence that repeats the fact of another sentence without

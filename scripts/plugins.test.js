@@ -200,7 +200,7 @@ function composed() {
 
 const home = () => path.join(composed(), '.qory/harness');
 
-test('a compose with the nine modules has 7 reviewers and 11 role notes', () => {
+test('a compose with the nine modules has 7 reviewers and 12 role notes', () => {
   const rows = readJson(path.join(home(), 'roles.json')).roles;
   const reviewers = rows.filter((row) => row.role === 'agents/reviewers');
   assert.deepEqual(reviewers.map((row) => row.agent), ['code-reviewer', 'test-reviewer',
@@ -211,17 +211,21 @@ test('a compose with the nine modules has 7 reviewers and 11 role notes', () => 
   const notes = readJson(path.join(home(), 'role-notes.json')).notes;
   const roles = (...names) => names.map((name) => `agents/${name}`);
   const all = roles('developer', 'debugger', 'check-writer', 'reviewers');
+  // The writers and the reviewer of a proposal and the writer of a spec get the notes on the
+  // packages that move together.
+  const drafts = roles('proposal-author', 'proposal-review', 'spec-author');
   const data = roles('developer', 'debugger', 'planner', 'reviewers');
   assert.deepEqual(Object.fromEntries(notes.map((note) => [note.name,
     `${note.module} ${note.layer} ${note.roles.join(',')}`])), {
     'drizzle-migrations': `drizzle 0 ${data}`,
-    'nextjs-build-plan': `nextjs 0 ${roles('planner')}`,
+    'nextjs-build-plan': `nextjs 0 ${[...roles('planner'), ...drafts]}`,
     'nextjs-code': `nextjs 0 ${all}`,
     'nextjs-exploring': `nextjs 0 ${roles('explorer')}`,
     'playwright-tests': `playwright 0 ${all}`,
-    'pnpm-packages': `pnpm 0 ${data}`,
+    'pnpm-packages': `pnpm 0 ${[...data, ...drafts]}`,
     'postgresql-changes': `postgresql 0 ${data}`,
     'react-components': `react 0 ${all}`,
+    'react-packages': `react 0 ${drafts}`,
     'redis-client': `redis 0 ${roles('developer', 'debugger', 'reviewers')}`,
     'typescript-code': `typescript 0 ${all}`,
     'vitest-tests': `vitest 0 ${all}`,
@@ -289,6 +293,11 @@ test('sample files get the role notes of their tools', () => {
     ['acceptance-check-writer', 'e2e/orders.spec.ts', ['playwright-tests', 'typescript-code']],
     ['acceptance-check-writer', 'lib/redis.ts', ['typescript-code']],
     ['build-planner', 'package.json', ['nextjs-build-plan', 'pnpm-packages']],
+    // The three notes on package.json are all that the writers of Explore and Shape get, so
+    // pnpm-packages is never left out.
+    ['proposal-writer', 'package.json', ['nextjs-build-plan', 'pnpm-packages', 'react-packages']],
+    ['proposal-reviewer', 'pnpm-lock.yaml', ['pnpm-packages']],
+    ['spec-writer', 'package.json', ['nextjs-build-plan', 'pnpm-packages', 'react-packages']],
     ['code-explorer', 'package.json', ['nextjs-exploring']],
     ['data-reviewer', 'drizzle/0001_orders.sql', ['drizzle-migrations', 'postgresql-changes']],
     ['nextjs-reviewer', 'app/orders/actions.ts', ['nextjs-code', 'typescript-code']],
@@ -297,6 +306,24 @@ test('sample files get the role notes of their tools', () => {
     assert.equal(expected.length, names.length, `${agent}: ${file}: a note is not in the index`);
     assert.deepEqual(picked(agent, file), [expected.slice(0, 3), Math.max(names.length - 3, 0)],
       `${agent}: ${file}`);
+  }
+});
+
+// Explore and Shape run notes with --tree for the proposal writer, the proposal reviewer and
+// the spec writer: in a checkout of a pnpm app with Next.js, each gets the three notes on
+// package.json, and none is left out.
+test('the writers and the reviewer of Explore and Shape get the notes on packages', () => {
+  const cwd = checkoutWith('package.json', 'pnpm-lock.yaml', 'app/page.tsx');
+  const inputs = path.join(tmp, `inputs-${++runs}.json`);
+  fs.writeFileSync(inputs, JSON.stringify({ ticket: { title: 'Move the framework' },
+    target: { system: 'example.com', path: 'example-org/web' } }));
+  for (const agent of ['proposal-writer', 'proposal-reviewer', 'spec-writer']) {
+    const result = call(['notes', agent, '--tree', '--inputs', inputs], { cwd });
+    assert.equal(result.status, 0, result.out + result.err);
+    const names = result.lines.map((line) => /^Role note: ([a-z0-9-]+) /.exec(line))
+      .filter(Boolean).map((match) => match[1]).sort();
+    assert.deepEqual(names, ['nextjs-build-plan', 'pnpm-packages', 'react-packages'], agent);
+    assert.match(result.out, /: 3 role notes, 0 left out\.$/m, agent);
   }
 });
 

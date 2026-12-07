@@ -43,6 +43,8 @@ Load each skill when its step comes, and no other:
 
 - ${qory:skills/reviewing-drafts}, first: the order of a review and what a finding is.
 - ${qory:skills/checking-specs}, next: the review steps and the check list.
+- ${qory:skills/managing-dependencies}, only when the work moves, adds or removes a
+  package: which packages move together, and the findings on them.
 - ${qory:skills/artifact-text}, before you work through the check lists: the text rules.
 - ${qory:skills/simple-communication}, before you work through the check lists: the
   sentence rules, which you check in every text that members read.

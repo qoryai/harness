@@ -19,19 +19,23 @@ not a word of the system that runs you. `declines.md` is no part of a version.
 ## Review of a spec
 
 1. Before you read the drafts, list what the person's words ask, also in `notes`, in a
-   person's word that a fact or finding quotes, in the newest proposal and in the review
-   comments whose words concern the spec or the criteria. A quote that differs from its
-   source is a finding. Flag each item that the drafts drop, narrow or widen, unless the
-   writer's list "What only a person can settle" or a `Stays:` point covers it. A note whose
-   words concern only a type other than the spec and the criteria, and that no fact or
-   finding quotes, is no word on them, and needs no finding. A note that concerns them and
-   another type counts for its part on them.
+   person's word that a fact or finding quotes, in the newest proposal, in the answers and
+   the decided questions, and in the review comments whose words concern the spec or the
+   criteria. A quote that differs from its source is a finding. Flag each item that the
+   drafts drop, narrow or widen, such as a value that a decided question settles and the
+   spec leaves out, unless the writer's list "What only a person can settle" or a `Stays:`
+   point covers it. A step that a source settles, as the rule "Decide or ask" of
+   `writing-questions` lists, widens nothing. A note whose words concern only a type other
+   than the spec and the criteria, and that no fact or finding quotes, is no word on them,
+   and needs no finding. A note that concerns them and another type counts for its part on
+   them.
 2. Compare each `ac-N` with the criterion of the same id in the newest version under
    `acceptance-criteria/main/`. A renumbered criterion, whose text moved to another id so
    that an id now states another criterion, is a finding.
 3. A rule with no criterion, a criterion that rests on no rule, and a criterion whose values
    differ from its rule are findings that quote both. A rule whose "After" waits for an
-   answer needs no criterion.
+   answer needs no criterion. The table of a `### Versions` part is one rule, with one
+   criterion.
 4. `Demo` on a criterion that no person can see in the UI, or `Tests` on one that a person
    sees on a mockup screen that a part names, is a finding. A ticket that changes what
    people see on a screen with no `Demo` criterion, or a ticket that changes nothing people
@@ -75,7 +79,12 @@ the rest of the check list.
   only facts that the run found.
 - Each part under `## Changes` has no Mermaid diagram or wireframe. A part that changes a
   screen has `Mockup screen: <screen id>` as its first point.
-- No rule has an id, a file name, a field name, a technology or a plan.
+- No rule has an id, a file name, a field name, a technology or a plan, except a package,
+  its version and a setting that a move to newer versions changes.
+- In a move to newer versions, a `### Versions` part has one row per package that moves,
+  with its version today and after as numbers. A range in place of a version, such as "the
+  newest release inside its range", is a finding. `managing-dependencies` lists which
+  packages move and the other findings of such a move.
 - A part that follows the recommended option of an open question has one point on what
   changes with another answer. A rule that waits for a question with no recommended option
   has the "After" "Waits for the answer on <the point>."

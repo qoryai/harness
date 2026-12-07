@@ -8,6 +8,45 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The check of the acceptance criteria limits a change in a stage whose criteria are
+  locked: a run may change only the criteria that a member ticked under a request for
+  changes, a move or an escalation, or answered a question about. Before, any note let a
+  run change every criterion.
+  - qory writes the work item's stage to `stage.json` beside `notes.json` for the push
+    check. With no `stage.json`, or with `"criteria_locked": false`, the check works as
+    before. With `true`, the limit applies. When `stage.json` is no JSON object, or its
+    `criteria_locked` is missing or not `true` or `false`, the push check fails.
+  - Inside the wall of a run, `check` and `end` read the work item with
+    `qory work-item show` when the criteria changed, and apply the same rule, so the
+    writer can fix a change before the push. When `work-item show` fails, the check fails.
+    Outside a run, they read no stage.
+  - The check compares the criteria with the newest stored version. A changed or removed
+    criterion needs a tick on an open request for changes, move or escalation, or a
+    question about it with an answer later than the newest approval of the criteria. A
+    criterion that the version adds needs nothing. A note of another kind lets no
+    criterion change.
+  - The push check of `acceptance-criteria` in `qory-module.yaml` now also reads
+    `questions`.
+- The skill `managing-dependencies` of software-factory states which packages move
+  together: a package released with the main package at its version, or that its new
+  version requires at a version the target does not meet. Such a package moves with the
+  main one, is never asked about, and is never offered as "keep the old version", unless a
+  person's word keeps it back: the run follows that word. The skill
+  has the rules of Explore, Shape and Build, and the findings on such a move. The proposal
+  and spec writers and reviewers, the build planner, the developer, the plan reviewer and
+  the six change reviewers load it when the work moves, adds or removes a package.
+- The proposal writer, the proposal reviewer and the spec writer fill the roles
+  `proposal-author`, `proposal-review` and `spec-author`, and Explore and Shape run `notes`
+  before each of their starts, so a plugin's role note reaches them. They get
+  `pnpm-packages`, `nextjs-build-plan` and `react-packages` on `package.json`. These are the
+  only notes of the plugins for the three roles, so the limit of 3 leaves none out; a note
+  of a repository's module for these roles comes before them.
+- The role note `react-packages` of `react`: `react` and `react-dom` move together, at one
+  version. `pnpm-packages` states how to read the version and the requirements of a package
+  in `pnpm-lock.yaml` and in the npm registry, without the optional peers, and
+  `nextjs-build-plan` that `next`, `@next/env`, `eslint-config-next` and the `@next/swc-`
+  packages share one release version, with React inside the range that `next` requires.
+  Another `@next/` package is checked on its registry page.
 - The acceptance lock writes the install command of each repository into the step
   manifest, and qory runs it before each locked check, so the checks run with the
   dependencies of the repository. Before, a step ran its check with no install.
@@ -2407,6 +2446,35 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `.github/workflows/check.yml` builds qory, and reads its contracts, at `d19435ff`, in
+  place of `69bbfb6b`. Its Forager pin `9f21389843e3` has `CLAUDE_CODE_BUBBLEWRAP` and
+  `IS_SANDBOX` in the denied list, as the harness copy now has them.
+- `denied-variables.json` of `running-a-software-workflow`, a copy of Forager's list of the
+  variables that Forager keeps from an agent, has `CLAUDE_CODE_BUBBLEWRAP` and `IS_SANDBOX`
+  too, as Forager's list has them at Forager `9f21389843e3`.
+- A proposal that moves packages to newer versions states the direction with its evidence,
+  and stops there: a Today/After table of each package that the ticket asks to move and each
+  package that it declares the project must provide beside it, and one point on a blocker, such as "No blocker found in
+  the 4.2.0 release notes and requirements." Before, it could list every package, the
+  other packages "at the newest release inside their ranges", and the changes of behaviour
+  (`writing-proposals`, `checking-proposals`). A version move always takes the standard
+  track.
+- The spec of such a move lists every change: a `### Versions` part with a row per package
+  that moves, from and to, each other change it needs, such as a renamed setting, and each
+  possible conflict in the background. A range in place of a version is a finding. The spec
+  keeps each value that an answer or a decided question settles, and the reviewer flags one
+  that it leaves out (`writing-specs`, `checking-specs`).
+- The spec writer has web search and web fetch, with the guard of the proposal writer on
+  what a query or an address contains, and a rule of the spec may rest on a page that the
+  spec lists under `## Sources`. Before, it fetched no page, so a version that the proposal
+  did not cite could not be found.
+- `writing-questions`, `reviewing-drafts` and `checking-questions` of core state that a
+  part released with the asked part, or that it requires beside it, comes with it: no
+  question on it, no option that leaves it behind, and never a `person` finding. A person's
+  word that keeps such a part back wins, and a point that a person answered is never asked
+  again. They use
+  the words "the target's records, such as the files that pin its parts" in place of a
+  manifest or a lockfile.
 - The nine modules of tools are the plugins of the software factory, and sit below it, in
   `modules/software-factory/plugins/<name>/`. `qory.yaml` exports each by its name and
   folder, such as `{name: nextjs, path: software-factory/plugins/nextjs}`, so a project
@@ -3639,6 +3707,27 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   fail. `8c3df7a` is the first qory commit that reads `push_checks`.
 
 ### Fixed
+
+- In Shape, review findings that the writers can fix go back to their small workflow while
+  it has follows left, and no longer to the member. Before, `write-specs` ended after its
+  third review with one such finding: two acceptance criteria conflicted. The run then gave
+  the finding to the member, although `write-specs` had used one of its three follows.
+  - `workflow-shape-a-ticket` keeps the points of each stop in the log. `planning-shape`
+    lists the stopped workflow again when its review left findings and no point is for a
+    person: no `answer` point, no `run_again` point of a finding marked `person`, and no
+    point on points that the run left out. Each other stop still goes to the member.
+  - The session gives the points of the stop to the workflow's writer and reviewer. Each
+    small workflow of Shape also gives them to the questions writer and the questions
+    reviewer, and starts both even when the questions did not change. So a finding left
+    on the questions is fixed and reviewed again.
+  - With no follow left, the run ends with the points of the stop, each with the finding's
+    text, in place of "This run had no round left for a needed change to the <output>."
+  - Once the log keeps the points, the new verb `checks.cjs keep-points <name>` moves
+    `points.json` into `.reports/`, and `--back` moves it back when the run ends with it.
+    After a lost session, a `points.json` still at the top is a stop that the log never
+    kept: the run ends with its points, so none is lost.
+  - The end check treats `points.json` as the end of the run only beside a verdict other
+    than `passed`, and keeps no point of a `points.json` beside `passed`.
 
 - A point that a source settles is no change of scope, even when the ticket does not name
   it. Such a point is a step that the asked work needs, shown by the target's files or by a

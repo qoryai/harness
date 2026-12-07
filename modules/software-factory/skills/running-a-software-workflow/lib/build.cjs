@@ -504,8 +504,15 @@ module.exports = (lib) => {
   // an answer for each criterion. The rule does not apply when a counted version above the
   // locked one is linked to a free-text note that is newer than the lock: such a note can
   // contain any change. With no lock there is nothing to change, and the rule binds nothing.
-  // shortcut: a free-text note binds to no criterion, so one such note frees the rule for
-  // every later answer; replace it when Qory Apiary lists the criteria that a note changes.
+  // In a stage whose criteria are locked (lib/criteria-locked.cjs), the push check of the
+  // criteria let each version above the approval change only the criteria that a member
+  // ticked or answered (lib/criteria-limit.cjs): a stored version passed it, because a refused
+  // push stores nothing. A version stored before the push check read stage.json, a person's
+  // upload, and a version of a stage whose criteria are not locked, such as after a move back,
+  // never ran it.
+  // shortcut: for a version that the limit did not check, a free-text note binds to no
+  // criterion, so one such note frees the rule for every later answer; replace it when no such
+  // version is above the approval.
   function bound(context, version, last) {
     if (last === null) return null;
     const pulls = (command) => (context.mode === 'push' ? null : command);
@@ -537,7 +544,7 @@ module.exports = (lib) => {
     // A check of a criterion that the member lacks counts as changed, as with no member.
     const changed = recorded === null
       ? [...Object.keys(hashes), ...checks.map((check) => check.criterion)]
-      : [...Object.keys(recorded).filter((id) => recorded[id] !== hashOf(hashes, id)),
+      : [...changedIds(recorded, hashes),
         ...checks.map((check) => check.criterion).filter((id) => !Object.hasOwn(recorded, id))];
     const ids = [...new Set(changed)];
     const shown = (list) => `${list.slice(0, 3).join(', ')}${list.length > 3 ? ' and more' : ''}`;
@@ -968,6 +975,11 @@ module.exports = (lib) => {
   // undefined when id is no key of it: an inherited name such as `constructor` has none.
   const hashOf = (hashes, id) => (Object.hasOwn(hashes, id) ? hashes[id] : undefined);
 
+  // changedIds returns the ids of recorded, an object of criterionHash by id, whose hash in
+  // hashes differs or that hashes lacks: a criterion that hashes only adds is no change.
+  const changedIds = (recorded, hashes) => Object.keys(recorded)
+    .filter((id) => recorded[id] !== hashOf(hashes, id));
+
   // criterionHashes returns an object of criterionHash by id for the live criteria with an id
   // in the acceptance-criteria.json text. The key order is the order of the file.
   function criterionHashes(text) {
@@ -987,7 +999,8 @@ module.exports = (lib) => {
     newestNamed, scenarioFile, sectionTitles,
     inOrder, sectionTable, commitLine, verifiedCommit, approvedNumber, approved, num, byPerson,
     versionsOf, countedOf, timeOf, linked, criterionHash, criterionHashes, CRITERIA_HASHES,
-    hashOf, liveLocks, pullAgain, criteriaTarget, criteriaReads, criteriaFile, acceptedNumber,
+    hashOf, changedIds, criteriaAnswered: answered, liveLocks, pullAgain, criteriaTarget,
+    criteriaReads, criteriaFile, acceptedNumber,
     newestCriteria, askAbove, noCriteria, linkProblem, lockDoc,
     pullCriteria, criterionList, criterionWords, wrongWords, wrongQuotes, liveIn, criteriaDiff,
     liveCriteria,

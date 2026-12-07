@@ -40,6 +40,8 @@ class Context {
     this.inputs = null;
     // The io.spawn of the call, which replaces spawnSync for the calls of qory, or null.
     this.spawn = null;
+    // The io.walled of the call, which replaces walled of lib/base.cjs, or null.
+    this.walled = null;
     // The folder of the read-only clone of the pushed work, the value of push --clone, or null.
     this.clone = null;
     // The environment of the check, from which a check of a type reads the key shapes.
@@ -300,7 +302,7 @@ class Context {
 
   // questions returns the questions of this run, and none when no questions exist. In check mode,
   // that is questions.json at the top of the artifact folder, where the writer writes them:
-  // writing-questions (SKILL.md:70: "Write the whole document in `questions.json` at the top"),
+  // writing-questions (SKILL.md:73: "Write the whole document in `questions.json` at the top"),
   // else the newest version. A push reads only the newest version, because the run pushes its
   // questions after its other outputs.
   questions() {

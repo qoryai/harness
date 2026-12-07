@@ -316,13 +316,18 @@ function end(io, folder) {
   };
   const body = () => verdictBody(stored());
   let found;
-  const ended = fs.existsSync(points) && stored() !== null && !stored().failed;
+  const recorded = fs.existsSync(points) && stored() !== null && !stored().failed;
+  // A points.json beside a stored verdict passed is left from an earlier step, such as a
+  // small workflow under Shape that a later follow settled: it ends nothing, and its points
+  // are no points of the run.
+  const passed = recorded && isObject(stored().body) && stored().body.verdict === 'passed';
+  const ended = recorded && !passed;
   if (ended) {
-    // A run with points.json and a stored verdict has ended through "Points", such as Shape
-    // after a small workflow's points.json. Only the drafts that the verdict must match, such
-    // as the track of a proposal, are compared with it. A run with a verdict and no
-    // points.json, such as one that ran `verdict passed`, is still checked: its drafts and
-    // reports must keep their rules.
+    // A run with points.json and a stored verdict other than passed has ended through
+    // "Points", such as Shape after a small workflow's points.json. Only the drafts that the
+    // verdict must match, such as the track of a proposal, are compared with it. A run with
+    // a verdict passed, or with no points.json, is still checked: its drafts and reports must
+    // keep their rules.
     found = verdictDrafts(root, types, body);
     if (!found.length) {
       return { status: 0, findings: [], last: `Checked nothing: the run has points.json and ` +
@@ -330,7 +335,7 @@ function end(io, folder) {
     }
   } else {
     let pointResults = [];
-    if (fs.existsSync(points) && !newerThan(root, points, types)) {
+    if (fs.existsSync(points) && !passed && !newerThan(root, points, types)) {
       // The run ended with points.json: a file that breaks its rules is a finding, so that the
       // session fixes it before qory refuses it.
       pointResults = endPoints(root, points, io);
@@ -364,9 +369,10 @@ function end(io, folder) {
     return { status: 1, findings, last: `${what}; check ${failed} of ${END_TRIES}. Fix them, ` +
       `then end again. At check ${END_TRIES}, the run ends with the verdict escalate.` };
   }
-  // The points of a points.json of the run stay, each that passes the check of a point.
+  // The points of a points.json of the run stay, each that passes the check of a point, but
+  // not those of a points.json beside a verdict passed.
   const { kept, mine, list, left } = endList(
-    fs.existsSync(points) ? keptPoints(root, points, io) : [], found);
+    fs.existsSync(points) && !passed ? keptPoints(root, points, io) : [], found);
   writeJson(points, list);
   // The points left out come first, so that the limit of lines in the output keeps them.
   return { status: 0, findings: [...left.map(leftLine), ...findings],

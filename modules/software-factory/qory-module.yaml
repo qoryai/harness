@@ -6,9 +6,11 @@ description: >-
   exploration in a headless run: it starts agents, decides on each finding, and pushes a
   proposal, questions and replies to review comments; the skills writing-proposals,
   checking-proposals and exploring-code; the agents code-explorer, proposal-writer and
-  proposal-reviewer; the workflow-write-specs skill, which orchestrates one ticket's spec and
-  acceptance criteria; the skill running-a-software-workflow, which a small workflow's session
-  loads after running-a-workflow of core, and whose workflow-checks.cjs adds the checks of the
+  proposal-reviewer, which fill the roles proposal-author and proposal-review; the skill
+  managing-dependencies, on the packages that move together; the workflow-write-specs
+  skill, which orchestrates one ticket's spec and acceptance criteria; the skill
+  running-a-software-workflow, which a small workflow's session loads after
+  running-a-workflow of core, and whose workflow-checks.cjs adds the checks of the
   software documents and of the types of Build and Verify, and is the program of each push
   check and of the scope check of build-plan and of proposal; the skill running-checks, with
   the verbs run, scope, freeze, diff, probe, prove and revert-attempt of the checks script,
@@ -16,7 +18,8 @@ description: >-
   --inputs with an optional --due, and the verb command, which runs a change command of
   change-commands.json of a module for the developer and the debugger; the skills
   writing-specs and checking-specs; the agents
-  spec-writer and spec-reviewer; the workflow-write-technical-decisions skill, which
+  spec-writer, which fills the role spec-author, and spec-reviewer; the
+  workflow-write-technical-decisions skill, which
   orchestrates one ticket's decision record; the skills writing-decisions and
   checking-decisions; the agents decision-writer and decision-reviewer; the
   workflow-make-mockups skill, which orchestrates one ticket's clickable mockup; the skills
@@ -82,6 +85,11 @@ provides:
     # The report check at a run's end expects a report of spec-reviewer for a spec, so this
     # module keeps the role, and the stack does not bind it.
     spec-review: spec-reviewer
+    # The writer and the reviewer of a proposal and the writer of a spec fill a role, so that
+    # a plugin's role note reaches them.
+    proposal-author: proposal-writer
+    proposal-review: proposal-reviewer
+    spec-author: spec-writer
     planner: build-planner
     check-writer: acceptance-check-writer
     # code-reviewer, test-reviewer and acceptance-reviewer have no paths key, so each counts
@@ -101,6 +109,7 @@ push_checks:
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, spec]
   - type: acceptance-criteria
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, acceptance-criteria]
+    reads: [questions]
   - type: decision-record
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, decision-record]
     reads: [acceptance-criteria, questions]
