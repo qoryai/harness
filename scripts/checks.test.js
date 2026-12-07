@@ -3841,6 +3841,18 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
   assert.ok(core('skills/writing-questions/SKILL.md').includes('A part released with the asked ' +
     'part at its version, or that the asked part requires beside it, comes with it: record no ' +
     'question on it, decided or open, and offer no option that leaves it behind.'));
+  // A person's word that keeps such a part back wins, and an answered point is never asked
+  // again.
+  assert.ok(core('skills/writing-questions/SKILL.md').includes('When a person\'s word keeps ' +
+    'that part back, follow that word. Ask about it only as case 4 lists, when that word ' +
+    'conflicts with another answer or the ticket, and never ask again about a point that a ' +
+    'person answered.'));
+  const deps = read('skills/managing-dependencies/SKILL.md');
+  assert.ok(deps.includes('When a person\'s word keeps a coupled package back, follow that ' +
+    'word.'));
+  assert.ok(deps.includes('never ask again about a point that a person answered.'));
+  assert.ok(deps.includes('leave none behind, unless a person\'s word keeps it back.'));
+  assert.ok(deps.includes('A package that a person\'s word keeps back is no finding.'));
   assert.ok(core('skills/reviewing-drafts/SKILL.md').includes('A part that comes with the ' +
     'asked part, as that rule lists, is never `person`.'));
   assert.ok(core('skills/checking-questions/SKILL.md').includes('A question, open or decided, ' +

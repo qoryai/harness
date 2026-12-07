@@ -33,9 +33,12 @@ A point that a source settles changes no scope, even when the ticket does not na
 a point is a step that the asked work needs, shown by the target's records, such as the
 files that pin its parts, or by a public page that you read in this run, such as a product's
 release notes. Decide it, and cite that source, unless another case of that list holds. A
-part released with the asked part at its version, or that the asked part requires beside
-it, comes with it: record no question on it, decided or open, and offer no option that
-leaves it behind. A skill of your work may state how to tell such parts.
+part released with the asked part at its version, or that the asked part requires beside it,
+comes with it: record no question on it, decided or open, and offer no option that leaves it
+behind. When a person's word keeps that part back, follow that word. Ask about it only as
+case 4 lists, when that word conflicts with another answer or the ticket, and never ask
+again about a point that a person answered. A skill of your work may state how to tell such
+parts.
 
 Decide when the ticket, the target's sources, a public page that you read in this run, a
 person's answers or a default that is safe to change later settles the point. Record the

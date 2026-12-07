@@ -51,6 +51,9 @@ names can have separate releases.
   `writing-questions` lists. Never ask about it, in an open or a decided question, and never
   offer an option, an alternative or a row of the table "Alternative" and "Why not" that
   keeps it at its old version.
+- When a person's word keeps a coupled package back, follow that word. Ask about it only as
+  case 4 of "Decide or ask" lists, when that word conflicts with another answer or the
+  ticket, and never ask again about a point that a person answered.
 
 ## Explore
 
@@ -79,12 +82,14 @@ names can have separate releases.
 - The plan lists each package that moves, with its version today and after, the coupled
   packages included, in the deliverable that moves the main package.
 - Move the packages of one deliverable together, with the change commands of the modules,
-  and the lockfile with the manifest. Move no coupled package alone, and leave none behind.
+  and the lockfile with the manifest. Move no coupled package alone, and leave none behind,
+  unless a person's word keeps it back.
 
 ## Findings
 
 - A coupled package that a spec, a plan or a change leaves at its old version is a finding.
-  In a draft, mark it `writer`, never `person`, as `reviewing-drafts` lists.
+  In a draft, mark it `writer`, never `person`, as `reviewing-drafts` lists. A package that
+  a person's word keeps back is no finding.
 - A question, open or decided, on a coupled package, and an option that keeps it at its old
   version, are findings marked `writer`.
 - A proposal of a move to newer versions with a row or point on another package than the

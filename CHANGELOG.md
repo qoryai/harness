@@ -11,7 +11,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - The skill `managing-dependencies` of software-factory states which packages move
   together: a package released with the main package at its version, or that its new
   version requires at a version the target does not meet. Such a package moves with the
-  main one, is never asked about, and is never offered as "keep the old version". The skill
+  main one, is never asked about, and is never offered as "keep the old version", unless a
+  person's word keeps it back: the run follows that word. The skill
   has the rules of Explore, Shape and Build, and the findings on such a move. The proposal
   and spec writers and reviewers, the build planner, the developer, the plan reviewer and
   the six change reviewers load it when the work moves, adds or removes a package.
@@ -2444,7 +2445,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   did not cite could not be found.
 - `writing-questions`, `reviewing-drafts` and `checking-questions` of core state that a
   part released with the asked part, or that it requires beside it, comes with it: no
-  question on it, no option that leaves it behind, and never a `person` finding. They use
+  question on it, no option that leaves it behind, and never a `person` finding. A person's
+  word that keeps such a part back wins, and a point that a person answered is never asked
+  again. They use
   the words "the target's records, such as the files that pin its parts" in place of a
   manifest or a lockfile.
 - The nine modules of tools are the plugins of the software factory, and sit below it, in
