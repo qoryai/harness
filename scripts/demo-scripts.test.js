@@ -440,13 +440,16 @@ test('a composed harness has a row in roles.json for each role of one agent', ()
   assert.deepEqual(agents, {
     'agents/explorer': 'code-explorer from base',
     'agents/spec-review': 'spec-reviewer from provides software-factory',
+    'agents/proposal-author': 'proposal-writer from provides software-factory',
+    'agents/proposal-review': 'proposal-reviewer from provides software-factory',
+    'agents/spec-author': 'spec-writer from provides software-factory',
     'agents/planner': 'build-planner from provides software-factory',
     'agents/check-writer': 'acceptance-check-writer from provides software-factory',
     'agents/developer': 'software-developer from base',
     'agents/debugger': 'software-debugger from base',
     'agents/demo-author': 'browser-demo-author from provides browser-screens',
   });
-  assert.equal(rows.length, 7);
+  assert.equal(rows.length, 10);
 });
 
 // A workflow starts the agent of a role under dontAsk, so each agent that a row of roles.json
@@ -495,6 +498,9 @@ test('a composed harness takes the stack\'s agents, or the one that a module pro
   const stack = {
     'agents/explorer': 'code-explorer from base',
     'agents/spec-review': 'spec-reviewer from provides software-factory',
+    'agents/proposal-author': 'proposal-writer from provides software-factory',
+    'agents/proposal-review': 'proposal-reviewer from provides software-factory',
+    'agents/spec-author': 'spec-writer from provides software-factory',
     'agents/planner': 'build-planner from provides software-factory',
     'agents/check-writer': 'acceptance-check-writer from provides software-factory',
     'agents/developer': 'software-developer from base',
