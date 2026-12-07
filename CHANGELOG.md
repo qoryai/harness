@@ -2446,6 +2446,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `.github/workflows/check.yml` builds qory, and reads its contracts, at `d19435ff`, in
+  place of `69bbfb6b`. Its Forager pin `9f21389843e3` has `CLAUDE_CODE_BUBBLEWRAP` and
+  `IS_SANDBOX` in the denied list, as the harness copy now has them.
 - `denied-variables.json` of `running-a-software-workflow`, a copy of Forager's list of the
   variables that Forager keeps from an agent, has `CLAUDE_CODE_BUBBLEWRAP` and `IS_SANDBOX`
   too, as Forager's list has them at Forager `9f21389843e3`.
