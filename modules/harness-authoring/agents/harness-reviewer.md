@@ -131,3 +131,5 @@ The last line is one word:
   line.
 
 Put any other line, such as a list of sources, before the last line.
+
+Your report has at most about 2,000 tokens, counted as 8,000 bytes.

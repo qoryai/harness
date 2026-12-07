@@ -59,7 +59,7 @@ and report. Take the ticket's words from the input file. After the search, follo
 from a person's action to the outcome, the failure path, and the other users of what you
 found, as far as the question needs. When the question is for a build plan, the section
 "For a build plan" of `exploring-code` lists the files, tests and commands to find. Keep
-each fact to one line, so that the report stays within the report limit of the session.
+each fact to one line, so that the report stays within the size that "Expected output" lists.
 
 ## Stop conditions
 
@@ -111,3 +111,5 @@ Leave out "Destinations:", "Facts:" or "What the files cannot show:" when it has
 The last line is one word: `done` when you finished, and `blocked` when you stopped early.
 Only `blocked` has the "Blocked:" line. Put any other line, such as a list of sources,
 before the last line.
+
+Your report has at most about 2,000 tokens, counted as 8,000 bytes.

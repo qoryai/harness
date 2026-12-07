@@ -170,3 +170,6 @@ build plan, report the "Blocked:" line of a change to the build plan.
 
 Only a report of make-a-small-change has "Pages:", and it has no "Reply:": its step is not
 the fix of one finding.
+
+Your report has at most about 2,000 tokens, counted as 8,000 bytes. The list "Files:", with
+one path per line, each item `- <path>`, does not count.

@@ -91,3 +91,5 @@ Blocked: <the path or skill, and why>
 - Leave out "Unverified:" when it has no item.
 - Only `blocked` has the "Blocked:" line, and it has no step line.
 - Put any other line, such as a list of sources, before the last line.
+
+Your report has at most about 2,000 tokens, counted as 8,000 bytes.

@@ -3640,6 +3640,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Each agent whose text report `checks.cjs report` checks states the size limit in its
+  section "Expected output": at most about 2,000 tokens, counted as 8,000 bytes, and for an
+  agent whose report has the list "Files:", that list does not count. A test in
+  `scripts/checks.test.js` reads every agent of the modules and takes the numbers from
+  `REPORT_TOKENS` of `lib/reports.cjs`. The reviewers of `reviewing-changes` write a JSON
+  file, which no size check reads, and have no such sentence. Before, only the main session
+  passed the limit at each start, and in a run it passed it at 2 of 15 starts, so the code
+  explorer wrote 12,934 bytes, then 8,381, and passed the check only at its third start.
 - The Explore session names `<folder>/targets.json` in `check proposal` and in the push of
   the proposal only when the proposal writer's report lists that file, which the writer
   writes only when the input file has `destinations`. Before, a run with no destinations

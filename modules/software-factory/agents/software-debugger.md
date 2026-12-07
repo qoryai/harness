@@ -141,3 +141,6 @@ new reason. A fix of a point of feedback, a step `fix:p<N>`, has the line
 `Reply: fixed: <what changed>` too: the build report shows it to the person who asked for
 the change. A person's point has no dispute: when you cannot build it in the paths of the
 build plan, report the "Blocked:" line of a change to the build plan.
+
+Your report has at most about 2,000 tokens, counted as 8,000 bytes. The list "Files:", with
+one path per line, each item `- <path>`, does not count.

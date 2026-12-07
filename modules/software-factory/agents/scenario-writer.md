@@ -145,3 +145,6 @@ forms. Only a start for a change from a person's feedback has "Already so:". Lea
 note:". Keep the lines of "Version note:" within 4000 characters, the limit
 of a version's note in Qory Apiary. Put any other line, such as a list of sources, before
 the last line.
+
+Your report has at most about 2,000 tokens, counted as 8,000 bytes. The list "Files:", with
+one path per line, each item `- <path>`, does not count.

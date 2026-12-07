@@ -132,3 +132,6 @@ Blocked: <what you tried, why it failed, and the state it left>
 Write `- none` under a list that has no item. Only a start for a change from a person's
 feedback has "Already so:". The last line is one word. Only `blocked` has the "Blocked:"
 line. Put any other line, such as a list of sources, before the last line.
+
+Your report has at most about 2,000 tokens, counted as 8,000 bytes. The list "Files:", with
+one path per line, each item `- <path>`, does not count.
