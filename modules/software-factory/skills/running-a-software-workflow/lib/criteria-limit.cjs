@@ -41,12 +41,12 @@ module.exports = (lib) => {
     const file = path.join(context.workingFolder, 'stage.json');
     try {
       if (fs.statSync(file).size > STAGE_BYTES) {
-        return { why: 'the stage from Qory Apiary is too large to read' };
+        return { why: 'Qory Apiary sent more about this stage than the check can read' };
       }
       return { text: fs.readFileSync(file, 'utf8') };
     } catch (error) {
       if (error.code === 'ENOENT') return { text: undefined };
-      return { why: 'the stage from Qory Apiary cannot be read' };
+      return { why: 'Qory Apiary sent this stage\'s details in a form the check cannot read' };
     }
   }
 
@@ -161,10 +161,11 @@ module.exports = (lib) => {
     const them = open.length === 1 ? 'it' : 'them';
     // The whole list has a line of its own, because a line of a finding is cut at 200
     // characters (LINE of lib/base.cjs of running-a-workflow).
-    run.find(`Leave ${listed(open)} as version ${newest.number} has ${them}, or ask a member to ` +
-      `tick ${them}.\nIn this stage a run may change only the criteria a member ticked under a ` +
-      'request for changes, a move or an escalation, or answered a question about. A new tick ' +
-      `counts in the next run.\nThis version changes ${listed(open, true)}.`);
+    run.find(`Leave ${listed(open)} as version ${newest.number} has ${them}, or ask a question ` +
+      'about each: a member\'s answer lets the run change it.\nIn this stage a run may change ' +
+      'only the criteria a member ticked under a request for changes, a move or an escalation, ' +
+      'or answered a question about. A new tick counts in the next run.\nThis version changes ' +
+      `${listed(open, true)}.`);
   }
 
   return { criteriaLimit };

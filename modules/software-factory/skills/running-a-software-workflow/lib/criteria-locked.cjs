@@ -21,10 +21,10 @@ function criteriaLocked(text) {
     stage = null;
   }
   if (stage === null || typeof stage !== 'object' || Array.isArray(stage)) {
-    return { problem: 'the stage from Qory Apiary cannot be read' };
+    return { problem: 'Qory Apiary sent this stage\'s details in a form the check cannot read' };
   }
   if (typeof stage.criteria_locked !== 'boolean') {
-    return { problem: 'the stage from Qory Apiary does not say whether the criteria are locked' };
+    return { problem: 'Qory Apiary did not say whether this stage\'s criteria may change' };
   }
   return { locked: stage.criteria_locked };
 }
