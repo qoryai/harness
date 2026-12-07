@@ -14,17 +14,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   run change every criterion.
   - qory writes the work item's stage to `stage.json` beside `notes.json` for the push
     check. With no `stage.json`, or with `"criteria_locked": false`, the check works as
-    before. With `true`, the limit applies. A `stage.json` that is no JSON object, or
-    whose `criteria_locked` is missing or not `true` or `false`, refuses the push.
-  - A `check` inside the wall of a run reads the stage and the notes from
-    `qory work-item show` by the same rule, so the writer can fix a change before the
-    push. A `work-item show` that fails fails that check. Outside a run, `check` reads no
-    stage.
+    before. With `true`, the limit applies. When `stage.json` is no JSON object, or its
+    `criteria_locked` is missing or not `true` or `false`, the push check fails.
+  - Inside the wall of a run, `check` and `end` read the work item with
+    `qory work-item show` when the criteria changed, and apply the same rule, so the
+    writer can fix a change before the push. When `work-item show` fails, the check fails.
+    Outside a run, they read no stage.
   - The check compares the criteria with the newest stored version. A changed or removed
-    criterion needs a tick on an open note, or a question about it with an answer later
-    than the newest approval of the criteria. A criterion that the version adds needs
-    nothing. A note with no ticks, and a comment of **Run another round**, opens no
-    criterion.
+    criterion needs a tick on an open request for changes, move or escalation, or a
+    question about it with an answer later than the newest approval of the criteria. A
+    criterion that the version adds needs nothing. A note of another kind lets no
+    criterion change.
   - The push check of `acceptance-criteria` in `qory-module.yaml` now also reads
     `questions`.
 - The acceptance lock writes the install command of each repository into the step

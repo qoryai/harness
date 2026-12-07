@@ -507,11 +507,12 @@ module.exports = (lib) => {
   // In a stage whose criteria are locked (lib/criteria-locked.cjs), the push check of the
   // criteria let each version above the approval change only the criteria that a member
   // ticked or answered (lib/criteria-limit.cjs): a stored version passed it, because a refused
-  // push stores nothing. A version stored before decision 1192, a person's upload, and a
-  // version of a stage whose criteria are not locked, such as after a move back, never ran it.
-  // shortcut: without that limit, a free-text note binds to no criterion, so one such note
-  // frees the rule for every later answer; replace it when every stage.json sets
-  // criteria_locked.
+  // push stores nothing. A version stored before the push check read stage.json, a person's
+  // upload, and a version of a stage whose criteria are not locked, such as after a move back,
+  // never ran it.
+  // shortcut: for a version that the limit did not check, a free-text note binds to no
+  // criterion, so one such note frees the rule for every later answer; replace it when no such
+  // version is above the approval.
   function bound(context, version, last) {
     if (last === null) return null;
     const pulls = (command) => (context.mode === 'push' ? null : command);
