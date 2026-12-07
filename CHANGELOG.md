@@ -8,21 +8,25 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- The push check of the acceptance criteria limits a change in a stage whose criteria are
+- The check of the acceptance criteria limits a change in a stage whose criteria are
   locked: a run may change only the criteria that a member ticked under a request for
   changes, a move or an escalation, or answered a question about. Before, any note let a
   run change every criterion.
-  - qory writes the work item's stage to `stage.json` beside `notes.json` for the check.
-    With no `stage.json`, or with `"criteria_locked": false`, the check works as before.
-    With `true`, the limit applies. A `stage.json` that is no JSON object, or whose
-    `criteria_locked` is missing or not `true` or `false`, refuses the push.
-  - The check compares the pushed criteria with the newest stored version. A changed or
-    removed criterion needs a tick on an open note, or a question about it with an answer
-    later than the newest approval of the criteria. A criterion that the version adds
-    needs nothing. A note with no ticks, and a comment of **Run another round**, opens no
+  - qory writes the work item's stage to `stage.json` beside `notes.json` for the push
+    check. With no `stage.json`, or with `"criteria_locked": false`, the check works as
+    before. With `true`, the limit applies. A `stage.json` that is no JSON object, or
+    whose `criteria_locked` is missing or not `true` or `false`, refuses the push.
+  - A `check` inside the wall of a run reads the stage and the notes from
+    `qory work-item show` by the same rule, so the writer can fix a change before the
+    push. A `work-item show` that fails fails that check. Outside a run, `check` reads no
+    stage.
+  - The check compares the criteria with the newest stored version. A changed or removed
+    criterion needs a tick on an open note, or a question about it with an answer later
+    than the newest approval of the criteria. A criterion that the version adds needs
+    nothing. A note with no ticks, and a comment of **Run another round**, opens no
     criterion.
   - The push check of `acceptance-criteria` in `qory-module.yaml` now also reads
-    `acceptance-lock` and `questions`.
+    `questions`.
 - The acceptance lock writes the install command of each repository into the step
   manifest, and qory runs it before each locked check, so the checks run with the
   dependencies of the repository. Before, a step ran its check with no install.

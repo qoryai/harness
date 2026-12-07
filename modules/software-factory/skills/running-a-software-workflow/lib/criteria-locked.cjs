@@ -10,7 +10,7 @@
 // With no text, or `false`, the limit is off and every check works as before 1192. A text
 // that is no JSON object, or whose `criteria_locked` is missing or not a boolean, is a
 // problem: Qory Apiary sends the member in every stage, so the check cannot tell whether the
-// criteria may change.
+// criteria may change. A problem is a clause in a member's words, which the check shows.
 function criteriaLocked(text) {
   if (text === undefined) return { locked: false };
   let stage;
@@ -20,10 +20,11 @@ function criteriaLocked(text) {
     stage = null;
   }
   if (stage === null || typeof stage !== 'object' || Array.isArray(stage)) {
-    return { problem: 'it is no JSON object' };
+    return { problem: 'the stage that Qory Apiary sent cannot be read' };
   }
   if (typeof stage.criteria_locked !== 'boolean') {
-    return { problem: 'it has no criteria_locked of true or false' };
+    return { problem: 'Qory Apiary sent the stage without saying whether the criteria are ' +
+      'locked' };
   }
   return { locked: stage.criteria_locked };
 }

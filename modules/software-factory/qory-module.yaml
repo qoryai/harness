@@ -101,7 +101,7 @@ push_checks:
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, spec]
   - type: acceptance-criteria
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, acceptance-criteria]
-    reads: [acceptance-lock, questions]
+    reads: [questions]
   - type: decision-record
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, decision-record]
     reads: [acceptance-criteria, questions]

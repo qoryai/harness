@@ -6267,8 +6267,8 @@ function accepted(result) {
   assert.equal(result.lines.length, 1, result.out);
   assert.match(result.lines[0], /^Checked acceptance-criteria \(/);
 }
-const UNTICKED = (ids) => new RegExp(`^Ask a member to tick ${ids} under a request for changes ` +
-  'for the next run\\. This version changes');
+const UNTICKED = (ids) => new RegExp(`^Leave ${ids} as version \\d+ has (it|them), or ask a ` +
+  'member to tick (it|them)\\. In this stage a run changes only');
 
 test('a locked stage lets a push change only the criteria that a note ticks', () => {
   const root = fixture();
@@ -6277,7 +6277,7 @@ test('a locked stage lets a push change only the criteria that a note ticks', ()
   const wider = pushCriteria(root, reworded(['ac-2', 'ac-3']),
     { notes: [NOTE('gd_a', ['ac-3'])], stage: LOCKED_STAGE });
   fails(wider, UNTICKED('ac-2'));
-  assert.doesNotMatch(wider.out, /tick ac-2 and ac-3/);
+  assert.doesNotMatch(wider.out, /Leave ac-2 and ac-3/);
   // A removed criterion is a change too.
   const removed = criteriaDoc((list) => {
     criterionOf(list, 'ac-4').removed = { reason: 'Dropped.' };
@@ -6377,9 +6377,9 @@ test('a stage of six members with no criteria_locked refuses the push', () => {
   const stage = STAGE();
   assert.equal(Object.keys(stage).length, 6);
   fails(pushCriteria(fixture(), reworded(['ac-2', 'ac-3']), { notes: [], stage }),
-    new RegExp('^Push again; if it fails again, tell the person who runs Qory\\. The check ' +
-      "could not read the work item's stage \\(it has no criteria_locked of true or false\\), " +
-      'so it cannot tell whether the criteria may change\\.$'));
+    new RegExp('^Push again; if it fails again, tell the person who runs Qory\\. Qory Apiary ' +
+      'sent the stage without saying whether the criteria are locked, so the check cannot ' +
+      'tell whether a run may change the acceptance criteria\\.$'));
 });
 
 test('a stage.json that cannot be read refuses the push, and so do notes that cannot', () => {
@@ -6387,8 +6387,50 @@ test('a stage.json that cannot be read refuses the push, and so do notes that ca
   const doc = reworded(['ac-3']);
   for (const stage of ['{', '[]', '"locked"', 'null', STAGE('true'), STAGE(null), STAGE(1)]) {
     fails(pushCriteria(root, doc, { notes: [NOTE('gd_a', ['ac-3'])], stage }),
-      /^Push again; if it fails again, tell the person who runs Qory\. The check could not read /);
+      new RegExp('^Push again; if it fails again, tell the person who runs Qory\\. (The ' +
+        'stage that Qory Apiary sent cannot be read|Qory Apiary sent the stage without)'));
   }
   fails(pushCriteria(root, doc, { stage: LOCKED_STAGE }),
-    /^Push again\. The check could not read the work item's notes \(notes\.json is missing\)/);
+    /^Push again\. The check could not read the notes on the work item, so it cannot tell/);
+});
+
+// checkCriteria runs the check of doc, a draft at the top of root, as a session does. With show,
+// the check runs inside the wall of a run, and `qory work-item show` prints show, or exits 1
+// when show is null; started lists each call of qory.
+function checkCriteria(root, doc, show) {
+  write(root, 'acceptance-criteria.json', doc);
+  const started = [];
+  const spawn = (program, args) => {
+    started.push(args.join(' '));
+    return show === null ? { status: 1, stdout: '', stderr: 'No run.\n' }
+      : { status: 0, stdout: JSON.stringify(show), stderr: '' };
+  };
+  const result = call({ cwd: tmp, artifacts: [root], spawn,
+    walled: () => show !== undefined }, ['check', 'acceptance-criteria',
+    path.join(root, 'acceptance-criteria.json')]);
+  return { ...result, started };
+}
+
+test('a check in a run reads the stage and the notes, and names the criteria to leave', () => {
+  const root = fixture();
+  const show = { stage: LOCKED_STAGE, notes: [NOTE('gd_a', ['ac-3'])] };
+  const passed = checkCriteria(root, reworded(['ac-3']), show);
+  accepted(passed);
+  assert.deepEqual(passed.started, ['work-item show']);
+  const refused = checkCriteria(root, reworded(['ac-2', 'ac-3']), show);
+  fails(refused, /^Leave ac-2 as version 1 has it, or ask a member to tick it\. /);
+  // A stage whose criteria are not locked lets the check pass.
+  accepted(checkCriteria(root, reworded(['ac-2', 'ac-3']), { stage: STAGE(false), notes: [] }));
+});
+
+test('a check in a run fails when work-item show fails, and outside a run reads nothing', () => {
+  const root = fixture();
+  fails(checkCriteria(root, reworded(['ac-3']), null),
+    new RegExp('^Check again; if it fails again, tell the person who runs Qory\\. Qory could ' +
+      'not fetch the work item from Qory Apiary, so the check cannot tell'));
+  fails(checkCriteria(root, reworded(['ac-3']), { stage: STAGE(), notes: [] }),
+    /^Check again; if it fails again, tell the person who runs Qory\. Qory Apiary sent the stage/);
+  const outside = checkCriteria(root, reworded(['ac-2', 'ac-3']));
+  accepted(outside);
+  assert.deepEqual(outside.started, []);
 });
