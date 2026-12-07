@@ -20,13 +20,12 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { CRITERION_ID } = require('./criterion.cjs');
 const { criteriaLocked } = require('./criteria-locked.cjs');
 
 module.exports = (lib) => {
   // The most bytes of stage.json that the check reads.
   const STAGE_BYTES = 64 * 1024;
-
-  const ID = /^ac-[1-9][0-9]*$/;
 
   // stageText returns { text } of stage.json in the working folder of a push check, with text
   // undefined when there is no such file, or { why }. Only a push check reads it: qory writes
@@ -49,7 +48,9 @@ module.exports = (lib) => {
     const ids = new Set();
     for (const note of notes) {
       if (!lib.isObject(note) || !Array.isArray(note.criteria)) continue;
-      for (const id of note.criteria) if (typeof id === 'string' && ID.test(id)) ids.add(id);
+      for (const id of note.criteria) {
+        if (typeof id === 'string' && CRITERION_ID.test(id)) ids.add(id);
+      }
     }
     return ids;
   }
@@ -57,6 +58,8 @@ module.exports = (lib) => {
   // approvedSince returns the time in milliseconds of the newest approval of the approved
   // criteria version: -Infinity with no approved version, and Infinity for an approval with
   // no time that parses, so that then no answer opens a criterion.
+  // shortcut: an answer opens its criterion for every push until the next approval, also in a
+  // later round, while a tick belongs to one round; replace it when an answer has a round.
   function approvedSince(context) {
     const number = lib.approvedNumber(context, 'acceptance-criteria');
     if (number === null) return -Infinity;
