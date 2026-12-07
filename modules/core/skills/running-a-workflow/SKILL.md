@@ -347,6 +347,7 @@ outside one. On Claude Code, the allow rule matches these forms:
 <skill folder>/checks.cjs starts <run> <name> <limit>
 <skill folder>/checks.cjs begin
 <skill folder>/checks.cjs fixes
+<skill folder>/checks.cjs keep-points <name> [--back]
 ```
 
 `<type>` is the type of the files, or `points` for `points.json`, and each `<file>` is a

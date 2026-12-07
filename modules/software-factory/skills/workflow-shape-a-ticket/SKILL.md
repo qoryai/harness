@@ -64,7 +64,10 @@ whatever its reason: the checkout is the target also of a run whose input file h
    file's path, the artifact folder, the line "Working folder: read", `run.id`, the newest
    verdict, the notes, and the log: each small workflow you followed, with its report, and
    each start of `shape-reviewer`. When you lose the log, start it again with the entry
-   `lost`, and add each later entry after it. Do this step whenever you lose the list. For
+   `lost`, and add each later entry after it. Then, when `points.json` is at the top of the
+   artifact folder, the log never kept that stop, and its small workflow and line are lost
+   with the log: pass its points on as on a "Stop:" line in step 3, with no `--back`, and
+   end with the text of its first point. Do this step whenever you lose the list. For
    each version under "Pull:", run
    `<qory> artifact pull <type> --version <N>`, then start the planner again.
 3. Follow each workflow under "Run:" or with a pending item, once per pass, in the order
@@ -75,10 +78,14 @@ whatever its reason: the checkout is the target also of a run whose input file h
    first case that fits its report:
    - With a path of `points.json`, keep each of its points in the log with the small
      workflow's report: a `run_again` point of a finding marked `person` as
-     `person: <text>`, and each other point as `<action>: <text>`. Then do step 2. On a
-     "Stop:" line, pass the points of the small workflow on: run
-     `<qory> run verdict escalate --points <that path>`, and end with the line that ended
-     the small workflow.
+     `person: <text>`, and each other point as `<action>: <text>`. Then run
+     `<skill folder>/checks.cjs keep-points <workflow>-<n>`, where `<n>` is the follow's
+     number that `starts` printed, keep that name with the points, and do step 2. With 1,
+     `points.json` stays at the top: pass its points on as on a "Stop:" line, with no
+     `--back`. On a "Stop:" line, run `keep-points` with the name of the newest stop and
+     `--back`, then pass the points on: run
+     `<qory> run verdict escalate --points <folder>/points.json`, and end with the line
+     that ended the small workflow.
    - With any other line that ended it, except that no screen changes or that no criterion
      is shown in a demo, end the run as "Points" lists, with that line.
    - After a push of the spec or the acceptance criteria, or after a follow of
@@ -120,8 +127,8 @@ in the artifact folder, so a lost session loses no start. The number that it pri
 follow's number `<n>` in the names of that workflow's reviewers, such as
 `write-specs-2-spec-reviewer`. When `starts` exits with 1, each finding that needs that
 start ends the run as "Points" lists, as a finding left, with its `Point:` line as the text.
-A planner's fact that names the points of a stop ends the run as "Points" lists, with the
-points of that stop from the log, and with the line that ended the stopped workflow. Any
+A planner's fact that names the points of a stop ends the run as a "Stop:" line does in
+step 3, with the name of that stop and the line that ended the stopped workflow. Any
 other planner's fact that needs that start ends the run with a `run_again` point: "This run
 had no round left for a needed change to the <output>." There, `<output>` is "spec and
 acceptance criteria", "technical decision record", "mockups" or "demo scenarios", by the

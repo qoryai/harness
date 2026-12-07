@@ -11,6 +11,9 @@
 //   checks.cjs starts <run> <reviewer> --subject <subject>
 //                                           before a reviewer starts on a subject
 //   checks.cjs begin                         once, when a session has no run id
+//   checks.cjs keep-points <name> [--back]   after a session under a higher workflow kept
+//                                           the points of points.json, and before it ends
+//                                           the run with them
 //   checks.cjs panel --names <names> --files <file> [--group <group>] [--after <count>]
 //                                           before the members of a group start
 //   checks.cjs notes <agent> [--files <file> | --tree [--inputs <file>]]   before an agent starts
@@ -73,8 +76,12 @@
 // the runtime's path, such as harness:code-reviewer, and the count leaves it out. starts
 // reads and writes starts.json under the lock .reports/starts.json.lock, as findings does
 // with its lock, so that starts at once count each start once. begin and starts use the
-// first artifact folder that exists. report adds each result, with the report's SHA-256, to
-// `.reports/results.json`, and its last line says whether to start the agent again to fix
+// first artifact folder that exists. keep-points moves `points.json` of the first artifact
+// folder that exists to `.reports/points-<name>.json`, and with --back that file back to
+// `points.json`: it exits 1 when the file to move is no regular file, or when the other
+// exists, which it never overwrites.
+// report adds each result, with the report's SHA-256, to `.reports/results.json`, and its
+// last line says whether to start the agent again to fix
 // the report: at most 2 times in a row. It adds no entry when the newest entry of the same
 // file has the same agent and SHA-256. It reads and writes results.json under the lock
 // .reports/results.json.lock, as findings does with its lock.
@@ -87,11 +94,13 @@
 // end takes the artifact folder as its argument, and does nothing outside a run, when the
 // harness home has no inputs.json, or when the folder does not exist. With points.json, it runs
 // `work-item show` for the run's id and `artifact pull verdict`, and when the pulled index.json
-// lists a version of verdict that this run wrote, the run has ended: end only compares each
-// draft that the verdict must match, such as the track of proposal.md, with that verdict. Else,
-// when the folder has `points.json` and no report `<agent>-<n>.md` under `.reports/` and no
-// draft at the top of the folder is newer than it, the run ended on a failure: end checks
-// points.json as check does, and when it passes, runs
+// lists a version of verdict that this run wrote, other than passed, the run has ended: end
+// only compares each draft that the verdict must match, such as the track of proposal.md,
+// with that verdict. Beside a verdict passed, points.json is left from an earlier step: end
+// ignores it and keeps none of its points. Else, when the folder has `points.json` and no
+// report `<agent>-<n>.md` under `.reports/` and no draft at the top of the folder is newer
+// than it, the run ended on a failure: end checks points.json as check does, and when it
+// passes, runs
 // `run verdict escalate --points <folder>/points.json`, ignores a failure of that command, and
 // exits 0. In every other case, and with a finding of points.json among the others, it checks
 // each draft at the top of the folder as check does, except a copy that has the same files and
@@ -105,7 +114,8 @@
 // `points.json` that exists and passes the check of a point, at most 20 in all, runs
 // `run verdict escalate --points <folder>/points.json`, and exits 0 so that the session can
 // end. All these commands use /qory/qory, or qory from PATH when /qory/qory does not exist.
-// starts.json, local.json, results.json, end.json, points.json, findings.json, the locks
+// starts.json, local.json, results.json, end.json, points.json, points-<name>.json,
+// findings.json, the locks
 // starts.json.lock, results.json.lock and findings.json.lock with their .break files, the
 // draft that lock <file> fills, the files of the ledger, the count uncommitted.json of the
 // check at the end of the registry and `.reports/preflight/serve.log`, the output of the
@@ -348,6 +358,7 @@ const VERBS = {
   ...require('./verbs/check.cjs').verbs,
   ...require('./verbs/report.cjs').verbs,
   ...require('./verbs/starts.cjs').verbs,
+  ...require('./verbs/keep-points.cjs').verbs,
   ...require('./verbs/panel.cjs').verbs,
   ...require('./verbs/fixes.cjs').verbs,
   ...require('./verbs/destinations.cjs').verbs,

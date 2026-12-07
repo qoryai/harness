@@ -3733,7 +3733,23 @@ test('a stop with review findings for the writers: Shape follows the workflow ag
   // The session keeps the points of a stop in the log, a person's point as person: (F3).
   assert.ok(shape.includes('With a path of `points.json`, keep each of its points in the log ' +
     'with the small workflow\'s report: a `run_again` point of a finding marked `person` as ' +
-    '`person: <text>`, and each other point as `<action>: <text>`. Then do step 2.'));
+    '`person: <text>`, and each other point as `<action>: <text>`. Then run ' +
+    '`<skill folder>/checks.cjs keep-points <workflow>-<n>`, where `<n>` is the follow\'s ' +
+    'number that `starts` printed, keep that name with the points, and do step 2.'));
+  // points.json leaves the top once the log keeps its points, so end never reads it as the
+  // end of the run, and comes back only when the run ends with it.
+  assert.ok(shape.includes('On a "Stop:" line, run `keep-points` with the name of the newest ' +
+    'stop and `--back`, then pass the points on: run ' +
+    '`<qory> run verdict escalate --points <folder>/points.json`'));
+  assert.ok(read('core/skills/running-a-workflow/SKILL.md').includes(
+    '<skill folder>/checks.cjs keep-points <name> [--back]'));
+  // A session lost between a stop and its follow finds points.json still at the top: the log
+  // never kept it, so the run ends with its points, which are not lost.
+  assert.ok(shape.includes('When you lose the log, start it again with the entry `lost`, and ' +
+    'add each later entry after it. Then, when `points.json` is at the top of the artifact ' +
+    'folder, the log never kept that stop, and its small workflow and line are lost with the ' +
+    'log: pass its points on as on a "Stop:" line in step 3, with no `--back`, and end with ' +
+    'the text of its first point.'));
   assert.ok(stop.includes('When the workflow wrote `points.json`, the log also has the points ' +
     'of the stop, each as `<action>: <text>` or `person: <text>`.'));
   // Follows left: only the two lines of "Findings" route, with no point for a person and no
@@ -3769,9 +3785,9 @@ test('a stop with review findings for the writers: Shape follows the workflow ag
   assert.ok(stop.includes('at the limit, the session ends the run with the points of the ' +
     'stop.'));
   assert.ok(shape.includes('A planner\'s fact that names the points of a stop ends the run as ' +
-    '"Points" lists, with the points of that stop from the log, and with the line that ended ' +
-    'the stopped workflow. Any other planner\'s fact that needs that start ends the run with ' +
-    'a `run_again` point: "This run had no round left for a needed change to the <output>."'));
+    'a "Stop:" line does in step 3, with the name of that stop and the line that ended the ' +
+    'stopped workflow. Any other planner\'s fact that needs that start ends the run with a ' +
+    '`run_again` point: "This run had no round left for a needed change to the <output>."'));
   // Each small workflow of Shape gives the points of a stop to the questions writer and
   // reviewer, and starts them also when the lists did not change (F1, F8).
   const rule = 'When a higher workflow gives the points of a stop, quote them to the questions ' +
@@ -9962,6 +9978,53 @@ test('report through the link that the compose writes reads the agents of every 
       [path.join(plugin, 'skills', 'running-a-workflow', 'checks.cjs'), 'report', agent, file],
       { cwd: work, encoding: 'utf8' });
     assert.equal(result.status, 0, `${agent}: ${result.stdout}${result.stderr}`);
+  }
+});
+
+test('keep-points moves points.json into .reports and back, and never overwrites', () => {
+  const root = path.join(tmp, `keep-${++folders}`);
+  fs.mkdirSync(root);
+  const deps = { cwd: tmp, artifacts: [root] };
+  const top = path.join(root, 'points.json');
+  const kept = path.join(root, '.reports', 'points-intake-1.json');
+  const body = `${JSON.stringify([AGAIN_POINT])}\n`;
+  // No points.json: nothing to move.
+  const missing = call(deps, ['keep-points', 'intake-1']);
+  assert.equal(missing.status, 1);
+  assert.match(missing.lines[0], /^Check the file to move: it is missing or is no regular file\.$/);
+  assert.equal(fs.existsSync(kept), false);
+  // It moves the file, with its bytes.
+  fs.writeFileSync(top, body);
+  const moved = call(deps, ['keep-points', 'intake-1']);
+  assert.equal(moved.status, 0);
+  assert.equal(moved.out, 'Moved points.json to .reports/points-intake-1.json.\n');
+  assert.equal(fs.existsSync(top), false);
+  assert.equal(fs.readFileSync(kept, 'utf8'), body);
+  // It never overwrites a kept file, and leaves points.json where it is.
+  fs.writeFileSync(top, '[]\n');
+  const twice = call(deps, ['keep-points', 'intake-1']);
+  assert.equal(twice.status, 1);
+  assert.match(twice.lines[0], /^Leave the file in place: keep-points never overwrites one\.$/);
+  assert.equal(fs.readFileSync(kept, 'utf8'), body);
+  assert.equal(fs.readFileSync(top, 'utf8'), '[]\n');
+  // --back never overwrites points.json either; with the top free, it moves the file back.
+  assert.equal(call(deps, ['keep-points', 'intake-1', '--back']).status, 1);
+  assert.equal(fs.readFileSync(top, 'utf8'), '[]\n');
+  fs.rmSync(top);
+  assert.equal(call(deps, ['keep-points', 'intake-1', '--back']).status, 0);
+  assert.equal(fs.readFileSync(top, 'utf8'), body);
+  assert.equal(fs.existsSync(kept), false);
+  assert.equal(call(deps, ['keep-points', 'intake-1', '--back']).status, 1);
+  // A link is no file to move.
+  fs.symlinkSync(top, path.join(root, 'other.json'));
+  fs.renameSync(top, path.join(root, 'real.json'));
+  fs.symlinkSync(path.join(root, 'real.json'), top);
+  assert.equal(call(deps, ['keep-points', 'intake-2']).status, 1);
+  assert.equal(fs.lstatSync(top).isSymbolicLink(), true);
+  // Wrong arguments.
+  for (const argv of [['keep-points'], ['keep-points', 'Intake'], ['keep-points', 'a/b'],
+    ['keep-points', 'intake-1', '--front'], ['keep-points', 'intake-1', '--back', 'x']]) {
+    assert.equal(call(deps, argv).status, 2, argv.join(' '));
   }
 });
 

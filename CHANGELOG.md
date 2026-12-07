@@ -3654,6 +3654,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     on the questions is fixed and reviewed again.
   - With no follow left, the run ends with the points of the stop, each with the finding's
     text, in place of "This run had no round left for a needed change to the <output>."
+  - Once the log keeps the points, the new verb `checks.cjs keep-points <name>` moves
+    `points.json` into `.reports/`, and `--back` moves it back when the run ends with it.
+    After a lost session, a `points.json` still at the top is a stop that the log never
+    kept: the run ends with its points, so none is lost.
+  - The end check treats `points.json` as the end of the run only beside a verdict other
+    than `passed`, and keeps no point of a `points.json` beside `passed`.
 
 - A point that a source settles is no change of scope, even when the ticket does not name
   it. Such a point is a step that the asked work needs, shown by the target's files or by a
