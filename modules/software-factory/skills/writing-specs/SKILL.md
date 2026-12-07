@@ -1,19 +1,19 @@
 ---
 name: writing-specs
-description: Load before you write a spec and its acceptance criteria. Contains where they start, the spec's sections, the criteria file, criterion ids, the limit of 7 criteria, questions, review comments, and a change from a person's feedback.
+description: Load before you write a spec and its acceptance criteria. Contains where they start, the spec's sections, the criteria file, criterion ids, the limit of 7 criteria, questions, review comments, a change from a person's feedback, a move to newer versions, and how to look up public pages.
 ---
 
 # Writing specs
 
 Load ${qory:skills/artifact-text} and ${qory:skills/checking-specs} before you write. The
 check list of `checking-specs` lists the form of both drafts, and this skill adds the rest.
-Neither draft has a plan, tasks or technology.
+Neither draft has a plan, tasks or technology, except as the section "Versions" lists.
 
 ## Where the drafts start
 
 Write `spec.md` and `acceptance-criteria.json` at the top of the artifact folder. Follow the
-direction of the newest `proposal/main/v<N>/`. A rule rests on a page only through its
-`sources.json`, and on a file only after you read it.
+direction of the newest `proposal/main/v<N>/` and each value that an answer or a decided
+question settles. A rule rests on a file only after you read it.
 
 Edit in place the copy of the newest `spec` or `acceptance-criteria` that the run made, as
 `reading-the-work` lists. When the copy has another format, such as rules with ids like
@@ -123,3 +123,42 @@ word on the spec: `designer` draws only the screens that the spec lists. When th
 that screen, add a `###` part for it, or add `Mockup screen: <screen id>` as the first point
 of the part that changes it. The table of a new part has one row for what the screen shows,
 so that a criterion covers the screen.
+
+## Versions
+
+When the work moves packages to newer versions, such as a framework from 4.1.3 to 4.2.0, the
+spec lists every change that the move needs. `managing-dependencies` lists which packages
+move, their versions and the possible conflicts, and this section how the spec writes them.
+
+- Open a part `### Versions` with one row per package that moves: the package, its version
+  today and its version after, such as "View library | 2.2.5 | 2.3.1". Write each version as
+  a number, never as a range, such as "the newest release inside its range".
+- In the row of a package that moves with the main package, add "moves with" and the main
+  package to its name, such as "Router, moves with the framework | 4.1.3 | 4.2.0".
+- Write each other change that the move needs as a row of another part, such as a setting
+  that the new version renames: "Image-size option | Old name | New name".
+- Write each possible conflict in the background, after its first paragraph, such as
+  "Possible conflict: the chart library 1.8.0 needs the view library below 2.3."
+- The table of `### Versions` is one rule with one criterion, such as "Each package in
+  Versions is at its After version."
+- A package, its version and a setting in these rows are no technology.
+- Write each row into `spec.md` as soon as you read its version. After 12 steps in a row
+  that write nothing, the run allows only a write.
+
+## Public pages
+
+Whenever the proposal, its sources and the target do not settle a value, such as the newest
+version of a package or what it requires, use web search where the runtime has it, and web
+fetch where it has one.
+
+- What you send out is only about public things: a product, a service, a standard, a
+  library, a tool, a version, a public error message. It never contains the ticket's
+  words, the names of people, or the figures, accounts or secrets of the ticket. Write
+  each query as a general question about the public thing, never in the ticket's words.
+- A public library's name may go into a query, also when you read it in the target, such
+  as in a manifest. Nothing else in the target goes into a query or an address: no
+  `target.path`, private code, path, file name, text, value or secret.
+- Never fetch `ticket.url`, `work_item.url`, an address on `target.system` or an address
+  you found in the target.
+- A rule rests on a page of the proposal's `sources.json`, or on a page that you read in
+  this run and list under `## Sources` with its https address.

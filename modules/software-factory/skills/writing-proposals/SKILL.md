@@ -1,6 +1,6 @@
 ---
 name: writing-proposals
-description: Load before you write a proposal, and before you review a proposal that has a wireframe. Contains the proposal's sections and an example, its limits in words, rows and points, what to leave out, its background, proposed solution, track, commands, sources and targets, how to look up public pages, how to draw the picture of each part, wireframes and code blocks, and what to do in a run with no number.
+description: Load before you write a proposal, and before you review a proposal that has a wireframe. Contains the proposal's sections and an example, its limits in words, rows and points, what to leave out, its background, proposed solution, track, commands, sources and targets, how to look up public pages, how to draw the picture of each part, wireframes and code blocks, a move to newer versions, and what to do in a run with no number.
 ---
 
 # Writing proposals
@@ -40,9 +40,9 @@ Edit those files in place, as `reading-the-work` lists.
   to those of this skill.
 - When the newest proposal breaks a limit of this skill, cut it to the limit.
 - After you change the sections or cut words, read the `proposal.md` you are editing and
-  check that each outcome the ticket or an answer settles is still stated in it. A cut
-  removes words, never such an outcome. When two points state one fact, keep the one that
-  matches the answer.
+  check that each outcome the ticket or an answer settles is still stated in it, such as
+  each package that a person asks to move. A cut removes words, never such an outcome. When
+  two points state one fact, keep the one that matches the answer.
 - A version can have no `sources.json` or `targets.json`: then start that file from nothing.
 
 ## The sections
@@ -499,12 +499,37 @@ A proposal is no spec. It states the outcome and the decisions that a person app
 short plain points. Details such as each screen state, each field or each edge case belong
 in the spec that the Shape stage writes, with one row per rule that changes. An edge case
 or a field that the ticket or an answer settles, or that a decision rests on, stays in the
-proposal.
+proposal, except in a move to newer versions, as the section "A move to newer versions"
+lists.
 
 The proposal has no plan, no acceptance criteria and no deliverables: they belong to a
 later stage. It proposes no label or stage for the ticket: a ticket moves through stages,
 and a member approves each stage. The track under `## Track` is no such proposal: it states
 whether the change is trivial. It has no questions: they go into `questions.json`.
+
+## A move to newer versions
+
+When the work moves packages to newer versions, such as a framework from 4.1.3 to 4.2.0, the
+proposal states the direction with its evidence, and stops there. The spec of the Shape
+stage lists each package that moves and each other change. For such a move, this section
+replaces the rule of the section "What a proposal is not" that keeps in the proposal a field
+that the ticket or an answer settles: the spec states that field. Every other proposal keeps
+that rule. `managing-dependencies` defines a main package, a pair and a blocker, and lists
+which packages the proposal contains. Each package that a person asks to move is a main
+package.
+
+- State the direction and its evidence in the recommendation, such as "Move the framework
+  from 4.1.3 to 4.2.0, which fixes two security issues, with the packages that go with it."
+- Show each main package and each pair that moves in one Today/After table, one row each,
+  with "moves with" and the main package in the row of a pair, such as "Framework | 4.1.3 |
+  4.2.0" and "View library, moves with the framework | 2.2.5 | 2.3.1". A main package with
+  no pair that moves is one sentence, as a single change.
+- Add one point on a blocker: "No blocker found in the 4.2.0 release notes and
+  requirements.", or the blocker you found.
+- Write no other row or point on a package, and no change of behaviour.
+- Propose the standard track. No kind of the section "The track" covers a manifest or a
+  lockfile, so a move to newer versions never takes the fast track, and the spec of the
+  Shape stage lists each version.
 
 ## A run with no number
 

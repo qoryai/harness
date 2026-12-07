@@ -75,7 +75,7 @@ module.exports = (lib) => {
   }
 
   // trackForm checks the form of ## Track that
-  // checking-proposals (SKILL.md:115: "a full stop right after the kind") lists, and returns
+  // checking-proposals (SKILL.md:116: "a full stop right after the kind") lists, and returns
   // the fast track as { kind, change, lines, lists }, or null for another track, a missing
   // section or a form it refuses. lists is what trackLists returns for the check: the track
   // id, the kinds of the fast track and the sensitive areas of short-path.json in this
@@ -755,7 +755,7 @@ module.exports = (lib) => {
   // file has a character of a glob, that no changed file is or may be a folder, as folderRef
   // reads its ref, that no changed file matches a pattern of a sensitive area, and that the
   // newest review read exactly this ## Track and found nothing wrong with it, as
-  // checking-proposals (SKILL.md:214: "refuses the fast track unless") lists. fileEntries
+  // checking-proposals (SKILL.md:215: "refuses the fast track unless") lists. fileEntries
   // maps each file of sources.json, as ## Sources lists it, to its ref, the path from the root
   // of its repository, which the patterns match.
   function fastTrack(run, fast, fileEntries) {

@@ -27,6 +27,26 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     criterion change.
   - The push check of `acceptance-criteria` in `qory-module.yaml` now also reads
     `questions`.
+- The skill `managing-dependencies` of software-factory states which packages move
+  together: a package released with the main package at its version, or that its new
+  version requires at a version the target does not meet. Such a package moves with the
+  main one, is never asked about, and is never offered as "keep the old version", unless a
+  person's word keeps it back: the run follows that word. The skill
+  has the rules of Explore, Shape and Build, and the findings on such a move. The proposal
+  and spec writers and reviewers, the build planner, the developer, the plan reviewer and
+  the six change reviewers load it when the work moves, adds or removes a package.
+- The proposal writer, the proposal reviewer and the spec writer fill the roles
+  `proposal-author`, `proposal-review` and `spec-author`, and Explore and Shape run `notes`
+  before each of their starts, so a plugin's role note reaches them. They get
+  `pnpm-packages`, `nextjs-build-plan` and `react-packages` on `package.json`. These are the
+  only notes of the plugins for the three roles, so the limit of 3 leaves none out; a note
+  of a repository's module for these roles comes before them.
+- The role note `react-packages` of `react`: `react` and `react-dom` move together, at one
+  version. `pnpm-packages` states how to read the version and the requirements of a package
+  in `pnpm-lock.yaml` and in the npm registry, without the optional peers, and
+  `nextjs-build-plan` that `next`, `@next/env`, `eslint-config-next` and the `@next/swc-`
+  packages share one release version, with React inside the range that `next` requires.
+  Another `@next/` package is checked on its registry page.
 - The acceptance lock writes the install command of each repository into the step
   manifest, and qory runs it before each locked check, so the checks run with the
   dependencies of the repository. Before, a step ran its check with no install.
@@ -2429,6 +2449,29 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `denied-variables.json` of `running-a-software-workflow`, a copy of Forager's list of the
   variables that Forager keeps from an agent, has `CLAUDE_CODE_BUBBLEWRAP` and `IS_SANDBOX`
   too, as Forager's list has them at Forager `9f21389843e3`.
+- A proposal that moves packages to newer versions states the direction with its evidence,
+  and stops there: a Today/After table of each package that the ticket asks to move and each
+  package that it declares the project must provide beside it, and one point on a blocker, such as "No blocker found in
+  the 4.2.0 release notes and requirements." Before, it could list every package, the
+  other packages "at the newest release inside their ranges", and the changes of behaviour
+  (`writing-proposals`, `checking-proposals`). A version move always takes the standard
+  track.
+- The spec of such a move lists every change: a `### Versions` part with a row per package
+  that moves, from and to, each other change it needs, such as a renamed setting, and each
+  possible conflict in the background. A range in place of a version is a finding. The spec
+  keeps each value that an answer or a decided question settles, and the reviewer flags one
+  that it leaves out (`writing-specs`, `checking-specs`).
+- The spec writer has web search and web fetch, with the guard of the proposal writer on
+  what a query or an address contains, and a rule of the spec may rest on a page that the
+  spec lists under `## Sources`. Before, it fetched no page, so a version that the proposal
+  did not cite could not be found.
+- `writing-questions`, `reviewing-drafts` and `checking-questions` of core state that a
+  part released with the asked part, or that it requires beside it, comes with it: no
+  question on it, no option that leaves it behind, and never a `person` finding. A person's
+  word that keeps such a part back wins, and a point that a person answered is never asked
+  again. They use
+  the words "the target's records, such as the files that pin its parts" in place of a
+  manifest or a lockfile.
 - The nine modules of tools are the plugins of the software factory, and sit below it, in
   `modules/software-factory/plugins/<name>/`. `qory.yaml` exports each by its name and
   folder, such as `{name: nextjs, path: software-factory/plugins/nextjs}`, so a project

@@ -70,6 +70,8 @@ Load each skill when its step comes, and no other:
   `simple-communication`.
 - ${qory:skills/checking-proposals}, before you write: `sources.json`, the limits and the
   check list.
+- ${qory:skills/managing-dependencies}, only when the work moves, adds or removes a
+  package: which packages move together, and the findings on them.
 - ${qory:skills/artifact-text}, before you write: the rules for every text and for a
   Markdown document, except those that `writing-proposals` replaces for a proposal.
 - ${qory:skills/simple-communication}, before you write: how to write every text that

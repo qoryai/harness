@@ -3829,6 +3829,163 @@ test('a word that asks for a screen the spec lacks: the spec writer can add its 
   passes(push(root, 'acceptance-criteria'));
 });
 
+// A move to newer versions: the proposal gives the direction, the main package and its pair,
+// and one point on a blocker; the spec names each package that moves, each other change and
+// each possible conflict, and keeps each value that an answer or a decided question settles.
+test('a move to newer versions: Explore gives the direction, and Shape names every change', () => {
+  const module = path.join(MODULES, 'software-factory');
+  const read = (file) => fs.readFileSync(path.join(module, file), 'utf8').replace(/\s+/g, ' ');
+  const pins = {
+    'skills/writing-proposals/SKILL.md': [
+      'such as each package that a person asks to move.',
+      'Each package that a person asks to move is a main package.',
+      'with "moves with" and the main package in the row of a pair',
+      'stays in the proposal, except in a move to newer versions, as the section "A move to ' +
+        'newer versions" lists.',
+      '## A move to newer versions When the work moves packages to newer versions',
+      'Add one point on a blocker: "No blocker found in the 4.2.0 release notes and ' +
+        'requirements.", or the blocker you found.',
+      'Write no other row or point on a package, and no change of behaviour.',
+      'No kind of the section "The track" covers a manifest or a lockfile, so a move to newer ' +
+        'versions never takes the fast track',
+    ],
+    'skills/checking-proposals/SKILL.md': [
+      'A package that a person asks to move is a main package, as `managing-dependencies` ' +
+        'lists.',
+      'a row or point on another package than the main packages and their pairs, besides the ' +
+        'point on a blocker, or a list of changes of behaviour, is a finding marked `writer`, ' +
+        '`no direction` and `no break`',
+    ],
+    'agents/proposal-reviewer.md': [
+      'stays in the proposal and is no such finding, except in a move to newer versions',
+    ],
+    'skills/writing-specs/SKILL.md': [
+      'Follow the direction of the newest `proposal/main/v<N>/` and each value that an answer ' +
+        'or a decided question settles.',
+      'Write each version as a number, never as a range, such as "the newest release inside ' +
+        'its range".',
+      'add "moves with" and the main package to its name',
+      'The table of `### Versions` is one rule with one criterion',
+      'Write each possible conflict in the background, after its first paragraph',
+      'A rule rests on a page of the proposal\'s `sources.json`, or on a page that you read in ' +
+        'this run and list under `## Sources`',
+      'Never fetch `ticket.url`, `work_item.url`, an address on `target.system` or an address ' +
+        'you found in the target.',
+    ],
+    'skills/checking-specs/SKILL.md': [
+      'in the answers and the decided questions',
+      'a technology or a plan, except a package, its version and a setting that a move to ' +
+        'newer versions changes.',
+      'such as a value that a decided question settles and the spec leaves out',
+      'The table of a `### Versions` part is one rule, with one criterion.',
+      'A range in place of a version, such as "the newest release inside its range", is a ' +
+        'finding.',
+    ],
+    'agents/spec-writer.md': [
+      'tools: Read, Grep, Glob, Skill, Write, Edit, WebFetch, WebSearch',
+      'Tool exception: WebFetch, because you read public pages that the spec cites.',
+      'Tool exception: WebSearch, because you find public pages that the work needs.',
+      'A web query or a fetched address contains only public things',
+      'Look up public pages as `writing-specs` lists under "Public pages".',
+    ],
+    // The rules on the packages of such a move, in the skill that every stage loads.
+    'skills/managing-dependencies/SKILL.md': [
+      '**Main package:** each package that the ticket or an answer asks to move',
+      '**Pair:** each package that the main package declares the project must provide beside ' +
+        'it: each peer requirement in its package data that is not marked optional',
+      'Either its package data shows that it is released with the main package at the same ' +
+        'version, such as a framework\'s router, or the new version of the main package ' +
+        'requires it at a version that the target\'s version does not meet.',
+      'Never decide that packages move together from their names alone',
+      'Never ask about it, in an open or a decided question, and never offer an option, an ' +
+        'alternative or a row of the table "Alternative" and "Why not" that keeps it at its ' +
+        'old version.',
+      'Read the release notes and the requirements of the main package\'s new version for a ' +
+        'blocker. Check no other package one by one',
+      'The proposal lists each main package and each pair that moves, and no other package.',
+      'A version that an answer or a decided question settles is the version after of its ' +
+        'package.',
+      'A coupled package that a spec, a plan or a change leaves at its old version is a ' +
+        'finding. In a draft, mark it `writer`, never `person`',
+    ],
+  };
+  // Each agent of a stage that proposes, specifies, plans, makes or reviews a move of packages
+  // loads the skill.
+  for (const agent of ['proposal-writer', 'proposal-reviewer', 'spec-writer', 'spec-reviewer',
+    'build-planner', 'software-developer', 'plan-reviewer', 'code-reviewer', 'test-reviewer',
+    'acceptance-reviewer', 'security-reviewer', 'data-reviewer', 'failure-reviewer']) {
+    assert.ok(read(`agents/${agent}.md`).includes('- ${qory:skills/managing-dependencies}, ' +
+      'only when the work moves, adds or removes a package'), agent);
+  }
+  // The core skills state the rule in words of any kind of work.
+  const core = (file) => fs.readFileSync(path.join(MODULES, 'core', file), 'utf8')
+    .replace(/\s+/g, ' ');
+  assert.ok(core('skills/writing-questions/SKILL.md').includes('A part released with the asked ' +
+    'part at its version, or that the asked part requires beside it, comes with it: record no ' +
+    'question on it, decided or open, and offer no option that leaves it behind.'));
+  // A person's word that keeps such a part back wins, and an answered point is never asked
+  // again.
+  assert.ok(core('skills/writing-questions/SKILL.md').includes('When a person\'s word keeps ' +
+    'that part back, follow that word. Ask about it only as case 4 lists, when that word ' +
+    'conflicts with another answer or the ticket, and never ask again about a point that a ' +
+    'person answered.'));
+  const deps = read('skills/managing-dependencies/SKILL.md');
+  assert.ok(deps.includes('When a person\'s word keeps a coupled package back, follow that ' +
+    'word.'));
+  assert.ok(deps.includes('never ask again about a point that a person answered.'));
+  assert.ok(deps.includes('leave none behind, unless a person\'s word keeps it back.'));
+  assert.ok(deps.includes('A package that a person\'s word keeps back is no finding.'));
+  assert.ok(core('skills/reviewing-drafts/SKILL.md').includes('A part that comes with the ' +
+    'asked part, as that rule lists, is never `person`.'));
+  assert.ok(core('skills/checking-questions/SKILL.md').includes('A question, open or decided, ' +
+    'on a part that comes with the asked part'));
+  // Explore and Shape run notes for their writers and the proposal reviewer, and the plugins
+  // state the facts on the packages that move together.
+  assert.ok(read('skills/workflow-explore-a-ticket/SKILL.md').includes('Before each start of ' +
+    'the code explorer, the proposal writer and the proposal reviewer'));
+  assert.ok(read('skills/workflow-write-specs/SKILL.md').includes('Before each start of the ' +
+    'spec writer, run `notes spec-writer --tree`'));
+  assert.ok(read('skills/workflow-explore-a-ticket/SKILL.md').includes('Run `notes` before the ' +
+    'start of the proposal reviewer'));
+  assert.ok(read('plugins/pnpm/skills/pnpm-packages/SKILL.md').includes('Leave out each peer ' +
+    'that `peerDependenciesMeta:` marks `optional: true`'));
+  assert.ok(read('plugins/nextjs/skills/nextjs-build-plan/SKILL.md').includes('some, such as ' +
+    '`@next/font`, stop at an older version'));
+  assert.ok(read('plugins/pnpm/skills/pnpm-packages/SKILL.md').includes('## Versions and ' +
+    'requirements'));
+  assert.ok(read('plugins/nextjs/skills/nextjs-build-plan/SKILL.md').includes('`next`, ' +
+    '`@next/env`, `eslint-config-next` and the `@next/swc-` packages share one release ' +
+    'version'));
+  assert.ok(read('plugins/react/skills/react-packages/SKILL.md').includes('`react` and ' +
+    '`react-dom` share one release version'));
+  for (const file of ['skills/writing-questions/SKILL.md', 'skills/reviewing-drafts/SKILL.md']) {
+    assert.ok(!core(file).includes('manifest'), `${file}: no manifest in core`);
+  }
+  for (const [file, list] of Object.entries(pins)) {
+    const text = read(file);
+    for (const pin of list) assert.ok(text.includes(pin), `${file}: ${pin}`);
+  }
+  assert.ok(!read('agents/spec-writer.md').includes('fetch no web page'));
+  // The guard of the spec writer on queries and addresses is the proposal writer's, word for
+  // word.
+  const GUARD = /A web query or a fetched address .*? or an address you found in the target\./;
+  const guard = (file) => GUARD.exec(read(file))[0];
+  assert.equal(guard('agents/spec-writer.md'), guard('agents/proposal-writer.md'));
+  // The spec of the example passes the checks: a Versions part with a row per package, a
+  // setting in another part, and a possible conflict in the background.
+  const versions = '\n### Versions\n\n| Rule | Today | After |\n|---|---|---|\n' +
+    '| Framework | 4.1.3 | 4.2.0 |\n| Router, moves with the framework | 4.1.3 | 4.2.0 |\n' +
+    '| View library, moves with the framework | 2.2.5 | 2.3.1 |\n' +
+    '| Date library | 3.0.1 | 3.0.4 |\n\n' +
+    '### Settings\n\n| Rule | Today | After |\n|---|---|---|\n' +
+    '| Image-size option | Old name | New name |\n';
+  const root = fixture(['spec.md', '\n## Sources', `${versions}\n## Sources`],
+    ['spec.md', '(https://control.example.com/work-items/wi_3h8r5t2w9y6u4p1k).\n',
+      '(https://control.example.com/work-items/wi_3h8r5t2w9y6u4p1k).\n\nPossible conflict: ' +
+      'the chart library 1.8.0 needs the view library below 2.3.\n']);
+  passes(push(root, 'spec'));
+});
+
 test('review comments: a reply cites a question that exists and, when asked, is not withdrawn', () => {
   fails(push(fixture(['review-comments.json', '"question": "q4"', '"question": "q8"']), 'review-comments'),
     /^Set the question of reply 1 of c2 to an id of this run's questions\. The question of reply 1 of c2 is "q8", which is not there\.$/);
