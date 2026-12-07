@@ -3756,6 +3756,15 @@ test('a stop with review findings for the writers: Shape follows the workflow ag
     '"Points" lists, with those points as the log keeps them, and with the line that ended ' +
     'the stopped workflow. Any other planner\'s fact that needs that start ends the run with ' +
     'a `run_again` point: "This run had no round left for a needed change to the <output>."'));
+  // The same fact reaches the questions writer, so a finding left on the questions is fixed
+  // and reviewed again. The words of the fact match those of the route.
+  const fact = 'a fact that quotes the text of each point';
+  assert.ok(planning.includes(`List the stopped workflow, with ${fact}.`));
+  assert.ok(read('software-factory/skills/workflow-write-specs/SKILL.md').includes('When a ' +
+    `higher workflow gives ${fact} of a stop, and \`questions.json\` is at the top of the ` +
+    'artifact folder, start the questions writer also when the lists did not change, with ' +
+    'that fact quoted, then the questions reviewer with it. Any other fact keeps the rule of ' +
+    'that item.'));
 });
 
 test('a word that asks for a screen the spec lacks: the spec writer can add its part', () => {

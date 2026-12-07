@@ -3649,6 +3649,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     quotes each point, when its review left findings and no point asks a person to answer.
   - With no follow left, the run ends with those points, each with the finding's own text,
     in place of "This run had no round left for a needed change to the <output>."
+  - `workflow-write-specs` gives that fact to the questions writer and reviewer too, so a
+    finding left on the questions is fixed and reviewed again.
 
 - A point that a source settles is no change of scope, even when the ticket does not name
   it. Such a point is a step that the asked work needs, shown by the target's files or by a

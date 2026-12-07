@@ -31,7 +31,10 @@ also of a run whose input file has no `target`.
    the line "Working folder: read", the run's number, the notes and any fact or finding
    that a higher workflow gives, such as the line "Moved build report:".
 3. Do the first item of "Questions and replies", with the line "Working folder: read" at
-   each start.
+   each start. When a higher workflow gives a fact that quotes the text of each point of a
+   stop, and `questions.json` is at the top of the artifact folder, start the questions
+   writer also when the lists did not change, with that fact quoted, then the questions
+   reviewer with it. Any other fact keeps the rule of that item.
 4. Start ${qory:agents/spec-review} with the input file's path, the artifact folder, the
    run's number, the notes, any such fact or finding, the writer's newest lists "What only a
    person can settle" and "Review comments", the lines under "Checks:" that "Check before
