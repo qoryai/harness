@@ -466,5 +466,5 @@ function record(io, root, agent, file, text, passed) {
 }
 
 module.exports = {
-  expected, findingItems, reportCheck, REPORT_FIXES, results, record,
+  expected, findingItems, reportCheck, REPORT_FIXES, REPORT_TOKENS, results, record,
 };

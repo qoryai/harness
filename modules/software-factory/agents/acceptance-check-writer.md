@@ -146,3 +146,6 @@ entry with `"not_run": "branch-commits"` gets the second form. Leave out
 "Checks:" when you report `blocked`. Only `blocked` has one "Blocked:" line, in one of these
 seven forms. The last line is one word. Put any other line, such as a list of sources,
 before the last line.
+
+Your report has at most about 2,000 tokens, counted as 8,000 bytes. The list "Files:", with
+one path per line, each item `- <path>` with no space in the path, does not count.

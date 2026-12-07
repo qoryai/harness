@@ -115,3 +115,6 @@ Blocked: <what you tried, why it failed, and the state it left>
 
 Write `- none` under a list that has no item. The last line is one word. Only `blocked` has
 the "Blocked:" line.
+
+Your report has at most about 2,000 tokens, counted as 8,000 bytes. The list "Files:", with
+one path per line, each item `- <path>` with no space in the path, does not count.

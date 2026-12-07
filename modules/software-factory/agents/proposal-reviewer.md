@@ -166,3 +166,5 @@ Leave out "Unverified:" when it has no item. It does not change the last line.
 Write the record of the track in each report that is not `blocked`, once, at the start of
 its lines, right before the last line, as `checking-proposals` lists it. Put any other line,
 such as a list of sources, before that record.
+
+Your report has at most about 2,000 tokens, counted as 8,000 bytes.

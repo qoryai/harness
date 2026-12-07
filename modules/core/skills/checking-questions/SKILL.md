@@ -73,8 +73,8 @@ check list.
 - Each `about` is set to what the question is about: the output and its entry when the
   question concerns one, else the work item.
 - Each new open or reopened question is one only a person can answer: nothing in the input
-  file, the newest artifacts or the target's files settles it, and by the rule "Decide or
-  ask" of `writing-questions`, a person must answer it.
+  file, the newest artifacts, the target's files or a public page that a draft cites settles
+  it, and by the rule "Decide or ask" of `writing-questions`, a person must answer it.
 - Each new open or reopened question is one that a person must answer before the work can go
   on, and it clarifies what the ticket asks, or what a review comment raises.
 - When the artifact folder has the draft that the questions rest on, each new open or

@@ -127,3 +127,6 @@ Write `- none` under "Over the limit:" when the plan has 7 deliverables or fewer
 more than a member allowed. With more, list every deliverable there, in the order of the
 plan. Only `blocked` has one "Blocked:" line, in one of these seven forms. The last line is
 one word. Put any other line, such as a list of sources, before the last line.
+
+Your report has at most about 2,000 tokens, counted as 8,000 bytes. The list "Files:", with
+one path per line, each item `- <path>` with no space in the path, does not count.

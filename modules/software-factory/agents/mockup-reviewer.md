@@ -85,3 +85,5 @@ with its rules for the last line. Under "What you read:", list each picture with
 sentence on what you saw in it: `- <path>: <what you saw>`. A finding on a picture quotes
 the screen id and what the picture shows. Only `blocked` has the "Blocked:" line.
 Put any other line, such as a list of sources, before the last line.
+
+Your report has at most about 2,000 tokens, counted as 8,000 bytes.

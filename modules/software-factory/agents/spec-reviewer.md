@@ -80,3 +80,5 @@ no link.
 Report as text, in the shape that the section "The report" of `reviewing-drafts` lists.
 The last line is one word: `clean`, `changes-needed` or `blocked`.
 Put any other line, such as a list of sources, before the last line.
+
+Your report has at most about 2,000 tokens, counted as 8,000 bytes.

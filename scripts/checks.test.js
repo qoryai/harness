@@ -6096,6 +6096,41 @@ test('report: each agent of the modules has a shape that the script reads', () =
     'verification-reviewer');
 });
 
+// An agent reads the size limit of its report in its file: in a run, the main session passed
+// the limit at 2 of 15 starts, and the code explorer, whose file had no number, wrote 12,934
+// bytes, then 8,381. A writer's list "Files:" does not count, as reportBytes of
+// lib/reports.cjs counts it.
+test('report: each agent with a text report states its size limit in Expected output', () => {
+  const { expected, REPORT_TOKENS } = require(path.join(MODULES,
+    'core/skills/running-a-workflow/lib/reports.cjs'));
+  const limit = `Your report has at most about ${REPORT_TOKENS.toLocaleString('en-US')} tokens, ` +
+    `counted as ${(REPORT_TOKENS * 4).toLocaleString('en-US')} bytes.`;
+  const files = 'The list "Files:", with one path per line, each item `- <path>` with no space ' +
+    'in the path, does not count.';
+  const dirs = moduleDirs(MODULES);
+  const folders = dirs.map(({ folder }) => folder);
+  let agents = 0;
+  for (const { folder } of dirs) {
+    const dir = path.join(folder, 'agents');
+    if (!fs.existsSync(dir)) continue;
+    for (const file of fs.readdirSync(dir).filter((name) => name.endsWith('.md'))) {
+      const text = fs.readFileSync(path.join(dir, file), 'utf8');
+      const output = /^## Expected output\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(text);
+      // A reviewer of reviewing-changes writes a JSON file, and no size check reads it.
+      if (!output || text.includes('${qory:skills/reviewing-changes}')) continue;
+      agents += 1;
+      const agent = file.replace(/\.md$/, '');
+      const words = output[1].replace(/\s+/g, ' ');
+      assert.ok(words.includes(limit), `${agent}: add "${limit}" to ## Expected output`);
+      const listed = expected(folder, agent, folders).lists.includes('Files:');
+      assert.equal(words.includes(files), listed, listed
+        ? `${agent}: add "${files}" to ## Expected output, because its report has "Files:"`
+        : `${agent}: remove "${files}", because its report has no "Files:"`);
+    }
+  }
+  assert.equal(agents, 29);
+});
+
 // ---- Time and size ------------------------------------------------------------------------
 
 // HOSTILE are lines of about 200 KB that made a pattern of the script take seconds or more.

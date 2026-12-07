@@ -123,3 +123,5 @@ The last line is one word:
 
 Leave out "Unverified:" when it has no item. It does not change the last line.
 Put any other line, such as a list of sources, before the last line.
+
+Your report has at most about 2,000 tokens, counted as 8,000 bytes.
