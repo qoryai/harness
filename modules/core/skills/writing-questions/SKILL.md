@@ -31,16 +31,16 @@ For each open point, decide it yourself or ask a person. Ask a person when the p
 
 A point that a source settles changes no scope, even when the ticket does not name it. Such
 a point is a step that the asked work needs, shown by the target's files, such as a manifest
-or a lockfile, or by a public page, such as a product's release notes. Decide it, and cite
-that source, unless another case of that list holds. For example, the ticket asks to move a
-framework to version 5, the manifest pins a library at the framework's exact version, and
-the library's release notes state that the library is released together with the framework,
-at the same version: the move of the library to version 5 is part of the work.
+or a lockfile, or by a public page that you read in this run, such as a product's release
+notes. Decide it, and cite that source, unless another case of that list holds. For example,
+the ticket asks to move a framework to version 5, the manifest pins a library at the
+framework's exact version, and the library's release notes state that it is released with
+the framework, at the same version: the library moves to version 5 too.
 
-Decide when the ticket, the target's sources, a public page, a person's answers or a default
-that is safe to change later settles the point. Record the options you considered, 2 to 4,
-the one you chose, and the reason, naming what settled it. Never decide against what a
-person answered, and never change an answer.
+Decide when the ticket, the target's sources, a public page that you read in this run, a
+person's answers or a default that is safe to change later settles the point. Record the
+options you considered, 2 to 4, the one you chose, and the reason, naming what settled it.
+Never decide against what a person answered, and never change an answer.
 
 An answer settles what it states. An answer can state limits and then give the choice back
 to the run, such as "Keep the current PostgreSQL. What do you recommend for the report
