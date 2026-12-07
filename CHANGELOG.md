@@ -2446,9 +2446,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- `.github/workflows/check.yml` builds qory, and reads its contracts, at `d19435ff`, in
+- `.github/workflows/check.yml` builds qory, and reads its contracts, at `d5a9b169`, in
   place of `69bbfb6b`. Its Forager pin `9f21389843e3` has `CLAUDE_CODE_BUBBLEWRAP` and
-  `IS_SANDBOX` in the denied list, as the harness copy now has them.
+  `IS_SANDBOX` in the denied list, as the harness copy now has them. Its push check gives
+  the work item's stage as `stage.json`, which the acceptance-criteria check reads.
 - `denied-variables.json` of `running-a-software-workflow`, a copy of Forager's list of the
   variables that Forager keeps from an agent, has `CLAUDE_CODE_BUBBLEWRAP` and `IS_SANDBOX`
   too, as Forager's list has them at Forager `9f21389843e3`.
