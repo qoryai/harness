@@ -15,7 +15,7 @@ factory](../../../../docs/extend.md#use-a-plugin-of-the-software-factory) shows.
 | Part | Kind | What it is for |
 |---|---|---|
 | [`react-components`][] | role note | Rules of hooks, list keys, derived state, renders. |
-| [`react-packages`][] | role note | `react` and `react-dom` move together, at one version. |
+| [`react-packages`][] | role note | `react` and `react-dom` move together. |
 
 The role note is for the developer, the debugger, the acceptance check writer and the
 reviewers, on `.tsx` and `.jsx` files, `components/` and `hooks/` folders, and `use*.ts`.
