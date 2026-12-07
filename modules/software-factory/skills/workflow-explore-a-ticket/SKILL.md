@@ -207,12 +207,13 @@ With 2 or 3, end the run as the section "Failures" lists for the checks script.
 Decide on each finding of a reviewer's report by the first case that applies, and read no
 draft:
 
-- A finding of the questions reviewer on a recommended option or a decided question,
-  whatever its marks: start the proposal writer with the finding quoted, then do step 4,
-  because the questions follow the proposal. When the proposal writer keeps the option or
-  the decision, start the questions reviewer again. The finding counts toward the starts of
-  the questions reviewer. After its last start, keep the finding as this section lists for
-  the last start.
+- A finding or an "Unverified:" claim of the questions reviewer on a recommended option or
+  a decided question, whatever its marks: start the proposal writer with the finding or the
+  claim quoted, then do step 4, because the questions follow the proposal and the proposal
+  writer can read the public pages that a decision cites. When the proposal writer keeps
+  the option or the decision, start the questions reviewer again. The finding or the claim
+  counts toward the starts of the questions reviewer. After its last start, keep it as this
+  section lists for the last start.
 - `person`: start the proposal writer with the finding quoted, then do step 4. A review then
   reads both drafts.
 - `writer` with `break` or `direction`: start the writer of that draft with the finding

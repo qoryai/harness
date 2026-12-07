@@ -128,12 +128,13 @@ Each finding contains:
     4. needs a person to change an answer that they gave.
 
     A point that a source settles changes no scope, as the rule "Decide or ask" of
-    `writing-questions` lists: a step that the asked work needs, as the target's files, such
-    as a manifest or a lockfile, or a public page, such as a product's release notes, show.
-    Never mark `person` on such a point. A fact that you cannot check yourself, such as one
-    on a page that you cannot read, is never a reason for `person`: list the claim under
-    "Unverified:", and mark `writer` each finding that rests on it. The run then starts the
-    writer of the draft with the claim.
+    `writing-questions` lists. Such a point is a step that the asked work needs, shown by
+    the target's files, such as a manifest or a lockfile, or by a public page, such as a
+    product's release notes. Never mark `person` on such a point for its scope, and never
+    mark it `break` as work beyond the person's words. A fact that you cannot check
+    yourself, such as one on a page that you cannot read, is never a reason for `person` or
+    `break`: list the claim under "Unverified:", and mark `writer` each finding that rests
+    on it. The run then starts the writer that made the decision with the claim.
   - `direction` when the finding decides the direction of the work, or breaks a check-list
     rule that the skill for the draft marks `direction`, and otherwise `no direction`.
   - `break` when the draft breaks the person's words, and otherwise `no break`.

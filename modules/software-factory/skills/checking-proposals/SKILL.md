@@ -86,7 +86,8 @@ A reviewer does these three steps before the check list:
    each item that the draft drops, narrows or widens beyond the person's latest word. An
    item that an open question with no recommended option covers is not dropped. An answer
    that gives the choice back asks the run to choose inside its limits, so a choice whose
-   decided question cites the answer drops and widens nothing.
+   decided question cites the answer drops and widens nothing. A step that a source
+   settles, as the rule "Decide or ask" of `writing-questions` lists, widens nothing.
 2. Check each claim that the direction rests on against its source. A file of a further
    repository, such as `web: src/cart.ts` or a `sources.json` entry with `container` `web`,
    is at `.qory/repositories/web/src/cart.ts` in the working folder. A file of a

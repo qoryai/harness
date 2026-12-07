@@ -3641,16 +3641,23 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - A point that a source settles is no change of scope, even when the ticket does not name
-  it: a step that the asked work needs, as the target's files or a public page, such as a
-  product's release notes, show. The rule "Decide or ask" of `writing-questions` has the
-  writer decide such a point and cite the source. `reviewing-drafts` has a reviewer never
-  mark `person` on it, and never mark `person` for a fact that the reviewer cannot check,
-  such as one on a page that it cannot read: the claim goes under "Unverified:", and a
-  finding on it is `writer`. In `checking-questions`, a public page that a draft cites
-  settles a question too. Before, in a run, both reviewers marked `person` a point that the
-  first drafts had decided from a public page: a library that is released with the
-  framework at the same version, and that the target pins at that version, moves with the
-  framework. The proposal writer then had to ask the person about it.
+  it. Such a point is a step that the asked work needs, shown by the target's files or by a
+  public page, such as a product's release notes. The rule "Decide or ask" of
+  `writing-questions` has the writer decide such a point and cite the source, unless
+  another case of the rule holds, such as a step that cannot be undone. Before, in a run,
+  both reviewers marked `person` a point that the first drafts had decided from a public
+  page: a library that is released with the framework at the same version, and that the
+  target pins at that version, moves with the framework. The proposal writer then had to
+  ask the person about it.
+  - `reviewing-drafts` has a reviewer never mark `person` on such a point for its scope,
+    and never mark it `break`. A fact that the reviewer cannot check, such as one on a page
+    that it cannot read, is never a reason for `person` or `break`: the claim goes under
+    "Unverified:", and a finding on it is `writer`.
+  - The run gives an "Unverified:" claim of the questions reviewer on a decided question to
+    the writer that made the decision: in Explore the proposal writer, which can read
+    public pages, and in `running-a-workflow` the writer of the output.
+  - In `checking-proposals`, a step that a source settles widens nothing, and in
+    `checking-questions`, a public page that a draft cites settles a question too.
 - Each agent whose text report `checks.cjs report` checks states the size limit in its
   section "Expected output": at most about 2,000 tokens, counted as 8,000 bytes, and for an
   agent whose report has the list "Files:", that list does not count. A test in

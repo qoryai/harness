@@ -89,9 +89,9 @@ number, tell the writer, skip this section, and push only `<output>`.
 
 Decide from the marks, and read no draft:
 
-- `person`, and a finding of the questions reviewer on a decided question, whatever its
-  marks: start the writer of `<output>` with the finding quoted, then do the first item of
-  "Questions and replies". A review then reads both drafts.
+- `person`, and a finding or an "Unverified:" claim of the questions reviewer on a decided
+  question, whatever its marks: start the writer of `<output>` with it quoted, then do the
+  first item of "Questions and replies". A review then reads both drafts.
 - `writer`, and a claim under "Unverified:": start the writer of that draft with it quoted.
   A review of that draft follows each such start.
 
