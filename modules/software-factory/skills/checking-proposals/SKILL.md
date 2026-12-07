@@ -84,11 +84,11 @@ A reviewer does these three steps before the check list:
 
 1. Before you read the draft, list everything the person's words ask. Then flag as a finding
    each item that the draft drops, narrows or widens beyond the person's latest word. An
-   item that an open question with no recommended option covers is not dropped, nor is a
-   package that a person names and the direction covers. An answer that gives the choice
-   back asks the run to choose inside its limits, so a choice whose decided question cites
-   the answer drops and widens nothing. A step that a source settles, as the rule "Decide or
-   ask" of `writing-questions` lists, widens nothing.
+   item that an open question with no recommended option covers is not dropped. A package
+   that a person asks to move is a main package, as `managing-dependencies` lists. An answer
+   that gives the choice back asks the run to choose inside its limits, so a choice whose
+   decided question cites the answer drops and widens nothing. A step that a source settles,
+   as the rule "Decide or ask" of `writing-questions` lists, widens nothing.
 2. Check each claim that the direction rests on against its source. A file of a further
    repository, such as `web: src/cart.ts` or a `sources.json` entry with `container` `web`,
    is at `.qory/repositories/web/src/cart.ts` in the working folder. A file of a
@@ -247,8 +247,7 @@ that never repeats the summary.
 
 - The proposal follows from the person's words: the ticket, the instruction, the comments,
   the answers and the review comments. It drops, narrows and widens no item they ask, as the
-  section "Review of a proposal" lists, and where they differ, it follows the latest word. A
-  package that a person names and the direction covers is not dropped.
+  section "Review of a proposal" lists, and where they differ, it follows the latest word.
 - Each claim that the direction rests on agrees with its source.
 - No two clauses of the proposal contradict each other, and none contradicts this run's
   questions: for a writer, the questions its report lists and the newest questions, and for
@@ -307,9 +306,10 @@ that never repeats the summary.
   solution. An edge case or a field that the ticket or an answer settles, or that a
   decision rests on, stays in the proposal and is no such finding, except in a move to newer
   versions.
-- In a move to newer versions, a row or point on another package than the main package and
-  its pair, besides the point on a blocker, or a list of changes of behaviour, is a finding
-  marked `writer`, `no direction` and `no break`: the spec of the Shape stage names them.
+- In a move to newer versions, a row or point on another package than the main packages and
+  their pairs, besides the point on a blocker, or a list of changes of behaviour, is a
+  finding marked `writer`, `no direction` and `no break`: the spec of the Shape stage lists
+  them.
   `managing-dependencies` lists the terms and the other findings of such a move.
 - Nothing in the proposal comes from no source.
 - It is written for a person who reads no code and opens no file: it describes what people

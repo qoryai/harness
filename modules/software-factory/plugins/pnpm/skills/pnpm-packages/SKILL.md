@@ -30,10 +30,12 @@ paths: ["**/package.json", "**/pnpm-lock.yaml", "**/pnpm-workspace.yaml"]
   `package.json` is no version.
 - The requirements of a version that the project has are in its entry under `packages:` of
   `pnpm-lock.yaml`: `peerDependencies:` lists the packages that the project must provide
-  beside it, each with its range, and `engines:` the runtime it needs.
-- For a version that the project does not have yet, read
-  `https://registry.npmjs.org/<package>/<version>`: its `dependencies`, `peerDependencies`
-  and `engines`. `https://registry.npmjs.org/<package>/latest` has the newest version.
+  beside it, each with its range, and `engines:` the runtime it needs. Leave out each peer
+  that `peerDependenciesMeta:` marks `optional: true`: the project need not provide it.
+- For a version of a public package that the project does not have yet, read
+  `https://registry.npmjs.org/<package>/<version>`: its `dependencies`, `peerDependencies`,
+  `peerDependenciesMeta` and `engines`. `https://registry.npmjs.org/<package>/latest` has
+  the newest version of a public package.
 - No change command lists the packages that have a newer version. The version after comes
   from the release notes or the registry, and `checks.cjs command update` with
   `<package>@<version>` moves it.

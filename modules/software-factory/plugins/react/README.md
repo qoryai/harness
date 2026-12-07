@@ -17,10 +17,10 @@ factory](../../../../docs/extend.md#use-a-plugin-of-the-software-factory) shows.
 | [`react-components`][] | role note | Rules of hooks, list keys, derived state, renders. |
 | [`react-packages`][] | role note | `react` and `react-dom` move together. |
 
-The role note is for the developer, the debugger, the acceptance check writer and the
+`react-components` is for the developer, the debugger, the acceptance check writer and the
 reviewers, on `.tsx` and `.jsx` files, `components/` and `hooks/` folders, and `use*.ts`.
-`react-packages` is for the planner, the proposal writer, the proposal reviewer and the spec
-writer, on `package.json`.
+`react-packages` is for the proposal writer, the proposal reviewer and the spec writer, on
+`package.json`.
 
 [`react-components`]: skills/react-components/SKILL.md
 [`react-packages`]: skills/react-packages/SKILL.md

@@ -3755,7 +3755,9 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
   const read = (file) => fs.readFileSync(path.join(module, file), 'utf8').replace(/\s+/g, ' ');
   const pins = {
     'skills/writing-proposals/SKILL.md': [
-      'A direction that covers a package that a person names states it.',
+      'such as each package that a person asks to move.',
+      'Each package that a person asks to move is a main package.',
+      'with "moves with" and the main package in the row of a pair',
       'stays in the proposal, except in a move to newer versions, as the section "A move to ' +
         'newer versions" lists.',
       '## A move to newer versions When the work moves packages to newer versions',
@@ -3766,8 +3768,9 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
         'versions never takes the fast track',
     ],
     'skills/checking-proposals/SKILL.md': [
-      'nor is a package that a person names and the direction covers.',
-      'a row or point on another package than the main package and its pair, besides the ' +
+      'A package that a person asks to move is a main package, as `managing-dependencies` ' +
+        'lists.',
+      'a row or point on another package than the main packages and their pairs, besides the ' +
         'point on a blocker, or a list of changes of behaviour, is a finding marked `writer`, ' +
         '`no direction` and `no break`',
     ],
@@ -3805,8 +3808,9 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
     ],
     // The rules on the packages of such a move, in the skill that every stage loads.
     'skills/managing-dependencies/SKILL.md': [
-      '**Pair:** the package that the main package declares the project must provide beside ' +
-        'it, a peer requirement in its package data',
+      '**Main package:** each package that the ticket or an answer asks to move',
+      '**Pair:** each package that the main package declares the project must provide beside ' +
+        'it: each peer requirement in its package data that is not marked optional',
       'Either its package data shows that it is released with the main package at the same ' +
         'version, such as a framework\'s router, or the new version of the main package ' +
         'requires it at a version that the target\'s version does not meet.',
@@ -3816,7 +3820,7 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
         'old version.',
       'Read the release notes and the requirements of the main package\'s new version for a ' +
         'blocker. Check no other package one by one',
-      'The proposal names the main package and its pair, and no other package.',
+      'The proposal lists each main package and each pair that moves, and no other package.',
       'A version that an answer or a decided question settles is the version after of its ' +
         'package.',
       'A coupled package that a spec, a plan or a change leaves at its old version is a ' +
@@ -3846,11 +3850,17 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
   assert.ok(read('skills/workflow-explore-a-ticket/SKILL.md').includes('Before each start of ' +
     'the code explorer, the proposal writer and the proposal reviewer'));
   assert.ok(read('skills/workflow-write-specs/SKILL.md').includes('Before each start of the ' +
-    'spec writer, run `notes spec-writer --tree --inputs <input file>`'));
+    'spec writer, run `notes spec-writer --tree`'));
+  assert.ok(read('skills/workflow-explore-a-ticket/SKILL.md').includes('Run `notes` before the ' +
+    'start of the proposal reviewer'));
+  assert.ok(read('plugins/pnpm/skills/pnpm-packages/SKILL.md').includes('Leave out each peer ' +
+    'that `peerDependenciesMeta:` marks `optional: true`'));
+  assert.ok(read('plugins/nextjs/skills/nextjs-build-plan/SKILL.md').includes('some, such as ' +
+    '`@next/font`, stop at an older version'));
   assert.ok(read('plugins/pnpm/skills/pnpm-packages/SKILL.md').includes('## Versions and ' +
     'requirements'));
   assert.ok(read('plugins/nextjs/skills/nextjs-build-plan/SKILL.md').includes('`next`, ' +
-    '`@next/env`, `eslint-config-next` and each other `@next/` package share one release ' +
+    '`@next/env`, `eslint-config-next` and the `@next/swc-` packages share one release ' +
     'version'));
   assert.ok(read('plugins/react/skills/react-packages/SKILL.md').includes('`react` and ' +
     '`react-dom` share one release version'));
@@ -3871,7 +3881,8 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
   // setting in another part, and a possible conflict in the background.
   const versions = '\n### Versions\n\n| Rule | Today | After |\n|---|---|---|\n' +
     '| Framework | 4.1.3 | 4.2.0 |\n| Router, moves with the framework | 4.1.3 | 4.2.0 |\n' +
-    '| View library | 2.2.5 | 2.3.1 |\n| Date library | 3.0.1 | 3.0.4 |\n\n' +
+    '| View library, moves with the framework | 2.2.5 | 2.3.1 |\n' +
+    '| Date library | 3.0.1 | 3.0.4 |\n\n' +
     '### Settings\n\n| Rule | Today | After |\n|---|---|---|\n' +
     '| Image-size option | Old name | New name |\n';
   const root = fixture(['spec.md', '\n## Sources', `${versions}\n## Sources`],

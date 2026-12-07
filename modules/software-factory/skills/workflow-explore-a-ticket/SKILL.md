@@ -110,7 +110,8 @@ Never decide on a failure or end the run while an agent runs.
    It drafts `proposal.md`, `sources.json`, any wireframe and, when the input file has
    `destinations`, `targets.json` in the artifact folder. It decides each point that the
    rule "Decide or ask" allows. Its report lists what only a person can settle, what it
-   decided, and its decision on each open review comment.
+   decided, and its decision on each open review comment. Run `notes` before this start, as
+   the section "Checks" lists.
 4. Do this step after each start of the proposal writer, with its newest report. When its
    lists "What only a person can settle" and "Decided" differ from the lists that the
    questions writer last got, start ${qory:agents/questions-writer} with the input file's
@@ -127,7 +128,8 @@ Never decide on a failure or end the run while an agent runs.
    lines under "Checks:" that the section "Checks" lists, and never a summary or your
    reasoning. Give only the proposal reviewer the code explorer's report, unchanged, as
    step 3 gives it to the proposal writer, and the path of `declines.md`, when the writer's
-   report lists that file.
+   report lists that file. Run `notes` before the start of the proposal reviewer, as the
+   section "Checks" lists.
 6. Decide on each finding, as the section "Findings" lists.
 7. Push the proposal, with every wireframe that the writer's report lists, only when one of
    those files changed, as the section "Copy and compare the proposal" lists. Never push

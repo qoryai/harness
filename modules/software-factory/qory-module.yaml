@@ -7,9 +7,10 @@ description: >-
   proposal, questions and replies to review comments; the skills writing-proposals,
   checking-proposals and exploring-code; the agents code-explorer, proposal-writer and
   proposal-reviewer, which fill the roles proposal-author and proposal-review; the skill
-  managing-dependencies, on the packages that move together; the workflow-write-specs skill, which orchestrates one ticket's spec and
-  acceptance criteria; the skill running-a-software-workflow, which a small workflow's session
-  loads after running-a-workflow of core, and whose workflow-checks.cjs adds the checks of the
+  managing-dependencies, on the packages that move together; the workflow-write-specs
+  skill, which orchestrates one ticket's spec and acceptance criteria; the skill
+  running-a-software-workflow, which a small workflow's session loads after
+  running-a-workflow of core, and whose workflow-checks.cjs adds the checks of the
   software documents and of the types of Build and Verify, and is the program of each push
   check and of the scope check of build-plan and of proposal; the skill running-checks, with
   the verbs run, scope, freeze, diff, probe, prove and revert-attempt of the checks script,

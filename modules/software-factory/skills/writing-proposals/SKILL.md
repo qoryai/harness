@@ -40,9 +40,9 @@ Edit those files in place, as `reading-the-work` lists.
   to those of this skill.
 - When the newest proposal breaks a limit of this skill, cut it to the limit.
 - After you change the sections or cut words, read the `proposal.md` you are editing and
-  check that each outcome the ticket or an answer settles is still stated in it. A direction
-  that covers a package that a person names states it. A cut removes words, never such an
-  outcome. When two points state one fact, keep the one that matches the answer.
+  check that each outcome the ticket or an answer settles is still stated in it, such as
+  each package that a person asks to move. A cut removes words, never such an outcome. When
+  two points state one fact, keep the one that matches the answer.
 - A version can have no `sources.json` or `targets.json`: then start that file from nothing.
 
 ## The sections
@@ -510,24 +510,26 @@ whether the change is trivial. It has no questions: they go into `questions.json
 ## A move to newer versions
 
 When the work moves packages to newer versions, such as a framework from 4.1.3 to 4.2.0, the
-proposal gives the direction with its evidence, and stops there. The spec of the Shape stage
-names each package that moves and each other change. For such a move, this section replaces
-the rule of the section "What a proposal is not" that keeps in the proposal a field that the
-ticket or an answer settles: the spec states that field. Every other proposal keeps that
-rule. `managing-dependencies` defines the main package, its pair and a blocker, and lists
-which packages the proposal names.
+proposal states the direction with its evidence, and stops there. The spec of the Shape
+stage lists each package that moves and each other change. For such a move, this section
+replaces the rule of the section "What a proposal is not" that keeps in the proposal a field
+that the ticket or an answer settles: the spec states that field. Every other proposal keeps
+that rule. `managing-dependencies` defines a main package, a pair and a blocker, and lists
+which packages the proposal contains. Each package that a person asks to move is a main
+package.
 
 - State the direction and its evidence in the recommendation, such as "Move the framework
   from 4.1.3 to 4.2.0, which fixes two security issues, with the packages that go with it."
-- Show the main package and its pair in one Today/After table, one row each, such as
-  "Framework | 4.1.3 | 4.2.0" and "View library | 2.2.5 | 2.3.1". A main package with no
-  pair, or whose pair stays at its version, is one sentence, as a single change.
+- Show each main package and each pair that moves in one Today/After table, one row each,
+  with "moves with" and the main package in the row of a pair, such as "Framework | 4.1.3 |
+  4.2.0" and "View library, moves with the framework | 2.2.5 | 2.3.1". A main package with
+  no pair that moves is one sentence, as a single change.
 - Add one point on a blocker: "No blocker found in the 4.2.0 release notes and
   requirements.", or the blocker you found.
 - Write no other row or point on a package, and no change of behaviour.
 - Propose the standard track. No kind of the section "The track" covers a manifest or a
   lockfile, so a move to newer versions never takes the fast track, and the spec of the
-  Shape stage names each version.
+  Shape stage lists each version.
 
 ## A run with no number
 

@@ -12,15 +12,16 @@ as the section "A move to newer versions" of `writing-proposals` or "Versions" o
 
 ## Terms
 
-- **Main package:** the package that the ticket moves, such as a framework from 4.1.3 to
-  4.2.0.
-- **Pair:** the package that the main package declares the project must provide beside it,
-  a peer requirement in its package data, such as the view library that a framework runs on.
+- **Main package:** each package that the ticket or an answer asks to move, such as a
+  framework from 4.1.3 to 4.2.0. A move can have more than one.
+- **Pair:** each package that the main package declares the project must provide beside it:
+  each peer requirement in its package data that is not marked optional, such as the view
+  library and its renderer that a framework runs on. A main package can have several.
 - **Coupled package:** a package that the target pins and that moves with the main package.
   Either its package data shows that it is released with the main package at the same
   version, such as a framework's router, or the new version of the main package requires it
-  at a version that the target's version does not meet. The pair is a coupled package when
-  it must move.
+  at a version that the target's version does not meet. A pair is a coupled package when it
+  must move.
 - **Blocker:** a change in the main package's new version that makes the direction
   unworkable, such as a library that the new version drops or a newer runtime that it needs.
 - **Possible conflict:** a package that the target pins whose declared requirements exclude
@@ -55,24 +56,23 @@ names can have separate releases.
 
 - Read the release notes and the requirements of the main package's new version for a
   blocker. Check no other package one by one: the spec of the Shape stage does that.
-- The proposal names the main package and its pair, and no other package. When the pair
-  stays at its version, the proposal names the main package alone. A coupled package moves
+- The proposal lists each main package and each pair that moves, and no other package. A
+  main package with no pair that moves is one sentence. Every other coupled package moves
   with the main one in the spec.
-- A package that a person names and the direction covers is stated by the direction.
 
 ## Shape
 
-- Name each package that moves: the main package, each coupled package, and each package
-  that the target pins and that a person asked to move. Find each version after on a page or
-  in the package data, as a number.
+- List each package that moves: each main package and each coupled package. Find each
+  version after on a page or in the package data, as a number.
 - Mark each coupled package as one that moves with the main package.
 - A version that an answer or a decided question settles is the version after of its
   package.
 - Read the declared requirements of each package that the target pins against the versions
   after, and write each possible conflict. The build installs the packages and runs the
   checks, which shows whether a conflict is real.
-- Write each other change that the move needs, such as a setting that the new version
-  renames, or code that a removed function needs.
+- Write each other change that the move needs in words, never as an id, a file name or a
+  field name, such as a setting that the new version renames, or a screen that used a
+  removed function.
 
 ## Build
 
@@ -88,7 +88,7 @@ names can have separate releases.
 - A question, open or decided, on a coupled package, and an option that keeps it at its old
   version, are findings marked `writer`.
 - A proposal of a move to newer versions with a row or point on another package than the
-  main package and its pair, besides the point on a blocker, is a finding.
+  main packages and their pairs, besides the point on a blocker, is a finding.
 - A spec of such a move that leaves out a package that moves, a version that an answer or a
   decided question settles, or a possible conflict that the package data shows, is a
   finding.

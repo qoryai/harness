@@ -225,7 +225,7 @@ test('a compose with the nine modules has 7 reviewers and 12 role notes', () => 
     'pnpm-packages': `pnpm 0 ${[...data, ...drafts]}`,
     'postgresql-changes': `postgresql 0 ${data}`,
     'react-components': `react 0 ${all}`,
-    'react-packages': `react 0 ${[...roles('planner'), ...drafts]}`,
+    'react-packages': `react 0 ${drafts}`,
     'redis-client': `redis 0 ${roles('developer', 'debugger', 'reviewers')}`,
     'typescript-code': `typescript 0 ${all}`,
     'vitest-tests': `vitest 0 ${all}`,
@@ -292,7 +292,7 @@ test('sample files get the role notes of their tools', () => {
     ['software-developer', 'lib/redis.ts', ['redis-client', 'typescript-code']],
     ['acceptance-check-writer', 'e2e/orders.spec.ts', ['playwright-tests', 'typescript-code']],
     ['acceptance-check-writer', 'lib/redis.ts', ['typescript-code']],
-    ['build-planner', 'package.json', ['nextjs-build-plan', 'pnpm-packages', 'react-packages']],
+    ['build-planner', 'package.json', ['nextjs-build-plan', 'pnpm-packages']],
     // The three notes on package.json are all that the writers of Explore and Shape get, so
     // pnpm-packages is never left out.
     ['proposal-writer', 'package.json', ['nextjs-build-plan', 'pnpm-packages', 'react-packages']],

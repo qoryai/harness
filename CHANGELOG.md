@@ -23,9 +23,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   of a repository's module for these roles comes before them.
 - The role note `react-packages` of `react`: `react` and `react-dom` move together, at one
   version. `pnpm-packages` states how to read the version and the requirements of a package
-  in `pnpm-lock.yaml` and in the npm registry, and `nextjs-build-plan` that `next` and the
-  `@next/` packages share one release version, with React inside the range that `next`
-  requires.
+  in `pnpm-lock.yaml` and in the npm registry, without the optional peers, and
+  `nextjs-build-plan` that `next`, `@next/env`, `eslint-config-next` and the `@next/swc-`
+  packages share one release version, with React inside the range that `next` requires.
+  Another `@next/` package is checked on its registry page.
 - The acceptance lock writes the install command of each repository into the step
   manifest, and qory runs it before each locked check, so the checks run with the
   dependencies of the repository. Before, a step ran its check with no install.
@@ -2425,14 +2426,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- A proposal that moves packages to newer versions gives the direction with its evidence,
-  and stops there: a Today/After table of the main package and the package it declares the
-  project must provide beside it, and one point on a blocker, such as "No blocker found in
+- A proposal that moves packages to newer versions states the direction with its evidence,
+  and stops there: a Today/After table of each package that the ticket asks to move and each
+  package that it declares the project must provide beside it, and one point on a blocker, such as "No blocker found in
   the 4.2.0 release notes and requirements." Before, it could list every package, the
   other packages "at the newest release inside their ranges", and the changes of behaviour
   (`writing-proposals`, `checking-proposals`). A version move always takes the standard
   track.
-- The spec of such a move names every change: a `### Versions` part with a row per package
+- The spec of such a move lists every change: a `### Versions` part with a row per package
   that moves, from and to, each other change it needs, such as a renamed setting, and each
   possible conflict in the background. A range in place of a version is a finding. The spec
   keeps each value that an answer or a decided question settles, and the reviewer flags one
@@ -2443,9 +2444,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   did not cite could not be found.
 - `writing-questions`, `reviewing-drafts` and `checking-questions` of core state that a
   part released with the asked part, or that it requires beside it, comes with it: no
-  question on it, no option that leaves it behind, and never a `person` finding. They name
-  "the target's records, such as the files that pin its parts" in place of a manifest or a
-  lockfile.
+  question on it, no option that leaves it behind, and never a `person` finding. They use
+  the words "the target's records, such as the files that pin its parts" in place of a
+  manifest or a lockfile.
 - The nine modules of tools are the plugins of the software factory, and sit below it, in
   `modules/software-factory/plugins/<name>/`. `qory.yaml` exports each by its name and
   folder, such as `{name: nextjs, path: software-factory/plugins/nextjs}`, so a project

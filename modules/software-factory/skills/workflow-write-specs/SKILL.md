@@ -30,8 +30,9 @@ also of a run whose input file has no `target`.
    Then start ${qory:agents/spec-writer} with the input file's path, the artifact folder,
    the line "Working folder: read", the run's number, the notes and any fact or finding
    that a higher workflow gives, such as the line "Moved build report:". Before each start
-   of the spec writer, run `notes spec-writer --tree --inputs <input file>`, as "Notes in a
-   start" of `running-a-workflow` lists, and pass the notes file.
+   of the spec writer, run `notes spec-writer --tree`, as "Notes in a start" of
+   `running-a-workflow` lists, and pass the notes file. The checkout is the target, also
+   with no `target` in the input file, so the call has no `--inputs`.
 3. Do the first item of "Questions and replies", with the line "Working folder: read" at
    each start.
 4. Start ${qory:agents/spec-review} with the input file's path, the artifact folder, the

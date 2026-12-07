@@ -127,7 +127,7 @@ so that a criterion covers the screen.
 ## Versions
 
 When the work moves packages to newer versions, such as a framework from 4.1.3 to 4.2.0, the
-spec names every change that the move needs. `managing-dependencies` lists which packages
+spec lists every change that the move needs. `managing-dependencies` lists which packages
 move, their versions and the possible conflicts, and this section how the spec writes them.
 
 - Open a part `### Versions` with one row per package that moves: the package, its version

@@ -17,7 +17,9 @@ paths: ["**/app/**", "**/package.json", "**/next.config.*"]
 
 ## Packages that move together
 
-- `next`, `@next/env`, `eslint-config-next` and each other `@next/` package share one
+- `next`, `@next/env`, `eslint-config-next` and the `@next/swc-` packages share one
   release version: they move together, to the version of `next`.
+- Check each other `@next/` package on its registry page before you move it with `next`:
+  some, such as `@next/font`, stop at an older version.
 - `react` and `react-dom` are inside the range that the `peerDependencies` of the new `next`
   version declare. When they are not, they move to a version inside it.
