@@ -29,6 +29,14 @@ For each open point, decide it yourself or ask a person. Ask a person when the p
 3. needs a value that only a person knows, such as a date, a price, a name or a policy;
 4. conflicts with an answer that a person gave.
 
+A point that a source settles changes no scope, even when the ticket does not name it: a
+step that the asked work needs, as the target's files, such as a manifest or a lockfile, or
+a public page, such as a product's release notes, show. Decide it, and cite that source.
+For example, the ticket asks to move a framework to version 5, the lockfile pins a library
+at the framework's exact version, and the library's release notes state that the library
+is released together with the framework, at the same version: the move of the library to
+version 5 is part of the work.
+
 Decide when the ticket, the target's sources, a person's answers or a default that is safe
 to change later settles the point. Record the options you considered, 2 to 4, the one you
 chose, and the reason, naming what settled it. Never decide against what a person answered,

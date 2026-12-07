@@ -126,6 +126,14 @@ Each finding contains:
     2. cannot be undone once the work is delivered;
     3. needs a value that only a person knows, such as a date, a price, a name or a policy;
     4. needs a person to change an answer that they gave.
+
+    A point that a source settles changes no scope, as the rule "Decide or ask" of
+    `writing-questions` lists: a step that the asked work needs, as the target's files, such
+    as a manifest or a lockfile, or a public page, such as a product's release notes, show.
+    Never mark `person` on such a point. A fact that you cannot check yourself, such as one
+    on a page that you cannot read, is never a reason for `person`: list the claim under
+    "Unverified:", and mark `writer` each finding that rests on it. The run then starts the
+    writer of the draft with the claim.
   - `direction` when the finding decides the direction of the work, or breaks a check-list
     rule that the skill for the draft marks `direction`, and otherwise `no direction`.
   - `break` when the draft breaks the person's words, and otherwise `no break`.
