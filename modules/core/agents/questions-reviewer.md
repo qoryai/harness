@@ -62,8 +62,10 @@ folder, the newest version of a type is the folder `<type>/main/v<N>/` with the 
 
 You get the paths of the input file and the artifact folder, the run's number, any lines
 "Also search: <folder>" and, from a workflow for one artifact type, the writer's lists,
-which mark each question that decides the direction and each decision. You also get the
-checks the run passes you, as `reviewing-drafts` lists. The draft is `questions.json` at the
+which mark each question that decides the direction and each decision. You may also get a
+fact or finding that a higher workflow gives, such as the points of a stop: check that the
+draft settles what it shows about the questions. You also get the checks the run passes
+you, as `reviewing-drafts` lists. The draft is `questions.json` at the
 top of the artifact folder. Read the answers and the earlier versions under
 `questions/main/`, and the review comments under `review-comments/main/`. Read what the
 section "Review of questions" of `checking-questions` lists, so that you can check that

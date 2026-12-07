@@ -61,7 +61,9 @@ Load each skill when its step comes, and no other. When you get the time, load n
 
 You get the paths of the input file and the artifact folder, the run's number, any lines
 "Also search: <folder>", and the lists of what only a person can settle and of what the run
-decided, or findings to fix. You work
+decided, or findings to fix. You may also get a fact or finding that a higher workflow
+gives, such as the points of a stop: fix in `questions.json` what it shows about the
+questions, and change nothing else for it. You work
 from the draft that the questions rest on, as `writing-questions` lists. Give every
 question an `about`: the work item, or the output and the entry of it that the question
 concerns, as `writing-questions` lists. Write `pending` as

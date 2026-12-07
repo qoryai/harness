@@ -35,7 +35,10 @@ the target also of a run whose input file has no `target`.
    In "The end", the last line is "No acceptance criterion is shown in a demo, so the run
    pushed no demo scenarios."
 3. Do the first item of "Questions and replies", with the line "Working folder: read" at
-   each start.
+   each start. When a higher workflow gives the points of a stop, quote them to the
+   questions writer and the questions reviewer at each start in this step. If
+   `questions.json` is at the top of the artifact folder, start the two also when the lists
+   did not change, the writer first. Any other fact or finding keeps the rule of that item.
 4. Start ${qory:agents/scenario-reviewer} with the same paths, the run's number, the notes,
    any such fact or finding, the writer's newest lists "What only a person can settle",
    "Review comments" and, when the report has it, "Version note:", the lines under "Checks:"

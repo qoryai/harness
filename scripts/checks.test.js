@@ -3722,6 +3722,88 @@ test('a word that asks for a screen the spec lacks: no second write-specs for th
   // checking-specs item 7 words the same rule for a review comment, and this test skips it.
 });
 
+// A small workflow that ends with review findings for its writers goes back to the writers
+// while it has follows left; at the limit, the run ends with the points of the stop.
+test('a stop with review findings for the writers: Shape follows the workflow again', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
+  const planning = read('software-factory/skills/planning-shape/SKILL.md');
+  const shape = read('software-factory/skills/workflow-shape-a-ticket/SKILL.md');
+  const running = read('core/skills/running-a-workflow/SKILL.md');
+  const stop = planning.split('## A stop in the log')[1];
+  // The session keeps the points of a stop in the log, a person's point as person: (F3).
+  assert.ok(shape.includes('With a path of `points.json`, keep each of its points in the log ' +
+    'with the small workflow\'s report: a `run_again` point of a finding marked `person` as ' +
+    '`person: <text>`, and each other point as `<action>: <text>`. Then run ' +
+    '`<skill folder>/checks.cjs keep-points <workflow>-<n>`, where `<n>` is the follow\'s ' +
+    'number that `starts` printed, keep that name with the points, and do step 2.'));
+  // points.json leaves the top once the log keeps its points, so end never reads it as the
+  // end of the run, and comes back only when the run ends with it.
+  assert.ok(shape.includes('On a "Stop:" line, run `keep-points` with the name of the newest ' +
+    'stop and `--back`, then pass the points on: run ' +
+    '`<qory> run verdict escalate --points <folder>/points.json`'));
+  assert.ok(read('core/skills/running-a-workflow/SKILL.md').includes(
+    '<skill folder>/checks.cjs keep-points <name> [--back]'));
+  // A session lost between a stop and its follow finds points.json still at the top: the log
+  // never kept it, so the run ends with its points, which are not lost.
+  assert.ok(shape.includes('When you lose the log, start it again with the entry `lost`, and ' +
+    'add each later entry after it. Then, when `points.json` is at the top of the artifact ' +
+    'folder, the log never kept that stop, and its small workflow and line are lost with the ' +
+    'log: pass its points on as on a "Stop:" line in step 3, with no `--back`, and end with ' +
+    'the text of its first point.'));
+  assert.ok(stop.includes('When the workflow wrote `points.json`, the log also has the points ' +
+    'of the stop, each as `<action>: <text>` or `person: <text>`.'));
+  // Follows left: only the two lines of "Findings" route, with no point for a person and no
+  // point on points left out (F6).
+  const lines = ['The run pushed <output> with review findings left.',
+    'The run could not settle its review findings, so it pushed no <output>.'];
+  for (const line of lines) {
+    assert.ok(running.includes(line), `running-a-workflow ends with "${line}"`);
+  }
+  assert.ok(stop.includes(`- The review left findings for the writers. Its line is ` +
+    `"${lines[0]}" or "${lines[1]}" No point starts with \`answer:\`, \`person:\` or "The run ` +
+    'left out". List the stopped workflow, with the fact "Its review left findings for the ' +
+    'writers; the points of the stop are in the log."'));
+  assert.ok(stop.includes('- A stop with a point that starts with `answer:` or `person:`: a ' +
+    'person must answer it.'));
+  assert.ok(stop.includes('- A stop with a point that starts with "The run left out": the ' +
+    'writers cannot get the points that the run left out.'));
+  assert.ok(running.includes('"The run left out <m> more points, which its output on the Run ' +
+    'page lists'));
+  // A failure ends with a line of "Failures", never with a line of "Findings", so its
+  // run_again point routes nowhere and goes after "Stop:".
+  const failure = 'The run could not push its <output>.';
+  assert.ok(running.split('## Failures')[1].split('## Points')[0].includes(failure));
+  assert.ok(!lines.includes(failure) && !stop.includes(failure));
+  assert.ok(stop.includes('Write each other stop after "Stop:", and list no workflow.'));
+  // Each workflow, not only write-specs, runs when a stop is routed to it (F4).
+  assert.ok(planning.includes('A workflow runs when a word concerns its output, when "A stop ' +
+    'in the log" routes a stop to it, and also:'));
+  // The session gives the points of the stop to the workflow; at the limit, the run ends with
+  // them, so the member reads each finding's text.
+  assert.ok(shape.includes('When the fact names the points of a stop, also give the workflow ' +
+    'the points of that stop from the log, quoted, as the points of a stop.'));
+  assert.ok(stop.includes('at the limit, the session ends the run with the points of the ' +
+    'stop.'));
+  assert.ok(shape.includes('A planner\'s fact that names the points of a stop ends the run as ' +
+    'a "Stop:" line does in step 3, with the name of that stop and the line that ended the ' +
+    'stopped workflow. Any other planner\'s fact that needs that start ends the run with a ' +
+    '`run_again` point: "This run had no round left for a needed change to the <output>."'));
+  // Each small workflow of Shape gives the points of a stop to the questions writer and
+  // reviewer, and starts them also when the lists did not change (F1, F8).
+  const rule = 'When a higher workflow gives the points of a stop, quote them to the questions ' +
+    'writer and the questions reviewer at each start in this step. If `questions.json` is at ' +
+    'the top of the artifact folder, start the two also when the lists did not change, the ' +
+    'writer first. Any other fact or finding keeps the rule of that item.';
+  for (const name of ['write-specs', 'write-technical-decisions', 'make-mockups',
+    'write-demo-scenarios']) {
+    assert.ok(read(`software-factory/skills/workflow-${name}/SKILL.md`).includes(rule), name);
+  }
+  assert.ok(read('core/agents/questions-writer.md').includes('You may also get a fact or ' +
+    'finding that a higher workflow gives, such as the points of a stop'));
+  assert.ok(read('core/agents/questions-reviewer.md').includes('You may also get a fact or ' +
+    'finding that a higher workflow gives, such as the points of a stop'));
+});
+
 test('a word that asks for a screen the spec lacks: the spec writer can add its part', () => {
   // designer draws only the listed screens, so the spec needs the part with Mockup screen:.
   const module = path.join(MODULES, 'software-factory');
@@ -9754,7 +9836,7 @@ module.exports = (lib) => ({
   write(root, 'notes.md', '');
   fails(call(deps, ['check', 'notes', path.join(root, 'notes.md')]), /^Write notes\./);
   assert.deepEqual(call(deps, ['hello']).lines, ['Checked hello.']);
-  assert.match(call(deps, ['nothing']).err, /^Start with a verb that the usage of checks\.cjs lists\.\n  The verbs are check, push, report, starts, begin, panel, fixes, destinations, findings, lock, end, step, resume, notes, surfaces and hello\./);
+  assert.match(call(deps, ['nothing']).err, /^Start with a verb that the usage of checks\.cjs lists\.\n  The verbs are check, push, report, starts, begin, keep-points, panel, fixes, destinations, findings, lock, end, step, resume, notes, surfaces and hello\./);
 });
 
 test('workflow-checks.cjs push runs the push of checks.cjs from the harness home', () => {
@@ -9896,6 +9978,53 @@ test('report through the link that the compose writes reads the agents of every 
       [path.join(plugin, 'skills', 'running-a-workflow', 'checks.cjs'), 'report', agent, file],
       { cwd: work, encoding: 'utf8' });
     assert.equal(result.status, 0, `${agent}: ${result.stdout}${result.stderr}`);
+  }
+});
+
+test('keep-points moves points.json into .reports and back, and never overwrites', () => {
+  const root = path.join(tmp, `keep-${++folders}`);
+  fs.mkdirSync(root);
+  const deps = { cwd: tmp, artifacts: [root] };
+  const top = path.join(root, 'points.json');
+  const kept = path.join(root, '.reports', 'points-intake-1.json');
+  const body = `${JSON.stringify([AGAIN_POINT])}\n`;
+  // No points.json: nothing to move.
+  const missing = call(deps, ['keep-points', 'intake-1']);
+  assert.equal(missing.status, 1);
+  assert.match(missing.lines[0], /^Check the file to move: it is missing or is no regular file\.$/);
+  assert.equal(fs.existsSync(kept), false);
+  // It moves the file, with its bytes.
+  fs.writeFileSync(top, body);
+  const moved = call(deps, ['keep-points', 'intake-1']);
+  assert.equal(moved.status, 0);
+  assert.equal(moved.out, 'Moved points.json to .reports/points-intake-1.json.\n');
+  assert.equal(fs.existsSync(top), false);
+  assert.equal(fs.readFileSync(kept, 'utf8'), body);
+  // It never overwrites a kept file, and leaves points.json where it is.
+  fs.writeFileSync(top, '[]\n');
+  const twice = call(deps, ['keep-points', 'intake-1']);
+  assert.equal(twice.status, 1);
+  assert.match(twice.lines[0], /^Leave the file in place: keep-points never overwrites one\.$/);
+  assert.equal(fs.readFileSync(kept, 'utf8'), body);
+  assert.equal(fs.readFileSync(top, 'utf8'), '[]\n');
+  // --back never overwrites points.json either; with the top free, it moves the file back.
+  assert.equal(call(deps, ['keep-points', 'intake-1', '--back']).status, 1);
+  assert.equal(fs.readFileSync(top, 'utf8'), '[]\n');
+  fs.rmSync(top);
+  assert.equal(call(deps, ['keep-points', 'intake-1', '--back']).status, 0);
+  assert.equal(fs.readFileSync(top, 'utf8'), body);
+  assert.equal(fs.existsSync(kept), false);
+  assert.equal(call(deps, ['keep-points', 'intake-1', '--back']).status, 1);
+  // A link is no file to move.
+  fs.symlinkSync(top, path.join(root, 'other.json'));
+  fs.renameSync(top, path.join(root, 'real.json'));
+  fs.symlinkSync(path.join(root, 'real.json'), top);
+  assert.equal(call(deps, ['keep-points', 'intake-2']).status, 1);
+  assert.equal(fs.lstatSync(top).isSymbolicLink(), true);
+  // Wrong arguments.
+  for (const argv of [['keep-points'], ['keep-points', 'Intake'], ['keep-points', 'a/b'],
+    ['keep-points', 'intake-1', '--front'], ['keep-points', 'intake-1', '--back', 'x']]) {
+    assert.equal(call(deps, argv).status, 2, argv.join(' '));
   }
 });
 
@@ -10771,7 +10900,7 @@ test('end: a stored verdict of this run: end checks nothing', () => {
   write(root, 'points.json', [AGAIN_POINT]);
   older(root);
   fs.writeFileSync(path.join(root, '.reports', 'shape-planner-1.md'), CLEAN);
-  const mine = trackQory({ verdict: 'passed', track: STANDARD });
+  const mine = trackQory({ verdict: 'escalate' });
   for (const failures of [0, 2]) {
     fs.writeFileSync(path.join(root, '.reports', 'end.json'), JSON.stringify({ failures }));
     const result = end(root, mine.env);
@@ -10786,7 +10915,28 @@ test('end: a stored verdict of this run: end checks nothing', () => {
   assert.deepEqual(verdicts(mine.args), []);
 });
 
-test('end: a run that ended with points.json and a verdict still compares the track', () => {
+test('end: points.json beside a stored verdict passed ends nothing and keeps no point', () => {
+  // As under Shape after a follow that settled a small workflow's stop: points.json is left
+  // from that stop, and the run recorded passed. end checks the drafts and reports.
+  const root = fixture(['spec.md', '## Background', '## Context']);
+  started(root, { 'write-specs-1-spec-reviewer': 1 });
+  write(root, 'points.json', [AGAIN_POINT]);
+  older(root);
+  fs.writeFileSync(path.join(root, '.reports', 'shape-planner-1.md'), CLEAN);
+  const mine = trackQory({ verdict: 'passed', track: STANDARD });
+  const result = end(root, mine.env);
+  fails(result, /^Fix the \d+ findings? of the spec draft/);
+  assert.match(result.lines.at(-1), /; check 1 of 3\. /);
+  assert.deepEqual(verdicts(mine.args), []);
+  // At the third failed check, points.json has the points of end alone, not the old one.
+  fs.writeFileSync(path.join(root, '.reports', 'end.json'), JSON.stringify({ failures: 2 }));
+  passes(end(root, mine.env));
+  const points = JSON.parse(fs.readFileSync(path.join(root, 'points.json'), 'utf8'));
+  assert.ok(points.length > 0);
+  assert.ok(points.every((point) => point.text !== AGAIN_POINT.text));
+});
+
+test('end: points.json beside a verdict passed: the track is still compared', () => {
   const root = fixture();
   started(root, {});
   write(root, 'points.json', [AGAIN_POINT]);
@@ -10938,7 +11088,7 @@ test('end: no verdict when the run stored one already', () => {
   older(root);
   write(root, 'points.json', [AGAIN_POINT]);
   const index = verdictIndex;
-  const mine = trackQory({ verdict: 'passed', track: STANDARD });
+  const mine = trackQory({ verdict: 'escalate' });
   assert.equal(end(root, mine.env).lines.at(-1), 'Checked nothing: the run has points.json ' +
     'and stored version 2 of verdict, so it has ended.');
   assert.deepEqual(verdicts(mine.args), []);

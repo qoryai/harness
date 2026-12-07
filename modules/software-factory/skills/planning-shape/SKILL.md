@@ -25,12 +25,12 @@ that the run no longer has what came before it.
 ## When each workflow runs
 
 Before a spec exists, judge by the ticket and the proposal, and after that by the newest
-spec and acceptance criteria. A workflow runs when a word concerns its output, and also:
+spec and acceptance criteria. A workflow runs when a word concerns its output, when "A stop
+in the log" routes a stop to it, and also:
 
 - `write-specs`: when no spec exists, when a person's word asks for a screen that the newest
   spec does not list as `Mockup screen:`, until a follow of `write-specs` after the word's
-  `at` (rule 4 of "Which workflow a person's word concerns"), or when "A stop in the log"
-  routes a stop to it.
+  `at` (rule 4 of "Which workflow a person's word concerns").
 - `write-technical-decisions`: when the work leaves open a choice of how to build that the
   newest record does not decide, or a criterion on a decision's "Rests on:" line changed.
 - `make-mockups`: when the work changes a screen that the newest mockup lacks, or a
@@ -90,19 +90,31 @@ whose folder you lack under "Pull:", all at once, with `Run:` set to `- none`.
 
 ## A stop in the log
 
-A small workflow's stop reaches you as its line. These are normal ends and no stops: "The
-spec states no screen change, so the run pushed no mockup.", "No acceptance criterion is
-shown in a demo, so the run pushed no demo scenarios.", and an output with no new version
-because no file changed. A later follow of the stopped workflow settles the stop, and a
-later push by a workflow that a route lists settles that part. The line about no mockup is
-a stop when a person's word asks for a screen that the newest spec does not list as
-`Mockup screen:`, and the log has no follow of `write-specs` after the word's `at`: the
-spec needs a change, and the first item below routes it. Route only these:
+A small workflow's stop reaches you as its line. When the workflow wrote `points.json`, the
+log also has the points of the stop, each as `<action>: <text>` or `person: <text>`. These
+are normal ends and no stops: "The spec states no screen change, so the run pushed no
+mockup.", "No acceptance criterion is shown in a demo, so the run pushed no demo
+scenarios.", and an output with no new version because no file changed. A later follow of
+the stopped workflow settles the stop, and a later push by a workflow that a route lists
+settles that part. The line about no mockup is a stop when a person's word asks for a screen
+that the newest spec does not list as `Mockup screen:`, and the log has no follow of
+`write-specs` after the word's `at`: the spec needs a change, and the first item below
+routes it. Route only these:
 
 - The spec needs a change, and a person's word asks for it, such as a screen that the newest
   spec does not list as `Mockup screen:`: list `write-specs`, with a fact that quotes that
   word, then the stopped workflow.
 - The run needs a `<type>`: list the workflow that writes it, then the stopped workflow.
+- The review left findings for the writers. Its line is "The run pushed <output> with
+  review findings left." or "The run could not settle its review findings, so it pushed no
+  <output>." No point starts with `answer:`, `person:` or "The run left out". List the
+  stopped workflow, with the fact "Its review left findings for the writers; the points of
+  the stop are in the log." You do not check how many follows are left: at the limit, the
+  session ends the run with the points of the stop.
 
-Write any other stop, and a stop with no person's word behind it, after "Stop:", and list no
-workflow.
+Write each other stop after "Stop:", and list no workflow. These stops go there too:
+
+- A stop with a point that starts with `answer:` or `person:`: a person must answer it.
+- A stop with a point that starts with "The run left out": the writers cannot get the
+  points that the run left out.
+- A spec change that no person's word asks for and that no finding of a review left.
