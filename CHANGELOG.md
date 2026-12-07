@@ -2407,6 +2407,22 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A proposal that moves packages to newer versions gives the direction with its evidence,
+  and stops there: a Today/After table of the main package and the package it declares the
+  project must provide beside it, and one point on a blocker, such as "No blocker found in
+  the 4.2.0 release notes and requirements." Before, it could list every package, the
+  other packages "at the newest release inside their ranges", and the changes of behaviour
+  (`writing-proposals`, `checking-proposals`). A version move always takes the standard
+  track.
+- The spec of such a move names every change: a `### Versions` part with a row per package
+  that moves, from and to, each other change it needs, such as a renamed setting, and each
+  possible conflict in the background. A range in place of a version is a finding. The spec
+  keeps each value that an answer or a decided question settles, and the reviewer flags one
+  that it leaves out (`writing-specs`, `checking-specs`).
+- The spec writer has web search and web fetch, with the guard of the proposal writer on
+  what a query or an address contains, and a rule of the spec may rest on a page that the
+  spec lists under `## Sources`. Before, it fetched no page, so a version that the proposal
+  did not cite could not be found.
 - The nine modules of tools are the plugins of the software factory, and sit below it, in
   `modules/software-factory/plugins/<name>/`. `qory.yaml` exports each by its name and
   folder, such as `{name: nextjs, path: software-factory/plugins/nextjs}`, so a project

@@ -3747,6 +3747,89 @@ test('a word that asks for a screen the spec lacks: the spec writer can add its 
   passes(push(root, 'acceptance-criteria'));
 });
 
+// A move to newer versions: the proposal gives the direction, the main package and its pair,
+// and one point on a blocker; the spec names each package that moves, each other change and
+// each possible conflict, and keeps each value that an answer or a decided question settles.
+test('a move to newer versions: Explore gives the direction, and Shape names every change', () => {
+  const module = path.join(MODULES, 'software-factory');
+  const read = (file) => fs.readFileSync(path.join(module, file), 'utf8').replace(/\s+/g, ' ');
+  const pins = {
+    'skills/writing-proposals/SKILL.md': [
+      'A direction that covers a package that a person names states it.',
+      'stays in the proposal, except in a move to newer versions, as the section "A move to ' +
+        'newer versions" lists.',
+      '## A move to newer versions When the work moves packages to newer versions',
+      'Its pair is the package that the main package declares the project must provide beside ' +
+        'it, a peer requirement in the package data',
+      'List no other package and no change of behaviour. A package that moves with the main ' +
+        'one moves in the spec of the Shape stage.',
+      'Add one point: "No blocker found in the 4.2.0 release notes and requirements.", or the ' +
+        'blocker you found. Check no other package one by one.',
+      'No kind of the section "The track" covers a manifest or a lockfile, so a move to newer ' +
+        'versions never takes the fast track',
+    ],
+    'skills/checking-proposals/SKILL.md': [
+      'nor is a package that a person names and the direction covers.',
+      'A row or point on another package, or a list of changes of behaviour, is a finding ' +
+        'marked `writer`, `no direction` and `no break`',
+    ],
+    'agents/proposal-reviewer.md': [
+      'stays in the proposal and is no such finding, except in a move to newer versions',
+    ],
+    'skills/writing-specs/SKILL.md': [
+      'Follow the direction of the newest `proposal/main/v<N>/` and each value that an answer ' +
+        'or a decided question settles.',
+      'Write each version as a number, never as a range, such as "the newest release inside ' +
+        'its range".',
+      'add "moves with" and the main package to its name',
+      'A version that an answer or a decided question settles is the "After" of its row.',
+      'The table of `### Versions` is one rule with one criterion',
+      'Write each possible conflict that a package\'s declared requirements show in the ' +
+        'background, after its first paragraph',
+      'A rule rests on a page of the proposal\'s `sources.json`, or on a page that you read in ' +
+        'this run and list under `## Sources`',
+      'Never fetch `ticket.url`, `work_item.url`, an address on `target.system` or an address ' +
+        'you found in the target.',
+    ],
+    'skills/checking-specs/SKILL.md': [
+      'in the answers and the decided questions',
+      'such as a value that a decided question settles and the spec leaves out',
+      'The table of a `### Versions` part is one rule, with one criterion.',
+      'A range in place of a version, such as "the newest release inside its range", is a ' +
+        'finding.',
+    ],
+    'agents/spec-writer.md': [
+      'tools: Read, Grep, Glob, Skill, Write, Edit, WebFetch, WebSearch',
+      'Tool exception: WebFetch, because you read public pages that the spec cites.',
+      'Tool exception: WebSearch, because you find public pages that the work needs.',
+      'A web query or a fetched address contains only public things',
+      'Look up public pages as `writing-specs` lists under "Public pages".',
+    ],
+  };
+  for (const [file, list] of Object.entries(pins)) {
+    const text = read(file);
+    for (const pin of list) assert.ok(text.includes(pin), `${file}: ${pin}`);
+  }
+  assert.ok(!read('agents/spec-writer.md').includes('fetch no web page'));
+  // The guard of the spec writer on queries and addresses is the proposal writer's, word for
+  // word.
+  const GUARD = /A web query or a fetched address .*? or an address you found in the target\./;
+  const guard = (file) => GUARD.exec(read(file))[0];
+  assert.equal(guard('agents/spec-writer.md'), guard('agents/proposal-writer.md'));
+  // The spec of the example passes the checks: a Versions part with a row per package, a
+  // setting in another part, and a possible conflict in the background.
+  const versions = '\n### Versions\n\n| Rule | Today | After |\n|---|---|---|\n' +
+    '| Framework | 4.1.3 | 4.2.0 |\n| Router, moves with the framework | 4.1.3 | 4.2.0 |\n' +
+    '| View library | 2.2.5 | 2.3.1 |\n| Date library | 3.0.1 | 3.0.4 |\n\n' +
+    '### Settings\n\n| Rule | Today | After |\n|---|---|---|\n' +
+    '| Image-size option | Old name | New name |\n';
+  const root = fixture(['spec.md', '\n## Sources', `${versions}\n## Sources`],
+    ['spec.md', '(https://control.example.com/work-items/wi_3h8r5t2w9y6u4p1k).\n',
+      '(https://control.example.com/work-items/wi_3h8r5t2w9y6u4p1k).\n\nPossible conflict: ' +
+      'the chart library 1.8.0 needs the view library below 2.3.\n']);
+  passes(push(root, 'spec'));
+});
+
 test('review comments: a reply cites a question that exists and, when asked, is not withdrawn', () => {
   fails(push(fixture(['review-comments.json', '"question": "q4"', '"question": "q8"']), 'review-comments'),
     /^Set the question of reply 1 of c2 to an id of this run's questions\. The question of reply 1 of c2 is "q8", which is not there\.$/);
