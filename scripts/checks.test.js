@@ -10837,7 +10837,7 @@ test('end: a stored verdict of this run: end checks nothing', () => {
   write(root, 'points.json', [AGAIN_POINT]);
   older(root);
   fs.writeFileSync(path.join(root, '.reports', 'shape-planner-1.md'), CLEAN);
-  const mine = trackQory({ verdict: 'passed', track: STANDARD });
+  const mine = trackQory({ verdict: 'escalate' });
   for (const failures of [0, 2]) {
     fs.writeFileSync(path.join(root, '.reports', 'end.json'), JSON.stringify({ failures }));
     const result = end(root, mine.env);
@@ -10852,7 +10852,28 @@ test('end: a stored verdict of this run: end checks nothing', () => {
   assert.deepEqual(verdicts(mine.args), []);
 });
 
-test('end: a run that ended with points.json and a verdict still compares the track', () => {
+test('end: points.json beside a stored verdict passed ends nothing and keeps no point', () => {
+  // As under Shape after a follow that settled a small workflow's stop: points.json is left
+  // from that stop, and the run recorded passed. end checks the drafts and reports.
+  const root = fixture(['spec.md', '## Background', '## Context']);
+  started(root, { 'write-specs-1-spec-reviewer': 1 });
+  write(root, 'points.json', [AGAIN_POINT]);
+  older(root);
+  fs.writeFileSync(path.join(root, '.reports', 'shape-planner-1.md'), CLEAN);
+  const mine = trackQory({ verdict: 'passed', track: STANDARD });
+  const result = end(root, mine.env);
+  fails(result, /^Fix the \d+ findings? of the spec draft/);
+  assert.match(result.lines.at(-1), /; check 1 of 3\. /);
+  assert.deepEqual(verdicts(mine.args), []);
+  // At the third failed check, points.json has the points of end alone, not the old one.
+  fs.writeFileSync(path.join(root, '.reports', 'end.json'), JSON.stringify({ failures: 2 }));
+  passes(end(root, mine.env));
+  const points = JSON.parse(fs.readFileSync(path.join(root, 'points.json'), 'utf8'));
+  assert.ok(points.length > 0);
+  assert.ok(points.every((point) => point.text !== AGAIN_POINT.text));
+});
+
+test('end: points.json beside a verdict passed: the track is still compared', () => {
   const root = fixture();
   started(root, {});
   write(root, 'points.json', [AGAIN_POINT]);
@@ -11004,7 +11025,7 @@ test('end: no verdict when the run stored one already', () => {
   older(root);
   write(root, 'points.json', [AGAIN_POINT]);
   const index = verdictIndex;
-  const mine = trackQory({ verdict: 'passed', track: STANDARD });
+  const mine = trackQory({ verdict: 'escalate' });
   assert.equal(end(root, mine.env).lines.at(-1), 'Checked nothing: the run has points.json ' +
     'and stored version 2 of verdict, so it has ended.');
   assert.deepEqual(verdicts(mine.args), []);
