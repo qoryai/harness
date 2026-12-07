@@ -247,7 +247,8 @@ that never repeats the summary.
 
 - The proposal follows from the person's words: the ticket, the instruction, the comments,
   the answers and the review comments. It drops, narrows and widens no item they ask, as the
-  section "Review of a proposal" lists, and where they differ, it follows the latest word.
+  section "Review of a proposal" lists, and where they differ, it follows the latest word. A
+  package that a person names and the direction covers is not dropped.
 - Each claim that the direction rests on agrees with its source.
 - No two clauses of the proposal contradict each other, and none contradicts this run's
   questions: for a writer, the questions its report lists and the newest questions, and for
@@ -309,9 +310,9 @@ that never repeats the summary.
 - A move to newer versions, as the section "A move to newer versions" of `writing-proposals`
   lists, states the direction with its evidence, shows the main package and its pair in one
   Today/After table, or the main package alone in one sentence, and has one point on a
-  blocker. A row or point on another package, or a list of changes of behaviour, is a
-  finding marked `writer`, `no direction` and `no break`: the spec of the Shape stage names
-  them.
+  blocker. Besides that point, a row or point on another package, or a list of changes of
+  behaviour, is a finding marked `writer`, `no direction` and `no break`: the spec of the
+  Shape stage names them.
 - Nothing in the proposal comes from no source.
 - It is written for a person who reads no code and opens no file: it describes what people
   see and the outcome of the change.

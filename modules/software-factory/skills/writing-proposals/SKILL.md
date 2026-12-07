@@ -524,8 +524,8 @@ rule.
 - Show the main package and its pair in one Today/After table, one row each, such as
   "Framework | 4.1.3 | 4.2.0" and "View library | 2.2.5 | 2.3.1". A main package with no
   pair is one sentence, as a single change.
-- List no other package and no change of behaviour. A package that moves with the main one
-  moves in the spec of the Shape stage.
+- Besides the point on a blocker, list no other package and no change of behaviour. A
+  package that moves with the main one moves in the spec of the Shape stage.
 - Look for a blocker in the release notes and the requirements of the main package's new
   version. A blocker makes the direction unworkable, such as a library that the new version
   drops or a newer runtime that it needs. Add one point: "No blocker found in the 4.2.0

@@ -3761,8 +3761,8 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
       '## A move to newer versions When the work moves packages to newer versions',
       'Its pair is the package that the main package declares the project must provide beside ' +
         'it, a peer requirement in the package data',
-      'List no other package and no change of behaviour. A package that moves with the main ' +
-        'one moves in the spec of the Shape stage.',
+      'Besides the point on a blocker, list no other package and no change of behaviour. A ' +
+        'package that moves with the main one moves in the spec of the Shape stage.',
       'Add one point: "No blocker found in the 4.2.0 release notes and requirements.", or the ' +
         'blocker you found. Check no other package one by one.',
       'No kind of the section "The track" covers a manifest or a lockfile, so a move to newer ' +
@@ -3770,8 +3770,8 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
     ],
     'skills/checking-proposals/SKILL.md': [
       'nor is a package that a person names and the direction covers.',
-      'A row or point on another package, or a list of changes of behaviour, is a finding ' +
-        'marked `writer`, `no direction` and `no break`',
+      'Besides that point, a row or point on another package, or a list of changes of ' +
+        'behaviour, is a finding marked `writer`, `no direction` and `no break`',
     ],
     'agents/proposal-reviewer.md': [
       'stays in the proposal and is no such finding, except in a move to newer versions',
@@ -3793,6 +3793,8 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
     ],
     'skills/checking-specs/SKILL.md': [
       'in the answers and the decided questions',
+      'a technology or a plan, except a package, its version and a setting that a move to ' +
+        'newer versions changes.',
       'such as a value that a decided question settles and the spec leaves out',
       'The table of a `### Versions` part is one rule, with one criterion.',
       'A range in place of a version, such as "the newest release inside its range", is a ' +

@@ -79,8 +79,8 @@ the rest of the check list.
   only facts that the run found.
 - Each part under `## Changes` has no Mermaid diagram or wireframe. A part that changes a
   screen has `Mockup screen: <screen id>` as its first point.
-- No rule has an id, a file name, a field name, a technology or a plan. A package, its
-  version and a setting that a move to newer versions changes are no such finding.
+- No rule has an id, a file name, a field name, a technology or a plan, except a package,
+  its version and a setting that a move to newer versions changes.
 - In a move to newer versions, a `### Versions` part has one row per package that moves,
   with its version today and after as numbers, and "moves with" and the main package in the
   row of a package that moves with it. A range in place of a version, such as "the newest
