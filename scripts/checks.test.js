@@ -3722,6 +3722,42 @@ test('a word that asks for a screen the spec lacks: no second write-specs for th
   // checking-specs item 7 words the same rule for a review comment, and this test skips it.
 });
 
+// A small workflow that ends with review findings for its writers goes back to the writers
+// while it has follows left; at the limit, the run ends with the findings' own points.
+test('a stop with review findings for the writers: Shape follows the workflow again', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
+  const planning = read('software-factory/skills/planning-shape/SKILL.md');
+  const shape = read('software-factory/skills/workflow-shape-a-ticket/SKILL.md');
+  const running = read('core/skills/running-a-workflow/SKILL.md');
+  // The planner gets the points of a stop, which the session keeps in the log.
+  assert.ok(planning.includes('A small workflow\'s stop reaches you as its line, and, when it ' +
+    'wrote `points.json`, as its points, each `<action>: <text>`.'));
+  assert.ok(shape.includes('With a path of `points.json`, keep each of its points in the log ' +
+    'with the small workflow\'s report, as `<action>: <text>`, and do step 2.'));
+  // Follows left: only the two lines of "Findings" route, and only with no answer point. Any
+  // other line, such as a failure with a point run_again, stays a stop.
+  const lines = ['The run pushed <output> with review findings left.',
+    'The run could not settle its review findings, so it pushed no <output>.'];
+  for (const line of lines) {
+    assert.ok(running.includes(line), `running-a-workflow ends with "${line}"`);
+  }
+  assert.ok(planning.includes(`- The review left findings for the writers: the line is ` +
+    `"${lines[0]}" or "${lines[1]}", and no point starts with \`answer:\`. List the ` +
+    'stopped workflow, with a fact that quotes the text of each point.'));
+  // A point answer goes to a person, with every other point of the stop.
+  assert.ok(planning.includes('Write any other stop after "Stop:", and list no workflow: also ' +
+    'a stop with a point that starts with `answer:`, which a person must answer, and a spec ' +
+    'change that neither a person\'s word nor such a finding asks for.'));
+  // At the limit: the planner counts no follows, and the session ends the run with the points
+  // of the stop, so the member reads each finding's own text.
+  assert.ok(planning.includes('Count no follows: when the workflow has none left, the session ' +
+    'ends the run with these points.'));
+  assert.ok(shape.includes('A planner\'s fact that quotes the points of a stop ends the run as ' +
+    '"Points" lists, with those points as the log keeps them, and with the line that ended ' +
+    'the stopped workflow. Any other planner\'s fact that needs that start ends the run with ' +
+    'a `run_again` point: "This run had no round left for a needed change to the <output>."'));
+});
+
 test('a word that asks for a screen the spec lacks: the spec writer can add its part', () => {
   // designer draws only the listed screens, so the spec needs the part with Mockup screen:.
   const module = path.join(MODULES, 'software-factory');

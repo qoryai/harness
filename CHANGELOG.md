@@ -3640,6 +3640,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- In Shape, a review finding that a writer can fix goes back to its small workflow while
+  that workflow has follows left, not to the member. Before, `write-specs` ended after its
+  third review with a finding for the writer, two acceptance criteria that conflict, and
+  the run gave it to the member, although `write-specs` had run once of its three times.
+  - `workflow-shape-a-ticket` keeps the points of each small workflow that ends with
+    `points.json` in the log. `planning-shape` lists that workflow again, with a fact that
+    quotes each point, when its review left findings and no point asks a person to answer.
+  - With no follow left, the run ends with those points, each with the finding's own text,
+    in place of "This run had no round left for a needed change to the <output>."
+
 - A point that a source settles is no change of scope, even when the ticket does not name
   it. Such a point is a step that the asked work needs, shown by the target's files or by a
   public page, such as a product's release notes. The rule "Decide or ask" of

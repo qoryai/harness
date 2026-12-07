@@ -71,9 +71,11 @@ whatever its reason: the checkout is the target also of a run whose input file h
    spec, technical decision, mockups, demo scenarios. Each new list and each return from
    step 4 starts a pass. Give the workflow the planner's fact and all its pending items,
    quoted, with the notes. Then, by the first case that fits its report:
-   - With a path of `points.json`, do step 2. On a "Stop:" line, pass the points of the
-     small workflow on: run `<qory> run verdict escalate --points <that path>`, and end
-     with the line that ended the small workflow.
+   - With a path of `points.json`, keep each of its points in the log with the small
+     workflow's report, as `<action>: <text>`, and do step 2. On a "Stop:" line, pass the
+     points of the small workflow on: run
+     `<qory> run verdict escalate --points <that path>`, and end with the line that ended
+     the small workflow.
    - With any other line that ended it, except that no screen changes or that no criterion
      is shown in a demo, end the run as "Points" lists, with that line.
    - After a push of the spec or the acceptance criteria, or after a follow of
@@ -115,7 +117,9 @@ in the artifact folder, so a lost session loses no start. The number that it pri
 follow's number `<n>` in the names of that workflow's reviewers, such as
 `write-specs-2-spec-reviewer`. When `starts` exits with 1, each finding that needs that
 start ends the run as "Points" lists, as a finding left, with its `Point:` line as the text.
-A planner's fact that needs that start ends the run with a `run_again` point: "This run had
+A planner's fact that quotes the points of a stop ends the run as "Points" lists, with those
+points as the log keeps them, and with the line that ended the stopped workflow. Any other
+planner's fact that needs that start ends the run with a `run_again` point: "This run had
 no round left for a needed change to the <output>." There, `<output>` is "spec and
 acceptance criteria", "technical decision record", "mockups" or "demo scenarios", by the
 workflow of the fact. A claim at a limit stays.

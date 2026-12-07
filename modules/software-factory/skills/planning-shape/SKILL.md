@@ -90,19 +90,26 @@ whose folder you lack under "Pull:", all at once, with `Run:` set to `- none`.
 
 ## A stop in the log
 
-A small workflow's stop reaches you as its line. These are normal ends and no stops: "The
-spec states no screen change, so the run pushed no mockup.", "No acceptance criterion is
-shown in a demo, so the run pushed no demo scenarios.", and an output with no new version
-because no file changed. A later follow of the stopped workflow settles the stop, and a
-later push by a workflow that a route lists settles that part. The line about no mockup is
-a stop when a person's word asks for a screen that the newest spec does not list as
-`Mockup screen:`, and the log has no follow of `write-specs` after the word's `at`: the
-spec needs a change, and the first item below routes it. Route only these:
+A small workflow's stop reaches you as its line, and, when it wrote `points.json`, as its
+points, each `<action>: <text>`. These are normal ends and no stops: "The spec states no
+screen change, so the run pushed no mockup.", "No acceptance criterion is shown in a demo,
+so the run pushed no demo scenarios.", and an output with no new version because no file
+changed. A later follow of the stopped workflow settles the stop, and a later push by a
+workflow that a route lists settles that part. The line about no mockup is a stop when a
+person's word asks for a screen that the newest spec does not list as `Mockup screen:`, and
+the log has no follow of `write-specs` after the word's `at`: the spec needs a change, and
+the first item below routes it. Route only these:
 
 - The spec needs a change, and a person's word asks for it, such as a screen that the newest
   spec does not list as `Mockup screen:`: list `write-specs`, with a fact that quotes that
   word, then the stopped workflow.
 - The run needs a `<type>`: list the workflow that writes it, then the stopped workflow.
+- The review left findings for the writers: the line is "The run pushed <output> with review
+  findings left." or "The run could not settle its review findings, so it pushed no
+  <output>.", and no point starts with `answer:`. List the stopped workflow, with a fact
+  that quotes the text of each point. Count no follows: when the workflow has none left,
+  the session ends the run with these points.
 
-Write any other stop, and a stop with no person's word behind it, after "Stop:", and list no
-workflow.
+Write any other stop after "Stop:", and list no workflow: also a stop with a point that
+starts with `answer:`, which a person must answer, and a spec change that neither a
+person's word nor such a finding asks for.
