@@ -49,7 +49,9 @@ function draftFile(mode, root, file) {
 // phraseFiles is a fault of the harness, so that no caller skips the phrases by mistake. env
 // is the io.env of the verb, from which the check of a type reads the key shapes, as
 // Context.env; a call without env, or with a null env, is a fault of the harness too.
-// place.spawn, when set, replaces spawnSync for the calls of qory of the check.
+// place.spawn, when set, replaces spawnSync for the calls of qory of the check, and
+// place.walled replaces walled of lib/base.cjs, which reports whether the check runs inside
+// the wall of a run.
 function checkFiles(mode, root, def, given, home, plugin = null, store = root, view = null,
   place = {}) {
   const { type } = def;
@@ -66,6 +68,7 @@ function checkFiles(mode, root, def, given, home, plugin = null, store = root, v
   context.workingFolder = place.workingFolder || null;
   context.inputs = place.inputs || null;
   context.spawn = place.spawn || null;
+  context.walled = place.walled || null;
   context.clone = place.clone || null;
   context.env = place.env;
   const run = new Run(context);

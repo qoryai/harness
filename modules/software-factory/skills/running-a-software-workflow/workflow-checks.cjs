@@ -115,6 +115,7 @@ function workflowChecks(core) {
   Object.assign(lib, { scenarios: scenarios.scenarios, stepRows: scenarios.stepRows });
   Object.assign(lib, require('./lib/check-commands.cjs')(lib));
   Object.assign(lib, require('./lib/build.cjs')(lib));
+  Object.assign(lib, require('./lib/criteria-limit.cjs')(lib));
   Object.assign(lib, require('./lib/plan.cjs')(lib));
   Object.assign(lib, require('./lib/demo-script.cjs')(lib));
   Object.assign(lib, require('./lib/feedback.cjs')(lib));

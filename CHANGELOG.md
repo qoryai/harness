@@ -8,6 +8,25 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The check of the acceptance criteria limits a change in a stage whose criteria are
+  locked: a run may change only the criteria that a member ticked under a request for
+  changes, a move or an escalation, or answered a question about. Before, any note let a
+  run change every criterion.
+  - qory writes the work item's stage to `stage.json` beside `notes.json` for the push
+    check. With no `stage.json`, or with `"criteria_locked": false`, the check works as
+    before. With `true`, the limit applies. When `stage.json` is no JSON object, or its
+    `criteria_locked` is missing or not `true` or `false`, the push check fails.
+  - Inside the wall of a run, `check` and `end` read the work item with
+    `qory work-item show` when the criteria changed, and apply the same rule, so the
+    writer can fix a change before the push. When `work-item show` fails, the check fails.
+    Outside a run, they read no stage.
+  - The check compares the criteria with the newest stored version. A changed or removed
+    criterion needs a tick on an open request for changes, move or escalation, or a
+    question about it with an answer later than the newest approval of the criteria. A
+    criterion that the version adds needs nothing. A note of another kind lets no
+    criterion change.
+  - The push check of `acceptance-criteria` in `qory-module.yaml` now also reads
+    `questions`.
 - The acceptance lock writes the install command of each repository into the step
   manifest, and qory runs it before each locked check, so the checks run with the
   dependencies of the repository. Before, a step ran its check with no install.
@@ -2407,6 +2426,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `denied-variables.json` of `running-a-software-workflow`, a copy of Forager's list of the
+  variables that Forager keeps from an agent, has `CLAUDE_CODE_BUBBLEWRAP` and `IS_SANDBOX`
+  too, as Forager's list has them at Forager `9f21389843e3`.
 - The nine modules of tools are the plugins of the software factory, and sit below it, in
   `modules/software-factory/plugins/<name>/`. `qory.yaml` exports each by its name and
   folder, such as `{name: nextjs, path: software-factory/plugins/nextjs}`, so a project
