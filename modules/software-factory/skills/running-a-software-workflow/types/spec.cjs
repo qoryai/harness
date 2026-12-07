@@ -148,6 +148,9 @@ module.exports = (lib) => {
       }
     }
     plainTexts(run, data, all);
+    // In a stage whose criteria are locked, a push changes only the criteria that a member
+    // ticked or answered (lib/criteria-limit.cjs, loaded after this file).
+    lib.criteriaLimit(run, files.get(FILE));
     // writing-specs (SKILL.md:66-69: "**At most 7 criteria** that are not removed"): more than 7
     // criteria needs a question that the reviewer judges, so the count goes on the last line and is
     // no finding.

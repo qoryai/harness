@@ -6213,3 +6213,182 @@ test('process.yaml describes Build and its approval as approved', () => {
     assert.ok(text.includes(`records the stage's approval ${approval}`), file);
   }
 });
+
+// ---- The limit on a change of the criteria in a locked stage ------------------------------
+
+// A stage object of the work item, as qory writes it to stage.json for the push check: the six
+// members of the run API before criteria_locked, and criteria_locked unless locked is undefined.
+const STAGE = (locked) => ({ id: 'st_6ns22c4pav', name: 'Build', slug: 'build', round: 2,
+  rounds: 3, state: 'running', ...(locked === undefined ? {} : { criteria_locked: locked }) });
+
+// A note of the work item with the ticks of ids, or with no member criteria for null.
+const NOTE = (id, ids, kind = 'request_changes') => ({ id, kind, stage_id: 'st_6ns22c4pav',
+  by: { name: 'Sam Example' }, note: 'Change the reply.',
+  ...(ids === null ? {} : { criteria: ids }), artifact_version_id: null,
+  at: '2026-10-19T09:00:00Z' });
+
+// reworded returns the criteria of doc, or of the testdata, with the text of each id of ids
+// changed.
+const reworded = (ids, doc = criteriaDoc()) => {
+  const out = clone(doc);
+  for (const id of ids) {
+    const one = criterionOf(out.criteria, id);
+    one.text = one.text.replace(/\.$/, ' in every reply.');
+  }
+  return out;
+};
+
+// pushCriteria runs the push check of doc on the push store of root, with notes.json and
+// stage.json in the store unless they are undefined; stage may also be the text of the file.
+function pushCriteria(root, doc, { notes, stage } = {}) {
+  const store = pushStore(root, 'acceptance-criteria');
+  if (notes !== undefined) write(store, 'notes.json', notes);
+  if (stage !== undefined) write(store, 'stage.json', stage);
+  const folder = path.join(tmp, `files-${++folders}`);
+  fs.mkdirSync(folder);
+  write(folder, 'acceptance-criteria.json', doc);
+  return call({ cwd: store, artifacts: [] },
+    ['push', 'acceptance-criteria', path.join(folder, 'acceptance-criteria.json')]);
+}
+
+// stored stores doc in root as criteria version number, which a run linked to the note id.
+function stored(root, number, doc, id) {
+  version(root, 'acceptance-criteria', 'main', number, 'acceptance-criteria.json', doc);
+  listed(root, 'acceptance-criteria', number, `av_ac${number}`,
+    { decision: id, decision_at: '2026-10-19T09:00:00Z', at: `2026-10-19T1${number}:00:00Z` });
+}
+
+const LOCKED_STAGE = STAGE(true);
+
+// accepted asserts that the push check of the criteria passed with no finding: the line of
+// the check is its one line.
+function accepted(result) {
+  assert.equal(result.status, 0, result.out);
+  assert.equal(result.lines.length, 1, result.out);
+  assert.match(result.lines[0], /^Checked acceptance-criteria \(/);
+}
+const UNTICKED = (ids) => new RegExp(`^Ask a member to tick ${ids} under a request for changes ` +
+  'for the next run\\. This version changes');
+
+test('a locked stage lets a push change only the criteria that a note ticks', () => {
+  const root = fixture();
+  accepted(pushCriteria(root, reworded(['ac-3']), { notes: [NOTE('gd_a', ['ac-3'])],
+    stage: LOCKED_STAGE }));
+  const wider = pushCriteria(root, reworded(['ac-2', 'ac-3']),
+    { notes: [NOTE('gd_a', ['ac-3'])], stage: LOCKED_STAGE });
+  fails(wider, UNTICKED('ac-2'));
+  assert.doesNotMatch(wider.out, /tick ac-2 and ac-3/);
+  // A removed criterion is a change too.
+  const removed = criteriaDoc((list) => {
+    criterionOf(list, 'ac-4').removed = { reason: 'Dropped.' };
+  });
+  fails(pushCriteria(root, removed, { notes: [NOTE('gd_a', ['ac-3'])], stage: LOCKED_STAGE }),
+    UNTICKED('ac-4'));
+});
+
+test('a note with no criteria, with [], or of Run another round opens no criterion', () => {
+  const root = fixture();
+  for (const notes of [[NOTE('gd_a', null)], [NOTE('gd_a', [])], [NOTE('rc_a', null, 'answer')],
+    [NOTE('gd_a', 'ac-3')], [NOTE('gd_a', ['AC-3', 3])], []]) {
+    fails(pushCriteria(root, reworded(['ac-3']), { notes, stage: LOCKED_STAGE }), UNTICKED('ac-3'));
+  }
+});
+
+test('the ticks of several notes add up, and an added criterion is no change', () => {
+  const root = fixture();
+  accepted(pushCriteria(root, reworded(['ac-1', 'ac-3']),
+    { notes: [NOTE('gd_a', ['ac-1']), NOTE('es_b', ['ac-3'], 'escalation')],
+      stage: LOCKED_STAGE }));
+  const added = criteriaDoc((list) => list.push({ id: 'ac-5',
+    text: 'The reply lists the hours of the phone line.', check: 'Tests' }));
+  accepted(pushCriteria(root, added, { notes: [], stage: LOCKED_STAGE }));
+  fails(pushCriteria(root, reworded(['ac-1', 'ac-2', 'ac-3', 'ac-4']),
+    { notes: [], stage: LOCKED_STAGE }),
+    UNTICKED('ac-1, ac-2 and 2 more'));
+});
+
+test('two pushes in one round are each checked against the version before', () => {
+  const root = fixture();
+  const notes = [NOTE('gd_a', ['ac-1']), NOTE('gd_b', ['ac-3'])];
+  const first = reworded(['ac-1']);
+  accepted(pushCriteria(root, first, { notes, stage: LOCKED_STAGE }));
+  stored(root, 2, first, 'gd_a');
+  accepted(pushCriteria(root, reworded(['ac-3'], first), { notes, stage: LOCKED_STAGE }));
+  fails(pushCriteria(root, reworded(['ac-2', 'ac-3'], first), { notes, stage: LOCKED_STAGE }),
+    UNTICKED('ac-2'));
+});
+
+test('a second round passes only with its own ticks', () => {
+  const root = fixture();
+  const first = reworded(['ac-1']);
+  stored(root, 2, first, 'gd_a');
+  // Round 1 ended with a result, so its note has [] now.
+  const notes = [NOTE('gd_a', []), NOTE('gd_c', ['ac-3'])];
+  accepted(pushCriteria(root, reworded(['ac-3'], first), { notes, stage: LOCKED_STAGE }));
+  const again = reworded(['ac-3'], first);
+  criterionOf(again.criteria, 'ac-1').text = 'The saved reply lists the support hours.';
+  fails(pushCriteria(root, again, { notes, stage: LOCKED_STAGE }), UNTICKED('ac-1'));
+  accepted(pushCriteria(root, again, { notes: [NOTE('gd_a', []), NOTE('gd_c', ['ac-1', 'ac-3'])],
+    stage: LOCKED_STAGE }));
+});
+
+test('an answer after the approval opens the criterion of its question', () => {
+  const root = fixture();
+  indexed(root, (index) => {
+    const entry = index.artifacts.find((one) => one.type === 'acceptance-criteria').versions[0];
+    entry.approvals = [{ by: { name: 'Sam Example' }, stage_id: 'st_p9w5cvh311',
+      at: '2026-10-18T10:00:00Z' }];
+  });
+  const questions = (at) => ({ questions: [{ id: 'q9', question: 'Which hours apply?',
+    about: { type: 'acceptance-criteria', name: 'main', item: 'ac-2' }, options: [],
+    state: 'answered', asked: { run: 3, at: '2026-10-18T11:00:00Z' },
+    answer: { option: 'Every day', by: { name: 'Sam Example' }, at } }] });
+  version(root, 'questions', 'main', 1, 'questions.json', questions('2026-10-18T12:00:00Z'));
+  listed(root, 'questions', 1, 'av_q1');
+  accepted(pushCriteria(root, reworded(['ac-2']), { notes: [], stage: LOCKED_STAGE }));
+  version(root, 'questions', 'main', 1, 'questions.json', questions('2026-10-18T09:00:00Z'));
+  fails(pushCriteria(root, reworded(['ac-2']), { notes: [], stage: LOCKED_STAGE }),
+    UNTICKED('ac-2'));
+  // A store that lacks the questions that index.json lists cannot tell the answers.
+  fs.rmSync(path.join(root, 'questions'), { recursive: true });
+  fails(pushCriteria(root, reworded(['ac-2']), { notes: [], stage: LOCKED_STAGE }),
+    /^Push again\. The check could not read the questions/);
+});
+
+// sameAsToday asserts that the push check of doc on root with stage gives what it gives with no
+// stage.json, byte for byte.
+function sameAsToday(root, doc, stage) {
+  const before = pushCriteria(root, doc);
+  accepted(before);
+  const after = pushCriteria(root, doc, { notes: [], stage });
+  assert.deepEqual([after.status, after.out, after.err], [before.status, before.out, before.err]);
+}
+
+test('with no stage.json, or with criteria_locked false, the push works as before', () => {
+  const root = fixture();
+  const doc = reworded(['ac-2', 'ac-3']);
+  sameAsToday(root, doc, STAGE(false));
+  // Notes alone change nothing.
+  assert.equal(pushCriteria(root, doc, { notes: [NOTE('gd_a', [])] }).out,
+    pushCriteria(root, doc).out);
+});
+
+test('a stage of six members with no criteria_locked refuses the push', () => {
+  const stage = STAGE();
+  assert.equal(Object.keys(stage).length, 6);
+  fails(pushCriteria(fixture(), reworded(['ac-2', 'ac-3']), { notes: [], stage }),
+    new RegExp('^Push again; if it fails again, tell the person who runs Qory\\. The check ' +
+      "could not read the work item's stage \\(it has no criteria_locked of true or false\\), " +
+      'so it cannot tell whether the criteria may change\\.$'));
+});
+
+test('a stage.json that cannot be read refuses the push, and so do notes that cannot', () => {
+  const root = fixture();
+  const doc = reworded(['ac-3']);
+  for (const stage of ['{', '[]', '"locked"', 'null', STAGE('true'), STAGE(null), STAGE(1)]) {
+    fails(pushCriteria(root, doc, { notes: [NOTE('gd_a', ['ac-3'])], stage }),
+      /^Push again; if it fails again, tell the person who runs Qory\. The check could not read /);
+  }
+  fails(pushCriteria(root, doc, { stage: LOCKED_STAGE }),
+    /^Push again\. The check could not read the work item's notes \(notes\.json is missing\)/);
+});
