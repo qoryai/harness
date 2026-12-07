@@ -309,6 +309,24 @@ test('sample files get the role notes of their tools', () => {
   }
 });
 
+// Explore and Shape run notes with --tree for the proposal writer, the proposal reviewer and
+// the spec writer: in a checkout of a pnpm app with Next.js, each gets the three notes on
+// package.json, and none is left out.
+test('the writers and the reviewer of Explore and Shape get the notes on packages', () => {
+  const cwd = checkoutWith('package.json', 'pnpm-lock.yaml', 'app/page.tsx');
+  const inputs = path.join(tmp, `inputs-${++runs}.json`);
+  fs.writeFileSync(inputs, JSON.stringify({ ticket: { title: 'Move the framework' },
+    target: { system: 'example.com', path: 'example-org/web' } }));
+  for (const agent of ['proposal-writer', 'proposal-reviewer', 'spec-writer']) {
+    const result = call(['notes', agent, '--tree', '--inputs', inputs], { cwd });
+    assert.equal(result.status, 0, result.out + result.err);
+    const names = result.lines.map((line) => /^Role note: ([a-z0-9-]+) /.exec(line))
+      .filter(Boolean).map((match) => match[1]).sort();
+    assert.deepEqual(names, ['nextjs-build-plan', 'pnpm-packages', 'react-packages'], agent);
+    assert.match(result.out, /: 3 role notes, 0 left out\.$/m, agent);
+  }
+});
+
 // checkoutWith returns a new git checkout that tracks files, each empty.
 function checkoutWith(...files) {
   const dir = path.join(tmp, `checkout-${++runs}`);

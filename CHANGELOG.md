@@ -18,8 +18,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - The proposal writer, the proposal reviewer and the spec writer fill the roles
   `proposal-author`, `proposal-review` and `spec-author`, and Explore and Shape run `notes`
   before each of their starts, so a plugin's role note reaches them. They get
-  `pnpm-packages`, `nextjs-build-plan` and `react-packages` on `package.json`: three notes,
-  so none is left out.
+  `pnpm-packages`, `nextjs-build-plan` and `react-packages` on `package.json`. These are the
+  only notes of the plugins for the three roles, so the limit of 3 leaves none out; a note
+  of a repository's module for these roles comes before them.
 - The role note `react-packages` of `react`: `react` and `react-dom` move together, at one
   version. `pnpm-packages` states how to read the version and the requirements of a package
   in `pnpm-lock.yaml` and in the npm registry, and `nextjs-build-plan` that `next` and the

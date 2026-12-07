@@ -3819,8 +3819,8 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
       'The proposal names the main package and its pair, and no other package.',
       'A version that an answer or a decided question settles is the version after of its ' +
         'package.',
-      'A coupled package that a draft or a change leaves at its old version is a finding. In ' +
-        'a draft, mark it `writer`, never `person`',
+      'A coupled package that a spec, a plan or a change leaves at its old version is a ' +
+        'finding. In a draft, mark it `writer`, never `person`',
     ],
   };
   // Each agent of a stage that proposes, specifies, plans, makes or reviews a move of packages
@@ -3841,6 +3841,19 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
     'asked part, as that rule lists, is never `person`.'));
   assert.ok(core('skills/checking-questions/SKILL.md').includes('A question, open or decided, ' +
     'on a part that comes with the asked part'));
+  // Explore and Shape run notes for their writers and the proposal reviewer, and the plugins
+  // state the facts on the packages that move together.
+  assert.ok(read('skills/workflow-explore-a-ticket/SKILL.md').includes('Before each start of ' +
+    'the code explorer, the proposal writer and the proposal reviewer'));
+  assert.ok(read('skills/workflow-write-specs/SKILL.md').includes('Before each start of the ' +
+    'spec writer, run `notes spec-writer --tree --inputs <input file>`'));
+  assert.ok(read('plugins/pnpm/skills/pnpm-packages/SKILL.md').includes('## Versions and ' +
+    'requirements'));
+  assert.ok(read('plugins/nextjs/skills/nextjs-build-plan/SKILL.md').includes('`next`, ' +
+    '`@next/env`, `eslint-config-next` and each other `@next/` package share one release ' +
+    'version'));
+  assert.ok(read('plugins/react/skills/react-packages/SKILL.md').includes('`react` and ' +
+    '`react-dom` share one release version'));
   for (const file of ['skills/writing-questions/SKILL.md', 'skills/reviewing-drafts/SKILL.md']) {
     assert.ok(!core(file).includes('manifest'), `${file}: no manifest in core`);
   }

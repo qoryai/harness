@@ -521,7 +521,7 @@ which packages the proposal names.
   from 4.1.3 to 4.2.0, which fixes two security issues, with the packages that go with it."
 - Show the main package and its pair in one Today/After table, one row each, such as
   "Framework | 4.1.3 | 4.2.0" and "View library | 2.2.5 | 2.3.1". A main package with no
-  pair is one sentence, as a single change.
+  pair, or whose pair stays at its version, is one sentence, as a single change.
 - Add one point on a blocker: "No blocker found in the 4.2.0 release notes and
   requirements.", or the blocker you found.
 - Write no other row or point on a package, and no change of behaviour.
