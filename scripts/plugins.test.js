@@ -200,7 +200,7 @@ function composed() {
 
 const home = () => path.join(composed(), '.qory/harness');
 
-test('a compose with the nine modules has 7 reviewers and 11 role notes', () => {
+test('a compose with the nine modules has 7 reviewers and 12 role notes', () => {
   const rows = readJson(path.join(home(), 'roles.json')).roles;
   const reviewers = rows.filter((row) => row.role === 'agents/reviewers');
   assert.deepEqual(reviewers.map((row) => row.agent), ['code-reviewer', 'test-reviewer',
@@ -211,17 +211,21 @@ test('a compose with the nine modules has 7 reviewers and 11 role notes', () => 
   const notes = readJson(path.join(home(), 'role-notes.json')).notes;
   const roles = (...names) => names.map((name) => `agents/${name}`);
   const all = roles('developer', 'debugger', 'check-writer', 'reviewers');
+  // The writers and the reviewer of a proposal and the writer of a spec get the notes on the
+  // packages that move together.
+  const drafts = roles('proposal-author', 'proposal-review', 'spec-author');
   const data = roles('developer', 'debugger', 'planner', 'reviewers');
   assert.deepEqual(Object.fromEntries(notes.map((note) => [note.name,
     `${note.module} ${note.layer} ${note.roles.join(',')}`])), {
     'drizzle-migrations': `drizzle 0 ${data}`,
-    'nextjs-build-plan': `nextjs 0 ${roles('planner')}`,
+    'nextjs-build-plan': `nextjs 0 ${[...roles('planner'), ...drafts]}`,
     'nextjs-code': `nextjs 0 ${all}`,
     'nextjs-exploring': `nextjs 0 ${roles('explorer')}`,
     'playwright-tests': `playwright 0 ${all}`,
-    'pnpm-packages': `pnpm 0 ${data}`,
+    'pnpm-packages': `pnpm 0 ${[...data, ...drafts]}`,
     'postgresql-changes': `postgresql 0 ${data}`,
     'react-components': `react 0 ${all}`,
+    'react-packages': `react 0 ${[...roles('planner'), ...drafts]}`,
     'redis-client': `redis 0 ${roles('developer', 'debugger', 'reviewers')}`,
     'typescript-code': `typescript 0 ${all}`,
     'vitest-tests': `vitest 0 ${all}`,
@@ -288,7 +292,12 @@ test('sample files get the role notes of their tools', () => {
     ['software-developer', 'lib/redis.ts', ['redis-client', 'typescript-code']],
     ['acceptance-check-writer', 'e2e/orders.spec.ts', ['playwright-tests', 'typescript-code']],
     ['acceptance-check-writer', 'lib/redis.ts', ['typescript-code']],
-    ['build-planner', 'package.json', ['nextjs-build-plan', 'pnpm-packages']],
+    ['build-planner', 'package.json', ['nextjs-build-plan', 'pnpm-packages', 'react-packages']],
+    // The three notes on package.json are all that the writers of Explore and Shape get, so
+    // pnpm-packages is never left out.
+    ['proposal-writer', 'package.json', ['nextjs-build-plan', 'pnpm-packages', 'react-packages']],
+    ['proposal-reviewer', 'pnpm-lock.yaml', ['pnpm-packages']],
+    ['spec-writer', 'package.json', ['nextjs-build-plan', 'pnpm-packages', 'react-packages']],
     ['code-explorer', 'package.json', ['nextjs-exploring']],
     ['data-reviewer', 'drizzle/0001_orders.sql', ['drizzle-migrations', 'postgresql-changes']],
     ['nextjs-reviewer', 'app/orders/actions.ts', ['nextjs-code', 'typescript-code']],

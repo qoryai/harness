@@ -307,12 +307,10 @@ that never repeats the summary.
   solution. An edge case or a field that the ticket or an answer settles, or that a
   decision rests on, stays in the proposal and is no such finding, except in a move to newer
   versions.
-- A move to newer versions, as the section "A move to newer versions" of `writing-proposals`
-  lists, states the direction with its evidence, shows the main package and its pair in one
-  Today/After table, or the main package alone in one sentence, and has one point on a
-  blocker. Besides that point, a row or point on another package, or a list of changes of
-  behaviour, is a finding marked `writer`, `no direction` and `no break`: the spec of the
-  Shape stage names them.
+- In a move to newer versions, a row or point on another package than the main package and
+  its pair, besides the point on a blocker, or a list of changes of behaviour, is a finding
+  marked `writer`, `no direction` and `no break`: the spec of the Shape stage names them.
+  `managing-dependencies` lists the terms and the other findings of such a move.
 - Nothing in the proposal comes from no source.
 - It is written for a person who reads no code and opens no file: it describes what people
   see and the outcome of the change.

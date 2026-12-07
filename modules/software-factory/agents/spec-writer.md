@@ -62,6 +62,8 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/simple-communication}, before you write: how to write every text that
   members read.
 - ${qory:skills/checking-specs}, before you write: the check list.
+- ${qory:skills/managing-dependencies}, only when the work moves, adds or removes a
+  package: which packages move together, and the findings on them.
 - ${qory:skills/replying-to-comments}, only when an open review comment concerns the
   drafts: the four outcomes.
 - ${qory:skills/exploring-code}, only when the spec needs the target's files, and the input

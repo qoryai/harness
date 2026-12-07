@@ -8,6 +8,23 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The skill `managing-dependencies` of software-factory states which packages move
+  together: a package released with the main package at its version, or that its new
+  version requires at a version the target does not meet. Such a package moves with the
+  main one, is never asked about, and is never offered as "keep the old version". The skill
+  has the rules of Explore, Shape and Build, and the findings on such a move. The proposal
+  and spec writers and reviewers, the build planner, the developer, the plan reviewer and
+  the six change reviewers load it when the work moves, adds or removes a package.
+- The proposal writer, the proposal reviewer and the spec writer fill the roles
+  `proposal-author`, `proposal-review` and `spec-author`, and Explore and Shape run `notes`
+  before each of their starts, so a plugin's role note reaches them. They get
+  `pnpm-packages`, `nextjs-build-plan` and `react-packages` on `package.json`: three notes,
+  so none is left out.
+- The role note `react-packages` of `react`: `react` and `react-dom` move together, at one
+  version. `pnpm-packages` states how to read the version and the requirements of a package
+  in `pnpm-lock.yaml` and in the npm registry, and `nextjs-build-plan` that `next` and the
+  `@next/` packages share one release version, with React inside the range that `next`
+  requires.
 - The acceptance lock writes the install command of each repository into the step
   manifest, and qory runs it before each locked check, so the checks run with the
   dependencies of the repository. Before, a step ran its check with no install.
@@ -2423,6 +2440,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   what a query or an address contains, and a rule of the spec may rest on a page that the
   spec lists under `## Sources`. Before, it fetched no page, so a version that the proposal
   did not cite could not be found.
+- `writing-questions`, `reviewing-drafts` and `checking-questions` of core state that a
+  part released with the asked part, or that it requires beside it, comes with it: no
+  question on it, no option that leaves it behind, and never a `person` finding. They name
+  "the target's records, such as the files that pin its parts" in place of a manifest or a
+  lockfile.
 - The nine modules of tools are the plugins of the software factory, and sit below it, in
   `modules/software-factory/plugins/<name>/`. `qory.yaml` exports each by its name and
   folder, such as `{name: nextjs, path: software-factory/plugins/nextjs}`, so a project

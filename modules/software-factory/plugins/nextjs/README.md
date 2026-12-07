@@ -17,7 +17,7 @@ factory](../../../../docs/extend.md#use-a-plugin-of-the-software-factory) shows.
 | Part | Kind | What it is for |
 |---|---|---|
 | [`nextjs-code`][] | role note | Server and Client Components, Server Actions, handlers. |
-| [`nextjs-build-plan`][] | role note | For the planner: where a change goes in the app. |
+| [`nextjs-build-plan`][] | role note | Where a change goes, and the packages that move with Next.js. |
 | [`nextjs-exploring`][] | role note | For the code explorer: which files to read first. |
 | [`nextjs-reviewer`][] | agent | Reviews a change to the app, as one of the reviewers. |
 | [`checking-nextjs`][] | skill | The check list of `nextjs-reviewer`. |

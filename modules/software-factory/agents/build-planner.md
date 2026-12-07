@@ -53,6 +53,8 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/simple-communication}, before you write: how to write every text that
   members read.
 - ${qory:skills/checking-build-plans}, before you write: the check list.
+- ${qory:skills/managing-dependencies}, only when the work moves, adds or removes a
+  package: which packages move together, and the findings on them.
 - ${qory:skills/exploring-code}, only when the plan needs a file or a command that the code
   explorer's report does not cover: the search forms.
 - ${qory:skills/run-artifacts}, only when you lack Read, Grep or Glob, or have a shell: the

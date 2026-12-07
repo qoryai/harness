@@ -514,23 +514,17 @@ proposal gives the direction with its evidence, and stops there. The spec of the
 names each package that moves and each other change. For such a move, this section replaces
 the rule of the section "What a proposal is not" that keeps in the proposal a field that the
 ticket or an answer settles: the spec states that field. Every other proposal keeps that
-rule.
+rule. `managing-dependencies` defines the main package, its pair and a blocker, and lists
+which packages the proposal names.
 
-- The main package is the one that the ticket moves. Its pair is the package that the main
-  package declares the project must provide beside it, a peer requirement in the package
-  data, such as the view library that a framework runs on.
 - State the direction and its evidence in the recommendation, such as "Move the framework
   from 4.1.3 to 4.2.0, which fixes two security issues, with the packages that go with it."
 - Show the main package and its pair in one Today/After table, one row each, such as
   "Framework | 4.1.3 | 4.2.0" and "View library | 2.2.5 | 2.3.1". A main package with no
   pair is one sentence, as a single change.
-- Besides the point on a blocker, list no other package and no change of behaviour. A
-  package that moves with the main one moves in the spec of the Shape stage.
-- Look for a blocker in the release notes and the requirements of the main package's new
-  version. A blocker makes the direction unworkable, such as a library that the new version
-  drops or a newer runtime that it needs. Add one point: "No blocker found in the 4.2.0
-  release notes and requirements.", or the blocker you found. Check no other package one by
-  one.
+- Add one point on a blocker: "No blocker found in the 4.2.0 release notes and
+  requirements.", or the blocker you found.
+- Write no other row or point on a package, and no change of behaviour.
 - Propose the standard track. No kind of the section "The track" covers a manifest or a
   lockfile, so a move to newer versions never takes the fast track, and the spec of the
   Shape stage names each version.

@@ -3759,19 +3759,17 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
       'stays in the proposal, except in a move to newer versions, as the section "A move to ' +
         'newer versions" lists.',
       '## A move to newer versions When the work moves packages to newer versions',
-      'Its pair is the package that the main package declares the project must provide beside ' +
-        'it, a peer requirement in the package data',
-      'Besides the point on a blocker, list no other package and no change of behaviour. A ' +
-        'package that moves with the main one moves in the spec of the Shape stage.',
-      'Add one point: "No blocker found in the 4.2.0 release notes and requirements.", or the ' +
-        'blocker you found. Check no other package one by one.',
+      'Add one point on a blocker: "No blocker found in the 4.2.0 release notes and ' +
+        'requirements.", or the blocker you found.',
+      'Write no other row or point on a package, and no change of behaviour.',
       'No kind of the section "The track" covers a manifest or a lockfile, so a move to newer ' +
         'versions never takes the fast track',
     ],
     'skills/checking-proposals/SKILL.md': [
       'nor is a package that a person names and the direction covers.',
-      'Besides that point, a row or point on another package, or a list of changes of ' +
-        'behaviour, is a finding marked `writer`, `no direction` and `no break`',
+      'a row or point on another package than the main package and its pair, besides the ' +
+        'point on a blocker, or a list of changes of behaviour, is a finding marked `writer`, ' +
+        '`no direction` and `no break`',
     ],
     'agents/proposal-reviewer.md': [
       'stays in the proposal and is no such finding, except in a move to newer versions',
@@ -3782,10 +3780,8 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
       'Write each version as a number, never as a range, such as "the newest release inside ' +
         'its range".',
       'add "moves with" and the main package to its name',
-      'A version that an answer or a decided question settles is the "After" of its row.',
       'The table of `### Versions` is one rule with one criterion',
-      'Write each possible conflict that a package\'s declared requirements show in the ' +
-        'background, after its first paragraph',
+      'Write each possible conflict in the background, after its first paragraph',
       'A rule rests on a page of the proposal\'s `sources.json`, or on a page that you read in ' +
         'this run and list under `## Sources`',
       'Never fetch `ticket.url`, `work_item.url`, an address on `target.system` or an address ' +
@@ -3807,7 +3803,47 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
       'A web query or a fetched address contains only public things',
       'Look up public pages as `writing-specs` lists under "Public pages".',
     ],
+    // The rules on the packages of such a move, in the skill that every stage loads.
+    'skills/managing-dependencies/SKILL.md': [
+      '**Pair:** the package that the main package declares the project must provide beside ' +
+        'it, a peer requirement in its package data',
+      'Either its package data shows that it is released with the main package at the same ' +
+        'version, such as a framework\'s router, or the new version of the main package ' +
+        'requires it at a version that the target\'s version does not meet.',
+      'Never decide that packages move together from their names alone',
+      'Never ask about it, in an open or a decided question, and never offer an option, an ' +
+        'alternative or a row of the table "Alternative" and "Why not" that keeps it at its ' +
+        'old version.',
+      'Read the release notes and the requirements of the main package\'s new version for a ' +
+        'blocker. Check no other package one by one',
+      'The proposal names the main package and its pair, and no other package.',
+      'A version that an answer or a decided question settles is the version after of its ' +
+        'package.',
+      'A coupled package that a draft or a change leaves at its old version is a finding. In ' +
+        'a draft, mark it `writer`, never `person`',
+    ],
   };
+  // Each agent of a stage that proposes, specifies, plans, makes or reviews a move of packages
+  // loads the skill.
+  for (const agent of ['proposal-writer', 'proposal-reviewer', 'spec-writer', 'spec-reviewer',
+    'build-planner', 'software-developer', 'plan-reviewer', 'code-reviewer', 'test-reviewer',
+    'acceptance-reviewer', 'security-reviewer', 'data-reviewer', 'failure-reviewer']) {
+    assert.ok(read(`agents/${agent}.md`).includes('- ${qory:skills/managing-dependencies}, ' +
+      'only when the work moves, adds or removes a package'), agent);
+  }
+  // The core skills state the rule in words of any kind of work.
+  const core = (file) => fs.readFileSync(path.join(MODULES, 'core', file), 'utf8')
+    .replace(/\s+/g, ' ');
+  assert.ok(core('skills/writing-questions/SKILL.md').includes('A part released with the asked ' +
+    'part at its version, or that the asked part requires beside it, comes with it: record no ' +
+    'question on it, decided or open, and offer no option that leaves it behind.'));
+  assert.ok(core('skills/reviewing-drafts/SKILL.md').includes('A part that comes with the ' +
+    'asked part, as that rule lists, is never `person`.'));
+  assert.ok(core('skills/checking-questions/SKILL.md').includes('A question, open or decided, ' +
+    'on a part that comes with the asked part'));
+  for (const file of ['skills/writing-questions/SKILL.md', 'skills/reviewing-drafts/SKILL.md']) {
+    assert.ok(!core(file).includes('manifest'), `${file}: no manifest in core`);
+  }
   for (const [file, list] of Object.entries(pins)) {
     const text = read(file);
     for (const pin of list) assert.ok(text.includes(pin), `${file}: ${pin}`);

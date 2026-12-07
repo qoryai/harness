@@ -131,6 +131,8 @@ check list.
 
   A decision inside the limits of an answer that gave the choice back is no finding when
   its `follows` lists the answered question and its reason cites the answer.
+- A question, open or decided, on a part that comes with the asked part, as the rule
+  "Decide or ask" lists, is a finding, and so is an option that leaves such a part behind.
 - The run adds a decided question only as a new question, with the run's number in
   `asked.run` and `decision.run`. No question that exists became `decided`.
 - The list keeps every question of the version before it in its order. The only changes add

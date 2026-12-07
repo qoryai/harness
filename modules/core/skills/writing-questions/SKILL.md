@@ -30,12 +30,12 @@ For each open point, decide it yourself or ask a person. Ask a person when the p
 4. conflicts with an answer that a person gave.
 
 A point that a source settles changes no scope, even when the ticket does not name it. Such
-a point is a step that the asked work needs, shown by the target's files, such as a manifest
-or a lockfile, or by a public page that you read in this run, such as a product's release
-notes. Decide it, and cite that source, unless another case of that list holds. For example,
-the ticket asks to move a framework to version 5, the manifest pins a library at the
-framework's exact version, and the library's release notes state that it is released with
-the framework, at the same version: the library moves to version 5 too.
+a point is a step that the asked work needs, shown by the target's records, such as the
+files that pin its parts, or by a public page that you read in this run, such as a product's
+release notes. Decide it, and cite that source, unless another case of that list holds. A
+part released with the asked part at its version, or that the asked part requires beside
+it, comes with it: record no question on it, decided or open, and offer no option that
+leaves it behind. A skill of your work may state how to tell such parts.
 
 Decide when the ticket, the target's sources, a public page that you read in this run, a
 person's answers or a default that is safe to change later settles the point. Record the

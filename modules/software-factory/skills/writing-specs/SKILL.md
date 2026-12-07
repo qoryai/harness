@@ -127,21 +127,18 @@ so that a criterion covers the screen.
 ## Versions
 
 When the work moves packages to newer versions, such as a framework from 4.1.3 to 4.2.0, the
-spec names every change that the move needs. The main package is the one that the ticket
-moves.
+spec names every change that the move needs. `managing-dependencies` lists which packages
+move, their versions and the possible conflicts, and this section how the spec writes them.
 
 - Open a part `### Versions` with one row per package that moves: the package, its version
   today and its version after, such as "View library | 2.2.5 | 2.3.1". Write each version as
   a number, never as a range, such as "the newest release inside its range".
 - In the row of a package that moves with the main package, add "moves with" and the main
   package to its name, such as "Router, moves with the framework | 4.1.3 | 4.2.0".
-- A version that an answer or a decided question settles is the "After" of its row.
 - Write each other change that the move needs as a row of another part, such as a setting
   that the new version renames: "Image-size option | Old name | New name".
-- Write each possible conflict that a package's declared requirements show in the
-  background, after its first paragraph, such as "Possible conflict: the chart library 1.8.0
-  needs the view library below 2.3." The build installs the packages and runs the checks,
-  which shows whether the conflict is real.
+- Write each possible conflict in the background, after its first paragraph, such as
+  "Possible conflict: the chart library 1.8.0 needs the view library below 2.3."
 - The table of `### Versions` is one rule with one criterion, such as "Each package in
   Versions is at its After version."
 - A package, its version and a setting in these rows are no technology.

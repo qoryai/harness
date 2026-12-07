@@ -82,10 +82,9 @@ the rest of the check list.
 - No rule has an id, a file name, a field name, a technology or a plan, except a package,
   its version and a setting that a move to newer versions changes.
 - In a move to newer versions, a `### Versions` part has one row per package that moves,
-  with its version today and after as numbers, and "moves with" and the main package in the
-  row of a package that moves with it. A range in place of a version, such as "the newest
-  release inside its range", is a finding. Each other change that the move needs is a row of
-  another part, and each possible conflict is in the background.
+  with its version today and after as numbers. A range in place of a version, such as "the
+  newest release inside its range", is a finding. `managing-dependencies` lists which
+  packages move and the other findings of such a move.
 - A part that follows the recommended option of an open question has one point on what
   changes with another answer. A rule that waits for a question with no recommended option
   has the "After" "Waits for the answer on <the point>."

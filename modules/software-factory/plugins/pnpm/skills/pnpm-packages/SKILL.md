@@ -1,7 +1,7 @@
 ---
 name: pnpm-packages
-description: "Role note for the packages of a pnpm repository: dependencies, the lockfile, frozen installs and workspace filters."
-notes_for: [developer, debugger, planner, reviewers]
+description: "Role note for the packages of a pnpm repository: dependencies, the lockfile, frozen installs, workspace filters, and how to read the versions and requirements of a package."
+notes_for: [developer, debugger, planner, reviewers, proposal-author, proposal-review, spec-author]
 paths: ["**/package.json", "**/pnpm-lock.yaml", "**/pnpm-workspace.yaml"]
 ---
 
@@ -22,3 +22,18 @@ paths: ["**/package.json", "**/pnpm-lock.yaml", "**/pnpm-workspace.yaml"]
 - The session runs no `pnpm install`. A step of the run installs the packages with
   `pnpm install --frozen-lockfile`, which stops when `pnpm-lock.yaml` does not match
   `package.json`.
+
+## Versions and requirements
+
+- The version today of a package is in `pnpm-lock.yaml`, under `importers:` and the folder
+  of the project, `.` at the top, as its `version:`, up to the first `(`. The range in
+  `package.json` is no version.
+- The requirements of a version that the project has are in its entry under `packages:` of
+  `pnpm-lock.yaml`: `peerDependencies:` lists the packages that the project must provide
+  beside it, each with its range, and `engines:` the runtime it needs.
+- For a version that the project does not have yet, read
+  `https://registry.npmjs.org/<package>/<version>`: its `dependencies`, `peerDependencies`
+  and `engines`. `https://registry.npmjs.org/<package>/latest` has the newest version.
+- No change command lists the packages that have a newer version. The version after comes
+  from the release notes or the registry, and `checks.cjs command update` with
+  `<package>@<version>` moves it.

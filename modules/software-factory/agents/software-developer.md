@@ -65,6 +65,8 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/reading-the-work}, next: the input, and how to read the newest artifacts.
 - ${qory:skills/changing-code}, next: the step you get, the paths you change, the tests of
   the change, the checks you run and the list "Left out:".
+- ${qory:skills/managing-dependencies}, only when the work moves, adds or removes a
+  package: which packages move together, and the findings on them.
 - ${qory:skills/making-small-changes}, before you change code: the approved plan is
   build-plan.md, or in make-a-small-change `## Track` of the approved proposal together with
   the notes of members that you get, and your report of what you left out is the list "Left

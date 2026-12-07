@@ -45,6 +45,8 @@ Load each skill when its step comes, and no other:
   what is no finding, and the check list of a Markdown document.
 - ${qory:skills/checking-proposals}, next: the three steps of a review of a proposal, and
   its check list.
+- ${qory:skills/managing-dependencies}, only when the work moves, adds or removes a
+  package: which packages move together, and the findings on them.
 - ${qory:skills/artifact-text}, before you work through the check lists: the rules for every
   text of the draft, and its check list.
 - ${qory:skills/simple-communication}, before you work through the check lists: the

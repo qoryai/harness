@@ -17,12 +17,13 @@ run with pnpm.
 
 | Part | Kind | What it is for |
 |---|---|---|
-| [`pnpm-packages`][] | role note | Dependencies, the lockfile, frozen installs, filters. |
+| [`pnpm-packages`][] | role note | Dependencies, the lockfile, filters, versions to read. |
 | [`check-commands.json`][] | checks | `install` runs before each check of a build step. |
 | [`change-commands.json`][] | changes | `add` and `update` change the packages. |
 
-The role note is for the developer, the debugger, the planner and the reviewers, on
-`package.json`, `pnpm-lock.yaml` and `pnpm-workspace.yaml`. The developer and the debugger
+The role note is for the developer, the debugger, the planner, the reviewers, the proposal
+writer, the proposal reviewer and the spec writer, on `package.json`, `pnpm-lock.yaml` and
+`pnpm-workspace.yaml`. The developer and the debugger
 run `add` and `update` through the checks script, with at most 5 packages per command. A
 run with this module can reach `registry.npmjs.org`, where these commands download packages.
 For the store folder, the option before `exec` and the arguments of `add` and `update`,

@@ -448,7 +448,8 @@ or a script that cannot run, the section "Failures" lists the end.
   0, start the reviewer: the line "This is the last start." marks its third start. With 1,
   start no reviewer, and keep each finding as the section "Findings" lists for the last
   start.
-- Before each start of the code explorer, except a start that names the destinations, run
+- Before each start of the code explorer, the proposal writer and the proposal reviewer,
+  except a start of the code explorer that names the destinations, run
   `<script folder>/checks.cjs notes <agent> --tree --inputs <input file>`, where `<agent>`
   is the name of that agent. With no input file, run no `notes`. The script picks the role
   notes for the files of the target, so it picks none when the input file has no `target`.
