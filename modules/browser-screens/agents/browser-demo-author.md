@@ -124,4 +124,4 @@ with the file that shows it. Only `blocked` has the "Blocked:" line. The last li
 word.
 
 Your report has at most about 2,000 tokens, counted as 8,000 bytes. The list "Files:", with
-one path per line, each item `- <path>`, does not count.
+one path per line, each item `- <path>` with no space in the path, does not count.

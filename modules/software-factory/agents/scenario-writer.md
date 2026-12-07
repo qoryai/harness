@@ -147,4 +147,4 @@ of a version's note in Qory Apiary. Put any other line, such as a list of source
 the last line.
 
 Your report has at most about 2,000 tokens, counted as 8,000 bytes. The list "Files:", with
-one path per line, each item `- <path>`, does not count.
+one path per line, each item `- <path>` with no space in the path, does not count.

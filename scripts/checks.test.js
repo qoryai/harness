@@ -6105,7 +6105,8 @@ test('report: each agent with a text report states its size limit in Expected ou
     'core/skills/running-a-workflow/lib/reports.cjs'));
   const limit = `Your report has at most about ${REPORT_TOKENS.toLocaleString('en-US')} tokens, ` +
     `counted as ${(REPORT_TOKENS * 4).toLocaleString('en-US')} bytes.`;
-  const files = 'The list "Files:", with one path per line, each item `- <path>`, does not count.';
+  const files = 'The list "Files:", with one path per line, each item `- <path>` with no space ' +
+    'in the path, does not count.';
   const dirs = moduleDirs(MODULES);
   const folders = dirs.map(({ folder }) => folder);
   let agents = 0;

@@ -172,4 +172,4 @@ Only a report of make-a-small-change has "Pages:", and it has no "Reply:": its s
 the fix of one finding.
 
 Your report has at most about 2,000 tokens, counted as 8,000 bytes. The list "Files:", with
-one path per line, each item `- <path>`, does not count.
+one path per line, each item `- <path>` with no space in the path, does not count.
