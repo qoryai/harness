@@ -35,7 +35,10 @@ checkout is the target also of a run whose input file has no `target`.
    replies, and the spec states no screen change, so it pushed no mockup." In "The end", the
    last line is "The spec states no screen change, so the run pushed no mockup."
 4. Do the first item of "Questions and replies", with the line "Working folder: read" at
-   each start.
+   each start. When a higher workflow gives the points of a stop, quote them to the
+   questions writer and the questions reviewer at each start in this step. If
+   `questions.json` is at the top of the artifact folder, start the two also when the lists
+   did not change, the writer first. Any other fact or finding keeps the rule of that item.
 5. Start ${qory:agents/mockup-reviewer} with those paths, the run's number, the notes, any
    such fact or finding, the designer's lists "What only a person can settle",
    "Style sources" and "Review comments" and, when listed, the path of `declines.md`. Decide

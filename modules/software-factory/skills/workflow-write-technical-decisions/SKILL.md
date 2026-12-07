@@ -36,7 +36,10 @@ no `target`.
    "Working folder: read", the run's number, the notes, any fact or finding that a higher
    workflow gives and, in every start, the code explorer's report.
 4. Do the first item of "Questions and replies", with the line "Working folder: read" at
-   each start.
+   each start. When a higher workflow gives the points of a stop, quote them to the
+   questions writer and the questions reviewer at each start in this step. If
+   `questions.json` is at the top of the artifact folder, start the two also when the lists
+   did not change, the writer first. Any other fact or finding keeps the rule of that item.
 5. Start ${qory:agents/decision-reviewer} with the input file's path, the artifact folder,
    the line "Working folder: read", the run's number, the notes, any such fact or finding,
    the writer's newest lists "What only a person can settle" and "Review comments", the

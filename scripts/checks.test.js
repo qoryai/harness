@@ -3723,48 +3723,69 @@ test('a word that asks for a screen the spec lacks: no second write-specs for th
 });
 
 // A small workflow that ends with review findings for its writers goes back to the writers
-// while it has follows left; at the limit, the run ends with the findings' own points.
+// while it has follows left; at the limit, the run ends with the points of the stop.
 test('a stop with review findings for the writers: Shape follows the workflow again', () => {
   const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
   const planning = read('software-factory/skills/planning-shape/SKILL.md');
   const shape = read('software-factory/skills/workflow-shape-a-ticket/SKILL.md');
   const running = read('core/skills/running-a-workflow/SKILL.md');
-  // The planner gets the points of a stop, which the session keeps in the log.
-  assert.ok(planning.includes('A small workflow\'s stop reaches you as its line, and, when it ' +
-    'wrote `points.json`, as its points, each `<action>: <text>`.'));
+  const stop = planning.split('## A stop in the log')[1];
+  // The session keeps the points of a stop in the log, a person's point as person: (F3).
   assert.ok(shape.includes('With a path of `points.json`, keep each of its points in the log ' +
-    'with the small workflow\'s report, as `<action>: <text>`, and do step 2.'));
-  // Follows left: only the two lines of "Findings" route, and only with no answer point. Any
-  // other line, such as a failure with a point run_again, stays a stop.
+    'with the small workflow\'s report: a `run_again` point of a finding marked `person` as ' +
+    '`person: <text>`, and each other point as `<action>: <text>`. Then do step 2.'));
+  assert.ok(stop.includes('When the workflow wrote `points.json`, the log also has the points ' +
+    'of the stop, each as `<action>: <text>` or `person: <text>`.'));
+  // Follows left: only the two lines of "Findings" route, with no point for a person and no
+  // point on points left out (F6).
   const lines = ['The run pushed <output> with review findings left.',
     'The run could not settle its review findings, so it pushed no <output>.'];
   for (const line of lines) {
     assert.ok(running.includes(line), `running-a-workflow ends with "${line}"`);
   }
-  assert.ok(planning.includes(`- The review left findings for the writers: the line is ` +
-    `"${lines[0]}" or "${lines[1]}", and no point starts with \`answer:\`. List the ` +
-    'stopped workflow, with a fact that quotes the text of each point.'));
-  // A point answer goes to a person, with every other point of the stop.
-  assert.ok(planning.includes('Write any other stop after "Stop:", and list no workflow: also ' +
-    'a stop with a point that starts with `answer:`, which a person must answer, and a spec ' +
-    'change that neither a person\'s word nor such a finding asks for.'));
-  // At the limit: the planner counts no follows, and the session ends the run with the points
-  // of the stop, so the member reads each finding's own text.
-  assert.ok(planning.includes('Count no follows: when the workflow has none left, the session ' +
-    'ends the run with these points.'));
-  assert.ok(shape.includes('A planner\'s fact that quotes the points of a stop ends the run as ' +
-    '"Points" lists, with those points as the log keeps them, and with the line that ended ' +
+  assert.ok(stop.includes(`- The review left findings for the writers. Its line is ` +
+    `"${lines[0]}" or "${lines[1]}" No point starts with \`answer:\`, \`person:\` or "The run ` +
+    'left out". List the stopped workflow, with the fact "Its review left findings for the ' +
+    'writers; the points of the stop are in the log."'));
+  assert.ok(stop.includes('- A stop with a point that starts with `answer:` or `person:`: a ' +
+    'person must answer it.'));
+  assert.ok(stop.includes('- A stop with a point that starts with "The run left out": the ' +
+    'writers cannot get the points that the run left out.'));
+  assert.ok(running.includes('"The run left out <m> more points, which its output on the Run ' +
+    'page lists'));
+  // A failure ends with a line of "Failures", never with a line of "Findings", so its
+  // run_again point routes nowhere and goes after "Stop:".
+  const failure = 'The run could not push its <output>.';
+  assert.ok(running.split('## Failures')[1].split('## Points')[0].includes(failure));
+  assert.ok(!lines.includes(failure) && !stop.includes(failure));
+  assert.ok(stop.includes('Write each other stop after "Stop:", and list no workflow.'));
+  // Each workflow, not only write-specs, runs when a stop is routed to it (F4).
+  assert.ok(planning.includes('A workflow runs when a word concerns its output, when "A stop ' +
+    'in the log" routes a stop to it, and also:'));
+  // The session gives the points of the stop to the workflow; at the limit, the run ends with
+  // them, so the member reads each finding's text.
+  assert.ok(shape.includes('When the fact names the points of a stop, also give the workflow ' +
+    'the points of that stop from the log, quoted, as the points of a stop.'));
+  assert.ok(stop.includes('at the limit, the session ends the run with the points of the ' +
+    'stop.'));
+  assert.ok(shape.includes('A planner\'s fact that names the points of a stop ends the run as ' +
+    '"Points" lists, with the points of that stop from the log, and with the line that ended ' +
     'the stopped workflow. Any other planner\'s fact that needs that start ends the run with ' +
     'a `run_again` point: "This run had no round left for a needed change to the <output>."'));
-  // The same fact reaches the questions writer, so a finding left on the questions is fixed
-  // and reviewed again. The words of the fact match those of the route.
-  const fact = 'a fact that quotes the text of each point';
-  assert.ok(planning.includes(`List the stopped workflow, with ${fact}.`));
-  assert.ok(read('software-factory/skills/workflow-write-specs/SKILL.md').includes('When a ' +
-    `higher workflow gives ${fact} of a stop, and \`questions.json\` is at the top of the ` +
-    'artifact folder, start the questions writer also when the lists did not change, with ' +
-    'that fact quoted, then the questions reviewer with it. Any other fact keeps the rule of ' +
-    'that item.'));
+  // Each small workflow of Shape gives the points of a stop to the questions writer and
+  // reviewer, and starts them also when the lists did not change (F1, F8).
+  const rule = 'When a higher workflow gives the points of a stop, quote them to the questions ' +
+    'writer and the questions reviewer at each start in this step. If `questions.json` is at ' +
+    'the top of the artifact folder, start the two also when the lists did not change, the ' +
+    'writer first. Any other fact or finding keeps the rule of that item.';
+  for (const name of ['write-specs', 'write-technical-decisions', 'make-mockups',
+    'write-demo-scenarios']) {
+    assert.ok(read(`software-factory/skills/workflow-${name}/SKILL.md`).includes(rule), name);
+  }
+  assert.ok(read('core/agents/questions-writer.md').includes('You may also get a fact or ' +
+    'finding that a higher workflow gives, such as the points of a stop'));
+  assert.ok(read('core/agents/questions-reviewer.md').includes('You may also get a fact or ' +
+    'finding that a higher workflow gives, such as the points of a stop'));
 });
 
 test('a word that asks for a screen the spec lacks: the spec writer can add its part', () => {

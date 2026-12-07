@@ -3640,17 +3640,20 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- In Shape, a review finding that a writer can fix goes back to its small workflow while
-  that workflow has follows left, not to the member. Before, `write-specs` ended after its
-  third review with a finding for the writer, two acceptance criteria that conflict, and
-  the run gave it to the member, although `write-specs` had run once of its three times.
-  - `workflow-shape-a-ticket` keeps the points of each small workflow that ends with
-    `points.json` in the log. `planning-shape` lists that workflow again, with a fact that
-    quotes each point, when its review left findings and no point asks a person to answer.
-  - With no follow left, the run ends with those points, each with the finding's own text,
-    in place of "This run had no round left for a needed change to the <output>."
-  - `workflow-write-specs` gives that fact to the questions writer and reviewer too, so a
-    finding left on the questions is fixed and reviewed again.
+- In Shape, review findings that the writers can fix go back to their small workflow while
+  it has follows left, and no longer to the member. Before, `write-specs` ended after its
+  third review with one such finding: two acceptance criteria conflicted. The run then gave
+  the finding to the member, although `write-specs` had used one of its three follows.
+  - `workflow-shape-a-ticket` keeps the points of each stop in the log. `planning-shape`
+    lists the stopped workflow again when its review left findings and no point is for a
+    person: no `answer` point, no `run_again` point of a finding marked `person`, and no
+    point on points that the run left out. Each other stop still goes to the member.
+  - The session gives the points of the stop to the workflow's writer and reviewer. Each
+    small workflow of Shape also gives them to the questions writer and the questions
+    reviewer, and starts both even when the questions did not change. So a finding left
+    on the questions is fixed and reviewed again.
+  - With no follow left, the run ends with the points of the stop, each with the finding's
+    text, in place of "This run had no round left for a needed change to the <output>."
 
 - A point that a source settles is no change of scope, even when the ticket does not name
   it. Such a point is a step that the asked work needs, shown by the target's files or by a
