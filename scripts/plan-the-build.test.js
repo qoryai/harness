@@ -368,6 +368,33 @@ test('exploring-code keeps the form of its Report, so checking-proposals still r
   assert.match(skill('exploring-code'), /\n## For a build plan\n/);
 });
 
+// Glob with a bare pattern, such as `*`, matches files at any depth: in a run, the code
+// explorer listed the working folder with `*` and got 100 paths under node_modules, then the
+// note that the list stops at 100 files.
+test('exploring-code lists one source folder at a time, never with a bare pattern', () => {
+  const text = skill('exploring-code');
+  const flat = (words) => words.replace(/\s+/g, ' ');
+  assert.doesNotMatch(text, /[Pp]attern `\*`/);
+  assert.doesNotMatch(text, /pattern `\*\*\/</);
+  assert.doesNotMatch(text, /ls -A \.`/);
+  const list = flat(section(text, 'List a folder'));
+  for (const rule of ['Read the files at the top of the folder that show its layout, each by ' +
+    'name with Read: the ignore files, such as `.gitignore`, and the build file,',
+  'List and search nothing in a folder that an ignore file lists:',
+  '`node_modules/`, `vendor/` or `.venv/`, and build output in `target/`, `build/` or `dist/`.',
+  'List one source folder at a time:',
+  'With Glob, give `path: "<folder>"`, or a pattern that starts with the folder, such as ' +
+    '`src/**/*.py`.',
+  'Give Glob no bare pattern, such as `*` or `**/*.ts`, on the whole working folder,',
+  'A bare pattern matches files at any depth, so it lists the dependency and build folders ' +
+    'too, and the list stops at 100 files.']) assert.ok(list.includes(rule), rule);
+  const leave = flat(section(text, 'What to leave out'));
+  assert.ok(leave.includes('Once it knows the source folders, it searches one at a time, with ' +
+    '`path: "<folder>"`, and the files at the top by name, so that no search reaches a folder ' +
+    'that an ignore file lists.'));
+  assert.ok(leave.includes('never with a bare `**/<pattern>`'));
+});
+
 test('plan-the-build has code-explorer, build-planner and plan-reviewer read the checkout', () => {
   const flat = (text) => text.replace(/\s+/g, ' ');
   // The checkout is the target also of a run with no target in the input file.

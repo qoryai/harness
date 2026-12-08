@@ -31,7 +31,7 @@ for its report (`modules/core/skills/running-a-workflow/SKILL.md:34`).
 `settings/claude/settings.json:98-101` denies Read of `.env` and `.env.*`, at the top folder
 and in any folder, for the run and its agents. On Claude Code, this deny also keeps those
 files out of Grep and Glob. A rule on Read does not cover a shell `grep`, so the search
-forms keep their exclusion: `--exclude='.env*'` in `skills/exploring-code/SKILL.md:95-103`,
+forms keep their exclusion: `--exclude='.env*'` in `skills/exploring-code/SKILL.md:110-120`,
 and `glob: "!.env*"` in `modules/core/skills/run-artifacts/SKILL.md:38`. No test in
 `scripts/` checks these four deny rules.
 
