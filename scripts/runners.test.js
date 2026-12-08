@@ -8449,7 +8449,9 @@ test('report-build and feedback points: a done revert after a fix opens its poin
     sources: [{ kind: 'note', id: 'gd_1', at: T0, text: 'Write "Okay" on the button.' }],
     points: [{ id: 'p1', source: 'gd_1', quote: 'Write "Okay" on the button.', sort: 'fix',
       change: 'The button reads "Okay".' }, { id: 'p2', source: 'gd_1',
-      quote: 'Show cents in the total.', sort: 'fix', change: 'The total shows cents.' }] }));
+      quote: 'Show cents in the total.', sort: 'fix', change: 'The total shows cents.' },
+    { id: 'p3', source: 'gd_1', quote: 'Send each order twice.', sort: 'outside',
+      change: 'Send each order twice.' }] }));
   const points = call(dir, ['feedback', 'points']);
   assert.equal(points.status, 0, points.out + points.err);
   assert.deepEqual(points.lines, ['Fix first: p1: The button reads "Okay".',
@@ -8462,6 +8464,9 @@ test('report-build and feedback points: a done revert after a fix opens its poin
   assert.ok(reportOf(dir).includes('\n- p2, "Show cents in the total", fixed: The total shows ' +
     'cents.\n'), reportOf(dir));
   assert.ok(!reportOf(dir).includes('Tooltip'), reportOf(dir));
+  // A point outside the fast track is not built: no step builds it.
+  assert.ok(reportOf(dir).includes('\n- p3, "Send each order twice", not built: Send each ' +
+    'order twice.\n'), reportOf(dir));
   // A fix of the point after the revert closes it again.
   ledger.steps.push({ ...ledger.steps[3], id: 'fix:p1', pass: 2, kind: 'fix', report: undefined,
     reply: { kind: 'fixed', reason: 'The button reads "Okay" again.' } });

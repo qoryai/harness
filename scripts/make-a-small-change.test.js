@@ -1980,6 +1980,34 @@ test('after Request changes at Verify\'s gate, the next session builds the point
     [row.id, row.state]), [['small-change', 'done'], ['fix:p1', 'done'], ['fix:p2', 'done']]);
 });
 
+// The line of ## Left out for a point outside the fast track, as lib/report-build.cjs writes it.
+const NOT_BUILT = (request) => `- Not built: ${request}, because the Fast track is only for ` +
+  `${TEXT_KIND}.`;
+
+test('a point outside the fast track is not built, and the short build report lists it under Left out', () => {
+  const w = work();
+  passes(w, TEXT_KIND, [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]],
+    'Change the label "Go" to "OK"');
+  // The note asks for a fix of the kind and for a change of what the product does, which
+  // triage-review sorted as a point outside the fast track before the member picked another
+  // round.
+  writeNotes(w, [REQUEST, RETURN]);
+  sorted(w, 1, { sources: OKAY.sources, points: [...OKAY.points, { id: 'p2',
+    source: REQUEST.id, quote: REQUEST.note, sort: 'outside',
+    change: 'Make the button send the order twice.' }] });
+  const call = laterSession(w);
+  assert.equal(qory(w, call, 'artifact', 'pull').status, 0);
+  assert.equal(call('resume').status, 0);
+  // feedback points lists the fix only: no step builds a point outside the fast track.
+  const points = takePoints(w, call);
+  assert.deepEqual(points.map((line) => line.split(': ')[0]), ['Fix first', 'Words of p1']);
+  fixPoint(w, call, 'p1', 1, [['locales/en.json', EN('Okay')], ['locales/de.json', DE('Okay')]],
+    'The button reads "Okay".');
+  const { report } = submit(w, call);
+  const left = fs.readFileSync(report, 'utf8').split('\n## Left out\n\n')[1];
+  assert.equal(left, `${NOT_BUILT('Make the button send the order twice')}\n`);
+});
+
 test('a point that the code already meets ends its step done with no commit, and the session pushes no report', () => {
   const w = work();
   passes(w, TEXT_KIND, [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]],

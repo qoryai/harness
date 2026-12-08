@@ -8,6 +8,9 @@ module.exports = (lib) => {
   const { CONTROL_ALL, Missing, bareId, isObject, readFile, sentenceParts, sha256 } = lib;
 
   const FILE = 'feedback.json';
+  // The sort of a point of the fast track that asks for more than the kind of the proposal: no
+  // step builds it, and the build report of the fast track lists it under ## Left out.
+  const OUTSIDE_SORT = 'outside';
 
   // The ids of Qory Apiary that a note can have, and the kind of the source of each: a note of
   // a gate (gd_), of an escalation (es_) or of Run another round (rc_), each free text, and an
@@ -212,6 +215,6 @@ module.exports = (lib) => {
     return finds;
   }
 
-  return { commentKey, kindOf, lists, pairingOrder, pointQuestion, questionsOf, readableFeedback,
-    revertAt, sourcesOf, standing, storedFeedback, wordsOf };
+  return { OUTSIDE_SORT, commentKey, kindOf, lists, pairingOrder, pointQuestion, questionsOf,
+    readableFeedback, revertAt, sourcesOf, standing, storedFeedback, wordsOf };
 };
