@@ -2494,9 +2494,6 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `code-reviewer` the newest feedback, and the reviewer reports a point that the change does
   not meet as a blocking finding. Before, Build on the fast track passed the notes unsorted
   to one step `small-change`.
-- Build's description in `process.yaml` of software-factory says that Qory Apiary sends the
-  change for review when the review is clean or a member accepts an escalation, no longer that
-  the stage ends with the change sent for review: Qory Apiary sends it after the approval.
 - `process.yaml` of software-factory marks the types that only agents read with `audience:
   agents`: build-plan, build-ledger, acceptance-lock, demo-script and demo-evidence. The
   other types stay for people, the default. This needs a qory and a Qory Apiary whose

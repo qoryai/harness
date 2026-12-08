@@ -41,7 +41,7 @@ A point has these members, and no other:
 - `output` and `item`: only as "The sort" lists.
 - `change`: one sentence on one line with what changes, without an id of an item. For a
   `question`, it is the readings or the cause. For an `outside` point, it is the request in
-  the person's words.
+  the person's words, and for a change of a criterion it names that criterion by its words.
 - `question`: only for a `question`, the id of its question: the next question id, and one
   more for each later point.
 
