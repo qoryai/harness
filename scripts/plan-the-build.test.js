@@ -386,6 +386,9 @@ test('exploring-code lists one source folder at a time, never with a bare patter
     'read with Read the files there that show its layout: the ignore files, such as ' +
     '`.gitignore`, and the build file, which states the build tool,',
   'When you can list no folder, read each such file by name:',
+  'When no file names a source folder, take as source folders the folders at the top that ' +
+    'step 1 showed, apart from `.git`, `.qory`, each folder that an ignore file lists, and ' +
+    'each folder of dependencies or build output, also when no ignore file lists it.',
   'List and search nothing in a folder that an ignore file lists:',
   '`node_modules/`, `vendor/` or `.venv/`, and build output in `target/`, `build/` or `dist/`.',
   'List one source folder at a time:',

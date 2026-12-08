@@ -189,19 +189,40 @@ test('each new agent has guardrails, stop conditions, expected output and tier t
     'search files, use those forms in place of each shell form of both skills.');
   says(explore, 'An agent with Glob lists with Glob, also when it has a shell, and runs no ' +
     '`ls` but the one of step 1 of "List a folder"; with a shell it runs `find` only to list ' +
-    'the links, as above. An agent with no shell, or whose guardrails leave out this `find`, ' +
-    'lists no links.');
+    'the links, as above. An agent with no shell, or whose guardrails leave out these `find` ' +
+    'forms, lists no links.');
   // The links are listed by every agent with a shell whose guardrails allow the find, so that
   // it never reads through one. The writer's guardrails name the only command it runs.
-  says(explore, 'With a shell, after the listing, list the links once in the working folder, ' +
-    'also when you have Glob, unless your guardrails name the only commands you run and this ' +
-    '`find` is not one of them:');
+  says(explore, 'With a shell, after the listing, list the links once, also when you have ' +
+    'Glob, unless your guardrails name the only commands you run and these `find` forms are ' +
+    'not among them.');
   says(explore, 'An agent with Grep and Glob searches with Grep, `glob: "!.env*"`, also when it ' +
     'has a shell, and runs no `grep`, and no `find` to search.');
   for (const tool of ['Bash', 'Write', 'Edit']) {
     assert.match(writer, new RegExp(`\\nTool exception: ${tool}, because `), tool);
   }
   // The writer runs only run targeted, and writes only in the Files of its rows.
+  // Every listing and search keeps out dependencies, build output, .git and .qory, for any
+  // stack: the writer's three forms stay as qory's allow list has them, and the rule is in
+  // the guidance of both texts.
+  const rule = 'Start each search, and each listing below one level, at one source folder at ' +
+    'a time: never at `.` or at a folder that is or holds dependencies, build output, `.git` ' +
+    'or `.qory`.';
+  says(section(writer, 'Guardrails'), rule);
+  says(section(writer, 'Guardrails'), '`ls -a` lists one level, so give it `.` to see the top ' +
+    'of the working folder.');
+  says(section(explore, 'What to leave out'), rule);
+  says(section(explore, 'What to leave out'), 'This holds for every form you run on the ' +
+    'target, of any tool or skill.');
+  // No recursive form of exploring-code starts at the whole working folder.
+  for (const form of explore.matchAll(/`((?:grep -r|find) [^`]*)`/g)) {
+    assert.doesNotMatch(form[1], / \.(?: |$)/, form[1]);
+    if (!/-maxdepth 1 /.test(form[1])) assert.match(form[1], /<source folder>/, form[1]);
+  }
+  for (const form of fenced(section(explore, "The target's files")).split('\n')) {
+    if (!/-maxdepth 1 /.test(form)) assert.match(form, /^find <source folder> /, form);
+  }
+  assert.doesNotMatch(explore, /search the whole folder/);
   says(section(writer, 'Guardrails'), 'You run no command, except ' +
     '`<skill folder>/checks.cjs run targeted <path>... --inputs <path>`');
   says(section(writer, 'Guardrails'), 'below a folder of the check scope of that row, which is ' +

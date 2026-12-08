@@ -42,23 +42,26 @@ folder under `.qory/repositories`, which belongs to the target: change nothing i
 each of them as "List a folder" lists. Without that line, write `.qory/repositories` in no
 tool call, and search only the working folder and the folders under "Destinations:".
 
-With a shell, after the listing, list the links once in the working folder, also when you
-have Glob, unless your guardrails name the only commands you run and this `find` is not one
-of them:
+With a shell, after the listing, list the links once, also when you have Glob, unless your
+guardrails name the only commands you run and these `find` forms are not among them. List
+the links at the top of the working folder, then in each source folder before you read a file
+in it, one folder at a time, as "List a folder" finds them:
 
 ```sh
-find . \( -name .git -o -name .qory \) -prune -o -type l -print
+find . -maxdepth 1 -type l -print
+find <source folder> -name .git -prune -o -type l -print
 ```
 
-List the links of each folder under "Destinations:" once too, with
-`find <folder> -name .git -prune -o -type l -print`.
+List the links of each folder under "Destinations:", and of each further repository, the
+same way: at its top with `find <folder> -maxdepth 1 -type l -print`, then in each of its
+source folders.
 
-Never read a path that the command printed, or a path that goes through one of them: a
+Never read a path that these commands printed, or a path that goes through one of them: a
 link can lead outside the target.
 
 An agent with Glob lists with Glob, also when it has a shell, and runs no `ls` but the one of
 step 1 of "List a folder"; with a shell it runs `find` only to list the links, as above. An
-agent with no shell, or whose guardrails leave out this `find`, lists no links.
+agent with no shell, or whose guardrails leave out these `find` forms, lists no links.
 
 If no read, listing or search shows such a file, or the first call is refused, there are no
 target's files: report that, because the work then rests on the ticket alone. That is
@@ -78,11 +81,13 @@ its dependencies:
    search nothing in a folder that an ignore file lists: such folders contain generated files,
    such as dependencies in `node_modules/`, `vendor/` or `.venv/`, and build output in
    `target/`, `build/` or `dist/`.
-2. List one source folder at a time: a folder that these files, the `README` or the ticket
-   name, such as `src`, `lib` or `app`. With Glob, give `path: "<folder>"`, or a pattern
-   that starts with the folder, such as `src/**/*.py`. With no Glob, run `ls -A <folder>`.
-   When no file names a source folder, search the whole folder once for the ticket's words,
-   as "What to read" lists, and list the folders of the files that the search finds.
+2. List one source folder at a time: a folder of code or tests that these files, the
+   `README` or the ticket name, such as `src`, `lib`, `app` or `tests`. With Glob, give
+   `path: "<folder>"`, or a pattern that starts with the folder, such as `src/**/*.py`. With
+   no Glob, run `ls -A <folder>`. When no file names a source folder, take as source folders
+   the folders at the top that step 1 showed, apart from `.git`, `.qory`, each folder that an
+   ignore file lists, and each folder of dependencies or build output, also when no ignore
+   file lists it. Read the source files at the top of the folder by name.
 
 Give Glob no bare pattern, such as `*` or `**/*.ts`, on the whole working folder, on a whole
 folder under "Destinations:" or on `.qory/repositories`. A bare pattern matches files at any
@@ -110,19 +115,18 @@ got needs:
 ## What to leave out
 
 Keep `.git`, the rest of `.qory`, generated folders, such as dependencies and build output,
-and each file whose name marks it as containing secrets out of every search:
+and each file whose name marks it as containing secrets out of every listing and search.
+This holds for every form you run on the target, of any tool or skill. Start each search,
+and each listing below one level, at one source folder at a time: never at `.` or at a
+folder that is or holds dependencies, build output, `.git` or `.qory`.
 
-- With no Grep or Glob, search the working folder with
-  `grep -r --exclude-dir=.git --exclude-dir=.qory --exclude='.env*' -- <quoted word> .` and
-  `find . -name .git -prune -o -name .qory -prune -o -name <quoted pattern> -print`.
-- With no Grep or Glob and the line "Further repositories: yes", give further
-  repositories as the start path:
-  `grep -r --exclude-dir=.git --exclude='.env*' -- <quoted word> .qory/repositories` and
-  `find .qory/repositories -name .git -prune -o -name <quoted pattern> -print`.
-- With no Grep or Glob and lines under "Destinations:", give each folder as the start
-  path:
-  `grep -r --exclude-dir=.git --exclude='.env*' -- <quoted word> <folder>` and
-  `find <folder> -name .git -prune -o -name <quoted pattern> -print`.
+- With no Grep or Glob, search each source folder of the working folder with
+  `grep -r --exclude-dir=.git --exclude='.env*' -- <quoted word> <source folder>` and
+  `find <source folder> -name .git -prune -o -name <quoted pattern> -print`.
+- With no Grep or Glob and the line "Further repositories: yes", give each source folder
+  of a further repository, under `.qory/repositories`, as `<source folder>` too.
+- With no Grep or Glob and lines under "Destinations:", give each source folder of each
+  such folder as `<source folder>` too.
 - An agent with Grep and Glob searches with Grep, `glob: "!.env*"`, also when it has a
   shell, and runs no `grep`, and no `find` to search. Once it knows the source folders, it
   searches one at a time, with `path: "<folder>"`, and the files at the top by name, so that

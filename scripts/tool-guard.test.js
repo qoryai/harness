@@ -2224,7 +2224,8 @@ test('the copy of destinations and the reads of their folders pass, unchanged', 
     assert.equal(guard(codex('Bash', { command })), null, command);
   }
   for (const command of [`ls -A ${folder}`, `grep -r --exclude-dir=.git -- 'hours' ${folder}`,
-    `find ${folder} -name .git -prune -o -type l -print`]) {
+    `find ${folder} -name .git -prune -o -type l -print`,
+    `find ${folder} -maxdepth 1 -type l -print`, 'find . -maxdepth 1 -type l -print']) {
     assert.equal(guard(claude('Bash', { command }, 'code-explorer')), null, command);
     assert.equal(guard(codex('Bash', { command }, 'code-explorer')), null, command);
   }

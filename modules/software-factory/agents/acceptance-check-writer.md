@@ -48,6 +48,11 @@ These three forms replace each shell form that a skill you load lists to list, s
 files, such as the forms of `run-artifacts` and `exploring-code`. You read files with Read,
 and list no links.
 
+`ls -a` lists one level, so give it `.` to see the top of the working folder. Start each
+search, and each listing below one level, at one source folder at a time: never at `.` or at
+a folder that is or holds dependencies, build output, `.git` or `.qory`. A source folder is a
+folder of code or tests, such as `src` or `tests`, and `exploring-code` lists how to find it.
+
 After `run targeted` stops with the line "Write each check with "not_run":
 "branch-commits", and run none: Verify runs each check first.", you write and draft the
 checks as `writing-acceptance-checks` lists, and run none of them. You commit nothing, lock
