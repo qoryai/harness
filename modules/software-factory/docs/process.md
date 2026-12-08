@@ -57,7 +57,7 @@ nothing. In a stage with `shared_run: true`, each session counts from its start.
 
 With no such feedback, Qory Apiary passes over the loop and counts no round.
 `triage-review` records `passed` and the sequence goes on
-(`skills/workflow-triage-review/SKILL.md:57`, `:103`), or it ends with `escalate` and its
+(`skills/workflow-triage-review/SKILL.md:57`, `:106`), or it ends with `escalate` and its
 points, as "Failures" of `running-a-workflow` lists
 (`skills/workflow-triage-review/SKILL.md:12`).
 The session records no `changes-requested`: in a loop of 1 round, that verdict or a run
@@ -112,9 +112,11 @@ then runs `triage-review`, which sorts the note into points of feedback, and the
 small change from round 1. `make-a-small-change` reads the open points with `feedback
 points`, and builds each as a step `fix:p<N>` of the build ledger, which closes the point
 until a later revert of a switch to Standard takes the change back
-(`skills/workflow-make-a-small-change/SKILL.md:60-72`, `:136-149`). With the change built
+(`skills/workflow-make-a-small-change/SKILL.md:60-72`, `:140-153`). With the change built
 and no open point or finding, such as after a note that sorts into no point, the session
-ends at once and pushes nothing (`:73-79`).
+starts no agent. It pushes nothing, unless the newest feedback has a request outside the
+fast track that the newest build report lacks: then it pushes the build report with that
+request under `## Left out` (`:73-83`).
 
 ## The fast track
 
