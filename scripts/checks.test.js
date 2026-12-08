@@ -11783,6 +11783,19 @@ test('end: with no inputs file or no outbox, a fault.json changes nothing', () =
   assert.equal(bare.run().status, 1);
 });
 
+test('Failures: a stop of the checks script writes fault.json in place of points', () => {
+  const text = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
+    'utf8').replace(/\s+/g, ' ');
+  assert.ok(text.includes('So when the input file has `qory.outbox`, write that line to ' +
+    '`<outbox>/fault.json`, in place of any file there, as `{"reason": "<the line>"}`: one line ' +
+    'of 1 to 500 characters, and no other member. Then write no `points.json`, run no verdict ' +
+    'command, and end the session with that line'));
+  assert.ok(text.includes('With no input file or no `qory.outbox`, end as "Points" lists, with ' +
+    'that line.'));
+  assert.ok(text.includes('With `<outbox>/fault.json` of "Failures", the hook checks only that ' +
+    'file, runs no verdict, and lets the session end.'));
+});
+
 test('The end: a workflow runs verdict passed, unless qory.workflow.judges is false', () => {
   const text = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
     'utf8').replace(/\s+/g, ' ');

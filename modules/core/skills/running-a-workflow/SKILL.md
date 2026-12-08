@@ -11,8 +11,8 @@ of the small workflow's skill is one follow of `<workflow>`. Each limit, first p
 first push in this skill counts per follow, as "Count the starts" lists for the reviewers.
 
 A run ends with no verdict when a small workflow alone cannot load a skill it needs, when a
-command prints that the run has ended, as `run-artifacts` lists, and when a verdict command
-fails.
+command prints that the run has ended, as `run-artifacts` lists, when a verdict command
+fails, and when `fault.json` stops it, as "Failures" lists.
 
 ## What you do
 
@@ -21,7 +21,7 @@ versions script, the checks script and, for files, the read forms of `run-artifa
 start agents, decide on each finding, push what the agents wrote, and end the run. An agent
 does every other task. You write no file except the copies that the versions script makes,
 the reports under `.reports`, as "Check each report" lists, `points.json`, as "Points"
-lists, and the paths file of "Notes in a start".
+lists, `fault.json`, as "Failures" lists, and the paths file of "Notes in a start".
 
 You read only the agents' reports, the `at` and `newest_version` you need from `index.json`,
 a `SKILL.md` that your runtime cannot load, and the output of your commands. From
@@ -159,6 +159,14 @@ review". The cause is one of these:
 - cannot run: "its format checks could not start: <the error, in one clause>";
 - exit 2: "its format checks got arguments that they do not take";
 - exit 3: "its format checks could not read <what, in plain words>".
+
+The operator of the platform, not a member, fixes such a stop. So when the input file has
+`qory.outbox`, write that line to `<outbox>/fault.json`, in place of any file there, as
+`{"reason": "<the line>"}`: one line of 1 to 500 characters, and no other member. Then write
+no `points.json`, run no verdict command, and end the session with that line, also under a
+higher workflow, with no report to it. The end check checks the file, and qory ends the run
+as a fault of the harness, with the reason in the run's log. With no input file or no
+`qory.outbox`, end as "Points" lists, with that line.
 
 Before the first push, push nothing and use one of these lines:
 
@@ -418,7 +426,10 @@ the newest report of each agent passed `report` as that agent. When it prints fi
 session goes on: fix each one as this skill lists for `check` and `report`, push what
 changed as "Check before each push" lists, and end again. At its third failed check, the
 hook adds one `run_again` point for each kind of problem to `points.json`, runs
-`<qory> run verdict escalate --points` itself, and the session ends. After an end through
+`<qory> run verdict escalate --points` itself, and the session ends. With
+`<outbox>/fault.json` of "Failures", the hook checks only that file, runs no verdict, and
+lets the session end. A `fault.json` that breaks its form is a finding: write it again, and
+end again. At the third failed check, the session ends with no verdict. After an end through
 "Points", when no report or draft changed after `points.json`, the hook checks only
 `points.json` and runs `<qory> run verdict escalate --points` too, so the run gets the
 verdict even when the session recorded none. When that command fails, the session still
@@ -447,7 +458,9 @@ that folder and writes each output to `<outbox>/<type>/<type>.json`, such as
   regular file, has more than 1 MiB, or is no JSON ("Fix the outputs file of the run.");
   and a stage that declares an output while `qory.outbox` is present and is not an
   absolute path ("Set qory.outbox in the inputs file ..."). The setup of the run must fix
-  these; no output file does. A `qory.outputs` in `inputs.json` counts for nothing. With
+  these; no output file does. So with `qory.outbox` an absolute path, a missing or unreadable
+  `outputs.json` stops the run at the first check: the hook writes `<outbox>/fault.json`
+  itself, and the session ends. A `qory.outputs` in `inputs.json` counts for nothing. With
   no `inputs.json`, the check reads no `outputs.json` and finds nothing;
 - a link in the outbox folder, in the folder above it, or in the folder of the type, with
   the fix "Remove the link ...", and a file that is a link, is no regular file, has more
