@@ -7,8 +7,11 @@ description: Load before you run a check of code or a locked check, check the wr
 
 The checks script of `running-a-workflow`, `checks.cjs`, runs every check of code. You run
 no test, linter or build command in another way: the script runs the command that the build
-plan lists, records the result, and judges it by the same rules for every run. Run the
-script as the section "Checks" of `running-a-workflow` describes, with these forms:
+plan lists, records the result, and judges it by the same rules for every run.
+`<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
+skill: put `running-a-workflow` in place of the last name of the folder that your runtime
+states for this skill. Run the script as the section "Checks" of `running-a-workflow`
+describes, with these forms:
 
 ```
 <skill folder>/checks.cjs run targeted [<path>...] [--inputs <path>] [--artifacts <folder>]

@@ -19,8 +19,11 @@ When your runtime offers no way to load a skill, read each `SKILL.md` where your
 lists it. When one of the three cannot be loaded, push nothing and end with "The run could
 not load the rules it needs, so it pushed no acceptance lock."
 
-Each command of this skill that starts with `<skill folder>/checks.cjs` is the checks script
-of `running-a-workflow`. `<inputs>` is the path of the input file from the prompt, which
+`<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
+skill: put `running-a-workflow` in place of the last name of the folder that your runtime
+states for this skill.
+
+`<inputs>` is the path of the input file from the prompt, which
 ends in `/in/inputs.json`. Give each Bash call of `run locked` the timeout 3600000 ms, and
 run no other command in the same call.
 

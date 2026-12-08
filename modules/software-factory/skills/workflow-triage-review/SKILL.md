@@ -18,10 +18,11 @@ When your runtime offers no way to load a skill, read each `SKILL.md` where your
 lists it. When one of the three cannot be loaded, push nothing and end with "The run could
 not load the rules it needs, so it pushed no feedback."
 
-`<folder>` is the artifact folder that the pull prints. Each command that starts with
-`<skill folder>/checks.cjs` is the checks script of `running-a-workflow`. A source is one
-note of a person, a comment, a reply or an answer to a question. A point is one thing that the
-person asks for in a source.
+`<folder>` is the artifact folder that the pull prints. `<skill folder>` is the folder of
+the skill `running-a-workflow`, not the folder of this skill: put `running-a-workflow` in
+place of the last name of the folder that your runtime states for this skill. A source is
+one note of a person, a comment, a reply or an answer to a question. A point is one thing
+that the person asks for in a source.
 
 Give the line "Working folder: read" at each start of the feedback triager, the spec writer,
 the scenario writer, the questions writer and the reply writer, whatever its reason: the

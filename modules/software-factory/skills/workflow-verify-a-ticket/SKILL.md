@@ -22,8 +22,11 @@ When your runtime offers no way to load a skill, read each `SKILL.md` where your
 lists it. When one of the first three skills cannot be loaded, start nothing and end with
 "The run could not load the rules it needs, so the change was not verified."
 
-Each command of this skill that starts with `<skill folder>/checks.cjs` is the checks script
-of `running-a-workflow`. `<inputs>` is the path of the input file from the prompt, which
+`<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
+skill: put `running-a-workflow` in place of the last name of the folder that your runtime
+states for this skill.
+
+`<inputs>` is the path of the input file from the prompt, which
 ends in `/in/inputs.json`. qory writes the same bytes to `$QORY_HARNESS_HOME/inputs.json`.
 `run locked` reads only that copy in a run, and takes as `--inputs` only that file or a file
 with its bytes. `<folder>` is the artifact folder that the pull prints. `<start>`

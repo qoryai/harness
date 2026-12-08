@@ -6335,6 +6335,40 @@ test('report: each agent of the modules has a shape that the script reads', () =
     'verification-reviewer');
 });
 
+// A skill or agent that writes `<skill folder>/` means the folder of running-a-workflow. In a
+// run, a session that read `<skill folder>` as the folder of the skill it followed ran
+// checks.cjs from a folder that has none, and the call failed with "not found".
+test('each module file that uses <skill folder>/ says once that it is running-a-workflow', () => {
+  const sentence = '`<skill folder>` is the folder of the skill `running-a-workflow`, not the ' +
+    'folder of ';
+  const files = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(file);
+      else if (entry.name.endsWith('.md')) files.push(file);
+    }
+  };
+  for (const { folder } of moduleDirs(MODULES)) {
+    for (const kind of ['agents', 'skills']) {
+      if (fs.existsSync(path.join(folder, kind))) walk(path.join(folder, kind));
+    }
+  }
+  const own = path.join(MODULES, 'core/skills/running-a-workflow') + path.sep;
+  let users = 0;
+  for (const file of [...new Set(files)]) {
+    const text = fs.readFileSync(file, 'utf8');
+    if (file.startsWith(own) || !text.includes('<skill folder>/')) continue;
+    users += 1;
+    const flat = text.replace(/\s+/g, ' ');
+    assert.equal(flat.split(sentence).length - 1, 1,
+      `${path.relative(MODULES, file)}: state once "${sentence}..."`);
+    assert.doesNotMatch(flat, /is the checks script of `running-a-workflow`/,
+      path.relative(MODULES, file));
+  }
+  assert.equal(users, 18);
+});
+
 // An agent reads the size limit of its report in its file: in a run, the main session passed
 // the limit at 2 of 15 starts, and the code explorer, whose file had no number, wrote 12,934
 // bytes, then 8,381. A writer's list "Files:" does not count, as reportBytes of
