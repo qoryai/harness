@@ -102,7 +102,7 @@ The sessions it checks:
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:34-38`, `:106-109`).
 - These are the Build sessions of `triage-review` on both tracks, and of
   `plan-the-build`, `write-acceptance-checks` and `implement-changes` on the standard
-  track (`process.yaml:89-103`). Not checked: which other fast-track sessions match, since
+  track (`process.yaml:88-102`). Not checked: which other fast-track sessions match, since
   that depends on the members that qory writes.
 - With no `inputs.json`, in another stage, or with a stack of core alone, it finds
   nothing.
