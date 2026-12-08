@@ -109,15 +109,22 @@ test('the session reads the approved proposal, starts the developer once and com
   // only for a new request outside the fast track.
   contains(order, 'When `<folder>/.reports/build-ledger.json` has a row of `steps` with the ' +
     '`id` `small-change` and the `state` `done` after its newest done row `revert` that qory ' +
-    'pushed, as step 4 lists, and steps 3 and 4 found no open finding and no open point, the change and every ' +
-    'point are built. A work item can switch tracks both ways, and the revert of a switch to ' +
-    'the other track takes back the change of each row before it. Start no agent and begin ' +
-    'no step. Then do steps 2 to 4 of "The submission", with no agent: a note can ask only ' +
+    'pushed, as step 4 lists, and steps 3 and 4 found no open finding and no open point, the ' +
+    'change and every point are built. A work item can switch tracks both ways, and the ' +
+    'revert of a switch to the other track takes back the change of each row before it. ' +
+    'Start no agent and begin no step. Then do steps 2 to 4 of "The submission", with no ' +
+    'agent: a note can ask only ' +
     'for a change outside the Fast track, which the build report lists as not built. ' +
     '`report-build --fast` writes that report, with no `submission.md`, only when the newest ' +
     'feedback has a point with the sort `outside` that the newest build report lacks. ' +
     'Otherwise its first line starts with "Commit the change of the fast track", and the ' +
-    'session pushes nothing, as step 2 of "The submission" lists.');
+    'session pushes nothing, as step 2 of "The submission" lists. Then do "The end", and take ' +
+    'none of steps 6 to 8: start no submission writer and run no other `report-build`.');
+  // Step 5 ends the session: steps 6 to 8 would start the submission writer and run
+  // report-build --fast a second time.
+  const five = oneLine(order).split(' 5. When ')[1].split(' 6. When ')[0];
+  assert.ok(five.endsWith('Then do "The end", and take none of steps 6 to 8: start no ' +
+    'submission writer and run no other `report-build`.'), five);
   contains(section(WORKFLOW, 'The submission'), 'When this session made no commit and the ' +
     'newest feedback has a point with the sort `outside` that the newest build report lacks, ' +
     'it writes only `build-report.md`, which lists that request under `## Left out`, and ' +

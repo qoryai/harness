@@ -82,7 +82,8 @@ exact change, and the checks script proves that the commits of the run are of it
    built. `report-build --fast` writes that report, with no `submission.md`, only when the
    newest feedback has a point with the sort `outside` that the newest build report lacks.
    Otherwise its first line starts with "Commit the change of the fast track", and the
-   session pushes nothing, as step 2 of "The submission" lists.
+   session pushes nothing, as step 2 of "The submission" lists. Then do "The end", and take
+   none of steps 6 to 8: start no submission writer and run no other `report-build`.
 6. When the build ledger has no such row, or step 3 found an open finding, do "The step".
 7. Do "A point of feedback" for each open point of step 4, in the order of the lines.
 8. Do "The submission", then "The end".
