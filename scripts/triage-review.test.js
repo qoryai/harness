@@ -793,6 +793,18 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
     assert.ok(flat(WORKFLOW).includes(phrase), phrase);
   }
   assert.equal(flat(WORKFLOW).split('Pick Switch to Standard').length, 2);
+  // The triager judges against the one kind of ## Track of the approved proposal, as prove
+  // does, and the skills take the kinds as data: neither lists a kind of short-path.json.
+  assert.ok(fastPart.includes('read the first line of `## Track` of the newest proposal, ' +
+    '"Fast track: <kind>. <exact change>"'));
+  assert.ok(fastPart.includes('`fix`, for a point that is a change of that kind'));
+  const { kinds } = JSON.parse(fs.readFileSync(path.join(SKILL, 'short-path.json'), 'utf8'));
+  for (const kind of kinds) {
+    for (const [name, text] of [['sorting-feedback', SORTING], ['triage-review', WORKFLOW]]) {
+      assert.ok(!flat(text).includes(`\`${kind}\``) && !flat(text).includes(`"${kind}"`),
+        `${name} lists the kind ${kind}`);
+    }
+  }
   // On the standard track the sort reads the criteria as before.
   assert.ok(flat(SORTING).includes('Otherwise, read the newest approved `acceptance-criteria`, ' +
     'the `spec` and the `demo-scenarios`'));

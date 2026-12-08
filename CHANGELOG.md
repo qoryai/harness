@@ -442,9 +442,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   pass the scan for keys". A red `prove`, and any other red `freeze`, go to a member as the
   entry above lists. A note of a member, such as the note of Request changes at
   Verify's gate, runs the step again: the session runs `step begin --notes`, so a new note
-  starts a new pass, and `software-developer` changes the work to meet each note, also in
-  another file of the same kind. `prove` checks that the commits are still of the kind. A
-  note that asks for more than the kind stops the developer before any change, and the cause
+  starts a new pass, and `software-developer` meets each point of feedback that
+  `triage-review` sorted from the notes, also in another file of the same kind. `prove`
+  checks that the commits are still of the kind. A point of a note that asks for more than
+  the kind stops the developer before any change, and the cause
   is "your note asks for more than the Fast track allows". In the step `small-change`,
   `checks.cjs report` fails the line of a criterion that the developer cannot meet, with
   the line of such a note to report in its place. After the step,
