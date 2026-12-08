@@ -55,10 +55,8 @@ module.exports = (lib) => {
 
   // notDue returns why no attempt is due for a revert in the run of start, or null when one
   // is: the run is on a track other than that of short-path.json, the build ledger has a step
-  // of that track, and no step revert counts as done after the newest one. A done revert
-  // counts, except one that made a commit while HEAD is still at its base, the head on which
-  // it began: qory did not push that commit, so the attempt is on the branch again. The rule
-  // reads no history, as a checkout of depth 1 has none.
+  // of that track, and no step revert counts after the newest one, as revertCounts of
+  // lib/feedback.cjs reads it with HEAD.
   function notDue(io, start) {
     if (start.track === lib.TRACK_LISTS.track) {
       return `the run is on the ${lib.trackName(lib.TRACK_LISTS.track)}`;
@@ -68,9 +66,7 @@ module.exports = (lib) => {
     const newest = steps.findLastIndex((row) => row.id === lib.TRACK_STEP);
     if (newest < 0) return `the build ledger has no step ${lib.TRACK_STEP}`;
     const head = git.head(io.cwd, io.env);
-    const lost = (row) => row.commit !== row.base && head === row.base;
-    return steps.slice(newest + 1).some((row) => row.id === STEP && row.state === 'done' &&
-      !lost(row))
+    return steps.slice(newest + 1).some((row) => lib.revertCounts(row, head))
       ? `the step ${STEP} is done after the newest step ${lib.TRACK_STEP} of the build ledger`
       : null;
   }

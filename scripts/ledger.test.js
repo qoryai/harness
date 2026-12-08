@@ -1136,8 +1136,9 @@ test('ledger: the step revert takes each fast-track attempt back once, and a lat
   assert.deepEqual(revert(resumed(w), runInputs(w, { commit: cut, tree })).due.lines, [REVERTED]);
 });
 
-// The fix of a point on the fast track, then a switch to Standard: implement-changes builds the
-// point again, as a new pass, because the revert took its change back.
+// The fix of a point on the fast track, then a switch to Standard: the step of the point runs
+// again with the same inputs, as a new pass, because the revert took its change back. The
+// same workflow and file keep the inputs the same, so only the revert stops the replay.
 test('ledger: after the revert of a switch, a point fixed on the fast track runs again', () => {
   const w = work();
   const cut = headOf(w);
@@ -1156,7 +1157,7 @@ test('ledger: after the revert of a switch, a point fixed on the fast track runs
   assert.equal(one.reverted.status, 0, one.reverted.out + one.reverted.err);
   assert.equal(standard('step', 'end', 'revert', 'done').status, 0);
   assert.equal(fs.existsSync(path.join(w.repo, 'point.txt')), false);
-  const again = standard('step', 'begin', 'fix:p1', 'implement-changes', feedback);
+  const again = standard('step', 'begin', 'fix:p1', 'make-a-small-change', feedback);
   assert.equal(again.status, 0, again.out);
   assert.match(again.lines.at(-1), /^Run fix:p1 as pass 2: start its agent/);
 });
@@ -2489,6 +2490,24 @@ test('ledger: the point of the full ledger names the criteria that are not built
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(doneCall.artifacts, 'points.json'),
     'utf8')), [{ text: `${LIMIT} every planned change is built.`, action: 'run_again',
     fix: POINT.fix }]);
+});
+
+// A done revert takes back the change of each row before it, so the point counts only the
+// deliverables after it: d-1 is not built, though a row before the revert built it.
+test('ledger: the point of the full ledger counts no deliverable before a revert', () => {
+  const texts = ['The cart keeps its items after a reload.', 'The page asks for an address.',
+    'Orders export as CSV.'];
+  const w = work();
+  const ledger = fullLedger(w);
+  ['d-1', 'revert', 'd-2', 'd-3'].forEach((id, n) => Object.assign(ledger.steps[n],
+    id === 'revert' ? { id, kind: 'revert', workflow: 'plan-the-build' }
+      : { id: `deliverable:${id}`, kind: 'deliverable' }));
+  store(w, ledger);
+  const call = resumed(w);
+  criteriaFiles(call, texts);
+  assert.deepEqual(begin(call, w, 'plan').lines, [FULL]);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(call.artifacts, 'points.json'), 'utf8'))[0]
+    .text, `${LIMIT} 1 of 3 criteria is not built: "The cart keeps its items after a reload".`);
 });
 
 // The check of a point refuses a file name of a run in its text, so the point leaves out a

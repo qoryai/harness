@@ -444,10 +444,19 @@ module.exports = (lib) => {
   // point returns the point of the 101st row. A criterion is not built when a deliverable of
   // the build plan that lists it has no done row at its highest pass, or when none lists it.
   // With no build plan or no criteria, the text and the fix count the deliverables of the
-  // ledger, the planned changes, instead, since no criterion was read. io is what pin returns,
-  // and planned reads the build plan with it.
+  // ledger, the planned changes, instead, since no criterion was read. Only the rows after the
+  // newest revert that counts, as standing of lib/feedback.cjs reads them, count: the revert
+  // took back the change of each row before it. io is what pin returns, and planned reads the
+  // build plan with it.
   function point(io, { ledger, root }) {
-    const top = (id) => ledger.steps.filter((row) => row.id === id)
+    let at = null;
+    try {
+      at = head(io);
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+    }
+    const rows = lib.standing(ledger.steps, at);
+    const top = (id) => rows.filter((row) => row.id === id)
       .reduce((best, row) => (!best || row.pass > best.pass ? row : best), null);
     const built = (id) => {
       const row = top(`deliverable:${id}`);
@@ -476,7 +485,7 @@ module.exports = (lib) => {
         ? { text: listText(open, live.length), action: 'run_again', fix: FIX_SOME }
         : { text: `${LIMIT} every criterion is built.`, action: 'run_again', fix: FIX_ALL };
     }
-    const ids = [...new Set(ledger.steps.filter((row) => row.kind === 'deliverable')
+    const ids = [...new Set(rows.filter((row) => row.kind === 'deliverable')
       .map((row) => row.id))];
     const open = ids.filter((id) => top(id).state !== 'done').length;
     if (!ids.length) {
@@ -513,9 +522,12 @@ module.exports = (lib) => {
     },
     origin,
     start,
-    // A row before the newest done revert replays none: the revert took its change back.
-    replay: (io, row, steps) => steps.indexOf(row) >= lib.revertAt(steps) &&
-      follows(io, row.commit, head(io)),
+    // A row before the newest revert that counts replays none: the revert took its change
+    // back.
+    replay: (io, row, steps) => {
+      const top = head(io);
+      return steps.indexOf(row) >= lib.revertAt(steps, top) && follows(io, row.commit, top);
+    },
     // The skill and the agent files of a step, as lib/step-files.cjs finds them.
     files: stepFiles,
     // The model of an agent start, as lib/models.cjs reads it from the plugin folder.
