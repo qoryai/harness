@@ -146,12 +146,12 @@ try {
 const FAULT_MAX = 500;
 
 // faultCause returns why the end check of ran, the result of spawnSync, checked nothing, for
-// the reason of fault.json: the script could not run, crashed, or exited 2 or 3. It returns
-// null for any other result, also for a signal that ended the script.
+// the reason of fault.json: the script crashed, or exited 2 or 3. It returns null for any
+// other result. A spawn error, the time limit and a signal give none: after a slow escalate,
+// the session's points must stay the end of the run.
 function faultCause(ran) {
   const first = (text) => String(text || '').split('\n').map((line) => line.trim())
     .find(Boolean);
-  if (ran.error) return `its script could not run: ${ran.error.message}`;
   if (ran.status === CRASHED) {
     const line = String(ran.stderr || '').split('\n').find((one) => one.startsWith('Error: '));
     return `its script crashed with the error ${line ? line.slice(7) : 'unprintable error'}`;
@@ -208,8 +208,8 @@ function writeFault(env, cause) {
 // checks.cjs: 0 when the session may end, 1 while it must go on with text; CRASHED when the
 // script threw; any other number, or null when the script could not run, for another
 // failure of the check itself. Every status but 0 and 1 ends the session in each adapter.
-// For a check that could not run, crashed, or exited 2 or 3, it also writes fault.json to the
-// outbox folder, when inputs.json gives one, and adds a line on it to text.
+// For a check that crashed, or exited 2 or 3, it also writes fault.json to the outbox folder,
+// when inputs.json gives one, and adds a line on it to text.
 // In the session of a hook's agent it runs no check and returns { status: 0, text: '' }.
 function check({ cwd, script = process.argv[1], env = process.env } = {}) {
   if (hookSession(env)) return { status: 0, text: '' };
@@ -223,13 +223,13 @@ function check({ cwd, script = process.argv[1], env = process.env } = {}) {
   // On a crash the fix comes first, before any text that checks.cjs printed.
   const parts = ran.status === CRASHED ? [ran.stderr, ran.stdout] : [ran.stdout, ran.stderr];
   let text = parts.map((part) => part || '').join('').trim();
-  if (ran.error) text = `The end check could not run: ${ran.error.message}`;
+  if (ran.error) return { status: null, text: `The end check could not run: ${ran.error.message}` };
   const cause = faultCause(ran);
   if (cause && writeFault(env, cause)) {
     text = `${text}${text ? '\n' : ''}Wrote fault.json to the outbox folder, so the run stops ` +
       'as a fault of the harness.';
   }
-  return { status: ran.error ? null : ran.status, text };
+  return { status: ran.status, text };
 }
 
 module.exports = { readInput, base, folder, inputsFile, qoryInputs, HOOK_SESSION, hookSession,
