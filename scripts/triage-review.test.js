@@ -728,9 +728,10 @@ test('with no acceptance criteria, as on the fast track, feedback points prints 
 
 // A fast-track item, with no acceptance criteria and no demo scenarios, gets three notes: a
 // fix within the kind of ## Track, a question, and a change of what the product does. The
-// triager sorts the first two into a fix and a question; the third stops the run with one
-// run_again point and its fix to Switch to Standard.
-test('fast track: a fix note and a question note pass, and a behaviour note ends the run', () => {
+// triager sorts the first two into a fix and a question, and leaves the third out with no
+// point: the run pushes the feedback and the question, then ends with one run_again point and
+// its fix to Switch to Standard.
+test('fast track: a fix note and a question note pass, and a behaviour note ends the run after the push', () => {
   const fast = { 'acceptance-criteria': [] };
   const FIX_NOTE = note('gd_1', 'request_changes', 'Write Okay on the button, not OK.');
   const ASK_NOTE = note('gd_2', 'move', 'Show Export everywhere.');
@@ -756,9 +757,16 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
   passes(run(root, two, ['check', 'questions', path.join(root, 'questions.json')]));
   passes(push({ ...data, points: data.points.map((one) => ({ ...one, reply: 'The run ' +
     'builds it.' })) }, { notes: two, types: fast }));
-  // With the behaviour note open too, no draft without it passes: the run pushes nothing.
+  // With the behaviour note open too, the draft lists it as a source with no point: then the
+  // fix and the question pass the check and the push, and Build reads the fix.
   fails(check(data, { notes, types: fast, questions: [question] }),
     'Add the source gd_3 to feedback.json.');
+  const all = { sources: [...data.sources, sourceOf('gd_3', 'note', BEHAVIOUR_NOTE.note)],
+    points: data.points };
+  passes(check(all, { notes, types: fast, questions: [question] }));
+  passes(push({ ...all, points: all.points.map((one) => ({ ...one, reply: 'The run ' +
+    'builds it.' })) }, { notes, types: fast }));
+  assert.equal(sourcesIn(open(store({ ...fast, feedback: [{ data: all }] }), notes)).length, 0);
   // The behaviour note ends the run with the run_again point of the one section for it, whose
   // text passes the check of the text of a point with a reason on what the product does.
   const { pointCheck, pointRules } = require(path.join(CORE, 'types/points.cjs'));
@@ -788,8 +796,10 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
     assert.ok(fastPart.includes(phrase), phrase);
   }
   for (const phrase of ['`track` of the input file is `fast-track`', 'the run skips ' +
-    '"Criterion changes"', 'for a change of another kind or of what the product does, push ' +
-    'nothing']) {
+    '"Criterion changes"', 'for a change of another kind or of what the product does, do ' +
+    'steps 4 to 8 of "The order of the run": check and push the feedback, and the questions ' +
+    'when step 5 wrote them.', 'Then run no step 9 or 10, and end as "Points" of ' +
+    '`running-a-workflow` lists with one `run_again` point.']) {
     assert.ok(flat(WORKFLOW).includes(phrase), phrase);
   }
   assert.equal(flat(WORKFLOW).split('Pick Switch to Standard').length, 2);

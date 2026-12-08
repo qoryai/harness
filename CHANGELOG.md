@@ -2449,13 +2449,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - On the fast track, Build sorts a member's feedback before it changes the code, as on the
   standard track. `triage-review` runs on new feedback on both tracks, and on a fast-track
   item the triager sorts each point by the kind of `## Track` of the proposal: a fix of that
-  kind, a question, or a change of another kind or of what the product does, which ends the
-  run with the point "Pick Switch to Standard to build this change on the Standard track,
-  because the Fast track is only for <kind>." `make-a-small-change` passes the developer and
-  the submission writer the points of `feedback points` in place of the notes, and
-  `review-a-small-change` passes them to `code-reviewer`, which reports a point that the
-  change does not meet as a blocking finding. Before, Build on the fast track passed the
-  notes unsorted.
+  kind, a question, or a change of another kind or of what the product does. Such a change
+  gets no point: the run pushes the feedback and the questions it sorted, then ends with the
+  point "Pick Switch to Standard to build this change on the Standard track, because the
+  Fast track is only for <kind>." `make-a-small-change` builds each open point of `feedback
+  points` as its own step `fix:p<N>`, as `implement-changes` does, with a reply to the
+  point, so a built point is listed no more. With the change built and no open point or
+  finding, such as after a note that sorts into no point, the session ends at once: it
+  starts no agent and pushes nothing. `review-a-small-change` passes `code-reviewer` the
+  newest feedback, and the reviewer reports a point that the change does not meet as a
+  blocking finding. Before, Build on the fast track passed the notes unsorted to one step
+  `small-change`.
 - `process.yaml` of software-factory marks the types that only agents read with `audience:
   agents`: build-plan, build-ledger, acceptance-lock, demo-script and demo-evidence. The
   other types stay for people, the default. This needs a qory and a Qory Apiary whose
