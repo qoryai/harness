@@ -169,11 +169,15 @@ review". The cause is one of these:
 The operator of the platform, not a member, fixes such a stop. So when the input file has
 `qory.outbox`, the path of the outbox folder, write that line to `<folder>/fault.json`, in
 place of any file there, as `{"reason": "<the line>"}`: one line of 1 to 500 characters, and
-no other member. Then write no `points.json`, run no verdict command, and end the session
-with that line, also under a higher workflow, with no report to it. The end check checks the
-file and writes it to the outbox folder, and qory ends the run as a fault of the harness,
-with the reason in the run's log. With no input file or no `qory.outbox`, end as "Points"
-lists, with that line.
+no other member. Then run `<skill folder>/checks.cjs end <folder> --inputs <input file>`,
+also on a runtime with no end hook, such as OpenCode, Amp or Goose. It checks the file and
+writes it to the outbox folder, where qory reads it; when the end hook of your runtime runs
+the same check later, that check changes nothing. With 1, write the file again as its
+findings list, and run it again. With 0, write no `points.json`, run no verdict command, and
+end the session with that line, also under a higher workflow, with no report to it: qory
+ends the run as a fault of the harness, with the reason in the run's log. When that call
+exits with another status, cannot run or is refused, and with no input file or no
+`qory.outbox`, end as "Points" lists, with that line.
 
 Before the first push, push nothing and use one of these lines:
 

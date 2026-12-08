@@ -318,7 +318,9 @@ work item waits for a member, who can start the run again.
   that they do not take" for exit 2, or "its format checks could not read <what, in plain
   words>" for exit 3. This also applies after the first push: push nothing more. When the
   input file has `qory.outbox`, this line records no verdict and no `points.json`: write it
-  to `<folder>/fault.json` and end the session, as "Failures" of `running-a-workflow` lists.
+  to `<folder>/fault.json`, run
+  `<skill folder>/checks.cjs end <folder> --inputs <input file>`, and end the session, as
+  "Failures" of `running-a-workflow` lists.
 - Any other case: "<The work> did not finish, because <the cause>, so the run pushed no
   proposal." The cause is the failure in one clause: it returned no report, its report
   still broke its format rules after two fixes, a finding has a missing or unknown mark,
@@ -332,7 +334,8 @@ proposal because of a failure. So do the end "The run could not settle its revie
 so it pushed no proposal." of the section "Findings", and the end of the section "A run with
 no number". Each of these ends records the verdict `escalate` with a first point: its `text`
 is the line that ends the run, and its `action` is `run_again`. The line of the checks script
-with `qory.outbox` in the input file records no verdict: it goes to `fault.json`.
+with `qory.outbox` in the input file records no verdict: it goes to `fault.json`, except
+where "Failures" of `running-a-workflow` ends the run as "Points" lists.
 
 After the end of the section "Findings", each question that the section added gets one more
 point, with the `action` `answer` and the question's id as `question`. Its `text` is the
@@ -543,9 +546,11 @@ or a script that cannot run, the section "Failures" lists the end.
   that file, writes it to the outbox folder, runs no verdict, and lets the session end. After
   an end through `points.json`, the hook checks only `points.json` and runs
   `<qory> run verdict escalate --points` too, so the run gets the verdict even when the
-  session recorded none. When the run has `points.json` and a verdict already, the hook
-  checks nothing and runs no verdict. When that command fails, the session still ends. A
-  runtime with no such hook ends the session with no check.
+  session recorded none. When that command fails, the session still ends. When the session
+  recorded a verdict other than `passed` and the folder has `points.json`, the hook checks
+  nothing and runs no verdict. Beside a verdict `passed` of the session, `points.json` is
+  left from an earlier step: the hook checks the drafts and reports, and keeps none of its
+  points. A runtime with no such hook ends the session with no check.
 
 ## Times
 

@@ -11862,37 +11862,51 @@ function faultRun(reason, { clean = false, qory = stub() } = {}) {
 
 // stopsOnFault checks that end, with the fault.json of reason in the artifact folder, checks no
 // draft or report, runs no verdict, writes no points.json and writes fault.json with that reason
-// to the outbox.
+// to the outbox. end runs twice: as the session runs it after it writes fault.json, also on a
+// runtime with no end hook, and as the end hook runs it later, which changes nothing.
 function stopsOnFault(reason) {
   const { root, outbox, args, run } = faultRun(reason);
   const result = run();
   passes(result);
   assert.deepEqual(result.lines, ['Checked fault.json, so the run stops: wrote it to the ' +
     'outbox, and the session ends with no verdict.']);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')),
-    { reason });
+  const file = path.join(outbox, 'fault.json');
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { reason });
+  const bytes = fs.readFileSync(file);
+  const counter = path.join(root, '.reports', 'end.json');
+  const before = fs.existsSync(counter) && fs.readFileSync(counter, 'utf8');
+  const again = run();
+  passes(again);
+  assert.deepEqual(again.lines, result.lines);
+  assert.ok(fs.readFileSync(file).equals(bytes));
+  assert.equal(fs.existsSync(counter) && fs.readFileSync(counter, 'utf8'), before);
   assert.deepEqual(verdicts(args), []);
   assert.equal(fs.existsSync(path.join(root, 'points.json')), false);
 }
 
-test('end: a checks script that is refused stops the run with fault.json, and no verdict', () => {
-  stopsOnFault('The run stopped at the check of the spec before its review, because the ' +
-    'settings of the run do not allow its format checks.');
-});
+// No test here reaches a refusal of the checks script by the settings of the run: the settings
+// of Claude Code allow every call of the script (settings/claude/settings.json). Its line ends
+// the run on the path of the three tests below.
 
 test('end: a checks script that cannot run stops the run with fault.json, and no verdict', () => {
+  const { spawnSync } = require('node:child_process');
+  const ran = spawnSync(path.join(tmp, `no-script-${++folders}`, 'checks.cjs'), ['check', 'spec']);
+  assert.equal(ran.error && ran.error.code, 'ENOENT');
   stopsOnFault('The run stopped at the check of the spec before its review, because its ' +
-    'format checks could not start: the file was not found.');
+    'format checks could not start: the file of the script does not exist.');
 });
 
 test('end: a checks script that exits 2 stops the run with fault.json, and no verdict', () => {
+  assert.equal(call({ cwd: tmp }, ['check', 'spec']).status, 2);
   stopsOnFault('The run stopped at the check of the spec before its push, because its format ' +
     'checks got arguments that they do not take.');
 });
 
 test('end: a checks script that exits 3 stops the run with fault.json, and no verdict', () => {
+  const missing = path.join(tmp, `no-draft-${++folders}`, 'spec.md');
+  assert.equal(call({ cwd: tmp }, ['check', 'spec', missing]).status, 3);
   stopsOnFault('The run stopped at the check of the spec before its push, because its format ' +
-    'checks could not read the stored versions of the spec.');
+    'checks could not read the spec draft.');
 });
 
 test('end: with fault.json, end skips the findings that follow a stop', () => {
@@ -12048,9 +12062,13 @@ test('Failures: a stop of the checks script writes fault.json in place of points
   assert.ok(text.includes('So when the input file has `qory.outbox`, the path of the outbox ' +
     'folder, write that line to `<folder>/fault.json`, in place of any file there, as ' +
     '`{"reason": "<the line>"}`: one line of 1 to 500 characters, and no other member. Then ' +
-    'write no `points.json`, run no verdict command, and end the session with that line'));
-  assert.ok(text.includes('With no input file or no `qory.outbox`, end as "Points" lists, with ' +
-    'that line.'));
+    'run `<skill folder>/checks.cjs end <folder> --inputs <input file>`, also on a runtime with ' +
+    'no end hook, such as OpenCode, Amp or Goose.'));
+  assert.ok(text.includes('With 0, write no `points.json`, run no verdict command, and end the ' +
+    'session with that line'));
+  assert.ok(text.includes('When that call exits with another status, cannot run or is ' +
+    'refused, and with no input file or no `qory.outbox`, end as "Points" lists, with that ' +
+    'line.'));
   assert.ok(text.includes('With `fault.json` of "Failures" in the folder and `qory.outbox` in ' +
     '`inputs.json`, the hook checks only that file, writes it to the outbox folder, runs no ' +
     'verdict, and lets the session end.'));
