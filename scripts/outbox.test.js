@@ -262,6 +262,19 @@ function setupOf(one, file) {
   return line.split('\n')[1];
 }
 
+// stops asserts that the end check of the session one stops the run on a fault of its setup:
+// it exits 0 with the finding, and writes fault.json to the outbox with the reason of cause.
+function stops(one, cause) {
+  const found = end(one);
+  assert.equal(found.status, 0, found.text);
+  assert.match(found.text, /^Fix the outputs file of the run\.\n/m);
+  assert.match(found.text, /so the run stops: wrote fault\.json in the outbox/);
+  assert.doesNotMatch(found.text, /<outbox>/);
+  const { reason } = JSON.parse(fs.readFileSync(path.join(one.outbox, 'fault.json'), 'utf8'));
+  assert.match(reason, /^The run stopped at the end check of its outputs, because the outputs\.json beside its inputs file cannot be used: /);
+  assert.match(reason.slice(reason.indexOf(': ') + 2), cause);
+}
+
 test('outbox: with an inputs file, a missing or unreadable outputs.json is a setup finding', () => {
   const missing = 'There is no outputs.json beside the inputs file.';
   const unread = 'It is no regular file, or has more than 1 MiB.';
@@ -271,11 +284,16 @@ test('outbox: with an inputs file, a missing or unreadable outputs.json is a set
   for (const one of [session(undefined), left, withInputs('{}')]) {
     if (fs.existsSync(one.list)) fs.rmSync(one.list);
     assert.equal(setupOf(one, 'outputs'), missing);
-    const found = end(one);
-    assert.equal(found.status, 1);
-    assert.match(found.text, /^Fix the outputs file of the run\.\n\s+There is no outputs\.json /m);
-    assert.doesNotMatch(found.text, /<outbox>/);
   }
+  stops(session(undefined), /^there is no outputs\.json beside the inputs file\.$/);
+  stops(left, /^there is no outputs\.json beside the inputs file\.$/);
+  // With no qory.outbox, there is no folder for fault.json: the finding stays.
+  const bare = withInputs('{}');
+  fs.rmSync(bare.list);
+  const found = end(bare);
+  assert.equal(found.status, 1);
+  assert.match(found.text, /^Fix the outputs file of the run\.\n\s+There is no outputs\.json /m);
+  assert.equal(fs.existsSync(path.join(bare.outbox, 'fault.json')), false);
   // A link, also to a valid list, a folder, and a file of more than 1 MiB.
   const linked = session(OUT, { reply: reply() });
   fs.renameSync(linked.list, path.join(linked.work, 'list.json'));
@@ -287,11 +305,22 @@ test('outbox: with an inputs file, a missing or unreadable outputs.json is a set
     schema: { ...REPLY, description: 'x'.repeat(1024 * 1024) } }]));
   for (const one of [linked, folder, large]) {
     assert.equal(setupOf(one, 'outputs'), unread);
-    assert.equal(end(one).status, 1);
+    stops(one, /^it is no regular file, or has more than 1 MiB\.$/);
   }
   const text = withOutputs('not json');
   assert.match(setupOf(text, 'outputs'), /^It cannot be read as JSON: /);
-  assert.match(end(text).text, /^Fix the outputs file of the run\.\n\s+It cannot be read as JSON/m);
+  stops(text, /^it cannot be read as JSON: /);
+});
+
+test('outbox: a setup finding with a link as the outbox folder writes no fault.json', () => {
+  const one = session(undefined);
+  const real = path.join(one.work, 'real-outbox');
+  fs.renameSync(one.outbox, real);
+  fs.symlinkSync(real, one.outbox);
+  const found = end(one);
+  assert.equal(found.status, 1);
+  assert.match(found.text, /^Fix the outputs file of the run\.\n/m);
+  assert.equal(fs.existsSync(path.join(real, 'fault.json')), false);
 });
 
 test('outbox: an outputs.json that is no list or has a malformed entry is a finding', () => {

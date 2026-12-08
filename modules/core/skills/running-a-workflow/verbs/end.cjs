@@ -11,11 +11,13 @@ const {
 const { Context } = require('../lib/context.cjs');
 const { allowed, checkFiles } = require('../lib/drafts.cjs');
 const {
-  POINTS_BROKEN, RECORDS_UNREAD, REPORT_BROKEN, REPORT_CHANGED, REPORT_FILE,
-  REPORT_NONE, REPORT_UNCHECKED, endDrafts, endList, leftLine, verdictDrafts,
+  FAULT_SETUP, OUTBOX_SETUP, POINTS_BROKEN, RECORDS_UNREAD, REPORT_BROKEN, REPORT_CHANGED,
+  REPORT_FILE, REPORT_NONE, REPORT_UNCHECKED, endDrafts, endList, leftLine, verdictDrafts,
 } = require('../lib/end.cjs');
 const { offline, offlineArgs } = require('../lib/offline.cjs');
-const { outboxDrafts, readInputs } = require('../lib/outbox.cjs');
+const {
+  faultFile, outboxDrafts, readFault, readInputs, writeFault,
+} = require('../lib/outbox.cjs');
 const { agentNames } = require('../lib/plugin.cjs');
 const { results } = require('../lib/reports.cjs');
 const { runId } = require('../lib/run-id.cjs');
@@ -377,6 +379,26 @@ function end(io, folder) {
     return line;
   };
   const body = () => verdictBody(stored());
+  // fault.json in the outbox folder ends the run on a fault of the platform, such as a checks
+  // script that cannot run: end checks only that file and runs no verdict, and qory ends the
+  // run after the session. A file that breaks its form is a finding, until the third check.
+  const fault = faultFile(io.inputs);
+  const stop = fault && readFault(fault);
+  if (stop && stop.reason) {
+    return { status: 0, findings: [], last: 'Checked fault.json in the outbox: the run ' +
+      'stopped on a fault, so the session ends with no verdict.' };
+  }
+  if (stop) {
+    const failed = failures(counter) + 1;
+    save(failed);
+    const what = 'Checked fault.json in the outbox: 1 finding; check';
+    if (failed < END_TRIES) {
+      return { status: 1, findings: [stop.wrong], last: `${what} ${failed} of ${END_TRIES}. Fix ` +
+        `it, then end again. At check ${END_TRIES}, the session ends with no verdict.` };
+    }
+    return { status: 0, findings: [stop.wrong], last: `${what} ${END_TRIES} of ${END_TRIES}, so ` +
+      'the session ends with no verdict.' };
+  }
   let found;
   const recorded = fs.existsSync(points) && !stored().failed && stored().number !== null;
   // A points.json beside a stored verdict passed is left from an earlier step, such as a
@@ -407,6 +429,15 @@ function end(io, folder) {
           `and ${sent(failures(counter))}` };
       }
     }
+    // A finding of the setup of the run, which the session cannot fix, stops the run with
+    // fault.json, when the inputs file gives an outbox folder to write it to.
+    const outboxResults = outboxDrafts(io);
+    const setup = outboxResults.find((one) => one.point === OUTBOX_SETUP);
+    if (setup && setup.cause && fault && writeFault(fault, FAULT_SETUP(setup.cause))) {
+      return { status: 0, findings: [setup.line], last: 'Checked the outputs at the end: the ' +
+        'setup of the run is broken, so the run stops: wrote fault.json in the outbox, and the ' +
+        'session ends with no verdict.' };
+    }
     let reportResults;
     try {
       reportResults = endReports(root, io.plugin, reviewSession(io.inputs));
@@ -420,7 +451,7 @@ function end(io, folder) {
     found = [...pointResults, ...endDrafts(root, io.home, types, { plugin: io.plugin,
       place: { workingFolder: path.resolve(io.cwd), inputs: io.inputs, env: io.env,
         phraseFiles: io.registry().phraseFiles }, verdict: body }),
-    ...reportResults, ...outboxDrafts(io),
+    ...reportResults, ...outboxResults,
     ...(moduleEnd ? moduleEnd({ ...io, root, failed: failures(counter) }) : [])];
   }
   const findings = found.map((one) => one.line);

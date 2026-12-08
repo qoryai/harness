@@ -8,7 +8,7 @@ const childProcess = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { Missing, NAME, isObject, jsonKind, quote, short } = require('./base.cjs');
+const { Missing, NAME, isObject, jsonKind, quote, short, writeJson } = require('./base.cjs');
 const { allowed, checkFiles } = require('./drafts.cjs');
 const { OUTBOX_BROKEN, OUTBOX_SETUP } = require('./end.cjs');
 
@@ -233,14 +233,15 @@ function fileFault(stat) {
 }
 
 // outboxDrafts returns the results of the check of the outbox, as endDrafts lists them:
-// { line, point, item }. io is the io of end, with cwd, env, home, inputs, plugin, registry().
+// { line, point, item }, and on a finding of the setup also cause, the cause alone. io is the
+// io of end, with cwd, env, home, inputs, plugin, registry().
 // With no qory.outbox, the run has no outbox: only the form of outputs.json is checked.
 function outboxDrafts(io) {
   const { outputs, faults, setup, outbox } = readOutputs(io.inputs);
   const env = io.env || process.env;
   if (setup) {
     return [{ line: `Fix the ${setup.file} file of the run.\n${setup.cause}`,
-      point: OUTBOX_SETUP, item: setup.file }];
+      point: OUTBOX_SETUP, item: setup.file, cause: setup.cause }];
   }
   const results = faults.length ? broken(faults, 'outputs') : [];
   if (!outputs.length || outbox === undefined) return results;
@@ -320,6 +321,67 @@ function checkOutput({ io, types, type, schema, full, file, dir, clock }) {
   return lines;
 }
 
+// The file in the outbox folder that ends the run on a fault of the platform, such as a checks
+// script that cannot run: {"reason": "<one line>"}, and no other member. qory reads it after
+// the session, pushes nothing and ends the run as failed by a fault of the harness.
+const FAULT = 'fault.json';
+const FAULT_MAX = 500;
+
+// faultFile returns the path of fault.json in the outbox folder of the inputs file at inputs,
+// or null when the session has no inputs file, or the file has no usable qory.outbox.
+function faultFile(inputs) {
+  try {
+    const outbox = inputs ? outboxFolder(inputs) : null;
+    return outbox ? path.join(outbox, FAULT) : null;
+  } catch (error) {
+    if (!(error instanceof Missing)) throw error;
+    return null;
+  }
+}
+
+// readFault returns null when file does not exist, { reason } when it has the form of FAULT,
+// else { wrong } with the fix, the path and the cause, on three lines.
+function readFault(file) {
+  try {
+    fs.lstatSync(file);
+  } catch (error) {
+    // No outbox folder, or a file in its place, has no fault.json.
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return null;
+  }
+  const wrong = (cause) => ({ wrong: `Write <outbox>/${FAULT} again as {"reason": "<one ` +
+    `line>"}, with no other member.\n${file}\n${cause}` });
+  const { data, missing, setup } = readJson(file);
+  if (missing) return null;
+  if (setup) return wrong(setup);
+  if (!isObject(data)) return wrong(`It is ${jsonKind(data)}, not an object.`);
+  const others = Object.keys(data).filter((name) => name !== 'reason');
+  if (others.length) return wrong(`It has the member ${quote(others[0])}.`);
+  const { reason } = data;
+  if (typeof reason !== 'string') return wrong(`Its reason is ${jsonKind(reason)}.`);
+  const size = [...reason].length;
+  if (size < 1 || size > FAULT_MAX) {
+    return wrong(`Its reason has ${size} characters, not 1 to ${FAULT_MAX}.`);
+  }
+  return /[\r\n\u2028\u2029]/.test(reason) ? wrong('Its reason has a line break.') : { reason };
+}
+
+// writeFault writes reason, cut to one line of at most FAULT_MAX characters, to file, the
+// fault.json of faultFile, and returns true, or false when the outbox folder or the folder
+// above it is a link, or the file cannot be written.
+function writeFault(file, reason) {
+  // linked with no type checks the outbox folder and the folder above it.
+  if (linked(path.dirname(file), '')) return false;
+  try {
+    writeJson(file, { reason: short(reason.replace(/\s+/g, ' ').trim(), FAULT_MAX) },
+      'the outbox folder');
+  } catch (error) {
+    if (!(error instanceof Missing)) throw error;
+    return false;
+  }
+  return true;
+}
+
 module.exports = {
-  FILL, OUTBOX_FIX, limit, linked, outboxDrafts, outboxFolder, readInputs, readOutputs,
+  FAULT, FILL, OUTBOX_FIX, faultFile, limit, linked, outboxDrafts, outboxFolder, readFault,
+  readInputs, readOutputs, writeFault,
 };

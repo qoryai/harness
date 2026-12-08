@@ -75,6 +75,12 @@ const OUTBOX_BROKEN = (types) => (types.length === 1
 const OUTBOX_SETUP = 'The run could not check its outputs, because its setup gave no usable ' +
   'inputs file, outputs file or outbox folder.';
 
+// The reason that end writes to fault.json in the outbox for an outputs.json that the setup of
+// the run left missing or unreadable, with cause, the cause as readOutputs of lib/outbox.cjs
+// gives it. The operator reads it in the log of the run.
+const FAULT_SETUP = (cause) => 'The run stopped at the end check of its outputs, because the ' +
+  `outputs.json beside its inputs file cannot be used: ${cause[0].toLowerCase()}${cause.slice(1)}`;
+
 const RECORDS_UNREAD = 'The run could not read the records of its report checks, so no ' +
   `report of an agent counts as checked, ${AGAIN} checks the reports again.`;
 
@@ -325,6 +331,6 @@ function endList(kept, found) {
 
 module.exports = {
   END_POINT, REPORT_BROKEN, REPORT_NONE, REPORT_UNCHECKED, REPORT_CHANGED, RECORDS_UNREAD,
-  REVIEW_NONE, DRAFT_BROKEN, POINTS_BROKEN, OUTBOX_BROKEN, OUTBOX_SETUP, REPORT_FILE,
+  REVIEW_NONE, DRAFT_BROKEN, POINTS_BROKEN, OUTBOX_BROKEN, OUTBOX_SETUP, FAULT_SETUP, REPORT_FILE,
   VERDICT_UNREAD, unchanged, endDrafts, endList, leftLine, verdictDrafts,
 };
