@@ -2458,10 +2458,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   stage had the key. qory takes the key from commit `bedd06bc` on.
 - The build report's Summary reads "Commit: <sha>. Review rounds: <N>.": the change goes out as
   still being worked on until Release. Before, it ended with "Ready for review.".
-- Release's stage description in `process.yaml` of software-factory says that the change is
-  handed over for review in each repository there, and a member reviews and merges it. Build's
-  says that Qory Apiary sends the change to the destination as still being worked on. Before,
-  both said that the change is sent for review.
+- The stage descriptions of Build and Release in `process.yaml` of software-factory are short.
+  Build: "Agents plan, make and review the change. It is sent as work in progress." Release:
+  "The change is handed over for review." Before, both said that the change is sent for review,
+  and Build's described its rounds and the Fast track.
 - `.github/workflows/check.yml` builds qory, and reads its contracts, at `bedd06bc`, in
   place of `d5a9b169`: a qory that writes `outputs.json`, reads `fault.json`, allows the
   check writer's listing and search forms, takes `audience` on an artifact type, takes

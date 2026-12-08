@@ -700,20 +700,6 @@ test('process.yaml: the stage Shape has unless on the fast track, and its entry 
     ['        - workflow: shape-a-ticket']);
 });
 
-// Build's description tells a member who reads the Workflows page what Build does on the Fast
-// track. The track is declared in the same file, by the name the sentence uses.
-test('process.yaml: the description of Build names the Fast track, and the file declares it', () => {
-  const yaml = fs.readFileSync(PROCESS, 'utf8');
-  const build = /\n {4}- id: st_6ns22c4pav\n {6}name: Build\n {6}description: >-\n((?: {8}.*\n)+)/
-    .exec(yaml);
-  assert.ok(build, 'the stage Build has a description');
-  const text = build[1].replace(/\s+/g, ' ').trim();
-  assert.ok(text.endsWith(' On the Fast track, one session makes the change and one short ' +
-    'review reads it, in at most 2 rounds.'));
-  assert.ok(text.length <= 500, `${text.length} characters`);
-  assert.match(yaml, /\n {4}- id: fast-track\n {6}name: Fast track\n/);
-});
-
 // The draft check of build-ledger refuses what the push refuses, by the size_limit that
 // lib/template.cjs reads from process.yaml. verification, a standard type, has the default
 // draft limit, as acceptance-criteria has.
@@ -6215,14 +6201,8 @@ test('process.yaml describes Build and its approval as approved', () => {
       'starts, except Build, whose approval Qory Apiary records ' + approval +
       '. Changes go to your repositories through the destination you connect.\n\n' +
       'You connect: where work comes from, where changes go, and a model.',
-    'Agents plan the change and write acceptance checks that fail on the code as it is. Then ' +
-      'they change the code and review it, in at most 3 rounds. Before ' +
-      'each review, the full test suite runs. The stage ends with a build report. When the ' +
-      'review is clean, or a member accepts an escalation, Qory Apiary sends the change to ' +
-      'the destination you connect, as still being worked on. On the Fast track, one session ' +
-      'makes the change and one short review reads it, in at most 2 rounds.',
-    'Here the change is handed over for review in each repository. A member reviews and ' +
-      'merges it there. The stage ends when every repository has the change.',
+    'Agents plan, make and review the change. It is sent as work in progress.',
+    'The change is handed over for review.',
   ]);
   // The maintainers' doc of the process and the CHANGELOG say the same of Build's approval as
   // the template, and send the change after that approval, as Build's description has it.
@@ -6234,7 +6214,7 @@ test('process.yaml describes Build and its approval as approved', () => {
 });
 
 // The change is handed over for people to review from the first stage with hands_over: true on,
-// as qory's process schema defines the key: at Release, where a member reviews and merges it.
+// as qory's process schema defines the key: at Release.
 test('process.yaml hands the change over at Release, and at no earlier stage', () => {
   const yaml = fs.readFileSync(PROCESS, 'utf8');
   const names = Object.keys(stagesOf(yaml));

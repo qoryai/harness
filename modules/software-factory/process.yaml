@@ -67,12 +67,7 @@ process:
     - id: st_6ns22c4pav
       name: Build
       description: >-
-        Agents plan the change and write acceptance checks that fail on the code as it is.
-        Then they change the code and review it, in at most 3 rounds. Before each review,
-        the full test suite runs. The stage ends with a build report. When the review is
-        clean, or a member accepts an escalation, Qory Apiary sends the change to the
-        destination you connect, as still being worked on. On the Fast track, one session
-        makes the change and one short review reads it, in at most 2 rounds.
+        Agents plan, make and review the change. It is sent as work in progress.
       shared_run: true
       inputs:
         - type: proposal
@@ -181,8 +176,7 @@ process:
     - id: st_k9kpv17xmy
       name: Release
       description: >-
-        Here the change is handed over for review in each repository. A member reviews and
-        merges it there. The stage ends when every repository has the change.
+        The change is handed over for review.
       hands_over: true
       inputs: []
       sequence: []
