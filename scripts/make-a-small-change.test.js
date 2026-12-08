@@ -50,8 +50,6 @@ const read = (...parts) => fs.readFileSync(path.join(...parts), 'utf8');
 const skill = (name) => read(SOFTWARE, 'skills', name, 'SKILL.md');
 const agent = (name) => read(SOFTWARE, 'agents', `${name}.md`);
 const WORKFLOW = skill('workflow-make-a-small-change');
-const SKILL_FILE = path.join(SOFTWARE, 'skills/workflow-make-a-small-change/SKILL.md');
-const AGENT_FILE = path.join(SOFTWARE, 'agents/software-developer.md');
 
 // section returns the text of the ## section of text with that title, up to the next ## heading.
 function section(text, title) {
@@ -572,7 +570,7 @@ function takeNotes(w, call) {
 // stepBegin runs step 1 of "The step": step begin with --notes and the files that the skill lists.
 function stepBegin(w, call, more = []) {
   return call('step', 'begin', 'small-change', 'make-a-small-change', ...I(w), '--notes',
-    w.proposal, SKILL_FILE, AGENT_FILE, ...more);
+    w.proposal, ...more);
 }
 
 function writeFile(w, name, text) {

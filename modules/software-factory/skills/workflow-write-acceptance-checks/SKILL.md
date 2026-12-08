@@ -89,8 +89,7 @@ run whose input file has no `target`.
 
 3. Run `step begin` for the step `checks` of the workflow `write-acceptance-checks`, as "The
    build ledger" lists. Its files are the `acceptance-criteria.json` of the newest version
-   that the pull wrote, the build plan of step 2, the `SKILL.md` of this skill and the agent
-   file of ${qory:agents/check-writer}. With "Replay checks", start no agent and
+   that the pull wrote and the build plan of step 2. With "Replay checks", start no agent and
    push nothing: the checks are locked, so go to "The end".
 4. Write the Files of step 2 to `<folder>/.notes/acceptance-check-writer-files.txt`,
    one path per line, and run `notes` for the writer with `--files`, as "Notes in a start"
@@ -158,10 +157,13 @@ run whose input file has no `target`.
    of ac-3 to the build plan, then lock again." is about the path of that check: the writer
    moves the check to a path that one targeted row matches.
 9. Run `step end checks done`, as "The build ledger" lists, with the writer's last report,
-   one `--attempt` per agent start, with the agent's name without the prefix of the runtime,
-   and `--pushed acceptance-lock/main/<N>`, with the version `<N>` that `lock` stored. The
-   checks are committed and locked, so the step is done before the checks run on the start
-   commit. A check with `not_run` is locked with no run, and its first run is in Verify.
+   one `--attempt <agent>,check-writer,thinking` per start of the writer, where `<agent>` is
+   the name of ${qory:agents/check-writer} without the prefix of the runtime, such as
+   `acceptance-check-writer`, and `--pushed acceptance-lock/main/<N>`, with the version
+   `<N>` that `lock` stored. Steps 5, 6 and 8 can start the writer more than 3 times: then
+   give the last 3. The checks are committed and locked, so the step is done before the
+   checks run on the start commit. A check with `not_run` is locked with no run, and its
+   first run is in Verify.
 10. Do "The run on the start commit", then "The end".
 
 ## The run on the start commit

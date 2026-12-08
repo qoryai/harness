@@ -667,7 +667,7 @@ function report(w, name, text) {
 // The files of the step: any files, as the ledger tests give them.
 function stepFiles() {
   const dir = fresh('inputs');
-  return ['criteria.json', 'skill.md', 'agent.md'].map((name) => {
+  return ['criteria.json', 'spec.md'].map((name) => {
     fs.writeFileSync(path.join(dir, name), `The ${name} of the step.\n`);
     return path.join(dir, name);
   });

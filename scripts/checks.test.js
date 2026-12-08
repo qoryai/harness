@@ -5845,7 +5845,9 @@ test('panel: an input that is missing or does not fit exits 3', () => {
     /^Name a file that exists and can be read: the file of --files cannot be read\.$/,
     /^.*no-such-file cannot be read\.$/,
   ], '--files', 'no-such-file');
-  for (const [line, place] of [['/abs/a.py', 1], ['a/../b', 1], ['"q.txt"', 1], ['a//b', 1], ['src/a\tb', 1]]) {
+  // One / at the end of a folder counts for nothing; a second one, or a / alone, is no path.
+  for (const [line, place] of [['/abs/a.py', 1], ['a/../b', 1], ['"q.txt"', 1], ['a//b', 1],
+    ['src/a\tb', 1], ['tests//', 1], ['/', 1]]) {
     const { deps, work } = panelSetup({ members: [['a-reviewer']] });
     fs.writeFileSync(path.join(work, 'files.txt'), `${line}\n`);
     const result = expect3(deps, ['a-reviewer'], /^Write each line of the file of --files as a path from the top of the working folder\.$/);
@@ -5869,6 +5871,17 @@ test('panel: an input that is missing or does not fit exits 3', () => {
   expect3(two.deps, ['a-reviewer', 'b-reviewer'], [/^Pass --after a count of at most 2: it is 3\.$/,
     /^ {2}2 members of the group \S+ have a file of the change or an open finding\.$/],
     '--after', '3');
+});
+
+test('panel: a folder of the file of the change may end in one /', () => {
+  const { changed } = require(path.join(MODULES, 'core/skills/running-a-workflow/verbs/panel.cjs'));
+  const file = path.join(fs.mkdtempSync(path.join(tmp, 'files-')), 'files.txt');
+  fs.writeFileSync(file, 'tests/support/\n./tests/support\nsrc/app.py\n');
+  assert.deepEqual(changed(file), ['tests/support', 'src/app.py']);
+  const { deps, work } = panelSetup({ members: [['a-reviewer', ['tests/**']]] });
+  fs.writeFileSync(path.join(work, 'files.txt'), 'tests/support/\n');
+  assert.equal(panelCall(deps, ['a-reviewer']).lines[0],
+    'Start: a-reviewer, 1 file of the change.');
 });
 
 test('panel: a line of the file of the change may end in CR LF', () => {

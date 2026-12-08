@@ -172,9 +172,8 @@ stay, and qory pushes them.
 ## A step
 
 1. Run `step begin <id> implement-changes --inputs <inputs> <file>...`, as "The build
-   ledger" lists. Its files are the build plan of step 2 of "The order of the run", the
-   `SKILL.md` of this skill, the agent files of the developer and the debugger, and, for a
-   fix, the file of its finding: `open-findings.json`, or the file of Verify that step 1
+   ledger" lists. Its files are the build plan of step 2 of "The order of the run" and, for
+   a fix, the file of its finding: `open-findings.json`, or the file of Verify that step 1
    took, or, for a feedback point, the `feedback.json` of "The facts of the steps". With
    "Replay <id>", go on to the next step.
 2. Do the attempts of the step, at most 3. The first and the second start the developer,
@@ -306,9 +305,8 @@ built in the next round, from the changed plan.
    and end with "The run could not change the build plan for <the step>, so <the step> is
    not built."
 3. Run `step begin plan implement-changes --inputs <inputs> <file>...`, as "The build
-   ledger" lists. Its files are the build plan of step 2 of "The order of the run", the
-   report of step 1, the `SKILL.md` of this skill and the agent file of
-   ${qory:agents/planner}. With "Run git stash push", a failed attempt of the step left a
+   ledger" lists. Its files are the build plan of step 2 of "The order of the run" and the
+   report of step 1. With "Run git stash push", a failed attempt of the step left a
    change: run that command, then the same `step begin` again.
 4. Pull again, so that the artifact folder has the rows of this session, and copy the
    newest `build-plan`, as "Copy the newest version" of `running-a-workflow` lists. Start
@@ -353,7 +351,9 @@ built in the next round, from the changed plan.
    ```
 
    Then run `step end plan done`, as "The build ledger" lists, with the planner's last
-   report and the version that the push stored.
+   report, the version that the push stored, and one `--attempt <agent>,planner,thinking`
+   per start of the planner in this section, the last 3 when it started more than 3 times,
+   where `<agent>` is the name of ${qory:agents/planner} without the prefix of the runtime.
 8. When a `deliverable:` or `fix:` step of this session ended done, do "The submission".
    Write no `points.json`, run no verdict command, and do no later step: `review-changes`
    runs next, and the next round builds the step.

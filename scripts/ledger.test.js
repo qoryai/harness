@@ -298,10 +298,17 @@ function store(w, ledger) {
 const pushes = (w) => (fs.existsSync(w.args) ? fs.readFileSync(w.args, 'utf8') : '')
   .split('\n').filter((line) => line.startsWith('artifact push')).length;
 
-// inputHash returns the hash of the inputs of w as step begin computes it: the SHA-256 of the
-// JSON list of the SHA-256 of each file.
+// OWN is the files of the harness that step begin adds to the files of a step deliverable: or
+// fix: of implement-changes, after them: the skill of the workflow and the agent files of the
+// developer and the debugger, which the plugin folders of PLUGIN link to this checkout.
+const OWN = ['skills/workflow-implement-changes/SKILL.md', 'agents/software-developer.md',
+  'agents/software-debugger.md'].map((one) => path.join(MODULES, 'software-factory', one));
+
+// inputHash returns the hash of the inputs of such a step of w as step begin computes it: the
+// SHA-256 of the JSON list of the SHA-256 of each file, then of each file of OWN.
 const sha = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
-const inputHash = (w) => sha(JSON.stringify(w.inputs.map((file) => sha(fs.readFileSync(file)))));
+const hashes = (files) => files.map((file) => sha(fs.readFileSync(file)));
+const inputHash = (w) => sha(JSON.stringify(hashes([...w.inputs, ...OWN])));
 
 // fullLedger returns 100 done rows on the head of w, with count escalations.
 function fullLedger(w, count = 0) {
@@ -2084,7 +2091,7 @@ function ended(call, w, state, id = 'deliverable:d-1', change = true) {
 }
 
 // keyOf returns the inputs of a row of w with the notes of ids, as step begin computes them.
-const keyOf = (w, ids) => sha(JSON.stringify([...w.inputs.map((file) => sha(fs.readFileSync(file))),
+const keyOf = (w, ids) => sha(JSON.stringify([...hashes([...w.inputs, ...OWN]),
   ...[...ids].sort().map((id) => `note ${id}`)]));
 
 const passOf = (result) => result.lines.at(-1).replace(/^(Replay|Run) deliverable:d-1 (from|as) pass (\d+):.*$/, '$1 $3');
@@ -2683,6 +2690,156 @@ test('ledger: each step call in parallel that passes is in the newest stored ver
     assert.equal(newest.steps.find((one) => one.id === run.argv[2]).replays, 0);
   }
   assert.deepEqual(fs.readdirSync(reports).filter((one) => one.includes('.lock')), []);
+});
+
+// ownHome returns the plugin folder <home>/modules/core of a new harness home with the modules
+// core and software-factory of this checkout and, before them by name, a module aa-own with a
+// copy of each file of files, a path under software-factory, so that a test can change it.
+// roles, when given, is the list roles of <home>/roles.json, as qory writes it. It returns
+// { plugin, home, own }, where own(file) is the path of the copy of file.
+function ownHome(files, roles) {
+  const home = fresh('own-home');
+  const modules = path.join(home, 'modules');
+  for (const name of ['core', 'software-factory']) {
+    fs.mkdirSync(modules, { recursive: true });
+    fs.symlinkSync(path.join(MODULES, name), path.join(modules, name));
+  }
+  const own = (file) => path.join(modules, 'aa-own', file);
+  for (const file of files) {
+    fs.mkdirSync(path.dirname(own(file)), { recursive: true });
+    fs.copyFileSync(path.join(MODULES, 'software-factory', file), own(file));
+  }
+  if (roles) fs.writeFileSync(path.join(home, 'roles.json'), JSON.stringify({ roles }));
+  return { plugin: path.join(modules, 'core'), home, own };
+}
+
+const SKILL = 'skills/workflow-implement-changes/SKILL.md';
+const DEVELOPER = 'agents/software-developer.md';
+const DEBUGGER = 'agents/software-debugger.md';
+
+test('ledger: step begin adds the skill and the agent files of the step after its files', () => {
+  const w = work();
+  const { plugin, own } = ownHome([SKILL, DEVELOPER, DEBUGGER]);
+  const listed = (call) => call('step', 'begin', 'deliverable:d-1', 'implement-changes',
+    ...w.inputs);
+  const first = resumed(w, { plugin });
+  assert.equal(listed(first).lines.at(-1),
+    'Run deliverable:d-1 as pass 1: start its agent, then run step end.');
+  // The key is the one that a session got before, when it listed the skill and the agent
+  // files itself after its files, so a row of that session replays.
+  const old = sha(JSON.stringify(hashes([...w.inputs, own(SKILL), own(DEVELOPER),
+    own(DEBUGGER)])));
+  assert.equal(stored(w).ledger.steps[0].inputs, old);
+  commit(w, 'd-1.txt', 'The change.\n');
+  assert.equal(first('step', 'end', 'deliverable:d-1', 'done').status, 0);
+  assert.match(listed(resumed(w, { plugin })).lines.at(-1), /^Replay deliverable:d-1 from pass 1/);
+  // A change to an agent file runs the step again.
+  fs.appendFileSync(own(DEBUGGER), 'One more rule.\n');
+  const changed = listed(resumed(w, { plugin }));
+  assert.equal(changed.status, 0, changed.out);
+  assert.equal(changed.lines.at(-1), 'Run deliverable:d-1 as pass 2: start its agent, then ' +
+    'run step end.');
+  assert.equal(stored(w).ledger.steps[1].inputs, sha(JSON.stringify(hashes([...w.inputs,
+    own(SKILL), own(DEVELOPER), own(DEBUGGER)]))));
+});
+
+// claudeHome returns <home>/claude/plugin of a new harness home that qory composes for Claude
+// Code: the plugin folder of a session, which has the skills and agents of core and
+// software-factory, outside the working folders.
+function claudeHome() {
+  const home = fresh('claude-home');
+  composed.compose(home);
+  return { home, plugin: composed.linkPlugin(path.join(home, 'claude', 'plugin')) };
+}
+
+test('ledger: from the plugin of Claude Code, each step adds its skill and its agent', () => {
+  for (const [id, workflow, agent] of [['plan', 'plan-the-build', 'build-planner'],
+    ['checks', 'write-acceptance-checks', 'acceptance-check-writer'],
+    ['small-change', 'make-a-small-change', 'software-developer']]) {
+    const w = work();
+    const { plugin } = claudeHome();
+    const call = resumed(w, { plugin });
+    const begun = call('step', 'begin', id, workflow, w.inputs[0]);
+    assert.equal(begun.status, 0, begun.out);
+    assert.equal(stored(w).ledger.steps[0].inputs, sha(JSON.stringify(hashes([w.inputs[0],
+      path.join(plugin, 'skills', `workflow-${workflow}`, 'SKILL.md'),
+      path.join(plugin, 'agents', `${agent}.md`)]))), id);
+  }
+  // An agent of a runtime that has only agents/<agent>.toml, such as Codex, adds that file.
+  const w = work();
+  const { home, plugin } = claudeHome();
+  const toml = path.join(plugin, 'agents', 'toml-planner.toml');
+  fs.writeFileSync(toml, 'name = "toml-planner"\n');
+  fs.writeFileSync(path.join(home, 'roles.json'), JSON.stringify({ roles: [
+    { role: 'agents/planner', agent: 'toml-planner' }] }));
+  const begun = resumed(w, { plugin })('step', 'begin', 'plan', 'plan-the-build', w.inputs[0]);
+  assert.equal(begun.status, 0, begun.out);
+  assert.equal(stored(w).ledger.steps[0].inputs, sha(JSON.stringify(hashes([w.inputs[0],
+    path.join(plugin, 'skills', 'workflow-plan-the-build', 'SKILL.md'), toml]))));
+});
+
+test('ledger: step begin leaves out an agent with no file, and a revert adds none', () => {
+  const w = work();
+  // roles.json binds the developer to an agent that has no file: the step goes on without it.
+  const { plugin, own } = ownHome([SKILL, DEBUGGER], [
+    { role: 'agents/developer', agent: 'no-such-developer' },
+    { role: 'agents/debugger', agent: 'software-debugger' }]);
+  const call = resumed(w, { plugin });
+  const begun = call('step', 'begin', 'fix:f1', 'implement-changes', ...w.inputs);
+  assert.equal(begun.status, 0, begun.out);
+  assert.equal(stored(w).ledger.steps[0].inputs,
+    sha(JSON.stringify(hashes([...w.inputs, own(SKILL), own(DEBUGGER)]))));
+  assert.equal(call('step', 'end', 'fix:f1', 'failed').status, 0);
+  // A revert starts no agent, so its key is that of its one file.
+  const reverted = call('step', 'begin', 'revert', 'plan-the-build', w.inputs[0]);
+  assert.equal(reverted.status, 0, reverted.out);
+  assert.equal(stored(w).ledger.steps[1].inputs, sha(JSON.stringify(hashes([w.inputs[0]]))));
+});
+
+test('ledger: a script: step takes its skill and roles from the module that declares them', () => {
+  const w = work();
+  const { plugin, home } = ownHome([]);
+  // A module of the home, with no name of it in software-factory, declares the kind script.
+  const kit = path.join(home, 'modules', 'demo-kit');
+  const put = (file, text) => {
+    fs.mkdirSync(path.dirname(path.join(kit, file)), { recursive: true });
+    fs.writeFileSync(path.join(kit, file), text);
+    return path.join(kit, file);
+  };
+  put('step-roles.json', JSON.stringify({ script: { skill: 'kit-scripts',
+    roles: ['scene-writer'] } }));
+  const skill = put('skills/kit-scripts/SKILL.md', 'The skill of the scripts.\n');
+  const agent = put('agents/kit-scene-writer.md', 'The scene writer.\n');
+  const roles = (list) => fs.writeFileSync(path.join(home, 'roles.json'),
+    JSON.stringify({ roles: list }));
+  const scenarios = w.inputs[0];
+  const key = (files) => sha(JSON.stringify(hashes(files)));
+  // With no agent bound to the role, the step takes the skill alone.
+  let call = resumed(w, { plugin });
+  let begun = call('step', 'begin', 'script:scenario-1', 'implement-changes', scenarios);
+  assert.equal(begun.status, 0, begun.out);
+  assert.equal(stored(w).ledger.steps[0].inputs, key([scenarios, skill]));
+  assert.equal(call('step', 'end', 'script:scenario-1', 'failed').status, 0);
+  roles([{ role: 'agents/scene-writer', agent: 'kit-scene-writer' }]);
+  call = resumed(w, { plugin });
+  begun = call('step', 'begin', 'script:scenario-1', 'implement-changes', scenarios);
+  assert.equal(begun.status, 0, begun.out);
+  assert.equal(stored(w).ledger.steps[1].inputs, key([scenarios, skill, agent]));
+  assert.equal(call('step', 'end', 'script:scenario-1', 'failed').status, 0);
+  // A file in another form is a fault of its module.
+  put('step-roles.json', JSON.stringify({ script: { skill: 'kit-scripts' } }));
+  begun = resumed(w, { plugin })('step', 'begin', 'script:scenario-1', 'implement-changes',
+    scenarios);
+  assert.equal(begun.status, 3, begun.out);
+  assert.equal(begun.lines[0], 'Fix step-roles.json of a module, then compose the harness ' +
+    'with qory again.');
+  assert.match(begun.lines[1], /^ {2}The script entry of the module demo-kit lacks a skill name or /);
+  // The module of the demo scripts of this checkout declares its skill and its role.
+  const screens = path.join(MODULES, 'browser-screens');
+  const declared = JSON.parse(fs.readFileSync(path.join(screens, 'step-roles.json'), 'utf8'));
+  assert.ok(fs.existsSync(path.join(screens, 'skills', declared.script.skill, 'SKILL.md')));
+  const module = fs.readFileSync(path.join(screens, 'qory-module.yaml'), 'utf8');
+  for (const role of declared.script.roles) assert.match(module, new RegExp(`^ {4}${role}: `, 'm'));
 });
 
 test('ledger: an input that cannot be read exits 3', () => {
