@@ -2446,6 +2446,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `.github/workflows/check.yml` builds qory, and reads its contracts, at `02869640`, in
+  place of `d5a9b169`: a qory that writes `outputs.json`, reads `fault.json`, allows the
+  check writer's listing and search forms and takes `audience` on an artifact type.
 - On the fast track, Build sorts a member's feedback before it changes the code, as on the
   standard track. `triage-review` runs on new feedback on both tracks, and on a fast-track
   item the triager sorts each point by the kind of `## Track` of the approved version of the
