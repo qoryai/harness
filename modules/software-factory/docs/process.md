@@ -93,7 +93,7 @@ the work item has `demo-scenarios`, then `verify-a-ticket`, then `review-verific
 (`process.yaml:154-162`).
 
 `capture-demos` and `review-verification` each have the return key
-`{stage: st_6ns22c4pav, limit: 2}`, Build's id (`process.yaml:156`, `:166`). When either
+`{stage: st_6ns22c4pav, limit: 2}`, Build's id (`process.yaml:156`, `:161`). When either
 entry ends `changes-requested`, Qory Apiary returns the work item to Build, at its first
 entry. `capture-demos` ends so after a setup fault
 (`skills/workflow-capture-demos/SKILL.md:204`). Qory Apiary counts the returns of each
@@ -154,7 +154,7 @@ is `{track: fast-track}`.
 ## Gates and approvals
 
 Release runs no workflow. Each stage but Build ends with a gate at which a member approves
-the result (`process.yaml:40`, `:65`, `:180`, `:190`).
+the result (`process.yaml:40`, `:65`, `:175`, `:184`).
 
 Release has `hands_over: true` (`process.yaml:180`), and no earlier stage has the key. The
 change is handed over for people to review from the first stage with `true` on, and every
