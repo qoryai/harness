@@ -60,14 +60,14 @@ jobs:
       # the check writer's three listing and search forms, and takes audience on an artifact
       # type of process.yaml.
       # Move to a release when one has them.
-      QORY_COMMIT: 028696405216c99600f534fc27f2abb360ede914
+      QORY_COMMIT: 86a40e85afa3b486b870ccbf5507d47c1c2f0141
       # qory's commit that the tests read the contract files from, such as
       # contracts/harness/v1/review-report.schema.json, and scripts/check.sh compares the
       # primitives, verification and acceptance-criteria files with. It is the commit of
       # QORY_COMMIT, on qory's main branch. The step "Fetch qory's contracts" sets
       # QORY_SOURCE to the folder of that commit.
       # scripts/findings.test.js reads this pin to name the commit in its error.
-      QORY_CONTRACTS_COMMIT: 028696405216c99600f534fc27f2abb360ede914
+      QORY_CONTRACTS_COMMIT: 86a40e85afa3b486b870ccbf5507d47c1c2f0141
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
