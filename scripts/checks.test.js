@@ -4944,10 +4944,34 @@ test('report: each finding of a reviewer has one Point: line that a point can co
   const lib = path.join(MODULES, 'core/skills/running-a-workflow/lib');
   const { findingItems } = require(path.join(lib, 'reports.cjs'));
   const { lines: split } = require(path.join(lib, 'markdown.cjs'));
-  const shape = { lists: ['Findings:', 'Unverified:'], words: ['clean', 'changes-needed'] };
-  assert.deepEqual(findingItems(split(inner), shape).map((item) => item.length), [5, 7]);
-  assert.deepEqual(findingItems(split(sources(reviewed(GOOD_POINT))), shape)
-    .map((item) => item.length), [5]);
+  const shape = { lists: ['Findings:', 'Unverified:'], words: ['clean', 'changes-needed'],
+    finding: ['Quote', 'Problem', 'Fix', 'Point', 'Marks'] };
+  const sizes = (text) => findingItems(split(text), shape).map((item) => item.length);
+  assert.deepEqual(sizes(inner), [5, 7]);
+  assert.deepEqual(sizes(sources(reviewed(GOOD_POINT))), [5]);
+  // A quote over a blank line and a heading with no indent stays in its finding, which has
+  // no "Marks:" line yet: a heading ends only a complete finding.
+  for (const heading of ['Acceptance criteria:', '## Refunds']) {
+    const spans = reviewed(GOOD_POINT).replace('1. Quote: "Refunds take a while."',
+      `1. Quote: "Refunds take a while.\n\n${heading}\nA refund takes at most 5 days."`);
+    assert.deepEqual(sizes(spans), [7]);
+    passes(report(spans, 'spec-reviewer'));
+  }
+  // A heading with no indent between two findings drops neither: the item with the first
+  // label of a finding, "2. Quote:", starts the next one.
+  const between = (text) => text.replace('\n\n2. Quote:', '\n\nSecond part:\n- a note\n\n2. Quote:');
+  assert.deepEqual(sizes(between(reviewed(GOOD_POINT, null))), [5, 4]);
+  passes(report(between(reviewed(GOOD_POINT, GOOD_POINT)), 'spec-reviewer'));
+  fails(report(between(reviewed(GOOD_POINT, null)), 'spec-reviewer'),
+    /^Add a "Point:" line to finding 2 of spec-reviewer/);
+  // A Markdown heading after a blank line ends the list too.
+  const marked = (text) => text.replace('\n\nchanges-needed',
+    '\n\n## Sources\n- spec.md, version 2\n\nchanges-needed');
+  assert.deepEqual(sizes(marked(reviewed(GOOD_POINT))), [5]);
+  passes(report(marked(reviewed(GOOD_POINT)), 'spec-reviewer'));
+  assert.deepEqual(report(marked(reviewed(GOOD_POINT, null)), 'spec-reviewer').lines.slice(0, -1), [
+    'Add a "Point:" line to finding 2 of spec-reviewer.',
+    '  The line is one sentence that a member reads when the finding is left.']);
   // "- none" is no finding, and a writer's report has no Point: line.
   passes(report(reviewed().replace('Findings:\n', 'Findings:\n- none'), 'spec-reviewer'));
   passes(report(WRITER_REPORT, 'spec-writer'));
