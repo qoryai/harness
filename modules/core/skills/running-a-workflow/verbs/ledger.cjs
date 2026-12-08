@@ -314,12 +314,12 @@ function push(io, root, ledger, rows, verb) {
 }
 
 // inputs returns the SHA-256 of the JSON list of the SHA-256 of each file, in the order given,
-// then of each file of own, the files of the harness that files of the hook returns, then
-// `note <id>` for each id of notes, sorted, so the order that qory prints counts for nothing.
-// Paths differ from one machine to the next, so only the bytes count. A file of own that
-// cannot be read is left out, as the hook leaves out a missing one. With no note, the list is
-// that of the files alone.
-function inputs(io, files, notes = [], own = []) {
+// then of each file of harnessFiles, the files of the harness that files of the hook returns,
+// then `note <id>` for each id of notes, sorted, so the order that qory prints counts for
+// nothing. Paths differ from one machine to the next, so only the bytes count. A file of
+// harnessFiles that cannot be read is left out, as the hook leaves out a missing one. With no
+// note, the list is that of the files alone.
+function inputs(io, files, notes = [], harnessFiles = []) {
   const hash = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
   const hashes = files.map((file) => {
     let bytes;
@@ -331,7 +331,7 @@ function inputs(io, files, notes = [], own = []) {
     }
     return hash(bytes);
   });
-  for (const file of own) {
+  for (const file of harnessFiles) {
     try {
       hashes.push(hash(fs.readFileSync(file)));
     } catch {
