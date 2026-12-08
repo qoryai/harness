@@ -16,6 +16,7 @@ const TESTDATA = path.join(MODULES, 'software-factory/testdata');
 const { main } = require(path.join(CORE, 'checks.cjs'));
 const { watch } = require('./first-line.js');
 const { shSpawn } = require('./sh-fakes.js');
+const homes = require('./composed-home.js');
 const registry = require(path.join(CORE, 'lib/registry.cjs'));
 const base = require(path.join(CORE, 'lib/base.cjs'));
 const markdown = require(path.join(CORE, 'lib/markdown.cjs'));
@@ -90,8 +91,9 @@ function call(deps, argv) {
 
 // run calls the checks script on root with a qory first on PATH whose `work-item show` prints
 // notes, or fails with notes null. The script starts that qory through /bin/sh, and started
-// lists the arguments of each such start.
-function run(root, notes, argv) {
+// lists the arguments of each such start. With plugin, the script starts from that plugin
+// folder, such as one of a harness home in a run.
+function run(root, notes, argv, plugin) {
   const bin = fresh('bin');
   write(path.join(bin, 'qory'), `#!/bin/sh\n[ "$1 $2" = "work-item show" ] || exit 9\n` +
     (notes ? `cat <<'EOF'\n${JSON.stringify({ notes })}\nEOF\n` : 'exit 5\n'));
@@ -100,7 +102,7 @@ function run(root, notes, argv) {
   process.env.PATH = `${bin}${path.delimiter}${before}`;
   const spawn = shSpawn(tmp);
   try {
-    return { ...call({ cwd: tmp, artifacts: [root], spawn }, argv),
+    return { ...call({ cwd: tmp, artifacts: [root], spawn, ...(plugin ? { plugin } : {}) }, argv),
       started: spawn.started.map(([, ...args]) => args.join(' ')) };
   } finally {
     process.env.PATH = before;
@@ -108,11 +110,20 @@ function run(root, notes, argv) {
 }
 const open = (root, notes) => run(root, notes, ['feedback', 'open']);
 const points = (root) => run(root, [], ['feedback', 'points']);
-function check(data, { notes = [GD1], types = {}, questions } = {}) {
+function check(data, { notes = [GD1], types = {}, questions, plugin } = {}) {
   const root = store(types);
   write(path.join(root, 'feedback.json'), data);
   if (questions) write(path.join(root, 'questions.json'), { questions });
-  return run(root, notes, ['check', 'feedback', path.join(root, 'feedback.json')]);
+  return run(root, notes, ['check', 'feedback', path.join(root, 'feedback.json')], plugin);
+}
+// trackHome returns the plugin folder of a harness home of a run whose inputs.json has the
+// member track, as Qory Apiary sets it, or none with track undefined.
+function trackHome(track) {
+  const home = fresh('home');
+  const plugin = homes.runHome(home);
+  const file = path.join(home, 'inputs.json');
+  write(file, { ...JSON.parse(fs.readFileSync(file, 'utf8')), track });
+  return plugin;
 }
 // push runs the push check, which has the newest version of feedback, the types of types and
 // notes.json.
@@ -208,22 +219,27 @@ test('with no acceptance criteria, as on the fast track, no point is a criterion
   passes(check(changed((d) => { d.points.pop(); }), { types: none }));
 });
 
-// A work item with acceptance criteria is on the Standard track, which builds every change, so
-// a new point may not be outside the fast track. A point of the sort outside that a version
-// before a switch to Standard has stays as it is.
-test('with acceptance criteria, a new point is not outside the fast track, and an old one ' +
+// A run on the Standard track builds every change, so a new point may not be outside the fast
+// track, and a point of the sort outside that a version before a switch to Standard has stays
+// as it is. Back on the fast track, the work item still has the criteria of Standard, and a new
+// point outside the fast track passes.
+test('on the Standard track, a new point is not outside the fast track, and an old one ' +
   'stays', () => {
   const OUTSIDE = 'Set the sort of point p2 to fix, criterion-change or question.';
   const outside = { id: 'p2', source: 'gd_1', quote: P1.quote, sort: 'outside',
     change: 'Send each order twice.' };
   const before = { sources: clone(CASE).sources, points: [clone(P1)] };
   const data = { ...before, points: [...before.points, outside] };
-  fails(check(data), OUTSIDE);
-  fails(push(data, { before }), OUTSIDE);
-  // On the fast track, with no criteria, the same point passes.
-  passes(check(data, { types: { 'acceptance-criteria': [] } }));
+  const standard = trackHome('standard');
+  fails(check(data, { plugin: standard }), OUTSIDE);
+  fails(check(data, { plugin: standard, types: { feedback: [{ data: before }] } }), OUTSIDE);
+  fails(check(data, { plugin: trackHome(undefined) }), OUTSIDE);
+  // Back on the fast track from Standard: the work item keeps the criteria of Standard.
+  passes(check(data, { plugin: trackHome('fast-track') }));
+  // Outside a run the track is unknown, and the check takes the point.
+  passes(check(data));
   // The fast track sorted it, then the work item switched to Standard: it stays.
-  passes(push(data, { before: data }));
+  passes(check(data, { plugin: standard, types: { feedback: [{ data }] } }));
 });
 
 test('a draft feedback.json may have up to the size_limit of process.yaml, 1 MiB', () => {

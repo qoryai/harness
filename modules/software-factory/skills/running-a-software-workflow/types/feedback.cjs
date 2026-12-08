@@ -15,6 +15,8 @@ module.exports = (lib) => {
     questionsOf, readableFeedback, sentences, short, sourcesOf, storedFeedback,
     workItemNotes } = lib;
 
+  const starts = require('../lib/start.cjs')(lib);
+
   const FILE = 'feedback.json';
   const POINT_ID = /^p[1-9][0-9]{0,2}$/;
   const PREFIX = { 'acceptance-criteria': 'ac-', 'demo-scenarios': 'scenario-' };
@@ -109,9 +111,25 @@ module.exports = (lib) => {
       .questions.filter(lib.isObject) : [];
   }
 
+  // offFast reports whether the check of context runs in a run whose member track of
+  // inputs.json in the harness home, as homeTrack of lib/start.cjs reads it, is not the fast
+  // track, also with no such member: false outside a run, and for a file that it cannot read,
+  // whose fault the checks of the run report.
+  function offFast(context) {
+    const io = { plugin: context.plugin, env: context.env };
+    try {
+      return starts.homeQory(io, 'check feedback') !== null &&
+        starts.homeTrack(io, 'check feedback') !== lib.TRACK_LISTS.track;
+    } catch (error) {
+      if (!(error instanceof lib.Missing)) throw error;
+      return false;
+    }
+  }
+
   // members checks the members of point, named which, by its sort. A point of the sort
-  // OUTSIDE_SORT is new, as added is true, only on the fast track, which has no acceptance
-  // criteria: a point of a version before a switch to Standard stays as it is.
+  // OUTSIDE_SORT is new, as added is true, only in a run on the fast track, whatever criteria
+  // the work item has from an earlier switch to Standard: a point of a version before a switch
+  // to Standard stays as it is. Outside a run the track is unknown, and the check takes it.
   function members(run, point, which, source, added) {
     for (const key of ['output', 'item', 'question']) {
       if (point[key] !== undefined && !MEMBERS[point.sort].includes(key)) {
@@ -126,9 +144,9 @@ module.exports = (lib) => {
     // The fast track has no criteria.
     const { context } = run;
     const criteria = context.index && context.counts('acceptance-criteria').length;
-    if (added && point.sort === lib.OUTSIDE_SORT && criteria) {
-      run.find(`Set the sort of ${which} to fix, criterion-change or question.\nThe work item ` +
-        'has acceptance criteria, so it is on the Standard track, which builds every change.');
+    if (added && point.sort === lib.OUTSIDE_SORT && offFast(context)) {
+      run.find(`Set the sort of ${which} to fix, criterion-change or question.\nThe run is on ` +
+        'the Standard track, which builds every change.');
     }
     if (point.sort === 'criterion-change') {
       if (point.output === undefined) run.find(`Add the output of ${which}: what it changes.`);
