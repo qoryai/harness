@@ -875,7 +875,7 @@ function passes(w, kind, files, message) {
   const sent = JSON.parse(fs.readFileSync(handoff, 'utf8'));
   assert.equal(sent.title, 'Change the label of the order button to OK');
   assert.deepEqual(sent.steps, [{ commit, step: 'small-change' }]);
-  assert.equal(sent.draft, true);
+  assert.equal('draft' in sent, false);
   const text = fs.readFileSync(built, 'utf8');
   assert.ok(text.startsWith(`# Build report: Fast track\n\nThe change is ${kind}, made on ` +
     `commit ${commit.slice(0, 12)}.\n\n## Checks that the change is ${kind}\n`), text);

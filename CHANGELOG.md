@@ -2448,6 +2448,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The type `pull-request` of software-factory has no member `draft`, in `process.yaml` and in
+  `schemas/pull-request.schema.json`, and `report-build` writes `{title, text, steps}`. The
+  adapter of the destination decides whether the change opens as a draft. Before, the schema
+  required `"draft": true`, and `report-build` wrote it. A pull request with `draft` now fails
+  the schema, which allows no other member.
 - Release's stage description in `process.yaml` of software-factory no longer says "draft":
   Build sends the change to each repository for review, and a member reviews it there and
   merges it.

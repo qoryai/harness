@@ -13,13 +13,13 @@
 //
 // A report of the fast track with ## Escalation is that of a session that went to a member.
 // The check finds a title, a first line of the section and a ### heading that differ from
-// those that process.yaml gives, a section without the line on the draft, and a ### heading
-// with no line under it. It does not compare the point or the lines under the heading.
+// those that process.yaml gives, a section without the line that the run sent no change, and a
+// ### heading with no line under it. It does not compare the point or the lines under the heading.
 'use strict';
 
 module.exports = (lib) => {
   const {
-    NO_DRAFT, chooseLine, cut, escalationTitle, gatherReport, headings, lines, markdownText,
+    NOT_SENT, chooseLine, cut, escalationTitle, gatherReport, headings, lines, markdownText,
     personRun, registryOf, renderReport, same, sectionTitles, sections, splitReport, whyHeading,
   } = lib;
 
@@ -89,8 +89,8 @@ module.exports = (lib) => {
       run.find(`${again}\nThe first line of ## ${ESCALATION} does not list what a member ` +
         'can pick, with each other track of process.yaml.');
     }
-    if (!text.some((line) => line.startsWith(NO_DRAFT))) {
-      run.find(`${again}\n## ${ESCALATION} has no line that starts with ${cut(NO_DRAFT, 60)}`);
+    if (!text.some((line) => line.startsWith(NOT_SENT))) {
+      run.find(`${again}\n## ${ESCALATION} has no line that starts with ${cut(NOT_SENT, 60)}`);
     }
     const why = text.indexOf(whyHeading());
     if (why < 0 || why === text.length - 1) {

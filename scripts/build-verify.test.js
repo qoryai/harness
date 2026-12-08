@@ -1,7 +1,7 @@
 // Tests of the checks of the types of Build and Verify, which workflow-checks.cjs of
 // running-a-software-workflow adds to the checks script. scripts/check.sh runs them. Each type
 // has a version that passes, and each rule a test that breaks it and watches the check fail.
-// scripts/testdata/build-verify-samples.json has 58 documents of five JSON types, and
+// scripts/testdata/build-verify-samples.json has 57 documents of five JSON types, and
 // MORE_SAMPLES has documents of acceptance-criteria, verification and feedback, each valid or
 // invalid against the type's JSON Schema. A push runs on a store with the files that qory
 // mounts for a push check: index.json and the newest version of the type and of each type that
@@ -980,7 +980,7 @@ test('the schema check throws for a form of a keyword that it does not check', (
     a: { enum: ['x', 1, true, null] }, b: { const: null } } }, 'x.json');
 });
 
-test('the 59 samples: each valid one passes its schema, each invalid one fails it', () => {
+test('the 57 samples: each valid one passes its schema, each invalid one fails it', () => {
   let count = 0;
   for (const [type, kinds] of Object.entries(SAMPLES)) {
     const loaded = schema.load(type);
@@ -994,7 +994,7 @@ test('the 59 samples: each valid one passes its schema, each invalid one fails i
       count += 1;
     }
   }
-  assert.equal(count, 59);
+  assert.equal(count, 57);
 });
 
 test('the samples of acceptance-criteria, verification and feedback pass or fail their schema', () => {
@@ -1018,8 +1018,6 @@ test('each finding of the schema check has the member and the fix of its keyword
     change(bad);
     return schema.errors(loaded, bad, 'pull-request.json');
   };
-  assert.deepEqual(found((d) => { d.draft = 'yes'; }),
-    ['Write /draft of pull-request.json as true or false.\nIt is text.']);
   assert.deepEqual(found((d) => { delete d.title; }),
     ['Add the member title to pull-request.json.']);
   assert.deepEqual(found((d) => { d.pull_request = 34; }), ['Remove the member "pull_request" ' +
@@ -1193,7 +1191,7 @@ const pullRequestErrors = (change) => {
 };
 
 test('pull-request: a null, in any member, is refused at push', () => {
-  for (const member of ['title', 'text', 'draft', 'branch', 'earlier_commits', 'target', 'steps']) {
+  for (const member of ['title', 'text', 'branch', 'earlier_commits', 'target', 'steps']) {
     const doc = clone(PULL_REQUEST);
     doc[member] = null;
     fails(push(fixture(), 'pull-request', [PR_FILE, doc]), new RegExp(`^Write /${member} of `));
@@ -1324,14 +1322,12 @@ test('pull-request: a branch follows the rules of a name, earlier_commits is opt
   assert.deepEqual(pullRequestErrors((d) => { delete d.earlier_commits; }), []);
   assert.deepEqual(pullRequestErrors((d) => { d.earlier_commits = 1; }), []);
   assert.notDeepEqual(pullRequestErrors((d) => { d.earlier_commits = 0; }), []);
-  assert.notDeepEqual(pullRequestErrors((d) => { d.draft = 1; }), []);
 });
 
 test('pull-request: a whole number with a fraction, an exponent or a huge value is refused', () => {
   const base = clone(PULL_REQUEST);
   delete base.earlier_commits;
-  const written = (count) => JSON.stringify(base).replace('"draft":true',
-    `"draft":true,"earlier_commits":${count}`);
+  const written = (count) => `${JSON.stringify(base).slice(0, -1)},"earlier_commits":${count}}`;
   for (const count of ['34.0', '3.4e1', '3E1', '34e0']) {
     fails(push(fixture(), 'pull-request', [PR_FILE, written(count)]),
       /^Write \/earlier_commits of pull-request.json as a whole number with no fraction/);
@@ -1827,7 +1823,7 @@ test('Verify on a qory stub: the fast track runs no verification and waits at it
   // verify-a-ticket stores the verification and records no verdict, as with judges: false.
   const stub = (push) => (workflow) => (workflow === 'verify-a-ticket'
     ? { verdict: null, push } : { verdict: 'passed', push: [] });
-  // After Build on the fast track: the proposal and the draft, no spec and no criteria.
+  // After Build on the fast track: the proposal and the pull request, no spec and no criteria.
   const item = fast({ proposal: 1, 'pull-request': 1 });
   assert.deepEqual(runStage(stage, item, stub(['verification'])), { runs: [], end: 'at_gate' });
   assert.deepEqual(runStage(stage, fast(), stub([])), { runs: [], end: 'waiting_inputs' });
@@ -3330,8 +3326,8 @@ test('a build report with no suite line passes its type check', () => {
     md.replace('## Summary\n\nNone.\n', `## Summary\n\n${sentences.join(' ')}\n`);
   const full = summary(REPORT_FULL,
     'The review passed on commit abc1234, in review round 1 of at most 3.',
-    'The submission has the link to the draft at the destination: ' +
-      'https://docs.example.com/drafts/delayed-order.');
+    'The submission has the link to the change at the destination: ' +
+      'https://docs.example.com/changes/delayed-order.');
   for (const md of [full, REPORT_SHORT]) {
     assert.match(md, /^(## Summary|# Build report: Fast track)\n\n(The|Commit)/);
     assert.doesNotMatch(md, /suite/i);
@@ -6068,12 +6064,14 @@ test('pull-request: the primitives are $refs to the primitives file, twice', () 
   for (const doc of [file, entry.json_schema]) {
     for (const name of ['line', 'title', 'text', 'reference']) {
       const ref = { $ref: `${ID}#/$defs/${name}` };
-      // text is the body of the draft: it has the marker rule beside its $ref.
+      // text is the body of the pull request: it has the marker rule beside its $ref.
       if (name === 'text') ref.not = { pattern: '(^|\\n)<!-- qory:(start|end) -->' };
       assert.deepEqual(doc.$defs[name], ref, name);
     }
     assert.deepEqual(doc.properties.target, { title: 'Target', $ref: '#/$defs/reference' });
-    assert.deepEqual(doc.properties.draft, { title: 'Draft', type: 'boolean', const: true });
+    // The destination decides whether the change opens as a draft: the type has no member.
+    assert.equal('draft' in doc.properties, false);
+    assert.equal(doc.required.includes('draft'), false);
   }
   const primitives = JSON.parse(fs.readFileSync(path.join(SKILL, 'schemas/primitives.schema.json'),
     'utf8'));
@@ -6085,12 +6083,25 @@ test('pull-request: the primitives are $refs to the primitives file, twice', () 
   assert.equal(JSON.stringify(loaded.schema).includes('qory.dev'), false);
 });
 
-test('pull-request: draft is true, and a draft of false is refused', () => {
-  assert.deepEqual(pullRequestErrors((d) => { d.draft = true; }), []);
-  const refused = pullRequestErrors((d) => { d.draft = false; });
-  assert.deepEqual(refused, ['Set /draft of pull-request.json to true.\nIt is false.']);
-  fails(push(fixture(), 'pull-request', [PR_FILE, { ...clone(PULL_REQUEST), draft: false }]),
-    /^Set \/draft of pull-request\.json to true\./);
+test('pull-request: a draft member is refused, true or false', () => {
+  for (const draft of [true, false]) {
+    assert.deepEqual(pullRequestErrors((d) => { d.draft = draft; }), ['Remove the member ' +
+      '"draft" from pull-request.json.\nThe schema has no such member.'], String(draft));
+    fails(push(fixture(), 'pull-request', [PR_FILE, { ...clone(PULL_REQUEST), draft }]),
+      /^Remove the member "draft" from pull-request\.json\./);
+  }
+});
+
+test('schema: a boolean of another type and a const of another value have their fixes', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flag-'));
+  fs.writeFileSync(path.join(dir, 'flag.schema.json'), JSON.stringify({ type: 'object',
+    properties: { on: { type: 'boolean' }, always: { type: 'boolean', const: true } } }));
+  const flag = core.load(dir, 'flag');
+  assert.deepEqual(core.errors(flag, { on: false, always: true }, 'flag.json'), []);
+  assert.deepEqual(core.errors(flag, { on: 'yes' }, 'flag.json'),
+    ['Write /on of flag.json as true or false.\nIt is text.']);
+  assert.deepEqual(core.errors(flag, { always: false }, 'flag.json'),
+    ['Set /always of flag.json to true.\nIt is false.']);
 });
 
 test('the schema loader writes out a $ref to the $id of another file of its folder', () => {

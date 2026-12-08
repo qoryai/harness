@@ -226,8 +226,7 @@ artifact_types:
           "base",
           "branch",
           "base_branch",
-          "steps",
-          "draft"
+          "steps"
         ],
         "additionalProperties": false,
         "properties": {
@@ -321,11 +320,6 @@ artifact_types:
                 }
               }
             }
-          },
-          "draft": {
-            "title": "Draft",
-            "type": "boolean",
-            "const": true
           }
         },
         "$defs": {
