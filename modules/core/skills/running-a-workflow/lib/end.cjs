@@ -37,7 +37,7 @@ const capital = (text) => `${text[0].toUpperCase()}${text.slice(1)}`;
 
 // The point that end writes last when the points would pass MAX_POINTS, with left, the count
 // of the points left out, as the session writes it:
-// running-a-workflow (SKILL.md:249-254: "The run left out <m> more points").
+// running-a-workflow (SKILL.md:265-268: "The run left out <m> more points").
 const END_POINT = (left) => `The run left out ${plural(left, 'more point')}, which its output ` +
   `on the Run page lists, ${AGAIN} starts the workflow again to fix ` +
   `${left === 1 ? 'it' : 'them'}.`;
@@ -75,6 +75,17 @@ const OUTBOX_BROKEN = (types) => (types.length === 1
 const OUTBOX_SETUP = 'The run could not check its outputs, because its setup gave no usable ' +
   'inputs file, outputs file or outbox folder.';
 
+// The reason that end writes to fault.json in the outbox for an outputs.json that the setup of
+// the run left missing or unreadable, with cause, the cause as readOutputs of lib/outbox.cjs
+// gives it. The operator reads it in the log of the run.
+const FAULT_SETUP = (cause) => 'The run stopped at the end check of its outputs, because the ' +
+  `outputs.json beside its inputs file cannot be used: ${cause[0].toLowerCase()}${cause.slice(1)}`;
+
+// The reason that end writes to fault.json in the outbox when the fault.json of the session
+// still broke its form at the third check.
+const FAULT_UNREAD = 'The run stopped on a fault of the platform, and the reason that it ' +
+  'wrote for the stop breaks its form.';
+
 const RECORDS_UNREAD = 'The run could not read the records of its report checks, so no ' +
   `report of an agent counts as checked, ${AGAIN} checks the reports again.`;
 
@@ -99,7 +110,7 @@ const DRAFT_BROKEN = (draft, count) => `The draft of the ${draft} breaks ` +
 
 // The point of points.json with points that break the rules for points: left of them, or
 // null when the file is no list, as the session writes it:
-// running-a-workflow (SKILL.md:255-261: "that broke the rules for points").
+// running-a-workflow (SKILL.md:270-275: "that broke the rules for points").
 const POINTS_BROKEN = (left) => (left
   ? `The run left out ${plural(left, 'point')} that broke the rules for points, which its ` +
     `output on the Run page lists, ${AGAIN} writes ${left === 1 ? 'it' : 'them'} again.`
@@ -325,6 +336,6 @@ function endList(kept, found) {
 
 module.exports = {
   END_POINT, REPORT_BROKEN, REPORT_NONE, REPORT_UNCHECKED, REPORT_CHANGED, RECORDS_UNREAD,
-  REVIEW_NONE, DRAFT_BROKEN, POINTS_BROKEN, OUTBOX_BROKEN, OUTBOX_SETUP, REPORT_FILE,
-  VERDICT_UNREAD, unchanged, endDrafts, endList, leftLine, verdictDrafts,
+  REVIEW_NONE, DRAFT_BROKEN, POINTS_BROKEN, OUTBOX_BROKEN, OUTBOX_SETUP, FAULT_SETUP,
+  FAULT_UNREAD, REPORT_FILE, VERDICT_UNREAD, unchanged, endDrafts, endList, leftLine, verdictDrafts,
 };
