@@ -572,9 +572,7 @@ function begin(w, call, pass = 1) {
   const resumed = call('resume');
   assert.equal(resumed.status, 0, resumed.out);
   const files = [path.join(w.artifacts, 'acceptance-criteria/main/v1/acceptance-criteria.json'),
-    path.join(w.artifacts, 'build-plan/main/v1/build-plan.md'),
-    path.join(SOFTWARE, 'skills/workflow-write-acceptance-checks/SKILL.md'),
-    path.join(SOFTWARE, 'agents/acceptance-check-writer.md')];
+    path.join(w.artifacts, 'build-plan/main/v1/build-plan.md')];
   const begun = call('step', 'begin', 'checks', 'write-acceptance-checks', '--inputs', w.inputs,
     ...files);
   assert.equal(begun.status, 0, begun.out);

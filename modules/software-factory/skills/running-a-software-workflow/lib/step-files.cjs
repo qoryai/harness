@@ -72,9 +72,9 @@ module.exports = (lib) => {
       if (!isObject(entry) || typeof entry.skill !== 'string' || !NAME.test(entry.skill) ||
         !Array.isArray(entry.roles) ||
         !entry.roles.every((role) => typeof role === 'string' && NAME.test(role))) {
-        throw new Missing(`Fix ${STEP_ROLES_FILE} of the module ${name}, then compose the ` +
-          'harness with qory again.', [`${file} is no JSON object whose ${kind} has a skill ` +
-          'name and a list of role names.']);
+        throw new Missing(`Fix ${STEP_ROLES_FILE} of a module, then compose the harness with ` +
+          'qory again.', [`The ${kind} entry of the module ${name} lacks a skill name or a ` +
+          `list of role names: ${file}.`]);
       }
       return entry;
     }

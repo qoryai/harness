@@ -2743,6 +2743,41 @@ test('ledger: step begin adds the skill and the agent files of the step after it
     own(SKILL), own(DEVELOPER), own(DEBUGGER)]))));
 });
 
+// claudeHome returns <home>/claude/plugin of a new harness home that qory composes for Claude
+// Code: the plugin folder of a session, which has the skills and agents of core and
+// software-factory, outside the working folders.
+function claudeHome() {
+  const home = fresh('claude-home');
+  composed.compose(home);
+  return { home, plugin: composed.linkPlugin(path.join(home, 'claude', 'plugin')) };
+}
+
+test('ledger: from the plugin of Claude Code, each step adds its skill and its agent', () => {
+  for (const [id, workflow, agent] of [['plan', 'plan-the-build', 'build-planner'],
+    ['checks', 'write-acceptance-checks', 'acceptance-check-writer'],
+    ['small-change', 'make-a-small-change', 'software-developer']]) {
+    const w = work();
+    const { plugin } = claudeHome();
+    const call = resumed(w, { plugin });
+    const begun = call('step', 'begin', id, workflow, w.inputs[0]);
+    assert.equal(begun.status, 0, begun.out);
+    assert.equal(stored(w).ledger.steps[0].inputs, sha(JSON.stringify(hashes([w.inputs[0],
+      path.join(plugin, 'skills', `workflow-${workflow}`, 'SKILL.md'),
+      path.join(plugin, 'agents', `${agent}.md`)]))), id);
+  }
+  // An agent of a runtime that has only agents/<agent>.toml, such as Codex, adds that file.
+  const w = work();
+  const { home, plugin } = claudeHome();
+  const toml = path.join(plugin, 'agents', 'toml-planner.toml');
+  fs.writeFileSync(toml, 'name = "toml-planner"\n');
+  fs.writeFileSync(path.join(home, 'roles.json'), JSON.stringify({ roles: [
+    { role: 'agents/planner', agent: 'toml-planner' }] }));
+  const begun = resumed(w, { plugin })('step', 'begin', 'plan', 'plan-the-build', w.inputs[0]);
+  assert.equal(begun.status, 0, begun.out);
+  assert.equal(stored(w).ledger.steps[0].inputs, sha(JSON.stringify(hashes([w.inputs[0],
+    path.join(plugin, 'skills', 'workflow-plan-the-build', 'SKILL.md'), toml]))));
+});
+
 test('ledger: step begin leaves out an agent with no file, and a revert adds none', () => {
   const w = work();
   // roles.json binds the developer to an agent that has no file: the step goes on without it.
@@ -2796,9 +2831,9 @@ test('ledger: a script: step takes its skill and roles from the module that decl
   begun = resumed(w, { plugin })('step', 'begin', 'script:scenario-1', 'implement-changes',
     scenarios);
   assert.equal(begun.status, 3, begun.out);
-  assert.deepEqual(begun.lines.slice(0, 2), ['Fix step-roles.json of the module demo-kit, then ' +
-    'compose the harness with qory again.', `  ${path.join(kit, 'step-roles.json')} is no ` +
-    'JSON object whose script has a skill name and a list of role names.']);
+  assert.equal(begun.lines[0], 'Fix step-roles.json of a module, then compose the harness ' +
+    'with qory again.');
+  assert.match(begun.lines[1], /^ {2}The script entry of the module demo-kit lacks a skill name or /);
   // The module of the demo scripts of this checkout declares its skill and its role.
   const screens = path.join(MODULES, 'browser-screens');
   const declared = JSON.parse(fs.readFileSync(path.join(screens, 'step-roles.json'), 'utf8'));

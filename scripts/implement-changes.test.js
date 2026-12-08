@@ -49,7 +49,6 @@ const read = (...parts) => fs.readFileSync(path.join(...parts), 'utf8');
 const skill = (name) => read(SOFTWARE, 'skills', name, 'SKILL.md');
 const agent = (name) => read(SOFTWARE, 'agents', `${name}.md`);
 const WORKFLOW = skill('workflow-implement-changes');
-const SKILL_FILE = path.join(SOFTWARE, 'skills/workflow-implement-changes/SKILL.md');
 const AGENT_FILES = ['software-developer', 'software-debugger']
   .map((name) => path.join(SOFTWARE, 'agents', `${name}.md`));
 
@@ -810,9 +809,8 @@ const writerReport = (files, change, leftOut = 'Left out: none', cause = '') =>
   `${files.map((one) => `- ${one}`).join('\n')}\n\nChecks:\n- run targeted: green; record r1; ` +
   `"Ran 1 test."\n\n${cause}Change: ${change}\n\n${leftOut}\n\ndone\n`;
 
-// The files of step begin: the build plan, the skill and the two agent files.
-const stepFiles = (w) => [path.join(w.artifacts, 'build-plan/main/v1/build-plan.md'),
-  SKILL_FILE, ...AGENT_FILES];
+// The files of step begin: the build plan. step begin adds the skill and the agent files.
+const stepFiles = (w) => [path.join(w.artifacts, 'build-plan/main/v1/build-plan.md')];
 
 // checksOf runs the calls that the skill lists after an agent, each separately, and returns
 // whether none is red: scope, lint, types, build, and the targeted checks of the step.
@@ -1586,9 +1584,9 @@ test('a writer\'s stop on the build plan changes the plan for the next round, wi
   assert.equal(call('report', 'software-developer', blocked).status, 0);
   assert.equal(call('step', 'end', id, 'failed', '--report', blocked, '--attempt', DEVELOPER)
     .status, 0);
-  // The step plan of this session, with the plan, the report, the skill and the planner.
+  // The step plan of this session, with the plan and the report.
   const planned = call('step', 'begin', 'plan', 'implement-changes', '--inputs', w.inputs,
-    stepFiles(w)[0], blocked, SKILL_FILE, path.join(SOFTWARE, 'agents/build-planner.md'));
+    stepFiles(w)[0], blocked);
   assert.equal(planned.status, 0, planned.out);
   assert.match(planned.lines.at(-1), /^Run plan as pass 1: start its agent/);
   // The planner adds the path to the Files of d-2; the check with --inputs compares the plan.
@@ -1651,15 +1649,14 @@ test('a writer\'s stop on the build plan changes the plan for the next round, wi
   // A second start of the step plan with the same files replays: no second plan change.
   fs.rmSync(path.join(w.repo, 'src/csv.cjs'));
   assert.match(call('step', 'begin', 'plan', 'implement-changes', '--inputs', w.inputs,
-    stepFiles(w)[0], blocked, SKILL_FILE, path.join(SOFTWARE, 'agents/build-planner.md'))
+    stepFiles(w)[0], blocked)
     .lines.at(-1), /^Replay plan/);
   // A second session of the run, as after Run another round, needs no change to the plan for
   // d-2: scope passes with the added path, and the session starts no step plan.
   const second = session(w, call, '2');
   assert.equal(second('resume').status, 0);
   const changed = path.join(w.artifacts, 'build-plan/main/v2/build-plan.md');
-  const begun = second('step', 'begin', id, 'implement-changes', '--inputs', w.inputs, changed,
-    ...stepFiles(w).slice(1));
+  const begun = second('step', 'begin', id, 'implement-changes', '--inputs', w.inputs, changed);
   assert.equal(begun.status, 0, begun.out);
   writeFile(w, 'src/csv.cjs', "'use strict';\nmodule.exports = { header: 'id' };\n");
   const again = second('scope', id, '--inputs', w.inputs);
@@ -1706,7 +1703,7 @@ test('a plan change that adds a screen file with no live Demo: ends with the scr
   assert.equal(call('step', 'end', id, 'failed', '--report', blocked, '--attempt', DEVELOPER)
     .status, 0);
   const planned = call('step', 'begin', 'plan', 'implement-changes', '--inputs', w.inputs,
-    stepFiles(w)[0], blocked, SKILL_FILE, path.join(SOFTWARE, 'agents/build-planner.md'));
+    stepFiles(w)[0], blocked);
   assert.equal(planned.status, 0, planned.out);
   const file = path.join(w.artifacts, 'build-plan.md');
   fs.writeFileSync(file, PLAN.replace('`src/orders.cjs`, `tests/header.test.cjs`',
@@ -1738,10 +1735,9 @@ test('each change to the build plan has 3 starts of the plan reviewer, named by 
   const command = commandOf('A change to the build plan',
     /`<skill folder>\/checks\.cjs (starts <run> \S+ 3)`/);
   const w = work();
-  const planner = path.join(SOFTWARE, 'agents/build-planner.md');
   const begin = (call, blocked) => {
     const begun = call('step', 'begin', 'plan', 'implement-changes', '--inputs', w.inputs,
-      stepFiles(w)[0], blocked, SKILL_FILE, planner);
+      stepFiles(w)[0], blocked);
     assert.equal(begun.status, 0, begun.out);
     return /^Run plan as pass (\d+): /.exec(begun.lines.at(-1))[1];
   };
