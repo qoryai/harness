@@ -332,7 +332,7 @@
 // also when it prints a point. lock exits 1 when it locks nothing, and lock --verify when a
 // listed file changed. step end with no flag exits 0 when it only answers, such as with the
 // report file to review: it records nothing, and its last line is "Recorded nothing.". With a
-// fault, such as an edit that no step committed, it exits 1. step and resume exit 4 when they
+// fault, such as a change that no step kept, it exits 1. step and resume exit 4 when they
 // crash, a fault of the registry included, with the fix and the error on stderr, as
 // `end --offline` does. Only end, fixes,
 // lock, step and resume reach the network, through qory: lock pushes the lock, and lock
