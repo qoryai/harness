@@ -439,6 +439,9 @@ hook adds one `run_again` point for each kind of problem to `points.json`, runs
 writes it to the outbox folder, runs no verdict, and lets the session end. A `fault.json`
 that breaks its form is a finding: write it again, and end again. At the third failed check,
 the hook writes a fixed reason to the outbox folder, and the session ends with no verdict.
+When the hook cannot write the file to the outbox folder, such as a link, it writes the
+reason as the one `run_again` point of `points.json` and runs
+`<qory> run verdict escalate --points` itself.
 After an end through "Points", when no report or draft changed after `points.json`, the hook
 checks only `points.json` and runs `<qory> run verdict escalate --points` too, so the run gets the
 verdict even when the session recorded none. When that command fails, the session still
@@ -447,10 +450,12 @@ ends. When the session recorded a verdict other than `passed` and the folder has
 session, `points.json` is left from an earlier step: the hook checks the drafts and reports,
 and keeps none of its points. A verdict that an earlier session of the run recorded is no
 verdict of this session: in `.reports/end.json`, the hook records for each session, by the
-number in `QORY_SESSION`, the newest version of verdict that it found. A runtime with no such
-hook ends the session with no check. A module of the stack can add one more check to the end
-check, such as a check that the session recorded each change; its findings and points count
-as the others do.
+number in `QORY_SESSION`, the newest version of verdict that it found, and the bytes and time
+of a `points.json` beside a verdict `passed`, which a later session ignores while the file
+is unchanged. With `QORY_SESSION`, a lookup of the verdict that fails is a finding: end
+again. A runtime with no such hook ends the session with no check. A module of the stack
+can add one more check to the end check, such as a check that the session recorded each
+change; its findings and points count as the others do.
 
 The end check also checks each output that the stage declares, for a type of any module.
 qory lists them in `outputs.json`, beside the `inputs.json` of the session: a list with one

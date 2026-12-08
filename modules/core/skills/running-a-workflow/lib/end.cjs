@@ -86,6 +86,12 @@ const FAULT_SETUP = (cause) => 'The run stopped at the end check of its outputs,
 const FAULT_UNREAD = 'The run stopped at the end check, because the fault.json that the ' +
   'session wrote breaks its form, so the reason of the stop is lost.';
 
+// The point of end when the session stopped on a fault and the outbox folder took no
+// fault.json, and the reason that the session wrote breaks the rules for points. end prints the
+// reason in its output.
+const FAULT_POINT = 'The run stopped on a fault of the platform, which its output on the Run ' +
+  `page describes, ${AGAIN} starts the workflow again.`;
+
 const RECORDS_UNREAD = 'The run could not read the records of its report checks, so no ' +
   `report of an agent counts as checked, ${AGAIN} checks the reports again.`;
 
@@ -336,6 +342,6 @@ function endList(kept, found) {
 
 module.exports = {
   END_POINT, REPORT_BROKEN, REPORT_NONE, REPORT_UNCHECKED, REPORT_CHANGED, RECORDS_UNREAD,
-  REVIEW_NONE, DRAFT_BROKEN, POINTS_BROKEN, OUTBOX_BROKEN, OUTBOX_SETUP, FAULT_SETUP,
+  REVIEW_NONE, DRAFT_BROKEN, POINTS_BROKEN, OUTBOX_BROKEN, OUTBOX_SETUP, FAULT_POINT, FAULT_SETUP,
   FAULT_UNREAD, REPORT_FILE, VERDICT_UNREAD, unchanged, endDrafts, endList, leftLine, verdictDrafts,
 };
