@@ -6,8 +6,10 @@ description: Load before you search a target's files in a run. Contains how to n
 # Exploring code
 
 Load ${qory:skills/run-artifacts} only when you lack Read, Grep or Glob, or have a shell:
-then the forms in that skill apply here. You read the target's files in the working folder
-and in the folders of its destinations. You change nothing in them.
+then the forms in that skill apply here. When your guardrails list the only shell forms that
+you run to list and search files, use those forms in place of each shell form of both
+skills. You read the target's files in the working folder and in the folders of its
+destinations. You change nothing in them.
 
 ## Name the destinations
 
