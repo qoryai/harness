@@ -360,7 +360,12 @@ function passing(root, list, io) {
 // script. It returns the status, the findings and the last line. The run is the one that runId
 // of lib/run-id.cjs reads from the harness home, never QORY_RUN_ID.
 function end(io, folder) {
-  if (!runId(io, 'end')) {
+  // With fault.json of the session and an outbox folder, runId reads the run's id without the
+  // registry, and end reads the registry only after fault.json: a registry that cannot be
+  // read, exit 3, stops no fault from reaching the outbox.
+  const fault = faultFile(io.inputs);
+  const early = Boolean(fault) && fs.existsSync(path.join(path.resolve(io.cwd, folder), FAULT));
+  if (!runId(early ? { ...io, registry: null } : io, 'end')) {
     return { status: 0, findings: [], last: 'Checked nothing: the session runs outside a run ' +
       'that qory started.' };
   }
@@ -371,7 +376,6 @@ function end(io, folder) {
     return { status: 0, findings: [], last: `Checked nothing: ${folder} does not exist, so no ` +
       `workflow run is there.` };
   }
-  const { types, end: moduleEnd } = io.registry();
   const points = path.join(root, 'points.json');
   const counter = path.join(root, '.reports', 'end.json');
   // Every session of a run has the run's id, so a verdict of the run may be one that an
@@ -434,12 +438,21 @@ function end(io, folder) {
   // fault.json in the artifact folder, which the session writes when the platform failed it,
   // such as a checks script that cannot run, ends the run: end checks only that file, writes
   // it to the outbox folder for qory and runs no verdict. A file that breaks its form is a
-  // finding until the third check, which writes FAULT_UNREAD. With no outbox folder, end checks
-  // the run as it does without the file. When the outbox folder takes no file, such as a
-  // link, the run ends through points.json, with the reason as its one point.
-  const fault = faultFile(io.inputs);
+  // finding until the third check, which writes FAULT_UNREAD. With no qory.outbox, or one that
+  // is not an absolute path, end has no outbox folder and checks the run as it does without
+  // the file. When the outbox folder takes no file, such as a link, the run ends through
+  // points.json, with the reason as its one point.
   const stop = fault && readFault(path.join(root, FAULT));
   if (stop) {
+    // A run with points.json and a stored verdict other than passed has ended through
+    // "Points", such as a session that ended so after a fault.json that broke its form: a
+    // fault.json now would end it twice. An end call after a link took no fault.json finds the
+    // escalate that it stored here too.
+    if (fs.existsSync(points) && ended()) {
+      if (session !== null) save(failures(counter));
+      return { status: 0, findings: [], last: 'Checked fault.json: the run has points.json and ' +
+        `stored version ${stored().number} of verdict, so it has ended.` };
+    }
     let { reason } = stop;
     let findings = [];
     let checked = 'Checked fault.json';
@@ -459,12 +472,6 @@ function end(io, folder) {
       return { status: 0, findings, last: `${checked}, so the run stops: wrote it to the ` +
         'outbox, and the session ends with no verdict.' };
     }
-    // An end call after this one finds the escalate that it stored.
-    if (fs.existsSync(points) && ended()) {
-      if (session !== null) save(failures(counter));
-      return { status: 0, findings, last: `${checked}: the run has points.json and stored ` +
-        `version ${stored().number} of verdict, so it has ended.` };
-    }
     const point = { text: reason, action: 'run_again' };
     writeJson(points, passing(root, [point], io).length ? [point]
       : [{ text: FAULT_POINT, action: 'run_again' }]);
@@ -479,6 +486,7 @@ function end(io, folder) {
     return { status: 0, findings: [], last: 'Checked fault.json in the outbox: the run ' +
       'stopped on a fault, so the session ends with no verdict.' };
   }
+  const { types, end: moduleEnd } = io.registry();
   // With QORY_SESSION, a failed lookup is a finding, so that the session runs end again and
   // end.json gets the version of verdict of this session, which the next session would else
   // count as its verdict.

@@ -12289,6 +12289,71 @@ test('Failures: a relative qory.outbox is no outbox, so the run gets one escalat
   assert.equal(verdicts(relative.args).length, 1);
 });
 
+// The session of the end through "Points" below wrote fault.json with a line break twice, and
+// stopped after the second finding, so the third end call is that of the end hook.
+test('end: a broken fault.json ends with exactly one of a fault or an escalate', () => {
+  const rule = failuresRule();
+  const broken = JSON.stringify({ reason: 'The run stopped at the push,\nbecause the store ' +
+    'failed.' });
+  const fixed = 'The run stopped at the push, because the store failed.';
+  // A session that follows "Failures" runs end again until the third check writes the fixed
+  // reason: a fault, and no verdict. The end hook after it changes nothing.
+  const follows = faultRun(undefined, { qory: escalated() });
+  fs.writeFileSync(path.join(follows.root, 'fault.json'), broken);
+  assert.equal(rule(follows.run()), 'again');
+  fs.writeFileSync(path.join(follows.root, 'fault.json'), broken);
+  assert.equal(rule(follows.run()), 'again');
+  assert.equal(rule(follows.run()), 'done');
+  passes(follows.run());
+  assert.ok(fs.existsSync(path.join(follows.outbox, 'fault.json')));
+  assert.deepEqual(verdicts(follows.args), []);
+  assert.equal(fs.existsSync(path.join(follows.root, 'points.json')), false);
+  // A session that ends as "Points" after the second finding stores escalate: the end hook
+  // then finds it, and writes no fault.json.
+  const qory = escalated();
+  const points = faultRun(undefined, { qory });
+  fs.writeFileSync(path.join(points.root, 'fault.json'), broken);
+  assert.equal(points.run().status, 1);
+  fs.writeFileSync(path.join(points.root, 'fault.json'), broken);
+  assert.equal(points.run().status, 1);
+  write(points.root, 'points.json', [{ text: fixed, action: 'run_again' }]);
+  const { spawnSync } = require('node:child_process');
+  assert.equal(spawnSync(path.join(qory.bin, 'qory'), ['run', 'verdict', 'escalate', '--points',
+    path.join(points.root, 'points.json')]).status, 0);
+  const hook = points.run();
+  passes(hook);
+  assert.deepEqual(hook.lines, ['Checked fault.json: the run has points.json and stored ' +
+    'version 2 of verdict, so it has ended.']);
+  assert.equal(fs.existsSync(path.join(points.outbox, 'fault.json')), false);
+  assert.equal(verdicts(points.args).length, 1);
+});
+
+test('end: a registry that cannot load stops no fault.json from reaching the outbox', () => {
+  const plugin = corePlugin();
+  const skill = (name) => {
+    const folder = path.join(plugin, 'skills', name);
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, 'workflow-checks.cjs'),
+      'module.exports = () => ({ end: () => [] });\n');
+    return folder;
+  };
+  // Two checks at the end stop the load of the registry, with exit 3.
+  const trusted = trusting(skill('one'), skill('two'));
+  const reason = 'The run stopped at the push, because its format checks could not start.';
+  const { root, outbox, inputs } = faultRun(reason, { clean: true });
+  const run = () => call({ cwd: tmp, plugin: inRun(plugin), trusted, env: RUN_ENV },
+    ['end', root, '--inputs', inputs]);
+  const result = run();
+  passes(result);
+  assert.match(result.lines.at(-1), /^Checked fault\.json, so the run stops: /);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')),
+    { reason });
+  // Without fault.json, the registry still stops end with exit 3.
+  fs.rmSync(path.join(root, 'fault.json'));
+  fs.rmSync(path.join(outbox, 'fault.json'));
+  assert.equal(run().status, 3);
+});
+
 test('Failures: an exit 1 of the checks script ends as Points, with no fault.json', () => {
   // The fault of "Failures" covers only a refusal, a script that cannot run, and exits 2 and 3.
   const skill = (name) => fs.readFileSync(path.join(MODULES, 'software-factory', 'skills', name,
