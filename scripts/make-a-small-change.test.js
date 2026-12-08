@@ -87,11 +87,13 @@ test('the session reads the approved proposal, starts the developer once and com
     'Take the points of feedback', 'do "The step".', 'Do "A point of feedback" for each open ' +
     'point of step 4', 'Do "The submission", then "The end".');
   // The points are those that triage-review sorted, as feedback points prints them: only a
-  // point with no done row fix:p<N>, as implement-changes builds a point.
+  // point with no done row fix:p<N> after the newest done revert, as implement-changes builds a
+  // point.
   contains(order, 'Run `<skill folder>/checks.cjs feedback points`. Each line `Fix first: ' +
     'p<N>: <change>` is one point');
   contains(order, 'The script lists only a point that has no done row `fix:p<N>` in the build ' +
-    'ledger: an open point.');
+    'ledger after its newest done row `revert`: an open point. The revert of a switch to the ' +
+    'other track takes back the change of each row before it.');
   contains(order, 'The fast track has no criterion change, so take no other line.');
   assert.doesNotMatch(oneLine(order), /also one that an earlier pass made/);
   // With the change built and no open point or finding, the session ends at once: a replay, a
@@ -104,7 +106,8 @@ test('the session reads the approved proposal, starts the developer once and com
   // Each open point is a step of its own, with its reply.
   const point = section(WORKFLOW, 'A point of feedback');
   contains(point, '`fix:p<N>`, with the id of the point, as `implement-changes` builds a point. ' +
-    'A done row `fix:p<N>` ends the point, so `feedback points` lists it no more.');
+    'A done row `fix:p<N>` ends the point, so `feedback points` lists it no more, until a ' +
+    'later done row `revert` takes the change back.');
   contains(point, 'Run `step begin fix:p<N> make-a-small-change --inputs <inputs> <F file>`');
   contains(point, 'The report of the developer has the line `Reply: fixed: <what changed>`, ' +
     'which `step end` records as the reply to the point.');

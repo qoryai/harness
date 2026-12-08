@@ -1136,6 +1136,31 @@ test('ledger: the step revert takes each fast-track attempt back once, and a lat
   assert.deepEqual(revert(resumed(w), runInputs(w, { commit: cut, tree })).due.lines, [REVERTED]);
 });
 
+// The fix of a point on the fast track, then a switch to Standard: implement-changes builds the
+// point again, as a new pass, because the revert took its change back.
+test('ledger: after the revert of a switch, a point fixed on the fast track runs again', () => {
+  const w = work();
+  const cut = headOf(w);
+  const tree = git(w, 'rev-parse', `${cut}^{tree}`);
+  attempt(w, 'attempt.txt');
+  const fast = resumed(w);
+  const feedback = path.join(fresh('feedback'), 'feedback.json');
+  fs.writeFileSync(feedback, '{"sources":[],"points":[]}\n');
+  const begun = fast('step', 'begin', 'fix:p1', 'make-a-small-change', feedback);
+  assert.match(begun.lines.at(-1), /^Run fix:p1 as pass 1: /);
+  commit(w, 'point.txt', 'The change of p1.\n');
+  assert.equal(fast('step', 'end', 'fix:p1', 'done', '--report', report(fast,
+    'software-developer-fix-p1', 'Reply: fixed: The button reads Okay.\ndone\n')).status, 0);
+  const standard = resumed(w);
+  const one = revert(standard, runInputs(w, { commit: cut, tree }));
+  assert.equal(one.reverted.status, 0, one.reverted.out + one.reverted.err);
+  assert.equal(standard('step', 'end', 'revert', 'done').status, 0);
+  assert.equal(fs.existsSync(path.join(w.repo, 'point.txt')), false);
+  const again = standard('step', 'begin', 'fix:p1', 'implement-changes', feedback);
+  assert.equal(again.status, 0, again.out);
+  assert.match(again.lines.at(-1), /^Run fix:p1 as pass 2: start its agent/);
+});
+
 test('ledger: a done revert whose commit qory did not push is due again', () => {
   const w = work();
   const cut = headOf(w);

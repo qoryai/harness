@@ -111,9 +111,10 @@ only. Read them with no `grep`: the guards of some runtimes deny it.
 5. The points of feedback: run `<skill folder>/checks.cjs feedback points` once, from the
    working folder. It reads the pulled `<folder>`, because `<start>` has no `feedback`. Each
    line `Fix first: p<N>: <change>` is a point of feedback that a person gave on the change
-   and that no done row `fix:p<N>` builds, and the line `Words of p<N>: <words>` after it has
-   the person's words. Leave out the other lines. With 2 or 3, end as "Failures" lists for
-   the checks script. With a line `Fix first:`, read the newest feedback with the file tool of your runtime:
+   and that no done row `fix:p<N>` after the newest done row `revert` builds, and the line
+   `Words of p<N>: <words>` after it has the person's words. Leave out the other lines.
+   With 2 or 3, end as "Failures" lists for the checks script. With a line `Fix first:`,
+   read the newest feedback with the file tool of your runtime:
    `<folder>/feedback/main/v<F>/feedback.json`, where `<F>` is the largest `number` of the
    versions of `feedback` in `<folder>/index.json` with no `cancelled` set to `true`.
 

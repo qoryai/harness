@@ -111,9 +111,10 @@ The note stays open until Verify's gate has an approval after it. On the fast tr
 then runs `triage-review`, which sorts the note into points of feedback, and the loop of the
 small change from round 1. `make-a-small-change` reads the open points with `feedback
 points`, and builds each as a step `fix:p<N>` of the build ledger, which closes the point
-(`skills/workflow-make-a-small-change/SKILL.md:60-70`, `:129-141`). With the change built
+until a later revert of a switch to Standard takes the change back
+(`skills/workflow-make-a-small-change/SKILL.md:60-72`, `:131-144`). With the change built
 and no open point or finding, such as after a note that sorts into no point, the session
-ends at once and pushes nothing (`:71-75`).
+ends at once and pushes nothing (`:73-77`).
 
 ## The fast track
 

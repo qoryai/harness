@@ -63,7 +63,9 @@ exact change, and the checks script proves that the commits of the run are of it
    points`. Each line `Fix first: p<N>: <change>` is one point, with the id `p<N>` and the
    change to make, and the line after it, `Words of p<N>: <words>`, has the words of the
    member. The script lists only a point that has no done row `fix:p<N>` in the build
-   ledger: an open point. The fast track has no criterion change, so take no other line.
+   ledger after its newest done row `revert`: an open point. The revert of a switch to the
+   other track takes back the change of each row before it. The fast track has no criterion
+   change, so take no other line.
    With 2 or 3, end as "Failures" lists for the checks script. With a point, take `<F>`, the
    largest `number` of the versions of `feedback` in `<folder>/index.json` with no
    `cancelled` set to `true`: the file of the points is
@@ -130,7 +132,8 @@ of each open finding.
 
 Each open point of step 4 of "The order of the run" is one step of the build ledger,
 `fix:p<N>`, with the id of the point, as `implement-changes` builds a point. A done row
-`fix:p<N>` ends the point, so `feedback points` lists it no more.
+`fix:p<N>` ends the point, so `feedback points` lists it no more, until a later done row
+`revert` takes the change back.
 
 1. Run `step begin fix:p<N> make-a-small-change --inputs <inputs> <F file>`, where `<F file>`
    is the `feedback.json` of step 4 of "The order of the run". With "Replay fix:p<N>", take
