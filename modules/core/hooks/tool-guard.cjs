@@ -3805,10 +3805,10 @@ function reportName(agentType, runtime, home) {
 }
 
 // keptFiles returns the entries that no call writes, except as decideCall allows: in a session
-// with qory.review or qory.review_session, the file inputs.json of the harness home, wherever
-// the home lies, and the home itself when it lies outside root, the working folder; in a
-// review session, the report folder, read through its links, and the version store; in a
-// review session and in a session of stepsSession, verification.json and
+// with qory.review or qory.review_session, the files inputs.json and outputs.json of the
+// harness home, wherever the home lies, and the home itself when it lies outside root, the
+// working folder; in a review session, the report folder, read through its links, and the
+// version store; in a review session and in a session of stepsSession, verification.json and
 // .reports/matrix-record.json of the artifact folder, which only checks.cjs matrix writes; and
 // in every session, .step-reports of the artifact folder.
 // Each entry is { full, folder, inputs, nocase, head, except }, with head the first two lines
@@ -3823,9 +3823,11 @@ function keptFiles(env, session, nocase, root, artifacts) {
   const home = env.QORY_HARNESS_HOME;
   if (qory && (reviewer || member(qory.review_session)) &&
     typeof home === 'string' && path.isAbsolute(home)) {
-    const full = real(path.join(home, 'inputs.json'));
-    out.push({ full, folder: false, inputs: true, head: INPUTS_KEPT,
-      nocase: nocase || caseless(path.dirname(full)) });
+    for (const [name, head] of [['inputs.json', INPUTS_KEPT], ['outputs.json', OUTPUTS_KEPT]]) {
+      const full = real(path.join(home, name));
+      out.push({ full, folder: false, inputs: true, head,
+        nocase: nocase || caseless(path.dirname(full)) });
+    }
     const top = real(home);
     const fold = (one) => (nocase ? foldCase(one) : one);
     if (!under(fold(top), fold(root))) {
@@ -4078,6 +4080,9 @@ const STORE_KEPT = 'Leave the version store of the artifact folder to qory.\nIn 
 const INPUTS_KEPT = 'Leave inputs.json of the harness home as it is: qory wrote the values ' +
   `of the run in it.\nA session with qory.review, qory.review_session or ${HOOK} in ` +
   'it writes no inputs.json. ';
+const OUTPUTS_KEPT = 'Leave outputs.json of the harness home as it is: qory wrote the outputs ' +
+  `of the stage in it.\nA session with qory.review, qory.review_session or ${HOOK} in ` +
+  'inputs.json writes no outputs.json. ';
 const HOME_KEPT = 'Leave the harness home as it is: a review runs with the guards and agents ' +
   `of it.\nA session with qory.review, qory.review_session or ${HOOK} writes ` +
   'nothing below QORY_HARNESS_HOME when the home lies outside the working folder. ';
@@ -4301,7 +4306,8 @@ function run({ runtime, before } = {}) {
 // The fixed texts that start a deny, for the check of their first lines.
 const REASONS = { BACKGROUND, BUILT, SPARED, MAIN, CRASHED, HOMED, MODED, LINKED, MULTI, NO_ROOT,
   TOO_MUCH, OPAQUE, LOST, LINK_MADE, UNSURE, NOT_JSON, SESSION_NONE, SESSION_NAME, SESSION_SHELL,
-  SESSION_ONLY, REPORTS_KEPT, INPUTS_KEPT, HOME_KEPT, STEP_KEPT, STEP_ONLY, CONFINED_NO_AGENT,
+  SESSION_ONLY, REPORTS_KEPT, INPUTS_KEPT, OUTPUTS_KEPT, HOME_KEPT, STEP_KEPT, STEP_ONLY,
+  CONFINED_NO_AGENT,
   SCOPED: SCOPED('walkthrough.md'), SCOPED_SHELL: SCOPED_SHELL('walkthrough.md') };
 
 module.exports = { decide, budget, lockedFiles, patchPaths, countsAsWrite, deny, run, reportName,

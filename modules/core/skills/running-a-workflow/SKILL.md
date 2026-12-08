@@ -433,19 +433,22 @@ check, such as a check that the session recorded each change; its findings and p
 as the others do.
 
 The end check also checks each output that the stage declares, for a type of any module.
-qory lists them in `qory.outputs` of the `inputs.json` of the session: one entry
-`{type, required, schema}` for each output. `qory.outbox` of the same file is the
-absolute path of the outbox folder, `<outbox>`. The session creates that folder and writes
-each output to `<outbox>/<type>/<type>.json`, such as `<outbox>/reply/reply.json`. The
-check reads those files and finds:
+qory lists them in `outputs.json`, beside the `inputs.json` of the session: a list with one
+entry `{type, required, schema}` for each output, `[]` for none. `qory.outbox` of
+`inputs.json` is the absolute path of the outbox folder, `<outbox>`. The session creates
+that folder and writes each output to `<outbox>/<type>/<type>.json`, such as
+`<outbox>/reply/reply.json`. The check reads those files and finds:
 
-- a `qory.outputs` that is present and malformed: it is no list, an entry is no object, a
-  `type` is no name of lower-case letters, digits and hyphens, a `required` is not `true`
-  or `false`, or a `schema` is neither an object nor null. With no `qory.outputs` or no
-  `inputs.json`, the check finds nothing;
-- an `inputs.json` that exists and is no JSON object, and a stage that declares an output
-  while `qory.outbox` is present and is not an absolute path ("Set qory.outbox in the
-  inputs file ..."). The setup of the run must fix these; no output file does;
+- an `outputs.json` that is malformed: it is no list, an entry is no object, a `type` is
+  no name of lower-case letters, digits and hyphens, a `required` is not `true` or
+  `false`, or a `schema` is neither an object nor null;
+- an `inputs.json` that exists and is no JSON object ("Fix the inputs file of the run.");
+  an `inputs.json` that exists beside an `outputs.json` that is missing, is a link or no
+  regular file, has more than 1 MiB, or is no JSON ("Fix the outputs file of the run.");
+  and a stage that declares an output while `qory.outbox` is present and is not an
+  absolute path ("Set qory.outbox in the inputs file ..."). The setup of the run must fix
+  these; no output file does. A `qory.outputs` in `inputs.json` counts for nothing. With
+  no `inputs.json`, the check reads no `outputs.json` and finds nothing;
 - a link in the outbox folder, in the folder above it, or in the folder of the type, with
   the fix "Remove the link ...", and a file that is a link, is no regular file, has more
   than 1 MiB, or has a path that cannot be read, each with its cause on the next line. A
@@ -466,9 +469,9 @@ check reads those files and finds:
   prints it.
 
 A run with no `qory.outbox` has no outbox, and the check reads no output file; a malformed
-`qory.outputs` is a finding there too. A missing file is no finding, also for a required
-output. When a `schema` is null, the type has no JSON Schema, and the check applies none to
-its file and finds no member that qory sets or fills.
+`outputs.json` is a finding there too. A missing output file is no finding, also for a
+required output. When a `schema` is null, the type has no JSON Schema, and the check applies
+none to its file and finds no member that qory sets or fills.
 
 A finding names a member by its JSON pointer, with `~` written as `~0` and `/` as `~1`.
 Fix each finding as for a draft: write the output file again, then end again.

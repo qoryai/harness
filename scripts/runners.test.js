@@ -2216,7 +2216,9 @@ test('key shapes: the point of the end check passes the check of points', () => 
 test('key shapes: a broken list is the only end finding, before the changes left', () => {
   const dir = checkout();
   fs.writeFileSync(path.join(dir, 'src/a.js'), 'exports.add = (a, b) => b + a;\n');
-  const inputs = inputsFile({ qory: { outputs: [{ type: 'pull-request' }] } });
+  const inputs = inputsFile({ qory: {} });
+  fs.writeFileSync(path.join(path.dirname(inputs), 'outputs.json'),
+    JSON.stringify([{ type: 'pull-request', required: true, schema: null }]));
   const end = (home) => workflow.end({ cwd: dir, root: harnessHome({}), failed: 0, inputs,
     plugin: pluginIn(home), env: { ...ENV } });
   // With a list that works, the change of the writable checkout is the finding.

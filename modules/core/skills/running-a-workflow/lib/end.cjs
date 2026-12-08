@@ -70,11 +70,10 @@ const OUTBOX_BROKEN = (types) => (types.length === 1
   `, so the run could not deliver ${them(types)}, ${AGAIN} writes ${types.length === 1 ? 'it' :
     'them'} again.`;
 
-// The point of end when the setup of the run gave the outbox check no usable inputs file or
-// qory.outbox in it: the session cannot fix that.
-const OUTBOX_SETUP = 'The setup of the run gave the check of the outputs no usable inputs ' +
-  'file or outbox folder, so the run could not check its outputs, the setup of the run must ' +
-  'provide them.';
+// The point of end when the setup of the run gave the outbox check no usable inputs file,
+// outputs.json beside it or qory.outbox in it: the session cannot fix that.
+const OUTBOX_SETUP = 'The run could not check its outputs, because its setup gave no usable ' +
+  'inputs file, outputs file or outbox folder.';
 
 const RECORDS_UNREAD = 'The run could not read the records of its report checks, so no ' +
   `report of an agent counts as checked, ${AGAIN} checks the reports again.`;

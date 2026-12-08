@@ -97,9 +97,9 @@ it can write has a change that no commit contains.
 
 The sessions it checks:
 
-- `qory.outputs` of `inputs.json` has an output of type `pull-request`, and `qory` has
-  none of `review`, `review_session` and `hook_session`
-  (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:34-38`).
+- `outputs.json`, beside `inputs.json`, has an output of type `pull-request`, and `qory` of
+  `inputs.json` has none of `review`, `review_session` and `hook_session`
+  (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:34-38`, `:106-109`).
 - On the standard track these are the Build sessions of `triage-review`,
   `plan-the-build`, `write-acceptance-checks` and `implement-changes`
   (`process.yaml:89-104`). Not checked: which fast-track sessions match, since that
@@ -114,7 +114,7 @@ The changes that count:
 - It reads each entry of `qory.start_commits` with an absolute path, except a read target
   (`read_only: true`) and a folder that the session cannot write, such as the read-only
   checkout of a review. Two entries in one checkout count as one
-  (`skills/running-a-software-workflow/lib/uncommitted.cjs:40-49`, `:109-120`).
+  (`skills/running-a-software-workflow/lib/uncommitted.cjs:40-49`, `:112-123`).
 - A change is a path that `git status` lists, outside `.qory/`: a tracked, staged or
   untracked file that git does not ignore, or a submodule whose commit or files changed,
   whatever its `ignore` setting (`skills/running-a-software-workflow/lib/git.cjs:169-199`).
@@ -134,7 +134,7 @@ The finding and the count:
   `skills/running-a-software-workflow/lib/secrets.cjs:198-200`).
 - `.reports/uncommitted.json` counts the end checks that found a change. The count starts
   again at the first check after one that passed, and is at most the failed checks since
-  then (`skills/running-a-software-workflow/lib/uncommitted.cjs:123-127`).
+  then (`skills/running-a-software-workflow/lib/uncommitted.cjs:126-130`).
 - Its point is `The Build session ended <n> times with changes it did not commit, so the
   suite and the review could not check them.` At the third failed end check, the run ends
   with the verdict escalate
@@ -246,7 +246,7 @@ shows a placeholder line for that row and none of the items of that list
 The verb exits 3 and writes no outbox file when the outbox folder, its parent or the
 folder of the type is a link. A link above those three folders is followed
 (`skills/running-a-software-workflow/verbs/report-build.cjs:169-185`,
-`modules/core/skills/running-a-workflow/lib/outbox.cjs:125-136`).
+`modules/core/skills/running-a-workflow/lib/outbox.cjs:141-152`).
 
 ## The verb matrix
 

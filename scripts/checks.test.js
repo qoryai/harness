@@ -11557,8 +11557,9 @@ test('end: the third failed check writes points.json and records the verdict esc
 // workflowInputs returns the path of an inputs.json that qory wrote, with the member
 // qory.workflow of workflow, as given.
 function workflowInputs(workflow) {
-  const file = path.join(tmp, `inputs-${++folders}.json`);
-  fs.writeFileSync(file, JSON.stringify({ qory: { workflow, harness_extensions: {} } }));
+  const file = path.join(tmp, `inputs-${++folders}`, 'inputs.json');
+  fs.mkdirSync(path.dirname(file));
+  composed.writeInputs(file, { qory: { workflow, harness_extensions: {} } });
   return file;
 }
 
@@ -11566,9 +11567,10 @@ test('end: a review session needs no report in .reports of the reviewers it star
   // The reviewers of a review session write to qory.review_session.reports, never to .reports.
   const root = path.join(tmp, `review-${++folders}`);
   started(root, { 'review-changes-1-code-reviewer': 1, 'review-changes-1-test-reviewer': 1 });
-  const review = path.join(tmp, `inputs-${++folders}.json`);
-  fs.writeFileSync(review, JSON.stringify({ qory: { run_id: 'run-1', harness_extensions: {},
-    review_session: { reports: path.join(tmp, 'review-reports') } } }));
+  const review = path.join(tmp, `inputs-${++folders}`, 'inputs.json');
+  fs.mkdirSync(path.dirname(review));
+  composed.writeInputs(review, { qory: { run_id: 'run-1', harness_extensions: {},
+    review_session: { reports: path.join(tmp, 'review-reports') } } });
   const { args, env } = stub();
   const run = (inputs) => call({ cwd: tmp, plugin: RUN_PLUGIN, env },
     ['end', root, '--inputs', inputs]);
@@ -11810,7 +11812,11 @@ test('end-gate reads the lists from inputs.json of the harness home, else the re
   const home = (text) => {
     const folder = path.join(tmp, `harness-home-${++folders}`);
     fs.mkdirSync(folder);
-    if (text !== undefined) fs.writeFileSync(path.join(folder, 'inputs.json'), text);
+    // qory writes outputs.json beside each inputs.json.
+    if (text !== undefined) {
+      fs.writeFileSync(path.join(folder, 'inputs.json'), text);
+      fs.writeFileSync(path.join(folder, 'outputs.json'), '[]');
+    }
     return folder;
   };
   const removed = JSON.stringify({ qory: { harness_extensions: factory(REMOVE_BILLING) } });
@@ -11851,7 +11857,7 @@ test('end-gate runs no check in the session of a hook\'s agent', (t) => {
   const envWith = (qory) => {
     const home = path.join(tmp, `hook-home-${++folders}`);
     fs.mkdirSync(home);
-    fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory }));
+    composed.writeInputs(path.join(home, 'inputs.json'), { qory });
     const env = { ...RUN_ENV, QORY_HARNESS_HOME: home };
     delete env.CLAUDE_PROJECT_DIR;
     return env;
@@ -12869,6 +12875,11 @@ test('end: each point of end states what failed, why, and another round as the s
   assert.match(end.REPORT_NONE(many), /, the agent number 4 reviewer and 7 more agents returned/);
 });
 
+test('end: the point of a setup that gave no usable outputs passes the check of points', () => {
+  const { OUTBOX_SETUP } = require(path.join(path.dirname(SCRIPT), 'lib', 'end.cjs'));
+  passes(checkPoints([{ text: OUTBOX_SETUP, action: 'run_again' }]));
+});
+
 test('end --offline: at most 20 points, with one point of end in place of its others', () => {
   const found = Array.from({ length: 25 }, (_, at) => ({ line: `l${at}`, point: `Point ${at}.` }));
   const end = (left) => `The run left out ${left} more ${left === 1 ? 'point' : 'points'}, ` +
@@ -13592,11 +13603,12 @@ const LIST_CHANGES = { remove_kinds: ['a text that the product shows'],
 
 // inputsFile writes the inputs.json of a run, {"qory": {"harness_extensions":
 // {"software-factory": changes}}}, to a new file and returns its path, or writes text when
-// changes is a string.
+// changes is a string, with outputs.json [] beside it, as qory writes it.
 function inputsFile(changes) {
   const file = path.join(fs.mkdtempSync(path.join(tmp, 'in-')), 'inputs.json');
   fs.writeFileSync(file, typeof changes === 'string' ? changes
     : JSON.stringify({ qory: { harness_extensions: { 'software-factory': changes } } }));
+  fs.writeFileSync(path.join(path.dirname(file), 'outputs.json'), '[]');
   return file;
 }
 const REMOVE_BILLING = { remove_sensitive_areas: ['billing'] };

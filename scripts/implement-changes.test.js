@@ -52,7 +52,7 @@ const WORKFLOW = skill('workflow-implement-changes');
 const AGENT_FILES = ['software-developer', 'software-debugger']
   .map((name) => path.join(SOFTWARE, 'agents', `${name}.md`));
 
-// resolve returns node with each $ref resolved as qory resolves it in qory.outputs: the keywords
+// resolve returns node with each $ref resolved as qory resolves it in outputs.json: the keywords
 // beside the $ref stay, and the definition goes under allOf. It is the resolve of
 // scripts/proof.test.js.
 function resolve(node, defs) {
@@ -88,16 +88,16 @@ function submits(w) {
 }
 
 // PULL_REQUEST is the schema of the output pull-request, which Build declares as required, as
-// qory writes it in qory.outputs.
+// qory writes it in outputs.json.
 const PULL_REQUEST = resolve(WITHOUT_DEFS, DEFS);
 
-// withOutput writes a copy of the inputs of w whose qory.outputs lists pull-request as required,
-// as qory writes it for Build, and returns its path.
+// withOutput writes a copy of the inputs of w with an outputs.json that lists pull-request as
+// required, as qory writes it for Build, and returns the path of the inputs.
 function withOutput(w) {
   const inputs = path.join(fresh('in'), 'inputs.json');
   const qory = JSON.parse(read(w.inputs)).qory;
-  fs.writeFileSync(inputs, JSON.stringify({ qory: { ...qory, outputs: [{ type: 'pull-request',
-    required: true, schema: PULL_REQUEST }] } }));
+  composed.writeInputs(inputs, { qory: { ...qory, outputs: [{ type: 'pull-request',
+    required: true, schema: PULL_REQUEST }] } });
   return inputs;
 }
 
@@ -668,7 +668,7 @@ exit 9
   w.inputs = path.join(fresh('in'), 'inputs.json');
   const qory = { harness_extensions: {}, start_commits: [{ path: w.repo, commit: w.start }],
     start_artifacts: w.artifacts, workflow: { name: 'implement-changes', judges: false } };
-  fs.writeFileSync(w.inputs, JSON.stringify({ qory }));
+  composed.writeInputs(w.inputs, { qory });
   return w;
 }
 
@@ -705,6 +705,8 @@ function session(w, earlier, number) {
   // The session starts from the plugin in that home, and QORY_HARNESS_HOME is DECOY.
   const home = fresh('home');
   fs.copyFileSync(w.inputs, path.join(home, 'inputs.json'));
+  fs.copyFileSync(path.join(path.dirname(w.inputs), 'outputs.json'),
+    path.join(home, 'outputs.json'));
   env.QORY_HARNESS_HOME = DECOY;
   const call = (...argv) => {
     let out = '';
@@ -1074,13 +1076,13 @@ function endsWithPoint(w, call, step) {
 const COMMIT_FIX = 'Commit these changes, then end the session: the suite and the review read ' +
   'only committed work.';
 
-// buildInputs writes inputs of w for a Build write session, with qory.outputs pull-request and
-// the members of extra. It returns the path.
+// buildInputs writes inputs of w for a Build write session, with pull-request in outputs.json
+// and the members of extra, where extra.outputs replaces the list. It returns the path.
 function buildInputs(w, extra = {}) {
   const inputs = path.join(fresh('in'), 'inputs.json');
   const qory = JSON.parse(read(w.inputs)).qory;
-  fs.writeFileSync(inputs, JSON.stringify({ qory: { ...qory, outputs: [{ type: 'pull-request',
-    required: false, schema: {} }], ...extra } }));
+  composed.writeInputs(inputs, { qory: { ...qory, outputs: [{ type: 'pull-request',
+    required: false, schema: {} }], ...extra } });
   return inputs;
 }
 
@@ -2222,7 +2224,7 @@ test('a review-changes session whose end check fails three times records escalat
   // the name of the workflow.
   const inputs = path.join(fresh('in'), 'inputs.json');
   const qory = JSON.parse(read(w.inputs)).qory;
-  fs.writeFileSync(inputs, JSON.stringify({ qory: { ...qory, workflow: REVIEW_WORKFLOW } }));
+  composed.writeInputs(inputs, { qory: { ...qory, workflow: REVIEW_WORKFLOW } });
   escalates(w, endThrice(w, call, 'submission-writer', inputs));
 });
 
@@ -2235,8 +2237,8 @@ for (const reviewers of [true, 'reviewers']) {
     assert.equal(call('resume').status, 0);
     const inputs = path.join(fresh('in'), 'inputs.json');
     const qory = JSON.parse(read(w.inputs)).qory;
-    fs.writeFileSync(inputs, JSON.stringify({ qory: { ...qory, workflow: REVIEW_WORKFLOW,
-      stage: { reviewers } } }));
+    composed.writeInputs(inputs, { qory: { ...qory, workflow: REVIEW_WORKFLOW,
+      stage: { reviewers } } });
     escalates(w, endThrice(w, call, 'submission-writer', inputs));
   });
 }
@@ -2306,6 +2308,22 @@ test('the end check lists at most 20 changes, and fewer when the line would pass
   const line = notCommitted(call('end', w.artifacts, '--inputs', inputs));
   assert.equal(line, `  Not committed: ${long.slice(0, 2).join(', ')}, … (4 in all)`);
 });
+
+test('the end check counts a pull-request in outputs.json, and not one left in inputs.json',
+  () => {
+    const w = work();
+    const call = session(w);
+    writeFile(w, 'notes/new.txt', 'new\n');
+    assert.equal(notCommitted(call('end', w.artifacts, '--inputs', buildInputs(w))),
+      '  Not committed: notes/new.txt (1 in all)');
+    // qory.outputs in inputs.json, beside an empty outputs.json, marks no session that commits.
+    const left = buildInputs(w, { outputs: [] });
+    const data = JSON.parse(read(left));
+    data.qory.outputs = [{ type: 'pull-request', required: false, schema: {} }];
+    fs.writeFileSync(left, JSON.stringify(data));
+    const ended = call('end', w.artifacts, '--inputs', left);
+    assert.equal(ended.status, 0, ended.out + ended.err);
+  });
 
 test('the end check finds no change for a session that makes no commit, or with none left',
   () => {

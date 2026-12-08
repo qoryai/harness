@@ -85,14 +85,22 @@ function pluginOf(env, fallback) {
   return typeof home === 'string' && path.isAbsolute(home) ? compose(home) : fallback;
 }
 
+// writeInputs writes data, the JSON object of an inputs file, to file, and outputs.json beside
+// it, as qory writes both: data.qory.outputs, [] when it is not given, goes to outputs.json and
+// not to file.
+function writeInputs(file, data) {
+  const { outputs = [], ...qory } = data.qory || {};
+  fs.writeFileSync(file, JSON.stringify(data.qory ? { ...data, qory } : data));
+  fs.writeFileSync(path.join(path.dirname(file), 'outputs.json'), JSON.stringify(outputs));
+}
+
 // runHome composes folder as the home of a session in a run, with an inputs.json whose
-// qory has run_id run_1 and the members of qory, as qory writes it, and returns the plugin
-// folder <folder>/modules/core.
+// qory has run_id run_1 and the members of qory, and outputs.json beside it, as writeInputs
+// writes them, and returns the plugin folder <folder>/modules/core.
 function runHome(folder, qory = {}) {
   const plugin = compose(folder);
-  fs.writeFileSync(path.join(folder, 'inputs.json'), JSON.stringify({ qory: {
-    run_id: 'run_1', harness_extensions: {}, start_commits: [], start_artifacts: '',
-    ...qory } }));
+  writeInputs(path.join(folder, 'inputs.json'), { qory: { run_id: 'run_1',
+    harness_extensions: {}, start_commits: [], start_artifacts: '', ...qory } });
   return plugin;
 }
 
@@ -104,4 +112,5 @@ function decoy(folder, decoyQory = {}) {
   return folder;
 }
 
-module.exports = { compose, linkPlugin, pluginAt, pluginOf, runHome, decoy, folderOf, MODULES };
+module.exports = { compose, linkPlugin, pluginAt, pluginOf, runHome, decoy, folderOf, writeInputs,
+  MODULES };
