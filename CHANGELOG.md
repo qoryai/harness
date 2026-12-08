@@ -2446,6 +2446,32 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The end check reads the outputs of a stage from `outputs.json` beside `inputs.json`, no
+  longer from `qory.outputs`. Where an `inputs.json` exists, a missing or unreadable
+  `outputs.json` stops the run as a fault of its setup. The check of uncommitted changes
+  reads the `pull-request` output there too, and a review session may not write
+  `outputs.json` of the harness home. This needs a qory that writes `outputs.json`.
+- A fault of the factory's own machinery no longer reaches the member: when the checks
+  script cannot run, is refused or exits with 2 or 3, or the setup of the run gave no usable
+  inputs file, outputs file or outbox folder, the end check writes `fault.json` with one
+  reason line to the outbox, in place of an `escalate` verdict, and qory ends the run as a
+  fault of the harness. An agent's own drafts that fail the end check 3 times still escalate
+  with points. This needs a qory that reads `fault.json`.
+- The calls that only answer exit with 0 and give the answer in their first line: `step end
+  <id> done` with no flag when it only names the report or the review (last line "Recorded
+  nothing."), `versions.cjs compare` for a change, `fixes`, `findings open`, `feedback
+  points` and `feedback open` with a line, `report-build --fast --escalate` with no case
+  ("No case.") and `pack-mockups.cjs --unpack` into existing pages. A real error keeps its
+  exit status. The skills read the line: they push unless `compare` prints "Same as <type>
+  version <N>.".
+- `step begin` adds the hashes of the workflow's `SKILL.md` and of each role's agent file
+  itself, found in the plugin folder, so the skills list only the step's data files. A
+  `script:` step takes its skill and roles from `step-roles.json` of its module. A step
+  recorded before this change may run once more.
+- The check writer lists no Glob or Grep, which Claude Code removes from an agent with Bash.
+  It lists and searches with `ls -a`, `find <folder> -name` and `grep -r` with
+  `run-artifacts/secret-files.txt`. A test refuses any agent that lists Bash with Glob or
+  Grep.
 - `.github/workflows/check.yml` builds qory, and reads its contracts, at `d5a9b169`, in
   place of `69bbfb6b`. Its Forager pin `9f21389843e3` has `CLAUDE_CODE_BUBBLEWRAP` and
   `IS_SANDBOX` in the denied list, as the harness copy now has them. Its push check gives
@@ -3709,6 +3735,29 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The end check counts only the verdict of its own session. Every session of a run has the
+  run's id, so a `passed` from an earlier session made a later session's `points.json` read
+  as left over, and end dropped its points. With `QORY_SESSION` set, end records in
+  `.reports/end.json` the newest verdict version that each session saw, also one it stored
+  itself, and counts no version recorded for another session.
+- After a writer start on review claims alone that changed no draft, no review follows and
+  each claim stays open. In Shape, a claim starts a follow of its workflow once per run.
+  Before, a claim that no reviewer could check started writer and review rounds that changed
+  nothing, up to the limit.
+- Each skill and agent that uses `<skill folder>` states that it is the folder of
+  `running-a-workflow`, so no session runs `checks.cjs` from its own skill's folder.
+- The workflows give one `--attempt <agent>,<role>,<tier>` per start of the step's writer,
+  the last 3 when it started more often, with the tier written out.
+- exploring-code lists one source folder at a time after the ignore and build files, and
+  gives Glob no bare pattern that lists dependency folders first. Agents read a one-line
+  JSON or minified file with Read, because a search does not print its line. Each agent aims
+  its report at 6,000 bytes; the 8,000-byte check stays.
+- The shape reviewer ends its report as the other reviewers do, and the report check ends a
+  Findings list at a heading after a blank line, so a later list of sources is not read as
+  findings.
+- `--files` lists take a folder with one trailing `/`, such as `tests/support/`.
+- A shell call that names `.reports/` is still denied, and the message now says to write the
+  `.md` reports there with the file write tool.
 - In Shape, review findings that the writers can fix go back to their small workflow while
   it has follows left, and no longer to the member. Before, `write-specs` ended after its
   third review with one such finding: two acceptance criteria conflicted. The run then gave
