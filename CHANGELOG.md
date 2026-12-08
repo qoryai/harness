@@ -520,8 +520,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     runs neither, also after Request changes at Verify's gate.
   - Verify's inputs `spec` and `acceptance-criteria`, its entry `verify-a-ticket` and its
     output `verification` have `unless`. On a work item that passed over Shape, Verify then
-    runs no workflow and waits at its gate, where a member approves the change from the
-    draft.
+    runs no workflow and waits at its gate, where a member checks the change and approves
+    it.
   - Build's description ends with "On the Fast track, one session makes the change and one
     short review reads it, in at most 2 rounds."
 - On the fast track, `code-reviewer` reads the approved proposal, confirms that each text
@@ -2454,35 +2454,38 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   check writer's listing and search forms and takes `audience` on an artifact type.
 - On the fast track, Build sorts a member's feedback before it changes the code, as on the
   standard track. `triage-review` runs on new feedback on both tracks, and on a fast-track
-  item the triager sorts each point by the kind of `## Track` of the approved version of
-  the proposal: a fix of that kind, a question, or a change of another kind or of what the
-  product does. Such a change gets a point with the new sort `outside` (in the schema of
-  `feedback` in `process.yaml` too), with the request in the member's words: the run pushes
-  the feedback and the questions it sorted, then ends with the point "Pick Switch to
-  Standard to build this change on the Standard track, because the Fast track is only for
-  <kind>." The reply writer gets a line for each such point: the Fast track does not build
-  it, and Switch to Standard does. No step builds an `outside` point; the short build
-  report lists each under `## Left out` as "Not built: <request>, because the Fast track is
-  only for <kind>.". The standard report leaves it out of `## Replies`, as Shape and the
-  criteria take the request, and the check of feedback refuses a new `outside` point in a
-  run whose `track` in `inputs.json` is not `fast-track`. `make-a-small-change` builds each
-  open point of `feedback points` as its own step `fix:p<N>`, as `implement-changes` does,
-  with a reply to the point, so a built point is listed no more. A work item can switch
-  tracks both ways: a done row before the newest done `revert` of a switch to Standard
-  counts as not built, unless qory did not push the commit of that revert. The point is
-  open again, the step runs again with the same inputs as a new pass (the replay hook of
-  the ledger gets the rows), and step 5 of `make-a-small-change`, the files of the
-  submission, `## Left out`, the replies to findings and the point of the full ledger read
-  only the rows after the revert. The row `revert` records `last_point`, the highest id of
-  a point of the newest feedback when it began (in the schema of `build-ledger` in
-  `process.yaml` too). Back on the fast track, `## Left out` lists only the `outside`
-  points with a higher id. With the change built and no open point or finding, such as
-  after a note that sorts into no point, the session starts no agent and pushes nothing.
-  When the newest feedback has an `outside` point that the newest build report lacks, such
-  as after a note with only such a request, `report-build --fast` writes the short build
-  report alone, with no commit, no `submission.md` and no outbox file, and the session
-  pushes it. `review-a-small-change` passes `code-reviewer` the newest feedback, and the
-  reviewer reports a point that the change does not meet as a blocking finding. Before,
+  item the triager sorts each point by the kind of `## Track` of the approved version of the
+  proposal: a fix of that kind, a question, or a change of another kind, of what the product
+  does, or of the criteria or the demo scenarios, which is Shape's work on Standard. Such a
+  change gets a point with the new sort `outside` (in the schema of `feedback` in
+  `process.yaml` too), with the request in the member's words: the run pushes the feedback
+  and the questions it sorted, then ends with the point "Pick Switch to Standard to build
+  this change on the Standard track, because the Fast track is only for <kind>." The reply
+  writer gets a line for each such point: the Fast track does not build it, and Switch to
+  Standard does. No step builds an `outside` point; the short build report lists each under
+  `## Left out` as "Not built: <request>, because the Fast track is only for <kind>.". The
+  standard report leaves it out of `## Replies`, as Shape and the criteria take the request,
+  and the check of feedback refuses a new `outside` point in a run whose `track` in
+  `inputs.json` is not `fast-track`, and a new `criterion-change` point in a run whose
+  `track` is `fast-track`, also when the work item has criteria from an earlier switch to
+  Standard. `make-a-small-change` builds each open point of `feedback points` as its own
+  step `fix:p<N>`, as `implement-changes` does, with a reply to the point, so a built point
+  is listed no more. A work item can switch tracks both ways: a done row before the newest
+  done `revert` of a switch to Standard counts as not built, unless qory did not push the
+  commit of that revert. The point is open again, the step runs again with the same inputs
+  as a new pass (the replay hook of the ledger gets the rows), and step 5 of
+  `make-a-small-change`, the files of the submission, `## Left out`, the replies to findings
+  and the point of the full ledger read only the rows after the revert. The row `revert`
+  records `last_point`, the highest id of a point of the newest feedback when it began (in
+  the schema of `build-ledger` in `process.yaml` too). Back on the fast track, `## Left out`
+  lists only the `outside` points with a higher id. With the change built and no open point
+  or finding, such as after a note that sorts into no point, the session starts no agent and
+  pushes nothing. When the newest feedback has an `outside` point that the newest build
+  report lacks, such as after a note with only such a request, `report-build --fast` writes
+  the short build report alone, with no commit, no `submission.md` and no outbox file, and
+  the session pushes it and ends: it starts no submission writer and runs no other
+  `report-build`. `review-a-small-change` passes `code-reviewer` the newest feedback, and
+  the reviewer reports a point that the change does not meet as a blocking finding. Before,
   Build on the fast track passed the notes unsorted to one step `small-change`.
 - `process.yaml` of software-factory marks the types that only agents read with `audience:
   agents`: build-plan, build-ledger, acceptance-lock, demo-script and demo-evidence. The
