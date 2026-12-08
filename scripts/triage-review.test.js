@@ -204,8 +204,26 @@ test('a push that changes or drops an earlier source or point fails', () => {
 
 test('with no acceptance criteria, as on the fast track, no point is a criterion change', () => {
   const none = { 'acceptance-criteria': [] };
-  fails(check(CASE, { types: none }), 'Set the sort of point p2 to fix or question.');
+  fails(check(CASE, { types: none }), 'Set the sort of point p2 to fix, question or outside.');
   passes(check(changed((d) => { d.points.pop(); }), { types: none }));
+});
+
+// A work item with acceptance criteria is on the Standard track, which builds every change, so
+// a new point may not be outside the fast track. A point of the sort outside that a version
+// before a switch to Standard has stays as it is.
+test('with acceptance criteria, a new point is not outside the fast track, and an old one ' +
+  'stays', () => {
+  const OUTSIDE = 'Set the sort of point p2 to fix, criterion-change or question.';
+  const outside = { id: 'p2', source: 'gd_1', quote: P1.quote, sort: 'outside',
+    change: 'Send each order twice.' };
+  const before = { sources: clone(CASE).sources, points: [clone(P1)] };
+  const data = { ...before, points: [...before.points, outside] };
+  fails(check(data), OUTSIDE);
+  fails(push(data, { before }), OUTSIDE);
+  // On the fast track, with no criteria, the same point passes.
+  passes(check(data, { types: { 'acceptance-criteria': [] } }));
+  // The fast track sorted it, then the work item switched to Standard: it stays.
+  passes(push(data, { before: data }));
 });
 
 test('a draft feedback.json may have up to the size_limit of process.yaml, 1 MiB', () => {
@@ -767,8 +785,12 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
   const all = { sources: [...data.sources, sourceOf('gd_3', 'note', BEHAVIOUR_NOTE.note)],
     points: [...data.points, behaviour] };
   passes(check(all, { notes, types: fast, questions: [question] }));
-  passes(push({ ...all, points: all.points.map((one) => ({ ...one, reply: 'The run ' +
-    'builds it.' })) }, { notes, types: fast }));
+  // The reply to the point outside says what happens to it: the Fast track does not build it,
+  // and Switch to Standard, on the point that ends the run, does.
+  const replyTo = (one) => (one.sort === 'outside' ? 'The Fast track does not build this ' +
+    'request. Pick Switch to Standard to build it on the Standard track.' : 'The run builds it.');
+  passes(push({ ...all, points: all.points.map((one) => ({ ...one, reply: replyTo(one) })) },
+    { notes, types: fast }));
   assert.equal(sourcesIn(open(store({ ...fast, feedback: [{ data: all }] }), notes)).length, 0);
   // The behaviour note ends the run with the run_again point of the one section for it, whose
   // text passes the check of the text of a point with a reason on what the product does.
@@ -783,7 +805,7 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
   assert.deepEqual(found, []);
   // No point is a criterion change, and a question is about a point, not a criterion.
   fails(check(CASE, { types: fast }),
-    'Set the sort of point p2 to fix or question.');
+    'Set the sort of point p2 to fix, question or outside.');
   // Build reads the fix as a point to fix first, and no group of criterion changes.
   const listed = points(store({ ...fast, feedback: [{ data: all }] }));
   assert.deepEqual(listed.lines, ['Fix first: p1: The button reads Okay.',
@@ -805,7 +827,9 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
     'when step 5 wrote them.', 'Then run no step 9 or 10, and end as "Points" of ' +
     '`running-a-workflow` lists with one `run_again` point.', 'and a point with the sort ' +
     '`outside` for the change outside the fast track. No step builds an `outside` point: the ' +
-    'build report of the fast track lists it as not built.']) {
+    'build report of the fast track lists it as not built.', 'For each new point with the ' +
+    'sort `outside`, also give it the line "<id>: the Fast track does not build this request. ' +
+    'Switch to Standard, on the point that ends this run, builds it on the Standard track."']) {
     assert.ok(flat(WORKFLOW).includes(phrase), phrase);
   }
   assert.equal(flat(WORKFLOW).split('Pick Switch to Standard').length, 2);
@@ -1386,7 +1410,7 @@ test('the group of a question answered with Change AC-N has the wording of the n
   // On the fast track no point of the answer is a criterion change.
   fails(check(answered(), { notes: [GD1, note('an_1', 'answer', changeTitle('ac-4'))],
     types: { 'acceptance-criteria': [], questions: [{ data: { questions: [blocked({})] } }] } }),
-  'Set the sort of point p3 to fix or question.');
+  'Set the sort of point p3 to fix, question or outside.');
 });
 
 test('the group of the answer to a question changes only the criterion that the question is about', () => {
