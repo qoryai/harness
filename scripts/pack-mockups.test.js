@@ -1148,9 +1148,11 @@ test('unpack writes the pages back with the links removed and data-to kept', () 
   assert.match(images,
     /<div style="background:url\(data:image\/png;base64,[^"]*\)" data-to="start">Back<\/div>/);
   assert.doesNotMatch(images, /href="start\.html"/);
+  // Pages that are there already are an answer, not a failure: exit 0 and the line first.
   const twice = run(where, [`--unpack=${v1}`, `--pages=${where.pages}`]);
-  assert.equal(twice.status, 1);
-  assert.match(twice.out, /^Change the pages in .*mockup-pages, with no --unpack: it has pages/);
+  assert.equal(twice.status, 0, twice.out);
+  assert.deepEqual(twice.out.split('\n'), ['The pages are already unpacked.',
+    `Unpacked nothing: change the pages in ${fs.realpathSync(where.pages)}.`, '']);
   assert.equal(fs.readFileSync(path.join(where.pages, 'start.html'), 'utf8'), START);
   // The unpacked pages pack again to the same version.
   const before = bytesOf(where.draft);
