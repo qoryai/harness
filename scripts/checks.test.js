@@ -9294,6 +9294,38 @@ test('plugin: a qory-harness-home that a module ships stops the compose and the 
   }
 });
 
+// AGENT_FILES of step-files.cjs copies where qory writes the agent files of each runtime. The
+// test composes the software stack with qory for each runtime of qory's source at QORY_SOURCE,
+// a folder of internal/render, so a folder or a file end that qory moves fails here.
+test('step files: AGENT_FILES lists where qory writes the agents of each runtime', () => {
+  const render = path.join(process.env.QORY_SOURCE || '', 'internal', 'render');
+  if (!process.env.QORY_SOURCE || !fs.existsSync(render)) {
+    throw new Error('Set QORY_SOURCE to a folder with the source of qory.\n' +
+      'The test reads the runtimes in internal/render of QORY_SOURCE, which is ' +
+      `${process.env.QORY_SOURCE || 'not set'}.`);
+  }
+  const { AGENT_FILES } = require(path.join(MODULES, 'software-factory', 'skills',
+    'running-a-software-workflow', 'lib', 'step-files.cjs'));
+  const runtimes = fs.readdirSync(render, { withFileTypes: true })
+    .filter((one) => one.isDirectory()).map((one) => one.name).sort();
+  const rows = new Map(AGENT_FILES.map((row) => [row.folder.split('/')[0], row]));
+  assert.deepEqual([...rows.keys()].filter((name) => !runtimes.includes(name)), [],
+    'AGENT_FILES has a row for a runtime that qory does not render');
+  for (const runtime of runtimes) {
+    const { checkout, home } = composedHome({ runtime });
+    const row = rows.get(runtime);
+    if (!row) {
+      assert.equal(fs.existsSync(path.join(home, runtime, 'agents')), false,
+        `${runtime} has an agents folder, and AGENT_FILES has no row for it`);
+      continue;
+    }
+    const file = path.join(home, row.folder, `software-developer${row.end}`);
+    assert.ok(fs.statSync(file, { throwIfNoEntry: false })?.isFile(), `${runtime}: no ${file}`);
+    assert.equal(fs.existsSync(path.join(checkout, '.agents', 'skills')), row.shared,
+      `${runtime}: shared is ${row.shared}`);
+  }
+});
+
 // A push check and the tool guard start from a folder of <home>/modules. The walk reads
 // nothing in a link to the source of a module, its qory-harness-home included. In a copy of
 // the module, a qory-harness-home makes the module's folder no home, and the home above must

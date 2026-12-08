@@ -171,3 +171,5 @@ module.exports = (lib) => {
 
   return { stepFiles, STEP_ROLES_FILE };
 };
+// scripts/checks.test.js compares AGENT_FILES with the agent files that qory composes.
+module.exports.AGENT_FILES = AGENT_FILES;
