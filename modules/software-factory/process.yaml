@@ -375,6 +375,7 @@ artifact_types:
     base_view: document
     size_limit: 1048576
     max_files: 1
+    audience: agents
   - name: build-report
     base_view: document
     size_limit: 1048576
@@ -383,6 +384,7 @@ artifact_types:
     base_view: structured
     size_limit: 1048576
     max_files: 1
+    audience: agents
     withdrawable: false
     # The same JSON Schema is in running-a-software-workflow/schemas/build-ledger.schema.json.
     json_schema:
@@ -703,6 +705,7 @@ artifact_types:
     base_view: structured
     size_limit: 1048576
     max_files: 1
+    audience: agents
     withdrawable: false
     # The same JSON Schema is in running-a-software-workflow/schemas/acceptance-lock.schema.json.
     json_schema:
@@ -1133,6 +1136,7 @@ artifact_types:
     base_view: structured
     size_limit: 1048576
     max_files: 1
+    audience: agents
     # The same JSON Schema is in running-a-software-workflow/schemas/demo-script.schema.json.
     json_schema:
       {
@@ -1388,6 +1392,7 @@ artifact_types:
     base_view: structured
     size_limit: 1048576
     max_files: 1
+    audience: agents
     # The same JSON Schema is in running-a-software-workflow/schemas/demo-evidence.schema.json.
     json_schema:
       {

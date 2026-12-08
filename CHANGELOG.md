@@ -2446,6 +2446,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `process.yaml` of software-factory marks the types that only agents read with `audience:
+  agents`: build-plan, build-ledger, acceptance-lock, demo-script and demo-evidence. The
+  other types stay for people, the default. This needs a qory and a Qory Apiary whose
+  process schema has `audience`.
 - The end check reads the outputs of a stage from `outputs.json` beside `inputs.json`, no
   longer from `qory.outputs`. Where an `inputs.json` exists, a missing or unreadable
   `outputs.json` is a fault of the setup of the run, as the next item lists. The check of
