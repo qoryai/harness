@@ -213,8 +213,10 @@ with 2, 3 or 4 otherwise, end as "Failures" lists for the checks script.
    `script:scenario-1#2`, end `done` only with a valid report of their reviewer for the file
    as it is, with no blocking finding. Run `checks.cjs step end <id> done` with no flag
    before each start of that reviewer, also when the file did not change, and after each
-   review, before you push, lock or run the file. This call exits with 1 and records
-   nothing. Do nothing on a line that these cases do not list:
+   review, before you push, lock or run the file. This call records nothing. When it only
+   answers, it exits with 0 and its last line is "Recorded nothing."; it exits with 1 on a
+   fault, such as an edit that no step committed. Do nothing on a line that these cases do
+   not list:
    - Before a start, a line "The report of this file is <path>." has the path: give the
      reviewer `<folder>/<path>` as the report file. With no such line, end as "Failures"
      lists, unless the skill of your workflow lists the line it printed.

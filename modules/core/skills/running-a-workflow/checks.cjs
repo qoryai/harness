@@ -320,8 +320,11 @@
 // exits 1 when the next start would pass the limit. panel exits 1 when no member fits on
 // the disk. end exits 1 while the session must go on, and 0 when it may end. fixes exits 1
 // when it prints a point. lock exits 1 when it locks nothing, and lock --verify when a
-// listed file changed. step and resume exit 4 when they crash, a fault of the registry
-// included, with the fix and the error on stderr, as `end --offline` does. Only end, fixes,
+// listed file changed. step end with no flag exits 0 when it only answers, such as with the
+// report file to review: it records nothing, and its last line is "Recorded nothing.". With a
+// fault, such as an edit that no step committed, it exits 1. step and resume exit 4 when they
+// crash, a fault of the registry included, with the fix and the error on stderr, as
+// `end --offline` does. Only end, fixes,
 // lock, step and resume reach the network, through qory: lock pushes the lock, and lock
 // --verify pulls it in a run. Of the environment, the script passes PATH and the rest to
 // qory, step and resume read QORY_SESSION as the number of the session, lock and lock --verify

@@ -598,9 +598,11 @@ function lockChecks(w, call) {
 }
 
 // reviewFile runs the call of step end with no flag and returns its lines and the report file.
+// The call only answers, with exit 0, unless the checks are not committed yet, with exit 1.
 function reviewFile(w, call) {
   const named = call('step', 'end', 'checks', 'done');
-  assert.equal(named.status, 1, named.out);
+  assert.equal(named.status, named.lines[0] === 'Commit each change in the step, or undo it.'
+    ? 1 : 0, named.out);
   return { lines: named.lines,
     file: path.join(w.artifacts, /The report of this file is (\S+)\./.exec(named.out)[1]) };
 }
