@@ -129,8 +129,8 @@ test('the session reads the approved proposal, starts the developer once and com
     'submission writer and run no `report-build` outside steps 2 to 4.'), five);
   contains(section(WORKFLOW, 'The submission'), 'When this session made no commit and the ' +
     'newest feedback has a point that the newest build report lacks, with the sort `outside` ' +
-    'or a criterion change that has not ended, it writes only `build-report.md`, which lists that request under `## Left out`, and ' +
-    'exits with 0.');
+    'or a criterion change that has not ended, it writes only `build-report.md`, which lists ' +
+    'that request under `## Left out`, and exits with 0.');
   // Each open point is a step of its own, with its reply.
   const point = section(WORKFLOW, 'A point of feedback');
   contains(point, '`fix:p<N>`, with the id of the point, as `implement-changes` builds a point. ' +
