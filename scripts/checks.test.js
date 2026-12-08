@@ -11646,7 +11646,11 @@ test('end-gate reads the lists from inputs.json of the harness home, else the re
   const home = (text) => {
     const folder = path.join(tmp, `harness-home-${++folders}`);
     fs.mkdirSync(folder);
-    if (text !== undefined) fs.writeFileSync(path.join(folder, 'inputs.json'), text);
+    // qory writes outputs.json beside each inputs.json.
+    if (text !== undefined) {
+      fs.writeFileSync(path.join(folder, 'inputs.json'), text);
+      fs.writeFileSync(path.join(folder, 'outputs.json'), '[]');
+    }
     return folder;
   };
   const removed = JSON.stringify({ qory: { harness_extensions: factory(REMOVE_BILLING) } });
@@ -11687,7 +11691,7 @@ test('end-gate runs no check in the session of a hook\'s agent', (t) => {
   const envWith = (qory) => {
     const home = path.join(tmp, `hook-home-${++folders}`);
     fs.mkdirSync(home);
-    fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory }));
+    composed.writeInputs(path.join(home, 'inputs.json'), { qory });
     const env = { ...RUN_ENV, QORY_HARNESS_HOME: home };
     delete env.CLAUDE_PROJECT_DIR;
     return env;
@@ -12703,6 +12707,11 @@ test('end: each point of end states what failed, why, and another round as the s
     'reviewer break their format rules, so the run could not use that work, and another round ' +
     'starts them again.');
   assert.match(end.REPORT_NONE(many), /, the agent number 4 reviewer and 7 more agents returned/);
+});
+
+test('end: the point of a setup that gave no usable outputs passes the check of points', () => {
+  const { OUTBOX_SETUP } = require(path.join(path.dirname(SCRIPT), 'lib', 'end.cjs'));
+  passes(checkPoints([{ text: OUTBOX_SETUP, action: 'run_again' }]));
 });
 
 test('end --offline: at most 20 points, with one point of end in place of its others', () => {
